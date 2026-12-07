@@ -657,6 +657,7 @@ type RecordSet struct {
 	fields []Field
 	items  []Record
 	reader GraphReader
+	meta   Map
 
 	// Pagination state (see pagination.go). page is nil on an unpaged set;
 	// query is the spec that produced the set, so any page of it can be
@@ -694,6 +695,17 @@ func refreshRecordItems(items []Record, prior Ref, fresh Record) []Record {
 // NewRecordSet constructs an unpaged in-memory RecordSet value object.
 func NewRecordSet(items []Record, reader GraphReader) RecordSet {
 	return RecordSet{items: slices.Clone(items), reader: reader, defaultPageSize: DefaultPageSize}
+}
+
+// WithMeta returns a copy carrying query-level metadata.
+func (s RecordSet) WithMeta(meta Map) RecordSet {
+	s.meta = maps.Clone(meta)
+	return s
+}
+
+// Meta returns a query-level metadata string for key.
+func (s RecordSet) Meta(key string) string {
+	return Args(s.meta).String(key, "")
 }
 
 func (s RecordSet) Len() int        { return len(s.items) }
@@ -751,7 +763,7 @@ func (s RecordSet) Filter(spec FilterSpec) RecordSet {
 			out = append(out, rec)
 		}
 	}
-	return NewRecordSet(out, s.reader).WithFields(s.AllFields())
+	return NewRecordSet(out, s.reader).WithFields(s.AllFields()).WithMeta(s.meta)
 }
 
 // Where filters records where field equals value (by DisplayText).
@@ -769,7 +781,7 @@ func (s RecordSet) Where(field string, value any) RecordSet {
 // furtherProjection retains traversal when a view selects and orders the
 // records of a collection independently of its query pagination.
 func (s RecordSet) furtherProjection(items []Record) RecordSet {
-	return NewRecordSet(items, s.reader)
+	return NewRecordSet(items, s.reader).WithMeta(s.meta)
 }
 
 // SortBy returns a new RecordSet sorted by field.
@@ -826,7 +838,7 @@ func (s RecordSet) Limit(n int) RecordSet {
 	if n <= 0 || n >= len(s.items) {
 		return s
 	}
-	return NewRecordSet(s.items[:n], s.reader)
+	return NewRecordSet(s.items[:n], s.reader).WithFields(s.fields).WithMeta(s.meta)
 }
 
 // AllFields returns the union of every Field definition across the set.

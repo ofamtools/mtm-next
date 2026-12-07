@@ -40,10 +40,11 @@ func (e *engine) record(entry Entry, status map[string]string) values.Record {
 	if entry.IsDir {
 		kind = "dir"
 	}
+	uri := e.recordURI(entry.Path)
 	return values.NewRecord(values.Ref{Kind: Kind, ID: entry.Path}, fileSchema, values.Map{
-		"name": entry.Name, "path": entry.Path, "uri": e.recordURI(entry.Path), dirField: parentOf(entry.Path), "type": kind,
+		"name": entry.Name, "path": entry.Path, "uri": uri, dirField: parentOf(entry.Path), "directory": filepath.Dir(uri), "type": kind,
 		"size": entry.Size, "mode": entry.Mode, "modifiedAt": entry.ModTime.UTC().Format(time.RFC3339),
-		"gitStatus": status[entry.Path], "mimeType": MIMEType(e.recordURI(entry.Path)),
+		"gitStatus": status[entry.Path], "mimeType": MIMEType(uri),
 	}, e, nil)
 }
 
@@ -96,11 +97,12 @@ func (e *engine) Query(spec values.QuerySpec) (values.RecordSet, error) {
 		}
 	}
 	items := refine(values.NewRecordSet(recs, e), spec).Items()
+	meta := values.Map{"directory": dir}
 	if spec.Page == nil {
-		return values.NewQueriedRecordSet(items, e, spec), nil
+		return values.NewQueriedRecordSet(items, e, spec).WithMeta(meta), nil
 	}
 	start := min(spec.Page.Offset(), len(items))
-	return values.NewPagedRecordSet(items[start:min(start+spec.Page.MaxSize(), len(items))], e, spec, *spec.Page, len(items)), nil
+	return values.NewPagedRecordSet(items[start:min(start+spec.Page.MaxSize(), len(items))], e, spec, *spec.Page, len(items)).WithMeta(meta), nil
 }
 
 // refine applies spec's Where (but the directory), SortBy and Limit to set.

@@ -86,7 +86,8 @@ func (p PageConfig) CanOpenStandalone() bool {
 type RegionConfig struct {
 	ID                string            `json:"id,omitempty"` // the route's view when empty
 	Title             string            `json:"title,omitempty"`
-	TitleFrom         string            `json:"titleFrom,omitempty"` // "" | "plural" | "record" | "param.<key>"
+	TitleFrom         string            `json:"titleFrom,omitempty"`  // "" | "plural" | "record" | "param.<key>"
+	TrailField        string            `json:"trailField,omitempty"` // field whose value replaces the page breadcrumb trail
 	Kind              RegionKind        `json:"kind"`
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
 	ViewKeys          []string          `json:"viewKeys,omitempty"`

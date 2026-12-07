@@ -615,6 +615,9 @@ func (s Screen) ResourceDiff(next Screen) []Effect {
 // Trail builds breadcrumbs for the active layer.
 func (s Screen) Trail() []Crumb {
 	top := s.Top().Page()
+	if label, ok := top.TrailOverride(); ok {
+		return []Crumb{{Label: label}}
+	}
 	out := []Crumb{{Label: top.Title()}}
 	_, region := top.FocusedLeaf()
 	if rec, ok := region.Selected(); ok {

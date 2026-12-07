@@ -33,6 +33,11 @@
       "kind": "text"
     },
     {
+      "name": "directory",
+      "label": "Directory path",
+      "kind": "text"
+    },
+    {
       "name": "type",
       "label": "Type",
       "kind": "choice",

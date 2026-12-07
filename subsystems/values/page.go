@@ -136,6 +136,42 @@ func (p Page) FocusedRegion() (Region, bool) {
 	return Region{}, false
 }
 
+func (p Page) trailRegion() (Region, bool) {
+	if _, leaf := p.FocusedLeaf(); leaf.TrailField() != "" {
+		return leaf, true
+	}
+	if focused, ok := p.FocusedRegion(); ok && focused.TrailField() != "" {
+		return focused, true
+	}
+	for _, r := range p.regions {
+		if r.TrailField() != "" {
+			return r, true
+		}
+	}
+	return Region{}, false
+}
+
+// TrailOverride returns the configured trailField value when a region declares one.
+func (p Page) TrailOverride() (string, bool) {
+	region, ok := p.trailRegion()
+	if !ok {
+		return "", false
+	}
+	field := region.TrailField()
+	if val := region.trailValue(field); val != "" {
+		return val, true
+	}
+	if val := Args(p.route.Params).String(field, ""); val != "" {
+		return val, true
+	}
+	if !p.record.Ref().IsZero() {
+		if val := p.record.Field(field).DisplayText(); val != "" {
+			return val, true
+		}
+	}
+	return "", false
+}
+
 // FocusedPath builds the Child -> Parent chain inside this Page for actions.Evaluate.
 func (p Page) FocusedPath() []Capable {
 	var path []Capable

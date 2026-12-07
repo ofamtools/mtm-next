@@ -236,3 +236,88 @@ func TestMIMEViewOutsideTabHostOpensPageTab(t *testing.T) {
 		t.Fatalf("plain text view = %v, err %v, notifications %v", next.ActiveRoute(), err, next.Notifications())
 	}
 }
+
+func TestFilesAbspathTrailAndEmptyDirBookmarks(t *testing.T) {
+	root := t.TempDir()
+	files := filesystem.New(root)
+	root = files.Root()
+	sub := filepath.Join(root, "sub")
+	empty := filepath.Join(root, "empty")
+	for _, dir := range []string{sub, empty} {
+		if err := os.Mkdir(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(sub, "notes.txt"), []byte("hello\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	registerFilesForTest(t, files)
+
+	p, screen := filesTestPrototype(t, aitools.New(aitools.Options{Home: root, BinDir: root}))
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 140, Height: 35}}
+
+	trailText := func(s values.Screen) string {
+		t.Helper()
+		for _, node := range p.UI().Project(s).Nodes() {
+			if node.ID == "trail" {
+				text, _ := node.Props["text"].(string)
+				return text
+			}
+		}
+		t.Fatal("missing trail node")
+		return ""
+	}
+	step := func(key string) {
+		t.Helper()
+		next, _, _, err := p.Step(screen, values.KeyEvent{Key: key}, target)
+		if err != nil {
+			t.Fatalf("key %q: %v", key, err)
+		}
+		screen = next
+	}
+
+	step("6")
+	entries := screen.Top().Page().Regions()[0]
+	if entries.LocalMode() != "files" || entries.BaseMode() != "browse" {
+		t.Fatalf("entries mode/baseMode = %q/%q, want files/browse", entries.LocalMode(), entries.BaseMode())
+	}
+	if got := trailText(screen); got != root {
+		t.Fatalf("root trail = %q, want %q", got, root)
+	}
+
+	// Navigating into a non-empty subdirectory updates the trail to its absolute path.
+	step("j")
+	step("enter")
+	if got := trailText(screen); got != sub {
+		t.Fatalf("sub trail = %q, want %q", got, sub)
+	}
+
+	// Navigating into an empty directory keeps the absolute path in the trail
+	// and allows b/B bookmark bindings on the files-mode list region.
+	step("-")
+	step("enter")
+	if files.CurrentDir() != empty {
+		t.Fatalf("CurrentDir = %q, want %q", files.CurrentDir(), empty)
+	}
+	if got := trailText(screen); got != empty {
+		t.Fatalf("empty dir trail = %q, want %q", got, empty)
+	}
+
+	step("b")
+	if screen.Top().Z() != 0 || len(screen.Notifications()) == 0 ||
+		screen.Notifications()[0].Message != "No bookmarked directories yet (press B to bookmark current dir)" {
+		t.Fatalf("b in empty dir = Z:%d toasts:%+v", screen.Top().Z(), screen.Notifications())
+	}
+	screen = screen.ClearToasts()
+
+	step("B")
+	if len(screen.Notifications()) == 0 || screen.Notifications()[0].Message != "Bookmarked "+empty {
+		t.Fatalf("B in empty dir = toasts:%+v, want Bookmarked %s", screen.Notifications(), empty)
+	}
+	screen = screen.ClearToasts()
+
+	step("b")
+	if screen.Top().Z() != 1 || screen.Top().Page().ID() != "modal.picker" {
+		t.Fatalf("b after bookmark in empty dir = Z:%d page:%s", screen.Top().Z(), screen.Top().Page().ID())
+	}
+}

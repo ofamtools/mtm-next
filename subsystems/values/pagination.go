@@ -3,6 +3,7 @@ package values
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -240,7 +241,7 @@ func (s RecordSet) Page(n int, size ...int) (RecordSet, error) {
 	page := NewPagination(n, resolved).withTotal(len(base))
 	return RecordSet{
 		items: slices.Clone(base[start:end]), reader: s.reader, allItems: base,
-		defaultPageSize: s.DefaultPageSize(), page: &page, fields: s.AllFields(),
+		defaultPageSize: s.DefaultPageSize(), page: &page, fields: s.AllFields(), meta: maps.Clone(s.meta),
 	}, nil
 }
 
@@ -289,7 +290,7 @@ func (s RecordSet) queryPage(filter FilterSpec, order []SortRule, size int) (Rec
 	if s.query == nil || s.reader == nil {
 		rows := s
 		if s.allItems != nil {
-			rows = NewRecordSet(s.allItems, s.reader)
+			rows = NewRecordSet(s.allItems, s.reader).WithMeta(s.meta)
 		}
 		return rows.Filter(filter).OrderBy(order).Page(1, size)
 	}
@@ -315,7 +316,7 @@ func (s RecordSet) All() (RecordSet, error) {
 		return s.reader.Query(spec)
 	}
 	if s.allItems != nil {
-		return NewRecordSet(s.allItems, s.reader).WithFields(s.AllFields()), nil
+		return NewRecordSet(s.allItems, s.reader).WithFields(s.AllFields()).WithMeta(s.meta), nil
 	}
 	return s, nil
 }

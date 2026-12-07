@@ -44,6 +44,7 @@ type RegionSpec struct {
 	ScopeKinds   []string
 	TabTarget    string
 	TabReturn    string
+	TrailField   string
 	ItemMode     string
 	Input        *TextInput
 	FilterSubmit Command
@@ -97,6 +98,7 @@ type Region struct {
 	followTargets      []Ref
 	tabTarget          string
 	tabReturn          string
+	trailField         string
 	itemMode           string
 	filterSubmit       Command
 
@@ -136,6 +138,7 @@ func NewRegion(spec RegionSpec) Region {
 		queryScope:     spec.QueryScope,
 		tabTarget:      spec.TabTarget,
 		tabReturn:      spec.TabReturn,
+		trailField:     spec.TrailField,
 		itemMode:       spec.ItemMode,
 		filterSubmit:   spec.FilterSubmit,
 		input:          input,
@@ -155,6 +158,23 @@ func (r Region) FormField() int       { return r.formField }
 func (r Region) Nav() Nav             { return r.nav }
 func (r Region) Markdown() string     { return r.markdown }
 func (r Region) PaneID() string       { return r.paneID }
+func (r Region) TrailField() string   { return r.trailField }
+
+func (r Region) trailValue(field string) string {
+	candidates := []func() (Record, bool){
+		r.Selected,
+		r.nav.VisibleItems().First,
+		r.nav.Items().First,
+	}
+	for _, pick := range candidates {
+		if rec, ok := pick(); ok {
+			if val := rec.Field(field).DisplayText(); val != "" {
+				return val
+			}
+		}
+	}
+	return r.nav.Items().Meta(field)
+}
 
 // WithInput gives this region the usual inline editor.
 func (r Region) WithInput(input TextInput) Region { r.input = &input; return r }

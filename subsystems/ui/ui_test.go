@@ -739,3 +739,74 @@ func TestPortalSectionsSliderPaddingAndWidthClamp(t *testing.T) {
 		t.Fatalf("rendered frame missing unclipped Depth slider:\n%s", frame.ANSI)
 	}
 }
+
+func TestRegionTrailFieldOverridesBreadcrumb(t *testing.T) {
+	graph, views, _, projector := setup(t)
+	graph.schemas["entry"] = values.Schema{
+		Kind: "entry", Title: "Entry", Plural: "Entries", SummaryField: "name",
+		Fields: []values.Field{
+			{Name: "name", Label: "Name", Kind: values.FieldText},
+			{Name: "directory", Label: "Directory", Kind: values.FieldText},
+		},
+	}
+	graph.add("entry", "e1", values.Map{"name": "alpha.txt", "directory": "/tmp/alpha/dir"})
+
+	rec, err := graph.Load(values.Ref{Kind: "entry", ID: "e1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	primary := values.NewRegion(values.RegionSpec{
+		ID:         "custom/entries",
+		Title:      "Entries",
+		Kind:       values.RegionList,
+		ViewKey:    "table",
+		TrailField: "directory",
+		Nav:        values.NewNav("Entries", values.NewRecordSet([]values.Record{rec}, graph)),
+	})
+	secondary := values.NewRegion(values.RegionSpec{
+		ID:      "custom/detail",
+		Title:   "Detail",
+		Kind:    values.RegionDetail,
+		Follows: "custom/entries",
+	})
+	page := values.NewPage(values.PageSpec{
+		ID:      "custom",
+		Title:   "Custom",
+		FocusID: "custom/entries",
+		Regions: []values.Region{primary, secondary},
+	})
+	screen := values.NewScreen(page, "", values.Size{Width: 100, Height: 30})
+	tree := projector.Project(screen)
+	if trail, ok := findNode(tree.Root(), "trail"); !ok || trail.Props["text"] != "/tmp/alpha/dir" {
+		t.Fatalf("trail with focused trailField region = %+v, want /tmp/alpha/dir", trail.Props["text"])
+	}
+
+	// Moving focus to a sibling region without trailField preserves the primary region's trailField.
+	screen = values.NewScreen(page.FocusNextRegion(), "", values.Size{Width: 100, Height: 30})
+	tree = projector.Project(screen)
+	if trail, ok := findNode(tree.Root(), "trail"); !ok || trail.Props["text"] != "/tmp/alpha/dir" {
+		t.Fatalf("trail with secondary focus = %+v, want /tmp/alpha/dir", trail.Props["text"])
+	}
+
+	// Empty collection falls back to query-level metadata for trailField.
+	emptyNav := values.NewNav("Entries", values.NewRecordSet(nil, graph).WithMeta(values.Map{"directory": "/tmp/empty/dir"}))
+	emptyRegion := values.NewRegion(values.RegionSpec{
+		ID:         "custom/entries",
+		Title:      "Entries",
+		Kind:       values.RegionList,
+		ViewKey:    "table",
+		TrailField: "directory",
+		Nav:        emptyNav,
+	})
+	emptyPage := values.NewPage(values.PageSpec{
+		ID:      "custom",
+		Title:   "Custom",
+		FocusID: "custom/entries",
+		Regions: []values.Region{emptyRegion},
+	})
+	emptyTree := projector.Project(values.NewScreen(emptyPage, "", values.Size{Width: 100, Height: 30}))
+	if trail, ok := findNode(emptyTree.Root(), "trail"); !ok || trail.Props["text"] != "/tmp/empty/dir" {
+		t.Fatalf("empty trail with meta fallback = %+v, want /tmp/empty/dir", trail.Props["text"])
+	}
+	_ = views
+}
