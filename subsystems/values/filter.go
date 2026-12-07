@@ -347,12 +347,11 @@ func (f Field) isEmpty() bool {
 
 func (p PropertyPredicate) matches(field Field) bool {
 	empty := field.isEmpty()
-	equal := strings.EqualFold(field.DisplayText(), p.Value) || (field.Value != nil && strings.EqualFold(fmt.Sprint(field.Value), p.Value))
 	switch p.Op {
 	case "eq":
-		return equal
+		return field.matchesValue(p.Value)
 	case "neq":
-		return !equal
+		return !field.matchesValue(p.Value)
 	case "empty":
 		return empty
 	case "unset":
@@ -361,6 +360,21 @@ func (p PropertyPredicate) matches(field Field) bool {
 		return !empty
 	}
 	return false
+}
+
+func (f Field) matchesValue(value string) bool {
+	if strings.EqualFold(f.DisplayText(), value) || (f.Value != nil && strings.EqualFold(fmt.Sprint(f.Value), value)) {
+		return true
+	}
+	if ref, ok := f.AsRef(); ok && f.RefKind != "" &&
+		(strings.EqualFold(ref.String(), value) || (ref.Kind == f.RefKind && strings.EqualFold(ref.ID, value))) {
+		return true
+	}
+	return f.Kind == FieldMulti && slices.ContainsFunc(fieldSelection(f), func(item string) bool {
+		member := f
+		member.Kind, member.Value = FieldText, item
+		return member.matchesValue(value)
+	})
 }
 
 func inlinePredicate(token string) (PropertyPredicate, bool) {

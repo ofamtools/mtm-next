@@ -5,10 +5,14 @@ import "strings"
 // applyCollectionQuery updates the current region and its matching mounted
 // scope. A shared scope is declared on both regions in page data.
 func (s Screen) applyCollectionQuery(target string, d QueryDraft) Screen {
+	return s.applyQuery(target, d, func(nav Nav) Nav { return nav.WithQuery(d) })
+}
+
+func (s Screen) applyQuery(target string, d QueryDraft, update func(Nav) Nav) Screen {
 	var scope string
 	screen := s.UpdateRegion(target, func(region Region) Region {
 		scope = region.queryScope
-		region.nav = region.nav.WithQuery(d)
+		region.nav = update(region.nav)
 		return region
 	})
 	if scope == "" {

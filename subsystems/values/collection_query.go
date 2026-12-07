@@ -151,9 +151,13 @@ func (n Nav) sectionGroups(group Group) []Group {
 }
 
 func (n Nav) WithQuery(d QueryDraft) Nav {
+	return n.withQuery(d, n.filter)
+}
+
+func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	sameOrder := slices.Equal(n.groupFields, d.groups) && slices.Equal(n.sortRules, d.sort)
 	ordered := len(d.groups) > 0 || len(d.sort) > 0
-	filter := n.filter.WithRules(d.rules)
+	filter := base.WithRules(d.rules)
 	hidden := n.hiddenColumns
 	if d.sections {
 		hidden = n.hiddenSections

@@ -10,7 +10,7 @@ import (
 
 func TestAwaitCharBindingRecordRoundTrip(t *testing.T) {
 	cfg := loadConfig(t, t.TempDir())
-	rule := values.BindingRule{NounKind: "list", Mode: "browse", Keys: []string{"f"}}
+	rule := values.BindingRule{NounKind: "list", Mode: "browse", Keys: []string{"t"}}
 	ref := values.Ref{Kind: "binding", ID: catalog.RuleID(rule)}
 	record, err := cfg.Load(ref)
 	if err != nil {
@@ -52,6 +52,33 @@ func TestAwaitCharBindingRecordRoundTrip(t *testing.T) {
 		}
 		if catalog.RuleID(decoded) != ref.ID {
 			t.Fatal("awaitChar changed binding identity")
+		}
+	}
+}
+
+func TestBindingDisplayTitleKeepsCatalogID(t *testing.T) {
+	cfg := loadConfig(t, t.TempDir())
+	for _, tc := range []struct {
+		rule values.BindingRule
+		want string
+	}{
+		{values.BindingRule{NounKind: "list", Mode: "browse", Keys: []string{"C"}}, "list · browse · C"},
+		{values.BindingRule{NounKind: "text", Mode: "insert", Class: "printable"}, "text · insert · printable"},
+	} {
+		ref := values.Ref{Kind: "binding", ID: catalog.RuleID(tc.rule)}
+		rec, err := cfg.Load(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rec.Title() != tc.want || rec.Ref() != ref || rec.Field("id").DisplayText() != ref.ID {
+			t.Fatalf("binding title/identity = %q/%s (%s), want %q/%s", rec.Title(), rec.Ref(), rec.Field("id").DisplayText(), tc.want, ref)
+		}
+		saved, err := rec.Set("mode", "extension-mode")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if saved.Record().Ref() != ref || saved.Record().Title() == tc.want {
+			t.Fatalf("editing the binding did not update its title with the original config ID: %s (%s)", saved.Record().Title(), saved.Record().Ref())
 		}
 	}
 }

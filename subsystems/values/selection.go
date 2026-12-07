@@ -1,12 +1,20 @@
 package values
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
 
 func (r Region) selectionCapabilities() []Capability {
 	if r.onCommit != nil {
-		caps := []Capability{{Name: "list.commitSelection", Hint: "save selection", Owner: r.Ref(), Apply: r.commitSelection}}
-		if _, ok := r.Selected(); ok {
-			caps = append(caps, r.collectionCapability("list.toggleSelection", "toggle selection", Region.toggleSelection))
+		caps := []Capability{
+			{Name: "list.commitSelection", Hint: "save selection", Owner: r.Ref(), Apply: r.commitSelection},
+			r.collectionCapability("list.toggleSelection", "toggle selection", Region.toggleSelection),
+		}
+		if Args(r.viewParams).Bool("autoFilter", false) {
+			caps = append(caps, r.collectionCapability("picker.search", "filter options", Region.searchOptions))
 		}
 		return caps
 	}
@@ -38,7 +46,70 @@ func (r Region) commitSelection(rs RunState, _ Args) RunState {
 			selected = append(selected, rec)
 		}
 	}
-	return r.onCommit(rs, selected)
+	return r.onCommit(rs, selected, r.nav.Filter().Query)
+}
+
+func (r Region) searchOptions(args Args) Region {
+	query := r.nav.Filter().Query
+	switch args.String("action", "type") {
+	case "clear":
+		query = ""
+	case "backspace":
+		_, size := utf8.DecodeLastRuneInString(query)
+		query = query[:len(query)-size]
+	default:
+		query += args.String("text", "")
+	}
+	r.nav = r.nav.filterOptions(query)
+	return r
+}
+
+func (n Nav) filterOptions(search string) Nav {
+	n = n.WithFilter(FilterSpec{Query: search, Field: "title", Mode: MatchSubstring})
+	items := n.VisibleItems().Items()
+	term := strings.ToLower(strings.TrimSpace(search))
+	index := slices.IndexFunc(items, func(item Record) bool { return strings.EqualFold(item.Title(), term) })
+	if index < 0 {
+		index = slices.IndexFunc(items, func(item Record) bool { return strings.HasPrefix(strings.ToLower(item.Title()), term) })
+	}
+	n.window.Cursor = max(0, index)
+	return n.normalizeWindow()
+}
+
+func openMultiPicker(rs RunState, view, title string, items []Map, search string, commit func(RunState, []Record, string) RunState) RunState {
+	loader := rs.Screen().Top().Page().Loader()
+	if loader == nil {
+		return rs.Fail(fmt.Errorf("option picker requires a page loader"))
+	}
+	picker, err := loader.Open(Route{View: view, Params: Map{"title": title, "items": items}})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	picker = picker.UpdateRegion(picker.FocusID(), func(region Region) Region {
+		region.onCommit = commit
+		if search != "" {
+			region.nav = region.nav.filterOptions(search)
+		}
+		return region
+	})
+	return rs.WithScreen(rs.Screen().Push(picker))
+}
+
+type referenceOption struct {
+	ref   Ref
+	label string
+}
+
+func referenceOptions(reader GraphReader, kind string) ([]referenceOption, error) {
+	set, err := reader.Query(QuerySpec{Kind: kind, IncludeArchived: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]referenceOption, 0, set.Len())
+	for _, record := range set.Items() {
+		out = append(out, referenceOption{ref: record.Ref(), label: record.Title()})
+	}
+	return out, nil
 }
 
 func (r Region) pickFieldOptions(rs RunState, rec Record, field Field, view string, multi bool) RunState {
@@ -49,36 +120,35 @@ func (r Region) pickFieldOptions(rs RunState, rec Record, field Field, view stri
 	if multi {
 		selected = fieldSelection(field)
 		if field.RefKind != "" {
-			set, err := page.Reader().Query(QuerySpec{Kind: field.RefKind, IncludeArchived: true})
+			refs, err := referenceOptions(page.Reader(), field.RefKind)
 			if err != nil {
 				return rs.Fail(err)
 			}
-			for _, option := range set.Items() {
-				ref := option.Ref()
-				value := ref.String()
-				if slices.Contains(selected, ref.ID) {
-					value = ref.ID
+			for _, option := range refs {
+				value := option.ref.String()
+				if slices.Contains(selected, option.ref.ID) {
+					value = option.ref.ID
 				}
-				choices = append(choices, ChoiceOption{Value: value, Label: option.Title()})
+				choices = append(choices, ChoiceOption{Value: value, Label: option.label})
 			}
 		}
 		for _, value := range selected {
 			choices = append(choices, ChoiceOption{Value: value, Label: value})
 		}
+		return openMultiPicker(rs, view, field.Label, optionRows(choices, selected), "",
+			func(state RunState, picked []Record, _ string) RunState {
+				return r.saveField(state, rec, field.Name, selectionValues(picked, selected), true)
+			})
 	}
-	items := optionRows(choices, selected)
+	items := optionRows(choices, nil)
+	if field.Kind == FieldText {
+		items = append(items, Map{"title": "Custom value…", "custom": true})
+	}
 	picker, err := page.Loader().Open(Route{View: view, Params: Map{"title": field.Label, "items": items}})
 	if err != nil {
 		return rs.Fail(err)
 	}
 	picker = picker.UpdateRegion(picker.FocusID(), func(region Region) Region {
-		if multi {
-			region.onCommit = func(state RunState, picked []Record) RunState {
-				values := selectionValues(picked, selected)
-				return r.saveField(state, rec, field.Name, values, true)
-			}
-			return region
-		}
 		for _, option := range region.Nav().Items().Items() {
 			if option.Field("value").Value == current {
 				region.nav = region.nav.restoreSelection(option.Ref())
@@ -86,6 +156,9 @@ func (r Region) pickFieldOptions(rs RunState, rec Record, field Field, view stri
 			}
 		}
 		return region.WithSelection(func(state RunState, picked Record) RunState {
+			if custom, _ := picked.Field("custom").AsBool(); custom {
+				return r.editFieldText(state.WithScreen(state.Screen().Pop()), rec, field)
+			}
 			return r.saveField(state, rec, field.Name, picked.Field("value").Value, true)
 		})
 	})

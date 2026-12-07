@@ -171,7 +171,7 @@ func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
 		}
 	}
 
-	for _, runner := range []values.Screen{selectPage("page:skill_runner"), listKeys(t, proto, origin, "9")} {
+	for _, runner := range []values.Screen{selectPage("page:skill_runner"), listKeys(t, proto, origin, "8")} {
 		route := runner.ActiveRoute()
 		if runner.Top().Z() != 0 || route.View != "skill_runner" || route.Ref == nil ||
 			route.Ref.Kind != "ai_run" || runner.Top().Page().Record().Ref() != *route.Ref {
@@ -281,13 +281,13 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		"page:outline":      "1",
 		"page:index":        "",
 		"page:portal":       "2",
-		"page:rich":         "3",
-		"page:explorer":     "4",
-		"page:configs":      "5",
-		"page:inbox":        "6",
-		"page:files":        "7",
-		"page:ai_tools":     "8",
-		"page:skill_runner": "9",
+		"page:rich":         "9",
+		"page:explorer":     "3",
+		"page:configs":      "4",
+		"page:inbox":        "5",
+		"page:files":        "6",
+		"page:ai_tools":     "7",
+		"page:skill_runner": "8",
 		"page:terminal":     "g n",
 		"page:checklists":   "",
 	} {

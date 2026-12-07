@@ -65,7 +65,7 @@ func TestFilesKeyboardActions(t *testing.T) {
 		}
 	}
 
-	press("7")
+	press("6")
 	assertRows(root, "empty", "sub")
 	press("j", "enter")
 	assertRows(sub, "report.html")
@@ -89,7 +89,7 @@ func TestFilesKeyboardActions(t *testing.T) {
 	if route := screen.ActiveRoute(); route.View != "files" || len(launched) != 4 || !slices.Equal(launched[3], []string{"open", doc}) {
 		t.Fatalf("file default handler route = %+v", route)
 	}
-	press("7", "-")
+	press("6", "-")
 	assertRows(root, "empty", "sub")
 	press("j", "l")
 	assertRows(sub, "report.html")
@@ -168,7 +168,7 @@ func TestMIMEFileOpenAndOpenWith(t *testing.T) {
 			screen = filesTestKey(t, p, screen, key)
 		}
 	}
-	press("7", "o")
+	press("6", "o")
 	assertMarkdown := func() {
 		t.Helper()
 		page := screen.Top().Page()

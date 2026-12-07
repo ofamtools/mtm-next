@@ -28,6 +28,16 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	if got := h.record().Field("exceptModes").Kind; got != values.FieldMulti {
 		t.Fatalf("exceptModes kind = %q", got)
 	}
+	var compact any
+	for _, node := range h.proto.UI().Project(h.screen).Nodes() {
+		if node.Kind == "form" && strings.HasSuffix(node.ID, "configs/editor/view") {
+			compact = node.Props["values"].(map[string]any)["exceptModes"]
+			break
+		}
+	}
+	if compact != "browse, extension-mode" {
+		t.Fatalf("form did not project a compact multi-choice value: %v", compact)
+	}
 	h.edit("exceptModes")
 	h.assertView("multi_picker", 1)
 	if frame := h.frame.String(); !strings.Contains(frame, "[x]") || !strings.Contains(frame, "[ ]") {
@@ -38,8 +48,11 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 		t.Fatal("filter did not narrow the picker")
 	}
 	h.pickValue("browse", "space")
-	h.filter("terminal")
-	h.pickValue("terminal", "space")
+	h.key("ctrl+u")
+	for _, key := range []string{"t", "e", "r", "x", "backspace", "m"} {
+		h.key(key)
+	}
+	h.pickValue("terminal", "tab")
 	h.key("enter")
 	h.assertView("configs", 0)
 	h.assertSaved(ref, "exceptModes", []any{"extension-mode", "terminal"})
@@ -52,7 +65,9 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	h.assertSaved(ref, "exceptModes", []any{"extension-mode", "terminal"})
 
 	h.edit("exceptModes")
+	h.filter("extension")
 	h.pickValue("extension-mode", "space")
+	h.filter("terminal")
 	h.pickValue("terminal", "space")
 	h.filter("no-matching-option")
 	if !h.region().Nav().VisibleItems().Empty() {
@@ -201,8 +216,11 @@ func TestConfigEditorCreateFromKindPicker(t *testing.T) {
 			h.editText("description", "A config editor test verb")
 			h.assertSaved(ref, "description", "A config editor test verb")
 		case "binding":
-			h.editText("nounKind", "app")
-			h.assertSaved(ref, "nounKind", "app")
+			h.edit("nounKind")
+			h.assertView("ref_picker", 1)
+			h.filter("page")
+			h.pick("kind", "page", "enter")
+			h.assertSaved(ref, "nounKind", "page")
 		case "page":
 			h.editText("id", "editor/new")
 			ref.ID = "editor/new"
@@ -239,7 +257,7 @@ func newConfigEditorHarness(t *testing.T) *configEditorHarness {
 		t.Fatal(err)
 	}
 	h := &configEditorHarness{t: t, proto: proto, dir: dir, screen: proto.UI().Mount(page)}
-	h.key("5")
+	h.key("4")
 	h.assertView("configs", 0)
 	return h
 }
@@ -319,6 +337,11 @@ func (h *configEditorHarness) editText(field, value string) {
 
 func (h *configEditorHarness) filter(query string) {
 	h.t.Helper()
+	if h.region().LocalMode() == "multi-select" {
+		h.key("ctrl+u")
+		h.text(query)
+		return
+	}
 	h.key("/")
 	h.key("ctrl+u")
 	h.text(query)
@@ -337,8 +360,14 @@ func (h *configEditorHarness) pickKind(kind string) {
 
 func (h *configEditorHarness) pick(field, target, key string) {
 	h.t.Helper()
-	h.key("g")
-	h.key("g")
+	if h.region().LocalMode() == "multi-select" {
+		for h.region().Nav().Window().Cursor > 0 {
+			h.key("ctrl+p")
+		}
+	} else {
+		h.key("g")
+		h.key("g")
+	}
 	for range h.region().Nav().VisibleItems().Len() {
 		if h.record().Field(field).DisplayText() == target {
 			h.key(key)

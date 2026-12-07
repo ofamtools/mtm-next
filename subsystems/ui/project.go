@@ -306,16 +306,17 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	focused, _ := p.page.FocusedRegion()
 	_, hasInput := r.Input()
 	params := values.Map{
-		"layout":         p.projector.settings.String("show.layout", "classic"),
-		"markdown":       r.Markdown(),
-		"paneID":         r.PaneID(),
-		"title":          r.Title(),
-		"columns":        r.Columns(),
-		"scroll":         r.ScrollOffset(routeKey),
-		"active":         r.FormField(),
-		"terminalBadges": p.projector.settings.Bool("terminal.badges", true),
-		"showZeroBadges": p.projector.settings.Bool("cards.showZeroBadges", false),
-		"scopeRef":       p.page.ScopeForRegion(r),
+		"layout":             p.projector.settings.String("show.layout", "classic"),
+		"markdown":           r.Markdown(),
+		"paneID":             r.PaneID(),
+		"title":              r.Title(),
+		"columns":            r.Columns(),
+		"scroll":             r.ScrollOffset(routeKey),
+		"active":             r.FormField(),
+		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
+		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
+		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
+		"scopeRef":           p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
@@ -366,6 +367,7 @@ func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNod
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
+	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
 	in = p.terminalInput(r, in)
 	node, err := p.projector.views.Build(view, in)
 	if err != nil {
@@ -379,8 +381,14 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
 	var prefix []ochazukeui.ViewNode
-	if p.showInlineQueryHeader(r, content) {
-		prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
+	if content.Kind == ochazukeui.KindTable {
+		view, _ := content.Facts["view"].(string)
+		switch p.tableQueryHeader(r, view) {
+		case "column":
+			prefix = append(prefix, columnQueryHeader(r.Nav(), r.QueryColumns(), id)...)
+		case "inline":
+			prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
+		}
 	}
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
 	ti, has := r.Input()
@@ -404,14 +412,15 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	return append(prefix, input, content), input.ID
 }
 
-func (p RegionProjector) showInlineQueryHeader(r values.Region, content ochazukeui.ViewNode) bool {
-	if p.z != 0 || r.Kind() != values.RegionList || content.Kind != ochazukeui.KindTable {
-		return false
+func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {
+	if p.z != 0 || r.Kind() != values.RegionList || r.ViewKey() == "picker" || view == "picker" {
+		return ""
 	}
-	if r.ViewKey() == "picker" || content.Facts["view"] == "picker" {
-		return false
+	mode := p.projector.settings.String("table.queryHeader", "column")
+	if mode == "column" && (view != "table" || !r.ColumnQueryEnabled()) {
+		return ""
 	}
-	return p.projector.settings.String("table.queryHeader", "inline") == "inline"
+	return mode
 }
 
 func queryBar(nav values.Nav, id string, input ochazukeui.ViewNode) ochazukeui.ViewNode {

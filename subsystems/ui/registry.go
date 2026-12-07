@@ -410,9 +410,22 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	specs := make([]core.ParamSpec, 0, len(fields))
 	vals := make(map[string]any, len(fields))
 	labels := make(map[string]string, len(fields))
+	compact := values.Args(in.Params).Bool("compactCollections", true)
 	for _, f := range fields {
-		specs = append(specs, paramSpec(f))
-		vals[f.Name] = f.Value
+		spec := paramSpec(f)
+		value := f.Value
+		switch f.Kind {
+		case values.FieldMulti, values.FieldList, values.FieldObject:
+			if compact {
+				spec.Type, spec.Enum = core.ParamString, nil
+				value = f.DisplayText()
+			}
+		case values.FieldText:
+			// Choices on text fields are suggestions for the picker.
+			spec.Enum = nil
+		}
+		specs = append(specs, spec)
+		vals[f.Name] = value
 		labels[f.Name] = fieldLabel(f)
 	}
 	id := nodeID(in, "edit")
@@ -504,15 +517,30 @@ func tableColumns(set values.RecordSet) []string {
 func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	all := inputSet(in)
 	set, selected := viewportSet(in)
-	cols, _ := in.Params["columns"].([]string)
-	if len(cols) == 0 {
-		cols = tableColumns(set)
-	}
+	params := values.Args(in.Params)
+	cols := params.Strings("columns")
 	if in.Nav != nil {
-		cols = slices.DeleteFunc(slices.Clone(cols), func(column string) bool { return slices.Contains(in.Nav.HiddenColumns(), column) })
+		if len(cols) == 0 {
+			cols = in.Nav.TableColumns()
+		}
+		cols = in.Nav.VisibleColumns(cols)
+	} else if len(cols) == 0 {
+		cols = tableColumns(all)
 	}
-	multiSelect := values.Args(in.Params).Bool("multiSelect", false)
+	multiSelect := params.Bool("multiSelect", false)
 	headers := cols
+	props := map[string]any{}
+	if in.Nav != nil && len(cols) > 0 && params.Bool("columnQuery", false) {
+		focus := in.Nav.MoveColumn(0, len(cols)).FocusedColumn()
+		headers = tableColumnHeaders(*in.Nav, cols, focus)
+		if len(in.Decorators) > 0 {
+			focus++
+		}
+		if multiSelect {
+			focus++
+		}
+		props["selectedCol"] = focus
+	}
 	if len(in.Decorators) > 0 {
 		headers = append([]string{"flags"}, headers...)
 	}
@@ -559,12 +587,13 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	if multiSelect && in.Nav != nil {
 		facts["checkedCount"] = len(in.Nav.CheckedRefs())
 	}
+	props["columns"], props["rows"], props["rowRefs"], props["selected"] = headers, rows, refs, selection
 	return withPageFacts(ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},
 		Filter: &ochazukeui.FilterSpec{ID: id, Fields: cols},
 		Facts:  facts,
-		Props:  map[string]any{"columns": headers, "rows": rows, "rowRefs": refs, "selected": selection},
+		Props:  props,
 	}, in), nil
 }
 

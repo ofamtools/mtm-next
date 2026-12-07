@@ -268,7 +268,7 @@ func bindingSig(lb values.LiveBinding) string { return ruleSig(lb.Rule) }
 type KeyClass string
 
 // classRank orders key classes from most to least specific; exact keys rank 0.
-var classRank = map[KeyClass]int{"digit": 1, "alpha": 2, "printable": 3, "paste": 4, "any": 5}
+var classRank = map[KeyClass]int{"digit": 1, "alpha": 2, "graphic": 3, "printable": 4, "paste": 5, "any": 6}
 
 func specificity(lb values.LiveBinding) int {
 	if len(lb.Keys) > 0 {
@@ -293,7 +293,7 @@ func captureRank(lb values.LiveBinding) int {
 }
 
 // sortByPrecedence orders bindings: capture first, then depth ascending, then
-// exact keys before classes (digit > alpha > printable > paste > any).
+// exact keys before classes, from more to less specific.
 func sortByPrecedence(all []values.LiveBinding) {
 	slices.SortStableFunc(all, func(a, b values.LiveBinding) int {
 		if d := captureRank(a) - captureRank(b); d != 0 {
@@ -384,6 +384,8 @@ func (class KeyClass) Matches(ev values.KeyEvent) bool {
 		return false
 	}
 	switch class {
+	case "graphic":
+		return unicode.IsPrint(r) && !unicode.IsSpace(r)
 	case "printable":
 		return unicode.IsPrint(r)
 	case "alpha":

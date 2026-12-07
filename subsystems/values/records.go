@@ -2,7 +2,6 @@ package values
 
 import (
 	"cmp"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -179,42 +178,6 @@ func (f Field) IsChoice() bool { return f.Kind == FieldChoice || len(f.Choices) 
 // PossibleValues returns all declared choices for this field.
 func (f Field) PossibleValues() []ChoiceOption { return slices.Clone(f.Choices) }
 
-// DisplayText returns a human-readable string for the field value.
-func (f Field) DisplayText() string {
-	if f.Value == nil {
-		return ""
-	}
-	switch v := f.Value.(type) {
-	case string:
-		return v
-	case Ref:
-		return v.String()
-	case []string:
-		return displayList(v, v, len(v))
-	case []any:
-		return displayList(v, stringList(v), len(v))
-	case Map:
-		if f.Kind == FieldObject {
-			if encoded, err := json.Marshal(v); err == nil {
-				return string(encoded)
-			}
-		}
-	}
-	return fmt.Sprint(f.Value)
-}
-
-func displayList(raw any, stringsOnly []string, count int) string {
-	if len(stringsOnly) == count && !slices.ContainsFunc(stringsOnly, func(value string) bool {
-		return value == "" || strings.TrimSpace(value) != value || strings.HasPrefix(value, "[") || strings.Contains(value, ",")
-	}) {
-		return strings.Join(stringsOnly, ", ")
-	}
-	if encoded, err := json.Marshal(raw); err == nil {
-		return string(encoded)
-	}
-	return fmt.Sprint(raw)
-}
-
 // AsBool extracts a boolean value when present.
 func (f Field) AsBool() (bool, bool) {
 	b, ok := f.Value.(bool)
@@ -244,6 +207,7 @@ type Schema struct {
 	Plural         string   `json:"plural"`
 	Icon           string   `json:"icon,omitempty"`
 	SummaryField   string   `json:"summaryField,omitempty"`
+	SummaryFields  []string `json:"summaryFields,omitempty"`
 	DefaultColumns []string `json:"defaultColumns,omitempty"`
 	Fields         []Field  `json:"fields"`
 	// Parent, Refs and Paths are the noun's place in the implicit graph
@@ -379,19 +343,6 @@ func (r Record) Raw() Map {
 	out := make(Map, len(r.raw))
 	maps.Copy(out, r.raw)
 	return out
-}
-
-// Title returns the human display title of the record.
-func (r Record) Title() string {
-	for _, key := range []string{"title", r.schema.SummaryField, "name", "slug"} {
-		if key == "" {
-			continue
-		}
-		if s, ok := r.raw[key].(string); ok && strings.TrimSpace(s) != "" {
-			return s
-		}
-	}
-	return r.ref.String()
 }
 
 // Field returns one populated Field (combining schema metadata and live value).

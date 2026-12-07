@@ -181,7 +181,7 @@ func statusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string)
 	if len(fxNotes) > 0 {
 		parts = append(parts, "fx="+strings.Join(fxNotes, ","))
 	}
-	parts = append(parts, "g p:Pages 1:Tasks 2:Portal 3:Rich 4:Explorer 5:Configs 6:Inbox 7:Files 8:AI 9:Runner ::Palette ?:Help ctrl+q:Quit")
+	parts = append(parts, "g p:Pages 1:Tasks 2:Portal 3:Explorer 4:Configs 5:Inbox 6:Files 7:AI 8:Runner 9:Rich ::Palette ?:Help ctrl+q:Quit")
 	return strings.Join(parts, " │ ")
 }
 
@@ -315,7 +315,7 @@ func resolveDB(dbFlag string, live, snapshot, demo bool) (path, mode string, cle
 }
 
 func runSmoke(m model) error {
-	keys := []string{"j", "2", "4", "5", "6", "7", "8", "9", ":", "esc", "?"}
+	keys := []string{"j", "2", "3", "4", "5", "6", "7", "8", "9", ":", "esc", "?"}
 	cur := tea.Model(m)
 	for _, k := range keys {
 		cur, _ = cur.(model).step(values.KeyEvent{Key: k, Text: k}, k)

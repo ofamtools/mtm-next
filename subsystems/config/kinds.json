@@ -1,6 +1,6 @@
 [
   {
-    "kind": "noun", "file": "nouns.json", "idField": "kind", "bases": ["data.nouns", "records.hierarchy"],
+    "kind": "noun", "file": "nouns.json", "idField": "kind", "bases": ["config.kinds", "data.nouns", "records.hierarchy"],
     "schema": {
       "kind": "noun", "title": "Noun", "plural": "Nouns", "icon": "◆", "summaryField": "kind",
       "defaultColumns": ["kind", "title", "plural", "parent"],
@@ -15,6 +15,7 @@
         {"name": "defaultColumns", "label": "Default columns", "kind": "list"},
         {"name": "fields", "label": "Fields", "kind": "list"},
         {"name": "summaryField", "label": "Summary field", "kind": "text"},
+        {"name": "summaryFields", "label": "Summary fields", "kind": "list"},
         {"name": "columnsField", "label": "Columns field", "kind": "text"},
         {"name": "statusColumns", "label": "Status columns", "kind": "list"},
         {"name": "relations", "label": "Relations", "kind": "list"},
@@ -70,7 +71,7 @@
       "defaultColumns": ["id", "nounKind", "method", "description"],
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
-        {"name": "nounKind", "label": "Noun kind", "kind": "text"},
+        {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "method", "label": "Method", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
         {"name": "params", "label": "Params", "kind": "list"},
@@ -82,13 +83,25 @@
     "kind": "binding", "file": "bindings.json", "idField": "id", "bases": ["catalog.bindings"],
     "schema": {
       "kind": "binding", "title": "Binding", "plural": "Bindings", "icon": "⌨", "summaryField": "id",
+      "summaryFields": ["nounKind", "mode", "keys", "class"],
       "defaultColumns": ["nounKind", "mode", "keys", "class", "verb", "hint"],
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
-        {"name": "nounKind", "label": "Noun kind", "kind": "text"},
-        {"name": "mode", "label": "Mode", "kind": "text"},
+        {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
+        {"name": "mode", "label": "Mode", "kind": "text", "choices": [
+          {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
+          {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
+          {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
+          {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"},
+          {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
+          {"value": "outline"}, {"value": "portal-nav"}, {"value": "portal-panes"},
+          {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
+          {"value": "query-config"}, {"value": "query-input"}, {"value": "query-pattern"},
+          {"value": "setting-options"}, {"value": "terminal"}, {"value": "terminal-browse"},
+          {"value": "terminal-leader"}, {"value": "theme-picker"}, {"value": "work"}
+        ]},
         {"name": "keys", "label": "Keys", "kind": "list"},
-        {"name": "class", "label": "Class", "kind": "choice", "choices": [{"value": "", "label": "keys"}, {"value": "digit", "label": "digit"}, {"value": "alpha", "label": "alpha"}, {"value": "printable", "label": "printable"}, {"value": "paste", "label": "paste"}, {"value": "any", "label": "any"}]},
+        {"name": "class", "label": "Class", "kind": "choice", "choices": [{"value": "", "label": "keys"}, {"value": "digit", "label": "digit"}, {"value": "alpha", "label": "alpha"}, {"value": "graphic", "label": "printable except whitespace"}, {"value": "printable", "label": "printable"}, {"value": "paste", "label": "paste"}, {"value": "any", "label": "any"}]},
         {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
         {"name": "args", "label": "Args", "kind": "object"},
         {"name": "capture", "label": "Capture", "kind": "bool"},

@@ -126,12 +126,12 @@ func TestPrototypeVimFindAndLineMotions(t *testing.T) {
 	for _, tc := range []struct {
 		keys []string
 		want int
-	}{{[]string{"f", "c"}, 2}, {[]string{"t", "c"}, 1}, {[]string{"G", "F", "c"}, 4}, {[]string{"G", "T", "c"}, 5}, {[]string{"f", "c", ";"}, 4}, {[]string{"f", "c", ";", ","}, 2}, {[]string{"$"}, 6}, {[]string{"G", "^"}, 0}, {[]string{"G", "0"}, 0}} {
+	}{{[]string{"t", "c"}, 1}, {[]string{"G", "T", "c"}, 5}, {[]string{"t", "c", ";"}, 3}, {[]string{"t", "c", ";", ","}, 3}, {[]string{"$"}, 6}, {[]string{"G", "^"}, 0}, {[]string{"G", "0"}, 0}} {
 		if got := vimWindow(t, vimStep(t, p, base, tc.keys...)).Cursor; got != tc.want {
 			t.Fatalf("%v cursor=%d want %d", tc.keys, got, tc.want)
 		}
 	}
-	pending := vimStep(t, p, base, "f")
+	pending := vimStep(t, p, base, "t")
 	if pending.Chord().Idle() {
 		t.Fatal("find must await a character")
 	}

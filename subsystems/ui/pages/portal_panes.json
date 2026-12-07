@@ -11,7 +11,7 @@
       "mode": "portal-panes",
       "baseMode": "browse",
       "viewKey": "table",
-      "viewParams": {"multiSelect": true},
+      "viewParams": {"multiSelect": true, "columnQuery": false},
       "columns": ["title", "runStatus", "harness", "cwd"],
       "source": {
         "from": "related",

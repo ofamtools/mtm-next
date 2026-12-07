@@ -117,7 +117,7 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 		t.Fatalf("field %s unavailable", field)
 	}
 
-	key("8")
+	key("7")
 	assertView("ai_tools")
 	if !strings.Contains(frame.String(), "Tool Details") || !strings.Contains(frame.String(), "Harnesses") {
 		t.Fatalf("hub lacks detail or harnesses\n%s", frame.String())
@@ -186,7 +186,7 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 		t.Fatalf("handler calls: %v", opens)
 	}
 
-	key("9")
+	key("8")
 	assertView("skill_runner")
 	fresh := focusRecord()
 	if _, hasTool := fresh.Field("tool").AsRef(); fresh.Ref() == draft.Ref() || hasTool {

@@ -49,6 +49,10 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 	case !multi && len(field.Choices) > 0 && choicePage != "":
 		return r.pickFieldOptions(rs, rec, field, choicePage, false)
 	}
+	return r.editFieldText(rs, rec, field)
+}
+
+func (r Region) editFieldText(rs RunState, rec Record, field Field) RunState {
 	input := NewTextInput(r.ID()+".field", field.Name, field.DisplayText(), "insert",
 		func(state RunState, text string) RunState {
 			value, err := parseFieldText(field, text)

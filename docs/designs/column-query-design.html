@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Column queries and searchable selection</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:65rem;margin:2rem auto;padding:0 1rem;color:#212334;background:#f7f8fb}
+a{color:#144695}article,nav{background:white;border:1px solid #d8deeb;padding:1rem;margin:1rem 0}
+code{color:#654193}b{color:#246553}td,th{padding:.3rem .8rem;text-align:left}mark{background:#ffe78c}
+</style>
+<h1>Column queries and searchable selection</h1>
+<nav>
+<h2>Symbol Index</h2>
+<div><button id="expand">Expand all</button> <button id="collapse">Collapse all</button></div>
+<label>Filter <input id="filter"></label>
+<label>Highlight <input id="highlight"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>values/nav.go</code></summary>
+<ul><li>Nav · focusedColumn · <a href="#focus">MoveColumn</a></li></ul></details>
+<details open><summary><code>values/table_column_query.go</code></summary>
+<ul><li>Region · <a href="#query">column query capabilities and updates</a></li></ul></details>
+<details open><summary><code>values/selection.go</code></summary>
+<ul><li>Region · <a href="#selection">open picker, search options, toggle, commit</a></li></ul></details>
+<details open><summary><code>ui/registry.go</code> · <code>ui/project.go</code> · <code>ui/picker.go</code></summary>
+<ul><li><a href="#projection">Table and form projection</a></li><li><a href="#picker">Picker projection</a></li></ul></details>
+<details open><summary><code>values/record_display.go</code></summary>
+<ul><li>Record · <a href="#title">Title</a></li></ul></details>
+</nav>
+<article id="focus"><h2>MoveColumn <b>PURE</b> <b>ZERO EXPORTED FIELDS</b></h2>
+<p>The index is clamped against visible data columns. Decorators and row checkboxes belong to the renderer's coordinate space.</p>
+<p><b>INTERNAL</b> Clamp to the inclusive first and last column indexes.</p></article>
+<article id="query" data-boundary><h2>Column query capabilities <b>CROSS-TYPE</b></h2>
+<p>Key bindings pass the picker route in catalog data. Column actions edit existing structured filter, sort, group and visibility state. Equality and presence checks are alternatives within the focused property's filter rule.</p>
+<p><b>CROSS-TYPE</b> Nav filter and query accessors, Screen query application, Page loader. <b>CROSS-SUBSYSTEM</b> GraphReader queries reference targets. <b>INTERNAL</b> Supply stable picker options and update the matching property.</p></article>
+<article id="selection"><h2>Picker selection <b>CROSS-TYPE</b></h2>
+<p>Search projects visible rows from the same option collection. A check changes the full collection. Commit reads every checked value and passes it with search text to the caller. Escape closes the standard overlay.</p>
+<p><b>INTERNAL</b> Apply the option draft. <b>CROSS-TYPE</b> Nav.WithFilter, Nav.Items, Page.UpdateRegion and Screen.Push.</p></article>
+<article id="projection" data-boundary><h2>Table and form projection <b>CROSS-SUBSYSTEM</b></h2>
+<p>The table header summarizes the current query and renders focus and query glyphs on data columns. The form renders a compact value for each collection field and opens the same option picker when the field is edited.</p>
+<p><b>CROSS-SUBSYSTEM</b> Nav, Record, Field and ochazuke ViewNode APIs. <b>INTERNAL</b> Project header labels and cell offsets.</p></article>
+<article id="picker" data-boundary><h2>Picker projection <b>CROSS-SUBSYSTEM</b></h2>
+<p>The option table retains focus while the subtitle displays the count, controls and current search.</p>
+<p><b>CROSS-SUBSYSTEM</b> Nav.Items, Nav.FilterQuery and ochazuke ViewNode APIs.</p></article>
+<article id="title"><h2>Record.Title <b>PURE</b></h2>
+<p>The binding schema declares the properties that compose its display title. The record's ID and catalog identity continue to address it.</p>
+<p><b>INTERNAL</b> Read the declared properties and join populated display values.</p></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><tr><th>From</th><th>To</th><th>Contract</th></tr>
+<tr><td>Catalog</td><td>Values</td><td>Action and picker route</td></tr>
+<tr><td>Values</td><td>Graph</td><td>Reference options</td></tr>
+<tr><td>UI</td><td>Values</td><td>Query and selection snapshots</td></tr>
+<tr><td>UI</td><td>ochazuke</td><td>View nodes</td></tr></table>
+<h2>Configuration</h2>
+<p><code>table.queryHeader</code> selects column, inline, modal or hidden chrome.
+A table region can set <code>viewParams.columnQuery</code> to <code>false</code> where it supplies its own controls.
+<code>picker.multiAutocomplete</code> controls direct typing and selection chrome.
+<code>form.compactCollections</code> controls one-line collection values.
+<code>multi_picker</code> defines the shared overlay, and <code>summaryFields</code> describes a record title.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.style.outline=highlight.value&&text.includes(highlight.value.toLowerCase())?'2px solid #ba8400':'';
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

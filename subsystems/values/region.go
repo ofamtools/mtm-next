@@ -68,7 +68,7 @@ type Region struct {
 	queryTarget    string
 	formField      int
 	onSelect       func(RunState, Record) RunState
-	onCommit       func(RunState, []Record) RunState
+	onCommit       func(RunState, []Record, string) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
 	markdownWindow Window
 	markdown       string // static or loaded markdown content
@@ -558,6 +558,9 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
+	if r.ColumnQueryEnabled() {
+		caps = append(caps, r.columnQueryCapabilities()...)
+	}
 	if record, ok := r.Selected(); ok {
 		if depthControl, _ := record.Field("depthControl").AsBool(); depthControl {
 			caps = append(caps, r.collectionCapability("collection.sectionDepth", "adjust section depth", Region.adjustSectionDepth))

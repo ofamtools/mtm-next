@@ -18,6 +18,7 @@ import (
 // each answers its records as plain property maps.
 var baseLayers = map[string]func() ([]values.Map, error){
 	"data.nouns":          nounBase,
+	"config.kinds":        configKindBase,
 	"filesystem.handlers": func() ([]values.Map, error) { return decodeJSONRecords(filesystem.DefaultHandlers()) },
 	"ui.pages":            func() ([]values.Map, error) { return fileRecords(ui.PageFiles(), "*.json") },
 	"records.hierarchy":   hierarchyBase,
@@ -51,6 +52,18 @@ func nounBase() ([]values.Map, error) {
 	schemas, err := data.EmbeddedSchemas()
 	if err != nil {
 		return nil, err
+	}
+	return asMaps(schemas)
+}
+
+func configKindBase() ([]values.Map, error) {
+	specs, err := readKindSpecs()
+	if err != nil {
+		return nil, err
+	}
+	schemas := make([]values.Schema, 0, len(specs))
+	for _, spec := range specs {
+		schemas = append(schemas, spec.Schema)
 	}
 	return asMaps(schemas)
 }

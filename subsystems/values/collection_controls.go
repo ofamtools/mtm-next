@@ -152,9 +152,19 @@ func (n Nav) exceedsFacetScanCap() bool {
 func (n Nav) querySourceCapped() (RecordSet, error) {
 	if n.exceedsFacetScanCap() {
 		if n.querySource != nil {
-			return n.items.WithFields(append(n.items.AllFields(), n.querySource.AllFields()...)), nil
+			return n.querySource.Limit(queryFacetScanCap).WithFields(n.querySource.fields), nil
 		}
-		return n.items, nil
+		if len(n.groupSources) > 0 {
+			var rows []Record
+			var fields []Field
+			for _, group := range n.groupSources {
+				fields = append(fields, group.Items.fields...)
+				remaining := queryFacetScanCap - len(rows)
+				rows = append(rows, group.Items.items[:min(remaining, group.Items.Len())]...)
+			}
+			return NewRecordSet(rows, nil).WithFields(fields), nil
+		}
+		return n.items.Limit(queryFacetScanCap).WithFields(n.items.fields), nil
 	}
 	return n.FilterSource()
 }

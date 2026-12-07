@@ -73,6 +73,8 @@ func TestQueryOverlaySwitchesModesAndAppliesTogether(t *testing.T) {
 func TestMainTableRendersLiveInlineQueryHeaderAndHonorsSetting(t *testing.T) {
 	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "table.queryHeader"})
+	mustSet(t, setting, "value", "inline")
 	screen := collectionFixture(t, proto)
 	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 140, Height: 30}}
 
@@ -111,7 +113,6 @@ func TestMainTableRendersLiveInlineQueryHeaderAndHonorsSetting(t *testing.T) {
 		}
 	}
 
-	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "table.queryHeader"})
 	mustSet(t, setting, "value", "hidden")
 	if err := proto.Config().Reload(); err != nil {
 		t.Fatal(err)

@@ -220,9 +220,10 @@ func TestDefaultBindings(t *testing.T) {
 		"z z->list.center",
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
-		"f->list.findChar",
+		"left->table.prevColumn", "right->table.nextColumn",
+		"S->table.cycleSort", "f->table.pickFilter", "F->table.cycleFilter",
+		"B->table.toggleGroup", "V->table.pickColumns", "X->table.clearColumn",
 		"t->list.findChar",
-		"F->list.findChar",
 		"T->list.findChar",
 	)
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
@@ -240,8 +241,9 @@ func TestDefaultBindings(t *testing.T) {
 		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker",
-		"1->app.openTasks", "2->app.openPortal", "3->app.openRich", "4->app.openExplorer",
-		"c->app.clearToasts", "?->app.help", "5->route.open", "6->route.open", "7->route.open", "ctrl+q->app.confirmQuit", "8->route.open", "9->app.openSkillRunner", "g n->terminal.spawn", "g C->app.openThemePicker")
+		"1->app.openTasks", "2->app.openPortal", "3->app.openExplorer", "4->route.open",
+		"5->route.open", "6->route.open", "7->route.open", "8->app.openSkillRunner", "9->app.openRich",
+		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
@@ -304,7 +306,8 @@ func TestDefaultBindings(t *testing.T) {
 func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
-	wantBound(t, captures, "enter->region.openTab", "t->portal.toggleLive", "ctrl+c->app.cancel", "ctrl+a->terminal.leader")
+	wantBound(t, captures, "enter->region.openTab", "t->portal.toggleLive", "ctrl+c->app.cancel",
+		"class:graphic->picker.search", "class:paste->picker.search", "ctrl+a->terminal.leader")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

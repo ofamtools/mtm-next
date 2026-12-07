@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"fmt"
+
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/layout"
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
@@ -11,7 +14,9 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	set, selected := viewportSet(in)
 	badgeField := param(in, "badgeField", "")
 	checkField := param(in, "checkField", "")
-	showHints := values.Args(in.Params).Bool("showHints", false)
+	params := values.Args(in.Params)
+	showHints := params.Bool("showHints", false)
+	autocomplete := checkField != "" && in.Nav != nil && params.Bool("autoFilter", false)
 
 	var hints *values.HintManager
 	if badgeField == "" && showHints {
@@ -44,7 +49,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			}
 		}
 		description := rec.Field("description").DisplayText()
-		if description == "" {
+		if description == "" && !autocomplete {
 			description = rec.Ref().String()
 		}
 		cells := []any{rec.Title(), description}
@@ -67,10 +72,34 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		refs = append(refs, rec.Ref().String())
 	}
 	id := nodeID(in, "picker")
-	return ochazukeui.ViewNode{
+	table := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true, Title: param(in, "title", ""),
 		Traits: []string{"nav", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: columns},
 		Props: map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection},
+	}
+	if !autocomplete {
+		return table, nil
+	}
+	count := 0
+	for _, record := range in.Nav.Items().Items() {
+		if checked, _ := record.Field(checkField).AsBool(); checked {
+			count++
+		}
+	}
+	subtitle := textNode(id+"/summary", fmt.Sprintf("%d selected · type to filter · Space/Tab toggle · Enter apply", count), "muted")
+	subtitle.Box.FixedH = 1
+	children := []ochazukeui.ViewNode{subtitle}
+	if search := in.Nav.Filter().Query; search != "" {
+		input := textNode(id+"/filter", "Filter  "+search+"▏", "accent")
+		input.Box.FixedH = 1
+		children = append(children, input)
+	}
+	table.ID, table.Box.Flex = id+"/options", 1
+	table.Filter.ID = table.ID
+	children = append(children, table)
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindVStack, Children: children,
+		Box: layout.Constraints{Flex: 1}, Props: map[string]any{"focusTarget": table.ID},
 	}, nil
 }
 

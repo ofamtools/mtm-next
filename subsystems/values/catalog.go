@@ -62,7 +62,7 @@ type BindingRule struct {
 	NounKind    string   `json:"nounKind"`
 	Mode        string   `json:"mode,omitempty"`
 	Keys        []string `json:"keys,omitempty"`
-	Class       string   `json:"class,omitempty"` // digit | alpha | printable | paste | any
+	Class       string   `json:"class,omitempty"` // digit | alpha | graphic | printable | paste | any
 	Verb        string   `json:"verb,omitempty"`
 	Args        Args     `json:"args,omitempty"`
 	AwaitChar   bool     `json:"awaitChar,omitempty"`

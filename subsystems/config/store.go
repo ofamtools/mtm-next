@@ -162,16 +162,24 @@ var (
 	_ values.SettingsReader = (*engine)(nil)
 )
 
-// newEngine returns the engine of the built-in config overlaid by the user's
-// files in dir. An empty dir keeps every change in memory.
-func newEngine(dir string) (*engine, error) {
-	var specs []kindSpec
-	b, err := kindFiles.ReadFile("kinds.json")
+func readKindSpecs() ([]kindSpec, error) {
+	body, err := kindFiles.ReadFile("kinds.json")
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
-	if err := json.Unmarshal(b, &specs); err != nil {
+	var specs []kindSpec
+	if err := json.Unmarshal(body, &specs); err != nil {
 		return nil, fmt.Errorf("config: kinds.json: %w", err)
+	}
+	return specs, nil
+}
+
+// newEngine returns the engine of the built-in config overlaid by the user's
+// files in dir. An empty dir keeps every change in memory.
+func newEngine(dir string) (*engine, error) {
+	specs, err := readKindSpecs()
+	if err != nil {
+		return nil, err
 	}
 	s := &engine{
 		files:   newKindFileStore(dir),

@@ -147,7 +147,7 @@ func TestFilesBookmarkDirAndPickBookmarkDir(t *testing.T) {
 	}
 
 	// Open Files at dirA (contains subA dir + files, so cursor sits on a file record).
-	screen = filesTestKey(t, p, screen, "7")
+	screen = filesTestKey(t, p, screen, "6")
 	if got := visibleTitles(screen); !slices.Equal(got, []string{"subA", "alpha.txt", "zeta.txt"}) {
 		t.Fatalf("initial dirA entries = %v", got)
 	}
