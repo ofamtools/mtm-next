@@ -28,8 +28,14 @@
   {"path": "question.content-show", "subjectKind": "question", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.question.view == \"show\""},
   {"path": "question.question", "subjectKind": "question", "name": "question", "label": "Read content", "pageTemplate": "question", "isDefault": true, "priority": 1},
   {"path": "document.content-show", "subjectKind": "document", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.document.view == \"show\""},
-  {"path": "document.content", "subjectKind": "document", "name": "content", "label": "Read document", "pageTemplate": "document", "isDefault": true, "priority": 1, "when": "record.markdown || record.body"},
+  {"path": "document.content", "subjectKind": "document", "name": "content", "label": "Read document", "pageTemplate": "document", "isDefault": true, "priority": 1, "when": "record.markdown || record.body || record.path || record.filePath"},
   {"path": "review_deck.table", "subjectKind": "review_deck", "name": "table", "label": "Table view", "pageTemplate": "review_deck", "isDefault": true, "priority": 0, "when": "settings.reviewDeck.view == \"table\""},
   {"path": "review_deck.content-show", "subjectKind": "review_deck", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.reviewDeck.view == \"show\""},
-  {"path": "review_deck.canvas", "subjectKind": "review_deck", "name": "canvas", "label": "Review Canvas", "pageTemplate": "canvas", "isDefault": true, "priority": 1}
+  {"path": "review_deck.canvas", "subjectKind": "review_deck", "name": "canvas", "label": "Review Canvas", "pageTemplate": "canvas", "isDefault": true, "priority": 1},
+  {"path": "lane.content-show", "subjectKind": "lane", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.lane.view == \"show\""},
+  {"path": "lane.content", "subjectKind": "lane", "name": "content", "label": "Read lane", "pageTemplate": "lane", "isDefault": true, "priority": 1},
+  {"path": "context.content-show", "subjectKind": "context", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.context.view == \"show\""},
+  {"path": "context.content", "subjectKind": "context", "name": "content", "label": "Read context", "pageTemplate": "context_item", "isDefault": true, "priority": 1},
+  {"path": "note.content-show", "subjectKind": "note", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.note.view == \"show\""},
+  {"path": "note.content", "subjectKind": "note", "name": "content", "label": "Read note", "pageTemplate": "note", "isDefault": true, "priority": 1}
 ]

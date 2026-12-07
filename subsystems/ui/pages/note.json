@@ -1,0 +1,27 @@
+{
+  "id": "note",
+  "titleFrom": "record",
+  "description": "Read note Markdown; Show and Details retain all properties.",
+  "live": true,
+  "regions": [
+    {
+      "id": "content",
+      "title": "Content",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "viewParams": {
+        "contentFields": [
+          "markdown",
+          "body",
+          "content"
+        ],
+        "emptyText": "No content yet."
+      },
+      "source": {
+        "from": "record"
+      },
+      "mode": "stored-page",
+      "baseMode": "browse"
+    }
+  ]
+}

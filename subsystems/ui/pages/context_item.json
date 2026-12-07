@@ -1,0 +1,108 @@
+{
+  "id": "context_item",
+  "titleFrom": "record",
+  "description": "Context value, local content preview, and linked records.",
+  "live": true,
+  "layout": "rows",
+  "regions": [
+    {
+      "id": "overview",
+      "title": "Reference",
+      "kind": "list",
+      "viewKey": "cards",
+      "mode": "browse",
+      "columns": [
+        "value",
+        "url",
+        "path",
+        "filePath"
+      ],
+      "viewParams": {
+        "expandAll": true,
+        "labelBrackets": false,
+        "badgeFields": [
+          "contextKind"
+        ],
+        "badgeTone": "info"
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "content",
+      "title": "Content",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "viewParams": {
+        "fileFields": [
+          "value",
+          "path",
+          "filePath"
+        ],
+        "baseDirFields": [
+          "baseDir",
+          "cwd"
+        ],
+        "markdownExtensions": [
+          "",
+          ".md",
+          ".markdown",
+          ".txt",
+          ".text"
+        ],
+        "contentFields": [
+          "markdown",
+          "body",
+          "content",
+          "notes"
+        ],
+        "codeFields": [
+          "code"
+        ],
+        "emptyText": "No inline or local file preview."
+      },
+      "source": {
+        "from": "record"
+      },
+      "mode": "stored-page",
+      "baseMode": "browse"
+    },
+    {
+      "id": "links",
+      "title": "Related",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "browse",
+      "columns": [
+        "title"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Turns",
+            "related": [
+              "turn"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ]
+}

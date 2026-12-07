@@ -9,7 +9,27 @@
       "kind": "markdown",
       "viewKey": "stored_page",
       "viewParams": {
-        "view": "rendered"
+        "view": "rich",
+        "fileFields": [
+          "path",
+          "filePath"
+        ],
+        "baseDirFields": [
+          "baseDir",
+          "cwd"
+        ],
+        "markdownExtensions": [
+          "",
+          ".md",
+          ".markdown",
+          ".txt",
+          ".text"
+        ],
+        "contentFields": [
+          "markdown",
+          "body"
+        ],
+        "emptyText": "No content yet."
       },
       "viewParamSettings": {
         "view": "document.view"

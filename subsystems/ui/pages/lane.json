@@ -1,0 +1,71 @@
+{
+  "id": "lane",
+  "titleFrom": "record",
+  "description": "Lane overview and linked dossiers, panes and tasks; Show and Details retain all properties.",
+  "live": true,
+  "regions": [
+    {
+      "id": "overview",
+      "title": "Overview",
+      "kind": "list",
+      "viewKey": "cards",
+      "mode": "browse",
+      "columns": [
+        "summary",
+        "description"
+      ],
+      "viewParams": {
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false,
+        "badgeFields": [
+          "laneStatus",
+          "repo",
+          "branch",
+          "headCommit",
+          "baseCommit"
+        ],
+        "badgeTone": "accent"
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "links",
+      "title": "Related",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "browse",
+      "columns": [
+        "title"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Dossier / Plan Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ]
+}

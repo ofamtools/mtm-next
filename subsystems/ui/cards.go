@@ -30,6 +30,11 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			cards = append(cards, textNode(cid+"/group", heading, "accent"))
 		}
 		badges := r.decorators.Decorate(in.Decorators, rec)
+		for _, field := range values.Args(in.Params).Strings("badgeFields") {
+			if text := rec.Field(field).DisplayText(); text != "" {
+				badges = append(badges, ochazukeui.Badge{Text: text, Tone: values.Args(in.Params).String("badgeTone", "accent")})
+			}
+		}
 		if in.Nav != nil {
 			for _, count := range in.Nav.RelationCounts(rec.Ref()) {
 				if count.Count == 0 && !showZeroBadges {
