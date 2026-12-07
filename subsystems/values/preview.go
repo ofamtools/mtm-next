@@ -121,11 +121,18 @@ func (g DebounceGate) withDelay(delay time.Duration) DebounceGate {
 	return g
 }
 
+type previewNav struct {
+	nav Nav
+	rev int64
+}
+
 // PreviewSlot owns a region's displayed noun, pending request, and cached pages.
 type PreviewSlot struct {
 	shownKind string
 	cache     PreviewCache
 	gate      DebounceGate
+	navs      map[string]previewNav
+	navOrder  []string
 }
 
 func (s PreviewSlot) syncRev(rev int64) PreviewSlot {
@@ -166,6 +173,29 @@ func (s PreviewSlot) store(kind string, set RecordSet) PreviewSlot {
 
 func (s PreviewSlot) shown() string { return s.shownKind }
 
+func (s PreviewSlot) saveNav(kind string, rev int64, nav Nav) PreviewSlot {
+	if kind == "" {
+		return s
+	}
+	if !nav.hasViewState() {
+		if _, ok := s.navs[kind]; !ok {
+			return s
+		}
+		navs := make(map[string]previewNav, len(s.navs))
+		maps.Copy(navs, s.navs)
+		delete(navs, kind)
+		s.navs = navs
+		s.navOrder = removeScopedCacheOrder(s.navOrder, kind)
+		return s
+	}
+	navs := make(map[string]previewNav, len(s.navs)+1)
+	maps.Copy(navs, s.navs)
+	navs[kind] = previewNav{nav: nav, rev: rev}
+	s.navOrder = touchScopedCacheOrder(s.navOrder, kind, maxScopedNavs, navs)
+	s.navs = navs
+	return s
+}
+
 func (s PreviewSlot) request(kind string, count int) (PreviewSlot, Nav) {
 	s.gate = s.gate.Arm(kind, count)
 	s.shownKind = ""
@@ -175,7 +205,20 @@ func (s PreviewSlot) request(kind string, count int) (PreviewSlot, Nav) {
 func (s PreviewSlot) show(kind string, set RecordSet) (PreviewSlot, Nav) {
 	s.gate = s.gate.Disarm()
 	s.shownKind = kind
-	return s, NewNav(kind, set)
+	fresh := NewNav(kind, set)
+	prior, ok := s.navs[kind]
+	if !ok {
+		return s, fresh
+	}
+	navs := make(map[string]previewNav, len(s.navs))
+	maps.Copy(navs, s.navs)
+	delete(navs, kind)
+	s.navs = navs
+	s.navOrder = removeScopedCacheOrder(s.navOrder, kind)
+	if prior.rev == s.cache.revision {
+		return s, prior.nav
+	}
+	return s, prior.nav.refresh(fresh)
 }
 
 func (s PreviewSlot) clear(title string) (PreviewSlot, Nav) {
@@ -186,11 +229,15 @@ func (s PreviewSlot) clear(title string) (PreviewSlot, Nav) {
 
 func (s PreviewSlot) follow(sel Record, selected bool, rev int64, nodeID, fallbackTitle string, nav Nav, delay time.Duration) (PreviewSlot, Nav, *Effect) {
 	if !selected {
+		s = s.saveNav(s.shownKind, s.cache.revision, nav)
 		cleared, empty := s.clear(fallbackTitle)
 		return cleared, empty, nil
 	}
-	s = s.syncRev(rev)
 	kind := sel.NamedKind()
+	if s.shownKind != "" && (s.shownKind != kind || s.cache.revision != rev) {
+		s = s.saveNav(s.shownKind, s.cache.revision, nav)
+	}
+	s = s.syncRev(rev)
 	if s.isCurrent(kind) {
 		return s, nav, nil
 	}
@@ -228,6 +275,9 @@ func (r Region) PreviewLoadingLabel() string { return r.preview.loadingLabel() }
 // RequestPreview marks kind (count records) as waiting to load, under a
 // new token that outdates every earlier request. Nothing is shown meanwhile.
 func (r Region) RequestPreview(kind string, count int) Region {
+	if r.preview.shownKind != "" && r.preview.shownKind != kind {
+		r.preview = r.preview.saveNav(r.preview.shownKind, r.preview.cache.revision, r.nav)
+	}
 	r.preview, r.nav = r.preview.request(kind, count)
 	return r
 }
@@ -238,6 +288,9 @@ func (r Region) ShowPreview(kind string) (Region, bool) {
 	set, ok := r.CachedPreview(kind)
 	if !ok {
 		return r, false
+	}
+	if r.preview.shownKind != "" && r.preview.shownKind != kind {
+		r.preview = r.preview.saveNav(r.preview.shownKind, r.preview.cache.revision, r.nav)
 	}
 	r.preview, r.nav = r.preview.show(kind, set)
 	return r, true
@@ -260,6 +313,7 @@ func (r Region) acceptsPreview(kind string, token uint64) bool {
 
 // ClearPreview shows nothing and waits on nothing; the cache is kept.
 func (r Region) ClearPreview() Region {
+	r.preview = r.preview.saveNav(r.preview.shownKind, r.preview.cache.revision, r.nav)
 	r.preview, r.nav = r.preview.clear(r.Title())
 	return r
 }
