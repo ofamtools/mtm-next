@@ -446,6 +446,7 @@ func (r Region) collectionCapabilities() []Capability {
 		r.filterByCapability(),
 		{Name: "collection.openQuery", Hint: "edit collection query", Owner: r.Ref(), Apply: r.openCollectionQuery},
 		{Name: "list.clearFilter", Hint: "clear filters", Owner: r.Ref(), Apply: r.clearCollectionFilter},
+		{Name: "list.clearQuery", Hint: "clear query", Owner: r.Ref(), Apply: r.clearCollectionQuery},
 		r.collectionCapability("list.search", "search", Region.searchCollection),
 		r.navCapability("list.nextMatch", "next match", Nav.NextMatch),
 		r.navCapability("list.prevMatch", "previous match", Nav.PrevMatch),

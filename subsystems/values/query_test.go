@@ -169,3 +169,185 @@ func TestQueryDraftTextAndRefFilterOptionsAndPatternMode(t *testing.T) {
 		t.Fatalf("exitPattern failed: %+v", exited)
 	}
 }
+
+func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
+	// 1. Nine text fields form 3 visual rows (4 + 4 + 1) in QueryBadges with default badgeCols=4.
+	var fields []Field
+	for _, name := range []string{"f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8"} {
+		fields = append(fields, Field{Name: name, Label: name, Kind: FieldText})
+	}
+	// Replace f0 with a 5-choice field (5 choices + (empty) + AND = 7 options, wrapped 4 + 3).
+	fields[0] = Field{
+		Name: "choice7", Label: "Choice7", Kind: FieldChoice,
+		Choices: []ChoiceOption{
+			{Value: "c0", Label: "C0"},
+			{Value: "c1", Label: "C1"},
+			{Value: "c2", Label: "C2"},
+			{Value: "c3", Label: "C3"},
+			{Value: "c4", Label: "C4"},
+		},
+	}
+	// Put choice7 first in Badges order by keeping it as choice (after toggle, before text).
+	// Badges order: choice7 (0), f1..f8 (1..8).
+	// Wait: choice7 is group "choice" (row 0: [0]), f1..f8 are group "text" (row 1: [1,2,3,4], row 2: [5,6,7,8]).
+	// First test pure single-group 4-column grid in QueryShow mode (9 columns -> 4 + 4 + 1).
+	rows := NewRecordSet(nil, nil).WithFields(fields)
+	showDraft, err := NewNav("Items", rows).QueryDraft(QueryShow, []string{"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// down from QueryInput enters QueryBadges at index 0.
+	d := showDraft.move(1, "row")
+	if d.Zone() != QueryBadges || d.BadgeIndex() != 0 {
+		t.Fatalf("down from QueryInput = (zone=%v, badge=%d), want (QueryBadges, 0)", d.Zone(), d.BadgeIndex())
+	}
+	// k from row 0 returns to QueryInput.
+	if up := d.move(-1, "row"); up.Zone() != QueryInput {
+		t.Fatalf("up from row 0 = zone %v, want QueryInput", up.Zone())
+	}
+	// Move to col 1 on row 0, then j -> row 1 col 1 (index 5), j -> row 2 clamped (index 8).
+	d = d.move(1, "slot").move(1, "row")
+	if d.Zone() != QueryBadges || d.BadgeIndex() != 5 {
+		t.Fatalf("j from badge 1 = (zone=%v, badge=%d), want (QueryBadges, 5)", d.Zone(), d.BadgeIndex())
+	}
+	d = d.move(1, "row")
+	if d.Zone() != QueryBadges || d.BadgeIndex() != 8 {
+		t.Fatalf("j from badge 5 = (zone=%v, badge=%d), want (QueryBadges, 8)", d.Zone(), d.BadgeIndex())
+	}
+	// j from bottom row of QueryBadges crosses into QueryConfig row 0 preserving col 0.
+	d = d.move(1, "row")
+	if row, slot := d.ConfigIndex(); d.Zone() != QueryConfig || row != 0 || slot != 0 {
+		t.Fatalf("j from bottom badge = (zone=%v, row=%d, slot=%d), want (QueryConfig, 0, 0)", d.Zone(), row, slot)
+	}
+	// Move to slot 2 in QueryConfig row 0, k crosses back up to bottom badge row (clamped to index 8).
+	d = d.move(2, "slot").move(-1, "row")
+	if d.Zone() != QueryBadges || d.BadgeIndex() != 8 {
+		t.Fatalf("k from QueryConfig = (zone=%v, badge=%d), want (QueryBadges, 8)", d.Zone(), d.BadgeIndex())
+	}
+
+	// 2. Test QueryFilter with 9 text fields (single group: 4 + 4 + 1) + 7-option choice rule + 5-option text rule.
+	textFields := []Field{
+		{Name: "t0", Label: "T0", Kind: FieldText},
+		{Name: "t1", Label: "T1", Kind: FieldText},
+		{Name: "t2", Label: "T2", Kind: FieldText},
+		{Name: "t3", Label: "T3", Kind: FieldText},
+		{Name: "t4", Label: "T4", Kind: FieldText},
+		{Name: "t5", Label: "T5", Kind: FieldText},
+		{Name: "t6", Label: "T6", Kind: FieldText},
+		{Name: "t7", Label: "T7", Kind: FieldText},
+		{Name: "t8", Label: "T8", Kind: FieldText},
+	}
+	textRows := NewRecordSet(nil, nil).WithFields(textFields)
+	fd, err := NewNav("Items", textRows).QueryDraft(QueryFilter, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Enable t0 and t1 as filter rules, then reset to QueryBadges badge 1 (col 1, row 0).
+	fd = fd.move(1, "row").toggle().move(1, "slot").toggle()
+	// Row 0: 0,1,2,3; Row 1: 4,5,6,7; Row 2: 8.
+	// At badge 1: j -> 5 -> j -> 8; wait: let's test badge 2 -> 6 -> 8, and row 1 col 2 -> QueryConfig!
+	// Wait: test col 1 row 0 -> col 1 row 1 -> col 1 row 2 (8), and also 8 badges (2 full rows) crossing into QueryConfig col 2.
+	fd = fd.move(1, "row")
+	if fd.BadgeIndex() != 5 {
+		t.Fatalf("badge 1 + j = %d, want 5", fd.BadgeIndex())
+	}
+	fd = fd.move(-1, "row")
+	if fd.BadgeIndex() != 1 {
+		t.Fatalf("badge 5 + k = %d, want 1", fd.BadgeIndex())
+	}
+	// Check 8 badges (2 full rows of 4) so col 2 crosses cleanly into QueryConfig slot 2 and back!
+	eightFields := textFields[:8]
+	fd8, err := NewNav("Items", NewRecordSet(nil, nil).WithFields(eightFields)).QueryDraft(QueryFilter, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fd8 = fd8.move(1, "row").toggle().move(1, "slot").move(1, "slot").toggle() // badge 2 (col 2, row 0), 2 rules
+	fd8 = fd8.move(1, "row")                                                   // badge 6 (col 2, row 1)
+	if fd8.BadgeIndex() != 6 {
+		t.Fatalf("badge 2 + j = %d, want 6", fd8.BadgeIndex())
+	}
+	fd8 = fd8.move(1, "row") // crosses into QueryConfig row 0, slot 2
+	if row, slot := fd8.ConfigIndex(); fd8.Zone() != QueryConfig || row != 0 || slot != 2 {
+		t.Fatalf("bottom badge col 2 + j = (zone=%v, row=%d, slot=%d), want (QueryConfig, 0, 2)", fd8.Zone(), row, slot)
+	}
+	fd8 = fd8.move(-1, "row") // crosses back up to badge 6 (bottom row, col 2)
+	if fd8.Zone() != QueryBadges || fd8.BadgeIndex() != 6 {
+		t.Fatalf("QueryConfig row 0 slot 2 + k = (zone=%v, badge=%d), want (QueryBadges, 6)", fd8.Zone(), fd8.BadgeIndex())
+	}
+
+	// 3. Test multi-row wrapped QueryConfig rule (7 options wrapped 4+3) followed by a 5-option text rule,
+	//    and also verify 5-option text rule col 4 -> 7-option choice rule lands on visual row 0 (slot 3).
+	mixedFields := []Field{
+		fields[0], // choice7: 7 options (4 + 3)
+		{Name: "note", Label: "Note", Kind: FieldText}, // 5 options (5)
+	}
+	mixedRows := NewRecordSet(nil, nil).WithFields(mixedFields)
+	md, err := NewNav("Items", mixedRows).QueryDraft(QueryFilter, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Enable both choice7 (badge 0) and note (badge 1).
+	md = md.move(1, "row").toggle().move(1, "row").toggle()
+	// Now at QueryBadges badge 1 (note, bottom row). j enters QueryConfig row 0 (choice7) slot 0.
+	md = md.move(1, "row")
+	if row, slot := md.ConfigIndex(); md.Zone() != QueryConfig || row != 0 || slot != 0 {
+		t.Fatalf("entered config at (%d, %d), want (0, 0)", row, slot)
+	}
+	// Move to slot 1 on subRow 0, then j steps to subRow 1 slot 5 within choice7 (still row 0!).
+	md = md.move(1, "slot").move(1, "row")
+	if row, slot := md.ConfigIndex(); row != 0 || slot != 5 {
+		t.Fatalf("j inside wrapped rule = (%d, %d), want (0, 5)", row, slot)
+	}
+	// j from subRow 1 slot 5 crosses to rule 1 (note) slot 1.
+	md = md.move(1, "row")
+	if row, slot := md.ConfigIndex(); row != 1 || slot != 1 {
+		t.Fatalf("j from wrapped rule bottom = (%d, %d), want (1, 1)", row, slot)
+	}
+	// k from rule 1 slot 1 returns to last visual row of rule 0 (slot 5)!
+	md = md.move(-1, "row")
+	if row, slot := md.ConfigIndex(); row != 0 || slot != 5 {
+		t.Fatalf("k from rule 1 slot 1 = (%d, %d), want (0, 5)", row, slot)
+	}
+	// k from subRow 1 slot 5 steps up to subRow 0 slot 1 within rule 0.
+	md = md.move(-1, "row")
+	if row, slot := md.ConfigIndex(); row != 0 || slot != 1 {
+		t.Fatalf("k inside wrapped rule = (%d, %d), want (0, 1)", row, slot)
+	}
+	// k from subRow 0 of rule 0 crosses back up to QueryBadges bottom row (badge 1, clamped from col 1).
+	md = md.move(-1, "row")
+	if md.Zone() != QueryBadges || md.BadgeIndex() != 1 {
+		t.Fatalf("k from rule 0 top = (zone=%v, badge=%d), want (QueryBadges, 1)", md.Zone(), md.BadgeIndex())
+	}
+
+	// Verify 5-option text rule (slot 4) -> 7-option choice rule (perRow=4) clamps to visual row 0 (slot 3).
+	textThenChoice := NewRecordSet(nil, nil).WithFields([]Field{
+		{Name: "note", Label: "Note", Kind: FieldText},
+		fields[0],
+	})
+	tcDraft, err := NewNav("Items", textThenChoice).QueryDraft(QueryFilter, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Badges order: choice7 (0), note (1). Toggle note first so rule 0 is note (5 opts) and rule 1 is choice7 (7 opts).
+	tcDraft = tcDraft.move(1, "row").move(1, "row").toggle() // badge 1 (note) -> rule 0
+	tcDraft = tcDraft.move(-1, "row").toggle()               // badge 0 (choice7) -> rule 1
+	tcDraft = tcDraft.move(1, "row").move(1, "row")          // enter QueryConfig rule 0 (note, 5 opts)
+	tcDraft = tcDraft.move(4, "slot").move(1, "row")         // slot 4 -> rule 1 visual row 0 slot 3
+	if row, slot := tcDraft.ConfigIndex(); row != 1 || slot != 3 {
+		t.Fatalf("5-col slot 4 -> 4-col rule = (%d, %d), want (1, 3)", row, slot)
+	}
+
+	// 4. Test entering QueryConfig directly from QueryInput when Badges is empty.
+	emptyBadges := fd.move(-1, "row").editText("nomatch", false)
+	if len(emptyBadges.Badges()) != 0 {
+		t.Fatalf("expected 0 matching badges, got %+v", emptyBadges.Badges())
+	}
+	emptyBadges = emptyBadges.move(1, "row")
+	if row, slot := emptyBadges.ConfigIndex(); emptyBadges.Zone() != QueryConfig || row != 0 || slot != 0 {
+		t.Fatalf("down from QueryInput with empty badges = (zone=%v, row=%d, slot=%d), want (QueryConfig, 0, 0)", emptyBadges.Zone(), row, slot)
+	}
+	// And k from QueryConfig row 0 with empty badges returns to QueryInput.
+	if up := emptyBadges.move(-1, "row"); up.Zone() != QueryInput {
+		t.Fatalf("up from QueryConfig with empty badges = zone %v, want QueryInput", up.Zone())
+	}
+}

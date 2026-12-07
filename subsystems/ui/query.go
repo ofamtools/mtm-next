@@ -75,43 +75,31 @@ func querySummary(id string, d values.QueryDraft, params values.Map) ui.ViewNode
 func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.ViewNode, string) {
 	groups, _ := params["groups"].(map[string]any)
 	badges := d.Badges()
-	var rows, cells []ui.ViewNode
-	focus, previous := "", ""
-	activeRow := false
 	columns := max(1, values.Args(params).Int("badgeColumns", 4))
-	flush := func() {
-		if len(cells) == 0 {
-			return
-		}
-		rows = append(rows, queryRow(fmt.Sprintf("%s/badge-row/%d", id, len(rows)), activeRow, cells...))
-		activeRow, cells = false, nil
-	}
-	for i, badge := range badges {
-		group := d.Type(badge.Value)
-		if d.Mode() == values.QueryShow {
-			group = ""
-		}
-		if group != previous {
-			flush()
-			label, _ := groups[group].(string)
-			header := textNode(id+"/group/"+group, label, "accent")
+	var rows []ui.ViewNode
+	focus, previous := "", ""
+	for _, badgeRow := range d.BadgeRows(columns) {
+		if badgeRow.Group != previous {
+			label, _ := groups[badgeRow.Group].(string)
+			header := textNode(id+"/group/"+badgeRow.Group, label, "accent")
 			header.Box.FixedH = 1
 			rows = append(rows, header)
-			previous = group
+			previous = badgeRow.Group
 		}
-		// Limit each row's chip count so badges remain reachable on narrow screens.
-		if len(cells) == columns {
-			flush()
+		activeRow := false
+		cells := make([]ui.ViewNode, 0, len(badgeRow.Indices))
+		for _, i := range badgeRow.Indices {
+			badge := badges[i]
+			active := d.Zone() == values.QueryBadges && d.BadgeIndex() == i
+			n := queryPill(fmt.Sprintf("%s/badge/%d", id, i), badge.Label, badge.Tone, d.Selected(badge.Value), active, true)
+			n.Props["field"] = badge.Value
+			if active {
+				focus, activeRow = n.ID, true
+			}
+			cells = append(cells, n)
 		}
-		active := d.Zone() == values.QueryBadges && d.BadgeIndex() == i
-		n := queryPill(fmt.Sprintf("%s/badge/%d", id, i), badge.Label, badge.Tone, d.Selected(badge.Value), active, true)
-		n.Props["field"] = badge.Value
-		if active {
-			focus, activeRow = n.ID, true
-		}
-		cells = append(cells, n)
+		rows = append(rows, queryRow(fmt.Sprintf("%s/badge-row/%d", id, len(rows)), activeRow, cells...))
 	}
-	flush()
 	return rows, focus
 }
 
@@ -122,10 +110,7 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 	for i, config := range d.Configuration() {
 		rowID := fmt.Sprintf("%s/config/%d", id, i)
 		active := d.Zone() == values.QueryConfig && i == row
-		perRow := 4
-		if len(config.Options) == 5 {
-			perRow = 5
-		}
+		perRow := config.PerRow()
 		for start := 0; start < len(config.Options); start += perRow {
 			end := min(start+perRow, len(config.Options))
 			title := ""
@@ -203,16 +188,16 @@ func queryPatternPill(id, text string) ui.ViewNode {
 }
 
 func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
-	text := "Type filter (#f #s #g #v) · Tab: badges · Enter: apply · Esc: close"
+	text := "Type filter (#f #s #g #v) · Tab: badges · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
 	tone := "muted"
 	switch {
 	case d.EditingPattern():
 		text = "Esc: exit pattern · Ctrl+T: match · Ctrl+O: logic · Enter: apply"
 		tone = "accent"
 	case d.Zone() == values.QueryConfig:
-		text = "h/l/j/k: move · Space: toggle · i: pattern · Enter: apply · Esc: close"
+		text = "h/l/j/k: move · Space: toggle · i: pattern · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
 	case d.Zone() == values.QueryBadges:
-		text = "h/l/j/k: move · Space: toggle · Tab: config · Enter: apply · Esc: close"
+		text = "h/l/j/k: move · Space: toggle · Tab: config · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
 	}
 	n := textNode(id+"/hint", text, tone)
 	n.Box = layout.Constraints{FixedH: 1}

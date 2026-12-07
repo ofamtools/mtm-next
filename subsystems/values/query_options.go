@@ -19,6 +19,14 @@ type QueryConfigRow struct {
 	Options []QueryOption
 }
 
+// PerRow returns the visual option column count for this rule row.
+func (r QueryConfigRow) PerRow() int {
+	if len(r.Options) == 5 {
+		return 5
+	}
+	return 4
+}
+
 func (d QueryDraft) Configuration() []QueryConfigRow {
 	out := make([]QueryConfigRow, d.configCount())
 	for i := range out {

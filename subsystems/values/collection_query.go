@@ -218,3 +218,9 @@ func (n Nav) rebuildOrder() Nav {
 	}
 	return n.rebuild()
 }
+
+// ClearQuery resets filters, sort rules, grouping, and hidden columns/sections.
+func (n Nav) ClearQuery() Nav {
+	n = n.WithQuery(QueryDraft{sections: len(n.groupSources) > 0})
+	return n.ClearFilter()
+}

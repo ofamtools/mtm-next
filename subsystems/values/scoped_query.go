@@ -102,3 +102,15 @@ func (r Region) clearCollectionFilter(rs RunState, _ Args) RunState {
 	}
 	return rs.WithScreen(screen)
 }
+
+func (r Region) clearCollectionQuery(rs RunState, _ Args) RunState {
+	draft := QueryDraft{sections: len(r.nav.groupSources) > 0}
+	screen := rs.Screen().UpdateRegion(r.ID(), func(region Region) Region {
+		region.nav = region.nav.ClearQuery()
+		return region
+	})
+	if r.queryScope != "" {
+		screen = screen.withTop(screen.Top().Page().shareQuery(r.ID(), r.queryScope, draft))
+	}
+	return rs.WithScreen(screen)
+}

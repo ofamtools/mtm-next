@@ -245,3 +245,159 @@ func TestQueryOverlayPatternInsertEscExitsWithoutClosingModal(t *testing.T) {
 	}
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Portal Alpha", "Portal Beta")
 }
+
+func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
+	t.Parallel()
+	proto, _ := openConfiguredPrototype(t, t.TempDir())
+	// Create a collection with 8 text fields (2 rows of 4 badges in QueryShow/QueryFilter)
+	// plus a 5-choice field (7 config options wrapped 4 + 3) and a text field.
+	schema := values.Schema{
+		Kind: "item",
+		Fields: []values.Field{
+			{Name: "title", Label: "Title", Kind: values.FieldText},
+			{Name: "b1", Label: "B1", Kind: values.FieldText},
+			{Name: "b2", Label: "B2", Kind: values.FieldText},
+			{Name: "b3", Label: "B3", Kind: values.FieldText},
+			{Name: "b4", Label: "B4", Kind: values.FieldText},
+			{Name: "b5", Label: "B5", Kind: values.FieldText},
+			{Name: "b6", Label: "B6", Kind: values.FieldText},
+			{Name: "b7", Label: "B7", Kind: values.FieldText},
+			{
+				Name: "stage", Label: "Stage", Kind: values.FieldChoice,
+				Choices: []values.ChoiceOption{
+					{Value: "s0", Label: "S0"},
+					{Value: "s1", Label: "S1"},
+					{Value: "s2", Label: "S2"},
+					{Value: "s3", Label: "S3"},
+					{Value: "s4", Label: "S4"},
+				},
+			},
+		},
+	}
+	rows := values.NewRecordSet([]values.Record{
+		values.NewRecord(values.Ref{Kind: "item", ID: "1"}, schema, values.Map{"title": "Alpha", "stage": "s0"}, nil, nil),
+	}, nil).WithFields(schema.Fields)
+	region := values.NewRegion(values.RegionSpec{
+		ID:      "items/list",
+		Kind:    values.RegionList,
+		ViewKey: "table",
+		Nav:     values.NewNav("Items", rows),
+	})
+	page := values.NewPage(values.PageSpec{ID: "items", Title: "Items", Regions: []values.Region{region}, Loader: proto.UI()})
+	screen := proto.UI().Mount(page)
+
+	// Open query modal -> QueryInput.
+	screen = listKeys(t, proto, screen, "g", "f")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput {
+		t.Fatalf("expected QueryInput on open, got %v", d.Zone())
+	}
+
+	// Pressing down from query-input enters QueryBadges at index 0.
+	screen = listKeys(t, proto, screen, "down")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 0 {
+		t.Fatalf("down from query-input = (zone=%v, badge=%d), want (QueryBadges, 0)", d.Zone(), d.BadgeIndex())
+	}
+	// Pressing up from QueryBadges row 0 returns to QueryInput.
+	screen = listKeys(t, proto, screen, "up")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput {
+		t.Fatalf("up from QueryBadges row 0 = %v, want QueryInput", d.Zone())
+	}
+
+	// Badges order: stage (0, choice row 0), title..b7 (1..8, text row 1: 1,2,3,4; text row 2: 5,6,7,8).
+	// Toggle stage (0) and title (1) as filter rules.
+	screen = listKeys(t, proto, screen, "down", "space", "j", "space")
+	if d := queryDraftAt(t, screen); d.BadgeIndex() != 1 || d.Count(values.QueryFilter) != 2 {
+		t.Fatalf("toggled rules failed: badge=%d count=%d", d.BadgeIndex(), d.Count(values.QueryFilter))
+	}
+
+	// Move right twice to col 2 (b2 = badge 3), then j -> text row 2 col 2 (b6 = badge 7).
+	screen = listKeys(t, proto, screen, "l", "l", "j")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 7 {
+		t.Fatalf("j from badge 3 = (zone=%v, badge=%d), want (QueryBadges, 7)", d.Zone(), d.BadgeIndex())
+	}
+	// k returns to badge 3, j back to badge 7, then j crosses into QueryConfig row 0 slot 2.
+	screen = listKeys(t, proto, screen, "k", "j", "j")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryConfig {
+		t.Fatalf("j from bottom badge row did not enter QueryConfig: zone=%v", d.Zone())
+	} else if row, slot := d.ConfigIndex(); row != 0 || slot != 2 {
+		t.Fatalf("QueryConfig entry = (%d, %d), want (0, 2)", row, slot)
+	}
+	// k from QueryConfig row 0 slot 2 crosses back up to bottom badge row col 2 (badge 7).
+	screen = listKeys(t, proto, screen, "k")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 7 {
+		t.Fatalf("k from QueryConfig row 0 slot 2 = (zone=%v, badge=%d), want (QueryBadges, 7)", d.Zone(), d.BadgeIndex())
+	}
+
+	// Drop back into QueryConfig row 0 slot 2 (stage choice7: 7 options wrapped 4+3).
+	// j steps into visual sub-row 1 slot 6 (still rule 0!), then j crosses to rule 1 (title) slot 2.
+	screen = listKeys(t, proto, screen, "j", "j")
+	if row, slot := queryDraftAt(t, screen).ConfigIndex(); row != 0 || slot != 6 {
+		t.Fatalf("j inside 7-option choice rule = (%d, %d), want (0, 6)", row, slot)
+	}
+	screen = listKeys(t, proto, screen, "j")
+	if row, slot := queryDraftAt(t, screen).ConfigIndex(); row != 1 || slot != 2 {
+		t.Fatalf("j from wrapped sub-row 1 to next rule = (%d, %d), want (1, 2)", row, slot)
+	}
+	// Enter pattern mode on title (slot 2), type "al", then press up -> exits pattern and returns to (0, 6).
+	screen = listKeys(t, proto, screen, "space")
+	screen = prototypeKey(t, proto, screen, "paste", "al")
+	if !queryDraftAt(t, screen).EditingPattern() {
+		t.Fatal("expected EditingPattern=true")
+	}
+	screen = listKeys(t, proto, screen, "up")
+	if d := queryDraftAt(t, screen); d.EditingPattern() || d.Zone() != values.QueryConfig {
+		t.Fatalf("up from query-pattern = (zone=%v, editing=%v), want (QueryConfig, false)", d.Zone(), d.EditingPattern())
+	} else if row, slot := d.ConfigIndex(); row != 0 || slot != 6 {
+		t.Fatalf("up from rule 1 slot 2 = (%d, %d), want (0, 6)", row, slot)
+	}
+
+	// Verify collection.queryBadgeColumns setting is honored by both QueryDraft and UI rendering.
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "collection.queryBadgeColumns"})
+	mustSet(t, setting, "value", 2)
+	if err := proto.Config().Reload(); err != nil {
+		t.Fatal(err)
+	}
+	screen = listKeys(t, proto, screen, "esc", "g", "f", "down", "j", "l", "j")
+	// With badgeColumns=2: row 0 = [0], row 1 = [1, 2], row 2 = [3, 4].
+	// down -> 0; j -> 1; l -> 2; j -> 4.
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 4 {
+		t.Fatalf("with badgeColumns=2, expected badge 4, got zone=%v badge=%d", d.Zone(), d.BadgeIndex())
+	}
+
+	// Verify reset (ctrl+r) clears only the active mode, resetAll (ctrl+x) clears all four,
+	// and list.clearQuery (g R) clears filters, sort, group, and hidden columns together.
+	screen = listKeys(t, proto, screen, "esc", "g", "f")
+	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#g:b1")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#v:b2")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space")
+	// ctrl+r in #v resets only Show/Hide hidden columns; filter/sort/group remain.
+	screen = listKeys(t, proto, screen, "ctrl+r")
+	if d := queryDraftAt(t, screen); d.Count(values.QueryShow) != 0 || d.Count(values.QueryFilter) != 1 || d.Count(values.QuerySort) != 1 || d.Count(values.QueryGroup) != 1 {
+		t.Fatalf("ctrl+r in #v unexpected counts: f=%d s=%d g=%d v=%d", d.Count(values.QueryFilter), d.Count(values.QuerySort), d.Count(values.QueryGroup), d.Count(values.QueryShow))
+	}
+	// ctrl+x resets all four modes inside the modal.
+	screen = listKeys(t, proto, screen, "ctrl+x")
+	if d := queryDraftAt(t, screen); d.Count(values.QueryFilter) != 0 || d.Count(values.QuerySort) != 0 || d.Count(values.QueryGroup) != 0 || d.Count(values.QueryShow) != 0 {
+		t.Fatalf("ctrl+x did not clear all modes: f=%d s=%d g=%d v=%d", d.Count(values.QueryFilter), d.Count(values.QuerySort), d.Count(values.QueryGroup), d.Count(values.QueryShow))
+	}
+	// Re-apply all four and verify g R clears all four on the list.
+	screen = listKeys(t, proto, screen, "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#g:b1")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
+	screen = prototypeKey(t, proto, screen, "paste", "#v:b2")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
+	screen = listKeys(t, proto, screen, "g", "R")
+	nav := collectionRegion(t, screen).Nav()
+	if nav.Filter().Active() || len(nav.SortRules()) != 0 || len(nav.GroupFields()) != 0 || len(nav.HiddenColumns()) != 0 {
+		t.Fatalf("g R did not clear full query: filter=%v sort=%v group=%v hidden=%v", nav.Filter().Active(), nav.SortRules(), nav.GroupFields(), nav.HiddenColumns())
+	}
+}
