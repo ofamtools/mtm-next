@@ -43,6 +43,8 @@
   {"id": "portal.pickTask", "description": "Pick a task to scope the Portal", "composedOf": [{"verb": "region.pickTab", "args": {"kind": "task", "picker": "modal.picker", "title": "Pick task", "scope": true}}]},
   {"id": "portal.targetPanes", "description": "Choose target panes for the Portal", "composedOf": [{"verb": "region.openTab", "args": {"view": "portal_panes"}}]},
   {"id": "portal.applyTargetPanes", "description": "Save targeted panes and synchronize Portal tabs"},
+  {"id": "portal.toggleDeadPanes", "description": "Toggle showing dead/stopped panes in Target Panes", "params": [{"name": "setting", "type": "string"}]},
+  {"id": "portal.toggleLive", "description": "Toggle between Home and Live terminal on the active pane tab"},
   {"id": "collection.toggleSelect", "description": "Toggle selection on the highlighted row"},
   {"id": "collection.toggleSelectAll", "description": "Toggle selection on all visible rows"},
   {"id": "region.openTab", "description": "Open or activate the selected route inside its configured tab host", "params": [{"name": "view", "type": "string"}]},

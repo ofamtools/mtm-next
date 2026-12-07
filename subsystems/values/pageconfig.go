@@ -144,6 +144,7 @@ type SourceConfig struct {
 	Kinds           []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
 	Seed            *QuerySpec            `json:"seed,omitempty"`
 	SeedSetting     string                `json:"seedSetting,omitempty"`
+	ShowDeadSetting string                `json:"showDeadSetting,omitempty"`
 	FallbackAll     bool                  `json:"fallbackAll,omitempty"`
 	Sections        *SectionConfig        `json:"sections,omitempty"`
 	GroupsFrom      string                `json:"groupsFrom,omitempty"`
@@ -212,6 +213,8 @@ type GroupConfig struct {
 	Items         []GroupItemConfig `json:"items,omitempty"`
 	Where         Map               `json:"where,omitempty"`
 	GroupBy       string            `json:"groupBy,omitempty"`
+	Dedupe        bool              `json:"dedupe,omitempty"`
+	DedupeSetting string            `json:"dedupeSetting,omitempty"`
 }
 
 // GroupItemConfig declares a route-bearing item in a collection.

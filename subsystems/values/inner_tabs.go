@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
 func (r Region) HasInnerTabs() bool { return r.hasInnerTabs }
@@ -92,20 +93,40 @@ func (p Page) WorkspaceScope() Ref {
 	return Ref{}
 }
 
-// seedInnerTabs opens the most active/recent scope record on each linked
-// navigation source, retaining the page's configured initial focus.
+// seedInnerTabs opens the persisted or most active/recent scope record on each
+// linked navigation source, retaining the page's configured initial focus.
 func (p Page) seedInnerTabs() (Page, error) {
 	for _, source := range p.Regions() {
 		host, ok := p.RegionByID(source.tabTarget)
 		if !ok || !host.HasInnerTabs() || host.scopeKind == "" || host.InnerTabs().Len() != 0 {
 			continue
 		}
+		if host.scopeKind != "pane" && p.Settings() != nil && p.Reader() != nil {
+			if scopeStr := strings.TrimSpace(p.Settings().String("portal.activeScope", "")); scopeStr != "" {
+				if ref, ok := ParseRef(scopeStr); ok && (ref.Kind == "project" || ref.Kind == "task") {
+					if rec, err := p.Reader().Load(ref); err == nil {
+						next, err := p.openProjectTabWithPersist(host, rec, false)
+						if err != nil {
+							return p, err
+						}
+						p = next
+						continue
+					}
+				}
+			}
+		}
 		record, found := p.pickSeedRecord(source, host.scopeKind)
 		if !found && host.scopeKind != "pane" && host.handlesScopeKind("pane") {
 			record, found = p.pickSeedRecord(source, "pane")
 		}
 		if found {
-			next, err := p.openInnerTab(host, record, false)
+			var next Page
+			var err error
+			if record.Kind() == "project" && host.handlesScopeKind("project") {
+				next, err = p.openProjectTabWithPersist(host, record, false)
+			} else {
+				next, err = p.openInnerTab(host, record, false)
+			}
 			if err != nil {
 				return p, err
 			}
@@ -200,6 +221,12 @@ func (r Region) innerTabCapabilities() []Capability {
 			Apply: r.openTab,
 		})
 	}
+	if (r.tabTarget != "" && r.mode == "portal-nav") || (r.HasInnerTabs() && r.activeTabIsPane()) {
+		caps = append(caps, Capability{
+			Name: "portal.toggleLive", Hint: "toggle live/home", Owner: r.Ref(),
+			Apply: r.toggleLiveTab,
+		})
+	}
 	if r.InnerTabs().Len() > 1 || r.tabTarget != "" {
 		caps = append(caps,
 			r.innerTabAction("region.nextInnerTab", "next inner tab", func(tabs TabBar) TabBar { return tabs.moved(1) }),
@@ -210,11 +237,62 @@ func (r Region) innerTabCapabilities() []Capability {
 		caps = append(caps, Capability{
 			Name: "region.closeInnerTab", Hint: "close inner tab", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState {
-				return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), Region.closeActiveInnerTab))
+				var projectRef Ref
+				var targets []Ref
+				var closedPane bool
+				screen := rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
+					closed, ok := cur.InnerTabs().ActivePage()
+					closedPane = ok && closed.tabSubject.Kind == "pane" && slices.Contains(cur.targetPanes, closed.tabSubject)
+					next := cur.closeActiveInnerTab()
+					projectRef = next.projectRef
+					targets = slices.Clone(next.targetPanes)
+					return next
+				})
+				if closedPane && !projectRef.IsZero() {
+					if ref, saved, ok := persistTargetPanes(rs.Screen().Top().Page().Reader(), projectRef, targets); ok {
+						screen = screen.refreshRecord(ref, saved)
+					}
+				}
+				return rs.WithScreen(screen)
 			},
 		})
 	}
 	return caps
+}
+
+func (r Region) activeTabIsPane() bool {
+	active, ok := r.InnerTabs().ActivePage()
+	return ok && active.tabSubject.Kind == "pane"
+}
+
+func (r Region) toggleLiveTab(rs RunState, _ Args) RunState {
+	targetID := r.tabTarget
+	if targetID == "" && r.HasInnerTabs() {
+		targetID = r.ID()
+	}
+	var failed error
+	screen := rs.Screen().updateContainingPage(r.ID(), func(page Page) Page {
+		host, ok := page.RegionByID(targetID)
+		if !ok || !host.HasInnerTabs() {
+			return page
+		}
+		active, ok := host.InnerTabs().ActivePage()
+		if !ok || active.tabSubject.Kind != "pane" {
+			return page
+		}
+		ref := active.tabSubject
+		route := Route{View: host.scopeViewFor("pane"), Ref: &ref}
+		if active.Route().View != "terminal" {
+			route = Route{View: "terminal", Ref: &ref, Params: Map{"mode": TerminalInputMode}}
+		}
+		next, err := page.openScopedTab(host, Record{}, route, false)
+		failed = err
+		return next.Focus(host.ID())
+	})
+	if failed != nil {
+		return rs.Fail(failed)
+	}
+	return rs.WithScreen(screen)
 }
 
 func (r Region) closeActiveInnerTab() Region {
@@ -225,6 +303,11 @@ func (r Region) closeActiveInnerTab() Region {
 		next.targetPanes = slices.DeleteFunc(slices.Clone(next.targetPanes), func(ref Ref) bool {
 			return ref == closed.tabSubject
 		})
+		if next.innerTabs.Len() > 0 && next.innerTabs.pages[0].Route().View == "portal_panes" {
+			pages := next.innerTabs.Pages()
+			pages[0] = pages[0].precheckRegions(next.targetPanes)
+			next.innerTabs = NewTabBar(pages, next.innerTabs.Active())
+		}
 		if !next.projectRef.IsZero() {
 			saved := maps.Clone(next.projectTargetPanes)
 			if saved == nil {
@@ -532,6 +615,10 @@ func (p Page) openScopedTabWithOptions(host Region, record Record, route Route, 
 }
 
 func (p Page) openProjectTab(host Region, project Record) (Page, error) {
+	return p.openProjectTabWithPersist(host, project, true)
+}
+
+func (p Page) openProjectTabWithPersist(host Region, project Record, persist bool) (Page, error) {
 	tabs := host.InnerTabs()
 	savedByProject := maps.Clone(host.projectTargetPanes)
 	if savedByProject == nil {
@@ -548,6 +635,9 @@ func (p Page) openProjectTab(host Region, project Record) (Page, error) {
 		if tabs.pages[0].Route().View == "portal_panes" {
 			tabs.pages[0] = tabs.pages[0].precheckRegions(host.targetPanes)
 		}
+		if persist {
+			persistSetting(p.Reader(), "portal.activeScope", project.Ref().String())
+		}
 		return p.UpdateRegion(host.ID(), func(cur Region) Region {
 			cur.projectTargetPanes = savedByProject
 			return cur.activateInnerTab(tabs)
@@ -558,13 +648,24 @@ func (p Page) openProjectTab(host Region, project Record) (Page, error) {
 		return p, err
 	}
 	child.tabSubject, child.tabTitle = project.Ref(), project.Title()
-	nextTargets := slices.Clone(savedByProject[project.Ref()])
+	nextTargets, hasMemory := savedByProject[project.Ref()]
+	if !hasMemory {
+		nextTargets = filterExistingPanes(p.Reader(), readSavedTargetPanesForScope(p.Reader(), project.Ref()))
+		if len(nextTargets) > 0 {
+			savedByProject[project.Ref()] = slices.Clone(nextTargets)
+		}
+	} else {
+		nextTargets = slices.Clone(nextTargets)
+	}
 	if child.Route().View == "portal_panes" {
 		child = child.precheckRegions(nextTargets)
 	}
 	pages, err := p.buildSyncedTabs(host, child, tabs.pages, nextTargets)
 	if err != nil {
 		return p, err
+	}
+	if persist {
+		persistSetting(p.Reader(), "portal.activeScope", project.Ref().String())
 	}
 	nextTabs := NewTabBar(pages, 0)
 	return p.UpdateRegion(host.ID(), func(cur Region) Region {
@@ -617,7 +718,7 @@ func (p Page) buildSyncedTabs(host Region, root Page, existing []Page, targets [
 		}
 		rec, err := p.Reader().Load(ref)
 		if err != nil {
-			return nil, err
+			continue
 		}
 		tab, err := p.Loader().Open(rec.Route(host.scopeViewFor(ref.Kind)))
 		if err != nil {
@@ -645,11 +746,16 @@ func applyTargetPanes(rs RunState, childRegionID string, checked []Ref) RunState
 		return childPage
 	})
 	top := screen.Top().Page()
-	updated, ok, err := top.applyTargetPanesToHost(childRegionID, checked)
+	updated, scopeRef, ok, err := top.applyTargetPanesToHost(childRegionID, checked)
 	if err != nil {
 		return rs.Fail(err)
 	}
 	if ok {
+		if !scopeRef.IsZero() {
+			if ref, saved, savedOK := persistTargetPanes(top.Reader(), scopeRef, checked); savedOK {
+				updated = updated.refreshRecord(ref, saved.Record())
+			}
+		}
 		screen = screen.withTop(updated)
 		if synced, syncErr := screen.SyncCollections(); syncErr == nil {
 			screen = synced
@@ -663,7 +769,7 @@ func applyTargetPanes(rs RunState, childRegionID string, checked []Ref) RunState
 	return rs.WithScreen(screen)
 }
 
-func (p Page) applyTargetPanesToHost(childRegionID string, checked []Ref) (Page, bool, error) {
+func (p Page) applyTargetPanesToHost(childRegionID string, checked []Ref) (Page, Ref, bool, error) {
 	for _, host := range p.Regions() {
 		if !host.HasInnerTabs() {
 			continue
@@ -675,7 +781,7 @@ func (p Page) applyTargetPanesToHost(childRegionID string, checked []Ref) (Page,
 		}
 		if _, owns := active.RegionByID(childRegionID); owns {
 			if tabs.Len() == 0 {
-				return p, true, nil
+				return p, host.projectRef, true, nil
 			}
 			root := tabs.pages[0]
 			if root.Route().View == "portal_panes" && host.scopeViewFor(root.tabSubject.Kind) != "portal_panes" {
@@ -686,7 +792,7 @@ func (p Page) applyTargetPanesToHost(childRegionID string, checked []Ref) (Page,
 			}
 			pages, err := p.buildSyncedTabs(host, root, tabs.pages[1:], checked)
 			if err != nil {
-				return p, true, err
+				return p, host.projectRef, true, err
 			}
 			nextTabs := NewTabBar(pages, 0)
 			saved := maps.Clone(host.projectTargetPanes)
@@ -701,10 +807,91 @@ func (p Page) applyTargetPanesToHost(childRegionID string, checked []Ref) (Page,
 				cur.projectTargetPanes = saved
 				return cur.activateInnerTab(nextTabs)
 			}).Focus(host.ID())
-			return nextPage, true, nil
+			return nextPage, host.projectRef, true, nil
 		}
 	}
-	return p, false, nil
+	return p, Ref{}, false, nil
+}
+
+func persistSetting(reader GraphReader, key string, value any) (Ref, SaveResult, bool) {
+	if reader == nil || key == "" {
+		return Ref{}, SaveResult{}, false
+	}
+	rec, err := reader.Load(Ref{Kind: "setting", ID: key})
+	if err != nil {
+		return Ref{}, SaveResult{}, false
+	}
+	saved, err := rec.Set("value", value)
+	if err != nil {
+		return Ref{}, SaveResult{}, false
+	}
+	return rec.Ref(), saved, true
+}
+
+func persistTargetPanes(reader GraphReader, scopeRef Ref, panes []Ref) (Ref, SaveResult, bool) {
+	if reader == nil || scopeRef.IsZero() {
+		return Ref{}, SaveResult{}, false
+	}
+	rec, err := reader.Load(Ref{Kind: "setting", ID: "portal.targetPanes"})
+	if err != nil {
+		return Ref{}, SaveResult{}, false
+	}
+	nextMap := Map{}
+	if existing, ok := rec.Field("value").Value.(Map); ok {
+		maps.Copy(nextMap, existing)
+	}
+	strs := make([]string, 0, len(panes))
+	for _, ref := range panes {
+		if !ref.IsZero() {
+			strs = append(strs, ref.String())
+		}
+	}
+	nextMap[scopeRef.String()] = strs
+	saved, err := rec.Set("value", nextMap)
+	if err != nil {
+		return Ref{}, SaveResult{}, false
+	}
+	return rec.Ref(), saved, true
+}
+
+func readSavedTargetPanesForScope(reader GraphReader, scopeRef Ref) []Ref {
+	if reader == nil || scopeRef.IsZero() {
+		return nil
+	}
+	rec, err := reader.Load(Ref{Kind: "setting", ID: "portal.targetPanes"})
+	if err != nil {
+		return nil
+	}
+	m, ok := rec.Field("value").Value.(Map)
+	if !ok {
+		return nil
+	}
+	rawList := stringList(m[scopeRef.String()])
+	refs := make([]Ref, 0, len(rawList))
+	for _, raw := range rawList {
+		if ref, ok := ParseRef(raw); ok {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
+}
+
+func filterExistingPanes(reader GraphReader, refs []Ref) []Ref {
+	if reader == nil || len(refs) == 0 {
+		return nil
+	}
+	var out []Ref
+	seen := make(map[Ref]bool, len(refs))
+	for _, ref := range refs {
+		if ref.IsZero() || ref.Kind != "pane" || seen[ref] {
+			continue
+		}
+		if _, err := reader.Load(ref); err == nil {
+			seen[ref] = true
+			out = append(out, ref)
+		}
+	}
+	return out
 }
 
 func (r Region) innerTabAction(verb, hint string, apply func(TabBar) TabBar) Capability {

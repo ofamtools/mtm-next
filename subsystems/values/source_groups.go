@@ -3,16 +3,17 @@ package values
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // ConfiguredGroups assembles labelled groups over the set and independently
 // configured collections. Related sources provide their current subject as
 // the route ref so relative items can use that subject.
 func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphReader) ([]Group, error) {
-	return s.configuredGroups(set, route, reader, 1, nil, nil)
+	return s.configuredGroups(set, route, reader, 1, nil, nil, nil)
 }
 
-func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphReader, subjectCount int, paneFilter map[Ref]bool, targetRecords []Record) ([]Group, error) {
+func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphReader, subjectCount int, paneFilter map[Ref]bool, targetRecords []Record, settings SettingsReader) ([]Group, error) {
 	var groups []Group
 	for _, spec := range s.Groups {
 		rows, err := s.groupRowsScoped(spec, set, route, reader, subjectCount, paneFilter, targetRecords)
@@ -21,6 +22,13 @@ func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphR
 		}
 		if spec.Recent != "" {
 			rows = rows.SortBy(spec.Recent, true)
+		}
+		dedupe := spec.Dedupe
+		if spec.DedupeSetting != "" && settings != nil {
+			dedupe = settings.Bool(spec.DedupeSetting, spec.Dedupe)
+		}
+		if dedupe {
+			rows = dedupeConsecutiveTurns(rows)
 		}
 		if spec.GroupBy != "" {
 			for _, group := range rows.GroupBy(spec.GroupBy) {
@@ -171,18 +179,24 @@ func (g GroupConfig) routeItems(route Route) []Record {
 // RelatedNav builds the collection around a subject and any declared reference
 // fields. Pagination and filtering operate on the complete scoped set.
 func (s SourceConfig) RelatedNav(title string, subject Record, route Route, reader GraphReader) (Nav, error) {
-	return s.RelatedNavForTargets(title, subject, route, reader, nil)
+	return s.RelatedNavWithSettings(title, subject, route, reader, nil, nil)
 }
 
 // RelatedNavForTargets builds the collection around a subject, optionally
 // restricting project-scoped groups to the given targeted panes.
 func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route Route, reader GraphReader, targetPanes []Ref) (Nav, error) {
+	return s.RelatedNavWithSettings(title, subject, route, reader, targetPanes, nil)
+}
+
+// RelatedNavWithSettings builds the collection around a subject using live
+// settings for declarative filtering and deduplication rules.
+func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route Route, reader GraphReader, targetPanes []Ref, settings SettingsReader) (Nav, error) {
 	scopeRecords, subjectCount, paneFilter, targetRecords := s.buildRelatedScope(subject, reader, targetPanes)
 	set := NewRecordSet(scopeRecords, reader)
 	if len(s.Groups) > 0 {
 		ref := subject.Ref()
 		route.Ref = &ref
-		groups, err := s.configuredGroups(set, route, reader, subjectCount, paneFilter, targetRecords)
+		groups, err := s.configuredGroups(set, route, reader, subjectCount, paneFilter, targetRecords, settings)
 		nav := s.sectionNav(NewGroupedNav(title, groups...), route).withRelationCounts(s.RelationCounts)
 		if ref.IsZero() && s.Seed != nil {
 			seed, queryErr := reader.Query(*s.Seed)
@@ -202,8 +216,11 @@ func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route R
 	}
 
 	var rows RecordSet
+	paneTargetHandled := false
 	if s.Kind == "pane" && isRootScopeSubject(subject) && reader != nil {
-		panes, isFallback := scopePanesOrFallback(subject, reader)
+		paneTargetHandled = true
+		showDead := s.ShowDeadSetting == "" || (settings != nil && settings.Bool(s.ShowDeadSetting, false))
+		panes, isFallback := scopePanesOrFallbackWithArchived(subject, reader, s.IncludeArchived && showDead)
 		if isFallback {
 			if !s.FallbackAll {
 				panes = nil
@@ -211,7 +228,17 @@ func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route R
 				title = title + " (all panes — none linked to " + subject.Kind() + ")"
 			}
 		}
-		rows = NewRecordSet(panes, reader)
+		rows = refineWhere(NewRecordSet(panes, reader), s.Where)
+		sorted := sortTargetPanes(rows.Items())
+		if s.ShowDeadSetting != "" {
+			if !showDead && slices.ContainsFunc(sorted, isLiveTargetPane) {
+				sorted = slices.DeleteFunc(slices.Clone(sorted), func(rec Record) bool {
+					return !isLiveTargetPane(rec)
+				})
+			}
+			title = targetPanesTitle(title, showDead)
+		}
+		rows = NewRecordSet(sorted, reader)
 	} else if !subject.Ref().IsZero() && len(s.ScopeFields) == 0 {
 		related, err := reader.Related(subject.Ref(), s.Kind)
 		if err != nil {
@@ -221,14 +248,16 @@ func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route R
 	} else {
 		rows = set.Related(s.Kind)
 	}
-	if rows.Empty() && s.FallbackAll && s.Kind != "" && reader != nil {
-		spec := QuerySpec{Kind: s.Kind, SortBy: s.SortBy, Desc: s.SortBy == "updatedAt" || s.SortBy == "createdAt"}
+	if !paneTargetHandled && rows.Empty() && s.FallbackAll && s.Kind != "" && reader != nil {
+		spec := QuerySpec{Kind: s.Kind, SortBy: s.SortBy, Desc: s.SortBy == "updatedAt" || s.SortBy == "createdAt", IncludeArchived: s.IncludeArchived}
 		if all, err := reader.Query(spec); err == nil && !all.Empty() {
 			rows = all
 			title = title + " (all panes)"
 		}
 	}
-	rows = s.Refine(rows)
+	if !paneTargetHandled {
+		rows = s.Refine(rows)
+	}
 	if s.PageSize > 0 {
 		var err error
 		rows, err = rows.Page(1, s.PageSize)
@@ -246,6 +275,9 @@ func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route R
 func (s SourceConfig) buildRelatedScope(subject Record, reader GraphReader, targetPanes []Ref) (records []Record, subjectCount int, paneFilter map[Ref]bool, targetRecords []Record) {
 	if subject.Ref().IsZero() || reader == nil {
 		return nil, 1, nil, nil
+	}
+	if subject.Kind() == "pane" && s.ScopeFrom != "" {
+		return []Record{subject}, 1, nil, nil
 	}
 	if subject.Kind() != "project" && (s.ScopeFrom == "" || !isRootScopeSubject(subject)) {
 		return s.scopeRecords(subject, reader), 1, nil, nil
@@ -373,21 +405,115 @@ func scopePanes(subject Record, reader GraphReader) []Record {
 	for _, task := range scopeTasks(subject, reader) {
 		addFrom(task.Ref())
 	}
-	return NewRecordSet(panes, reader).SortBy("updatedAt", true).Items()
+	return sortTargetPanes(NewRecordSet(panes, reader).SortBy("updatedAt", true).Items())
 }
 
 func scopePanesOrFallback(subject Record, reader GraphReader) ([]Record, bool) {
+	return scopePanesOrFallbackWithArchived(subject, reader, false)
+}
+
+func scopePanesOrFallbackWithArchived(subject Record, reader GraphReader, includeArchived bool) ([]Record, bool) {
 	if panes := scopePanes(subject, reader); len(panes) > 0 {
 		return panes, false
 	}
 	if subject.Ref().IsZero() || reader == nil {
 		return nil, false
 	}
-	all, err := reader.Query(QuerySpec{Kind: "pane", SortBy: "updatedAt", Desc: true})
+	all, err := reader.Query(QuerySpec{Kind: "pane", SortBy: "updatedAt", Desc: true, IncludeArchived: includeArchived})
 	if err != nil {
 		return nil, false
 	}
-	return all.Items(), true
+	return sortTargetPanes(all.Items()), true
+}
+
+func isLiveTargetPane(rec Record) bool {
+	arch := strings.ToLower(strings.TrimSpace(rec.Field("archiveStatus").DisplayText()))
+	if arch != "" && arch != "active" {
+		return false
+	}
+	status := strings.ToLower(strings.TrimSpace(rec.Field("runStatus").DisplayText()))
+	switch status {
+	case "needs_you", "running", "waiting", "idle":
+		return true
+	default:
+		return false
+	}
+}
+
+func paneLiveRank(rec Record) int {
+	if !isLiveTargetPane(rec) {
+		return 2
+	}
+	switch strings.ToLower(strings.TrimSpace(rec.Field("runStatus").DisplayText())) {
+	case "needs_you", "running":
+		return 0
+	default:
+		return 1
+	}
+}
+
+func sortTargetPanes(panes []Record) []Record {
+	out := slices.Clone(panes)
+	slices.SortStableFunc(out, func(a, b Record) int {
+		liveA, liveB := isLiveTargetPane(a), isLiveTargetPane(b)
+		if liveA != liveB {
+			if liveA {
+				return -1
+			}
+			return 1
+		}
+		pa := strings.TrimSpace(a.Field("promptedAt").DisplayText())
+		pb := strings.TrimSpace(b.Field("promptedAt").DisplayText())
+		if (pa != "") != (pb != "") {
+			if pa != "" {
+				return -1
+			}
+			return 1
+		}
+		if pa != pb {
+			return strings.Compare(pb, pa)
+		}
+		if rankDiff := paneLiveRank(a) - paneLiveRank(b); rankDiff != 0 {
+			return rankDiff
+		}
+		ua := strings.TrimSpace(a.Field("updatedAt").DisplayText())
+		ub := strings.TrimSpace(b.Field("updatedAt").DisplayText())
+		return strings.Compare(ub, ua)
+	})
+	return out
+}
+
+func targetPanesTitle(baseTitle string, showDead bool) string {
+	state := "OFF"
+	if showDead {
+		state = "ON"
+	}
+	return fmt.Sprintf("%s [Dead panes: %s · f:toggle]", baseTitle, state)
+}
+
+func dedupeConsecutiveTurns(set RecordSet) RecordSet {
+	items := set.Items()
+	if len(items) <= 1 {
+		return set
+	}
+	out := make([]Record, 0, len(items))
+	var prevTitle, prevPrompt string
+	hasPrev := false
+	for _, rec := range items {
+		title := rec.Title()
+		prompt := rec.Field("prompt").DisplayText()
+		if rec.Kind() == "turn" && hasPrev && title == prevTitle && prompt == prevPrompt {
+			continue
+		}
+		out = append(out, rec)
+		if rec.Kind() == "turn" {
+			prevTitle, prevPrompt = title, prompt
+			hasPrev = true
+		} else {
+			hasPrev = false
+		}
+	}
+	return NewRecordSet(out, set.reader).WithFields(set.AllFields())
 }
 
 func containsAllRefs(selected []Ref, all []Record) bool {

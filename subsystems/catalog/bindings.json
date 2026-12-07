@@ -83,6 +83,7 @@
   {"nounKind": "list", "mode": "portal-nav", "keys": ["g", "j"], "verb": "portal.targetPanes", "hint": "target panes"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["S"], "verb": "portal.targetPanes", "hint": "target panes"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["g", "k"], "verb": "portal.pickTask", "hint": "pick task"},
+  {"nounKind": "list", "mode": "portal-nav", "keys": ["t"], "verb": "portal.toggleLive", "exceptModes": ["insert"], "hint": "toggle live/home"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["h"], "verb": "collection.sectionDepth", "args": {"by": -1}, "hint": "adjust recent items"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["-"], "verb": "collection.sectionDepth", "args": {"by": -1}, "hint": "adjust recent items"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["l"], "verb": "collection.sectionDepth", "args": {"by": 1}, "hint": "adjust recent items"},
@@ -112,8 +113,10 @@
   {"nounKind": "region", "mode": "inner-tabs", "keys": ["S"], "verb": "portal.targetPanes", "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "target panes"},
   {"nounKind": "region", "mode": "inner-tabs", "keys": ["g", "j"], "verb": "portal.targetPanes", "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "target panes"},
   {"nounKind": "region", "mode": "inner-tabs", "keys": ["g", "k"], "verb": "portal.pickTask", "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "pick task"},
+  {"nounKind": "region", "mode": "inner-tabs", "keys": ["t"], "verb": "portal.toggleLive", "capture": true, "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "toggle live/home"},
   {"nounKind": "list", "mode": "portal-panes", "keys": ["space"], "verb": "collection.toggleSelect", "exceptModes": ["insert"], "hint": "toggle pane"},
   {"nounKind": "list", "mode": "portal-panes", "keys": ["a"], "verb": "collection.toggleSelectAll", "exceptModes": ["insert"], "hint": "toggle all panes"},
+  {"nounKind": "list", "mode": "portal-panes", "keys": ["f"], "verb": "portal.toggleDeadPanes", "args": {"setting": "portal.showDeadPanes"}, "exceptModes": ["insert"], "hint": "toggle dead panes"},
   {"nounKind": "list", "mode": "portal-panes", "keys": ["enter"], "verb": "portal.applyTargetPanes", "exceptModes": ["insert"], "hint": "save target panes"},
   {"nounKind": "list", "mode": "portal-project-picker", "keys": ["f"], "verb": "collection.toggleFilterSetting", "args": {"setting": "portal.onlyProjectsWithPanes", "field": "paneCount", "title": "Pick project"}, "hint": "toggle with-panes filter"},
 
