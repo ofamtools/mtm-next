@@ -1,5 +1,7 @@
 # Matomeru Next
 
+**Docs & Design Pages:** [ofamtools.github.io/mtm-next](https://ofamtools.github.io/mtm-next/)
+
 Matomeru Next (`mtm-next`) is a terminal workspace built on ochazuke. Its clean-room runtime gives each subsystem a package API, shares value objects and view trees, and composes pages and bindings from JSON. The entrypoint assembles the runtime and connects it to the terminal, SQLite, and optional HTTP serving.
 
 ## Quickstart
