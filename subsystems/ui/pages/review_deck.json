@@ -1,0 +1,28 @@
+{
+  "id": "review_deck",
+  "title": "Review Deck",
+  "description": "Browse review decks and their entries.",
+  "focus": "entries",
+  "layoutSetting": "review_deck.layout",
+  "live": true,
+  "regions": [
+    {
+      "id": "entries",
+      "titleFrom": "plural",
+      "kind": "list",
+      "viewKey": "table",
+      "source": {
+        "from": "related",
+        "kind": "review_entry",
+        "withoutRef": {"from": "query", "kind": "review_deck", "queryFilter": true}
+      }
+    },
+    {
+      "id": "entry",
+      "title": "Selection",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "entries"
+    }
+  ]
+}

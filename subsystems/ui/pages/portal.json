@@ -1,0 +1,41 @@
+{
+  "id": "portal",
+  "title": "Portal",
+  "description": "A pane workspace with scoped records and inner tabs.",
+  "splitRatioSetting": "portal.navWidth",
+  "live": true,
+  "regions": [
+    {
+      "id": "nav",
+      "title": "Portal",
+      "kind": "nav",
+      "mode": "portal-nav",
+      "baseMode": "browse",
+      "tabTarget": "focus",
+      "viewKey": "grouped",
+      "source": {
+        "from": "related",
+        "scopeFrom": "focus",
+        "scopeFields": ["task", "project", "parent"],
+        "groups": [
+          {"label": "Panes", "query": {"kind": "pane"}},
+          {"label": "Lanes", "related": ["lane"]},
+          {"label": "Questions", "related": ["question"]},
+          {"label": "Documents", "related": ["document"]},
+          {"label": "Links", "items": [
+            {"id": "context", "kind": "route", "title": "Context Items", "route": {"view": "workspace-collection"}, "scopeRef": true}
+          ]},
+          {"label": "Pinned", "related": ["context"], "where": {"pinStatus": "pinned"}, "groupBy": "contextKind"}
+        ]
+      }
+    },
+    {
+      "id": "focus",
+      "title": "Focus",
+      "kind": "detail",
+      "innerTabs": true,
+      "scopeKind": "pane",
+      "mode": "inner-tabs"
+    }
+  ]
+}

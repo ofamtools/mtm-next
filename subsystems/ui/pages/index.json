@@ -1,0 +1,25 @@
+{
+  "id": "index",
+  "title": "Tasks",
+  "titleFrom": "region",
+  "routeDefaults": {"kind": "task"},
+  "description": "A noun's records: a paged list on the left and, on the right, the selected record's detail.",
+  "regions": [
+    {
+      "id": "noun.table",
+      "titleFrom": "plural",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "decorators": ["flag_gutter"],
+      "source": {"from": "query", "queryFilter": true}
+    },
+    {
+      "id": "noun.detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "noun.table"
+    }
+  ]
+}
