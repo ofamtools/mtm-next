@@ -126,7 +126,7 @@ func TestPrototypeVimFindAndLineMotions(t *testing.T) {
 	for _, tc := range []struct {
 		keys []string
 		want int
-	}{{[]string{"t", "c"}, 1}, {[]string{"G", "T", "c"}, 5}, {[]string{"t", "c", ";"}, 3}, {[]string{"t", "c", ";", ","}, 3}, {[]string{"$"}, 6}, {[]string{"G", "^"}, 0}, {[]string{"G", "0"}, 0}} {
+	}{{[]string{"t", "c"}, 1}, {[]string{"G", "T", "c"}, 5}, {[]string{"G", "T", "c", ","}, 5}, {[]string{"$"}, 6}, {[]string{"G", "^"}, 0}, {[]string{"G", "0"}, 0}} {
 		if got := vimWindow(t, vimStep(t, p, base, tc.keys...)).Cursor; got != tc.want {
 			t.Fatalf("%v cursor=%d want %d", tc.keys, got, tc.want)
 		}
@@ -169,6 +169,14 @@ func TestPrototypeReadlineRealBindings(t *testing.T) {
 	text, _ = region.Input()
 	if text.Value() != "Zone two" {
 		t.Fatalf("return to insert = %q", text.Value())
+	}
+	line := values.NewTextInput("find", "Find", "axbxcx", "normal", nil, nil).LineStart()
+	base = base.UpdateFocusedRegion(func(r values.Region) values.Region { return r.WithInput(line) })
+	s = vimStep(t, p, base, "f", "x", ";")
+	region, _ = s.Top().Page().FocusedRegion()
+	text, _ = region.Input()
+	if text.Cursor() != 3 || s.Top().Z() != 0 {
+		t.Fatalf("semicolon did not repeat text find: cursor %d, z %d", text.Cursor(), s.Top().Z())
 	}
 	// The existing cancellation contract remains immediate in insert mode.
 	s = vimStep(t, p, vimScreen(values.NewNav("rows", vimRows("alpha", "beta"))), "/", "a", "esc")

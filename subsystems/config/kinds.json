@@ -75,6 +75,7 @@
         {"name": "method", "label": "Method", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
         {"name": "params", "label": "Params", "kind": "list"},
+        {"name": "subjectParam", "label": "Explicit subject parameter", "kind": "text"},
         {"name": "composedOf", "label": "Composed of", "kind": "list"}
       ]
     }
@@ -89,7 +90,7 @@
         {"name": "id", "label": "ID", "kind": "text"},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "mode", "label": "Mode", "kind": "text", "choices": [
-          {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
+          {"value": "act-context"}, {"value": "act-actions"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"},
@@ -101,6 +102,7 @@
           {"value": "terminal-leader"}, {"value": "theme-picker"}, {"value": "work"}
         ]},
         {"name": "keys", "label": "Keys", "kind": "list"},
+        {"name": "keysFrom", "label": "Keys from collection property", "kind": "text"},
         {"name": "class", "label": "Class", "kind": "choice", "choices": [{"value": "", "label": "keys"}, {"value": "digit", "label": "digit"}, {"value": "alpha", "label": "alpha"}, {"value": "graphic", "label": "printable except whitespace"}, {"value": "printable", "label": "printable"}, {"value": "paste", "label": "paste"}, {"value": "any", "label": "any"}]},
         {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
         {"name": "args", "label": "Args", "kind": "object"},
@@ -108,7 +110,7 @@
         {"name": "awaitChar", "label": "Await character", "kind": "bool"},
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "choices": [
-          {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
+          {"value": "act-context"}, {"value": "act-actions"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"},

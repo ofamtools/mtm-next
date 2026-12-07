@@ -27,11 +27,14 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	}
 
 	includeBadge := badgeField != "" || showHints || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
+	leadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
 	columns := []string{"label", "desc"}
 	if checkField != "" {
 		columns = append([]string{"selected"}, columns...)
 	}
-	if includeBadge {
+	if leadingBadge {
+		columns = append([]string{"key"}, columns...)
+	} else if includeBadge {
 		columns = append(columns, "badge")
 	}
 
@@ -62,7 +65,15 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		if includeBadge {
 			badge := pickerBadgeValue(rec, badgeField, hints)
-			cells = append(cells, badge)
+			if leadingBadge {
+				var chip any = ""
+				if badge != "" {
+					chip = []ochazukeui.InlineRun{{Kind: "badge", Text: " " + badge + " "}}
+				}
+				cells = append([]any{chip}, cells...)
+			} else {
+				cells = append(cells, badge)
+			}
 		}
 		row := ochazukeui.TableRowSpec{Cells: cells}
 		if searchMatch(in, offset+i) {

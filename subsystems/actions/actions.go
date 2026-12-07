@@ -19,6 +19,12 @@ func (a *Actions) Evaluate(ev values.InputEvent, screen values.Screen) values.Ev
 	return a.engine.Evaluate(ev, screen)
 }
 
+// SubjectBindings returns a responder's available binding candidates, including
+// actions whose keys are shadowed during keyboard dispatch.
+func (a *Actions) SubjectBindings(chain values.ResponderChain, depth int) []values.LiveBinding {
+	return newBindingTable(a.engine.open(), a.engine.globals).subjectBindings(chain, depth)
+}
+
 // Execute runs a ready evaluation's command steps.
 func (a *Actions) Execute(eval values.Evaluation) values.ActionRun {
 	return a.engine.Execute(eval)

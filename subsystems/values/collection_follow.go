@@ -220,6 +220,9 @@ func propertyItems(record Record, field string) ([]Map, error) {
 	if value == nil || value == "" {
 		return nil, nil
 	}
+	if items, ok := value.([]Map); ok {
+		return items, nil
+	}
 	payload, ok := value.(string)
 	if !ok {
 		encoded, err := json.Marshal(value)

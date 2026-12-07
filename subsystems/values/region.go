@@ -432,6 +432,21 @@ func (r Region) filterCollection(args Args) Region {
 	return r.OpenFilter()
 }
 
+func (r Region) filterCapability() Capability {
+	return Capability{Name: "list.filter", Hint: "filter", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState {
+		screen := rs.Screen()
+		if target := args.String("region", ""); target != "" {
+			page, _ := screen.Top().Page().FocusedLeaf()
+			id := page.Route().Key() + "/" + target
+			if _, ok := page.RegionByID(id); ok {
+				next := screen.updateContainingPage(id, func(p Page) Page { return p.Focus(id) })
+				return rs.WithScreen(next.UpdateRegion(id, func(cur Region) Region { return cur.filterCollection(args) }))
+			}
+		}
+		return rs.WithScreen(screen.UpdateRegion(r.ID(), func(cur Region) Region { return cur.filterCollection(args) }))
+	}}
+}
+
 func (r Region) searchCollection(args Args) Region {
 	if query, given := args["query"].(string); given {
 		r.nav = r.nav.Search(query)
@@ -466,7 +481,7 @@ func (r Region) sortCollection(args Args) Region {
 
 func (r Region) collectionCapabilities() []Capability {
 	return []Capability{
-		r.collectionCapability("list.filter", "filter", Region.filterCollection),
+		r.filterCapability(),
 		r.filterByCapability(),
 		{Name: "collection.toggleFilterSetting", Hint: "toggle filter setting", Owner: r.Ref(), Apply: r.toggleFilterSetting},
 		{Name: "collection.openQuery", Hint: "edit collection query", Owner: r.Ref(), Apply: r.openCollectionQuery},

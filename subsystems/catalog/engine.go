@@ -235,8 +235,11 @@ func checkRule(rule values.BindingRule) error {
 	if rule.NounKind == "" {
 		return errors.New("catalog: a binding rule needs a nounKind")
 	}
-	if len(rule.Keys) == 0 && rule.Class == "" {
+	if len(rule.Keys) == 0 && rule.Class == "" && rule.KeysFrom == "" {
 		return errors.New("catalog: a binding rule needs keys or a class")
+	}
+	if rule.KeysFrom != "" && (len(rule.Keys) != 0 || rule.Class != "" || rule.AwaitChar) {
+		return errors.New("catalog: collection bindings cannot combine row keys with fixed keys, class or character capture")
 	}
 	return nil
 }
@@ -247,7 +250,11 @@ func ruleID(rule values.BindingRule) string {
 	if rule.Capture {
 		capture = "capture"
 	}
-	return strings.Join([]string{rule.NounKind, rule.Mode, capture, rule.Class, strings.Join(rule.Keys, " ")}, "|")
+	keys := strings.Join(rule.Keys, " ")
+	if rule.KeysFrom != "" {
+		keys = "from:" + rule.KeysFrom
+	}
+	return strings.Join([]string{rule.NounKind, rule.Mode, capture, rule.Class, keys}, "|")
 }
 
 func cloneRule(rule values.BindingRule) values.BindingRule {
@@ -265,6 +272,7 @@ func ruleRecord(rule values.BindingRule) values.Record {
 		"nounKind":    rule.NounKind,
 		"mode":        rule.Mode,
 		"keys":        slices.Clone(rule.Keys),
+		"keysFrom":    rule.KeysFrom,
 		"class":       rule.Class,
 		"verb":        rule.Verb,
 		"args":        map[string]any(cloneRule(rule).Args),
@@ -282,12 +290,13 @@ func ruleRecord(rule values.BindingRule) values.Record {
 // verbRecord shows a verb as a record: every field of the verb is a field of the record.
 func verbRecord(v values.VerbSpec) values.Record {
 	raw := values.Map{
-		"id":          v.ID,
-		"nounKind":    v.NounKind,
-		"method":      v.Method,
-		"description": v.Description,
-		"params":      slices.Clone(v.Params),
-		"composedOf":  slices.Clone(v.ComposedOf),
+		"id":           v.ID,
+		"nounKind":     v.NounKind,
+		"method":       v.Method,
+		"description":  v.Description,
+		"subjectParam": v.SubjectParam,
+		"params":       slices.Clone(v.Params),
+		"composedOf":   slices.Clone(v.ComposedOf),
 	}
 	ref := values.Ref{Kind: VerbKind, ID: v.ID}
 	return values.NewRecord(ref, values.Schema{Kind: VerbKind}, raw, nil, nil)

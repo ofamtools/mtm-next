@@ -1,0 +1,32 @@
+{
+  "id": "act_picker",
+  "presentation": "overlay",
+  "title": "Act Picker",
+  "description": "Choose a context subject and run an available action by its badge or with Enter.",
+  "focus": "actions",
+  "splitRatioSetting": "actPicker.navWidth",
+  "splitRatioMax": 99,
+  "regions": [
+    {
+      "id": "context",
+      "title": "Context Chain",
+      "kind": "list",
+      "mode": "act-context",
+      "itemMode": "act-context",
+      "viewKey": "table",
+      "columns": ["subject"],
+      "source": {"from": "items", "kind": "context"}
+    },
+    {
+      "id": "actions",
+      "title": "Actions",
+      "kind": "list",
+      "mode": "act-actions",
+      "itemMode": "act-actions",
+      "viewKey": "picker",
+      "viewParams": {"badgeField": "badge", "badgePlacement": "leading"},
+      "follows": "context",
+      "source": {"from": "property", "kind": "verb", "property": "actions"}
+    }
+  ]
+}

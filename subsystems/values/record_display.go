@@ -45,6 +45,14 @@ func displayList(raw any, stringsOnly []string, count int) string {
 
 // Title returns the human display title of the record.
 func (r Record) Title() string {
+	if title := r.HumanTitle(); title != "" {
+		return title
+	}
+	return r.ref.String()
+}
+
+// HumanTitle returns the record's label, if it has one.
+func (r Record) HumanTitle() string {
 	if title, _ := r.raw["title"].(string); strings.TrimSpace(title) != "" {
 		return title
 	}
@@ -65,5 +73,5 @@ func (r Record) Title() string {
 			return s
 		}
 	}
-	return r.ref.String()
+	return ""
 }

@@ -141,6 +141,10 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 			if rule.Mode != "" && (depth < 0 || path[depth].NounKind() != rule.NounKind || path[depth].LocalMode() != rule.Mode) {
 				continue
 			}
+			if rule.KeysFrom != "" && depth >= 0 {
+				out = append(out, collectionBindings(path[depth], rule, c, depth)...)
+				continue
+			}
 			out = append(out, values.LiveBinding{Keys: rule.Keys, Class: rule.Class, Rule: rule, Capability: c, Depth: depth, Capture: true})
 		}
 	}
@@ -202,7 +206,11 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 			c, ok = t.staticCapability(r.Verb, obj.Ref(), byName)
 		}
 		if ok {
-			out = append(out, values.LiveBinding{Keys: r.Keys, Class: r.Class, Rule: r, Capability: c, Depth: depth})
+			if r.KeysFrom != "" {
+				out = append(out, collectionBindings(obj, r, c, depth)...)
+			} else {
+				out = append(out, values.LiveBinding{Keys: r.Keys, Class: r.Class, Rule: r, Capability: c, Depth: depth})
+			}
 		}
 	}
 	return out
@@ -237,7 +245,7 @@ func modeBindings(profile values.NounProfile, mode, base string, enabled func(va
 // verb keeps its catalog identity.
 func (t BindingTable) staticCapability(verb string, owner values.Ref, byName map[string]values.Capability) (values.Capability, bool) {
 	if vs, ok := t.catalog.Verb(verb); ok && vs.IsComposed() {
-		if t.composedAvailable(vs, byName, map[string]bool{}) {
+		if t.composedAvailable(vs, nil, byName, func(verb string, _ values.Args) bool { return t.globals[verb] != nil }, map[string]bool{}) {
 			return values.Capability{Name: verb, Hint: vs.Description, Owner: owner}, true
 		}
 		return values.Capability{}, false
@@ -248,20 +256,20 @@ func (t BindingTable) staticCapability(verb string, owner values.Ref, byName map
 	return values.Capability{}, false
 }
 
-func (t BindingTable) composedAvailable(vs values.VerbSpec, byName map[string]values.Capability, seen map[string]bool) bool {
+func (t BindingTable) composedAvailable(vs values.VerbSpec, args values.Args, byName map[string]values.Capability, globalAvailable func(string, values.Args) bool, seen map[string]bool) bool {
 	if seen[vs.ID] {
 		return false
 	}
 	seen[vs.ID] = true
 	defer delete(seen, vs.ID)
-	for _, step := range vs.ComposedOf {
+	for _, step := range vs.Expand(args) {
 		if _, ok := byName[step.Verb]; ok {
 			continue
 		}
-		if _, ok := t.globals[step.Verb]; ok {
+		if globalAvailable(step.Verb, step.Args) {
 			continue
 		}
-		if sub, ok := t.catalog.Verb(step.Verb); ok && sub.IsComposed() && t.composedAvailable(sub, byName, seen) {
+		if sub, ok := t.catalog.Verb(step.Verb); ok && sub.IsComposed() && t.composedAvailable(sub, step.Args, byName, globalAvailable, seen) {
 			continue
 		}
 		return false
@@ -270,6 +278,9 @@ func (t BindingTable) composedAvailable(vs values.VerbSpec, byName map[string]va
 }
 
 func ruleSig(r values.BindingRule) string {
+	if r.KeysFrom != "" {
+		return "from:" + r.KeysFrom
+	}
 	if len(r.Keys) > 0 {
 		return "keys:" + strings.Join(r.Keys, " ")
 	}
@@ -477,7 +488,14 @@ func (d DispatchLevels) Step(chord values.Chord, ev values.KeyEvent) (trie.Resul
 func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain) values.Evaluation {
 	chord := screen.Chord()
 	if ev.Key == "esc" && !chord.Idle() {
-		return finish(values.OutcomeCancelled, ev, screen.WithChord(chord.Clear()), nil, chain, nil, "chord cancelled")
+		screen = screen.WithChord(chord.Clear())
+		for _, binding := range chain.Bindings() {
+			if binding.Capture && len(binding.Keys) == 1 && binding.Keys[0] == ev.Key {
+				cmd := commandFor(binding, ev, false)
+				return finish(values.OutcomeMatched, ev, screen, &cmd, chain, &binding, "exact capture")
+			}
+		}
+		return finish(values.OutcomeCancelled, ev, screen, nil, chain, nil, "chord cancelled")
 	}
 	if command, ok := chord.CharacterCommand(); ok {
 		if !KeyClass("printable").Matches(ev) {
@@ -511,10 +529,12 @@ func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.
 }
 
 func focusedMode(path []values.Capable) string {
-	if len(path) == 0 {
-		return ""
+	for _, obj := range path {
+		if mode := obj.LocalMode(); mode != "" {
+			return mode
+		}
 	}
-	return path[0].LocalMode()
+	return ""
 }
 
 func exclusiveKeys(obj values.Capable) bool {

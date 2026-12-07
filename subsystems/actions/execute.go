@@ -47,6 +47,8 @@ func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.Re
 	var owner values.Ref
 	if len(steps) == 1 && steps[0].Verb == cmd.Verb {
 		owner = cmd.Owner
+	} else if !cmd.Owner.IsZero() {
+		chain = chain.PreferOwner(cmd.Owner)
 	}
 	return newStepRunner(e, chain, stack, after).Run(rs.WithSubject(subjectOf(chain, cmd)), steps, owner)
 }

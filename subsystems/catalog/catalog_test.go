@@ -24,6 +24,8 @@ func bound(rules []values.BindingRule) []string {
 		key := strings.Join(r.Keys, " ")
 		if r.Class != "" {
 			key = "class:" + r.Class
+		} else if r.KeysFrom != "" {
+			key = "from:" + r.KeysFrom
 		}
 		out = append(out, key+"->"+r.Verb)
 	}
@@ -206,7 +208,6 @@ func TestDefaultBindings(t *testing.T) {
 		"ctrl+e->list.scrollDown",
 		"ctrl+y->list.scrollUp",
 		"M->list.viewMid",
-		";->list.repeatFind",
 		",->list.repeatFindReverse",
 		"^->list.lineStart",
 		"0->list.lineStart",
@@ -240,7 +241,7 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
 		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
-		":->app.palette", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker",
+		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker",
 		"1->app.openTasks", "2->app.openPortal", "3->app.openExplorer", "4->route.open",
 		"5->route.open", "6->route.open", "7->route.open", "8->app.openSkillRunner", "9->app.openRich",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker")
@@ -310,6 +311,9 @@ func TestCaptureBindings(t *testing.T) {
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
+		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
+		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
+		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
 		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search", "ctrl+a->terminal.leader")
 	for _, c := range captures {
 		if !c.Capture {

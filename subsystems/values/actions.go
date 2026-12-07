@@ -138,6 +138,21 @@ func (rc ResponderChain) Lookup(verb string) (Capability, bool) {
 	return c, ok
 }
 
+// PreferOwner gives a composed command's responder first claim on capabilities
+// it offers, while keeping the rest of the active chain available to its steps.
+func (rc ResponderChain) PreferOwner(owner Ref) ResponderChain {
+	for _, responder := range rc.path {
+		if responder.Ref() == owner {
+			rc.byName = maps.Clone(rc.byName)
+			for _, capability := range responder.Capabilities() {
+				rc.byName[capability.Name] = capability
+			}
+			break
+		}
+	}
+	return rc
+}
+
 // OwnedCapability resolves an explicitly selected responder's live capability.
 func (rc ResponderChain) OwnedCapability(verb string, owner Ref) (Capability, bool) {
 	for _, responder := range rc.path {
