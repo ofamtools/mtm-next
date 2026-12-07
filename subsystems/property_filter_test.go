@@ -33,6 +33,7 @@ func propertyFilterFixture(t *testing.T) (*subsystems.Prototype, values.Screen, 
 		t.Fatal(err)
 	}
 	daily = saved.Record()
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "tasks.defaultView"}), "value", "table")
 	page, err := proto.UI().Open(values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: "task", SortBy: "title"}})
 	if err != nil {
 		t.Fatal(err)

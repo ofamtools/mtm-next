@@ -1,6 +1,9 @@
 {
   "id": "outline",
   "title": "Outline",
+  "titleFrom": "region",
+  "openWith": "app.openTasks",
+  "routeDefaults": {"kind": "task"},
   "description": "Fold, focus, and rearrange the task hierarchy.",
   "live": true,
   "regions": [

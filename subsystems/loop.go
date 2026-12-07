@@ -162,6 +162,14 @@ func (p *Prototype) Serving() *serving.Serving { return p.serving }
 // AITools returns the AI tools discovery, Skill Runner, and artifact file handler subsystem.
 func (p *Prototype) AITools() *aitools.AITools { return p.aiTools }
 
+// TasksRoute returns the configured route for Tasks based on tasks.defaultView.
+func (p *Prototype) TasksRoute() values.Route {
+	if p.settings.String("tasks.defaultView", "outline") == "table" {
+		return values.Route{View: "index", Params: values.Map{"kind": "task"}}
+	}
+	return values.Route{View: "outline", Params: values.Map{"kind": "task"}}
+}
+
 // Step runs one input-to-frame turn through the subsystem entry points.
 func (p *Prototype) Step(prev values.Screen, ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	turn := p.newTurn(prev)
@@ -645,7 +653,7 @@ func (a prototypeAppRoot) Ref() values.Ref   { return values.Ref{Kind: "app", ID
 func (a prototypeAppRoot) Capabilities() []values.Capability {
 	return []values.Capability{
 		a.screenCap("app.cancel", "cancel", navigation.CancelOverlay),
-		a.openTabCap("app.openTasks", "tasks index", routeFor("index", "task")),
+		a.openTabCap("app.openTasks", "tasks", a.proto.TasksRoute),
 		a.openTabCap("app.openPortal", "project portal", routeFor("portal", "")),
 		a.openTabCap("app.openRich", "rich view", routeFor("rich", "task")),
 		a.openTabCap("app.openExplorer", "noun explorer", a.explorerRoute),

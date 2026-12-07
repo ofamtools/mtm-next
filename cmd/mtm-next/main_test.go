@@ -42,6 +42,9 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if m.screen.ActiveRoute().Key() != "outline:task" || m.screen.Top().Page().Title() != "Tasks" {
+		t.Fatalf("default startup opened %s (%q), want outline:task (Tasks)", m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
+	}
 	if !strings.Contains(m.lastEvt, "ctrl+q:Quit") {
 		t.Fatalf("footer missing safe-quit binding: %s", m.lastEvt)
 	}
@@ -73,6 +76,36 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	region, _ = m.screen.Top().Page().FocusedRegion()
 	if n := region.Nav().VisibleItems().Len(); n != 1 {
 		t.Fatalf("help filter returned %d rows, want 1", n)
+	}
+}
+
+func TestNewModelHonorsTasksDefaultViewSetting(t *testing.T) {
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	setting, err := cfg.Load(values.Ref{Kind: "setting", ID: "tasks.defaultView"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setting.Set("value", "table"); err != nil {
+		t.Fatal(err)
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg)
+	m, err := newModel(proto, "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.screen.ActiveRoute().Key() != "index:task" || m.screen.Top().Page().Title() != "Tasks" {
+		t.Fatalf("newModel with tasks.defaultView=table opened %s (%q), want index:task (Tasks)",
+			m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
 	}
 }
 

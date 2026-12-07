@@ -278,7 +278,8 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		}
 	}
 	for ref, want := range map[string]string{
-		"page:index":        "1",
+		"page:outline":      "1",
+		"page:index":        "",
 		"page:portal":       "2",
 		"page:rich":         "3",
 		"page:explorer":     "4",

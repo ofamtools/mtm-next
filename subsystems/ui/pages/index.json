@@ -2,7 +2,6 @@
   "id": "index",
   "title": "Tasks",
   "titleFrom": "region",
-  "openWith": "app.openTasks",
   "routeDefaults": {"kind": "task"},
   "description": "A noun's records: a paged list on the left and, on the right, the selected record's detail.",
   "regions": [
