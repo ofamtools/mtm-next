@@ -1,0 +1,9 @@
+/bin/
+/mtm-next
+*.test
+.DS_Store
+*.db
+*.db-wal
+*.db-shm
+.worktrees/
+coverage.out
