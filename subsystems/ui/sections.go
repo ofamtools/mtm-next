@@ -48,10 +48,23 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		}
 	}
 	activeSection, shown := "", 0
+	sectionPage, sectionTotal, sectionExpanded := 0, 0, false
+	flushPager := func() {
+		if activeSection == "" || !sectionExpanded {
+			return
+		}
+		for _, ctrl := range nav.SectionPagerControls(activeSection, sectionPage, sectionTotal) {
+			rows.add(ctrl.Title(), ctrl.Field("tone").DisplayText(), true)
+		}
+	}
 	groups := nav.Groups()
 	for _, group := range groups {
 		if group.Section() != activeSection {
+			flushPager()
 			activeSection = group.Section()
+			sectionPage = group.Page()
+			sectionTotal = group.Total()
+			sectionExpanded = false
 			shown = 0
 			for _, peer := range groups {
 				if peer.Section() == activeSection {
@@ -62,7 +75,16 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 				rows.add("", "", false)
 			}
 			title := strings.ToUpper(activeSection)
-			count := fmt.Sprintf("(showing %d of %d)", shown, group.Total())
+			depth := nav.SectionDepth()
+			var count string
+			if depth > 0 && group.Total() > depth && shown > 0 {
+				start := group.Page()*depth + 1
+				end := group.Page()*depth + shown
+				totalPages := (group.Total() + depth - 1) / depth
+				count = fmt.Sprintf("(%d–%d of %d · p%d/%d)", start, end, group.Total(), group.Page()+1, totalPages)
+			} else {
+				count = fmt.Sprintf("(showing %d of %d)", shown, group.Total())
+			}
 			if width > 0 && len(title)+1+len(count) > width {
 				rows.add(title, group.Tone(), false)
 				rows.add(count, group.Tone(), false)
@@ -74,6 +96,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			rows.add(strings.TrimPrefix(group.Label, activeSection+" / "), group.Tone(), false)
 		}
 		if nav.GroupExpanded(group.Label) {
+			sectionExpanded = true
 			for _, record := range group.Items.Items() {
 				tone := "text"
 				if nav.Matches(rows.item) {
@@ -83,6 +106,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			}
 		}
 	}
+	flushPager()
 	return ui.ViewNode{ID: id, Kind: ui.KindScroll, Traits: []string{"scroll", "nav"},
 		Padding: [4]int{1, 0, 0, 0},
 		Props:   map[string]any{"focusTarget": rows.focus}, Children: rows.nodes,

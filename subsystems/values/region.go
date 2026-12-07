@@ -557,6 +557,9 @@ func (r Region) Capabilities() []Capability {
 			caps = append(caps, r.collectionCapability("collection.sectionDepth", "adjust section depth", Region.adjustSectionDepth))
 		}
 	}
+	if r.nav.HasSections() {
+		caps = append(caps, r.collectionCapability("collection.sectionPage", "turn section page", Region.adjustSectionPage))
+	}
 	if r.Nav().CanCollapseGroup() {
 		caps = append(caps, r.navCapability("list.collapseGroup", "collapse group", Nav.CollapseGroup))
 	}

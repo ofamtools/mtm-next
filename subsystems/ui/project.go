@@ -298,6 +298,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"scroll":         r.ScrollOffset(routeKey),
 		"active":         r.FormField(),
 		"terminalBadges": p.projector.settings.Bool("terminal.badges", true),
+		"showZeroBadges": p.projector.settings.Bool("cards.showZeroBadges", false),
 		"scopeRef":       p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())

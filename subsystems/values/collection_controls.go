@@ -281,3 +281,18 @@ func (r Region) pickCollectionValue(rs RunState, view, title string, rows []Reco
 	page = page.UpdateRegion(page.FocusID(), func(region Region) Region { return region.WithSelection(choose) })
 	return rs.WithScreen(rs.Screen().Push(page))
 }
+
+func (r Region) adjustSectionPage(args Args) Region {
+	section := args.String("section", "")
+	if section == "" {
+		if rec, ok := r.Selected(); ok {
+			section = rec.Field("section").DisplayText()
+		}
+	}
+	if section == "" {
+		return r
+	}
+	_, hasValue := args["value"]
+	r.nav = r.nav.withSectionPage(section, args.Int("by", 0), hasValue, args.Int("value", 0))
+	return r
+}
