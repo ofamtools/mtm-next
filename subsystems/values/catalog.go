@@ -25,12 +25,13 @@ type StepSpec struct {
 
 // VerbSpec declares one static Noun.method verb (atomic or composedOf).
 type VerbSpec struct {
-	ID          string      `json:"id"`
-	NounKind    string      `json:"nounKind"`
-	Method      string      `json:"method"`
-	Description string      `json:"description,omitempty"`
-	Params      []ParamSpec `json:"params,omitempty"`
-	ComposedOf  []StepSpec  `json:"composedOf,omitempty"`
+	ID           string      `json:"id"`
+	NounKind     string      `json:"nounKind"`
+	Method       string      `json:"method"`
+	Description  string      `json:"description,omitempty"`
+	SubjectParam string      `json:"subjectParam,omitempty"` // explicit target parameter of a global fallback for a subject capability
+	Params       []ParamSpec `json:"params,omitempty"`
+	ComposedOf   []StepSpec  `json:"composedOf,omitempty"`
 }
 
 // IsComposed reports whether this verb expands into multiple atomic steps.
@@ -71,7 +72,8 @@ type BindingRule struct {
 	NounKind    string   `json:"nounKind"`
 	Mode        string   `json:"mode,omitempty"`
 	Keys        []string `json:"keys,omitempty"`
-	Class       string   `json:"class,omitempty"` // digit | alpha | graphic | printable | paste | any
+	KeysFrom    string   `json:"keysFrom,omitempty"` // a collection row property holding a key sequence
+	Class       string   `json:"class,omitempty"`    // digit | alpha | graphic | printable | paste | any
 	Verb        string   `json:"verb,omitempty"`
 	Args        Args     `json:"args,omitempty"`
 	AwaitChar   bool     `json:"awaitChar,omitempty"`

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Generic Act Picker</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Generic Act Picker</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>subsystems/act_picker.go</code></summary>
+<ul><li><a href="#scopes">Open and label subjects</a></li><li><a href="#keys">Allocate badges</a></li></ul></details>
+<details open><summary><code>subsystems/actions</code></summary>
+<ul><li><a href="#availability">Discover subject actions</a></li><li><a href="#dispatch">Resolve collection shortcuts</a></li></ul></details>
+<details open><summary><code>subsystems/values</code> · <code>subsystems/ui</code></summary>
+<ul><li><a href="#collections">Follow and filter collections</a></li><li><a href="#render">Project picker rows</a></li></ul></details>
+<details open><summary><code>subsystems/palette.go</code></summary>
+<ul><li><a href="#invoke">Choose and invoke</a></li></ul></details>
+</nav>
+<article id="scopes" data-boundary><h2>Open and label subjects <b>CROSS-SUBSYSTEM</b></h2>
+<p>Snapshot the nearest-to-farthest responder path. Give every subject a human title and noun label, and attach its command rows as a list property.</p>
+<p><b>CROSS-SUBSYSTEM</b> Evaluate the responder chain, read catalog and noun metadata, and open the configured overlay. <b>INTERNAL</b> Build command rows with shared palette metadata.</p></article>
+<article id="keys"><h2>Allocate badges <b>PURE</b></h2>
+<p>Use the declared alphabet, preferring matching live keys. Reserve a leading character for fixed-width suffixes when needed. Within a subject, filtering keeps the assigned keys stable.</p></article>
+<article id="availability" data-boundary><h2>Discover subject actions <b>CROSS-SUBSYSTEM</b></h2>
+<p>Combine a responder's live capabilities with its eligible binding rules. Keep binding arguments and the owning responder. Check composition against live atomic capabilities and registered steps. An implicit record mutation requires a capability on that record.</p></article>
+<article id="dispatch" data-boundary><h2>Resolve collection shortcuts <b>CROSS-SUBSYSTEM</b></h2>
+<p>A binding can read key sequences from the visible collection rows. Compile them into the ordinary chord trie with the row ref as the choice argument. Exclude the shortcut rule during filter entry.</p></article>
+<article id="collections"><h2>Follow and filter collections <b>CROSS-TYPE</b></h2>
+<p>The Actions region follows the selected context row through the property source. Its inline filter updates the collection while typing. Enter commits the filter. Ctrl+N and Ctrl+P move the result selection.</p></article>
+<article id="render" data-boundary><h2>Project picker rows <b>CROSS-SUBSYSTEM</b></h2>
+<p>Use the configured split and initial focus. The shared picker projects padded leading badges with the theme's badge tone through the existing Ochazuke table.</p></article>
+<article id="invoke" data-boundary><h2>Choose and invoke <b>CROSS-SUBSYSTEM</b></h2>
+<p>Enter picks the cursor row and a badge picks its row directly. Close the overlay and invoke the command against the original context. The shared arguments page collects missing required parameters.</p></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>Actions</td><td>Subject rules and row keys</td></tr>
+<tr><td>Actions</td><td>Collection</td><td>Available commands and owners</td></tr>
+<tr><td>Collection</td><td>View</td><td>Titles, labels, badge text</td></tr>
+<tr><td>Chooser</td><td>Actions</td><td>Command and original owner</td></tr>
+</tbody></table>
+<h2>Configuration</h2>
+<p>The page <code>act_picker</code> opens as an overlay with <code>act-context</code> and <code>act-actions</code> regions. <code>actPicker.navWidth</code> defaults to 20 percent. <code>actPicker.enabled</code> defaults to true and controls the semicolon binding.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

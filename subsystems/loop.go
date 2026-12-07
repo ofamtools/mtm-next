@@ -329,6 +329,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"ui.pick":                 p.stepUIPick,
 		"ui.notify":               p.stepUINotify,
 		"ui.commands.open":        p.stepCommandsOpen,
+		"ui.commands.openContext": p.stepCommandsOpenContext,
 		"ui.commands.choose":      p.stepCommandsChoose,
 		"bindings.active":         p.stepBindingsActive,
 	}
@@ -696,6 +697,7 @@ type prototypeAppRoot struct {
 }
 
 func (a prototypeAppRoot) NounKind() string  { return "app" }
+func (a prototypeAppRoot) Title() string     { return "Matomeru" }
 func (a prototypeAppRoot) LocalMode() string { return "" }
 func (a prototypeAppRoot) Ref() values.Ref   { return values.Ref{Kind: "app", ID: "root"} }
 
