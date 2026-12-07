@@ -1,0 +1,25 @@
+{
+  "id": "ui_page",
+  "titleFrom": "record",
+  "description": "Render authored ViewNode or Markdown content; Show and Edit expose every property.",
+  "regions": [
+    {
+      "id": "content",
+      "titleFrom": "record",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "viewParams": {
+        "view": "rendered"
+      },
+      "viewParamSettings": {
+        "view": "uiPage.view"
+      },
+      "source": {
+        "from": "record"
+      },
+      "mode": "stored-page",
+      "baseMode": "browse"
+    }
+  ],
+  "live": true
+}

@@ -23,7 +23,10 @@ func focusPresetMetadata() map[string]values.Map {
 func (a *PageAssembler) propertySource(rc values.RegionConfig, title string) (values.Nav, error) {
 	src := rc.Source
 	if src.Record == "" {
-		return a.emptySource(rc, title)
+		if a.route.Ref == nil {
+			return a.emptySource(rc, title)
+		}
+		src.Record = a.route.Ref.String()
 	}
 	ref, ok := values.ParseRef(src.Record)
 	if !ok {

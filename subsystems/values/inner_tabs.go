@@ -162,7 +162,10 @@ func (p Page) openInnerTabWithOptions(host Region, record Record, forceScope, re
 	if p.Loader() == nil {
 		return p, fmt.Errorf("region %s: no page loader", host.ID())
 	}
-	route := record.DefaultRoute()
+	route, err := p.DefaultRoute(record)
+	if err != nil {
+		return p, err
+	}
 	tabs := host.InnerTabs()
 	if host.scopeView != "" || len(host.scopeViews) > 0 {
 		return p.openScopedTabWithOptions(host, record, route, forceScope, replaceRoot)

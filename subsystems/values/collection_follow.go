@@ -31,6 +31,13 @@ func (p Page) SyncCollections() (Page, error) {
 	}
 	rev := p.reader.Rev()
 	for _, follower := range p.regions {
+		if follower.Follows() != "" && follower.FollowMode() == "route" {
+			p, err = p.syncPageFollower(follower)
+			if err != nil {
+				return p, err
+			}
+			continue
+		}
 		if !follower.IsCollectionFollower() {
 			continue
 		}
@@ -185,6 +192,7 @@ func (s SourceConfig) PropertyRows(record Record, route Route, reader GraphReade
 			return nil, err
 		}
 	}
+	rows = slices.Concat(rows, s.Items)
 	out := make([]Record, 0, len(rows))
 	for i, item := range rows {
 		id := Args(item).String("id", "")
@@ -196,7 +204,7 @@ func (s SourceConfig) PropertyRows(record Record, route Route, reader GraphReade
 			raw["selected"] = id != "" && id == record.Field(s.Selection).DisplayText()
 		}
 		if Args(raw).String("title", "") == "" {
-			raw["title"] = Args(raw).String("label", "")
+			raw["title"] = Args(raw).String("label", id)
 		}
 		ref := Ref{Kind: s.Kind, ID: fmt.Sprintf("%s/%s/%d", record.Ref().ID, s.Property, i+1)}
 		out = append(out, NewRecord(ref, Schema{}, raw, reader, nil))

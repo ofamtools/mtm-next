@@ -313,6 +313,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"records.patchMany":       p.stepRecordsPatchMany,
 		"record.set":              p.stepRecordSet,
 		"record.prop.cycle":       p.stepRecordPropCycle,
+		"question.submit":         p.stepQuestionSubmit,
 		"registry.kinds":          p.stepRegistryKinds,
 		"registry.page":           p.stepRegistryPage,
 		"route.open":              p.stepRouteOpen,
@@ -497,14 +498,14 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 		if view := a.String("view", ""); view != "" {
 			return rec.Route(view), nil
 		}
-		return rec.DefaultRoute(), nil
+		return p.config.DefaultRoute(rec, p.settings)
 	}
 	if view := a.String("view", ""); view != "" {
 		return values.Route{View: view, Params: values.Map(a)}, nil
 	}
 	_, region := rs.Screen().Top().Page().FocusedLeaf()
 	if rec, ok := region.Selected(); ok {
-		return rec.DefaultRoute(), nil
+		return p.config.DefaultRoute(rec, p.settings)
 	}
 	return values.Route{}, fmt.Errorf("route.open: no target ref or view")
 }

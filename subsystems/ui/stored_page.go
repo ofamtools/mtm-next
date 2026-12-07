@@ -1,0 +1,81 @@
+package ui
+
+import (
+	"encoding/json"
+	"maps"
+	"strings"
+
+	"ofam.dev/mtm-next/subsystems/values"
+	ochazukeui "ofam.dev/ochazuke/ui"
+)
+
+// buildStoredPage projects an authored tree through the ordinary ViewNode renderer.
+func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	if in.Nav != nil && !in.Nav.Items().Empty() && in.Nav.VisibleItems().Empty() {
+		return textNode(nodeID(in, "stored_page"), "No matching content.", "muted"), nil
+	}
+	rec, err := inputRecord(in)
+	if err != nil {
+		return ochazukeui.ViewNode{}, err
+	}
+	if param(in, "view", "rendered") == "show" {
+		return buildShow(in)
+	}
+	var root ochazukeui.ViewNode
+	raw := rec.Field("root").Value
+	if raw != nil {
+		payload, ok := raw.(string)
+		if !ok {
+			encoded, err := json.Marshal(raw)
+			if err != nil {
+				return ochazukeui.ViewNode{}, err
+			}
+			payload = string(encoded)
+		}
+		if err := json.Unmarshal([]byte(payload), &root); err != nil {
+			root = ochazukeui.ViewNode{}
+		}
+	}
+	text := rec.Field("markdown").DisplayText()
+	if text == "" {
+		text = rec.Field("body").DisplayText()
+	}
+	if root.Kind == "" && text == "" {
+		return buildShow(in)
+	}
+	in.Params = maps.Clone(in.Params)
+	if in.Params == nil {
+		in.Params = values.Map{}
+	}
+	in.Params["markdown"] = strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText(), text}, "\n\n")
+	node, err := buildMarkdown(in)
+	node.Traits = append(node.Traits, "nav", "filter")
+	node.Filter = &ochazukeui.FilterSpec{ID: node.ID}
+	if root.Kind != "" {
+		// Keep the authored node verbatim; the shared scroll owns its viewport.
+		node.Children[0].Props["markdown"] = strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText()}, "\n\n")
+		node.Children = append(node.Children, root)
+	}
+	return node, err
+}
+
+// buildRecordMarkdown renders configured record properties as Markdown sections.
+func buildRecordMarkdown(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	rec, err := inputRecord(in)
+	if err != nil {
+		return ochazukeui.ViewNode{}, err
+	}
+	var sections []string
+	for _, field := range values.Args(in.Params).Strings("fields") {
+		value := rec.Field(field).DisplayText()
+		if value != "" {
+			sections = append(sections, "## "+fieldLabel(rec.Field(field))+"\n\n"+value)
+		}
+	}
+	in.Params = maps.Clone(in.Params)
+	if in.Params == nil {
+		in.Params = values.Map{}
+	}
+	in.Params["markdown"] = strings.Join(sections, "\n\n")
+	return buildMarkdown(in)
+}

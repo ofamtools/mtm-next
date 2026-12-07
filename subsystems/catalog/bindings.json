@@ -377,5 +377,16 @@
   {"nounKind": "app", "keys": ["g", "n"], "verb": "terminal.spawn", "hint": "new terminal"},
   {"nounKind": "app", "keys": ["g", "C"], "verb": "app.openThemePicker", "hint": "themes and colors"},
   {"nounKind": "theme", "mode": "theme-picker", "keys": ["enter"], "verb": "theme.apply", "hint": "apply theme"},
-  {"nounKind": "theme", "mode": "theme-picker", "keys": ["f"], "verb": "theme.cycleFocus", "hint": "cycle focus color"}
+  {"nounKind": "theme", "mode": "theme-picker", "keys": ["f"], "verb": "theme.cycleFocus", "hint": "cycle focus color"},
+  {"nounKind": "action", "mode": "question-choices", "keys": ["enter"], "verb": "question.answer", "hint": "answer question"},
+  {"nounKind": "action", "mode": "question-choices", "keys": ["a"], "verb": "question.customAnswer", "hint": "answer question"},
+  {"nounKind": "action", "mode": "question-choices", "keys": ["i"], "verb": "question.customAnswer", "hint": "answer question"},
+  {"nounKind": "action", "mode": "question-choices", "keys": ["e"], "verb": "question.inspectChoice", "args": {"view": "edit"}, "hint": "edit question properties"},
+  {"nounKind": "question", "keys": ["e"], "verb": "route.open", "args": {"ref": "$subject", "view": "edit"}, "hint": "edit properties"},
+  {"nounKind": "ui.page", "keys": ["e"], "verb": "route.open", "args": {"ref": "$subject", "view": "edit"}, "hint": "edit properties"},
+  {"nounKind": "action", "mode": "question-choices", "keys": ["S"], "verb": "question.inspectChoice", "args": {"view": "show"}, "hint": "show question properties"},
+  {"nounKind": "question", "keys": ["S"], "verb": "route.open", "args": {"ref": "$subject", "view": "show"}, "hint": "show properties"},
+  {"nounKind": "ui.page", "keys": ["S"], "verb": "route.open", "args": {"ref": "$subject", "view": "show"}, "hint": "show properties"},
+  {"nounKind": "region", "mode": "stored-page", "keys": ["/"], "verb": "list.filter", "hint": "filter content"},
+  {"nounKind": "region", "mode": "stored-page", "keys": ["g", "F"], "verb": "list.clearFilter", "hint": "clear content filter"}
 ]

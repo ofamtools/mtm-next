@@ -100,6 +100,7 @@ type RegionConfig struct {
 	ViewKeyFrom       string            `json:"viewKeyFrom,omitempty"`    // "" | "route" (the route's view)
 	Follows           string            `json:"follows,omitempty"`        // a sibling region id
 	FollowMode        string            `json:"followMode,omitempty"`
+	FollowModeSetting string            `json:"followModeSetting,omitempty"`
 	Decorators        []string          `json:"decorators,omitempty"`
 	Columns           []string          `json:"columns,omitempty"`
 	ItemMode          string            `json:"itemMode,omitempty"` // the binding mode of the region's rows

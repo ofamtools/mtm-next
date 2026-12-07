@@ -19,7 +19,9 @@
       "title": "Detail",
       "kind": "detail",
       "viewKey": "show",
-      "follows": "noun.table"
+      "follows": "noun.table",
+      "followMode": "route",
+      "followModeSetting": "index.preview"
     }
   ]
 }

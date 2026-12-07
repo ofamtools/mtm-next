@@ -22,5 +22,11 @@
     "label": "Theme & Color Picker",
     "pageTemplate": "theme_picker",
     "description": "Preview and apply palettes and global focus colors."
-  }
+  },
+  {"path": "ui.page.content-show", "subjectKind": "ui.page", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.uiPage.view == \"show\""},
+  {"path": "ui.page.ui-page", "subjectKind": "ui.page", "name": "ui-page", "label": "Read content", "pageTemplate": "ui_page", "isDefault": true, "priority": 1},
+  {"path": "question.content-show", "subjectKind": "question", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.question.view == \"show\""},
+  {"path": "question.question", "subjectKind": "question", "name": "question", "label": "Read content", "pageTemplate": "question", "isDefault": true, "priority": 1},
+  {"path": "document.content-show", "subjectKind": "document", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.document.view == \"show\""},
+  {"path": "document.content", "subjectKind": "document", "name": "content", "label": "Read document", "pageTemplate": "document", "isDefault": true, "priority": 1, "when": "record.markdown || record.body"}
 ]

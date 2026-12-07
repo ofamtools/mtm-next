@@ -60,6 +60,14 @@ func (l *Loader) Open(route values.Route) (values.Page, error) {
 	return l.build(cfg, cfg.ApplyRouteDefaults(route))
 }
 
+// DefaultRoute resolves the record against this loader's pages and settings.
+func (l *Loader) DefaultRoute(record values.Record) (values.Route, error) {
+	if source, ok := l.pages.(values.RecordRouteSource); ok {
+		return source.DefaultRoute(record, l.settings)
+	}
+	return record.DefaultRoute(), nil
+}
+
 func (l *Loader) pageConfig(route values.Route) (values.PageConfig, error) {
 	cfg, ok, err := l.pages.PageConfig(route.View)
 	if err != nil || ok {

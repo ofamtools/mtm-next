@@ -14,6 +14,24 @@ type PageLoader interface {
 	Open(route Route) (Page, error)
 }
 
+// RecordRouteResolver selects a record's configured page in its live context.
+type RecordRouteResolver interface {
+	DefaultRoute(record Record) (Route, error)
+}
+
+// RecordRouteSource supplies declarative routes alongside page definitions.
+type RecordRouteSource interface {
+	DefaultRoute(record Record, settings SettingsReader) (Route, error)
+}
+
+// DefaultRoute uses the same resolver for opening, previews and inner tabs.
+func (p Page) DefaultRoute(record Record) (Route, error) {
+	if resolver, ok := p.loader.(RecordRouteResolver); ok {
+		return resolver.DefaultRoute(record)
+	}
+	return record.DefaultRoute(), nil
+}
+
 // PageSpec is the plain input DTO handed to NewPage.
 type PageSpec struct {
 	ID                string

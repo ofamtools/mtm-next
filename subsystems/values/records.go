@@ -440,8 +440,6 @@ func (r Record) DefaultRoute() Route {
 	view := "show"
 	if r.ref.Kind == "pane" {
 		view = "screen"
-	} else if r.ref.Kind == "ui.page" {
-		view = "page"
 	} else if r.ref.Kind == "noun" {
 		// A noun opens the paged index of the records of the kind it names.
 		return Route{View: "index", SetSpec: &QuerySpec{Kind: r.NamedKind()}}

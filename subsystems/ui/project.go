@@ -265,7 +265,11 @@ func (p RegionProjector) followInput(r values.Region) (values.ViewInput, string,
 	if !ok {
 		return values.ViewInput{}, "", values.Route{}, false
 	}
-	route := rec.DefaultRoute()
+	route, err := p.page.DefaultRoute(rec)
+	if err != nil {
+		p.output.warn(err)
+		return values.ViewInput{}, "", values.Route{}, false
+	}
 	view := r.ViewKey()
 	if view == "" {
 		view = route.View

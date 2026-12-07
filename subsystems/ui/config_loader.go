@@ -251,6 +251,12 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if name, ok := strings.CutPrefix(rc.ModeFrom, "param."); ok {
 		spec.Mode = values.Args(a.route.Params).String(name, spec.Mode)
 	}
+	if rc.FollowModeSetting != "" {
+		spec.FollowMode = a.settings.String(rc.FollowModeSetting, spec.FollowMode)
+	}
+	if rc.Follows != "" && rc.Source.From == values.SourceNone && spec.ViewKey == "" && spec.FollowMode == "" {
+		spec.FollowMode = "route"
+	}
 	if rc.Follows != "" {
 		spec.Follows = regionID(a.route, rc.Follows)
 	}

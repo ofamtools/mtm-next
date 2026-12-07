@@ -555,7 +555,7 @@ func (r Region) Capabilities() []Capability {
 	}
 	caps := r.innerTabCapabilities()
 	if r.kind == RegionMarkdown {
-		return append(caps, r.markdownCapabilities()...)
+		return append(append(caps, r.collectionCapabilities()...), r.markdownCapabilities()...)
 	}
 	if r.kind != RegionList && r.kind != RegionNav {
 		return caps

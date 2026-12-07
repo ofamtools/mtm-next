@@ -53,3 +53,8 @@ func (c *Config) Settings() values.SettingsReader { return c.engine }
 func (c *Config) Over(primary values.GraphReader) values.GraphReader {
 	return newUnion(primary, c.engine)
 }
+
+// DefaultRoute resolves the configured page for a record using live settings.
+func (c *Config) DefaultRoute(rec values.Record, live values.SettingsReader) (values.Route, error) {
+	return c.engine.defaultRecordRoute(rec, live)
+}

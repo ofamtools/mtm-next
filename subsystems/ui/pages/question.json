@@ -1,0 +1,53 @@
+{
+  "id": "question",
+  "titleFrom": "record",
+  "description": "Read questions and recorded answers, and submit choices or custom text.",
+  "layout": "rows",
+  "live": true,
+  "focus": "choices",
+  "regions": [
+    {
+      "id": "prompt",
+      "titleFrom": "record",
+      "kind": "markdown",
+      "viewKey": "record-markdown",
+      "viewParams": {
+        "fields": [
+          "prompt",
+          "details",
+          "status",
+          "questionKind",
+          "answer"
+        ]
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "choices",
+      "title": "Answer",
+      "kind": "list",
+      "mode": "question-choices",
+      "baseMode": "browse",
+      "itemMode": "question-choices",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "description"
+      ],
+      "source": {
+        "from": "property",
+        "kind": "action",
+        "property": "choices",
+        "items": [
+          {
+            "id": "custom-answer",
+            "title": "Custom answer…",
+            "customAnswer": true
+          }
+        ]
+      }
+    }
+  ]
+}
