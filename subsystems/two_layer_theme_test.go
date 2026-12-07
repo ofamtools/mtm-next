@@ -183,6 +183,8 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	command := listKeys(t, proto, origin, ":", "/")
 	command = prototypeKey(t, proto, command, "paste", "app.openThemePicker")
 	command = listKeys(t, proto, command, "enter")
+	assertRouteLayer(t, command, "palette", 1)
+	command = listKeys(t, proto, command, "enter")
 	assertRouteLayer(t, command, "theme_picker", 0)
 }
 

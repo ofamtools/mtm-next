@@ -108,6 +108,10 @@ func TestPageKeysSwitchTabsAndQuitRequiresSelection(t *testing.T) {
 
 	palette := listKeys(t, proto, screen, ":", "/")
 	palette = prototypeKey(t, proto, palette, "paste", "app.quit")
+	palette, effects = collectionEvent(t, proto, palette, values.KeyEvent{Key: "enter"})
+	if palette.Top().Z() != 1 || hasQuit(effects) {
+		t.Fatalf("Enter on palette filter closed modal instead of staying on filtered list: Z=%d effects=%v", palette.Top().Z(), effects)
+	}
 	_, effects = collectionEvent(t, proto, palette, values.KeyEvent{Key: "enter"})
 	if !hasQuit(effects) {
 		t.Fatalf("running app.quit from the palette emitted %v", effects)

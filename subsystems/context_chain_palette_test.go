@@ -179,8 +179,12 @@ func TestCommandPaletteRunsCatalogAndLiveCommands(t *testing.T) {
 		t.Fatalf("live filter produced %d results instead of only test.goTwoRows", items.Len())
 	}
 	next := prototypeKey(t, proto, palette, "enter", "")
+	if next.Top().Z() != 1 {
+		t.Fatalf("first Enter closed palette instead of committing filter on filtered list: %s", next.FormatSummary())
+	}
+	next = prototypeKey(t, proto, next, "enter", "")
 	if next.Top().Z() != 0 {
-		t.Fatalf("first Enter did not execute and close the palette: %s", next.FormatSummary())
+		t.Fatalf("second Enter did not execute and close the palette: %s", next.FormatSummary())
 	}
 	assertMixedContext(t, proto, next, "pane")
 }
@@ -194,6 +198,10 @@ func TestCommandPaletteAcceptsRequiredArguments(t *testing.T) {
 	screen := prototypeKey(t, proto, origin, ":", "")
 	screen = prototypeKey(t, proto, screen, "/", "")
 	screen = prototypeKey(t, proto, screen, "paste", "record.set")
+	screen = prototypeKey(t, proto, screen, "enter", "")
+	if screen.Top().Z() != 1 {
+		t.Fatalf("first Enter closed palette instead of committing filter: %s", screen.FormatSummary())
+	}
 	screen = prototypeKey(t, proto, screen, "enter", "")
 	if screen.Top().Z() != 2 {
 		t.Fatalf("required arguments did not open a standard overlay: %s", screen.FormatSummary())

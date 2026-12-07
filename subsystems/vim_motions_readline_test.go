@@ -411,12 +411,10 @@ func TestPrototypeBindingHelpRunsSelectedBinding(t *testing.T) {
 			if !ok || row.Field("verb").DisplayText() != "app.openPortal" {
 				t.Fatalf("did not select the Portal binding: %v", row.Raw())
 			}
-			if tc.name == "enter on row" {
-				help = vimStep(t, p, help, "enter")
-				assertRouteLayer(t, help, "help", 1)
-				if _, ok := collectionRegion(t, help).Input(); ok {
-					t.Fatal("submitting the search left the input open")
-				}
+			help = vimStep(t, p, help, "enter")
+			assertRouteLayer(t, help, "help", 1)
+			if _, ok := collectionRegion(t, help).Input(); ok {
+				t.Fatal("submitting the filter/search left the input open")
 			}
 			opened := vimStep(t, p, help, "enter")
 			assertRouteLayer(t, opened, "portal", 0)

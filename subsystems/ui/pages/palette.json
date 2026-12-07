@@ -10,7 +10,6 @@
       "viewKey": "picker",
       "viewParams": {"badgeField": "keys"},
       "itemMode": "choose-command",
-      "onFilterSubmit": "ui.commands.choose",
       "source": {"from": "items"}
     }
   ]
