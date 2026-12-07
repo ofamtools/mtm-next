@@ -1,0 +1,13 @@
+{
+  "id": "details_modal",
+  "title": "Details",
+  "description": "Every subject in the active context, with its editable properties.",
+  "presentation": "overlay",
+  "openWith": "ui.openDetails",
+  "focus": "context",
+  "splitRatioSetting": "details.listWidth",
+  "regions": [
+    {"id": "context", "title": "Context Chain", "kind": "list", "viewKey": "table", "columns": ["title"], "viewParams": {"titleColumn": "title"}, "source": {"from": "items"}},
+    {"id": "details", "title": "Properties", "kind": "detail", "viewKey": "show", "follows": "context", "source": {"from": "record"}}
+  ]
+}

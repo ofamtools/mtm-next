@@ -48,3 +48,13 @@ func (u *union) Rev() int64 {
 	}
 	return u.primary.Rev() + u.configs.Rev()
 }
+
+// Relations forwards immediate edges through the same owner selection as Load.
+func (u *union) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
+	if reader, ok := u.reader(ref.Kind).(interface {
+		Relations(values.Ref) ([]values.RelativeRelation, error)
+	}); ok {
+		return reader.Relations(ref)
+	}
+	return nil, nil
+}

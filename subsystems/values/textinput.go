@@ -4,6 +4,7 @@ import "slices"
 
 // TextInput owns an immutable rune-indexed buffer and its local editing mode.
 type TextInput struct {
+	properties      Map
 	id              string
 	label           string
 	value           string
@@ -42,7 +43,7 @@ func (t TextInput) NounKind() string        { return "text" }
 func (t TextInput) LocalMode() string       { return t.mode }
 func (t TextInput) ExclusiveKeys() bool     { return t.mode == "insert" }
 func (t TextInput) KeyScope() Ref           { return t.keyScope }
-func (t TextInput) Ref() Ref                { return Ref{Kind: "text", ID: t.id} }
+func (t TextInput) Ref() Ref                { return runtimeRef(t.properties, "text", t.id) }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
 func (t TextInput) InlinePlacement() string { return t.inlinePlacement }
 

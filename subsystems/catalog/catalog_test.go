@@ -238,7 +238,7 @@ func TestDefaultBindings(t *testing.T) {
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open")
+		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker",
 		"1->app.openTasks", "2->app.openPortal", "3->app.openExplorer", "4->route.open",
@@ -296,6 +296,8 @@ func TestDefaultBindings(t *testing.T) {
 		"z z->list.center",
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
+		"j->form.nextField", "down->form.nextField", "k->form.previousField", "up->form.previousField",
+		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
 	if e.ForNoun("text").Kind() != "text" {

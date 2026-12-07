@@ -151,7 +151,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 	set, _ := g.Query(values.QuerySpec{Kind: "task"})
 	nav := values.NewNav("Tasks", set)
 	wantKinds := map[string]string{
-		"show": ochazukeui.KindTable, "edit": ochazukeui.KindForm, "table": ochazukeui.KindTable,
+		"show": ochazukeui.KindScroll, "edit": ochazukeui.KindForm, "table": ochazukeui.KindTable,
 		"tree": ochazukeui.KindTree, "grouped": ochazukeui.KindTree, "tabs": ochazukeui.KindTabs,
 		"chips": ochazukeui.KindHStack, "picker": ochazukeui.KindTable, "markdown": ochazukeui.KindScroll,
 		"rich": ochazukeui.KindVStack, "cards": ochazukeui.KindScroll, "screen": ochazukeui.KindTerminal,
@@ -159,7 +159,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"code": ochazukeui.KindMarkdown, "diff": ochazukeui.KindVStack, "composer": ochazukeui.KindVStack,
 		"toast": ochazukeui.KindCard, "theme-samples": ochazukeui.KindHStack,
 		"query-editor": ochazukeui.KindVStack, "sections": ochazukeui.KindScroll,
-		"stored_page": ochazukeui.KindTable, "record-markdown": ochazukeui.KindScroll,
+		"stored_page": ochazukeui.KindScroll, "record-markdown": ochazukeui.KindScroll,
 	}
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))
@@ -190,7 +190,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 func TestShowRendersEveryFieldInEveryLayout(t *testing.T) {
 	g, views, _, _ := setup(t)
 	rec := load(t, g, "task", "t1")
-	for _, layout := range []string{"classic", "ledger", "stacked"} {
+	for _, layout := range []string{"details", "classic", "ledger", "stacked"} {
 		n, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"layout": layout}})
 		if err != nil {
 			t.Fatal(err)
@@ -201,11 +201,19 @@ func TestShowRendersEveryFieldInEveryLayout(t *testing.T) {
 				t.Errorf("%s: field %s omitted", layout, f.Name)
 			}
 		}
-		if layout == "stacked" && len(n.Children) != len(rec.Fields()) {
-			t.Errorf("stacked: %d cards for %d fields", len(n.Children), len(rec.Fields()))
+		var count int
+		var visit func(ochazukeui.ViewNode)
+		visit = func(node ochazukeui.ViewNode) {
+			if _, ok := node.Facts["field"]; ok {
+				count++
+			}
+			for _, child := range node.Children {
+				visit(child)
+			}
 		}
-		if layout != "stacked" && len(n.Props["rows"].([]ochazukeui.TableRowSpec)) != len(rec.Fields()) {
-			t.Errorf("%s: row count differs from field count", layout)
+		visit(n)
+		if count != len(rec.Fields()) {
+			t.Errorf("%s: %d properties for %d fields", layout, count, len(rec.Fields()))
 		}
 	}
 	if _, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"layout": "nope"}}); err == nil {

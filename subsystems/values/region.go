@@ -52,6 +52,7 @@ type RegionSpec struct {
 
 // Region is one interactive surface inside a Page (owns its own Cursor, Filter, and per-route Cache).
 type Region struct {
+	properties     Map
 	id             string
 	title          string
 	kind           RegionKind
@@ -68,6 +69,7 @@ type Region struct {
 	query          *QueryDraft
 	queryTarget    string
 	formField      int
+	detailTrail    []detailFrame
 	onSelect       func(RunState, Record) RunState
 	onCommit       func(RunState, []Record, string) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
@@ -192,7 +194,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.viewKey == "show" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 func (r Region) refresh(fresh Region) Region {
@@ -206,6 +208,11 @@ func (r Region) refresh(fresh Region) Region {
 	if slices.Contains(fresh.viewKeys, r.viewKey) {
 		fresh.viewKey = r.viewKey
 	}
+	fresh.detailTrail = slices.Clone(r.detailTrail)
+	if len(r.detailTrail) > 0 {
+		fresh.nav = r.nav
+	}
+	fresh.properties = CopyJSONMap(r.properties)
 	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
 	fresh.onCommit = r.onCommit
 	fresh.query, fresh.queryTarget = r.query, r.queryTarget
@@ -226,7 +233,7 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.targetPanes = slices.Clone(r.targetPanes)
 		fresh.projectTargetPanes = maps.Clone(r.projectTargetPanes)
 	}
-	return fresh
+	return r.retainRuntime(fresh)
 }
 
 func (r Region) refreshRecord(prior Ref, fresh Record) Region {
@@ -517,7 +524,7 @@ func (r Region) BaseMode() string {
 	return r.baseMode
 }
 
-func (r Region) Ref() Ref { return Ref{Kind: r.NounKind(), ID: r.id} }
+func (r Region) Ref() Ref { return runtimeRef(r.properties, r.NounKind(), r.id) }
 
 // Selected returns the focused Record inside this Region (for list/nav regions).
 func (r Region) Selected() (Record, bool) {
@@ -549,6 +556,9 @@ func (r Region) Capabilities() []Capability {
 	}
 	if r.kind == RegionTerminal {
 		return r.terminalCapabilities()
+	}
+	if r.viewKey == "show" {
+		return r.detailCapabilities()
 	}
 	if r.kind == RegionForm {
 		return r.formCapabilities()

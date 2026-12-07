@@ -161,7 +161,7 @@ func (a *PageAssembler) ResolveTitle(regions []values.Region) string {
 		return values.Args(a.route.Params).String(param, a.config.Title)
 	}
 	if a.config.TitleFrom == "record" && a.record != nil {
-		return a.record.Title()
+		return a.record.HumanTitle()
 	}
 	if a.config.TitleFrom == "region" && len(regions) > 0 {
 		return regions[0].Title()
@@ -390,7 +390,7 @@ func (a *PageAssembler) regionTitle(rc values.RegionConfig) string {
 		return a.pluralTitle(kind)
 	case "record":
 		if a.record != nil {
-			return a.record.Title()
+			return a.record.HumanTitle()
 		}
 	}
 	return rc.Title

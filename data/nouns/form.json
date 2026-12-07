@@ -1,0 +1,13 @@
+{
+  "kind": "form",
+  "title": "Form",
+  "plural": "Forms",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    }
+  ],
+  "position": 1003
+}

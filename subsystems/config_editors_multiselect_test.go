@@ -130,8 +130,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	page := values.Ref{Kind: "page", ID: "show"}
 	h.selectRecord(page)
 	h.edit("presentation")
-	h.assertView("modal.picker", 1)
-	h.pickValue("overlay", "enter")
+	h.assertView("configs", 0)
 	h.assertSaved(page, "presentation", "overlay")
 	h.editText("titleFrom", "param.heading")
 	h.assertSaved(page, "titleFrom", "param.heading")

@@ -1,0 +1,25 @@
+{
+  "kind": "screen",
+  "title": "Screen",
+  "plural": "Screens",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "theme",
+      "type": "string"
+    },
+    {
+      "name": "width",
+      "type": "int"
+    },
+    {
+      "name": "height",
+      "type": "int"
+    }
+  ],
+  "position": 1001
+}

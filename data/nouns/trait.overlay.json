@@ -1,0 +1,17 @@
+{
+  "kind": "trait.overlay",
+  "title": "Overlay",
+  "plural": "Trait.Overlays",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "z",
+      "type": "int"
+    }
+  ],
+  "position": 1006
+}

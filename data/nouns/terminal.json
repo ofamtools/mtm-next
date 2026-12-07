@@ -1,0 +1,13 @@
+{
+  "kind": "terminal",
+  "title": "Terminal",
+  "plural": "Terminals",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    }
+  ],
+  "position": 1004
+}

@@ -1,0 +1,25 @@
+{
+  "kind": "text",
+  "title": "Text",
+  "plural": "Texts",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "value",
+      "type": "string"
+    },
+    {
+      "name": "cursor",
+      "type": "int"
+    },
+    {
+      "name": "mode",
+      "type": "string"
+    }
+  ],
+  "position": 1005
+}

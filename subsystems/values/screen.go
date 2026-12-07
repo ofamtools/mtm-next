@@ -8,8 +8,9 @@ import (
 
 // Layer is one Z-ordered surface in Screen. Highest Z ALWAYS owns focus and traps input.
 type Layer struct {
-	z    int
-	page Page
+	properties Map
+	z          int
+	page       Page
 }
 
 // NewLayer constructs a Layer hosting page at z.
@@ -21,7 +22,7 @@ func (l Layer) Page() Page { return l.page }
 func (l Layer) NounKind() string           { return "trait.overlay" }
 func (l Layer) LocalMode() string          { return "" }
 func (l Layer) ExclusiveKeys() bool        { return l.z > 0 }
-func (l Layer) Ref() Ref                   { return Ref{Kind: l.NounKind(), ID: l.page.ID()} }
+func (l Layer) Ref() Ref                   { return runtimeRef(l.properties, l.NounKind(), l.page.ID()) }
 func (l Layer) Capabilities() []Capability { return nil }
 
 // LayerStack holds the mounted base page and its overlays in ascending Z order.
@@ -68,7 +69,9 @@ func (s LayerStack) replaceTop(page Page) LayerStack {
 		return LayerStack{layers: []Layer{NewLayer(0, page)}}
 	}
 	layers := s.Layers()
-	layers[s.Depth()-1] = NewLayer(s.Top().Z(), page)
+	layer := s.Top()
+	layer = layer.withPage(page)
+	layers[s.Depth()-1] = layer
 	return LayerStack{layers: layers}
 }
 
@@ -82,7 +85,8 @@ func (s LayerStack) layer(index int) Layer {
 func (s LayerStack) refreshRecord(prior Ref, fresh Record) LayerStack {
 	layers := s.Layers()
 	for i, layer := range layers {
-		layers[i] = NewLayer(layer.Z(), layer.Page().refreshRecord(prior, fresh))
+		layer = layer.withPage(layer.Page().refreshRecord(prior, fresh))
+		layers[i] = layer
 	}
 	return LayerStack{layers: layers}
 }
@@ -246,6 +250,8 @@ func (j JumpList) Forward() (JumpList, Route, bool) {
 
 // Screen is the root Z-index UI aggregate for the entire terminal at one instant.
 type Screen struct {
+	properties    Map
+	application   Map
 	layers        LayerStack
 	tabs          TabBar
 	history       JumpList
@@ -274,7 +280,7 @@ func NewScreen(base Page, theme string, size Size) Screen {
 // Top returns the highest-Z layer (ALWAYS owns focus and traps input).
 func (s Screen) Top() Layer { return s.layers.Top() }
 
-func (s Screen) Ref() Ref          { return Ref{Kind: "screen", ID: "root"} }
+func (s Screen) Ref() Ref          { return runtimeRef(s.properties, "screen", "root") }
 func (s Screen) NounKind() string  { return "screen" }
 func (s Screen) LocalMode() string { return "" }
 func (s Screen) Capabilities() []Capability {
@@ -292,7 +298,7 @@ func (s Screen) Capabilities() []Capability {
 		},
 	}
 }
-func (s Screen) Title() string          { return s.Top().Page().Title() }
+func (s Screen) Title() string          { return Args(s.properties).String("title", s.Top().Page().Title()) }
 func (s Screen) Layers() []Layer        { return s.layers.Layers() }
 func (s Screen) Notifications() []Toast { return s.notifications.Active() }
 func (s Screen) Chord() Chord           { return s.chord }
@@ -314,18 +320,32 @@ func (s Screen) ResponderPath(app Capable) []Capable {
 			path = append(path, top)
 		}
 	}
-	if app == nil {
-		app = appScope{}
+	root := appScope{ref: s.ApplicationRef(), title: s.ApplicationTitle()}
+	if app != nil {
+		root.ref = runtimeRef(s.application, app.Ref().Kind, app.Ref().ID)
+		root.capabilities = app.Capabilities()
+		for i, cap := range root.capabilities {
+			if cap.Owner == app.Ref() {
+				cap.Owner = root.Ref()
+				root.capabilities[i] = cap
+			}
+		}
 	}
+	app = root
 	return append(path, s, app)
 }
 
-type appScope struct{}
+type appScope struct {
+	ref          Ref
+	title        string
+	capabilities []Capability
+}
 
-func (appScope) NounKind() string           { return "app" }
-func (appScope) LocalMode() string          { return "" }
-func (appScope) Ref() Ref                   { return Ref{Kind: "app", ID: "root"} }
-func (appScope) Capabilities() []Capability { return nil }
+func (appScope) NounKind() string             { return "app" }
+func (appScope) LocalMode() string            { return "" }
+func (a appScope) Ref() Ref                   { return a.ref }
+func (a appScope) Title() string              { return a.title }
+func (a appScope) Capabilities() []Capability { return slices.Clone(a.capabilities) }
 
 // Push opens a modal/overlay page at Z = Top().Z + 1.
 func (s Screen) Push(page Page) Screen {

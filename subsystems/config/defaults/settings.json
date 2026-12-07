@@ -1,5 +1,6 @@
 [
-  {"key": "show.layout", "value": "classic", "description": "Show page layout: classic, ledger or stacked."},
+  {"key":"details.listWidth","value":20,"description":"Context Chain width as a percentage of the Details modal."},
+  {"key": "show.layout", "value": "details", "options": ["details", "classic", "ledger", "stacked"], "description": "Show page layout: details, classic, ledger or stacked."},
   {"key": "tasks.defaultView", "value": "outline", "options": ["outline", "table"], "description": "Default Tasks page view: outline or table."},
   {"key": "index.view", "value": "table", "description": "View adapter an index list draws with (table, tree, cards)."},
   {"key": "index.listWidth", "value": 55, "description": "Width, in percent, of an index page's list region."},
