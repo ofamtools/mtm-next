@@ -31,7 +31,7 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 	if d.Zone() == values.QueryInput {
 		body.Props = map[string]any{"offset": 0}
 	}
-	children = append(children, body)
+	children = append(children, body, queryFooterHint(id, d))
 	switch d.Zone() {
 	case values.QueryBadges:
 		focus = badgeFocus
@@ -122,19 +122,41 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 	for i, config := range d.Configuration() {
 		rowID := fmt.Sprintf("%s/config/%d", id, i)
 		active := d.Zone() == values.QueryConfig && i == row
-		for start := 0; start < len(config.Options); start += 4 {
-			end := min(start+4, len(config.Options))
+		perRow := 4
+		if len(config.Options) == 5 {
+			perRow = 5
+		}
+		for start := 0; start < len(config.Options); start += perRow {
+			end := min(start+perRow, len(config.Options))
 			title := ""
 			if start == 0 {
 				title = config.Field
 			}
 			label := textNode(fmt.Sprintf("%s/label/%d", rowID, start), title, "accent")
-			label.Box = layout.Constraints{Flex: 1, MinW: 12}
+			if perRow == 5 {
+				label.Box = layout.Constraints{FixedW: min(max(len([]rune(title)), 8), 12)}
+			} else {
+				label.Box = layout.Constraints{Flex: 1, MinW: 12}
+			}
 			cells := []ui.ViewNode{label}
 			for j := start; j < end; j++ {
 				choice := config.Options[j]
 				picked := active && j == slot
-				n := queryPill(fmt.Sprintf("%s/%d", rowID, j), choice.Label, choice.Tone, choice.Checked, picked, false)
+				var n ui.ViewNode
+				if picked && d.EditingPattern() {
+					n = queryPatternPill(fmt.Sprintf("%s/%d", rowID, j), d.PatternText())
+				} else {
+					n = queryPill(fmt.Sprintf("%s/%d", rowID, j), choice.Label, choice.Tone, choice.Checked, picked, false)
+					if perRow == 5 {
+						pillText, _ := n.Props["text"].(string)
+						w := len([]rune(pillText))
+						if j == 2 {
+							n.Box = layout.Constraints{Flex: 1, MinW: w}
+						} else {
+							n.Box = layout.Constraints{FixedW: w}
+						}
+					}
+				}
 				if picked {
 					focus = n.ID
 				}
@@ -168,6 +190,32 @@ func queryPill(id, label, tone string, checked, focused, checkbox bool) ui.ViewN
 	n.Box.Flex = 1
 	n.Focusable = true
 	n.Facts = map[string]any{"checked": checked}
+	return n
+}
+
+func queryPatternPill(id, text string) ui.ViewNode {
+	label := "[ Pattern: " + text + "▏ ]"
+	n := textNode(id, label, "focus")
+	n.Box = layout.Constraints{Flex: 1, MinW: len([]rune(label))}
+	n.Focusable = true
+	n.Facts = map[string]any{"checked": text != "", "editing": true}
+	return n
+}
+
+func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
+	text := "Type filter (#f #s #g #v) · Tab: badges · Enter: apply · Esc: close"
+	tone := "muted"
+	switch {
+	case d.EditingPattern():
+		text = "Esc: exit pattern · Ctrl+T: match · Ctrl+O: logic · Enter: apply"
+		tone = "accent"
+	case d.Zone() == values.QueryConfig:
+		text = "h/l/j/k: move · Space: toggle · i: pattern · Enter: apply · Esc: close"
+	case d.Zone() == values.QueryBadges:
+		text = "h/l/j/k: move · Space: toggle · Tab: config · Enter: apply · Esc: close"
+	}
+	n := textNode(id+"/hint", text, tone)
+	n.Box = layout.Constraints{FixedH: 1}
 	return n
 }
 
