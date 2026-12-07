@@ -1,5 +1,6 @@
 [
   {"key": "show.layout", "value": "classic", "description": "Show page layout: classic, ledger or stacked."},
+  {"key": "tasks.defaultView", "value": "outline", "options": ["outline", "table"], "description": "Default Tasks page view: outline or table."},
   {"key": "index.view", "value": "table", "description": "View adapter an index list draws with (table, tree, cards)."},
   {"key": "index.listWidth", "value": 55, "description": "Width, in percent, of an index page's list region."},
   {"key": "files.navWidth", "value": 20, "description": "Left file list width percentage on the Files page."},

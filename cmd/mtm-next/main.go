@@ -37,7 +37,7 @@ type model struct {
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
-	page, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	page, err := proto.UI().Open(proto.TasksRoute())
 	if err != nil {
 		return model{}, err
 	}
