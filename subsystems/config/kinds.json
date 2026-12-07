@@ -132,10 +132,14 @@
     "kind": "theme", "file": "themes.json", "idField": "name", "bases": ["config.themes"],
     "schema": {
       "kind": "theme", "title": "Theme", "plural": "Themes", "icon": "◐", "summaryField": "name",
-      "defaultColumns": ["name", "description"],
+      "defaultColumns": ["name", "mode", "description"],
       "fields": [
         {"name": "name", "label": "Name", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
+        {"name": "mode", "label": "Mode", "kind": "choice", "choices": [{"value": "dark", "label": "Dark"}, {"value": "light", "label": "Light"}]},
+        {"name": "palette", "label": "Palette", "kind": "object"},
+        {"name": "roles", "label": "Roles", "kind": "object"},
+        {"name": "signals", "label": "Global signal roles", "kind": "list"},
         {"name": "tones", "label": "Tones", "kind": "object"}
       ]
     }

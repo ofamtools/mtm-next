@@ -14,5 +14,13 @@
     "label": "Focus Presets Preview",
     "pageTemplate": "focus_preview",
     "description": "Compare and apply focus color presets."
+  },
+  {
+    "path": "app.theme-picker",
+    "subjectKind": "app",
+    "name": "theme-picker",
+    "label": "Theme & Color Picker",
+    "pageTemplate": "theme_picker",
+    "description": "Preview and apply palettes and global focus colors."
   }
 ]
