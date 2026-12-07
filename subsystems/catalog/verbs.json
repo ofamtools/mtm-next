@@ -5,7 +5,9 @@
   {"id": "portal.navSettings", "description": "Choose navigation links for this tab", "composedOf": [{"verb": "collection.pickActivityLinks", "args": {"picker": "portal-nav-settings", "title": "Navigation links"}}]},
   {"id": "text.insert", "description": "Insert the typed text at the cursor", "params": [{"name": "text", "type": "string", "description": "The text to insert"}]},
   {"id": "text.backspace", "description": "Delete the character before the cursor"},
-  {"id": "text.submit", "description": "Submit the text"},
+  {"id": "text.submit", "description": "Submit the text", "params": [{"name": "continue", "type": "bool", "description": "Request the configured continuation after submitting"}]},
+  {"id": "text.commit", "description": "Save the text and exit the input"},
+  {"id": "text.linebreak", "description": "Insert a line break at the cursor"},
   {"id": "text.submitAccept", "description": "Lock the active filter and accept the highlighted item"},
   {"id": "text.cancel", "description": "Leave the text without submitting it"},
   {"id": "text.adjust", "description": "Adjust the focused text draft's placement", "params": [{"name": "action", "type": "string", "enum": ["demote", "promote"], "required": true}]},
@@ -215,14 +217,16 @@
     {"verb": "collection.openHierarchyInput", "when": "$subject.ref", "args": {
       "record": "$subject.ref", "anchor": "$subject.ref", "label": "Title", "initial": "$step.title",
       "inline": "replace", "placement": "replace", "submitVerb": "outline.saveTitle", "submitField": "title",
-      "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "overlayValue": "modal",
+      "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "positionDefault": "in-place", "overlayValue": "modal", "topValue": "top",
+      "saveOnEscape": true, "skipBlank": true, "lineBreaks": true, "continueSetting": "outline.enterContinues",
       "heading": "Rename outline item", "parentLabel": "Parent:", "rootLabel": "Root"
     }}
   ]},
   {"id": "outline.createInline", "description": "Enter a title for a new outline row", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "kind", "type": "string", "description": "Noun kind for an empty collection"}], "composedOf": [
     {"verb": "collection.openHierarchyInput", "args": {
       "anchor": "$subject.ref", "label": "Title", "inline": ".placement", "submitVerb": "outline.insert", "submitField": "title",
-      "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "overlayValue": "modal",
+      "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "positionDefault": "in-place", "overlayValue": "modal", "topValue": "top",
+      "saveOnEscape": true, "skipBlank": true, "lineBreaks": true, "continueSetting": "outline.enterContinues",
       "heading": "Create outline item", "parentLabel": "Parent:", "rootLabel": "Root"
     }}
   ]},
@@ -230,13 +234,19 @@
     {"verb": "collection.planMove", "as": "move"},
     {"verb": "records.patchMany", "args": {"patches": "$step.move.patches"}},
     {"verb": "page.selectRecord", "when": "$step.move.moved", "args": {"ref": ".record"}},
-    {"verb": "collection.keepViewport", "when": "$step.move.moved", "args": {"offset": "$step.move.offset"}}
+    {"verb": "collection.keepViewport", "when": "$step.move.moved", "args": {"offset": "$step.move.offset"}},
+    {"verb": "collection.openHierarchyInput", "when": "$step.inputContinues", "args": {
+      "record": null, "anchor": ".record", "inline": "below", "submitVerb": "outline.insert", "submitField": "title", "label": "Title", "heading": "Create outline item"
+    }}
   ]},
   {"id": "outline.insert", "description": "Create an outline row at the planned position and select it", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "kind", "type": "string"}], "composedOf": [
     {"verb": "collection.planInsert", "as": "insert"},
     {"verb": "records.create", "args": {"kind": "$step.insert.kind", "fields": "$step.insert.fields", "patches": "$step.insert.patches"}, "as": "created"},
     {"verb": "page.selectRecord", "args": {"ref": "$step.created"}},
-    {"verb": "collection.keepViewport", "args": {"offset": "$step.insert.offset"}}
+    {"verb": "collection.keepViewport", "args": {"offset": "$step.insert.offset"}},
+    {"verb": "collection.openHierarchyInput", "when": "$step.inputContinues", "args": {
+      "anchor": "$step.created", "inline": "below", "submitVerb": "outline.insert", "submitField": "title", "label": "Title", "heading": "Create outline item"
+    }}
   ]},
   {"id": "outline.cycleStatus", "description": "Cycle the selected row's configured status", "composedOf": [
     {"verb": "collection.statusProperty", "when": "$subject.ref", "args": {"fallback": "status"}, "as": "status"},

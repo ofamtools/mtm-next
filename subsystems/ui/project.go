@@ -377,8 +377,7 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	}
 	in.Params["trail"] = r.DetailTrail()
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
-	if input, ok := r.Input(); ok && input.InlinePlacement() != "" &&
-		p.projector.settings.String("outline.inlineEditPosition", "in-place") != "top" {
+	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
 	}
 	in = p.terminalInput(r, in)
@@ -404,10 +403,10 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		}
 	}
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
-	if content.Facts["inlineInput"] == true {
+	ti, has := r.Input()
+	if has && !ti.AboveTree() && content.Facts["inlineInput"] == true {
 		return append(prefix, content), content.ID
 	}
-	ti, has := r.Input()
 	if !has {
 		focusID := content.ID
 		if target, _ := content.Props["focusTarget"].(string); target != "" {

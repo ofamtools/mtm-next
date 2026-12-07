@@ -3,6 +3,7 @@ package values
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // TextInput owns an immutable rune-indexed buffer and its local editing mode.
@@ -20,11 +21,15 @@ type TextInput struct {
 	historyIdx      int
 	historyDraft    textSnapshot
 	lastFind        *FindChar
-	onSubmit        func(RunState, string) RunState
+	onSubmit        func(RunState, string, Args) RunState
 	onCancel        func(RunState) RunState
 	onAdjust        func(RunState, Args) RunState
 	collectionQuery bool
 	inlinePlacement string
+	hierarchyDraft  *hierarchyDraft
+	aboveTree       bool
+	saveOnEscape    bool
+	lineBreaks      bool
 }
 
 type textSnapshot struct {
@@ -33,7 +38,11 @@ type textSnapshot struct {
 }
 
 func NewTextInput(id, label, value, mode string, onSubmit func(RunState, string) RunState, onCancel func(RunState) RunState) TextInput {
-	return TextInput{id: id, label: label, value: value, cursor: len([]rune(value)), mode: mode, onSubmit: onSubmit, onCancel: onCancel}
+	input := TextInput{id: id, label: label, value: value, cursor: len([]rune(value)), mode: mode, onCancel: onCancel}
+	if onSubmit != nil {
+		input.onSubmit = func(rs RunState, text string, _ Args) RunState { return onSubmit(rs, text) }
+	}
+	return input
 }
 
 func newCommandTextInput(id string, args Args, close func(RunState) RunState) TextInput {
@@ -42,14 +51,27 @@ func newCommandTextInput(id string, args Args, close func(RunState) RunState) Te
 
 func (t TextInput) withCommand(args Args) TextInput {
 	command, field := args.String("submitVerb", ""), args.String("submitField", "")
+	skipBlank := args.Bool("skipBlank", false)
+	continueSetting := args.String("continueSetting", "")
 	submitArgs := maps.Clone(args)
 	for _, option := range []string{"submitVerb", "submitField", "label", "initial", "inline"} {
 		delete(submitArgs, option)
 	}
 	submitArgs[field] = "$step.input"
 	close := t.onCancel
-	t.onSubmit = func(rs RunState, text string) RunState {
-		return close(rs).WithValue("input", text).Invoke(Command{Verb: command, Args: submitArgs})
+	t.saveOnEscape = args.Bool("saveOnEscape", false)
+	t.lineBreaks = args.Bool("lineBreaks", false)
+	t.onSubmit = func(rs RunState, text string, options Args) RunState {
+		nonempty := strings.TrimSpace(text) != ""
+		settings := rs.Screen().Top().Page().Settings()
+		rs = close(rs)
+		if skipBlank && !nonempty {
+			return rs
+		}
+		continues := nonempty && continueSetting != "" && options.Bool("continue", false) &&
+			(settings == nil || settings.Bool(continueSetting, true))
+		return rs.WithValue("input", text).WithValue("inputContinues", continues).
+			Invoke(Command{Verb: command, Args: submitArgs})
 	}
 	return t
 }
@@ -68,6 +90,7 @@ func (t TextInput) KeyScope() Ref           { return t.keyScope }
 func (t TextInput) Ref() Ref                { return runtimeRef(t.properties, "text", t.id) }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
 func (t TextInput) InlinePlacement() string { return t.inlinePlacement }
+func (t TextInput) AboveTree() bool         { return t.aboveTree }
 
 func (t TextInput) withInlinePlacement(placement string) TextInput {
 	t.inlinePlacement = placement
@@ -203,11 +226,15 @@ func (t TextInput) AppendEnd() TextInput   { return t.EnterInsert().LineEnd() }
 func (t TextInput) ChangeToEnd() TextInput { return t.EnterInsert().KillToEnd() }
 
 func (t TextInput) Submit(rs RunState) RunState {
+	return t.submit(rs, nil)
+}
+
+func (t TextInput) submit(rs RunState, args Args) RunState {
 	rs = rs.WithScreen(rs.Screen().UpdateFocusedText(func(cur TextInput) TextInput { return cur.AddHistory(cur.Value()) }))
 	if t.onSubmit == nil {
 		return rs
 	}
-	return t.onSubmit(rs, t.value)
+	return t.onSubmit(rs, t.value, args)
 }
 func (t TextInput) Cancel(rs RunState) RunState {
 	if t.onCancel == nil {

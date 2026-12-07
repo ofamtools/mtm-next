@@ -593,8 +593,18 @@ func (r *ViewRegistry) buildTree(in values.ViewInput) (ochazukeui.ViewNode, erro
 	if in.Nav != nil && in.Nav.GroupField() == "" {
 		if outline, ok := in.Nav.Outline(); ok {
 			set := in.Nav.VisibleItems()
+			selected := cursor(in)
+			if in.Input != nil {
+				if preview, anchor, ok := in.Nav.OutlineInputPreview(*in.Input); ok {
+					outline, set = preview, preview.Visible()
+					if index := slices.IndexFunc(set.Items(), func(rec values.Record) bool { return rec.Ref() == anchor }); index >= 0 {
+						selected = index
+					}
+				}
+			}
 			tree := outlineProjection{outline: outline, records: set.Items(), input: in, views: r}
-			return r.treeView(in, "tree", tree.nodes(0), set.Len()), nil
+			return newNodeBuilder(r.treeView(in, "tree", tree.nodes(0), set.Len())).
+				WithProp("active", selected).WithProp("selected", selected).Node(), nil
 		}
 	}
 	if in.Nav != nil && len(in.Nav.Groups()) > 0 {

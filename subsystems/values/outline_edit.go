@@ -12,6 +12,12 @@ type outlineSlot struct {
 	index  int
 }
 
+type hierarchyDraft struct {
+	record    Ref
+	anchor    Ref
+	placement string
+}
+
 // PlanInsert reserves a 1-based position and returns the existing rows that
 // need new order values. A zero selection appends a root.
 func (o Outline) PlanInsert(selected Ref, placement string) (parent Ref, order int, shifts []PropertyPatch) {
@@ -114,14 +120,7 @@ func (r Region) planMove(rs RunState, args Args) RunState {
 		if outline.parentField == "" || !outline.canReparent(ref, slot.parent) {
 			return rs.Fail(fmt.Errorf("The outline item cannot move to this parent"))
 		}
-		siblings := slices.Clone(outline.children[slot.parent])
-		if previous := slices.Index(siblings, ref); previous >= 0 {
-			siblings = slices.Delete(siblings, previous, previous+1)
-			if previous < slot.index {
-				slot.index--
-			}
-		}
-		patches = outline.changes(ref, slot.parent, slices.Insert(siblings, slot.index, ref))
+		patches = outline.changes(ref, slot.parent, outline.placedSiblings(ref, slot))
 	}
 	fields := Map{"title": args.String("title", "")}
 	if i := slices.IndexFunc(patches, func(p PropertyPatch) bool { return p.Ref() == ref }); i >= 0 {
@@ -130,6 +129,17 @@ func (r Region) planMove(rs RunState, args Args) RunState {
 		patches = append(patches, NewPropertyPatch(ref, fields))
 	}
 	return rs.WithValue("", Map{"patches": patches, "moved": moved, "offset": r.nav.window.Offset})
+}
+
+func (o Outline) placedSiblings(ref Ref, slot outlineSlot) []Ref {
+	siblings := slices.Clone(o.children[slot.parent])
+	if previous := slices.Index(siblings, ref); previous >= 0 {
+		siblings = slices.Delete(siblings, previous, previous+1)
+		if previous < slot.index {
+			slot.index--
+		}
+	}
+	return slices.Insert(siblings, slot.index, ref)
 }
 
 func checkPlacementParent(args Args, parent Ref) error {
@@ -177,15 +187,20 @@ func insertionDefaults(source SourceConfig, route Route, args Args, anchor Ref) 
 // configured hierarchy, whether the title is edited in its region or an overlay.
 func (r Region) openHierarchyInput(rs RunState, args Args) RunState {
 	page, _ := rs.Screen().Top().Page().FocusedLeaf()
+	region, found := page.RegionByID(r.ID())
+	if !found {
+		return rs.Fail(fmt.Errorf("The hierarchy editor's region is no longer available"))
+	}
 	view := args.String("overlay", "")
 	setting, overlayValue := args.String("positionSetting", ""), args.String("overlayValue", "")
-	if view == "" || (page.Settings() != nil && page.Settings().String(setting, overlayValue) != overlayValue) {
-		return r.openCommandInput(rs, args)
+	position := args.String("positionDefault", "")
+	if page.Settings() != nil && setting != "" {
+		position = page.Settings().String(setting, position)
 	}
 	anchor, _ := args.Ref("anchor")
-	source := r.source.ForRoute(page.Route())
+	source := region.source.ForRoute(page.Route())
 	kind, _ := insertionDefaults(source, page.Route(), args, anchor)
-	outline, err := r.currentHierarchy(page.Reader(), QuerySpec{Kind: kind, IncludeArchived: source.IncludeArchived})
+	outline, err := region.currentHierarchy(page.Reader(), QuerySpec{Kind: kind, IncludeArchived: source.IncludeArchived})
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -193,6 +208,22 @@ func (r Region) openHierarchyInput(rs RunState, args Args) RunState {
 	slot, ok := outline.slot(anchor, placement)
 	if !ok {
 		return rs.Fail(fmt.Errorf("The outline placement is no longer available"))
+	}
+	inOverlay := view != "" && position == overlayValue
+	draft := hierarchyDraft{anchor: anchor, placement: placement}
+	draft.record, _ = args.Ref("record")
+	install := func(region Region, close func(RunState) RunState) Region {
+		input := newCommandTextInput(region.ID()+"/input", args, close)
+		input.aboveTree = position != "" && position == args.String("topValue", "")
+		return outline.withDraftPlacement(region.WithInput(input), args, draft, slot, inOverlay)
+	}
+	if !inOverlay {
+		close := func(rs RunState) RunState {
+			return rs.WithScreen(rs.Screen().UpdateRegion(region.ID(), Region.CloseInput))
+		}
+		return rs.WithScreen(rs.Screen().UpdateRegion(region.ID(), func(cur Region) Region {
+			return install(cur, close)
+		}))
 	}
 	if page.Loader() == nil {
 		return rs.Fail(fmt.Errorf("A page loader is required to open the title editor"))
@@ -203,41 +234,52 @@ func (r Region) openHierarchyInput(rs RunState, args Args) RunState {
 	}
 	close := func(rs RunState) RunState { return rs.WithScreen(rs.Screen().Pop()) }
 	overlay = overlay.UpdateRegion(overlay.FocusID(), func(region Region) Region {
-		input := newCommandTextInput(region.ID()+"/input", args, close)
-		return outline.withDraftPlacement(region.WithInput(input), args, anchor, placement, slot)
+		return install(region, close)
 	})
 	return rs.WithScreen(rs.Screen().Push(overlay))
 }
 
-func (o Outline) withDraftPlacement(region Region, args Args, anchor Ref, placement string, slot outlineSlot) Region {
+func (o Outline) withDraftPlacement(region Region, args Args, draft hierarchyDraft, slot outlineSlot, inOverlay bool) Region {
 	next := maps.Clone(args)
-	next["anchor"], next["placement"], next["expectedParent"] = anchor, placement, slot.parent
-	title := args.String("rootLabel", "")
-	if !slot.parent.IsZero() {
-		parent, found := o.items[slot.parent]
-		if !found && o.source.reader != nil {
-			parent, _ = o.source.reader.Load(slot.parent)
-		}
-		title = parent.HumanTitle()
-	}
-	context := args.String("parentLabel", "") + " " + strings.Join(strings.Fields(title), " ")
-	region.markdown = "```\n" + context + "\n```"
+	next["anchor"], next["placement"], next["expectedParent"] = draft.anchor, draft.placement, slot.parent
 	input := region.input.withCommand(next)
+	if inOverlay {
+		region.markdown = o.draftParentContext(args, slot.parent)
+	} else {
+		input.hierarchyDraft = &draft
+		input.inlinePlacement = draft.placement
+		if !draft.record.IsZero() {
+			input.inlinePlacement = "replace"
+		}
+	}
 	input.onAdjust = func(rs RunState, direction Args) RunState {
-		record, _ := args.Ref("record")
-		anchor, placement, ok := o.adjustDraft(slot, record, direction.String("action", ""))
+		anchor, placement, ok := o.adjustDraft(slot, draft.record, direction.String("action", ""))
 		if !ok {
 			return rs
 		}
 		nextSlot, ok := o.slot(anchor, placement)
-		if !ok || !o.canReparent(record, nextSlot.parent) {
+		if !ok || !o.canReparent(draft.record, nextSlot.parent) {
 			return rs
 		}
 		return rs.WithScreen(rs.Screen().UpdateFocusedRegion(func(cur Region) Region {
-			return o.withDraftPlacement(cur, args, anchor, placement, nextSlot)
+			next := hierarchyDraft{record: draft.record, anchor: anchor, placement: placement}
+			return o.withDraftPlacement(cur, args, next, nextSlot, inOverlay)
 		}))
 	}
 	return region.WithInput(input)
+}
+
+func (o Outline) draftParentContext(args Args, ref Ref) string {
+	title := args.String("rootLabel", "")
+	if !ref.IsZero() {
+		parent, found := o.items[ref]
+		if !found && o.source.reader != nil {
+			parent, _ = o.source.reader.Load(ref)
+		}
+		title = parent.HumanTitle()
+	}
+	context := args.String("parentLabel", "") + " " + strings.Join(strings.Fields(title), " ")
+	return "```\n" + context + "\n```"
 }
 
 func (o Outline) adjustDraft(slot outlineSlot, record Ref, action string) (Ref, string, bool) {
@@ -256,6 +298,55 @@ func (o Outline) adjustDraft(slot outlineSlot, record Ref, action string) (Ref, 
 		}
 	}
 	return Ref{}, "", false
+}
+
+// OutlineInputPreview projects a draft into a copy of the active hierarchy.
+// Its returned ref anchors the edit or insertion in the tree renderer.
+func (n Nav) OutlineInputPreview(input TextInput) (Outline, Ref, bool) {
+	outline, ok := n.Outline()
+	draft := input.hierarchyDraft
+	if !ok || draft == nil {
+		return outline, Ref{}, false
+	}
+	if !outline.containsDraft(*draft) {
+		outline = *n.outline
+	}
+	slot, ok := outline.slot(draft.anchor, draft.placement)
+	if !ok || !outline.containsDraft(*draft) {
+		return outline, Ref{}, false
+	}
+	outline = outline.reveal(draft.anchor)
+	if draft.record.IsZero() {
+		if draft.placement == "child" {
+			outline = outline.Fold(draft.anchor, "open")
+		}
+		return outline, draft.anchor, true
+	}
+	if draft.placement != "replace" && outline.canReparent(draft.record, slot.parent) {
+		outline = outline.previewMove(draft.record, slot)
+	}
+	return outline.reveal(draft.record), draft.record, true
+}
+
+func (o Outline) containsDraft(draft hierarchyDraft) bool {
+	_, anchorPresent := o.items[draft.anchor]
+	_, recordPresent := o.items[draft.record]
+	return (draft.anchor.IsZero() || anchorPresent) && (draft.record.IsZero() || recordPresent)
+}
+
+func (o Outline) previewMove(ref Ref, slot outlineSlot) Outline {
+	previousParent := o.treeParent[ref]
+	o.children = maps.Clone(o.children)
+	if previousParent != slot.parent {
+		siblings := slices.Clone(o.children[previousParent])
+		index := slices.Index(siblings, ref)
+		o.children[previousParent] = slices.Delete(siblings, index, index+1)
+	}
+	o.children[slot.parent] = o.placedSiblings(ref, slot)
+	o.treeParent = maps.Clone(o.treeParent)
+	o.treeParent[ref] = slot.parent
+	o.buildDepths()
+	return o
 }
 
 // reveal opens ancestors and clears a subtree scope only when ref is outside it.
