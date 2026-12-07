@@ -188,11 +188,15 @@ func TestPrototypeReadlineRealBindings(t *testing.T) {
 	if text.Cursor() != 3 || s.Top().Z() != 0 {
 		t.Fatalf("semicolon did not repeat text find: cursor %d, z %d", text.Cursor(), s.Top().Z())
 	}
-	// The existing cancellation contract remains immediate in insert mode.
 	s = vimStep(t, p, vimScreen(values.NewNav("rows", vimRows("alpha", "beta"))), "/", "a", "esc")
 	region, _ = s.Top().Page().FocusedRegion()
+	if input, ok := region.Input(); !ok || input.Mode() != "normal" || input.Value() != "a" {
+		t.Fatal("insert escape did not preserve the filter in normal mode")
+	}
+	s = vimStep(t, p, s, "esc")
+	region, _ = s.Top().Page().FocusedRegion()
 	if _, ok := region.Input(); ok {
-		t.Fatal("insert escape did not cancel the filter")
+		t.Fatal("normal escape did not cancel the filter")
 	}
 }
 
@@ -209,14 +213,14 @@ func TestPrototypePolymorphicGroupAndOutlineMotions(t *testing.T) {
 		}
 	}
 	rows := []values.Record{}
-	for _, row := range []struct{ id, parent string }{{"root", ""}, {"first", "root"}, {"second", "root"}, {"other", ""}} {
-		fields := values.Map{"title": row.id}
+	for i, row := range []struct{ id, parent string }{{"root", ""}, {"first", "root"}, {"second", "root"}, {"other", ""}} {
+		fields := values.Map{"title": row.id, "rank": i}
 		if row.parent != "" {
 			fields["above"] = values.Ref{Kind: "task", ID: row.parent}
 		}
 		rows = append(rows, values.NewRecord(values.Ref{Kind: "task", ID: row.id}, values.Schema{}, fields, nil, nil))
 	}
-	nav := values.NewNav("outline", values.NewRecordSet(rows, nil)).WithOutline(values.OutlineConfig{Parent: "above"})
+	nav := values.NewNav("outline", values.NewRecordSet(rows, nil)).WithOutline(values.OutlineConfig{Parent: "above", Order: "rank"})
 	for _, tc := range []struct {
 		keys []string
 		want int

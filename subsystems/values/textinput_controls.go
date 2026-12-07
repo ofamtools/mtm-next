@@ -48,6 +48,9 @@ func (t TextInput) Capabilities() []Capability {
 		{Name: "text.submit", Hint: "accept", Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState { return t.Submit(rs) }},
 		{Name: "text.cancel", Hint: "cancel", Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState { return t.Cancel(rs) }},
 	}
+	if t.onAdjust != nil {
+		caps = append(caps, Capability{Name: "text.adjust", Hint: "adjust placement", Owner: t.Ref(), Apply: t.onAdjust})
+	}
 	if t.IsCollectionQuery() {
 		caps = append(caps,
 			t.queryMotionCapability("list.down", "down", DirDown),

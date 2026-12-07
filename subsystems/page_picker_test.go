@@ -119,7 +119,7 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	if search.VisibleItems().Len() != all || len(search.MatchIndices()) != 2 {
 		t.Fatalf("search kept %d rows with matches %v", search.VisibleItems().Len(), search.MatchIndices())
 	}
-	picker = listKeys(t, proto, picker, "esc")
+	picker = listKeys(t, proto, picker, "esc", "esc")
 	assertRouteLayer(t, picker, "page_picker", 1)
 
 	picker = listKeys(t, proto, picker, "/")

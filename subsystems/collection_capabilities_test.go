@@ -55,7 +55,7 @@ func TestHelpCollectionScrollAndLiveFilter(t *testing.T) {
 	if row, ok := rows.First(); !ok || rows.Len() != 1 || row.Field("key").DisplayText() != "?" {
 		t.Fatalf("live help filter returned %d rows: %v", rows.Len(), row.Raw())
 	}
-	help = listKeys(t, proto, help, "esc")
+	help = listKeys(t, proto, help, "esc", "esc")
 	if n := collectionRegion(t, help).Nav().VisibleItems().Len(); n != nav.VisibleItems().Len() {
 		t.Fatalf("canceling the filter restored %d rows, want %d", n, nav.VisibleItems().Len())
 	}

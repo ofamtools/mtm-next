@@ -145,13 +145,15 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 	if r.Nav().VisibleItems().Len() != 1 {
 		t.Fatalf("expected filter 'au' to match 1 task ('Auth token refresh'), got %d", r.Nav().VisibleItems().Len())
 	}
-	screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: "esc"}, target)
-	if err != nil {
-		t.Fatalf("step esc filter: %v", err)
+	for range 2 {
+		screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: "esc"}, target)
+		if err != nil {
+			t.Fatalf("step esc filter: %v", err)
+		}
 	}
 	r, _ = screen.Top().Page().FocusedRegion()
 	if _, hasInput := r.Input(); hasInput || r.Nav().VisibleItems().Len() != 3 {
-		t.Fatalf("expected Esc to close filter and restore 3 tasks, got input=%v len=%d", hasInput, r.Nav().VisibleItems().Len())
+		t.Fatalf("expected two Esc presses to close filter and restore 3 tasks, got input=%v len=%d", hasInput, r.Nav().VisibleItems().Len())
 	}
 
 	// Press '?' -> pushes Binding Help modal at Z=1; 'j' inside modal MUST NOT move Z=0 table!

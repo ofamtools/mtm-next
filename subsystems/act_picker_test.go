@@ -214,9 +214,9 @@ func TestActPickerFilterAndArguments(t *testing.T) {
 	if err != nil || saved.Title() != "Picker verified" || screen.Top().Z() != 0 {
 		t.Fatalf("arguments did not invoke the original record: %v, %s", err, screen.FormatSummary())
 	}
-	screen = vimStep(t, p, screen, ";", "/", "x", "esc")
+	screen = vimStep(t, p, screen, ";", "/", "x", "esc", "esc", "esc")
 	if screen.Top().Z() != 0 {
-		t.Fatal("Esc while filtering did not close the picker")
+		t.Fatal("Esc did not close the picker after cancelling the filter")
 	}
 }
 

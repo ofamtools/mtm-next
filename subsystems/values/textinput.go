@@ -1,6 +1,9 @@
 package values
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // TextInput owns an immutable rune-indexed buffer and its local editing mode.
 type TextInput struct {
@@ -19,6 +22,7 @@ type TextInput struct {
 	lastFind        *FindChar
 	onSubmit        func(RunState, string) RunState
 	onCancel        func(RunState) RunState
+	onAdjust        func(RunState, Args) RunState
 	collectionQuery bool
 	inlinePlacement string
 }
@@ -30,6 +34,24 @@ type textSnapshot struct {
 
 func NewTextInput(id, label, value, mode string, onSubmit func(RunState, string) RunState, onCancel func(RunState) RunState) TextInput {
 	return TextInput{id: id, label: label, value: value, cursor: len([]rune(value)), mode: mode, onSubmit: onSubmit, onCancel: onCancel}
+}
+
+func newCommandTextInput(id string, args Args, close func(RunState) RunState) TextInput {
+	return NewTextInput(id, args.String("label", "Text"), args.String("initial", ""), "insert", nil, close).withCommand(args)
+}
+
+func (t TextInput) withCommand(args Args) TextInput {
+	command, field := args.String("submitVerb", ""), args.String("submitField", "")
+	submitArgs := maps.Clone(args)
+	for _, option := range []string{"submitVerb", "submitField", "label", "initial", "inline"} {
+		delete(submitArgs, option)
+	}
+	submitArgs[field] = "$step.input"
+	close := t.onCancel
+	t.onSubmit = func(rs RunState, text string) RunState {
+		return close(rs).WithValue("input", text).Invoke(Command{Verb: command, Args: submitArgs})
+	}
+	return t
 }
 
 func (t TextInput) ID() string              { return t.id }

@@ -8,6 +8,7 @@
   {"id": "text.submit", "description": "Submit the text"},
   {"id": "text.submitAccept", "description": "Lock the active filter and accept the highlighted item"},
   {"id": "text.cancel", "description": "Leave the text without submitting it"},
+  {"id": "text.adjust", "description": "Adjust the focused text draft's placement", "params": [{"name": "action", "type": "string", "enum": ["demote", "promote"], "required": true}]},
   {"id": "text.cycleFilterMode", "description": "Cycle substring, fuzzy and regex matching"},
   {"id": "text.toggleSearchMode", "description": "Switch between filtering rows and highlighting search matches"},
   {"id": "list.down", "description": "Move the list cursor down", "params": [{"name": "count", "type": "int", "description": "How many rows to move"}]},
@@ -209,17 +210,33 @@
   {"id": "outline.moveDown", "description": "Move after the next sibling", "composedOf": [{"verb": "collection.planHierarchy", "args": {"action": "moveDown"}, "as": "patches"}, {"verb": "records.patchMany", "args": {"patches": "$step.patches"}}]},
   {"id": "outline.focus", "description": "Focus the selected subtree", "composedOf": [{"verb": "collection.focus"}]},
   {"id": "outline.focus.exit", "description": "Return to the full outline", "composedOf": [{"verb": "collection.focus", "args": {"exit": true}}]},
-  {"id": "outline.rename", "description": "Rename the selected outline row inline", "composedOf": [
+  {"id": "outline.rename", "description": "Rename the selected outline row", "composedOf": [
     {"verb": "record.property", "when": "$subject.ref", "args": {"record": "$subject.ref", "property": "title"}, "as": "title"},
-    {"verb": "input.open", "when": "$subject.ref", "args": {"record": "$subject.ref", "label": "Rename", "initial": "$step.title", "inline": "replace", "submitVerb": "record.set", "submitField": "value", "field": "title"}}
+    {"verb": "collection.openHierarchyInput", "when": "$subject.ref", "args": {
+      "record": "$subject.ref", "anchor": "$subject.ref", "label": "Title", "initial": "$step.title",
+      "inline": "replace", "placement": "replace", "submitVerb": "outline.saveTitle", "submitField": "title",
+      "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "overlayValue": "modal",
+      "heading": "Rename outline item", "parentLabel": "Parent:", "rootLabel": "Root"
+    }}
   ]},
   {"id": "outline.createInline", "description": "Enter a title for a new outline row", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "kind", "type": "string", "description": "Noun kind for an empty collection"}], "composedOf": [
-    {"verb": "input.open", "args": {"anchor": "$subject.ref", "label": "New title", "inline": ".placement", "submitVerb": "outline.insert", "submitField": "title"}}
+    {"verb": "collection.openHierarchyInput", "args": {
+      "anchor": "$subject.ref", "label": "Title", "inline": ".placement", "submitVerb": "outline.insert", "submitField": "title",
+      "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "overlayValue": "modal",
+      "heading": "Create outline item", "parentLabel": "Parent:", "rootLabel": "Root"
+    }}
+  ]},
+  {"id": "outline.saveTitle", "description": "Save the title and placement of an outline row", "params": [{"name": "record", "type": "ref", "required": true}, {"name": "anchor", "type": "ref", "required": true}, {"name": "placement", "type": "string", "enum": ["replace", "below", "above", "child"], "required": true}, {"name": "title", "type": "string", "required": true}], "composedOf": [
+    {"verb": "collection.planMove", "as": "move"},
+    {"verb": "records.patchMany", "args": {"patches": "$step.move.patches"}},
+    {"verb": "page.selectRecord", "when": "$step.move.moved", "args": {"ref": ".record"}},
+    {"verb": "collection.keepViewport", "when": "$step.move.moved", "args": {"offset": "$step.move.offset"}}
   ]},
   {"id": "outline.insert", "description": "Create an outline row at the planned position and select it", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "kind", "type": "string"}], "composedOf": [
     {"verb": "collection.planInsert", "as": "insert"},
     {"verb": "records.create", "args": {"kind": "$step.insert.kind", "fields": "$step.insert.fields", "patches": "$step.insert.patches"}, "as": "created"},
-    {"verb": "page.selectRecord", "args": {"ref": "$step.created"}}
+    {"verb": "page.selectRecord", "args": {"ref": "$step.created"}},
+    {"verb": "collection.keepViewport", "args": {"offset": "$step.insert.offset"}}
   ]},
   {"id": "outline.cycleStatus", "description": "Cycle the selected row's configured status", "composedOf": [
     {"verb": "collection.statusProperty", "when": "$subject.ref", "args": {"fallback": "status"}, "as": "status"},
@@ -230,6 +247,9 @@
   {"id": "collection.focus", "description": "Enter or exit a subtree scope", "params": [{"name": "exit", "type": "bool"}]},
   {"id": "collection.planHierarchy", "description": "Calculate a set of hierarchy property edits", "params": [{"name": "action", "type": "string", "required": true}]},
   {"id": "collection.planInsert", "description": "Plan a hierarchy insertion from the current sibling order", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string"}, {"name": "kind", "type": "string"}]},
+  {"id": "collection.planMove", "description": "Plan a hierarchy title change and any sibling shifts"},
+  {"id": "collection.openHierarchyInput", "description": "Open a text input for the title and placement of a hierarchy row"},
+  {"id": "collection.keepViewport", "description": "Keep the collection viewport near its previous offset", "params": [{"name": "offset", "type": "int", "required": true}]},
   {"id": "collection.statusProperty", "description": "Read the hierarchy's configured status property", "params": [{"name": "field", "type": "string"}, {"name": "fallback", "type": "string"}]},
   {"id": "records.patchMany", "description": "Apply multiple property patches in one change set", "params": [{"name": "patches", "type": "list", "required": true}]},
   {"id": "input.open", "description": "Open a text input bound to a catalog verb", "params": [{"name": "submitVerb", "type": "string", "required": true}, {"name": "submitField", "type": "string", "required": true}, {"name": "label", "type": "string"}, {"name": "initial", "type": "string"}, {"name": "inline", "type": "string", "enum": ["replace", "below", "above", "child"], "description": "Place the input on the selected tree row or insert it relative to that row"}]},

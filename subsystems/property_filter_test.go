@@ -78,7 +78,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	}
 	screen = listKeys(t, proto, screen, "/", "ctrl+u")
 	screen = prototypeKey(t, proto, screen, "paste", "parent:")
-	screen = listKeys(t, proto, screen, "esc")
+	screen = listKeys(t, proto, screen, "esc", "esc")
 	if nav = collectionRegion(t, screen).Nav(); nav.Filter().Query != "parent:*" || nav.Items().PageNumber() != 2 {
 		t.Fatal("cancel lost predicate or page")
 	}
