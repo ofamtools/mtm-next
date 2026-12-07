@@ -77,7 +77,7 @@ func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
 	if len(path) > 0 && !passThroughKeys(path[0]) {
 		focusMode := focusedMode(path)
 		for depth, obj := range path {
-			all = append(all, t.objectBindings(depth, obj, focusMode)...)
+			all = append(all, t.objectBindings(depth, obj, focusMode, byName)...)
 		}
 	}
 	maxDepth, scopeOwner := exclusiveKeyScope(path)
@@ -120,7 +120,7 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 		}
 		c, ok := byName[rule.Verb]
 		if !ok {
-			c, ok = t.staticCapability(rule.Verb, values.Ref{})
+			c, ok = t.staticCapability(rule.Verb, values.Ref{}, byName)
 		}
 		if ok {
 			depth := captureDepth(path, c.Owner, rule.NounKind)
@@ -159,7 +159,7 @@ func captureDepth(path []values.Capable, owner values.Ref, noun string) int {
 	return len(path) - 1
 }
 
-func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string) []values.LiveBinding {
+func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability) []values.LiveBinding {
 	live := map[string]values.Capability{}
 	for _, c := range obj.Capabilities() {
 		live[c.Name] = c
@@ -185,7 +185,7 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 		}
 		c, ok := live[r.Verb]
 		if !ok {
-			c, ok = t.staticCapability(r.Verb, obj.Ref())
+			c, ok = t.staticCapability(r.Verb, obj.Ref(), byName)
 		}
 		if ok {
 			out = append(out, values.LiveBinding{Keys: r.Keys, Class: r.Class, Rule: r, Capability: c, Depth: depth})
@@ -221,14 +221,38 @@ func modeBindings(profile values.NounProfile, mode, base string) []values.Bindin
 // staticCapability resolves explicitly scoped binding rows to a composed
 // catalog verb or global step. The rule owns the input context and the
 // verb keeps its catalog identity.
-func (t BindingTable) staticCapability(verb string, owner values.Ref) (values.Capability, bool) {
+func (t BindingTable) staticCapability(verb string, owner values.Ref, byName map[string]values.Capability) (values.Capability, bool) {
 	if vs, ok := t.catalog.Verb(verb); ok && vs.IsComposed() {
-		return values.Capability{Name: verb, Hint: vs.Description, Owner: owner}, true
+		if t.composedAvailable(vs, byName, map[string]bool{}) {
+			return values.Capability{Name: verb, Hint: vs.Description, Owner: owner}, true
+		}
+		return values.Capability{}, false
 	}
 	if _, ok := t.globals[verb]; ok {
 		return values.Capability{Name: verb, Owner: owner}, true
 	}
 	return values.Capability{}, false
+}
+
+func (t BindingTable) composedAvailable(vs values.VerbSpec, byName map[string]values.Capability, seen map[string]bool) bool {
+	if seen[vs.ID] {
+		return false
+	}
+	seen[vs.ID] = true
+	defer delete(seen, vs.ID)
+	for _, step := range vs.ComposedOf {
+		if _, ok := byName[step.Verb]; ok {
+			continue
+		}
+		if _, ok := t.globals[step.Verb]; ok {
+			continue
+		}
+		if sub, ok := t.catalog.Verb(step.Verb); ok && sub.IsComposed() && t.composedAvailable(sub, byName, seen) {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func ruleSig(r values.BindingRule) string {

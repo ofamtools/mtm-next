@@ -544,3 +544,89 @@ func TestModeBindingsHonorLocalOverridesAndInheritedRules(t *testing.T) {
 		t.Fatalf("inherited filter remained bound after the local unbind: %+v", ev)
 	}
 }
+
+type noopWriter struct{}
+
+func (noopWriter) Patch(values.Ref, values.Map) (values.SaveResult, error) {
+	return values.SaveResult{}, nil
+}
+func (noopWriter) Relate(string, values.Ref, values.Ref) (values.SaveResult, error) {
+	return values.SaveResult{}, nil
+}
+func (noopWriter) Unrelate(string, values.Ref, values.Ref) (values.SaveResult, error) {
+	return values.SaveResult{}, nil
+}
+func (noopWriter) Archive(values.Ref) (values.SaveResult, error) { return values.SaveResult{}, nil }
+func (noopWriter) Restore(values.Ref) (values.SaveResult, error) { return values.SaveResult{}, nil }
+
+func TestComposedVerbRequiresAvailableSteps(t *testing.T) {
+	verbs := []values.VerbSpec{
+		{
+			ID:         "record.pin",
+			ComposedOf: []values.StepSpec{{Verb: "record.prop.toggle", Args: values.Args{"field": "pinStatus", "on": "pinned", "off": "unpinned"}}},
+		},
+		{
+			ID:         "record.pinWrapper",
+			ComposedOf: []values.StepSpec{{Verb: "record.pin"}},
+		},
+		{
+			ID:         "cycle.a",
+			ComposedOf: []values.StepSpec{{Verb: "cycle.b"}},
+		},
+		{
+			ID:         "cycle.b",
+			ComposedOf: []values.StepSpec{{Verb: "cycle.a"}},
+		},
+		{
+			ID:         "global.composed",
+			ComposedOf: []values.StepSpec{{Verb: "global.step"}},
+		},
+	}
+	rules := []values.BindingRule{
+		bind("*", "", "record.archive", "a"),
+		bind("*", "", "record.pin", "p"),
+		bind("*", "", "record.pinWrapper", "P"),
+		bind("*", "", "record.star", "s"),
+		bind("*", "", "cycle.a", "C"),
+		bind("*", "", "global.composed", "G"),
+	}
+	globals := map[string]actions.StepFunc{
+		"global.step": func(rs values.RunState, _ values.Args) values.RunState { return rs },
+	}
+	eng := actions.New(catalogOf(verbs, rules...), nil, globals)
+
+	readOnlyRec := values.NewRecord(values.Ref{Kind: "verb", ID: "v1"}, values.Schema{Kind: "verb"}, values.Map{"title": "v1"}, nil, nil)
+	readOnlyRegion := values.NewRegion(values.RegionSpec{
+		ID: "ro.list", Kind: values.RegionList,
+		Nav: values.NewNav("ReadOnly", values.NewRecordSet([]values.Record{readOnlyRec}, nil)),
+	})
+	readOnlyScreen := screenOf(values.NewPage(values.PageSpec{ID: "ro", Regions: []values.Region{readOnlyRegion}}))
+
+	for _, k := range []string{"a", "p", "P", "s", "C"} {
+		if ev := eng.Evaluate(key(k), readOnlyScreen); ev.Outcome() != values.OutcomeUnmatched {
+			t.Errorf("read-only key %q = %v (%+v), want OutcomeUnmatched", k, ev.Outcome(), ev.Trace())
+		}
+	}
+	for _, lb := range eng.Evaluate(key(""), readOnlyScreen).Help() {
+		switch lb.Rule.Verb {
+		case "record.archive", "record.pin", "record.pinWrapper", "record.star", "cycle.a":
+			t.Errorf("read-only Help() unexpectedly bound %q", lb.Rule.Verb)
+		}
+	}
+	mustCommand(t, eng.Evaluate(key("G"), readOnlyScreen), "global.composed")
+
+	writableRec := values.NewRecord(values.Ref{Kind: "task", ID: "t1"}, values.Schema{Kind: "task"}, values.Map{"title": "t1"}, nil, noopWriter{})
+	writableRegion := values.NewRegion(values.RegionSpec{
+		ID: "rw.list", Kind: values.RegionList,
+		Nav: values.NewNav("Writable", values.NewRecordSet([]values.Record{writableRec}, nil)),
+	})
+	writableScreen := screenOf(values.NewPage(values.PageSpec{ID: "rw", Regions: []values.Region{writableRegion}}))
+
+	mustCommand(t, eng.Evaluate(key("a"), writableScreen), "record.archive")
+	mustCommand(t, eng.Evaluate(key("p"), writableScreen), "record.pin")
+	mustCommand(t, eng.Evaluate(key("P"), writableScreen), "record.pinWrapper")
+	mustCommand(t, eng.Evaluate(key("s"), writableScreen), "record.star")
+	if ev := eng.Evaluate(key("C"), writableScreen); ev.Outcome() != values.OutcomeUnmatched {
+		t.Errorf("cyclic composed verb C = %v, want OutcomeUnmatched", ev.Outcome())
+	}
+}

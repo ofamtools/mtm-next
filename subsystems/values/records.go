@@ -541,6 +541,9 @@ func (r Record) InMode(mode string) Record { r.mode = mode; return r }
 
 // Capabilities returns live Noun.method actions valid for this Record.
 func (r Record) Capabilities() []Capability {
+	if r.writer == nil {
+		return nil
+	}
 	kind := r.ref.Kind
 	caps := []Capability{
 		{

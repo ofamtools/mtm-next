@@ -311,6 +311,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"records.load":            p.stepRecordsLoad,
 		"records.create":          p.stepRecordsCreate,
 		"records.patchMany":       p.stepRecordsPatchMany,
+		"record.set":              p.stepRecordSet,
 		"registry.kinds":          p.stepRegistryKinds,
 		"registry.page":           p.stepRegistryPage,
 		"route.open":              p.stepRouteOpen,
@@ -329,6 +330,28 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"ui.commands.choose":      p.stepCommandsChoose,
 		"bindings.active":         p.stepBindingsActive,
 	}
+}
+
+func (p *Prototype) stepRecordSet(rs values.RunState, args values.Args) values.RunState {
+	rec, err := p.readStepRecord(args, "record")
+	if err != nil && args["record"] == nil {
+		if subject, ok := rs.Value("$subject"); ok {
+			if srec, isRec := subject.(values.Record); isRec {
+				rec, err = srec, nil
+			} else if ref, ok := (values.Args{"record": subject}).Ref("record"); ok {
+				rec, err = p.reader.Load(ref)
+			}
+		}
+	}
+	if err != nil {
+		return rs.Fail(err)
+	}
+	for _, c := range rec.Capabilities() {
+		if c.Name == "record.set" {
+			return c.Apply(rs, args)
+		}
+	}
+	return rs.Fail(fmt.Errorf("record %s is read-only (no writer attached)", rec.Ref()))
 }
 
 func (p *Prototype) stepRecordsRelated(rs values.RunState, a values.Args) values.RunState {
