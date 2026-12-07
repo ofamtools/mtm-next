@@ -154,6 +154,7 @@ type FieldSpec struct {
 	SourceQuery         string   `json:"sourceQuery,omitempty"`
 	Description         string   `json:"description,omitempty"`
 	ShowIncludeArchived bool     `json:"showIncludeArchived,omitempty"`
+	Section             string   `json:"section,omitempty"`
 	ShowFormat          string   `json:"showFormat,omitempty"`
 	ContentFile         bool     `json:"contentFile,omitempty"`
 	VisibleWhen         string   `json:"visibleWhen,omitempty"`

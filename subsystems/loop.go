@@ -106,6 +106,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		filesystem: files,
 		aiTools:    tools,
 	}
+	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.registerNouns()
@@ -185,6 +186,7 @@ type TurnCoordinator struct {
 }
 
 func (p *Prototype) newTurn(prev values.Screen) TurnCoordinator {
+	p.ui.Runtime().Sync(prev)
 	return TurnCoordinator{proto: p, previous: prev, screen: prev}
 }
 
@@ -286,6 +288,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 		return t.result(values.Frame{}, err)
 	}
 	t.screen = fresh
+	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
 		return t.result(frame, err)
@@ -306,6 +309,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 }
 
 func (t *TurnCoordinator) result(frame values.Frame, err error) (values.Screen, values.Frame, []values.Effect, error) {
+	t.proto.ui.Runtime().Sync(t.screen)
 	return t.screen, frame, t.effects, err
 }
 
@@ -339,6 +343,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"ui.commands.openContext": p.stepCommandsOpenContext,
 		"ui.commands.choose":      p.stepCommandsChoose,
 		"bindings.active":         p.stepBindingsActive,
+		"context.subjects":        p.stepContextSubjects,
 	}
 }
 

@@ -313,72 +313,6 @@ func recordFacts(rec values.Record, extra values.Map) map[string]any {
 
 // ---- record adapters: show / edit / inspect / screen / markdown -------------
 
-// showLayouts maps each show.layout value to the columns its ledger draws.
-var showLayouts = map[string][]string{
-	"classic": {"field", "value"},
-	"ledger":  {"field", "kind", "value"},
-	"stacked": nil,
-}
-
-func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	rec, err := inputRecord(in)
-	if err != nil {
-		return ochazukeui.ViewNode{}, err
-	}
-	layout := param(in, "layout", "classic")
-	cols, ok := showLayouts[layout]
-	if !ok {
-		return ochazukeui.ViewNode{}, fmt.Errorf("ui: unknown show layout %q", layout)
-	}
-	id := nodeID(in, "show")
-	facts := recordFacts(rec, values.Map{"layout": layout})
-	if cols == nil {
-		return showStacked(id, rec, facts), nil
-	}
-	return showLedger(id, rec, cols, facts), nil
-}
-
-func showLedger(id string, rec values.Record, cols []string, facts map[string]any) ochazukeui.ViewNode {
-	fields := rec.Fields()
-	rows := make([]ochazukeui.TableRowSpec, 0, len(fields))
-	for _, f := range fields {
-		cells := map[string]any{"field": fieldLabel(f), "kind": string(f.Kind), "value": f.DisplayText()}
-		row := ochazukeui.TableRowSpec{CellTones: make([]string, len(cols))}
-		for i, c := range cols {
-			row.Cells = append(row.Cells, cells[c])
-			if c == "field" {
-				row.CellTones[i] = "muted"
-			}
-		}
-		rows = append(rows, row)
-	}
-	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindTable, Ref: coreRef(rec.Ref()), Title: rec.Title(),
-		Focusable: true, Traits: []string{"nav", "scroll", "filter"},
-		Filter: &ochazukeui.FilterSpec{ID: id, Prefix: "fields ", Fields: cols},
-		Facts:  facts,
-		Props:  map[string]any{"columns": cols, "rows": rows, "fieldNames": fieldNames(fields)},
-	}
-}
-
-func showStacked(id string, rec values.Record, facts map[string]any) ochazukeui.ViewNode {
-	fields := rec.Fields()
-	cards := make([]ochazukeui.ViewNode, 0, len(fields))
-	for _, f := range fields {
-		cid := id + "/" + f.Name
-		cards = append(cards, ochazukeui.ViewNode{
-			ID: cid, Kind: ochazukeui.KindCard, Title: fieldLabel(f), Focusable: true,
-			Facts:    map[string]any{"field": f.Name, "fieldKind": string(f.Kind)},
-			Children: []ochazukeui.ViewNode{textNode(cid+"/value", f.DisplayText(), "")},
-		})
-	}
-	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindVStack, Ref: coreRef(rec.Ref()), Title: rec.Title(),
-		Traits: []string{"scroll"}, Facts: facts, Children: cards,
-		Props: map[string]any{"fieldNames": fieldNames(fields)},
-	}
-}
-
 // paramTypes maps a Field kind to the form parameter type that edits it.
 var paramTypes = map[values.FieldKind]core.ParamType{
 	values.FieldText:   core.ParamString,
@@ -574,6 +508,14 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			}
 		}
 		row := r.tableRow(rec, cols, in.Decorators)
+		if column := params.String("titleColumn", ""); column != "" {
+			if index := slices.Index(cols, column); index >= 0 {
+				if len(in.Decorators) > 0 {
+					index++
+				}
+				row.Cells[index] = rec.HumanTitle()
+			}
+		}
 		if multiSelect {
 			mark, markTone := "[ ]", "muted"
 			if in.Nav != nil && in.Nav.IsChecked(rec.Ref()) {

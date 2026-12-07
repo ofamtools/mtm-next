@@ -165,7 +165,12 @@ func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) value
 	if len(spec.RefKinds) > 0 && (spec.Type == core.ParamRef || spec.Type == core.ParamList) {
 		def.RefKind = spec.RefKinds[0]
 	}
-	return def
+	meta := values.Map{"section": spec.Section}
+	if spec.Style != nil {
+		meta["display"], meta["on"], meta["off"] = spec.Style.Display, spec.Style.On, spec.Style.Off
+		meta["onLabel"], meta["offLabel"] = spec.Style.OnLabel, spec.Style.OffLabel
+	}
+	return def.WithPresentation(meta)
 }
 
 // kindsByType maps a stored parameter type to its field kind; a type not

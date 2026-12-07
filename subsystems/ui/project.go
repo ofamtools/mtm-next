@@ -310,7 +310,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	focused, _ := p.page.FocusedRegion()
 	_, hasInput := r.Input()
 	params := values.Map{
-		"layout":             p.projector.settings.String("show.layout", "classic"),
+		"layout":             p.projector.settings.String("show.layout", "details"),
 		"markdown":           r.Markdown(),
 		"paneID":             r.PaneID(),
 		"title":              r.Title(),
@@ -371,6 +371,10 @@ func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNod
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
+	if in.Record != nil {
+		in.Params["properties"] = in.Record.PresentProperties()
+	}
+	in.Params["trail"] = r.DetailTrail()
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" &&
 		p.projector.settings.String("outline.inlineEditPosition", "in-place") != "top" {

@@ -1,0 +1,47 @@
+{
+  "kind": "region",
+  "title": "Region",
+  "plural": "Regions",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "regionKind",
+      "type": "string"
+    },
+    {
+      "name": "viewKey",
+      "type": "string"
+    },
+    {
+      "name": "mode",
+      "type": "string"
+    },
+    {
+      "name": "baseMode",
+      "type": "string"
+    },
+    {
+      "name": "follows",
+      "type": "string",
+      "section": "Metadata"
+    },
+    {
+      "name": "markdown",
+      "type": "string"
+    },
+    {
+      "name": "paneID",
+      "type": "string",
+      "section": "Metadata"
+    },
+    {
+      "name": "cursor",
+      "type": "int"
+    }
+  ],
+  "position": 1002
+}

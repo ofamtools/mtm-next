@@ -1,7 +1,7 @@
 {
   "id": "show",
   "titleFrom": "region",
-  "description": "One record's every property as a detail ledger (show.layout picks classic, ledger or stacked).",
+  "description": "One record's every property as a detail ledger (show.layout picks details, classic, ledger or stacked).",
   "regions": [
     {"id": "show", "titleFrom": "record", "kind": "detail", "viewKey": "show", "source": {"from": "record"}}
   ]

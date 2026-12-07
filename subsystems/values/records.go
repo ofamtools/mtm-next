@@ -151,6 +151,7 @@ type Field struct {
 	Choices []ChoiceOption `json:"choices,omitempty"`
 	RefKind string         `json:"refKind,omitempty"`
 
+	presentation Map
 	optionsField string
 }
 
@@ -276,6 +277,7 @@ type SaveResult struct {
 	record        Record
 	rev           int64
 	changedFields []string
+	applyScreen   func(Screen) Screen
 }
 
 // NewSaveResult constructs a SaveResult value object.
@@ -298,6 +300,7 @@ type Record struct {
 	writer       RecordWriter
 	mode         string
 	defaultRoute *Route
+	transient    bool
 }
 
 // NewRecord constructs an encapsulated Record aggregate.
@@ -305,11 +308,12 @@ func NewRecord(ref Ref, schema Schema, raw Map, reader GraphReader, writer Recor
 	copied := make(Map, len(raw))
 	maps.Copy(copied, raw)
 	return Record{
-		ref:    ref,
-		schema: schema,
-		raw:    copied,
-		reader: reader,
-		writer: writer,
+		ref:       ref,
+		schema:    schema,
+		raw:       copied,
+		reader:    reader,
+		writer:    writer,
+		transient: reader == nil,
 	}
 }
 
@@ -473,7 +477,8 @@ func (r Record) Patch(fields Map) (SaveResult, error) {
 	if r.writer == nil {
 		return SaveResult{}, fmt.Errorf("record %s is read-only (no writer attached)", r.ref)
 	}
-	return r.writer.Patch(r.ref, fields)
+	saved, err := r.writer.Patch(r.ref, fields)
+	return saved.WithReader(r.reader), err
 }
 
 // Relate links this record to another record.
@@ -625,7 +630,7 @@ func (r Record) applyRecordChange(rs RunState, saved SaveResult, err error) RunS
 	if err != nil {
 		return rs.Fail(err)
 	}
-	return rs.WithValue("record", saved.Record()).WithScreen(rs.Screen().refreshRecord(r.ref, saved))
+	return rs.WithValue("record", saved.Record()).WithScreen(saved.ApplyScreen(rs.Screen()).refreshRecord(r.ref, saved))
 }
 
 // Group pairs one label with a flat RecordSet.

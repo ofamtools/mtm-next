@@ -1,0 +1,17 @@
+{
+  "kind": "app",
+  "title": "App",
+  "plural": "Apps",
+  "summaryField": "title",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "live",
+      "type": "bool"
+    }
+  ],
+  "position": 1000
+}

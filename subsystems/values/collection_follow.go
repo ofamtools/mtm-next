@@ -69,7 +69,7 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 	}
 	if ref.IsZero() {
 		selected = Record{}
-	} else if ref != selected.Ref() {
+	} else if ref != selected.Ref() || follower.source.From == SourceRecord {
 		var err error
 		selected, err = p.reader.Load(ref)
 		if err != nil {
@@ -100,6 +100,20 @@ const maxScopedNavs = 64
 
 func (r Region) followCollectionTargets(record Record, route Route, reader GraphReader, rev int64, targets []Ref) (Region, error) {
 	ref := record.Ref()
+	if ref == r.followRef && len(r.detailTrail) > 0 {
+		current, _ := r.Selected()
+		fresh, err := reader.Load(current.Ref())
+		if err != nil {
+			return r, err
+		}
+		r.nav = NewNav(r.title, NewRecordSet([]Record{fresh}, reader))
+		r.followRev = rev
+		return r, nil
+	}
+	if ref != r.followRef {
+		r.detailTrail = nil
+		r.formField = 0
+	}
 	nav, err := r.collectionForTargets(record, route, reader, targets)
 	if err != nil {
 		return r, fmt.Errorf("region %s: %w", r.ID(), err)

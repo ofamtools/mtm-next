@@ -7,9 +7,10 @@ import "ofam.dev/mtm-next/subsystems/values"
 // peer's kind reads from that peer, every other kind from primary. The UI
 // reads through it, so a peer's records open and page like any other.
 type peerReader struct {
-	primary values.GraphReader
-	peers   map[string]values.GraphReader
-	readers []values.GraphReader
+	primary  values.GraphReader
+	peers    map[string]values.GraphReader
+	readers  []values.GraphReader
+	subjects []subjectReader
 }
 
 var _ values.GraphReader = peerReader{}
@@ -32,14 +33,57 @@ func (r peerReader) reader(kind string) values.GraphReader {
 	return r.primary
 }
 
-func (r peerReader) Load(ref values.Ref) (values.Record, error) { return r.reader(ref.Kind).Load(ref) }
+func (r peerReader) owner(ref values.Ref) values.GraphReader {
+	for _, peer := range r.subjects {
+		if peer.Handles(ref) {
+			return peer
+		}
+	}
+	return r.reader(ref.Kind)
+}
+func (r peerReader) Load(ref values.Ref) (values.Record, error) {
+	rec, err := r.owner(ref).Load(ref)
+	return rec.WithReader(r), err
+}
 
 func (r peerReader) Query(spec values.QuerySpec) (values.RecordSet, error) {
-	return r.reader(spec.Kind).Query(spec)
+	var live []values.Record
+	for _, peer := range r.subjects {
+		set, err := peer.Query(values.QuerySpec{Kind: spec.Kind, IncludeArchived: true})
+		if err != nil {
+			return values.RecordSet{}, err
+		}
+		live = append(live, set.Items()...)
+	}
+	if len(live) == 0 {
+		set, err := r.reader(spec.Kind).Query(spec)
+		return set.WithReader(r), err
+	}
+	all := spec
+	all.Page = nil
+	all.Limit = 0
+	all.Hops = nil
+	stored, err := r.reader(spec.Kind).Query(all)
+	if err != nil {
+		return values.RecordSet{}, err
+	}
+	rows := stored.Items()
+	seen := map[values.Ref]bool{}
+	for _, rec := range live {
+		seen[rec.Ref()] = true
+	}
+	merged := make([]values.Record, 0, len(rows)+len(live))
+	for _, rec := range rows {
+		if !seen[rec.Ref()] {
+			merged = append(merged, rec)
+		}
+	}
+	merged = append(merged, live...)
+	return spec.SelectRecords(merged, r).WithReader(r), nil
 }
 
 func (r peerReader) Related(from values.Ref, targetKind string) ([]values.Record, error) {
-	return r.reader(from.Kind).Related(from, targetKind)
+	return r.owner(from).Related(from, targetKind)
 }
 
 func (r peerReader) Schema(kind string) (values.Schema, bool) { return r.reader(kind).Schema(kind) }
@@ -51,4 +95,24 @@ func (r peerReader) Rev() int64 {
 		rev += peer.Rev()
 	}
 	return rev
+}
+
+// subjectReader participates by live address, allowing stored and runtime instances of one noun.
+type subjectReader interface {
+	values.GraphReader
+	Handles(values.Ref) bool
+}
+
+func (r *peerReader) addSubjects(reader subjectReader) {
+	r.subjects = append(r.subjects, reader)
+	r.readers = append(r.readers, reader)
+}
+func (r peerReader) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
+	reader := r.owner(ref)
+	if edges, ok := reader.(interface {
+		Relations(values.Ref) ([]values.RelativeRelation, error)
+	}); ok {
+		return edges.Relations(ref)
+	}
+	return nil, nil
 }

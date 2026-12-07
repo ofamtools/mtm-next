@@ -39,9 +39,8 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 	multiPage := args.String("multiPicker", "")
 	multi := field.Kind == FieldMulti || (field.Kind == FieldList && (len(field.Choices) > 0 || field.RefKind != ""))
 	switch {
-	case field.Kind == FieldBool:
-		value, _ := field.AsBool()
-		return r.saveField(rs, rec, field.Name, !value, false)
+	case field.IsToggle():
+		return r.saveField(rs, rec, field.Name, field.ToggleValue(), false)
 	case field.Kind == FieldRef && field.RefKind != "" && referencePage != "":
 		return r.pickReference(rs, rec, field, referencePage)
 	case multi && multiPage != "":

@@ -52,6 +52,7 @@ type PageSpec struct {
 
 // Page is the aggregate for one open route/tab or modal body.
 type Page struct {
+	properties        Map
 	id                string
 	title             string
 	layout            string
@@ -123,7 +124,7 @@ func (p Page) Loader() PageLoader       { return p.loader }
 
 func (p Page) NounKind() string  { return "page" }
 func (p Page) LocalMode() string { return "normal" }
-func (p Page) Ref() Ref          { return Ref{Kind: "ui.page", ID: p.id} }
+func (p Page) Ref() Ref          { return runtimeRef(p.properties, "ui.page", p.id) }
 
 // withDefaultFocus focuses the first Region when nothing is focused yet.
 func (p Page) withDefaultFocus() Page {
@@ -387,7 +388,7 @@ func (p Page) reload() (Page, error) {
 	if err != nil {
 		return p, err
 	}
-	next = next.Focus(p.focusID)
+	next = next.Focus(p.focusID).patchRuntime(p.properties)
 	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
 	next.tabViews = p.tabViews
 	for _, old := range p.regions {

@@ -45,7 +45,13 @@ func checkGutter(t *testing.T, frame string, want map[string]string) {
 	t.Helper()
 	col := -1
 	for title, flags := range want {
-		line := lineWith(frame, title)
+		var line string
+		for _, candidate := range strings.Split(frame, "\n") {
+			if strings.HasSuffix(strings.TrimSpace(candidate), title) {
+				line = candidate
+				break
+			}
+		}
 		if !strings.Contains(line, flags) {
 			t.Fatalf("%s: line %q lacks the gutter %q\n%s", title, line, flags, frame)
 		}
@@ -75,7 +81,7 @@ func TestFlagGutterIndexTable(t *testing.T) {
 	grouped := frame(t, tbl.View("t"), "", 60, 10)
 	t.Log("\n" + grouped)
 	checkGutter(t, grouped, wantFlags)
-	if !strings.Contains(grouped, "starred (2)") || !strings.Contains(grouped, "unstarred (2)") {
+	if !strings.Contains(grouped, "★ Starred (2)") || !strings.Contains(grouped, "☆ Star (2)") {
 		t.Fatalf("group headers lost their text:\n%s", grouped)
 	}
 	// ui.flagsOnLeft off: the legacy flags column at the right end.

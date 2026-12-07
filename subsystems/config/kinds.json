@@ -5,7 +5,7 @@
       "kind": "noun", "title": "Noun", "plural": "Nouns", "icon": "◆", "summaryField": "kind",
       "defaultColumns": ["kind", "title", "plural", "parent"],
       "fields": [
-        {"name": "kind", "label": "Kind", "kind": "text"},
+        {"name": "kind", "label": "Kind", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "title", "label": "Title", "kind": "text"},
         {"name": "plural", "label": "Plural", "kind": "text"},
         {"name": "icon", "label": "Icon", "kind": "text"},
@@ -47,7 +47,7 @@
       "kind": "page", "title": "Page", "plural": "Pages", "icon": "▤", "summaryField": "id",
       "defaultColumns": ["id", "title", "description"],
       "fields": [
-        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "title", "label": "Title", "kind": "text"},
         {"name": "titleFrom", "label": "Title from", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
@@ -70,7 +70,7 @@
       "kind": "verb", "title": "Verb", "plural": "Verbs", "icon": "▶", "summaryField": "id",
       "defaultColumns": ["id", "nounKind", "method", "description"],
       "fields": [
-        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "method", "label": "Method", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
@@ -87,7 +87,7 @@
       "summaryFields": ["nounKind", "mode", "keys", "class"],
       "defaultColumns": ["nounKind", "mode", "keys", "class", "verb", "hint"],
       "fields": [
-        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "mode", "label": "Mode", "kind": "text", "choices": [
           {"value": "act-context"}, {"value": "act-actions"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},

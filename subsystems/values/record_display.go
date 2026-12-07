@@ -43,16 +43,26 @@ func displayList(raw any, stringsOnly []string, count int) string {
 	return fmt.Sprint(raw)
 }
 
-// Title returns the human display title of the record.
+// Title returns the display title of the record, falling back to its ref.
 func (r Record) Title() string {
-	if title := r.HumanTitle(); title != "" {
+	if title := r.displayTitle(); title != "" {
 		return title
 	}
 	return r.ref.String()
 }
 
-// HumanTitle returns the record's label, if it has one.
+// HumanTitle presents a record without falling back to a storage address.
 func (r Record) HumanTitle() string {
+	if title := r.displayTitle(); title != "" {
+		return title
+	}
+	if r.schema.Title != "" {
+		return r.schema.Title
+	}
+	return "Untitled record"
+}
+
+func (r Record) displayTitle() string {
 	if title, _ := r.raw["title"].(string); strings.TrimSpace(title) != "" {
 		return title
 	}
@@ -65,10 +75,15 @@ func (r Record) HumanTitle() string {
 	if len(parts) > 0 {
 		return strings.Join(parts, " · ")
 	}
-	for _, key := range []string{r.schema.SummaryField, "name", "slug"} {
-		if key == "" {
-			continue
+	if key := r.schema.SummaryField; key != "" {
+		summary := r.Field(key)
+		if summary.Name != "" && summary.Section() != "Metadata" && !summary.IsZero() {
+			if text := strings.TrimSpace(summary.DisplayText()); text != "" {
+				return text
+			}
 		}
+	}
+	for _, key := range []string{"name", "slug", "label", "description"} {
 		if s, ok := r.raw[key].(string); ok && strings.TrimSpace(s) != "" {
 			return s
 		}
