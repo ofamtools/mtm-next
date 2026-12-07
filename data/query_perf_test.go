@@ -413,3 +413,86 @@ func TestQueryChangedSinceDeltaAndPlans(t *testing.T) {
 		t.Fatalf("newest-first listing must use records_kind_archive_updated with no USE TEMP B-TREE FOR ORDER BY, got:\n%s", plan)
 	}
 }
+
+func TestQueryPushedLimitSortByTimestamps(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	owner := core.Actor{Kind: "user", ID: "owner"}
+	const total = 120
+	recs := make([]*Record, total)
+	for i := range total {
+		rec, _, err := s.Create(CreateInput{
+			Kind:   KindContext,
+			Fields: map[string]any{"title": fmt.Sprintf("ctx %03d", i), "value": fmt.Sprintf("v-%03d", i)},
+		}, owner)
+		if err != nil {
+			t.Fatalf("create %d: %v", i, err)
+		}
+		recs[i] = rec
+	}
+	// Touch every third record in reverse order so updated_at diverges from created_at.
+	for i := total - 1; i >= 0; i -= 3 {
+		if _, _, err := s.Patch(PatchInput{
+			Ref:    recs[i].Ref(),
+			Fields: map[string]any{"title": fmt.Sprintf("ctx %03d updated", i)},
+		}, owner); err != nil {
+			t.Fatalf("patch %d: %v", i, err)
+		}
+	}
+
+	for _, sortCase := range []struct {
+		field string
+		desc  bool
+	}{
+		{field: "updatedAt", desc: true},
+		{field: "updatedAt", desc: false},
+		{field: "createdAt", desc: true},
+		{field: "createdAt", desc: false},
+	} {
+		qAll := Query{Kind: KindContext, SortField: sortCase.field, SortDesc: sortCase.desc}
+		if canPushLimit(qAll) {
+			t.Fatalf("unpaged query %+v must not push limit", qAll)
+		}
+		all, err := s.Query(qAll)
+		if err != nil {
+			t.Fatalf("unpaged query %+v: %v", sortCase, err)
+		}
+		if len(all.Items) != total || all.Total != total {
+			t.Fatalf("unpaged %+v got len=%d total=%d, want %d", sortCase, len(all.Items), all.Total, total)
+		}
+
+		const pageSize = 25
+		for offset := 0; offset < total; offset += pageSize {
+			qPage := Query{Kind: KindContext, SortField: sortCase.field, SortDesc: sortCase.desc, Limit: pageSize, Offset: offset}
+			if !canPushLimit(qPage) {
+				t.Fatalf("paged query %+v should push limit", qPage)
+			}
+			page, err := s.Query(qPage)
+			if err != nil {
+				t.Fatalf("paged query %+v: %v", qPage, err)
+			}
+			if page.Total != total {
+				t.Fatalf("%+v offset=%d total=%d, want %d", sortCase, offset, page.Total, total)
+			}
+			wantEnd := min(offset+pageSize, total)
+			want := all.Items[offset:wantEnd]
+			if len(page.Items) != len(want) {
+				t.Fatalf("%+v offset=%d len=%d, want %d", sortCase, offset, len(page.Items), len(want))
+			}
+			for i := range want {
+				if page.Items[i].ID != want[i].ID || !page.Items[i].UpdatedAt.Equal(want[i].UpdatedAt) {
+					t.Fatalf("%+v offset=%d idx=%d got %s (%v), want %s (%v)",
+						sortCase, offset, i, page.Items[i].ID, page.Items[i].UpdatedAt, want[i].ID, want[i].UpdatedAt)
+				}
+			}
+		}
+	}
+
+	plan := explainPlan(t, s, "SELECT "+recordCols+" FROM records WHERE kind = ? AND archive_status = ?"+pushedLimitOrder(Query{SortField: "updatedAt", SortDesc: true})+" LIMIT ? OFFSET ?", KindContext, ArchiveActive, 25, 25)
+	if !strings.Contains(plan, "records_kind_archive_updated") || strings.Contains(plan, "TEMP B-TREE") {
+		t.Fatalf("pushed updatedAt DESC must use records_kind_archive_updated without TEMP B-TREE, got:\n%s", plan)
+	}
+}

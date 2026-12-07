@@ -132,6 +132,33 @@ func (r Region) inputCapability() Capability {
 	}
 }
 
+const queryFacetScanCap = 250
+
+func (n Nav) exceedsFacetScanCap() bool {
+	if len(n.groupSources) > 0 {
+		total := 0
+		for _, group := range n.groupSources {
+			total += group.Items.TotalItems()
+			if total > queryFacetScanCap {
+				return true
+			}
+		}
+		return false
+	}
+	return n.items.TotalItems() > queryFacetScanCap ||
+		(n.querySource != nil && n.querySource.TotalItems() > queryFacetScanCap)
+}
+
+func (n Nav) querySourceCapped() (RecordSet, error) {
+	if n.exceedsFacetScanCap() {
+		if n.querySource != nil {
+			return n.items.WithFields(append(n.items.AllFields(), n.querySource.AllFields()...)), nil
+		}
+		return n.items, nil
+	}
+	return n.FilterSource()
+}
+
 // FilterSource supplies all source rows for property discovery and value counts.
 func (n Nav) FilterSource() (RecordSet, error) {
 	if len(n.groupSources) > 0 {

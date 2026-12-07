@@ -38,7 +38,7 @@ func (r Region) QueryColumns() []string {
 	if record, ok := r.nav.Items().First(); ok && len(record.Schema().DefaultColumns) > 0 {
 		return append([]string(nil), record.Schema().DefaultColumns...)
 	}
-	source, err := r.nav.FilterSource()
+	source, err := r.nav.querySourceCapped()
 	if err != nil {
 		source = r.nav.Items()
 	}

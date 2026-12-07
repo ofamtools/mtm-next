@@ -10,10 +10,28 @@ const queryOrderAsc = " ORDER BY created_at, seq"
 
 // canPushLimit reports whether q's Limit and Offset can run in SQL: nothing
 // that filters or sorts in Go (parent, roots, pins, marks, tags, search,
-// field sort) is set, so the SQL row order and count are the final ones.
+// arbitrary field sort) is set, so the SQL row order and count are the final ones.
 func canPushLimit(q Query) bool {
 	return q.Limit > 0 && q.Parent == nil && !q.Roots && !q.PinnedOnly && !q.MarkedOnly &&
-		q.Tag == "" && q.Query == "" && q.SortField == ""
+		q.Tag == "" && q.Query == "" &&
+		(q.SortField == "" || q.SortField == "createdAt" || q.SortField == "updatedAt")
+}
+
+func pushedLimitOrder(q Query) string {
+	switch q.SortField {
+	case "updatedAt":
+		if q.SortDesc {
+			// Matches records_kind_archive_updated (updated_at DESC, seq ASC) with no temp B-tree
+			// and preserves Go's SortStableFunc tie order.
+			return " ORDER BY updated_at DESC, seq ASC"
+		}
+		return " ORDER BY updated_at, seq"
+	default:
+		if q.SortDesc {
+			return " ORDER BY created_at DESC, seq DESC"
+		}
+		return queryOrderAsc
+	}
 }
 
 // queryPushedLimit runs a canPushLimit query with LIMIT/OFFSET in SQL and a
@@ -25,10 +43,7 @@ func (s *Store) queryPushedLimit(q Query, local map[core.Ref]map[string]any) (Qu
 	if err := s.db.QueryRow("SELECT COUNT(*) FROM records"+where, args...).Scan(&res.Total); err != nil {
 		return res, err
 	}
-	order := queryOrderAsc
-	if q.SortDesc {
-		order = " ORDER BY created_at DESC, seq DESC"
-	}
+	order := pushedLimitOrder(q)
 	rows, err := s.db.Query("SELECT "+recordCols+" FROM records"+where+order+" LIMIT ? OFFSET ?", append(args, q.Limit, max(q.Offset, 0))...)
 	if err != nil {
 		return res, err

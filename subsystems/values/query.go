@@ -44,14 +44,15 @@ type QueryDraft struct {
 	sort           []SortRule
 	groups         []string
 	hidden         []string
+	optionCache    map[string][]QueryOption
 }
 
 func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
-	source, err := n.FilterSource()
+	source, err := n.querySourceCapped()
 	if err != nil {
 		return QueryDraft{}, err
 	}
-	source = source.WithFields(n.items.AllFields())
+	source = source.WithFields(append(n.items.AllFields(), source.AllFields()...))
 	d := QueryDraft{mode: mode, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
 		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields()}
 	if !validQueryMode(d.mode) {
@@ -67,7 +68,7 @@ func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
 		}
 		d.hidden = n.HiddenColumns()
 	}
-	return d, nil
+	return d.refreshOptionCache(), nil
 }
 
 func validQueryMode(mode QueryMode) bool {
@@ -234,6 +235,7 @@ func (d QueryDraft) toggleBadge(name string) QueryDraft {
 			}
 			d.rules = append(slices.Clone(d.rules), rule)
 		}
+		d = d.refreshOptionCache()
 	}
 	d.editingPattern = false
 	return d.clamp()
@@ -370,13 +372,14 @@ func (d QueryDraft) moveZone(delta int) QueryDraft {
 func (d QueryDraft) withAlternatives(alternatives []PropertyPredicate) QueryDraft {
 	d.rules = slices.Clone(d.rules)
 	d.rules[d.row].Alternatives = alternatives
-	return d
+	return d.refreshOptionCache()
 }
 
 func (d QueryDraft) toggleLogic() QueryDraft {
 	if d.mode == QueryFilter && d.configField() != "" {
 		d.rules = slices.Clone(d.rules)
 		d.rules[d.row].Or = !d.rules[d.row].Or
+		d = d.refreshOptionCache()
 	}
 	return d
 }
@@ -605,6 +608,7 @@ func (d QueryDraft) resetMode() QueryDraft {
 		d.hidden = nil
 	default:
 		d.rules = nil
+		d = d.refreshOptionCache()
 	}
 	d.row, d.slot, d.editingPattern = 0, 0, false
 	return d.clamp()
@@ -616,5 +620,5 @@ func (d QueryDraft) resetAll() QueryDraft {
 	d.groups = nil
 	d.hidden = nil
 	d.row, d.slot, d.editingPattern = 0, 0, false
-	return d.clamp()
+	return d.refreshOptionCache().clamp()
 }
