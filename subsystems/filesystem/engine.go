@@ -61,29 +61,37 @@ func newEngine(rootDir string) *engine {
 	return &engine{root: root, dir: root}
 }
 
-func (e *engine) Root() string { return e.root }
+// rootDir returns the active root directory safely.
+func (e *engine) rootDir() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.root
+}
+
+func (e *engine) Root() string { return e.rootDir() }
 
 // resolve turns rel into its slash-separated relative path ("" for the
 // root) and absolute path, refusing an absolute path, one that climbs out
 // with "..", and a symlink that leads outside the root.
 func (e *engine) resolve(rel string) (string, string, error) {
+	root := e.rootDir()
 	clean := filepath.Clean(filepath.FromSlash(strings.TrimSpace(rel)))
 	if clean == "." {
-		return "", e.root, nil
+		return "", root, nil
 	}
 	if !filepath.IsLocal(clean) {
 		return "", "", fmt.Errorf("%w: %s", ErrOutsideRoot, rel)
 	}
-	abs := filepath.Join(e.root, clean)
-	if real, err := filepath.EvalSymlinks(abs); err == nil && !e.within(real) {
+	abs := filepath.Join(root, clean)
+	if real, err := filepath.EvalSymlinks(abs); err == nil && !withinRoot(root, real) {
 		return "", "", fmt.Errorf("%w: %s", ErrOutsideRoot, rel)
 	}
 	return filepath.ToSlash(clean), abs, nil
 }
 
-// within reports whether the real path abs is the root or below it.
-func (e *engine) within(abs string) bool {
-	rel, err := filepath.Rel(e.root, abs)
+// withinRoot reports whether the real path abs is root or below it.
+func withinRoot(root, abs string) bool {
+	rel, err := filepath.Rel(root, abs)
 	return err == nil && filepath.IsLocal(rel)
 }
 

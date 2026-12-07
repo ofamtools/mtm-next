@@ -58,3 +58,6 @@ func ToggleHidden() bool { return instances.MustDefault().ToggleHidden() }
 
 // CurrentDir is Filesystem.CurrentDir on the DefaultKey instance.
 func CurrentDir() string { return instances.MustDefault().CurrentDir() }
+
+// SetRoot is Filesystem.SetRoot on the DefaultKey instance.
+func SetRoot(path string) error { return instances.MustDefault().SetRoot(path) }

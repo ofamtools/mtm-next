@@ -231,7 +231,8 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("file").Bindings(""),
 		"enter->file.open", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
 		"~->filesystem.homeDir", "g r->filesystem.rootDir", ".->filesystem.toggleHidden",
-		"o->file.open", "O->file.openWith", "e->filesystem.handleFile")
+		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
+		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
 		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),

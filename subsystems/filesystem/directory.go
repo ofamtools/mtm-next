@@ -22,34 +22,57 @@ func (f *Filesystem) HomeDir() error { return f.engine.HomeDir() }
 // ToggleHidden toggles the inclusion of dotfiles in directory queries.
 func (f *Filesystem) ToggleHidden() bool { return f.engine.ToggleHidden() }
 
+// SetRoot validates path is an existing directory, updates the root and current directory.
+func (f *Filesystem) SetRoot(path string) error { return f.engine.SetRoot(path) }
+
 // CurrentDir returns the absolute directory used by the file query.
 func (f *Filesystem) CurrentDir() string { dir, _ := f.engine.directory(); return dir }
 
 func (e *engine) CD(path string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if path == "" {
-		return fmt.Errorf("filesystem: directory path is required")
-	}
-	if !filepath.IsAbs(path) {
-		path = filepath.Join(e.dir, filepath.FromSlash(path))
-	}
-	dir, err := filepath.EvalSymlinks(path)
+	dir, info, err := resolveExistingDir(e.dir, path)
 	if err != nil {
 		return fmt.Errorf("filesystem: cd %q: %w", path, err)
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		return fmt.Errorf("filesystem: cd %q: %w", path, err)
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("filesystem: cd %q: expected a directory", path)
 	}
 	if dir != e.dir {
 		e.dir, e.dirStamp = dir, info.ModTime()
 		e.rev++
 	}
 	return nil
+}
+
+func (e *engine) SetRoot(path string) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	dir, info, err := resolveExistingDir(e.dir, path)
+	if err != nil {
+		return fmt.Errorf("filesystem: set root %q: %w", path, err)
+	}
+	e.root, e.dir, e.dirStamp = dir, dir, info.ModTime()
+	e.rev++
+	return nil
+}
+
+func resolveExistingDir(base, path string) (string, os.FileInfo, error) {
+	if path == "" {
+		return "", nil, fmt.Errorf("directory path is required")
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(base, filepath.FromSlash(path))
+	}
+	dir, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", nil, err
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", nil, err
+	}
+	if !info.IsDir() {
+		return "", nil, fmt.Errorf("expected a directory")
+	}
+	return dir, info, nil
 }
 
 func (e *engine) HomeDir() error {
