@@ -716,45 +716,6 @@ func buildChips(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Gap: 1, Children: kids}, nil
 }
 
-func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	hints := in.Hints
-	if hints == nil {
-		hints = values.NewHintManager()
-	}
-	set, selected := viewportSet(in)
-	selection := selected
-	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
-	refs := make([]string, 0, set.Len())
-	offset := viewportOffset(in)
-	headings := collectionHeadings(in, offset, set.Len())
-	for i, rec := range set.Items() {
-		if label, exists := headings[i]; exists {
-			rows = append(rows, ochazukeui.TableRowSpec{Cells: []any{label}, Tone: "accent"})
-			refs = append(refs, "")
-			if i <= selected {
-				selection++
-			}
-		}
-		description := rec.Field("description").DisplayText()
-		if description == "" {
-			description = rec.Ref().String()
-		}
-		row := ochazukeui.TableRowSpec{Cells: []any{rec.Title(), description, hints.Next(rec.Title())}}
-		if searchMatch(in, offset+i) {
-			row.Tone = "match"
-		}
-		rows = append(rows, row)
-		refs = append(refs, rec.Ref().String())
-	}
-	id := nodeID(in, "picker")
-	columns := []string{"label", "desc", "badge"}
-	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindTable, Focusable: true, Title: param(in, "title", ""),
-		Traits: []string{"nav", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: columns},
-		Props: map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection},
-	}, nil
-}
-
 // ---- composite adapters: rich / cards ---------------------------------------
 
 func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, error) {

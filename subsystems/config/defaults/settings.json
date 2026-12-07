@@ -7,6 +7,7 @@
   {"key": "portal.navSpacing", "value": true, "description": "Separate navigation sections and the Live and Home entries with blank lines."},
   {"key": "portal.homeCardGap", "value": 1, "description": "Blank lines between cards on pane Home."},
   {"key": "collection.queryBadgeColumns", "value": 4, "description": "Maximum number of field badges per query editor row."},
+  {"key": "table.queryHeader", "value": "inline", "options": ["inline", "modal", "hidden"], "description": "Collection query header above main tables: inline, modal, or hidden."},
   {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
   {"key": "work.view", "value": "tree", "description": "Initial Work template: tree, table, cards, or rich."},
   {"key": "work.layout", "value": "", "description": "Work region layout: split by default, columns, or rows."},

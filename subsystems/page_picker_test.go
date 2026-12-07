@@ -252,3 +252,47 @@ func TestPageRouteDefaultsRoundTripThroughForm(t *testing.T) {
 		t.Fatalf("index after editing its configured defaults = %q, error = %v", opened.Route().Key(), err)
 	}
 }
+
+func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writePickerPage(t, dir, "custom_board", customBoard)
+	proto, _ := openConfiguredPrototype(t, dir)
+	origin := mountPickerOrigin(t, proto)
+	picker := listKeys(t, proto, origin, "g", "p")
+	region := collectionRegion(t, picker)
+	table := tableNode(t, proto, picker, region.ID())
+	cols, _ := table.props["columns"].([]string)
+	if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+		t.Fatalf("page picker columns = %v, want [label desc badge]", cols)
+	}
+	rows := collectionTableRows(t, table)
+	refs, _ := table.props["rowRefs"].([]string)
+	if len(rows) != len(refs) {
+		t.Fatalf("rows=%d refs=%d", len(rows), len(refs))
+	}
+	byRef := map[string]string{}
+	for i, ref := range refs {
+		if len(rows[i].Cells) == 3 {
+			byRef[ref] = rows[i].Cells[2]
+		}
+	}
+	for ref, want := range map[string]string{
+		"page:index":        "1",
+		"page:portal":       "2",
+		"page:rich":         "3",
+		"page:explorer":     "4",
+		"page:configs":      "5",
+		"page:inbox":        "6",
+		"page:files":        "7",
+		"page:ai_tools":     "8",
+		"page:skill_runner": "9",
+		"page:terminal":     "g n",
+		"page:custom_board": "",
+		"page:checklists":   "",
+	} {
+		if got, ok := byRef[ref]; !ok || got != want {
+			t.Errorf("page_picker badge for %s = %q (present=%t), want %q", ref, got, ok, want)
+		}
+	}
+}

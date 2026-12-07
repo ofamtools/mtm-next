@@ -39,7 +39,7 @@ func commandChoices(chain values.ResponderChain, catalog values.Catalog) []value
 	slices.SortFunc(verbs, func(a, b values.VerbSpec) int { return cmp.Compare(a.ID, b.ID) })
 	for _, verb := range verbs {
 		if !seen[verb.ID] {
-			rows = append(rows, commandChoice(verb.ID, values.Command{Verb: verb.ID}, verb))
+			rows = append(rows, commandChoice(verb.ID, values.Command{Verb: verb.ID}, verb, ""))
 		}
 	}
 	return rows
@@ -48,6 +48,7 @@ func commandChoices(chain values.ResponderChain, catalog values.Catalog) []value
 func responderChoices(catalog values.Catalog, depth int, responder values.Capable, bindings []values.LiveBinding, seen map[string]bool) []values.Record {
 	var rows []values.Record
 	atDepth := map[string]bool{}
+	keysByVerb := bindingKeysByVerb(bindings)
 	add := func(cap values.Capability, args values.Args) {
 		if atDepth[cap.Name] {
 			return
@@ -58,7 +59,7 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 			verb.Description = cap.Hint
 		}
 		command := values.Command{Verb: cap.Name, Owner: cap.Owner, Args: args}
-		rows = append(rows, commandChoice(fmt.Sprintf("%d/%s", depth, cap.Name), command, verb))
+		rows = append(rows, commandChoice(fmt.Sprintf("%d/%s", depth, cap.Name), command, verb, keysByVerb[cap.Name]))
 	}
 	for _, cap := range responder.Capabilities() {
 		i := slices.IndexFunc(bindings, func(binding values.LiveBinding) bool { return binding.Capability.Name == cap.Name })
@@ -74,13 +75,34 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 	return rows
 }
 
-func commandChoice(id string, command values.Command, verb values.VerbSpec) values.Record {
+func bindingKeysByVerb(bindings []values.LiveBinding) map[string]string {
+	grouped := make(map[string][]string)
+	for _, binding := range bindings {
+		if len(binding.Keys) == 0 {
+			continue
+		}
+		key := strings.Join(binding.Keys, " ")
+		for _, name := range []string{binding.Capability.Name, binding.Rule.Verb} {
+			if name == "" || slices.Contains(grouped[name], key) {
+				continue
+			}
+			grouped[name] = append(grouped[name], key)
+		}
+	}
+	out := make(map[string]string, len(grouped))
+	for name, keys := range grouped {
+		out[name] = strings.Join(keys, ", ")
+	}
+	return out
+}
+
+func commandChoice(id string, command values.Command, verb values.VerbSpec, keys string) values.Record {
 	description := verb.Description
 	if !command.Owner.IsZero() {
 		description = command.Owner.String() + " · " + description
 	}
 	return values.NewRecord(values.Ref{Kind: "verb", ID: id}, values.Schema{Kind: "verb"}, values.Map{
-		"title": command.Verb, "description": description, "command": command, "params": verb.Params,
+		"title": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params,
 	}, nil, nil)
 }
 
