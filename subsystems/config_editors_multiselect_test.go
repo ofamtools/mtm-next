@@ -55,6 +55,11 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	}
 	h.pickValue("terminal", "tab")
 	h.key("enter")
+	h.assertView("multi_picker", 1)
+	if mode := h.region().LocalMode(); mode != "multi-select-browse" {
+		t.Fatalf("enter in filter mode moved to %q, want multi-select-browse", mode)
+	}
+	h.key("enter")
 	h.assertView("configs", 0)
 	h.assertSaved(ref, "exceptModes", []any{"extension-mode", "terminal"})
 
@@ -131,7 +136,7 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	if query := h.region().Nav().Filter().Query; query != "query-c" {
 		t.Fatalf("/ did not resume typing in the existing filter: %q", query)
 	}
-	h.key("enter")
+	h.key("ctrl+s")
 	h.assertView("configs", 0)
 	h.assertSaved(ref, "exceptModes", []any{"query-badges", "query-config"})
 }
@@ -240,7 +245,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	h.edit("mediaKinds")
 	h.assertView("multi_picker", 1)
 	h.pickValue("markdown", "space")
-	h.key("enter")
+	h.key("ctrl+s")
 	h.assertSaved(handler, "mediaKinds", []any{"markdown"})
 }
 
