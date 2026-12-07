@@ -93,6 +93,7 @@ type Region struct {
 	scopeViews         map[string]string
 	queryScope         string
 	scopedNav          map[Ref]Nav
+	scopedNavOrder     []Ref
 	followTargets      []Ref
 	tabTarget          string
 	tabReturn          string
@@ -177,6 +178,8 @@ func (r Region) ownsLeafFocus() bool {
 func (r Region) refresh(fresh Region) Region {
 	if fresh.IsCollectionFollower() && fresh.followRef != r.followRef {
 		fresh.nav, fresh.followRef, fresh.followRev = r.nav, r.followRef, r.followRev
+	} else if fresh.FollowMode() == FollowDebounced {
+		fresh.nav = r.nav
 	} else {
 		fresh.nav = r.nav.refresh(fresh.nav)
 	}
@@ -188,6 +191,7 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.query, fresh.queryTarget = r.query, r.queryTarget
 	fresh.cache, fresh.preview = r.cache, r.preview
 	fresh.scopedNav = r.scopedNav
+	fresh.scopedNavOrder = slices.Clone(r.scopedNavOrder)
 	fresh.markdownWindow = r.markdownWindow
 	if fresh.markdown == r.markdown {
 		fresh.markdownGeometry = r.markdownGeometry

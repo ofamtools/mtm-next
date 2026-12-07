@@ -511,6 +511,20 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 	return n.rebuild().restoreSelection(ref)
 }
 
+func (n Nav) hasViewState() bool {
+	return n.filter.Active() ||
+		n.search.Active() ||
+		len(n.sortRules) > 0 ||
+		len(n.groupFields) > 0 ||
+		len(n.hiddenColumns) > 0 ||
+		len(n.hiddenSections) > 0 ||
+		len(n.collapsed) > 0 ||
+		len(n.checked) > 0 ||
+		n.items.PageNumber() > 1 ||
+		n.window.Cursor != 0 ||
+		n.window.Offset != 0
+}
+
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
 	fresh.sortRules, fresh.queryOrder, fresh.groupFields = n.sortRules, n.queryOrder, n.groupFields

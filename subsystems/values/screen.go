@@ -348,6 +348,34 @@ func (s Screen) OpenTab(page Page) Screen {
 	return s
 }
 
+// TabForRoute returns the open tab whose Route().Key() and query constraints match route, if any.
+func (s Screen) TabForRoute(route Route) (Page, bool) {
+	key := route.Key()
+	if key == "" {
+		return Page{}, false
+	}
+	for _, tab := range s.tabs.pages {
+		if tab.Route().Key() == key && sameRouteSetSpec(tab.Route().SetSpec, route.SetSpec) {
+			return tab, true
+		}
+	}
+	return Page{}, false
+}
+
+func sameRouteSetSpec(a, b *QuerySpec) bool {
+	var sa, sb QuerySpec
+	if a != nil {
+		sa = *a
+	}
+	if b != nil {
+		sb = *b
+	}
+	return sa.SortBy == sb.SortBy &&
+		sa.IncludeArchived == sb.IncludeArchived &&
+		slices.Equal(sa.Hops, sb.Hops) &&
+		maps.Equal(sa.Where, sb.Where)
+}
+
 // NextTab switches to the next open base tab without adding a jump entry.
 func (s Screen) NextTab() Screen { return s.stepTab(1) }
 

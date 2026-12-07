@@ -89,6 +89,8 @@ func (r Region) followCollection(record Record, route Route, reader GraphReader,
 	return r.followCollectionTargets(record, route, reader, rev, nil)
 }
 
+const maxScopedNavs = 64
+
 func (r Region) followCollectionTargets(record Record, route Route, reader GraphReader, rev int64, targets []Ref) (Region, error) {
 	ref := record.Ref()
 	nav, err := r.collectionForTargets(record, route, reader, targets)
@@ -101,20 +103,44 @@ func (r Region) followCollectionTargets(record Record, route Route, reader Graph
 	case r.kind == RegionForm:
 		r.formField = 0
 		r = r.CloseInput()
-	case r.source.ScopeFrom != "":
-		cache := make(map[Ref]Nav, len(r.scopedNav)+1)
-		maps.Copy(cache, r.scopedNav)
-		if !r.followRef.IsZero() {
-			cache[r.followRef] = r.nav
-		}
-		if prior, ok := cache[ref]; ok {
-			nav = prior.refresh(nav)
-			delete(cache, ref)
-		}
-		r.scopedNav = cache
+	case r.kind != RegionForm:
+		r, nav = r.swapScopedNav(ref, nav)
 	}
 	r.nav, r.followRef, r.followRev, r.followTargets = nav, ref, rev, slices.Clone(targets)
 	return r, nil
+}
+
+func (r Region) swapScopedNav(next Ref, fresh Nav) (Region, Nav) {
+	cache := make(map[Ref]Nav, len(r.scopedNav)+1)
+	maps.Copy(cache, r.scopedNav)
+	order := slices.Clone(r.scopedNavOrder)
+	if !r.followRef.IsZero() {
+		cache[r.followRef] = r.nav
+		order = touchScopedCacheOrder(order, r.followRef, maxScopedNavs, cache)
+	}
+	if prior, ok := cache[next]; ok {
+		fresh = prior.refresh(fresh)
+		delete(cache, next)
+		order = removeScopedCacheOrder(order, next)
+	}
+	r.scopedNav = cache
+	r.scopedNavOrder = order
+	return r, fresh
+}
+
+func touchScopedCacheOrder[K comparable, V any](order []K, key K, limit int, cache map[K]V) []K {
+	order = removeScopedCacheOrder(order, key)
+	order = append(order, key)
+	for len(order) > limit {
+		evict := order[0]
+		order = order[1:]
+		delete(cache, evict)
+	}
+	return order
+}
+
+func removeScopedCacheOrder[K comparable](order []K, key K) []K {
+	return slices.DeleteFunc(order, func(existing K) bool { return existing == key })
 }
 
 func (r Region) collectionFor(record Record, route Route, reader GraphReader) (Nav, error) {

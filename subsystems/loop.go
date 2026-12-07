@@ -403,23 +403,20 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 		maps.Copy(merged, params)
 		route.Params = merged
 	}
+	tabTarget := a.String("tabTarget", "")
+	if tabTarget == "" {
+		if tab, exists := rs.Screen().TabForRoute(route); exists {
+			return p.activateLiveTab(rs, rs.Screen(), tab, true)
+		}
+	}
 	page, err := p.ui.Open(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	return rs.WithScreen(rs.Screen().OpenTargetTab(a.String("tabTarget", ""), page))
+	return rs.WithScreen(rs.Screen().OpenTargetTab(tabTarget, page))
 }
 
 func (p *Prototype) stepReturnToPreviousRoute(rs values.RunState) values.RunState {
-	next, route, ok := rs.Screen().JumpBack()
-	if !ok {
-		return rs
-	}
-	for _, tab := range next.Tabs().Pages() {
-		if tab.Route().Key() == route.Key() {
-			return rs.WithScreen(next.ActivateRoutePage(tab))
-		}
-	}
 	return p.stepJumpBack(rs, nil)
 }
 
@@ -452,11 +449,30 @@ func (p *Prototype) stepJump(rs values.RunState, move func(values.Screen) (value
 	if !ok {
 		return rs
 	}
+	if tab, exists := next.TabForRoute(route); exists {
+		return p.activateLiveTab(rs, next, tab, false)
+	}
 	page, err := p.ui.Open(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
 	return rs.WithScreen(next.ActivateRoutePage(page))
+}
+
+func (p *Prototype) activateLiveTab(rs values.RunState, screen values.Screen, tab values.Page, recordJump bool) values.RunState {
+	if recordJump {
+		screen = screen.OpenTab(tab)
+	} else {
+		screen = screen.ActivateRoutePage(tab)
+	}
+	if tab.Revision() != p.reader.Rev() {
+		refreshed, err := screen.RefreshTop()
+		if err != nil {
+			return rs.Fail(err)
+		}
+		screen = refreshed
+	}
+	return rs.WithScreen(screen)
 }
 
 func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.Route, error) {
@@ -695,11 +711,16 @@ func (a prototypeAppRoot) screenCap(name, hint string, change func(values.Screen
 
 func (a prototypeAppRoot) openTabCap(name, hint string, route func() values.Route) values.Capability {
 	return a.capability(name, hint, func(rs values.RunState, _ values.Args) values.RunState {
-		page, err := a.proto.UI().Open(route())
+		target := route()
+		screen := rs.Screen()
+		if tab, exists := screen.TabForRoute(target); exists {
+			return a.proto.activateLiveTab(rs, screen, tab, true)
+		}
+		page, err := a.proto.UI().Open(target)
 		if err != nil {
 			return rs.Fail(err)
 		}
-		return rs.WithScreen(rs.Screen().OpenTab(page))
+		return rs.WithScreen(screen.OpenTab(page))
 	})
 }
 
