@@ -209,10 +209,20 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if !ok {
 		return values.Region{}, fmt.Errorf("ui: region %q: no source %q", rc.ID, rc.Source.From)
 	}
-	if rc.Source.Sections != nil && rc.Source.Sections.DepthSetting != "" {
+	if rc.Source.Sections != nil {
 		sections := *rc.Source.Sections
-		sections.Depth = a.settings.Int(sections.DepthSetting, sections.Depth)
+		if sections.DepthSetting != "" {
+			sections.Depth = a.settings.Int(sections.DepthSetting, sections.Depth)
+		}
+		sections.Leading = resolveGroupItemSettings(sections.Leading, a.settings)
 		rc.Source.Sections = &sections
+	}
+	if len(rc.Source.Groups) > 0 {
+		groups := slices.Clone(rc.Source.Groups)
+		for i := range groups {
+			groups[i].Items = resolveGroupItemSettings(groups[i].Items, a.settings)
+		}
+		rc.Source.Groups = groups
 	}
 	if rc.Source.Seed != nil && rc.Source.SeedSetting != "" {
 		seed := *rc.Source.Seed
@@ -230,11 +240,12 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if rc.ScopeKindSetting != "" {
 		scopeKind = a.settings.String(rc.ScopeKindSetting, scopeKind)
 	}
+	scopeViews := applyViewSettings(rc.ScopeViews, rc.ScopeViewSettings, a.settings)
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
 		ViewKey: a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, ViewKeys: rc.ViewKeys, Source: rc.Source,
-		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: rc.ScopeViews, QueryScope: rc.QueryScope,
+		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: scopeViews, QueryScope: rc.QueryScope,
 		ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},
 	}
 	if name, ok := strings.CutPrefix(rc.ModeFrom, "param."); ok {
@@ -412,6 +423,40 @@ func (a *PageAssembler) viewParams(rc values.RegionConfig) values.Map {
 		}
 	}
 	return params
+}
+
+func applyViewSettings(base, settingKeys map[string]string, settings values.SettingsReader) map[string]string {
+	if len(settingKeys) == 0 || settings == nil {
+		return base
+	}
+	out := maps.Clone(base)
+	if out == nil {
+		out = make(map[string]string, len(settingKeys))
+	}
+	for kind, key := range settingKeys {
+		out[kind] = settings.String(key, out[kind])
+	}
+	return out
+}
+
+func resolveGroupItemSettings(items []values.GroupItemConfig, settings values.SettingsReader) []values.GroupItemConfig {
+	if len(items) == 0 || settings == nil {
+		return items
+	}
+	var out []values.GroupItemConfig
+	for i, item := range items {
+		if len(item.RouteViewSettings) == 0 {
+			continue
+		}
+		if out == nil {
+			out = slices.Clone(items)
+		}
+		out[i].RouteViews = applyViewSettings(item.RouteViews, item.RouteViewSettings, settings)
+	}
+	if out == nil {
+		return items
+	}
+	return out
 }
 
 // recordContent fills what a record region of a terminal or markdown kind

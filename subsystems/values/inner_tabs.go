@@ -134,13 +134,17 @@ func (p Page) pickSeedRecord(source Region, scopeKind string) (Record, bool) {
 }
 
 func (p Page) openInnerTab(host Region, record Record, forceScope bool) (Page, error) {
+	return p.openInnerTabWithOptions(host, record, forceScope, false)
+}
+
+func (p Page) openInnerTabWithOptions(host Region, record Record, forceScope, replaceRoot bool) (Page, error) {
 	if p.Loader() == nil {
 		return p, fmt.Errorf("region %s: no page loader", host.ID())
 	}
 	route := record.DefaultRoute()
 	tabs := host.InnerTabs()
 	if host.scopeView != "" || len(host.scopeViews) > 0 {
-		return p.openScopedTab(host, record, route, forceScope)
+		return p.openScopedTabWithOptions(host, record, route, forceScope, replaceRoot)
 	}
 	if active, ok := tabs.activate(route.Key()); ok {
 		tabs = active
@@ -157,7 +161,7 @@ func (p Page) openInnerTab(host Region, record Record, forceScope bool) (Page, e
 
 func (r Region) activateInnerTab(tabs TabBar) Region {
 	r.innerTabs = tabs
-	if page, ok := tabs.ActivePage(); ok && r.handlesScopeKind(page.tabSubject.Kind) {
+	if page, ok := tabs.ActivePage(); ok && (r.handlesScopeKind(page.tabSubject.Kind) || (!r.projectRef.IsZero() && page.tabSubject == r.projectRef)) {
 		r.innerScope = page.tabSubject
 		if page.tabSubject.Kind == "project" {
 			r.projectRef = page.tabSubject
@@ -236,7 +240,8 @@ func (r Region) closeActiveInnerTab() Region {
 func (r Region) canCloseInnerTab() bool {
 	tabs := r.InnerTabs()
 	page, ok := tabs.ActivePage()
-	return ok && (tabs.Active() != 0 || r.scopeKind == "" || !r.handlesScopeKind(page.tabSubject.Kind))
+	isRootScope := !r.projectRef.IsZero() && page.tabSubject == r.projectRef
+	return ok && (tabs.Active() != 0 || r.scopeKind == "" || (!r.handlesScopeKind(page.tabSubject.Kind) && !isRootScope))
 }
 
 func (r Region) openTab(rs RunState, args Args) RunState {
@@ -291,6 +296,10 @@ func (r Region) openTabRecord(rs RunState, record Record) RunState {
 }
 
 func (r Region) openTabRecordWithScope(rs RunState, record Record, forceScope bool) RunState {
+	return r.openTabRecordWithOptions(rs, record, forceScope, false)
+}
+
+func (r Region) openTabRecordWithOptions(rs RunState, record Record, forceScope, replaceRoot bool) RunState {
 	targetID := r.tabTarget
 	if targetID == "" && r.HasInnerTabs() {
 		targetID = r.ID()
@@ -302,7 +311,7 @@ func (r Region) openTabRecordWithScope(rs RunState, record Record, forceScope bo
 			failed = fmt.Errorf("region %s: %s is not a tab host", r.ID(), targetID)
 			return page
 		}
-		next, err := page.openInnerTab(host, record, forceScope)
+		next, err := page.openInnerTabWithOptions(host, record, forceScope, replaceRoot)
 		failed = err
 		return next.Focus(host.ID())
 	})
@@ -318,26 +327,154 @@ func (r Region) pickTab(rs RunState, args Args) RunState {
 	if r.source.Seed != nil {
 		spec = *r.source.Seed
 	}
-	if kind := args.String("kind", ""); kind != "" {
-		spec.Kind = kind
-	}
 	if spec.SortBy == "" {
 		spec.SortBy = "updatedAt"
 		spec.Desc = true
 	}
-	records, err := reader.Query(spec)
+	kinds := args.Strings("kinds")
+	if len(kinds) == 0 {
+		if kind := args.String("kind", ""); kind != "" {
+			kinds = []string{kind}
+		} else if spec.Kind != "" {
+			kinds = []string{spec.Kind}
+		}
+	}
+	emptyField := args.String("emptyField", "")
+	relatedKind := args.String("relatedKind", "")
+	filterSetting := args.String("filterSetting", "")
+	onlyRelated := false
+	if filterSetting != "" && reader != nil {
+		if setting, err := reader.Load(Ref{Kind: "setting", ID: filterSetting}); err == nil {
+			onlyRelated, _ = setting.Field("value").AsBool()
+		}
+	}
+	items, err := queryPickTabItems(reader, spec, kinds, emptyField, relatedKind)
 	if err != nil {
 		return rs.Fail(err)
 	}
+	baseTitle := args.String("title", "Open tab")
+	title := baseTitle
+	if filterSetting != "" {
+		title = pickerTitleWithFilter(baseTitle, onlyRelated)
+	}
+	params := Map{"title": title, "items": items}
+	if mode := args.String("mode", ""); mode != "" {
+		params["mode"] = mode
+	}
 	forceScope := args.Bool("scope", false)
-	return r.pickCollectionValue(rs, args.String("picker", ""), args.String("title", "Open tab"), records.Items(), func(state RunState, picked Record) RunState {
-		return r.openTabRecordWithScope(state.WithScreen(state.Screen().Pop()), picked, forceScope)
+	replaceRoot := args.Bool("replaceRoot", false)
+	return r.pickCollectionValueWith(rs, args.String("picker", ""), params, func(page Page) Page {
+		if onlyRelated && relatedKind != "" {
+			field := relatedCountField(relatedKind)
+			page = page.UpdateRegion(page.FocusID(), func(cur Region) Region {
+				cur.nav = cur.nav.WithFilter(cur.nav.Filter().WithPredicate(PropertyPredicate{Field: field, Op: "neq", Value: "0"}))
+				return cur
+			})
+		}
+		return page
+	}, func(state RunState, picked Record) RunState {
+		return r.openTabRecordWithOptions(state.WithScreen(state.Screen().Pop()), picked, forceScope, replaceRoot)
 	})
 }
 
+func queryPickTabItems(reader GraphReader, spec QuerySpec, kinds []string, emptyField, relatedKind string) ([]Record, error) {
+	if len(kinds) == 0 {
+		res, err := reader.Query(spec)
+		if err != nil {
+			return nil, err
+		}
+		return filterAndAnnotatePickItems(reader, res.Items(), emptyField, relatedKind, false), nil
+	}
+	var out []Record
+	seen := make(map[Ref]bool)
+	multi := len(kinds) > 1
+	for _, kind := range kinds {
+		q := spec
+		q.Kind = kind
+		res, err := reader.Query(q)
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range filterAndAnnotatePickItems(reader, res.Items(), emptyField, relatedKind, multi) {
+			if seen[rec.Ref()] {
+				continue
+			}
+			seen[rec.Ref()] = true
+			out = append(out, rec)
+		}
+	}
+	return out, nil
+}
+
+func filterAndAnnotatePickItems(reader GraphReader, items []Record, emptyField, relatedKind string, multiKind bool) []Record {
+	var out []Record
+	for _, rec := range items {
+		if emptyField != "" && !rec.Field(emptyField).isEmpty() {
+			continue
+		}
+		if relatedKind != "" || multiKind {
+			rec = annotatePickItem(reader, rec, relatedKind, multiKind)
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+func annotatePickItem(reader GraphReader, rec Record, relatedKind string, multiKind bool) Record {
+	raw := maps.Clone(rec.Raw())
+	if raw == nil {
+		raw = Map{}
+	}
+	schema := rec.Schema()
+	if multiKind && raw["badge"] == nil {
+		raw["badge"] = rec.Kind()
+	}
+	if relatedKind != "" {
+		count := countRelatedForPicker(reader, rec, relatedKind)
+		countField := relatedCountField(relatedKind)
+		raw[countField] = count
+		label := fmt.Sprintf("%d %s", count, relatedKind)
+		if count != 1 {
+			label = fmt.Sprintf("%d %ss", count, relatedKind)
+		}
+		desc := rec.Field("description").DisplayText()
+		if desc != "" {
+			raw["description"] = fmt.Sprintf("%s · %s · %s", label, rec.Ref(), desc)
+		} else {
+			raw["description"] = fmt.Sprintf("%s · %s", label, rec.Ref())
+		}
+		if _, ok := schema.FieldDef(countField); !ok {
+			schema.Fields = append(slices.Clone(schema.Fields), Field{Name: countField, Label: countField, Kind: FieldNumber})
+		}
+	}
+	return NewRecord(rec.Ref(), schema, raw, reader, nil).WithDefaultRoute(rec.DefaultRoute())
+}
+
+func countRelatedForPicker(reader GraphReader, rec Record, relatedKind string) int {
+	if reader == nil || rec.Ref().IsZero() {
+		return 0
+	}
+	if relatedKind == "pane" {
+		return len(scopePanes(rec, reader))
+	}
+	related, err := reader.Related(rec.Ref(), relatedKind)
+	if err != nil {
+		return 0
+	}
+	return len(related)
+}
+
+func relatedCountField(kind string) string {
+	return kind + "Count"
+}
+
 func (p Page) openScopedTab(host Region, record Record, route Route, forceScope bool) (Page, error) {
+	return p.openScopedTabWithOptions(host, record, route, forceScope, false)
+}
+
+func (p Page) openScopedTabWithOptions(host Region, record Record, route Route, forceScope, replaceRoot bool) (Page, error) {
 	tabs := host.InnerTabs()
-	if record.Kind() == "project" && (forceScope || host.handlesScopeKind("project")) {
+	if !record.Ref().IsZero() && (replaceRoot || (record.Kind() == "project" && (forceScope || host.handlesScopeKind("project")))) {
 		return p.openProjectTab(host, record)
 	}
 	if !record.Ref().IsZero() && (forceScope || host.handlesScopeKind(record.Kind())) {
@@ -405,20 +542,26 @@ func (p Page) openProjectTab(host Region, project Record) (Page, error) {
 	}
 	if tabs.Len() > 0 && tabs.pages[0].tabSubject == project.Ref() {
 		tabs.active = 0
-		if tabs.pages[0].Route().View == "portal_panes" {
+		if tabs.pages[0].Route().View != host.scopeViewFor(project.Kind()) {
 			tabs.pages[0] = p.restoreOverviewTab(host, tabs.pages[0])
+		}
+		if tabs.pages[0].Route().View == "portal_panes" {
+			tabs.pages[0] = tabs.pages[0].precheckRegions(host.targetPanes)
 		}
 		return p.UpdateRegion(host.ID(), func(cur Region) Region {
 			cur.projectTargetPanes = savedByProject
 			return cur.activateInnerTab(tabs)
 		}), nil
 	}
-	child, err := p.Loader().Open(project.Route(host.scopeViewFor("project")))
+	child, err := p.Loader().Open(project.Route(host.scopeViewFor(project.Kind())))
 	if err != nil {
 		return p, err
 	}
 	child.tabSubject, child.tabTitle = project.Ref(), project.Title()
 	nextTargets := slices.Clone(savedByProject[project.Ref()])
+	if child.Route().View == "portal_panes" {
+		child = child.precheckRegions(nextTargets)
+	}
 	pages, err := p.buildSyncedTabs(host, child, tabs.pages, nextTargets)
 	if err != nil {
 		return p, err
@@ -535,8 +678,11 @@ func (p Page) applyTargetPanesToHost(childRegionID string, checked []Ref) (Page,
 				return p, true, nil
 			}
 			root := tabs.pages[0]
-			if root.Route().View == "portal_panes" {
+			if root.Route().View == "portal_panes" && host.scopeViewFor(root.tabSubject.Kind) != "portal_panes" {
 				root = p.restoreOverviewTab(host, root)
+			}
+			if root.Route().View == "portal_panes" {
+				root = root.precheckRegions(checked)
 			}
 			pages, err := p.buildSyncedTabs(host, root, tabs.pages[1:], checked)
 			if err != nil {

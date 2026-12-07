@@ -48,14 +48,14 @@ func TestPortalProjectFirstPickAndTargetPanesSync(t *testing.T) {
 	// Ensure Portal does not load Links / Context.
 	createPortalRecord(t, proto, "context", values.Map{"title": "Ignored context", "task": task1.Ref(), "contextKind": "url"})
 
-	// 1. Opening Portal starts on the most recently updated Project (Tab 0 = Project Overview).
+	// 1. Opening Portal starts on the most recently updated Project (Tab 0 = Target Panes by default).
 	h := mountPortalV2(t, proto)
 	h.wantInnerTabs(1, projB.Title(), projB.Ref())
 	if got := h.screen.Top().Page().WorkspaceScope(); got != projB.Ref() {
 		t.Fatalf("initial WorkspaceScope = %s, want %s", got, projB.Ref())
 	}
-	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "show" {
-		t.Fatalf("Tab 0 route = %+v, want show", activeTab.Route())
+	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "portal_panes" {
+		t.Fatalf("Tab 0 route = %+v, want portal_panes", activeTab.Route())
 	}
 	h.wantGroup("Panes", paneB.Ref())
 	h.wantGroup("Tasks", taskB.Ref())
@@ -89,11 +89,11 @@ func TestPortalProjectFirstPickAndTargetPanesSync(t *testing.T) {
 	h.wantGroup("Turns", turn3.Ref(), turn2.Ref(), turn1.Ref())
 	h.wantGroup("Docs", doc3.Ref(), doc2.Ref(), doc1.Ref())
 
-	// Clicking ⌂ Home on Project Overview opens show cleanly without erroring.
+	// Clicking ⌂ Home on Project Overview opens portal_panes cleanly without erroring.
 	h.focusNav()
 	h.selectNavTitle("⌂ Home")
 	h.key("enter")
-	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "show" || h.screen.Top().Z() != 0 {
+	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "portal_panes" || h.screen.Top().Z() != 0 {
 		t.Fatalf("⌂ Home on project tab failed: view=%s z=%d", activeTab.Route().View, h.screen.Top().Z())
 	}
 
@@ -241,6 +241,153 @@ func TestPortalTargetPanesFallbackAndSeedSetting(t *testing.T) {
 	mustSet(t, setting, "value", "pane")
 	paneFirst := mountPortalV2(t, proto)
 	paneFirst.wantInnerTabs(1, loosePane.Title(), loosePane.Ref())
+}
+
+func TestPortalPickerIncludesRootTasksAndWithPanesToggle(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+
+	proj := createPortalRecord(t, proto, "project", values.Map{"title": "Matomeru"})
+	projPane := createPortalRecord(t, proto, "pane", values.Map{"title": "Matomeru pane", "project": proj.Ref(), "runStatus": "running"})
+
+	rootWithPane := createPortalRecord(t, proto, "task", values.Map{"title": "Daily"})
+	rootNoPane := createPortalRecord(t, proto, "task", values.Map{"title": "Backlog"})
+	childTask := createPortalRecord(t, proto, "task", values.Map{"title": "Daily subtask", "parent": rootWithPane.Ref()})
+
+	rootPane := createPortalRecord(t, proto, "pane", values.Map{"title": "Daily shell", "task": rootWithPane.Ref(), "runStatus": "running"})
+	childPane := createPortalRecord(t, proto, "pane", values.Map{"title": "Subtask shell", "task": childTask.Ref(), "runStatus": "idle"})
+	rootDoc := createPortalRecord(t, proto, "document", values.Map{"title": "Daily notes", "task": rootWithPane.Ref(), "body": "daily"})
+	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Daily lane", "task": rootWithPane.Ref(), "laneStatus": "running"})
+	if _, err := rootLane.Relate("claim", rootPane.Ref()); err != nil {
+		t.Fatal(err)
+	}
+
+	h := mountPortalV2(t, proto)
+	h.wantInnerTabs(1, proj.Title(), proj.Ref())
+
+	// Open Pick project via 'P' -> shows project + both root tasks, excludes childTask, labels pane counts and OFF toggle.
+	h.key("P")
+	if h.screen.Top().Z() != 1 || h.screen.Top().Page().ID() != "modal.picker" {
+		t.Fatalf("P did not open modal.picker: z=%d id=%s", h.screen.Top().Z(), h.screen.Top().Page().ID())
+	}
+	if title := h.screen.Top().Page().Title(); !strings.Contains(title, "Pick project") || !strings.Contains(title, "[With panes: OFF · f:toggle]") {
+		t.Fatalf("picker title = %q, want OFF toggle badge", title)
+	}
+	rows := collectionRegion(t, h.screen).Nav().VisibleItems().Items()
+	gotRefs := portalRefs(rows)
+	if len(gotRefs) != 3 || gotRefs[0] != proj.Ref() || !slices.Contains(gotRefs, rootWithPane.Ref()) || !slices.Contains(gotRefs, rootNoPane.Ref()) {
+		t.Fatalf("Pick project rows = %v, want [%s, %s, %s]", gotRefs, proj.Ref(), rootWithPane.Ref(), rootNoPane.Ref())
+	}
+	if slices.Contains(gotRefs, childTask.Ref()) {
+		t.Fatalf("Pick project must exclude child task %s: %v", childTask.Ref(), gotRefs)
+	}
+	for _, rec := range rows {
+		if rec.Ref() == rootWithPane.Ref() && !strings.Contains(rec.Field("description").DisplayText(), "2 panes") {
+			t.Fatalf("rootWithPane description = %q, want 2 panes", rec.Field("description").DisplayText())
+		}
+		if rec.Ref() == rootNoPane.Ref() && !strings.Contains(rec.Field("description").DisplayText(), "0 panes") {
+			t.Fatalf("rootNoPane description = %q, want 0 panes", rec.Field("description").DisplayText())
+		}
+	}
+
+	// Pressing 'f' toggles With panes ON and immediately hides rootNoPane (0 panes).
+	h.key("f")
+	if title := h.screen.Top().Page().Title(); !strings.Contains(title, "[With panes: ON · f:toggle]") {
+		t.Fatalf("picker title after f = %q, want ON toggle badge", title)
+	}
+	filteredRefs := portalRefs(collectionRegion(t, h.screen).Nav().VisibleItems().Items())
+	if len(filteredRefs) != 2 || !slices.Contains(filteredRefs, proj.Ref()) || !slices.Contains(filteredRefs, rootWithPane.Ref()) {
+		t.Fatalf("filtered Pick project rows = %v, want [%s, %s]", filteredRefs, proj.Ref(), rootWithPane.Ref())
+	}
+
+	// Pressing 'f' again toggles With panes OFF and restores rootNoPane.
+	h.key("f")
+	if title := h.screen.Top().Page().Title(); !strings.Contains(title, "[With panes: OFF · f:toggle]") {
+		t.Fatalf("picker title after second f = %q, want OFF toggle badge", title)
+	}
+	restoredRefs := portalRefs(collectionRegion(t, h.screen).Nav().VisibleItems().Items())
+	if len(restoredRefs) != 3 || !slices.Contains(restoredRefs, rootNoPane.Ref()) {
+		t.Fatalf("restored Pick project rows = %v, want %s restored", restoredRefs, rootNoPane.Ref())
+	}
+
+	// Picking rootWithPane replaces Tab 0, scopes nav + Target panes to rootWithPane.
+	h.screen = choosePropertyRow(t, proto, h.screen, rootWithPane.Title())
+	h.step(values.LayoutEvent{})
+	h.wantInnerTabs(1, rootWithPane.Title(), rootWithPane.Ref())
+	if got := h.screen.Top().Page().WorkspaceScope(); got != rootWithPane.Ref() {
+		t.Fatalf("WorkspaceScope after picking root task = %s, want %s", got, rootWithPane.Ref())
+	}
+	h.wantGroup("Panes", childPane.Ref(), rootPane.Ref())
+	h.wantGroup("Tasks", childTask.Ref())
+	h.wantGroup("Docs", rootDoc.Ref())
+	h.wantGroup("Lanes", rootLane.Ref())
+
+	panesPage, ok := h.region("focus").InnerTabs().ActivePage()
+	if !ok || panesPage.Route().View != "portal_panes" {
+		t.Fatalf("root task Tab 0 view = %+v, want portal_panes", panesPage.Route())
+	}
+	listed := currentTargetPanesRegion(t, h).Nav().VisibleItems().Items()
+	listedRefs := portalRefs(listed)
+	if len(listedRefs) != 2 || !slices.Contains(listedRefs, rootPane.Ref()) || !slices.Contains(listedRefs, childPane.Ref()) || slices.Contains(listedRefs, projPane.Ref()) {
+		t.Fatalf("root task Target panes = %v, want [%s, %s] without %s", listedRefs, rootPane.Ref(), childPane.Ref(), projPane.Ref())
+	}
+
+	// Selecting rootPane in Target panes and saving syncs Tab 1, keeps Tab 0 on portal_panes, and filters nav.
+	moveToPortalPaneRow(t, h, rootPane.Ref())
+	h.key("space")
+	h.key("enter")
+	h.wantInnerTabs(2, rootWithPane.Title(), rootWithPane.Ref())
+	h.wantPaneTabStrip("["+rootWithPane.Title()+" *]", "["+rootPane.Title()+"]")
+	h.wantGroup("Panes", rootPane.Ref())
+	h.wantGroup("Lanes", rootLane.Ref())
+	if checked := currentTargetPanesRegion(t, h).Nav().CheckedRefs(); !slices.Equal(checked, []values.Ref{rootPane.Ref()}) {
+		t.Fatalf("Tab 0 checked target panes = %v, want [%s]", checked, rootPane.Ref())
+	}
+
+	// Picking proj via g P switches Tab 0 back to proj cleanly.
+	h.keys("g", "P")
+	h.screen = choosePropertyRow(t, proto, h.screen, proj.Title())
+	h.step(values.LayoutEvent{})
+	h.wantInnerTabs(1, proj.Title(), proj.Ref())
+	h.wantGroup("Panes", projPane.Ref())
+}
+
+func TestPortalProjectViewOptOutSetting(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+
+	proj := createPortalRecord(t, proto, "project", values.Map{"title": "OptOut Project"})
+	rootTask := createPortalRecord(t, proto, "task", values.Map{"title": "OptOut Root Task"})
+	createPortalRecord(t, proto, "pane", values.Map{"title": "Task pane", "task": rootTask.Ref(), "runStatus": "running"})
+
+	viewSetting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "portal.projectView"})
+	mustSet(t, viewSetting, "value", "show")
+
+	h := mountPortalV2(t, proto)
+	h.wantInnerTabs(1, proj.Title(), proj.Ref())
+	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "show" {
+		t.Fatalf("Tab 0 view with portal.projectView=show = %+v, want show", activeTab.Route())
+	}
+
+	h.key("P")
+	h.screen = choosePropertyRow(t, proto, h.screen, rootTask.Title())
+	h.step(values.LayoutEvent{})
+	h.wantInnerTabs(1, rootTask.Title(), rootTask.Ref())
+	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "show" {
+		t.Fatalf("root task Tab 0 view with portal.projectView=show = %+v, want show", activeTab.Route())
+	}
+
+	// Opening Target panes and saving restores Tab 0 to show when portal.projectView=show.
+	h.key("S")
+	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "portal_panes" {
+		t.Fatalf("S did not open portal_panes: %+v", activeTab.Route())
+	}
+	h.key("space")
+	h.key("enter")
+	h.wantInnerTabs(2, rootTask.Title(), rootTask.Ref())
+	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "show" {
+		t.Fatalf("Tab 0 after Target panes with portal.projectView=show = %+v, want show", activeTab.Route())
+	}
 }
 
 func currentTargetPanesRegion(t *testing.T, h *portalV2Harness) values.Region {

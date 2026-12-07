@@ -106,6 +106,7 @@ type RegionConfig struct {
 	QueryScope        string            `json:"queryScope,omitempty"`
 	ScopeView         string            `json:"scopeView,omitempty"`
 	ScopeViews        map[string]string `json:"scopeViews,omitempty"`
+	ScopeViewSettings map[string]string `json:"scopeViewSettings,omitempty"`
 	ModeFrom          string            `json:"modeFrom,omitempty"`
 	ScopeKind         string            `json:"scopeKind,omitempty"`
 	ScopeKinds        []string          `json:"scopeKinds,omitempty"`
@@ -215,18 +216,19 @@ type GroupConfig struct {
 
 // GroupItemConfig declares a route-bearing item in a collection.
 type GroupItemConfig struct {
-	ID           string            `json:"id"`
-	Kind         string            `json:"kind"`
-	Title        string            `json:"title"`
-	Route        Route             `json:"route"`
-	RouteViews   map[string]string `json:"routeViews,omitempty"`
-	ScopeRef     bool              `json:"scopeRef,omitempty"`
-	ScopeKinds   []string          `json:"scopeKinds,omitempty"`
-	Tone         string            `json:"tone,omitempty"`
-	GapBefore    bool              `json:"gapBefore,omitempty"`
-	DepthControl bool              `json:"depthControl,omitempty"`
-	InitialFocus bool              `json:"initialFocus,omitempty"`
-	Action       *Command          `json:"action,omitempty"`
+	ID                string            `json:"id"`
+	Kind              string            `json:"kind"`
+	Title             string            `json:"title"`
+	Route             Route             `json:"route"`
+	RouteViews        map[string]string `json:"routeViews,omitempty"`
+	RouteViewSettings map[string]string `json:"routeViewSettings,omitempty"`
+	ScopeRef          bool              `json:"scopeRef,omitempty"`
+	ScopeKinds        []string          `json:"scopeKinds,omitempty"`
+	Tone              string            `json:"tone,omitempty"`
+	GapBefore         bool              `json:"gapBefore,omitempty"`
+	DepthControl      bool              `json:"depthControl,omitempty"`
+	InitialFocus      bool              `json:"initialFocus,omitempty"`
+	Action            *Command          `json:"action,omitempty"`
 }
 
 // PageSource answers page definitions by id (a route's view): false when it

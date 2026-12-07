@@ -270,16 +270,66 @@ func (r Region) pickFilterValue(rs RunState, field, picker string) RunState {
 
 // pickCollectionValue composes a configured page with ordinary records and a selection action.
 func (r Region) pickCollectionValue(rs RunState, view, title string, rows []Record, choose func(RunState, Record) RunState) RunState {
+	return r.pickCollectionValueWith(rs, view, Map{"title": title, "items": rows}, nil, choose)
+}
+
+func (r Region) pickCollectionValueWith(rs RunState, view string, params Map, customize func(Page) Page, choose func(RunState, Record) RunState) RunState {
 	loader := rs.Screen().Top().Page().Loader()
 	if loader == nil {
 		return rs.Fail(fmt.Errorf("collection picker requires a page loader"))
 	}
-	page, err := loader.Open(Route{View: view, Params: Map{"title": title, "items": rows}})
+	page, err := loader.Open(Route{View: view, Params: params})
 	if err != nil {
 		return rs.Fail(err)
 	}
 	page = page.UpdateRegion(page.FocusID(), func(region Region) Region { return region.WithSelection(choose) })
+	if customize != nil {
+		page = customize(page)
+	}
 	return rs.WithScreen(rs.Screen().Push(page))
+}
+
+func (r Region) toggleFilterSetting(rs RunState, args Args) RunState {
+	settingKey := args.String("setting", "")
+	field := args.String("field", "")
+	if field == "" {
+		return rs.Fail(fmt.Errorf("collection.toggleFilterSetting requires a field"))
+	}
+	pred := PropertyPredicate{Field: field, Op: "neq", Value: "0"}
+	next := !slices.Contains(r.nav.Filter().Predicates(), pred)
+
+	reader := rs.Screen().Top().Page().Reader()
+	screen := rs.Screen()
+	if settingKey != "" && reader != nil {
+		if rec, err := reader.Load(Ref{Kind: "setting", ID: settingKey}); err == nil {
+			if saved, err := rec.Set("value", next); err == nil {
+				screen = screen.refreshRecord(rec.Ref(), saved)
+			}
+		}
+	}
+	baseTitle := args.String("title", r.Title())
+	nextTitle := pickerTitleWithFilter(baseTitle, next)
+	page := screen.Top().Page().UpdateRegion(r.ID(), func(cur Region) Region {
+		filter := cur.nav.Filter()
+		if next {
+			filter = filter.WithPredicate(pred)
+		} else {
+			filter = filter.RemovePredicate(pred)
+		}
+		cur.nav = cur.nav.WithFilter(filter)
+		cur.title = nextTitle
+		return cur
+	})
+	page.title = nextTitle
+	return rs.WithScreen(screen.withTop(page))
+}
+
+func pickerTitleWithFilter(baseTitle string, enabled bool) string {
+	state := "OFF"
+	if enabled {
+		state = "ON"
+	}
+	return fmt.Sprintf("%s [With panes: %s · f:toggle]", baseTitle, state)
 }
 
 func (r Region) adjustSectionPage(args Args) Region {
