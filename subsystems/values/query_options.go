@@ -51,20 +51,22 @@ func (d QueryDraft) filterOptions(index int) []QueryOption {
 		logic = "OR"
 	}
 	if d.fieldType(rule.Field) == "text" {
-		p := rule.Alternatives[0]
+		p := PropertyPredicate{Op: "pattern"}
+		if len(rule.Alternatives) > 0 {
+			p = rule.Alternatives[0]
+		}
 		label := p.Value
 		if label == "" {
 			label = "Pattern"
 		}
-		presence := "Any value"
-		switch p.Op {
-		case "empty":
-			presence = "(empty)"
-		case "nonempty":
-			presence = "(non-empty)"
+		patternActive := (p.Op == "pattern" || p.Op == "contains" || p.Op == "") && p.Value != ""
+		return []QueryOption{
+			{Label: "(empty)", action: "empty", Checked: p.Op == "empty"},
+			{Label: "(any)", action: "nonempty", Checked: p.Op == "nonempty"},
+			{Label: label, action: "pattern", Checked: patternActive},
+			{Label: string(p.Mode.resolved()), action: "match"},
+			{Label: logic, action: "logic"},
 		}
-		return []QueryOption{{Label: label, action: "pattern"}, {Label: string(p.Mode.resolved()), action: "match"},
-			{Label: presence, action: "presence"}, {Label: logic, action: "logic"}}
 	}
 	set := d.source.Filter(d.base.WithRules(d.rules).withoutField(rule.Field))
 	options := d.source.PossibleValuesWithEmpty(rule.Field)
@@ -151,11 +153,44 @@ func (d QueryDraft) configure(action, value string) QueryDraft {
 			delta = 1
 		}
 		return d.reorder(delta)
+	case "empty", "nonempty":
+		if d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
+			return d
+		}
+		p := d.textPredicate()
+		p.Value = ""
+		if p.Op == action {
+			p.Op = "pattern"
+		} else {
+			p.Op = action
+		}
+		d.editingPattern = false
+		return d.withAlternatives([]PropertyPredicate{p})
+	case "pattern":
+		if d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
+			return d
+		}
+		p := d.textPredicate()
+		p.Op = "pattern"
+		d.editingPattern = true
+		return d.withAlternatives([]PropertyPredicate{p})
+	case "enterPattern":
+		if d.zone != QueryConfig || d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
+			return d
+		}
+		p := d.textPredicate()
+		p.Op = "pattern"
+		d.slot = 2
+		d.editingPattern = true
+		return d.withAlternatives([]PropertyPredicate{p})
+	case "exitPattern":
+		d.editingPattern = false
+		return d
 	case "match", "presence":
 		if d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
 			return d
 		}
-		p := d.rules[d.row].Alternatives[0]
+		p := d.textPredicate()
 		if action == "match" {
 			p.Mode = p.Mode.next()
 		} else {
@@ -179,6 +214,13 @@ func (d QueryDraft) configure(action, value string) QueryDraft {
 		return d.withAlternatives(alternatives)
 	}
 	return d
+}
+
+func (d QueryDraft) textPredicate() PropertyPredicate {
+	if d.row >= 0 && d.row < len(d.rules) && len(d.rules[d.row].Alternatives) > 0 {
+		return d.rules[d.row].Alternatives[0]
+	}
+	return PropertyPredicate{Op: "pattern"}
 }
 
 func (d QueryDraft) keepVisibility(option ChoiceOption) bool {

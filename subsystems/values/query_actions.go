@@ -87,7 +87,7 @@ func (d QueryDraft) modeSuffix() string {
 	switch {
 	case d.zone == QueryInput:
 		return "-input"
-	case d.PatternFocused():
+	case d.EditingPattern():
 		return "-pattern"
 	case d.zone == QueryBadges:
 		return "-badges"

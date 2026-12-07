@@ -26,22 +26,23 @@ const (
 
 // QueryDraft holds a detached, editable collection query and its focus.
 type QueryDraft struct {
-	mode       QueryMode
-	zone       QueryZone
-	terms      string
-	skipColon  bool
-	badge      int
-	row        int
-	slot       int
-	source     RecordSet
-	base       FilterSpec
-	fields     []Field
-	visibility []ChoiceOption
-	sections   bool
-	rules      []FilterRule
-	sort       []SortRule
-	groups     []string
-	hidden     []string
+	mode           QueryMode
+	zone           QueryZone
+	terms          string
+	skipColon      bool
+	badge          int
+	row            int
+	slot           int
+	editingPattern bool
+	source         RecordSet
+	base           FilterSpec
+	fields         []Field
+	visibility     []ChoiceOption
+	sections       bool
+	rules          []FilterRule
+	sort           []SortRule
+	groups         []string
+	hidden         []string
 }
 
 func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
@@ -77,9 +78,16 @@ func (d QueryDraft) Zone() QueryZone         { return d.zone }
 func (d QueryDraft) Terms() string           { return d.terms }
 func (d QueryDraft) BadgeIndex() int         { return d.badge }
 func (d QueryDraft) ConfigIndex() (int, int) { return d.row, d.slot }
+func (d QueryDraft) EditingPattern() bool    { return d.editingPattern && d.PatternFocused() }
 func (d QueryDraft) PatternFocused() bool {
-	return d.zone == QueryConfig && d.slot == 0 && d.mode == QueryFilter &&
+	return d.zone == QueryConfig && d.slot == 2 && d.mode == QueryFilter &&
 		d.fieldType(d.configField()) == "text"
+}
+func (d QueryDraft) PatternText() string {
+	if !d.PatternFocused() {
+		return ""
+	}
+	return d.textPredicate().Value
 }
 
 func (d QueryDraft) Count(mode QueryMode) int {
@@ -136,7 +144,7 @@ func (d QueryDraft) fieldType(name string) string {
 			switch {
 			case field.Kind == FieldBool || len(field.Choices) == 2:
 				return "toggle"
-			case field.IsChoice() || field.Kind == FieldRef:
+			case field.IsChoice():
 				return "choice"
 			default:
 				return "text"
@@ -226,6 +234,7 @@ func (d QueryDraft) toggleBadge(name string) QueryDraft {
 			d.rules = append(slices.Clone(d.rules), rule)
 		}
 	}
+	d.editingPattern = false
 	return d.clamp()
 }
 
@@ -266,13 +275,16 @@ func (d QueryDraft) clamp() QueryDraft {
 	d.badge = max(0, min(d.badge, len(d.Badges())-1))
 	d.row = max(0, min(d.row, d.configCount()-1))
 	d.slot = max(0, d.slot)
+	if !d.PatternFocused() {
+		d.editingPattern = false
+	}
 	return d
 }
 
 func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
-	if d.PatternFocused() {
-		rule := d.rules[d.row]
-		p := rule.Alternatives[0]
+	if d.EditingPattern() {
+		p := d.textPredicate()
+		p.Op = "pattern"
 		p.Value = editQueryText(p.Value, text, backspace)
 		return d.withAlternatives([]PropertyPredicate{p})
 	}
@@ -304,6 +316,7 @@ func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
 			d.terms += string(ch)
 		}
 	}
+	d.editingPattern = false
 	return d.clamp()
 }
 
@@ -316,6 +329,7 @@ func editQueryText(text, addition string, backspace bool) string {
 }
 
 func (d QueryDraft) moveZone(delta int) QueryDraft {
+	d.editingPattern = false
 	switch {
 	case delta > 0 && d.zone == QueryInput:
 		if len(d.Badges()) > 0 {
@@ -341,6 +355,7 @@ func (d QueryDraft) moveZone(delta int) QueryDraft {
 	case delta < 0:
 		d.zone = QueryInput
 	}
+	d.editingPattern = false
 	return d.clamp()
 }
 
@@ -359,6 +374,7 @@ func (d QueryDraft) toggleLogic() QueryDraft {
 }
 
 func (d QueryDraft) move(delta int, axis string) QueryDraft {
+	d.editingPattern = false
 	switch d.zone {
 	case QueryBadges:
 		d.badge += delta
@@ -370,6 +386,7 @@ func (d QueryDraft) move(delta int, axis string) QueryDraft {
 			d.slot = max(0, min(d.slot+delta, len(d.Configuration()[d.row].Options)-1))
 		}
 	}
+	d.editingPattern = false
 	return d.clamp()
 }
 
@@ -387,6 +404,6 @@ func (d QueryDraft) toggle() QueryDraft {
 }
 
 func (d QueryDraft) commitMode() QueryDraft {
-	d.zone, d.terms, d.badge, d.skipColon = QueryInput, "", 0, false
+	d.zone, d.terms, d.badge, d.skipColon, d.editingPattern = QueryInput, "", 0, false, false
 	return d
 }

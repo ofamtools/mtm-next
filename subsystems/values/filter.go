@@ -295,7 +295,7 @@ func ruleMatcher(rules []FilterRule) func(Record) bool {
 		}
 		c := clause{field: rule.Field}
 		for _, p := range rule.Alternatives {
-			if p.Op == "pattern" {
+			if p.Op == "pattern" || p.Op == "contains" {
 				match := textMatcher(p.Value, p.Mode)
 				c.matches = append(c.matches, func(field Field) bool { return match(field.DisplayText()) })
 			} else {

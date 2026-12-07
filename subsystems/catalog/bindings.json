@@ -34,6 +34,8 @@
   {"nounKind": "region", "mode": "query-input", "verb": "query.edit", "args": {"action": "type"}, "hint": "type query", "class": "printable"},
   {"nounKind": "region", "mode": "query-input", "verb": "query.edit", "args": {"action": "type"}, "hint": "paste query", "class": "paste"},
   {"nounKind": "region", "mode": "query-input", "verb": "query.edit", "args": {"action": "backspace"}, "hint": "delete character", "keys": ["backspace"]},
+  {"nounKind": "region", "mode": "query-pattern", "verb": "query.edit", "args": {"action": "exitPattern"}, "hint": "exit pattern", "keys": ["esc"]},
+  {"nounKind": "region", "mode": "query-config", "verb": "query.edit", "args": {"action": "enterPattern"}, "hint": "edit pattern", "keys": ["i"]},
   {"nounKind": "region", "mode": "query-pattern", "verb": "query.edit", "args": {"action": "type"}, "hint": "type query", "class": "printable"},
   {"nounKind": "region", "mode": "query-pattern", "verb": "query.edit", "args": {"action": "type"}, "hint": "paste query", "class": "paste"},
   {"nounKind": "region", "mode": "query-pattern", "verb": "query.edit", "args": {"action": "backspace"}, "hint": "delete character", "keys": ["backspace"]},
