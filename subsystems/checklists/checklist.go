@@ -22,6 +22,7 @@ func (c Checklist) Ref() values.Ref        { return c.record.Ref() }
 func (c Checklist) Title() string          { return c.record.Title() }
 func (c Checklist) Description() string    { return c.record.Field("description").DisplayText() }
 func (c Checklist) OwnerKind() string      { return c.record.Field("ownerKind").DisplayText() }
+func (c Checklist) Status() string         { return c.record.Field("status").DisplayText() }
 func (c Checklist) Items() ChecklistItems  { return slices.Clone(c.items) }
 func (c Checklist) Progress() ProgressView { return NewProgress(c) }
 func (c Checklist) IsDone() bool           { return c.Progress().IsComplete() }
@@ -50,6 +51,19 @@ func (c Checklist) AddItem(spec ItemSpec) (Checklist, ChecklistItem, error) {
 func (c Checklist) ToggleItem(itemID string) (Checklist, error) {
 	next, _, err := c.engine.changeChecked(c.Ref(), itemID, toggleChecked)
 	return next, err
+}
+
+// EditItem updates the supplied title and checked state together.
+func (c Checklist) EditItem(itemID string, title *string, checked *bool) (ChecklistItem, error) {
+	var change func(bool) bool
+	if checked != nil {
+		change = uncheck
+		if *checked {
+			change = check
+		}
+	}
+	_, item, err := c.engine.editItem(c.Ref(), itemID, title, change)
+	return item, err
 }
 
 // ReorderItem moves the item to a zero-based position.

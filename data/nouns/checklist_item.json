@@ -3,7 +3,6 @@
   "title": "Checklist Item",
   "plural": "Checklist Items",
   "icon": "☐",
-  "parent": "checklist",
   "summaryField": "title",
   "defaultColumns": ["checked", "title", "assignee", "notes", "order"],
   "fields": [

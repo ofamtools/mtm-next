@@ -185,7 +185,7 @@ var policies = map[string]policy{
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", mod + "/daemon", sqlite, ochazuke}, noUI...),
 	},
 	mod + "/subsystems/serving": {
-		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/decks", externalDrivers + "http"},
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/decks", mod + "/subsystems/checklists", externalDrivers + "http"},
 		allowTests: []string{mod + "/subsystems", mod + "/data"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", sqlite, ochazuke}, noUI...),
 	},
@@ -237,7 +237,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/registry", mod + "/subsystems/config",
 			mod + "/subsystems/messaging", mod + "/subsystems/filesystem",
 			mod + "/subsystems/aitools", mod + "/subsystems/serving",
-			mod + "/subsystems/decks", mod + "/subsystems/events",
+			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
 			mod + "/data",
 		},

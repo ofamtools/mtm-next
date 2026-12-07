@@ -10,6 +10,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/actions"
 	"ofam.dev/mtm-next/subsystems/aitools"
 	"ofam.dev/mtm-next/subsystems/catalog"
+	"ofam.dev/mtm-next/subsystems/checklists"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/events"
@@ -35,6 +36,7 @@ type Prototype struct {
 	registry  *registry.Registry
 	config    *config.Config
 
+	checklists *checklists.Checklists
 	decks      *decks.Decks
 	messaging  *messaging.Messaging
 	filesystem *filesystem.Filesystem
@@ -104,6 +106,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		aiTools:    tools,
 	}
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
+	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.registerNouns()
 	for _, kind := range aitools.Kinds() {
 		p.registry.RegisterSource(kind, pagedSource(reader.Query, kind))
@@ -111,8 +114,10 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.registerConfigs()
 	steps := p.globalSteps()
 	maps.Copy(steps, serving.DeckSteps(p.Decks()))
+	maps.Copy(steps, serving.ChecklistSteps(p.Checklists()))
 	p.actions = actions.New(cat.Reader(), prototypeAppRoot{proto: p}, steps)
-	p.serving = serving.New(cat.Reader(), p.actions, rec, p.registry).WithDecks(p.Decks())
+	p.serving = serving.New(cat.Reader(), p.actions, rec, p.registry).
+		WithDecks(p.Decks()).WithChecklists(p.Checklists(), data.ErrNotFound)
 	return p
 }
 
@@ -139,6 +144,9 @@ func (p *Prototype) Config() *config.Config { return p.config }
 
 // Decks returns the review deck subsystem.
 func (p *Prototype) Decks() *decks.Decks { return p.decks }
+
+// Checklists returns the living checklist subsystem shared by HTTP and TUI.
+func (p *Prototype) Checklists() *checklists.Checklists { return p.checklists }
 
 // Messaging returns the messaging subsystem.
 func (p *Prototype) Messaging() *messaging.Messaging { return p.messaging }

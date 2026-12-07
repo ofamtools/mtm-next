@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	checklistKind = "checklist"
-	itemKind      = "checklist_item"
+	Kind     = "checklist"
+	ItemKind = "checklist_item"
 
 	statusActive   = "active"
 	statusDone     = "done"
@@ -23,6 +23,9 @@ const (
 	topicToggled   = "checklist.item_toggled"
 	topicCompleted = "checklist.completed"
 )
+
+// ErrItemNotFound indicates that the item is absent from the checklist.
+var ErrItemNotFound = errors.New("checklists: item not found")
 
 // An engine serializes its aggregate mutations so stale snapshots can edit
 // the same checklist without overwriting another edit's rollup.
@@ -46,7 +49,7 @@ func (e *engine) create(spec ChecklistSpec) (Checklist, error) {
 	if owner == "" {
 		owner = "shared"
 	}
-	rec, err := e.creator.Create(checklistKind, values.Map{
+	rec, err := e.creator.Create(Kind, values.Map{
 		"title": spec.Title, "description": spec.Description, "ownerKind": owner,
 		"status": statusActive, "doneCount": 0, "totalCount": 0,
 	})
@@ -89,21 +92,21 @@ func (e *engine) open(ref values.Ref) (Checklist, error) {
 }
 
 func (e *engine) load(ref values.Ref) (Checklist, error) {
-	if ref.Kind != checklistKind || ref.ID == "" {
+	if ref.Kind != Kind || ref.ID == "" {
 		return Checklist{}, fmt.Errorf("checklists: expected a checklist reference, got %s", ref)
 	}
 	rec, err := e.reader.Load(ref)
 	if err != nil {
 		return Checklist{}, err
 	}
-	children, err := e.reader.Related(ref, itemKind)
+	children, err := e.reader.Related(ref, ItemKind)
 	if err != nil {
 		return Checklist{}, err
 	}
 	items := make(ChecklistItems, 0, len(children))
 	for _, child := range children {
 		parent, _ := child.Field("parent").AsRef()
-		if child.Kind() == itemKind && parent == ref && child.Field("archiveStatus").DisplayText() != statusArchived {
+		if child.Kind() == ItemKind && parent == ref && child.Field("archiveStatus").DisplayText() != statusArchived {
 			items = append(items, newChecklistItem(child, ref, e))
 		}
 	}
@@ -121,7 +124,7 @@ func comparePosition(a, b ChecklistItem) int {
 func (e *engine) query(spec values.QuerySpec) (values.RecordSet, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	spec.Kind = checklistKind
+	spec.Kind = Kind
 	return e.reader.Query(spec)
 }
 
@@ -143,7 +146,7 @@ func (e *engine) beginMutation() (func(events.Event), func()) {
 }
 
 func (e *engine) createItem(ref values.Ref, spec ItemSpec, order int) (ChecklistItem, error) {
-	rec, err := e.creator.Create(itemKind, values.Map{
+	rec, err := e.creator.Create(ItemKind, values.Map{
 		"parent": ref, "title": spec.Title, "notes": spec.Notes,
 		"assignee": spec.Assignee, "checked": spec.Checked, "order": order,
 	})
@@ -179,6 +182,10 @@ func (e *engine) addItem(ref values.Ref, spec ItemSpec) (Checklist, ChecklistIte
 }
 
 func (e *engine) changeChecked(ref values.Ref, itemID string, change func(bool) bool) (Checklist, ChecklistItem, error) {
+	return e.editItem(ref, itemID, nil, change)
+}
+
+func (e *engine) editItem(ref values.Ref, itemID string, title *string, change func(bool) bool) (Checklist, ChecklistItem, error) {
 	emit, finish := e.beginMutation()
 	defer finish()
 	current, index, err := e.loadItem(ref, itemID)
@@ -187,23 +194,34 @@ func (e *engine) changeChecked(ref values.Ref, itemID string, change func(bool) 
 	}
 	items := current.Items()
 	prior := items[index]
-	checked := change(prior.IsChecked())
-	if checked == prior.IsChecked() {
+	patch, rollback := values.Map{}, values.Map{}
+	if title != nil && *title != prior.Title() {
+		patch["title"], rollback["title"] = *title, prior.Title()
+	}
+	if change != nil {
+		if checked := change(prior.IsChecked()); checked != prior.IsChecked() {
+			patch["checked"], rollback["checked"] = checked, prior.IsChecked()
+		}
+	}
+	if len(patch) == 0 {
 		return current, prior, nil
 	}
-	item, err := e.writeItem(ref, prior, "checked", checked)
+	item, err := e.patchItem(ref, prior, patch)
 	if err != nil {
 		return Checklist{}, ChecklistItem{}, err
 	}
 	items[index] = item
+	if item.IsChecked() == prior.IsChecked() {
+		return current.withItems(items), item, nil
+	}
 	next, err := e.syncCounts(current, items)
 	if err != nil {
-		_, rollback := e.writeItem(ref, item, "checked", prior.IsChecked())
-		return Checklist{}, ChecklistItem{}, errors.Join(err, rollback)
+		_, rollbackErr := e.patchItem(ref, item, rollback)
+		return Checklist{}, ChecklistItem{}, errors.Join(err, rollbackErr)
 	}
 	emit(events.Event{
 		Topic: topicToggled, Subject: ref,
-		Payload: values.Map{"item": item.Ref(), "checked": checked},
+		Payload: values.Map{"item": item.Ref(), "checked": item.IsChecked()},
 	})
 	emitCompletion(current, next, emit)
 	return next, item, nil
@@ -226,7 +244,11 @@ func (e *engine) setItem(ref values.Ref, itemID, field string, value any) (Check
 }
 
 func (e *engine) writeItem(ref values.Ref, item ChecklistItem, field string, value any) (ChecklistItem, error) {
-	saved, err := e.writer.Patch(item.Ref(), values.Map{field: value})
+	return e.patchItem(ref, item, values.Map{field: value})
+}
+
+func (e *engine) patchItem(ref values.Ref, item ChecklistItem, fields values.Map) (ChecklistItem, error) {
+	saved, err := e.writer.Patch(item.Ref(), fields)
 	if err != nil {
 		return ChecklistItem{}, err
 	}
@@ -240,7 +262,7 @@ func (e *engine) loadItem(ref values.Ref, itemID string) (Checklist, int, error)
 	}
 	index := slices.IndexFunc(current.Items(), func(item ChecklistItem) bool { return item.ID() == itemID })
 	if index < 0 {
-		return Checklist{}, 0, fmt.Errorf("checklists: item %q does not belong to %s", itemID, ref)
+		return Checklist{}, 0, fmt.Errorf("%w: %q in %s", ErrItemNotFound, itemID, ref)
 	}
 	return current, index, nil
 }

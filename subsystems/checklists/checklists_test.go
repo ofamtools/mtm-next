@@ -1,10 +1,8 @@
 package checklists_test
 
 import (
-	"encoding/json"
 	"errors"
 	"html"
-	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -15,40 +13,16 @@ import (
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/checklists"
-	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/events"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
 func openPrototype(t *testing.T) *subsystems.Prototype {
 	t.Helper()
-	dir := t.TempDir()
-	nouns := filepath.Join(dir, "nouns")
-	checkError(t, os.Mkdir(nouns, 0o755))
-	for _, name := range []string{"checklist.json", "checklist_item.json"} {
-		raw, err := os.ReadFile(filepath.Join("..", "config", "nouns", name))
-		checkError(t, err)
-		checkError(t, os.WriteFile(filepath.Join(nouns, name), raw, 0o644))
-	}
-	cfg, err := config.New(dir)
-	checkError(t, err)
-	store, err := data.Open(filepath.Join(dir, "checklists.db"))
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "checklists.db"))
 	checkError(t, err)
 	t.Cleanup(func() { _ = store.Close() })
-	// Install typed schemas from the same bundle data the prototype loads.
-	for _, kind := range []string{"checklist", "checklist_item"} {
-		noun, err := cfg.Load(values.Ref{Kind: "noun", ID: kind})
-		checkError(t, err)
-		raw, err := json.Marshal(noun.Raw())
-		checkError(t, err)
-		var schema data.Schema
-		checkError(t, json.Unmarshal(raw, &schema))
-		if problems := data.ValidateSchema(schema); len(problems) > 0 {
-			t.Fatalf("invalid %s schema: %v", kind, problems)
-		}
-		store.Registry().Register(data.NormalizeSchema(schema))
-	}
-	return subsystems.NewConfiguredPrototype(store, nil, cfg)
+	return subsystems.NewPrototype(store, nil)
 }
 
 func checkError(t *testing.T, err error) {
@@ -340,8 +314,9 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 	broken := checklists.New(reader, failingRollup{writer}, creator, bus)
 	c, err = broken.Open(c.Ref())
 	checkError(t, err)
-	if _, err := c.ToggleItem(c.Items()[0].ID()); !errors.Is(err, writeFailed) {
-		t.Fatalf("toggle with failed rollup = %v", err)
+	title, checked := "Changed", true
+	if _, err := c.EditItem(c.Items()[0].ID(), &title, &checked); !errors.Is(err, writeFailed) {
+		t.Fatalf("edit with failed rollup = %v", err)
 	}
 	if _, _, err := c.AddItem(checklists.ItemSpec{Title: "Discard"}); !errors.Is(err, writeFailed) {
 		t.Fatalf("add with failed rollup = %v", err)

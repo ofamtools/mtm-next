@@ -1,13 +1,16 @@
 {
   "id": "checklists",
   "title": "Checklists",
-  "description": "Browse living checklists and their progress. Enter opens the selected checklist's items.",
+  "description": "Browse and create living checklists. Enter opens the selected checklist's items.",
   "live": true,
   "regions": [
     {
       "id": "checklists",
       "titleFrom": "plural",
       "kind": "list",
+      "mode": "checklists",
+      "baseMode": "browse",
+      "itemMode": "checklists",
       "viewKey": "table",
       "viewKeySetting": "index.view",
       "source": {"from": "query", "kind": "checklist", "queryFilter": true}
