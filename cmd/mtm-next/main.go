@@ -348,8 +348,14 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout io.Writer) error {
+	if ok, asJSON := isVersionSubcommand(args); ok {
+		return printVersion(stdout, false, asJSON)
+	}
 	flags := flag.NewFlagSet("mtm-next", flag.ContinueOnError)
 	flags.SetOutput(stdout)
+	showVersion := flags.Bool("version", false, "print build version and exit")
+	showVersionShort := flags.Bool("v", false, "print build version and exit")
+	asJSON := flags.Bool("json", false, "emit JSON output for --version")
 	dbPath := flags.String("db", "", "path to a specific SQLite DB (defaults to ~/.local/share/matomeru/matomeru.db)")
 	demo := flags.Bool("demo", false, "open an isolated temporary demo DB")
 	live := flags.Bool("live", false, "open legacy ~/.local/share/matomeru/mtm.db directly")
@@ -367,6 +373,9 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 			return nil
 		}
 		return err
+	}
+	if *showVersion || *showVersionShort {
+		return printVersion(stdout, true, *asJSON)
 	}
 	if *serveOnly && *serveMCP == "" {
 		return fmt.Errorf("--serve-only requires --serve-mcp")
