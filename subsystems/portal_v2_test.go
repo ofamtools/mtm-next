@@ -396,6 +396,7 @@ type portalV2Harness struct {
 
 func mountPortalV2(t *testing.T, proto *subsystems.Prototype) *portalV2Harness {
 	t.Helper()
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "portal.navStyle"}), "value", "sections")
 	page, err := proto.UI().Open(values.Route{View: "portal"})
 	if err != nil {
 		t.Fatal(err)

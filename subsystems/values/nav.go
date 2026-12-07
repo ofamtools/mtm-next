@@ -26,6 +26,7 @@ type NavSpec struct {
 
 // Nav owns a collection's projection and cursor.
 type Nav struct {
+	activity       *activityProjection
 	title          string
 	items          RecordSet
 	outline        *Outline

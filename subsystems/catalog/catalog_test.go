@@ -307,7 +307,7 @@ func TestDefaultBindings(t *testing.T) {
 func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
-	wantBound(t, captures, "enter->region.openTab", "t->portal.toggleLive",
+	wantBound(t, captures, "enter->region.openTab", "enter->region.openTab", "t->portal.toggleLive",
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",

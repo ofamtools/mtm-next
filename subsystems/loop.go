@@ -279,6 +279,13 @@ func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 
 // Render paints the screen and emits resource effects after the layout is known.
 func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
+	// Layout and resource-frame events also present the current live graph.
+	// Refresh owns data access; the renderer still consumes only value trees.
+	fresh, err := t.screen.RefreshTop()
+	if err != nil {
+		return t.result(values.Frame{}, err)
+	}
+	t.screen = fresh
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
 		return t.result(frame, err)

@@ -1,0 +1,34 @@
+{
+  "id": "turns-feed",
+  "title": "Turns",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "feed",
+      "title": "Turns",
+      "kind": "list",
+      "mode": "portal-feed",
+      "baseMode": "browse",
+      "viewKey": "cards",
+      "columns": [
+        "prompt",
+        "answer",
+        "body",
+        "summary"
+      ],
+      "viewParams": {
+        "cardGap": 1,
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false
+      },
+      "source": {
+        "from": "related",
+        "activityFrom": "portal/nav",
+        "activityView": "feed"
+      },
+      "itemMode": "portal-activity-item"
+    }
+  ]
+}

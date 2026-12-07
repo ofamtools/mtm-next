@@ -16,8 +16,13 @@
       "tabTarget": "focus",
       "queryScope": "pane",
       "viewKey": "sections",
-      "viewParams": {"sliderCells": 8, "sectionGap": true},
-      "viewParamSettings": {"sectionGap": "portal.navSpacing"},
+      "viewParams": {
+        "sliderCells": 8,
+        "sectionGap": true
+      },
+      "viewParamSettings": {
+        "sectionGap": "portal.navSpacing"
+      },
       "source": {
         "from": "related",
         "scopeFrom": "focus",
@@ -62,7 +67,10 @@
               "action": {
                 "verb": "region.pickTab",
                 "args": {
-                  "kinds": ["project", "task"],
+                  "kinds": [
+                    "project",
+                    "task"
+                  ],
                   "emptyField": "parent",
                   "replaceRoot": true,
                   "relatedKind": "pane",
@@ -88,7 +96,9 @@
               "kind": "route",
               "title": "● Live",
               "scopeRef": true,
-              "scopeKinds": ["pane"],
+              "scopeKinds": [
+                "pane"
+              ],
               "gapBefore": true,
               "tone": "success",
               "route": {
@@ -190,8 +200,385 @@
             ],
             "recent": "createdAt"
           }
-        ]
-      }
+        ],
+        "activity": {
+          "setting": "portal.navStyle",
+          "value": "turns",
+          "parent": {
+            "id": "turns",
+            "kind": "turn",
+            "label": "Turns",
+            "glyph": "◈",
+            "tone": "accent"
+          },
+          "types": [
+            {
+              "id": "qa",
+              "kind": "question",
+              "label": "Q&A",
+              "glyph": "?",
+              "tone": "warning",
+              "where": {
+                "questionKind": "qa"
+              }
+            },
+            {
+              "id": "docs",
+              "kind": "document",
+              "label": "Docs",
+              "glyph": "▤",
+              "tone": "info"
+            },
+            {
+              "id": "pages",
+              "kind": "ui.page",
+              "label": "Pages",
+              "glyph": "¶",
+              "tone": "success"
+            },
+            {
+              "id": "lanes",
+              "kind": "lane",
+              "label": "Lanes",
+              "glyph": "≡",
+              "tone": "accent",
+              "requireRelated": [
+                "document",
+                "ui.page",
+                "question",
+                "context"
+              ]
+            },
+            {
+              "id": "files",
+              "kind": "context",
+              "label": "Files",
+              "glyph": "▱",
+              "tone": "info",
+              "where": {
+                "contextKind": "file"
+              }
+            },
+            {
+              "id": "urls",
+              "kind": "context",
+              "label": "URLs",
+              "glyph": "↗",
+              "tone": "info",
+              "where": {
+                "contextKind": "url"
+              }
+            },
+            {
+              "id": "prs",
+              "kind": "context",
+              "label": "PRs",
+              "glyph": "⎇",
+              "tone": "success",
+              "where": {
+                "contextKind": "pr"
+              }
+            },
+            {
+              "id": "paths",
+              "kind": "context",
+              "label": "Paths",
+              "glyph": "⌖",
+              "tone": "muted",
+              "where": {
+                "contextKind": "path"
+              }
+            }
+          ],
+          "sortBy": "createdAt",
+          "leading": [
+            {
+              "id": "live",
+              "kind": "route",
+              "title": "● Live",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "terminal",
+                "params": {
+                  "mode": "terminal"
+                }
+              },
+              "scopeKinds": [
+                "pane"
+              ]
+            },
+            {
+              "id": "home",
+              "kind": "route",
+              "title": "⌂ Home",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "pane-home"
+              }
+            },
+            {
+              "id": "target-panes",
+              "kind": "route",
+              "title": "Target Panes",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "portal_panes"
+              },
+              "scopeKinds": [
+                "project",
+                "task"
+              ]
+            },
+            {
+              "id": "work",
+              "kind": "route",
+              "title": "Work",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "work"
+              },
+              "selectionKey": "work"
+            },
+            {
+              "id": "turns",
+              "kind": "route",
+              "title": "Turns",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed"
+              },
+              "selectionKey": "turns"
+            },
+            {
+              "id": "qa",
+              "kind": "route",
+              "title": "Q&A",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "qa"
+                  ]
+                }
+              },
+              "selectionKey": "qa"
+            },
+            {
+              "id": "docs",
+              "kind": "route",
+              "title": "Docs",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "docs"
+                  ]
+                }
+              },
+              "selectionKey": "docs"
+            },
+            {
+              "id": "pages",
+              "kind": "route",
+              "title": "Pages",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "pages"
+                  ]
+                }
+              },
+              "selectionKey": "pages"
+            },
+            {
+              "id": "lanes",
+              "kind": "route",
+              "title": "Lanes",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "lanes"
+                  ]
+                }
+              },
+              "selectionKey": "lanes"
+            },
+            {
+              "id": "files",
+              "kind": "route",
+              "title": "Files",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "files"
+                  ]
+                }
+              },
+              "selectionKey": "files"
+            },
+            {
+              "id": "urls",
+              "kind": "route",
+              "title": "URLs",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "urls"
+                  ]
+                }
+              },
+              "selectionKey": "urls"
+            },
+            {
+              "id": "prs",
+              "kind": "route",
+              "title": "PRs",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "prs"
+                  ]
+                }
+              },
+              "selectionKey": "prs"
+            },
+            {
+              "id": "paths",
+              "kind": "route",
+              "title": "Paths",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "turns-feed",
+                "params": {
+                  "activityTypes": [
+                    "paths"
+                  ]
+                }
+              },
+              "selectionKey": "paths"
+            }
+          ],
+          "linksSetting": "portal.navLinks",
+          "typesSetting": "portal.feedTypes",
+          "defaultLinks": [
+            "work",
+            "turns",
+            "qa",
+            "docs",
+            "pages",
+            "lanes",
+            "files",
+            "urls",
+            "prs",
+            "paths"
+          ],
+          "defaultTypes": [
+            "turns"
+          ],
+          "unread": {
+            "field": "readAt",
+            "op": "empty"
+          },
+          "retain": [
+            {
+              "field": "starStatus",
+              "op": "eq",
+              "value": "starred"
+            },
+            {
+              "field": "pinStatus",
+              "op": "eq",
+              "value": "pinned"
+            },
+            {
+              "field": "readAt",
+              "op": "empty"
+            },
+            {
+              "field": "saved",
+              "op": "eq",
+              "value": "true"
+            },
+            {
+              "field": "workStatus",
+              "op": "eq",
+              "value": "active"
+            },
+            {
+              "field": "laneStatus",
+              "op": "eq",
+              "value": "running"
+            }
+          ],
+          "gutter": [
+            {
+              "predicate": {
+                "field": "readAt",
+                "op": "empty"
+              },
+              "glyph": "●",
+              "tone": "info"
+            },
+            {
+              "predicate": {
+                "field": "starStatus",
+                "op": "eq",
+                "value": "starred"
+              },
+              "glyph": "★",
+              "tone": "warning"
+            },
+            {
+              "predicate": {
+                "field": "pinStatus",
+                "op": "eq",
+                "value": "pinned"
+              },
+              "glyph": "⚑",
+              "tone": "accent"
+            }
+          ],
+          "readField": "readAt",
+          "summary": "%d turns · %d unread"
+        },
+        "activityView": "nav"
+      },
+      "variants": [
+        {
+          "setting": "portal.navStyle",
+          "value": "turns",
+          "config": {
+            "mode": "portal-turn-nav",
+            "queryScope": "",
+            "itemMode": "portal-activity-item"
+          }
+        }
+      ]
     },
     {
       "id": "focus",
@@ -200,7 +587,10 @@
       "innerTabs": true,
       "scopeKind": "project",
       "scopeKindSetting": "portal.seedKind",
-      "scopeKinds": ["project", "pane"],
+      "scopeKinds": [
+        "project",
+        "pane"
+      ],
       "scopeView": "show",
       "scopeViews": {
         "project": "portal_panes",
@@ -211,7 +601,21 @@
         "project": "portal.projectView",
         "task": "portal.projectView"
       },
-      "mode": "inner-tabs"
+      "mode": "inner-tabs",
+      "variants": [
+        {
+          "setting": "portal.navStyle",
+          "value": "turns",
+          "config": {
+            "scopeViews": {
+              "project": "pane-home",
+              "pane": "turns-feed",
+              "task": "pane-home"
+            },
+            "scopeViewSettings": {}
+          }
+        }
+      ]
     }
   ]
 }

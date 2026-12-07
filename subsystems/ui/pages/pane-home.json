@@ -10,8 +10,12 @@
       "title": "Home",
       "kind": "list",
       "viewKey": "cards",
-      "viewParams": {"cardGap": 1},
-      "viewParamSettings": {"cardGap": "portal.homeCardGap"},
+      "viewParams": {
+        "cardGap": 1
+      },
+      "viewParamSettings": {
+        "cardGap": "portal.homeCardGap"
+      },
       "mode": "browse",
       "queryScope": "pane",
       "columns": [
@@ -25,7 +29,9 @@
           {
             "label": "Turns",
             "tone": "accent",
-            "related": ["turn"],
+            "related": [
+              "turn"
+            ],
             "subjectOnly": true,
             "recent": "createdAt",
             "dedupe": true,
@@ -64,8 +70,34 @@
             "label": "Lanes",
             "tone": "info"
           }
-        ]
-      }
+        ],
+        "activityFrom": "portal/nav",
+        "activityView": "home"
+      },
+      "variants": [
+        {
+          "setting": "portal.navStyle",
+          "value": "turns",
+          "config": {
+            "mode": "portal-feed",
+            "baseMode": "browse",
+            "queryScope": "",
+            "columns": [
+              "prompt",
+              "answer",
+              "body",
+              "summary"
+            ],
+            "viewParams": {
+              "cardGap": 1,
+              "expandAll": true,
+              "markdownFields": true,
+              "labelBrackets": false
+            },
+            "itemMode": "portal-activity-item"
+          }
+        }
+      ]
     }
   ]
 }

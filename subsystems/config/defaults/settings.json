@@ -1,6 +1,9 @@
 [
   {"key": "actPicker.enabled", "value": true, "description": "Enable the semicolon shortcut for the Act Picker."},
   {"key": "actPicker.navWidth", "value": 20, "description": "Width, in percent, of the Act Picker Context Chain."},
+  {"key": "portal.navStyle", "value": "turns", "options": ["turns", "sections"], "description": "Portal navigation layout: chronological turn artifacts or legacy sections."},
+  {"key": "portal.navLinks", "value": {}, "description": "Selected navigation link IDs per Portal scope ref."},
+  {"key": "portal.feedTypes", "value": {}, "description": "Independently selected feed type IDs per Portal scope ref."},
   {"key": "show.layout", "value": "classic", "description": "Show page layout: classic, ledger or stacked."},
   {"key": "tasks.defaultView", "value": "outline", "options": ["outline", "table"], "description": "Default Tasks page view: outline or table."},
   {"key": "index.view", "value": "table", "description": "View adapter an index list draws with (table, tree, cards)."},
