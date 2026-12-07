@@ -40,6 +40,9 @@ func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if text == "" {
 		text = rec.Field("body").DisplayText()
 	}
+	if content, prepared := in.Params["content"].(string); prepared {
+		text = content
+	}
 	if root.Kind == "" && text == "" {
 		return buildShow(in)
 	}

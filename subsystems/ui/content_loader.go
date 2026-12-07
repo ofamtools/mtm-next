@@ -1,0 +1,85 @@
+package ui
+
+import (
+	"fmt"
+	"maps"
+	"net/url"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"ofam.dev/mtm-next/ext/files"
+	"ofam.dev/mtm-next/subsystems/values"
+)
+
+// loadRecordContent resolves the content sources declared by any record region.
+// Only page loading reads files; presenters consume the prepared content value.
+func (a *PageAssembler) loadRecordContent(spec *values.RegionSpec) {
+	params := values.Args(spec.ViewParams)
+	fields := params.Strings("contentFields")
+	codeFields := params.Strings("codeFields")
+	fileFields := params.Strings("fileFields")
+	if len(fields)+len(codeFields)+len(fileFields) == 0 {
+		return
+	}
+	content := firstContent(*a.record, fields)
+	if content == "" {
+		if code := firstContent(*a.record, codeFields); code != "" {
+			content = fencedContent(code, params.String("language", ""))
+		}
+	}
+	var failures []string
+	if content == "" {
+		base := firstContent(*a.record, params.Strings("baseDirFields"))
+		for _, field := range fileFields {
+			path := strings.TrimSpace(a.record.Field(field).DisplayText())
+			if path == "" {
+				continue
+			}
+			u, err := url.Parse(path)
+			if err == nil && u.Scheme != "" && u.Scheme != "file" {
+				continue
+			}
+			text, err := files.ReadText(path, base)
+			if err != nil {
+				failures = append(failures, fmt.Sprintf("Cannot preview %s: %v", path, err))
+				continue
+			}
+			name := path
+			if u != nil && u.Scheme == "file" {
+				name = u.Path
+			}
+			ext := strings.ToLower(filepath.Ext(name))
+			content = text
+			if !slices.Contains(params.Strings("markdownExtensions"), ext) {
+				content = fencedContent(text, strings.TrimPrefix(ext, "."))
+			}
+			break
+		}
+	}
+	if content == "" {
+		content = strings.Join(failures, "\n\n")
+	}
+	if content == "" {
+		content = params.String("emptyText", "")
+	}
+	spec.ViewParams = maps.Clone(spec.ViewParams)
+	spec.ViewParams["content"] = content
+}
+
+func firstContent(record values.Record, fields []string) string {
+	for _, field := range fields {
+		if text := record.Field(field).DisplayText(); strings.TrimSpace(text) != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+func fencedContent(text, language string) string {
+	fence := "```"
+	for strings.Contains(text, fence) {
+		fence += "`"
+	}
+	return fence + language + "\n" + text + "\n" + fence
+}

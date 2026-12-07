@@ -503,6 +503,7 @@ func (a *PageAssembler) recordContent(rc values.RegionConfig, spec *values.Regio
 	case values.RegionMarkdown:
 		spec.Markdown = a.record.Field(a.settings.String("markdown.field", "body")).DisplayText()
 	}
+	a.loadRecordContent(spec)
 }
 
 // itemsSource draws route-supplied records or the items defined in the source.

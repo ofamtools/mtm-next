@@ -86,6 +86,7 @@ const externalDrivers = mod + "/ext/"
 
 // Each driver has explicit importers. Ownership is by exact package path.
 var extOwners = map[string][]string{
+	externalDrivers + "files":     {mod + "/subsystems/ui"},
 	externalDrivers + "git":       {mod + "/subsystems/filesystem"},
 	externalDrivers + "exec":      {mod + "/subsystems/filesystem", mod + "/subsystems/aitools"},
 	externalDrivers + "daemon":    {mod + "/subsystems/terminal"},
@@ -117,7 +118,7 @@ var policies = map[string]policy{
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", sqlite}, noUI...),
 	},
 	mod + "/subsystems/ui": {
-		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/viewtree", mod + "/defaults/pages", mod + "/internal/config", ochazuke + "/core", ochazuke + "/layout", ochazuke + "/ui"},
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/viewtree", mod + "/defaults/pages", mod + "/internal/config", externalDrivers + "files", ochazuke + "/core", ochazuke + "/layout", ochazuke + "/ui"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems/rendering"}, noTea...),
 	},
 	mod + "/subsystems/rendering": {
@@ -159,6 +160,9 @@ var policies = map[string]policy{
 	mod + "/subsystems/filesystem": {
 		allow:      []string{mod + "/subsystems/values", externalDrivers + "git", externalDrivers + "exec"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", mod + "/daemon", sqlite, ochazuke}, noUI...),
+	},
+	externalDrivers + "files": {
+		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
 	},
 	externalDrivers + "git": {
 		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},

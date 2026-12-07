@@ -288,6 +288,13 @@
               "where": {
                 "contextKind": "path"
               }
+            },
+            {
+              "id": "notes",
+              "kind": "note",
+              "label": "Notes",
+              "glyph": "✎",
+              "tone": "info"
             }
           ],
           "sortBy": "createdAt",

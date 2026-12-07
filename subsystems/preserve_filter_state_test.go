@@ -136,15 +136,15 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	screen = applyModalQueryControls(t, proto, screen, "keep", "title", true, "contextKind", "value")
 	assertPreviewQueryIntact(t, screen, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
-	// Move to second matching row, press Enter -> show, then Ctrl+O -> Explorer.
+	// Open the second matching context in its default view, then jump back.
 	screen = stepAndSettle(t, proto, screen, "j")
 	selected, ok := collectionRegion(t, screen).Selected()
 	if !ok || selected.Title() != "Alpha keep" {
 		t.Fatalf("selected before enter = %v (%t), want Alpha keep", selected.Title(), ok)
 	}
 	show := stepAndSettle(t, proto, screen, "enter")
-	if show.ActiveRoute().View != "show" || show.ActiveRoute().Ref == nil || *show.ActiveRoute().Ref != selected.Ref() {
-		t.Fatalf("enter opened %s, want show:%s", show.FormatSummary(), selected.Ref())
+	if show.ActiveRoute().View != "context_item" || show.ActiveRoute().Ref == nil || *show.ActiveRoute().Ref != selected.Ref() {
+		t.Fatalf("enter opened %s, want context_item:%s", show.FormatSummary(), selected.Ref())
 	}
 
 	back := stepAndSettle(t, proto, show, "ctrl+o")
@@ -153,7 +153,7 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 		t.Fatalf("cursor after ctrl+o = %v (%t), want %s", cur.Ref(), ok, selected.Ref())
 	}
 
-	// Ctrl+I jumps forward to show, Ctrl+O jumps back to Explorer with state still intact.
+	// Ctrl+I jumps forward; Ctrl+O restores Explorer with its state intact.
 	forward := stepAndSettle(t, proto, back, "ctrl+i")
 	if forward.ActiveRoute().Key() != show.ActiveRoute().Key() {
 		t.Fatalf("ctrl+i opened %q, want %q", forward.ActiveRoute().Key(), show.ActiveRoute().Key())
@@ -178,12 +178,12 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	backToContext = stepAndSettle(t, proto, backToContext, "tab")
 	assertPreviewQueryIntact(t, backToContext, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
-	// Edit a context record on show (bumping storeRev), then Ctrl+O back to Explorer:
+	// Star the context record (bumping storeRev), then Ctrl+O back to Explorer:
 	// live data refreshes while preserving the active filter, sort, group, and visibility.
 	editShow := stepAndSettle(t, proto, backToContext, "enter")
 	starred := stepAndSettle(t, proto, editShow, "s")
 	if starred.StoreRev() == backToContext.StoreRev() {
-		t.Fatal("expected s on show to bump storeRev")
+		t.Fatal("expected s on context to bump storeRev")
 	}
 	afterEdit := stepAndSettle(t, proto, starred, "ctrl+o")
 	assertPreviewQueryIntact(t, afterEdit, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
