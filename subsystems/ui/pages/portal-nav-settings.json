@@ -1,0 +1,28 @@
+{
+  "id": "portal-nav-settings",
+  "titleFrom": "region",
+  "description": "Choose the links for the current Portal tab; Enter saves.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "list",
+      "title": "Select options",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "multi-select",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "viewParams": {
+        "checkField": "selected",
+        "autoFilter": true
+      },
+      "viewParamSettings": {
+        "autoFilter": "picker.multiAutocomplete"
+      },
+      "source": {
+        "from": "items"
+      }
+    }
+  ],
+  "title": "Navigation links"
+}

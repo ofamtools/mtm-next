@@ -191,6 +191,9 @@ func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route R
 // RelatedNavWithSettings builds the collection around a subject using live
 // settings for declarative filtering and deduplication rules.
 func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route Route, reader GraphReader, targetPanes []Ref, settings SettingsReader) (Nav, error) {
+	if s.activityEnabled(reader) && !subject.Ref().IsZero() {
+		return s.activityNav(title, subject, route, reader)
+	}
 	scopeRecords, subjectCount, paneFilter, targetRecords := s.buildRelatedScope(subject, reader, targetPanes)
 	set := NewRecordSet(scopeRecords, reader)
 	if len(s.Groups) > 0 {

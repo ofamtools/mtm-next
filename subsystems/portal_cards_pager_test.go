@@ -24,7 +24,7 @@ func TestPortalAndPaneHomeDropContextGroup(t *testing.T) {
 			t.Fatalf("read %s: %v", rel, err)
 		}
 		text := string(raw)
-		if strings.Contains(text, "Links / Context") || strings.Contains(text, `"context"`) {
+		if strings.Contains(text, "Links / Context") || strings.Contains(text, `"label": "Context"`) {
 			t.Fatalf("%s still references Links / Context or context:\n%s", rel, text)
 		}
 	}

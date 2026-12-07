@@ -184,7 +184,30 @@ func regionID(route values.Route, id string) string { return route.Key() + "/" +
 
 // AssembleRegion builds a region from its declared source and view.
 func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, error) {
+	var resolveErr error
+	rc, resolveErr = rc.ResolveSettings(a.settings)
+	if resolveErr != nil {
+		return values.Region{}, resolveErr
+	}
 	rc.Source = rc.Source.ForRoute(a.route)
+	if ref := rc.Source.ActivityFrom; ref != "" {
+		page, id, _ := strings.Cut(ref, "/")
+		cfg, found, err := a.loader.pages.PageConfig(page)
+		if err != nil {
+			return values.Region{}, err
+		}
+		if found {
+			for _, origin := range cfg.Regions {
+				if origin.ID == id {
+					rc.Source.Activity = origin.Source.Activity
+					break
+				}
+			}
+		}
+		if rc.Source.Activity == nil {
+			return values.Region{}, fmt.Errorf("ui: no activity source at %q", ref)
+		}
+	}
 	if ref := rc.Source.GroupsFrom; ref != "" {
 		page, id, _ := strings.Cut(ref, "/")
 		cfg, found, err := a.loader.pages.PageConfig(page)

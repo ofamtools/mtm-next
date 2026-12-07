@@ -17,6 +17,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 	if nav == nil {
 		return textNode(id, "", "muted"), nil
 	}
+	summary, activity := nav.ActivitySummary()
 	width := values.Args(in.Params).Int("width", 0)
 	spacing := values.Args(in.Params).Bool("sectionGap", true)
 	rows := sectionRows{id: id, cursor: nav.Window().Cursor, focused: values.Args(in.Params).Bool("focused", false)}
@@ -44,8 +45,16 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			rows.add(prefix+"["+strings.Repeat("█", filled)+strings.Repeat("░", cells-filled)+"]"+label,
 				record.Field("tone").DisplayText(), true)
 		} else {
-			rows.add(record.Title(), record.Field("tone").DisplayText(), true)
+			label := record.Title()
+			if activity {
+				label = "      " + label
+			}
+			rows.add(label, record.Field("tone").DisplayText(), true)
 		}
+	}
+	if activity {
+		rows.add("", "", false)
+		rows.add(summary, "muted", false)
 	}
 	activeSection, shown := "", 0
 	sectionPage, sectionTotal, sectionExpanded := 0, 0, false
@@ -58,7 +67,19 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		}
 	}
 	groups := nav.Groups()
-	for _, group := range groups {
+	for groupIndex, group := range groups {
+		if activity {
+			if group.Items.Empty() {
+				continue
+			}
+			if groupIndex > 0 {
+				rows.add("", "", false)
+			}
+			for _, record := range group.Items.Items() {
+				rows.addGutter(record.Title(), nav.ActivityGutter(record))
+			}
+			continue
+		}
 		if group.Section() != activeSection {
 			flushPager()
 			activeSection = group.Section()
@@ -138,4 +159,20 @@ func (r *sectionRows) add(label, tone string, selectable bool) {
 	n.Box = layout.Constraints{FixedH: 1}
 	n.Focusable = selectable
 	r.nodes = append(r.nodes, n)
+}
+
+func (r *sectionRows) addGutter(label string, gutter []values.ChoiceOption) {
+	var runs []ui.InlineRun
+	var prefix strings.Builder
+	for _, part := range gutter {
+		glyph := part.Label
+		if glyph == "" {
+			glyph = " "
+		}
+		prefix.WriteString(glyph + " ")
+		runs = append(runs, ui.InlineRun{Label: glyph + " ", Tone: part.Tone})
+	}
+	r.add(prefix.String()+label, "text", true)
+	runs = append(runs, ui.InlineRun{Label: label})
+	r.nodes[len(r.nodes)-1].Props["runs"] = runs
 }

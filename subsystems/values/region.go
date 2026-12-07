@@ -563,6 +563,7 @@ func (r Region) Capabilities() []Capability {
 	win := r.nav.Window()
 	win.Total = r.nav.VisibleItems().Len()
 	caps = append(caps, r.selectionCapabilities()...)
+	caps = append(caps, r.activityCapabilities()...)
 	if r.viewParams["multiSelect"] == true || r.mode == "portal-panes" {
 		caps = append(caps, r.multiSelectCapabilities()...)
 	}

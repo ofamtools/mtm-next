@@ -45,8 +45,23 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		var body []ochazukeui.ViewNode
 		if active {
 			focusTarget = cid
-			body = cardFields(cid, rec, fields)
-			if focused {
+		}
+		if active || values.Args(in.Params).Bool("expandAll", false) {
+			body = cardContents(cid, rec, fields, in.Params)
+			if in.Nav != nil {
+				for j, child := range in.Nav.ActivityChildren(rec.Ref()).Items() {
+					childID := fmt.Sprintf("%s/child/%d", cid, j)
+					var runs []ochazukeui.InlineRun
+					for _, part := range in.Nav.ActivityGutter(child) {
+						runs = append(runs, ochazukeui.InlineRun{Label: part.Label + " ", Tone: part.Tone})
+					}
+					runs = append(runs, ochazukeui.InlineRun{Label: child.Title()})
+					heading := textNode(childID+"/title", child.Title(), "text")
+					heading.Props["runs"] = runs
+					body = append(body, ochazukeui.ViewNode{ID: childID, Kind: ochazukeui.KindVStack, Children: append([]ochazukeui.ViewNode{heading}, cardContents(childID, child, fields, in.Params)...)})
+				}
+			}
+			if focused && active {
 				badges = append(badges, ochazukeui.Badge{Text: "▸", Tone: "focus"})
 			}
 		}
@@ -58,14 +73,28 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			Children: body,
 		})
 	}
-	return ochazukeui.ViewNode{
+	scroll := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll"},
 		Gap:   max(0, values.Args(in.Params).Int("cardGap", 0)),
 		Props: map[string]any{"focusTarget": focusTarget}, Children: cards,
-	}, nil
+	}
+	if in.Nav == nil || len(in.Nav.ActivityBadges()) == 0 {
+		return scroll, nil
+	}
+	var pills []ochazukeui.ViewNode
+	for i, badge := range in.Nav.ActivityBadges() {
+		tone := "muted"
+		if badge.Selected() {
+			tone = badge.Tone()
+		}
+		label := fmt.Sprintf(" %d %s %d ", i+1, badge.Label(), badge.Count())
+		pills = append(pills, ochazukeui.ViewNode{ID: fmt.Sprintf("%s/type/%s", id, badge.ID()), Kind: ochazukeui.KindText, Tone: tone, Box: layout.Constraints{FixedH: 1}, Props: map[string]any{"text": label, "runs": []ochazukeui.InlineRun{{Kind: "badge", Label: label, Tone: tone}}}, Facts: map[string]any{"selected": badge.Selected()}})
+	}
+	scroll.Box = layout.Constraints{Flex: 1}
+	return ochazukeui.ViewNode{ID: id + "/feed", Kind: ochazukeui.KindVStack, Children: []ochazukeui.ViewNode{{ID: id + "/types", Kind: ochazukeui.KindHStack, Box: layout.Constraints{FixedH: 1}, Children: pills}, scroll}}, nil
 }
 
-func cardFields(id string, record values.Record, names []string) []ochazukeui.ViewNode {
+func cardFields(id string, record values.Record, names []string, brackets bool) []ochazukeui.ViewNode {
 	var fields []ochazukeui.ViewNode
 	for _, name := range names {
 		if name == "title" {
@@ -76,7 +105,10 @@ func cardFields(id string, record values.Record, names []string) []ochazukeui.Vi
 		if text == "" {
 			continue
 		}
-		pill := "[ " + cardFieldLabel(field) + " ]"
+		pill := " " + cardFieldLabel(field) + " "
+		if brackets {
+			pill = "[" + pill + "]"
+		}
 		labelNode := ochazukeui.ViewNode{
 			ID:   id + "/" + name + "/label",
 			Kind: ochazukeui.KindText,
@@ -152,4 +184,17 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 		Props:    map[string]any{"focusTarget": cards.Props["focusTarget"]},
 		Children: []ochazukeui.ViewNode{tree, cards},
 	}, nil
+}
+
+func cardContents(id string, record values.Record, fields []string, params values.Map) []ochazukeui.ViewNode {
+	body := cardFields(id, record, fields, values.Args(params).Bool("labelBrackets", true))
+	if values.Args(params).Bool("markdownFields", false) {
+		for i, field := range body {
+			value := field.Children[1]
+			value.Kind = ochazukeui.KindMarkdown
+			value.Props = map[string]any{"markdown": value.Props["text"]}
+			body[i].Children[1] = value
+		}
+	}
+	return body
 }

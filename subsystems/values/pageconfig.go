@@ -84,6 +84,7 @@ func (p PageConfig) CanOpenStandalone() bool {
 
 // RegionConfig is one region of a PageConfig.
 type RegionConfig struct {
+	Variants          []RegionVariant   `json:"variants,omitempty"`
 	ID                string            `json:"id,omitempty"` // the route's view when empty
 	Title             string            `json:"title,omitempty"`
 	TitleFrom         string            `json:"titleFrom,omitempty"`  // "" | "plural" | "record" | "param.<key>"
@@ -142,6 +143,9 @@ const (
 // SourceConfig is the collection a region draws: where its records come from
 // and how they are grouped.
 type SourceConfig struct {
+	Activity        *ActivityConfig       `json:"activity,omitempty"`
+	ActivityFrom    string                `json:"activityFrom,omitempty"`
+	ActivityView    string                `json:"activityView,omitempty"`
 	From            string                `json:"from,omitempty"`
 	Kind            string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
 	Kinds           []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
@@ -222,6 +226,7 @@ type GroupConfig struct {
 
 // GroupItemConfig declares a route-bearing item in a collection.
 type GroupItemConfig struct {
+	SelectionKey      string            `json:"selectionKey,omitempty"`
 	ID                string            `json:"id"`
 	Kind              string            `json:"kind"`
 	Title             string            `json:"title"`
@@ -241,4 +246,38 @@ type GroupItemConfig struct {
 // holds no page of that id, an error when the page's data does not parse.
 type PageSource interface {
 	PageConfig(id string) (PageConfig, bool, error)
+}
+
+// RegionVariant overlays declarative region values for a setting value.
+type RegionVariant struct {
+	Setting string `json:"setting"`
+	Value   string `json:"value"`
+	Config  Map    `json:"config"`
+}
+
+// ResolveSettings overlays only the keys declared by matching variants.
+func (r RegionConfig) ResolveSettings(settings SettingsReader) (RegionConfig, error) {
+	for _, variant := range r.Variants {
+		if settings.String(variant.Setting, "") != variant.Value {
+			continue
+		}
+		raw, err := json.Marshal(r)
+		if err != nil {
+			return r, err
+		}
+		var fields Map
+		if err = json.Unmarshal(raw, &fields); err != nil {
+			return r, err
+		}
+		maps.Copy(fields, variant.Config)
+		raw, err = json.Marshal(fields)
+		if err != nil {
+			return r, err
+		}
+		r = RegionConfig{}
+		if err = json.Unmarshal(raw, &r); err != nil {
+			return r, err
+		}
+	}
+	return r, nil
 }

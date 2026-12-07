@@ -1,0 +1,365 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Portal turn navigation</title><style>body{font:16px system-ui;max-width:1000px;margin:40px auto;background:#151820;color:#eef}a{color:#9df}article{padding:18px;border:1px solid #566;margin:16px 0}code{color:#fc9}button,input{padding:8px}small{color:#afd}</style><h1>Portal turn navigation <small>PURE · CROSS-SUBSYSTEM</small></h1><p>Owner-approved prototype 13. One section renderer, one card renderer, one multi-picker.</p><nav><h2>Symbol index</h2><ul><li><a href="#config">JSON pages and settings</a><ul><li>portal / pane-home / turns-feed / nav settings</li></ul></li><li><a href="#projection">values/activity.go</a><ul><li>SourceConfig.activityNav · Nav.ActivitySummary · Nav.ActivityBadges</li></ul></li><li><a href="#actions">values/activity_selection.go</a><ul><li>Region.toggleActivityType · Region.pickActivityLinks</li></ul></li><li><a href="#render">ui/sections.go · ui/cards.go</a></li></ul></nav><input id="search" placeholder="Filter"><input id="highlight" placeholder="Highlight"><label><input id="boundary" type="checkbox">Cross-boundary only</label><button onclick="document.querySelectorAll('details').forEach(x=>x.open=true)">Expand All</button><button onclick="document.querySelectorAll('details').forEach(x=>x.open=false)">Collapse All</button><article id="config"><h2>Configuration <small>PURE</small></h2><p>portal.navStyle selects turns (default) or sections. Declarative activity source supplies parent kind, chronological order, type selectors, glyphs, retention predicates, leading routes and scoped settings keys. Per-contextKind selectors distinguish Files, URLs, PRs and Paths. A generic setting variant resolves scope views without a second renderer.</p><p>Settings hold per-scope selected nav links and selected feed types. Every type is inspectable data.</p></article><article id="projection" data-boundary><h2>Activity projection <small>PURE · CROSS-SUBSYSTEM</small></h2><p>SourceConfig.activityNav reads scoped records via GraphReader (CROSS-SUBSYSTEM), walks configured parent and artifact relations, deduplicates refs and sorts oldest first. Empty parent groups and configured empty containers contribute neither rows nor counts. Nav returns immutable summary, badge and item decoration values (CROSS-TYPE). Home retains any configured star, pin, saved, active or unread match including directly linked records.</p></article><article id="actions" data-boundary><h2>Selection <small>CROSS-SUBSYSTEM</small></h2><p>Region.toggleActivityType updates a scoped settings value through Record.Set (CROSS-TYPE), then refreshes mounted collections. Region.pickActivityLinks calls openMultiPicker (INTERNAL); its commit writes the selection through the same settings record. JSON composes portal verbs from these generic actions. Existing record mutations handle star/pin; opening an artifact applies the configured read mutation.</p></article><article id="render"><h2>Shared surfaces <small>PURE · CROSS-TYPE</small></h2><p>buildSections reads Nav values: tight leading rows, one blank before summary, one blank between chronological groups, fixed status columns. buildCards reads count/selection badges and selected records; turning the parent badge on groups matching artifacts inside parent cards, while turning it off draws the selected artifact cards directly. Shared scroll traits own focus and scrolling. No store access, noun switches or color literals.</p></article><h2>Boundary crossings matrix</h2><table><tr><th>Caller</th><th>Callee</th><th>Contract</th></tr><tr><td>Projection</td><td>GraphReader</td><td>Records</td></tr><tr><td>Actions</td><td>Record</td><td>Set</td></tr><tr><td>Renderer</td><td>Nav</td><td>Values</td></tr></table><h2>Implementation symbol index</h2><details><summary><code>subsystems/values/activity.go</code></summary><ul><li><a href="#activity-ID">b ActivityBadge · ID</a></li><li><a href="#activity-Label">b ActivityBadge · Label</a></li><li><a href="#activity-Tone">b ActivityBadge · Tone</a></li><li><a href="#activity-Count">b ActivityBadge · Count</a></li><li><a href="#activity-Selected">b ActivityBadge · Selected</a></li><li><a href="#activity-activityEnabled">s SourceConfig · activityEnabled</a></li><li><a href="#activity-activitySelection">package · activitySelection</a></li><li><a href="#activity-matches">t ActivityType · matches</a></li><li><a href="#activity-activityNav">s SourceConfig · activityNav</a></li><li><a href="#activity-ActivitySummary">n Nav · ActivitySummary</a></li><li><a href="#activity-ActivityBadges">n Nav · ActivityBadges</a></li><li><a href="#activity-ActivityGutter">n Nav · ActivityGutter</a></li><li><a href="#activity-ActivityChildren">n Nav · ActivityChildren</a></li></ul></details><details><summary><code>subsystems/values/activity_selection.go</code></summary><ul><li><a href="#activity_selection-activityCapabilities">r Region · activityCapabilities</a></li><li><a href="#activity_selection-toggleActivityType">r Region · toggleActivityType</a></li><li><a href="#activity_selection-pickActivityLinks">r Region · pickActivityLinks</a></li><li><a href="#activity_selection-saveActivitySelection">r Region · saveActivitySelection</a></li><li><a href="#activity_selection-readActivityRecord">r Region · readActivityRecord</a></li></ul></details><details><summary><code>subsystems/values/tab_open.go</code></summary><ul><li><a href="#tab_open-openTab">r Region · openTab</a></li><li><a href="#tab_open-openScopedTabWithOptions">p Page · openScopedTabWithOptions</a></li></ul></details><article id="activity-ID" data-boundary><h3><code>b ActivityBadge · ID</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity-Label" data-boundary><h3><code>b ActivityBadge · Label</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity-Tone" data-boundary><h3><code>b ActivityBadge · Tone</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity-Count" data-boundary><h3><code>b ActivityBadge · Count</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity-Selected" data-boundary><h3><code>b ActivityBadge · Selected</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity-activityEnabled" data-boundary><h3><code>s SourceConfig · activityEnabled</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>DisplayText</code></td><td>INTERNAL</td></tr><tr><td><code>reader.Load</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>rec.Field</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="activity-activitySelection" data-boundary><h3><code>package · activitySelection</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>reader.Load</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>rec.Field</code></td><td>CROSS-TYPE</td></tr><tr><td><code>scope.String</code></td><td>CROSS-TYPE</td></tr><tr><td><code>slices.Clone</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>stringList</code></td><td>INTERNAL</td></tr></table></details></article><article id="activity-matches" data-boundary><h3><code>t ActivityType · matches</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>Empty</code></td><td>INTERNAL</td></tr><tr><td><code>NewRecordSet</code></td><td>INTERNAL</td></tr><tr><td><code>rec.Kind</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Related</code></td><td>CROSS-TYPE</td></tr><tr><td><code>refineWhere</code></td><td>INTERNAL</td></tr></table></details></article><article id="activity-activityNav" data-boundary><h3><code>s SourceConfig · activityNav</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>Args</code></td><td>INTERNAL</td></tr><tr><td><code>Items</code></td><td>INTERNAL</td></tr><tr><td><code>Items.Items</code></td><td>CROSS-TYPE</td></tr><tr><td><code>NewGroup</code></td><td>INTERNAL</td></tr><tr><td><code>NewGroupedNav</code></td><td>INTERNAL</td></tr><tr><td><code>NewNav</code></td><td>INTERNAL</td></tr><tr><td><code>NewRecordSet</code></td><td>INTERNAL</td></tr><tr><td><code>SortBy</code></td><td>INTERNAL</td></tr><tr><td><code>String</code></td><td>INTERNAL</td></tr><tr><td><code>Strings</code></td><td>INTERNAL</td></tr><tr><td><code>Unread.matches</code></td><td>CROSS-TYPE</td></tr><tr><td><code>activitySelection</code></td><td>INTERNAL</td></tr><tr><td><code>base.Related</code></td><td>CROSS-TYPE</td></tr><tr><td><code>fmt.Sprintf</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>isRootScopeSubject</code></td><td>INTERNAL</td></tr><tr><td><code>leading.Items</code></td><td>CROSS-TYPE</td></tr><tr><td><code>nav.normalizeWindow</code></td><td>CROSS-TYPE</td></tr><tr><td><code>nav.rebuild</code></td><td>CROSS-TYPE</td></tr><tr><td><code>parent.Ref</code></td><td>CROSS-TYPE</td></tr><tr><td><code>parent.Related</code></td><td>CROSS-TYPE</td></tr><tr><td><code>parents.Items</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Field</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Ref</code></td><td>CROSS-TYPE</td></tr><tr><td><code>routeItems</code></td><td>INTERNAL</td></tr><tr><td><code>rule.matches</code></td><td>CROSS-TYPE</td></tr><tr><td><code>s.buildRelatedScope</code></td><td>CROSS-TYPE</td></tr><tr><td><code>slices.Clone</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>slices.Contains</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>slices.ContainsFunc</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>subject.Ref</code></td><td>CROSS-TYPE</td></tr><tr><td><code>typ.matches</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="activity-ActivitySummary" data-boundary><h3><code>n Nav · ActivitySummary</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity-ActivityBadges" data-boundary><h3><code>n Nav · ActivityBadges</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>slices.Clone</code></td><td>CROSS-SUBSYSTEM</td></tr></table></details></article><article id="activity-ActivityGutter" data-boundary><h3><code>n Nav · ActivityGutter</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>Predicate.matches</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Field</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Ref</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="activity-ActivityChildren" data-boundary><h3><code>n Nav · ActivityChildren</code> <small>PURE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr></table></details></article><article id="activity_selection-activityCapabilities" data-boundary><h3><code>r Region · activityCapabilities</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>r.Ref</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="activity_selection-toggleActivityType" data-boundary><h3><code>r Region · toggleActivityType</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>args.Int</code></td><td>CROSS-TYPE</td></tr><tr><td><code>args.String</code></td><td>CROSS-TYPE</td></tr><tr><td><code>maps.Clone</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>r.ID</code></td><td>CROSS-TYPE</td></tr><tr><td><code>r.saveActivitySelection</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Screen</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.WithScreen</code></td><td>CROSS-TYPE</td></tr><tr><td><code>slices.Clone</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>slices.Contains</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>slices.DeleteFunc</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>updateContainingPage</code></td><td>INTERNAL</td></tr></table></details></article><article id="activity_selection-pickActivityLinks" data-boundary><h3><code>r Region · pickActivityLinks</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>Page</code></td><td>INTERNAL</td></tr><tr><td><code>Pop</code></td><td>INTERNAL</td></tr><tr><td><code>Reader</code></td><td>INTERNAL</td></tr><tr><td><code>Top</code></td><td>INTERNAL</td></tr><tr><td><code>activitySelection</code></td><td>INTERNAL</td></tr><tr><td><code>args.String</code></td><td>CROSS-TYPE</td></tr><tr><td><code>openMultiPicker</code></td><td>INTERNAL</td></tr><tr><td><code>optionRows</code></td><td>INTERNAL</td></tr><tr><td><code>r.saveActivitySelection</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Screen</code></td><td>CROSS-TYPE</td></tr><tr><td><code>selectionValues</code></td><td>INTERNAL</td></tr><tr><td><code>state.Screen</code></td><td>CROSS-TYPE</td></tr><tr><td><code>state.WithScreen</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="activity_selection-saveActivitySelection" data-boundary><h3><code>r Region · saveActivitySelection</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>Load</code></td><td>INTERNAL</td></tr><tr><td><code>Page</code></td><td>INTERNAL</td></tr><tr><td><code>Reader</code></td><td>INTERNAL</td></tr><tr><td><code>RefreshTop</code></td><td>INTERNAL</td></tr><tr><td><code>Top</code></td><td>INTERNAL</td></tr><tr><td><code>maps.Copy</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>rec.Field</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Set</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.applyRecordChange</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Fail</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Screen</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.WithScreen</code></td><td>CROSS-TYPE</td></tr><tr><td><code>scope.String</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="activity_selection-readActivityRecord" data-boundary><h3><code>r Region · readActivityRecord</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>Format</code></td><td>INTERNAL</td></tr><tr><td><code>UTC</code></td><td>INTERNAL</td></tr><tr><td><code>fmt.Errorf</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>rec.Ref</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.Set</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rec.applyRecordChange</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Fail</code></td><td>CROSS-TYPE</td></tr><tr><td><code>time.Now</code></td><td>CROSS-SUBSYSTEM</td></tr></table></details></article><article id="tab_open-openTab" data-boundary><h3><code>r Region · openTab</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>AsBool</code></td><td>INTERNAL</td></tr><tr><td><code>args.String</code></td><td>CROSS-TYPE</td></tr><tr><td><code>r.Ref</code></td><td>CROSS-TYPE</td></tr><tr><td><code>r.Selected</code></td><td>CROSS-TYPE</td></tr><tr><td><code>r.openTabRecord</code></td><td>CROSS-TYPE</td></tr><tr><td><code>r.openTabRoute</code></td><td>CROSS-TYPE</td></tr><tr><td><code>r.readActivityRecord</code></td><td>CROSS-TYPE</td></tr><tr><td><code>record.Field</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Err</code></td><td>CROSS-TYPE</td></tr><tr><td><code>rs.Invoke</code></td><td>CROSS-TYPE</td></tr></table></details></article><article id="tab_open-openScopedTabWithOptions" data-boundary><h3><code>p Page · openScopedTabWithOptions</code> <small>CROSS-TYPE</small></h3><details><summary>Outgoing calls</summary><table><tr><th>Call</th><th>Boundary</th></tr><tr><td><code>IsZero</code></td><td>INTERNAL</td></tr><tr><td><code>Key</code></td><td>INTERNAL</td></tr><tr><td><code>Open</code></td><td>INTERNAL</td></tr><tr><td><code>child.Route</code></td><td>CROSS-TYPE</td></tr><tr><td><code>child.precheckRegions</code></td><td>CROSS-TYPE</td></tr><tr><td><code>cur.activateInnerTab</code></td><td>CROSS-TYPE</td></tr><tr><td><code>current.Route</code></td><td>CROSS-TYPE</td></tr><tr><td><code>host.ID</code></td><td>CROSS-TYPE</td></tr><tr><td><code>host.InnerTabs</code></td><td>CROSS-TYPE</td></tr><tr><td><code>host.handlesScopeKind</code></td><td>CROSS-TYPE</td></tr><tr><td><code>host.scopeViewFor</code></td><td>CROSS-TYPE</td></tr><tr><td><code>maps.Copy</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>p.Loader</code></td><td>CROSS-TYPE</td></tr><tr><td><code>p.UpdateRegion</code></td><td>CROSS-TYPE</td></tr><tr><td><code>p.openProjectTab</code></td><td>CROSS-TYPE</td></tr><tr><td><code>p.withChildPage</code></td><td>CROSS-TYPE</td></tr><tr><td><code>projectRef.IsZero</code></td><td>CROSS-TYPE</td></tr><tr><td><code>record.Kind</code></td><td>CROSS-TYPE</td></tr><tr><td><code>record.Ref</code></td><td>CROSS-TYPE</td></tr><tr><td><code>record.Route</code></td><td>CROSS-TYPE</td></tr><tr><td><code>record.Title</code></td><td>CROSS-TYPE</td></tr><tr><td><code>reflect.DeepEqual</code></td><td>CROSS-SUBSYSTEM</td></tr><tr><td><code>route.Key</code></td><td>CROSS-TYPE</td></tr><tr><td><code>tabs.ActivePage</code></td><td>CROSS-TYPE</td></tr><tr><td><code>tabs.open</code></td><td>CROSS-TYPE</td></tr></table></details></article><article data-boundary><h2>Shared refresh and view options</h2><p><code>TurnCoordinator.Render</code> calls <code>Screen.RefreshTop</code> before projecting; layout and resource frame redraws consume current data. <code>RegionConfig.ResolveSettings</code> overlays JSON variants. <code>PageAssembler.AssembleRegion</code> resolves shared activity definitions. <code>buildSections</code> and <code>buildCards</code> consume immutable Nav projections. Card <code>expandAll</code>, <code>markdownFields</code> and <code>labelBrackets</code> options are declared in page JSON.</p><p><code>activityProjection</code> privately owns config, scope, view, summary, badges, selected type IDs, classifications and child RecordSets. Every state field is unexported; accessors return values or cloned slices.</p></article><details><summary>Declarative activity source schema instance</summary><pre>{
+  &quot;setting&quot;: &quot;portal.navStyle&quot;,
+  &quot;value&quot;: &quot;turns&quot;,
+  &quot;parent&quot;: {
+    &quot;id&quot;: &quot;turns&quot;,
+    &quot;kind&quot;: &quot;turn&quot;,
+    &quot;label&quot;: &quot;Turns&quot;,
+    &quot;glyph&quot;: &quot;◈&quot;,
+    &quot;tone&quot;: &quot;accent&quot;
+  },
+  &quot;types&quot;: [
+    {
+      &quot;id&quot;: &quot;qa&quot;,
+      &quot;kind&quot;: &quot;question&quot;,
+      &quot;label&quot;: &quot;Q&amp;A&quot;,
+      &quot;glyph&quot;: &quot;?&quot;,
+      &quot;tone&quot;: &quot;warning&quot;,
+      &quot;where&quot;: {
+        &quot;questionKind&quot;: &quot;qa&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;docs&quot;,
+      &quot;kind&quot;: &quot;document&quot;,
+      &quot;label&quot;: &quot;Docs&quot;,
+      &quot;glyph&quot;: &quot;▤&quot;,
+      &quot;tone&quot;: &quot;info&quot;
+    },
+    {
+      &quot;id&quot;: &quot;pages&quot;,
+      &quot;kind&quot;: &quot;ui.page&quot;,
+      &quot;label&quot;: &quot;Pages&quot;,
+      &quot;glyph&quot;: &quot;¶&quot;,
+      &quot;tone&quot;: &quot;success&quot;
+    },
+    {
+      &quot;id&quot;: &quot;lanes&quot;,
+      &quot;kind&quot;: &quot;lane&quot;,
+      &quot;label&quot;: &quot;Lanes&quot;,
+      &quot;glyph&quot;: &quot;≡&quot;,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;requireRelated&quot;: [
+        &quot;document&quot;,
+        &quot;ui.page&quot;,
+        &quot;question&quot;,
+        &quot;context&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;files&quot;,
+      &quot;kind&quot;: &quot;context&quot;,
+      &quot;label&quot;: &quot;Files&quot;,
+      &quot;glyph&quot;: &quot;▱&quot;,
+      &quot;tone&quot;: &quot;info&quot;,
+      &quot;where&quot;: {
+        &quot;contextKind&quot;: &quot;file&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;urls&quot;,
+      &quot;kind&quot;: &quot;context&quot;,
+      &quot;label&quot;: &quot;URLs&quot;,
+      &quot;glyph&quot;: &quot;↗&quot;,
+      &quot;tone&quot;: &quot;info&quot;,
+      &quot;where&quot;: {
+        &quot;contextKind&quot;: &quot;url&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;prs&quot;,
+      &quot;kind&quot;: &quot;context&quot;,
+      &quot;label&quot;: &quot;PRs&quot;,
+      &quot;glyph&quot;: &quot;⎇&quot;,
+      &quot;tone&quot;: &quot;success&quot;,
+      &quot;where&quot;: {
+        &quot;contextKind&quot;: &quot;pr&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;paths&quot;,
+      &quot;kind&quot;: &quot;context&quot;,
+      &quot;label&quot;: &quot;Paths&quot;,
+      &quot;glyph&quot;: &quot;⌖&quot;,
+      &quot;tone&quot;: &quot;muted&quot;,
+      &quot;where&quot;: {
+        &quot;contextKind&quot;: &quot;path&quot;
+      }
+    }
+  ],
+  &quot;sortBy&quot;: &quot;createdAt&quot;,
+  &quot;leading&quot;: [
+    {
+      &quot;id&quot;: &quot;live&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;● Live&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;terminal&quot;,
+        &quot;params&quot;: {
+          &quot;mode&quot;: &quot;terminal&quot;
+        }
+      },
+      &quot;scopeKinds&quot;: [
+        &quot;pane&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;home&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;⌂ Home&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;pane-home&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;target-panes&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Target Panes&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;portal_panes&quot;
+      },
+      &quot;scopeKinds&quot;: [
+        &quot;project&quot;,
+        &quot;task&quot;
+      ]
+    },
+    {
+      &quot;id&quot;: &quot;work&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Work&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;work&quot;
+      },
+      &quot;selectionKey&quot;: &quot;work&quot;
+    },
+    {
+      &quot;id&quot;: &quot;turns&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Turns&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;
+      },
+      &quot;selectionKey&quot;: &quot;turns&quot;
+    },
+    {
+      &quot;id&quot;: &quot;qa&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Q&amp;A&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;qa&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;qa&quot;
+    },
+    {
+      &quot;id&quot;: &quot;docs&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Docs&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;docs&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;docs&quot;
+    },
+    {
+      &quot;id&quot;: &quot;pages&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Pages&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;pages&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;pages&quot;
+    },
+    {
+      &quot;id&quot;: &quot;lanes&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Lanes&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;lanes&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;lanes&quot;
+    },
+    {
+      &quot;id&quot;: &quot;files&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Files&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;files&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;files&quot;
+    },
+    {
+      &quot;id&quot;: &quot;urls&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;URLs&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;urls&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;urls&quot;
+    },
+    {
+      &quot;id&quot;: &quot;prs&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;PRs&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;prs&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;prs&quot;
+    },
+    {
+      &quot;id&quot;: &quot;paths&quot;,
+      &quot;kind&quot;: &quot;route&quot;,
+      &quot;title&quot;: &quot;Paths&quot;,
+      &quot;scopeRef&quot;: true,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;route&quot;: {
+        &quot;view&quot;: &quot;turns-feed&quot;,
+        &quot;params&quot;: {
+          &quot;activityTypes&quot;: [
+            &quot;paths&quot;
+          ]
+        }
+      },
+      &quot;selectionKey&quot;: &quot;paths&quot;
+    }
+  ],
+  &quot;linksSetting&quot;: &quot;portal.navLinks&quot;,
+  &quot;typesSetting&quot;: &quot;portal.feedTypes&quot;,
+  &quot;defaultLinks&quot;: [
+    &quot;work&quot;,
+    &quot;turns&quot;,
+    &quot;qa&quot;,
+    &quot;docs&quot;,
+    &quot;pages&quot;,
+    &quot;lanes&quot;,
+    &quot;files&quot;,
+    &quot;urls&quot;,
+    &quot;prs&quot;,
+    &quot;paths&quot;
+  ],
+  &quot;defaultTypes&quot;: [
+    &quot;turns&quot;
+  ],
+  &quot;unread&quot;: {
+    &quot;field&quot;: &quot;readAt&quot;,
+    &quot;op&quot;: &quot;empty&quot;
+  },
+  &quot;retain&quot;: [
+    {
+      &quot;field&quot;: &quot;starStatus&quot;,
+      &quot;op&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;starred&quot;
+    },
+    {
+      &quot;field&quot;: &quot;pinStatus&quot;,
+      &quot;op&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;pinned&quot;
+    },
+    {
+      &quot;field&quot;: &quot;readAt&quot;,
+      &quot;op&quot;: &quot;empty&quot;
+    },
+    {
+      &quot;field&quot;: &quot;saved&quot;,
+      &quot;op&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;true&quot;
+    },
+    {
+      &quot;field&quot;: &quot;workStatus&quot;,
+      &quot;op&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;active&quot;
+    },
+    {
+      &quot;field&quot;: &quot;laneStatus&quot;,
+      &quot;op&quot;: &quot;eq&quot;,
+      &quot;value&quot;: &quot;running&quot;
+    }
+  ],
+  &quot;gutter&quot;: [
+    {
+      &quot;predicate&quot;: {
+        &quot;field&quot;: &quot;readAt&quot;,
+        &quot;op&quot;: &quot;empty&quot;
+      },
+      &quot;glyph&quot;: &quot;●&quot;,
+      &quot;tone&quot;: &quot;info&quot;
+    },
+    {
+      &quot;predicate&quot;: {
+        &quot;field&quot;: &quot;starStatus&quot;,
+        &quot;op&quot;: &quot;eq&quot;,
+        &quot;value&quot;: &quot;starred&quot;
+      },
+      &quot;glyph&quot;: &quot;★&quot;,
+      &quot;tone&quot;: &quot;warning&quot;
+    },
+    {
+      &quot;predicate&quot;: {
+        &quot;field&quot;: &quot;pinStatus&quot;,
+        &quot;op&quot;: &quot;eq&quot;,
+        &quot;value&quot;: &quot;pinned&quot;
+      },
+      &quot;glyph&quot;: &quot;⚑&quot;,
+      &quot;tone&quot;: &quot;accent&quot;
+    }
+  ],
+  &quot;readField&quot;: &quot;readAt&quot;,
+  &quot;summary&quot;: &quot;%d turns · %d unread&quot;
+}</pre></details><h2>Verification</h2><p>Behavior tests cover chronological grouping and counts, context categories, Q&amp;A isolation, per-tab persistent picker selection, combined type filters, live Home membership and legacy sections. Seven integration scenarios passed in the scoped gate: chronology and links; multi-toggle composition; both Home scopes; persisted nav selection; legacy opt-out; scrolling and mounted Home updates; project default and live counts. Formatting is clean. No race, nested workers or PR creation.</p><script>function filter(){let q=search.value.toLowerCase();document.querySelectorAll('article').forEach(x=>x.hidden=!x.textContent.toLowerCase().includes(q)||(boundary.checked&&!x.hasAttribute('data-boundary')))}search.oninput=boundary.onchange=filter;highlight.oninput=()=>document.querySelectorAll('article').forEach(x=>x.style.outline=highlight.value&&x.textContent.toLowerCase().includes(highlight.value.toLowerCase())?'2px solid gold':'');</script></html>
