@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"slices"
+	"sync"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/defaults/routes"
@@ -28,6 +30,41 @@ var baseLayers = map[string]func() ([]values.Map, error){
 	"config.routes":       func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/routes.json") },
 	"config.themes":       func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/themes.json") },
 	"config.settings":     func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/settings.json") },
+}
+
+// embeddedLayers contains only built-in data. Each engine copies its rows
+// before layering user bundles and overrides on top.
+var embeddedLayers = sync.OnceValues(loadEmbeddedLayers)
+
+func loadEmbeddedLayers() (map[string]*KindTable, error) {
+	specs, err := readKindSpecs()
+	if err != nil {
+		return nil, err
+	}
+	tables := make(map[string]*KindTable, len(specs))
+	for _, spec := range specs {
+		table, err := newKindTable(spec)
+		if err != nil {
+			return nil, err
+		}
+		tables[spec.Kind] = table
+	}
+	bundles, err := readBundles(kindFiles, "defaults/nouns/*.json", tables)
+	if err != nil {
+		return nil, err
+	}
+	for kind, table := range tables {
+		table.Lay(bundles[kind])
+	}
+	return tables, nil
+}
+
+func copyBase(table *KindTable, spec kindSpec) *KindTable {
+	base := make(map[string]values.Map, len(table.base))
+	for id, row := range table.base {
+		base[id] = values.CopyJSONMap(row)
+	}
+	return &KindTable{spec: spec, base: base, order: slices.Clone(table.order)}
 }
 
 func baseLayer(name string) ([]values.Map, error) {

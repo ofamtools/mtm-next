@@ -30,7 +30,7 @@ func openQueue(t *testing.T) (*queue.Queue, *subsystems.Prototype, *events.Event
 	if problems := data.ValidateSchema(schema); len(problems) > 0 {
 		t.Fatalf("invalid bundled queue schema: %v", problems)
 	}
-	store, err := records.OpenStore(filepath.Join(t.TempDir(), "queue.db"))
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "queue.db"))
 	must(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	store.Registry().Register(data.NormalizeSchema(schema))
@@ -48,6 +48,7 @@ func must(t *testing.T, err error) {
 }
 
 func TestQueueLifecycle(t *testing.T) {
+	t.Parallel()
 	service, proto, bus := openQueue(t)
 	r := proto.Records()
 	project, err := r.Create("task", values.Map{"title": "Release project"})
@@ -187,6 +188,7 @@ func TestQueueLifecycle(t *testing.T) {
 }
 
 func TestConcurrentClaimUsesLiveCapacity(t *testing.T) {
+	t.Parallel()
 	service, _, _ := openQueue(t)
 	q, err := service.Create(queue.QueueSpec{Title: "One at a time", MaxConcurrent: 1})
 	must(t, err)

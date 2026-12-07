@@ -76,7 +76,7 @@ func (p *Prototype) applyConfigChange(c config.Change) {
 	}
 	if before, ok := c.Before(); ok && c.Kind() == "binding" {
 		if rule, err := as[values.BindingRule](before); err == nil {
-			_, _ = p.catalog.ForNoun(rule.NounKind).Unbind(rule)
+			_, _ = p.catalog.Writer().Unbind(rule)
 		}
 	}
 	if after, ok := c.After(); ok {
@@ -107,11 +107,11 @@ func (p *Prototype) applyConfigRecord(rec values.Record) {
 		}
 	case "verb":
 		if v, err := as[values.VerbSpec](rec); err == nil {
-			_, _ = p.catalog.Open().RegisterVerb(v)
+			_, _ = p.catalog.Writer().RegisterVerb(v)
 		}
 	case "binding":
 		if rule, err := as[values.BindingRule](rec); err == nil {
-			_, _ = p.catalog.ForNoun(rule.NounKind).Bind(rule)
+			_, _ = p.catalog.Writer().Bind(rule)
 		}
 	}
 }

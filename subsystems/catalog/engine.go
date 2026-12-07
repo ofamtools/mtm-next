@@ -55,7 +55,7 @@ func load() (*engine, error) {
 	if e.routes, err = bundledRoutes(); err != nil {
 		return nil, err
 	}
-	rules, err := seedBindings()
+	rules, err := DefaultBindings()
 	if err != nil {
 		return nil, err
 	}

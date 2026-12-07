@@ -24,3 +24,6 @@ func (c *Catalog) Open() values.Catalog { return c.engine.Open() }
 
 // Reader returns the catalog as the reader other subsystems take.
 func (c *Catalog) Reader() values.CatalogReader { return c.engine }
+
+// Writer returns the catalog's mutation API without building a read snapshot.
+func (c *Catalog) Writer() values.CatalogWriter { return c.engine }

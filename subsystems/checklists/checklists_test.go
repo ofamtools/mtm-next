@@ -57,6 +57,7 @@ func assertTitles(t *testing.T, items checklists.ChecklistItems, want ...string)
 }
 
 func TestChecklistLifecycle(t *testing.T) {
+	t.Parallel()
 	proto := openPrototype(t)
 	r := proto.Records()
 	task, err := r.Create("task", values.Map{"title": "Release"})
@@ -182,6 +183,7 @@ func TestChecklistLifecycle(t *testing.T) {
 }
 
 func TestChecklistItemViews(t *testing.T) {
+	t.Parallel()
 	r := openPrototype(t).Records()
 	creator := r.Creator()
 	set := checklists.New(r.Reader(), creator.(values.RecordWriter), creator, nil)
@@ -236,6 +238,7 @@ func TestChecklistItemViews(t *testing.T) {
 }
 
 func TestChecklistPageEnter(t *testing.T) {
+	t.Parallel()
 	proto := openPrototype(t)
 	r := proto.Records()
 	creator := r.Creator()
@@ -288,6 +291,7 @@ func (w failingRollup) Patch(ref values.Ref, fields values.Map) (values.SaveResu
 }
 
 func TestChecklistCompensatesFailedWrites(t *testing.T) {
+	t.Parallel()
 	r := openPrototype(t).Records()
 	reader, creator := r.Reader(), r.Creator()
 	writer := creator.(values.RecordWriter)
@@ -336,6 +340,7 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 }
 
 func TestConcurrentAddsFromOneSnapshot(t *testing.T) {
+	t.Parallel()
 	r := openPrototype(t).Records()
 	creator := r.Creator()
 	set := checklists.New(r.Reader(), creator.(values.RecordWriter), creator, nil)

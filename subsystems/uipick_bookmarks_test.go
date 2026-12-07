@@ -13,6 +13,7 @@ import (
 )
 
 func TestUIPickOnPickAndOnPickArgs(t *testing.T) {
+	t.Parallel()
 	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatalf("data.OpenTestDB: %v", err)

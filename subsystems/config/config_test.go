@@ -34,6 +34,34 @@ func TestFocusColorSetting(t *testing.T) {
 	}
 }
 
+func TestEmbeddedConfigCopiesNestedProperties(t *testing.T) {
+	t.Parallel()
+	cfg := loadConfig(t, "")
+	ref := values.Ref{Kind: "page", ID: "index"}
+	decorators := func(cfg *config.Config) []any {
+		t.Helper()
+		page, err := cfg.Load(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		regions := page.Raw()["regions"].([]any)
+		return regions[0].(values.Map)["decorators"].([]any)
+	}
+
+	decorators(cfg)[0] = "changed"
+	assertDefault := func(cfg *config.Config) {
+		t.Helper()
+		if got := decorators(cfg)[0]; got != "flag_gutter" {
+			t.Fatalf("embedded index decorator = %q, want flag_gutter", got)
+		}
+	}
+	assertDefault(loadConfig(t, ""))
+	if err := cfg.Reload(); err != nil {
+		t.Fatal(err)
+	}
+	assertDefault(cfg)
+}
+
 func TestReloadKeepsSubscriberSnapshotAcrossKinds(t *testing.T) {
 	cfg, err := config.New("")
 	if err != nil {

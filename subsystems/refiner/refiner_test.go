@@ -28,7 +28,7 @@ type fixture struct {
 
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "refiner.db"))
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "refiner.db"))
 	check(t, err)
 	t.Cleanup(func() { _ = store.Close() })
 	cfg, err := config.New("")
@@ -107,6 +107,7 @@ func (f *fixture) prepare(t *testing.T, roots ...values.Ref) refiner.Proposal {
 }
 
 func TestSQLiteRefinementLifecycle(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	outer := f.task(t, "Outer parent", 0, values.Ref{})
 	focused := f.task(t, "Focused", 3, outer)
@@ -238,6 +239,7 @@ func TestSQLiteRefinementLifecycle(t *testing.T) {
 }
 
 func TestSQLiteEdgeOnlyAndCycle(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	ancestor := f.task(t, "Ancestor", 0, values.Ref{})
 	root := f.task(t, "Root", 0, values.Ref{})
@@ -274,6 +276,7 @@ func TestSQLiteEdgeOnlyAndCycle(t *testing.T) {
 }
 
 func TestConcurrentApprovalChoosesOneProposal(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	root := f.task(t, "Shared original", 0, values.Ref{})
 	a, b := f.prepare(t, root), f.prepare(t, root)
@@ -317,6 +320,7 @@ func (w *failLinkWriter) Relate(kind string, from, to values.Ref) (values.SaveRe
 }
 
 func TestRetryReusesStagedDraft(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	root := f.task(t, "Original", 0, values.Ref{})
 	records := f.proto.Records()
@@ -351,6 +355,7 @@ type spawnFunc func(string, string) error
 func (fn spawnFunc) Spawn(agent, prompt string) error { return fn(agent, prompt) }
 
 func TestSpawnFailureKeepsSnapshot(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	root := f.task(t, "Original", 0, values.Ref{})
 	deliveryErr := errors.New("spawn failed")

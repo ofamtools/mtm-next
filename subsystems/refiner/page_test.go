@@ -14,7 +14,8 @@ import (
 )
 
 func TestRefinementPageShowsStoredProposals(t *testing.T) {
-	store, err := data.Open(filepath.Join(t.TempDir(), "refinement.db"))
+	t.Parallel()
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "refinement.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

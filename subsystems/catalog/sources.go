@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"sync"
 
 	"ofam.dev/mtm-next/defaults/routes"
 	"ofam.dev/mtm-next/defaults/verbs"
@@ -16,6 +17,13 @@ import (
 //
 //go:embed verbs.json bindings.json
 var seedFiles embed.FS
+
+// Cache only embedded declarations. Callers get their own mutable copies.
+var (
+	embeddedVerbs    = sync.OnceValues(loadDefaultVerbs)
+	embeddedBindings = sync.OnceValues(seedBindings)
+	embeddedRoutes   = sync.OnceValues(loadBundledRoutes)
+)
 
 func seedVerbs() ([]values.VerbSpec, error) {
 	return readJSON[values.VerbSpec](seedFiles, "verbs.json")
@@ -72,8 +80,17 @@ func stepSpec(step verbs.Step) values.StepSpec {
 	return out
 }
 
-// bundledRoutes reads every defaults/routes file, in file name order.
 func bundledRoutes() ([]values.RouteSpec, error) {
+	rows, err := embeddedRoutes()
+	out := slices.Clone(rows)
+	for i := range out {
+		out[i].Fallback = slices.Clone(out[i].Fallback)
+	}
+	return out, err
+}
+
+// loadBundledRoutes reads every defaults/routes file, in file name order.
+func loadBundledRoutes() ([]values.RouteSpec, error) {
 	names, err := fs.Glob(routes.Files, "*.json")
 	if err != nil {
 		return nil, fmt.Errorf("catalog: routes: %w", err)
@@ -104,6 +121,24 @@ func readJSON[T any](files fs.FS, name string) ([]T, error) {
 // DefaultVerbs returns local declarations followed by the shared defaults
 // they inherit. Each verb ID has one effective definition.
 func DefaultVerbs() ([]values.VerbSpec, error) {
+	rows, err := embeddedVerbs()
+	out := slices.Clone(rows)
+	for i := range out {
+		verb := &out[i]
+		verb.Params = slices.Clone(verb.Params)
+		for j := range verb.Params {
+			verb.Params[j].Enum = slices.Clone(verb.Params[j].Enum)
+		}
+		verb.ComposedOf = slices.Clone(verb.ComposedOf)
+		for j := range verb.ComposedOf {
+			step := &verb.ComposedOf[j]
+			step.Args = values.CopyJSONMap(values.Map(step.Args))
+		}
+	}
+	return out, err
+}
+
+func loadDefaultVerbs() ([]values.VerbSpec, error) {
 	seed, err := seedVerbs()
 	if err != nil {
 		return nil, err
@@ -125,7 +160,17 @@ func DefaultVerbs() ([]values.VerbSpec, error) {
 }
 
 // DefaultBindings returns the binding rules a new Engine binds.
-func DefaultBindings() ([]values.BindingRule, error) { return seedBindings() }
+func DefaultBindings() ([]values.BindingRule, error) {
+	rows, err := embeddedBindings()
+	out := slices.Clone(rows)
+	for i := range out {
+		rule := &out[i]
+		rule.Keys = slices.Clone(rule.Keys)
+		rule.ExceptModes = slices.Clone(rule.ExceptModes)
+		rule.Args = values.CopyJSONMap(values.Map(rule.Args))
+	}
+	return out, err
+}
 
 // RuleID names a rule by where it fires: two rules with the same ID cannot both be bound.
 func RuleID(rule values.BindingRule) string { return ruleID(rule) }

@@ -26,7 +26,7 @@ type response struct {
 
 func testServer(t *testing.T) (*subsystems.Prototype, *httptest.Server) {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "mtm.db"))
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +106,7 @@ func invokeWithContext(t *testing.T, server *httptest.Server, name string, args 
 }
 
 func TestToolsShareLiveCatalogAndActions(t *testing.T) {
+	t.Parallel()
 	proto, server := testServer(t)
 	const name = "task.testRename"
 	spec := values.VerbSpec{
@@ -161,6 +162,7 @@ func checkSQLiteRecord(t *testing.T, proto *subsystems.Prototype, record values.
 }
 
 func TestToolsProjectRecordsAndRegistry(t *testing.T) {
+	t.Parallel()
 	proto, server := testServer(t)
 	record, err := proto.Records().Create("task", values.Map{"title": "Inspect me"})
 	if err != nil {
@@ -193,6 +195,7 @@ func assertToolPage(t *testing.T, result values.Map, title string) {
 }
 
 func TestJSONRPCMessagesAndNotifications(t *testing.T) {
+	t.Parallel()
 	proto, server := testServer(t)
 	unknown := rpc(t, server, rpcRequest("absent", nil))
 	if unknown.Error == nil || unknown.Error.Code != -32601 {

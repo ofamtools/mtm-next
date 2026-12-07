@@ -96,6 +96,7 @@ func wantPage(t *testing.T, label string, set values.RecordSet, number, size, le
 // for just that page, and the explorer never loads a noun's records while
 // the cursor moves nor builds a row that is not on screen.
 func TestNoUnboundedUIQueries(t *testing.T) {
+	t.Parallel()
 	proto := seedPagination(t)
 
 	t.Run("a query with no Page is unpaged", func(t *testing.T) {

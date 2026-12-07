@@ -15,6 +15,7 @@ import (
 )
 
 func TestConfigEditorMultiSelect(t *testing.T) {
+	t.Parallel()
 	h := newConfigEditorHarness(t)
 	ref := values.Ref{Kind: "binding", ID: "multi-test"}
 	_, err := h.proto.Config().Create(ref.Kind, values.Map{
@@ -79,6 +80,7 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 }
 
 func TestConfigEditorChoiceAndBool(t *testing.T) {
+	t.Parallel()
 	h := newConfigEditorHarness(t)
 	setting := values.Ref{Kind: "setting", ID: "table.queryHeader"}
 	h.selectRecord(setting)
@@ -101,6 +103,7 @@ func TestConfigEditorChoiceAndBool(t *testing.T) {
 }
 
 func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
+	t.Parallel()
 	h := newConfigEditorHarness(t)
 	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler"}
 	if h.region().ID() != "configs/types" {
@@ -185,6 +188,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 }
 
 func TestConfigEditorCreateFromKindPicker(t *testing.T) {
+	t.Parallel()
 	h := newConfigEditorHarness(t)
 	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler"}
 	h.key("n")
@@ -418,6 +422,7 @@ func (h *configEditorHarness) assertSaved(ref values.Ref, field string, want any
 }
 
 func TestConfigsThreePaneNavigationAndLayout(t *testing.T) {
+	t.Parallel()
 	h := newConfigEditorHarness(t)
 	wantTypes := []struct {
 		kind, plural string

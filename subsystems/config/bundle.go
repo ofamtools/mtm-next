@@ -16,17 +16,21 @@ import (
 // publishing any of them. Rebuilding the defaults removes rows from bundles
 // that were edited or deleted since the previous read.
 func (s *engine) readLayers() error {
-	bundles, err := s.readNounBundles()
+	base, err := embeddedLayers()
 	if err != nil {
 		return err
+	}
+	var bundles map[string][]values.Map
+	if dir := s.Dir(); dir != "" {
+		bundles, err = readBundles(os.DirFS(dir), "nouns/*.json", s.tables)
+		if err != nil {
+			return err
+		}
 	}
 	staged := make([]*KindTable, 0, len(s.kinds))
 	for _, kind := range s.kinds {
 		spec := s.tables[kind].specForFiles()
-		next, err := newKindTable(spec)
-		if err != nil {
-			return err
-		}
+		next := copyBase(base[kind], spec)
 		next.Lay(bundles[kind])
 		overrides, err := s.files.ReadOverrides(spec)
 		if err != nil {
@@ -57,39 +61,26 @@ var bundleSections = [...]bundleSection{
 	{property: "routes", kind: "route", scope: "subjectKind"},
 }
 
-// readNounBundles decodes each noun bundle into the ordinary config records
-// that the file tables already know how to merge.
-func (s *engine) readNounBundles() (map[string][]values.Map, error) {
+// readBundles decodes noun bundles into ordinary config records.
+func readBundles(source fs.FS, pattern string, tables map[string]*KindTable) (map[string][]values.Map, error) {
 	rows := map[string][]values.Map{}
-	if err := s.readBundles(kindFiles, "defaults/nouns/*.json", rows); err != nil {
-		return nil, err
+	names, err := fs.Glob(source, pattern)
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
 	}
-	if dir := s.Dir(); dir != "" {
-		if err := s.readBundles(os.DirFS(dir), "nouns/*.json", rows); err != nil {
+	for _, name := range names {
+		b, err := fs.ReadFile(source, name)
+		if err != nil {
+			return nil, fmt.Errorf("config: %w", err)
+		}
+		if err := readNounBundle(name, b, tables, rows); err != nil {
 			return nil, err
 		}
 	}
 	return rows, nil
 }
 
-func (s *engine) readBundles(source fs.FS, pattern string, rows map[string][]values.Map) error {
-	names, err := fs.Glob(source, pattern)
-	if err != nil {
-		return fmt.Errorf("config: %w", err)
-	}
-	for _, name := range names {
-		b, err := fs.ReadFile(source, name)
-		if err != nil {
-			return fmt.Errorf("config: %w", err)
-		}
-		if err := s.readNounBundle(name, b, rows); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (s *engine) readNounBundle(name string, b []byte, rows map[string][]values.Map) error {
+func readNounBundle(name string, b []byte, tables map[string]*KindTable, rows map[string][]values.Map) error {
 	var noun values.Map
 	if err := json.Unmarshal(b, &noun); err != nil {
 		return fmt.Errorf("config: %s: %w", name, err)
@@ -122,7 +113,7 @@ func (s *engine) readNounBundle(name string, b []byte, rows map[string][]values.
 					setFallback(row, "id", kind+"."+method)
 				}
 			}
-			spec := s.tables[section.kind].specForFiles()
+			spec := tables[section.kind].specForFiles()
 			if fileRecordID(spec, row) == "" {
 				return fmt.Errorf("config: %s: %s[%d] needs its %s", name, section.property, i, spec.IDField)
 			}

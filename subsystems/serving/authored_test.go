@@ -9,6 +9,7 @@ import (
 )
 
 func TestAuthoredPageSharesDeckDelivery(t *testing.T) {
+	t.Parallel()
 	proto, pane, _ := newDeckHost(t)
 	store := proto.Records()
 	service := proto.Decks()

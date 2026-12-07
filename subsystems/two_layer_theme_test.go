@@ -12,6 +12,7 @@ import (
 )
 
 func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
+	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
 	names := strings.Fields("default quiet midnight-slate obsidian-indigo deep-forest carbon-amber nordic-dusk volcanic-ash abyssal-teal velvet-plum graphite-copper pine-shadow storm-blue espresso-dark paper-ink alabaster-sage warm-linen frost-mist")
 	slots := strings.Fields("primary secondary text dim surface surface.raised border")
@@ -109,6 +110,7 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 }
 
 func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, dir)
 	origin := mountPickerOrigin(t, proto)
@@ -189,6 +191,7 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 }
 
 func TestTwoLayerThemeScopePalette(t *testing.T) {
+	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
 	screen := mountPickerOrigin(t, proto)
 	target := values.RenderTarget{Surface: values.SurfaceJSON, Size: values.Size{Width: 100, Height: 30}}

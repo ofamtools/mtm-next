@@ -80,6 +80,7 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 }
 
 func TestNewModelHonorsTasksDefaultViewSetting(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
 	if err != nil {

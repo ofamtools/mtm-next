@@ -25,6 +25,12 @@ Matomeru Next is a terminal app built on ochazuke. The laws above govern all cha
 - Keep JSON assets with their owning packages and use `ext/` for I/O adapters.
 - Run formatting, build, and vet locally. GitHub Actions runs the subsystem, entrypoint, race, and repository hygiene tests.
 
+## Local gate
+
+- Run `GOWORK=off GOFLAGS=-trimpath ~/bin/heavy scripts/gate.sh` before committing.
+- The gate formats changed Go files and vets and tests their packages, direct importers, and root hygiene for Go or JSON changes.
+- Use `--base REF` to change the comparison from `origin/main`, or `--all` to check every package.
+
 ## Feature & Concept Design Docs (`docs/designs/`)
 
 For every new concept, noun, subsystem, or feature set, drop an interactive HTML design doc into `docs/designs/<concept>-design.html` before coding and open it via `mtm web open`:

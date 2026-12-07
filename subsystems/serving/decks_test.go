@@ -17,6 +17,7 @@ import (
 )
 
 func TestDeckHTTPRoundTrip(t *testing.T) {
+	t.Parallel()
 	proto, origin, spawner := newDeckHost(t)
 	server := httptest.NewServer(proto.Serving().Handler())
 	t.Cleanup(server.Close)
@@ -125,6 +126,7 @@ func TestDeckHTTPRoundTrip(t *testing.T) {
 }
 
 func TestDeckMCPUsesTheServingCatalog(t *testing.T) {
+	t.Parallel()
 	proto, origin, _ := newDeckHost(t)
 	server := httptest.NewServer(proto.Serving().Handler())
 	t.Cleanup(server.Close)
@@ -176,7 +178,7 @@ const deckHostOrigin = "http://127.0.0.1:64999"
 
 func newDeckHost(t *testing.T) (*subsystems.Prototype, values.Ref, *deckTestSpawner) {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "decks.db"))
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "decks.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

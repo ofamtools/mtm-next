@@ -187,12 +187,8 @@ func newEngine(dir string) (*engine, error) {
 		changes: events.New(),
 	}
 	for _, spec := range specs {
-		t, err := newKindTable(spec)
-		if err != nil {
-			return nil, err
-		}
 		s.kinds = append(s.kinds, spec.Kind)
-		s.tables[spec.Kind] = t
+		s.tables[spec.Kind] = &KindTable{spec: spec}
 	}
 	if err := s.readAll(); err != nil {
 		return nil, err
