@@ -6,6 +6,8 @@
     {
       "id": "nouns",
       "title": "Nouns",
+      "mode": "noun-schemas",
+      "baseMode": "browse",
       "kind": "list",
       "viewKey": "table",
       "source": {"from": "nouns"}

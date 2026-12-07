@@ -1,5 +1,13 @@
 [
   {
+    "path": "app.crossref",
+    "subjectKind": "app",
+    "name": "crossref",
+    "label": "Cross-Reference Diff",
+    "pageTemplate": "crossref",
+    "description": "Compare two noun schemas or records side by side."
+  },
+  {
     "path": "app.focus-preview",
     "subjectKind": "app",
     "name": "focus-preview",

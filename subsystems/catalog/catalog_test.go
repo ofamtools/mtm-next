@@ -183,6 +183,7 @@ func TestDefaultBindings(t *testing.T) {
 		"up->list.up",
 		"g g->list.top",
 		"G->list.bottom",
+		"C->crossref.pick",
 		"/->list.filter",
 		"g /->list.search",
 		"n->list.nextMatch",

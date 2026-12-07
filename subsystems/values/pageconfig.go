@@ -143,9 +143,11 @@ type SourceConfig struct {
 	Property     string        `json:"property,omitempty"`
 	Fallback     string        `json:"fallbackProperty,omitempty"`
 	QueryFilter  bool          `json:"queryFilter,omitempty"`  // filter the whole query, across pages
-	GroupByParam string        `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
+	GroupByParam string        `json:"groupByParam,omitempty"` // a route param naming a field to group by
 	Items        []Map         `json:"items,omitempty"`        // items source: rows used when the route supplies none
 	WithoutRef   *SourceConfig `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
+
+	IncludeArchived bool `json:"includeArchived,omitempty"`
 }
 
 // Refine applies the configured property filters and sort to resolved rows.

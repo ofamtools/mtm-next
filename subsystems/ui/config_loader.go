@@ -154,8 +154,11 @@ func (a *PageAssembler) resolveLayout() string {
 	return a.config.Layout
 }
 
-// ResolveTitle uses the configured title or takes it from the first region.
+// ResolveTitle resolves the configured title, route parameter, or region title.
 func (a *PageAssembler) ResolveTitle(regions []values.Region) string {
+	if param, ok := strings.CutPrefix(a.config.TitleFrom, "param."); ok {
+		return values.Args(a.route.Params).String(param, a.config.Title)
+	}
 	if a.config.TitleFrom == "record" && a.record != nil {
 		return a.record.Title()
 	}
@@ -284,19 +287,22 @@ func (a *PageAssembler) recordContent(rc values.RegionConfig, spec *values.Regio
 
 // itemsSource draws route-supplied records or the items defined in the source.
 func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (values.Nav, error) {
+	provided := rc.Source.Items
 	switch items := a.route.Params["items"].(type) {
 	case values.RecordSet:
-		return values.NewNav(title, items), nil
+		return queryNav(items, a.route, rc.Source, title, a.reader)
 	case []values.Record:
-		return values.NewNav(title, values.NewRecordSet(items, nil)), nil
+		return queryNav(values.NewRecordSet(items, nil), a.route, rc.Source, title, a.reader)
+	case []values.Map:
+		provided = items
 	}
-	rows := make([]values.Record, 0, len(rc.Source.Items))
-	for index, item := range rc.Source.Items {
+	rows := make([]values.Record, 0, len(provided))
+	for index, item := range provided {
 		id := values.Args(item).String("id", fmt.Sprint(index+1))
 		ref := values.Ref{Kind: rc.Source.Kind, ID: regionID(a.route, rc.ID+"/"+id)}
 		rows = append(rows, values.NewRecord(ref, values.Schema{}, item, nil, nil))
 	}
-	return values.NewNav(title, values.NewRecordSet(rows, nil)), nil
+	return queryNav(values.NewRecordSet(rows, nil), a.route, rc.Source, title, a.reader)
 }
 
 func (a *PageAssembler) recordSource(_ values.RegionConfig, title string) (values.Nav, error) {
@@ -306,7 +312,11 @@ func (a *PageAssembler) recordSource(_ values.RegionConfig, title string) (value
 // querySource draws page 1 of the route's set (or rc's fixed kind), as
 // labelled groups when rc names them or the route names a field to group by.
 func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (values.Nav, error) {
+	if rc.Follows != "" {
+		return a.emptySource(rc, title)
+	}
 	spec := pagedQuerySpec(a.route, rc.Source.Kind)
+	spec.IncludeArchived = spec.IncludeArchived || rc.Source.IncludeArchived
 	if rc.Source.PageSize > 0 {
 		spec.Page = values.NewPagination(spec.Page.PageNumber(), rc.Source.PageSize)
 	}

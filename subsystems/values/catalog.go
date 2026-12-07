@@ -117,6 +117,9 @@ func (np NounProfile) Kind() string        { return np.kind }
 func (np NounProfile) Verbs() []VerbSpec   { return slices.Clone(np.verbs) }
 func (np NounProfile) Routes() []RouteSpec { return slices.Clone(np.routes) }
 
+// BindingRules returns every rule, including capture rules and all modes.
+func (np NounProfile) BindingRules() []BindingRule { return slices.Clone(np.bindings) }
+
 // Verb returns the VerbSpec matching method (or full ID).
 func (np NounProfile) Verb(method string) (VerbSpec, bool) {
 	for _, v := range np.verbs {

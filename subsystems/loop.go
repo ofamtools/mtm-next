@@ -282,6 +282,8 @@ func (t *TurnCoordinator) result(frame values.Frame, err error) (values.Screen, 
 
 func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) values.RunState {
 	return map[string]func(values.RunState, values.Args) values.RunState{
+		"crossref.pick":           p.stepCrossRefPick,
+		"crossref.open":           p.stepCrossRefOpen,
 		"records.related":         p.stepRecordsRelated,
 		"records.query":           p.stepRecordsQuery,
 		"records.load":            p.stepRecordsLoad,
@@ -497,7 +499,7 @@ func (a prototypeAppRoot) capability(name, hint string, apply func(values.RunSta
 }
 
 func (a prototypeAppRoot) explorerRoute() values.Route {
-	return values.Route{View: "explorer", Params: values.Map{"kinds": a.proto.Registry().Kinds()}}
+	return values.Route{View: "explorer", Params: values.Map{"kinds": a.proto.explorerKinds()}}
 }
 
 func routeFor(view, kind string) func() values.Route {

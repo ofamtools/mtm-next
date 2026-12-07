@@ -39,9 +39,9 @@ func (p QueryPlan) CanStorePage() bool {
 	return !p.IsTextSearch() && len(p.fields) == 0 && len(p.spec.Hops) == 0 && (p.spec.Filter == nil || !p.spec.Filter.Active())
 }
 
-// IncludesArchived reports whether Where mentions an archive property.
+// IncludesArchived reports whether the query requests archived records.
 func (p QueryPlan) IncludesArchived() bool {
-	return p.hasField("archiveStatus") || p.hasField("archivedAt") ||
+	return p.spec.IncludeArchived || p.hasField("archiveStatus") || p.hasField("archivedAt") ||
 		(p.spec.Filter != nil && (p.spec.Filter.ReferencesField("archiveStatus") || p.spec.Filter.ReferencesField("archivedAt")))
 }
 
