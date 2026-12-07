@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/ui"
@@ -21,11 +20,7 @@ import (
 // config of dir, seeded with the prototype graph.
 func openConfiguredPrototype(t *testing.T, dir string) (*subsystems.Prototype, []values.Record) {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "mtm.db"))
-	if err != nil {
-		t.Fatalf("data.Open: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := openTestStore(t, "mtm.db")
 	cfg, err := config.New(dir)
 	if err != nil {
 		t.Fatalf("NewConfig: %v", err)
@@ -38,6 +33,7 @@ func openConfiguredPrototype(t *testing.T, dir string) (*subsystems.Prototype, [
 // TestNounOverridesReachHierarchyAtStart proves a noun's hierarchy edited
 // on disk is the live records hierarchy of the next prototype over it.
 func TestNounOverridesReachHierarchyAtStart(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	rows := `[{"kind": "note", "parent": "lane", "refs": ["task"]}]`
 	if err := os.WriteFile(filepath.Join(dir, "nouns.json"), []byte(rows), 0o644); err != nil {
@@ -96,6 +92,7 @@ func rowWith(rows []map[string]any, field, value string) (map[string]any, bool) 
 // TestBuiltinPagesLoadFromJSON proves every built-in page is a JSON file
 // the config store holds as a page record, and opens through it.
 func TestBuiltinPagesLoadFromJSON(t *testing.T) {
+	t.Parallel()
 	names, err := fs.Glob(ui.PageFiles(), "*.json")
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +150,7 @@ const customBoard = `{
 // TestUserPageDropInNeedsNoGo proves a page file dropped into the config
 // directory opens like a built-in one, with no Go code of its own.
 func TestUserPageDropInNeedsNoGo(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "pages"), 0o755); err != nil {
 		t.Fatal(err)
@@ -193,6 +191,7 @@ func TestUserPageDropInNeedsNoGo(t *testing.T) {
 // the kind's JSON file atomically, reaches the running app at once, and is
 // there in a fresh ConfigStore of the same directory.
 func TestConfigEditsPersistAndReload(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, dir)
 	var changes []string
@@ -299,6 +298,7 @@ func anyStrings(v any) []string {
 // TestConfigStoreConcurrentEdits edits and reads the store from many
 // goroutines (run under -race).
 func TestConfigStoreConcurrentEdits(t *testing.T) {
+	t.Parallel()
 	cfg, err := config.New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

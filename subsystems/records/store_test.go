@@ -11,7 +11,11 @@ import (
 
 func testEngine(t *testing.T) *engine {
 	t.Helper()
-	store, err := OpenStore(filepath.Join(t.TempDir(), "records.db"))
+	path := filepath.Join(t.TempDir(), "records.db")
+	if err := data.WriteTemplateDB(path); err != nil {
+		t.Fatalf("write template db: %v", err)
+	}
+	store, err := OpenStore(path)
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}
@@ -66,6 +70,7 @@ func fieldNames(fields []values.Field) []string {
 }
 
 func TestCreateAndLoad(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	g := seed(t, e)
 	for _, made := range []values.Record{g.task, g.lane, g.pane, g.note, g.question} {
@@ -95,6 +100,7 @@ func TestCreateAndLoad(t *testing.T) {
 }
 
 func TestFieldsOmitNothing(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	task := create(t, e, "task", values.Map{"title": "All fields", "ownExtra": "kept"})
 	store := e.store
@@ -136,6 +142,7 @@ func TestFieldsOmitNothing(t *testing.T) {
 }
 
 func TestSchemaChoices(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	schema, ok := e.Schema("lane")
 	if !ok {
@@ -163,6 +170,7 @@ func TestSchemaChoices(t *testing.T) {
 }
 
 func TestSetAndPatch(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	task := create(t, e, "task", values.Map{"title": "Before"})
 	rev := e.Rev()
@@ -204,6 +212,7 @@ func TestSetAndPatch(t *testing.T) {
 }
 
 func TestArchiveAndRestore(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	task := create(t, e, "task", values.Map{"title": "Shelve me"})
 
@@ -236,6 +245,7 @@ func TestArchiveAndRestore(t *testing.T) {
 }
 
 func TestQuery(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	g := seed(t, e)
 	create(t, e, "task", values.Map{"title": "Alpha chore", "workStatus": "todo", "priority": "P3"})
@@ -286,6 +296,7 @@ func TestQuery(t *testing.T) {
 }
 
 func TestRelatedSingleHop(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	g := seed(t, e)
 	for _, tc := range []struct {
@@ -322,6 +333,7 @@ func TestRelatedSingleHop(t *testing.T) {
 }
 
 func TestRelatedByFieldName(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	parent := create(t, e, "task", values.Map{"title": "Parent"})
 	child := create(t, e, "task", values.Map{"title": "Child", "parent": parent.Ref()})
@@ -334,6 +346,7 @@ func TestRelatedByFieldName(t *testing.T) {
 }
 
 func TestRelatedMultiHop(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	g := seed(t, e)
 
@@ -369,6 +382,7 @@ func TestRelatedMultiHop(t *testing.T) {
 }
 
 func TestRelateAndUnrelate(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	g := seed(t, e)
 	other := create(t, e, "pane", values.Map{"title": "second pane"})
@@ -397,6 +411,7 @@ func TestRelateAndUnrelate(t *testing.T) {
 }
 
 func TestAllFieldsAndPossibleValues(t *testing.T) {
+	t.Parallel()
 	e := testEngine(t)
 	seed(t, e)
 	create(t, e, "task", values.Map{"title": "Second", "workStatus": "active"})

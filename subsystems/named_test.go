@@ -1,7 +1,6 @@
 package subsystems_test
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -19,12 +18,7 @@ import (
 
 func openNamedStore(t *testing.T, name string) *data.Store {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), name+".db"))
-	if err != nil {
-		t.Fatalf("data.Open %s: %v", name, err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	return store
+	return openTestStore(t, name+".db")
 }
 
 // registerDefaults registers the DefaultKey instance of the three subsystems

@@ -2,23 +2,16 @@ package subsystems_test
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"testing"
 
-	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
 func newGraphRecords(t *testing.T) *records.Records {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "graph.db"))
-	if err != nil {
-		t.Fatalf("data.Open: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	return records.New(store)
+	return records.New(openTestStore(t, "graph.db"))
 }
 
 func mustCreate(t *testing.T, recs *records.Records, kind string, fields values.Map) values.Record {
@@ -83,6 +76,7 @@ func seedAgentRun(t *testing.T, recs *records.Records) agentRun {
 }
 
 func TestImplicitGraphAgentHierarchy(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	r := seedAgentRun(t, recs)
 
@@ -114,6 +108,7 @@ func TestImplicitGraphAgentHierarchy(t *testing.T) {
 }
 
 func TestImplicitGraphProjectTaskLane(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	project := mustCreate(t, recs, "project", values.Map{"title": "matomeru"})
 	task := mustCreate(t, recs, "task", values.Map{"title": "graph", "project": project.Ref()})
@@ -128,6 +123,7 @@ func TestImplicitGraphProjectTaskLane(t *testing.T) {
 }
 
 func TestImplicitGraphNeverGuessesOnMany(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	r := seedAgentRun(t, recs)
 	taskA := mustCreate(t, recs, "task", values.Map{"title": "A"})
@@ -160,6 +156,7 @@ func TestImplicitGraphNeverGuessesOnMany(t *testing.T) {
 }
 
 func TestImplicitGraphHistoryIsImmutable(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	r := seedAgentRun(t, recs)
 
@@ -201,6 +198,7 @@ func TestImplicitGraphHistoryIsImmutable(t *testing.T) {
 }
 
 func TestHierarchyIsLiveConfig(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	table := recs.Hierarchy()
 	if table["tool_call"].Parent != "turn" || table["lane"].Parent != "task" {
@@ -232,6 +230,7 @@ func TestHierarchyIsLiveConfig(t *testing.T) {
 }
 
 func TestScope(t *testing.T) {
+	t.Parallel()
 	var zero values.Scope
 	if !zero.Empty() || zero.DB() != "" || len(zero.All()) != 0 {
 		t.Errorf("zero scope = %+v", zero)
@@ -254,6 +253,7 @@ func TestScope(t *testing.T) {
 }
 
 func TestQueryResultProvenance(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	for i := range 60 {
 		mustCreate(t, recs, "note", values.Map{"title": fmt.Sprintf("note %02d", i)})
@@ -334,6 +334,7 @@ func refTexts(refs []values.Ref) []string {
 }
 
 func TestLineageIsFlatAndOutgoingOnly(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	r := seedAgentRun(t, recs)
 	reload := func(rec values.Record) values.Record {
@@ -380,6 +381,7 @@ func merged(items []values.LineageItem) []string {
 }
 
 func TestMergeLineageClosestDepthWins(t *testing.T) {
+	t.Parallel()
 	// session tracks model:opus itself; the turn tracks model:sonnet itself
 	// and has the session's opus one generation up.
 	session := memoryNoun(mkRef("session", "s1"), mkRef("pane", "p1"), mkRef("model", "opus"))
@@ -435,6 +437,7 @@ func TestMergeLineageClosestDepthWins(t *testing.T) {
 }
 
 func TestStoredLineageClosestDepthWins(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	r := seedAgentRun(t, recs) // session s1 on r.model
 	haiku := mustCreate(t, recs, "model", values.Map{"title": "haiku"})
@@ -464,6 +467,7 @@ func TestStoredLineageClosestDepthWins(t *testing.T) {
 }
 
 func TestCreateFromSources(t *testing.T) {
+	t.Parallel()
 	recs := newGraphRecords(t)
 	project := mustCreate(t, recs, "project", values.Map{"title": "P"})
 	task := mustCreate(t, recs, "task", values.Map{"title": "T", "project": project.Ref()})
@@ -498,17 +502,8 @@ func TestCreateFromSources(t *testing.T) {
 }
 
 func TestRegisteredKeyIsTheResultDB(t *testing.T) {
-	open := func(name string) *data.Store {
-		t.Helper()
-		store, err := data.Open(filepath.Join(t.TempDir(), name+".db"))
-		if err != nil {
-			t.Fatalf("data.Open: %v", err)
-		}
-		t.Cleanup(func() { _ = store.Close() })
-		return store
-	}
-	records.Register("", open("main"))
-	archive := records.Register("archive", open("archive"))
+	records.Register("", openTestStore(t, "main.db"))
+	archive := records.Register("archive", openTestStore(t, "archive.db"))
 	t.Cleanup(func() { records.Remove(records.DefaultKey); records.Remove("archive") })
 
 	if _, err := records.Create("note", values.Map{"title": "n"}); err != nil {

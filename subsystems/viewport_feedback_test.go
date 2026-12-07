@@ -9,6 +9,7 @@ import (
 )
 
 func TestViewportChordAndResizeReturnFrameMatchingState(t *testing.T) {
+	t.Parallel()
 	_, prototype := openPrototypeStore(t)
 	titles := make([]string, 100)
 	for i := range titles {

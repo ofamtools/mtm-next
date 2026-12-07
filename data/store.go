@@ -152,28 +152,11 @@ func Open(dsn string) (*Store, error) {
 			return nil, fmt.Errorf("data: enable WAL on %s: %w", dsn, err)
 		}
 	}
-	if _, err := db.Exec(ddl); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("data: create tables in %s: %w", dsn, err)
-	}
-	// A database made before snoozing gets the column added.
-	var hasSnooze int
-	if err := db.QueryRow("SELECT COUNT(*) FROM pragma_table_info('records') WHERE name = 'snoozed_until'").Scan(&hasSnooze); err != nil {
-		db.Close()
-		return nil, fmt.Errorf("data: read columns of %s: %w", dsn, err)
-	}
-	if hasSnooze == 0 {
-		if _, err := db.Exec("ALTER TABLE records ADD COLUMN snoozed_until INTEGER"); err != nil {
-			db.Close()
-			return nil, fmt.Errorf("data: add snoozed_until to %s: %w", dsn, err)
-		}
-	}
 	s := &Store{db: db, reg: DefaultSchemas(), dsn: dsn, memory: memory}
-	if err := s.ensureUniqueIndexes(); err != nil {
-		db.Close()
-		return nil, err
+	if s.tryFastOpen() {
+		return s, nil
 	}
-	if err := s.ensureIndexesAndTallies(); err != nil {
+	if err := s.migrateOnOpen(dsn); err != nil {
 		db.Close()
 		return nil, err
 	}

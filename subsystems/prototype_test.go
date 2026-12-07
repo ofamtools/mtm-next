@@ -2,7 +2,6 @@ package subsystems_test
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -15,11 +14,7 @@ import (
 
 func openPrototypeStore(t *testing.T) (*data.Store, *subsystems.Prototype) {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "mtm.db"))
-	if err != nil {
-		t.Fatalf("data.Open: %v", err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
+	store := openTestStore(t, "mtm.db")
 	return store, subsystems.NewPrototype(store, nil)
 }
 
@@ -74,6 +69,7 @@ func seedPrototypeGraph(t *testing.T, proto *subsystems.Prototype) (tasks []valu
 // over real SQLite records: Open -> Mount -> j/k/gg/G -> atBottom omission ->
 // inline filter (child printable beats parent j; down bubbles) -> Z=1 Help modal trapping -> Esc pop -> 4 surfaces.
 func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	seedPrototypeGraph(t, proto)
 
@@ -214,6 +210,7 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 // Committing a lane in the nav replaces the terminal viewport with Show.
 // ResourceDiff detaches the viewport while the daemon keeps the PTY alive.
 func TestPrototypePortalPaneToLaneResourceDiff(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	_, _, pane := seedPrototypeGraph(t, proto)
 
@@ -263,6 +260,7 @@ func TestPrototypePortalPaneToLaneResourceDiff(t *testing.T) {
 // TestPrototypeComposedStoreFetchWorkflow proves multi-step composedOf verbs
 // fetching from records and branching on $step.lanes.len (0 -> toast, 1 -> open tab, >1 -> Z=1 picker).
 func TestPrototypeComposedStoreFetchWorkflow(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	tasks, _, _ := seedPrototypeGraph(t, proto)
 
@@ -313,6 +311,7 @@ func TestPrototypeComposedStoreFetchWorkflow(t *testing.T) {
 // TestPrototypeMultiHopAncestryPreserved verifies multi-hop Related preserves
 // both intermediate and root ancestors (pane -> lane -> task).
 func TestPrototypeMultiHopAncestryPreserved(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	_, lanes, pane := seedPrototypeGraph(t, proto)
 
@@ -333,6 +332,7 @@ func TestPrototypeMultiHopAncestryPreserved(t *testing.T) {
 // known kinds, a paged task picker turned forwards and back, and a live UI
 // region made, listed and released.
 func TestPrototypeRegistryAndPagedSet(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	tasks, _, _ := seedPrototypeGraph(t, proto)
 

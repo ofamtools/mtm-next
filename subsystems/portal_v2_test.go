@@ -13,6 +13,7 @@ import (
 )
 
 func TestPortalV2NavWidth(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	createPortalRecord(t, proto, "pane", values.Map{"title": "shell", "runStatus": "running"})
 	index := values.Route{View: "index", Params: values.Map{"kind": "pane"}}
@@ -47,6 +48,7 @@ func TestPortalV2NavWidth(t *testing.T) {
 }
 
 func TestPortalV2PaneScopeAndInnerTabs(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	first := seedPortalPane(t, proto, "alpha")
 	second := seedPortalPane(t, proto, "日本語")
@@ -114,6 +116,7 @@ func TestPortalV2PaneScopeAndInnerTabs(t *testing.T) {
 }
 
 func TestPortalV2ContextPagingFilterAndPins(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	pane := createPortalRecord(t, proto, "pane", values.Map{"title": "context shell", "runStatus": "running"})
 	project := createPortalRecord(t, proto, "task", values.Map{"title": "context project"})

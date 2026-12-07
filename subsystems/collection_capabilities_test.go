@@ -37,6 +37,7 @@ func collectionEvent(t *testing.T, proto *subsystems.Prototype, screen values.Sc
 }
 
 func TestHelpCollectionScrollAndLiveFilter(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	origin := mixedScreen(t, proto, values.RegionList)
 	help := listKeys(t, proto, origin, "?", "j", "k", "G")
@@ -65,6 +66,7 @@ func TestHelpCollectionScrollAndLiveFilter(t *testing.T) {
 }
 
 func TestPageKeysSwitchTabsAndQuitRequiresSelection(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	origin := mixedScreen(t, proto, values.RegionList)
 	screen := listKeys(t, proto, origin, "2")
@@ -161,6 +163,7 @@ func commandCollection(t *testing.T, proto *subsystems.Prototype, screen values.
 }
 
 func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := listKeys(t, proto, collectionFixture(t, proto), "g", "/")
 	screen = prototypeKey(t, proto, screen, "paste", "RIPE")
@@ -214,6 +217,7 @@ func collectionTableRows(t *testing.T, table tableView) []collectionTableRow {
 }
 
 func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := listKeys(t, proto, collectionFixture(t, proto), "j", "g", "b")
 	nav := collectionRegion(t, screen).Nav()
@@ -258,6 +262,7 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 }
 
 func TestCollectionControlsFollowListPages(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := collectionFixture(t, proto)
 	screen = commandCollection(t, proto, screen, "list.goToPage", values.Args{"page": 1, "size": 2})
