@@ -35,6 +35,9 @@ type SurfaceAdapter func(p Painted) ([]byte, error)
 type engine struct {
 	renderer         *ui.Renderer
 	settings         values.SettingsReader
+	themes           map[string]themeDefinition
+	scopePalettes    map[string]string
+	themeError       error
 	adapters         map[values.Surface]SurfaceAdapter
 	markdownGeometry map[string]markdownGeometryEntry
 }
@@ -64,6 +67,9 @@ func (e *engine) Surfaces() []values.Surface {
 
 // Paint renders tree onto target and returns the Frame with its solved Layout.
 func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (values.Frame, error) {
+	if e.themeError != nil {
+		return values.Frame{}, e.themeError
+	}
 	adapter, ok := e.adapters[target.Surface]
 	if !ok {
 		return values.Frame{}, fmt.Errorf("rendering: unknown surface %q (have %v)", target.Surface, e.Surfaces())
@@ -72,12 +78,12 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	if err != nil {
 		return values.Frame{}, err
 	}
-	baseTheme := ResolveTheme(target.Theme)
+	baseTheme := e.resolveTheme(e.scopedTheme(tree, target.Theme))
 	choice := "theme"
 	if e.settings != nil {
 		choice = e.settings.String("focus.color", choice)
 	}
-	theme := baseTheme.WithFocusColor(choice)
+	theme := e.withFocusColor(baseTheme, choice)
 	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
 	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: tree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}

@@ -48,6 +48,7 @@ func (p *Prototype) registerConfigs() {
 		p.registry.RegisterSource(kind, pagedSource(p.config.Query, kind))
 	}
 	p.syncCatalog(p.config.Kinds()...)
+	p.syncThemes()
 	p.config.OnReload(p.applyConfigChange)
 }
 
@@ -66,6 +67,9 @@ func (p *Prototype) configBuilder(kind string) func(values.Map) (values.Instance
 // hierarchy to a changed noun record. Pages, settings and every other kind
 // are read live, so they need nothing here.
 func (p *Prototype) applyConfigChange(c config.Change) {
+	if c.Kind() == "theme" || c.Kind() == "setting" {
+		p.syncThemes()
+	}
 	if c.IsReload() {
 		p.syncCatalog(c.Kind())
 		return
@@ -139,4 +143,18 @@ func (p *Prototype) applyHierarchy(want values.HierarchySpec) {
 			p.records.SetPath(want.Kind, name, hops)
 		}
 	}
+}
+
+// syncThemes projects the live theme catalog into a renderer-owned snapshot.
+func (p *Prototype) syncThemes() {
+	set, err := p.config.Query(values.QuerySpec{Kind: "theme"})
+	if err == nil {
+		var scope values.Record
+		scope, err = p.config.Load(values.Ref{Kind: "setting", ID: "theme.scopePalettes"})
+		if err == nil {
+			overrides, _ := scope.Field("value").Value.(map[string]any)
+			err = p.rendering.SetThemes(set.Items(), overrides)
+		}
+	}
+	p.rendering.SetThemeError(err)
 }

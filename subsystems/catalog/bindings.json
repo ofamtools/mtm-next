@@ -323,5 +323,8 @@
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["7"], "verb": "terminal.selectTab", "hint": "select tab 7", "args": {"number": 7}},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["8"], "verb": "terminal.selectTab", "hint": "select tab 8", "args": {"number": 8}},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["9"], "verb": "terminal.selectTab", "hint": "select tab 9", "args": {"number": 9}},
-  {"nounKind": "app", "keys": ["g", "n"], "verb": "terminal.spawn", "hint": "new terminal"}
+  {"nounKind": "app", "keys": ["g", "n"], "verb": "terminal.spawn", "hint": "new terminal"},
+  {"nounKind": "app", "keys": ["g", "C"], "verb": "app.openThemePicker", "hint": "themes and colors"},
+  {"nounKind": "theme", "mode": "theme-picker", "keys": ["enter"], "verb": "theme.apply", "hint": "apply theme"},
+  {"nounKind": "theme", "mode": "theme-picker", "keys": ["f"], "verb": "theme.cycleFocus", "hint": "cycle focus color"}
 ]

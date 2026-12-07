@@ -1,0 +1,292 @@
+{
+  "id": "theme_picker",
+  "title": "Theme & Color Picker",
+  "description": "Choose a palette with j/k or /. Enter applies it; f cycles the global focus color.",
+  "live": true,
+  "regions": [
+    {
+      "id": "themes",
+      "title": "Themes \u00b7 Enter applies \u00b7 f cycles focus",
+      "kind": "list",
+      "viewKey": "theme-samples",
+      "itemMode": "theme-picker",
+      "source": {
+        "from": "query",
+        "kind": "theme"
+      },
+      "viewParams": {
+        "labelWidth": 0,
+        "selectorWidth": 55,
+        "selectorView": "table",
+        "selectorColumns": [
+          "name",
+          "mode",
+          "description"
+        ],
+        "sampleHeight": 20,
+        "sampleMode": "selected",
+        "sampleLayout": "rows",
+        "variationField": "name",
+        "variationProperty": "sampleTheme",
+        "samples": [
+          {
+            "label": "Palette slots \u00b7 Global signals \u00b7 Focus presets",
+            "node": {
+              "id": "swatches",
+              "kind": "vstack",
+              "box": {
+                "fixedH": 13
+              },
+              "children": [
+                {
+                  "id": "slot-primary",
+                  "kind": "text",
+                  "tone": "accent",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 primary"
+                  }
+                },
+                {
+                  "id": "slot-secondary",
+                  "kind": "text",
+                  "tone": "state.review",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 secondary"
+                  }
+                },
+                {
+                  "id": "slot-text",
+                  "kind": "text",
+                  "tone": "text",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 text"
+                  }
+                },
+                {
+                  "id": "slot-dim",
+                  "kind": "text",
+                  "tone": "muted",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 dim"
+                  }
+                },
+                {
+                  "id": "slot-surface",
+                  "kind": "text",
+                  "tone": "surface",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 surface"
+                  }
+                },
+                {
+                  "id": "slot-surface.raised",
+                  "kind": "text",
+                  "tone": "focus.bg",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 surface.raised"
+                  }
+                },
+                {
+                  "id": "slot-border",
+                  "kind": "text",
+                  "tone": "border",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 border"
+                  }
+                },
+                {
+                  "id": "slot-focus",
+                  "kind": "text",
+                  "tone": "focus",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 focus"
+                  }
+                },
+                {
+                  "id": "slot-success",
+                  "kind": "text",
+                  "tone": "success",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 success"
+                  }
+                },
+                {
+                  "id": "slot-warning",
+                  "kind": "text",
+                  "tone": "warning",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 warning"
+                  }
+                },
+                {
+                  "id": "slot-error",
+                  "kind": "text",
+                  "tone": "error",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 error"
+                  }
+                },
+                {
+                  "id": "slot-info",
+                  "kind": "text",
+                  "tone": "info",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 info"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "label": "theme",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "theme",
+                "sampleFocusColor": "theme"
+              }
+            }
+          },
+          {
+            "label": "amber",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "amber",
+                "sampleFocusColor": "amber"
+              }
+            }
+          },
+          {
+            "label": "cyan",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "cyan",
+                "sampleFocusColor": "cyan"
+              }
+            }
+          },
+          {
+            "label": "magenta",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "magenta",
+                "sampleFocusColor": "magenta"
+              }
+            }
+          },
+          {
+            "label": "green",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "green",
+                "sampleFocusColor": "green"
+              }
+            }
+          },
+          {
+            "label": "coral",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "coral",
+                "sampleFocusColor": "coral"
+              }
+            }
+          },
+          {
+            "label": "violet",
+            "focus": "example",
+            "node": {
+              "id": "example",
+              "kind": "input",
+              "focusable": true,
+              "box": {
+                "fixedH": 1
+              },
+              "props": {
+                "value": "violet",
+                "sampleFocusColor": "violet"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

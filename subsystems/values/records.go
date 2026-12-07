@@ -559,6 +559,12 @@ func (r Record) Capabilities() []Capability {
 			Apply: r.setProperty,
 		},
 		{
+			Name:  "record.cycle",
+			Hint:  "cycle property",
+			Owner: r.ref,
+			Apply: r.cycleProperty,
+		},
+		{
 			Name:  "record.prop.set",
 			Hint:  "set property",
 			Owner: r.ref,
@@ -611,6 +617,10 @@ func (r Record) setProperty(rs RunState, args Args) RunState {
 			return rs.Fail(err)
 		}
 	}
+	return r.writeProperty(rs, args)
+}
+
+func (r Record) writeProperty(rs RunState, args Args) RunState {
 	saved, err := r.Set(args.String("prop", args.String("field", "")), args["value"])
 	return r.applyRecordChange(rs, saved, err)
 }

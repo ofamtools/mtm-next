@@ -17,7 +17,7 @@ func (e *engine) renderThemeSamples(root ui.ViewNode, base ui.Theme, focusID str
 	// Use the outer renderer's scroll state in both passes so the measured
 	// viewport and the final frame agree after a cursor move or resize.
 	_, geometry := e.renderer.Render(root, base, focusID, size.Width, size.Height)
-	return paintThemeSamples(root, base, geometry.InnerRects)
+	return e.paintThemeSamples(root, base, geometry.InnerRects)
 }
 
 func containsThemeSample(node ui.ViewNode) bool {
@@ -25,20 +25,26 @@ func containsThemeSample(node ui.ViewNode) bool {
 	return node.Kind == ui.KindRaw && isSample || slices.ContainsFunc(node.Children, containsThemeSample)
 }
 
-func paintThemeSamples(node ui.ViewNode, base ui.Theme, rects map[string]layout.Rect) ui.ViewNode {
+func (e *engine) paintThemeSamples(node ui.ViewNode, base ui.Theme, rects map[string]layout.Rect) ui.ViewNode {
 	if sample, ok := node.Props["themeSample"].(ui.ViewNode); node.Kind == ui.KindRaw && ok {
 		rect := rects[node.ID]
 		focus, _ := node.Props["sampleFocus"].(string)
 		preset, _ := node.Props["sampleFocusColor"].(string)
+		if preset == "" && e.settings != nil {
+			preset = e.settings.String("focus.color", "theme")
+		}
+		if name, _ := node.Props["sampleTheme"].(string); name != "" {
+			base = e.resolveTheme(name)
+		}
 		if rect.W > 0 && rect.H > 0 {
-			frame, _ := ui.Render(sample, base.WithFocusColor(preset), focus, rect.W, rect.H)
+			frame, _ := ui.Render(sample, e.withFocusColor(base, preset), focus, rect.W, rect.H)
 			node.Props = map[string]any{"ansi": frame.ANSI}
 		}
 		return node
 	}
 	node.Children = slices.Clone(node.Children)
 	for i, child := range node.Children {
-		node.Children[i] = paintThemeSamples(child, base, rects)
+		node.Children[i] = e.paintThemeSamples(child, base, rects)
 	}
 	return node
 }
