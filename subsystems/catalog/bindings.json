@@ -66,6 +66,7 @@
   {"nounKind": "region", "mode": "query", "keys": ["enter"], "verb": "query.apply", "hint": "apply query"},
 
   {"nounKind": "list", "mode": "portal-nav", "keys": ["g", "P"], "verb": "region.pickSubject", "hint": "open pane tab"},
+  {"nounKind": "list", "mode": "portal-nav", "keys": ["P"], "verb": "region.pickSubject", "hint": "open pane tab"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["h"], "verb": "collection.sectionDepth", "args": {"by": -1}, "hint": "adjust recent items"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["-"], "verb": "collection.sectionDepth", "args": {"by": -1}, "hint": "adjust recent items"},
   {"nounKind": "list", "mode": "portal-nav", "keys": ["l"], "verb": "collection.sectionDepth", "args": {"by": 1}, "hint": "adjust recent items"},
@@ -87,6 +88,9 @@
   {"nounKind": "region", "mode": "inner-tabs", "keys": ["alt+h"], "verb": "region.prevInnerTab", "exceptModes": ["insert"], "hint": "previous inner tab"},
   {"nounKind": "region", "mode": "inner-tabs", "keys": ["x"], "verb": "region.closeInnerTab", "exceptModes": ["insert"], "hint": "close inner tab"},
   {"nounKind": "region", "mode": "inner-tabs", "keys": ["ctrl+w"], "verb": "region.closeInnerTab", "exceptModes": ["insert"], "hint": "close inner tab"},
+  {"nounKind": "region", "mode": "inner-tabs", "keys": ["+"], "verb": "region.pickSubject", "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "open pane tab"},
+  {"nounKind": "region", "mode": "inner-tabs", "keys": ["P"], "verb": "region.pickSubject", "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "open pane tab"},
+  {"nounKind": "region", "mode": "inner-tabs", "keys": ["g", "P"], "verb": "region.pickSubject", "exceptModes": ["insert", "terminal", "terminal-leader"], "hint": "open pane tab"},
 
   {"nounKind": "list", "mode": "outline", "keys": ["z", "a"], "verb": "outline.fold.toggle", "hint": "toggle fold"},
   {"nounKind": "list", "mode": "outline", "keys": ["z", "o"], "verb": "outline.fold.open", "hint": "open fold"},

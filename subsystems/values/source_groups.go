@@ -8,19 +8,9 @@ import "fmt"
 func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphReader) ([]Group, error) {
 	var groups []Group
 	for _, spec := range s.Groups {
-		source := set
-		if spec.SubjectOnly {
-			source = set.window(0, 1)
-		}
-		rows, err := spec.rows(source, route, reader)
+		rows, err := s.groupRows(spec, set, route, reader)
 		if err != nil {
 			return nil, fmt.Errorf("group %s: %w", spec.Label, err)
-		}
-		if s.From == SourceRelated {
-			rows = s.Refine(rows)
-		}
-		if spec.ScopeProperty != "" && route.Ref != nil {
-			rows = rows.Where(spec.ScopeProperty, *route.Ref)
 		}
 		if spec.Recent != "" {
 			rows = rows.SortBy(spec.Recent, true)
@@ -37,6 +27,52 @@ func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphR
 		}
 	}
 	return groups, nil
+}
+
+func (s SourceConfig) groupRows(spec GroupConfig, set RecordSet, route Route, reader GraphReader) (RecordSet, error) {
+	source := set
+	if spec.SubjectOnly {
+		source = set.window(0, 1)
+	}
+	rows, err := spec.rows(source, route, reader)
+	if err != nil {
+		return RecordSet{}, err
+	}
+	if s.From == SourceRelated {
+		rows = s.Refine(rows)
+	}
+	if spec.ScopeProperty != "" && route.Ref != nil {
+		rows = rows.Where(spec.ScopeProperty, *route.Ref)
+	}
+	return rows, nil
+}
+
+// HasRelatedRecords reports whether subject has any related records in this
+// source's configured relation groups or target kind.
+func (s SourceConfig) HasRelatedRecords(subject Record, route Route, reader GraphReader) bool {
+	if reader == nil || subject.Ref().IsZero() {
+		return false
+	}
+	set := NewRecordSet(s.scopeRecords(subject, reader), reader)
+	if len(s.Groups) > 0 {
+		ref := subject.Ref()
+		route.Ref = &ref
+		for _, spec := range s.Groups {
+			if len(spec.Related) == 0 {
+				continue
+			}
+			rows, err := s.groupRows(spec, set, route, reader)
+			if err == nil && !rows.Empty() {
+				return true
+			}
+		}
+		return false
+	}
+	if s.Kind == "" {
+		return false
+	}
+	related, err := reader.Related(subject.Ref(), s.Kind)
+	return err == nil && len(related) > 0
 }
 
 func (g GroupConfig) rows(set RecordSet, route Route, reader GraphReader) (RecordSet, error) {

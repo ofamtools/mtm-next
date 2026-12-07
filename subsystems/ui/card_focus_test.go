@@ -113,3 +113,24 @@ func TestCardsExpandOnlySelectedRecordWithFields(t *testing.T) {
 		}
 	}
 }
+
+func TestRichRouteEmptyCardHasNoPlaceholderDot(t *testing.T) {
+	graph, _, loader, projector := setup(t)
+	graph.add("task", "claude", values.Map{"title": "claude code", "status": "open"})
+	page, err := loader.Open(values.Route{View: "rich", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := projector.Project(loader.Mount(page))
+	frame, solved := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), 80, 24)
+	cardRect, ok := solved.Rects[tree.FocusID()]
+	if !ok {
+		t.Fatalf("missing solved rect for focused card %s", tree.FocusID())
+	}
+	lines := strings.Split(frame.ANSI, "\n")
+	for y := cardRect.Y; y < cardRect.Y+cardRect.H && y < len(lines); y++ {
+		if strings.Contains(lines[y], "·") {
+			t.Fatalf("focused empty card rendered stray middle dot on row %d: %q", y, lines[y])
+		}
+	}
+}

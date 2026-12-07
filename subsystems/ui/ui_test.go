@@ -613,3 +613,38 @@ func TestFocusPreviewUsesFrameworkPresetMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestPortalSectionsSliderPaddingAndWidthClamp(t *testing.T) {
+	_, _, loader, projector := setup(t)
+	page, err := loader.Open(values.Route{View: "portal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := loader.Mount(page)
+	tree := projector.Project(screen)
+	navView, ok := findNode(tree.Root(), "z0/portal/nav/view")
+	if !ok {
+		t.Fatal("missing z0/portal/nav/view")
+	}
+	if navView.Padding != ([4]int{1, 0, 0, 0}) {
+		t.Fatalf("navView.Padding = %v, want [1 0 0 0]", navView.Padding)
+	}
+	if len(navView.Children) == 0 || navView.Children[0].Props["text"] != "Depth [██░░░░░░] 3" {
+		t.Fatalf("slider row = %+v, want Depth [██░░░░░░] 3", navView.Children[0].Props["text"])
+	}
+	// Narrow viewport clamps the slider bar so it stays on one line inside the scrollbar-inset width.
+	frame, _ := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), 100, 34)
+	lines := strings.Split(frame.ANSI, "\n")
+	var foundSlider bool
+	for _, line := range lines {
+		if strings.Contains(line, "Portal") && strings.Contains(line, "Depth") {
+			t.Fatalf("Portal title overlapped Depth slider: %q", line)
+		}
+		if strings.Contains(line, "Depth [") {
+			foundSlider = true
+		}
+	}
+	if !foundSlider {
+		t.Fatalf("rendered frame missing unclipped Depth slider:\n%s", frame.ANSI)
+	}
+}
