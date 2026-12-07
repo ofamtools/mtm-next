@@ -210,3 +210,81 @@ func TestCommandPaletteAcceptsRequiredArguments(t *testing.T) {
 		t.Errorf("mounted record and cursor drifted after editing: title=%q ref=%s cursor=%d", updated.Title(), updated.Ref(), region.Nav().Window().Cursor)
 	}
 }
+
+func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	origin := mixedScreen(t, proto, values.RegionList)
+	palette := prototypeKey(t, proto, origin, ":", "")
+	region := paletteRegion(t, palette)
+
+	byVerb := map[string]string{}
+	for _, rec := range region.Nav().Items().Items() {
+		if _, exists := byVerb[rec.Title()]; !exists {
+			byVerb[rec.Title()] = rec.Field("keys").DisplayText()
+		}
+	}
+	for verb, wantSub := range map[string]string{
+		"app.help":           "?",
+		"app.confirmQuit":    "ctrl+q",
+		"query.filter":       "g f",
+		"list.down":          "j",
+		"app.openPagePicker": "g p",
+	} {
+		if got, ok := byVerb[verb]; !ok || !slices.Contains(splitComma(got), wantSub) {
+			t.Errorf("palette keys for %s = %q (present=%t), want %q", verb, got, ok, wantSub)
+		}
+	}
+	if got, ok := byVerb["app.quit"]; !ok || got != "" {
+		t.Errorf("unbound verb app.quit keys = %q (present=%t), want empty string", got, ok)
+	}
+
+	// Also verify the projected picker table renders real keys in the badge column (and "" for unbound).
+	for verb, want := range map[string]string{
+		"app.help":     "?",
+		"query.filter": "g f",
+		"app.quit":     "",
+	} {
+		filtered := prototypeKey(t, proto, palette, "/", "")
+		filtered = prototypeKey(t, proto, filtered, "paste", verb)
+		fRegion := paletteRegion(t, filtered)
+		table := tableNode(t, proto, filtered, fRegion.ID())
+		cols, _ := table.props["columns"].([]string)
+		if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+			t.Fatalf("palette columns = %v, want [label desc badge]", cols)
+		}
+		var badge string
+		var found bool
+		for _, row := range collectionTableRows(t, table) {
+			if len(row.Cells) == 3 && row.Cells[0] == verb {
+				badge, found = row.Cells[2], true
+				break
+			}
+		}
+		if !found || badge != want {
+			t.Errorf("rendered palette badge for %s = %q (found=%t), want %q", verb, badge, found, want)
+		}
+	}
+}
+
+func splitComma(s string) []string {
+	if s == "" {
+		return nil
+	}
+	var out []string
+	start := 0
+	for i := 0; i <= len(s); i++ {
+		if i == len(s) || s[i] == ',' {
+			part := s[start:i]
+			for len(part) > 0 && part[0] == ' ' {
+				part = part[1:]
+			}
+			for len(part) > 0 && part[len(part)-1] == ' ' {
+				part = part[:len(part)-1]
+			}
+			out = append(out, part)
+			start = i + 1
+		}
+	}
+	return out
+}

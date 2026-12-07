@@ -1,6 +1,7 @@
 {
   "id": "explorer",
   "title": "Explorer",
+  "openWith": "app.openExplorer",
   "description": "Every noun kind with its record count; the right region previews the selected noun's first page once the selection rests.",
   "regions": [
     {

@@ -255,14 +255,90 @@ func (a *PageAssembler) pagesSource(_ values.RegionConfig, title string) (values
 	if err != nil {
 		return values.Nav{}, err
 	}
+	shortcuts := a.pageShortcuts()
 	rows := make([]values.Record, 0, set.Len())
 	for _, rec := range set.Items() {
 		cfg, err := values.DecodePageConfig(rec)
-		if err == nil && cfg.CanOpenStandalone() {
-			rows = append(rows, rec)
+		if err != nil || !cfg.CanOpenStandalone() {
+			continue
 		}
+		raw := rec.Raw()
+		raw["keys"] = pageShortcutKeys(cfg, shortcuts)
+		rows = append(rows, values.NewRecord(rec.Ref(), rec.Schema(), raw, a.reader, nil))
 	}
 	return values.NewNav(title, values.NewRecordSet(rows, a.reader)), nil
+}
+
+type pageBindingIndex struct {
+	byView map[string][]string
+	byVerb map[string][]string
+}
+
+func (a *PageAssembler) pageShortcuts() pageBindingIndex {
+	idx := pageBindingIndex{
+		byView: map[string][]string{},
+		byVerb: map[string][]string{},
+	}
+	set, err := a.reader.Query(values.QuerySpec{Kind: "binding"})
+	if err != nil {
+		return idx
+	}
+	for _, rec := range set.Items() {
+		raw := rec.Raw()
+		args := values.Args(raw)
+		if args.Bool("unbind", false) || args.String("nounKind", "") != "app" || args.String("mode", "") != "" {
+			continue
+		}
+		keys := args.Strings("keys")
+		if len(keys) == 0 {
+			continue
+		}
+		key := strings.Join(keys, " ")
+		verb := args.String("verb", "")
+		if verb == "" {
+			continue
+		}
+		appendUniqueShortcut(idx.byVerb, verb, key)
+		if verb == "route.open" || verb == "route.push" {
+			if view := mapArg(raw, "args").String("view", ""); view != "" {
+				appendUniqueShortcut(idx.byView, view, key)
+			}
+		}
+	}
+	return idx
+}
+
+func appendUniqueShortcut(target map[string][]string, bucket, key string) {
+	if !slices.Contains(target[bucket], key) {
+		target[bucket] = append(target[bucket], key)
+	}
+}
+
+func mapArg(raw values.Map, key string) values.Args {
+	switch m := raw[key].(type) {
+	case values.Args:
+		return m
+	case map[string]any:
+		return values.Args(m)
+	}
+	return nil
+}
+
+func pageShortcutKeys(cfg values.PageConfig, idx pageBindingIndex) string {
+	var keys []string
+	for _, k := range idx.byView[cfg.ID] {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	if cfg.OpenWith != "" {
+		for _, k := range idx.byVerb[cfg.OpenWith] {
+			if !slices.Contains(keys, k) {
+				keys = append(keys, k)
+			}
+		}
+	}
+	return strings.Join(keys, ", ")
 }
 
 // regionTitle is rc's own title, or the one its titleFrom names.

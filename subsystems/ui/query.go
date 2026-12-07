@@ -181,3 +181,44 @@ func queryRow(id string, focused bool, children ...ui.ViewNode) ui.ViewNode {
 	return ui.ViewNode{ID: id, Kind: ui.KindHStack, Gap: 1,
 		Box: layout.Constraints{FixedH: 1}, Children: append([]ui.ViewNode{gutter}, children...)}
 }
+
+var queryHeaderSlots = []struct {
+	mode     values.QueryMode
+	label    string
+	fallback string
+}{
+	{values.QueryFilter, "Filter", "none"},
+	{values.QuerySort, "Sort", "none"},
+	{values.QueryGroup, "Group", "none"},
+	{values.QueryShow, "Show/Hide", "all"},
+}
+
+func inlineQueryHeader(nav values.Nav, id string) ui.ViewNode {
+	runs := make([]ui.InlineRun, 0, len(queryHeaderSlots)*2)
+	for i, slot := range queryHeaderSlots {
+		if i > 0 {
+			runs = append(runs, ui.InlineRun{Text: "  │  ", Tone: "muted"})
+		}
+		value := nav.QuerySummary(slot.mode)
+		tone := "muted"
+		if value != "" {
+			tone = "accent"
+			if slot.mode == values.QueryShow {
+				value += " hidden"
+			}
+		} else {
+			value = slot.fallback
+		}
+		runs = append(runs, ui.InlineRun{
+			Text: fmt.Sprintf("#%s: %s (%s)", slot.mode, slot.label, value),
+			Tone: tone,
+		})
+	}
+	runs = append(runs, ui.InlineRun{Text: "  [g f/s/b/v]", Tone: "muted"})
+	return ui.ViewNode{
+		ID:    id + "/query-header",
+		Kind:  ui.KindText,
+		Props: map[string]any{"runs": runs},
+		Facts: map[string]any{"queryHeader": true},
+	}
+}

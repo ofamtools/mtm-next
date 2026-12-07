@@ -284,23 +284,62 @@ func TestChipsPickerAndDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cols, _ := picker.Props["columns"].([]string); !slices.Equal(cols, []string{"label", "desc", "badge"}) {
-		t.Errorf("picker columns = %v", cols)
+	if cols, _ := picker.Props["columns"].([]string); !slices.Equal(cols, []string{"label", "desc"}) {
+		t.Errorf("default picker columns = %v, want [label desc]", cols)
 	}
 	if refs, _ := picker.Props["rowRefs"].([]string); !slices.Equal(refs, []string{"task:t1", "task:t2"}) {
 		t.Errorf("picker refs = %v", refs)
 	}
 	rows, _ := picker.Props["rows"].([]ochazukeui.TableRowSpec)
-	if len(rows) != 2 || len(rows[0].Cells) != 3 || len(rows[1].Cells) != 3 {
-		t.Fatalf("expected two picker rows with three cells each, got %+v", rows)
+	if len(rows) != 2 || len(rows[0].Cells) != 2 || len(rows[1].Cells) != 2 {
+		t.Fatalf("expected two picker rows with two cells each when no badge field or showHints, got %+v", rows)
 	}
-	if !slices.Equal(rows[0].Cells[:2], []any{"Write ui", "Build the view"}) ||
-		!slices.Equal(rows[1].Cells[:2], []any{"Test ui", "task:t2"}) {
-		t.Errorf("picker labels and descriptions = %v, %v", rows[0].Cells[:2], rows[1].Cells[:2])
+	if !slices.Equal(rows[0].Cells, []any{"Write ui", "Build the view"}) ||
+		!slices.Equal(rows[1].Cells, []any{"Test ui", "task:t2"}) {
+		t.Errorf("picker labels and descriptions = %v, %v", rows[0].Cells, rows[1].Cells)
 	}
-	firstBadge, secondBadge := rows[0].Cells[2], rows[1].Cells[2]
+
+	hinted, err := views.Build("picker", values.ViewInput{
+		Set:    &set,
+		Hints:  values.NewHintManager("w"),
+		Params: values.Map{"showHints": true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cols, _ := hinted.Props["columns"].([]string); !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+		t.Errorf("hinted picker columns = %v", cols)
+	}
+	hintRows, _ := hinted.Props["rows"].([]ochazukeui.TableRowSpec)
+	firstBadge, secondBadge := hintRows[0].Cells[2], hintRows[1].Cells[2]
 	if firstBadge == "" || secondBadge == "" || firstBadge == "w" || secondBadge == "w" || firstBadge == secondBadge {
 		t.Errorf("picker hints must be distinct and unreserved, got %v and %v", firstBadge, secondBadge)
+	}
+
+	g.raw[values.Ref{Kind: "task", ID: "t1"}]["keys"] = "g f"
+	keySet, _ := g.Query(values.QuerySpec{Kind: "task"})
+	keyPicker, err := views.Build("picker", values.ViewInput{Set: &keySet, Params: values.Map{"badgeField": "keys"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cols, _ := keyPicker.Props["columns"].([]string); !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+		t.Errorf("keyPicker columns = %v", cols)
+	}
+	keyRows, _ := keyPicker.Props["rows"].([]ochazukeui.TableRowSpec)
+	if keyRows[0].Cells[2] != "g f" || keyRows[1].Cells[2] != "" {
+		t.Errorf("keyPicker badges = %v, %v", keyRows[0].Cells[2], keyRows[1].Cells[2])
+	}
+
+	g.raw[values.Ref{Kind: "task", ID: "t1"}]["keys"] = nil
+	g.raw[values.Ref{Kind: "task", ID: "t2"}]["count"] = 7
+	countSet, _ := g.Query(values.QuerySpec{Kind: "task"})
+	countPicker, err := views.Build("picker", values.ViewInput{Set: &countSet})
+	if err != nil {
+		t.Fatal(err)
+	}
+	countRows, _ := countPicker.Props["rows"].([]ochazukeui.TableRowSpec)
+	if countRows[0].Cells[2] != "" || countRows[1].Cells[2] != "7" {
+		t.Errorf("auto-detected count badges = %v, %v", countRows[0].Cells[2], countRows[1].Cells[2])
 	}
 	diff, _ := views.Build("diff", values.ViewInput{Params: values.Map{"diff": "+a\n-b"}})
 	if diff.Children[0].Tone != "success" || diff.Children[1].Tone != "error" {
@@ -612,4 +651,56 @@ func TestFocusPreviewUsesFrameworkPresetMetadata(t *testing.T) {
 			t.Errorf("row %d = %v, want %v", i+1, row.Raw(), preset.Name)
 		}
 	}
+}
+
+func TestTableInlineQueryHeaderSetting(t *testing.T) {
+	graph, views, loader, _ := setup(t)
+	page, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listRegion := page.Regions()[0]
+	detailRegion := page.Regions()[1]
+	screen := loader.Mount(page)
+
+	inlineProj := NewProjector(views, mapSettings{"table.queryHeader": "inline"})
+	inlineTree := inlineProj.Project(screen)
+	header, found := findNode(inlineTree.Root(), values.RegionNodeID(0, listRegion.ID())+"/query-header")
+	if !found || header.Kind != ochazukeui.KindText {
+		t.Fatalf("expected inline query header above main table, got found=%t node=%+v", found, header)
+	}
+	runs, ok := header.Props["runs"].([]ochazukeui.InlineRun)
+	if !ok || len(runs) == 0 {
+		t.Fatalf("expected inline runs on query header, got %#v", header.Props["runs"])
+	}
+	var text strings.Builder
+	for _, r := range runs {
+		text.WriteString(r.Text)
+	}
+	for _, want := range []string{"#f: Filter (none)", "#s: Sort (none)", "#g: Group (none)", "#v: Show/Hide (all)", "[g f/s/b/v]"} {
+		if !strings.Contains(text.String(), want) {
+			t.Errorf("inline query header %q missing %q", text.String(), want)
+		}
+	}
+	if _, foundDetail := findNode(inlineTree.Root(), values.RegionNodeID(0, detailRegion.ID())+"/query-header"); foundDetail {
+		t.Fatal("show detail table should not render collection query header")
+	}
+
+	overlayPage, err := loader.Open(values.Route{View: "palette"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	overlayScreen := screen.Push(overlayPage)
+	overlayTree := inlineProj.Project(overlayScreen)
+	if _, foundOverlay := findNode(overlayTree.Root(), values.RegionNodeID(1, overlayPage.Regions()[0].ID())+"/query-header"); foundOverlay {
+		t.Fatal("overlay picker should not render inline query header")
+	}
+
+	for _, mode := range []string{"modal", "hidden"} {
+		suppressed := NewProjector(views, mapSettings{"table.queryHeader": mode}).Project(screen)
+		if _, exists := findNode(suppressed.Root(), values.RegionNodeID(0, listRegion.ID())+"/query-header"); exists {
+			t.Fatalf("table.queryHeader=%q should suppress inline query header", mode)
+		}
+	}
+	_ = graph
 }

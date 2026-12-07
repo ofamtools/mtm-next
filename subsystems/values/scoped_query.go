@@ -1,5 +1,7 @@
 package values
 
+import "strings"
+
 // applyCollectionQuery updates the current region and its matching mounted
 // scope. A shared scope is declared on both regions in page data.
 func (s Screen) applyCollectionQuery(target string, d QueryDraft) Screen {
@@ -44,8 +46,48 @@ func (p Page) syncScopedQuery(host Region, child Page) Page {
 }
 
 func (n Nav) committedQuery() QueryDraft {
-	return QueryDraft{sections: len(n.groupSources) > 0, hidden: n.HiddenSections(), sort: n.SortRules(),
+	hidden := n.HiddenColumns()
+	if len(n.groupSources) > 0 {
+		hidden = n.HiddenSections()
+	}
+	return QueryDraft{sections: len(n.groupSources) > 0, hidden: hidden, sort: n.SortRules(),
 		groups: n.GroupFields(), rules: n.filter.Rules()}
+}
+
+// QuerySummary returns the live, human-readable summary for mode.
+func (n Nav) QuerySummary(mode QueryMode) string {
+	summary := n.committedQuery().Summary(mode)
+	if mode != QueryFilter {
+		return summary
+	}
+	var parts []string
+	if summary != "" {
+		parts = append(parts, summary)
+		if q := strings.TrimSpace(n.filter.Query); q != "" {
+			parts = append(parts, q)
+		}
+		return strings.Join(parts, ", ")
+	}
+	if preds := n.FilterPredicates(); len(preds) > 0 {
+		for _, p := range preds {
+			parts = append(parts, formatFilterPredicate(p))
+		}
+		return strings.Join(parts, ", ")
+	}
+	return strings.TrimSpace(n.filter.Query)
+}
+
+func formatFilterPredicate(p PropertyPredicate) string {
+	switch p.Op {
+	case "neq":
+		return p.Field + "!=" + p.Value
+	case "empty":
+		return p.Field + "=empty"
+	case "nonempty":
+		return p.Field + "=non-empty"
+	default:
+		return p.Field + "=" + p.Value
+	}
 }
 
 func (r Region) clearCollectionFilter(rs RunState, _ Args) RunState {

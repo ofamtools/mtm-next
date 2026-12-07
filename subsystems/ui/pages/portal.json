@@ -1,6 +1,7 @@
 {
   "id": "portal",
   "title": "Portal",
+  "openWith": "app.openPortal",
   "description": "A pane workspace with scoped records and inner tabs.",
   "splitRatioSetting": "portal.navWidth",
   "splitRatioMax": 20,

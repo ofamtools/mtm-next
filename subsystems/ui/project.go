@@ -361,14 +361,18 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
-	chips := collectionFilterChips(r.Nav(), id)
+	var prefix []ochazukeui.ViewNode
+	if p.showInlineQueryHeader(r, content) {
+		prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
+	}
+	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
 	ti, has := r.Input()
 	if !has {
 		focusID := content.ID
 		if target, _ := content.Props["focusTarget"].(string); target != "" {
 			focusID = target
 		}
-		return append(chips, content), focusID
+		return append(prefix, content), focusID
 	}
 	input := ochazukeui.ViewNode{
 		ID: id + "/input", Kind: ochazukeui.KindInput, Focusable: true,
@@ -378,9 +382,19 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		Facts: map[string]any{"mode": ti.Mode(), "empty": ti.Value() == ""},
 	}
 	if ti.IsCollectionQuery() {
-		return append(chips, queryBar(r.Nav(), id, input), content), input.ID
+		return append(prefix, queryBar(r.Nav(), id, input), content), input.ID
 	}
-	return append(chips, input, content), input.ID
+	return append(prefix, input, content), input.ID
+}
+
+func (p RegionProjector) showInlineQueryHeader(r values.Region, content ochazukeui.ViewNode) bool {
+	if p.z != 0 || r.Kind() != values.RegionList || content.Kind != ochazukeui.KindTable {
+		return false
+	}
+	if r.ViewKey() == "picker" || content.Facts["view"] == "picker" {
+		return false
+	}
+	return p.projector.settings.String("table.queryHeader", "inline") == "inline"
 }
 
 func queryBar(nav values.Nav, id string, input ochazukeui.ViewNode) ochazukeui.ViewNode {
