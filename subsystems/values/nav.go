@@ -52,6 +52,7 @@ type Nav struct {
 	leading        RecordSet
 	sections       bool
 	relationCounts map[Ref][]ChoiceOption
+	checked        map[Ref]bool
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -440,6 +441,9 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh.collapsed = n.collapsed
 	fresh.matchMode, fresh.queryEdit = n.matchMode, n.queryEdit
 	fresh.hiddenColumns, fresh.hiddenSections = n.hiddenColumns, n.hiddenSections
+	if n.checked != nil {
+		fresh.checked = maps.Clone(n.checked)
+	}
 	if n.sections {
 		fresh.sectionDepth = n.sectionDepth
 	}

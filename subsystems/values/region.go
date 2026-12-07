@@ -39,7 +39,9 @@ type RegionSpec struct {
 	InnerTabs    bool
 	QueryScope   string
 	ScopeView    string
+	ScopeViews   map[string]string
 	ScopeKind    string
+	ScopeKinds   []string
 	TabTarget    string
 	TabReturn    string
 	ItemMode     string
@@ -78,17 +80,23 @@ type Region struct {
 	followMode     string
 	preview        PreviewSlot // the debounced preview this Region shows (see preview.go)
 
-	hasInnerTabs bool
-	innerTabs    TabBar
-	innerScope   Ref
-	scopeKind    string
-	scopeView    string
-	queryScope   string
-	scopedNav    map[Ref]Nav
-	tabTarget    string
-	tabReturn    string
-	itemMode     string
-	filterSubmit Command
+	hasInnerTabs       bool
+	innerTabs          TabBar
+	innerScope         Ref
+	projectRef         Ref
+	targetPanes        []Ref
+	projectTargetPanes map[Ref][]Ref
+	scopeKind          string
+	scopeKinds         []string
+	scopeView          string
+	scopeViews         map[string]string
+	queryScope         string
+	scopedNav          map[Ref]Nav
+	followTargets      []Ref
+	tabTarget          string
+	tabReturn          string
+	itemMode           string
+	filterSubmit       Command
 
 	markdownGeometry *ScrollGeometry
 }
@@ -120,7 +128,9 @@ func NewRegion(spec RegionSpec) Region {
 		paneID:         spec.PaneID,
 		hasInnerTabs:   spec.InnerTabs,
 		scopeKind:      spec.ScopeKind,
+		scopeKinds:     slices.Clone(spec.ScopeKinds),
 		scopeView:      spec.ScopeView,
+		scopeViews:     maps.Clone(spec.ScopeViews),
 		queryScope:     spec.QueryScope,
 		tabTarget:      spec.TabTarget,
 		tabReturn:      spec.TabReturn,
@@ -160,7 +170,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.kind == RegionForm || r.onSelect != nil
+	return r.kind == RegionForm || r.onSelect != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 func (r Region) refresh(fresh Region) Region {
@@ -186,6 +196,9 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.terminalPane, fresh.terminalMode = r.terminalPane, r.terminalMode
 	if r.HasInnerTabs() && fresh.HasInnerTabs() {
 		fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
+		fresh.projectRef = r.projectRef
+		fresh.targetPanes = slices.Clone(r.targetPanes)
+		fresh.projectTargetPanes = maps.Clone(r.projectTargetPanes)
 	}
 	return fresh
 }
@@ -196,6 +209,14 @@ func (r Region) refreshRecord(prior Ref, fresh Record) Region {
 		r.innerTabs = r.innerTabs.refreshRecord(prior, fresh)
 		if r.ScopeRef() == prior {
 			r.innerScope = fresh.Ref()
+		}
+		if r.projectRef == prior {
+			r.projectRef = fresh.Ref()
+		}
+		for i, ref := range r.targetPanes {
+			if ref == prior {
+				r.targetPanes[i] = fresh.Ref()
+			}
 		}
 	}
 	return r
@@ -518,6 +539,9 @@ func (r Region) Capabilities() []Capability {
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
 		})
+	}
+	if r.viewParams["multiSelect"] == true || r.mode == "portal-panes" {
+		caps = append(caps, r.multiSelectCapabilities()...)
 	}
 	if !win.AtBottom() {
 		caps = append(caps, r.motionCapability("list.down", "down", DirDown, UnitItem))

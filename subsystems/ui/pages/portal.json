@@ -27,10 +27,11 @@
           "parent"
         ],
         "seed": {
-          "kind": "pane",
+          "kind": "project",
           "sortBy": "updatedAt",
           "desc": true
         },
+        "seedSetting": "portal.seedKind",
         "sections": {
           "depthSetting": "portal.navDepth",
           "depth": 3,
@@ -54,18 +55,27 @@
               }
             },
             {
-              "id": "open-pane",
+              "id": "pick-project",
               "kind": "control",
-              "title": "+ Open pane",
-              "scopeRef": true,
+              "title": "Pick project",
               "tone": "accent",
               "action": {
                 "verb": "region.pickTab",
                 "args": {
-                  "kind": "pane",
+                  "kind": "project",
                   "picker": "modal.picker",
-                  "title": "Open pane"
+                  "title": "Pick project"
                 }
+              }
+            },
+            {
+              "id": "target-panes",
+              "kind": "route",
+              "title": "Target panes",
+              "scopeRef": true,
+              "tone": "accent",
+              "route": {
+                "view": "portal_panes"
               }
             },
             {
@@ -73,6 +83,7 @@
               "kind": "route",
               "title": "● Live",
               "scopeRef": true,
+              "scopeKinds": ["pane"],
               "gapBefore": true,
               "tone": "success",
               "route": {
@@ -86,17 +97,38 @@
               "id": "home",
               "kind": "route",
               "title": "⌂ Home",
-            "initialFocus": true,
+              "initialFocus": true,
               "scopeRef": true,
               "gapBefore": true,
               "tone": "accent",
               "route": {
-                "view": "pane-home"
+                "view": "show"
+              },
+              "routeViews": {
+                "pane": "pane-home",
+                "project": "show",
+                "task": "show"
               }
             }
           ]
         },
         "groups": [
+          {
+            "label": "Panes",
+            "tone": "accent",
+            "related": [
+              "pane"
+            ],
+            "recent": "updatedAt"
+          },
+          {
+            "label": "Tasks",
+            "tone": "info",
+            "related": [
+              "task"
+            ],
+            "recent": "updatedAt"
+          },
           {
             "label": "Turns",
             "tone": "accent",
@@ -148,14 +180,6 @@
               "lane"
             ],
             "recent": "createdAt"
-          },
-          {
-            "label": "Links / Context",
-            "tone": "success",
-            "related": [
-              "context"
-            ],
-            "recent": "createdAt"
           }
         ]
       }
@@ -165,8 +189,15 @@
       "title": "Focus",
       "kind": "detail",
       "innerTabs": true,
-      "scopeKind": "pane",
-      "scopeView": "pane-home",
+      "scopeKind": "project",
+      "scopeKindSetting": "portal.seedKind",
+      "scopeKinds": ["project", "pane"],
+      "scopeView": "show",
+      "scopeViews": {
+        "project": "show",
+        "pane": "pane-home",
+        "task": "show"
+      },
       "mode": "inner-tabs"
     }
   ]

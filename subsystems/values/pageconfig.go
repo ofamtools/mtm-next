@@ -103,8 +103,11 @@ type RegionConfig struct {
 	InnerTabs         bool              `json:"innerTabs,omitempty"`
 	QueryScope        string            `json:"queryScope,omitempty"`
 	ScopeView         string            `json:"scopeView,omitempty"`
+	ScopeViews        map[string]string `json:"scopeViews,omitempty"`
 	ModeFrom          string            `json:"modeFrom,omitempty"`
 	ScopeKind         string            `json:"scopeKind,omitempty"`
+	ScopeKinds        []string          `json:"scopeKinds,omitempty"`
+	ScopeKindSetting  string            `json:"scopeKindSetting,omitempty"`
 	TabTarget         string            `json:"tabTarget,omitempty"`
 	TabReturn         string            `json:"tabReturn,omitempty"`
 	FilterSubmit      string            `json:"onFilterSubmit,omitempty"` // a verb run after the filter is accepted
@@ -137,6 +140,8 @@ type SourceConfig struct {
 	Kind            string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
 	Kinds           []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
 	Seed            *QuerySpec            `json:"seed,omitempty"`
+	SeedSetting     string                `json:"seedSetting,omitempty"`
+	FallbackAll     bool                  `json:"fallbackAll,omitempty"`
 	Sections        *SectionConfig        `json:"sections,omitempty"`
 	GroupsFrom      string                `json:"groupsFrom,omitempty"`
 	RelationCounts  []RelationCountConfig `json:"relationCounts,omitempty"`
@@ -200,16 +205,18 @@ type GroupConfig struct {
 
 // GroupItemConfig declares a route-bearing item in a collection.
 type GroupItemConfig struct {
-	ID           string   `json:"id"`
-	Kind         string   `json:"kind"`
-	Title        string   `json:"title"`
-	Route        Route    `json:"route"`
-	ScopeRef     bool     `json:"scopeRef,omitempty"`
-	Tone         string   `json:"tone,omitempty"`
-	GapBefore    bool     `json:"gapBefore,omitempty"`
-	DepthControl bool     `json:"depthControl,omitempty"`
-	InitialFocus bool     `json:"initialFocus,omitempty"`
-	Action       *Command `json:"action,omitempty"`
+	ID           string            `json:"id"`
+	Kind         string            `json:"kind"`
+	Title        string            `json:"title"`
+	Route        Route             `json:"route"`
+	RouteViews   map[string]string `json:"routeViews,omitempty"`
+	ScopeRef     bool              `json:"scopeRef,omitempty"`
+	ScopeKinds   []string          `json:"scopeKinds,omitempty"`
+	Tone         string            `json:"tone,omitempty"`
+	GapBefore    bool              `json:"gapBefore,omitempty"`
+	DepthControl bool              `json:"depthControl,omitempty"`
+	InitialFocus bool              `json:"initialFocus,omitempty"`
+	Action       *Command          `json:"action,omitempty"`
 }
 
 // PageSource answers page definitions by id (a route's view): false when it
