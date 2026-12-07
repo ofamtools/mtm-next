@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Title}}</title>
+  <title>{{.Checklist.Title}}</title>
   <style>{{stylesheet}}</style>
 </head>
 <body>
@@ -15,11 +15,11 @@
 {{- end}}
 
 {{define "checklist" -}}
-<article class="checklist" data-checklist="{{.Ref}}">
+<article class="checklist" data-checklist="{{.Checklist.Ref}}"{{if .Action}} data-live{{end}}>
   <header>
-    <h1>{{.Title}}</h1>
-    {{if .Description}}<p class="description">{{.Description}}</p>{{end}}
-    {{with .Progress}}<div class="progress" data-tone="{{.Tone}}">
+    <h1>{{.Checklist.Title}}</h1>
+    {{if .Checklist.Description}}<p class="description">{{.Checklist.Description}}</p>{{end}}
+    {{with .Checklist.Progress}}<div class="progress" data-tone="{{.Tone}}">
       <progress aria-label="Checklist progress" max="{{if .IsEmpty}}1{{else}}{{.TotalCount}}{{end}}" value="{{.DoneCount}}"></progress>
       <span data-progress-label aria-live="polite">{{.Label}}</span>
     </div>{{end}}
@@ -53,37 +53,60 @@
   </div>
   <p data-summary role="status" hidden></p>
   {{template "items" .Items}}
-  <p data-empty>{{if .Empty}}No items yet.{{end}}</p>
-  <div class="item-editor" data-editor hidden>
+  <p data-empty>{{if .Checklist.Empty}}No items yet.{{end}}</p>
+  <div class="item-editor" data-editor{{if not .Action}} hidden{{end}}>
+    {{if not .Action}}
     <p>Changes in this preview stay on this page.</p>
     <button type="button" data-open-editor>+ Add item</button>
-    <form class="item-card" data-add-item hidden>
+    {{end}}
+    <form class="item-card" data-add-item{{if .Action}} method="post" action="{{.Action}}/items"{{else}} hidden{{end}}>
       <label>Title <input name="title" required></label>
       <label>Assignee <input name="assignee"></label>
       <label>Notes <textarea name="notes" rows="2"></textarea></label>
       <div class="actions">
         <button type="submit">Add item</button>
-        <button type="button" data-cancel>Cancel</button>
+        {{if not .Action}}<button type="button" data-cancel>Cancel</button>{{end}}
       </div>
     </form>
   </div>
-  <template data-item-template>{{template "item" blankItem}}</template>
+  {{if not .Action}}<template data-item-template>{{template "item" blankItem}}</template>{{end}}
 </article>
 {{- end}}
 
 {{define "items" -}}
 <ul class="checklist-items" data-items aria-label="Checklist items">
-{{range .}}{{template "item" .}}{{end}}
+{{range .Items}}{{template "item" (itemView . $.Action)}}{{end}}
 </ul>
 {{- end}}
 
 {{define "item" -}}
-<li class="checklist-item" data-item="{{.ID}}" data-order="{{.Order}}" data-highlighted="{{.IsHighlighted}}">
+<li class="checklist-item" data-item="{{.Item.ID}}" data-order="{{.Item.Order}}" data-highlighted="{{.Item.IsHighlighted}}"{{if .Action}} data-checked="{{.Item.IsChecked}}"{{end}}>
+  {{if .Action}}
+  <form class="item-title" method="post" action="{{.Action}}/toggle">
+    <button type="submit" aria-pressed="{{.Item.IsChecked}}">{{if .Item.IsChecked}}☑{{else}}☐{{end}} <span data-title>{{.Item.Title}}</span></button>
+  </form>
+  {{else}}
   <label class="item-title">
-    <input type="checkbox" disabled{{if .IsChecked}} checked{{end}}>
-    <span data-title>{{.Title}}</span>
+    <input type="checkbox" disabled{{if .Item.IsChecked}} checked{{end}}>
+    <span data-title>{{.Item.Title}}</span>
   </label>
-  <span class="assignee" data-assignee>{{.Assignee}}</span>
-  <p class="notes" data-notes>{{.Notes}}</p>
+  {{end}}
+  <span class="assignee" data-assignee>{{.Item.Assignee}}</span>
+  <p class="notes" data-notes>{{.Item.Notes}}</p>
+  {{if .Action}}
+  <details>
+    <summary>Edit item</summary>
+    <form class="item-card" method="post" action="{{.Action}}">
+      <label>Title <input name="title" value="{{.Item.Title}}" required></label>
+      <label>Status
+        <select name="status">
+          <option value="pending"{{if .Item.IsUnchecked}} selected{{end}}>Pending</option>
+          <option value="done"{{if .Item.IsChecked}} selected{{end}}>Done</option>
+        </select>
+      </label>
+      <div class="actions"><button type="submit">Save item</button></div>
+    </form>
+  </details>
+  {{end}}
 </li>
 {{- end}}

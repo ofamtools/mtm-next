@@ -1,0 +1,6 @@
+[
+  {"path": "app.checklists", "subjectKind": "app", "name": "checklists", "label": "Checklists", "pageTemplate": "checklists",
+   "description": "Browse and create living checklists."},
+  {"path": "checklist.items", "subjectKind": "checklist", "name": "items", "label": "Checklist Items", "pageTemplate": "checklist_items:{{ref}}",
+   "description": "Open the items and progress of a living checklist."}
+]

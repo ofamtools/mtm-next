@@ -17,7 +17,8 @@
     return {
       row,
       order: Number(row.dataset.order),
-      checked: row.querySelector('input').checked,
+      checked: row.dataset.checked === undefined
+        ? row.querySelector('input').checked : row.dataset.checked === 'true',
       title: row.querySelector('[data-title]').textContent,
       notes: row.querySelector('[data-notes]').textContent,
       assignee: row.querySelector('[data-assignee]').textContent,
@@ -113,6 +114,14 @@
       updateProgress(root, items);
     }
 
+    filter.addEventListener('input', refresh);
+    highlight.addEventListener('input', refresh);
+    tools.addEventListener('change', refresh);
+    tools.hidden = false;
+    summary.hidden = false;
+    refresh();
+    if (root.hasAttribute('data-live')) return;
+
     const editor = root.querySelector('[data-editor]');
     const addButton = editor.querySelector('[data-open-editor]');
     const form = editor.querySelector('[data-add-item]');
@@ -132,9 +141,6 @@
     }
 
     rows.forEach(enableCheckbox);
-    filter.addEventListener('input', refresh);
-    highlight.addEventListener('input', refresh);
-    tools.addEventListener('change', refresh);
     list.addEventListener('change', refresh);
 
     addButton.addEventListener('click', () => {
@@ -168,10 +174,7 @@
       refresh();
     });
 
-    tools.hidden = false;
-    summary.hidden = false;
     editor.hidden = false;
-    refresh();
   }
 
   document.querySelectorAll('[data-checklist]').forEach(setup);

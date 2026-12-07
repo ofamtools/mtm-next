@@ -9,8 +9,8 @@ import (
 	"net"
 	"net/http"
 
+	"ofam.dev/mtm-next/subsystems/checklists"
 	"ofam.dev/mtm-next/subsystems/decks"
-
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -45,6 +45,12 @@ func New(catalog values.CatalogReader, actions Actions, records Records, registr
 // WithDecks returns a server that hosts the supplied deck service alongside MCP.
 func (s *Serving) WithDecks(service *decks.Decks) *Serving {
 	return &Serving{engine: s.engine.withDecks(service)}
+}
+
+// WithChecklists hosts the supplied living checklists. Missing records are
+// identified by the store's not-found error.
+func (s *Serving) WithChecklists(service *checklists.Checklists, notFound error) *Serving {
+	return &Serving{engine: s.engine.withChecklists(checklistHTTP{service: service, notFound: notFound})}
 }
 
 // Handler returns the configured HTTP routes, including the JSON-RPC transport.

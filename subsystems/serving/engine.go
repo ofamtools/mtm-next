@@ -12,11 +12,12 @@ import (
 
 // engine handles JSON-RPC over an existing catalog and action stack.
 type engine struct {
-	catalog  values.CatalogReader
-	actions  Actions
-	records  Records
-	registry Registry
-	decks    *decks.Decks
+	catalog    values.CatalogReader
+	actions    Actions
+	records    Records
+	registry   Registry
+	decks      *decks.Decks
+	checklists *checklistHTTP
 }
 
 func newEngine(catalog values.CatalogReader, actions Actions, records Records, registry Registry) *engine {
@@ -29,14 +30,23 @@ func (e *engine) withDecks(service *decks.Decks) *engine {
 	return &next
 }
 
+func (e *engine) withChecklists(routes checklistHTTP) *engine {
+	next := *e
+	next.checklists = &routes
+	return &next
+}
+
 func (e *engine) mcpHandler() http.Handler { return httpdriver.JSONRPC(e.HandleJSON) }
 
 func (e *engine) handler() http.Handler {
-	rpc := e.mcpHandler()
+	handler := e.mcpHandler()
 	if e.decks != nil {
-		return deckHandler(e.decks, rpc)
+		handler = deckHandler(e.decks, handler)
 	}
-	return rpc
+	if e.checklists != nil {
+		handler = e.checklists.handler(handler)
+	}
+	return handler
 }
 
 func (e *engine) serve(ctx context.Context, listener net.Listener) error {

@@ -69,7 +69,7 @@ func (h deckHTTP) get(w http.ResponseWriter, r *http.Request) {
 	if query.Has("group") {
 		view = view.InGroup(query.Get("group"))
 	}
-	writeDeckJSON(w, http.StatusOK, deckSnapshot(deck, view, ""))
+	writeJSON(w, http.StatusOK, deckSnapshot(deck, view, ""))
 }
 
 func (h deckHTTP) patch(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +87,7 @@ func (h deckHTTP) patch(w http.ResponseWriter, r *http.Request) {
 		writeDeckError(w, err)
 		return
 	}
-	writeDeckJSON(w, http.StatusOK, deckEntryJSON(entry))
+	writeJSON(w, http.StatusOK, deckEntryJSON(entry))
 }
 
 func (h deckHTTP) add(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +105,7 @@ func (h deckHTTP) add(w http.ResponseWriter, r *http.Request) {
 		writeDeckError(w, err)
 		return
 	}
-	writeDeckJSON(w, http.StatusCreated, deckEntryJSON(entry))
+	writeJSON(w, http.StatusCreated, deckEntryJSON(entry))
 }
 
 func (h deckHTTP) submit(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +118,7 @@ func (h deckHTTP) submit(w http.ResponseWriter, r *http.Request) {
 		writeDeckError(w, err)
 		return
 	}
-	writeDeckJSON(w, http.StatusCreated, deckSubmissionJSON(submission))
+	writeJSON(w, http.StatusCreated, deckSubmissionJSON(submission))
 }
 
 func (h deckHTTP) open(r *http.Request) (decks.Deck, error) {
@@ -127,34 +127,38 @@ func (h deckHTTP) open(r *http.Request) (decks.Deck, error) {
 
 func readDeckJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); media != "application/json" {
-		writeDeckJSON(w, http.StatusUnsupportedMediaType, values.Map{"error": "Expected application/json"})
+		writeJSON(w, http.StatusUnsupportedMediaType, values.Map{"error": "Expected application/json"})
 		return false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
-	decoder := json.NewDecoder(r.Body)
-	var body json.RawMessage
-	if err := decoder.Decode(&body); err != nil {
-		writeDeckError(w, fmt.Errorf("%w: %w", decks.ErrInvalid, err))
-		return false
-	}
-	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
-		writeDeckError(w, fmt.Errorf("%w: expected a single JSON object", decks.ErrInvalid))
-		return false
-	}
-	if body[0] != '{' {
-		writeDeckError(w, fmt.Errorf("%w: expected a JSON object", decks.ErrInvalid))
-		return false
-	}
-	fields := json.NewDecoder(bytes.NewReader(body))
-	fields.DisallowUnknownFields()
-	if err := fields.Decode(dst); err != nil {
+	if err := decodeJSONObject(w, r, dst); err != nil {
 		writeDeckError(w, fmt.Errorf("%w: %w", decks.ErrInvalid, err))
 		return false
 	}
 	return true
 }
 
-func writeDeckJSON(w http.ResponseWriter, status int, value values.Map) {
+func decodeJSONObject(w http.ResponseWriter, r *http.Request, dst any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	decoder := json.NewDecoder(r.Body)
+	var body json.RawMessage
+	if err := decoder.Decode(&body); err != nil {
+		return err
+	}
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("expected a single JSON object")
+	}
+	if body[0] != '{' {
+		return fmt.Errorf("expected a JSON object")
+	}
+	fields := json.NewDecoder(bytes.NewReader(body))
+	fields.DisallowUnknownFields()
+	return fields.Decode(dst)
+}
+
+func writeJSON(w http.ResponseWriter, status int, value values.Map) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
@@ -174,7 +178,7 @@ func writeDeckError(w http.ResponseWriter, err error) {
 	case errors.Is(err, decks.ErrInvalid):
 		status = http.StatusBadRequest
 	}
-	writeDeckJSON(w, status, values.Map{"error": err.Error()})
+	writeJSON(w, status, values.Map{"error": err.Error()})
 }
 
 func deckRef(id string) values.Ref { return values.Ref{Kind: decks.DeckKind, ID: id} }

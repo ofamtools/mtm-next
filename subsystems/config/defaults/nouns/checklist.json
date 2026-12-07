@@ -1,0 +1,20 @@
+{
+  "kind": "checklist",
+  "parent": "task",
+  "refs": ["project", "lane", "pane"],
+  "bindings": [
+    {"keys": ["enter"], "verb": "route.open", "args": {"view": "checklist_items", "ref": "$subject"}, "hint": "open items"}
+  ],
+  "pages": [
+    {
+      "id": "checklist_items",
+      "titleFrom": "region",
+      "focus": "items",
+      "live": true,
+      "regions": [
+        {"id": "checklist", "titleFrom": "record", "kind": "detail", "viewKey": "show", "source": {"from": "record"}},
+        {"id": "items", "title": "Items", "kind": "list", "mode": "checklist-items", "baseMode": "browse", "itemMode": "checklist-items", "viewKey": "table", "viewKeySetting": "index.view", "source": {"from": "related", "kind": "checklist_item", "where": {"archiveStatus": "active"}, "sortBy": "order"}}
+      ]
+    }
+  ]
+}
