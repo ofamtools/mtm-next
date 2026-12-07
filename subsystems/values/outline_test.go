@@ -79,3 +79,33 @@ func TestOutlineSnapshotsKeepFoldAndFocusStateAcrossReloads(t *testing.T) {
 		t.Errorf("empty reload has %d rows, want zero", got)
 	}
 }
+
+func TestOutlineEditsUseVisualHierarchyForOrphanedParents(t *testing.T) {
+	set := NewRecordSet([]Record{
+		outlineRecord("a", "archived-1", 1),
+		outlineRecord("b", "archived-2", 2),
+		outlineRecord("c", "archived-3", 3),
+		outlineRecord("d", "", 4),
+	}, nil)
+	outline := NewOutline(set, "above", "rank")
+	if got := outlineIDs(outline); !slices.Equal(got, []string{"a", "b", "c", "d"}) {
+		t.Fatalf("visible order = %v, want [a b c d]", got)
+	}
+	parent, order, shifts := outline.PlanInsert(outlineRef("c"), "below")
+	if !parent.IsZero() {
+		t.Fatalf("PlanInsert below visually-root orphan copied archived parent %v, want zero root", parent)
+	}
+	if order != 4 {
+		t.Fatalf("PlanInsert order = %d, want 4 (right below c in visual order)", order)
+	}
+	if len(shifts) == 0 || shifts[0].Ref() != outlineRef("d") {
+		t.Fatalf("PlanInsert shifts = %v, want d shifted to 5", shifts)
+	}
+	demote := outline.Plan(outlineRef("c"), "demote")
+	if len(demote) != 1 || demote[0].Ref() != outlineRef("c") {
+		t.Fatalf("demote orphan c patches = %v, want c reparented under visual prev sibling b", demote)
+	}
+	if got, _ := demote[0].Fields()["above"].(Ref); got != outlineRef("b") {
+		t.Fatalf("demote orphan c parent = %v, want b", got)
+	}
+}

@@ -144,7 +144,7 @@ func TestDefaultBindings(t *testing.T) {
 		"class:printable->text.insert",
 		"class:paste->text.insert",
 		"enter->text.submit",
-		"esc->text.cancel",
+		"esc->text.enterNormal",
 		"tab->text.cycleFilterMode",
 		"shift+tab->text.toggleSearchMode",
 		"ctrl+a->text.lineStart",
@@ -250,6 +250,8 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
 
 	wantBound(t, e.ForNoun("text").Bindings("normal"),
+		"enter->text.submit",
+		"esc->text.cancel",
 		"h->text.charBack",
 		"l->text.charForward",
 		"0->text.lineStart",
@@ -309,7 +311,10 @@ func TestDefaultBindings(t *testing.T) {
 func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
-	wantBound(t, captures, "enter->region.openTab", "enter->region.openTab", "t->portal.toggleLive",
+	wantBound(t, captures, "enter->region.openTab",
+		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "tab->text.adjust", "shift+tab->text.adjust",
+		"enter->region.openTab", "t->portal.toggleLive",
+		"tab->outline.demote", "shift+tab->outline.promote",
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",

@@ -2,7 +2,6 @@ package values
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -24,9 +23,7 @@ func (n Nav) Outline() (Outline, bool) {
 		return *n.outline, true
 	}
 	outline := *n.outline
-	if n.SortField() != "" {
-		outline.orderField = ""
-	}
+	outline.preserveOrder = n.SortField() != ""
 	return outline.WithRecords(n.projectItems(n.items, true)), true
 }
 
@@ -69,6 +66,9 @@ func (r Region) outlineCapabilities() []Capability {
 			},
 		},
 		{Name: "collection.planInsert", Hint: "plan an insertion", Owner: r.Ref(), Apply: r.planInsert},
+		{Name: "collection.planMove", Hint: "plan a hierarchy move", Owner: r.Ref(), Apply: r.planMove},
+		{Name: "collection.openHierarchyInput", Hint: "edit a hierarchy title", Owner: r.Ref(), Apply: r.openHierarchyInput},
+		{Name: "collection.keepViewport", Hint: "keep the collection in view", Owner: r.Ref(), Apply: r.keepViewport},
 		{Name: "collection.statusProperty", Hint: "read the outline's status property", Owner: r.Ref(), Apply: r.statusProperty},
 	}
 }
@@ -115,33 +115,21 @@ func (r Region) focusOutline(args Args) Region {
 }
 
 func (r Region) inputCapability() Capability {
-	region := r.ID()
 	return Capability{
 		Name: "input.open", Hint: "edit inline", Owner: r.Ref(),
-		Apply: func(rs RunState, args Args) RunState {
-			command := args.String("submitVerb", "")
-			field := args.String("submitField", "")
-			if command == "" || field == "" {
-				return rs.Fail(fmt.Errorf("inline input requires a submit verb and field"))
-			}
-			submitArgs := maps.Clone(args)
-			for _, option := range []string{"submitVerb", "submitField", "label", "initial", "inline"} {
-				delete(submitArgs, option)
-			}
-			close := func(rs RunState) RunState {
-				return rs.WithScreen(rs.Screen().UpdateRegion(region, Region.CloseInput))
-			}
-			submit := func(rs RunState, text string) RunState {
-				next := maps.Clone(submitArgs)
-				next[field] = "$step.input"
-				return close(rs).WithValue("input", text).Invoke(Command{Verb: command, Args: next})
-			}
-			input := NewTextInput(region+"/input", args.String("label", "Text"), args.String("initial", ""), "insert", submit, close)
-			input = input.withInlinePlacement(args.String("inline", ""))
-			screen := rs.Screen().UpdateRegion(region, func(cur Region) Region { return cur.WithInput(input) })
-			return rs.WithScreen(screen)
-		},
+		Apply: r.openCommandInput,
 	}
+}
+
+func (r Region) openCommandInput(rs RunState, args Args) RunState {
+	if args.String("submitVerb", "") == "" || args.String("submitField", "") == "" {
+		return rs.Fail(fmt.Errorf("input.open requires a submit verb and field"))
+	}
+	close := func(rs RunState) RunState {
+		return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), Region.CloseInput))
+	}
+	input := newCommandTextInput(r.ID()+"/input", args, close).withInlinePlacement(args.String("inline", ""))
+	return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region { return cur.WithInput(input) }))
 }
 
 const queryFacetScanCap = 250

@@ -1,0 +1,11 @@
+{
+  "id": "outline_edit_modal",
+  "title": "Outline title",
+  "titleFrom": "param.title",
+  "description": "Edit an outline title and preview the target parent.",
+  "presentation": "overlay",
+  "focus": "title",
+  "regions": [
+    {"id": "title", "kind": "markdown", "viewKey": "markdown"}
+  ]
+}

@@ -13,6 +13,7 @@ import (
 func TestOutlineInlineRename(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
+	setOutlineEditPosition(t, proto, "in-place")
 	rec := mustCreate(t, proto.Records(), "task", values.Map{"title": "Seed"})
 	screen := openInlineOutline(t, proto, proto.TasksRoute())
 	for _, edit := range []struct{ key, title string }{
@@ -39,6 +40,7 @@ func TestOutlineInlineRename(t *testing.T) {
 func TestOutlineInlineRenameStaysInScrolledRow(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
+	setOutlineEditPosition(t, proto, "in-place")
 	for i := 1; i < 16; i++ {
 		mustCreate(t, proto.Records(), "task", values.Map{"title": fmt.Sprintf("Task %02d", i), "order": i})
 	}
@@ -78,6 +80,7 @@ func TestOutlineInlineRenameStaysInScrolledRow(t *testing.T) {
 func TestOutlineInlineCreatePreviewsPlacement(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
+	setOutlineEditPosition(t, proto, "in-place")
 	root := mustCreate(t, proto.Records(), "task", values.Map{"title": "Root", "order": 1})
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "Child", "order": 1, "parent": root.Ref()})
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "Next root", "order": 2})
@@ -109,6 +112,7 @@ func TestOutlineInlineCreatePreviewsPlacement(t *testing.T) {
 func TestOutlineInlineCreate(t *testing.T) {
 	t.Parallel()
 	store, proto := openPrototypeStore(t)
+	setOutlineEditPosition(t, proto, "in-place")
 	create := func(title string, parent values.Ref, order int) values.Record {
 		return mustCreate(t, proto.Records(), "task", values.Map{"title": title, "parent": parent, "order": order})
 	}
@@ -146,7 +150,7 @@ func TestOutlineInlineCreate(t *testing.T) {
 	screen = listKeys(t, proto, screen, "z", "f")
 	screen, sibling := insertOutlineRow(t, proto, screen, "o", "New sibling")
 	assertOutlinePlacement(t, proto, sibling, root.Ref(), "3")
-	screen = listKeys(t, proto, screen, "A", "o", "a", "D", "x", "esc")
+	screen = listKeys(t, proto, screen, "A", "o", "a", "D", "x", "esc", "esc")
 	noun, err := proto.Records().Query(values.QuerySpec{Kind: "task"})
 	if err != nil || noun.Len() != 8 {
 		t.Fatalf("cancel or input keystrokes changed the collection: %d rows, %v", noun.Len(), err)
@@ -159,6 +163,7 @@ func TestOutlineInlineCreateEmpty(t *testing.T) {
 	for _, key := range []string{"o", "O", "A"} {
 		t.Run(key, func(t *testing.T) {
 			_, proto := openPrototypeStore(t)
+			setOutlineEditPosition(t, proto, "in-place")
 			screen := openInlineOutline(t, proto, proto.TasksRoute())
 			assertTitles(t, collectionRegion(t, screen).Nav())
 			draft := assertInlineOutlineTree(t, proto, listKeys(t, proto, screen, key), 0)
@@ -176,8 +181,7 @@ func TestOutlineInlineEditPositionTop(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "One", "order": 1})
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "Two", "order": 2})
-	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"})
-	mustSet(t, setting, "value", "top")
+	setOutlineEditPosition(t, proto, "top")
 	base := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "G")
 	for _, tc := range []struct{ key, value string }{{"i", "Two"}, {"o", ""}} {
 		tree := proto.UI().Project(listKeys(t, proto, base, tc.key))
@@ -200,6 +204,8 @@ func TestOutlineInlineEditPositionTop(t *testing.T) {
 			t.Fatalf("%s projected %d input bars, want 1", tc.key, inputs)
 		}
 	}
+	saved := submitOutlineInput(t, proto, listKeys(t, proto, base, "i", "ctrl+u"), "Renamed at top")
+	assertSelection(t, collectionRegion(t, saved).Nav(), "Renamed at top")
 }
 
 func TestOutlineArchiveSelectsPreviousVisibleRow(t *testing.T) {
@@ -286,7 +292,7 @@ func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
 	}
 }
 
-func TestOutlineInlineUsesConfiguredNounAndProperties(t *testing.T) {
+func TestOutlineModalUsesConfiguredNounAndProperties(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	_, err := proto.Config().Create("page", values.Map{
@@ -301,30 +307,42 @@ func TestOutlineInlineUsesConfiguredNounAndProperties(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := openInlineOutline(t, proto, values.Route{View: "lane-outline", Params: values.Map{"kind": "lane"}})
-	screen, root := insertOutlineRow(t, proto, screen, "O", "Lane root")
-	screen, child := insertOutlineRow(t, proto, screen, "A", "Lane child")
-	if child.Kind != "lane" {
-		t.Fatalf("created %s in a lane outline", child)
+	screen = listKeys(t, proto, screen, "O")
+	assertOutlineModal(t, proto, screen, "Create outline item", "Root", "", "insert")
+	screen = submitOutlineInput(t, proto, screen, "Lane root")
+	root, _ := collectionRegion(t, screen).Selected()
+	screen = listKeys(t, proto, screen, "A")
+	assertOutlineModal(t, proto, screen, "Create outline item", root.Title(), "", "insert")
+	screen = submitOutlineInput(t, proto, screen, "Lane child")
+	child, _ := collectionRegion(t, screen).Selected()
+	if child.Kind() != "lane" {
+		t.Fatalf("created %s in a lane outline", child.Ref())
 	}
-	rec := loadPrototypeRecord(t, proto, child)
+	rec := loadPrototypeRecord(t, proto, child.Ref())
 	parent, _ := rec.Field("parentLane").AsRef()
-	if parent != root || rec.Field("rank").DisplayText() != "1" {
+	if parent != root.Ref() || rec.Field("rank").DisplayText() != "1" {
 		t.Fatalf("lane placement = parent %s, rank %s", parent, rec.Field("rank").DisplayText())
 	}
 	screen = listKeys(t, proto, screen, "x")
-	if got := loadPrototypeRecord(t, proto, child).Field("laneStatus").DisplayText(); got != "running" {
+	if got := loadPrototypeRecord(t, proto, child.Ref()).Field("laneStatus").DisplayText(); got != "running" {
 		t.Fatalf("lane cycle stored %q, want running", got)
 	}
 	cmd := values.Command{Verb: "record.prop.cycle", Args: values.Args{
-		"record": root, "field": "title", "values": []string{"Next lane title", "Lane root"},
+		"record": root.Ref(), "field": "title", "values": []string{"Next lane title", "Lane root"},
 	}}
 	run := proto.Actions().Execute(proto.Actions().Evaluate(values.CommandEvent{Command: cmd}, screen))
 	if run.Failed() {
 		t.Fatalf("cycle with explicit values and target: %v", run.State().Err())
 	}
-	if got := loadPrototypeRecord(t, proto, root).Title(); got != "Next lane title" {
+	if got := loadPrototypeRecord(t, proto, root.Ref()).Title(); got != "Next lane title" {
 		t.Fatalf("explicit cycle stored %q, want Next lane title", got)
 	}
+}
+
+func setOutlineEditPosition(t *testing.T, proto *subsystems.Prototype, position string) {
+	t.Helper()
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"})
+	mustSet(t, setting, "value", position)
 }
 
 func openInlineOutline(t *testing.T, proto *subsystems.Prototype, route values.Route) values.Screen {
@@ -386,7 +404,7 @@ func decodeOutlineRows(t *testing.T, nodes any) []outlineRow {
 
 func submitOutlineInput(t *testing.T, proto *subsystems.Prototype, screen values.Screen, title string) values.Screen {
 	t.Helper()
-	route := screen.ActiveRoute().Key()
+	route := screen.Pop().ActiveRoute().Key()
 	screen = prototypeKey(t, proto, screen, "paste", title)
 	screen = listKeys(t, proto, screen, "enter")
 	if _, ok := collectionRegion(t, screen).Input(); ok || screen.Top().Z() != 0 || screen.ActiveRoute().Key() != route {

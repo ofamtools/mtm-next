@@ -4,25 +4,27 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"time"
 )
 
 // Outline is an immutable projection of a collection's configured hierarchy.
 // Record changes replace the snapshot without resetting its fold or focus state.
 type Outline struct {
-	parentField string
-	orderField  string
-	statusField string
-	source      RecordSet
-	items       map[Ref]Record
-	parents     map[Ref]Ref
-	treeParent  map[Ref]Ref
-	siblings    map[Ref][]Ref
-	children    map[Ref][]Ref
-	depths      map[Ref]int
-	focus       Ref
-	unfoldFocus bool
-	foldAll     bool
-	folds       map[Ref]bool
+	parentField   string
+	orderField    string
+	preserveOrder bool
+	statusField   string
+	source        RecordSet
+	items         map[Ref]Record
+	parents       map[Ref]Ref
+	treeParent    map[Ref]Ref
+	siblings      map[Ref][]Ref
+	children      map[Ref][]Ref
+	depths        map[Ref]int
+	focus         Ref
+	unfoldFocus   bool
+	foldAll       bool
+	folds         map[Ref]bool
 }
 
 // NewOutline arranges set using the named parent and order properties.
@@ -100,7 +102,7 @@ func (o Outline) treeParents(refs []Ref) map[Ref]Ref {
 }
 
 func (o Outline) sortSiblings(groups map[Ref][]Ref) {
-	if o.orderField == "" {
+	if o.preserveOrder {
 		return
 	}
 	for _, group := range groups {
@@ -109,18 +111,22 @@ func (o Outline) sortSiblings(groups map[Ref][]Ref) {
 }
 
 func (o Outline) compareOrder(a, b Ref) int {
-	left, leftOK := outlineOrder(o.items[a].Field(o.orderField).Value)
-	right, rightOK := outlineOrder(o.items[b].Field(o.orderField).Value)
-	switch {
-	case leftOK && rightOK:
-		return cmp.Compare(left, right)
-	case leftOK:
-		return -1
-	case rightOK:
-		return 1
-	default:
-		return 0
+	left, right := o.items[a], o.items[b]
+	if o.orderField != "" {
+		leftOrder, leftOK := outlineOrder(left.Field(o.orderField).Value)
+		rightOrder, rightOK := outlineOrder(right.Field(o.orderField).Value)
+		switch {
+		case leftOK && !rightOK:
+			return -1
+		case rightOK && !leftOK:
+			return 1
+		case leftOK && leftOrder != rightOrder:
+			return cmp.Compare(leftOrder, rightOrder)
+		}
 	}
+	leftCreated, _ := time.Parse(time.RFC3339Nano, left.Field("createdAt").DisplayText())
+	rightCreated, _ := time.Parse(time.RFC3339Nano, right.Field("createdAt").DisplayText())
+	return cmp.Or(leftCreated.Compare(rightCreated), cmp.Compare(a.ID, b.ID), cmp.Compare(a.Kind, b.Kind))
 }
 
 func outlineOrder(value any) (float64, bool) {
@@ -223,22 +229,27 @@ func (o Outline) Focus(ref Ref) Outline {
 	return o
 }
 
-// Plan computes one hierarchy edit from the current sibling order.
+// Plan computes one hierarchy edit from the visible sibling order.
 // Persistence can apply all its patches together in one change set.
 func (o Outline) Plan(ref Ref, action string) []PropertyPatch {
 	if _, exists := o.items[ref]; !exists {
 		return nil
 	}
-	parent := o.parents[ref]
-	siblings := o.siblings[parent]
+	parent := o.treeParent[ref]
+	siblings := o.children[parent]
 	index := slices.Index(siblings, ref)
 	switch action {
 	case "promote":
 		if _, exists := o.items[parent]; o.parentField == "" || !exists {
 			return nil
 		}
-		nextParent := o.parents[parent]
-		nextSiblings := o.siblings[nextParent]
+		if raw := o.parents[parent]; raw != o.treeParent[parent] {
+			if _, inCycle := o.items[raw]; inCycle {
+				return nil
+			}
+		}
+		nextParent := o.treeParent[parent]
+		nextSiblings := o.children[nextParent]
 		after := slices.Index(nextSiblings, parent)
 		return o.reparent(ref, nextParent, slices.Insert(slices.Clone(nextSiblings), after+1, ref))
 	case "demote":
@@ -246,7 +257,7 @@ func (o Outline) Plan(ref Ref, action string) []PropertyPatch {
 			return nil
 		}
 		nextParent := siblings[index-1]
-		nextSiblings := append(slices.Clone(o.siblings[nextParent]), ref)
+		nextSiblings := append(slices.Clone(o.children[nextParent]), ref)
 		return o.reparent(ref, nextParent, nextSiblings)
 	case "moveUp":
 		return o.move(ref, siblings, index, index-1)
@@ -267,14 +278,21 @@ func (o Outline) move(ref Ref, siblings []Ref, from, to int) []PropertyPatch {
 }
 
 func (o Outline) reparent(ref, parent Ref, siblings []Ref) []PropertyPatch {
+	if !o.canReparent(ref, parent) {
+		return nil
+	}
+	return o.changes(ref, parent, siblings)
+}
+
+func (o Outline) canReparent(ref, parent Ref) bool {
 	seen := map[Ref]bool{ref: true}
 	for ancestor := parent; !ancestor.IsZero(); ancestor = o.parents[ancestor] {
 		if seen[ancestor] {
-			return nil
+			return false
 		}
 		seen[ancestor] = true
 	}
-	return o.changes(ref, parent, siblings)
+	return true
 }
 
 func (o Outline) changes(moved, parent Ref, siblings []Ref) []PropertyPatch {
