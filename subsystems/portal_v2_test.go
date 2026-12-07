@@ -71,8 +71,8 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	h.wantGroup("Questions", first.question.Ref())
 	h.wantGroup("Lanes", first.lane.Ref())
 	h.wantSectionSpacing()
-	if !strings.Contains(h.frame.String(), "TURNS (showing 3 of 5)") {
-		t.Fatal("missing recent-items count")
+	if !strings.Contains(h.frame.String(), "TURNS (1–3 of 5 · p1/2)") {
+		t.Fatalf("missing recent-items count:\n%s", h.frame.String())
 	}
 	if !strings.Contains(h.frame.String(), "Docs 1") {
 		t.Fatalf("Home turn card is missing its document badge:\n%s", h.frame.String())
@@ -84,8 +84,8 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	h.selectNavTitle("[ Filter ]")
 	h.key("enter")
 	draft := queryDraftAt(t, h.screen)
-	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 7 || !draft.Selected("Docs") {
-		t.Fatalf("Filter did not open with seven visible sections: %+v", draft)
+	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 6 || !draft.Selected("Docs") {
+		t.Fatalf("Filter did not open with six visible sections: %+v", draft)
 	}
 	h.keys("ctrl+n", "l", "space", "ctrl+k", "enter")
 	if slices.ContainsFunc(h.region("nav").Nav().Groups(), func(group values.Group) bool { return group.Label == "Docs" }) {
@@ -93,7 +93,7 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	}
 	h.selectNavTitle("[ Filter ]")
 	h.key("enter")
-	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 6 || draft.Selected("Docs") {
+	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 5 || draft.Selected("Docs") {
 		t.Fatal("reopening the query did not preserve a hidden section")
 	}
 	h.key("esc")

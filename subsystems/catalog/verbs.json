@@ -34,6 +34,7 @@
   {"id": "list.collapseGroup", "description": "Collapse the group containing the selected row"},
   {"id": "list.expandGroups", "description": "Expand collapsed collection groups"},
   {"id": "collection.sectionDepth", "description": "Adjust the focused collection section limit", "params": [{"name": "by", "type": "int"}, {"name": "value", "type": "int"}]},
+  {"id": "collection.sectionPage", "description": "Turn a collection section to another page", "params": [{"name": "section", "type": "string"}, {"name": "by", "type": "int"}, {"name": "value", "type": "int"}]},
   {"id": "region.pickTab", "description": "Pick a subject for the configured tab host", "params": [{"name": "kind", "type": "string"}, {"name": "picker", "type": "string"}, {"name": "title", "type": "string"}]},
   {"id": "region.pickSubject", "description": "Pick a subject to open in a tab", "composedOf": [{"verb": "region.pickTab", "args": {"picker": "modal.picker", "title": "Open pane"}}]},
   {"id": "region.openTab", "description": "Open or activate the selected route inside its configured tab host"},

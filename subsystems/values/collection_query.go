@@ -1,6 +1,7 @@
 package values
 
 import (
+	"maps"
 	"slices"
 	"strings"
 )
@@ -34,12 +35,76 @@ func (n Nav) groupItems(items RecordSet, label string, fields []string) []Group 
 func (n Nav) withSectionDepth(depth int) Nav {
 	selected, _ := n.Selected()
 	n.sectionDepth = max(0, min(depth, n.sectionLimit))
+	n.sectionPages = nil
 	return n.rebuild().restoreSelection(selected.Ref())
 }
 
+func (n Nav) HasSections() bool       { return n.sections }
 func (n Nav) SectionDepth() int       { return n.sectionDepth }
 func (n Nav) SectionLimit() int       { return n.sectionLimit }
 func (n Nav) LeadingItems() RecordSet { return n.leading }
+
+func (n Nav) withSectionPage(section string, by int, hasValue bool, value int) Nav {
+	if !n.sections || n.sectionLimit <= 0 || n.sectionDepth <= 0 {
+		return n
+	}
+	total := n.sectionTotal(section)
+	if total <= n.sectionDepth {
+		return n
+	}
+	maxPage := (total - 1) / n.sectionDepth
+	cur := max(0, min(n.sectionPages[section], maxPage))
+	target := cur + by
+	if hasValue {
+		target = value
+	}
+	target = max(0, min(target, maxPage))
+	if target == cur {
+		return n
+	}
+	selected, _ := n.Selected()
+	pages := maps.Clone(n.sectionPages)
+	if pages == nil {
+		pages = make(map[string]int)
+	}
+	if target == 0 {
+		delete(pages, section)
+	} else {
+		pages[section] = target
+	}
+	n.sectionPages = pages
+	n = n.rebuild()
+	return n.restoreAfterSectionPage(selected, section)
+}
+
+func (n Nav) sectionTotal(section string) int {
+	for _, group := range n.visibleGroups {
+		if group.Section() == section {
+			return group.Total()
+		}
+	}
+	return 0
+}
+
+func (n Nav) restoreAfterSectionPage(selected Record, section string) Nav {
+	if !selected.Ref().IsZero() {
+		for i, rec := range n.visible.Items() {
+			if rec.Ref() == selected.Ref() {
+				n.window.Cursor = i
+				return n.normalizeWindow()
+			}
+		}
+		if pager, _ := selected.Field("sectionPager").AsBool(); pager {
+			for i, rec := range n.visible.Items() {
+				if isPager, _ := rec.Field("sectionPager").AsBool(); isPager && rec.Field("section").DisplayText() == section {
+					n.window.Cursor = i
+					return n.normalizeWindow()
+				}
+			}
+		}
+	}
+	return n.normalizeWindow()
+}
 
 // SectionOptions includes configured sections even when they are empty or hidden.
 func (n Nav) SectionOptions() []ChoiceOption {
@@ -55,12 +120,20 @@ func (n Nav) sectionGroups(group Group) []Group {
 		return nil
 	}
 	items := group.Items.WithFields(n.items.AllFields())
-	total := 0
+	total, page := 0, 0
 	if n.sections {
 		items = items.Filter(n.filter)
 		total = items.Len()
 		if n.sectionLimit > 0 {
-			items = items.window(0, n.sectionDepth)
+			if n.sectionDepth > 0 && total > 0 {
+				maxPage := (total - 1) / n.sectionDepth
+				page = max(0, min(n.sectionPages[group.Label], maxPage))
+				start := page * n.sectionDepth
+				end := min(start+n.sectionDepth, total)
+				items = items.window(start, end)
+			} else {
+				items = items.window(0, 0)
+			}
 		}
 	}
 	items = n.projectItems(items, !n.sections)
@@ -70,6 +143,7 @@ func (n Nav) sectionGroups(group Group) []Group {
 	}
 	for i := range groups {
 		groups[i].total = total
+		groups[i].page = page
 		groups[i].tone = group.tone
 		groups[i].section = group.Label
 	}

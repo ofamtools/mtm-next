@@ -58,12 +58,6 @@
             "related": "lane",
             "label": "Lanes",
             "tone": "info"
-          },
-          {
-            "kind": "turn",
-            "related": "context",
-            "label": "Links / Context",
-            "tone": "success"
           }
         ]
       }

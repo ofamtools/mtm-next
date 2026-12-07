@@ -49,6 +49,7 @@ type Nav struct {
 	hiddenColumns  []string
 	sectionDepth   int
 	sectionLimit   int
+	sectionPages   map[string]int
 	leading        RecordSet
 	sections       bool
 	relationCounts map[Ref][]ChoiceOption
@@ -134,14 +135,25 @@ func (n Nav) selectedGroup() (string, bool) {
 	if cursor < 0 {
 		return "", false
 	}
-	for _, group := range n.visibleGroups {
-		if !n.GroupExpanded(group.Label) {
-			continue
+	for _, sec := range n.visibleSections() {
+		expanded := false
+		for _, group := range sec.groups {
+			if !n.GroupExpanded(group.Label) {
+				continue
+			}
+			expanded = true
+			if cursor < group.Items.Len() {
+				return group.Label, true
+			}
+			cursor -= group.Items.Len()
 		}
-		if cursor < group.Items.Len() {
-			return group.Label, true
+		if expanded {
+			controls := n.SectionPagerControls(sec.name, sec.page, sec.total)
+			if cursor < len(controls) {
+				return "", false
+			}
+			cursor -= len(controls)
 		}
-		cursor -= group.Items.Len()
 	}
 	return "", false
 }
@@ -359,14 +371,86 @@ func (n Nav) rebuild() Nav {
 	return n.updateMatches().normalizeWindow()
 }
 
+type visibleSection struct {
+	name   string
+	page   int
+	total  int
+	groups []Group
+}
+
+func (n Nav) visibleSections() []visibleSection {
+	var out []visibleSection
+	for _, group := range n.visibleGroups {
+		sec := group.Section()
+		if len(out) == 0 || out[len(out)-1].name != sec || sec == "" {
+			out = append(out, visibleSection{
+				name:   sec,
+				page:   group.Page(),
+				total:  group.Total(),
+				groups: []Group{group},
+			})
+			continue
+		}
+		out[len(out)-1].groups = append(out[len(out)-1].groups, group)
+	}
+	return out
+}
+
+// SectionPagerControls returns the focusable ‹ Prev / Next › control records
+// for a paginated section.
+func (n Nav) SectionPagerControls(section string, page, total int) []Record {
+	if !n.sections || n.sectionLimit <= 0 || n.sectionDepth <= 0 || section == "" || total <= n.sectionDepth {
+		return nil
+	}
+	var controls []Record
+	if page > 0 {
+		controls = append(controls, NewRecord(
+			Ref{Kind: "control", ID: "section-pager/" + section + "/prev"},
+			Schema{},
+			Map{
+				"title":        "‹ Prev",
+				"tone":         "accent",
+				"sectionPager": true,
+				"section":      section,
+				"action":       Command{Verb: "collection.sectionPage", Args: Args{"section": section, "by": -1}},
+			},
+			nil, nil,
+		))
+	}
+	if (page+1)*n.sectionDepth < total {
+		controls = append(controls, NewRecord(
+			Ref{Kind: "control", ID: "section-pager/" + section + "/next"},
+			Schema{},
+			Map{
+				"title":        "Next ›",
+				"tone":         "accent",
+				"sectionPager": true,
+				"section":      section,
+				"action":       Command{Verb: "collection.sectionPage", Args: Args{"section": section, "by": 1}},
+			},
+			nil, nil,
+		))
+	}
+	return controls
+}
+
 func (n Nav) openGroupItems() RecordSet {
 	groups := make([]Group, 0, len(n.visibleGroups)+1)
 	if !n.leading.Empty() {
 		groups = append(groups, NewGroup("", n.leading))
 	}
-	for _, group := range n.visibleGroups {
-		if n.GroupExpanded(group.Label) {
-			groups = append(groups, group)
+	for _, sec := range n.visibleSections() {
+		expanded := false
+		for _, group := range sec.groups {
+			if n.GroupExpanded(group.Label) {
+				expanded = true
+				groups = append(groups, group)
+			}
+		}
+		if expanded {
+			if controls := n.SectionPagerControls(sec.name, sec.page, sec.total); len(controls) > 0 {
+				groups = append(groups, NewGroup("", NewRecordSet(controls, nil)))
+			}
 		}
 	}
 	return flattenGroups(groups)
@@ -442,6 +526,7 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh.hiddenColumns, fresh.hiddenSections = n.hiddenColumns, n.hiddenSections
 	if n.sections {
 		fresh.sectionDepth = n.sectionDepth
+		fresh.sectionPages = maps.Clone(n.sectionPages)
 	}
 	if n.outline != nil && fresh.outline != nil {
 		outline := *n.outline

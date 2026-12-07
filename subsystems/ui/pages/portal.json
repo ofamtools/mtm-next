@@ -148,14 +148,6 @@
               "lane"
             ],
             "recent": "createdAt"
-          },
-          {
-            "label": "Links / Context",
-            "tone": "success",
-            "related": [
-              "context"
-            ],
-            "recent": "createdAt"
           }
         ]
       }

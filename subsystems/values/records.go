@@ -635,6 +635,7 @@ func (r Record) applyRecordChange(rs RunState, saved SaveResult, err error) RunS
 type Group struct {
 	tone    string
 	total   int
+	page    int
 	section string
 	Label   string
 	Items   RecordSet
@@ -645,6 +646,7 @@ func NewGroup(label string, items RecordSet) Group { return Group{Label: label, 
 
 func (g Group) Tone() string                    { return g.tone }
 func (g Group) Total() int                      { return g.total }
+func (g Group) Page() int                       { return g.page }
 func (g Group) Section() string                 { return g.section }
 func (g Group) withItems(items RecordSet) Group { g.Items = items; return g }
 

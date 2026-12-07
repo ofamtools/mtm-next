@@ -74,10 +74,20 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	}
 	baseTheme := ResolveTheme(target.Theme)
 	choice := "theme"
+	focusBg := false
 	if e.settings != nil {
 		choice = e.settings.String("focus.color", choice)
+		focusBg = e.settings.Bool("cards.focusBg", false)
 	}
 	theme := baseTheme.WithFocusColor(choice)
+	if !focusBg {
+		if theme.Tones == nil {
+			theme.Tones = map[string]ui.ToneStyle{}
+		}
+		theme.Tones["focus.bg"] = ui.ToneStyle{}
+		delete(theme.Roles, "focusBg")
+		theme.Version++
+	}
 	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
 	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: tree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
