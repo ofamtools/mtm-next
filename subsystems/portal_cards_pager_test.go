@@ -215,6 +215,7 @@ func TestPortalNavPerSectionPager(t *testing.T) {
 		docs = append(docs, createPortalRecord(t, proto, "document", values.Map{
 			"title":     fmt.Sprintf("Doc %d", i+1),
 			"task":      project.Ref(),
+			"pane":      pane.Ref(),
 			"body":      fmt.Sprintf("doc body %d", i+1),
 			"createdAt": fmt.Sprintf("2026-12-07T07:00:%02dZ", i),
 		}))

@@ -364,10 +364,10 @@ func seedPortalPane(t *testing.T, proto *subsystems.Prototype, label string) por
 		t.Fatal(err)
 	}
 	question := createPortalRecord(t, proto, "question", values.Map{
-		"title": label + " question", "prompt": label + " question", "task": task.Ref(),
+		"title": label + " question", "prompt": label + " question", "task": task.Ref(), "pane": pane.Ref(),
 	})
 	document := createPortalRecord(t, proto, "document", values.Map{
-		"title": label + " document", "task": project.Ref(), "body": label + " document body",
+		"title": label + " document", "task": project.Ref(), "pane": pane.Ref(), "body": label + " document body",
 	})
 	pin := createPortalRecord(t, proto, "context", values.Map{
 		"title": label + " pin", "task": task.Ref(), "contextKind": "pr", "pinStatus": "pinned",

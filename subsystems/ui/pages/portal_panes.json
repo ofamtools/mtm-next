@@ -18,7 +18,9 @@
         "kind": "pane",
         "scopeFields": ["task", "project", "parent"],
         "sortBy": "updatedAt",
-        "fallbackAll": true
+        "fallbackAll": true,
+        "includeArchived": true,
+        "showDeadSetting": "portal.showDeadPanes"
       }
     }
   ]

@@ -21,12 +21,17 @@
       ],
       "source": {
         "from": "related",
-        "scopeFields": [
-          "task",
-          "project",
-          "parent"
+        "groups": [
+          {
+            "label": "Turns",
+            "tone": "accent",
+            "related": ["turn"],
+            "subjectOnly": true,
+            "recent": "createdAt",
+            "dedupe": true,
+            "dedupeSetting": "portal.homeDedupeTurns"
+          }
         ],
-        "groupsFrom": "portal/nav",
         "sections": {},
         "relationCounts": [
           {

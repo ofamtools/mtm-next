@@ -31,8 +31,8 @@ func TestPortalProjectFirstPickAndTargetPanesSync(t *testing.T) {
 	turn3 := createPortalRecord(t, proto, "turn", values.Map{"title": "Turn 3", "pane": pane3.Ref()})
 	turnB := createPortalRecord(t, proto, "turn", values.Map{"title": "Beta turn", "pane": paneB.Ref()})
 
-	doc1 := createPortalRecord(t, proto, "document", values.Map{"title": "Doc 1", "task": task1.Ref(), "body": "doc 1 body"})
-	doc2 := createPortalRecord(t, proto, "document", values.Map{"title": "Doc 2", "task": task2.Ref(), "body": "doc 2 body"})
+	doc1 := createPortalRecord(t, proto, "document", values.Map{"title": "Doc 1", "task": task1.Ref(), "pane": pane1.Ref(), "body": "doc 1 body"})
+	doc2 := createPortalRecord(t, proto, "document", values.Map{"title": "Doc 2", "task": task2.Ref(), "pane": pane2.Ref(), "body": "doc 2 body"})
 	doc3 := createPortalRecord(t, proto, "document", values.Map{"title": "Doc 3", "task": task3.Ref(), "body": "doc 3 body"})
 	docB := createPortalRecord(t, proto, "document", values.Map{"title": "Beta doc", "task": taskB.Ref(), "body": "beta body"})
 
@@ -141,11 +141,11 @@ func TestPortalProjectFirstPickAndTargetPanesSync(t *testing.T) {
 	h.key("enter")
 
 	// After saving Target panes:
-	// (a) Tab 0 stays Project Overview, and Tabs 1..2 are created for pane1 and pane2.
+	// (a) Tab 0 stays Project Overview, and Tabs 1..2 match table order (pane2, then pane1).
 	h.wantInnerTabs(3, projA.Title(), projA.Ref())
-	h.wantPaneTabStrip("["+projA.Title()+" *]", "["+pane1.Title()+"]")
-	if line := h.paneTabStripLine(); !strings.Contains(line, "["+pane2.Title()+"]") {
-		t.Fatalf("inner tab strip missing %q: %q", pane2.Title(), line)
+	h.wantPaneTabStrip("["+projA.Title()+" *]", "["+pane2.Title()+"]")
+	if line := h.paneTabStripLine(); !strings.Contains(line, "["+pane1.Title()+"]") {
+		t.Fatalf("inner tab strip missing %q: %q", pane1.Title(), line)
 	}
 	// (b) Project Overview nav now ONLY shows items from pane1 and pane2 (pane3's items are hidden).
 	h.wantGroup("Panes", pane2.Ref(), pane1.Ref())
@@ -154,18 +154,19 @@ func TestPortalProjectFirstPickAndTargetPanesSync(t *testing.T) {
 	h.wantGroup("Tasks", task2.Ref(), task1.Ref())
 	h.wantGroup("Lanes", lane1.Ref())
 
-	// 4. Switching to a Pane Tab (alt+l) scopes Portal nav and main view (pane-home / ● Live) to that pane.
+	// 4. Switching to a Pane Tab (alt+l) scopes Portal nav and main view (pane-home / ● Live) strictly to that pane.
 	h.key("alt+l")
-	h.wantInnerTabs(3, pane1.Title(), pane1.Ref())
-	if got := h.screen.Top().Page().WorkspaceScope(); got != pane1.Ref() {
-		t.Fatalf("WorkspaceScope on Pane Tab = %s, want %s", got, pane1.Ref())
+	h.wantInnerTabs(3, pane2.Title(), pane2.Ref())
+	if got := h.screen.Top().Page().WorkspaceScope(); got != pane2.Ref() {
+		t.Fatalf("WorkspaceScope on Pane Tab = %s, want %s", got, pane2.Ref())
 	}
 	if activeTab, ok := h.region("focus").InnerTabs().ActivePage(); !ok || activeTab.Route().View != "pane-home" {
 		t.Fatalf("Pane tab view = %+v, want pane-home", activeTab.Route())
 	}
-	h.wantGroup("Turns", turn1.Ref())
-	h.wantGroup("Docs", doc1.Ref())
-	h.wantGroup("Lanes", lane3.Ref(), lane1.Ref())
+	h.wantGroup("Turns", turn2.Ref())
+	h.wantGroup("Docs", doc2.Ref())
+	h.wantGroup("Tasks", task2.Ref())
+	h.wantGroup("Panes")
 	var hasLive bool
 	for _, row := range h.region("nav").Nav().LeadingItems().Items() {
 		if row.Title() == "● Live" {
@@ -176,8 +177,15 @@ func TestPortalProjectFirstPickAndTargetPanesSync(t *testing.T) {
 		t.Fatal("● Live missing when switched to a Pane Tab")
 	}
 
-	// Switching back to Tab 0 (alt+h) scopes back to Project Alpha (still filtered to pane1 + pane2).
-	h.key("alt+h")
+	// Switching to pane1 Tab (alt+l) shows ONLY pane1's turns/docs/lanes (no sibling leakage).
+	h.key("alt+l")
+	h.wantInnerTabs(3, pane1.Title(), pane1.Ref())
+	h.wantGroup("Turns", turn1.Ref())
+	h.wantGroup("Docs", doc1.Ref())
+	h.wantGroup("Lanes", lane1.Ref())
+
+	// Switching back to Tab 0 (alt+h twice) scopes back to Project Alpha (still filtered to pane1 + pane2).
+	h.keys("alt+h", "alt+h")
 	h.wantInnerTabs(3, projA.Title(), projA.Ref())
 	h.wantGroup("Turns", turn2.Ref(), turn1.Ref())
 

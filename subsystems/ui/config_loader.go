@@ -553,7 +553,7 @@ func (a *PageAssembler) emptySource(_ values.RegionConfig, title string) (values
 
 func (a *PageAssembler) relatedSource(rc values.RegionConfig, title string) (values.Nav, error) {
 	if rc.Source.ScopeFrom != "" {
-		return rc.Source.RelatedNav(title, values.Record{}, a.route, a.reader)
+		return rc.Source.RelatedNavWithSettings(title, values.Record{}, a.route, a.reader, nil, a.settings)
 	}
 	if rc.Follows != "" {
 		return a.emptySource(rc, title)
@@ -569,7 +569,7 @@ func (a *PageAssembler) relatedSource(rc values.RegionConfig, title string) (val
 			return values.Nav{}, err
 		}
 	}
-	return rc.Source.RelatedNav(title, record, a.route, a.reader)
+	return rc.Source.RelatedNavWithSettings(title, record, a.route, a.reader, nil, a.settings)
 }
 
 // nounsSource lists one row per kind with the count of its records (one
