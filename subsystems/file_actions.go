@@ -1,8 +1,10 @@
 package subsystems
 
 import (
+	"encoding/json"
 	"fmt"
 
+	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -47,15 +49,46 @@ func (p *Prototype) readStepRecord(args values.Args, key string) (values.Record,
 
 func (p *Prototype) stepHandleFile(rs values.RunState, args values.Args) values.RunState {
 	uri := args.String("uri", "")
+	handlerID := args.String("handler", "")
+	var target *values.Ref
+	if ref, ok := args.Ref("ref"); ok {
+		target = &ref
+	}
 	if uri == "" {
 		rec, err := p.readStepRecord(args, "ref")
 		if err != nil {
 			return rs.Fail(err)
 		}
 		uri = rec.Field("uri").DisplayText()
+		if handlerID == "" {
+			handlerID = rec.Field("handlerId").DisplayText()
+		}
+		if ref, ok := rec.Field("target").AsRef(); ok {
+			target = &ref
+		}
 	}
-	handler, err := p.aiTools.LaunchURI(uri, args.String("handler", ""))
-	return rs.WithValue("", handler.ID()).Fail(err)
+	option, err := p.fileHandlerConfig()
+	if err != nil {
+		return rs.Fail(err)
+	}
+	handler, err := p.aiTools.LaunchURI(uri, handlerID, option)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	rs = rs.WithValue("", handler.ID())
+	if handler.Kind() != "view" {
+		return rs
+	}
+	content, err := filesystem.Handle(uri).Read()
+	if err != nil {
+		return rs.Fail(err)
+	}
+	route := values.Route{View: handler.View(), Ref: target, Params: values.Map{"markdown": handler.Content(content.Text)}}
+	page, err := p.ui.Open(route)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithScreen(rs.Screen().OpenTab(page))
 }
 
 func (p *Prototype) stepFileHandlers(rs values.RunState, args values.Args) values.RunState {
@@ -63,6 +96,27 @@ func (p *Prototype) stepFileHandlers(rs values.RunState, args values.Args) value
 	if !ok {
 		return rs.Fail(fmt.Errorf("filesystem.handlers: select a target"))
 	}
-	rows, err := p.aiTools.HandlerChoices(ref, args.String("uri", ""))
+	option, err := p.fileHandlerConfig()
+	if err != nil {
+		return rs.Fail(err)
+	}
+	rows, err := p.aiTools.HandlerChoices(ref, args.String("uri", ""), option)
 	return rs.WithValue("", rows).Fail(err)
+}
+
+// fileHandlerConfig reads the same live records edited on Configs and Show.
+func (p *Prototype) fileHandlerConfig() (filesystem.HandlerOption, error) {
+	set, err := p.config.Query(values.QuerySpec{Kind: "handler"})
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]values.Map, 0, set.Len())
+	for _, rec := range set.Items() {
+		rows = append(rows, rec.Raw())
+	}
+	b, err := json.Marshal(rows)
+	if err != nil {
+		return nil, err
+	}
+	return filesystem.WithHandlerConfig(b)
 }

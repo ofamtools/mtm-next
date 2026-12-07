@@ -43,7 +43,7 @@ func (e *engine) record(entry Entry, status map[string]string) values.Record {
 	return values.NewRecord(values.Ref{Kind: Kind, ID: entry.Path}, fileSchema, values.Map{
 		"name": entry.Name, "path": entry.Path, "uri": e.recordURI(entry.Path), dirField: parentOf(entry.Path), "type": kind,
 		"size": entry.Size, "mode": entry.Mode, "modifiedAt": entry.ModTime.UTC().Format(time.RFC3339),
-		"gitStatus": status[entry.Path],
+		"gitStatus": status[entry.Path], "mimeType": MIMEType(e.recordURI(entry.Path)),
 	}, e, nil)
 }
 

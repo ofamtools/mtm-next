@@ -288,11 +288,26 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		"page:ai_tools":     "8",
 		"page:skill_runner": "9",
 		"page:terminal":     "g n",
-		"page:custom_board": "",
 		"page:checklists":   "",
 	} {
 		if got, ok := byRef[ref]; !ok || got != want {
 			t.Errorf("page_picker badge for %s = %q (present=%t), want %q", ref, got, ok, want)
 		}
+	}
+	filtered := listKeys(t, proto, picker, "/", "c", "u", "s", "t", "o", "m", "_", "b", "o", "a", "r", "d")
+	ftable := tableNode(t, proto, filtered, collectionRegion(t, filtered).ID())
+	frows := collectionTableRows(t, ftable)
+	frefs, _ := ftable.props["rowRefs"].([]string)
+	foundCustom := false
+	for i, ref := range frefs {
+		if ref == "page:custom_board" {
+			foundCustom = true
+			if len(frows[i].Cells) != 3 || frows[i].Cells[2] != "" {
+				t.Errorf("filtered page_picker badge for %s = %v, want empty badge", ref, frows[i].Cells)
+			}
+		}
+	}
+	if !foundCustom {
+		t.Errorf("filtered page_picker missing page:custom_board in %v", frefs)
 	}
 }

@@ -190,7 +190,7 @@ func TestDraftCannotLaunchTwiceConcurrently(t *testing.T) {
 func TestHandlerRankingAndDispatch(t *testing.T) {
 	home := t.TempDir()
 	bin := filepath.Join(home, "bin")
-	mtm := putFile(t, bin, "mtm", "", 0o755)
+	putFile(t, bin, "mtm", "", 0o755)
 	viewer := putFile(t, bin, "o-view", "", 0o755)
 	md := putFile(t, bin, "o-md", "", 0o755)
 	putFile(t, bin, "o-callmap", "", 0o755)
@@ -209,12 +209,12 @@ func TestHandlerRankingAndDispatch(t *testing.T) {
 		id    string
 		argv  []string
 	}{
-		{"page.html", []string{"mtm-web", "browser", "editor", "ofam", "ofam/mtm", "reveal"}, "", []string{mtm, "web", "open", filepath.Join(home, "page.html")}},
-		{"guide.md", []string{"mtm-web", "editor", "ofam", "ofam/o-view", "ofam/mtm", "reveal"}, "ofam", []string{md, "open", filepath.Join(home, "guide.md")}},
-		{"hello.go", []string{"editor", "ofam", "ofam/o-view", "reveal"}, "editor", []string{"code", "--wait", filepath.Join(home, "hello.go")}},
-		{"spec.json", []string{"editor", "ofam", "reveal"}, "ofam", []string{viewer, filepath.Join(home, "spec.json")}},
+		{"page.html", []string{"system-html", "mtm-web", "tui-text", "editor", "system", "ofam", "ofam/mtm", "reveal"}, "", []string{"open", filepath.Join(home, "page.html")}},
+		{"guide.md", []string{"mtm-web", "tui-markdown", "system-document", "tui-text", "editor", "system", "ofam", "ofam/o-view", "ofam/mtm", "reveal"}, "ofam", []string{md, "open", filepath.Join(home, "guide.md")}},
+		{"hello.go", []string{"tui-text", "editor", "system", "ofam", "ofam/o-view", "reveal"}, "editor", []string{"code", "--wait", filepath.Join(home, "hello.go")}},
+		{"spec.json", []string{"o-json", "tui-json", "system-document", "editor", "system", "ofam", "reveal"}, "ofam", []string{viewer, filepath.Join(home, "spec.json")}},
 		{"https://example.org", []string{"browser"}, "", []string{"open", "https://example.org"}},
-		{"file:///tmp/a%20b.go", []string{"editor", "ofam", "ofam/o-view", "reveal"}, "reveal", []string{"open", "-R", "/tmp/a b.go"}},
+		{"file:///tmp/a%20b.go", []string{"tui-text", "editor", "system", "ofam", "ofam/o-view", "reveal"}, "reveal", []string{"open", "-R", "/tmp/a b.go"}},
 	} {
 		t.Run(test.uri, func(t *testing.T) {
 			artifact, err := tools.RecordArtifact(run.Ref().ID, test.uri, "")

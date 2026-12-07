@@ -76,7 +76,7 @@ func TestFilesKeyboardActions(t *testing.T) {
 	}
 	press("j", "enter")
 	assertRows(sub, "report.html")
-	want := [][]string{{mtm, "web", "open", doc}, {"demo-editor", doc}, {"open", doc}}
+	want := [][]string{{"open", doc}, {"demo-editor", doc}, {"mtm-md", doc}}
 	if !slices.EqualFunc(launched, want, slices.Equal[[]string]) {
 		t.Fatalf("handler argv = %q, want %q", launched, want)
 	}
@@ -86,8 +86,8 @@ func TestFilesKeyboardActions(t *testing.T) {
 	assertRows(sub, "report.html")
 
 	press("enter")
-	if route := screen.ActiveRoute(); route.View != "show" || route.Ref == nil || route.Ref.ID != "sub/report.html" {
-		t.Fatalf("file detail route = %+v", route)
+	if route := screen.ActiveRoute(); route.View != "files" || len(launched) != 4 || !slices.Equal(launched[3], []string{"open", doc}) {
+		t.Fatalf("file default handler route = %+v", route)
 	}
 	press("7", "-")
 	assertRows(root, "empty", "sub")
@@ -150,4 +150,78 @@ func filesTestRealPath(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return real
+}
+
+func TestMIMEFileOpenAndOpenWith(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "guide.md")
+	if err := os.WriteFile(path, []byte("# MIME viewer\n\nFile body.\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	files := filesystem.New(root)
+	registerFilesForTest(t, files)
+	var launched [][]string
+	p, screen := filesTestPrototype(t, aitools.New(aitools.Options{Home: root, BinDir: root, GOOS: "darwin", ExecRunner: integrationHandler(func(argv []string) error { launched = append(launched, argv); return nil })}))
+	press := func(keys ...string) {
+		t.Helper()
+		for _, key := range keys {
+			screen = filesTestKey(t, p, screen, key)
+		}
+	}
+	press("7", "o")
+	if len(launched) != 1 || !slices.Equal(launched[0], []string{"mtm-md", filepath.Join(files.Root(), "guide.md")}) {
+		t.Fatalf("default command = %v", launched)
+	}
+	press("O")
+	rows := screen.Top().Page().Regions()[0].Nav().VisibleItems().Items()
+	if len(rows) < 4 || rows[0].Field("kind").DisplayText() != "command" || rows[1].Field("kind").DisplayText() != "view" || rows[1].Field("mimeMatch").DisplayText() != "text/markdown" {
+		t.Fatalf("picker records = %v", rows)
+	}
+	press("j", "enter")
+	if screen.ActiveRoute().View != "markdown" || screen.Top().Z() != 0 || len(launched) != 1 {
+		t.Fatalf("view dispatch: route=%v z=%d commands=%v", screen.ActiveRoute(), screen.Top().Z(), launched)
+	}
+	if got := screen.Top().Page().Regions()[0].Markdown(); got != "# MIME viewer\n\nFile body.\n" {
+		t.Fatalf("view content = %q", got)
+	}
+	// Editing an ordinary handler Property immediately changes default open.
+	handler, err := p.Config().Load(values.Ref{Kind: "handler", ID: "tui-markdown"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = handler.Set("priority", 200); err != nil {
+		t.Fatal(err)
+	}
+	press("7", "enter")
+	if screen.ActiveRoute().View != "markdown" || len(launched) != 1 {
+		t.Fatalf("configured default view = %v, commands %v", screen.ActiveRoute(), launched)
+	}
+	// Open With can still choose the command after changing the default.
+	press("7", "O", "j", "enter")
+	if screen.ActiveRoute().View != "files" || len(launched) != 2 || launched[1][0] != "mtm-md" {
+		t.Fatalf("picker command = %v, %v", screen.ActiveRoute(), launched)
+	}
+	// User instances use the same matching and dispatch path.
+	_, err = p.Config().Create("handler", values.Map{"id": "custom", "label": "Custom", "kind": "command", "mimeTypes": []string{"text/markdown"}, "priority": 300, "command": []string{"custom-viewer", "{{path}}"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	press("o")
+	if len(launched) != 3 || launched[2][0] != "custom-viewer" {
+		t.Fatalf("custom handler = %v", launched)
+	}
+}
+
+func TestMIMETextDefaultUsesConfiguredPage(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "notes.txt"), []byte("plain <text>\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	registerFilesForTest(t, filesystem.New(root))
+	p, screen := filesTestPrototype(t, aitools.New(aitools.Options{Home: root, BinDir: root}))
+	screen = filesTestKey(t, p, screen, "7")
+	screen = filesTestKey(t, p, screen, "enter")
+	if screen.ActiveRoute().View != "code" || screen.Top().Page().Regions()[0].Markdown() != "~~~~\nplain <text>\n\n~~~~" {
+		t.Fatalf("plain text view = %+v, %q", screen.ActiveRoute(), screen.Top().Page().Regions()[0].Markdown())
+	}
 }

@@ -129,13 +129,7 @@
     "params": [{"name": "ref", "type": "ref"}, {"name": "uri", "type": "string"}, {"name": "handler", "type": "string"}]},
   {"id": "filesystem.handlers", "description": "List compatible file handlers for a target",
     "params": [{"name": "ref", "type": "ref", "required": true}, {"name": "uri", "type": "string", "required": true}]},
-  {"id": "file.open", "description": "Enter a directory or open a file's details",
-    "composedOf": [
-      {"verb": "record.property", "args": {"record": "$subject", "property": "type"}, "as": "type"},
-      {"verb": "record.property", "when": "$step.type == dir", "args": {"record": "$subject", "property": "uri"}, "as": "path"},
-      {"verb": "filesystem.cd", "when": "$step.type == dir", "args": {"path": "$step.path"}},
-      {"verb": "route.open", "when": "$step.type == file", "args": {"ref": "$subject"}}
-    ]},
+  {"id": "file.open", "description": "Enter a directory or open its preferred file handler", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "type"}, "as": "type"}, {"verb": "record.property", "when": "$step.type == dir", "args": {"record": "$subject", "property": "uri"}, "as": "path"}, {"verb": "filesystem.cd", "when": "$step.type == dir", "args": {"path": "$step.path"}}, {"verb": "filesystem.handleFile", "when": "$step.type == file", "args": {"ref": "$subject"}}]},
   {"id": "file.moveRight", "description": "Enter a directory or cycle focus to the next region",
     "composedOf": [
       {"verb": "record.property", "args": {"record": "$subject", "property": "type"}, "as": "type"},
@@ -143,20 +137,14 @@
       {"verb": "filesystem.cd", "when": "$step.type == dir", "args": {"path": "$step.path"}},
       {"verb": "page.focusNext", "when": "$step.type == file"}
     ]},
-  {"id": "file.chooseHandler", "description": "Choose a compatible handler for a file",
-    "composedOf": [
-      {"verb": "record.property", "args": {"record": "$subject", "property": "uri"}, "as": "uri"},
-      {"verb": "filesystem.handlers", "args": {"ref": "$subject", "uri": "$step.uri"}, "as": "handlers"},
-      {"verb": "route.push", "args": {"view": "artifact_handlers", "items": "$step.handlers"}}
-    ]},
+  {"id": "file.chooseHandler", "description": "Choose a compatible handler for a file", "composedOf": [{"verb": "file.openWith"}]},
   {"id": "aitools.launch_handler", "description": "Launch a file handler for an artifact or handler record"},
   {"id": "artifact.chooseHandler", "description": "Choose a compatible handler for an artifact",
     "composedOf": [
       {"verb": "records.related", "args": {"from": "$subject", "hops": ["file_handler"]}, "as": "handlers"},
       {"verb": "route.push", "args": {"view": "artifact_handlers", "items": "$step.handlers"}}
     ]},
-  {"id": "file_handler.launch", "description": "Launch the selected file handler and close the picker",
-    "composedOf": [{"verb": "aitools.launch_handler"}, {"verb": "page.close"}]},
+  {"id": "file_handler.launch", "description": "Launch the selected file handler and close the picker", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "uri"}, "as": "uri"}, {"verb": "record.property", "args": {"record": "$subject", "property": "handlerId"}, "as": "handler"}, {"verb": "record.property", "args": {"record": "$subject", "property": "target"}, "as": "target"}, {"verb": "page.close"}, {"verb": "filesystem.handleFile", "args": {"uri": "$step.uri", "handler": "$step.handler", "ref": "$step.target"}}]},
   {"id": "route.push", "description": "Open a route in an overlay"},
   {"id": "form.previousField", "description": "Focus the previous form field"},
   {"id": "form.nextField", "description": "Focus the next form field"},
@@ -243,5 +231,6 @@
   {"id": "list.scrollTop", "description": "Scroll top in the focused view"},
   {"id": "list.scrollBottom", "description": "Scroll bottom in the focused view"},
   {"id": "list.findChar", "description": "Find char in the focused view", "params": [{"name": "char", "type": "string", "description": "One character to find"}, {"name": "forward", "type": "bool", "description": "Search forward"}, {"name": "till", "type": "bool", "description": "Stop before the matching position"}]},
-  {"id": "text.findChar", "description": "Find char in the focused text input", "params": [{"name": "char", "type": "string", "description": "One character to find"}, {"name": "forward", "type": "bool", "description": "Search forward"}, {"name": "till", "type": "bool", "description": "Stop before the matching position"}]}
+  {"id": "text.findChar", "description": "Find char in the focused text input", "params": [{"name": "char", "type": "string", "description": "One character to find"}, {"name": "forward", "type": "bool", "description": "Search forward"}, {"name": "till", "type": "bool", "description": "Stop before the matching position"}]},
+  {"id": "file.openWith", "description": "Choose any matching file handler", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "uri"}, "as": "uri"}, {"verb": "filesystem.handlers", "args": {"ref": "$subject", "uri": "$step.uri"}, "as": "handlers"}, {"verb": "route.push", "args": {"view": "artifact_handlers", "items": "$step.handlers"}}]}
 ]

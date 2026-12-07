@@ -3,14 +3,69 @@
   "title": "File Handler",
   "plural": "File Handlers",
   "summaryField": "label",
-  "defaultColumns": ["label", "handlerId", "optimal", "argv"],
+  "defaultColumns": [
+    "label",
+    "kind",
+    "view",
+    "argv",
+    "mimeMatch",
+    "optimal"
+  ],
   "fields": [
-    {"name": "label", "label": "Label", "kind": "text"},
-    {"name": "handlerId", "label": "Handler", "kind": "text"},
-    {"name": "target", "label": "Target", "kind": "ref"},
-    {"name": "argv", "label": "Command", "kind": "text"},
-    {"name": "uri", "label": "URI", "kind": "text"},
-    {"name": "terminal", "label": "Terminal", "kind": "bool"},
-    {"name": "optimal", "label": "Optimal", "kind": "bool"}
+    {
+      "name": "label",
+      "label": "Label",
+      "kind": "text"
+    },
+    {
+      "name": "handlerId",
+      "label": "Handler",
+      "kind": "text"
+    },
+    {
+      "name": "target",
+      "label": "Target",
+      "kind": "ref"
+    },
+    {
+      "name": "argv",
+      "label": "Command",
+      "kind": "text"
+    },
+    {
+      "name": "uri",
+      "label": "URI",
+      "kind": "text"
+    },
+    {
+      "name": "terminal",
+      "label": "Terminal",
+      "kind": "bool"
+    },
+    {
+      "name": "optimal",
+      "label": "Optimal",
+      "kind": "bool"
+    },
+    {
+      "name": "kind",
+      "label": "Kind",
+      "kind": "text"
+    },
+    {
+      "name": "view",
+      "label": "View",
+      "kind": "text"
+    },
+    {
+      "name": "mimeMatch",
+      "label": "MIME match",
+      "kind": "text"
+    },
+    {
+      "name": "priority",
+      "label": "Priority",
+      "kind": "number"
+    }
   ]
 }

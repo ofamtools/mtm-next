@@ -7,7 +7,10 @@
 // other noun.
 package aitools
 
-import "ofam.dev/mtm-next/subsystems/values"
+import (
+	"ofam.dev/mtm-next/subsystems/filesystem"
+	"ofam.dev/mtm-next/subsystems/values"
+)
 
 // AITools is the AI tools subsystem's entry point.
 type AITools struct {
@@ -40,18 +43,18 @@ func (a *AITools) RecordArtifact(runID, uri, title string) (values.Record, error
 func (a *AITools) HandlersFor(uri string) []FileHandler { return a.engine.HandlersFor(uri) }
 
 // LaunchHandler runs the chosen handler for an artifact or handler record.
-func (a *AITools) LaunchHandler(ref values.Ref, handlerID string) (FileHandler, error) {
-	return a.engine.LaunchHandler(ref, handlerID)
+func (a *AITools) LaunchHandler(ref values.Ref, handlerID string, opts ...filesystem.HandlerOption) (FileHandler, error) {
+	return a.engine.LaunchHandler(ref, handlerID, opts...)
 }
 
 // LaunchURI runs the chosen handler for a file or URL.
-func (a *AITools) LaunchURI(uri, handlerID string) (FileHandler, error) {
-	return a.engine.LaunchURI(uri, handlerID)
+func (a *AITools) LaunchURI(uri, handlerID string, opts ...filesystem.HandlerOption) (FileHandler, error) {
+	return a.engine.LaunchURI(uri, handlerID, opts...)
 }
 
 // HandlerChoices publishes compatible handler records for a target and returns them in preference order.
-func (a *AITools) HandlerChoices(target values.Ref, uri string) (values.RecordSet, error) {
-	return a.engine.HandlerChoices(target, uri)
+func (a *AITools) HandlerChoices(target values.Ref, uri string, opts ...filesystem.HandlerOption) (values.RecordSet, error) {
+	return a.engine.HandlerChoices(target, uri, opts...)
 }
 
 // Reader returns tools, runs, artifacts and handlers as records.

@@ -111,5 +111,6 @@
         {"name": "options", "label": "Options", "kind": "list"}
       ]
     }
-  }
+  },
+  {"kind": "handler", "file": "handlers.json", "idField": "id", "bases": ["filesystem.handlers"], "schema": {"kind": "handler", "title": "Handler", "plural": "Handlers", "summaryField": "label", "defaultColumns": ["label", "kind", "mimeTypes", "priority", "command", "view"], "fields": [{"name": "id", "label": "id", "kind": "text"}, {"name": "label", "label": "label", "kind": "text"}, {"name": "kind", "label": "kind", "kind": "text"}, {"name": "mimeTypes", "label": "mimeTypes", "kind": "list"}, {"name": "extensions", "label": "extensions", "kind": "list"}, {"name": "priority", "label": "priority", "kind": "number"}, {"name": "command", "label": "command", "kind": "list"}, {"name": "view", "label": "view", "kind": "text"}, {"name": "terminal", "label": "terminal", "kind": "bool"}, {"name": "mediaKinds", "label": "mediaKinds", "kind": "list"}, {"name": "bin", "label": "bin", "kind": "text"}, {"name": "argv", "label": "argv", "kind": "list"}, {"name": "argvByOS", "label": "argvByOS", "kind": "object"}, {"name": "viewers", "label": "viewers", "kind": "bool"}, {"name": "contentTemplate", "label": "Content template", "kind": "text"}]}}
 ]
