@@ -193,6 +193,8 @@ func TestDefaultBindings(t *testing.T) {
 		"g R->list.clearQuery",
 		"g b->query.group",
 		"g s->query.sort",
+		">->list.nextPage",
+		"<->list.prevPage",
 		"pgdown->list.nextPage",
 		"pgup->list.prevPage",
 		"g v->query.visibility",
