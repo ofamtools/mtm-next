@@ -20,7 +20,7 @@ func (engine) refine(spec values.QuerySpec, fields []string, set values.RecordSe
 	if spec.SortBy != "" && !sorted {
 		set = set.SortBy(spec.SortBy, spec.Desc)
 	}
-	set = set.Limit(limit)
+	set = set.OrderBy(spec.Sort).Limit(limit)
 	if len(spec.Hops) > 0 {
 		set = set.Related(spec.Hops...)
 	}

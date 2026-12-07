@@ -3,6 +3,7 @@
   "title": "Portal",
   "description": "A pane workspace with scoped records and inner tabs.",
   "splitRatioSetting": "portal.navWidth",
+  "splitRatioMax": 20,
   "live": true,
   "regions": [
     {
@@ -12,20 +13,132 @@
       "mode": "portal-nav",
       "baseMode": "browse",
       "tabTarget": "focus",
-      "viewKey": "grouped",
+      "queryScope": "pane",
+      "viewKey": "sections",
+      "viewParams": {"sliderCells": 10, "sectionGap": true},
+      "viewParamSettings": {"sectionGap": "portal.navSpacing"},
       "source": {
         "from": "related",
         "scopeFrom": "focus",
-        "scopeFields": ["task", "project", "parent"],
+        "scopeFields": [
+          "task",
+          "project",
+          "parent"
+        ],
+        "seed": {
+          "kind": "pane"
+        },
+        "sections": {
+          "depthSetting": "portal.navDepth",
+          "depth": 3,
+          "maxDepth": 12,
+          "leading": [
+            {
+              "id": "depth",
+              "kind": "control",
+              "title": "Nav depth",
+              "depthControl": true,
+              "scopeRef": true,
+              "tone": "accent"
+            },
+            {
+              "id": "filter",
+              "kind": "control",
+              "title": "[ Filter ]",
+              "scopeRef": true,
+              "action": {
+                "verb": "query.visibility"
+              }
+            },
+            {
+              "id": "live",
+              "kind": "route",
+              "title": "● Live",
+              "scopeRef": true,
+              "gapBefore": true,
+              "tone": "success",
+              "route": {
+                "view": "terminal",
+                "params": {
+                  "mode": "terminal"
+                }
+              }
+            },
+            {
+              "id": "home",
+              "kind": "route",
+              "title": "⌂ Home",
+            "initialFocus": true,
+              "scopeRef": true,
+              "gapBefore": true,
+              "tone": "accent",
+              "route": {
+                "view": "pane-home"
+              }
+            }
+          ]
+        },
         "groups": [
-          {"label": "Panes", "query": {"kind": "pane"}},
-          {"label": "Lanes", "related": ["lane"]},
-          {"label": "Questions", "related": ["question"]},
-          {"label": "Documents", "related": ["document"]},
-          {"label": "Links", "items": [
-            {"id": "context", "kind": "route", "title": "Context Items", "route": {"view": "workspace-collection"}, "scopeRef": true}
-          ]},
-          {"label": "Pinned", "related": ["context"], "where": {"pinStatus": "pinned"}, "groupBy": "contextKind"}
+          {
+            "label": "Turns",
+            "tone": "accent",
+            "related": [
+              "turn"
+            ],
+            "subjectOnly": true,
+            "recent": "createdAt"
+          },
+          {
+            "label": "Docs",
+            "tone": "info",
+            "related": [
+              "document"
+            ],
+            "recent": "createdAt"
+          },
+          {
+            "label": "Pages",
+            "tone": "success",
+            "related": [
+              "ui.page"
+            ],
+            "subjectOnly": true,
+            "recent": "createdAt"
+          },
+          {
+            "label": "Questions",
+            "tone": "warning",
+            "related": [
+              "question"
+            ],
+            "recent": "createdAt"
+          },
+          {
+            "label": "Subpanes",
+            "tone": "accent",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true,
+            "scopeProperty": "parentPane",
+            "recent": "createdAt"
+          },
+          {
+            "label": "Lanes",
+            "tone": "info",
+            "related": [
+              "lane"
+            ],
+            "recent": "createdAt"
+          },
+          {
+            "label": "Links / Context",
+            "tone": "success",
+            "related": [
+              "context"
+            ],
+            "recent": "createdAt"
+          }
         ]
       }
     },
@@ -35,6 +148,7 @@
       "kind": "detail",
       "innerTabs": true,
       "scopeKind": "pane",
+      "scopeView": "pane-home",
       "mode": "inner-tabs"
     }
   ]

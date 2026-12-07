@@ -110,7 +110,7 @@ func tabStrip(tabs values.TabBar, id string, inner bool) ochazukeui.ViewNode {
 	if inner {
 		runs := make([]ochazukeui.InlineRun, 0, len(pages))
 		for i, page := range pages {
-			label, tone := page.Title(), "muted"
+			label, tone := page.TabTitle(), "muted"
 			if i == tabs.Active() {
 				label, tone = label+" *", "accent"
 			}
@@ -167,6 +167,9 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		ratio := p.settings.Int("index.listWidth", 55)
 		if key := page.SplitRatioSetting(); key != "" {
 			ratio = p.settings.Int(key, ratio)
+		}
+		if limit := page.SplitRatioMax(); limit > 0 {
+			ratio = max(1, min(ratio, limit))
 		}
 		body.Ratio = float64(ratio) / 100
 		body.Gap = 1
@@ -274,6 +277,9 @@ func (p RegionProjector) ResolveInput(r values.Region) (values.ViewInput, string
 		route = values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: r.PreviewKind()}}
 	}
 	in := values.ViewInput{Nav: &nav, Route: &route}
+	if query, ok := r.Query(); ok {
+		in.Query = &query
+	}
 	if rec, ok := nav.Selected(); ok {
 		in.Record = &rec
 	}
@@ -296,6 +302,9 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
+	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok {
+		params["width"] = rect.W
+	}
 	params["focused"] = focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
 	return params
 }

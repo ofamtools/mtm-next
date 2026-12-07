@@ -38,13 +38,20 @@ type Nav struct {
 	lastFind       *FindChar
 	viewportIntent *viewportIntent
 
-	search     FilterSpec
-	matchMode  MatchMode
-	queryEdit  *queryEdit
-	matches    []int
-	groupField string
-	sortField  string
-	sortDesc   bool
+	search         FilterSpec
+	matchMode      MatchMode
+	queryEdit      *queryEdit
+	matches        []int
+	groupFields    []string
+	sortRules      []SortRule
+	queryOrder     bool
+	hiddenSections []string
+	hiddenColumns  []string
+	sectionDepth   int
+	sectionLimit   int
+	leading        RecordSet
+	sections       bool
+	relationCounts map[Ref][]ChoiceOption
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -80,9 +87,6 @@ func (n Nav) Items() RecordSet    { return n.items }
 func (n Nav) Window() Window      { return n.window }
 func (n Nav) Filter() FilterSpec  { return n.filter }
 func (n Nav) SearchQuery() string { return n.search.Query }
-func (n Nav) GroupField() string  { return n.groupField }
-func (n Nav) SortField() string   { return n.sortField }
-func (n Nav) SortDesc() bool      { return n.sortDesc }
 
 // Groups returns the groups in display order after filtering and sorting.
 func (n Nav) Groups() []Group { return slices.Clone(n.visibleGroups) }
@@ -126,7 +130,10 @@ func (n Nav) ExpandGroups() Nav {
 }
 
 func (n Nav) selectedGroup() (string, bool) {
-	cursor := n.window.Cursor
+	cursor := n.window.Cursor - n.leading.Len()
+	if cursor < 0 {
+		return "", false
+	}
 	for _, group := range n.visibleGroups {
 		if !n.GroupExpanded(group.Label) {
 			continue
@@ -224,6 +231,10 @@ func (n Nav) ApplyMotion(m Motion) (Nav, MotionResult) {
 
 // WithFilter applies a new Filter and clamps the cursor.
 func (n Nav) WithFilter(f FilterSpec) Nav {
+	return n.withFilter(f, false)
+}
+
+func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 	n.viewportIntent = nil
 	selected, _ := n.Selected()
 	if len(n.groupSources) > 0 && !f.equivalent(n.filter) {
@@ -233,21 +244,25 @@ func (n Nav) WithFilter(f FilterSpec) Nav {
 			// a group's initial interpretation produces no matches.
 			for i, group := range groups {
 				if all, err := group.Items.FilterAll(f); err == nil {
-					groups[i] = NewGroup(group.Label, all)
+					groups[i] = group.withItems(all)
 				}
 			}
 			fields := flattenGroups(groups).AllFields()
 			resolved := f.resolved(fields)
 			for i, group := range n.groupSources {
 				if all, err := group.Items.WithFields(fields).FilterAll(resolved); err == nil {
-					groups[i] = NewGroup(group.Label, all.WithFields(fields))
+					groups[i] = group.withItems(all.WithFields(fields))
 				}
 			}
 		}
 		n.groups, n.items = groups, flattenGroups(groups)
 	}
-	if n.querySource != nil && !f.equivalent(n.filter) {
-		if found, err := n.querySource.filterPage(f, n.items.PageSize()); err == nil {
+	if n.querySource != nil && (reload || !f.equivalent(n.filter)) {
+		var order []SortRule
+		if n.queryOrder {
+			order = n.pageOrder()
+		}
+		if found, err := n.querySource.queryPage(f, order, n.items.PageSize()); err == nil {
 			n.items = found
 			n.window.Cursor, n.window.Offset = 0, 0
 		}
@@ -278,8 +293,11 @@ func (n Nav) moveToMatch(direction int) Nav {
 func (n Nav) GroupBy(field string) Nav {
 	n.viewportIntent = nil
 	selected, _ := n.Selected()
-	n.groupField = strings.TrimSpace(field)
-	return n.rebuild().restoreSelection(selected.Ref())
+	n.groupFields = nil
+	if field = strings.TrimSpace(field); field != "" {
+		n.groupFields = []string{field}
+	}
+	return n.rebuildOrder().restoreSelection(selected.Ref())
 }
 
 // ClearGroup restores the source's grouping.
@@ -292,32 +310,28 @@ func (n Nav) cycleGroup() Nav {
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		if name > n.groupField {
+		if name > n.GroupField() {
 			return n.GroupBy(name)
 		}
 	}
 	return n.ClearGroup()
 }
 
-// SortBy changes the stable row order, preserving the selected record.
-func (n Nav) SortBy(field string, desc bool) Nav {
-	n.viewportIntent = nil
+func (n Nav) ReverseSort() Nav {
+	if len(n.sortRules) == 0 {
+		return n
+	}
 	selected, _ := n.Selected()
-	n.sortField = strings.TrimSpace(field)
-	n.sortDesc = n.sortField != "" && desc
-	return n.rebuild().restoreSelection(selected.Ref())
+	n.sortRules = n.SortRules()
+	n.sortRules[0].Desc = !n.sortRules[0].Desc
+	return n.rebuildOrder().restoreSelection(selected.Ref())
 }
 
-func (n Nav) ReverseSort() Nav { return n.SortBy(n.sortField, !n.sortDesc) }
-
-func (n Nav) projectItems(set RecordSet) RecordSet {
-	if n.querySource == nil {
+func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
+	if filter && n.querySource == nil {
 		set = set.Filter(n.filter)
 	}
-	if n.sortField != "" {
-		set = set.SortBy(n.sortField, n.sortDesc)
-	}
-	return set
+	return set.OrderBy(n.sortRules)
 }
 
 func (n Nav) rebuild() Nav {
@@ -326,20 +340,19 @@ func (n Nav) rebuild() Nav {
 	case n.outline != nil:
 		outline, _ := n.Outline()
 		n.visible = outline.Visible()
-		if n.groupField != "" {
-			n.visibleGroups = n.visible.GroupBy(n.groupField)
+		if len(n.groupFields) != 0 {
+			n.visibleGroups = n.groupItems(n.visible, "", n.groupFields)
 			n.visible = n.openGroupItems()
 		}
 		return n.updateMatches().normalizeWindow()
-	case n.groupField != "":
-		n.visibleGroups = n.projectItems(n.items).GroupBy(n.groupField)
-	case len(n.groups) > 0:
+	case len(n.groups) > 0 && (n.sections || len(n.groupFields) == 0):
 		for _, group := range n.groups {
-			items := n.projectItems(group.Items.WithFields(n.items.AllFields()))
-			n.visibleGroups = append(n.visibleGroups, NewGroup(group.Label, items))
+			n.visibleGroups = append(n.visibleGroups, n.sectionGroups(group)...)
 		}
+	case len(n.groupFields) != 0:
+		n.visibleGroups = n.groupItems(n.projectItems(n.items, true), "", n.groupFields)
 	default:
-		n.visible = n.projectItems(n.items)
+		n.visible = n.projectItems(n.items, true)
 		return n.updateMatches().normalizeWindow()
 	}
 	n.visible = n.openGroupItems()
@@ -347,10 +360,10 @@ func (n Nav) rebuild() Nav {
 }
 
 func (n Nav) openGroupItems() RecordSet {
-	if len(n.collapsed) == 0 {
-		return flattenGroups(n.visibleGroups)
+	groups := make([]Group, 0, len(n.visibleGroups)+1)
+	if !n.leading.Empty() {
+		groups = append(groups, NewGroup("", n.leading))
 	}
-	groups := make([]Group, 0, len(n.visibleGroups))
 	for _, group := range n.visibleGroups {
 		if n.GroupExpanded(group.Label) {
 			groups = append(groups, group)
@@ -396,7 +409,7 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 	}
 	n.groupSources = slices.Clone(n.groupSources)
 	for i, group := range n.groupSources {
-		n.groupSources[i] = NewGroup(group.Label, group.Items.refreshRecord(prior, fresh))
+		n.groupSources[i] = group.withItems(group.Items.refreshRecord(prior, fresh))
 	}
 	if n.outline != nil {
 		outline := n.outline.WithRecords(n.items)
@@ -404,7 +417,7 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 	}
 	n.groups = slices.Clone(n.groups)
 	for i, group := range n.groups {
-		n.groups[i] = NewGroup(group.Label, group.Items.refreshRecord(prior, fresh))
+		n.groups[i] = group.withItems(group.Items.refreshRecord(prior, fresh))
 	}
 	ref := selected.Ref()
 	if ref == prior {
@@ -415,17 +428,21 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
-	fresh = fresh.WithFilter(n.filter)
+	fresh.sortRules, fresh.queryOrder, fresh.groupFields = n.sortRules, n.queryOrder, n.groupFields
+	fresh = fresh.withFilter(n.filter, n.queryOrder)
 	if page := min(n.items.PageNumber(), fresh.items.TotalPages()); page > 1 {
 		fresh, _ = fresh.GoToPage(page, n.items.PageSize())
 	}
 	fresh.window = n.window
 	fresh.lastFind = n.lastFind
 	fresh.viewportIntent = n.viewportIntent
-	fresh.search, fresh.groupField = n.search, n.groupField
+	fresh.search = n.search
 	fresh.collapsed = n.collapsed
 	fresh.matchMode, fresh.queryEdit = n.matchMode, n.queryEdit
-	fresh.sortField, fresh.sortDesc = n.sortField, n.sortDesc
+	fresh.hiddenColumns, fresh.hiddenSections = n.hiddenColumns, n.hiddenSections
+	if n.sections {
+		fresh.sectionDepth = n.sectionDepth
+	}
 	if n.outline != nil && fresh.outline != nil {
 		outline := *n.outline
 		outline.parentField, outline.orderField = fresh.outline.parentField, fresh.outline.orderField

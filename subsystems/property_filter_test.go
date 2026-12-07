@@ -116,7 +116,7 @@ func choosePropertyRow(t *testing.T, proto *subsystems.Prototype, screen values.
 func TestPropertyFilterPickerCountsChipsToggleAndClear(t *testing.T) {
 	t.Parallel()
 	proto, origin, _ := propertyFilterFixture(t)
-	screen := listKeys(t, proto, origin, "g", "f")
+	screen := commandCollection(t, proto, origin, "list.filterBy", nil)
 	if screen.Top().Z() != 1 {
 		t.Fatal("filter picker did not open overlay")
 	}
@@ -152,7 +152,7 @@ func TestPropertyFilterPickerCountsChipsToggleAndClear(t *testing.T) {
 	if !strings.Contains(rendering.StripEscapes(frame.String()), "[parent=empty]") {
 		t.Fatalf("missing filter chip:\n%s", frame.String())
 	}
-	screen = listKeys(t, proto, screen, "g", "f")
+	screen = commandCollection(t, proto, screen, "list.filterBy", nil)
 	screen = choosePropertyRow(t, proto, screen, "parent")
 	screen = choosePropertyRow(t, proto, screen, "(empty)")
 	if collectionRegion(t, screen).Nav().Filter().Active() {
@@ -229,7 +229,7 @@ func TestPropertyFilterPickerArchiveCountsAndEmptyVocabulary(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := proto.UI().Mount(page)
-	screen = listKeys(t, proto, screen, "g", "f")
+	screen = commandCollection(t, proto, screen, "list.filterBy", nil)
 	screen = choosePropertyRow(t, proto, screen, "archiveStatus")
 	var found bool
 	for _, row := range collectionRegion(t, screen).Nav().VisibleItems().Items() {
@@ -247,7 +247,7 @@ func TestPropertyFilterPickerArchiveCountsAndEmptyVocabulary(t *testing.T) {
 	if row, ok := collectionRegion(t, screen).Selected(); !ok || row.Ref() != archived.Ref() {
 		t.Fatal("picker could not select archived record")
 	}
-	screen = listKeys(t, proto, screen, "g", "f")
+	screen = commandCollection(t, proto, screen, "list.filterBy", nil)
 	screen = choosePropertyRow(t, proto, screen, "archiveOnly")
 	screen = choosePropertyRow(t, proto, screen, "present")
 	if collectionRegion(t, screen).Nav().Items().TotalItems() != 1 {
@@ -258,7 +258,7 @@ func TestPropertyFilterPickerArchiveCountsAndEmptyVocabulary(t *testing.T) {
 		t.Fatal("clear did not restore normal candidate scope")
 	}
 	screen = applyPropertyQuery(t, proto, screen, "title:missing")
-	screen = listKeys(t, proto, screen, "g", "f")
+	screen = commandCollection(t, proto, screen, "list.filterBy", nil)
 	screen = choosePropertyRow(t, proto, screen, "parent")
 	if screen.Top().Z() != 1 {
 		t.Fatal("empty result lost schema property picker")

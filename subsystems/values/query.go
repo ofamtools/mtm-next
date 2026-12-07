@@ -1,0 +1,392 @@
+package values
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+)
+
+// QueryMode selects the part of a collection query being edited.
+type QueryMode string
+
+const (
+	QueryFilter QueryMode = "f"
+	QuerySort   QueryMode = "s"
+	QueryGroup  QueryMode = "g"
+	QueryShow   QueryMode = "v"
+)
+
+type QueryZone int
+
+const (
+	QueryInput QueryZone = iota
+	QueryBadges
+	QueryConfig
+)
+
+// QueryDraft holds a detached, editable collection query and its focus.
+type QueryDraft struct {
+	mode       QueryMode
+	zone       QueryZone
+	terms      string
+	skipColon  bool
+	badge      int
+	row        int
+	slot       int
+	source     RecordSet
+	base       FilterSpec
+	fields     []Field
+	visibility []ChoiceOption
+	sections   bool
+	rules      []FilterRule
+	sort       []SortRule
+	groups     []string
+	hidden     []string
+}
+
+func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
+	source, err := n.FilterSource()
+	if err != nil {
+		return QueryDraft{}, err
+	}
+	source = source.WithFields(n.items.AllFields())
+	d := QueryDraft{mode: mode, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
+		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields()}
+	if !validQueryMode(d.mode) {
+		d.mode = QueryFilter
+	}
+	d.visibility = n.SectionOptions()
+	d.sections = len(d.visibility) > 0
+	if d.sections {
+		d.hidden = n.HiddenSections()
+	} else {
+		for _, name := range cols {
+			d.visibility = append(d.visibility, ChoiceOption{Value: name, Label: name})
+		}
+		d.hidden = n.HiddenColumns()
+	}
+	return d, nil
+}
+
+func validQueryMode(mode QueryMode) bool {
+	return mode == QueryFilter || mode == QuerySort || mode == QueryGroup || mode == QueryShow
+}
+
+func (d QueryDraft) Mode() QueryMode         { return d.mode }
+func (d QueryDraft) Zone() QueryZone         { return d.zone }
+func (d QueryDraft) Terms() string           { return d.terms }
+func (d QueryDraft) BadgeIndex() int         { return d.badge }
+func (d QueryDraft) ConfigIndex() (int, int) { return d.row, d.slot }
+func (d QueryDraft) PatternFocused() bool {
+	return d.zone == QueryConfig && d.slot == 0 && d.mode == QueryFilter &&
+		d.fieldType(d.configField()) == "text"
+}
+
+func (d QueryDraft) Count(mode QueryMode) int {
+	switch mode {
+	case QuerySort:
+		return len(d.sort)
+	case QueryGroup:
+		return len(d.groups)
+	case QueryShow:
+		return len(d.hidden)
+	default:
+		return len(d.rules)
+	}
+}
+
+func (d QueryDraft) Summary(mode QueryMode) string {
+	var labels []string
+	switch mode {
+	case QueryFilter:
+		for _, rule := range d.rules {
+			labels = append(labels, rule.Field)
+		}
+	case QuerySort:
+		for _, rule := range d.sort {
+			label := "↑ " + rule.Field
+			if rule.Desc {
+				label = "↓ " + rule.Field
+			}
+			labels = append(labels, label)
+		}
+	case QueryGroup:
+		labels = d.groups
+	case QueryShow:
+		labels = d.hidden
+	}
+	return strings.Join(labels, ", ")
+}
+
+func (d QueryDraft) VisibleCount() int {
+	visible := 0
+	for _, choice := range d.visibility {
+		if !slices.Contains(d.hidden, choice.Value) {
+			visible++
+		}
+	}
+	return visible
+}
+
+func (d QueryDraft) Type(name string) string { return d.fieldType(name) }
+
+func (d QueryDraft) fieldType(name string) string {
+	for _, field := range d.fields {
+		if field.Name == name {
+			switch {
+			case field.Kind == FieldBool || len(field.Choices) == 2:
+				return "toggle"
+			case field.IsChoice() || field.Kind == FieldRef:
+				return "choice"
+			default:
+				return "text"
+			}
+		}
+	}
+	return ""
+}
+
+func queryTermsMatch(terms, name, label string) bool {
+	if terms == "" {
+		return true
+	}
+	for _, term := range strings.Split(terms, ",") {
+		if term != "" {
+			match := textMatcher(term, MatchFuzzy)
+			if match(name) || match(label) {
+				return true
+			}
+		}
+	}
+	return strings.Trim(terms, ",") == ""
+}
+
+func (d QueryDraft) Badges() []ChoiceOption {
+	var out []ChoiceOption
+	if d.mode == QueryShow {
+		for _, choice := range d.visibility {
+			if queryTermsMatch(d.terms, choice.Value, choice.Label) {
+				out = append(out, choice)
+			}
+		}
+		return out
+	}
+	for _, kind := range []string{"toggle", "choice", "text"} {
+		for _, field := range d.fields {
+			if d.fieldType(field.Name) == kind && queryTermsMatch(d.terms, field.Name, field.Label) {
+				label := field.Label
+				if label == "" {
+					label = field.Name
+				}
+				out = append(out, ChoiceOption{Value: field.Name, Label: label, Tone: field.Tone})
+			}
+		}
+	}
+	return out
+}
+
+func (d QueryDraft) Selected(name string) bool {
+	switch d.mode {
+	case QuerySort:
+		return slices.ContainsFunc(d.sort, func(rule SortRule) bool { return rule.Field == name })
+	case QueryGroup:
+		return slices.Contains(d.groups, name)
+	case QueryShow:
+		return !slices.Contains(d.hidden, name)
+	default:
+		return d.ruleIndex(name) >= 0
+	}
+}
+
+func (d QueryDraft) ruleIndex(name string) int {
+	return slices.IndexFunc(d.rules, func(rule FilterRule) bool { return rule.Field == name })
+}
+
+func (d QueryDraft) toggleBadge(name string) QueryDraft {
+	switch d.mode {
+	case QueryShow:
+		d.hidden = toggleQueryItem(d.hidden, name)
+	case QuerySort:
+		index := slices.IndexFunc(d.sort, func(rule SortRule) bool { return rule.Field == name })
+		if index < 0 {
+			d.sort = append(slices.Clone(d.sort), SortRule{Field: name})
+		} else {
+			d.sort = slices.Delete(slices.Clone(d.sort), index, index+1)
+		}
+	case QueryGroup:
+		d.groups = toggleQueryItem(d.groups, name)
+	default:
+		if index := d.ruleIndex(name); index >= 0 {
+			d.rules = slices.Delete(slices.Clone(d.rules), index, index+1)
+		} else {
+			rule := FilterRule{Field: name}
+			if d.fieldType(name) == "text" {
+				rule.Alternatives = []PropertyPredicate{{Op: "pattern"}}
+			}
+			d.rules = append(slices.Clone(d.rules), rule)
+		}
+	}
+	return d.clamp()
+}
+
+func toggleQueryItem[T comparable](items []T, item T) []T {
+	copy := slices.Clone(items)
+	if i := slices.Index(copy, item); i >= 0 {
+		return slices.Delete(copy, i, i+1)
+	}
+	return append(copy, item)
+}
+
+func (d QueryDraft) configField() string {
+	switch d.mode {
+	case QueryFilter:
+		if d.row < len(d.rules) {
+			return d.rules[d.row].Field
+		}
+	case QuerySort:
+		if d.row < len(d.sort) {
+			return d.sort[d.row].Field
+		}
+	case QueryGroup:
+		if d.row < len(d.groups) {
+			return d.groups[d.row]
+		}
+	}
+	return ""
+}
+
+func (d QueryDraft) configCount() int {
+	if d.mode == QueryShow {
+		return 1
+	}
+	return d.Count(d.mode)
+}
+
+func (d QueryDraft) clamp() QueryDraft {
+	d.badge = max(0, min(d.badge, len(d.Badges())-1))
+	d.row = max(0, min(d.row, d.configCount()-1))
+	d.slot = max(0, d.slot)
+	return d
+}
+
+func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
+	if d.PatternFocused() {
+		rule := d.rules[d.row]
+		p := rule.Alternatives[0]
+		p.Value = editQueryText(p.Value, text, backspace)
+		return d.withAlternatives([]PropertyPredicate{p})
+	}
+	if d.zone != QueryInput {
+		return d
+	}
+	if backspace {
+		d.terms = editQueryText(d.terms, "", true)
+		d.skipColon = false
+	}
+	for _, ch := range text {
+		if unicode.IsSpace(ch) {
+			continue
+		}
+		if d.skipColon {
+			d.skipColon = false
+			if ch == ':' {
+				continue
+			}
+		}
+		if ch == '#' {
+			d.terms = "#"
+			continue
+		}
+		mode := QueryMode(strings.ToLower(string(ch)))
+		if strings.HasSuffix(d.terms, "#") && validQueryMode(mode) {
+			d.mode, d.terms, d.badge, d.row, d.slot, d.skipColon = mode, "", 0, 0, 0, true
+		} else {
+			d.terms += string(ch)
+		}
+	}
+	return d.clamp()
+}
+
+func editQueryText(text, addition string, backspace bool) string {
+	if backspace && text != "" {
+		runes := []rune(text)
+		return string(runes[:len(runes)-1])
+	}
+	return text + addition
+}
+
+func (d QueryDraft) moveZone(delta int) QueryDraft {
+	switch {
+	case delta > 0 && d.zone == QueryInput:
+		if len(d.Badges()) > 0 {
+			d.zone = QueryBadges
+		} else if d.configCount() > 0 {
+			d.zone = QueryConfig
+		}
+	case delta > 0 && d.zone == QueryBadges && d.configCount() > 0:
+		d.zone, d.slot = QueryConfig, 0
+		if d.mode != QueryShow && d.badge < len(d.Badges()) {
+			selected := d.Badges()[d.badge].Value
+			for row := 0; row < d.configCount(); row++ {
+				test := d
+				test.row = row
+				if test.configField() == selected {
+					d.row = row
+					break
+				}
+			}
+		}
+	case delta < 0 && d.zone == QueryConfig && len(d.Badges()) > 0:
+		d.zone = QueryBadges
+	case delta < 0:
+		d.zone = QueryInput
+	}
+	return d.clamp()
+}
+
+func (d QueryDraft) withAlternatives(alternatives []PropertyPredicate) QueryDraft {
+	d.rules = slices.Clone(d.rules)
+	d.rules[d.row].Alternatives = alternatives
+	return d
+}
+
+func (d QueryDraft) toggleLogic() QueryDraft {
+	if d.mode == QueryFilter && d.configField() != "" {
+		d.rules = slices.Clone(d.rules)
+		d.rules[d.row].Or = !d.rules[d.row].Or
+	}
+	return d
+}
+
+func (d QueryDraft) move(delta int, axis string) QueryDraft {
+	switch d.zone {
+	case QueryBadges:
+		d.badge += delta
+	case QueryConfig:
+		if axis == "row" {
+			d.row += delta
+			d.slot = 0
+		} else if d.configCount() > 0 {
+			d.slot = max(0, min(d.slot+delta, len(d.Configuration()[d.row].Options)-1))
+		}
+	}
+	return d.clamp()
+}
+
+func (d QueryDraft) toggle() QueryDraft {
+	switch d.zone {
+	case QueryBadges:
+		badges := d.Badges()
+		if len(badges) > 0 {
+			return d.toggleBadge(badges[d.badge].Value)
+		}
+	case QueryConfig:
+		return d.selectConfigOption()
+	}
+	return d
+}
+
+func (d QueryDraft) commitMode() QueryDraft {
+	d.zone, d.terms, d.badge, d.skipColon = QueryInput, "", 0, false
+	return d
+}

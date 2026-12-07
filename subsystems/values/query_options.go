@@ -1,0 +1,209 @@
+package values
+
+import (
+	"fmt"
+	"slices"
+)
+
+// QueryOption is an immutable projection of a configuration control.
+type QueryOption struct {
+	Label   string
+	Tone    string
+	Checked bool
+	action  string
+	value   string
+}
+
+type QueryConfigRow struct {
+	Field   string
+	Options []QueryOption
+}
+
+func (d QueryDraft) Configuration() []QueryConfigRow {
+	out := make([]QueryConfigRow, d.configCount())
+	for i := range out {
+		if d.mode == QueryShow {
+			out[i].Field = fmt.Sprintf("%d visible · %d hidden", d.VisibleCount(), len(d.hidden))
+			out[i].Options = []QueryOption{{Label: "Show All", action: "show-all"}, {Label: "Hide All", action: "hide-all"}, {Label: "Only Selected", action: "only-selected"}}
+			continue
+		}
+		switch d.mode {
+		case QuerySort:
+			rule := d.sort[i]
+			direction := "▲ asc"
+			if rule.Desc {
+				direction = "▼ desc"
+			}
+			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, rule.Field), Options: []QueryOption{{Label: direction, action: "direction"}, {Label: "↑", action: "raise"}, {Label: "↓", action: "lower"}}}
+		case QueryGroup:
+			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, d.groups[i]), Options: []QueryOption{{Label: "↑", action: "raise"}, {Label: "↓", action: "lower"}}}
+		default:
+			out[i] = QueryConfigRow{Field: d.rules[i].Field, Options: d.filterOptions(i)}
+		}
+	}
+	return out
+}
+
+func (d QueryDraft) filterOptions(index int) []QueryOption {
+	rule := d.rules[index]
+	logic := "AND"
+	if rule.Or {
+		logic = "OR"
+	}
+	if d.fieldType(rule.Field) == "text" {
+		p := rule.Alternatives[0]
+		label := p.Value
+		if label == "" {
+			label = "Pattern"
+		}
+		presence := "Any value"
+		switch p.Op {
+		case "empty":
+			presence = "(empty)"
+		case "nonempty":
+			presence = "(non-empty)"
+		}
+		return []QueryOption{{Label: label, action: "pattern"}, {Label: string(p.Mode.resolved()), action: "match"},
+			{Label: presence, action: "presence"}, {Label: logic, action: "logic"}}
+	}
+	set := d.source.Filter(d.base.WithRules(d.rules).withoutField(rule.Field))
+	options := d.source.PossibleValuesWithEmpty(rule.Field)
+	counts := make(map[string]int)
+	for _, option := range set.PossibleValuesWithEmpty(rule.Field) {
+		counts[option.Value] = option.Count
+	}
+	for i := range options {
+		options[i].Count = counts[options[i].Value]
+	}
+	if !slices.ContainsFunc(options, func(o ChoiceOption) bool { return o.Value == "" }) {
+		options = append(options, ChoiceOption{Label: "(empty)"})
+	}
+	if field, found := d.sourceField(rule.Field); found && field.Kind == FieldBool {
+		options = []ChoiceOption{{Value: "true", Label: "true"}, {Value: "false", Label: "false"}, {Label: "(empty)"}}
+		for i, option := range options {
+			options[i].Count = set.Filter(FilterSpec{}.WithPredicate(d.choicePredicate(rule.Field, option.Value, true))).Len()
+		}
+	}
+	var out []QueryOption
+	for _, option := range options {
+		p := d.choicePredicate(rule.Field, option.Value, false)
+		label := option.Label
+		if label == "" {
+			label = option.Value
+		}
+		out = append(out, QueryOption{Label: fmt.Sprintf("%s %d", label, option.Count),
+			Tone: option.Tone, action: "value", value: option.Value, Checked: slices.Contains(rule.Alternatives, p)})
+	}
+	return append(out, QueryOption{Label: logic, action: "logic"})
+}
+
+func (d QueryDraft) sourceField(name string) (Field, bool) {
+	for _, field := range d.fields {
+		if field.Name == name {
+			return field, true
+		}
+	}
+	return Field{}, false
+}
+
+func (d QueryDraft) choicePredicate(field, value string, includeField bool) PropertyPredicate {
+	op := "eq"
+	if value == "" {
+		op = "empty"
+		if definition, ok := d.sourceField(field); ok && definition.Kind == FieldBool {
+			op = "unset"
+		}
+	}
+	if !includeField {
+		field = ""
+	}
+	return PropertyPredicate{Field: field, Op: op, Value: value}
+}
+
+func (d QueryDraft) selectConfigOption() QueryDraft {
+	if d.configCount() == 0 {
+		return d
+	}
+	options := d.Configuration()[d.row].Options
+	option := options[min(d.slot, len(options)-1)]
+	return d.configure(option.action, option.value)
+}
+
+func (d QueryDraft) configure(action, value string) QueryDraft {
+	switch action {
+	case "show-all", "hide-all", "only-selected":
+		d.hidden = nil
+		for _, option := range d.visibility {
+			if action == "hide-all" || (action == "only-selected" && !d.keepVisibility(option)) {
+				d.hidden = append(d.hidden, option.Value)
+			}
+		}
+	case "logic":
+		return d.toggleLogic()
+	case "direction":
+		if d.mode == QuerySort && d.row < len(d.sort) {
+			d.sort = slices.Clone(d.sort)
+			d.sort[d.row].Desc = !d.sort[d.row].Desc
+		}
+	case "raise", "lower":
+		delta := -1
+		if action == "lower" {
+			delta = 1
+		}
+		return d.reorder(delta)
+	case "match", "presence":
+		if d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
+			return d
+		}
+		p := d.rules[d.row].Alternatives[0]
+		if action == "match" {
+			p.Mode = p.Mode.next()
+		} else {
+			switch p.Op {
+			case "empty":
+				p.Op = "nonempty"
+			case "nonempty":
+				p.Op = "pattern"
+			default:
+				p.Op = "empty"
+			}
+		}
+		return d.withAlternatives([]PropertyPredicate{p})
+	case "value":
+		rule := d.rules[d.row]
+		p := d.choicePredicate(rule.Field, value, false)
+		alternatives := toggleQueryItem(rule.Alternatives, p)
+		if d.fieldType(rule.Field) == "toggle" && !slices.Contains(rule.Alternatives, p) {
+			alternatives = []PropertyPredicate{p}
+		}
+		return d.withAlternatives(alternatives)
+	}
+	return d
+}
+
+func (d QueryDraft) keepVisibility(option ChoiceOption) bool {
+	if d.terms != "" {
+		return queryTermsMatch(d.terms, option.Value, option.Label)
+	}
+	badges := d.Badges()
+	return len(badges) > 0 && badges[d.badge].Value == option.Value
+}
+
+func (d QueryDraft) reorder(delta int) QueryDraft {
+	next := d.row + delta
+	if next < 0 || next >= d.configCount() {
+		return d
+	}
+	switch d.mode {
+	case QuerySort:
+		d.sort = slices.Clone(d.sort)
+		d.sort[d.row], d.sort[next] = d.sort[next], d.sort[d.row]
+	case QueryGroup:
+		d.groups = slices.Clone(d.groups)
+		d.groups[d.row], d.groups[next] = d.groups[next], d.groups[d.row]
+	default:
+		return d
+	}
+	d.row = next
+	return d
+}

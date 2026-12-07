@@ -10,6 +10,7 @@
       "titleFrom": "record",
       "kind": "terminal",
       "mode": "terminal-browse",
+      "modeFrom": "param.mode",
       "viewKey": "screen",
       "source": {"from": "record", "kind": "pane"}
     }

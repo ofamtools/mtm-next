@@ -282,12 +282,16 @@ func (s RecordSet) window(start, end int) RecordSet {
 
 // filterPage applies a view filter alongside the original query and reads its first page.
 func (s RecordSet) filterPage(filter FilterSpec, size int) (RecordSet, error) {
+	return s.queryPage(filter, nil, size)
+}
+
+func (s RecordSet) queryPage(filter FilterSpec, order []SortRule, size int) (RecordSet, error) {
 	if s.query == nil || s.reader == nil {
 		rows := s
 		if s.allItems != nil {
 			rows = NewRecordSet(s.allItems, s.reader)
 		}
-		return rows.Filter(filter).Page(1, size)
+		return rows.Filter(filter).OrderBy(order).Page(1, size)
 	}
 	spec := *s.query
 	if filter.Active() {
@@ -295,6 +299,9 @@ func (s RecordSet) filterPage(filter FilterSpec, size int) (RecordSet, error) {
 			filter = filter.And(*spec.Filter)
 		}
 		spec.Filter = &filter
+	}
+	if len(order) > 0 {
+		spec.Sort = slices.Clone(order)
 	}
 	spec.Page = NewPagination(1, size)
 	return s.reader.Query(spec)

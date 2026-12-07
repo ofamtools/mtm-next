@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -50,7 +51,7 @@ func (e embeddedPages) PageConfig(id string) (values.PageConfig, bool, error) {
 
 // PageAssembler resolves the subject, regions and page metadata for one route.
 type PageAssembler struct {
-	loader   values.PageLoader
+	loader   *Loader
 	reader   values.GraphReader
 	settings values.SettingsReader
 	config   values.PageConfig
@@ -136,7 +137,7 @@ func (a *PageAssembler) AssembleRegions() ([]values.Region, error) {
 
 func (a *PageAssembler) pageSpec(regions []values.Region) values.PageSpec {
 	spec := values.PageSpec{
-		Layout: a.resolveLayout(), SplitRatioSetting: a.config.SplitRatioSetting, Live: a.config.Live,
+		Layout: a.resolveLayout(), SplitRatioSetting: a.config.SplitRatioSetting, SplitRatioMax: a.config.SplitRatioMax, Live: a.config.Live,
 		ID: a.route.Key(), Title: a.ResolveTitle(regions), Route: a.route,
 		Regions: regions, Warnings: a.warnings, FocusID: a.ResolveFocus(regions),
 		Reader: a.reader, Settings: a.settings, Loader: a.loader,
@@ -181,9 +182,34 @@ func regionID(route values.Route, id string) string { return route.Key() + "/" +
 // AssembleRegion builds a region from its declared source and view.
 func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, error) {
 	rc.Source = rc.Source.ForRoute(a.route)
+	if ref := rc.Source.GroupsFrom; ref != "" {
+		page, id, _ := strings.Cut(ref, "/")
+		cfg, found, err := a.loader.pages.PageConfig(page)
+		if err != nil {
+			return values.Region{}, err
+		}
+		var groups []values.GroupConfig
+		if found {
+			for _, origin := range cfg.Regions {
+				if origin.ID == id {
+					groups = origin.Source.Groups
+					break
+				}
+			}
+		}
+		if len(groups) == 0 {
+			return values.Region{}, fmt.Errorf("ui: region %q: no groups at %q", rc.ID, ref)
+		}
+		rc.Source.Groups = slices.Concat(rc.Source.Groups, groups)
+	}
 	src, ok := sources[rc.Source.From]
 	if !ok {
 		return values.Region{}, fmt.Errorf("ui: region %q: no source %q", rc.ID, rc.Source.From)
+	}
+	if rc.Source.Sections != nil && rc.Source.Sections.DepthSetting != "" {
+		sections := *rc.Source.Sections
+		sections.Depth = a.settings.Int(sections.DepthSetting, sections.Depth)
+		rc.Source.Sections = &sections
 	}
 	if rc.Source.ScopeFrom != "" {
 		rc.Source.ScopeFrom = regionID(a.route, rc.Source.ScopeFrom)
@@ -194,10 +220,13 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	}
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
-		ViewKey: a.viewKey(rc), ViewParams: rc.ViewParams, FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
+		ViewKey: a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, ViewKeys: rc.ViewKeys, Source: rc.Source,
-		InnerTabs: rc.InnerTabs, ScopeKind: rc.ScopeKind,
+		InnerTabs: rc.InnerTabs, ScopeKind: rc.ScopeKind, ScopeView: rc.ScopeView, QueryScope: rc.QueryScope,
 		ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},
+	}
+	if name, ok := strings.CutPrefix(rc.ModeFrom, "param."); ok {
+		spec.Mode = values.Args(a.route.Params).String(name, spec.Mode)
 	}
 	if rc.Follows != "" {
 		spec.Follows = regionID(a.route, rc.Follows)
@@ -266,6 +295,29 @@ func (a *PageAssembler) viewKey(rc values.RegionConfig) string {
 		return a.settings.String(rc.ViewKeySetting, rc.ViewKey)
 	}
 	return rc.ViewKey
+}
+
+func (a *PageAssembler) viewParams(rc values.RegionConfig) values.Map {
+	if len(rc.ViewParamSettings) == 0 {
+		return rc.ViewParams
+	}
+	params := maps.Clone(rc.ViewParams)
+	if params == nil {
+		params = values.Map{}
+	}
+	for name, key := range rc.ViewParamSettings {
+		switch fallback := params[name].(type) {
+		case bool:
+			params[name] = a.settings.Bool(key, fallback)
+		case float64:
+			params[name] = a.settings.Int(key, int(fallback))
+		case int:
+			params[name] = a.settings.Int(key, fallback)
+		default:
+			params[name] = a.settings.String(key, values.Args(params).String(name, ""))
+		}
+	}
+	return params
 }
 
 // recordContent fills what a record region of a terminal or markdown kind

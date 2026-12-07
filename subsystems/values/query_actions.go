@@ -1,0 +1,97 @@
+package values
+
+import "fmt"
+
+func (r Region) Query() (QueryDraft, bool) {
+	if r.query == nil {
+		return QueryDraft{}, false
+	}
+	return *r.query, true
+}
+
+func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
+	loader := rs.Screen().Top().Page().Loader()
+	if loader == nil {
+		return rs.Fail(fmt.Errorf("collection query requires a page loader"))
+	}
+	draft, err := r.nav.QueryDraft(QueryMode(args.String("mode", "")), r.QueryColumns())
+	if err != nil {
+		return rs.Fail(err)
+	}
+	page, err := loader.Open(Route{View: args.String("page", "")})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	page = page.UpdateRegion(page.FocusID(), func(editor Region) Region {
+		editor.query = &draft
+		editor.queryTarget = r.ID()
+		return editor
+	})
+	return rs.WithScreen(rs.Screen().Push(page))
+}
+
+func (r Region) QueryColumns() []string {
+	if len(r.columns) > 0 {
+		return r.Columns()
+	}
+	if record, ok := r.nav.Items().First(); ok && len(record.Schema().DefaultColumns) > 0 {
+		return append([]string(nil), record.Schema().DefaultColumns...)
+	}
+	source, err := r.nav.FilterSource()
+	if err != nil {
+		source = r.nav.Items()
+	}
+	fields := source.AllFields()
+	columns := make([]string, len(fields))
+	for i, field := range fields {
+		columns[i] = field.Name
+	}
+	return columns
+}
+
+func (r Region) queryCapabilities() []Capability {
+	return []Capability{
+		r.collectionCapability("query.edit", "edit query", Region.editCollectionQuery),
+		{Name: "query.apply", Hint: "apply query", Owner: r.Ref(), Apply: r.applyCollectionQuery},
+	}
+}
+
+func (r Region) editCollectionQuery(args Args) Region {
+	draft := *r.query
+	delta := args.Int("by", 1)
+	switch args.String("action", "") {
+	case "type":
+		draft = draft.editText(args.String("text", ""), false)
+	case "backspace":
+		draft = draft.editText("", true)
+	case "focus":
+		draft = draft.moveZone(delta)
+	case "move":
+		draft = draft.move(delta, args.String("axis", ""))
+	case "toggle":
+		draft = draft.toggle()
+	case "commit":
+		draft = draft.commitMode()
+	default:
+		draft = draft.configure(args.String("action", ""), "")
+	}
+	r.query = &draft
+	return r
+}
+
+func (r Region) applyCollectionQuery(rs RunState, _ Args) RunState {
+	return rs.WithScreen(rs.Screen().Pop().applyCollectionQuery(r.queryTarget, *r.query))
+}
+
+func (d QueryDraft) modeSuffix() string {
+	switch {
+	case d.zone == QueryInput:
+		return "-input"
+	case d.PatternFocused():
+		return "-pattern"
+	case d.zone == QueryBadges:
+		return "-badges"
+	default:
+		return "-config"
+	}
+}
