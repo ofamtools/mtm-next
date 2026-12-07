@@ -8,6 +8,11 @@ func (p Page) collectionKinds(rs RunState, args Args) RunState {
 		return rs.Fail(fmt.Errorf("page.collectionKinds: no region %q", args["region"]))
 	}
 	kinds := region.source.KindsForRoute(p.route)
+	if len(kinds) == 0 && region.Follows() != "" {
+		if parent, ok := p.RegionByID(region.Follows()); ok {
+			kinds = parent.source.KindsForRoute(p.route)
+		}
+	}
 	items := make([]Map, 0, len(kinds))
 	for _, kind := range kinds {
 		label := kind
@@ -39,10 +44,13 @@ func (p Page) selectRecord(rs RunState, args Args) RunState {
 	if !ok {
 		return rs.Fail(fmt.Errorf("page.selectRecord: no region %q", args["region"]))
 	}
-	nav := region.Nav().restoreSelection(ref)
-	if selected, _ := nav.Selected(); selected.Ref() != ref {
-		nav = nav.ExpandGroups().ClearFilter().restoreSelection(ref)
+	var err error
+	if fresh, region, ok, err = fresh.syncFollowedKind(region, ref); err != nil {
+		return rs.Fail(err)
+	} else if !ok {
+		return rs.Fail(fmt.Errorf("page.selectRecord: %s is absent from %s", ref, id))
 	}
+	nav := selectInNav(region.Nav(), ref)
 	if selected, _ := nav.Selected(); selected.Ref() != ref {
 		return rs.Fail(fmt.Errorf("page.selectRecord: %s is absent from %s", ref, id))
 	}
@@ -53,5 +61,63 @@ func (p Page) selectRecord(rs RunState, args Args) RunState {
 	if focus := args.String("focus", ""); focus != "" {
 		fresh = fresh.Focus(p.route.Key() + "/" + focus)
 	}
+	fresh, err = fresh.SyncCollections()
+	if err != nil {
+		return rs.Fail(err)
+	}
 	return rs.WithScreen(rs.Screen().updateContainingPage(id, func(Page) Page { return fresh }))
+}
+
+func (p Page) syncFollowedKind(region Region, ref Ref) (Page, Region, bool, error) {
+	if region.Follows() == "" || region.source.From != SourceQuery || region.source.Kind != "" || ref.Kind == "" {
+		return p, region, true, nil
+	}
+	parent, ok := p.RegionByID(region.Follows())
+	if !ok {
+		return p, region, true, nil
+	}
+	kindRef := Ref{Kind: "noun", ID: ref.Kind}
+	if sel, ok := parent.Selected(); ok && sel.Ref() == kindRef {
+		return p, region, true, nil
+	}
+	parentNav := selectInNav(parent.Nav(), kindRef)
+	if sel, _ := parentNav.Selected(); sel.Ref() != kindRef {
+		return p, region, false, nil
+	}
+	p = p.UpdateRegion(parent.ID(), func(cur Region) Region {
+		cur.nav = parentNav
+		return cur
+	})
+	synced, err := p.SyncCollections()
+	if err != nil {
+		return p, region, false, err
+	}
+	updated, _ := synced.RegionByID(region.ID())
+	return synced, updated, true, nil
+}
+
+func selectInNav(nav Nav, ref Ref) Nav {
+	nav = nav.restoreSelection(ref)
+	if selected, _ := nav.Selected(); selected.Ref() == ref {
+		return nav
+	}
+	nav = nav.ExpandGroups().ClearFilter().restoreSelection(ref)
+	if selected, _ := nav.Selected(); selected.Ref() == ref {
+		return nav
+	}
+	if nav.Items().IsPaged() && nav.Items().TotalPages() > 1 {
+		if all, err := nav.Items().All(); err == nil {
+			for idx, item := range all.Items() {
+				if item.Ref() != ref {
+					continue
+				}
+				size := max(1, nav.Items().PageSize())
+				if paged, err := nav.GoToPage(idx/size+1, size); err == nil {
+					return paged.restoreSelection(ref)
+				}
+				break
+			}
+		}
+	}
+	return nav
 }

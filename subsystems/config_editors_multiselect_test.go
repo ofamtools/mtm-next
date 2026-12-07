@@ -88,13 +88,12 @@ func TestConfigEditorChoiceAndBool(t *testing.T) {
 func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	h := newConfigEditorHarness(t)
 	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler"}
+	if h.region().ID() != "configs/types" {
+		t.Fatalf("initial focus = %s, want configs/types", h.region().ID())
+	}
 	var kinds []string
-	for _, group := range h.region().Nav().Groups() {
-		rec, ok := group.Items.At(0)
-		if !ok {
-			t.Fatalf("empty config group %s", group.Label)
-		}
-		kinds = append(kinds, rec.Kind())
+	for _, rec := range h.region().Nav().Items().Items() {
+		kinds = append(kinds, rec.NamedKind())
 	}
 	if !slices.Equal(kinds, wantKinds) {
 		t.Fatalf("config kinds = %v, want %v", kinds, wantKinds)
@@ -386,5 +385,146 @@ func (h *configEditorHarness) assertSaved(ref values.Ref, field string, want any
 	row, ok := rowWith(readRows(h.t, file), kindIDFields[ref.Kind], ref.ID)
 	if !ok || !reflect.DeepEqual(row[field], want) {
 		h.t.Fatalf("%s %s.%s = %#v, want %#v", file, ref, field, row[field], want)
+	}
+}
+
+func TestConfigsThreePaneNavigationAndLayout(t *testing.T) {
+	h := newConfigEditorHarness(t)
+	wantTypes := []struct {
+		kind, plural string
+	}{
+		{"noun", "Nouns"},
+		{"page", "Pages"},
+		{"verb", "Verbs"},
+		{"binding", "Bindings"},
+		{"route", "Routes"},
+		{"theme", "Themes"},
+		{"setting", "Settings"},
+		{"handler", "Handlers"},
+	}
+	if h.region().ID() != "configs/types" {
+		t.Fatalf("initial focused region = %s, want configs/types", h.region().ID())
+	}
+	typeRows := h.region().Nav().Items().Items()
+	if len(typeRows) != len(wantTypes) {
+		t.Fatalf("types count = %d, want %d", len(typeRows), len(wantTypes))
+	}
+	for i, want := range wantTypes {
+		if gotKind := typeRows[i].NamedKind(); gotKind != want.kind {
+			t.Fatalf("type[%d].kind = %q, want %q", i, gotKind, want.kind)
+		}
+		if gotPlural := typeRows[i].Field("plural").DisplayText(); gotPlural != want.plural {
+			t.Fatalf("type[%d].plural = %q, want %q", i, gotPlural, want.plural)
+		}
+		count, ok := typeRows[i].Field("count").Value.(int)
+		if !ok || count <= 0 {
+			t.Fatalf("type[%d].count = %v (%v), want > 0", i, typeRows[i].Field("count").Value, ok)
+		}
+	}
+
+	// Verify 20% / 40% / 40% horizontal layout from configs.navWidth.
+	layout := h.screen.Layout()
+	rTypes, okT := layout.RectOf("z0/configs/types")
+	rCatalog, okC := layout.RectOf("z0/configs/catalog")
+	rEditor, okE := layout.RectOf("z0/configs/editor")
+	if !okT || !okC || !okE {
+		t.Fatalf("missing region rects: types=%v catalog=%v editor=%v", okT, okC, okE)
+	}
+	if rTypes.Y != rCatalog.Y || rCatalog.Y != rEditor.Y {
+		t.Fatalf("regions not side-by-side: types=%+v catalog=%+v editor=%+v", rTypes, rCatalog, rEditor)
+	}
+	if rTypes.W < 25 || rTypes.W > 32 || rCatalog.W < 50 || rEditor.W < 50 {
+		t.Fatalf("unexpected 3-pane widths at 145: types=%d catalog=%d editor=%d", rTypes.W, rCatalog.W, rEditor.W)
+	}
+
+	// Verify j in types immediately updates catalog strictly to that kind, and editor to its first record.
+	checkKindSelected := func(wantKind string) {
+		t.Helper()
+		catalog, _ := h.screen.Top().Page().RegionByID("configs/catalog")
+		items := catalog.Nav().VisibleItems().Items()
+		if len(items) == 0 {
+			t.Fatalf("catalog empty for %s", wantKind)
+		}
+		for _, item := range items {
+			if item.Kind() != wantKind {
+				t.Fatalf("catalog for %s contained %s", wantKind, item.Ref())
+			}
+		}
+		editor, _ := h.screen.Top().Page().RegionByID("configs/editor")
+		if edSel, ok := editor.Selected(); !ok || edSel.Ref() != items[0].Ref() {
+			t.Fatalf("editor selection = %+v (%v), want %s", edSel, ok, items[0].Ref())
+		}
+	}
+	checkKindSelected("noun")
+	for _, want := range wantTypes[1:] {
+		h.key("j")
+		if got := h.record().NamedKind(); got != want.kind {
+			t.Fatalf("after j in types, selected = %q, want %q", got, want.kind)
+		}
+		checkKindSelected(want.kind)
+	}
+	// Move back up to settings (index 6) using k.
+	h.key("k")
+	if got := h.record().NamedKind(); got != "setting" {
+		t.Fatalf("after k in types, selected = %q, want setting", got)
+	}
+	checkKindSelected("setting")
+
+	// Move right into catalog with l, filter for configs.navWidth, move right into editor with l, edit value.
+	h.key("l")
+	if h.region().ID() != "configs/catalog" {
+		t.Fatalf("l from types focused %s, want configs/catalog", h.region().ID())
+	}
+	h.filter("configs.navWidth")
+	if h.record().Ref() != (values.Ref{Kind: "setting", ID: "configs.navWidth"}) {
+		t.Fatalf("filtered catalog selected %s", h.record().Ref())
+	}
+	h.key("l")
+	if h.region().ID() != "configs/editor" {
+		t.Fatalf("l from catalog focused %s, want configs/editor", h.region().ID())
+	}
+	h.editText("value", "24")
+	h.assertSaved(values.Ref{Kind: "setting", ID: "configs.navWidth"}, "value", float64(24))
+
+	// Move back left with h: editor -> catalog -> types.
+	h.key("h")
+	if h.region().ID() != "configs/catalog" {
+		t.Fatalf("h from editor focused %s, want configs/catalog", h.region().ID())
+	}
+	h.key("h")
+	if h.region().ID() != "configs/types" {
+		t.Fatalf("h from catalog focused %s, want configs/types", h.region().ID())
+	}
+	// Move to bindings and verify pagination with > and <.
+	for h.record().NamedKind() != "binding" {
+		h.key("k")
+	}
+	h.key("tab")
+	if h.region().ID() != "configs/catalog" {
+		t.Fatalf("tab from types focused %s, want configs/catalog", h.region().ID())
+	}
+	if !h.region().Nav().Items().HasNext() {
+		t.Fatal("expected bindings catalog to have multiple pages")
+	}
+	firstOnPage1 := h.record().Ref()
+	h.key(">")
+	if h.region().Nav().Items().PageNumber() != 2 || h.record().Ref() == firstOnPage1 {
+		t.Fatalf("> did not advance binding page (page=%d)", h.region().Nav().Items().PageNumber())
+	}
+	h.key("<")
+	if h.region().Nav().Items().PageNumber() != 1 || h.record().Ref() != firstOnPage1 {
+		t.Fatalf("< did not return to binding page 1 (page=%d)", h.region().Nav().Items().PageNumber())
+	}
+
+	// Verify configs.layout opt-out ("rows") stacks the three regions vertically.
+	h.selectRecord(values.Ref{Kind: "setting", ID: "configs.layout"})
+	h.edit("value")
+	h.pickValue("rows", "enter")
+	h.assertSaved(values.Ref{Kind: "setting", ID: "configs.layout"}, "value", "rows")
+	rowsLayout := h.screen.Layout()
+	rt, _ := rowsLayout.RectOf("z0/configs/types")
+	rc, _ := rowsLayout.RectOf("z0/configs/catalog")
+	if rc.Y <= rt.Y {
+		t.Fatalf("configs.layout=rows did not stack vertically: types=%+v catalog=%+v", rt, rc)
 	}
 }

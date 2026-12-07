@@ -111,7 +111,7 @@
   {"id": "page.collectionKinds", "description": "List the kinds declared by a page region", "params": [{"name": "region", "type": "string", "required": true}]},
   {"id": "page.selectRecord", "description": "Select a record in a region and optionally focus another region", "params": [{"name": "ref", "type": "ref", "required": true}, {"name": "region", "type": "string", "required": true}, {"name": "focus", "type": "string"}]},
   {"id": "config.pickKind", "description": "Choose the kind of config record to create", "composedOf": [
-    {"verb": "page.collectionKinds", "args": {"region": "catalog"}, "as": "kinds"},
+    {"verb": "page.collectionKinds", "args": {"region": "types"}, "as": "kinds"},
     {"verb": "ui.pick", "args": {"items": "$step.kinds", "title": "New config record", "onPick": "config.create", "onPickArgs": {"kind": "$picked.kind"}}}
   ]},
   {"id": "config.create", "description": "Create a config record and select it in the editor", "params": [{"name": "kind", "type": "string", "required": true}], "composedOf": [

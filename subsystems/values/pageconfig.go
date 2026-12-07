@@ -70,7 +70,7 @@ func (p PageConfig) CanOpenStandalone() bool {
 				return false
 			}
 		case SourceQuery:
-			if source.Kind == "" && Args(route.Params).String("kind", "") == "" {
+			if region.Follows == "" && source.Kind == "" && Args(route.Params).String("kind", "") == "" {
 				return false
 			}
 		case SourceItems:

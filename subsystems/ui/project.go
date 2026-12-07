@@ -160,18 +160,21 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	}
 	body := ochazukeui.ViewNode{ID: prefix + "regions", Kind: ochazukeui.KindVStack, Box: layout.Constraints{Flex: 1}, Children: projected}
 	switch {
+	case page.Layout() == "three-pane":
+		body.Kind, body.Gap = ochazukeui.KindHStack, 1
+		if len(projected) >= 2 {
+			ratio := max(1, min(p.splitRatio(page, 20), 99))
+			rest := len(projected) - 1
+			projected[0].Box.Flex = ratio * rest
+			for i := 1; i < len(projected); i++ {
+				projected[i].Box.Flex = 100 - ratio
+			}
+		}
 	case page.Layout() == "columns":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 	case page.Layout() == "" && len(regions) == 2:
 		body.Kind = ochazukeui.KindSplit
-		ratio := p.settings.Int("index.listWidth", 55)
-		if key := page.SplitRatioSetting(); key != "" {
-			ratio = p.settings.Int(key, ratio)
-		}
-		if limit := page.SplitRatioMax(); limit > 0 {
-			ratio = max(1, min(ratio, limit))
-		}
-		body.Ratio = float64(ratio) / 100
+		body.Ratio = float64(p.splitRatio(page, 55)) / 100
 		body.Gap = 1
 	}
 	var badges []ochazukeui.Badge
@@ -185,6 +188,19 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		Facts:    map[string]any{"route": page.Route().Key()},
 		Children: []ochazukeui.ViewNode{body}, Badges: badges,
 	}
+}
+
+func (p *Projector) splitRatio(page values.Page, fallback int) int {
+	ratio := fallback
+	if key := page.SplitRatioSetting(); key != "" {
+		ratio = p.settings.Int(key, fallback)
+	} else {
+		ratio = p.settings.Int("index.listWidth", fallback)
+	}
+	if limit := page.SplitRatioMax(); limit > 0 {
+		ratio = max(1, min(ratio, limit))
+	}
+	return ratio
 }
 
 // RegionProjector draws a page's regions and tracks their focus and warnings.

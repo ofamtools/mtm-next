@@ -2,16 +2,31 @@
   "id": "configs",
   "title": "Configs",
   "description": "Browse, create and edit every config kind. Changes are written to the config directory.",
+  "focus": "types",
+  "layout": "three-pane",
+  "layoutSetting": "configs.layout",
+  "splitRatioSetting": "configs.navWidth",
   "live": true,
   "regions": [
     {
-      "id": "catalog",
-      "title": "Configs",
+      "id": "types",
+      "title": "Config Types",
       "kind": "nav",
       "mode": "config-edit",
       "baseMode": "browse",
-      "viewKey": "grouped",
-      "source": {"from": "kinds", "unpaged": true, "kinds": ["noun", "page", "verb", "binding", "route", "theme", "setting", "handler"]}
+      "viewKey": "table",
+      "columns": ["plural", "count"],
+      "source": {"from": "nouns", "kinds": ["noun", "page", "verb", "binding", "route", "theme", "setting", "handler"]}
+    },
+    {
+      "id": "catalog",
+      "title": "Records",
+      "kind": "list",
+      "mode": "config-edit",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "follows": "types",
+      "source": {"from": "query", "queryFilter": true}
     },
     {
       "id": "editor",
