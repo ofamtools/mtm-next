@@ -1,6 +1,9 @@
 package subsystems_test
 
 import (
+	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
@@ -30,6 +33,76 @@ func TestOutlineInlineRename(t *testing.T) {
 			t.Fatalf("%s persisted title %q, want %q", edit.key, rec.Title(), edit.title)
 		}
 		assertSelection(t, collectionRegion(t, screen).Nav(), edit.title)
+	}
+}
+
+func TestOutlineInlineRenameStaysInScrolledRow(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	for i := 1; i < 16; i++ {
+		mustCreate(t, proto.Records(), "task", values.Map{"title": fmt.Sprintf("Task %02d", i), "order": i})
+	}
+	title := "Résumé 百"
+	mustCreate(t, proto.Records(), "task", values.Map{"title": title, "order": 16})
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 72, Height: 9}}
+	step := func(screen values.Screen, key, text string) (values.Screen, values.Frame) {
+		t.Helper()
+		screen, frame, _, err := proto.Step(screen, values.KeyEvent{Key: key, Text: text}, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return screen, frame
+	}
+	screen, _ := step(openInlineOutline(t, proto, proto.TasksRoute()), "G", "")
+	if nav := collectionRegion(t, screen).Nav(); nav.Window().Offset == 0 {
+		t.Fatal("fixture did not scroll to the bottom")
+	}
+	for _, edit := range []struct{ key, text, label string }{
+		{"i", "", title + "▌"},
+		{"x", "x", title + "x▌"},
+		{"left", "", title + "▌x"},
+		{"backspace", "", "Résumé ▌x"},
+	} {
+		var frame values.Frame
+		screen, frame = step(screen, edit.key, edit.text)
+		nodes := assertInlineOutlineTree(t, proto, screen, 15)
+		if len(nodes) != 16 || nodes[0].Label != "Task 01" || nodes[15].Label != edit.label {
+			t.Fatalf("%s projected the wrong rows: %+v", edit.key, nodes)
+		}
+		if !strings.Contains(frame.String(), edit.label) || strings.Contains(frame.String(), "Task 01") {
+			t.Fatalf("%s did not show %q in the scrolled viewport:\n%s", edit.key, edit.label, frame.String())
+		}
+	}
+}
+
+func TestOutlineInlineCreatePreviewsPlacement(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	root := mustCreate(t, proto.Records(), "task", values.Map{"title": "Root", "order": 1})
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "Child", "order": 1, "parent": root.Ref()})
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "Next root", "order": 2})
+	start := openInlineOutline(t, proto, proto.TasksRoute())
+	for _, tc := range []struct {
+		key         string
+		row         int
+		root, child int
+	}{
+		{key: "o", row: 2, root: 1, child: -1},
+		{key: "O", row: 0, root: 0, child: -1},
+		{key: "A", row: 2, root: 0, child: 1},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			screen := listKeys(t, proto, start, tc.key, "x")
+			nodes := assertInlineOutlineTree(t, proto, screen, tc.row)
+			draft := nodes[tc.root]
+			if tc.child >= 0 {
+				draft = draft.Children[tc.child]
+			}
+			if draft.Label != "x▌" {
+				t.Fatalf("draft at root %d child %d = %q", tc.root, tc.child, draft.Label)
+			}
+			assertSelection(t, collectionRegion(t, screen).Nav(), "Root")
+		})
 	}
 }
 
@@ -88,10 +161,61 @@ func TestOutlineInlineCreateEmpty(t *testing.T) {
 			_, proto := openPrototypeStore(t)
 			screen := openInlineOutline(t, proto, proto.TasksRoute())
 			assertTitles(t, collectionRegion(t, screen).Nav())
+			draft := assertInlineOutlineTree(t, proto, listKeys(t, proto, screen, key), 0)
+			if len(draft) != 1 || draft[0].Label != "▌" {
+				t.Fatalf("expected a single empty input row, got %+v", draft)
+			}
 			_, ref := insertOutlineRow(t, proto, screen, key, "First item")
 			assertOutlinePlacement(t, proto, ref, values.Ref{}, "1")
 		})
 	}
+}
+
+func TestOutlineInlineEditPositionTop(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "One", "order": 1})
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "Two", "order": 2})
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"})
+	mustSet(t, setting, "value", "top")
+	base := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "G")
+	for _, tc := range []struct{ key, value string }{{"i", "Two"}, {"o", ""}} {
+		tree := proto.UI().Project(listKeys(t, proto, base, tc.key))
+		inputs := 0
+		for _, node := range tree.Nodes() {
+			switch node.Kind {
+			case "input":
+				inputs++
+				if tree.FocusID() != node.ID || node.Props["value"] != tc.value {
+					t.Fatalf("%s did not focus the top input: %+v", tc.key, node.Props)
+				}
+			case "tree":
+				rows := decodeOutlineRows(t, node.Props["nodes"])
+				if len(rows) != 2 || rows[1].Label != "Two" {
+					t.Fatalf("%s changed the original tree: %+v", tc.key, rows)
+				}
+			}
+		}
+		if inputs != 1 {
+			t.Fatalf("%s projected %d input bars, want 1", tc.key, inputs)
+		}
+	}
+}
+
+func TestOutlineArchiveSelectsPreviousVisibleRow(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	for i, title := range []string{"One", "Two", "Three", "Four", "Five"} {
+		mustCreate(t, proto.Records(), "task", values.Map{"title": title, "order": i + 1})
+	}
+	screen := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "G", "k")
+	assertSelection(t, collectionRegion(t, screen).Nav(), "Four")
+	screen = listKeys(t, proto, screen, "D")
+	nav := collectionRegion(t, screen).Nav()
+	assertTitles(t, nav, "One", "Two", "Three", "Five")
+	assertSelection(t, nav, "Three")
+	screen = listKeys(t, proto, screen, "g", "g", "D")
+	assertSelection(t, collectionRegion(t, screen).Nav(), "Two")
 }
 
 func TestOutlineInsertRollsBackOnSiblingPatchFailure(t *testing.T) {
@@ -221,6 +345,43 @@ func assertOutlineInput(t *testing.T, screen values.Screen, initial string) {
 	if input.Value() != initial {
 		t.Fatalf("initial input %q, want %q", input.Value(), initial)
 	}
+}
+
+func assertInlineOutlineTree(t *testing.T, proto *subsystems.Prototype, screen values.Screen, row int) []outlineRow {
+	t.Helper()
+	tree := proto.UI().Project(screen)
+	var props map[string]any
+	for _, node := range tree.Nodes() {
+		if node.Kind == "input" {
+			t.Fatalf("unexpected top input bar %q", node.ID)
+		}
+		if node.Kind == "tree" && node.ID == tree.FocusID() {
+			props = node.Props
+		}
+	}
+	if props["active"] != row || props["selected"] != row {
+		t.Fatalf("focus %q active %v selected %v, want tree row %d",
+			tree.FocusID(), props["active"], props["selected"], row)
+	}
+	return decodeOutlineRows(t, props["nodes"])
+}
+
+type outlineRow struct {
+	Label    string       `json:"label"`
+	Children []outlineRow `json:"children"`
+}
+
+func decodeOutlineRows(t *testing.T, nodes any) []outlineRow {
+	t.Helper()
+	encoded, err := json.Marshal(nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []outlineRow
+	if err := json.Unmarshal(encoded, &rows); err != nil {
+		t.Fatal(err)
+	}
+	return rows
 }
 
 func submitOutlineInput(t *testing.T, proto *subsystems.Prototype, screen values.Screen, title string) values.Screen {

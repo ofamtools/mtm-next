@@ -372,6 +372,10 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
+	if input, ok := r.Input(); ok && input.InlinePlacement() != "" &&
+		p.projector.settings.String("outline.inlineEditPosition", "in-place") != "top" {
+		in.Input = &input
+	}
 	in = p.terminalInput(r, in)
 	node, err := p.projector.views.Build(view, in)
 	if err != nil {
@@ -395,6 +399,9 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		}
 	}
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
+	if content.Facts["inlineInput"] == true {
+		return append(prefix, content), content.ID
+	}
 	ti, has := r.Input()
 	if !has {
 		focusID := content.ID

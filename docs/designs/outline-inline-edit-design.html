@@ -21,6 +21,11 @@ td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px so
 <details open><summary><code>values/property_cycle.go</code></summary>
 <details open><summary>Record</summary><ul><li><a href="#cycle">cycleProperty</a></li></ul></details></details>
 <details open><summary><code>actions/evaluate.go</code></summary><ul><li><a href="#dispatch">BindingTable</a></li></ul></details>
+<details open><summary><code>values/textinput.go</code> · <code>values/collection_controls.go</code> · <code>values/catalog.go</code></summary>
+<ul><li><a href="#input">Text input placement and argument forwarding</a></li></ul></details>
+<details open><summary><code>ui/project.go</code> · <code>ui/registry.go</code> · <code>ui/outline.go</code></summary>
+<ul><li><a href="#preview">Tree input preview</a></li></ul></details>
+<details open><summary><code>values/nav.go</code></summary><ul><li><a href="#refresh">Collection refresh</a></li></ul></details>
 <details open><summary><code>resources.go</code> · <code>records/store.go</code> · <code>data/store.go</code></summary>
 <ul><li><a href="#write">Record creation and property patches</a></li></ul></details>
 <details open><summary><code>catalog/verbs.json</code> · <code>catalog/bindings.json</code></summary>
@@ -41,6 +46,15 @@ td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px so
 <article id="dispatch"><h2>BindingTable <b>CROSS-TYPE</b></h2>
 <p>Resolve the binding's optional boolean setting before dispatch. Capture outline keys at the outline region and exclude insert mode.</p>
 <p><b>CROSS-TYPE</b> Page.Settings and SettingsReader.Bool.</p></article>
+<article id="input"><h2>Text input placement <b>ZERO EXPORTED FIELDS</b></h2>
+<p><code>input.open</code> stores an optional <code>inline</code> placement on the existing rune-indexed buffer. A composed step can forward one of its declared parameters with a dot reference such as <code>.placement</code>. The buffer starts at the end of its initial value.</p>
+<p><b>INTERNAL</b> VerbSpec.Expand forwards arguments. <b>CROSS-TYPE</b> Region.inputCapability calls NewTextInput and WithInput.</p></article>
+<article id="preview" data-boundary><h2>Tree input preview <b>PURE</b> <b>CROSS-SUBSYSTEM</b></h2>
+<p>Replace a selected node's label or insert a draft sibling or child. A sibling below follows the anchor's visible subtree. A child follows the anchor's visible children. An empty tree shows a root draft. The draft's visible index drives scrolling, and the tree keeps focus.</p>
+<p><b>CROSS-TYPE</b> RegionProjector.buildView passes the input to ViewRegistry.Build. <b>INTERNAL</b> The tree builder applies the preview to projected nodes and reports it to AttachInput. <b>CROSS-SUBSYSTEM</b> Ochazuke renders the same tree nodes and follows their selected row.</p></article>
+<article id="refresh"><h2>Collection refresh <b>PURE</b></h2>
+<p>Restore the selected ref when it remains visible. When a selected hierarchy row disappears, fall back one index and clamp to the refreshed collection.</p>
+<p><b>INTERNAL</b> Nav.refresh delegates to rebuild, restoreSelection, and window normalization.</p></article>
 <article id="write" data-boundary><h2>Record creation and property patches <b>CROSS-SUBSYSTEM</b></h2>
 <p>The store creates the record and applies any sibling order patches in one change set. A rejected patch rolls back the create.</p>
 <p><b>CROSS-SUBSYSTEM</b> The records writer converts property patches and delegates the write to the store. <b>INTERNAL</b> Reuse routed creation and transaction patching.</p></article>
@@ -56,9 +70,12 @@ td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px so
 <tr><td>Region</td><td>Graph reader</td><td>Current sibling records</td></tr>
 <tr><td>Actions</td><td>Records writer</td><td>Fields and sibling patches</td></tr>
 <tr><td>Page</td><td>Region</td><td>Refresh and select by ref</td></tr>
+<tr><td>Region</td><td>View registry</td><td>Text buffer and placement</td></tr>
+<tr><td>View registry</td><td>Ochazuke tree</td><td>Preview nodes and selected index</td></tr>
 </tbody></table>
 <h2>Configuration</h2>
 <p><code>outline.inlineEdit</code> defaults to true. Set it to false to disable the outline shortcuts. A region's <code>outline</code> declares <code>parent</code>, <code>order</code>, and an optional <code>status</code> choice property.</p>
+<p><code>outline.inlineEditPosition</code> defaults to <code>in-place</code>. Set it to <code>top</code> for an input bar above the collection.</p>
 <script>
 const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
 function update(){

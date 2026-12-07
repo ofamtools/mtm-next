@@ -79,7 +79,11 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 	if !ok {
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)
 	}
-	return a.Build(in)
+	node, err := a.Build(in)
+	if err == nil && in.Input != nil && node.Kind == ochazukeui.KindTree {
+		node = withTreeInput(node, *in.Input)
+	}
+	return node, err
 }
 
 type buildFn = func(in values.ViewInput) (ochazukeui.ViewNode, error)

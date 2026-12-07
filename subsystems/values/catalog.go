@@ -3,6 +3,7 @@ package values
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // ParamSpec describes one named parameter of a VerbSpec.
@@ -35,7 +36,8 @@ type VerbSpec struct {
 // IsComposed reports whether this verb expands into multiple atomic steps.
 func (v VerbSpec) IsComposed() bool { return len(v.ComposedOf) > 0 }
 
-// Expand resolves a verb into its ordered StepSpec list, cloning args cleanly.
+// Expand resolves a verb into its ordered StepSpec list.
+// A step argument ".name" forwards the invoking verb's declared parameter name.
 func (v VerbSpec) Expand(args Args) []StepSpec {
 	if !v.IsComposed() {
 		cloned := make(Args, len(args))
@@ -45,7 +47,14 @@ func (v VerbSpec) Expand(args Args) []StepSpec {
 	out := make([]StepSpec, len(v.ComposedOf))
 	for i, step := range v.ComposedOf {
 		merged := make(Args, len(step.Args)+len(args))
-		maps.Copy(merged, step.Args)
+		for key, value := range step.Args {
+			if text, ok := value.(string); ok {
+				if name, ref := strings.CutPrefix(text, "."); ref && slices.ContainsFunc(v.Params, func(p ParamSpec) bool { return p.Name == name }) {
+					value = args[name]
+				}
+			}
+			merged[key] = value
+		}
 		for k, val := range args {
 			if _, exists := merged[k]; !exists {
 				merged[k] = val

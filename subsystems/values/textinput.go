@@ -19,6 +19,7 @@ type TextInput struct {
 	onSubmit        func(RunState, string) RunState
 	onCancel        func(RunState) RunState
 	collectionQuery bool
+	inlinePlacement string
 }
 
 type textSnapshot struct {
@@ -43,6 +44,12 @@ func (t TextInput) ExclusiveKeys() bool     { return t.mode == "insert" }
 func (t TextInput) KeyScope() Ref           { return t.keyScope }
 func (t TextInput) Ref() Ref                { return Ref{Kind: "text", ID: t.id} }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
+func (t TextInput) InlinePlacement() string { return t.inlinePlacement }
+
+func (t TextInput) withInlinePlacement(placement string) TextInput {
+	t.inlinePlacement = placement
+	return t
+}
 
 func (t TextInput) withKeyScope(scope Ref) TextInput {
 	t.keyScope = scope

@@ -602,6 +602,34 @@ func TestFilterInputTakesFocus(t *testing.T) {
 	}
 }
 
+func TestTreeInlineInputPreservesHierarchyAndRowStyle(t *testing.T) {
+	closed := false
+	nodes := []ochazukeui.TreeNode{
+		{Label: "Root", Children: []ochazukeui.TreeNode{
+			{Label: "Selected", Icon: "◇", Tone: "match", Expanded: &closed,
+				Children: []ochazukeui.TreeNode{{Label: "Hidden"}}},
+		}},
+		{Label: "Other"},
+	}
+	draft := ochazukeui.TreeNode{Label: "Live▌"}
+	row := 1
+	replaced, offset := placeTreeInput(nodes, &row, "replace", draft)
+	if got := replaced[0].Children[0]; offset != 0 || got.Label != draft.Label ||
+		got.Icon != "◇" || got.Tone != "match" || got.Expanded != &closed || len(got.Children) != 1 {
+		t.Fatalf("replacement changed the selected row's style or hierarchy: %+v, offset %d", got, offset)
+	}
+	row = 1
+	inserted, offset := placeTreeInput(nodes, &row, "child", draft)
+	if got := inserted[0].Children[0]; offset != 1 || got.Expanded != nil ||
+		len(got.Children) != 1 || got.Children[0].Label != draft.Label {
+		t.Fatalf("draft child of folded row: %+v, offset %d", got, offset)
+	}
+	original := nodes[0].Children[0]
+	if original.Label != "Selected" || original.Expanded != &closed || closed || original.Children[0].Label != "Hidden" {
+		t.Fatalf("preview changed its source nodes: %+v", original)
+	}
+}
+
 func TestTerminalBadgesSetting(t *testing.T) {
 	_, views, loader, _ := setup(t)
 	ref := values.Ref{Kind: "pane", ID: "p1"}

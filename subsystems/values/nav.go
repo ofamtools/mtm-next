@@ -564,5 +564,12 @@ func (n Nav) refresh(fresh Nav) Nav {
 		fresh.outline = &outline
 	}
 	selected, _ := n.Selected()
-	return fresh.rebuild().restoreSelection(selected.Ref())
+	fresh = fresh.rebuild()
+	ref := selected.Ref()
+	if fresh.outline != nil && !ref.IsZero() && !slices.ContainsFunc(fresh.visible.Items(), func(rec Record) bool {
+		return rec.Ref() == ref
+	}) {
+		return fresh.atIndex(n.window.Cursor - 1)
+	}
+	return fresh.restoreSelection(ref)
 }

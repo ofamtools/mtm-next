@@ -200,10 +200,10 @@
   {"id": "outline.focus.exit", "description": "Return to the full outline", "composedOf": [{"verb": "collection.focus", "args": {"exit": true}}]},
   {"id": "outline.rename", "description": "Rename the selected outline row inline", "composedOf": [
     {"verb": "record.property", "when": "$subject.ref", "args": {"record": "$subject.ref", "property": "title"}, "as": "title"},
-    {"verb": "input.open", "when": "$subject.ref", "args": {"record": "$subject.ref", "label": "Rename", "initial": "$step.title", "submitVerb": "record.set", "submitField": "value", "field": "title"}}
+    {"verb": "input.open", "when": "$subject.ref", "args": {"record": "$subject.ref", "label": "Rename", "initial": "$step.title", "inline": "replace", "submitVerb": "record.set", "submitField": "value", "field": "title"}}
   ]},
   {"id": "outline.createInline", "description": "Enter a title for a new outline row", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "kind", "type": "string", "description": "Noun kind for an empty collection"}], "composedOf": [
-    {"verb": "input.open", "args": {"anchor": "$subject.ref", "label": "New title", "submitVerb": "outline.insert", "submitField": "title"}}
+    {"verb": "input.open", "args": {"anchor": "$subject.ref", "label": "New title", "inline": ".placement", "submitVerb": "outline.insert", "submitField": "title"}}
   ]},
   {"id": "outline.insert", "description": "Create an outline row at the planned position and select it", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "kind", "type": "string"}], "composedOf": [
     {"verb": "collection.planInsert", "as": "insert"},
@@ -221,7 +221,7 @@
   {"id": "collection.planInsert", "description": "Plan a hierarchy insertion from the current sibling order", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string"}, {"name": "kind", "type": "string"}]},
   {"id": "collection.statusProperty", "description": "Read the hierarchy's configured status property", "params": [{"name": "field", "type": "string"}, {"name": "fallback", "type": "string"}]},
   {"id": "records.patchMany", "description": "Apply multiple property patches in one change set", "params": [{"name": "patches", "type": "list", "required": true}]},
-  {"id": "input.open", "description": "Open an inline text input bound to a catalog verb", "params": [{"name": "submitVerb", "type": "string", "required": true}, {"name": "submitField", "type": "string", "required": true}, {"name": "label", "type": "string"}, {"name": "initial", "type": "string"}]},
+  {"id": "input.open", "description": "Open a text input bound to a catalog verb", "params": [{"name": "submitVerb", "type": "string", "required": true}, {"name": "submitField", "type": "string", "required": true}, {"name": "label", "type": "string"}, {"name": "initial", "type": "string"}, {"name": "inline", "type": "string", "enum": ["replace", "below", "above", "child"], "description": "Place the input on the selected tree row or insert it relative to that row"}]},
   {"id": "checklist.create", "description": "Create a living checklist", "params": [{"name": "title", "type": "string", "required": true}, {"name": "description", "type": "string"}, {"name": "ownerKind", "type": "enum", "enum": ["shared", "human", "agent"]}, {"name": "items", "type": "list"}]},
   {"id": "checklist.addItem", "description": "Append an item to a living checklist", "params": [{"name": "checklist", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "assignee", "type": "string"}, {"name": "notes", "type": "string"}, {"name": "checked", "type": "bool"}]},
   {"id": "checklist.toggleItem", "description": "Toggle a checklist item", "params": [{"name": "checklist", "type": "ref"}, {"name": "item", "type": "ref", "required": true}]},

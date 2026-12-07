@@ -25,6 +25,7 @@
   {"key": "form.compactCollections", "value": true, "description": "Show collection values as compact text in forms."},
   {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
   {"key": "outline.inlineEdit", "value": true, "description": "Enable inline outline editing shortcuts."},
+  {"key": "outline.inlineEditPosition", "value": "in-place", "options": ["in-place", "top"], "description": "Show the outline input in the edited row or above the collection."},
   {"key": "work.view", "value": "tree", "description": "Initial Work template: tree, table, cards, or rich."},
   {"key": "work.layout", "value": "", "description": "Work region layout: split by default, columns, or rows."},
   {"key": "canvas.view", "value": "cards", "description": "Template for the review card collection."},

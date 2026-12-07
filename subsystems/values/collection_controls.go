@@ -125,7 +125,7 @@ func (r Region) inputCapability() Capability {
 				return rs.Fail(fmt.Errorf("inline input requires a submit verb and field"))
 			}
 			submitArgs := maps.Clone(args)
-			for _, option := range []string{"submitVerb", "submitField", "label", "initial"} {
+			for _, option := range []string{"submitVerb", "submitField", "label", "initial", "inline"} {
 				delete(submitArgs, option)
 			}
 			close := func(rs RunState) RunState {
@@ -137,6 +137,7 @@ func (r Region) inputCapability() Capability {
 				return close(rs).WithValue("input", text).Invoke(Command{Verb: command, Args: next})
 			}
 			input := NewTextInput(region+"/input", args.String("label", "Text"), args.String("initial", ""), "insert", submit, close)
+			input = input.withInlinePlacement(args.String("inline", ""))
 			screen := rs.Screen().UpdateRegion(region, func(cur Region) Region { return cur.WithInput(input) })
 			return rs.WithScreen(screen)
 		},

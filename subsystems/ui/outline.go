@@ -1,6 +1,9 @@
 package ui
 
 import (
+	"maps"
+	"slices"
+
 	"ofam.dev/mtm-next/subsystems/values"
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
@@ -35,4 +38,96 @@ func (p *outlineProjection) nodes(depth int) []ochazukeui.TreeNode {
 		nodes = append(nodes, node)
 	}
 	return nodes
+}
+
+func renderInlineInputText(ti values.TextInput) string {
+	runes := []rune(ti.Value())
+	cursor := min(max(0, ti.Cursor()), len(runes))
+	return string(runes[:cursor]) + "▌" + string(runes[cursor:])
+}
+
+func withTreeInput(tree ochazukeui.ViewNode, input values.TextInput) ochazukeui.ViewNode {
+	nodes, ok := tree.Props["nodes"].([]ochazukeui.TreeNode)
+	if !ok {
+		return tree
+	}
+	placement := input.InlinePlacement()
+	draft := ochazukeui.TreeNode{Label: renderInlineInputText(input)}
+	selected, _ := tree.Props["selected"].(int)
+	var offset int
+	if len(nodes) == 0 {
+		switch placement {
+		case "above", "below", "child":
+			nodes, selected = []ochazukeui.TreeNode{draft}, 0
+		default:
+			return tree
+		}
+	} else {
+		row := selected
+		nodes, offset = placeTreeInput(nodes, &row, placement, draft)
+		if offset < 0 {
+			return tree
+		}
+	}
+
+	tree.Props, tree.Facts = maps.Clone(tree.Props), maps.Clone(tree.Facts)
+	builder := newNodeBuilder(tree).WithProp("nodes", nodes).WithFact("inlineInput", true)
+	if placement != "replace" {
+		rows, _ := tree.Facts["rows"].(int)
+		index := selected + offset
+		builder = builder.WithProp("selected", index).WithProp("active", index).
+			WithFact("rows", rows+1).WithFact("empty", false)
+	}
+	return builder.Node()
+}
+
+// placeTreeInput walks visible rows in display order and returns the draft's
+// offset from the anchor. It copies only the branch containing the edit.
+func placeTreeInput(nodes []ochazukeui.TreeNode, row *int, placement string, draft ochazukeui.TreeNode) ([]ochazukeui.TreeNode, int) {
+	for i, node := range nodes {
+		children := visibleTreeChildren(node)
+		if *row == 0 {
+			offset := 0
+			switch placement {
+			case "replace":
+				node.Label = draft.Label
+				node.LabelRuns, node.LabelSpans = nil, nil
+			case "above":
+				return slices.Insert(slices.Clone(nodes), i, draft), 0
+			case "below":
+				return slices.Insert(slices.Clone(nodes), i+1, draft), 1 + visibleTreeSize(children)
+			case "child":
+				node.Children = append(slices.Clone(children), draft)
+				node.Expanded = nil
+				offset = 1 + visibleTreeSize(children)
+			default:
+				return nodes, -1
+			}
+			updated := slices.Clone(nodes)
+			updated[i] = node
+			return updated, offset
+		}
+		*row -= 1
+		if children, offset := placeTreeInput(children, row, placement, draft); offset >= 0 {
+			updated := slices.Clone(nodes)
+			updated[i].Children = children
+			return updated, offset
+		}
+	}
+	return nodes, -1
+}
+
+func visibleTreeChildren(node ochazukeui.TreeNode) []ochazukeui.TreeNode {
+	if node.Expanded != nil && !*node.Expanded {
+		return nil
+	}
+	return node.Children
+}
+
+func visibleTreeSize(nodes []ochazukeui.TreeNode) int {
+	size := len(nodes)
+	for _, node := range nodes {
+		size += visibleTreeSize(visibleTreeChildren(node))
+	}
+	return size
 }
