@@ -548,6 +548,12 @@ func (r Record) Capabilities() []Capability {
 			Apply: r.cycleProperty,
 		},
 		{
+			Name:  "record.prop.cycle",
+			Hint:  "cycle property",
+			Owner: r.ref,
+			Apply: r.cycleProperty,
+		},
+		{
 			Name:  "record.prop.set",
 			Hint:  "set property",
 			Owner: r.ref,

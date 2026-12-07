@@ -306,8 +306,11 @@ func TestDefaultBindings(t *testing.T) {
 func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
-	wantBound(t, captures, "enter->region.openTab", "t->portal.toggleLive", "ctrl+c->app.cancel",
-		"class:graphic->picker.search", "class:paste->picker.search", "ctrl+a->terminal.leader")
+	wantBound(t, captures, "enter->region.openTab", "t->portal.toggleLive",
+		"r->outline.rename", "i->outline.rename", "a->outline.rename",
+		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
+		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
+		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search", "ctrl+a->terminal.leader")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

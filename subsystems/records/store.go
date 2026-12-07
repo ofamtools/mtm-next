@@ -75,7 +75,11 @@ func (e *engine) Create(kind string, fields values.Map) (values.Record, error) {
 // linked to each source, and beside its parent's it inherits each source's
 // flat outgoing lineage (values.MergeLineage).
 func (e *engine) CreateFrom(kind string, fields values.Map, sources ...values.Record) (values.Record, error) {
-	rec, _, err := e.store.Create(data.CreateInput{Kind: kind, Fields: e.storedFields(kind, fields)}, e.actor)
+	return e.createWithPatches(kind, fields, nil, sources)
+}
+
+func (e *engine) createWithPatches(kind string, fields values.Map, patches []values.PropertyPatch, sources []values.Record) (values.Record, error) {
+	rec, _, err := e.store.CreateWithPatches(data.CreateInput{Kind: kind, Fields: e.storedFields(kind, fields)}, e.patchInputs(patches), e.actor)
 	if err != nil {
 		return values.Record{}, fmt.Errorf("records: create %s: %w", kind, err)
 	}
@@ -238,11 +242,15 @@ func valueRef(ref core.Ref) values.Ref { return values.Ref{Kind: ref.Kind, ID: r
 func notFound(err error) bool { return errors.Is(err, data.ErrNotFound) }
 
 func (e *engine) patchMany(patches []values.PropertyPatch) error {
+	_, err := e.store.PatchMany(e.patchInputs(patches), "", "", e.actor)
+	return err
+}
+
+func (e *engine) patchInputs(patches []values.PropertyPatch) []data.PatchInput {
 	inputs := make([]data.PatchInput, 0, len(patches))
 	for _, patch := range patches {
 		ref := patch.Ref()
 		inputs = append(inputs, data.PatchInput{Ref: coreRef(ref), Fields: e.storedFields(ref.Kind, patch.Fields())})
 	}
-	_, err := e.store.PatchMany(inputs, "", "", e.actor)
-	return err
+	return inputs
 }

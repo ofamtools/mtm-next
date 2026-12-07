@@ -39,7 +39,10 @@ func (p Page) selectRecord(rs RunState, args Args) RunState {
 			return rs.Fail(err)
 		}
 	}
-	id := p.route.Key() + "/" + args.String("region", "")
+	id := p.FocusID()
+	if region := args.String("region", ""); region != "" {
+		id = p.route.Key() + "/" + region
+	}
 	region, ok := fresh.RegionByID(id)
 	if !ok {
 		return rs.Fail(fmt.Errorf("page.selectRecord: no region %q", args["region"]))
@@ -97,11 +100,11 @@ func (p Page) syncFollowedKind(region Region, ref Ref) (Page, Region, bool, erro
 }
 
 func selectInNav(nav Nav, ref Ref) Nav {
-	nav = nav.restoreSelection(ref)
+	nav = nav.revealOutline(ref).restoreSelection(ref)
 	if selected, _ := nav.Selected(); selected.Ref() == ref {
 		return nav
 	}
-	nav = nav.ExpandGroups().ClearFilter().restoreSelection(ref)
+	nav = nav.ExpandGroups().ClearFilter().revealOutline(ref).restoreSelection(ref)
 	if selected, _ := nav.Selected(); selected.Ref() == ref {
 		return nav
 	}

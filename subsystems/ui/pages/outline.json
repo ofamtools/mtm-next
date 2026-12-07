@@ -4,7 +4,7 @@
   "titleFrom": "region",
   "openWith": "app.openTasks",
   "routeDefaults": {"kind": "task"},
-  "description": "Fold, focus, and rearrange the task hierarchy.",
+  "description": "Fold, focus, rearrange, and edit the task hierarchy.",
   "live": true,
   "regions": [
     {
@@ -15,7 +15,7 @@
       "baseMode": "browse",
       "viewKey": "tree",
       "viewKeySetting": "outline.view",
-      "outline": {"parent": "parent", "order": "order"},
+      "outline": {"parent": "parent", "order": "order", "status": "workStatus"},
       "decorators": ["flag_gutter"],
       "source": {"from": "query", "kind": "task"}
     }

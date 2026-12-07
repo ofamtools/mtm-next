@@ -239,9 +239,14 @@ func isReference(s string) bool {
 		strings.HasPrefix(s, "$subject.") || strings.HasPrefix(s, "$prev.")
 }
 
+type literalArg string
+
 // Resolve replaces "$subject", "$prev", "$step.<name>" and their
-// ".first" / ".len" accessors with values from earlier steps.
+// map keys or ".first" / ".len" accessors with values from earlier steps.
 func (r RefResolver) Resolve(v any) any {
+	if text, ok := v.(literalArg); ok {
+		return string(text)
+	}
 	s, ok := v.(string)
 	if !ok || !isReference(s) {
 		return v
@@ -252,6 +257,14 @@ func (r RefResolver) Resolve(v any) any {
 	base, accessor, cut := cutLast(s, ".")
 	if !cut {
 		return nil
+	}
+	if fields, ok := r.values[base].(values.Map); ok {
+		if value, exists := fields[accessor]; exists {
+			return value
+		}
+	}
+	if record, ok := r.values[base].(values.Record); ok && accessor == "ref" {
+		return record.Ref()
 	}
 	switch accessor {
 	case "first":

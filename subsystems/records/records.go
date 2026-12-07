@@ -32,6 +32,11 @@ func (r *Records) Create(kind string, fields values.Map) (values.Record, error) 
 	return r.engine.Create(kind, fields)
 }
 
+// CreateWithPatches stores a new record alongside related property edits.
+func (r *Records) CreateWithPatches(kind string, fields values.Map, patches []values.PropertyPatch) (values.Record, error) {
+	return r.engine.createWithPatches(kind, fields, patches, nil)
+}
+
 // CreateFrom stores a new record of kind made from sources: it is linked to
 // each, and inherits their flat outgoing lineage (values.MergeLineage).
 func (r *Records) CreateFrom(kind string, fields values.Map, sources ...values.Record) (values.Record, error) {

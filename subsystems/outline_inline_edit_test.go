@@ -1,0 +1,250 @@
+package subsystems_test
+
+import (
+	"testing"
+
+	"ofam.dev/mtm-next/subsystems"
+	"ofam.dev/mtm-next/subsystems/values"
+)
+
+func TestOutlineInlineRename(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	rec := mustCreate(t, proto.Records(), "task", values.Map{"title": "Seed"})
+	screen := openInlineOutline(t, proto, proto.TasksRoute())
+	for _, edit := range []struct{ key, title string }{
+		{"r", "First edit"},
+		{"i", "$subject"},
+		{"a", "Final title"},
+	} {
+		old := rec.Title()
+		screen = listKeys(t, proto, screen, edit.key)
+		assertOutlineInput(t, screen, old)
+		if screen.ActiveRoute().View != "outline" || loadPrototypeRecord(t, proto, rec.Ref()).Title() != old {
+			t.Fatal("opening rename changed the route or persisted a title")
+		}
+		screen = listKeys(t, proto, screen, "ctrl+u")
+		screen = submitOutlineInput(t, proto, screen, edit.title)
+		rec = loadPrototypeRecord(t, proto, rec.Ref())
+		if rec.Title() != edit.title {
+			t.Fatalf("%s persisted title %q, want %q", edit.key, rec.Title(), edit.title)
+		}
+		assertSelection(t, collectionRegion(t, screen).Nav(), edit.title)
+	}
+}
+
+func TestOutlineInlineCreate(t *testing.T) {
+	t.Parallel()
+	store, proto := openPrototypeStore(t)
+	create := func(title string, parent values.Ref, order int) values.Record {
+		return mustCreate(t, proto.Records(), "task", values.Map{"title": title, "parent": parent, "order": order})
+	}
+	root := create("Root", values.Ref{}, 1)
+	other := create("Other root", values.Ref{}, 2)
+	existingChild := create("Existing child", root.Ref(), 1)
+	otherChild := create("Other child", other.Ref(), 1)
+	screen := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "z", "M")
+
+	before, err := store.LatestChangeSetNumber()
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, below := insertOutlineRow(t, proto, screen, "o", "Below")
+	assertOutlinePlacement(t, proto, below, values.Ref{}, "2")
+	assertOutlinePlacement(t, proto, other.Ref(), values.Ref{}, "3")
+	after, err := store.LatestChangeSetNumber()
+	if err != nil || after != before+1 {
+		t.Fatalf("create and sibling shifts used revisions %d to %d: %v", before, after, err)
+	}
+
+	screen, above := insertOutlineRow(t, proto, screen, "O", "Above")
+	assertOutlinePlacement(t, proto, above, values.Ref{}, "2")
+	assertOutlinePlacement(t, proto, below, values.Ref{}, "3")
+	assertOutlinePlacement(t, proto, other.Ref(), values.Ref{}, "4")
+
+	screen = listKeys(t, proto, screen, "g", "g")
+	screen, child := insertOutlineRow(t, proto, screen, "A", "Child")
+	assertOutlinePlacement(t, proto, child, root.Ref(), "2")
+	assertOutlinePlacement(t, proto, existingChild.Ref(), root.Ref(), "1")
+	assertOutlinePlacement(t, proto, otherChild.Ref(), other.Ref(), "1")
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Root", "Existing child", "Child", "Above", "Below", "Other root")
+
+	// A sibling of a focused subtree root remains selectable after creation.
+	screen = listKeys(t, proto, screen, "z", "f")
+	screen, sibling := insertOutlineRow(t, proto, screen, "o", "New sibling")
+	assertOutlinePlacement(t, proto, sibling, root.Ref(), "3")
+	screen = listKeys(t, proto, screen, "A", "o", "a", "D", "x", "esc")
+	noun, err := proto.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil || noun.Len() != 8 {
+		t.Fatalf("cancel or input keystrokes changed the collection: %d rows, %v", noun.Len(), err)
+	}
+	assertSelection(t, collectionRegion(t, screen).Nav(), "New sibling")
+}
+
+func TestOutlineInlineCreateEmpty(t *testing.T) {
+	t.Parallel()
+	for _, key := range []string{"o", "O", "A"} {
+		t.Run(key, func(t *testing.T) {
+			_, proto := openPrototypeStore(t)
+			screen := openInlineOutline(t, proto, proto.TasksRoute())
+			assertTitles(t, collectionRegion(t, screen).Nav())
+			_, ref := insertOutlineRow(t, proto, screen, key, "First item")
+			assertOutlinePlacement(t, proto, ref, values.Ref{}, "1")
+		})
+	}
+}
+
+func TestOutlineInsertRollsBackOnSiblingPatchFailure(t *testing.T) {
+	t.Parallel()
+	store, proto := openPrototypeStore(t)
+	sibling := mustCreate(t, proto.Records(), "task", values.Map{"title": "Sibling", "order": 1})
+	screen := openInlineOutline(t, proto, proto.TasksRoute())
+	before, err := store.LatestChangeSetNumber()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := values.Command{Verb: "records.create", Args: values.Args{
+		"kind": "task", "fields": values.Map{"title": "Rolled back", "order": 1},
+		"patches": []values.PropertyPatch{
+			values.NewPropertyPatch(sibling.Ref(), values.Map{"order": 2}),
+			values.NewPropertyPatch(values.Ref{Kind: "task", ID: "missing"}, values.Map{"order": 3}),
+		},
+	}}
+	run := proto.Actions().Execute(proto.Actions().Evaluate(values.CommandEvent{Command: cmd}, screen))
+	if !run.Failed() {
+		t.Fatal("expected the missing sibling patch to fail")
+	}
+	after, err := store.LatestChangeSetNumber()
+	if err != nil || after != before {
+		t.Fatalf("failed insertion changed revision from %d to %d: %v", before, after, err)
+	}
+	rows, err := proto.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil || rows.Len() != 1 {
+		t.Fatalf("failed insertion left %d rows: %v", rows.Len(), err)
+	}
+	assertOutlinePlacement(t, proto, sibling.Ref(), values.Ref{}, "1")
+}
+
+func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	rec := mustCreate(t, proto.Records(), "task", values.Map{"title": "Task", "workStatus": "todo"})
+	sibling := mustCreate(t, proto.Records(), "task", values.Map{"title": "Sibling", "order": 2})
+	mustSet(t, rec, "order", 1)
+	screen := openInlineOutline(t, proto, proto.TasksRoute())
+	for _, step := range []struct{ key, status string }{
+		{"space", "active"}, {"x", "blocked"}, {"space", "done"}, {"x", "todo"},
+	} {
+		screen = listKeys(t, proto, screen, step.key)
+		if got := loadPrototypeRecord(t, proto, rec.Ref()).Field("workStatus").DisplayText(); got != step.status {
+			t.Fatalf("%s saved status %q, want %q", step.key, got, step.status)
+		}
+	}
+	screen = listKeys(t, proto, screen, "D")
+	if got := loadPrototypeRecord(t, proto, rec.Ref()).Field("archiveStatus").DisplayText(); got != "archived" {
+		t.Fatalf("D saved archive status %q", got)
+	}
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Sibling")
+
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEdit"})
+	mustSet(t, setting, "value", false)
+	fallbacks := map[string]string{"a": "record.archive", "o": "task.openLane"}
+	for _, key := range []string{"r", "i", "a", "o", "O", "A", "space", "x", "D"} {
+		eval := proto.Actions().Evaluate(values.KeyEvent{Key: key}, screen)
+		cmd, _ := eval.Command()
+		if cmd.Verb != fallbacks[key] {
+			t.Fatalf("opt-out bound %q to %q, want %q", key, cmd.Verb, fallbacks[key])
+		}
+	}
+	screen = listKeys(t, proto, screen, "a")
+	if got := loadPrototypeRecord(t, proto, sibling.Ref()).Field("archiveStatus").DisplayText(); got != "archived" {
+		t.Fatalf("opt-out failed to restore a's archive binding: %q", got)
+	}
+}
+
+func TestOutlineInlineUsesConfiguredNounAndProperties(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	_, err := proto.Config().Create("page", values.Map{
+		"id": "lane-outline", "title": "Lane outline", "live": true,
+		"regions": []values.Map{{
+			"id": "lanes", "kind": "list", "mode": "outline", "baseMode": "browse", "viewKey": "tree",
+			"source":  values.Map{"from": "query"},
+			"outline": values.Map{"parent": "parentLane", "order": "rank", "status": "laneStatus"},
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := openInlineOutline(t, proto, values.Route{View: "lane-outline", Params: values.Map{"kind": "lane"}})
+	screen, root := insertOutlineRow(t, proto, screen, "O", "Lane root")
+	screen, child := insertOutlineRow(t, proto, screen, "A", "Lane child")
+	if child.Kind != "lane" {
+		t.Fatalf("created %s in a lane outline", child)
+	}
+	rec := loadPrototypeRecord(t, proto, child)
+	parent, _ := rec.Field("parentLane").AsRef()
+	if parent != root || rec.Field("rank").DisplayText() != "1" {
+		t.Fatalf("lane placement = parent %s, rank %s", parent, rec.Field("rank").DisplayText())
+	}
+	screen = listKeys(t, proto, screen, "x")
+	if got := loadPrototypeRecord(t, proto, child).Field("laneStatus").DisplayText(); got != "running" {
+		t.Fatalf("lane cycle stored %q, want running", got)
+	}
+	cmd := values.Command{Verb: "record.prop.cycle", Args: values.Args{
+		"record": root, "field": "title", "values": []string{"Next lane title", "Lane root"},
+	}}
+	run := proto.Actions().Execute(proto.Actions().Evaluate(values.CommandEvent{Command: cmd}, screen))
+	if run.Failed() {
+		t.Fatalf("cycle with explicit values and target: %v", run.State().Err())
+	}
+	if got := loadPrototypeRecord(t, proto, root).Title(); got != "Next lane title" {
+		t.Fatalf("explicit cycle stored %q, want Next lane title", got)
+	}
+}
+
+func openInlineOutline(t *testing.T, proto *subsystems.Prototype, route values.Route) values.Screen {
+	t.Helper()
+	page, err := proto.UI().Open(route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return proto.UI().Mount(page)
+}
+
+func assertOutlineInput(t *testing.T, screen values.Screen, initial string) {
+	t.Helper()
+	input, ok := collectionRegion(t, screen).Input()
+	if !ok || screen.Top().Z() != 0 {
+		t.Fatalf("expected inline input, got %s (%v)", screen.FormatSummary(), screen.Notifications())
+	}
+	if input.Value() != initial {
+		t.Fatalf("initial input %q, want %q", input.Value(), initial)
+	}
+}
+
+func submitOutlineInput(t *testing.T, proto *subsystems.Prototype, screen values.Screen, title string) values.Screen {
+	t.Helper()
+	route := screen.ActiveRoute().Key()
+	screen = prototypeKey(t, proto, screen, "paste", title)
+	screen = listKeys(t, proto, screen, "enter")
+	if _, ok := collectionRegion(t, screen).Input(); ok || screen.Top().Z() != 0 || screen.ActiveRoute().Key() != route {
+		t.Fatalf("submit did not return to outline: %s", screen.FormatSummary())
+	}
+	return screen
+}
+
+func insertOutlineRow(t *testing.T, proto *subsystems.Prototype, screen values.Screen, key, title string) (values.Screen, values.Ref) {
+	t.Helper()
+	screen = listKeys(t, proto, screen, key)
+	assertOutlineInput(t, screen, "")
+	screen = submitOutlineInput(t, proto, screen, title)
+	selected, ok := collectionRegion(t, screen).Nav().Selected()
+	if !ok || selected.Title() != title {
+		t.Fatalf("%s did not select %q: selected %q, notices %v", key, title, selected.Title(), screen.Notifications())
+	}
+	if saved := loadPrototypeRecord(t, proto, selected.Ref()); saved.Title() != title {
+		t.Fatalf("new row saved %q, want %q", saved.Title(), title)
+	}
+	return screen, selected.Ref()
+}

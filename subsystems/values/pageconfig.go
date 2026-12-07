@@ -121,6 +121,7 @@ type RegionConfig struct {
 type OutlineConfig struct {
 	Parent string `json:"parent"`
 	Order  string `json:"order"`
+	Status string `json:"status,omitempty"`
 }
 
 // Source names the collection a region draws.

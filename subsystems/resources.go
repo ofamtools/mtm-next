@@ -36,6 +36,20 @@ func (p *Prototype) stepRecordsCreate(rs values.RunState, args values.Args) valu
 	if p.config.Owns(kind) {
 		create = p.config.Create
 	}
+	if args["patches"] != nil {
+		patches, err := decodePropertyPatches(args["patches"])
+		if err != nil {
+			return rs.Fail(err)
+		}
+		if len(patches) > 0 {
+			if p.config.Owns(kind) {
+				return rs.Fail(fmt.Errorf("records.create: create with patches requires one record store"))
+			}
+			create = func(kind string, fields values.Map) (values.Record, error) {
+				return p.records.CreateWithPatches(kind, fields, patches)
+			}
+		}
+	}
 	rec, err := create(kind, fields)
 	if err == nil {
 		rs = rs.WithScreen(rs.Screen().AtRev(p.reader.Rev()))
@@ -64,13 +78,9 @@ func withActionResult(rs values.RunState, value any, err error) values.RunState 
 }
 
 func (p *Prototype) stepRecordsPatchMany(rs values.RunState, args values.Args) values.RunState {
-	patches, ok := args["patches"].([]values.PropertyPatch)
-	if !ok {
-		var err error
-		patches, err = decodePropertyPatches(args["patches"])
-		if err != nil {
-			return rs.Fail(err)
-		}
+	patches, err := decodePropertyPatches(args["patches"])
+	if err != nil {
+		return rs.Fail(err)
 	}
 	if err := p.records.PatchMany(patches); err != nil {
 		return rs.Fail(err)
@@ -79,6 +89,9 @@ func (p *Prototype) stepRecordsPatchMany(rs values.RunState, args values.Args) v
 }
 
 func decodePropertyPatches(input any) ([]values.PropertyPatch, error) {
+	if patches, ok := input.([]values.PropertyPatch); ok {
+		return patches, nil
+	}
 	raw, ok := input.([]any)
 	if !ok {
 		return nil, fmt.Errorf("records.patchMany: expected a list of property patches")

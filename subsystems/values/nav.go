@@ -559,6 +559,7 @@ func (n Nav) refresh(fresh Nav) Nav {
 	if n.outline != nil && fresh.outline != nil {
 		outline := *n.outline
 		outline.parentField, outline.orderField = fresh.outline.parentField, fresh.outline.orderField
+		outline.statusField = fresh.outline.statusField
 		outline = outline.WithRecords(fresh.items)
 		fresh.outline = &outline
 	}

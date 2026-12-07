@@ -759,6 +759,12 @@ func (s *Store) Get(ref core.Ref) (*Record, error) { return s.loadRecord(s.db, r
 
 // Create stores a new record. Schema defaults fill the fields left out.
 func (s *Store) Create(in CreateInput, actor core.Actor) (*Record, *ChangeSet, error) {
+	return s.CreateWithPatches(in, nil, actor)
+}
+
+// CreateWithPatches creates a record and applies related property edits in
+// the same change set.
+func (s *Store) CreateWithPatches(in CreateInput, patches []PatchInput, actor core.Actor) (*Record, *ChangeSet, error) {
 	ident, _ := splitUniversal(in) // an id or recordKind among the fields
 	in.Kind, in.ID = ident.Kind, ident.ID
 	if in.Kind == "" {
@@ -769,7 +775,10 @@ func (s *Store) Create(in CreateInput, actor core.Actor) (*Record, *ChangeSet, e
 		return nil, nil, err
 	}
 	cs, err := s.write(actor, "create", "create "+RefText(ref), 0, false, func(t *txn) error {
-		return t.createRouted(ref, in, actor)
+		if err := t.createRouted(ref, in, actor); err != nil {
+			return err
+		}
+		return t.patchMany(patches)
 	})
 	if err != nil {
 		return nil, nil, err
@@ -837,13 +846,17 @@ func (s *Store) PatchMany(patches []PatchInput, action, summary string, actor co
 		summary = fmt.Sprintf("patch %d records", len(patches))
 	}
 	return s.write(actor, action, summary, 0, false, func(t *txn) error {
-		for _, in := range patches {
-			if err := t.patch(in); err != nil {
-				return err
-			}
-		}
-		return nil
+		return t.patchMany(patches)
 	})
+}
+
+func (t *txn) patchMany(patches []PatchInput) error {
+	for _, patch := range patches {
+		if err := t.patch(patch); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // keys returns the patched field names in sorted order.

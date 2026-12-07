@@ -10,6 +10,7 @@ import (
 // WithOutline projects this collection through the configured hierarchy.
 func (n Nav) WithOutline(config OutlineConfig) Nav {
 	outline := NewOutline(n.items, config.Parent, config.Order)
+	outline.statusField = config.Status
 	n.outline = &outline
 	return n.rebuild()
 }
@@ -67,6 +68,8 @@ func (r Region) outlineCapabilities() []Capability {
 				return rs.WithValue("", patches).Fail(err)
 			},
 		},
+		{Name: "collection.planInsert", Hint: "plan an insertion", Owner: r.Ref(), Apply: r.planInsert},
+		{Name: "collection.statusProperty", Hint: "read the outline's status property", Owner: r.Ref(), Apply: r.statusProperty},
 	}
 }
 
@@ -75,15 +78,23 @@ func (r Region) hierarchyPatches(reader GraphReader, action string) ([]PropertyP
 	if !ok {
 		return nil, nil
 	}
-	outline := *r.nav.outline
-	if reader != nil {
-		rows, err := reader.Query(QuerySpec{Kind: record.Kind()})
-		if err != nil {
-			return nil, err
-		}
-		outline = outline.WithRecords(rows)
+	outline, err := r.currentHierarchy(reader, QuerySpec{Kind: record.Kind()})
+	if err != nil {
+		return nil, err
 	}
 	return outline.Plan(record.Ref(), action), nil
+}
+
+func (r Region) currentHierarchy(reader GraphReader, spec QuerySpec) (Outline, error) {
+	outline := *r.nav.outline
+	if reader == nil {
+		return outline, nil
+	}
+	rows, err := reader.Query(spec)
+	if err != nil {
+		return Outline{}, err
+	}
+	return outline.WithRecords(rows), nil
 }
 
 func (r Region) foldOutline(args Args) Region {
@@ -122,8 +133,8 @@ func (r Region) inputCapability() Capability {
 			}
 			submit := func(rs RunState, text string) RunState {
 				next := maps.Clone(submitArgs)
-				next[field] = text
-				return close(rs).Invoke(Command{Verb: command, Args: next})
+				next[field] = "$step.input"
+				return close(rs).WithValue("input", text).Invoke(Command{Verb: command, Args: next})
 			}
 			input := NewTextInput(region+"/input", args.String("label", "Text"), args.String("initial", ""), "insert", submit, close)
 			screen := rs.Screen().UpdateRegion(region, func(cur Region) Region { return cur.WithInput(input) })

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Inline outline editing</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Inline outline editing</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>values/outline_edit.go</code></summary>
+<details open><summary>Outline</summary><ul><li><a href="#plan">PlanInsert</a></li><li><a href="#reveal">Reveal selection</a></li></ul></details>
+<details open><summary>Region</summary><ul><li><a href="#capabilities">Insertion and status capabilities</a></li></ul></details></details>
+<details open><summary><code>values/property_cycle.go</code></summary>
+<details open><summary>Record</summary><ul><li><a href="#cycle">cycleProperty</a></li></ul></details></details>
+<details open><summary><code>actions/evaluate.go</code></summary><ul><li><a href="#dispatch">BindingTable</a></li></ul></details>
+<details open><summary><code>resources.go</code> · <code>records/store.go</code> · <code>data/store.go</code></summary>
+<ul><li><a href="#write">Record creation and property patches</a></li></ul></details>
+<details open><summary><code>catalog/verbs.json</code> · <code>catalog/bindings.json</code></summary>
+<ul><li><a href="#catalog">Outline workflow</a></li></ul></details>
+</nav>
+<article id="plan"><h2>PlanInsert <b>PURE</b> <b>ZERO EXPORTED FIELDS</b></h2>
+<p>Use the configured parent and order properties. Insert above or below the anchor in sibling order, or append under it. An empty anchor starts at the root level.</p>
+<p><b>INTERNAL</b> Find the insertion index and reuse hierarchy patch generation.</p></article>
+<article id="reveal"><h2>Reveal selection <b>PURE</b> <b>CROSS-TYPE</b></h2>
+<p>Open ancestors of the saved record and preserve unrelated folds. Exit a subtree scope if the new sibling is outside it.</p>
+<p><b>INTERNAL</b> Outline.Fold and Outline.Focus. <b>CROSS-TYPE</b> Page reloads its collection and Nav restores the cursor by ref.</p></article>
+<article id="capabilities" data-boundary><h2>Insertion and status capabilities <b>CROSS-SUBSYSTEM</b></h2>
+<p>The insertion step resolves the noun from the anchor or collection source and reads the current hierarchy on submit. The status step supplies the configured choice property.</p>
+<p><b>CROSS-TYPE</b> Outline.PlanInsert and Page.Route. <b>CROSS-SUBSYSTEM</b> GraphReader.Query.</p></article>
+<article id="cycle"><h2>cycleProperty <b>CROSS-TYPE</b></h2>
+<p>Use explicit values or the selected property's choices. Wrap at the end and start at the first option when the current value is absent.</p>
+<p><b>INTERNAL</b> Resolve the field and write the next value. <b>CROSS-TYPE</b> Field.PossibleValues.</p></article>
+<article id="dispatch"><h2>BindingTable <b>CROSS-TYPE</b></h2>
+<p>Resolve the binding's optional boolean setting before dispatch. Capture outline keys at the outline region and exclude insert mode.</p>
+<p><b>CROSS-TYPE</b> Page.Settings and SettingsReader.Bool.</p></article>
+<article id="write" data-boundary><h2>Record creation and property patches <b>CROSS-SUBSYSTEM</b></h2>
+<p>The store creates the record and applies any sibling order patches in one change set. A rejected patch rolls back the create.</p>
+<p><b>CROSS-SUBSYSTEM</b> The records writer converts property patches and delegates the write to the store. <b>INTERNAL</b> Reuse routed creation and transaction patching.</p></article>
+<article id="catalog"><h2>Outline workflow</h2>
+<ul>
+<li><kbd>r</kbd>, <kbd>i</kbd>, <kbd>a</kbd> read the title and open the region input. Submit calls <code>record.set</code>.</li>
+<li><kbd>o</kbd>, <kbd>O</kbd>, <kbd>A</kbd> open the same input. Submit plans placement, writes the record and shifts, then selects the result.</li>
+<li><kbd>Space</kbd> and <kbd>x</kbd> cycle the configured choice property. <kbd>D</kbd> invokes <code>record.archive</code>.</li>
+</ul></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>Actions</td><td>Bindings, guards and composition</td></tr>
+<tr><td>Region</td><td>Graph reader</td><td>Current sibling records</td></tr>
+<tr><td>Actions</td><td>Records writer</td><td>Fields and sibling patches</td></tr>
+<tr><td>Page</td><td>Region</td><td>Refresh and select by ref</td></tr>
+</tbody></table>
+<h2>Configuration</h2>
+<p><code>outline.inlineEdit</code> defaults to true. Set it to false to disable the outline shortcuts. A region's <code>outline</code> declares <code>parent</code>, <code>order</code>, and an optional <code>status</code> choice property.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

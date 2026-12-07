@@ -96,6 +96,7 @@
   {"id": "app.openExplorer", "description": "Open the noun explorer"},
   {"id": "app.clearToasts", "description": "Clear notifications"},
   {"id": "record.prop.toggle", "description": "Toggle a property between two values", "params": [{"name": "field", "type": "string", "required": true}, {"name": "on", "type": "any", "required": true}, {"name": "off", "type": "any", "required": true}]},
+  {"id": "record.prop.cycle", "description": "Cycle a property through its schema choices or supplied values", "params": [{"name": "record", "type": "ref", "description": "Target record, defaults to the focused record"}, {"name": "field", "type": "string", "required": true}, {"name": "values", "type": "list", "description": "Explicit choice values in cycle order"}]},
   {"id": "record.pin", "description": "Toggle the focused record’s pin", "composedOf": [{"verb": "record.prop.toggle", "args": {"field": "pinStatus", "on": "pinned", "off": "unpinned"}}]},
   {"id": "record.set", "description": "Set a field on a record", "params": [{"name": "record", "type": "ref", "description": "Target record, defaults to the focused record"}, {"name": "field", "type": "string", "description": "Field name", "required": true}, {"name": "value", "type": "any", "description": "Field value", "required": true}]},
   {"id": "records.related", "description": "Load related records from the record graph", "params": [{"name": "from", "type": "ref", "description": "Source record", "required": true}, {"name": "hops", "type": "list", "description": "Related noun kinds to visit"}]},
@@ -107,9 +108,9 @@
   {"id": "ui.commands.choose", "description": "Run the command on the selected command or binding row", "params": [{"name": "editArgs", "type": "bool", "description": "Open the arguments page even when no argument is missing"}, {"name": "argumentsPage", "type": "string", "description": "Page config the arguments are entered in"}, {"name": "keepOpen", "type": "bool", "description": "Invoke the command from the current page"}]},
   {"id": "records.query", "description": "Query the record store", "params": [{"name": "kind", "type": "string", "description": "Noun kind"}, {"name": "query", "type": "string", "description": "Search expression"}, {"name": "where", "type": "object", "description": "Property filters"}, {"name": "sortBy", "type": "string", "description": "Property to sort by"}, {"name": "desc", "type": "bool", "description": "Sort descending"}, {"name": "limit", "type": "int", "description": "Maximum rows when unpaged"}, {"name": "hops", "type": "list", "description": "Related noun kinds to traverse"}, {"name": "page", "type": "object", "description": "Pagination object with number and maxSize"}]},
   {"id": "records.load", "description": "Load one record by reference", "params": [{"name": "ref", "type": "ref", "description": "Record reference", "required": true}]},
-  {"id": "records.create", "description": "Create a record in the record store", "params": [{"name": "kind", "type": "string", "description": "Noun kind", "required": true}, {"name": "fields", "type": "object", "description": "Record properties"}]},
+  {"id": "records.create", "description": "Create a record in the record store", "params": [{"name": "kind", "type": "string", "description": "Noun kind", "required": true}, {"name": "fields", "type": "object", "description": "Record properties"}, {"name": "patches", "type": "list", "description": "Property patches applied in the same change set"}]},
   {"id": "page.collectionKinds", "description": "List the kinds declared by a page region", "params": [{"name": "region", "type": "string", "required": true}]},
-  {"id": "page.selectRecord", "description": "Select a record in a region and optionally focus another region", "params": [{"name": "ref", "type": "ref", "required": true}, {"name": "region", "type": "string", "required": true}, {"name": "focus", "type": "string"}]},
+  {"id": "page.selectRecord", "description": "Select a record in a region and optionally focus another region", "params": [{"name": "ref", "type": "ref", "required": true}, {"name": "region", "type": "string", "description": "Defaults to the focused region"}, {"name": "focus", "type": "string"}]},
   {"id": "config.pickKind", "description": "Choose the kind of config record to create", "composedOf": [
     {"verb": "page.collectionKinds", "args": {"region": "types"}, "as": "kinds"},
     {"verb": "ui.pick", "args": {"items": "$step.kinds", "title": "New config record", "onPick": "config.create", "onPickArgs": {"kind": "$picked.kind"}}}
@@ -197,9 +198,28 @@
   {"id": "outline.moveDown", "description": "Move after the next sibling", "composedOf": [{"verb": "collection.planHierarchy", "args": {"action": "moveDown"}, "as": "patches"}, {"verb": "records.patchMany", "args": {"patches": "$step.patches"}}]},
   {"id": "outline.focus", "description": "Focus the selected subtree", "composedOf": [{"verb": "collection.focus"}]},
   {"id": "outline.focus.exit", "description": "Return to the full outline", "composedOf": [{"verb": "collection.focus", "args": {"exit": true}}]},
+  {"id": "outline.rename", "description": "Rename the selected outline row inline", "composedOf": [
+    {"verb": "record.property", "when": "$subject.ref", "args": {"record": "$subject.ref", "property": "title"}, "as": "title"},
+    {"verb": "input.open", "when": "$subject.ref", "args": {"record": "$subject.ref", "label": "Rename", "initial": "$step.title", "submitVerb": "record.set", "submitField": "value", "field": "title"}}
+  ]},
+  {"id": "outline.createInline", "description": "Enter a title for a new outline row", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "kind", "type": "string", "description": "Noun kind for an empty collection"}], "composedOf": [
+    {"verb": "input.open", "args": {"anchor": "$subject.ref", "label": "New title", "submitVerb": "outline.insert", "submitField": "title"}}
+  ]},
+  {"id": "outline.insert", "description": "Create an outline row at the planned position and select it", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "kind", "type": "string"}], "composedOf": [
+    {"verb": "collection.planInsert", "as": "insert"},
+    {"verb": "records.create", "args": {"kind": "$step.insert.kind", "fields": "$step.insert.fields", "patches": "$step.insert.patches"}, "as": "created"},
+    {"verb": "page.selectRecord", "args": {"ref": "$step.created"}}
+  ]},
+  {"id": "outline.cycleStatus", "description": "Cycle the selected row's configured status", "composedOf": [
+    {"verb": "collection.statusProperty", "when": "$subject.ref", "args": {"fallback": "status"}, "as": "status"},
+    {"verb": "record.prop.cycle", "when": "$step.status", "args": {"record": "$subject.ref", "field": "$step.status"}}
+  ]},
+  {"id": "outline.archive", "description": "Archive the selected outline row", "composedOf": [{"verb": "record.archive"}]},
   {"id": "collection.fold", "description": "Apply a fold operation to the focused hierarchy", "params": [{"name": "action", "type": "string"}]},
   {"id": "collection.focus", "description": "Enter or exit a subtree scope", "params": [{"name": "exit", "type": "bool"}]},
   {"id": "collection.planHierarchy", "description": "Calculate a set of hierarchy property edits", "params": [{"name": "action", "type": "string", "required": true}]},
+  {"id": "collection.planInsert", "description": "Plan a hierarchy insertion from the current sibling order", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string"}, {"name": "kind", "type": "string"}]},
+  {"id": "collection.statusProperty", "description": "Read the hierarchy's configured status property", "params": [{"name": "field", "type": "string"}, {"name": "fallback", "type": "string"}]},
   {"id": "records.patchMany", "description": "Apply multiple property patches in one change set", "params": [{"name": "patches", "type": "list", "required": true}]},
   {"id": "input.open", "description": "Open an inline text input bound to a catalog verb", "params": [{"name": "submitVerb", "type": "string", "required": true}, {"name": "submitField", "type": "string", "required": true}, {"name": "label", "type": "string"}, {"name": "initial", "type": "string"}]},
   {"id": "checklist.create", "description": "Create a living checklist", "params": [{"name": "title", "type": "string", "required": true}, {"name": "description", "type": "string"}, {"name": "ownerKind", "type": "enum", "enum": ["shared", "human", "agent"]}, {"name": "items", "type": "list"}]},

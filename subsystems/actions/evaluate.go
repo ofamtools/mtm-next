@@ -73,17 +73,31 @@ func newBindingTable(cat values.Catalog, globals map[string]StepFunc) BindingTab
 // Build resolves bindings in precedence order against the focused path.
 func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
 	byName := capabilities.Mapping(path)
-	all := t.captureBindings(path, byName)
+	enabled := bindingAvailability(path)
+	all := t.captureBindings(path, byName, enabled)
 	if len(path) > 0 && !passThroughKeys(path[0]) {
 		focusMode := focusedMode(path)
 		for depth, obj := range path {
-			all = append(all, t.objectBindings(depth, obj, focusMode, byName)...)
+			all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled)...)
 		}
 	}
 	maxDepth, scopeOwner := exclusiveKeyScope(path)
 	sortByPrecedence(all)
 	live, shadowed := partitionShadowed(all, maxDepth, scopeOwner)
 	return values.NewResponderChain(path, byName, live, shadowed)
+}
+
+func bindingAvailability(path []values.Capable) func(values.BindingRule) bool {
+	var settings values.SettingsReader
+	for _, obj := range path {
+		if page, ok := obj.(values.Page); ok && page.Settings() != nil {
+			settings = page.Settings()
+			break
+		}
+	}
+	return func(rule values.BindingRule) bool {
+		return rule.IfSetting == "" || settings == nil || settings.Bool(rule.IfSetting, true)
+	}
 }
 
 // exclusiveKeyScope bounds ordinary dispatch at the first exclusive responder
@@ -111,11 +125,11 @@ func (e *engine) open() values.Catalog {
 	return e.catalog.Open()
 }
 
-func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability) []values.LiveBinding {
+func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability, enabled func(values.BindingRule) bool) []values.LiveBinding {
 	var out []values.LiveBinding
 	focusMode := focusedMode(path)
 	for _, rule := range t.catalog.CaptureBindings() {
-		if rule.Unbind || !captureInPath(rule, path) || slices.Contains(rule.ExceptModes, focusMode) {
+		if rule.Unbind || !captureInPath(rule, path) || slices.Contains(rule.ExceptModes, focusMode) || !enabled(rule) {
 			continue
 		}
 		c, ok := byName[rule.Verb]
@@ -159,7 +173,7 @@ func captureDepth(path []values.Capable, owner values.Ref, noun string) int {
 	return len(path) - 1
 }
 
-func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability) []values.LiveBinding {
+func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability, enabled func(values.BindingRule) bool) []values.LiveBinding {
 	live := map[string]values.Capability{}
 	for _, c := range obj.Capabilities() {
 		live[c.Name] = c
@@ -168,9 +182,9 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 	if scoped, ok := obj.(interface{ BaseMode() string }); ok {
 		base = scoped.BaseMode()
 	}
-	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), base)
+	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), base, enabled)
 	if _, isRecord := obj.(values.Record); isRecord {
-		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), base)...)
+		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), base, enabled)...)
 	}
 	unbound := map[string]bool{}
 	for _, r := range rules {
@@ -195,8 +209,8 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 }
 
 // modeBindings resolves a declared base after the region's own rules.
-func modeBindings(profile values.NounProfile, mode, base string) []values.BindingRule {
-	rules := profile.Bindings(mode)
+func modeBindings(profile values.NounProfile, mode, base string, enabled func(values.BindingRule) bool) []values.BindingRule {
+	rules := slices.DeleteFunc(profile.Bindings(mode), func(rule values.BindingRule) bool { return !enabled(rule) })
 	if base == "" || base == mode {
 		return rules
 	}
@@ -211,7 +225,7 @@ func modeBindings(profile values.NounProfile, mode, base string) []values.Bindin
 		}
 	}
 	for _, rule := range profile.Bindings(base) {
-		if rule.Mode == base && !overrides[ruleSig(rule)] {
+		if rule.Mode == base && !overrides[ruleSig(rule)] && enabled(rule) {
 			specific = append(specific, rule)
 		}
 	}
@@ -564,7 +578,11 @@ func commandFor(lb values.LiveBinding, ev values.KeyEvent, byClass bool) values.
 	args := make(values.Args, len(lb.Rule.Args)+1)
 	maps.Copy(args, lb.Rule.Args)
 	if byClass {
-		args["text"] = keyText(ev)
+		text := keyText(ev)
+		args["text"] = text
+		if isReference(text) {
+			args["text"] = literalArg(text)
+		}
 	}
 	return values.Command{Verb: lb.Rule.Verb, Args: args, Owner: lb.Capability.Owner}
 }

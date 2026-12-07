@@ -270,6 +270,7 @@ func ruleRecord(rule values.BindingRule) values.Record {
 		"args":        map[string]any(cloneRule(rule).Args),
 		"capture":     rule.Capture,
 		"awaitChar":   rule.AwaitChar,
+		"ifSetting":   rule.IfSetting,
 		"exceptModes": slices.Clone(rule.ExceptModes),
 		"unbind":      rule.Unbind,
 		"hint":        rule.Hint,

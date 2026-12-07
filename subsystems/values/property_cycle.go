@@ -22,7 +22,20 @@ func (r Record) cycleProperty(rs RunState, args Args) RunState {
 		}
 	}
 	field := args.String("field", "")
-	options := Args(r.Raw()).Strings(args.String("optionsProperty", "options"))
+	if field == "" {
+		return rs.Fail(fmt.Errorf("record.cycle: expected a property name"))
+	}
+	options := args.Strings("values")
+	if optionsProperty := args.String("optionsProperty", ""); len(options) == 0 && optionsProperty != "" {
+		options = Args(r.Raw()).Strings(optionsProperty)
+	} else if len(options) == 0 {
+		for _, choice := range r.Field(field).PossibleValues() {
+			options = append(options, choice.Value)
+		}
+		if len(options) == 0 {
+			options = Args(r.Raw()).Strings("options")
+		}
+	}
 	if len(options) == 0 {
 		return rs.Fail(fmt.Errorf("record.cycle: %s has no options", r.ref))
 	}

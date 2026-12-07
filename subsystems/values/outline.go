@@ -11,6 +11,7 @@ import (
 type Outline struct {
 	parentField string
 	orderField  string
+	statusField string
 	source      RecordSet
 	items       map[Ref]Record
 	parents     map[Ref]Ref
@@ -279,6 +280,9 @@ func (o Outline) reparent(ref, parent Ref, siblings []Ref) []PropertyPatch {
 func (o Outline) changes(moved, parent Ref, siblings []Ref) []PropertyPatch {
 	var changes []PropertyPatch
 	for i, ref := range siblings {
+		if ref.IsZero() {
+			continue // An insertion reserves a position before it has a ref.
+		}
 		fields := make(Map)
 		if ref == moved && parent != o.parents[ref] {
 			fields[o.parentField] = nil

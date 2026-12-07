@@ -312,6 +312,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"records.create":          p.stepRecordsCreate,
 		"records.patchMany":       p.stepRecordsPatchMany,
 		"record.set":              p.stepRecordSet,
+		"record.prop.cycle":       p.stepRecordPropCycle,
 		"registry.kinds":          p.stepRegistryKinds,
 		"registry.page":           p.stepRegistryPage,
 		"route.open":              p.stepRouteOpen,
@@ -333,6 +334,14 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 }
 
 func (p *Prototype) stepRecordSet(rs values.RunState, args values.Args) values.RunState {
+	return p.stepRecordCapability(rs, args, "record.set")
+}
+
+func (p *Prototype) stepRecordPropCycle(rs values.RunState, args values.Args) values.RunState {
+	return p.stepRecordCapability(rs, args, "record.prop.cycle")
+}
+
+func (p *Prototype) stepRecordCapability(rs values.RunState, args values.Args, verb string) values.RunState {
 	rec, err := p.readStepRecord(args, "record")
 	if err != nil && args["record"] == nil {
 		if subject, ok := rs.Value("$subject"); ok {
@@ -347,11 +356,11 @@ func (p *Prototype) stepRecordSet(rs values.RunState, args values.Args) values.R
 		return rs.Fail(err)
 	}
 	for _, c := range rec.Capabilities() {
-		if c.Name == "record.set" {
+		if c.Name == verb {
 			return c.Apply(rs, args)
 		}
 	}
-	return rs.Fail(fmt.Errorf("record %s is read-only (no writer attached)", rec.Ref()))
+	return rs.Fail(fmt.Errorf("%s is unavailable for %s", verb, rec.Ref()))
 }
 
 func (p *Prototype) stepRecordsRelated(rs values.RunState, a values.Args) values.RunState {
