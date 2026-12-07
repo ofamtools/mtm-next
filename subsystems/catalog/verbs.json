@@ -24,6 +24,7 @@
   {"id": "query.visibility", "description": "Open collection visibility controls", "composedOf": [{"verb": "collection.openQuery", "args": {"page": "query_modal", "mode": "v"}}]},
   {"id": "list.filterBy", "description": "Choose any property and toggle a counted value filter", "params": [{"name": "field", "type": "string"}, {"name": "op", "type": "string"}, {"name": "value", "type": "string"}], "composedOf": [{"verb": "collection.filterBy", "args": {"picker": "modal.picker"}}]},
   {"id": "list.clearFilter", "description": "Clear text and all property filters"},
+  {"id": "list.clearQuery", "description": "Clear filters, sort, grouping, and visibility"},
   {"id": "list.groupBy", "description": "Group rows by a property or cycle through available properties", "params": [{"name": "field", "type": "string", "description": "The group property"}]},
   {"id": "list.clearGroup", "description": "Restore the collection's original grouping"},
   {"id": "list.sortBy", "description": "Sort rows by a property", "params": [{"name": "field", "type": "string", "description": "The sort property, or empty to restore source order"}, {"name": "desc", "type": "bool", "description": "Sort descending"}, {"name": "toggle", "type": "bool", "description": "Reverse the current sort when a property is already set"}]},

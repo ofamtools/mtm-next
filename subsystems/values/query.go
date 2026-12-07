@@ -30,6 +30,7 @@ type QueryDraft struct {
 	zone           QueryZone
 	terms          string
 	skipColon      bool
+	badgeCols      int
 	badge          int
 	row            int
 	slot           int
@@ -51,7 +52,7 @@ func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
 		return QueryDraft{}, err
 	}
 	source = source.WithFields(n.items.AllFields())
-	d := QueryDraft{mode: mode, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
+	d := QueryDraft{mode: mode, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
 		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields()}
 	if !validQueryMode(d.mode) {
 		d.mode = QueryFilter
@@ -275,6 +276,13 @@ func (d QueryDraft) clamp() QueryDraft {
 	d.badge = max(0, min(d.badge, len(d.Badges())-1))
 	d.row = max(0, min(d.row, d.configCount()-1))
 	d.slot = max(0, d.slot)
+	if d.zone == QueryConfig && d.configCount() == 0 {
+		if len(d.Badges()) > 0 {
+			d.zone = QueryBadges
+		} else {
+			d.zone = QueryInput
+		}
+	}
 	if !d.PatternFocused() {
 		d.editingPattern = false
 	}
@@ -376,18 +384,197 @@ func (d QueryDraft) toggleLogic() QueryDraft {
 func (d QueryDraft) move(delta int, axis string) QueryDraft {
 	d.editingPattern = false
 	switch d.zone {
-	case QueryBadges:
-		d.badge += delta
-	case QueryConfig:
-		if axis == "row" {
-			d.row += delta
-			d.slot = 0
-		} else if d.configCount() > 0 {
-			d.slot = max(0, min(d.slot+delta, len(d.Configuration()[d.row].Options)-1))
+	case QueryInput:
+		if axis == "row" && delta > 0 {
+			if len(d.Badges()) > 0 {
+				d.zone, d.badge = QueryBadges, 0
+			} else if d.configCount() > 0 {
+				d.zone, d.row, d.slot = QueryConfig, 0, 0
+			}
 		}
+	case QueryBadges:
+		d = d.moveBadges(delta, axis)
+	case QueryConfig:
+		d = d.moveConfig(delta, axis)
 	}
 	d.editingPattern = false
 	return d.clamp()
+}
+
+// QueryBadgeRow holds one visual row of badge indices within a field-type group.
+type QueryBadgeRow struct {
+	Group   string
+	Indices []int
+}
+
+func (d QueryDraft) badgeColumns() int {
+	if d.badgeCols > 0 {
+		return d.badgeCols
+	}
+	return 4
+}
+
+// BadgeRows partitions badge indices into the visual rows rendered by the UI.
+func (d QueryDraft) BadgeRows(cols int) []QueryBadgeRow {
+	cols = max(1, cols)
+	badges := d.Badges()
+	var rows []QueryBadgeRow
+	previous := ""
+	var current []int
+	flush := func() {
+		if len(current) == 0 {
+			return
+		}
+		rows = append(rows, QueryBadgeRow{Group: previous, Indices: current})
+		current = nil
+	}
+	for i, badge := range badges {
+		group := d.fieldType(badge.Value)
+		if d.mode == QueryShow {
+			group = ""
+		}
+		if group != previous {
+			flush()
+			previous = group
+		}
+		if len(current) == cols {
+			flush()
+		}
+		current = append(current, i)
+	}
+	flush()
+	return rows
+}
+
+func badgeRowPosition(rows []QueryBadgeRow, index int) (row, col int, ok bool) {
+	for r, rowData := range rows {
+		if c := slices.Index(rowData.Indices, index); c >= 0 {
+			return r, c, true
+		}
+	}
+	return 0, 0, false
+}
+
+func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
+	badges := d.Badges()
+	if axis != "row" {
+		if len(badges) > 0 {
+			d.badge = max(0, min(d.badge+delta, len(badges)-1))
+		}
+		return d
+	}
+	rows := d.BadgeRows(d.badgeColumns())
+	if len(rows) == 0 {
+		if delta > 0 && d.configCount() > 0 {
+			d.zone, d.row, d.slot = QueryConfig, 0, 0
+		} else if delta < 0 {
+			d.zone = QueryInput
+		}
+		return d
+	}
+	rowIdx, col, ok := badgeRowPosition(rows, d.badge)
+	if !ok {
+		rowIdx, col = 0, 0
+	}
+	if delta > 0 {
+		if rowIdx+1 < len(rows) {
+			next := rows[rowIdx+1].Indices
+			d.badge = next[min(col, len(next)-1)]
+		} else if d.configCount() > 0 {
+			return d.enterConfigFromTop(col)
+		}
+		return d
+	}
+	if delta < 0 {
+		if rowIdx > 0 {
+			prev := rows[rowIdx-1].Indices
+			d.badge = prev[min(col, len(prev)-1)]
+		} else {
+			d.zone = QueryInput
+		}
+	}
+	return d
+}
+
+func (d QueryDraft) enterConfigFromTop(col int) QueryDraft {
+	d.zone, d.row, d.slot = QueryConfig, 0, 0
+	configs := d.Configuration()
+	if len(configs) == 0 || len(configs[0].Options) == 0 {
+		return d
+	}
+	firstRowLen := min(configs[0].PerRow(), len(configs[0].Options))
+	d.slot = max(0, min(col, firstRowLen-1))
+	return d
+}
+
+func (d QueryDraft) moveConfig(delta int, axis string) QueryDraft {
+	configs := d.Configuration()
+	if len(configs) == 0 {
+		if axis == "row" && delta < 0 {
+			return d.enterBadgesFromBottom(0)
+		}
+		return d
+	}
+	opts := configs[d.row].Options
+	if axis != "row" {
+		if len(opts) > 0 {
+			d.slot = max(0, min(d.slot+delta, len(opts)-1))
+		}
+		return d
+	}
+	perRow := configs[d.row].PerRow()
+	slot := 0
+	if len(opts) > 0 {
+		slot = max(0, min(d.slot, len(opts)-1))
+	}
+	subRow := slot / perRow
+	col := slot % perRow
+	subRows := max(1, (len(opts)+perRow-1)/perRow)
+	if delta > 0 {
+		if subRow+1 < subRows {
+			d.slot = min((subRow+1)*perRow+col, len(opts)-1)
+		} else if d.row+1 < len(configs) {
+			d.row++
+			next := configs[d.row]
+			if len(next.Options) == 0 {
+				d.slot = 0
+			} else {
+				firstRowLen := min(next.PerRow(), len(next.Options))
+				d.slot = max(0, min(col, firstRowLen-1))
+			}
+		}
+		return d
+	}
+	if delta < 0 {
+		if subRow > 0 {
+			d.slot = (subRow-1)*perRow + col
+		} else if d.row > 0 {
+			d.row--
+			prev := configs[d.row]
+			if len(prev.Options) == 0 {
+				d.slot = 0
+			} else {
+				prevPerRow := prev.PerRow()
+				prevLastRowStart := ((len(prev.Options) - 1) / prevPerRow) * prevPerRow
+				d.slot = min(prevLastRowStart+col, len(prev.Options)-1)
+			}
+		} else {
+			return d.enterBadgesFromBottom(col)
+		}
+	}
+	return d
+}
+
+func (d QueryDraft) enterBadgesFromBottom(col int) QueryDraft {
+	rows := d.BadgeRows(d.badgeColumns())
+	if len(rows) == 0 {
+		d.zone = QueryInput
+		return d
+	}
+	lastRow := rows[len(rows)-1].Indices
+	d.zone = QueryBadges
+	d.badge = lastRow[min(max(0, col), len(lastRow)-1)]
+	return d
 }
 
 func (d QueryDraft) toggle() QueryDraft {
@@ -406,4 +593,28 @@ func (d QueryDraft) toggle() QueryDraft {
 func (d QueryDraft) commitMode() QueryDraft {
 	d.zone, d.terms, d.badge, d.skipColon, d.editingPattern = QueryInput, "", 0, false, false
 	return d
+}
+
+func (d QueryDraft) resetMode() QueryDraft {
+	switch d.mode {
+	case QuerySort:
+		d.sort = nil
+	case QueryGroup:
+		d.groups = nil
+	case QueryShow:
+		d.hidden = nil
+	default:
+		d.rules = nil
+	}
+	d.row, d.slot, d.editingPattern = 0, 0, false
+	return d.clamp()
+}
+
+func (d QueryDraft) resetAll() QueryDraft {
+	d.rules = nil
+	d.sort = nil
+	d.groups = nil
+	d.hidden = nil
+	d.row, d.slot, d.editingPattern = 0, 0, false
+	return d.clamp()
 }

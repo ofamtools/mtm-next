@@ -23,6 +23,7 @@ func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 		return rs.Fail(err)
 	}
 	page = page.UpdateRegion(page.FocusID(), func(editor Region) Region {
+		draft.badgeCols = max(1, Args(editor.viewParams).Int("badgeColumns", 4))
 		editor.query = &draft
 		editor.queryTarget = r.ID()
 		return editor
@@ -58,6 +59,9 @@ func (r Region) queryCapabilities() []Capability {
 
 func (r Region) editCollectionQuery(args Args) Region {
 	draft := *r.query
+	if _, ok := r.viewParams["badgeColumns"]; ok {
+		draft.badgeCols = max(1, Args(r.viewParams).Int("badgeColumns", 4))
+	}
 	delta := args.Int("by", 1)
 	switch args.String("action", "") {
 	case "type":
@@ -72,6 +76,10 @@ func (r Region) editCollectionQuery(args Args) Region {
 		draft = draft.toggle()
 	case "commit":
 		draft = draft.commitMode()
+	case "reset":
+		draft = draft.resetMode()
+	case "resetAll":
+		draft = draft.resetAll()
 	default:
 		draft = draft.configure(args.String("action", ""), "")
 	}

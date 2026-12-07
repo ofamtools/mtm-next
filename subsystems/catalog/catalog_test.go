@@ -190,6 +190,7 @@ func TestDefaultBindings(t *testing.T) {
 		"N->list.prevMatch",
 		"g f->query.filter",
 		"g F->list.clearFilter",
+		"g R->list.clearQuery",
 		"g b->query.group",
 		"g s->query.sort",
 		"pgdown->list.nextPage",
