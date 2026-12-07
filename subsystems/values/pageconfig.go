@@ -62,7 +62,9 @@ func (p PageConfig) CanOpenStandalone() bool {
 		source := region.Source.ForRoute(route)
 		switch source.From {
 		case SourceRecord:
-			return false
+			if region.Follows == "" && route.Ref == nil {
+				return false
+			}
 		case SourceRelated:
 			if region.Follows == "" && source.ScopeFrom == "" {
 				return false
@@ -186,6 +188,14 @@ func (s SourceConfig) ForRoute(route Route) SourceConfig {
 		return *s.WithoutRef
 	}
 	return s
+}
+
+// KindsForRoute returns the declared kinds with any route override applied.
+func (s SourceConfig) KindsForRoute(route Route) []string {
+	if kinds := Args(route.Params).Strings("kinds"); len(kinds) > 0 {
+		return kinds
+	}
+	return slices.Clone(s.Kinds)
 }
 
 // GroupConfig describes a labelled collection drawn from a set, related

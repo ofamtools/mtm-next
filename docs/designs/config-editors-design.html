@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Config editors and multi-select fields</title>
+<style>
+body{max-width:58rem;margin:2rem auto;padding:0 1rem;font:1rem/1.5 system-ui;color:#18233a;background:#f4f6fa}
+article,nav{background:white;border:1px solid #cad4e4;border-radius:.6rem;padding:1rem;margin:1rem 0}
+h1,h2,h3{line-height:1.2}code{color:#503a88}strong{color:#16576d}a{color:#224d9a}
+label,button{margin-right:.6rem}summary{cursor:pointer}mark{background:#ffe28a}article.hit{outline:2px solid #3460ab}
+table{border-collapse:collapse}th,td{text-align:left;padding:.4rem 1rem;border-bottom:1px solid #cad4e4}
+</style>
+<h1>Config editors and multi-select fields</h1>
+<p>Configs opens all eight kinds with the catalog on the left and the shared form on the right. Press <kbd>n</kbd> to choose a kind and create its record.</p>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-subsystem only</label>
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<details open><summary><code>values/form.go</code></summary>
+  <details open><summary><code>Region</code></summary><a href="#edit">editField</a> · <a href="#edit">saveField</a></details>
+</details>
+<details open><summary><code>values/selection.go</code></summary>
+  <details open><summary><code>Region</code></summary><a href="#select">Selection callbacks and list capabilities</a></details>
+</details>
+<details open><summary><code>values/records.go</code></summary>
+  <details open><summary><code>Field</code></summary><a href="#schema">Kind, Choices, OptionsField, RefKind</a></details>
+</details>
+<details open><summary><code>resources.go</code></summary>
+  <details open><summary><code>Prototype</code></summary><a href="#create">stepRecordsCreate</a></details>
+</details>
+<details open><summary><code>config/write.go</code></summary>
+  <details open><summary><code>engine</code></summary><a href="#persist">Create, Patch, put</a></details>
+</details>
+</nav>
+<article id="edit" data-boundary><h2><code>Region.editField</code> <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>Boolean fields save on Enter. Choice and reference fields load configured picker pages. Multi-choice fields load the configured multi picker. Structured values use JSON text in the existing inline editor.</p>
+<p><strong>INTERNAL</strong> Field editor dispatch and parsing. <strong>CROSS-TYPE</strong> Record.Set, Screen.Push, Screen.Pop, Screen.UpdateRegion. <strong>CROSS-SUBSYSTEM</strong> PageLoader.Open and RecordWriter.Patch.</p></article>
+<article id="select"><h2><code>Region</code> selection <strong>PURE</strong></h2>
+<p>Space changes a draft checkmark. Filtering narrows the visible rows and leaves the draft intact. Enter commits all checked rows. Escape closes the overlay and discards its draft.</p>
+<p><strong>INTERNAL</strong> Selection capability and callback. <strong>CROSS-TYPE</strong> Nav refresh, Record field projection, Screen.UpdateRegion.</p></article>
+<article id="schema"><h2><code>Field</code> <strong>PURE</strong></h2>
+<p><code>multi</code> represents a string slice. Choices can come from schema data or reference records. <code>optionsField</code> names a sibling property that supplies choice values. An undeclared field type derives from the record value.</p>
+<p><strong>CROSS-TYPE</strong> Record.Field and Record.Fields resolve the field with its live value.</p></article>
+<article id="create" data-boundary><h2><code>Prototype.stepRecordsCreate</code> <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>Catalog data composes the kind picker, registered record creation and selection in the existing collection. The follower form shows the new record.</p>
+<p><strong>CROSS-SUBSYSTEM</strong> Config.Create, Records.Create, Screen refresh and collection selection. <strong>INTERNAL</strong> Action result propagation.</p></article>
+<article id="persist" data-boundary><h2><code>engine</code> config writes <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>The config engine writes the kind’s JSON file and publishes the new revision. Config references retain the identifiers expected by consumers.</p>
+<p><strong>INTERNAL</strong> Create, Patch, put and file staging. <strong>CROSS-TYPE</strong> KindTable and KindFileStore. <strong>CROSS-SUBSYSTEM</strong> Event delivery.</p></article>
+<article><h2>Page and schema config</h2>
+<p><code>configs</code> groups noun, page, verb, binding, route, theme, setting and handler records. <code>multi_picker</code> configures the shared list and its checkmark column. Bindings and composed verbs configure keys and creation.</p></article>
+<h2>Boundary crossings matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Form</td><td>Page loader</td><td>Picker route</td></tr>
+<tr><td>List</td><td>Form</td><td>Selected values</td></tr>
+<tr><td>Catalog</td><td>Registry</td><td>Record creation</td></tr>
+<tr><td>Record</td><td>Config</td><td>Property patch</td></tr>
+</tbody></table>
+<script>
+const filter = document.querySelector('#filter'), highlight = document.querySelector('#highlight'), boundary = document.querySelector('#boundary');
+function update(){
+  for (const article of document.querySelectorAll('article')){
+    const text = article.textContent.toLowerCase();
+    article.hidden = !text.includes(filter.value.toLowerCase()) || (boundary.checked && !article.hasAttribute('data-boundary'));
+    article.classList.toggle('hit', !!highlight.value && text.includes(highlight.value.toLowerCase()));
+  }
+}
+for (const input of [filter, highlight, boundary]) input.addEventListener('input', update);
+for (const id of ['expand','collapse']) document.getElementById(id).onclick = () => {
+  for (const item of document.querySelectorAll('details')) item.open = id === 'expand';
+};
+</script>
+</html>

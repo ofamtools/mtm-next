@@ -103,7 +103,7 @@ func (a *PageAssembler) LoadSubjectRecord() error {
 		return a.loadRouteRecord()
 	}
 	for _, rc := range a.config.Regions {
-		if rc.Source.ForRoute(a.route).From == values.SourceRecord {
+		if rc.Follows == "" && rc.Source.ForRoute(a.route).From == values.SourceRecord {
 			return a.loadRouteRecord()
 		}
 	}
@@ -451,7 +451,10 @@ func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (value
 	return queryNav(values.NewRecordSet(rows, nil), a.route, rc.Source, title, a.reader)
 }
 
-func (a *PageAssembler) recordSource(_ values.RegionConfig, title string) (values.Nav, error) {
+func (a *PageAssembler) recordSource(rc values.RegionConfig, title string) (values.Nav, error) {
+	if rc.Follows != "" {
+		return a.emptySource(rc, title)
+	}
 	return values.NewNav(title, values.NewRecordSet([]values.Record{*a.record}, a.reader)), nil
 }
 
@@ -524,19 +527,10 @@ func (a *PageAssembler) relatedSource(rc values.RegionConfig, title string) (val
 	return rc.Source.RelatedNav(title, record, a.route, a.reader)
 }
 
-// sourceKinds are the kinds a nouns or kinds source lists: the route's
-// "kinds" param, else rc's own.
-func sourceKinds(route values.Route, rc values.RegionConfig) []string {
-	if kinds := values.Args(route.Params).Strings("kinds"); len(kinds) > 0 {
-		return kinds
-	}
-	return rc.Source.Kinds
-}
-
 // nounsSource lists one row per kind with the count of its records (one
 // COUNT(*) and a one-row page: no noun's records are loaded).
 func (a *PageAssembler) nounsSource(rc values.RegionConfig, title string) (values.Nav, error) {
-	kinds := sourceKinds(a.route, rc)
+	kinds := rc.Source.KindsForRoute(a.route)
 	nouns := make([]values.Record, 0, len(kinds))
 	for _, kind := range kinds {
 		set, err := a.reader.Query(values.QuerySpec{Kind: kind, Page: values.NewPagination(1, 1)})
@@ -550,7 +544,7 @@ func (a *PageAssembler) nounsSource(rc values.RegionConfig, title string) (value
 
 // kindsSource lists one group per kind, each page 1 of its records.
 func (a *PageAssembler) kindsSource(rc values.RegionConfig, title string) (values.Nav, error) {
-	kinds := sourceKinds(a.route, rc)
+	kinds := rc.Source.KindsForRoute(a.route)
 	groups := make([]values.Group, 0, len(kinds))
 	for _, kind := range kinds {
 		spec := values.QuerySpec{Kind: kind}

@@ -104,9 +104,23 @@ func (s *engine) create(kind string, fields values.Map) (values.SaveResult, erro
 // put stages and persists an override before changing the live table. s.mu
 // is held until it finishes.
 func (s *engine) put(t *KindTable, oldID string, next values.Map, changed []string) (values.SaveResult, error) {
+	for _, field := range t.Schema().Fields {
+		if ref, ok := next[field.Name].(values.Ref); ok && field.Kind == values.FieldRef {
+			value := ref.String()
+			if ref.Kind == field.RefKind {
+				value = ref.ID
+			}
+			next[field.Name] = value
+		}
+	}
 	next, err := normalize(next)
 	if err != nil {
 		return values.SaveResult{}, fmt.Errorf("config: %s: %w", t.Kind(), err)
+	}
+	if id := recordID(t.specForFiles(), next); id != "" && id != oldID {
+		if _, exists := t.Merge(id); exists {
+			return values.SaveResult{}, fmt.Errorf("config: %s:%s already exists", t.Kind(), id)
+		}
 	}
 	id, staged := t.StageOverride(oldID, next)
 	if err := s.files.WriteOverrides(t.specForFiles(), staged, id, oldID); err != nil {

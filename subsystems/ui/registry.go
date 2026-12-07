@@ -383,6 +383,8 @@ var paramTypes = map[values.FieldKind]core.ParamType{
 	values.FieldNumber: core.ParamFloat,
 	values.FieldTime:   core.ParamString,
 	values.FieldList:   core.ParamList,
+	values.FieldMulti:  core.ParamList,
+	values.FieldObject: core.ParamObject,
 }
 
 func paramSpec(f values.Field) core.ParamSpec {

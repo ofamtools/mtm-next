@@ -132,7 +132,7 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 	}
 	configs, _ := proto.UI().Open(routes["configs"])
 	groups := configs.Regions()[0].Nav().Groups()
-	if len(groups) != 7 || groups[0].Items.Empty() {
+	if len(groups) != 8 || groups[0].Items.Empty() {
 		t.Fatalf("configs groups = %d (first empty: %v)", len(groups), len(groups) > 0 && groups[0].Items.Empty())
 	}
 }

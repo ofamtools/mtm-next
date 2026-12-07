@@ -1,0 +1,19 @@
+{
+  "id": "multi_picker",
+  "titleFrom": "region",
+  "description": "Toggle any number of options and save the selection.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "list",
+      "title": "Select options",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "multi-select",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "viewParams": {"checkField": "selected"},
+      "source": {"from": "items"}
+    }
+  ]
+}

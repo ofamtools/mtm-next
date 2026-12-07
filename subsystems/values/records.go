@@ -130,6 +130,7 @@ const (
 	FieldNumber FieldKind = "number"
 	FieldTime   FieldKind = "time"
 	FieldList   FieldKind = "list"
+	FieldMulti  FieldKind = "multi"
 	FieldObject FieldKind = "object"
 )
 
@@ -150,6 +151,8 @@ type Field struct {
 	Tone    string         `json:"tone,omitempty"`
 	Choices []ChoiceOption `json:"choices,omitempty"`
 	RefKind string         `json:"refKind,omitempty"`
+
+	optionsField string
 }
 
 // IsZero reports whether the field value is empty.
@@ -187,11 +190,9 @@ func (f Field) DisplayText() string {
 	case Ref:
 		return v.String()
 	case []string:
-		return strings.Join(v, ", ")
+		return displayList(v, v, len(v))
 	case []any:
-		if parts := stringList(v); len(parts) == len(v) {
-			return strings.Join(parts, ", ")
-		}
+		return displayList(v, stringList(v), len(v))
 	case Map:
 		if f.Kind == FieldObject {
 			if encoded, err := json.Marshal(v); err == nil {
@@ -200,6 +201,18 @@ func (f Field) DisplayText() string {
 		}
 	}
 	return fmt.Sprint(f.Value)
+}
+
+func displayList(raw any, stringsOnly []string, count int) string {
+	if len(stringsOnly) == count && !slices.ContainsFunc(stringsOnly, func(value string) bool {
+		return value == "" || strings.TrimSpace(value) != value || strings.HasPrefix(value, "[") || strings.Contains(value, ",")
+	}) {
+		return strings.Join(stringsOnly, ", ")
+	}
+	if encoded, err := json.Marshal(raw); err == nil {
+		return string(encoded)
+	}
+	return fmt.Sprint(raw)
 }
 
 // AsBool extracts a boolean value when present.
@@ -214,7 +227,12 @@ func (f Field) AsRef() (Ref, bool) {
 	case Ref:
 		return v, !v.IsZero()
 	case string:
-		return ParseRef(v)
+		if ref, ok := ParseRef(v); ok {
+			return ref, true
+		}
+		if f.RefKind != "" && v != "" {
+			return Ref{Kind: f.RefKind, ID: v}, true
+		}
 	}
 	return Ref{}, false
 }
@@ -380,9 +398,19 @@ func (r Record) Title() string {
 func (r Record) Field(name string) Field {
 	def, ok := r.schema.FieldDef(name)
 	if !ok {
-		def = Field{Name: name, Label: name, Kind: FieldText}
+		def = Field{Name: name, Label: name}
 	}
-	def.Value = r.raw[name]
+	return r.populateField(def)
+}
+
+func (r Record) populateField(def Field) Field {
+	def.Value = r.raw[def.Name]
+	if def.Kind == "" {
+		def.Kind = inferFieldKind(def.Value)
+	}
+	if source := def.OptionsField(); source != "" {
+		def = def.withOptions(stringList(r.raw[source]))
+	}
 	return def
 }
 
@@ -391,8 +419,7 @@ func (r Record) Fields() []Field {
 	seen := make(map[string]bool, len(r.schema.Fields)+len(r.raw))
 	out := make([]Field, 0, len(r.schema.Fields)+len(r.raw))
 	for _, def := range r.schema.Fields {
-		def.Value = r.raw[def.Name]
-		out = append(out, def)
+		out = append(out, r.populateField(def))
 		seen[def.Name] = true
 	}
 	extra := make([]string, 0)
@@ -403,7 +430,7 @@ func (r Record) Fields() []Field {
 	}
 	sort.Strings(extra)
 	for _, k := range extra {
-		out = append(out, Field{Name: k, Label: k, Kind: inferFieldKind(r.raw[k]), Value: r.raw[k]})
+		out = append(out, r.Field(k))
 	}
 	return out
 }
@@ -418,6 +445,8 @@ func inferFieldKind(v any) FieldKind {
 		return FieldRef
 	case []string, []any:
 		return FieldList
+	case Map:
+		return FieldObject
 	default:
 		return FieldText
 	}
