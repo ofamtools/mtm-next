@@ -1,8 +1,9 @@
 {
   "id": "files",
   "title": "Files",
-  "description": "The files of the current directory with their git status on the left and, on the right, the selected file's properties.",
+  "description": "Browse the current directory and open files in the viewer tabs.",
   "live": true,
+  "splitRatioSetting": "files.navWidth",
   "regions": [
     {
       "id": "entries",
@@ -10,14 +11,17 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
+      "columns": ["name"],
+      "tabTarget": "file",
       "source": {"from": "query", "kind": "file"}
     },
     {
       "id": "file",
       "title": "File",
       "kind": "detail",
-      "viewKey": "show",
-      "follows": "entries"
+      "innerTabs": true,
+      "mode": "inner-tabs",
+      "tabReturn": "entries"
     }
   ]
 }

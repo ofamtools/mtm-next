@@ -3,6 +3,7 @@ package subsystems
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/values"
@@ -76,19 +77,37 @@ func (p *Prototype) stepHandleFile(rs values.RunState, args values.Args) values.
 		return rs.Fail(err)
 	}
 	rs = rs.WithValue("", handler.ID())
-	if handler.Kind() != "view" {
+	tabTarget := rs.Screen().FocusedTabTarget()
+	switch handler.Kind() {
+	case "view":
+		handle := handler.Target()
+		content, err := handle.Read()
+		if err != nil {
+			return rs.Fail(err)
+		}
+		if target == nil && handle.LocalPath() != "" {
+			ref := values.Ref{Kind: filesystem.Kind, ID: handle.LocalPath()}
+			target = &ref
+		}
+		route := values.Route{View: handler.View(), Ref: target, Params: values.Map{"markdown": handler.Content(content.Text)}}
+		page, err := p.ui.Open(route)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		return rs.WithScreen(rs.Screen().OpenTargetTab(tabTarget, page))
+	case "pane":
+		path := handler.Target().LocalPath()
+		argv := handler.Argv()
+		title := filepath.Base(argv[0])
+		if path != "" {
+			title += " · " + filepath.Base(path)
+		}
+		return p.stepTerminalSpawn(rs, values.Args{
+			"command": argv, "cwd": filepath.Dir(path), "title": title, "tabTarget": tabTarget,
+		})
+	default:
 		return rs
 	}
-	content, err := filesystem.Handle(uri).Read()
-	if err != nil {
-		return rs.Fail(err)
-	}
-	route := values.Route{View: handler.View(), Ref: target, Params: values.Map{"markdown": handler.Content(content.Text)}}
-	page, err := p.ui.Open(route)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	return rs.WithScreen(rs.Screen().OpenTab(page))
 }
 
 func (p *Prototype) stepFileHandlers(rs values.RunState, args values.Args) values.RunState {

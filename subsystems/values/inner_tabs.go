@@ -10,6 +10,62 @@ func (r Region) HasInnerTabs() bool { return r.hasInnerTabs }
 func (r Region) InnerTabs() TabBar  { return r.innerTabs }
 func (r Region) ScopeRef() Ref      { return r.innerScope }
 
+// FocusedTabTarget returns the tab host named by the focused region.
+func (s Screen) FocusedTabTarget() string {
+	page, source := s.Top().Page().FocusedLeaf()
+	if host, ok := page.RegionByID(source.tabTarget); ok && host.HasInnerTabs() {
+		return host.ID()
+	}
+	return ""
+}
+
+// OpenTargetTab opens a child at the originating host. A host on an inactive
+// tab is updated there so launch completion preserves the user's focus.
+func (s Screen) OpenTargetTab(target string, child Page) Screen {
+	if target == "" {
+		return s.OpenTab(child)
+	}
+	open := func(page Page) Page {
+		return page.UpdateRegion(target, func(host Region) Region {
+			return host.activateInnerTab(host.InnerTabs().open(child.withDefaultFocus()))
+		}).Focus(target)
+	}
+	layers := s.Layers()
+	for i := len(layers) - 1; i >= 0; i-- {
+		if next, found := layers[i].Page().updateContainingPage(target, open); found {
+			layers[i] = NewLayer(layers[i].Z(), next)
+			s.layers.layers = layers
+			if i == 0 {
+				s.tabs = s.tabs.withActivePage(next)
+			}
+			return s
+		}
+	}
+	pages := s.tabs.Pages()
+	for i, page := range pages {
+		if next, found := page.updateContainingPage(target, open); found {
+			pages[i] = next
+			s.tabs.pages = pages
+			return s
+		}
+	}
+	return s.OpenTab(child)
+}
+
+// focusTabReturn moves from a focused child to its configured sibling region.
+func (p Page) focusTabReturn() (Page, bool) {
+	host, _ := p.FocusedRegion()
+	if child, ok := host.InnerTabs().ActivePage(); ok {
+		if next, moved := child.focusTabReturn(); moved {
+			return p.withChildPage(host, next), true
+		}
+		if region, ok := p.RegionByID(host.tabReturn); ok {
+			return p.Focus(region.ID()), true
+		}
+	}
+	return p, false
+}
+
 // WorkspaceScope returns the first tab host's current record scope.
 func (p Page) WorkspaceScope() Ref {
 	for _, region := range p.Regions() {
@@ -124,9 +180,9 @@ func (r Region) innerTabCapabilities() []Capability {
 			r.innerTabAction("region.nextInnerTab", "next inner tab", func(tabs TabBar) TabBar { return tabs.moved(1) }),
 			r.innerTabAction("region.prevInnerTab", "previous inner tab", func(tabs TabBar) TabBar { return tabs.moved(-1) }),
 		)
-		if r.canCloseInnerTab() {
-			caps = append(caps, r.innerTabAction("region.closeInnerTab", "close inner tab", TabBar.closeActive))
-		}
+	}
+	if r.canCloseInnerTab() {
+		caps = append(caps, r.innerTabAction("region.closeInnerTab", "close inner tab", TabBar.closeActive))
 	}
 	return caps
 }
@@ -274,7 +330,7 @@ func (t TabBar) moved(delta int) TabBar {
 }
 
 func (t TabBar) closeActive() TabBar {
-	if len(t.pages) <= 1 {
+	if _, ok := t.ActivePage(); !ok {
 		return t
 	}
 	pages := slices.Delete(t.Pages(), t.active, t.active+1)

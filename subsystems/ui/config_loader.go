@@ -237,6 +237,9 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if rc.TabTarget != "" {
 		spec.TabTarget = regionID(a.route, rc.TabTarget)
 	}
+	if rc.TabReturn != "" {
+		spec.TabReturn = regionID(a.route, rc.TabReturn)
+	}
 	nav, err := src(a, rc, spec.Title)
 	if err != nil {
 		return values.Region{}, err

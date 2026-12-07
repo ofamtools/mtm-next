@@ -106,6 +106,7 @@ type RegionConfig struct {
 	ModeFrom          string            `json:"modeFrom,omitempty"`
 	ScopeKind         string            `json:"scopeKind,omitempty"`
 	TabTarget         string            `json:"tabTarget,omitempty"`
+	TabReturn         string            `json:"tabReturn,omitempty"`
 	FilterSubmit      string            `json:"onFilterSubmit,omitempty"` // a verb run after the filter is accepted
 	Source            SourceConfig      `json:"source,omitzero"`
 }

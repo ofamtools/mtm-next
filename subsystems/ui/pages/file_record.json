@@ -1,5 +1,5 @@
 {
-  "id": "record",
+  "id": "file_record",
   "title": "File Properties",
   "description": "Inspect a file through the ordinary record presenter.",
   "regions": [

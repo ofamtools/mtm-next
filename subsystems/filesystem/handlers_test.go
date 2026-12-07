@@ -94,10 +94,10 @@ func TestHandlerRulesAndDiscovery(t *testing.T) {
 		target string
 		ids    []string
 	}{
-		{filepath.Join(dir, "draft.html"), []string{"system-html", "mtm-web", "tui-text", "editor", "system", "ofam", "ofam/mtm", "reveal"}},
-		{filepath.Join(dir, "draw.SVG"), []string{"system-document", "system", "ofam", "ofam/mtm", "reveal"}},
-		{filepath.Join(dir, "settings.json"), []string{"o-json", "tui-json", "system-document", "editor", "system", "ofam", "reveal"}},
-		{filepath.Join(dir, "transfer.bin"), []string{"system", "ofam", "reveal"}},
+		{filepath.Join(dir, "draft.html"), []string{"system-html", "mtm-web", "vim-pane", "tui-text", "system", "editor", "ofam", "ofam/mtm", "reveal"}},
+		{filepath.Join(dir, "draw.SVG"), []string{"system-document", "mtm-web", "vim-pane", "system", "ofam", "ofam/mtm", "reveal"}},
+		{filepath.Join(dir, "settings.json"), []string{"o-json", "vim-pane", "tui-json", "system-document", "mtm-web", "system", "editor", "ofam", "reveal"}},
+		{filepath.Join(dir, "transfer.bin"), []string{"system", "mtm-web", "vim-pane", "ofam", "reveal"}},
 		{"https://example.invalid/folder/a.md", []string{"browser"}},
 	} {
 		handle := filesystem.Handle(tc.target)
@@ -136,8 +136,8 @@ func TestHandlerSelectionAndDispatch(t *testing.T) {
 		func() (filesystem.FileHandler, bool) { return filesystem.OptimalHandler(uri, options...) },
 	} {
 		spec, ok := selectHandler()
-		if !ok || spec.ID() != "tui-text" || spec.Kind() != "view" || spec.Label() == "" {
-			t.Fatalf("optimal = %q, %v, want tui-text", spec.ID(), ok)
+		if !ok || spec.ID() != "vim-pane" || spec.Kind() != "pane" || spec.Label() == "" {
+			t.Fatalf("optimal = %q, %v, want vim-pane", spec.ID(), ok)
 		}
 	}
 	want := []string{"some editor", "--flag", "two words", "--empty", "", "escaped space", "$unchanged", path}
@@ -197,7 +197,7 @@ func TestMIMEHandlersPriorityAndViewDispatch(t *testing.T) {
 	handlers := target.Handlers(filesystem.WithBinDir(root))
 	ids := handlerIDs(handlers)
 	last := -1
-	for _, id := range []string{"mtm-web", "tui-markdown", "system-document", "editor"} {
+	for _, id := range []string{"tui-markdown", "mtm-web", "vim-pane", "system-document"} {
 		next := slices.Index(ids, id)
 		if next <= last {
 			t.Fatalf("missing or out-of-order %s: %v", id, ids)
@@ -215,8 +215,8 @@ func TestMIMEHandlersPriorityAndViewDispatch(t *testing.T) {
 		t.Fatalf("view launch = %+v, %v; calls %d", chosen, err, runner.calls)
 	}
 	chosen, err = target.Launch("", filesystem.WithExecRunner(runner))
-	if err != nil || chosen.Kind() != "command" || !slices.Equal(runner.argv, []string{"mtm-md", target.LocalPath()}) {
-		t.Fatalf("default command = %v, %v", runner.argv, err)
+	if err != nil || chosen.Kind() != "view" || chosen.View() != "markdown" || runner.calls != 0 {
+		t.Fatalf("default view = %v, %v", chosen, err)
 	}
 }
 
@@ -244,5 +244,47 @@ func TestConfiguredHandlerMatching(t *testing.T) {
 	}
 	if _, err := filesystem.WithHandlerConfig([]byte(`broken`)); err == nil {
 		t.Fatal("invalid config accepted")
+	}
+}
+
+func TestDefaultMIMEHandlerKindsAndEditorFallback(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	executable(t, dir, "vim", 0o700)
+	runner := &handlerRunner{}
+	opts := []filesystem.HandlerOption{filesystem.WithGOOS("darwin"), filesystem.WithBinDir(dir), filesystem.WithExecRunner(runner)}
+	for _, tc := range []struct {
+		name, kind, destination string
+		priority                int
+	}{
+		{"guide.md", "view", "markdown", 130},
+		{"data.json", "pane", "o-json", 130},
+		{"data.jsonl", "pane", "o-json", 130},
+		{"data.csv", "pane", "o-csv", 130},
+		{"data.tsv", "pane", "o-csv", 130},
+		{"notes.txt", "pane", "vim", 120},
+		{"source.go", "pane", "vim", 120},
+		{"image.png", "command", "open", 110},
+		{"report.html", "command", "open", 110},
+		{"report.pdf", "command", "open", 110},
+		{"blob.bin", "command", "open", 110},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := executable(t, dir, tc.name, 0o600)
+			h, ok := filesystem.OptimalHandler(path, opts...)
+			got := h.View()
+			if argv := h.Argv(); len(argv) != 0 {
+				got = argv[0]
+			}
+			if !ok || h.Kind() != tc.kind || got != tc.destination || h.Priority() != tc.priority {
+				t.Fatalf("default = %+v, want %s %s (%d)", h, tc.kind, tc.destination, tc.priority)
+			}
+		})
+	}
+	executable(t, dir, "nvim", 0o700)
+	path := filepath.Join(dir, "notes.txt")
+	chosen, err := filesystem.Launch(path, "", opts...)
+	if err != nil || !slices.Equal(chosen.Argv(), []string{"nvim", path}) || runner.calls != 0 {
+		t.Fatalf("pane choice = %v (%v), external launches = %d", chosen.Argv(), err, runner.calls)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"ofam.dev/mtm-next/daemon"
 	"ofam.dev/mtm-next/subsystems"
+	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/terminal"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -129,7 +130,122 @@ func TestLiveTerminalPortal(t *testing.T) {
 	}
 }
 
-func startLiveTerminal(t *testing.T, paneID string) *terminal.Terminal {
+func TestFilesPaneHandlersUseLiveInnerTerminal(t *testing.T) {
+	socket := startTerminalDaemon(t)
+	bin := filepath.Dir(socket)
+	t.Setenv("PATH", bin)
+	files := filesystem.New(t.TempDir())
+	previous, hadPrevious := filesystem.Get(filesystem.DefaultKey)
+	filesystem.Register(filesystem.DefaultKey, files)
+	t.Cleanup(func() {
+		if hadPrevious {
+			filesystem.Register(filesystem.DefaultKey, previous)
+		} else {
+			filesystem.Remove(filesystem.DefaultKey)
+		}
+	})
+	const tool = `#!/bin/sh
+[ -t 0 ] && [ -f "$1" ] || exit 1
+printf '%s opened %s\n' "${0##*/}" "${1##*/}"
+while IFS= read -r line; do printf 'got %s\n' "$line"; done
+`
+	cases := []struct {
+		name, content, program, exitKey string
+		keys                            []string
+	}{
+		{"a data 'literal'.json", "{}\n", "o-json", "h", []string{"o"}},
+		{"b rows.csv", "name,value\na,1\n", "o-csv", "tab", []string{"enter"}},
+		{"c notes.txt", "plain text\n", "vim", "esc", []string{"O", "enter"}},
+	}
+	for _, tc := range cases {
+		if err := os.WriteFile(filepath.Join(files.Root(), tc.name), []byte(tc.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(bin, tc.program), []byte(tool), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, proto := openPrototypeStore(t)
+	page, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher := terminal.NewPaneLauncher(socket)
+	probe := liveTerminalProbe{
+		proto: proto, screen: proto.UI().Mount(page), term: terminal.New(terminal.NewDaemonClient(socket)),
+		target: values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}},
+	}
+	probe.key(t, "7")
+	var paneIDs []string
+	for i, tc := range cases {
+		if i > 0 {
+			probe.key(t, "j")
+		}
+		var effects []values.Effect
+		for _, key := range tc.keys {
+			effects = probe.key(t, key)
+		}
+		spawn := probe.requireEffect(t, effects, "pty.spawn")
+		args := values.Args(spawn.Payload)
+		argv := args.Strings("command")
+		title, cwd := args.String("title", ""), args.String("cwd", "")
+		if title != tc.program+" · "+tc.name || !slices.Equal(argv, []string{tc.program, filepath.Join(files.Root(), tc.name)}) {
+			t.Fatalf("spawn arguments = %v", args)
+		}
+		pane, err := proto.Records().Create("pane", values.Map{"title": title, "cwd": cwd})
+		if err != nil {
+			t.Fatal(err)
+		}
+		probe.paneID = pane.Ref().ID
+		if err := launcher.Launch((terminal.PaneLaunch{ID: probe.paneID, Cwd: cwd}).WithCommand(argv)); err != nil {
+			t.Fatal(err)
+		}
+		outcome := values.NewTerminalSpawnEvent(pane.Ref(), "").WithTabTarget(args.String("tabTarget", ""))
+		if i == 0 {
+			probe.key(t, "[")
+			probe.requireNoPTYEffects(t, probe.step(t, outcome))
+			if view := probe.screen.ActiveRoute().View; view != "index" {
+				t.Fatalf("background launch switched the active page to %s", view)
+			}
+			effects = probe.key(t, "]")
+		} else {
+			effects = probe.step(t, outcome)
+		}
+		probe.requireViewport(t, probe.requireEffect(t, effects, "pty.attach"))
+		probe.requireMode(t, values.TerminalInputMode)
+		page := probe.screen.Top().Page()
+		nav, viewer := page.Regions()[0], page.Regions()[1]
+		tabs := viewer.InnerTabs()
+		live, ok := tabs.ActivePage()
+		if !ok || page.Route().View != "files" || tabs.Len() != i+1 || live.Route().View != "terminal" || live.TabTitle() != title {
+			t.Fatalf("file launch landed on %s with %d inner tabs and active view %s", page.Route().View, tabs.Len(), live.Route().View)
+		}
+		left, _ := probe.frame.Layout().RectOf(values.RegionNodeID(0, nav.ID()))
+		right, _ := probe.frame.Layout().RectOf(values.RegionNodeID(0, viewer.ID()))
+		if left.W < 23 || left.W > 25 || right.W < 93 || left.X+left.W > right.X {
+			t.Fatalf("Files split: nav %+v, viewer %+v", left, right)
+		}
+		probe.expectFrame(t, tc.program+" opened "+tc.name)
+		probe.key(t, "z")
+		probe.key(t, "enter")
+		probe.expectFrame(t, "got z")
+
+		probe.requireNoPTYEffects(t, probe.key(t, "ctrl+a"))
+		probe.requireNoPTYEffects(t, probe.key(t, tc.exitKey))
+		if probe.screen.Top().Page().FocusID() != nav.ID() || probe.screen.TerminalInputPane() != "" {
+			t.Fatalf("leader %s did not return to Files nav", tc.exitKey)
+		}
+		paneIDs = append(paneIDs, probe.paneID)
+		probe.paneID = ""
+	}
+	for _, id := range paneIDs {
+		if status, err := probe.term.Status(id); err != nil || !status.Running {
+			t.Fatalf("pane %s stopped after opening another file: %+v (%v)", id, status, err)
+		}
+	}
+}
+
+func startTerminalDaemon(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("/tmp", "mtm-live-")
 	if err != nil {
@@ -149,6 +265,12 @@ func startLiveTerminal(t *testing.T, paneID string) *terminal.Terminal {
 	}
 	t.Cleanup(func() { _ = srv.Shutdown(context.Background()) })
 
+	return socket
+}
+
+func startLiveTerminal(t *testing.T, paneID string) *terminal.Terminal {
+	t.Helper()
+	socket := startTerminalDaemon(t)
 	const command = `stty -echo
 printf 'PTY ready\n'
 while IFS= read -r line; do
@@ -165,7 +287,7 @@ while IFS= read -r line; do
 done`
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := daemon.NewClient(socket).Open(ctx, daemon.OpenRequest{ID: paneID, Cmd: command, Cwd: dir, Cols: 60, Rows: 10}); err != nil {
+	if err := daemon.NewClient(socket).Open(ctx, daemon.OpenRequest{ID: paneID, Cmd: command, Cwd: filepath.Dir(socket), Cols: 60, Rows: 10}); err != nil {
 		t.Fatal(err)
 	}
 	return terminal.New(terminal.NewDaemonClient(socket))

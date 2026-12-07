@@ -18,7 +18,7 @@ import (
 )
 
 // ExecRunner opens a target by running its exact argument vector. A runner
-// may implement RunInteractive([]string) error for terminal handlers.
+// may implement RunInteractive([]string) error for external terminal commands.
 type ExecRunner interface {
 	Run(argv []string) error
 }
@@ -31,18 +31,20 @@ type FileHandler struct {
 	priority              int
 	argv                  []string
 	terminal              bool
+	target                FileHandle
 }
 
 func (o FileHandler) ID() string     { return o.id }
 func (o FileHandler) Label() string  { return o.label }
 func (o FileHandler) Argv() []string { return slices.Clone(o.argv) }
-func (o FileHandler) Terminal() bool { return o.terminal }
+func (o FileHandler) Terminal() bool { return o.terminal || o.kind == "pane" }
 
-// Kind reports command or view.
-func (o FileHandler) Kind() string      { return o.kind }
-func (o FileHandler) View() string      { return o.view }
-func (o FileHandler) MIMEMatch() string { return o.mimeMatch }
-func (o FileHandler) Priority() int     { return o.priority }
+// Kind reports command, pane, or view.
+func (o FileHandler) Kind() string       { return o.kind }
+func (o FileHandler) View() string       { return o.view }
+func (o FileHandler) MIMEMatch() string  { return o.mimeMatch }
+func (o FileHandler) Priority() int      { return o.priority }
+func (o FileHandler) Target() FileHandle { return o.target }
 
 // FileHandle describes a resolved local path or URL.
 type FileHandle struct {
@@ -158,8 +160,8 @@ func (h FileHandle) OptimalHandler(opts ...HandlerOption) (FileHandler, bool) {
 	return FileHandler{}, false
 }
 
-// Launch runs the selected handler and returns it even if launching fails.
-// An empty ID uses the first matching handler.
+// Launch runs the selected external command or returns a view or pane for
+// the application to mount. An empty ID uses the first matching handler.
 func (h FileHandle) Launch(handlerID string, opts ...HandlerOption) (FileHandler, error) {
 	if h.err != nil {
 		return FileHandler{}, h.err
@@ -169,7 +171,7 @@ func (h FileHandle) Launch(handlerID string, opts ...HandlerOption) (FileHandler
 		if handlerID != "" && handler.ID() != handlerID {
 			continue
 		}
-		if handler.Kind() == "view" {
+		if handler.Kind() == "view" || handler.Kind() == "pane" {
 			return handler, nil
 		}
 		if runner, ok := config.runner.(interface{ RunInteractive([]string) error }); handler.terminal && ok {
@@ -237,21 +239,23 @@ var handlersJSON []byte
 var handlerRules = loadHandlerRules()
 
 type handlerRule struct {
-	Kind            string              `json:"kind"`
-	View            string              `json:"view"`
-	ContentTemplate string              `json:"contentTemplate"`
-	MIMETypes       []string            `json:"mimeTypes"`
-	Extensions      []string            `json:"extensions"`
-	Priority        int                 `json:"priority"`
-	Command         []string            `json:"command"`
-	ID              string              `json:"id"`
-	Label           string              `json:"label"`
-	Bin             string              `json:"bin"`
-	MediaKinds      []string            `json:"mediaKinds"`
-	Argv            []string            `json:"argv"`
-	ArgvByOS        map[string][]string `json:"argvByOS"`
-	Terminal        bool                `json:"terminal"`
-	Viewers         bool                `json:"viewers"`
+	Kind                string              `json:"kind"`
+	View                string              `json:"view"`
+	ContentTemplate     string              `json:"contentTemplate"`
+	MIMETypes           []string            `json:"mimeTypes"`
+	Extensions          []string            `json:"extensions"`
+	Priority            int                 `json:"priority"`
+	PriorityByMIME      map[string]int      `json:"priorityByMIME"`
+	Command             []string            `json:"command"`
+	FallbackExecutables []string            `json:"fallbackExecutables"`
+	ID                  string              `json:"id"`
+	Label               string              `json:"label"`
+	Bin                 string              `json:"bin"`
+	MediaKinds          []string            `json:"mediaKinds"`
+	Argv                []string            `json:"argv"`
+	ArgvByOS            map[string][]string `json:"argvByOS"`
+	Terminal            bool                `json:"terminal"`
+	Viewers             bool                `json:"viewers"`
 }
 
 type viewerRule struct {
@@ -300,8 +304,9 @@ func (h FileHandle) handlers(o handlerOptions) []FileHandler {
 		if kind == "" {
 			kind = "command"
 		}
+		priority := rule.priorityFor(h.mimeType)
 		if kind == "view" {
-			result = append(result, FileHandler{id: rule.ID, label: rule.Label, kind: kind, view: rule.View, contentTemplate: rule.ContentTemplate, mimeMatch: match, priority: rule.Priority})
+			result = append(result, FileHandler{id: rule.ID, label: rule.Label, kind: kind, view: rule.View, contentTemplate: rule.ContentTemplate, mimeMatch: match, priority: priority, target: h})
 			continue
 		}
 		command := rule.Command
@@ -325,11 +330,36 @@ func (h FileHandle) handlers(o handlerOptions) []FileHandler {
 			args["editor"] = editorArgv(o.editor)
 		}
 		if argv := expandArgv(command, args); len(argv) != 0 {
-			result = append(result, FileHandler{id: rule.ID, label: rule.Label, argv: argv, terminal: rule.Terminal, kind: kind, mimeMatch: match, priority: rule.Priority})
+			argv[0] = preferredExecutable(argv[0], rule.FallbackExecutables)
+			result = append(result, FileHandler{id: rule.ID, label: rule.Label, argv: argv, terminal: rule.Terminal, kind: kind, mimeMatch: match, priority: priority, target: h})
 		}
 	}
 	slices.SortStableFunc(result, func(a, b FileHandler) int { return cmp.Compare(b.priority, a.priority) })
 	return result
+}
+
+func (r handlerRule) priorityFor(mime string) int {
+	if rank, ok := r.PriorityByMIME[mime]; ok {
+		return rank
+	}
+	family, _, _ := strings.Cut(mime, "/")
+	if rank, ok := r.PriorityByMIME[family+"/*"]; ok {
+		return rank
+	}
+	return r.Priority
+}
+
+func preferredExecutable(primary string, fallbacks []string) string {
+	if len(fallbacks) != 0 {
+		if _, err := exec.LookPath(primary); err != nil {
+			for _, candidate := range fallbacks {
+				if _, err := exec.LookPath(candidate); err == nil {
+					return candidate
+				}
+			}
+		}
+	}
+	return primary
 }
 
 func (o handlerOptions) viewers(h FileHandle, rule handlerRule, args map[string][]string) []FileHandler {
@@ -358,7 +388,7 @@ func (o handlerOptions) viewers(h FileHandle, rule handlerRule, args map[string]
 		}
 		args["bin"] = []string{bin}
 		if argv := expandArgv(viewer.Argv, args); len(argv) != 0 {
-			result = append(result, FileHandler{id: id, label: rule.Label + " · " + viewer.Bin, argv: argv, terminal: viewer.Terminal, kind: "command", mimeMatch: h.mimeType, priority: rule.Priority})
+			result = append(result, FileHandler{id: id, label: rule.Label + " · " + viewer.Bin, argv: argv, terminal: viewer.Terminal, kind: "command", mimeMatch: h.mimeType, priority: rule.priorityFor(h.mimeType), target: h})
 		}
 	}
 	return result
