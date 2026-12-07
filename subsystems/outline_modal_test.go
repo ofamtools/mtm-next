@@ -12,6 +12,7 @@ import (
 func TestOutlineModalTitleAndParent(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"}), "value", "modal")
 	parent := mustCreate(t, proto.Records(), "task", values.Map{"title": "Parent [board]", "order": 1})
 	item := mustCreate(t, proto.Records(), "task", values.Map{"title": "Second root", "order": 2})
 	start := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "j")
@@ -82,6 +83,7 @@ func TestOutlineTabsKeepFocusOnCollection(t *testing.T) {
 func TestOutlineInsertRejectsAnAnchorThatChangedParents(t *testing.T) {
 	t.Parallel()
 	store, proto := openPrototypeStore(t)
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"}), "value", "modal")
 	parent := mustCreate(t, proto.Records(), "task", values.Map{"title": "New parent", "order": 1})
 	anchor := mustCreate(t, proto.Records(), "task", values.Map{"title": "Anchor", "order": 2})
 	screen := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "j", "o")

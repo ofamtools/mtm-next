@@ -295,6 +295,7 @@ func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
 func TestOutlineModalUsesConfiguredNounAndProperties(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"}), "value", "modal")
 	_, err := proto.Config().Create("page", values.Map{
 		"id": "lane-outline", "title": "Lane outline", "live": true,
 		"regions": []values.Map{{
