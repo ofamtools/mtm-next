@@ -1,13 +1,126 @@
 package records
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
+	"sync"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/ext/sqlite"
 	"ofam.dev/mtm-next/subsystems/search"
 	"ofam.dev/mtm-next/subsystems/values"
 )
+
+const refinedQueryCacheSize = 8
+
+type refinedCacheEntry struct {
+	key      string
+	storeRev int64
+	regRev   int64
+	items    []values.Record
+	fields   []values.Field
+}
+
+type refinedQueryCache struct {
+	mu      sync.Mutex
+	max     int
+	entries []refinedCacheEntry
+	hits    int64
+	misses  int64
+}
+
+func newRefinedQueryCache(maxEntries int) *refinedQueryCache {
+	return &refinedQueryCache{max: maxEntries}
+}
+
+func (c *refinedQueryCache) get(key string, storeRev, regRev int64) (refinedCacheEntry, bool) {
+	if c == nil {
+		return refinedCacheEntry{}, false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, entry := range c.entries {
+		if entry.key != key {
+			continue
+		}
+		if entry.storeRev == storeRev && entry.regRev == regRev {
+			if i > 0 {
+				copy(c.entries[1:i+1], c.entries[:i])
+				c.entries[0] = entry
+			}
+			c.hits++
+			return entry, true
+		}
+		c.entries = slices.Delete(c.entries, i, i+1)
+		break
+	}
+	c.misses++
+	return refinedCacheEntry{}, false
+}
+
+func (c *refinedQueryCache) put(key string, storeRev, regRev int64, items []values.Record, fields []values.Field) {
+	if c == nil || c.max <= 0 {
+		return
+	}
+	entry := refinedCacheEntry{
+		key:      key,
+		storeRev: storeRev,
+		regRev:   regRev,
+		items:    items,
+		fields:   fields,
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, existing := range c.entries {
+		if existing.key == key {
+			c.entries = slices.Delete(c.entries, i, i+1)
+			break
+		}
+	}
+	c.entries = append([]refinedCacheEntry{entry}, c.entries...)
+	if len(c.entries) > c.max {
+		c.entries = c.entries[:c.max]
+	}
+}
+
+func (c *refinedQueryCache) stats() (hits, misses int64) {
+	if c == nil {
+		return 0, 0
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.hits, c.misses
+}
+
+func refinedQueryKey(spec values.QuerySpec) (string, bool) {
+	spec.Page = nil
+	spec.Limit = 0
+	if spec.Filter != nil && !spec.Filter.Active() {
+		spec.Filter = nil
+	}
+	if len(spec.Where) == 0 {
+		spec.Where = nil
+	}
+	if len(spec.Sort) == 0 {
+		spec.Sort = nil
+	}
+	if len(spec.Hops) == 0 {
+		spec.Hops = nil
+	}
+	raw, err := json.Marshal(spec)
+	if err != nil {
+		return "", false
+	}
+	return string(raw), true
+}
+
+func (e *engine) cacheRevision() (int64, int64) {
+	if e.store == nil {
+		return 0, 0
+	}
+	return e.Rev(), e.store.Registry().Revision()
+}
 
 // Query returns the live records selected by spec. A plain paged query
 // lets SQLite count and cut the page before any records are projected.
@@ -41,18 +154,44 @@ func (e *engine) queryPagedInStore(plan search.QueryPlan) (values.RecordSet, err
 // applies its requested limit before walking relations.
 func (e *engine) queryRefined(plan search.QueryPlan) (values.RecordSet, error) {
 	spec := plan.Spec()
-	limit := spec.Limit
 	if plan.IsPaged() {
-		limit = 0
+		return e.queryPagedRefined(plan, spec)
 	}
-	set, err := e.refined(plan, limit)
+	set, err := e.refined(plan, spec.Limit)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
-	if plan.IsPaged() {
-		return values.NewPagedRecordSet(plan.CutPage(set.Items()), e, spec, plan.Page(), set.Len()).WithFields(set.AllFields()), nil
-	}
 	return values.NewQueriedRecordSet(set.Items(), e, spec).WithFields(set.AllFields()), nil
+}
+
+func (e *engine) queryPagedRefined(plan search.QueryPlan, spec values.QuerySpec) (values.RecordSet, error) {
+	canCache := e.queryCache != nil && !e.store.HasExternalReader()
+	var key string
+	var storeRev, regRev int64
+	if canCache {
+		if k, ok := refinedQueryKey(spec); ok {
+			key = k
+			storeRev, regRev = e.cacheRevision()
+			if entry, hit := e.queryCache.get(key, storeRev, regRev); hit {
+				return values.NewPagedRecordSet(plan.CutPage(entry.items), e, spec, plan.Page(), len(entry.items)).WithFields(entry.fields), nil
+			}
+		} else {
+			canCache = false
+		}
+	}
+	set, err := e.refined(plan, 0)
+	if err != nil {
+		return values.RecordSet{}, err
+	}
+	items := set.Items()
+	fields := set.AllFields()
+	if canCache {
+		revAfter, regAfter := e.cacheRevision()
+		if revAfter == storeRev && regAfter == regRev {
+			e.queryCache.put(key, storeRev, regRev, items, fields)
+		}
+	}
+	return values.NewPagedRecordSet(plan.CutPage(items), e, spec, plan.Page(), len(items)).WithFields(fields), nil
 }
 
 func (e *engine) refined(plan search.QueryPlan, limit int) (values.RecordSet, error) {

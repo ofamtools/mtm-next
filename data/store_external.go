@@ -49,6 +49,11 @@ func (s *Store) SetExternalReader(r ExternalReader) {
 	s.external.Store(&externalReaderBox{reader: r})
 }
 
+// HasExternalReader reports whether an external reader is installed.
+func (s *Store) HasExternalReader() bool {
+	return s != nil && s.external.Load() != nil
+}
+
 // externalRecords asks the installed reader for kind's records that keep
 // accepts; false when there is no reader or it does not hold kind.
 func (s *Store) externalRecords(kind string, keep func(Record) bool) ([]Record, bool) {

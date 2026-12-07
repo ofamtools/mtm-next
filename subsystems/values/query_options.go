@@ -52,7 +52,28 @@ func (d QueryDraft) Configuration() []QueryConfigRow {
 	return out
 }
 
+func (d QueryDraft) refreshOptionCache() QueryDraft {
+	if len(d.rules) == 0 {
+		d.optionCache = nil
+		return d
+	}
+	cache := make(map[string][]QueryOption, len(d.rules))
+	for i, rule := range d.rules {
+		cache[rule.Field] = d.computeFilterOptions(i)
+	}
+	d.optionCache = cache
+	return d
+}
+
 func (d QueryDraft) filterOptions(index int) []QueryOption {
+	rule := d.rules[index]
+	if cached, ok := d.optionCache[rule.Field]; ok {
+		return slices.Clone(cached)
+	}
+	return d.computeFilterOptions(index)
+}
+
+func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 	rule := d.rules[index]
 	logic := "AND"
 	if rule.Or {
