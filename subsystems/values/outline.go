@@ -70,7 +70,11 @@ func (o *Outline) buildTree(refs []Ref) {
 	}
 	o.sortSiblings(o.children)
 	o.sortSiblings(o.siblings)
-	o.depths = make(map[Ref]int, len(refs))
+	o.buildDepths()
+}
+
+func (o *Outline) buildDepths() {
+	o.depths = make(map[Ref]int, len(o.items))
 	o.walk(o.children[Ref{}], false, func(ref Ref, depth int) {
 		o.depths[ref] = depth
 	})

@@ -3,12 +3,62 @@ package subsystems_test
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/values"
 )
+
+func TestOutlineEnterContinues(t *testing.T) {
+	t.Parallel()
+	store, proto := openPrototypeStore(t)
+	screen := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "o")
+	assertOutlineInput(t, screen, "")
+	screen = prototypeKey(t, proto, screen, "paste", "First")
+	screen = listKeys(t, proto, screen, "enter")
+	assertOutlineInput(t, screen, "")
+	first, _ := collectionRegion(t, screen).Selected()
+	assertSelection(t, collectionRegion(t, screen).Nav(), "First")
+	if rows := assertInlineOutlineTree(t, proto, screen, 1); len(rows) != 2 || rows[1].Label != "▌" {
+		t.Fatalf("Enter did not open a sibling draft: %+v", rows)
+	}
+
+	screen = prototypeKey(t, proto, screen, "paste", "Second")
+	screen = listKeys(t, proto, screen, "tab")
+	if rows := assertInlineOutlineTree(t, proto, screen, 1); len(rows) != 1 ||
+		len(rows[0].Children) != 1 || rows[0].Children[0].Label != "Second▌" {
+		t.Fatalf("Tab did not preview the child draft: %+v", rows)
+	}
+	assertTitles(t, collectionRegion(t, screen).Nav(), "First")
+	screen = listKeys(t, proto, screen, "enter")
+	assertOutlineInput(t, screen, "")
+	second, _ := collectionRegion(t, screen).Selected()
+	assertSelection(t, collectionRegion(t, screen).Nav(), "Second")
+	assertOutlinePlacement(t, proto, second.Ref(), first.Ref(), "1")
+	if rows := assertInlineOutlineTree(t, proto, screen, 2); len(rows) != 1 ||
+		len(rows[0].Children) != 2 || rows[0].Children[1].Label != "▌" {
+		t.Fatalf("Enter did not continue at the child's depth: %+v", rows)
+	}
+
+	screen = prototypeKey(t, proto, screen, "paste", "  ")
+	before, err := store.LatestChangeSetNumber()
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen = listKeys(t, proto, screen, "enter")
+	assertOutlineBrowse(t, screen)
+	if after, err := store.LatestChangeSetNumber(); err != nil || after != before {
+		t.Fatalf("blank draft changed revision from %d to %d: %v", before, after, err)
+	}
+	rows, err := proto.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil || rows.Len() != 2 || slices.ContainsFunc(screen.Notifications(), func(toast values.Toast) bool {
+		return toast.Tone == "error"
+	}) {
+		t.Fatalf("blank draft did not close cleanly: %d records, %v, notices %v", rows.Len(), err, screen.Notifications())
+	}
+}
 
 func TestOutlineInlineRename(t *testing.T) {
 	t.Parallel()
@@ -34,6 +84,47 @@ func TestOutlineInlineRename(t *testing.T) {
 			t.Fatalf("%s persisted title %q, want %q", edit.key, rec.Title(), edit.title)
 		}
 		assertSelection(t, collectionRegion(t, screen).Nav(), edit.title)
+	}
+	screen = listKeys(t, proto, screen, "i", "ctrl+u", "x", "ctrl+c")
+	assertOutlineBrowse(t, screen)
+	if saved := loadPrototypeRecord(t, proto, rec.Ref()).Title(); saved != rec.Title() {
+		t.Fatalf("Ctrl+C changed title to %q", saved)
+	}
+}
+
+func TestOutlineEnterContinuesOptOut(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.enterContinues"})
+	mustSet(t, setting, "value", false)
+	screen := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "o", "x", "enter")
+	assertOutlineBrowse(t, screen)
+	assertTitles(t, collectionRegion(t, screen).Nav(), "x")
+}
+
+func TestOutlineRenameMovesLiveAndContinues(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	parent := mustCreate(t, proto.Records(), "task", values.Map{"title": "Parent", "order": 1})
+	record := mustCreate(t, proto.Records(), "task", values.Map{"title": "Move me", "order": 2})
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "Child", "parent": record.Ref(), "order": 1})
+	screen := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "j", "i", "ctrl+u", "x", "tab")
+	if rows := assertInlineOutlineTree(t, proto, screen, 1); len(rows) != 1 || len(rows[0].Children) != 1 ||
+		rows[0].Children[0].Label != "x▌" || len(rows[0].Children[0].Children) != 1 {
+		t.Fatalf("Tab did not move the edited branch in the preview: %+v", rows)
+	}
+	assertOutlinePlacement(t, proto, record.Ref(), values.Ref{}, "2")
+	screen = listKeys(t, proto, screen, "shift+tab")
+	if rows := assertInlineOutlineTree(t, proto, screen, 1); len(rows) != 2 || rows[1].Label != "x▌" {
+		t.Fatalf("Shift+Tab did not preview the outdent: %+v", rows)
+	}
+	screen = listKeys(t, proto, screen, "tab", "enter")
+	assertOutlineInput(t, screen, "")
+	assertSelection(t, collectionRegion(t, screen).Nav(), "x")
+	assertOutlinePlacement(t, proto, record.Ref(), parent.Ref(), "1")
+	if rows := assertInlineOutlineTree(t, proto, screen, 3); len(rows) != 1 || len(rows[0].Children) != 2 ||
+		rows[0].Children[1].Label != "▌" {
+		t.Fatalf("Enter did not open a draft below the moved branch: %+v", rows)
 	}
 }
 
@@ -150,7 +241,7 @@ func TestOutlineInlineCreate(t *testing.T) {
 	screen = listKeys(t, proto, screen, "z", "f")
 	screen, sibling := insertOutlineRow(t, proto, screen, "o", "New sibling")
 	assertOutlinePlacement(t, proto, sibling, root.Ref(), "3")
-	screen = listKeys(t, proto, screen, "A", "o", "a", "D", "x", "esc", "esc")
+	screen = listKeys(t, proto, screen, "A", "o", "a", "D", "x", "ctrl+c")
 	noun, err := proto.Records().Query(values.QuerySpec{Kind: "task"})
 	if err != nil || noun.Len() != 8 {
 		t.Fatalf("cancel or input keystrokes changed the collection: %d rows, %v", noun.Len(), err)
@@ -183,8 +274,12 @@ func TestOutlineInlineEditPositionTop(t *testing.T) {
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "Two", "order": 2})
 	setOutlineEditPosition(t, proto, "top")
 	base := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "G")
-	for _, tc := range []struct{ key, value string }{{"i", "Two"}, {"o", ""}} {
-		tree := proto.UI().Project(listKeys(t, proto, base, tc.key))
+	for _, tc := range []struct {
+		key, value string
+		parent     int
+	}{{"i", "Two", 0}, {"o", "", 1}} {
+		screen := listKeys(t, proto, base, tc.key, "tab")
+		tree := proto.UI().Project(screen)
 		inputs := 0
 		for _, node := range tree.Nodes() {
 			switch node.Kind {
@@ -195,13 +290,22 @@ func TestOutlineInlineEditPositionTop(t *testing.T) {
 				}
 			case "tree":
 				rows := decodeOutlineRows(t, node.Props["nodes"])
-				if len(rows) != 2 || rows[1].Label != "Two" {
-					t.Fatalf("%s changed the original tree: %+v", tc.key, rows)
+				if len(rows) != tc.parent+1 || len(rows[tc.parent].Children) != 1 {
+					t.Fatalf("%s did not preview the indent: %+v", tc.key, rows)
 				}
 			}
 		}
 		if inputs != 1 {
 			t.Fatalf("%s projected %d input bars, want 1", tc.key, inputs)
+		}
+		screen = listKeys(t, proto, screen, "shift+tab")
+		for _, node := range proto.UI().Project(screen).Nodes() {
+			if node.Kind == "tree" {
+				rows := decodeOutlineRows(t, node.Props["nodes"])
+				if len(rows) != tc.parent+2 || len(rows[tc.parent].Children) != 0 {
+					t.Fatalf("%s did not preview the outdent: %+v", tc.key, rows)
+				}
+			}
 		}
 	}
 	saved := submitOutlineInput(t, proto, listKeys(t, proto, base, "i", "ctrl+u"), "Renamed at top")
@@ -295,7 +399,7 @@ func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
 func TestOutlineModalUsesConfiguredNounAndProperties(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
-	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEditPosition"}), "value", "modal")
+	setOutlineEditPosition(t, proto, "modal")
 	_, err := proto.Config().Create("page", values.Map{
 		"id": "lane-outline", "title": "Lane outline", "live": true,
 		"regions": []values.Map{{
@@ -310,9 +414,11 @@ func TestOutlineModalUsesConfiguredNounAndProperties(t *testing.T) {
 	screen := openInlineOutline(t, proto, values.Route{View: "lane-outline", Params: values.Map{"kind": "lane"}})
 	screen = listKeys(t, proto, screen, "O")
 	assertOutlineModal(t, proto, screen, "Create outline item", "Root", "", "insert")
-	screen = submitOutlineInput(t, proto, screen, "Lane root")
-	root, _ := collectionRegion(t, screen).Selected()
-	screen = listKeys(t, proto, screen, "A")
+	screen = prototypeKey(t, proto, screen, "paste", "Lane root")
+	screen = listKeys(t, proto, screen, "enter")
+	assertOutlineModal(t, proto, screen, "Create outline item", "Root", "", "insert")
+	root, _ := collectionRegion(t, screen.Pop()).Selected()
+	screen = listKeys(t, proto, screen, "tab")
 	assertOutlineModal(t, proto, screen, "Create outline item", root.Title(), "", "insert")
 	screen = submitOutlineInput(t, proto, screen, "Lane child")
 	child, _ := collectionRegion(t, screen).Selected()
@@ -358,11 +464,19 @@ func openInlineOutline(t *testing.T, proto *subsystems.Prototype, route values.R
 func assertOutlineInput(t *testing.T, screen values.Screen, initial string) {
 	t.Helper()
 	input, ok := collectionRegion(t, screen).Input()
-	if !ok || screen.Top().Z() != 0 {
+	if !ok || input.Mode() != "insert" || screen.Top().Z() != 0 {
 		t.Fatalf("expected inline input, got %s (%v)", screen.FormatSummary(), screen.Notifications())
 	}
 	if input.Value() != initial {
 		t.Fatalf("initial input %q, want %q", input.Value(), initial)
+	}
+}
+
+func assertOutlineBrowse(t *testing.T, screen values.Screen) {
+	t.Helper()
+	region := collectionRegion(t, screen)
+	if _, ok := region.Input(); ok || screen.Top().Z() != 0 || region.LocalMode() != "outline" {
+		t.Fatalf("expected outline browse mode, got %s (%v)", screen.FormatSummary(), screen.Notifications())
 	}
 }
 
@@ -407,7 +521,7 @@ func submitOutlineInput(t *testing.T, proto *subsystems.Prototype, screen values
 	t.Helper()
 	route := screen.Pop().ActiveRoute().Key()
 	screen = prototypeKey(t, proto, screen, "paste", title)
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "esc")
 	if _, ok := collectionRegion(t, screen).Input(); ok || screen.Top().Z() != 0 || screen.ActiveRoute().Key() != route {
 		t.Fatalf("submit did not return to outline: %s", screen.FormatSummary())
 	}

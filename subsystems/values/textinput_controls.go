@@ -45,8 +45,14 @@ func (t TextInput) Capabilities() []Capability {
 			}
 			return t.editCapability("text.backspace", "backspace", TextInput.Backspace).Apply(rs, args)
 		}},
-		{Name: "text.submit", Hint: "accept", Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState { return t.Submit(rs) }},
+		{Name: "text.submit", Hint: "accept", Owner: t.Ref(), Apply: t.submit},
 		{Name: "text.cancel", Hint: "cancel", Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState { return t.Cancel(rs) }},
+	}
+	if t.saveOnEscape {
+		caps = append(caps, Capability{Name: "text.commit", Hint: "save and exit", Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState { return t.Submit(rs) }})
+	}
+	if t.lineBreaks {
+		caps = append(caps, t.editCapability("text.linebreak", "insert line break", func(cur TextInput) TextInput { return cur.Insert("\n") }))
 	}
 	if t.onAdjust != nil {
 		caps = append(caps, Capability{Name: "text.adjust", Hint: "adjust placement", Owner: t.Ref(), Apply: t.onAdjust})
