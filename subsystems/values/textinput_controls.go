@@ -50,6 +50,9 @@ func (t TextInput) Capabilities() []Capability {
 	}
 	if t.IsCollectionQuery() {
 		caps = append(caps,
+			t.queryMotionCapability("list.down", "down", DirDown),
+			t.queryMotionCapability("list.up", "up", DirUp),
+			Capability{Name: "text.submitAccept", Hint: "apply filter and select", Owner: t.Ref(), Apply: t.submitAndAccept},
 			t.queryCapability("text.cycleFilterMode", "cycle match mode", Region.cycleFilterMode),
 			t.queryCapability("text.toggleSearchMode", "toggle filter and search", Region.toggleSearchMode),
 		)
@@ -77,4 +80,33 @@ func (t TextInput) queryCapability(name, hint string, update func(Region) Region
 	return Capability{Name: name, Hint: hint, Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState {
 		return rs.WithScreen(rs.Screen().UpdateFocusedRegion(update))
 	}}
+}
+
+func (t TextInput) queryMotionCapability(name, hint string, dir Dir) Capability {
+	return Capability{Name: name, Hint: hint, Owner: t.Ref(), Apply: func(rs RunState, args Args) RunState {
+		_, region := rs.Screen().Top().Page().FocusedLeaf()
+		return region.motionCapability(name, hint, dir, UnitItem).Apply(rs, args)
+	}}
+}
+
+func (t TextInput) submitAndAccept(rs RunState, _ Args) RunState {
+	rs = t.Submit(rs)
+	if rs.Err() != nil {
+		return rs
+	}
+	_, region := rs.Screen().Top().Page().FocusedLeaf()
+	if region.onSelect != nil {
+		return rs.Invoke(Command{Verb: "list.accept"})
+	}
+	if rec, ok := region.Selected(); ok {
+		switch region.itemMode {
+		case "open-page":
+			return rs.Invoke(Command{Verb: "page.openEntry"})
+		case "choose-command", "invoke-command":
+			return rs.Invoke(Command{Verb: "ui.commands.choose"})
+		default:
+			return rs.Invoke(Command{Verb: "route.open", Args: Args{"ref": rec.Ref()}})
+		}
+	}
+	return rs
 }

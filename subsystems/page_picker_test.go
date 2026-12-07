@@ -87,6 +87,7 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	writePickerPage(t, dir, "custom_board", customBoard)
+	writePickerPage(t, dir, "custom_companion", `{"id":"custom_companion","title":"Board Alternate","regions":[{"kind":"markdown","viewKey":"markdown"}]}`)
 	proto, _ := openConfiguredPrototype(t, dir)
 	origin := mountPickerOrigin(t, proto)
 	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 120, Height: 40}}
@@ -115,7 +116,7 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	picker = prototypeKey(t, proto, picker, "paste", "Board")
 	assertQueryBar(t, proto, picker, target, "Search · substring /", "Board")
 	search := collectionRegion(t, picker).Nav()
-	if search.VisibleItems().Len() != all || len(search.MatchIndices()) != 1 {
+	if search.VisibleItems().Len() != all || len(search.MatchIndices()) != 2 {
 		t.Fatalf("search kept %d rows with matches %v", search.VisibleItems().Len(), search.MatchIndices())
 	}
 	picker = listKeys(t, proto, picker, "esc")
@@ -124,7 +125,33 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	picker = listKeys(t, proto, picker, "/")
 	picker = prototypeKey(t, proto, picker, "paste", "Board")
 	assertQueryBar(t, proto, picker, target, "Filter · substring /", "Board")
-	assertTitles(t, collectionRegion(t, picker).Nav(), "Board")
+	assertTitles(t, collectionRegion(t, picker).Nav(), "Board", "Board Alternate")
+	assertCursor := func(screen values.Screen, want int) {
+		t.Helper()
+		if got := collectionRegion(t, screen).Nav().Window().Cursor; got != want {
+			t.Fatalf("got cursor %d, want %d", got, want)
+		}
+	}
+	for _, move := range []struct {
+		key    string
+		cursor int
+	}{{"ctrl+n", 1}, {"ctrl+p", 0}} {
+		picker = listKeys(t, proto, picker, move.key)
+		assertCursor(picker, move.cursor)
+		input, ok := collectionRegion(t, picker).Input()
+		if !ok || !input.IsCollectionQuery() || input.Mode() != "insert" || input.Value() != "Board" {
+			t.Fatalf("%s left filter insert mode or changed its text", move.key)
+		}
+	}
+	picker = listKeys(t, proto, picker, "enter")
+	assertRouteLayer(t, picker, "page_picker", 1)
+	if region := collectionRegion(t, picker); region.LocalMode() != "browse" || region.Nav().Filter().Query != "Board" {
+		t.Fatal("filter Enter did not commit the filter and return to browse")
+	}
+	picker = listKeys(t, proto, picker, "j")
+	assertCursor(picker, 1)
+	picker = listKeys(t, proto, picker, "k")
+	assertCursor(picker, 0)
 	opened := listKeys(t, proto, picker, "enter")
 	assertRouteLayer(t, opened, "custom_board", 0)
 	tabs := opened.Tabs()
@@ -156,7 +183,7 @@ func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
 		t.Helper()
 		picker := listKeys(t, proto, origin, "ctrl+p", "/")
 		picker = prototypeKey(t, proto, picker, "paste", query)
-		return listKeys(t, proto, picker, "enter")
+		return listKeys(t, proto, picker, "enter", "enter")
 	}
 
 	tasks := selectPage("page:index")
@@ -207,7 +234,7 @@ func TestPagePickerKeepsOverlayWhenOpenerFails(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			picker := listKeys(t, proto, origin, "ctrl+p", "/")
 			picker = prototypeKey(t, proto, picker, "paste", "page:"+id)
-			picker = listKeys(t, proto, picker, "enter")
+			picker = listKeys(t, proto, picker, "enter", "enter")
 			assertRouteLayer(t, picker, "page_picker", 1)
 			if !slices.ContainsFunc(picker.Notifications(), func(note values.Toast) bool {
 				return note.Tone == "error" && strings.Contains(note.Message, errText)

@@ -86,7 +86,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			count++
 		}
 	}
-	subtitle := textNode(id+"/summary", fmt.Sprintf("%d selected · type to filter · Space/Tab toggle · Enter apply", count), "muted")
+	subtitle := textNode(id+"/summary", fmt.Sprintf("%d selected · type to filter · Space/Tab toggle · Enter browse · Ctrl+S apply", count), "muted")
 	subtitle.Box.FixedH = 1
 	children := []ochazukeui.ViewNode{subtitle}
 	if search := in.Nav.Filter().Query; search != "" {

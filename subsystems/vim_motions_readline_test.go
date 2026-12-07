@@ -144,8 +144,18 @@ func TestPrototypeVimFindAndLineMotions(t *testing.T) {
 func TestPrototypeReadlineRealBindings(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
-	input := values.NewTextInput("line", "Line", "one two", "insert", nil, nil)
+	input := values.NewTextInput("line", "Line", "one two", "insert", nil, nil).WithHistory([]string{"first", "second"})
 	base := vimScreen(values.NewNav("rows", vimRows("alpha"))).UpdateFocusedRegion(func(r values.Region) values.Region { return r.WithInput(input) })
+	history := base
+	for _, step := range []struct{ key, want string }{
+		{"ctrl+p", "second"}, {"up", "first"}, {"ctrl+n", "second"}, {"down", "one two"},
+	} {
+		history = vimStep(t, p, history, step.key)
+		text, ok := collectionRegion(t, history).Input()
+		if !ok || text.Mode() != "insert" || text.Value() != step.want {
+			t.Fatalf("%s restored %q, want %q in insert mode", step.key, text.Value(), step.want)
+		}
+	}
 	s := vimStep(t, p, base, "ctrl+a", "X")
 	region, _ := s.Top().Page().FocusedRegion()
 	text, _ := region.Input()

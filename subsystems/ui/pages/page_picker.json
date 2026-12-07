@@ -11,7 +11,6 @@
       "viewKey": "picker",
       "viewParams": {"badgeField": "keys"},
       "itemMode": "open-page",
-      "onFilterSubmit": "page.openEntry",
       "source": {"from": "pages"}
     }
   ]

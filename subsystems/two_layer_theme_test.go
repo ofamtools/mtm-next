@@ -116,7 +116,7 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	origin := mountPickerOrigin(t, proto)
 	picker := listKeys(t, proto, origin, "g", "p", "/")
 	picker = prototypeKey(t, proto, picker, "paste", "Theme & Color Picker")
-	screen := listKeys(t, proto, picker, "enter")
+	screen := listKeys(t, proto, picker, "enter", "enter")
 	assertRouteLayer(t, screen, "theme_picker", 0)
 	if count := collectionRegion(t, screen).Nav().VisibleItems().Len(); count != 18 {
 		t.Fatalf("picker has %d themes", count)

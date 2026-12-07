@@ -95,6 +95,11 @@ func TestTableColumnQueryKeysAndProjection(t *testing.T) {
 	if plain := rendering.StripEscapes(frame.String()); !strings.Contains(plain, "2 selected · type to filter") {
 		t.Fatalf("picker did not show both checked options:\n%s", plain)
 	}
+	// Enter from typing mode locks filter & enters browse mode (never auto-submits); second Enter commits.
+	step("enter")
+	if got := screen.Top().Page().ID(); got != "multi_picker" {
+		t.Fatalf("enter from typing mode closed picker, top = %q", got)
+	}
 	step("enter")
 	assertRows("list-binding", "page-binding")
 	if rules := nav().Filter().Rules(); len(rules) != 1 || len(rules[0].Alternatives) != 2 {
@@ -113,7 +118,7 @@ func TestTableColumnQueryKeysAndProjection(t *testing.T) {
 	if len(nav().GroupFields()) != 0 {
 		t.Fatalf("group toggle did not remove the focused field: %v", nav().GroupFields())
 	}
-	step("B", "f", "l", "i", "space", "esc")
+	step("B", "f", "l", "i", "space", "esc", "esc")
 	assertRows("list-binding", "page-binding")
 	step("X")
 	assertRows("empty-binding", "list-binding", "page-binding", "verb-binding")
@@ -130,7 +135,8 @@ func TestTableColumnQueryKeysAndProjection(t *testing.T) {
 	step("F")
 	assertRows("empty-binding", "list-binding", "page-binding", "verb-binding")
 
-	step("V", "i", "d", "space", "enter")
+	// Ctrl+S commits directly from typing mode.
+	step("V", "i", "d", "space", "ctrl+s")
 	if !slices.Equal(nav().HiddenColumns(), []string{"id"}) {
 		t.Fatalf("hidden columns = %v", nav().HiddenColumns())
 	}
@@ -147,17 +153,17 @@ func TestTableColumnFilterPresenceAndPattern(t *testing.T) {
 	screen := collectionFixture(t, proto)
 	step := func(keys ...string) { screen = listKeys(t, proto, screen, keys...) }
 	nav := func() values.Nav { return collectionRegion(t, screen).Nav() }
-	step("right", "right", "f", "up", "space", "enter")
+	step("right", "right", "f", "up", "space", "ctrl+s")
 	if rules := nav().Filter().Rules(); len(rules) != 1 || !slices.Equal(rules[0].Alternatives, []values.PropertyPredicate{{Op: "empty"}}) {
 		t.Fatalf("expected an empty predicate: %v", rules)
 	}
-	step("f", "space", "down", "space", "enter")
+	step("f", "space", "down", "space", "ctrl+s")
 	if rules := nav().Filter().Rules(); len(rules) != 1 || !slices.Equal(rules[0].Alternatives, []values.PropertyPredicate{{Op: "nonempty"}}) {
 		t.Fatalf("expected a nonempty predicate: %v", rules)
 	}
-	step("X", "f", "e", "a", "enter")
+	step("X", "f", "e", "a", "ctrl+s")
 	assertTitles(t, nav(), "Pear")
-	step("f", "ctrl+u", "enter")
+	step("f", "ctrl+u", "ctrl+s")
 	if nav().Filter().Active() {
 		t.Fatal("an empty picker submission did not clear the column")
 	}

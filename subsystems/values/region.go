@@ -58,6 +58,7 @@ type Region struct {
 	viewKeys       []string
 	mode           string
 	baseMode       string
+	modeOverride   string
 	source         SourceConfig
 	viewParams     Map
 	viewKey        string
@@ -208,6 +209,9 @@ func (r Region) refresh(fresh Region) Region {
 	}
 	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
 	fresh.onCommit = r.onCommit
+	if fresh.mode == r.mode {
+		fresh.modeOverride = r.modeOverride
+	}
 	fresh.query, fresh.queryTarget = r.query, r.queryTarget
 	fresh.cache, fresh.preview = r.cache, r.preview
 	fresh.scopedNav = r.scopedNav
@@ -466,6 +470,10 @@ func (r Region) sortCollection(args Args) Region {
 
 func (r Region) collectionCapabilities() []Capability {
 	return []Capability{
+		r.collectionCapability("list.setMode", "set mode", func(cur Region, args Args) Region {
+			cur.modeOverride = args.String("mode", "")
+			return cur
+		}),
 		r.collectionCapability("list.filter", "filter", Region.filterCollection),
 		r.filterByCapability(),
 		{Name: "collection.toggleFilterSetting", Hint: "toggle filter setting", Owner: r.Ref(), Apply: r.toggleFilterSetting},
@@ -502,6 +510,9 @@ func (r Region) LocalMode() string {
 	}
 	if r.kind == RegionTerminal {
 		return r.terminalLocalMode()
+	}
+	if r.modeOverride != "" {
+		return r.modeOverride
 	}
 	if r.mode != "" {
 		return r.mode

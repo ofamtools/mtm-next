@@ -19,7 +19,7 @@ func pickPrototypePage(t *testing.T, proto *subsystems.Prototype, screen values.
 	if !ok || selected.Ref() != (values.Ref{Kind: "page", ID: id}) {
 		t.Fatalf("page picker did not find %s: %s", id, picker.FormatSummary())
 	}
-	page := listKeys(t, proto, picker, "enter")
+	page := listKeys(t, proto, picker, "enter", "enter")
 	if page.ActiveRoute().View != id || page.Top().Z() != 0 {
 		t.Fatalf("page picker did not open %s: %s", id, page.FormatSummary())
 	}

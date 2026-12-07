@@ -62,6 +62,13 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	h.filter("terminal")
 	h.pickValue("terminal", "space")
 	h.key("esc")
+	h.assertView("multi_picker", 1)
+	h.key("i")
+	if mode := h.region().LocalMode(); mode != "multi-select" {
+		t.Fatalf("i returned to %q, want multi-select", mode)
+	}
+	h.key("esc")
+	h.key("esc")
 	h.assertView("configs", 0)
 	h.assertSaved(ref, "exceptModes", []any{"extension-mode", "terminal"})
 
@@ -74,9 +81,59 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	if !h.region().Nav().VisibleItems().Empty() {
 		t.Fatal("expected empty filtered picker")
 	}
+	h.key("esc")
 	h.key("enter")
 	h.assertView("configs", 0)
 	h.assertSaved(ref, "exceptModes", []any{})
+
+	h.edit("exceptModes")
+	h.filter("query-")
+	h.pickValue("query-badges", "space")
+	assertCursor := func(want int) {
+		t.Helper()
+		if got := h.region().Nav().Window().Cursor; got != want {
+			t.Fatalf("got cursor %d, want %d", got, want)
+		}
+	}
+	h.key("ctrl+n")
+	assertCursor(1)
+	h.key("ctrl+p")
+	assertCursor(0)
+	h.key("esc")
+	h.assertView("multi_picker", 1)
+	if query := h.region().Nav().Filter().Query; query != "query-" {
+		t.Fatalf("Esc changed the filter to %q", query)
+	}
+	h.key("j")
+	assertCursor(1)
+	h.key("k")
+	assertCursor(0)
+	h.key("G")
+	assertCursor(h.region().Nav().VisibleItems().Len() - 1)
+	h.key("g")
+	h.key("g")
+	assertCursor(0)
+	h.key("ctrl+d")
+	if h.region().Nav().Window().Cursor == 0 {
+		t.Fatal("Ctrl+D did not move in browse mode")
+	}
+	h.key("ctrl+u")
+	assertCursor(0)
+	h.key("j")
+	h.key("space")
+	h.key("tab")
+	if checked, _ := h.record().Field("selected").AsBool(); checked {
+		t.Fatal("Tab did not toggle the checked row in browse mode")
+	}
+	h.key("tab")
+	h.key("/")
+	h.key("c")
+	if query := h.region().Nav().Filter().Query; query != "query-c" {
+		t.Fatalf("/ did not resume typing in the existing filter: %q", query)
+	}
+	h.key("enter")
+	h.assertView("configs", 0)
+	h.assertSaved(ref, "exceptModes", []any{"query-badges", "query-config"})
 }
 
 func TestConfigEditorChoiceAndBool(t *testing.T) {

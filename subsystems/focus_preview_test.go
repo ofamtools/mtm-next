@@ -21,7 +21,7 @@ func TestFocusPreviewOpensFromPagePickerAndAppliesPreset(t *testing.T) {
 	picker := listKeys(t, proto, origin, "ctrl+p", "/")
 	picker = prototypeKey(t, proto, picker, "paste", "Focus Presets Preview")
 	assertTitles(t, collectionRegion(t, picker).Nav(), "Focus Presets Preview")
-	screen := listKeys(t, proto, picker, "enter")
+	screen := listKeys(t, proto, picker, "enter", "enter")
 	assertRouteLayer(t, screen, "focus_preview", 0)
 
 	route := mustLoad(t, proto.Config(), values.Ref{Kind: "route", ID: "app.focus-preview"})
