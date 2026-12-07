@@ -1,0 +1,19 @@
+[
+  {"key": "show.layout", "value": "classic", "description": "Show page layout: classic, ledger or stacked."},
+  {"key": "index.view", "value": "table", "description": "View adapter an index list draws with (table, tree, cards)."},
+  {"key": "index.listWidth", "value": 55, "description": "Width, in percent, of an index page's list region."},
+  {"key": "portal.navWidth", "value": 22, "description": "Width, in percent, of the Portal nav rail."},
+  {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
+  {"key": "work.view", "value": "tree", "description": "Initial Work template: tree, table, cards, or rich."},
+  {"key": "work.layout", "value": "", "description": "Work region layout: split by default, columns, or rows."},
+  {"key": "canvas.view", "value": "cards", "description": "Template for the review card collection."},
+  {"key": "canvas.layout", "value": "", "description": "Canvas region layout: split by default, columns, or rows."},
+  {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},
+  {"key": "terminal.badges", "value": true, "description": "Show live status, input and scrollback badges on terminal panels."},
+  {"key": "markdown.field", "value": "body", "description": "Field a markdown page renders."},
+  {"key": "skillRunner.layout", "value": "columns", "description": "Skill Runner region layout: columns or rows."},
+  {"key": "theme", "value": "default", "description": "Theme in use: the name of a theme record."},
+  {"key": "focus.color", "value": "theme", "options": ["theme", "amber", "cyan", "magenta", "green", "coral", "violet"], "description": "Color of the focused element."},
+  {"key": "screen.width", "value": 120, "description": "Screen width before the terminal reports its size."},
+  {"key": "screen.height", "value": 40, "description": "Screen height before the terminal reports its size."}
+]
