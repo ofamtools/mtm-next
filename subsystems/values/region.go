@@ -444,6 +444,7 @@ func (r Region) collectionCapabilities() []Capability {
 	return []Capability{
 		r.collectionCapability("list.filter", "filter", Region.filterCollection),
 		r.filterByCapability(),
+		{Name: "collection.toggleFilterSetting", Hint: "toggle filter setting", Owner: r.Ref(), Apply: r.toggleFilterSetting},
 		{Name: "collection.openQuery", Hint: "edit collection query", Owner: r.Ref(), Apply: r.openCollectionQuery},
 		{Name: "list.clearFilter", Hint: "clear filters", Owner: r.Ref(), Apply: r.clearCollectionFilter},
 		r.collectionCapability("list.search", "search", Region.searchCollection),

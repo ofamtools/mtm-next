@@ -9,6 +9,8 @@
   {"key": "portal.navSpacing", "value": true, "description": "Separate navigation sections and the Live and Home entries with blank lines."},
   {"key": "portal.homeCardGap", "value": 1, "description": "Blank lines between cards on pane Home."},
   {"key": "portal.seedKind", "value": "project", "options": ["project", "pane"], "description": "Initial subject kind opened by Portal: project or pane."},
+  {"key": "portal.projectView", "value": "portal_panes", "options": ["portal_panes", "show"], "description": "Default main view for Portal project/root-task Tab 0: portal_panes or show."},
+  {"key": "portal.onlyProjectsWithPanes", "value": false, "description": "Hide projects and root tasks with no panes in the Portal project picker."},
   {"key": "cards.showZeroBadges", "value": false, "description": "Show relation-count badges on cards even when their count is 0."},
   {"key": "cards.focusBg", "value": false, "description": "Tint the interior background of focused cards with focus.bg."},
   {"key": "collection.queryBadgeColumns", "value": 4, "description": "Maximum number of field badges per query editor row."},

@@ -105,6 +105,7 @@
   {"nounKind": "list", "mode": "portal-panes", "keys": ["space"], "verb": "collection.toggleSelect", "exceptModes": ["insert"], "hint": "toggle pane"},
   {"nounKind": "list", "mode": "portal-panes", "keys": ["a"], "verb": "collection.toggleSelectAll", "exceptModes": ["insert"], "hint": "toggle all panes"},
   {"nounKind": "list", "mode": "portal-panes", "keys": ["enter"], "verb": "portal.applyTargetPanes", "exceptModes": ["insert"], "hint": "save target panes"},
+  {"nounKind": "list", "mode": "portal-project-picker", "keys": ["f"], "verb": "collection.toggleFilterSetting", "args": {"setting": "portal.onlyProjectsWithPanes", "field": "paneCount", "title": "Pick project"}, "hint": "toggle with-panes filter"},
 
   {"nounKind": "list", "mode": "outline", "keys": ["z", "a"], "verb": "outline.fold.toggle", "hint": "toggle fold"},
   {"nounKind": "list", "mode": "outline", "keys": ["z", "o"], "verb": "outline.fold.open", "hint": "open fold"},

@@ -62,7 +62,12 @@
               "action": {
                 "verb": "region.pickTab",
                 "args": {
-                  "kind": "project",
+                  "kinds": ["project", "task"],
+                  "emptyField": "parent",
+                  "replaceRoot": true,
+                  "relatedKind": "pane",
+                  "filterSetting": "portal.onlyProjectsWithPanes",
+                  "mode": "portal-project-picker",
                   "picker": "modal.picker",
                   "title": "Pick project"
                 }
@@ -106,8 +111,12 @@
               },
               "routeViews": {
                 "pane": "pane-home",
-                "project": "show",
-                "task": "show"
+                "project": "portal_panes",
+                "task": "portal_panes"
+              },
+              "routeViewSettings": {
+                "project": "portal.projectView",
+                "task": "portal.projectView"
               }
             }
           ]
@@ -194,9 +203,13 @@
       "scopeKinds": ["project", "pane"],
       "scopeView": "show",
       "scopeViews": {
-        "project": "show",
+        "project": "portal_panes",
         "pane": "pane-home",
-        "task": "show"
+        "task": "portal_panes"
+      },
+      "scopeViewSettings": {
+        "project": "portal.projectView",
+        "task": "portal.projectView"
       },
       "mode": "inner-tabs"
     }

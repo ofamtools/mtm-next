@@ -53,7 +53,7 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 	var targets []Ref
 	if follower.source.ScopeFrom != "" {
 		ref = source.ScopeRef()
-		if ref.Kind == "project" {
+		if ref.Kind == "project" || (!ref.IsZero() && ref == source.ProjectRef()) {
 			targets = source.TargetPanes()
 		}
 	}

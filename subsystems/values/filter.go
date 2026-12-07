@@ -341,8 +341,12 @@ func recordTextMatches(rec Record, field string, match func(string) bool) bool {
 	return false
 }
 
+func (f Field) isEmpty() bool {
+	return f.IsZero() || strings.TrimSpace(f.DisplayText()) == ""
+}
+
 func (p PropertyPredicate) matches(field Field) bool {
-	empty := field.IsZero() || strings.TrimSpace(field.DisplayText()) == ""
+	empty := field.isEmpty()
 	equal := strings.EqualFold(field.DisplayText(), p.Value) || (field.Value != nil && strings.EqualFold(fmt.Sprint(field.Value), p.Value))
 	switch p.Op {
 	case "eq":

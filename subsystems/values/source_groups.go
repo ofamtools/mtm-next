@@ -65,7 +65,20 @@ func (s SourceConfig) groupRowsScoped(spec GroupConfig, set RecordSet, route Rou
 	} else if spec.ScopeProperty != "" && route.Ref != nil {
 		rows = rows.Where(spec.ScopeProperty, *route.Ref)
 	}
+	if route.Ref != nil && route.Ref.Kind == "task" && slices.Contains(spec.Related, "task") {
+		rows = excludeRef(rows, *route.Ref)
+	}
 	return rows, nil
+}
+
+func excludeRef(set RecordSet, excluded Ref) RecordSet {
+	var out []Record
+	for _, rec := range set.Items() {
+		if rec.Ref() != excluded {
+			out = append(out, rec)
+		}
+	}
+	return NewRecordSet(out, set.reader).WithFields(set.AllFields())
 }
 
 func filterByTargetedPanes(set RecordSet, paneFilter map[Ref]bool, scopeProperty string) RecordSet {
@@ -189,13 +202,13 @@ func (s SourceConfig) RelatedNavForTargets(title string, subject Record, route R
 	}
 
 	var rows RecordSet
-	if s.Kind == "pane" && subject.Kind() == "project" && reader != nil {
-		panes, isFallback := projectPanesOrFallback(subject, reader)
+	if s.Kind == "pane" && isRootScopeSubject(subject) && reader != nil {
+		panes, isFallback := scopePanesOrFallback(subject, reader)
 		if isFallback {
 			if !s.FallbackAll {
 				panes = nil
 			} else if len(panes) > 0 {
-				title = title + " (all panes — none linked to project)"
+				title = title + " (all panes — none linked to " + subject.Kind() + ")"
 			}
 		}
 		rows = NewRecordSet(panes, reader)
@@ -234,10 +247,10 @@ func (s SourceConfig) buildRelatedScope(subject Record, reader GraphReader, targ
 	if subject.Ref().IsZero() || reader == nil {
 		return nil, 1, nil, nil
 	}
-	if subject.Kind() != "project" {
+	if subject.Kind() != "project" && (s.ScopeFrom == "" || !isRootScopeSubject(subject)) {
 		return s.scopeRecords(subject, reader), 1, nil, nil
 	}
-	allPanes, isFallback := projectPanesOrFallback(subject, reader)
+	allPanes, isFallback := scopePanesOrFallback(subject, reader)
 	restricted := len(targetPanes) > 0 && (isFallback || !containsAllRefs(targetPanes, allPanes))
 	if restricted {
 		paneFilter = make(map[Ref]bool, len(targetPanes))
@@ -285,20 +298,54 @@ func (s SourceConfig) buildRelatedScope(subject Record, reader GraphReader, targ
 	}
 	records = append(records, paneRecords...)
 	subjectCount = len(records)
-	if tasks, err := reader.Related(subject.Ref(), "task"); err == nil {
-		for _, task := range tasks {
-			if !seen[task.Ref()] {
-				seen[task.Ref()] = true
-				records = append(records, task)
-			}
+	for _, task := range scopeTasks(subject, reader) {
+		if !seen[task.Ref()] {
+			seen[task.Ref()] = true
+			records = append(records, task)
 		}
 	}
 	return records, subjectCount, nil, targetRecords
 }
 
-func projectPanesOrFallback(project Record, reader GraphReader) ([]Record, bool) {
-	if project.Ref().IsZero() || reader == nil {
-		return nil, false
+func isRootScopeSubject(subject Record) bool {
+	return subject.Kind() == "project" || (subject.Kind() == "task" && subject.Field("parent").isEmpty())
+}
+
+func scopeTasks(subject Record, reader GraphReader) []Record {
+	if subject.Ref().IsZero() || reader == nil {
+		return nil
+	}
+	seen := map[Ref]bool{subject.Ref(): true}
+	var tasks []Record
+	enqueue := func(parent Ref, candidates []Record, requireParent bool) {
+		for _, rec := range candidates {
+			if rec.Kind() != "task" || seen[rec.Ref()] {
+				continue
+			}
+			if requireParent {
+				pRef, ok := rec.Field("parent").AsRef()
+				if !ok || pRef != parent {
+					continue
+				}
+			}
+			seen[rec.Ref()] = true
+			tasks = append(tasks, rec)
+		}
+	}
+	if initial, err := reader.Related(subject.Ref(), "task"); err == nil {
+		enqueue(subject.Ref(), initial, subject.Kind() == "task")
+	}
+	for i := 0; i < len(tasks); i++ {
+		if children, err := reader.Related(tasks[i].Ref(), "task"); err == nil {
+			enqueue(tasks[i].Ref(), children, true)
+		}
+	}
+	return tasks
+}
+
+func scopePanes(subject Record, reader GraphReader) []Record {
+	if subject.Ref().IsZero() || reader == nil {
+		return nil
 	}
 	seen := make(map[Ref]bool)
 	var panes []Record
@@ -310,25 +357,31 @@ func projectPanesOrFallback(project Record, reader GraphReader) ([]Record, bool)
 			}
 		}
 	}
-	if direct, err := reader.Related(project.Ref(), "pane"); err == nil {
-		add(direct)
-	}
-	if tasks, err := reader.Related(project.Ref(), "task"); err == nil {
-		for _, task := range tasks {
-			if linked, err := reader.Related(task.Ref(), "pane"); err == nil {
-				add(linked)
+	addFrom := func(ref Ref) {
+		if linked, err := reader.Related(ref, "pane"); err == nil {
+			add(linked)
+		}
+		if lanes, err := reader.Related(ref, "lane"); err == nil {
+			for _, lane := range lanes {
+				if linked, err := reader.Related(lane.Ref(), "pane"); err == nil {
+					add(linked)
+				}
 			}
 		}
 	}
-	if lanes, err := reader.Related(project.Ref(), "lane"); err == nil {
-		for _, lane := range lanes {
-			if linked, err := reader.Related(lane.Ref(), "pane"); err == nil {
-				add(linked)
-			}
-		}
+	addFrom(subject.Ref())
+	for _, task := range scopeTasks(subject, reader) {
+		addFrom(task.Ref())
 	}
-	if len(panes) > 0 {
-		return NewRecordSet(panes, reader).SortBy("updatedAt", true).Items(), false
+	return NewRecordSet(panes, reader).SortBy("updatedAt", true).Items()
+}
+
+func scopePanesOrFallback(subject Record, reader GraphReader) ([]Record, bool) {
+	if panes := scopePanes(subject, reader); len(panes) > 0 {
+		return panes, false
+	}
+	if subject.Ref().IsZero() || reader == nil {
+		return nil, false
 	}
 	all, err := reader.Query(QuerySpec{Kind: "pane", SortBy: "updatedAt", Desc: true})
 	if err != nil {
