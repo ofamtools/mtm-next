@@ -61,7 +61,7 @@ func (t statusTable) word(index, worktree string) string {
 }
 
 func (e *engine) GitStatus() ([]GitEntry, error) {
-	status, err := git.Status(e.root)
+	status, err := git.Status(e.rootDir())
 	if err != nil {
 		return nil, fmt.Errorf("filesystem: %w", err)
 	}
@@ -80,7 +80,7 @@ func (e *engine) GitDiff(relPath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	diff, err := git.Diff(e.root, rel)
+	diff, err := git.Diff(e.rootDir(), rel)
 	if err != nil {
 		return diff, fmt.Errorf("filesystem: %w", err)
 	}

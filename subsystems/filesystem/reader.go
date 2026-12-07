@@ -154,7 +154,7 @@ func (e *engine) statRecord(path string) (Entry, error) {
 }
 
 func (e *engine) recordPath(abs string) string {
-	if rel, err := filepath.Rel(e.root, abs); err == nil && filepath.IsLocal(rel) {
+	if rel, err := filepath.Rel(e.rootDir(), abs); err == nil && filepath.IsLocal(rel) {
 		if rel == "." {
 			return ""
 		}
@@ -167,5 +167,5 @@ func (e *engine) recordURI(path string) string {
 	if filepath.IsAbs(path) {
 		return filepath.FromSlash(path)
 	}
-	return filepath.Join(e.root, filepath.FromSlash(path))
+	return filepath.Join(e.rootDir(), filepath.FromSlash(path))
 }
