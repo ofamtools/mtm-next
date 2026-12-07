@@ -1,0 +1,147 @@
+name: Deploy Docs to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build docs site and index
+        run: |
+          rm -rf _site
+          mkdir -p _site
+          cp -R docs/. _site/
+          touch _site/.nojekyll
+          python3 - <<'PY'
+          import html, pathlib, re, subprocess
+
+          root = pathlib.Path("_site")
+          entries = []
+          for p in sorted(root.rglob("*.html")):
+              rel = p.relative_to(root).as_posix()
+              if rel == "index.html":
+                  continue
+              text = p.read_text(encoding="utf-8", errors="ignore")
+              m = re.search(r"<title>(.*?)</title>", text, re.S | re.I)
+              title = re.sub(r"\s+", " ", m.group(1)).strip() if m else p.stem
+              group = rel.split("/")[0] if "/" in rel else "docs"
+              date = subprocess.check_output(
+                  ["git", "log", "-1", "--format=%cs", "--", f"docs/{rel}"],
+                  text=True,
+              ).strip()
+              entries.append((group, date, title, rel))
+
+          entries.sort(key=lambda e: (e[0], e[1], e[2]), reverse=False)
+          groups = {}
+          for group, date, title, rel in entries:
+              groups.setdefault(group, []).append((date, title, rel))
+          for g in groups:
+              groups[g].sort(key=lambda x: (x[0], x[1]), reverse=True)
+
+          sections = []
+          for group, items in sorted(groups.items()):
+              cards = []
+              for date, title, rel in items:
+                  cards.append(
+                      f'<a class="card" href="{html.escape(rel)}" data-search="{html.escape((title + " " + rel).lower())}">'
+                      f'<div class="title">{html.escape(title)}</div>'
+                      f'<div class="meta"><span>{html.escape(rel)}</span><span>{html.escape(date)}</span></div>'
+                      f'</a>'
+                  )
+              sections.append(
+                  f'<section><h2>{html.escape(group)} <span class="count">{len(items)}</span></h2>'
+                  f'<div class="grid">{"".join(cards)}</div></section>'
+              )
+
+          doc = f"""<!doctype html>
+          <html lang="en" data-theme="dark">
+          <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>mtm-next Docs</title>
+          <style>
+            :root {{ --bg:#0b1120; --surface:#111827; --border:#243044; --text:#f1f5f9; --muted:#94a3b8; --accent:#2dd4bf; }}
+            [data-theme="light"] {{ --bg:#fafaf9; --surface:#ffffff; --border:#e4e4dd; --text:#0f172a; --muted:#64748b; --accent:#0f766e; }}
+            * {{ box-sizing:border-box; }}
+            body {{ margin:0; font-family:-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif; background:var(--bg); color:var(--text); }}
+            main {{ max-width:960px; margin:0 auto; padding:32px 20px 64px; }}
+            header {{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:24px; }}
+            h1 {{ margin:0; font-size:24px; }}
+            .controls {{ display:flex; gap:8px; align-items:center; }}
+            input {{ background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 11px; font-size:14px; min-width:220px; }}
+            button {{ background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 11px; font-size:13px; cursor:pointer; }}
+            h2 {{ font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:24px 0 10px; display:flex; align-items:center; gap:8px; }}
+            .count {{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; padding:1px 7px; border-radius:99px; border:1px solid var(--border); }}
+            .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:12px; }}
+            .card {{ display:flex; flex-direction:column; gap:8px; padding:14px 16px; background:var(--surface); border:1px solid var(--border); border-radius:10px; text-decoration:none; color:inherit; transition:border-color .12s; }}
+            .card:hover {{ border-color:var(--accent); }}
+            .title {{ font-weight:600; font-size:15px; line-height:1.35; }}
+            .meta {{ display:flex; justify-content:space-between; gap:8px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px; color:var(--muted); }}
+          </style>
+          </head>
+          <body>
+          <main>
+            <header>
+              <h1>mtm-next Docs</h1>
+              <div class="controls">
+                <input id="q" type="search" placeholder="Filter docs..." autofocus>
+                <button id="theme" type="button">Light</button>
+              </div>
+            </header>
+            {"".join(sections)}
+          </main>
+          <script>
+            const q = document.getElementById("q");
+            const cards = Array.from(document.querySelectorAll(".card"));
+            q.addEventListener("input", () => {{
+              const term = q.value.trim().toLowerCase();
+              for (const c of cards) c.style.display = !term || c.dataset.search.includes(term) ? "" : "none";
+            }});
+            const btn = document.getElementById("theme");
+            btn.addEventListener("click", () => {{
+              const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+              document.documentElement.dataset.theme = next;
+              btn.textContent = next === "dark" ? "Light" : "Dark";
+            }});
+          </script>
+          </body>
+          </html>
+          """
+          (root / "index.html").write_text(doc, encoding="utf-8")
+          print(f"Generated _site/index.html with {len(entries)} HTML docs")
+          PY
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
