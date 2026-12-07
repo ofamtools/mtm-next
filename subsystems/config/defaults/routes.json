@@ -28,5 +28,8 @@
   {"path": "question.content-show", "subjectKind": "question", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.question.view == \"show\""},
   {"path": "question.question", "subjectKind": "question", "name": "question", "label": "Read content", "pageTemplate": "question", "isDefault": true, "priority": 1},
   {"path": "document.content-show", "subjectKind": "document", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.document.view == \"show\""},
-  {"path": "document.content", "subjectKind": "document", "name": "content", "label": "Read document", "pageTemplate": "document", "isDefault": true, "priority": 1, "when": "record.markdown || record.body"}
+  {"path": "document.content", "subjectKind": "document", "name": "content", "label": "Read document", "pageTemplate": "document", "isDefault": true, "priority": 1, "when": "record.markdown || record.body"},
+  {"path": "review_deck.table", "subjectKind": "review_deck", "name": "table", "label": "Table view", "pageTemplate": "review_deck", "isDefault": true, "priority": 0, "when": "settings.reviewDeck.view == \"table\""},
+  {"path": "review_deck.content-show", "subjectKind": "review_deck", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.reviewDeck.view == \"show\""},
+  {"path": "review_deck.canvas", "subjectKind": "review_deck", "name": "canvas", "label": "Review Canvas", "pageTemplate": "canvas", "isDefault": true, "priority": 1}
 ]

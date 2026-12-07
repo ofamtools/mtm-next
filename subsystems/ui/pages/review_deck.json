@@ -11,6 +11,7 @@
       "titleFrom": "plural",
       "kind": "list",
       "viewKey": "table",
+      "columns": ["position", "title", "decision", "groupKey", "subtitle"],
       "source": {
         "from": "related",
         "kind": "review_entry",

@@ -97,12 +97,32 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			count++
 		}
 	}
-	subtitle := textNode(id+"/summary", fmt.Sprintf("%d selected · type to filter · Space/Tab toggle · Enter browse · Ctrl+S apply", count), "muted")
+	filtering := param(in, "mode", "") == "multi-select"
+	search := in.Nav.Filter().Query
+	summaryText := fmt.Sprintf("%d selected · / filter · Space/Tab toggle · Enter apply", count)
+	if filtering {
+		summaryText = fmt.Sprintf("%d selected · type to filter · Space/Tab toggle · Enter browse · Ctrl+S apply", count)
+	}
+	subtitle := textNode(id+"/summary", summaryText, "muted")
 	subtitle.Box.FixedH = 1
 	children := []ochazukeui.ViewNode{subtitle}
-	if search := in.Nav.Filter().Query; search != "" {
-		input := textNode(id+"/filter", "Filter  "+search+"▏", "accent")
+	if filtering || search != "" {
+		modeBadge, barTone, cursor := " BROWSE ", "muted", ""
+		if filtering {
+			modeBadge, barTone, cursor = " FILTER ", "focus", "▏"
+		}
+		placeholder := search + cursor
+		if placeholder == cursor {
+			placeholder = "type to filter…" + cursor
+		}
+		text := modeBadge + " Filter  " + placeholder
+		input := textNode(id+"/filter", text, barTone)
 		input.Box.FixedH = 1
+		input.Props["runs"] = []ochazukeui.InlineRun{
+			{Kind: "badge", Label: modeBadge, Tone: barTone},
+			{Label: " Filter  ", Tone: barTone},
+			{Label: placeholder, Tone: barTone},
+		}
 		children = append(children, input)
 	}
 	table.ID, table.Box.Flex = id+"/options", 1

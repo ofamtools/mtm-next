@@ -314,6 +314,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"markdown":           r.Markdown(),
 		"paneID":             r.PaneID(),
 		"title":              r.Title(),
+		"mode":               r.LocalMode(),
 		"columns":            r.Columns(),
 		"scroll":             r.ScrollOffset(routeKey),
 		"active":             r.FormField(),
