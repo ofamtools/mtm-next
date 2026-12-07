@@ -200,6 +200,22 @@ func defaultLiveDBPath() string {
 	return filepath.Join(home, ".local", "share", "matomeru", "mtm.db")
 }
 
+func defaultNextDBPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".local", "share", "matomeru", "matomeru.db")
+}
+
+func defaultNextConfigDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".config", "matomeru-next")
+}
+
 func copyDBSnapshot(src string) (string, func(), error) {
 	dir, err := os.MkdirTemp("", "mtm-next-snapshot-*")
 	if err != nil {
@@ -259,11 +275,17 @@ func seedDemo(proto *subsystems.Prototype) {
 	_, _ = t3, t4
 }
 
-func resolveDB(dbFlag string, live, snapshot bool) (path, mode string, cleanup func(), err error) {
+func resolveDB(dbFlag string, live, snapshot, demo bool) (path, mode string, cleanup func(), err error) {
 	cleanup = func() {}
 	switch {
 	case dbFlag != "":
 		return dbFlag, "custom", cleanup, nil
+	case demo:
+		dir, mkErr := os.MkdirTemp("", "mtm-next-demo-*")
+		if mkErr != nil {
+			return "", "", cleanup, mkErr
+		}
+		return filepath.Join(dir, "matomeru.db"), "demo", func() { _ = os.RemoveAll(dir) }, nil
 	case live:
 		p := defaultLiveDBPath()
 		if p == "" {
@@ -271,18 +293,24 @@ func resolveDB(dbFlag string, live, snapshot bool) (path, mode string, cleanup f
 		}
 		return p, "live", cleanup, nil
 	case snapshot:
-		src := defaultLiveDBPath()
+		src := defaultNextDBPath()
+		if _, statErr := os.Stat(src); statErr != nil {
+			src = defaultLiveDBPath()
+		}
 		if _, statErr := os.Stat(src); statErr != nil {
 			return "", "", cleanup, fmt.Errorf("snapshot source %s: %w", src, statErr)
 		}
 		dst, fn, copyErr := copyDBSnapshot(src)
 		return dst, "snapshot", fn, copyErr
 	default:
-		dir, mkErr := os.MkdirTemp("", "mtm-next-demo-*")
-		if mkErr != nil {
+		p := defaultNextDBPath()
+		if p == "" {
+			return "", "", cleanup, fmt.Errorf("cannot locate home directory for default matomeru.db")
+		}
+		if mkErr := os.MkdirAll(filepath.Dir(p), 0o755); mkErr != nil {
 			return "", "", cleanup, mkErr
 		}
-		return filepath.Join(dir, "mtm.db"), "demo", func() { _ = os.RemoveAll(dir) }, nil
+		return p, "matomeru", cleanup, nil
 	}
 }
 
@@ -322,11 +350,12 @@ func main() {
 func run(ctx context.Context, args []string, stdout io.Writer) error {
 	flags := flag.NewFlagSet("mtm-next", flag.ContinueOnError)
 	flags.SetOutput(stdout)
-	dbPath := flags.String("db", "", "path to a specific SQLite DB")
-	live := flags.Bool("live", false, "open live ~/.local/share/matomeru/mtm.db directly")
-	snapshot := flags.Bool("snapshot", false, "open a safe temporary copy of live ~/.local/share/matomeru/mtm.db")
+	dbPath := flags.String("db", "", "path to a specific SQLite DB (defaults to ~/.local/share/matomeru/matomeru.db)")
+	demo := flags.Bool("demo", false, "open an isolated temporary demo DB")
+	live := flags.Bool("live", false, "open legacy ~/.local/share/matomeru/mtm.db directly")
+	snapshot := flags.Bool("snapshot", false, "open a safe temporary copy of matomeru.db (or mtm.db)")
 	dirFlag := flags.String("dir", "", "root directory for the filesystem browser (defaults to cwd)")
-	configDir := flags.String("config-dir", "", "directory for persisted live config edits (defaults to in-memory)")
+	configDir := flags.String("config-dir", "", "directory for persisted live config edits (defaults to ~/.config/matomeru-next; empty in --demo/--smoke)")
 	theme := flags.String("theme", "", "ochazuke theme preset name")
 	socket := flags.String("socket", "", "Matomeru daemon socket path for terminal peer")
 	serveMCP := flags.String("serve-mcp", "", "optional HTTP listen address for MCP and Review Decks")
@@ -343,11 +372,17 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return fmt.Errorf("--serve-only requires --serve-mcp")
 	}
 
-	path, mode, cleanup, err := resolveDB(*dbPath, *live, *snapshot)
+	useDemo := *demo || (*smoke && *dbPath == "" && !*live && !*snapshot)
+	path, mode, cleanup, err := resolveDB(*dbPath, *live, *snapshot, useDemo)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
+
+	cfgDir := *configDir
+	if cfgDir == "" && !useDemo && !*smoke && *dbPath == "" {
+		cfgDir = defaultNextConfigDir()
+	}
 
 	if *dirFlag != "" {
 		filesystem.Register(filesystem.DefaultKey, filesystem.New(*dirFlag))
@@ -360,7 +395,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	defer store.Close()
 
-	cfg, err := config.New(*configDir)
+	cfg, err := config.New(cfgDir)
 	if err != nil {
 		return err
 	}
