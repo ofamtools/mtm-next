@@ -200,7 +200,7 @@ func (r Region) innerTabCapabilities() []Capability {
 			Apply: r.openTab,
 		})
 	}
-	if r.InnerTabs().Len() > 1 {
+	if r.InnerTabs().Len() > 1 || r.tabTarget != "" {
 		caps = append(caps,
 			r.innerTabAction("region.nextInnerTab", "next inner tab", func(tabs TabBar) TabBar { return tabs.moved(1) }),
 			r.innerTabAction("region.prevInnerTab", "previous inner tab", func(tabs TabBar) TabBar { return tabs.moved(-1) }),
@@ -711,7 +711,17 @@ func (r Region) innerTabAction(verb, hint string, apply func(TabBar) TabBar) Cap
 	return Capability{
 		Name: verb, Hint: hint, Owner: r.Ref(),
 		Apply: func(rs RunState, _ Args) RunState {
-			return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(host Region) Region {
+			hostID := r.ID()
+			if !r.HasInnerTabs() {
+				hostID = rs.Screen().FocusedTabTarget()
+			}
+			if hostID == "" {
+				return rs
+			}
+			return rs.WithScreen(rs.Screen().UpdateRegion(hostID, func(host Region) Region {
+				if host.InnerTabs().Len() <= 1 {
+					return host
+				}
 				return host.activateInnerTab(apply(host.InnerTabs()))
 			}))
 		},
