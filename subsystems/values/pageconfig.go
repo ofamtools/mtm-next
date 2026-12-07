@@ -132,29 +132,30 @@ const (
 // SourceConfig is the collection a region draws: where its records come from
 // and how they are grouped.
 type SourceConfig struct {
-	From           string                `json:"from,omitempty"`
-	Kind           string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
-	Kinds          []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
-	Seed           *QuerySpec            `json:"seed,omitempty"`
-	Sections       *SectionConfig        `json:"sections,omitempty"`
-	GroupsFrom     string                `json:"groupsFrom,omitempty"`
-	RelationCounts []RelationCountConfig `json:"relationCounts,omitempty"`
-	Groups         []GroupConfig         `json:"groups,omitempty"`    // labelled groups over the source
-	ScopeFrom      string                `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
-	PageSize       int                   `json:"pageSize,omitempty"`
-	ScopeFields    []string              `json:"scopeFields,omitempty"`
-	Unpaged        bool                  `json:"unpaged,omitempty"`
-	Selection      string                `json:"selectionProperty,omitempty"`
-	SortBy         string                `json:"sortBy,omitempty"`
-	Where          Map                   `json:"where,omitempty"`
-	Record         string                `json:"record,omitempty"`   // fixed ref for property sources
-	Metadata       string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
-	Property       string                `json:"property,omitempty"`
-	Fallback       string                `json:"fallbackProperty,omitempty"`
-	QueryFilter    bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
-	GroupByParam   string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
-	Items          []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
-	WithoutRef     *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
+	From            string                `json:"from,omitempty"`
+	Kind            string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
+	Kinds           []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
+	Seed            *QuerySpec            `json:"seed,omitempty"`
+	Sections        *SectionConfig        `json:"sections,omitempty"`
+	GroupsFrom      string                `json:"groupsFrom,omitempty"`
+	RelationCounts  []RelationCountConfig `json:"relationCounts,omitempty"`
+	Groups          []GroupConfig         `json:"groups,omitempty"`    // labelled groups over the source
+	ScopeFrom       string                `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
+	PageSize        int                   `json:"pageSize,omitempty"`
+	ScopeFields     []string              `json:"scopeFields,omitempty"`
+	Unpaged         bool                  `json:"unpaged,omitempty"`
+	Selection       string                `json:"selectionProperty,omitempty"`
+	SortBy          string                `json:"sortBy,omitempty"`
+	Where           Map                   `json:"where,omitempty"`
+	Record          string                `json:"record,omitempty"`   // fixed ref for property sources
+	Metadata        string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
+	Property        string                `json:"property,omitempty"`
+	Fallback        string                `json:"fallbackProperty,omitempty"`
+	QueryFilter     bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
+	GroupByParam    string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
+	Items           []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
+	WithoutRef      *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
+	IncludeArchived bool                  `json:"includeArchived,omitempty"`
 }
 
 // Refine applies the configured property filters and sort to resolved rows.

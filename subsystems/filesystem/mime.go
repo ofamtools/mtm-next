@@ -22,7 +22,7 @@ func MIMEType(path string) string {
 	detected := "application/octet-stream"
 	// Avoid opening devices, sockets and FIFOs during a directory listing.
 	if err == nil && info.Mode().IsRegular() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		out, runErr := exec.RunContext(ctx, []string{"file", "--mime-type", "-b", "--", path})
 		if kind, _, parseErr := mime.ParseMediaType(strings.TrimSpace(string(out))); runErr == nil && parseErr == nil && strings.Contains(kind, "/") {

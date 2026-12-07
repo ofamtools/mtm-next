@@ -10,7 +10,7 @@ import (
 // a sibling's selected record.
 func (r Region) IsCollectionFollower() bool {
 	return (r.source.From == SourceRelated && r.source.ScopeFrom != "") ||
-		(r.Follows() != "" && (r.source.From == SourceRelated || r.source.From == SourceProperty))
+		(r.Follows() != "" && (r.source.From == SourceRelated || r.source.From == SourceProperty || r.source.From == SourceQuery))
 }
 
 // ScopeForRegion returns the record scope supplied to a region by its source.
@@ -113,6 +113,9 @@ func (r Region) collectionFor(record Record, route Route, reader GraphReader) (N
 		rows, err := r.source.PropertyRows(record, route, reader, nil)
 		return NewNav(r.title, NewRecordSet(rows, reader)), err
 	}
+	if r.source.From == SourceQuery {
+		return r.source.followQuery(r.title, record, reader)
+	}
 	return r.source.RelatedNav(r.title, record, route, reader)
 }
 
@@ -181,4 +184,27 @@ func propertyItems(record Record, field string) ([]Map, error) {
 		items = append(items, Map{"id": name, "value": name})
 	}
 	return items, nil
+}
+
+// followQuery pages through the noun named by the selection of a sibling.
+func (s SourceConfig) followQuery(title string, noun Record, reader GraphReader) (Nav, error) {
+	if noun.Ref().IsZero() {
+		return NewNav(title, NewRecordSet(nil, reader)), nil
+	}
+	spec := QuerySpec{Kind: noun.NamedKind(), Where: s.Where, SortBy: s.SortBy, IncludeArchived: s.IncludeArchived}
+	if s.Kind != "" {
+		spec.Kind = s.Kind
+	}
+	if !s.Unpaged {
+		spec.Page = NewPagination(1, s.PageSize)
+	}
+	set, err := reader.Query(spec)
+	if err != nil {
+		return Nav{}, err
+	}
+	nav := NewNav(title, set)
+	if s.QueryFilter {
+		nav = nav.WithQueryFilter()
+	}
+	return nav, nil
 }

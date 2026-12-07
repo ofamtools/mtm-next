@@ -261,6 +261,8 @@ type QuerySpec struct {
 	// stored. Nil means unpaged: every matching row. &Pagination{} is page 1
 	// at the default size; NewPagination names another.
 	Page *Pagination `json:"page,omitempty"`
+
+	IncludeArchived bool `json:"includeArchived,omitempty"`
 }
 
 // GraphReader is the private read-only handle carried by Record & RecordSet.

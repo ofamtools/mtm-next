@@ -1,0 +1,30 @@
+{
+  "id": "crossref",
+  "title": "Cross-Reference Diff",
+  "titleFrom": "param.title",
+  "description": "Compare two noun schemas or records. Filter the grouped comparison and inspect the selected row.",
+  "presentation": "overlay",
+  "layout": "rows",
+  "layoutSetting": "explorer.crossref.layout",
+  "routeDefaults": {"groupBy": "Status"},
+  "regions": [
+    {
+      "id": "comparison",
+      "title": "Comparison",
+      "titleFrom": "param.summary",
+      "kind": "list",
+      "viewKey": "table",
+      "itemMode": "crossref-rows",
+      "columns": ["Dimension", "Name", "A", "B"],
+      "source": {"from": "items", "kind": "crossref.row", "groupByParam": "groupBy"}
+    },
+    {
+      "id": "detail",
+      "title": "Selected row",
+      "kind": "markdown",
+      "viewKey": "markdown",
+      "viewParams": {"field": "Details"},
+      "follows": "comparison"
+    }
+  ]
+}

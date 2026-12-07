@@ -1,0 +1,25 @@
+{
+  "id": "crossref_picker",
+  "titleFrom": "region",
+  "description": "Choose a record for side B. Switch to Nouns to change kind.",
+  "presentation": "overlay",
+  "focus": "records",
+  "regions": [
+    {
+      "id": "nouns",
+      "title": "Nouns",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "viewKey": "picker",
+      "source": {"from": "nouns"}
+    },
+    {
+      "id": "records",
+      "title": "Choose a record",
+      "kind": "list",
+      "viewKey": "table",
+      "follows": "nouns",
+      "source": {"from": "query", "queryFilter": true, "includeArchived": true}
+    }
+  ]
+}

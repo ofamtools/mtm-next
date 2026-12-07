@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explorer cross-reference design</title>
+<style>
+:root { color-scheme: light dark; font: 16px system-ui; }
+body { margin: 2rem auto; max-width: 56rem; padding: 0 1rem; }
+details, article, table { margin: .65rem 0; }
+details details { margin-left: 1.25rem; }
+summary { cursor: pointer; }
+button, input:not([type=checkbox]) { padding: .4rem; font: inherit; }
+article { border-block-start: 1px solid GrayText; padding: .5rem 0; }
+code { color: LinkText; }
+mark { padding: .08rem .3rem; }
+table { border-collapse: collapse; }
+th, td { text-align: left; padding: .4rem .8rem; border-bottom: 1px solid GrayText; }
+</style>
+<main>
+<h1>Explorer cross-reference</h1>
+<p>Press <kbd>C</kbd> on a collection row to choose B. The Explorer noun list compares schemas. Record collections compare values and relations across kinds.</p>
+<nav aria-label="Symbol index" id="index">
+<h2>Symbol index</h2>
+<details open><summary>subsystems/values/crossref.go</summary>
+<details open><summary><code>CrossRefDiff</code> <mark>PURE</mark></summary>
+<ul><li><a href="#compare">CompareNouns, CompareRecords, Rows, Count</a></li></ul></details></details>
+<details open><summary>subsystems/crossref.go</summary>
+<details open><summary><code>Prototype</code></summary>
+<ul><li><a href="#pick">stepCrossRefPick</a></li><li><a href="#open">stepCrossRefOpen</a></li></ul></details></details>
+<details open><summary>subsystems/records/crossref.go</summary>
+<details open><summary><code>engine</code></summary>
+<ul><li><a href="#relations">Relations</a></li></ul></details></details>
+</nav>
+<p>
+<button type="button" id="expand">Expand all</button>
+<button type="button" id="collapse">Collapse all</button>
+<label>Filter <input type="search" id="filter"></label>
+<label>Highlight <input type="search" id="highlight"></label>
+<label><input type="checkbox" id="boundary">Cross-boundary only</label>
+</p>
+<div id="details">
+<article id="compare"><h2>CompareNouns, CompareRecords, Rows, Count <mark>PURE</mark></h2>
+<p>CompareNouns indexes schema properties, named field definitions and noun catalog members. CompareRecords reads Fields and indexes relative edges by direction, kind, and endpoint. The shared comparison aligns keys, compares canonical values, and orders rows by status and dimension. Rows returns a copy and Counts reports the unfiltered totals.</p>
+<ul><li>INTERNAL · Build and compare keyed snapshots using JSON values.</li><li>CROSS-TYPE · Read Record.Fields and NounProfile catalog data.</li></ul></article>
+<article id="pick" data-boundary><h2>stepCrossRefPick <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>A comes from the focused collection. The picker uses ordinary configured regions and runs the configured selection verb with A and B. The record picker starts on A's kind and pages through the selected kind. Escape returns to the original collection.</p>
+<ul><li>CROSS-TYPE · Read the focused Page and Region selection.</li><li>CROSS-SUBSYSTEM · Read registry kinds and open the picker through UI.</li></ul></article>
+<article id="open" data-boundary><h2>stepCrossRefOpen <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>Resolve schemas or records through the reader. Build an immutable diff and pass groups, counts and names to the configured page. The table uses its standard navigation and filter. A detail region shows full values for the selected row.</p>
+<ul><li>CROSS-SUBSYSTEM · Read schema, catalog and relation snapshots and open the configured page.</li><li>CROSS-TYPE · Read CrossRefDiff rows and counts, then replace the picker with the diff.</li></ul></article>
+<article id="relations" data-boundary><h2>Relations <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>Project immediate edges in both directions through the existing store reader. References carried in ordinary fields remain in the property comparison.</p>
+<ul><li>CROSS-SUBSYSTEM · Call Store.Related with both directions.</li><li>INTERNAL · Project direction and endpoint relative to the compared record.</li></ul></article>
+</div>
+<h2>Boundary crossings</h2>
+<table>
+<tr><th>From</th><th>To</th><th>Payload</th></tr>
+<tr><td>Action</td><td>Registry and records</td><td>Kind, ref</td></tr>
+<tr><td>Records</td><td>Store</td><td>Immediate edges</td></tr>
+<tr><td>Action</td><td>UI</td><td>Grouped rows</td></tr>
+</table>
+<h2>Page data</h2>
+<p><code>crossref</code> uses source <code>items</code> with grouped comparison rows. Its table displays the dimension, name, A and B. Its Markdown follower shows the selected row's complete values. <code>explorer.crossref.layout</code> changes the table and detail orientation.</p>
+</main>
+<script>
+const cards = [...document.querySelectorAll('article')];
+const filter = document.getElementById('filter');
+const highlight = document.getElementById('highlight');
+const boundary = document.getElementById('boundary');
+function update() {
+  for (const card of cards) {
+    const existing = card.querySelector('mark.search');
+    if (existing) {
+      existing.replaceWith(existing.textContent);
+      card.querySelector('h2').normalize();
+    }
+    card.hidden = !card.textContent.toLowerCase().includes(filter.value.toLowerCase())
+      || (boundary.checked && !card.hasAttribute('data-boundary'));
+    const title = card.querySelector('h2').firstChild;
+    const match = title.textContent.toLowerCase().indexOf(highlight.value.toLowerCase());
+    if (highlight.value && match >= 0) {
+      const rest = title.splitText(match);
+      rest.splitText(highlight.value.length);
+      const mark = document.createElement('mark');
+      mark.className = 'search';
+      rest.replaceWith(mark);
+      mark.append(rest);
+    }
+    card.querySelector('h2').normalize();
+  }
+}
+for (const input of [filter, highlight, boundary]) input.addEventListener('input', update);
+for (const [id, open] of [['expand', true], ['collapse', false]]) {
+  document.getElementById(id).onclick = () => {
+    for (const detail of document.querySelectorAll('details')) detail.open = open;
+  };
+}
+</script>
+</html>
