@@ -131,9 +131,18 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 		}
 	}
 	configs, _ := proto.UI().Open(routes["configs"])
-	groups := configs.Regions()[0].Nav().Groups()
-	if len(groups) != 8 || groups[0].Items.Empty() {
-		t.Fatalf("configs groups = %d (first empty: %v)", len(groups), len(groups) > 0 && groups[0].Items.Empty())
+	regions := configs.Regions()
+	if len(regions) != 3 || regions[0].ID() != "configs/types" || regions[1].ID() != "configs/catalog" || regions[2].ID() != "configs/editor" {
+		t.Fatalf("configs regions = %+v", regions)
+	}
+	if types := regions[0].Nav().Items(); types.Len() != 8 {
+		t.Fatalf("configs types = %d, want 8", types.Len())
+	}
+	if regions[1].Nav().Items().Empty() {
+		t.Fatal("configs catalog is empty")
+	}
+	if sel, ok := regions[2].Selected(); !ok || sel.Kind() != "noun" {
+		t.Fatalf("configs editor selection = %+v (%v), want noun", sel, ok)
 	}
 }
 
