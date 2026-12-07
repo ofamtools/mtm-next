@@ -1,11 +1,13 @@
 {
-  "id": "text",
+  "id": "file_text",
   "title": "File text",
+  "titleFrom": "record",
   "regions": [
     {
       "id": "content",
       "kind": "markdown",
-      "viewKey": "markdown"
+      "viewKey": "markdown",
+      "source": {"from": "record"}
     }
   ]
 }

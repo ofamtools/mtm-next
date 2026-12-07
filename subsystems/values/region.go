@@ -41,6 +41,7 @@ type RegionSpec struct {
 	ScopeView    string
 	ScopeKind    string
 	TabTarget    string
+	TabReturn    string
 	ItemMode     string
 	Input        *TextInput
 	FilterSubmit Command
@@ -85,6 +86,7 @@ type Region struct {
 	queryScope   string
 	scopedNav    map[Ref]Nav
 	tabTarget    string
+	tabReturn    string
 	itemMode     string
 	filterSubmit Command
 
@@ -121,6 +123,7 @@ func NewRegion(spec RegionSpec) Region {
 		scopeView:      spec.ScopeView,
 		queryScope:     spec.QueryScope,
 		tabTarget:      spec.TabTarget,
+		tabReturn:      spec.TabReturn,
 		itemMode:       spec.ItemMode,
 		filterSubmit:   spec.FilterSubmit,
 		input:          input,

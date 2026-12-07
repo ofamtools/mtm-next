@@ -298,7 +298,7 @@
   {"nounKind": "terminal", "mode": "terminal-browse", "keys": ["z"], "verb": "terminal.zoom", "hint": "zoom terminal"},
   {"nounKind": "terminal", "mode": "terminal-browse", "keys": ["n"], "verb": "terminal.spawn", "hint": "new terminal"},
   {"nounKind": "terminal", "mode": "terminal", "keys": ["ctrl+a"], "verb": "terminal.leader", "hint": "leader", "capture": true},
-  {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["esc"], "verb": "terminal.exitInput", "hint": "browse"},
+  {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["esc"], "verb": "terminal.exitInput", "args": {"returnToTabRegion": true}, "hint": "leave terminal input"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["q"], "verb": "terminal.exitInput", "hint": "browse"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["ctrl+a"], "verb": "terminal.sendLiteral", "hint": "send Ctrl+A"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["h"], "verb": "terminal.focusLeft", "hint": "focus left"},

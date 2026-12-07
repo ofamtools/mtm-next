@@ -237,7 +237,12 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 			t.screen = t.screen.Notify(values.Toast{Message: input.Error(), Tone: "error"})
 			return t.Render(target)
 		}
-		ev = values.CommandEvent{Command: values.Command{Verb: "terminal.open", Args: values.Args{"ref": input.Ref()}}}
+		args := values.Args{"ref": input.Ref()}
+		if host := input.TabTarget(); host != "" {
+			args["tabTarget"] = host
+			args["params"] = values.Map{"mode": values.TerminalInputMode}
+		}
+		ev = values.CommandEvent{Command: values.Command{Verb: "terminal.open", Args: args}}
 	}
 	replay, err := t.ApplyEvaluation(ev)
 	if err != nil {
@@ -357,11 +362,17 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 	if a.Bool("toggle", false) && rs.Screen().ActiveRoute().Key() == route.Key() {
 		return p.stepReturnToPreviousRoute(rs)
 	}
+	if params, ok := a["params"].(values.Map); ok {
+		merged := make(values.Map, len(route.Params)+len(params))
+		maps.Copy(merged, route.Params)
+		maps.Copy(merged, params)
+		route.Params = merged
+	}
 	page, err := p.ui.Open(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	return rs.WithScreen(rs.Screen().OpenTab(page))
+	return rs.WithScreen(rs.Screen().OpenTargetTab(a.String("tabTarget", ""), page))
 }
 
 func (p *Prototype) stepReturnToPreviousRoute(rs values.RunState) values.RunState {
@@ -444,10 +455,12 @@ func (p *Prototype) stepSelectTab(rs values.RunState, a values.Args) values.RunS
 
 func (p *Prototype) stepTerminalSpawn(rs values.RunState, a values.Args) values.RunState {
 	return rs.WithEffect(values.Effect{Kind: "pty.spawn", Payload: values.Map{
-		"harness": a.String("harness", ""),
-		"cwd":     a.String("cwd", ""),
-		"prompt":  a.String("prompt", ""),
-		"title":   a.String("title", ""),
+		"harness":   a.String("harness", ""),
+		"cwd":       a.String("cwd", ""),
+		"prompt":    a.String("prompt", ""),
+		"title":     a.String("title", ""),
+		"command":   a.Strings("command"),
+		"tabTarget": a.String("tabTarget", ""),
 	}})
 }
 

@@ -9,9 +9,11 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"ofam.dev/mtm-next/harness"
 	"ofam.dev/mtm-next/ptyhost"
 )
 
@@ -205,6 +207,23 @@ func (c *Client) Open(ctx context.Context, req OpenRequest) error {
 		Env:  req.Env,
 	}, 0)
 	return err
+}
+
+// OpenCommand starts an executable and its exact arguments in a daemon PTY.
+func (c *Client) OpenCommand(ctx context.Context, req OpenRequest, argv []string) error {
+	if len(argv) == 0 {
+		return fmt.Errorf("daemon: command is required")
+	}
+	path, err := exec.LookPath(argv[0])
+	if err != nil {
+		return fmt.Errorf("launch command: %w", err)
+	}
+	path, err = filepath.Abs(path)
+	if err != nil {
+		return err
+	}
+	req.Cmd = "exec " + harness.ShellJoin(append([]string{path}, argv[1:]...))
+	return c.Open(ctx, req)
 }
 
 // Write sends input bytes to a pane.

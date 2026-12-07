@@ -237,7 +237,8 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 		if msg.err != nil {
 			detail = msg.err.Error()
 		}
-		return m.step(values.NewTerminalSpawnEvent(msg.pane, detail), msg.effect.Kind)
+		event := values.NewTerminalSpawnEvent(msg.pane, detail).WithTabTarget(values.Args(msg.effect.Payload).String("tabTarget", ""))
+		return m.step(event, msg.effect.Kind)
 	}
 	if msg.err != nil {
 		m.lastEvt = statusHelp(m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})
@@ -283,9 +284,13 @@ func (s terminalSpawner) Spawn(args values.Args) (values.Ref, error) {
 		return values.Ref{}, err
 	}
 	harness := strings.TrimSpace(args.String("harness", ""))
+	argv := args.Strings("command")
 	title := strings.TrimSpace(args.String("title", ""))
 	if title == "" {
 		title = harness
+		if title == "" && len(argv) != 0 {
+			title = filepath.Base(argv[0])
+		}
 		if title == "" {
 			title = filepath.Base(os.Getenv("SHELL"))
 			if title == "." {
@@ -297,10 +302,10 @@ func (s terminalSpawner) Spawn(args values.Args) (values.Ref, error) {
 	if err != nil {
 		return values.Ref{}, err
 	}
-	spec := terminal.PaneLaunch{
+	spec := (terminal.PaneLaunch{
 		ID: pane.Ref().ID, Harness: harness, Cwd: cwd, Prompt: args.String("prompt", ""),
 		Env: map[string]string{"MTM_DB": s.db},
-	}
+	}).WithCommand(argv)
 	if err := s.launcher.Launch(spec); err != nil {
 		_, patchErr := pane.Patch(values.Map{"runStatus": "dead", "error": err.Error()})
 		return pane.Ref(), errors.Join(err, patchErr)

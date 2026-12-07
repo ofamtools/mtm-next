@@ -42,7 +42,8 @@
     ".log": "text",
     ".csv": "text",
     ".tsv": "text",
-    ".xml": "text"
+    ".xml": "text",
+    ".ndjson": "json"
   },
   "handlers": [
     {
@@ -69,74 +70,110 @@
       "label": "MTM Web",
       "kind": "command",
       "mimeTypes": [
-        "text/markdown",
-        "text/html"
+        "*/*"
       ],
-      "priority": 100,
+      "priority": 85,
       "command": [
         "mtm-md",
         "{{path}}"
-      ]
+      ],
+      "priorityByMIME": {
+        "text/markdown": 120,
+        "text/html": 105
+      }
     },
     {
       "id": "tui-markdown",
-      "label": "TUI Markdown Viewer",
+      "label": "Markdown Viewer",
       "kind": "view",
       "mimeTypes": [
         "text/markdown"
       ],
-      "priority": 90,
+      "priority": 130,
       "view": "markdown"
     },
     {
       "id": "o-json",
-      "label": "o-json",
-      "kind": "command",
+      "label": "o-json (Pane)",
+      "kind": "pane",
       "mimeTypes": [
-        "application/json"
+        "application/json",
+        "application/x-ndjson"
       ],
-      "priority": 100,
+      "priority": 130,
       "command": [
         "o-json",
         "{{path}}"
-      ],
-      "terminal": true
+      ]
     },
     {
       "id": "tui-json",
-      "label": "TUI JSON Viewer",
+      "label": "TUI Code Viewer",
       "kind": "view",
       "mimeTypes": [
-        "application/json"
+        "application/json",
+        "application/x-ndjson"
       ],
-      "priority": 90,
-      "view": "code",
+      "priority": 110,
+      "view": "file_code",
       "contentTemplate": "~~~~\n{{content}}\n~~~~"
     },
     {
       "id": "o-csv",
-      "label": "o-csv",
-      "kind": "command",
+      "label": "o-csv (Pane)",
+      "kind": "pane",
       "mimeTypes": [
-        "text/csv"
+        "text/csv",
+        "text/tab-separated-values"
       ],
-      "priority": 100,
+      "priority": 130,
       "command": [
         "o-csv",
         "{{path}}"
-      ],
-      "terminal": true
+      ]
     },
     {
       "id": "tui-csv",
       "label": "TUI CSV Viewer",
       "kind": "view",
       "mimeTypes": [
-        "text/csv"
+        "text/csv",
+        "text/tab-separated-values"
       ],
       "priority": 90,
-      "view": "text",
+      "view": "file_text",
       "contentTemplate": "~~~~\n{{content}}\n~~~~"
+    },
+    {
+      "id": "vim-pane",
+      "label": "Vim / Neovim (Pane)",
+      "kind": "pane",
+      "mimeTypes": [
+        "*/*"
+      ],
+      "priority": 80,
+      "priorityByMIME": {
+        "text/*": 120,
+        "application/json": 120,
+        "application/x-ndjson": 120,
+        "application/javascript": 120,
+        "application/x-javascript": 120,
+        "application/yaml": 120,
+        "application/toml": 120,
+        "application/xml": 120,
+        "application/x-shellscript": 120,
+        "application/x-perl": 120,
+        "application/x-httpd-php": 120,
+        "text/markdown": 110,
+        "text/html": 104
+      },
+      "command": [
+        "nvim",
+        "{{path}}"
+      ],
+      "fallbackExecutables": [
+        "vim"
+      ]
     },
     {
       "id": "system-document",
@@ -145,11 +182,13 @@
       "mimeTypes": [
         "text/markdown",
         "application/json",
+        "application/x-ndjson",
         "text/csv",
+        "text/tab-separated-values",
         "image/*",
         "application/pdf"
       ],
-      "priority": 80,
+      "priority": 100,
       "command": [
         "open",
         "{{path}}"
@@ -159,6 +198,10 @@
           "xdg-open",
           "{{path}}"
         ]
+      },
+      "priorityByMIME": {
+        "image/*": 110,
+        "application/pdf": 110
       }
     },
     {
@@ -167,12 +210,24 @@
       "kind": "view",
       "mimeTypes": [
         "text/*",
+        "application/javascript",
+        "application/x-javascript",
         "application/yaml",
-        "application/toml"
+        "application/toml",
+        "application/xml",
+        "application/x-shellscript",
+        "application/x-perl",
+        "application/x-httpd-php"
       ],
-      "priority": 75,
-      "view": "code",
-      "contentTemplate": "~~~~\n{{content}}\n~~~~"
+      "priority": 110,
+      "view": "file_code",
+      "contentTemplate": "~~~~\n{{content}}\n~~~~",
+      "priorityByMIME": {
+        "text/markdown": 90,
+        "text/html": 90,
+        "text/csv": 90,
+        "text/tab-separated-values": 90
+      }
     },
     {
       "id": "editor",
@@ -181,8 +236,15 @@
       "mimeTypes": [
         "text/*",
         "application/json",
+        "application/x-ndjson",
+        "application/javascript",
+        "application/x-javascript",
         "application/yaml",
-        "application/toml"
+        "application/toml",
+        "application/xml",
+        "application/x-shellscript",
+        "application/x-perl",
+        "application/x-httpd-php"
       ],
       "priority": 70,
       "command": [
@@ -205,7 +267,7 @@
       "mimeTypes": [
         "*/*"
       ],
-      "priority": 0,
+      "priority": 110,
       "command": [
         "open",
         "{{path}}"
@@ -215,6 +277,25 @@
           "xdg-open",
           "{{path}}"
         ]
+      },
+      "priorityByMIME": {
+        "text/*": 100,
+        "text/html": 80,
+        "text/markdown": 80,
+        "application/json": 80,
+        "application/x-ndjson": 80,
+        "text/csv": 80,
+        "text/tab-separated-values": 80,
+        "image/*": 80,
+        "application/pdf": 80,
+        "application/javascript": 100,
+        "application/x-javascript": 100,
+        "application/yaml": 100,
+        "application/toml": 100,
+        "application/xml": 100,
+        "application/x-shellscript": 100,
+        "application/x-perl": 100,
+        "application/x-httpd-php": 100
       }
     },
     {
@@ -369,6 +450,10 @@
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".gif": "image/gif",
-    ".webp": "image/webp"
+    ".webp": "image/webp",
+    ".jsonl": "application/x-ndjson",
+    ".ndjson": "application/x-ndjson",
+    ".jsonc": "application/json",
+    ".tsv": "text/tab-separated-values"
   }
 }

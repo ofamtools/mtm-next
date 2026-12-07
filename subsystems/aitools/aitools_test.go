@@ -209,12 +209,12 @@ func TestHandlerRankingAndDispatch(t *testing.T) {
 		id    string
 		argv  []string
 	}{
-		{"page.html", []string{"system-html", "mtm-web", "tui-text", "editor", "system", "ofam", "ofam/mtm", "reveal"}, "", []string{"open", filepath.Join(home, "page.html")}},
-		{"guide.md", []string{"mtm-web", "tui-markdown", "system-document", "tui-text", "editor", "system", "ofam", "ofam/o-view", "ofam/mtm", "reveal"}, "ofam", []string{md, "open", filepath.Join(home, "guide.md")}},
-		{"hello.go", []string{"tui-text", "editor", "system", "ofam", "ofam/o-view", "reveal"}, "editor", []string{"code", "--wait", filepath.Join(home, "hello.go")}},
-		{"spec.json", []string{"o-json", "tui-json", "system-document", "editor", "system", "ofam", "reveal"}, "ofam", []string{viewer, filepath.Join(home, "spec.json")}},
+		{"page.html", []string{"system-html", "mtm-web", "vim-pane", "tui-text", "system", "editor", "ofam", "ofam/mtm", "reveal"}, "", []string{"open", filepath.Join(home, "page.html")}},
+		{"guide.md", []string{"tui-markdown", "mtm-web", "vim-pane", "system-document", "tui-text", "system", "editor", "ofam", "ofam/o-view", "ofam/mtm", "reveal"}, "ofam", []string{md, "open", filepath.Join(home, "guide.md")}},
+		{"hello.go", []string{"vim-pane", "tui-text", "system", "mtm-web", "editor", "ofam", "ofam/o-view", "reveal"}, "editor", []string{"code", "--wait", filepath.Join(home, "hello.go")}},
+		{"spec.json", []string{"o-json", "vim-pane", "tui-json", "system-document", "mtm-web", "system", "editor", "ofam", "reveal"}, "ofam", []string{viewer, filepath.Join(home, "spec.json")}},
 		{"https://example.org", []string{"browser"}, "", []string{"open", "https://example.org"}},
-		{"file:///tmp/a%20b.go", []string{"tui-text", "editor", "system", "ofam", "ofam/o-view", "reveal"}, "reveal", []string{"open", "-R", "/tmp/a b.go"}},
+		{"file:///tmp/a%20b.go", []string{"vim-pane", "tui-text", "system", "mtm-web", "editor", "ofam", "ofam/o-view", "reveal"}, "reveal", []string{"open", "-R", "/tmp/a b.go"}},
 	} {
 		t.Run(test.uri, func(t *testing.T) {
 			artifact, err := tools.RecordArtifact(run.Ref().ID, test.uri, "")

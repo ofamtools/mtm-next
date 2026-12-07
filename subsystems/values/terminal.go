@@ -142,15 +142,22 @@ func (TerminalFrameEvent) isInputEvent()                    {}
 type TerminalSpawnEvent struct {
 	ref       Ref
 	errorText string
+	tabTarget string
 }
 
 func NewTerminalSpawnEvent(ref Ref, errorText string) TerminalSpawnEvent {
 	return TerminalSpawnEvent{ref: ref, errorText: errorText}
 }
 
-func (e TerminalSpawnEvent) Ref() Ref      { return e.ref }
-func (e TerminalSpawnEvent) Error() string { return e.errorText }
-func (TerminalSpawnEvent) isInputEvent()   {}
+func (e TerminalSpawnEvent) WithTabTarget(target string) TerminalSpawnEvent {
+	e.tabTarget = target
+	return e
+}
+
+func (e TerminalSpawnEvent) Ref() Ref          { return e.ref }
+func (e TerminalSpawnEvent) Error() string     { return e.errorText }
+func (e TerminalSpawnEvent) TabTarget() string { return e.tabTarget }
+func (TerminalSpawnEvent) isInputEvent()       {}
 
 // LayoutEvent requests a paint after mounting or changing the render target.
 type LayoutEvent struct{}
@@ -258,13 +265,18 @@ func (r Region) PassThroughKeys() bool {
 func (r Region) terminalModeCapability(name, hint, mode string) Capability {
 	return Capability{
 		Name: name, Hint: hint, Owner: r.Ref(),
-		Apply: func(rs RunState, _ Args) RunState {
+		Apply: func(rs RunState, args Args) RunState {
 			s := rs.Screen().UpdateRegion(r.ID(), func(current Region) Region {
 				current.terminalPane, current.terminalMode = r.PaneID(), mode
 				return current
 			})
 			if mode == TerminalInputMode {
 				s = s.UpdateTerminalBuffer(r.PaneID(), TerminalBuffer.JumpBottom)
+			}
+			if mode == TerminalBrowseMode && args.Bool("returnToTabRegion", false) {
+				if page, moved := s.Top().Page().focusTabReturn(); moved {
+					s = s.withTop(page)
+				}
 			}
 			return rs.WithScreen(s.WithChord(s.Chord().Clear()))
 		},
