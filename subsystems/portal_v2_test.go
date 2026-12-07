@@ -50,8 +50,8 @@ func TestPortalV2NavWidth(t *testing.T) {
 func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
-	first := seedPortalPane(t, proto, "alpha")
 	second := seedPortalPane(t, proto, "日本語")
+	first := seedPortalPane(t, proto, "alpha")
 	var turns []values.Record
 	for i := range 5 {
 		turns = append(turns, createPortalRecord(t, proto, "turn", values.Map{
@@ -170,21 +170,95 @@ func (h *portalV2Harness) wantSectionSpacing() {
 		if n.Kind != "scroll" {
 			h.t.Fatalf("nav draws %s instead of whitespace sections", n.Kind)
 		}
-		if len(n.Children) < 8 {
+		if len(n.Children) < 9 {
 			h.t.Fatalf("missing leading rows: %+v", n.Children)
 		}
 		var labels []string
-		for _, row := range n.Children[:7] {
+		for _, row := range n.Children[:8] {
 			label, _ := row.Props["text"].(string)
 			labels = append(labels, label)
 		}
-		want := []string{"[███░░░░░░░] N=3", "[ Filter ]", "", "● Live", "", "⌂ Home", ""}
+		want := []string{"Depth [██░░░░░░] 3", "[ Filter ]", "+ Open pane", "", "● Live", "", "⌂ Home", ""}
 		if !slices.Equal(labels, want) {
 			h.t.Fatalf("leading rows = %q, want %q", labels, want)
+		}
+		panel, ok := h.frame.Layout().RectOf("z0/portal/nav")
+		viewRect, okView := h.frame.Layout().InnerRectOf("z0/portal/nav/view")
+		lines := h.frame.Lines()
+		if !ok || !okView || panel.Y < 0 || viewRect.Y <= panel.Y+1 || viewRect.Y >= len(lines) {
+			h.t.Fatalf("invalid Portal nav geometry: panel=%+v view=%+v", panel, viewRect)
+		}
+		panelSlice := func(row int) string {
+			rs := []rune(lines[row])
+			end := min(len(rs), panel.X+panel.W)
+			start := min(len(rs), max(0, panel.X))
+			return string(rs[start:end])
+		}
+		borderRow := panelSlice(panel.Y)
+		padRow := panelSlice(panel.Y + 1)
+		sliderRow := panelSlice(viewRect.Y)
+		if !strings.Contains(borderRow, "Portal") || strings.Contains(borderRow, "Depth") || strings.Contains(borderRow, "█") {
+			h.t.Fatalf("Portal title border row overlapped slider: %q", borderRow)
+		}
+		if strings.TrimSpace(strings.Trim(padRow, "│┃ ")) != "" {
+			h.t.Fatalf("expected blank padding row below Portal title, got %q", padRow)
+		}
+		if !strings.Contains(sliderRow, "Depth [██░░░░░░] 3") {
+			h.t.Fatalf("slider row clipped or missing: %q", sliderRow)
 		}
 		return
 	}
 	h.t.Fatal("nav was not projected")
+}
+
+func TestPortalOpenPanePickerSeedAndSliderGeometry(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	active := seedPortalPane(t, proto, "active")
+	createPortalRecord(t, proto, "turn", values.Map{"title": "Active turn", "pane": active.pane.Ref()})
+	scratch := createPortalRecord(t, proto, "pane", values.Map{"title": "Scratch terminal", "runStatus": "idle"})
+
+	h := mountPortalV2(t, proto)
+	h.wantInnerTabs(1, active.pane.Title(), active.pane.Ref())
+
+	// At 120x34 (standard terminal size), the slider stays unclipped on its own line below Portal title.
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 34}}
+	var err error
+	h.screen, h.frame, _, err = proto.Step(h.screen, values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.wantSectionSpacing()
+
+	// Clicking "+ Open pane" in nav opens modal.picker sorted newest-first (Scratch terminal before active).
+	h.selectNavTitle("+ Open pane")
+	h.key("enter")
+	if h.screen.Top().Z() != 1 {
+		t.Fatalf("+ Open pane did not open modal.picker (Z=%d)", h.screen.Top().Z())
+	}
+	pickedRows := collectionRegion(t, h.screen).Nav().VisibleItems().Items()
+	if len(pickedRows) != 2 || pickedRows[0].Ref() != scratch.Ref() || pickedRows[1].Ref() != active.pane.Ref() {
+		t.Fatalf("pane picker order = %v, want [%s, %s]", portalRefs(pickedRows), scratch.Ref(), active.pane.Ref())
+	}
+	h.screen = choosePropertyRow(t, proto, h.screen, scratch.Title())
+	h.step(values.LayoutEvent{})
+	h.wantInnerTabs(2, scratch.Title(), scratch.Ref())
+
+	// In inner-tabs focus, '+' opens the pane picker and switches back to the active pane tab.
+	h.key("+")
+	if h.screen.Top().Z() != 1 {
+		t.Fatalf("'+' in inner-tabs did not open pane picker (Z=%d)", h.screen.Top().Z())
+	}
+	h.screen = choosePropertyRow(t, proto, h.screen, active.pane.Title())
+	h.step(values.LayoutEvent{})
+	h.wantInnerTabs(2, active.pane.Title(), active.pane.Ref())
+
+	// When all panes lack related records, initial seed falls back to the most recently updated pane.
+	_, emptyProto := openPrototypeStore(t)
+	createPortalRecord(t, emptyProto, "pane", values.Map{"title": "Older empty", "runStatus": "idle"})
+	newestEmpty := createPortalRecord(t, emptyProto, "pane", values.Map{"title": "Newest empty", "runStatus": "idle"})
+	emptyH := mountPortalV2(t, emptyProto)
+	emptyH.wantInnerTabs(1, newestEmpty.Title(), newestEmpty.Ref())
 }
 
 func TestScopedContextCollectionPagingFilterAndPins(t *testing.T) {

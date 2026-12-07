@@ -16,7 +16,7 @@
       "tabTarget": "focus",
       "queryScope": "pane",
       "viewKey": "sections",
-      "viewParams": {"sliderCells": 10, "sectionGap": true},
+      "viewParams": {"sliderCells": 8, "sectionGap": true},
       "viewParamSettings": {"sectionGap": "portal.navSpacing"},
       "source": {
         "from": "related",
@@ -27,7 +27,9 @@
           "parent"
         ],
         "seed": {
-          "kind": "pane"
+          "kind": "pane",
+          "sortBy": "updatedAt",
+          "desc": true
         },
         "sections": {
           "depthSetting": "portal.navDepth",
@@ -49,6 +51,21 @@
               "scopeRef": true,
               "action": {
                 "verb": "query.visibility"
+              }
+            },
+            {
+              "id": "open-pane",
+              "kind": "control",
+              "title": "+ Open pane",
+              "scopeRef": true,
+              "tone": "accent",
+              "action": {
+                "verb": "region.pickTab",
+                "args": {
+                  "kind": "pane",
+                  "picker": "modal.picker",
+                  "title": "Open pane"
+                }
               }
             },
             {

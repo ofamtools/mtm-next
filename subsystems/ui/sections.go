@@ -26,14 +26,22 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		}
 		if control, _ := record.Field("depthControl").AsBool(); control {
 			depth, limit := nav.SectionDepth(), nav.SectionLimit()
-			label := fmt.Sprintf(" N=%d", depth)
+			prefix := "Depth "
+			label := fmt.Sprintf(" %d", depth)
 			cells := values.Args(in.Params).Int("sliderCells", limit)
 			if width > 0 {
-				cells = min(cells, max(1, width-len(label)-2))
+				// Reserve 1 cell for a scroll bar alongside prefix, brackets, and label.
+				avail := width - 1 - len(label) - 2
+				if avail-len(prefix) >= 4 {
+					avail -= len(prefix)
+				} else {
+					prefix = ""
+				}
+				cells = min(cells, max(1, avail))
 			}
 			cells = max(0, cells)
 			filled := int(math.Round(float64(depth*cells) / float64(max(1, limit))))
-			rows.add("["+strings.Repeat("█", filled)+strings.Repeat("░", cells-filled)+"]"+label,
+			rows.add(prefix+"["+strings.Repeat("█", filled)+strings.Repeat("░", cells-filled)+"]"+label,
 				record.Field("tone").DisplayText(), true)
 		} else {
 			rows.add(record.Title(), record.Field("tone").DisplayText(), true)
@@ -76,7 +84,8 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		}
 	}
 	return ui.ViewNode{ID: id, Kind: ui.KindScroll, Traits: []string{"scroll", "nav"},
-		Props: map[string]any{"focusTarget": rows.focus}, Children: rows.nodes,
+		Padding: [4]int{1, 0, 0, 0},
+		Props:   map[string]any{"focusTarget": rows.focus}, Children: rows.nodes,
 		Facts: map[string]any{"rows": rows.item, "depth": nav.SectionDepth(), "cursor": nav.Window().Cursor}}, nil
 }
 

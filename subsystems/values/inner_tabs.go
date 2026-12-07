@@ -20,26 +20,41 @@ func (p Page) WorkspaceScope() Ref {
 	return Ref{}
 }
 
-// seedInnerTabs opens the first scope record on each linked navigation source,
-// retaining the page's configured initial focus.
+// seedInnerTabs opens the most active/recent scope record on each linked
+// navigation source, retaining the page's configured initial focus.
 func (p Page) seedInnerTabs() (Page, error) {
 	for _, source := range p.Regions() {
 		host, ok := p.RegionByID(source.tabTarget)
 		if !ok || !host.HasInnerTabs() || host.scopeKind == "" || host.InnerTabs().Len() != 0 {
 			continue
 		}
-		for _, record := range source.Nav().Items().Items() {
-			if record.Kind() == host.scopeKind {
-				next, err := p.openInnerTab(host, record)
-				if err != nil {
-					return p, err
-				}
-				p = next
-				break
+		if record, ok := p.pickSeedRecord(source, host.scopeKind); ok {
+			next, err := p.openInnerTab(host, record)
+			if err != nil {
+				return p, err
 			}
+			p = next
 		}
 	}
 	return p, nil
+}
+
+func (p Page) pickSeedRecord(source Region, scopeKind string) (Record, bool) {
+	var fallback Record
+	hasFallback := false
+	for _, record := range source.Nav().Items().Items() {
+		if record.Kind() != scopeKind {
+			continue
+		}
+		if !hasFallback {
+			fallback = record
+			hasFallback = true
+		}
+		if source.source.HasRelatedRecords(record, p.Route(), p.Reader()) {
+			return record, true
+		}
+	}
+	return fallback, hasFallback
 }
 
 func (p Page) openInnerTab(host Region, record Record) (Page, error) {
@@ -90,17 +105,17 @@ func (p Page) syncInnerCollections() (Page, error) {
 
 func (r Region) innerTabCapabilities() []Capability {
 	var caps []Capability
+	if (r.tabTarget != "" && r.source.Seed != nil) || (r.HasInnerTabs() && r.scopeKind != "") {
+		caps = append(caps, Capability{
+			Name: "region.pickTab", Hint: "choose a tab subject", Owner: r.Ref(),
+			Apply: r.pickTab,
+		})
+	}
 	if r.tabTarget != "" {
 		if _, ok := r.Selected(); ok {
 			caps = append(caps, Capability{
 				Name: "region.openTab", Hint: "open selection", Owner: r.Ref(),
 				Apply: r.openTab,
-			})
-		}
-		if r.source.Seed != nil {
-			caps = append(caps, Capability{
-				Name: "region.pickTab", Hint: "choose a tab subject", Owner: r.Ref(),
-				Apply: r.pickTab,
 			})
 		}
 	}
@@ -138,11 +153,15 @@ func (r Region) openTab(rs RunState, _ Args) RunState {
 }
 
 func (r Region) openTabRecord(rs RunState, record Record) RunState {
+	targetID := r.tabTarget
+	if targetID == "" && r.HasInnerTabs() {
+		targetID = r.ID()
+	}
 	var failed error
 	screen := rs.Screen().updateContainingPage(r.ID(), func(page Page) Page {
-		host, ok := page.RegionByID(r.tabTarget)
+		host, ok := page.RegionByID(targetID)
 		if !ok || !host.HasInnerTabs() {
-			failed = fmt.Errorf("region %s: %s is not a tab host", r.ID(), r.tabTarget)
+			failed = fmt.Errorf("region %s: %s is not a tab host", r.ID(), targetID)
 			return page
 		}
 		next, err := page.openInnerTab(host, record)
@@ -157,7 +176,18 @@ func (r Region) openTabRecord(rs RunState, record Record) RunState {
 
 func (r Region) pickTab(rs RunState, args Args) RunState {
 	reader := rs.Screen().Top().Page().Reader()
-	records, err := reader.Query(*r.source.Seed)
+	spec := QuerySpec{Kind: r.scopeKind, SortBy: "updatedAt", Desc: true}
+	if r.source.Seed != nil {
+		spec = *r.source.Seed
+	}
+	if kind := args.String("kind", ""); kind != "" {
+		spec.Kind = kind
+	}
+	if spec.SortBy == "" {
+		spec.SortBy = "updatedAt"
+		spec.Desc = true
+	}
+	records, err := reader.Query(spec)
 	if err != nil {
 		return rs.Fail(err)
 	}
