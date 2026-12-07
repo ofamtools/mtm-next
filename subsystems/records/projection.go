@@ -162,7 +162,7 @@ func (p *projector) mergeFields(src data.Schema) []values.Field {
 // fieldDef is the values.Field definition of spec under name.
 func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) values.Field {
 	def := values.Field{Name: name, Label: label, Kind: fieldKind(spec), Choices: choices(schema, spec)}
-	if len(spec.RefKinds) > 0 && spec.Type == core.ParamRef {
+	if len(spec.RefKinds) > 0 && (spec.Type == core.ParamRef || spec.Type == core.ParamList) {
 		def.RefKind = spec.RefKinds[0]
 	}
 	return def
@@ -171,14 +171,18 @@ func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) value
 // kindsByType maps a stored parameter type to its field kind; a type not
 // listed is text.
 var kindsByType = map[core.ParamType]values.FieldKind{
-	core.ParamBool:  values.FieldBool,
-	core.ParamRef:   values.FieldRef,
-	core.ParamInt:   values.FieldNumber,
-	core.ParamFloat: values.FieldNumber,
-	core.ParamList:  values.FieldList,
+	core.ParamBool:   values.FieldBool,
+	core.ParamRef:    values.FieldRef,
+	core.ParamInt:    values.FieldNumber,
+	core.ParamFloat:  values.FieldNumber,
+	core.ParamList:   values.FieldList,
+	core.ParamObject: values.FieldObject,
 }
 
 func fieldKind(spec data.FieldSpec) values.FieldKind {
+	if spec.Type == core.ParamList && (len(spec.Enum) > 0 || len(spec.RefKinds) > 0) {
+		return values.FieldMulti
+	}
 	if len(spec.Enum) > 0 {
 		return values.FieldChoice
 	}

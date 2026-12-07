@@ -85,7 +85,14 @@ func (t *KindTable) EnsureID(fields values.Map, nextRev int64) values.Map {
 		next = values.Map{}
 	}
 	if recordID(t.spec, next) == "" {
-		next[t.spec.IDField] = fmt.Sprintf("%s-%d", t.Kind(), nextRev)
+		for {
+			id := fmt.Sprintf("%s-%d", t.Kind(), nextRev)
+			if _, exists := t.Merge(id); !exists {
+				next[t.spec.IDField] = id
+				break
+			}
+			nextRev++
+		}
 	}
 	return next
 }

@@ -10,6 +10,7 @@ var defaultPickerBadgeFields = []string{"keys", "key", "badge", "count"}
 func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	set, selected := viewportSet(in)
 	badgeField := param(in, "badgeField", "")
+	checkField := param(in, "checkField", "")
 	showHints := values.Args(in.Params).Bool("showHints", false)
 
 	var hints *values.HintManager
@@ -22,6 +23,9 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 
 	includeBadge := badgeField != "" || showHints || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
 	columns := []string{"label", "desc"}
+	if checkField != "" {
+		columns = append([]string{"selected"}, columns...)
+	}
 	if includeBadge {
 		columns = append(columns, "badge")
 	}
@@ -44,6 +48,13 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			description = rec.Ref().String()
 		}
 		cells := []any{rec.Title(), description}
+		if checkField != "" {
+			mark := "[ ]"
+			if checked, _ := rec.Field(checkField).AsBool(); checked {
+				mark = "[x]"
+			}
+			cells = append([]any{mark}, cells...)
+		}
 		if includeBadge {
 			badge := pickerBadgeValue(rec, badgeField, hints)
 			cells = append(cells, badge)

@@ -10,7 +10,7 @@ import (
 // a sibling's selected record.
 func (r Region) IsCollectionFollower() bool {
 	return (r.source.From == SourceRelated && r.source.ScopeFrom != "") ||
-		(r.Follows() != "" && (r.source.From == SourceRelated || r.source.From == SourceProperty || r.source.From == SourceQuery))
+		(r.Follows() != "" && (r.source.From == SourceRelated || r.source.From == SourceProperty || r.source.From == SourceQuery || r.source.From == SourceRecord))
 }
 
 // ScopeForRegion returns the record scope supplied to a region by its source.
@@ -89,6 +89,9 @@ func (r Region) followCollection(record Record, route Route, reader GraphReader,
 	switch {
 	case r.followRef == ref:
 		nav = r.nav.refresh(nav)
+	case r.kind == RegionForm:
+		r.formField = 0
+		r = r.CloseInput()
 	case r.source.ScopeFrom != "":
 		cache := make(map[Ref]Nav, len(r.scopedNav)+1)
 		maps.Copy(cache, r.scopedNav)
@@ -106,6 +109,13 @@ func (r Region) followCollection(record Record, route Route, reader GraphReader,
 }
 
 func (r Region) collectionFor(record Record, route Route, reader GraphReader) (Nav, error) {
+	if r.source.From == SourceRecord {
+		var records []Record
+		if !record.Ref().IsZero() {
+			records = append(records, record)
+		}
+		return NewNav(r.title, NewRecordSet(records, reader)), nil
+	}
 	if r.source.From == SourceProperty {
 		if record.Ref().IsZero() {
 			return NewNav(r.title, NewRecordSet(nil, reader)), nil

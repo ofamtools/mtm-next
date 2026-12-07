@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,15 +47,53 @@ func (f KindFileStore) writeFileKind(spec kindSpec, overrides map[string]values.
 
 func (f KindFileStore) writeDirKind(spec kindSpec, row values.Map, id, oldID string) error {
 	dir := filepath.Join(f.dir, spec.Dir)
-	if err := writeJSON(filepath.Join(dir, id+".json"), row); err != nil {
+	path, err := configPath(spec, dir, id)
+	if err != nil {
 		return err
 	}
+	var oldPath string
 	if oldID != "" && oldID != id {
-		if err := os.Remove(filepath.Join(dir, oldID+".json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("config: %w", err)
+		oldPath, err = configPath(spec, dir, oldID)
+		if err != nil {
+			return err
+		}
+	}
+	if err := writeJSON(path, row); err != nil {
+		return err
+	}
+	if oldPath != "" {
+		if err := os.Remove(oldPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("config: %w", errors.Join(err, os.Remove(path)))
 		}
 	}
 	return nil
+}
+
+// configPath keeps existing literal filenames and escapes new ids into one
+// path component. A filename may already belong to a different record.
+func configPath(spec kindSpec, dir, id string) (string, error) {
+	escaped := url.PathEscape(id)
+	literal := id + ".json"
+	if literal != escaped+".json" && filepath.Base(literal) == literal && !strings.ContainsRune(literal, 0) {
+		path := filepath.Join(dir, literal)
+		if row, err := readOverride(spec, path); err == nil && recordID(spec, row) == id {
+			return path, nil
+		}
+	}
+	for index := 0; ; index++ {
+		name := escaped + ".json"
+		if index != 0 {
+			name = fmt.Sprintf("%s.%d.json", escaped, index)
+		}
+		path := filepath.Join(dir, name)
+		row, err := readOverride(spec, path)
+		if errors.Is(err, fs.ErrNotExist) || (err == nil && recordID(spec, row) == id) {
+			return path, nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
 }
 
 // writeJSON writes v to path atomically: a .tmp file renamed over path.

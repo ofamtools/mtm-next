@@ -19,7 +19,7 @@ func (r Region) formCapabilities() []Capability {
 		{Name: "form.nextField", Hint: "next field", Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
 		{
 			Name: "form.editField", Hint: "edit field", Owner: r.Ref(),
-			Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a.String("picker", "")) },
+			Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) },
 		},
 	}
 }
@@ -33,9 +33,21 @@ func (r Region) moveField(delta, total int) func(RunState, Args) RunState {
 	}
 }
 
-func (r Region) editField(rs RunState, rec Record, field Field, picker string) RunState {
-	if field.Kind == FieldRef && field.RefKind != "" && picker != "" {
-		return r.pickReference(rs, rec, field, picker)
+func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunState {
+	referencePage := args.String("picker", "")
+	choicePage := args.String("choicePicker", "")
+	multiPage := args.String("multiPicker", "")
+	multi := field.Kind == FieldMulti || (field.Kind == FieldList && (len(field.Choices) > 0 || field.RefKind != ""))
+	switch {
+	case field.Kind == FieldBool:
+		value, _ := field.AsBool()
+		return r.saveField(rs, rec, field.Name, !value, false)
+	case field.Kind == FieldRef && field.RefKind != "" && referencePage != "":
+		return r.pickReference(rs, rec, field, referencePage)
+	case multi && multiPage != "":
+		return r.pickFieldOptions(rs, rec, field, multiPage, true)
+	case !multi && len(field.Choices) > 0 && choicePage != "":
+		return r.pickFieldOptions(rs, rec, field, choicePage, false)
 	}
 	input := NewTextInput(r.ID()+".field", field.Name, field.DisplayText(), "insert",
 		func(state RunState, text string) RunState {
@@ -43,7 +55,7 @@ func (r Region) editField(rs RunState, rec Record, field Field, picker string) R
 			if err != nil {
 				return state.Fail(err)
 			}
-			return r.saveField(state, rec, field.Name, value)
+			return r.saveField(state, rec, field.Name, value, false)
 		},
 		func(state RunState) RunState {
 			return state.WithScreen(state.Screen().UpdateRegion(r.ID(), Region.CloseInput))
@@ -60,23 +72,22 @@ func (r Region) pickReference(rs RunState, rec Record, field Field, view string)
 	}
 	page = page.UpdateRegion(page.FocusID(), func(region Region) Region {
 		return region.WithSelection(func(state RunState, picked Record) RunState {
-			state = state.WithScreen(state.Screen().Pop())
-			return r.saveField(state, rec, field.Name, picked.Ref())
+			return r.saveField(state, rec, field.Name, picked.Ref(), true)
 		})
 	})
 	return rs.WithScreen(screen.Push(page))
 }
 
-func (r Region) saveField(rs RunState, rec Record, field string, value any) RunState {
+func (r Region) saveField(rs RunState, rec Record, field string, value any, closePicker bool) RunState {
 	saved, err := rec.Set(field, value)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	screen := rs.Screen().UpdateRegion(r.ID(), func(region Region) Region {
-		region.nav = NewNav(region.nav.Title(), NewRecordSet([]Record{saved.Record()}, rs.Screen().Top().Page().Reader()))
-		return region.CloseInput()
-	})
-	return rs.WithScreen(screen.AtRev(saved.Rev()))
+	if closePicker {
+		rs = rs.WithScreen(rs.Screen().Pop())
+	}
+	rs = rec.applyRecordChange(rs, saved, nil)
+	return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), Region.CloseInput))
 }
 
 func parseFieldText(field Field, text string) (any, error) {
@@ -93,7 +104,21 @@ func parseFieldText(field Field, text string) (any, error) {
 			return ref, nil
 		}
 		return nil, fmt.Errorf("enter a reference as kind:id")
-	case FieldList:
+	case FieldList, FieldMulti:
+		text = strings.TrimSpace(text)
+		if strings.HasPrefix(text, "[") {
+			var items []any
+			if err := json.Unmarshal([]byte(text), &items); err != nil {
+				return nil, err
+			}
+			if names := stringList(items); len(names) == len(items) {
+				return names, nil
+			}
+			if field.Kind == FieldMulti {
+				return nil, fmt.Errorf("enter a list of strings")
+			}
+			return items, nil
+		}
 		if text == "" {
 			return []string{}, nil
 		}

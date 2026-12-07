@@ -66,6 +66,7 @@ type Region struct {
 	queryTarget    string
 	formField      int
 	onSelect       func(RunState, Record) RunState
+	onCommit       func(RunState, []Record) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
 	markdownWindow Window
 	markdown       string // static or loaded markdown content
@@ -160,7 +161,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.kind == RegionForm || r.onSelect != nil
+	return r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil
 }
 
 func (r Region) refresh(fresh Region) Region {
@@ -173,6 +174,7 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.viewKey = r.viewKey
 	}
 	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
+	fresh.onCommit = r.onCommit
 	fresh.query, fresh.queryTarget = r.query, r.queryTarget
 	fresh.cache, fresh.preview = r.cache, r.preview
 	fresh.scopedNav = r.scopedNav
@@ -513,12 +515,7 @@ func (r Region) Capabilities() []Capability {
 	}
 	win := r.nav.Window()
 	win.Total = r.nav.VisibleItems().Len()
-	if rec, ok := r.Selected(); ok && r.onSelect != nil {
-		caps = append(caps, Capability{
-			Name: "list.accept", Hint: "select", Owner: r.Ref(),
-			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
-		})
-	}
+	caps = append(caps, r.selectionCapabilities()...)
 	if !win.AtBottom() {
 		caps = append(caps, r.motionCapability("list.down", "down", DirDown, UnitItem))
 	}

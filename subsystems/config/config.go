@@ -21,6 +21,9 @@ func (c *Config) Dir() string { return c.engine.Dir() }
 // Kinds lists the config kinds.
 func (c *Config) Kinds() []string { return c.engine.Kinds() }
 
+// Owns reports whether kind is stored as config.
+func (c *Config) Owns(kind string) bool { return c.engine.Owns(kind) }
+
 // Load returns the config record ref names.
 func (c *Config) Load(ref values.Ref) (values.Record, error) { return c.engine.Load(ref) }
 

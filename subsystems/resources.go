@@ -31,9 +31,14 @@ func (p *Prototype) stepRecordsLoad(rs values.RunState, args values.Args) values
 
 func (p *Prototype) stepRecordsCreate(rs values.RunState, args values.Args) values.RunState {
 	fields, _ := args["fields"].(values.Map)
-	rec, err := p.records.Create(args.String("kind", ""), fields)
+	kind := args.String("kind", "")
+	create := p.records.Create
+	if p.config.Owns(kind) {
+		create = p.config.Create
+	}
+	rec, err := create(kind, fields)
 	if err == nil {
-		rs = rs.WithScreen(rs.Screen().AtRev(p.records.Reader().Rev()))
+		rs = rs.WithScreen(rs.Screen().AtRev(p.reader.Rev()))
 	}
 	return withActionResult(rs, rec, err)
 }
