@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 )
 
 // IsCollectionFollower identifies a region whose own collection derives from
@@ -49,10 +50,14 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 	source, _ := p.RegionByID(sourceID)
 	selected, _ := source.Selected()
 	ref := selected.Ref()
+	var targets []Ref
 	if follower.source.ScopeFrom != "" {
 		ref = source.ScopeRef()
+		if ref.Kind == "project" {
+			targets = source.TargetPanes()
+		}
 	}
-	if follower.followRef == ref && follower.followRev == rev {
+	if follower.followRef == ref && follower.followRev == rev && slices.Equal(follower.followTargets, targets) {
 		return p, nil
 	}
 	if ref.IsZero() {
@@ -64,7 +69,7 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 			return p, err
 		}
 	}
-	next, err := follower.followCollection(selected, p.route, p.reader, rev)
+	next, err := follower.followCollectionTargets(selected, p.route, p.reader, rev, targets)
 	if err != nil {
 		return p, err
 	}
@@ -81,8 +86,12 @@ func (s Screen) SyncCollections() (Screen, error) {
 }
 
 func (r Region) followCollection(record Record, route Route, reader GraphReader, rev int64) (Region, error) {
+	return r.followCollectionTargets(record, route, reader, rev, nil)
+}
+
+func (r Region) followCollectionTargets(record Record, route Route, reader GraphReader, rev int64, targets []Ref) (Region, error) {
 	ref := record.Ref()
-	nav, err := r.collectionFor(record, route, reader)
+	nav, err := r.collectionForTargets(record, route, reader, targets)
 	if err != nil {
 		return r, fmt.Errorf("region %s: %w", r.ID(), err)
 	}
@@ -101,11 +110,15 @@ func (r Region) followCollection(record Record, route Route, reader GraphReader,
 		}
 		r.scopedNav = cache
 	}
-	r.nav, r.followRef, r.followRev = nav, ref, rev
+	r.nav, r.followRef, r.followRev, r.followTargets = nav, ref, rev, slices.Clone(targets)
 	return r, nil
 }
 
 func (r Region) collectionFor(record Record, route Route, reader GraphReader) (Nav, error) {
+	return r.collectionForTargets(record, route, reader, nil)
+}
+
+func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
 	if r.source.From == SourceProperty {
 		if record.Ref().IsZero() {
 			return NewNav(r.title, NewRecordSet(nil, reader)), nil
@@ -116,7 +129,7 @@ func (r Region) collectionFor(record Record, route Route, reader GraphReader) (N
 	if r.source.From == SourceQuery {
 		return r.source.followQuery(r.title, record, reader)
 	}
-	return r.source.RelatedNav(r.title, record, route, reader)
+	return r.source.RelatedNavForTargets(r.title, record, route, reader, targets)
 }
 
 // PropertyRows projects the items of a record property as collection rows.

@@ -214,6 +214,11 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 		sections.Depth = a.settings.Int(sections.DepthSetting, sections.Depth)
 		rc.Source.Sections = &sections
 	}
+	if rc.Source.Seed != nil && rc.Source.SeedSetting != "" {
+		seed := *rc.Source.Seed
+		seed.Kind = a.settings.String(rc.Source.SeedSetting, seed.Kind)
+		rc.Source.Seed = &seed
+	}
 	if rc.Source.ScopeFrom != "" {
 		rc.Source.ScopeFrom = regionID(a.route, rc.Source.ScopeFrom)
 	}
@@ -221,11 +226,15 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if id == "" {
 		id = a.route.View
 	}
+	scopeKind := rc.ScopeKind
+	if rc.ScopeKindSetting != "" {
+		scopeKind = a.settings.String(rc.ScopeKindSetting, scopeKind)
+	}
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
 		ViewKey: a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, ViewKeys: rc.ViewKeys, Source: rc.Source,
-		InnerTabs: rc.InnerTabs, ScopeKind: rc.ScopeKind, ScopeView: rc.ScopeView, QueryScope: rc.QueryScope,
+		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: rc.ScopeViews, QueryScope: rc.QueryScope,
 		ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},
 	}
 	if name, ok := strings.CutPrefix(rc.ModeFrom, "param."); ok {
@@ -246,6 +255,9 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	}
 	if rc.Outline != nil {
 		nav = nav.WithOutline(*rc.Outline)
+	}
+	if nav.Title() != "" {
+		spec.Title = nav.Title()
 	}
 	spec.Nav = nav
 	a.recordContent(rc, &spec)
@@ -410,6 +422,9 @@ func (a *PageAssembler) recordContent(rc values.RegionConfig, spec *values.Regio
 	}
 	switch spec.Kind {
 	case values.RegionTerminal:
+		if rc.Source.Kind != "" && a.record.Kind() != rc.Source.Kind {
+			return
+		}
 		spec.PaneID = a.record.Ref().ID
 	case values.RegionMarkdown:
 		spec.Markdown = a.record.Field(a.settings.String("markdown.field", "body")).DisplayText()

@@ -510,9 +510,13 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	if in.Nav != nil {
 		cols = slices.DeleteFunc(slices.Clone(cols), func(column string) bool { return slices.Contains(in.Nav.HiddenColumns(), column) })
 	}
+	multiSelect := values.Args(in.Params).Bool("multiSelect", false)
 	headers := cols
 	if len(in.Decorators) > 0 {
-		headers = append([]string{"flags"}, cols...)
+		headers = append([]string{"flags"}, headers...)
+	}
+	if multiSelect {
+		headers = append([]string{""}, headers...)
 	}
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
@@ -523,7 +527,10 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		if label, exists := headings[i]; exists {
 			cells := []any{label}
 			if len(in.Decorators) > 0 {
-				cells = []any{"", label}
+				cells = append([]any{""}, cells...)
+			}
+			if multiSelect {
+				cells = append([]any{""}, cells...)
 			}
 			rows = append(rows, ochazukeui.TableRowSpec{Cells: cells, Tone: "accent"})
 			refs = append(refs, "")
@@ -532,6 +539,14 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			}
 		}
 		row := r.tableRow(rec, cols, in.Decorators)
+		if multiSelect {
+			mark, markTone := "[ ]", "muted"
+			if in.Nav != nil && in.Nav.IsChecked(rec.Ref()) {
+				mark, markTone = "[x]", "accent"
+			}
+			row.Cells = append([]any{mark}, row.Cells...)
+			row.CellTones = append([]string{markTone}, row.CellTones...)
+		}
 		if searchMatch(in, offset+i) {
 			row.Tone = "match"
 		}
@@ -539,11 +554,15 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		refs = append(refs, rec.Ref().String())
 	}
 	id := nodeID(in, "table")
+	facts := map[string]any{"empty": all.Empty(), "rows": all.Len(), "cursor": cursor(in)}
+	if multiSelect && in.Nav != nil {
+		facts["checkedCount"] = len(in.Nav.CheckedRefs())
+	}
 	return withPageFacts(ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},
 		Filter: &ochazukeui.FilterSpec{ID: id, Fields: cols},
-		Facts:  map[string]any{"empty": all.Empty(), "rows": all.Len(), "cursor": cursor(in)},
+		Facts:  facts,
 		Props:  map[string]any{"columns": headers, "rows": rows, "rowRefs": refs, "selected": selection},
 	}, in), nil
 }

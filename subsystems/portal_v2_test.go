@@ -84,16 +84,16 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	h.selectNavTitle("[ Filter ]")
 	h.key("enter")
 	draft := queryDraftAt(t, h.screen)
-	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 7 || !draft.Selected("Docs") {
-		t.Fatalf("Filter did not open with seven visible sections: %+v", draft)
+	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 8 || !draft.Selected("Docs") {
+		t.Fatalf("Filter did not open with eight visible sections: %+v", draft)
 	}
-	h.keys("ctrl+n", "l", "space", "ctrl+k", "enter")
+	h.keys("ctrl+n", "l", "l", "l", "space", "ctrl+k", "enter")
 	if slices.ContainsFunc(h.region("nav").Nav().Groups(), func(group values.Group) bool { return group.Label == "Docs" }) {
 		t.Fatal("Docs still visible after applying query")
 	}
 	h.selectNavTitle("[ Filter ]")
 	h.key("enter")
-	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 6 || draft.Selected("Docs") {
+	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 7 || draft.Selected("Docs") {
 		t.Fatal("reopening the query did not preserve a hidden section")
 	}
 	h.key("esc")
@@ -106,7 +106,7 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 		t.Fatal("nav sort did not reach Home")
 	}
 
-	h.keys("g", "P")
+	h.keys("tab", "+")
 	h.screen = choosePropertyRow(t, proto, h.screen, second.pane.Title())
 	h.step(values.LayoutEvent{})
 	h.wantInnerTabs(2, second.pane.Title(), second.pane.Ref())
@@ -170,15 +170,15 @@ func (h *portalV2Harness) wantSectionSpacing() {
 		if n.Kind != "scroll" {
 			h.t.Fatalf("nav draws %s instead of whitespace sections", n.Kind)
 		}
-		if len(n.Children) < 9 {
+		if len(n.Children) < 10 {
 			h.t.Fatalf("missing leading rows: %+v", n.Children)
 		}
 		var labels []string
-		for _, row := range n.Children[:8] {
+		for _, row := range n.Children[:9] {
 			label, _ := row.Props["text"].(string)
 			labels = append(labels, label)
 		}
-		want := []string{"Depth [██░░░░░░] 3", "[ Filter ]", "+ Open pane", "", "● Live", "", "⌂ Home", ""}
+		want := []string{"Depth [██░░░░░░] 3", "[ Filter ]", "Pick project", "Target panes", "", "● Live", "", "⌂ Home", ""}
 		if !slices.Equal(labels, want) {
 			h.t.Fatalf("leading rows = %q, want %q", labels, want)
 		}
@@ -230,11 +230,10 @@ func TestPortalOpenPanePickerSeedAndSliderGeometry(t *testing.T) {
 	}
 	h.wantSectionSpacing()
 
-	// Clicking "+ Open pane" in nav opens modal.picker sorted newest-first (Scratch terminal before active).
-	h.selectNavTitle("+ Open pane")
-	h.key("enter")
+	// Pressing '+' in inner-tabs opens modal.picker sorted newest-first (Scratch terminal before active).
+	h.keys("tab", "+")
 	if h.screen.Top().Z() != 1 {
-		t.Fatalf("+ Open pane did not open modal.picker (Z=%d)", h.screen.Top().Z())
+		t.Fatalf("'+' in inner-tabs did not open modal.picker (Z=%d)", h.screen.Top().Z())
 	}
 	pickedRows := collectionRegion(t, h.screen).Nav().VisibleItems().Items()
 	if len(pickedRows) != 2 || pickedRows[0].Ref() != scratch.Ref() || pickedRows[1].Ref() != active.pane.Ref() {

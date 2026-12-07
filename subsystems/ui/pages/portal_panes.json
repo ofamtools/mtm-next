@@ -1,0 +1,25 @@
+{
+  "id": "portal_panes",
+  "title": "Target Panes",
+  "titleFrom": "region",
+  "description": "Select panes to target in the Portal navigation and open as inner tabs.",
+  "regions": [
+    {
+      "id": "panes",
+      "title": "Target Panes",
+      "kind": "list",
+      "mode": "portal-panes",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewParams": {"multiSelect": true},
+      "columns": ["title", "runStatus", "harness", "cwd"],
+      "source": {
+        "from": "related",
+        "kind": "pane",
+        "scopeFields": ["task", "project", "parent"],
+        "sortBy": "updatedAt",
+        "fallbackAll": true
+      }
+    }
+  ]
+}

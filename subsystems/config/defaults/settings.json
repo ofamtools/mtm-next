@@ -8,6 +8,7 @@
   {"key": "portal.navDepth", "value": 3, "description": "Initial number of recent items in each pane navigation section (0–12)."},
   {"key": "portal.navSpacing", "value": true, "description": "Separate navigation sections and the Live and Home entries with blank lines."},
   {"key": "portal.homeCardGap", "value": 1, "description": "Blank lines between cards on pane Home."},
+  {"key": "portal.seedKind", "value": "project", "options": ["project", "pane"], "description": "Initial subject kind opened by Portal: project or pane."},
   {"key": "collection.queryBadgeColumns", "value": 4, "description": "Maximum number of field badges per query editor row."},
   {"key": "table.queryHeader", "value": "inline", "options": ["inline", "modal", "hidden"], "description": "Collection query header above main tables: inline, modal, or hidden."},
   {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
