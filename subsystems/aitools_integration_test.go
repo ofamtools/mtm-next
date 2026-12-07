@@ -171,18 +171,18 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 	key("o")
 	key("O")
 	assertView("artifact_handlers")
-	if screen.Top().Z() != 1 || focusRecord().Field("handlerId").DisplayText() != "mtm-web" {
+	if screen.Top().Z() != 1 || focusRecord().Field("handlerId").DisplayText() != "system-html" {
 		t.Fatal("handler overlay did not list the preferred method first")
 	}
 	key("j")
-	if got := focusRecord().Field("handlerId").DisplayText(); got != "browser" {
+	if got := focusRecord().Field("handlerId").DisplayText(); got != "mtm-web" {
 		t.Fatalf("second handler = %s", got)
 	}
 	key("enter")
 	assertView("skill_runner")
 	reportPath := filepath.Join(home, "report.html")
-	if len(opens) != 2 || !slices.Equal(opens[0], []string{mtm, "web", "open", reportPath}) ||
-		!slices.Equal(opens[1], []string{"open", reportPath}) {
+	if len(opens) != 2 || !slices.Equal(opens[0], []string{"open", reportPath}) ||
+		!slices.Equal(opens[1], []string{"mtm-md", reportPath}) {
 		t.Fatalf("handler calls: %v", opens)
 	}
 

@@ -1,11 +1,13 @@
 package filesystem
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -23,9 +25,12 @@ type ExecRunner interface {
 
 // FileHandler describes one matching handler and the exact command it runs.
 type FileHandler struct {
-	id, label string
-	argv      []string
-	terminal  bool
+	id, label             string
+	kind, view, mimeMatch string
+	contentTemplate       string
+	priority              int
+	argv                  []string
+	terminal              bool
 }
 
 func (o FileHandler) ID() string     { return o.id }
@@ -33,10 +38,16 @@ func (o FileHandler) Label() string  { return o.label }
 func (o FileHandler) Argv() []string { return slices.Clone(o.argv) }
 func (o FileHandler) Terminal() bool { return o.terminal }
 
+// Kind reports command or view.
+func (o FileHandler) Kind() string      { return o.kind }
+func (o FileHandler) View() string      { return o.view }
+func (o FileHandler) MIMEMatch() string { return o.mimeMatch }
+func (o FileHandler) Priority() int     { return o.priority }
+
 // FileHandle describes a resolved local path or URL.
 type FileHandle struct {
-	uri, localPath, mediaKind string
-	err                       error
+	uri, localPath, mediaKind, mimeType string
+	err                                 error
 }
 
 // Handle resolves a URI or a file path relative to the current directory.
@@ -76,7 +87,7 @@ func HandleAt(uri, baseDir, home string) FileHandle {
 	if info, err := os.Stat(local); err == nil && info.IsDir() {
 		media = "dir"
 	}
-	return FileHandle{uri: local, localPath: local, mediaKind: media}
+	return FileHandle{uri: local, localPath: local, mediaKind: media, mimeType: MIMEType(local)}
 }
 
 func localPath(uri string) (string, error) {
@@ -158,6 +169,9 @@ func (h FileHandle) Launch(handlerID string, opts ...HandlerOption) (FileHandler
 		if handlerID != "" && handler.ID() != handlerID {
 			continue
 		}
+		if handler.Kind() == "view" {
+			return handler, nil
+		}
 		if runner, ok := config.runner.(interface{ RunInteractive([]string) error }); handler.terminal && ok {
 			return handler, runner.RunInteractive(handler.Argv())
 		}
@@ -172,6 +186,7 @@ type HandlerOption func(*handlerOptions)
 type handlerOptions struct {
 	binDir, editor, goos string
 	runner               ExecRunner
+	rules                []handlerRule
 }
 
 // WithBinDir sets the directory searched for OFAM executables.
@@ -191,7 +206,7 @@ func WithExecRunner(runner ExecRunner) HandlerOption {
 }
 
 func resolveHandlerOptions(options []HandlerOption) handlerOptions {
-	o := handlerOptions{editor: os.Getenv("EDITOR"), goos: runtime.GOOS, runner: processRunner{}}
+	o := handlerOptions{editor: os.Getenv("EDITOR"), goos: runtime.GOOS, runner: processRunner{}, rules: handlerRules.Handlers}
 	if home, err := os.UserHomeDir(); err == nil {
 		o.binDir = filepath.Join(home, "bin")
 	}
@@ -222,14 +237,21 @@ var handlersJSON []byte
 var handlerRules = loadHandlerRules()
 
 type handlerRule struct {
-	ID         string              `json:"id"`
-	Label      string              `json:"label"`
-	Bin        string              `json:"bin"`
-	MediaKinds []string            `json:"mediaKinds"`
-	Argv       []string            `json:"argv"`
-	ArgvByOS   map[string][]string `json:"argvByOS"`
-	Terminal   bool                `json:"terminal"`
-	Viewers    bool                `json:"viewers"`
+	Kind            string              `json:"kind"`
+	View            string              `json:"view"`
+	ContentTemplate string              `json:"contentTemplate"`
+	MIMETypes       []string            `json:"mimeTypes"`
+	Extensions      []string            `json:"extensions"`
+	Priority        int                 `json:"priority"`
+	Command         []string            `json:"command"`
+	ID              string              `json:"id"`
+	Label           string              `json:"label"`
+	Bin             string              `json:"bin"`
+	MediaKinds      []string            `json:"mediaKinds"`
+	Argv            []string            `json:"argv"`
+	ArgvByOS        map[string][]string `json:"argvByOS"`
+	Terminal        bool                `json:"terminal"`
+	Viewers         bool                `json:"viewers"`
 }
 
 type viewerRule struct {
@@ -242,6 +264,7 @@ type viewerRule struct {
 
 type handlerTable struct {
 	MediaKinds map[string]string `json:"mediaKinds"`
+	MIMETypes  map[string]string `json:"mimeTypes"`
 	Handlers   []handlerRule     `json:"handlers"`
 	Viewers    []viewerRule      `json:"viewers"`
 }
@@ -264,15 +287,27 @@ func (h FileHandle) handlers(o handlerOptions) []FileHandler {
 	}
 	args := map[string][]string{"uri": {h.uri}, "path": {h.localPath}, "dir": {dir}}
 	var result []FileHandler
-	for _, rule := range handlerRules.Handlers {
-		if !slices.Contains(rule.MediaKinds, h.mediaKind) {
+	for _, rule := range o.rules {
+		match, matched := rule.match(h)
+		if !matched {
 			continue
 		}
 		if rule.Viewers {
 			result = append(result, o.viewers(h, rule, args)...)
 			continue
 		}
-		command := rule.Argv
+		kind := rule.Kind
+		if kind == "" {
+			kind = "command"
+		}
+		if kind == "view" {
+			result = append(result, FileHandler{id: rule.ID, label: rule.Label, kind: kind, view: rule.View, contentTemplate: rule.ContentTemplate, mimeMatch: match, priority: rule.Priority})
+			continue
+		}
+		command := rule.Command
+		if len(command) == 0 {
+			command = rule.Argv
+		}
 		if osArgv, ok := rule.ArgvByOS[o.goos]; ok {
 			command = osArgv
 		}
@@ -286,13 +321,14 @@ func (h FileHandle) handlers(o handlerOptions) []FileHandler {
 			}
 			args["bin"] = []string{bin}
 		}
-		if slices.Contains(command, "{editor}") {
+		if slices.Contains(command, "{editor}") || slices.Contains(command, "$EDITOR") || slices.Contains(command, "{{editor}}") {
 			args["editor"] = editorArgv(o.editor)
 		}
 		if argv := expandArgv(command, args); len(argv) != 0 {
-			result = append(result, FileHandler{id: rule.ID, label: rule.Label, argv: argv, terminal: rule.Terminal})
+			result = append(result, FileHandler{id: rule.ID, label: rule.Label, argv: argv, terminal: rule.Terminal, kind: kind, mimeMatch: match, priority: rule.Priority})
 		}
 	}
+	slices.SortStableFunc(result, func(a, b FileHandler) int { return cmp.Compare(b.priority, a.priority) })
 	return result
 }
 
@@ -322,7 +358,7 @@ func (o handlerOptions) viewers(h FileHandle, rule handlerRule, args map[string]
 		}
 		args["bin"] = []string{bin}
 		if argv := expandArgv(viewer.Argv, args); len(argv) != 0 {
-			result = append(result, FileHandler{id: id, label: rule.Label + " · " + viewer.Bin, argv: argv, terminal: viewer.Terminal})
+			result = append(result, FileHandler{id: id, label: rule.Label + " · " + viewer.Bin, argv: argv, terminal: viewer.Terminal, kind: "command", mimeMatch: h.mimeType, priority: rule.Priority})
 		}
 	}
 	return result
@@ -331,6 +367,12 @@ func (o handlerOptions) viewers(h FileHandle, rule handlerRule, args map[string]
 func expandArgv(pattern []string, args map[string][]string) []string {
 	argv := make([]string, 0, len(pattern))
 	for _, part := range pattern {
+		if part == "$EDITOR" {
+			part = "{editor}"
+		}
+		if strings.HasPrefix(part, "{{") && strings.HasSuffix(part, "}}") {
+			part = part[1 : len(part)-1]
+		}
 		if key, ok := strings.CutPrefix(part, "{"); ok && strings.HasSuffix(key, "}") {
 			values := args[strings.TrimSuffix(key, "}")]
 			if len(values) == 0 {
@@ -398,4 +440,49 @@ func editorArgv(command string) []string {
 		argv = append(argv, word.String())
 	}
 	return argv
+}
+
+// DefaultHandlers returns the packaged handler records, also used as the
+// config store's base layer. Callers receive their own byte slice.
+func DefaultHandlers() []byte {
+	b, err := json.Marshal(handlerRules.Handlers)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// WithHandlerConfig selects records loaded by the universal config store.
+// The same decoder and matcher serve packaged and user-defined handlers.
+func WithHandlerConfig(data []byte) (HandlerOption, error) {
+	var rules []handlerRule
+	if err := json.Unmarshal(data, &rules); err != nil {
+		return nil, err
+	}
+	return func(o *handlerOptions) { o.rules = rules }, nil
+}
+
+func (r handlerRule) match(h FileHandle) (string, bool) {
+	for _, pattern := range r.MIMETypes {
+		if ok, _ := path.Match(pattern, h.mimeType); h.mimeType != "" && ok {
+			return pattern, true
+		}
+	}
+	for _, pattern := range r.Extensions {
+		if ok, _ := filepath.Match(strings.ToLower(pattern), strings.ToLower(filepath.Base(h.localPath))); ok {
+			return pattern, true
+		}
+	}
+	if len(r.MIMETypes) != 0 || len(r.Extensions) != 0 {
+		return "", false
+	}
+	return h.mediaKind, slices.Contains(r.MediaKinds, h.mediaKind)
+}
+
+// Content projects file text into the configured view's content format.
+func (o FileHandler) Content(text string) string {
+	if o.contentTemplate == "" {
+		return text
+	}
+	return strings.ReplaceAll(o.contentTemplate, "{{content}}", text)
 }

@@ -1,0 +1,8 @@
+{
+  "id": "record",
+  "title": "File Properties",
+  "description": "Inspect a file through the ordinary record presenter.",
+  "regions": [
+    {"id": "properties", "kind": "detail", "viewKey": "show", "source": {"from": "record"}}
+  ]
+}

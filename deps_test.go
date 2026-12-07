@@ -132,6 +132,7 @@ var policies = map[string]policy{
 		allow: []string{
 			mod + "/subsystems/values", mod + "/subsystems/catalog", mod + "/subsystems/records",
 			mod + "/subsystems/ui", mod + "/subsystems/events", mod + "/subsystems/search",
+			mod + "/subsystems/filesystem", // Config reads the canonical handler JSON base.
 			mod + "/defaults/routes", mod + "/data",
 		},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noTea...),

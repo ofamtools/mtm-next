@@ -34,12 +34,12 @@ func (s settings) handlerOptions() []filesystem.HandlerOption {
 	}
 }
 
-func (e *engine) LaunchURI(uri, handlerID string) (FileHandler, error) {
+func (e *engine) LaunchURI(uri, handlerID string, opts ...filesystem.HandlerOption) (FileHandler, error) {
 	target, _ := e.cfg.handlerTarget(uri, "")
-	return target.Launch(handlerID, e.cfg.handlerOptions()...)
+	return target.Launch(handlerID, append(e.cfg.handlerOptions(), opts...)...)
 }
 
-func (e *engine) LaunchHandler(ref values.Ref, handlerID string) (FileHandler, error) {
+func (e *engine) LaunchHandler(ref values.Ref, handlerID string, opts ...filesystem.HandlerOption) (FileHandler, error) {
 	rec, err := e.Load(ref)
 	if err != nil {
 		return FileHandler{}, err
@@ -47,15 +47,15 @@ func (e *engine) LaunchHandler(ref values.Ref, handlerID string) (FileHandler, e
 	if ref.Kind != ArtifactKind && ref.Kind != FileHandlerKind {
 		return FileHandler{}, fmt.Errorf("aitools: %s does not name an artifact or file handler", ref)
 	}
-	return e.LaunchURI(rec.Field("uri").DisplayText(), firstText(handlerID, rec.Field("handlerId").DisplayText()))
+	return e.LaunchURI(rec.Field("uri").DisplayText(), firstText(handlerID, rec.Field("handlerId").DisplayText()), opts...)
 }
 
-func (e *engine) HandlerChoices(ref values.Ref, uri string) (values.RecordSet, error) {
+func (e *engine) HandlerChoices(ref values.Ref, uri string, opts ...filesystem.HandlerOption) (values.RecordSet, error) {
 	target, err := e.cfg.handlerTarget(uri, "")
 	if err != nil {
 		return values.RecordSet{}, err
 	}
-	choices := target.Handlers(e.cfg.handlerOptions()...)
+	choices := target.Handlers(append(e.cfg.handlerOptions(), opts...)...)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return values.NewRecordSet(e.storeHandlers(ref, target.URI(), choices), e), nil
@@ -70,6 +70,7 @@ func (e *engine) storeHandlers(target values.Ref, uri string, choices []FileHand
 		ref := values.Ref{Kind: FileHandlerKind, ID: prefix + choice.ID()}
 		fields := values.Map{
 			"label": choice.Label(), "handlerId": choice.ID(), "target": target, "uri": uri,
+			"kind": choice.Kind(), "view": choice.View(), "mimeMatch": choice.MIMEMatch(), "priority": choice.Priority(),
 			"argv": choice.Argv(), "optimal": i == 0, "terminal": choice.Terminal(),
 		}
 		e.put(ref, fields)

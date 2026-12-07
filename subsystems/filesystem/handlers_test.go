@@ -94,10 +94,10 @@ func TestHandlerRulesAndDiscovery(t *testing.T) {
 		target string
 		ids    []string
 	}{
-		{filepath.Join(dir, "draft.html"), []string{"mtm-web", "browser", "editor", "ofam", "ofam/mtm", "reveal"}},
-		{filepath.Join(dir, "draw.SVG"), []string{"mtm-web", "browser", "editor", "ofam", "ofam/mtm", "reveal"}},
-		{filepath.Join(dir, "settings.json"), []string{"editor", "ofam", "reveal"}},
-		{filepath.Join(dir, "transfer.bin"), []string{"ofam", "reveal"}},
+		{filepath.Join(dir, "draft.html"), []string{"system-html", "mtm-web", "tui-text", "editor", "system", "ofam", "ofam/mtm", "reveal"}},
+		{filepath.Join(dir, "draw.SVG"), []string{"system-document", "system", "ofam", "ofam/mtm", "reveal"}},
+		{filepath.Join(dir, "settings.json"), []string{"o-json", "tui-json", "system-document", "editor", "system", "ofam", "reveal"}},
+		{filepath.Join(dir, "transfer.bin"), []string{"system", "ofam", "reveal"}},
 		{"https://example.invalid/folder/a.md", []string{"browser"}},
 	} {
 		handle := filesystem.Handle(tc.target)
@@ -136,12 +136,12 @@ func TestHandlerSelectionAndDispatch(t *testing.T) {
 		func() (filesystem.FileHandler, bool) { return filesystem.OptimalHandler(uri, options...) },
 	} {
 		spec, ok := selectHandler()
-		if !ok || spec.ID() != "editor" || !spec.Terminal() || spec.Label() == "" {
-			t.Fatalf("optimal = %q, %v, want editor", spec.ID(), ok)
+		if !ok || spec.ID() != "tui-text" || spec.Kind() != "view" || spec.Label() == "" {
+			t.Fatalf("optimal = %q, %v, want tui-text", spec.ID(), ok)
 		}
 	}
 	want := []string{"some editor", "--flag", "two words", "--empty", "", "escaped space", "$unchanged", path}
-	spec, err := handle.Launch("", options...)
+	spec, err := handle.Launch("editor", options...)
 	if err != nil || spec.ID() != "editor" || !runner.interactive || !slices.Equal(runner.argv, want) {
 		t.Fatalf("Open default = %q, %v, argv %q, want %q", spec.ID(), err, runner.argv, want)
 	}
@@ -166,6 +166,11 @@ func TestHandlerSelectionAndDispatch(t *testing.T) {
 
 	empty := filesystem.Handle(filepath.Join(dir, "opaque.bin"))
 	options = append(options, filesystem.WithGOOS("unknown"))
+	disabled, err := filesystem.WithHandlerConfig([]byte(`[]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	options = append(options, disabled)
 	if spec, ok := empty.OptimalHandler(options...); ok || spec.ID() != "" {
 		t.Errorf("optimal for no matching handler = %q, %v", spec.ID(), ok)
 	}
@@ -179,8 +184,65 @@ func TestEditorEnvironmentAcceptsLiteralExecutablePath(t *testing.T) {
 	editor := executable(t, dir, "my editor", 0o700)
 	t.Setenv("EDITOR", editor)
 	target := filepath.Join(dir, "notes.txt")
-	handler, ok := filesystem.OptimalHandler(target, filesystem.WithBinDir(dir))
-	if want := []string{editor, target}; !ok || !slices.Equal(handler.Argv(), want) {
-		t.Fatalf("EDITOR path = %q, %v, want %q", handler.Argv(), ok, want)
+	handler, err := filesystem.Launch(target, "editor", filesystem.WithBinDir(dir), filesystem.WithExecRunner(&handlerRunner{}))
+	if want := []string{editor, target}; err != nil || !slices.Equal(handler.Argv(), want) {
+		t.Fatalf("EDITOR path = %q, %v, want %q", handler.Argv(), err, want)
+	}
+}
+
+func TestMIMEHandlersPriorityAndViewDispatch(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "guide.md", "# Guide\n")
+	target := filesystem.Handle(filepath.Join(root, "guide.md"))
+	handlers := target.Handlers(filesystem.WithBinDir(root))
+	ids := handlerIDs(handlers)
+	last := -1
+	for _, id := range []string{"mtm-web", "tui-markdown", "system-document", "editor"} {
+		next := slices.Index(ids, id)
+		if next <= last {
+			t.Fatalf("missing or out-of-order %s: %v", id, ids)
+		}
+		last = next
+	}
+	for i := 1; i < len(handlers); i++ {
+		if handlers[i].Priority() > handlers[i-1].Priority() {
+			t.Fatalf("unsorted handlers: %v", ids)
+		}
+	}
+	runner := &handlerRunner{}
+	chosen, err := target.Launch("tui-markdown", filesystem.WithExecRunner(runner))
+	if err != nil || chosen.Kind() != "view" || chosen.View() != "markdown" || runner.calls != 0 {
+		t.Fatalf("view launch = %+v, %v; calls %d", chosen, err, runner.calls)
+	}
+	chosen, err = target.Launch("", filesystem.WithExecRunner(runner))
+	if err != nil || chosen.Kind() != "command" || !slices.Equal(runner.argv, []string{"mtm-md", target.LocalPath()}) {
+		t.Fatalf("default command = %v, %v", runner.argv, err)
+	}
+}
+
+func TestConfiguredHandlerMatching(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, "notes.md", "# Notes\n")
+	config, err := filesystem.WithHandlerConfig([]byte(`[
+ {"id":"all","kind":"command","label":"All","mimeTypes":["*/*"],"priority":1,"command":["open","{{path}}"]},
+ {"id":"text","kind":"view","label":"Text","mimeTypes":["text/*"],"priority":2,"view":"text"},
+ {"id":"exact","kind":"view","label":"Exact","mimeTypes":["text/markdown"],"priority":3,"view":"markdown"},
+ {"id":"glob","kind":"command","label":"Glob","extensions":["*.md"],"priority":3,"command":["custom","{{path}}"]},
+ {"id":"image","kind":"view","mimeTypes":["image/*"],"view":"image"}
+ ]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	handlers := filesystem.HandlersFor(filepath.Join(root, "notes.md"), config)
+	if got := handlerIDs(handlers); !slices.Equal(got, []string{"exact", "glob", "text", "all"}) {
+		t.Fatalf("matches = %v", got)
+	}
+	for i, want := range []string{"text/markdown", "*.md", "text/*", "*/*"} {
+		if handlers[i].MIMEMatch() != want {
+			t.Fatalf("match %d = %q", i, handlers[i].MIMEMatch())
+		}
+	}
+	if _, err := filesystem.WithHandlerConfig([]byte(`broken`)); err == nil {
+		t.Fatal("invalid config accepted")
 	}
 }

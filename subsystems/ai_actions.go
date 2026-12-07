@@ -37,11 +37,8 @@ func (p *Prototype) stepLaunchHandler(rs values.RunState, args values.Args) valu
 	if !ok {
 		return rs.Fail(fmt.Errorf("select an artifact or file handler"))
 	}
-	handler, err := p.aiTools.LaunchHandler(ref, args.String("handler", ""))
-	if err != nil {
-		return rs.Fail(err)
-	}
-	return rs.WithValue("", handler.ID())
+	args["ref"] = ref
+	return p.stepHandleFile(rs, args)
 }
 
 func (p *Prototype) stepRecordArtifact(rs values.RunState, args values.Args) values.RunState {

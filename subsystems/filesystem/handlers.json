@@ -1,27 +1,374 @@
 {
   "mediaKinds": {
-    ".html": "html", ".htm": "html", ".svg": "html", ".pdf": "html",
-    ".png": "html", ".jpg": "html", ".jpeg": "html", ".gif": "html", ".webp": "html",
-    ".md": "markdown", ".markdown": "markdown",
-    ".json": "json", ".jsonl": "json", ".jsonc": "json",
-    ".go": "code", ".ts": "code", ".tsx": "code", ".js": "code", ".jsx": "code", ".py": "code",
-    ".rb": "code", ".rs": "code", ".sh": "code", ".zsh": "code", ".bash": "code", ".c": "code",
-    ".h": "code", ".css": "code", ".yaml": "code", ".yml": "code", ".toml": "code", ".sql": "code",
-    ".lua": "code", ".swift": "code", ".java": "code", ".kt": "code", ".mod": "code", ".sum": "code",
-    ".txt": "text", ".log": "text", ".csv": "text", ".tsv": "text", ".xml": "text"
+    ".html": "html",
+    ".htm": "html",
+    ".svg": "html",
+    ".pdf": "html",
+    ".png": "html",
+    ".jpg": "html",
+    ".jpeg": "html",
+    ".gif": "html",
+    ".webp": "html",
+    ".md": "markdown",
+    ".markdown": "markdown",
+    ".json": "json",
+    ".jsonl": "json",
+    ".jsonc": "json",
+    ".go": "code",
+    ".ts": "code",
+    ".tsx": "code",
+    ".js": "code",
+    ".jsx": "code",
+    ".py": "code",
+    ".rb": "code",
+    ".rs": "code",
+    ".sh": "code",
+    ".zsh": "code",
+    ".bash": "code",
+    ".c": "code",
+    ".h": "code",
+    ".css": "code",
+    ".yaml": "code",
+    ".yml": "code",
+    ".toml": "code",
+    ".sql": "code",
+    ".lua": "code",
+    ".swift": "code",
+    ".java": "code",
+    ".kt": "code",
+    ".mod": "code",
+    ".sum": "code",
+    ".txt": "text",
+    ".log": "text",
+    ".csv": "text",
+    ".tsv": "text",
+    ".xml": "text"
   },
   "handlers": [
-    {"id": "mtm-web", "label": "Matomeru Web", "mediaKinds": ["html", "markdown"], "bin": "mtm", "argv": ["{bin}", "web", "open", "{path}"]},
-    {"id": "browser", "label": "Browser", "mediaKinds": ["url", "html"], "argvByOS": {"darwin": ["open", "{uri}"], "linux": ["xdg-open", "{uri}"]}},
-    {"id": "editor", "label": "Editor", "mediaKinds": ["html", "markdown", "code", "json", "text"], "argv": ["{editor}", "{path}"], "terminal": true},
-    {"id": "ofam", "label": "OFAM viewer", "mediaKinds": ["html", "markdown", "code", "json", "text", "file", "dir"], "viewers": true},
-    {"id": "reveal", "label": "Reveal", "mediaKinds": ["html", "markdown", "code", "json", "text", "file", "dir"], "argvByOS": {"darwin": ["open", "-R", "{path}"], "linux": ["xdg-open", "{dir}"]}}
+    {
+      "id": "system-html",
+      "label": "System",
+      "kind": "command",
+      "mimeTypes": [
+        "text/html"
+      ],
+      "priority": 110,
+      "command": [
+        "open",
+        "{{path}}"
+      ],
+      "argvByOS": {
+        "linux": [
+          "xdg-open",
+          "{{path}}"
+        ]
+      }
+    },
+    {
+      "id": "mtm-web",
+      "label": "MTM Web",
+      "kind": "command",
+      "mimeTypes": [
+        "text/markdown",
+        "text/html"
+      ],
+      "priority": 100,
+      "command": [
+        "mtm-md",
+        "{{path}}"
+      ]
+    },
+    {
+      "id": "tui-markdown",
+      "label": "TUI Markdown Viewer",
+      "kind": "view",
+      "mimeTypes": [
+        "text/markdown"
+      ],
+      "priority": 90,
+      "view": "markdown"
+    },
+    {
+      "id": "o-json",
+      "label": "o-json",
+      "kind": "command",
+      "mimeTypes": [
+        "application/json"
+      ],
+      "priority": 100,
+      "command": [
+        "o-json",
+        "{{path}}"
+      ],
+      "terminal": true
+    },
+    {
+      "id": "tui-json",
+      "label": "TUI JSON Viewer",
+      "kind": "view",
+      "mimeTypes": [
+        "application/json"
+      ],
+      "priority": 90,
+      "view": "code",
+      "contentTemplate": "~~~~\n{{content}}\n~~~~"
+    },
+    {
+      "id": "o-csv",
+      "label": "o-csv",
+      "kind": "command",
+      "mimeTypes": [
+        "text/csv"
+      ],
+      "priority": 100,
+      "command": [
+        "o-csv",
+        "{{path}}"
+      ],
+      "terminal": true
+    },
+    {
+      "id": "tui-csv",
+      "label": "TUI CSV Viewer",
+      "kind": "view",
+      "mimeTypes": [
+        "text/csv"
+      ],
+      "priority": 90,
+      "view": "text",
+      "contentTemplate": "~~~~\n{{content}}\n~~~~"
+    },
+    {
+      "id": "system-document",
+      "label": "System",
+      "kind": "command",
+      "mimeTypes": [
+        "text/markdown",
+        "application/json",
+        "text/csv",
+        "image/*",
+        "application/pdf"
+      ],
+      "priority": 80,
+      "command": [
+        "open",
+        "{{path}}"
+      ],
+      "argvByOS": {
+        "linux": [
+          "xdg-open",
+          "{{path}}"
+        ]
+      }
+    },
+    {
+      "id": "tui-text",
+      "label": "TUI Text/Code Viewer",
+      "kind": "view",
+      "mimeTypes": [
+        "text/*",
+        "application/yaml",
+        "application/toml"
+      ],
+      "priority": 75,
+      "view": "code",
+      "contentTemplate": "~~~~\n{{content}}\n~~~~"
+    },
+    {
+      "id": "editor",
+      "label": "Editor",
+      "kind": "command",
+      "mimeTypes": [
+        "text/*",
+        "application/json",
+        "application/yaml",
+        "application/toml"
+      ],
+      "priority": 70,
+      "command": [
+        "$EDITOR",
+        "{{path}}"
+      ],
+      "mediaKinds": [
+        "code",
+        "json",
+        "text",
+        "markdown",
+        "html"
+      ],
+      "terminal": true
+    },
+    {
+      "id": "system",
+      "label": "System",
+      "kind": "command",
+      "mimeTypes": [
+        "*/*"
+      ],
+      "priority": 0,
+      "command": [
+        "open",
+        "{{path}}"
+      ],
+      "argvByOS": {
+        "linux": [
+          "xdg-open",
+          "{{path}}"
+        ]
+      }
+    },
+    {
+      "id": "browser",
+      "label": "Browser",
+      "mediaKinds": [
+        "url"
+      ],
+      "argvByOS": {
+        "darwin": [
+          "open",
+          "{uri}"
+        ],
+        "linux": [
+          "xdg-open",
+          "{uri}"
+        ]
+      },
+      "kind": "command",
+      "priority": -10
+    },
+    {
+      "id": "ofam",
+      "label": "OFAM viewer",
+      "mediaKinds": [
+        "html",
+        "markdown",
+        "code",
+        "json",
+        "text",
+        "file",
+        "dir"
+      ],
+      "viewers": true,
+      "kind": "command",
+      "priority": -10
+    },
+    {
+      "id": "reveal",
+      "label": "Reveal",
+      "mediaKinds": [
+        "html",
+        "markdown",
+        "code",
+        "json",
+        "text",
+        "file",
+        "dir"
+      ],
+      "argvByOS": {
+        "darwin": [
+          "open",
+          "-R",
+          "{path}"
+        ],
+        "linux": [
+          "xdg-open",
+          "{dir}"
+        ]
+      },
+      "kind": "command",
+      "priority": -10
+    }
   ],
   "viewers": [
-    {"bin": "o-md", "mediaKinds": ["markdown"], "argv": ["{bin}", "open", "{path}"]},
-    {"bin": "o-json", "mediaKinds": ["json"], "argv": ["{bin}", "{path}"], "terminal": true},
-    {"bin": "o-callmap", "mediaKinds": ["code"], "extensions": [".go"], "argv": ["{bin}", "--dir", "{dir}", "--top", "20"], "terminal": true},
-    {"bin": "o-view", "mediaKinds": ["html", "markdown", "code", "json", "text", "file"], "argv": ["{bin}", "{path}"], "terminal": true},
-    {"bin": "mtm", "mediaKinds": ["markdown", "html", "dir"], "argv": ["{bin}", "web", "open", "{path}"]}
-  ]
+    {
+      "bin": "o-md",
+      "mediaKinds": [
+        "markdown"
+      ],
+      "argv": [
+        "{bin}",
+        "open",
+        "{path}"
+      ]
+    },
+    {
+      "bin": "o-json",
+      "mediaKinds": [
+        "json"
+      ],
+      "argv": [
+        "{bin}",
+        "{path}"
+      ],
+      "terminal": true
+    },
+    {
+      "bin": "o-callmap",
+      "mediaKinds": [
+        "code"
+      ],
+      "extensions": [
+        ".go"
+      ],
+      "argv": [
+        "{bin}",
+        "--dir",
+        "{dir}",
+        "--top",
+        "20"
+      ],
+      "terminal": true
+    },
+    {
+      "bin": "o-view",
+      "mediaKinds": [
+        "html",
+        "markdown",
+        "code",
+        "json",
+        "text",
+        "file"
+      ],
+      "argv": [
+        "{bin}",
+        "{path}"
+      ],
+      "terminal": true
+    },
+    {
+      "bin": "mtm",
+      "mediaKinds": [
+        "markdown",
+        "html",
+        "dir"
+      ],
+      "argv": [
+        "{bin}",
+        "web",
+        "open",
+        "{path}"
+      ]
+    }
+  ],
+  "mimeTypes": {
+    ".md": "text/markdown",
+    ".markdown": "text/markdown",
+    ".json": "application/json",
+    ".go": "text/x-go",
+    ".yaml": "application/yaml",
+    ".yml": "application/yaml",
+    ".toml": "application/toml",
+    ".csv": "text/csv",
+    ".html": "text/html",
+    ".htm": "text/html",
+    ".svg": "image/svg+xml",
+    ".sh": "text/x-shellscript",
+    ".txt": "text/plain",
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".gif": "image/gif",
+    ".webp": "image/webp"
+  }
 }

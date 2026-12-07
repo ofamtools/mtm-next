@@ -1,0 +1,11 @@
+{
+  "id": "code",
+  "title": "File code",
+  "regions": [
+    {
+      "id": "content",
+      "kind": "markdown",
+      "viewKey": "markdown"
+    }
+  ]
+}

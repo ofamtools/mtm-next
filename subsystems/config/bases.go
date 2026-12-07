@@ -8,6 +8,7 @@ import (
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/defaults/routes"
 	"ofam.dev/mtm-next/subsystems/catalog"
+	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/ui"
 	"ofam.dev/mtm-next/subsystems/values"
@@ -16,15 +17,16 @@ import (
 // baseLayers are the readers of the built-in data a kind's "base" names:
 // each answers its records as plain property maps.
 var baseLayers = map[string]func() ([]values.Map, error){
-	"data.nouns":        nounBase,
-	"ui.pages":          func() ([]values.Map, error) { return fileRecords(ui.PageFiles(), "*.json") },
-	"records.hierarchy": hierarchyBase,
-	"catalog.verbs":     verbBase,
-	"catalog.bindings":  bindingBase,
-	"defaults.routes":   func() ([]values.Map, error) { return fileRecords(routes.Files, "*.json") },
-	"config.routes":     func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/routes.json") },
-	"config.themes":     func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/themes.json") },
-	"config.settings":   func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/settings.json") },
+	"data.nouns":          nounBase,
+	"filesystem.handlers": func() ([]values.Map, error) { return decodeJSONRecords(filesystem.DefaultHandlers()) },
+	"ui.pages":            func() ([]values.Map, error) { return fileRecords(ui.PageFiles(), "*.json") },
+	"records.hierarchy":   hierarchyBase,
+	"catalog.verbs":       verbBase,
+	"catalog.bindings":    bindingBase,
+	"defaults.routes":     func() ([]values.Map, error) { return fileRecords(routes.Files, "*.json") },
+	"config.routes":       func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/routes.json") },
+	"config.themes":       func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/themes.json") },
+	"config.settings":     func() ([]values.Map, error) { return fileRecords(kindFiles, "defaults/settings.json") },
 }
 
 func baseLayer(name string) ([]values.Map, error) {
