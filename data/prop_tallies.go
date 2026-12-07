@@ -231,24 +231,44 @@ func refFieldIndexed(field string) bool {
 	return ok
 }
 
-// ensureRefIndexes creates one (kind, <field>.id) index per reference field
-// name the registry's nouns declare, so the records pointing at a record
-// (a Show page's reference sections, a parent query) are a seek, not a scan
-// of the kind: a context item's occurrences, a schedule's occurrences.
-func (s *Store) ensureRefIndexes() error {
+func (s *Store) forEachRefIndexField(fn func(name string) error) error {
 	for _, schema := range s.reg.List() {
 		for _, f := range schema.Fields {
 			if f.Type != core.ParamRef || !plainField(f.Name) || indexedParentFields[f.Name] {
 				continue
 			}
-			stmt := fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_records_kind_ref_%[1]s ON records (kind, json_extract(fields, '$.%[1]s.id'))", f.Name)
-			if _, err := s.db.Exec(stmt); err != nil {
-				return fmt.Errorf("data: index ref %s: %w", f.Name, err)
+			if err := fn(f.Name); err != nil {
+				return err
 			}
-			refIndexedFields.Store(f.Name, true)
 		}
 	}
 	return nil
+}
+
+func (s *Store) markRefIndexedFields() {
+	_ = s.forEachRefIndexField(func(name string) error {
+		if _, ok := refIndexedFields.Load(name); !ok {
+			refIndexedFields.Store(name, true)
+		}
+		return nil
+	})
+}
+
+// ensureRefIndexes creates one (kind, <field>.id) index per reference field
+// name the registry's nouns declare, so the records pointing at a record
+// (a Show page's reference sections, a parent query) are a seek, not a scan
+// of the kind: a context item's occurrences, a schedule's occurrences.
+func (s *Store) ensureRefIndexes() error {
+	return s.forEachRefIndexField(func(name string) error {
+		stmt := fmt.Sprintf("CREATE INDEX IF NOT EXISTS idx_records_kind_ref_%[1]s ON records (kind, json_extract(fields, '$.%[1]s.id'))", name)
+		if _, err := s.db.Exec(stmt); err != nil {
+			return fmt.Errorf("data: index ref %s: %w", name, err)
+		}
+		if _, ok := refIndexedFields.Load(name); !ok {
+			refIndexedFields.Store(name, true)
+		}
+		return nil
+	})
 }
 
 // ensureTallies creates the tally tables and, when the store's triggers

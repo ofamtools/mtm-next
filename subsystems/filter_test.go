@@ -11,6 +11,7 @@ import (
 )
 
 func TestPaletteQueryBar(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := collectionFixture(t, proto)
 	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 120, Height: 40}}
@@ -94,6 +95,7 @@ func TestPaletteQueryBar(t *testing.T) {
 }
 
 func TestConfirmQuitUsesSharedQueryBar(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	confirm := listKeys(t, proto, collectionFixture(t, proto), "ctrl+q")
 	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 100, Height: 30}}
@@ -154,6 +156,7 @@ func assertQueryBar(t *testing.T, proto *subsystems.Prototype, screen values.Scr
 }
 
 func TestQueryFilterModesApplyAcrossPages(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	for _, title := range []string{"Alpha", "Beta Rover", "Beta Runner"} {
 		if _, err := proto.Records().Create("task", values.Map{"title": title}); err != nil {

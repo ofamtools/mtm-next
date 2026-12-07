@@ -35,9 +35,9 @@ FROM records, n WHERE kind = ?`
 func seedPagination(t *testing.T) *subsystems.Prototype {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "mtm.db")
-	store, err := data.Open(path)
+	store, err := data.OpenTestDB(path)
 	if err != nil {
-		t.Fatalf("data.Open: %v", err)
+		t.Fatalf("data.OpenTestDB: %v", err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	proto := subsystems.NewPrototype(store, nil)

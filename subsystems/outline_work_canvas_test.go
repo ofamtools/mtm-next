@@ -36,6 +36,7 @@ func loadPrototypeRecord(t *testing.T, proto *subsystems.Prototype, ref values.R
 }
 
 func TestOutlinePageFoldsFocusesAndReorders(t *testing.T) {
+	t.Parallel()
 	store, proto := openPrototypeStore(t)
 	recs := proto.Records()
 	root := mustCreate(t, recs, "task", values.Map{"title": "Root", "order": 1})
@@ -108,6 +109,7 @@ func assertOutlinePlacement(t *testing.T, proto *subsystems.Prototype, ref, want
 }
 
 func TestWorkPageCyclesTemplatesAndFollowsLiveExtras(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	recs := proto.Records()
 	project := mustCreate(t, recs, "project", values.Map{"title": "Project North"})
@@ -163,6 +165,7 @@ func assertPrototypeFrameText(t *testing.T, proto *subsystems.Prototype, screen 
 }
 
 func TestCanvasReviewDeckSubmitsAnAnnotatedBatchInTUI(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	origin := mustCreate(t, proto.Records(), "pane", values.Map{"title": "Review origin"})
 	deck, err := proto.Decks().Create(decks.DeckSpec{
@@ -283,6 +286,7 @@ func assertCanvasDelivery(t *testing.T, proto *subsystems.Prototype, origin, dec
 }
 
 func TestCanvasReviewsAnAuthoredPageInTUI(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	recs := proto.Records()
 	task := mustCreate(t, recs, "task", values.Map{"title": "Author review request"})

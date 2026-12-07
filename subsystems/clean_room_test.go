@@ -75,6 +75,7 @@ func packageFiles(t *testing.T, name string) map[string]*ast.File {
 // and New, no outer subsystems/<name>.go wraps it a second time, and no file
 // or exported type under subsystems/ is named after the old wrapper layer.
 func TestSubsystemLayout(t *testing.T) {
+	t.Parallel()
 	dirs := subsystemDirs(t)
 	if len(dirs) != len(entryPoints) {
 		t.Errorf("subsystem directories %v do not match entryPoints (update entryPoints)", dirs)
@@ -152,6 +153,7 @@ func checkNoBannedNames(t *testing.T) {
 // TestUIValuesPure enforces that subsystems/values/ imports ONLY stdlib packages
 // (zero ochazuke, data, sqlite, os, net, app, views, or mcpui).
 func TestUIValuesPure(t *testing.T) {
+	t.Parallel()
 	forbiddenStd := map[string]bool{"os": true, "net": true, "net/http": true, "database/sql": true, "os/exec": true}
 	fset := token.NewFileSet()
 	err := filepath.WalkDir("values", func(path string, d fs.DirEntry, err error) error {
@@ -179,6 +181,7 @@ func TestUIValuesPure(t *testing.T) {
 // entry-point structs is thin delegation (at most 3 statements; zero
 // business logic).
 func TestEntryPointPurity(t *testing.T) {
+	t.Parallel()
 	for name, entry := range entryPoints {
 		for path, file := range packageFiles(t, name) {
 			for _, decl := range file.Decls {
@@ -206,6 +209,7 @@ func entryPointFunc(fn *ast.FuncDecl, entry string) bool {
 // TestSubsystemsCleanRoom enforces the clean-room firewall: zero imports of
 // legacy app/, views/, or mcpui/ anywhere under subsystems/.
 func TestSubsystemsCleanRoom(t *testing.T) {
+	t.Parallel()
 	fset := token.NewFileSet()
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
@@ -268,6 +272,7 @@ var statefulAggregates = []string{
 // holds its loader and projector) has an internal engine. External callers
 // can only go through the package's entry point.
 func TestEnginesSealed(t *testing.T) {
+	t.Parallel()
 	for name, entry := range entryPoints {
 		seen := map[string]bool{}
 		for path, file := range packageFiles(t, name) {
@@ -294,6 +299,7 @@ func TestEnginesSealed(t *testing.T) {
 // TestStatefulAggregatesEncapsulated walks every non-test Go file under
 // subsystems/ and fails on any exported struct field of a stateful aggregate.
 func TestStatefulAggregatesEncapsulated(t *testing.T) {
+	t.Parallel()
 	want := map[string]bool{}
 	for _, name := range statefulAggregates {
 		want[name] = true
@@ -369,6 +375,7 @@ func exprName(e ast.Expr) string {
 // methods: no unexported selector on an entry point, and no reach into an
 // engine, loader or projector.
 func TestLoopUsesEntryPointAPIOnly(t *testing.T) {
+	t.Parallel()
 	private := map[string]bool{"engine": true, "loader": true, "projector": true}
 	fields := map[string]bool{}
 	for _, entry := range entryPoints {

@@ -41,6 +41,7 @@ func assertRouteLayer(t *testing.T, screen values.Screen, key string, z int) {
 }
 
 func TestPagePickerShortcutsListRegisteredPages(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writePickerPage(t, dir, "custom_board", customBoard)
 	writePickerPage(t, dir, "custom_detail", `{
@@ -83,6 +84,7 @@ func TestPagePickerShortcutsListRegisteredPages(t *testing.T) {
 }
 
 func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writePickerPage(t, dir, "custom_board", customBoard)
 	proto, _ := openConfiguredPrototype(t, dir)
@@ -141,6 +143,7 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 }
 
 func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
+	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, "")
 	origin := mountPickerOrigin(t, proto)
 	deck, err := proto.Decks().Create(decks.DeckSpec{
@@ -189,6 +192,7 @@ func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
 }
 
 func TestPagePickerKeepsOverlayWhenOpenerFails(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	writePickerPage(t, dir, "recursive", `{"id":"recursive","openWith":"test.reopenPage"}`)
 	writePickerPage(t, dir, "missing", `{"id":"missing","openWith":"test.missingVerb"}`)
@@ -216,6 +220,7 @@ func TestPagePickerKeepsOverlayWhenOpenerFails(t *testing.T) {
 }
 
 func TestPageRouteDefaultsRoundTripThroughForm(t *testing.T) {
+	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
 	ref := values.Ref{Kind: "page", ID: "index"}
 	fields := mustLoad(t, proto.Config(), ref).Fields()

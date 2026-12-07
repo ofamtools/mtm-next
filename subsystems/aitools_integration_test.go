@@ -23,6 +23,7 @@ type integrationHandler func([]string) error
 func (f integrationHandler) Run(argv []string) error { return f(argv) }
 
 func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
+	t.Parallel()
 	home := t.TempDir()
 	bin := filepath.Join(home, "bin")
 	if err := os.Mkdir(bin, 0o755); err != nil {
@@ -41,7 +42,7 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	store, err := data.Open(filepath.Join(home, "mtm.db"))
+	store, err := data.OpenTestDB(filepath.Join(home, "mtm.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

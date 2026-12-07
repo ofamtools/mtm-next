@@ -54,6 +54,7 @@ func applyPropertyQuery(t *testing.T, proto *subsystems.Prototype, screen values
 }
 
 func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
+	t.Parallel()
 	proto, screen, daily := propertyFilterFixture(t)
 	screen = applyPropertyQuery(t, proto, screen, "parent:")
 	nav := collectionRegion(t, screen).Nav()
@@ -113,6 +114,7 @@ func choosePropertyRow(t *testing.T, proto *subsystems.Prototype, screen values.
 }
 
 func TestPropertyFilterPickerCountsChipsToggleAndClear(t *testing.T) {
+	t.Parallel()
 	proto, origin, _ := propertyFilterFixture(t)
 	screen := listKeys(t, proto, origin, "g", "f")
 	if screen.Top().Z() != 1 {
@@ -171,6 +173,7 @@ func TestPropertyFilterPickerCountsChipsToggleAndClear(t *testing.T) {
 }
 
 func TestPropertyFilterQueryPreservesBaseAndArchivePredicates(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	for _, row := range []values.Map{{"title": "base active", "workStatus": "active"}, {"title": "base open", "workStatus": "open"}, {"title": "other active", "workStatus": "active"}} {
 		if _, err := proto.Records().Create("task", row); err != nil {
@@ -208,6 +211,7 @@ func TestPropertyFilterQueryPreservesBaseAndArchivePredicates(t *testing.T) {
 }
 
 func TestPropertyFilterPickerArchiveCountsAndEmptyVocabulary(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	active, err := proto.Records().Create("task", values.Map{"title": "Active", "workStatus": "active"})
 	if err != nil {
@@ -262,6 +266,7 @@ func TestPropertyFilterPickerArchiveCountsAndEmptyVocabulary(t *testing.T) {
 }
 
 func TestPropertyFilterGroupedSQLiteSourcesShareVocabulary(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	if _, err := proto.Records().Create("task", values.Map{"title": "With extra", "extraFacet": "present"}); err != nil {
 		t.Fatal(err)

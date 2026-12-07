@@ -116,7 +116,7 @@ func registerFilesForTest(t *testing.T, files *filesystem.Filesystem) {
 
 func filesTestPrototype(t *testing.T, tools *aitools.AITools) (*Prototype, values.Screen) {
 	t.Helper()
-	store, err := data.Open(filepath.Join(t.TempDir(), "mtm.db"))
+	store, err := data.OpenTestDB(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

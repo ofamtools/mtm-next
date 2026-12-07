@@ -25,6 +25,7 @@ func messageSubjects(set values.RecordSet) []string {
 // subsystem's real SQLite store: messages are message records, an
 // acknowledgement is a change set, and a reply keeps thread and lane.
 func TestMessagingOverSQLite(t *testing.T) {
+	t.Parallel()
 	store, proto := openPrototypeStore(t)
 	_, lanes, pane := seedPrototypeGraph(t, proto)
 	other, err := proto.Records().Create("pane", values.Map{"title": "reviewer"})

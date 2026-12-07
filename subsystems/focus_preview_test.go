@@ -14,6 +14,7 @@ import (
 )
 
 func TestFocusPreviewOpensFromPagePickerAndAppliesPreset(t *testing.T) {
+	t.Parallel()
 	configDir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, configDir)
 	origin := mountPickerOrigin(t, proto)

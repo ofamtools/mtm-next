@@ -94,8 +94,10 @@ func assertHelpOrder(t *testing.T, proto *subsystems.Prototype, screen values.Sc
 }
 
 func TestMixedNounContextAndHelpFollowFocus(t *testing.T) {
+	t.Parallel()
 	for _, kind := range []values.RegionKind{values.RegionList, values.RegionNav} {
 		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
 			_, proto := openPrototypeStore(t)
 			screen := mixedScreen(t, proto, kind)
 			for i, noun := range mixedKinds {
@@ -157,6 +159,7 @@ func assertPaletteComplete(t *testing.T, proto *subsystems.Prototype, origin val
 }
 
 func TestCommandPaletteRunsCatalogAndLiveCommands(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	origin := mixedScreen(t, proto, values.RegionList)
 	_, err := proto.Catalog().Open().RegisterVerb(values.VerbSpec{
@@ -183,6 +186,7 @@ func TestCommandPaletteRunsCatalogAndLiveCommands(t *testing.T) {
 }
 
 func TestCommandPaletteAcceptsRequiredArguments(t *testing.T) {
+	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	origin := mixedScreen(t, proto, values.RegionList)
 	source, _ := origin.Top().Page().FocusedRegion()

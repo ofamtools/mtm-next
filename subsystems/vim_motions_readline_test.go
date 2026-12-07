@@ -58,6 +58,7 @@ func vimWindow(t *testing.T, s values.Screen) values.Window {
 }
 
 func TestPrototypeVimViewportMotions(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	titles := make([]string, 80)
 	for i := range titles {
@@ -119,6 +120,7 @@ func TestPrototypeVimViewportMotions(t *testing.T) {
 }
 
 func TestPrototypeVimFindAndLineMotions(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	base := vimScreen(values.NewNav("rows", vimRows("alpha", "bravo", "cider", "delta", "cobalt", "echo", "cypress")))
 	for _, tc := range []struct {
@@ -140,6 +142,7 @@ func TestPrototypeVimFindAndLineMotions(t *testing.T) {
 }
 
 func TestPrototypeReadlineRealBindings(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	input := values.NewTextInput("line", "Line", "one two", "insert", nil, nil)
 	base := vimScreen(values.NewNav("rows", vimRows("alpha"))).UpdateFocusedRegion(func(r values.Region) values.Region { return r.WithInput(input) })
@@ -176,6 +179,7 @@ func TestPrototypeReadlineRealBindings(t *testing.T) {
 }
 
 func TestPrototypePolymorphicGroupAndOutlineMotions(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	groups := values.NewGroupedNav("groups", values.NewGroup("first", vimRows("alpha", "bravo")), values.NewGroup("second", vimRows("cider", "delta", "echo")))
 	for _, tc := range []struct {
@@ -229,6 +233,7 @@ func TestPrototypePolymorphicGroupAndOutlineMotions(t *testing.T) {
 }
 
 func TestPrototypeMarkdownAndSpatialMotions(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	body := "# First\n\n" + strings.Repeat("paragraph line\n\n", 25) + "# Second\n\n" + strings.Repeat("next line\n\n", 25)
 	markdown := values.NewRegion(values.RegionSpec{ID: "document", Kind: values.RegionMarkdown, ViewKey: "markdown", Markdown: body})
@@ -285,8 +290,10 @@ func TestPrototypeMarkdownAndSpatialMotions(t *testing.T) {
 }
 
 func TestPrototypeWrappedMarkdownMotions(t *testing.T) {
+	t.Parallel()
 	for _, scenario := range []string{"bottom", "blocks"} {
 		t.Run(scenario, func(t *testing.T) {
+			t.Parallel()
 			_, p := openPrototypeStore(t)
 			body := "STARTMARK " + strings.Repeat("wrapped words ", 110) + "FINALE"
 			if scenario == "blocks" {
@@ -347,6 +354,7 @@ func TestPrototypeWrappedMarkdownMotions(t *testing.T) {
 }
 
 func TestPrototypePagePickerFilterKeepsOverlay(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	origin := vimStep(t, p, mountPickerOrigin(t, p), "1")
 	picker := vimStep(t, p, origin, "ctrl+p", "/", "p", "o", "r", "t", "a", "l", "ctrl+p", "ctrl+o")
@@ -363,6 +371,7 @@ func TestPrototypePagePickerFilterKeepsOverlay(t *testing.T) {
 }
 
 func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	origin := vimStep(t, p, mountPickerOrigin(t, p), "1")
 	picker := vimStep(t, p, origin, "ctrl+p")
@@ -384,6 +393,7 @@ func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
 }
 
 func TestPrototypeBindingHelpRunsSelectedBinding(t *testing.T) {
+	t.Parallel()
 	_, p := openPrototypeStore(t)
 	origin := vimStep(t, p, mountPickerOrigin(t, p), "1")
 	for _, tc := range []struct {
