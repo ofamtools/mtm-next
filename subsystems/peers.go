@@ -1,6 +1,9 @@
 package subsystems
 
-import "ofam.dev/mtm-next/subsystems/values"
+import (
+	"ofam.dev/mtm-next/subsystems/values"
+	"strconv"
+)
 
 // peerReader is one values.GraphReader over the record store and the peer
 // subsystems that answer a noun of their own (the filesystem's file): a
@@ -115,4 +118,42 @@ func (r peerReader) Relations(ref values.Ref) ([]values.RelativeRelation, error)
 		return edges.Relations(ref)
 	}
 	return nil, nil
+}
+
+// RelatedBatch dispatches each live address to its owner, preserving batching
+// across stored records while letting every peer use the same optional contract.
+func (r peerReader) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	byOwner := map[string][]values.Ref{}
+	owners := map[string]values.GraphReader{}
+	for _, ref := range from {
+		key, owner := "primary", r.primary
+		if peer, ok := r.peers[ref.Kind]; ok {
+			key, owner = "kind:"+ref.Kind, peer
+		}
+		for i, peer := range r.subjects {
+			if peer.Handles(ref) {
+				key, owner = "subject:"+strconv.Itoa(i), peer
+				break
+			}
+		}
+		owners[key] = owner
+		byOwner[key] = append(byOwner[key], ref)
+	}
+	out := make(map[values.Ref]map[string][]values.Record, len(from))
+	for key, refs := range byOwner {
+		batch, err := values.ReadRelatedBatch(owners[key], refs, hops)
+		if err != nil {
+			return nil, err
+		}
+		for ref, linked := range batch {
+			out[ref] = linked
+			for hop, rows := range linked {
+				for i := range rows {
+					rows[i] = rows[i].WithReader(r)
+				}
+				linked[hop] = rows
+			}
+		}
+	}
+	return out, nil
 }

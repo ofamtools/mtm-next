@@ -90,7 +90,7 @@ func activitySelection(reader GraphReader, key string, scope Ref, fallback []str
 	return slices.Clone(fallback)
 }
 
-func (t ActivityType) matches(rec Record) bool {
+func (t ActivityType) matches(rec Record, required map[Ref]map[string][]Record) bool {
 	if rec.Kind() != t.Kind {
 		return false
 	}
@@ -101,7 +101,7 @@ func (t ActivityType) matches(rec Record) bool {
 		return true
 	}
 	for _, kind := range t.RequireRelated {
-		if !rec.Related(kind).Empty() {
+		if len(required[rec.Ref()][kind]) > 0 {
 			return true
 		}
 	}
@@ -119,8 +119,43 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 	if !isRootScopeSubject(subject) {
 		records = []Record{subject}
 	}
-	base := NewRecordSet(records, reader)
-	parents := base.Related(cfg.Parent.Kind).SortBy(cfg.SortBy, false)
+	parentBatch, err := ReadRelatedBatch(reader, activityRefs(records), []string{cfg.Parent.Kind})
+	if err != nil {
+		return Nav{}, err
+	}
+	parents := activityRelated(records, cfg.Parent.Kind, parentBatch, reader).SortBy(cfg.SortBy, false)
+	hops, requiredHops := []string{}, []string{}
+	for _, typ := range cfg.Types {
+		hops = append(hops, typ.Kind)
+		requiredHops = append(requiredHops, typ.RequireRelated...)
+	}
+	from := activityRefs(parents.Items())
+	if s.ActivityView == "home" {
+		from = append(from, activityRefs(records)...)
+	}
+	artifacts, err := ReadRelatedBatch(reader, from, hops)
+	if err != nil {
+		return Nav{}, err
+	}
+	// Only classifications with a relationship predicate need this second walk.
+	requiredRefs := map[Ref]bool{}
+	for _, linked := range artifacts {
+		for _, typ := range cfg.Types {
+			if len(typ.RequireRelated) > 0 {
+				for _, rec := range linked[typ.Kind] {
+					requiredRefs[rec.Ref()] = true
+				}
+			}
+		}
+	}
+	from = nil
+	for ref := range requiredRefs {
+		from = append(from, ref)
+	}
+	required, err := ReadRelatedBatch(reader, from, requiredHops)
+	if err != nil {
+		return Nav{}, err
+	}
 	selected := activitySelection(reader, cfg.TypesSetting, scope, cfg.DefaultTypes)
 	if override := Args(route.Params).Strings("activityTypes"); override != nil {
 		selected = override
@@ -134,8 +169,8 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 	for _, parent := range parents.Items() {
 		var children []Record
 		for _, typ := range cfg.Types {
-			for _, rec := range parent.Related(typ.Kind).Items() {
-				if seen[rec.Ref()] || !typ.matches(rec) {
+			for _, rec := range activityRelated([]Record{parent}, typ.Kind, artifacts, reader).Items() {
+				if seen[rec.Ref()] || !typ.matches(rec, required) {
 					continue
 				}
 				seen[rec.Ref()] = true
@@ -180,8 +215,8 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 		// Include saved records directly attached to a scope, as well as artifacts
 		// reachable through parents. A record appears once even with several flags.
 		for _, typ := range cfg.Types {
-			for _, rec := range base.Related(typ.Kind).Items() {
-				if !seen[rec.Ref()] && typ.matches(rec) {
+			for _, rec := range activityRelated(records, typ.Kind, artifacts, reader).Items() {
+				if !seen[rec.Ref()] && typ.matches(rec, required) {
 					seen[rec.Ref()] = true
 					all = append(all, rec)
 					projection.types[rec.Ref()] = typ
@@ -281,4 +316,61 @@ func (n Nav) ActivityChildren(ref Ref) RecordSet {
 		return RecordSet{}
 	}
 	return n.activity.children[ref]
+}
+
+// BatchGraphReader optionally resolves several one-hop walks together. Each hop
+// keeps Related's ordering and meaning, including relation and property names.
+type BatchGraphReader interface {
+	RelatedBatch([]Ref, []string) (map[Ref]map[string][]Record, error)
+}
+
+// ReadRelatedBatch uses a reader's batch capability, or its ordinary graph API.
+func ReadRelatedBatch(reader GraphReader, from []Ref, hops []string) (map[Ref]map[string][]Record, error) {
+	if len(from) == 0 || len(hops) == 0 {
+		return map[Ref]map[string][]Record{}, nil
+	}
+	if batch, ok := reader.(BatchGraphReader); ok {
+		return batch.RelatedBatch(from, hops)
+	}
+	out := make(map[Ref]map[string][]Record, len(from))
+	for _, ref := range from {
+		if _, exists := out[ref]; exists {
+			continue
+		}
+		out[ref] = map[string][]Record{}
+		for _, hop := range hops {
+			if _, exists := out[ref][hop]; exists {
+				continue
+			}
+			rows, err := reader.Related(ref, hop)
+			if err != nil {
+				return nil, err
+			}
+			out[ref][hop] = rows
+		}
+	}
+	return out, nil
+}
+
+// related takes ancestry from the source record just as RecordSet.Related does.
+func activityRelated(from []Record, hop string, batch map[Ref]map[string][]Record, reader GraphReader) RecordSet {
+	seen := map[Ref]bool{}
+	var out []Record
+	for _, parent := range from {
+		for _, rec := range batch[parent.Ref()][hop] {
+			if !seen[rec.Ref()] {
+				seen[rec.Ref()] = true
+				out = append(out, rec.InheritAncestry(parent).WithAncestry(parent.Kind(), parent.Ref()))
+			}
+		}
+	}
+	return NewRecordSet(out, reader)
+}
+
+func activityRefs(records []Record) []Ref {
+	refs := make([]Ref, len(records))
+	for i, rec := range records {
+		refs[i] = rec.Ref()
+	}
+	return refs
 }

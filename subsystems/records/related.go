@@ -135,3 +135,124 @@ func (w *relatedWalk) referrersIn(field string) error {
 	}
 	return nil
 }
+
+// RelatedBatch walks the same ordered edges as Related, indexing incoming
+// reference fields once per distinct hop rather than once per source record.
+func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	refs := make([]core.Ref, len(from))
+	for i, ref := range from {
+		refs[i] = coreRef(ref)
+	}
+	sources, err := e.store.GetCurrentBatch(refs)
+	if err != nil {
+		return nil, err
+	}
+	relations, err := e.store.RelationsBatch(refs)
+	if err != nil {
+		return nil, err
+	}
+	// Each hop retains separate results: an edge name need not be a noun kind.
+	hops = slices.Clone(hops)
+	slices.Sort(hops)
+	hops = slices.Compact(hops)
+	incoming := make(map[string]map[core.Ref][]data.Record, len(hops))
+	for _, hop := range hops {
+		res, err := e.store.QueryCurrent(sqlite.Query{Kind: hop, IncludeArchived: true})
+		if err != nil {
+			return nil, err
+		}
+		index := map[core.Ref][]data.Record{}
+		schema, _ := e.store.Registry().Get(hop)
+		// Match referrers' schema-field ordering, then the kind-named extra field.
+		fields := append([]data.FieldSpec(nil), schema.Fields...)
+		kinds := map[string]bool{}
+		for _, ref := range refs {
+			kinds[ref.Kind] = true
+		}
+		for kind := range kinds {
+			if !slices.ContainsFunc(fields, func(f data.FieldSpec) bool {
+				return f.Name == kind && f.Type == core.ParamRef && (len(f.RefKinds) == 0 || slices.Contains(f.RefKinds, kind))
+			}) {
+				fields = append(fields, data.FieldSpec{Name: kind, Type: core.ParamRef, RefKinds: []string{kind}})
+			}
+		}
+		for _, field := range fields {
+			if field.Type != core.ParamRef {
+				continue
+			}
+			for _, rec := range res.Items {
+				ref, ok := rec.RefField(field.Name)
+				if !ok || (len(field.RefKinds) > 0 && !slices.Contains(field.RefKinds, ref.Kind)) {
+					continue
+				}
+				if _, wanted := relations[ref]; wanted {
+					index[ref] = append(index[ref], rec)
+				}
+			}
+		}
+		incoming[hop] = index
+	}
+	// Collect edge and outgoing-field targets together so even shared artifacts
+	// and references to another kind are loaded once, through the normal store.
+	targets := map[core.Ref]bool{}
+	ordered := make(map[values.Ref]map[string][]core.Ref, len(from))
+	for _, ref := range from {
+		at := coreRef(ref)
+		ordered[ref] = map[string][]core.Ref{}
+		for _, hop := range hops {
+			add := func(target core.Ref) {
+				targets[target] = true
+				ordered[ref][hop] = append(ordered[ref][hop], target)
+			}
+			for _, rel := range relations[at] {
+				other := rel.Other(at)
+				if other.Kind == hop || rel.Kind == hop {
+					add(other)
+				}
+			}
+			fields := sources[at].MergedFields()
+			names := make([]string, 0, len(fields))
+			for name := range fields {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			for _, name := range names {
+				if target, ok := data.AsRef(fields[name]); ok && (target.Kind == hop || name == hop) {
+					add(target)
+				}
+			}
+		}
+	}
+	refs = refs[:0]
+	for ref := range targets {
+		refs = append(refs, ref)
+	}
+	loaded, err := e.store.GetCurrentBatch(refs)
+	if err != nil {
+		return nil, err
+	}
+	projector := e.projector()
+	out := make(map[values.Ref]map[string][]values.Record, len(from))
+	for _, ref := range from {
+		at := coreRef(ref)
+		out[ref] = map[string][]values.Record{}
+		for _, hop := range hops {
+			seen := map[core.Ref]bool{at: true}
+			add := func(rec data.Record) {
+				if !seen[rec.Ref()] {
+					seen[rec.Ref()] = true
+					out[ref][hop] = append(out[ref][hop], projector.record(rec))
+				}
+			}
+			for _, target := range ordered[ref][hop] {
+				if rec, ok := loaded[target]; ok {
+					add(rec)
+				}
+			}
+			for _, rec := range incoming[hop][at] {
+				add(rec)
+			}
+		}
+	}
+	return out, nil
+}

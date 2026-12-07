@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"reflect"
 	"slices"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -16,22 +15,17 @@ type Runtime struct {
 	rev      int64
 	subjects []values.RuntimeSubject
 	index    map[values.Ref]values.RuntimeSubject
-	contents map[values.Ref]any
 }
 
 func NewRuntime(reader values.GraphReader) *Runtime { return &Runtime{reader: reader} }
 func (r *Runtime) Sync(screen values.Screen) {
 	subjects := screen.RuntimeSubjects()
-	contents := make(map[values.Ref]any, len(subjects))
 	index := make(map[values.Ref]values.RuntimeSubject, len(subjects))
 	for _, subject := range subjects {
-		contents[subject.Ref()] = subject.RevisionValue()
 		index[subject.Ref()] = subject
 	}
-	if !reflect.DeepEqual(r.contents, contents) {
-		r.rev++
-	}
-	r.screen, r.subjects, r.index, r.contents = screen, subjects, index, contents
+	// Synchronization observes navigation and input; only Patch publishes a mutation.
+	r.screen, r.subjects, r.index = screen, subjects, index
 }
 func (r *Runtime) Screen() values.Screen                    { return r.screen }
 func (r *Runtime) Rev() int64                               { return r.rev }
