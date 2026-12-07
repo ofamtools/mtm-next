@@ -1,0 +1,268 @@
+{
+  "kind": "noun",
+  "title": "Noun",
+  "plural": "Nouns",
+  "fields": [
+    {
+      "name": "kind",
+      "type": "string",
+      "required": true,
+      "description": "the noun's kind, its key in every ref (task, lane, noun)"
+    },
+    {
+      "name": "title",
+      "type": "string",
+      "description": "singular display name"
+    },
+    {
+      "name": "plural",
+      "type": "string",
+      "description": "plural display name"
+    },
+    {
+      "name": "icon",
+      "type": "string",
+      "description": "glyph every presentation form starts from"
+    },
+    {
+      "name": "summaryField",
+      "type": "string",
+      "description": "field that titles a record"
+    },
+    {
+      "name": "position",
+      "type": "int",
+      "description": "order among the nouns, lowest first"
+    },
+    {
+      "name": "fields",
+      "type": "list",
+      "description": "the noun's fields, each a field definition"
+    },
+    {
+      "name": "statusColumns",
+      "type": "list",
+      "description": "the noun's status columns and their values"
+    },
+    {
+      "name": "relations",
+      "type": "list",
+      "description": "relation sections the noun shows"
+    },
+    {
+      "name": "recordSource",
+      "type": "string",
+      "description": "record source that serves the noun's records (empty: mtm's own store)"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "what the noun is for"
+    },
+    {
+      "name": "defaultColumns",
+      "type": "list",
+      "description": "columns an index page shows first"
+    },
+    {
+      "name": "columnsField",
+      "type": "string",
+      "description": "list field each record carries with its own column keys in order (a SQL row's columns); an index shows them after defaultColumns"
+    },
+    {
+      "name": "fieldOrder",
+      "type": "list",
+      "description": "field and record column names in the order the record page, the edit form and the index's default columns show them (unlisted fields follow in schema order)"
+    },
+    {
+      "name": "userFieldOrder",
+      "type": "list",
+      "description": "the user's field order from schemas.json fieldOrder; wins over fieldOrder when set"
+    },
+    {
+      "name": "uniqueFields",
+      "type": "list",
+      "description": "natural keys of the noun"
+    },
+    {
+      "name": "idFields",
+      "type": "list",
+      "description": "fields whose first value a create sets names a new record's ID when the create gives none, written to the first of them (normalized: lower case, runs of other characters than a-z, 0-9, '.', '_' and '-' become one '-'); creating an ID a record already has writes nothing and names that record"
+    },
+    {
+      "name": "uniqueScope",
+      "type": "string",
+      "description": "reference field a unique value is unique within"
+    },
+    {
+      "name": "showTimeline",
+      "type": "bool",
+      "description": "Show pages list the record's timeline"
+    },
+    {
+      "name": "unreadField",
+      "type": "string",
+      "description": "field that marks a record unread"
+    },
+    {
+      "name": "factFields",
+      "type": "list",
+      "description": "fields exposed as facts to binding guards"
+    },
+    {
+      "name": "badgeRules",
+      "type": "list",
+      "description": "declarative badges on rows"
+    },
+    {
+      "name": "gutterRules",
+      "type": "list",
+      "description": "declarative gutter marks on rows"
+    },
+    {
+      "name": "styleRules",
+      "type": "list",
+      "description": "declarative row and cell tones"
+    },
+    {
+      "name": "hierarchy",
+      "type": "object",
+      "description": "how records nest into a tree"
+    },
+    {
+      "name": "presentations",
+      "type": "object",
+      "description": "the noun's own presentation forms (chip, inline, row, card, detail)"
+    },
+    {
+      "name": "collection",
+      "type": "object",
+      "description": "when set, each record is a collection: relation names the outgoing relation whose rows are its members, in position order; sourceField and sourceRelationField name a ref field and a text field that, when a record sets them, make its members another record's relation (a list that shows the pinned or marked records). Any verb takes a collection as its over argument and runs once per member"
+    },
+    {
+      "name": "fieldCount",
+      "type": "int",
+      "description": "how many fields the noun declares"
+    },
+    {
+      "name": "recordCount",
+      "type": "int",
+      "description": "how many active records the noun has: its store's, or its source's for a served noun; the count g n, the Pages picker and the nouns page all show"
+    },
+    {
+      "name": "archivedCount",
+      "type": "int",
+      "description": "how many archived records the noun has, counted the same way as recordCount (empty with explorer.countArchived off)"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "where the definition comes from (D3 provenance): builtin, extension:<id>, user-config or store"
+    },
+    {
+      "name": "definedIn",
+      "type": "path",
+      "description": "file that declares it: the repository path of a built-in file, the user's config file, an extension's binary, or the Go package that still defines it in code"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "owner and agent notes about it"
+    }
+  ],
+  "defaultColumns": [
+    "kind",
+    "title",
+    "plural",
+    "recordCount",
+    "archivedCount",
+    "source"
+  ],
+  "relations": [
+    {
+      "kind": "declares",
+      "title": "Declares",
+      "targetKinds": [
+        "field"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "uses",
+      "title": "Uses",
+      "targetKinds": [
+        "field"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "targets",
+      "title": "Pointed at by",
+      "targetKinds": [
+        "field"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "actsOn",
+      "title": "Acted on by",
+      "targetKinds": [
+        "verb"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "takes",
+      "title": "Taken by",
+      "targetKinds": [
+        "verb"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "scopedTo",
+      "title": "Scoped bindings",
+      "targetKinds": [
+        "binding"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "kind",
+  "idFields": [
+    "kind",
+    "title"
+  ],
+  "icon": "◇",
+  "position": 300,
+  "recordSource": "registry:nouns"
+}

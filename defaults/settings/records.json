@@ -1,0 +1,257 @@
+[
+  {
+    "name": "show.metadata",
+    "type": "bool",
+    "default": true,
+    "description": "Show pages list the bookkeeping properties (created, updated, revision: the ones universal_fields.json marks bookkeeping) among the Props rows; off leaves them off the page, still editable in the form"
+  },
+  {
+    "name": "show.sectionFilter",
+    "type": "bool",
+    "default": true,
+    "description": "/ and M on a Show page or record page narrow the rows of the relation section the focus is in (the section declares the filter trait); off leaves / to whatever else the page can filter"
+  },
+  {
+    "name": "show.empty",
+    "type": "string",
+    "default": "show",
+    "enum": [
+      "show",
+      "compact"
+    ],
+    "description": "record pages (Show tab, index right pane, record page modal e) list every field, record column and relation section set or not (show), or only what holds a value (compact); z e toggles it and saves it here. The older show.emptyRelations no longer makes a page compact"
+  },
+  {
+    "name": "show.fieldOrder",
+    "type": "string",
+    "default": "type",
+    "enum": [
+      "type",
+      "schema"
+    ],
+    "description": "order of the fields on record pages (Show tab, index right pane, record page modal) and the edit form: type groups them by type in show.fieldGroups' order, the noun's fieldOrder inside a group; schema keeps the noun's fieldOrder alone"
+  },
+  {
+    "name": "show.cellFocus",
+    "type": "bool",
+    "default": true,
+    "description": "record pages (Show tab, index right pane, record page modal e) focus one cell, not the whole row: a field's name or its value, a relation line's title or its summary; h/l move between the cells of a row, j/k keep the column, enter on a name opens the field's record (off: one focusable row each)"
+  },
+  {
+    "name": "show.fieldGroups",
+    "type": "list",
+    "default": [
+      "summary",
+      "toggle",
+      "choice",
+      "value",
+      "text",
+      "long",
+      "ref"
+    ],
+    "description": "field groups in the order record pages and the edit form show them (show.fieldOrder=type): summary (the noun's title field), toggle (bools, two-state badges, pin/star/archive/mark), choice (enums: status, priority), value (numbers, durations, timestamps, id, kind, created, updated, revision), text (short text, paths), long (body, markdown, objects, lists), ref (references; relation sections follow)"
+  },
+  {
+    "name": "show.emptyRelations",
+    "type": "bool",
+    "default": true,
+    "description": "in compact record pages (show.empty=compact) only: false leaves empty relation sections out (no fold row). It no longer makes a page compact: show.empty does"
+  },
+  {
+    "name": "edit.surface",
+    "type": "string",
+    "default": "page",
+    "enum": [
+      "page",
+      "form"
+    ],
+    "description": "what e (record.edit) opens: the record page in a modal, the same page the index right pane draws (page), or the edit form (form)"
+  },
+  {
+    "name": "show.enterEditsField",
+    "type": "bool",
+    "default": true,
+    "description": "enter on a record page field row edits that field (in the edit form, focused on it); off keeps enter opening the record"
+  },
+  {
+    "name": "show.inlineEdit",
+    "type": "bool",
+    "default": true,
+    "description": "enter on a record page field edits it in place by its type (text inline, enum and ref pickers, toggles); off sends enter to the edit form"
+  },
+  {
+    "name": "relations.autoLink",
+    "type": "bool",
+    "default": true,
+    "description": "a record's link rules (linkFrom in its noun file) relate it to the record its fields name on every create and edit, creating the target when the rule says so; false leaves relations to people and the relations derive verb"
+  },
+  {
+    "name": "fields.usageScan",
+    "type": "bool",
+    "default": true,
+    "description": "field records carry their usage (how many records hold a value, first and last use) and every prop set on a noun's records, declared or not, is a field record its noun uses; the usage is a tally the store keeps as records are written, never a scan; false leaves it out (field records still list declared fields and record columns)"
+  },
+  {
+    "name": "tables.slowRefreshSeconds",
+    "type": "int",
+    "default": 10,
+    "description": "least seconds between two rebuilds of a slow record table (one that took more than 100 ms to build, such as a Context index of many thousand records) for changes written outside the commands you ran: other processes, background context harvests, pane telemetry. A command you run that writes shows at once. 0 rebuilds on every change"
+  },
+  {
+    "name": "verbs.usageScan",
+    "type": "bool",
+    "default": true,
+    "description": "verb records carry their usage: how many times each ran (runCount, lastRunAt; counted as verbs run) and how many change sets name it as their action (changeSetCount, lastChangeAt; counted as change sets are written); a tally, never a scan; false leaves it out"
+  },
+  {
+    "name": "edit.showUniversalFields",
+    "type": "bool",
+    "default": true,
+    "description": "Edit forms offer star, archive and snooze"
+  },
+  {
+    "name": "edit.showExtraFields",
+    "type": "bool",
+    "default": true,
+    "description": "Edit forms offer fields the schema does not declare"
+  },
+  {
+    "name": "edit.reactiveFields",
+    "type": "bool",
+    "default": true,
+    "description": "evaluate reactive VisibleWhen predicates in forms (false shows all fields)"
+  },
+  {
+    "name": "show.content",
+    "type": "bool",
+    "default": true,
+    "description": "Show pages render full Markdown body and long-text fields in readable panels"
+  },
+  {
+    "name": "attachments.dir",
+    "type": "string",
+    "default": "",
+    "description": "directory for pasted attachments (empty = XDG data dir matomeru/attachments)"
+  },
+  {
+    "name": "show.layout",
+    "type": "string",
+    "default": "ledger",
+    "enum": [
+      "ledger",
+      "stacked",
+      "classic",
+      "column"
+    ],
+    "description": "Show page layout: borderless single-column ledger outline, narrow stacked, classic 2-column opt-out, or column (one column, relations one line each with a rule between)"
+  },
+  {
+    "name": "show.hideEmptyRelations",
+    "type": "bool",
+    "default": true,
+    "description": "in compact record pages (show.empty=compact), collapse empty relation sections behind one focusable row (enter shows them); off leaves them out"
+  },
+  {
+    "name": "actionLog.dispatchFields",
+    "type": "bool",
+    "default": true,
+    "description": "action log entries also keep the mode, modal, arguments, count, targets, actor, change sets and context chain the dispatch already held (off: key, verb, page, target and outcome only)"
+  },
+  {
+    "name": "threads.imessageStyle",
+    "type": "bool",
+    "default": true,
+    "description": "show the Threads Page as a split rail and iMessage-style chat transcript (off: one compact linear thread list)"
+  },
+  {
+    "name": "threads.indexShow",
+    "type": "bool",
+    "default": true,
+    "description": "show Threads as a Google-style snippet index that opens into a full-width chat Show view with an inline bottom composer (off: legacy split rail + transcript)"
+  },
+  {
+    "name": "questions.answerShowQuestion",
+    "type": "bool",
+    "default": true,
+    "description": "the answer modal shows the full question and its details above the answer fields"
+  },
+  {
+    "name": "show.titleAttachmentChips",
+    "type": "bool",
+    "default": true,
+    "description": "Show page headers lift @/path attachments out of a long title onto their own chip line"
+  },
+  {
+    "name": "actions.contextChainPicker",
+    "type": "bool",
+    "default": true,
+    "description": "open record actions (;) on a picker of the context chain and each item's direct relations, then drill into the actions of the highlighted one (off: actions of the focused record only)"
+  },
+  {
+    "name": "actions.contextRelationsLimit",
+    "type": "int",
+    "default": 8,
+    "description": "most direct relations listed under each context-chain item in the record actions (;) picker (1 to 50)"
+  },
+  {
+    "name": "duplicate.relations",
+    "type": "string",
+    "default": "outgoing",
+    "enum": [
+      "outgoing",
+      "all",
+      "none"
+    ],
+    "description": "relations record.duplicate (z d) copies when its relations argument is left out: outgoing (the ones the record points from: its project, tags, context), all (also notes about it and records linking to it) or none"
+  },
+  {
+    "name": "undo.onLater",
+    "type": "string",
+    "default": "keep",
+    "enum": [
+      "keep",
+      "overwrite",
+      "refuse"
+    ],
+    "description": "what undo (u, the g - picker, mtm undo --change, data.undo) does with a field a later change also wrote: keep the later value and report it, overwrite it, or refuse the undo"
+  },
+  {
+    "name": "undo.pickerStaysOpen",
+    "type": "bool",
+    "default": true,
+    "description": "keep the undo picker (g -) open after an undo or redo so several changes can be taken back in a row (off: close it after one)"
+  },
+  {
+    "name": "properties.addScope",
+    "type": "string",
+    "default": "noun",
+    "enum": [
+      "noun",
+      "record"
+    ],
+    "description": "where + (record.prop.add) puts a property by default: noun declares it for every record of the noun in schemas.json and sets the value on the focused record; record sets it on that record alone (a property its noun does not declare). The form offers both"
+  },
+  {
+    "name": "properties.addShowsColumn",
+    "type": "bool",
+    "default": true,
+    "description": "a property added with + (record.prop.add) is shown at once as the last column of its noun's tables (table.columns); off leaves the columns as they are, the property offered in the columns picker (g ,)"
+  },
+  {
+    "name": "table.columns",
+    "type": "object",
+    "default": {},
+    "description": "the columns each noun's tables show, by noun kind, in order: {\"task\": [\"title\", \"workStatus\", \"about\"]}; any property of the noun can be a column (declared fields, every universal property, relations, root, properties its records hold that it does not declare). g , picks them (enter shows or hides, J K reorder, r resets); a noun not listed shows its schema's defaultColumns"
+  },
+  {
+    "name": "notes.sendToAgent",
+    "type": "string",
+    "default": "live",
+    "enum": [
+      "off",
+      "live",
+      "pick"
+    ],
+    "description": "what task.note.reply does after it saves a note: off only saves, live also sends it to the thread's agent when that pane is live (saved only otherwise), pick opens the target picker so you choose the agent"
+  }
+]

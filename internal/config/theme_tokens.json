@@ -1,0 +1,51 @@
+{
+  // Matomeru's default theme tokens, in themes.json form: laid over the
+  // chosen preset and under the user's themes.json. Colours name the
+  // preset's roles (ochazuke ui/tokens.json), so every preset gives them its
+  // own palette; a colour value here fails TestNoColourLiterals.
+  "tones": {
+    "focus": {"fg": "focus"},
+    // The Rich view's top-level section heading (rich.branchTones' first
+    // tone): inverted and bold, like a document title.
+    "rich.heading.1": {"fg": "accent", "bold": true, "reverse": true},
+    // A pane over its context/prompt budget (agent.budgets max* thresholds).
+    "budget.over.nav": {"fg": "surface", "bg": "error", "bold": true},
+    "budget.over.border": {"fg": "error", "bg": "surface", "bold": true},
+    // A pane past a warn* threshold, before it crosses max*.
+    "budget.warn.nav": {"fg": "surface", "bg": "warning"},
+    "budget.warn.border": {"fg": "warning", "bg": "surface"},
+    // A deprecated pane (paneState "deprecated"): kept readable, sends no new work.
+    "pane.deprecated.nav": {"fg": "muted", "dim": true},
+    "pane.deprecated.border": {"fg": "muted", "dim": true},
+    // The work gutter's marks (Tasks and Work outlines; data/work_mark.go).
+    "work.mark.needs": {"fg": "warning"},
+    "work.mark.running": {"fg": "success"},
+    "work.mark.sent": {"fg": "info"},
+    "work.mark.queued": {"fg": "accent"},
+    "work.mark.done": {"fg": "success", "dim": true},
+    "work.mark.proposal": {"fg": "warning"},
+    "work.mark.raw": {"fg": "error"},
+    "work.mark.idea": {"fg": "magenta"},
+    "work.mark.ready": {"fg": "muted"},
+    // The cells of a task row's lane strip (views/lane_strip.go): one
+    // background per lane status group.
+    "lane.cell.neutral": {"fg": "surface", "bg": "muted"},
+    "lane.cell.planned": {"fg": "surface", "bg": "info"},
+    "lane.cell.running": {"fg": "surface", "bg": "accent", "bold": true},
+    "lane.cell.review": {"fg": "surface", "bg": "magenta", "bold": true},
+    "lane.cell.done": {"fg": "surface", "bg": "success"},
+    "lane.cell.parked": {"fg": "surface", "bg": "warning"},
+    "lane.cell.cancelled": {"fg": "surface", "bg": "error", "dim": true},
+    // The code viewer's highlight colours (views/code_viewer_state.go): the
+    // highlighted lines' code, on the focus background.
+    "code.highlight.amber": {"fg": "warning", "bg": "surface.focus"},
+    "code.highlight.cyan": {"fg": "info", "bg": "surface.focus"},
+    "code.highlight.blue": {"fg": "accent", "bg": "surface.focus"},
+    "code.highlight.green": {"fg": "success", "bg": "surface.focus"},
+    "code.highlight.magenta": {"fg": "magenta", "bg": "surface.focus"},
+    "code.highlight.rose": {"fg": "error", "bg": "surface.focus"},
+    // A highlight whose colour is a #RRGGBB the user typed: that colour on
+    // the focus background.
+    "code.highlight.custom": {"bg": "surface.focus"}
+  }
+}

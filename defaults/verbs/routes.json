@@ -1,0 +1,223 @@
+[
+  {
+    "id": "pane.jumpPinned",
+    "description": "Jump straight to the active pinned agent pane from anywhere",
+    "composedOf": [
+      {
+        "verb": "route.open",
+        "args": {
+          "ref": "$facts.pinnedPane",
+          "noRecord": "no pinned agent · press p on any pane to pin"
+        }
+      }
+    ]
+  },
+  {
+    "id": "nouns.pick",
+    "description": "Browse any noun: pick one and its index page opens (route.open with pick=kinds), or name its kind to open it directly",
+    "params": [
+      {
+        "name": "kind",
+        "type": "string",
+        "description": "noun kind, or its singular or plural title (empty opens the picker)"
+      },
+      {
+        "name": "view",
+        "type": "string",
+        "enum": [
+          "table",
+          "tree",
+          "archived",
+          "rich"
+        ],
+        "description": "table or tree: the layout of a noun with a hierarchy; archived: its archived page; rich: its Rich view (any template page with a <view>:{kind} route opens the same way)"
+      }
+    ],
+    "composedOf": [
+      {
+        "verb": "route.open",
+        "args": {
+          "pick": "kinds"
+        }
+      }
+    ]
+  },
+  {
+    "id": "explorer.open",
+    "description": "Open the Explorer the explorer.gnOpens setting names: regions (route explorer: nouns, records, record), page (route nouns: the nouns page) or picker (nouns.pick)",
+    "composedOf": [
+      {
+        "verb": "route.open",
+        "args": {
+          "route": "explorer"
+        },
+        "when": "settings.explorer.gnOpens == \"regions\""
+      },
+      {
+        "verb": "route.open",
+        "args": {
+          "route": "nouns"
+        },
+        "when": "settings.explorer.gnOpens == \"page\""
+      },
+      {
+        "verb": "nouns.pick",
+        "when": "settings.explorer.gnOpens == \"picker\""
+      }
+    ]
+  },
+  {
+    "id": "search.global",
+    "description": "Search the records of every noun, stored and served, with one query line (plain words, field clauses, #tags, related-record paths, counts) and open the one picked (route.open with pick=records)",
+    "params": [
+      {
+        "name": "query",
+        "type": "string",
+        "description": "the query the search starts with (empty: the newest records)"
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "project",
+          "all"
+        ],
+        "description": "pick=records: project starts narrowed to the current project (every project when there is none), all starts with every project; empty: the setting search.global.currentProject (p toggles it in the picker)"
+      },
+      {
+        "name": "openRoute",
+        "type": "string",
+        "description": "the route enter opens the picked record at (empty: its kind's default route; open: a context item opened the way its kind's row says)"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "pick=records: the picker's title (default Search)"
+      }
+    ],
+    "composedOf": [
+      {
+        "verb": "route.open",
+        "args": {
+          "pick": "records",
+          "project": "$facts.currentProject"
+        }
+      }
+    ]
+  },
+  {
+    "id": "kinds.pick",
+    "description": "Go to a list of things by kind: pages, open questions, decisions needing me, and context items of each kind (one row per contextKind value, user kinds included), each with its count from the value tallies; a letter opens its row (route.open with pick=menu over the menu routes of group access)",
+    "params": [
+      {
+        "name": "group",
+        "type": "string",
+        "default": "access",
+        "description": "the group of menu routes to list (routes.json: \"group\")"
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "description": "open the route of this key at once (no menu)"
+      }
+    ],
+    "composedOf": [
+      {
+        "verb": "route.open",
+        "args": {
+          "pick": "menu"
+        }
+      }
+    ]
+  },
+  {
+    "id": "route.open",
+    "description": "Open a record at a route: its kind's default route, a named route, or a jump-to picker of every route",
+    "params": [
+      {
+        "name": "ref",
+        "type": "string",
+        "description": "record as kind:id or mtm://kind/id (defaults to the focused record)"
+      },
+      {
+        "name": "route",
+        "type": "string",
+        "description": "route name or path to start at (defaults to routes.default.<kind>, then the kind's isDefault route, then show)"
+      },
+      {
+        "name": "pick",
+        "type": "string",
+        "enum": [
+          "routes",
+          "kinds",
+          "records",
+          "menu"
+        ],
+        "description": "routes: pick any route for the record; kinds: pick a noun to browse; records: search the records of every noun with a query and open the one picked (global search); menu: pick among the menu and app routes of a group (group, default access: the kinds menu), a letter opening the route of that key"
+      },
+      {
+        "name": "query",
+        "type": "string",
+        "description": "pick=records: the query the search starts with (plain words, field clauses such as kind:task status:open, #tag, related-record paths such as about.priority:P1)"
+      },
+      {
+        "name": "project",
+        "type": "ref",
+        "refKinds": [
+          "task"
+        ],
+        "description": "pick=records: the project the current-project scope narrows to (search.global passes the current project)"
+      },
+      {
+        "name": "source",
+        "type": "ref",
+        "description": "pick=records: a saved query (a record whose noun's collection names a query field, such as search.query:ID) the search starts from: its text and options"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "description": "noun kind, or its singular or plural title (empty opens the picker)"
+      },
+      {
+        "name": "view",
+        "type": "string",
+        "enum": [
+          "table",
+          "tree",
+          "archived",
+          "rich"
+        ],
+        "description": "table or tree: the layout of a noun with a hierarchy; archived: its archived page; rich: its Rich view (any template page with a <view>:{kind} route opens the same way)"
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": [
+          "project",
+          "all"
+        ],
+        "description": "pick=records: project starts narrowed to the current project (every project when there is none), all starts with every project; empty: the setting search.global.currentProject (p toggles it in the picker)"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "pick=records: the picker's title (default Search)"
+      },
+      {
+        "name": "group",
+        "type": "string",
+        "description": "pick=menu: the group of menu routes the menu lists (routes data: \"group\"; default access)"
+      },
+      {
+        "name": "key",
+        "type": "string",
+        "description": "pick=menu: open the group's route of this key at once (no menu)"
+      },
+      {
+        "name": "openRoute",
+        "type": "string",
+        "description": "pick=records: the route enter opens the picked record at (empty: its kind's default route; open: a context item opened the way its kind's row says)"
+      }
+    ]
+  }
+]

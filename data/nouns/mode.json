@@ -1,0 +1,104 @@
+{
+  "kind": "mode",
+  "title": "Mode",
+  "plural": "Modes",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "description": "mode id (normal, insert, visual, command, ...)"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "what keys do in this mode"
+    },
+    {
+      "name": "enteredBy",
+      "type": "list",
+      "description": "verbs that enter the mode"
+    },
+    {
+      "name": "leftBy",
+      "type": "list",
+      "description": "verbs that leave the mode"
+    },
+    {
+      "name": "base",
+      "type": "ref",
+      "refKinds": [
+        "mode"
+      ],
+      "description": "mode whose bindings this one falls back to"
+    },
+    {
+      "name": "passthrough",
+      "type": "bool",
+      "description": "keys go to a terminal unless a binding takes them"
+    },
+    {
+      "name": "bindingCount",
+      "type": "int",
+      "description": "how many bindings name the mode"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "where the definition comes from (D3 provenance): builtin, extension:<id>, user-config or store"
+    },
+    {
+      "name": "definedIn",
+      "type": "path",
+      "description": "file that declares it: the repository path of a built-in file, the user's config file, an extension's binary, or the Go package that still defines it in code"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "owner and agent notes about it"
+    }
+  ],
+  "defaultColumns": [
+    "name",
+    "base",
+    "bindingCount",
+    "source"
+  ],
+  "relations": [
+    {
+      "kind": "in",
+      "title": "Bindings in it",
+      "targetKinds": [
+        "binding"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "name",
+  "icon": "◐",
+  "position": 360,
+  "recordSource": "registry:modes"
+}

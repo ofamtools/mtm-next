@@ -1,0 +1,143 @@
+[
+  {
+    "name": "index.flagsColumn",
+    "type": "bool",
+    "default": true,
+    "description": "Index tables end with the flags column (unread, star, snooze, archive)"
+  },
+  {
+    "name": "index.defaultMatchMode",
+    "type": "string",
+    "default": "substring",
+    "enum": [
+      "substring",
+      "fuzzy",
+      "regex"
+    ],
+    "description": "how a new filter matches"
+  },
+  {
+    "name": "tools.fdBinary",
+    "type": "string",
+    "default": "",
+    "description": "path or command name for fd/fdfind file search binary (empty auto-detects fd then fdfind)"
+  },
+  {
+    "name": "search.fdMaxResults",
+    "type": "int",
+    "default": 200,
+    "description": "default maximum results returned by fd file search (0 = unlimited)"
+  },
+  {
+    "name": "search.panesIncludeTranscripts",
+    "type": "bool",
+    "default": true,
+    "description": "include external agent session transcripts (Claude/Codex/Gemini) in global pane search (F)"
+  },
+  {
+    "name": "search.panesIncludeArchived",
+    "type": "bool",
+    "default": false,
+    "description": "include archived panes by default in global pane search (F)"
+  },
+  {
+    "name": "search.panesMaxLogKB",
+    "type": "int",
+    "default": 2048,
+    "description": "maximum tail size in KiB read per session transcript during global pane search"
+  },
+  {
+    "name": "search.global.includeArchived",
+    "type": "bool",
+    "default": false,
+    "description": "global search (&) reads archived records too when it opens; a in the search picker turns it on or off for that search (a query that names archiveStatus reads them either way)"
+  },
+  {
+    "name": "search.global.limit",
+    "type": "int",
+    "default": 200,
+    "description": "most results global search (&) keeps, newest first after the query's own @sort (0 = every match); the picker shows when the limit cut the matches"
+  },
+  {
+    "name": "search.global.currentProject",
+    "type": "bool",
+    "default": false,
+    "description": "global search (&) opens narrowed to the records of the current project (tasks under its root, records whose project or task is in it); p in the search picker turns it on or off for that search"
+  },
+  {
+    "name": "search.global.delayMs",
+    "type": "int",
+    "default": 120,
+    "description": "milliseconds global search (&) waits after the last edit of its query line before it searches again (a newer edit drops the older search)"
+  },
+  {
+    "name": "search.global.multiline",
+    "type": "bool",
+    "default": true,
+    "description": "global search's (&) query line takes several lines: shift+enter adds a line break and the line grows to show every line (a line break is a space to the query); off: one line, a pasted line break shows as ↵"
+  },
+  {
+    "name": "filter.inPlaceTree",
+    "type": "bool",
+    "default": true,
+    "description": "filter task/pane/lane/outline trees in place as a tree instead of swapping 2 Work to a flat table"
+  },
+  {
+    "name": "filter.previewOnType",
+    "type": "bool",
+    "default": true,
+    "description": "typing a filter marks the matches in the list and narrows it on enter, as Vim's search does (off: every keystroke narrows the list)"
+  },
+  {
+    "name": "filter.backspaceLeavesEmpty",
+    "type": "bool",
+    "default": true,
+    "description": "backspace on an empty filter line leaves filter mode with the list as shown (off: it does nothing)"
+  },
+  {
+    "name": "query.treeGroupPlacement",
+    "type": "string",
+    "default": "parent",
+    "enum": [
+      "parent",
+      "root"
+    ],
+    "description": "where a grouped tree draws its group nodes: parent (each parent's children grouped under it) or root (groups at the top, items with their path); query.treeGroupPlacement.<tree id> overrides it for one tree"
+  },
+  {
+    "name": "query.zeroFieldValueChipLimit",
+    "type": "int",
+    "default": 8,
+    "description": "most distinct values a Zero-Field filter field shows as one-key chips; a field with more gets a search input with live suggestions over every value (0: always the search input; at most 18, the number of value hint keys)"
+  },
+  {
+    "name": "query.zeroFieldFieldInfo",
+    "type": "bool",
+    "default": true,
+    "description": "Zero-Field Group mode shows each field chip's type and how many records hold a value in it (from the store's tallies); off, the chips are the field names alone"
+  },
+  {
+    "name": "files.scanDepth",
+    "type": "int",
+    "default": 3,
+    "description": "default directory depth for Git repository auto-scan"
+  },
+  {
+    "name": "files.defaultSort",
+    "type": "string",
+    "default": "recent",
+    "enum": [
+      "recent",
+      "frequent",
+      "frecency",
+      "name"
+    ],
+    "description": "default sort order for Files & Frecency path picker"
+  },
+  {
+    "name": "files.browseShowHidden",
+    "type": "bool",
+    "default": false,
+    "description": "show dotfiles in the Files page Browse tab (. toggles them for the session)"
+  }
+]

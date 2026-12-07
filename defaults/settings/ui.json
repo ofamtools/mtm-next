@@ -1,0 +1,759 @@
+[
+  {
+    "name": "ui.theme",
+    "type": "string",
+    "default": "ochazuke-dark",
+    "refKinds": [
+      "theme"
+    ],
+    "description": "colour theme: a theme record (mtm theme list)"
+  },
+  {
+    "name": "ui.density",
+    "type": "string",
+    "default": "balanced",
+    "enum": [
+      "compact",
+      "balanced",
+      "spacious"
+    ],
+    "description": "rows per form field and card spacing"
+  },
+  {
+    "name": "ui.borderStyle",
+    "type": "string",
+    "default": "rounded",
+    "enum": [
+      "rounded",
+      "sharp",
+      "minimal",
+      "none"
+    ],
+    "description": "how panels and cards are framed"
+  },
+  {
+    "name": "ui.toast",
+    "type": "bool",
+    "default": true,
+    "description": "show transient toast notifications"
+  },
+  {
+    "name": "ui.treeGuides",
+    "type": "bool",
+    "default": true,
+    "description": "draw box-drawing guide lines in tree views"
+  },
+  {
+    "name": "ui.rowSemanticStyling",
+    "type": "bool",
+    "default": true,
+    "description": "apply semantic row and cell tones from schema rules"
+  },
+  {
+    "name": "ui.statusIcons",
+    "type": "bool",
+    "default": true,
+    "description": "show declarative status icons in tables, trees, and pickers"
+  },
+  {
+    "name": "ui.treeTopLevelGap",
+    "type": "bool",
+    "default": true,
+    "description": "draw a blank line between top-level items in tree views"
+  },
+  {
+    "name": "confirm.quit",
+    "type": "bool",
+    "default": true,
+    "description": "prompt before quitting Matomeru"
+  },
+  {
+    "name": "confirm.daemonReset",
+    "type": "bool",
+    "default": true,
+    "description": "prompt before resetting the daemon and dropping all live panes"
+  },
+  {
+    "name": "confirm.archive",
+    "type": "bool",
+    "default": true,
+    "description": "prompt before archiving from the TUI (a record or a selection); the CLI and MCP never prompt, restore and undo never ask"
+  },
+  {
+    "name": "ui.scrolloff",
+    "type": "int",
+    "default": 5,
+    "description": "context lines kept above and below the cursor when scrolling"
+  },
+  {
+    "name": "ui.modalScrolloff",
+    "type": "int",
+    "default": -1,
+    "description": "context lines kept above and below the cursor in popups (pickers, palette, help, readers, forms); -1 uses ui.scrolloff (0 while nav.scrollFollowTrait is off), 0 keeps the cursor flush"
+  },
+  {
+    "name": "ui.sidescrolloff",
+    "type": "int",
+    "default": 3,
+    "description": "columns kept left and right of the text cursor when a text field scrolls sideways (0: the cursor reaches the edge)"
+  },
+  {
+    "name": "ui.pickerDefaultMode",
+    "type": "string",
+    "default": "normal",
+    "enum": [
+      "normal",
+      "all-normal",
+      "filter"
+    ],
+    "description": "where keyboard focus starts when any picker opens (the palette, path, ref, enum, record and section pickers, help): normal keeps each picker's own start (the palette and the ref/enum pickers in their filter line, the others in their list), all-normal starts every picker in its list, filter every picker in its filter line; a ui.pickerStart row naming a picker wins over this"
+  },
+  {
+    "name": "ui.pickerWrap",
+    "type": "bool",
+    "default": true,
+    "description": "every picker's list wraps around: moving up from the first row goes to the last and down from the last to the first, for every key bound to those motions (j/k, arrows, ctrl+n/ctrl+p), so ctrl+p on a picker just opened focuses its last row (off: the motions stop at the ends)"
+  },
+  {
+    "name": "ui.pickerStart",
+    "type": "list",
+    "default": [],
+    "description": "where keyboard focus starts in particular pickers, each row {\"match\": modal ID glob such as \"palette\", \"tags*\" or \"*\", \"start\": \"filter\" or \"list\"}; the first matching row wins over ui.pickerDefaultMode for that picker, and a picker no row matches follows ui.pickerDefaultMode"
+  },
+  {
+    "name": "ui.modalFixedSize",
+    "type": "bool",
+    "default": true,
+    "description": "every modal keeps one size, a share of the terminal, whatever it holds: filtering or scrolling never grows or shrinks it, and resizing the terminal resizes it proportionally (each kind's share is a row of the size table, ui.modalSizes adds yours); confirmation dialogs and the command line keep their content height (off: forms and content modals size to their content again)"
+  },
+  {
+    "name": "ui.modalSizes",
+    "type": "list",
+    "default": [],
+    "description": "size rows for modals, each {\"match\": modal ID glob such as \"settings\" or \"tags*\", or \"kind\": picker, palette, pathpicker, markdown, form, content, confirm or commandline, \"widthPct\", \"heightPct\": percents of the terminal, \"sizing\": \"fixed\", \"content\", or empty to follow ui.modalFixedSize}; the first matching row wins over the modal's own size"
+  },
+  {
+    "name": "ui.viewCycle",
+    "type": "bool",
+    "default": true,
+    "description": "cycle focused component views, layouts, density, and saved presets with ( / ) (normal) / alt+v (insert)"
+  },
+  {
+    "name": "nav.edgeFocusSpill",
+    "type": "bool",
+    "default": false,
+    "description": "allow j/k at list or pane edges to silently spill focus to adjacent panes"
+  },
+  {
+    "name": "nav.kindDefaultTraits",
+    "type": "bool",
+    "default": true,
+    "description": "a table, tree, picker or form that declares no traits gets its kind's default traits (nav, scroll) and with them the shared motion keys (j/k, g g/G, ctrl+d/u/f/b/e/y); off: only declared traits count, so such a node gets only the keys of its own mode"
+  },
+  {
+    "name": "nav.longJumpPolicy",
+    "type": "string",
+    "default": "half-page",
+    "enum": [
+      "half-page",
+      "jump"
+    ],
+    "description": "moving focus to an off-screen item first scrolls half a page toward it (half-page) or reveals it at once (jump)"
+  },
+  {
+    "name": "nav.scrollFollowTrait",
+    "type": "bool",
+    "default": true,
+    "description": "scroll areas keep their offset and follow focus with ui.scrolloff rows of padding (off: the focused item is pinned flush to the bottom edge from the top)"
+  },
+  {
+    "name": "modal.escapeGuard",
+    "type": "string",
+    "default": "double",
+    "enum": [
+      "double",
+      "cooloff",
+      "both",
+      "off"
+    ],
+    "description": "guard against accidental esc modal close (double, cooloff, both, off)"
+  },
+  {
+    "name": "form.boolBadge",
+    "type": "bool",
+    "default": true,
+    "description": "draw yes/no form fields as an on/off badge (off: a [x] checkbox)"
+  },
+  {
+    "name": "form.enumAutocomplete",
+    "type": "bool",
+    "default": true,
+    "description": "enter on a choice field in a form opens a type-to-filter picker of its values (off: enter cycles to the next value; space and the cycle keys cycle either way)"
+  },
+  {
+    "name": "form.filter",
+    "type": "bool",
+    "default": true,
+    "description": "every form modal (Settings, record forms) can be narrowed with / (off: / does nothing in forms)"
+  },
+  {
+    "name": "form.refIds",
+    "type": "bool",
+    "default": true,
+    "description": "a reference field in a form shows the record's title with its kind:id muted after it (off: the title alone; the id still shows while you type in the field)"
+  },
+  {
+    "name": "settings.layout",
+    "type": "string",
+    "default": "sections",
+    "enum": [
+      "sections",
+      "outline",
+      "outline-top",
+      "flat"
+    ],
+    "description": "how Settings lists its fields: sections shows the sections (catalog/sections.json) in a list on the left and the selected section's fields on the right, nested by key prefix; outline is one pane of foldable groups by the full dotted key prefix (db., modal.escape.), outline-top groups by the first segment only, flat is one flat list"
+  },
+  {
+    "name": "settings.shortLabels",
+    "type": "bool",
+    "default": false,
+    "description": "in a grouped Settings layout, rows under a group header show only the last segment of the key (off: the full key)"
+  },
+  {
+    "name": "settings.filterOnOpen",
+    "type": "bool",
+    "default": false,
+    "description": "opening Settings starts the / filter at once"
+  },
+  {
+    "name": "modal.stackUnder",
+    "type": "string",
+    "default": "visible",
+    "enum": [
+      "visible",
+      "overlap",
+      "hidden"
+    ],
+    "description": "how modals under the top one show: visible (each lower level a step larger with an unfocused border), overlap (each at its own size), hidden (only the top one)"
+  },
+  {
+    "name": "refPicker.closeOnPick",
+    "type": "bool",
+    "default": false,
+    "description": "a pick in a reference picker closes it (off: it stays open for more picks until esc)"
+  },
+  {
+    "name": "ui.wrapInputs",
+    "type": "bool",
+    "default": true,
+    "description": "wrap long text in form inputs so overflow stays visible"
+  },
+  {
+    "name": "ui.wrapOutline",
+    "type": "bool",
+    "default": true,
+    "description": "wrap long titles and multiline items in trees and outline"
+  },
+  {
+    "name": "ui.cardBorderStyle",
+    "type": "string",
+    "default": "subtle",
+    "enum": [
+      "subtle",
+      "rounded",
+      "minimal",
+      "none"
+    ],
+    "description": "how cards are framed (subtle, rounded, minimal, none)"
+  },
+  {
+    "name": "hints.focusStyle",
+    "type": "string",
+    "default": "inline",
+    "enum": [
+      "inline",
+      "overlay",
+      "both"
+    ],
+    "description": "how focus jump hints (g f) display labels: inline on screen, overlay picker, or both"
+  },
+  {
+    "name": "hints.focusDrilldown",
+    "type": "bool",
+    "default": false,
+    "description": "drill into focus hints from outside in (tabs & rails first, then items inside a chosen rail)"
+  },
+  {
+    "name": "hints.focusScope",
+    "type": "string",
+    "default": "all",
+    "enum": [
+      "all",
+      "layout",
+      "stops"
+    ],
+    "description": "what focus jump hints (g f) label: all labels every panel, focus stop, row and field at once; layout labels panels first, then everything inside the picked panel; stops labels focus stops only (rows unlabelled). hints.focusDrilldown=true means layout"
+  },
+  {
+    "name": "hints.fieldLabels",
+    "type": "string",
+    "default": "letters",
+    "enum": [
+      "letters",
+      "chord"
+    ],
+    "description": "how the Zero-Field query labels its field chips: letters are generated letter keys from hints.fieldAlphabet (no digits, no fixed prefix); chord is the earlier e plus digit/letter chord"
+  },
+  {
+    "name": "hints.fieldAlphabet",
+    "type": "string",
+    "default": "depBCDEFGHIJKLMNOQUVWXYZ",
+    "description": "keys the Zero-Field query labels its field chips with, single keys first: lowercase then shifted letters (keys an action or value chip takes are left out; case counts)"
+  },
+  {
+    "name": "ui.archiveAnimation",
+    "type": "bool",
+    "default": true,
+    "description": "animate archived rows with a color-fade dissolve before removing them from lists"
+  },
+  {
+    "name": "ui.archiveAnimationMs",
+    "type": "int",
+    "default": 2500,
+    "description": "duration in milliseconds for the archive dissolve animation"
+  },
+  {
+    "name": "ui.archiveCursorNeighbour",
+    "type": "bool",
+    "default": true,
+    "description": "before the focused row leaves a list (archived, or restored out of an archived list), move the cursor to the row below it in the same group or tree level, else the row above, so the cursor stays on that neighbour after the list reloads; off leaves the cursor where the reload puts it"
+  },
+  {
+    "name": "index.enterFocusesPage",
+    "type": "bool",
+    "default": true,
+    "description": "enter on a noun index row moves the focus into the record page beside the list (as l does); off keeps enter's older behaviour (tree rows edit the title)"
+  },
+  {
+    "name": "ui.enterOpensShow",
+    "type": "bool",
+    "default": false,
+    "description": "pressing enter on plain lists and tables opens the record's Show page (E always opens Show)"
+  },
+  {
+    "name": "tree.hlFolds",
+    "type": "bool",
+    "default": true,
+    "description": "use h/l to smart-fold/unfold trees, outlines, and grouped headers (spilling to regions at the edge)"
+  },
+  {
+    "name": "hints.modifierActions",
+    "type": "bool",
+    "default": true,
+    "description": "allow ctrl (open), Shift (insert into active/main input), and alt (reveal in Finder) modifiers on hint labels"
+  },
+  {
+    "name": "ui.chromeSystemStats",
+    "type": "bool",
+    "default": true,
+    "description": "show non-blocking CPU, RAM, and disk stats in the bottom chrome bar"
+  },
+  {
+    "name": "hints.defaultAction",
+    "type": "string",
+    "default": "copy",
+    "enum": [
+      "copy",
+      "insert",
+      "open",
+      "reveal",
+      "pick"
+    ],
+    "description": "default action when activating a lowercase hint label (copy, insert, open, reveal, or pick)"
+  },
+  {
+    "name": "input.clipboardAttachments",
+    "type": "bool",
+    "default": true,
+    "description": "paste clipboard images/files as @path attachments on ctrl+v in any text input"
+  },
+  {
+    "name": "ui.filterBarBottomLeft",
+    "type": "bool",
+    "default": true,
+    "description": "anchor the active filter input in a fixed bottom-left bar instead of inline in the status breadcrumb"
+  },
+  {
+    "name": "ui.topChromeRedesign",
+    "type": "bool",
+    "default": true,
+    "description": "clean top chrome: unnumbered page tabs, system stats + context/mode separator bar, hints above bottom-left bar"
+  },
+  {
+    "name": "ui.hintsNounFirst",
+    "type": "bool",
+    "default": true,
+    "description": "sort footer key hints with focused noun/component actions first and shared global actions last"
+  },
+  {
+    "name": "ui.helpGroupByVerb",
+    "type": "bool",
+    "default": true,
+    "description": "bindings help (?): group each section's keys under one heading per verb prefix (record.*, filter.*); off lists them under the section"
+  },
+  {
+    "name": "ui.helpOrder",
+    "type": "string",
+    "default": "specific-first",
+    "enum": [
+      "specific-first",
+      "general-first"
+    ],
+    "description": "bindings help (?): section order along the context chain, from the focused thing out to keys that work everywhere (specific-first) or the reverse"
+  },
+  {
+    "name": "ui.helpShowOverridden",
+    "type": "bool",
+    "default": true,
+    "description": "bindings help (?): list keys a more specific binding takes over, dimmed and marked with what overrides them"
+  },
+  {
+    "name": "ui.nounIndexRichHeader",
+    "type": "bool",
+    "default": true,
+    "description": "Index headers show a badge for every active view control (filter, sort, group, columns, preset) and a hint for each of their keys"
+  },
+  {
+    "name": "ui.flagsOnLeft",
+    "type": "bool",
+    "default": true,
+    "description": "draw record flags (ui.flagGutterColumns) in a left gutter on every row that lists a record: tables, trees and outlines, the panes rail, the Project Portal nav and record pickers; off puts them back at the right end (the tables flags column, trailing marks on tree rows)"
+  },
+  {
+    "name": "ui.flagGutterColumns",
+    "type": "string",
+    "default": "starred,pinned,archived",
+    "description": "the left flag gutter columns, left to right, comma-separated (starred, pinned, archived, snoozed); each flag has its own fixed column so rows never shift; empty draws no flag gutter. The Work gutter flags column shows the same columns"
+  },
+  {
+    "name": "ui.colorByRecency",
+    "type": "string",
+    "default": "cell",
+    "enum": [
+      "cell",
+      "row",
+      "off"
+    ],
+    "description": "color records by recency bucket (today/this week/last week/older): cell, row, or off"
+  },
+  {
+    "name": "ui.breadcrumbs",
+    "type": "string",
+    "default": "header",
+    "enum": [
+      "header",
+      "title",
+      "off"
+    ],
+    "description": "where a region that swaps its content as you drill in (nested picker, hoisted tree, path picker, Show history, the Explorer) shows its breadcrumb trail: a line at its top, its frame title, or nowhere (trail.to still works)"
+  },
+  {
+    "name": "ui.breadcrumbSeparator",
+    "type": "string",
+    "default": "›",
+    "description": "the text between breadcrumbs"
+  },
+  {
+    "name": "ui.stickyTreeBreadcrumbs",
+    "type": "bool",
+    "default": true,
+    "description": "pin scrolled-off ancestor breadcrumb lines at the top of deep tree views"
+  },
+  {
+    "name": "ui.actionLogEnabled",
+    "type": "bool",
+    "default": true,
+    "description": "record executed actions, target, and context in the generic action log"
+  },
+  {
+    "name": "page.exportLive",
+    "type": "bool",
+    "default": true,
+    "description": "rewrite a page's Markdown file for mtm web as the page changes, once web.open has exported it (off: only when web.open runs)"
+  },
+  {
+    "name": "page.exportDebounceMs",
+    "type": "int",
+    "default": 500,
+    "description": "milliseconds a live page export waits after a change before rewriting the file"
+  },
+  {
+    "name": "ui.actionLogPage",
+    "type": "bool",
+    "default": false,
+    "description": "show the Action Log page (one folded entry per action that ran) as a top tab; off by default so the number keys keep their tabs (g ; opens it either way)"
+  },
+  {
+    "name": "ui.pagedNoteComposer",
+    "type": "bool",
+    "default": true,
+    "description": "alt+n opens the floating paged Markdown Note Deck composer instead of the single-shot UX note form"
+  },
+  {
+    "name": "ui.livePointerChips",
+    "type": "bool",
+    "default": true,
+    "description": "show focusable pointer chips on file, worktree, and context selections"
+  },
+  {
+    "name": "ui.zeroFieldQueryDefault",
+    "type": "bool",
+    "default": true,
+    "description": "open the unified Zero-Field chip view by default on f / g s / g b (cycle views with ( / ))"
+  },
+  {
+    "name": "focus.hideNonPriorityProjects",
+    "type": "bool",
+    "default": true,
+    "description": "while today has priority projects (g Z), every project list (Tasks outline, Projects page, Panes rail, cross-project tables, Queue) hides the other projects; the capture bucket and records with no project stay (g * toggles)"
+  },
+  {
+    "name": "focus.enforceLocks",
+    "type": "bool",
+    "default": true,
+    "description": "refuse to open a project locked by a Pomodoro, a scheduled focus window or a time-budget cooldown (off: locks are shown but not enforced)"
+  },
+  {
+    "name": "focus.chromeCountdown",
+    "type": "bool",
+    "default": true,
+    "description": "show a short Pomodoro countdown chip in the chrome while a Pomodoro runs"
+  },
+  {
+    "name": "ui.declarativePresentations",
+    "type": "bool",
+    "default": true,
+    "description": "draw references from each noun's declared presentation forms (chip, inline, row, card, detail; presentations.json) instead of raw kind:id text"
+  },
+  {
+    "name": "input.readlinePriority",
+    "type": "bool",
+    "default": true,
+    "description": "keep readline keys (ctrl+a/b/d/f/k/l/t/u) for editing and motions in every text input instead of the mode's other actions on them: picker modals (use alt+p/alt+i/alt+o), ctrl+k up in filters, ctrl+t filter field (alt+t) and hidden files (alt+h), note deck mark all (alt+a) and dispatch (alt+enter)"
+  },
+  {
+    "name": "input.filterScrollMotions",
+    "type": "bool",
+    "default": false,
+    "description": "use ctrl+f/b/d/u as page and half-page list motions while typing in filter fields (off, the default: readline editing, as in every other text input)"
+  },
+  {
+    "name": "ui.splitResize",
+    "type": "bool",
+    "default": true,
+    "description": "allow resizing UI splits interactively with ctrl+w >/< / +/- / ="
+  },
+  {
+    "name": "ui.contextBudgetAlert",
+    "type": "bool",
+    "default": true,
+    "description": "style a pane's border and its nav rows when it crosses its model's context/prompt budget (agent.budgets); off keeps the budget facts and drops the styling"
+  },
+  {
+    "name": "ui.projectNavCompact",
+    "type": "bool",
+    "default": true,
+    "description": "use a less dense Project Portal left nav: hide zero-count badges, cap auto-expanded unread previews, and add group spacing"
+  },
+  {
+    "name": "ui.richAddToQueue",
+    "type": "bool",
+    "default": true,
+    "description": "open the named-queue picker (Add / Add & Start / Add with Preset) when adding a task to the queue (off: instant enqueue to default queue)"
+  },
+  {
+    "name": "ui.palette.runRow",
+    "type": "bool",
+    "default": true,
+    "description": "show a Run row under the command palette's arguments: enter on a field picks or edits it, enter on Run runs the command (off: no Run row; ctrl+s or ctrl+enter runs)"
+  },
+  {
+    "name": "ui.refPicker.fromHere",
+    "type": "bool",
+    "default": true,
+    "description": "list the focused record, the selection and the focused record's refs first in record pickers, badged \"from here\" (off: one flat list)"
+  },
+  {
+    "name": "ui.searchHighlight",
+    "type": "bool",
+    "default": true,
+    "description": "highlight matching spans inline during non-destructive in-page search (\\)"
+  },
+  {
+    "name": "ui.projectNavPriorityOrder",
+    "type": "bool",
+    "default": true,
+    "description": "order Project Portal left nav as Home, Panes, Tasks, Lanes, Pages, Documents first (off restores legacy section grouping order)"
+  },
+  {
+    "name": "ui.projectNavMode",
+    "type": "string",
+    "default": "sections",
+    "enum": [
+      "sections",
+      "by-pane"
+    ],
+    "description": "Project Portal left-nav layout: sections (grouped by record type) or by-pane (panes as top-level items with pages, questions, lanes, and context grouped underneath)"
+  },
+  {
+    "name": "ui.projectSectionPickerNested",
+    "type": "bool",
+    "default": true,
+    "description": "allow drilling down into section items inside the Project Portal g s picker (off: flat section-only picker)"
+  },
+  {
+    "name": "ui.captureComposeEnabled",
+    "type": "bool",
+    "default": true,
+    "description": "enable global dictation/compose capture modal (g i / alt+c) and persistent capture log"
+  },
+  {
+    "name": "ui.pinnedAgentChrome",
+    "type": "bool",
+    "default": true,
+    "description": "show active pinned agent indicator chip in the top chrome bar"
+  },
+  {
+    "name": "ui.remindersTopNavTab",
+    "type": "bool",
+    "default": true,
+    "description": "show top-level Reminders tab in the top navigation bar"
+  },
+  {
+    "name": "ui.reminderToasts",
+    "type": "bool",
+    "default": true,
+    "description": "show top-right Matomeru reminder notifications (temporary 30s toasts and persistent alerts)"
+  },
+  {
+    "name": "ui.outlineRescoping",
+    "type": "bool",
+    "default": true,
+    "description": "allow re-scoping outlines onto any subtask root, stepping up one level, and jumping back to root"
+  },
+  {
+    "name": "ui.showLegacyPanesWorkPages",
+    "type": "bool",
+    "default": false,
+    "description": "show legacy Panes and Work spaces in the top navigation bar (off hides them from default chrome; still reachable via commands/palette)"
+  },
+  {
+    "name": "pages.hydrateRefCards",
+    "type": "bool",
+    "default": true,
+    "description": "hydrate noun/record reference cards inside ui.page views with live store data (off: render raw fallback cards)"
+  },
+  {
+    "name": "pages.selectionShow",
+    "type": "bool",
+    "default": true,
+    "description": "a page panel with selectionView show draws the selected record's full Show page (props, then relations), focusable and editable (off: the short summary)"
+  },
+  {
+    "name": "index.listWidth",
+    "type": "int",
+    "default": 55,
+    "description": "an index page's list (table or tree), in percent of the page width; its record page takes the rest (the Explorer's records and record regions too)"
+  },
+  {
+    "name": "index.paneLayout",
+    "type": "string",
+    "default": "column",
+    "enum": [
+      "column",
+      "show",
+      "ledger",
+      "stacked",
+      "classic"
+    ],
+    "description": "layout of the record drawn in an index page's right pane and the record page modal (e): column (one column: header, fields, then relations as one line each with a rule between), show (whatever show.layout picks for the Show tab), or a Show layout by name"
+  },
+  {
+    "name": "index.paneTitleLines",
+    "type": "int",
+    "default": 1,
+    "description": "most lines the record title takes in the header of an index page's right pane and the record page modal (e); at 1 it is cut with … and the badges share its line, and the title field row holds the whole text"
+  },
+  {
+    "name": "index.paneWrapFields",
+    "type": "bool",
+    "default": true,
+    "description": "in an index page's right pane and the record page modal (e), a long text field's value wraps under its label instead of being cut with … (off: one line each)"
+  },
+  {
+    "name": "index.paneRelationRows",
+    "type": "bool",
+    "default": true,
+    "description": "in an index page's right pane and the record page modal (e), each relation is one more row of the field list (\"notes (3)\", l unfolds, h folds) instead of a separate relations section (off: the relations section)"
+  },
+  {
+    "name": "index.paneRelationCards",
+    "type": "bool",
+    "default": true,
+    "description": "an unfolded relation row in an index page's right pane and the record page modal (e) shows its records as cards in one bordered block, one rule between cards (off: one line per record)"
+  },
+  {
+    "name": "ui.builtinCustomActions",
+    "type": "bool",
+    "default": true,
+    "description": "include built-in parameterized custom action recipes (Google Search, MTM Web Viewer, g U Upgrade Preview) in the Custom Actions picker (g a)"
+  },
+  {
+    "name": "ui.finalViewDimAncestors",
+    "type": "bool",
+    "default": true,
+    "description": "dim non-matching ancestor rows kept as hierarchy scaffolding in hide-final and only-final views"
+  },
+  {
+    "name": "ui.openShowInTab",
+    "type": "bool",
+    "default": true,
+    "description": "open full-page Show views in a new closable top-chrome tab (q closes back to previous page; off reuses 2 Work)"
+  },
+  {
+    "name": "pages.keepOpen",
+    "type": "bool",
+    "default": true,
+    "description": "keep every page you opened in the page list until you close it (view.tab.close): back past a tab's first page, a promoted modal's own close and a gone record or page leave it listed; off: those remove it as before"
+  },
+  {
+    "name": "ui.contextualUndo",
+    "type": "bool",
+    "default": true,
+    "description": "scope undo (u) and redo (ctrl+r) to the current screen and region instead of undoing edits from pages you left"
+  },
+  {
+    "name": "ui.scopeModeChrome",
+    "type": "bool",
+    "default": true,
+    "description": "show active scope mode and pinned project indicator chip in the top chrome bar"
+  },
+  {
+    "name": "ui.scopeModeDefault",
+    "type": "string",
+    "default": "global",
+    "enum": [
+      "global",
+      "today",
+      "project"
+    ],
+    "description": "default scope mode on startup when no explicit scope mode is saved (global, today, or project)"
+  },
+  {
+    "name": "ui.unifiedWorkNav",
+    "type": "bool",
+    "default": true,
+    "description": "show one Work entry in the Project Portal nav (off restores the separate Tasks, Lanes, Queues and Threads entries)"
+  }
+]

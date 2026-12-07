@@ -1,0 +1,198 @@
+{
+  "kind": "binding",
+  "title": "Binding",
+  "plural": "Bindings",
+  "fields": [
+    {
+      "name": "key",
+      "type": "string",
+      "required": true,
+      "description": "key or key sequence"
+    },
+    {
+      "name": "verb",
+      "type": "ref",
+      "refKinds": [
+        "verb"
+      ],
+      "description": "verb the key runs"
+    },
+    {
+      "name": "active",
+      "type": "bool",
+      "description": "the keymap reads it; false for a row of bindings.json the keymap left out (binding check names why)"
+    },
+    {
+      "name": "overrides",
+      "type": "bool",
+      "description": "a row of bindings.json replaces the built-in row with this id (its \"id\" key names it); default is the built-in row"
+    },
+    {
+      "name": "default",
+      "type": "object",
+      "description": "the built-in row this binding replaces, as its fields: unsetting a field or deleting the record restores it"
+    },
+    {
+      "name": "dangling",
+      "type": "bool",
+      "description": "it runs a command no registry knows (no verb record)"
+    },
+    {
+      "name": "mode",
+      "type": "ref",
+      "refKinds": [
+        "mode"
+      ],
+      "description": "mode the binding is active in"
+    },
+    {
+      "name": "scope",
+      "type": "string",
+      "description": "scope the key works in"
+    },
+    {
+      "name": "when",
+      "type": "string",
+      "description": "guard expression over Facts"
+    },
+    {
+      "name": "as",
+      "type": "string",
+      "description": "alias row: the key this key acts as (one hop; an explicit row for this key wins)"
+    },
+    {
+      "name": "widget",
+      "type": "bool",
+      "description": "alias row: send the target key (true) or the original key (false) to a focused widget"
+    },
+    {
+      "name": "args",
+      "type": "object",
+      "description": "arguments passed to the verb"
+    },
+    {
+      "name": "hint",
+      "type": "string",
+      "description": "short label shown in key hints"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "hint text shown in help and the footer"
+    },
+    {
+      "name": "class",
+      "type": "string",
+      "description": "key class the row matches when it has no keys (digit, alpha, printable, ...)"
+    },
+    {
+      "name": "unbind",
+      "type": "bool",
+      "description": "the row suppresses later and outer bindings of the same key"
+    },
+    {
+      "name": "phase",
+      "type": "string",
+      "description": "capture (outer to inner) or bubble"
+    },
+    {
+      "name": "layer",
+      "type": "object",
+      "description": "key layer the row pushes instead of running a verb"
+    },
+    {
+      "name": "trait",
+      "type": "ref",
+      "refKinds": [
+        "trait"
+      ],
+      "description": "trait the row works in (scope trait.<name>)"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "where the definition comes from (D3 provenance): builtin, extension:<id>, user-config or store"
+    },
+    {
+      "name": "definedIn",
+      "type": "path",
+      "description": "file that declares it: the repository path of a built-in file, the user's config file, an extension's binary, or the Go package that still defines it in code"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "owner and agent notes about it"
+    }
+  ],
+  "defaultColumns": [
+    "key",
+    "verb",
+    "mode",
+    "when",
+    "source"
+  ],
+  "relations": [
+    {
+      "kind": "runs",
+      "title": "Runs",
+      "targetKinds": [
+        "verb"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "unbinds",
+      "title": "Unbinds",
+      "targetKinds": [
+        "verb"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "in",
+      "title": "Mode",
+      "targetKinds": [
+        "mode"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "scopedTo",
+      "title": "Scope",
+      "direction": "outgoing",
+      "repeat": true,
+      "targetKinds": [
+        "scope"
+      ]
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "key",
+  "icon": "⌨",
+  "position": 320,
+  "recordSource": "registry:bindings"
+}

@@ -1,0 +1,1327 @@
+[
+  {
+    "id": "record.tag.pick",
+    "description": "Pick tags for the focused record or the selection: add, remove, or create by typing",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.tag",
+    "description": "Add a tag to the focused record or the selection",
+    "params": [
+      {
+        "name": "tag",
+        "type": "string",
+        "required": true,
+        "description": "Tag to add (several separated by commas)"
+      },
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Record to act on (defaults to the focused record or the selection)"
+      }
+    ],
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.untag",
+    "description": "Remove a tag from the focused record or the selection",
+    "params": [
+      {
+        "name": "tag",
+        "type": "string",
+        "required": true,
+        "description": "Tag to remove (several separated by commas)"
+      },
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Record to act on (defaults to the focused record or the selection)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.tag.toggle",
+    "description": "Toggle a tag on the focused record or the selection: removed when every target carries it, added otherwise",
+    "params": [
+      {
+        "name": "tag",
+        "type": "string",
+        "required": true,
+        "description": "Tag to toggle (several separated by commas)"
+      },
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Record to act on (defaults to the focused record or the selection)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "tag.browse",
+    "description": "Browse every tag with its usage count and open the records it tags"
+  },
+  {
+    "id": "task.rewrite",
+    "description": "Create a rewrite of a task while preserving its source",
+    "params": [
+      {
+        "name": "sourceID",
+        "type": "ref",
+        "refKinds": [
+          "task"
+        ],
+        "description": "source task",
+        "addLabel": "source task"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "title of the new task"
+      },
+      {
+        "name": "body",
+        "type": "string",
+        "description": "Markdown body of the new task"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.split",
+    "description": "Create smaller tasks linked to their source task",
+    "params": [
+      {
+        "name": "sourceID",
+        "type": "ref",
+        "refKinds": [
+          "task"
+        ],
+        "description": "source task",
+        "addLabel": "source task"
+      },
+      {
+        "name": "parts",
+        "type": "list",
+        "description": "part title, with optional Markdown body pasted on following lines",
+        "repeatable": true,
+        "addLabel": "part"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.join",
+    "description": "Combine tasks into a new task linked to all sources",
+    "params": [
+      {
+        "name": "sourceIDs",
+        "type": "ref",
+        "refKinds": [
+          "task"
+        ],
+        "description": "source task",
+        "repeatable": true,
+        "addLabel": "source task"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "title of the new task"
+      },
+      {
+        "name": "body",
+        "type": "string",
+        "description": "Markdown body of the new task"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "record.open",
+    "tags": [
+      "standard"
+    ],
+    "description": "Open the focused record's Show page",
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.edit",
+    "description": "Edit the focused record: open its record page in a modal (the page the index right pane draws), focused on the focused field, or the edit form (setting edit.surface). Optional args: surface (page or form), field (the field to focus), start (true: start typing in it)",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.new",
+    "description": "Create a record",
+    "params": [
+      {
+        "name": "kind",
+        "type": "string",
+        "default": "task",
+        "description": "Noun kind to create"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "Optional form title override"
+      },
+      {
+        "name": "defaults",
+        "type": "object",
+        "description": "Optional map of default field values applied to the form or instant creation"
+      },
+      {
+        "name": "fields",
+        "type": "object",
+        "description": "Optional list of field names to include in the form"
+      },
+      {
+        "name": "hideFields",
+        "type": "object",
+        "description": "Optional list of field names to omit from the form while keeping their defaults on submit"
+      },
+      {
+        "name": "choices",
+        "type": "object",
+        "description": "Optional map of field name to allowed choice values"
+      },
+      {
+        "name": "excludeChoices",
+        "type": "object",
+        "description": "Optional map of field name to excluded choice values"
+      },
+      {
+        "name": "submit",
+        "type": "bool",
+        "default": false,
+        "description": "Skip the form modal and create the record immediately from defaults and inferred context"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "enumSources": {
+      "kind": "nounKinds"
+    }
+  },
+  {
+    "id": "record.star",
+    "description": "Star the focused record: record.prop.set {prop: starStatus, value: starred}; pass prop and value to set another property",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.starStatus != \"starred\""
+    },
+    "composedOf": [
+      {
+        "verb": "record.prop.set",
+        "args": {
+          "prop": "starStatus",
+          "value": "starred"
+        }
+      }
+    ]
+  },
+  {
+    "id": "record.unstar",
+    "description": "Unstar the focused record: record.prop.set {prop: starStatus, value: unstarred}; pass prop and value to set another property",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.starStatus == \"starred\""
+    },
+    "composedOf": [
+      {
+        "verb": "record.prop.set",
+        "args": {
+          "prop": "starStatus",
+          "value": "unstarred"
+        }
+      }
+    ]
+  },
+  {
+    "id": "record.field.edit",
+    "description": "Edit the focused record page field in place by its type: text inline, enum picker, ref picker, toggle",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "record.field.toggle",
+    "description": "Toggle the focused two-state property (bool, badge enum, star, archive, pin, mark): record.prop.toggle on the property under the cursor ($facts.field); pass prop to toggle another",
+    "tags": [
+      "editing"
+    ],
+    "composedOf": [
+      {
+        "verb": "record.prop.toggle",
+        "args": {
+          "prop": "$facts.field"
+        }
+      }
+    ]
+  },
+  {
+    "id": "record.prop.set",
+    "description": "Set any property of the focused record (or the selection) to a value: prop names it (default each record's primary status), value is read as the property's type; an empty value clears it. One change set, one undo",
+    "params": [
+      {
+        "name": "prop",
+        "type": "string",
+        "description": "the property (any field or universal property of the record's noun)"
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "description": "the value; empty clears the property"
+      }
+    ],
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    },
+    "enumSources": {
+      "prop": "properties"
+    }
+  },
+  {
+    "id": "record.prop.clear",
+    "description": "Clear any property of the focused record (or the selection): record.prop.set with no value",
+    "params": [
+      {
+        "name": "prop",
+        "type": "string",
+        "required": true,
+        "description": "the property to clear"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    },
+    "enumSources": {
+      "prop": "properties"
+    },
+    "composedOf": [
+      {"verb": "record.prop.set", "args": {"prop": "$args.prop", "value": null}}
+    ]
+  },
+  {
+    "id": "record.prop.toggle",
+    "description": "Toggle any two-state property of the focused record (or the selection): an enum styled on and off, or a bool; any other property steps to its next value like record.prop.cycle",
+    "params": [
+      {
+        "name": "prop",
+        "type": "string",
+        "description": "the property (default each record's primary status)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    },
+    "enumSources": {
+      "prop": "properties"
+    }
+  },
+  {
+    "id": "record.prop.cycle",
+    "description": "Step any property of the focused record (or the selection) to its next value, read from the noun's schema: the status column's values, else the enum (and unset when the field is optional), else on/off or true/false; values gives another order or a subset, dir -1 steps back",
+    "params": [
+      {
+        "name": "prop",
+        "type": "string",
+        "description": "the property (default each record's primary status)"
+      },
+      {
+        "name": "values",
+        "type": "list",
+        "description": "the values to step through, in order (default the property's own)"
+      },
+      {
+        "name": "dir",
+        "type": "int",
+        "description": "1 steps forward (default), -1 back"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    },
+    "enumSources": {
+      "prop": "properties"
+    }
+  },
+  {
+    "id": "record.prop.pick",
+    "description": "Open the editor for any property of the focused record by its type: the enum picker, the ref picker, a toggle, or the edit form on a text property; with no prop, the focused row (record.field.edit)",
+    "params": [
+      {
+        "name": "prop",
+        "type": "string",
+        "description": "the property (default the focused row's)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    },
+    "enumSources": {
+      "prop": "properties"
+    }
+  },
+  {
+    "id": "record.prop.add",
+    "description": "Add a property by name and value to the focused record, or to every record of its noun: the type is read from the value (int, float, bool, date, a record reference, else text) unless type names it; scope noun declares it in schemas.json (schema.prop.add) and sets the value on the record, scope record sets it on the record alone. With no name it opens the add-property form",
+    "params": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "Property name"
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "description": "The value, as text"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "default": "auto",
+        "enum": ["auto", "string", "int", "float", "bool", "date", "ref", "list"],
+        "description": "auto reads the type from the value"
+      },
+      {
+        "name": "scope",
+        "type": "string",
+        "enum": ["noun", "record"],
+        "description": "noun: every record of the noun has it (schemas.json); record: the focused record alone. Empty: the properties.addScope setting"
+      },
+      {
+        "name": "noun",
+        "type": "ref",
+        "refKinds": [
+          "noun"
+        ],
+        "description": "The noun; empty: the focused record's or table's noun"
+      }
+    ],
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "record.relation.edit",
+    "description": "Add or remove records of the focused relation section with the ref picker",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "record.relation.move",
+    "description": "Move a relation among its siblings (the relations of the same kind from the same record): up, down, to the top or to the bottom; without from, relation and to it moves the focused relation section row's relation",
+    "params": [
+      {
+        "name": "where",
+        "type": "string",
+        "enum": [
+          "up",
+          "down",
+          "top",
+          "bottom"
+        ],
+        "description": "Where the relation goes among its siblings"
+      },
+      {
+        "name": "from",
+        "type": "ref",
+        "description": "Source record of the relation (default: the focused row's relationFrom)"
+      },
+      {
+        "name": "relation",
+        "type": "string",
+        "description": "Relation kind (default: the focused row's relationName)"
+      },
+      {
+        "name": "to",
+        "type": "ref",
+        "description": "Target record of the relation (default: the focused row's relationTo)"
+      },
+      {
+        "name": "position",
+        "type": "int",
+        "description": "1-based place to move to when where is empty"
+      }
+    ]
+  },
+  {
+    "id": "record.relation.toggle",
+    "tags": [
+      "standard"
+    ],
+    "description": "Relate or unrelate two records by one relation kind (from -relation-> to): state on relates (last among its siblings), off unrelates, toggle flips; without from, relation and to it acts on the focused relation section row's relation",
+    "params": [
+      {
+        "name": "from",
+        "type": "ref",
+        "description": "Source record of the relation (default: the focused row's relationFrom)"
+      },
+      {
+        "name": "relation",
+        "type": "string",
+        "description": "Relation kind (default: the focused row's relationName)"
+      },
+      {
+        "name": "to",
+        "type": "ref",
+        "description": "Target record of the relation (default: the focused row's relationTo)"
+      },
+      {
+        "name": "state",
+        "type": "string",
+        "enum": [
+          "toggle",
+          "on",
+          "off"
+        ],
+        "default": "toggle",
+        "description": "on relates, off unrelates, toggle flips"
+      }
+    ]
+  },
+  {
+    "id": "record.relation.clear",
+    "description": "Unrelate every relation of one kind from a record in one change (u undoes); without from and relation it clears the focused relation section row's relation kind",
+    "params": [
+      {
+        "name": "from",
+        "type": "ref",
+        "description": "Source record (default: the focused row's relationFrom)"
+      },
+      {
+        "name": "relation",
+        "type": "string",
+        "description": "Relation kind (default: the focused row's relationName)"
+      }
+    ]
+  },
+  {
+    "id": "field.edit.insert",
+    "description": "Type text into the inline field editor",
+    "tags": [
+      "editing"
+    ],
+    "params": [
+      {
+        "name": "text",
+        "type": "string"
+      }
+    ],
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "field.edit.backspace",
+    "description": "Erase before the cursor in the inline field editor",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "field.edit.newline",
+    "description": "Type a newline into the inline field editor",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "field.edit.commit",
+    "description": "Save the inline field editor's value and close it",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "field.edit.cancel",
+    "description": "Close the inline field editor without saving",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "record.status.cycle",
+    "description": "Cycle the focused record's primary status field: record.prop.cycle with no prop; pass prop (and values, dir) to cycle another property",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.hasStatus"
+    },
+    "composedOf": [
+      {
+        "verb": "record.prop.cycle"
+      }
+    ]
+  },
+  {
+    "id": "record.archive",
+    "description": "Archive the focused record",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.archiveStatus != \"archived\""
+    }
+  },
+  {
+    "id": "record.restore",
+    "description": "Restore the focused record",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.archiveStatus == \"archived\""
+    }
+  },
+  {
+    "id": "record.snooze",
+    "description": "Snooze the focused record",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "!facts.snoozed"
+    }
+  },
+  {
+    "id": "record.unsnooze",
+    "description": "Unsnooze the focused record",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.snoozed"
+    }
+  },
+  {
+    "id": "question.answer",
+    "description": "Answer the focused question",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "question"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "run.rerun",
+    "description": "Run the focused run again",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "run"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "run.cancel",
+    "description": "Cancel the focused run",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "run"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "run.new",
+    "description": "Run a shell command as a run",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "extension.refresh",
+    "description": "Look for extensions and check their health",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "extension.run",
+    "description": "Run a command of the focused extension",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "extension"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "extension.install",
+    "description": "Download and install (or update) the focused OFAM extension via go install",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "extension"
+      ],
+      "record": true,
+      "when": "facts.extInstallable"
+    }
+  },
+  {
+    "id": "extension.install.all",
+    "description": "Install all missing core OFAM extensions via go install",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "recents.pick",
+    "description": "Pick from recently updated records across all nouns"
+  },
+  {
+    "id": "record.actions",
+    "description": "Pick an action for the focused record"
+  },
+  {
+    "id": "path.open",
+    "description": "Attach a directory or file to the focused record",
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "archived.toggle",
+    "description": "Show or hide archived records"
+  },
+  {
+    "id": "record.new.here",
+    "description": "Create a record for the current space or section",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "record.assign",
+    "description": "Move the focused record to a task (a task: under another task, or to the root)",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.retype",
+    "description": "Change the type (kind) of the focused record or the selection: it keeps its ID, values and relations, and gains the new kind's defaults",
+    "params": [
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "description": "The record's new kind"
+      },
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Record to act on (defaults to the focused record or the selection)"
+      }
+    ],
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    },
+    "enumSources": {
+      "kind": "nounKinds"
+    }
+  },
+  {
+    "id": "record.duplicate",
+    "description": "Copy the focused record (or the selection, or ref) into a new record of the same noun: its values and, by relations (default: the setting duplicate.relations), its relations. One change set per record; u undoes",
+    "params": [
+      {
+        "name": "id",
+        "type": "string",
+        "description": "ID of the copy, for one record (default: a new ID, or <id>-copy for a noun whose ID is one of its fields)"
+      },
+      {
+        "name": "relations",
+        "type": "string",
+        "enum": [
+          "outgoing",
+          "all",
+          "none"
+        ],
+        "description": "Relations the copy gets: outgoing (the ones the record points from), all (both directions) or none (default: the setting duplicate.relations)"
+      },
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Record to copy (defaults to the focused record or the selection)"
+      }
+    ],
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.delete",
+    "description": "Delete the focused record (or the selection, or ref) with its relations, each in its own change set; u brings the last one back",
+    "params": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Record to delete (defaults to the focused record or the selection)"
+      }
+    ],
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "record.pin",
+    "description": "Pin the focused record: record.prop.set {prop: pinStatus, value: pinned}",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.pinStatus != \"pinned\""
+    },
+    "composedOf": [
+      {"verb": "record.prop.set", "args": {"prop": "pinStatus", "value": "pinned"}}
+    ]
+  },
+  {
+    "id": "record.unpin",
+    "description": "Unpin the focused record: record.prop.set {prop: pinStatus, value: unpinned}",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.pinStatus == \"pinned\""
+    },
+    "composedOf": [
+      {"verb": "record.prop.set", "args": {"prop": "pinStatus", "value": "unpinned"}}
+    ]
+  },
+  {
+    "id": "record.mark",
+    "description": "Mark the focused record: record.prop.set {prop: markStatus, value: marked}",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.markStatus != \"marked\""
+    },
+    "composedOf": [
+      {"verb": "record.prop.set", "args": {"prop": "markStatus", "value": "marked"}}
+    ]
+  },
+  {
+    "id": "record.unmark",
+    "description": "Unmark the focused record: record.prop.set {prop: markStatus, value: unmarked}",
+    "tags": [
+      "editing",
+      "standard"
+    ],
+    "meta": {
+      "record": true,
+      "when": "facts.markStatus == \"marked\""
+    },
+    "composedOf": [
+      {"verb": "record.prop.set", "args": {"prop": "markStatus", "value": "unmarked"}}
+    ]
+  },
+  {
+    "id": "schedule.pause",
+    "description": "Pause the focused schedule so the daemon stops firing it",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "schedule"
+      ],
+      "record": true,
+      "when": "!facts.paused"
+    }
+  },
+  {
+    "id": "schedule.resume",
+    "description": "Resume the focused schedule so the daemon fires it again",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "schedule"
+      ],
+      "record": true,
+      "when": "facts.paused"
+    }
+  },
+  {
+    "id": "triage.rule.from-signal",
+    "description": "Make a triage rule from the focused signal and apply it to the signals still unreviewed",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "signal"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "context.pick",
+    "description": "Search and act on high-signal context items collected across panes"
+  },
+  {
+    "id": "context.extract",
+    "description": "Run the context extraction rules (context_rules.json) over a target and store what they find as context, related to the target and the current project; running it again adds nothing",
+    "params": [
+      {
+        "name": "target",
+        "type": "string",
+        "description": "clipboard, a record ref (kind:id) or a file or directory path (default: the focused record, else the clipboard)"
+      },
+      {
+        "name": "task",
+        "type": "ref",
+        "refKinds": [
+          "task"
+        ],
+        "description": "Task (project) the results are related to (default: the current project)"
+      },
+      {
+        "name": "pane",
+        "type": "ref",
+        "refKinds": [
+          "pane"
+        ],
+        "description": "Pane the results are related to (default: none)"
+      },
+      {
+        "name": "dryRun",
+        "type": "bool",
+        "description": "Report what the rules find; write nothing"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "record": true
+    }
+  },
+  {
+    "id": "context.yank",
+    "description": "Yank the focused context item",
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "context.attach",
+    "description": "Attach the focused context item via context relation",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "show.fold.toggle",
+    "description": "Show or hide the record page's empty fields, record columns and empty relation sections together (default: setting show.empty). Optional arg to: show or compact sets that mode instead of toggling"
+  },
+  {
+    "id": "show.yank",
+    "description": "Copy the focused Show page value or token to the clipboard"
+  },
+  {
+    "id": "show.yank.body",
+    "description": "Copy the full Markdown body of the current Show page"
+  },
+  {
+    "id": "show.region.next",
+    "description": "Jump focus to the next Show page region"
+  },
+  {
+    "id": "show.region.prev",
+    "description": "Jump focus to the previous Show page region"
+  },
+  {
+    "id": "question.next",
+    "description": "Move to the next question on the Questions page"
+  },
+  {
+    "id": "question.prev",
+    "description": "Move to the previous question on the Questions page"
+  },
+  {
+    "id": "question.submit_all",
+    "description": "Submit all staged answers for the active question batch",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "question.batch.next",
+    "description": "Stage current answer and move to the next question in the batch",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "question.batch.prev",
+    "description": "Stage current answer and move to the previous question in the batch",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "internal": true
+    }
+  },
+  {
+    "id": "command.run",
+    "description": "Run the suggested command in 3 Runs and record status and lastRun",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "command"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "command.edit_run",
+    "description": "Edit the suggested command, arguments, or working directory before running it",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "command"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "extension.setup",
+    "description": "Run setup for the focused extension if it advertises a setup command",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "extension"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.add.sibling",
+    "description": "Add a sibling task beside the focused task",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "task.add.child",
+    "description": "Add a child subtask under the focused task",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "task.fold.toggle",
+    "description": "Fold or unfold the focused task subtree"
+  },
+  {
+    "id": "task.priority.cycle",
+    "description": "Cycle the task's priority through the task noun's own priority values and unset: record.prop.cycle {prop: priority}; pass prop (and values, dir) to cycle another property",
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    },
+    "composedOf": [
+      {
+        "verb": "record.prop.cycle",
+        "args": {
+          "prop": "priority"
+        }
+      }
+    ]
+  },
+  {
+    "id": "task.agent.toggle",
+    "description": "Toggle whether the selected tasks (else the focused task) are queued for agent pickup",
+    "params": [
+      {
+        "name": "group",
+        "type": "string",
+        "enum": [
+          "one",
+          "each",
+          "task"
+        ],
+        "description": "what the roots make: one (all of them with their subtrees as ONE queue item), each (one item per root with its subtree) or task (one item per task, nothing under it); omitted reads queue.groupSelection"
+      },
+      {
+        "name": "selection",
+        "type": "string",
+        "enum": [
+          "roots",
+          "flat"
+        ],
+        "default": "roots",
+        "description": "how the marks and visual range are read: roots (the top-most selected tasks, each standing for its subtree) or flat (every selected row); work.selectionShape can override the default"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.agent.status",
+    "description": "Set or cycle the focused task's agent workflow status (none, queued, working, needs_you, done)",
+    "params": [
+      {
+        "name": "status",
+        "type": "string",
+        "enum": [
+          "none",
+          "queued",
+          "working",
+          "needs_you",
+          "done"
+        ],
+        "description": "Target agentStatus (empty cycles to the next state)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.thread.toggle",
+    "description": "Expand or collapse the focused task's inline note thread",
+    "meta": {
+      "kinds": [
+        "task",
+        "note"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.note.reply",
+    "description": "Compose and append a rich note reply to the focused task's thread; the focused record answers as its task when it has a task reference",
+    "params": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "description": "Optional record the note is about (a page, a lane): the note is related about it"
+      },
+      {
+        "name": "send",
+        "type": "string",
+        "enum": [
+          "off",
+          "live",
+          "pick"
+        ],
+        "description": "Deliver the note to the thread's agent: off saves only, live sends to the live agent pane, pick opens the target picker (default: the notes.sendToAgent setting)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "task",
+        "note"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "task.queue.dispatch",
+    "description": "Dispatch queued agent tasks for the focused project/subtree (or all queued tasks) to an agent pane",
+    "params": [
+      {
+        "name": "pane",
+        "type": "ref",
+        "refKinds": [
+          "pane"
+        ],
+        "description": "Optional target agent pane (record, ID or title)"
+      }
+    ],
+    "meta": {
+      "kinds": [
+        "task"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "context.official.toggle",
+    "description": "Promote or demote the focused context item as Official Project Context",
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "context.official.add",
+    "description": "Add an Official Project Context link, Google Doc/Sheet, PR, or file",
+    "tags": [
+      "editing"
+    ]
+  }
+]

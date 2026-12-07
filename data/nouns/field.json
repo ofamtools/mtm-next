@@ -1,0 +1,223 @@
+{
+  "kind": "field",
+  "title": "Field",
+  "plural": "Fields",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "description": "field name"
+    },
+    {
+      "name": "noun",
+      "type": "ref",
+      "refKinds": [
+        "noun"
+      ],
+      "description": "noun that declares the field"
+    },
+    {
+      "name": "type",
+      "type": "enum",
+      "enum": [
+        "string",
+        "int",
+        "float",
+        "bool",
+        "duration",
+        "path",
+        "ref",
+        "list",
+        "object",
+        "enum"
+      ],
+      "default": "string",
+      "description": "value type"
+    },
+    {
+      "name": "required",
+      "type": "bool",
+      "default": false,
+      "description": "a record needs a value"
+    },
+    {
+      "name": "role",
+      "type": "string",
+      "description": "presentation role (title, body, ...)"
+    },
+    {
+      "name": "refKinds",
+      "type": "list",
+      "description": "kinds a ref field points at"
+    },
+    {
+      "name": "enum",
+      "type": "list",
+      "description": "choices of an enum field"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "what the field holds"
+    },
+    {
+      "name": "default",
+      "type": "string",
+      "description": "default value"
+    },
+    {
+      "name": "sourceQuery",
+      "type": "string",
+      "description": "query that lists a ref field's choices"
+    },
+    {
+      "name": "showFormat",
+      "type": "string",
+      "description": "how a Show page renders the value (markdown, ...)"
+    },
+    {
+      "name": "showIncludeArchived",
+      "type": "bool",
+      "description": "a ref section on Show pages lists archived records too"
+    },
+    {
+      "name": "contentFile",
+      "type": "bool",
+      "description": "the value is kept in a content file"
+    },
+    {
+      "name": "visibleWhen",
+      "type": "string",
+      "description": "guard that shows the field in forms"
+    },
+    {
+      "name": "repeatable",
+      "type": "bool",
+      "description": "a form can add the field more than once"
+    },
+    {
+      "name": "addLabel",
+      "type": "string",
+      "description": "label of a repeatable field's add row"
+    },
+    {
+      "name": "declared",
+      "type": "bool",
+      "description": "the noun declares it (a field of its noun file or a record column); false for a prop set on records that no schema declares"
+    },
+    {
+      "name": "universal",
+      "type": "bool",
+      "description": "a property every record has (universal_fields.json, key *.name): ID, kind, star, archive, snooze, pin, mark, timestamps, revision"
+    },
+    {
+      "name": "key",
+      "type": "string",
+      "description": "the property's full key: *.name for a property every record has, noun.name for a field of one noun"
+    },
+    {
+      "name": "used",
+      "type": "bool",
+      "description": "at least one stored record of the noun holds a value in it (fields.usageScan)"
+    },
+    {
+      "name": "usedCount",
+      "type": "int",
+      "description": "how many stored records of the noun hold a value in it (fields.usageScan)"
+    },
+    {
+      "name": "firstUsedAt",
+      "type": "string",
+      "description": "the earliest creation among the records that hold a value in it"
+    },
+    {
+      "name": "lastUsedAt",
+      "type": "string",
+      "description": "the latest update among the records that hold a value in it"
+    },
+    {
+      "name": "valueTypes",
+      "type": "list",
+      "description": "the JSON types of its stored values (text, integer, real, true, false, array, object)"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "where the definition comes from (D3 provenance): builtin, extension:<id>, user-config or store"
+    },
+    {
+      "name": "definedIn",
+      "type": "path",
+      "description": "file that declares it: the repository path of a built-in file, the user's config file, an extension's binary, or the Go package that still defines it in code"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "owner and agent notes about it"
+    }
+  ],
+  "defaultColumns": [
+    "name",
+    "noun",
+    "type",
+    "declared",
+    "usedCount",
+    "source"
+  ],
+  "relations": [
+    {
+      "kind": "declares",
+      "title": "Declared by",
+      "targetKinds": [
+        "noun"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "uses",
+      "title": "Used by",
+      "targetKinds": [
+        "noun"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "targets",
+      "title": "Points at",
+      "targetKinds": [
+        "noun"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "name",
+  "icon": "⋯",
+  "position": 380,
+  "recordSource": "registry:fields"
+}

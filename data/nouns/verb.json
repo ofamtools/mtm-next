@@ -1,0 +1,194 @@
+{
+  "kind": "verb",
+  "title": "Verb",
+  "plural": "Verbs",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string",
+      "description": "short display name"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "description": "what the verb does"
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "description": "verb group (navigation, lifecycle, inspection, configuration, ...)"
+    },
+    {
+      "name": "noun",
+      "type": "ref",
+      "refKinds": [
+        "noun"
+      ],
+      "description": "noun the verb acts on"
+    },
+    {
+      "name": "cli",
+      "type": "string",
+      "description": "CLI spelling"
+    },
+    {
+      "name": "mcp",
+      "type": "string",
+      "description": "MCP tool name"
+    },
+    {
+      "name": "composedOf",
+      "type": "list",
+      "description": "atomic actions a composed verb runs, in order"
+    },
+    {
+      "name": "namespace",
+      "type": "string",
+      "description": "group the id starts with, or the noun the verb declares"
+    },
+    {
+      "name": "tags",
+      "type": "list",
+      "description": "tags of the command (editing, motion, ...)"
+    },
+    {
+      "name": "params",
+      "type": "list",
+      "description": "parameters the verb takes"
+    },
+    {
+      "name": "keys",
+      "type": "list",
+      "description": "bindings that run it (mode: keys (scope))"
+    },
+    {
+      "name": "bound",
+      "type": "bool",
+      "description": "a key runs it"
+    },
+    {
+      "name": "runCount",
+      "type": "int",
+      "description": "how many times it ran in the retained action log (verbs.usageScan)"
+    },
+    {
+      "name": "lastRunAt",
+      "type": "string",
+      "description": "when it last ran, from the action log (verbs.usageScan)"
+    },
+    {
+      "name": "changeSetCount",
+      "type": "int",
+      "description": "how many change sets name it as their action (verbs.usageScan)"
+    },
+    {
+      "name": "lastChangeAt",
+      "type": "string",
+      "description": "when the last change set naming it was written (verbs.usageScan)"
+    },
+    {
+      "name": "mode",
+      "type": "ref",
+      "refKinds": [
+        "mode"
+      ],
+      "description": "mode it is mainly bound in"
+    },
+    {
+      "name": "when",
+      "type": "string",
+      "description": "guard expression that enables it"
+    },
+    {
+      "name": "internal",
+      "type": "bool",
+      "description": "only makes sense from its own key; the palette leaves it out"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "description": "where the definition comes from (D3 provenance): builtin, extension:<id>, user-config or store"
+    },
+    {
+      "name": "definedIn",
+      "type": "path",
+      "description": "file that declares it: the repository path of a built-in file, the user's config file, an extension's binary, or the Go package that still defines it in code"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "owner and agent notes about it"
+    }
+  ],
+  "defaultColumns": [
+    "id",
+    "keys",
+    "noun",
+    "runCount",
+    "source"
+  ],
+  "relations": [
+    {
+      "kind": "actsOn",
+      "title": "Acts on",
+      "targetKinds": [
+        "noun"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "takes",
+      "title": "Takes",
+      "targetKinds": [
+        "noun"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "runs",
+      "title": "Bound to",
+      "targetKinds": [
+        "binding"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "unbinds",
+      "title": "Unbound by",
+      "targetKinds": [
+        "binding"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "id",
+  "icon": "▸",
+  "position": 310,
+  "recordSource": "registry:verbs"
+}

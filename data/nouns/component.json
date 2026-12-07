@@ -1,0 +1,127 @@
+{
+  "kind": "component",
+  "title": "Component",
+  "plural": "Components",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "required": true,
+      "description": "component id (table, tree, form, picker, ...)"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "what the component draws"
+    },
+    {
+      "name": "traits",
+      "type": "list",
+      "description": "traits the component carries"
+    },
+    {
+      "name": "facts",
+      "type": "list",
+      "description": "Facts the component exposes"
+    },
+    {
+      "name": "anyNode",
+      "type": "bool",
+      "description": "every node of the kind carries the default traits, not only a focusable one"
+    },
+    {
+      "name": "mode",
+      "type": "string",
+      "description": "how the generic node adapter moves it: cursor (default) or offset"
+    },
+    {
+      "name": "cursorProp",
+      "type": "string",
+      "description": "the prop holding the cursor index"
+    },
+    {
+      "name": "itemsProp",
+      "type": "string",
+      "description": "the prop holding the item list"
+    },
+    {
+      "name": "drawnCount",
+      "type": "int",
+      "description": "how many nodes of the kind are on the screen now"
+    },
+    {
+      "name": "source",
+      "type": "enum",
+      "enum": [
+        "builtin",
+        "user",
+        "extension",
+        "mcp"
+      ],
+      "default": "builtin",
+      "description": "where the definition comes from: built in, a user config file, an extension, or an MCP client"
+    },
+    {
+      "name": "definedIn",
+      "type": "path",
+      "description": "config file that declares it (for a built-in, the embedded file path)"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "owner and agent notes about it"
+    }
+  ],
+  "defaultColumns": [
+    "name",
+    "traits",
+    "source"
+  ],
+  "relations": [
+    {
+      "kind": "has",
+      "title": "Traits",
+      "targetKinds": [
+        "trait"
+      ],
+      "direction": "outgoing",
+      "repeat": true
+    },
+    {
+      "kind": "isA",
+      "title": "Nodes",
+      "targetKinds": [
+        "node"
+      ],
+      "direction": "incoming",
+      "repeat": true
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "name",
+  "icon": "▦",
+  "position": 340,
+  "recordSource": "registry:components"
+}

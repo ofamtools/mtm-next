@@ -1,0 +1,55 @@
+{
+  "id": "noun.index",
+  "slug": "noun.index",
+  "title": "Noun Index",
+  "pageKind": "template",
+  "routes": [
+    {"pattern": "index:{kind}", "params": {"archiveStatus": "", "layout": "hierarchy"}, "title": "{{schema.plural}}"},
+    {"pattern": "archived:{kind}", "params": {"archiveStatus": "archived", "layout": "flat"}, "title": "Archived {{schema.plural}}"}
+  ],
+  "root": {
+    "id": "{{route}}/noun.split",
+    "kind": "split",
+    "ratio": 0.55,
+    "gap": 1,
+    "props": {
+      "ratioSetting": "index.listWidth",
+      "trail": [
+        {"label": "Explorer", "command": "explorer.open"},
+        {"label": "{{title}}", "command": "focus.to", "args": {"id": "{{route}}/noun.table"}}
+      ]
+    },
+    "children": [
+      {
+        "id": "{{route}}/noun.index",
+        "kind": "panel",
+        "scope": "index",
+        "title": "{{title}}",
+        "facts": {"nounKind": "{{kind}}", "focusRegion": true, "enterFocusesPage": true},
+        "border": true,
+        "props": {"summaryOf": "{{route}}/noun.table"},
+        "children": [
+          {
+            "id": "{{route}}/noun.table",
+            "kind": "table",
+            "focusable": true,
+            "traits": ["nav", "scroll", "filter", "select"],
+            "props": {"noun": "{{kind}}", "query": {"archiveStatus": "{{archiveStatus}}"}, "layout": "{{layout}}"}
+          }
+        ]
+      },
+      {
+        "id": "{{route}}/noun.detail",
+        "kind": "panel",
+        "scope": "index.detail",
+        "title": "Nothing selected",
+        "facts": {"nounKind": "{{kind}}", "focusRegion": true},
+        "border": true,
+        "props": {"selectionOf": "{{route}}/noun.table", "selectionView": "show", "showLayoutSetting": "index.paneLayout"},
+        "children": [
+          {"kind": "text", "tone": "muted", "props": {"text": "Nothing is selected."}}
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,97 @@
+[
+  {
+    "id": "schema.prop.add",
+    "description": "Add a property to a noun in schemas.json",
+    "params": [
+      {
+        "name": "noun",
+        "type": "string",
+        "required": true,
+        "description": "Noun kind"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "description": "Property name"
+      },
+      {
+        "name": "type",
+        "type": "string",
+        "required": true,
+        "description": "Property type"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "description": "Property help text"
+      },
+      {
+        "name": "enum",
+        "type": "list",
+        "description": "Allowed values"
+      },
+      {
+        "name": "default",
+        "type": "object",
+        "description": "Default value as JSON"
+      },
+      {
+        "name": "showFormat",
+        "type": "string",
+        "description": "How a record page shows the value (time: RFC 3339 text in local time; markdown, code, text, list)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "enumSources": {
+      "type": "schemaFieldTypes"
+    }
+  },
+  {
+    "id": "schema.noun.add",
+    "description": "Add a noun: creates a record of the noun noun (the same act as n on the Nouns index, mtm noun create and MCP data.create), which writes schemas.json; the noun is live at once with every noun's pages, verbs, CLI and MCP tools. A kind that exists already writes nothing and opens that noun",
+    "params": [
+      {
+        "name": "kind",
+        "type": "string",
+        "required": true,
+        "description": "Noun kind, the noun record's ID (lower case; other characters than a-z, 0-9, '.', '_' and '-' become '-')"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "Singular display title"
+      },
+      {
+        "name": "plural",
+        "type": "string",
+        "description": "Plural display title"
+      },
+      {
+        "name": "icon",
+        "type": "string",
+        "description": "Presentation icon"
+      },
+      {
+        "name": "summaryField",
+        "type": "string",
+        "description": "Property holding the record title (default title, declared as a string property when the noun has no property of that name)"
+      },
+      {
+        "name": "description",
+        "type": "string",
+        "description": "What the noun is for"
+      },
+      {
+        "name": "fields",
+        "type": "object",
+        "description": "Initial properties: a JSON list of property definitions, each {name, type, description, enum, default, refKinds}"
+      }
+    ],
+    "tags": [
+      "editing"
+    ]
+  }
+]

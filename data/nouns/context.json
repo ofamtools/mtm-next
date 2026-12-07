@@ -1,0 +1,304 @@
+{
+  "kind": "context",
+  "title": "Context",
+  "plural": "Context",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string",
+      "required": true,
+      "description": "display label"
+    },
+    {
+      "name": "value",
+      "type": "string",
+      "required": true,
+      "description": "URL, PR reference, file path, or code snippet",
+      "showFormat": "text"
+    },
+    {
+      "name": "contextKind",
+      "type": "string",
+      "default": "url",
+      "enum": [
+        "url",
+        "pr",
+        "file",
+        "doc",
+        "gdoc",
+        "sheet",
+        "code",
+        "ref",
+        "issue",
+        "commit",
+        "branch",
+        "repo",
+        "error",
+        "image",
+        "command",
+        "dir"
+      ],
+      "enumFrom": "contextKinds",
+      "description": "kind of context item; the kinds of the extraction rules (context_rules.json) join this list"
+    },
+    {
+      "name": "language",
+      "type": "string",
+      "description": "language tag for code blocks/snippets"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "default": "response",
+      "enum": [
+        "prompt",
+        "response",
+        "screen",
+        "tool",
+        "curated",
+        "clipboard",
+        "record",
+        "file",
+        "dir",
+        "text"
+      ],
+      "description": "where the context item came from (clipboard, record, file, dir and text: context.extract's target)"
+    },
+    {
+      "name": "official",
+      "type": "bool",
+      "default": false,
+      "description": "curated official project context automatically included for agents"
+    },
+    {
+      "name": "pinned",
+      "type": "bool",
+      "default": false,
+      "description": "pinned for quick access on the Project Page"
+    },
+    {
+      "name": "notes",
+      "type": "string",
+      "description": "why this context item matters to agents and humans",
+      "showFormat": "markdown"
+    },
+    {
+      "name": "line",
+      "type": "int",
+      "description": "optional 1-based line number"
+    },
+    {
+      "name": "col",
+      "type": "int",
+      "description": "optional 1-based column number"
+    },
+    {
+      "name": "canonKey",
+      "type": "string",
+      "description": "canonical deduplication key"
+    },
+    {
+      "name": "occurrences",
+      "type": "int",
+      "default": 1,
+      "bookkeeping": true,
+      "description": "times the item was seen, anywhere: a cached tally of its occurrence records (each new appearance on a screen, in a prompt, a response page or a document), kept as they are written"
+    },
+    {
+      "name": "firstSeenAt",
+      "type": "string",
+      "bookkeeping": true,
+      "description": "when the item was first seen (RFC 3339; cached from its occurrences)"
+    },
+    {
+      "name": "lastSeenAt",
+      "type": "string",
+      "bookkeeping": true,
+      "description": "when the item was last seen (RFC 3339; cached from its occurrences)"
+    },
+    {
+      "name": "pane",
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "pane where the context item first appeared (every pane it was seen in: Seen in, and its occurrences)"
+    },
+    {
+      "name": "task",
+      "type": "ref",
+      "refKinds": [
+        "task"
+      ],
+      "description": "task the context item belongs to"
+    }
+  ],
+  "defaultColumns": [
+    "title",
+    "contextKind",
+    "occurrences",
+    "value",
+    "pane",
+    "task"
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    },
+    {
+      "kind": "seenIn",
+      "title": "Seen in",
+      "targetKinds": [
+        "pane"
+      ],
+      "direction": "outgoing"
+    },
+    {
+      "kind": "pr",
+      "title": "Pull requests",
+      "targetKinds": [
+        "pr"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "value",
+          "match": "url",
+          "extract": "https://github\\.com/(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+)/pull/(?P<number>[0-9]+)",
+          "create": true,
+          "copy": {
+            "title": "title"
+          }
+        }
+      ]
+    }
+  ],
+  "summaryField": "title",
+  "position": 150,
+  "factFields": [
+    "official",
+    "pinned",
+    "contextKind",
+    "source"
+  ],
+  "badgeRules": [
+    {
+      "when": "fields.official == true",
+      "text": "official · auto",
+      "tone": "accent"
+    },
+    {
+      "when": "fields.pinned == true && fields.official != true",
+      "text": "pinned",
+      "tone": "info"
+    },
+    {
+      "when": "fields.contextKind == \"gdoc\"",
+      "text": "gdoc",
+      "tone": "info"
+    },
+    {
+      "when": "fields.contextKind == \"sheet\"",
+      "text": "sheet",
+      "tone": "success"
+    },
+    {
+      "when": "fields.contextKind == \"code\"",
+      "text": "code",
+      "tone": "accent"
+    }
+  ],
+  "orderings": {
+    "occurrence": [
+      {
+        "marks": [
+          "official",
+          "pinned",
+          "starred"
+        ],
+        "desc": true
+      },
+      {
+        "field": "occurrences",
+        "desc": true
+      },
+      {
+        "field": "lastSeenAt",
+        "desc": true
+      },
+      {
+        "marks": [
+          "official"
+        ],
+        "desc": true
+      },
+      {
+        "marks": [
+          "pinned"
+        ],
+        "desc": true
+      },
+      {
+        "marks": [
+          "starred"
+        ],
+        "desc": true
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "id"
+      }
+    ],
+    "recent": [
+      {
+        "marks": [
+          "official"
+        ],
+        "desc": true
+      },
+      {
+        "marks": [
+          "pinned"
+        ],
+        "desc": true
+      },
+      {
+        "marks": [
+          "starred"
+        ],
+        "desc": true
+      },
+      {
+        "field": "updatedAt",
+        "desc": true
+      },
+      {
+        "field": "title"
+      },
+      {
+        "field": "id"
+      }
+    ]
+  },
+  "defaultOrdering": "occurrence"
+}

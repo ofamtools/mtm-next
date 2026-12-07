@@ -1,0 +1,68 @@
+[
+  {
+    "name": "extensions.showCatalog",
+    "type": "bool",
+    "default": true,
+    "description": "show uninstalled OFAM catalog tools as available in 4 Extensions"
+  },
+  {
+    "name": "extensions.goPrivate",
+    "type": "string",
+    "default": "ofam.dev",
+    "description": "GOPRIVATE value used when installing OFAM extensions via go install"
+  },
+  {
+    "name": "extensions.showCatalogDiagnostics",
+    "type": "bool",
+    "default": true,
+    "description": "show rejected extension catalog rows in About"
+  },
+  {
+    "name": "extensions.mountOnStart",
+    "type": "bool",
+    "default": true,
+    "description": "mount healthy extension catalogs in the background at startup (off: only R on Extensions and installs mount them)"
+  },
+  {
+    "name": "web.md.autoRefresh",
+    "type": "bool",
+    "default": true,
+    "description": "automatically refresh registered Markdown web index sources (applies when starting the server)"
+  },
+  {
+    "name": "web.md.sideBySide",
+    "type": "bool",
+    "default": true,
+    "description": "Markdown web pages offer side-by-side comparison: link and table-column checkboxes that open same-size frames with proportional scroll sync (applies when starting the server)"
+  },
+  {
+    "name": "web.md.sideBySideProxy",
+    "type": "bool",
+    "default": true,
+    "description": "Markdown web side-by-side frames load external http(s) links through the server's same-origin /proxy route, so sites that forbid framing still open and scroll in sync; a proxied page keeps its scripts but runs sandboxed, apart from the Markdown web server's own pages and API (applies when starting the server)"
+  },
+  {
+    "name": "startSpace",
+    "type": "string",
+    "default": "projects",
+    "description": "space to open when Matomeru starts"
+  },
+  {
+    "name": "snoozeHours",
+    "type": "int",
+    "default": 24,
+    "description": "number of hours to snooze a record"
+  },
+  {
+    "name": "showArchived",
+    "type": "bool",
+    "default": false,
+    "description": "include archived records by default"
+  },
+  {
+    "name": "extensionDirs",
+    "type": "list",
+    "default": [],
+    "description": "directories searched for extensions before PATH"
+  }
+]
