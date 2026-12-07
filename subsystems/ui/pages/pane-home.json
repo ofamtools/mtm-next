@@ -1,0 +1,72 @@
+{
+  "id": "pane-home",
+  "title": "Pane Home",
+  "description": "Turn cards and related records for the current pane.",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "overview",
+      "title": "Home",
+      "kind": "list",
+      "viewKey": "cards",
+      "viewParams": {"cardGap": 1},
+      "viewParamSettings": {"cardGap": "portal.homeCardGap"},
+      "mode": "browse",
+      "queryScope": "pane",
+      "columns": [
+        "prompt",
+        "summary",
+        "turnStatus"
+      ],
+      "source": {
+        "from": "related",
+        "scopeFields": [
+          "task",
+          "project",
+          "parent"
+        ],
+        "groupsFrom": "portal/nav",
+        "sections": {},
+        "relationCounts": [
+          {
+            "kind": "turn",
+            "related": "document",
+            "label": "Docs",
+            "tone": "info"
+          },
+          {
+            "kind": "turn",
+            "related": "ui.page",
+            "label": "Pages",
+            "tone": "success"
+          },
+          {
+            "kind": "turn",
+            "related": "question",
+            "label": "Questions",
+            "tone": "warning"
+          },
+          {
+            "kind": "turn",
+            "related": "pane",
+            "label": "Subpanes",
+            "tone": "accent"
+          },
+          {
+            "kind": "turn",
+            "related": "lane",
+            "label": "Lanes",
+            "tone": "info"
+          },
+          {
+            "kind": "turn",
+            "related": "context",
+            "label": "Links / Context",
+            "tone": "success"
+          }
+        ]
+      }
+    }
+  ]
+}

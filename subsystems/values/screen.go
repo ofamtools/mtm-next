@@ -598,6 +598,7 @@ func (s Screen) Trail() []Crumb {
 
 // ViewInput carries data handed to any ViewAdapter in ViewRegistry.
 type ViewInput struct {
+	Query         *QueryDraft
 	Record        *Record
 	Set           *RecordSet
 	Nav           *Nav

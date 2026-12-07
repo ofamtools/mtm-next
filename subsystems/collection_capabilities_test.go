@@ -127,7 +127,7 @@ func collectionFixture(t *testing.T, proto *subsystems.Prototype) values.Screen 
 		testCollectionRecord("4", "Beet", "root", "fresh"),
 	}, nil)
 	region := values.NewRegion(values.RegionSpec{ID: "sample/list", Kind: values.RegionList, ViewKey: "table", Nav: values.NewNav("Sample", items)})
-	return proto.UI().Mount(values.NewPage(values.PageSpec{ID: "sample", Title: "Sample", Regions: []values.Region{region}}))
+	return proto.UI().Mount(values.NewPage(values.PageSpec{ID: "sample", Title: "Sample", Regions: []values.Region{region}, Loader: proto.UI()}))
 }
 
 func testCollectionRecord(id, title, group, status string) values.Record {
@@ -220,6 +220,8 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := listKeys(t, proto, collectionFixture(t, proto), "j", "g", "b")
+	screen = prototypeKey(t, proto, screen, "paste", "group")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	nav := collectionRegion(t, screen).Nav()
 	if nav.GroupField() != "group" {
 		t.Fatalf("g b grouped by %q, want group", nav.GroupField())
@@ -234,17 +236,17 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 
 	screen = listKeys(t, proto, screen, "g", "s")
 	screen = prototypeKey(t, proto, screen, "paste", "title")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	if nav.SortField() != "title" || nav.SortDesc() {
 		t.Fatalf("sorting configured %q descending=%v", nav.SortField(), nav.SortDesc())
 	}
 	assertTitles(t, nav, "Apple", "Pear", "Beet", "Yam")
 	assertSelection(t, nav, "Yam")
-	screen = listKeys(t, proto, screen, "g", "s")
+	screen = listKeys(t, proto, screen, "g", "s", "ctrl+n", "ctrl+n", "d", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	if !nav.SortDesc() {
-		t.Fatal("repeating g s did not reverse sorting")
+		t.Fatal("sort config did not reverse sorting")
 	}
 	assertTitles(t, nav, "Yam", "Beet", "Pear", "Apple")
 
@@ -256,8 +258,10 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 	assertTitles(t, nav, "Yam", "Pear", "Beet", "Apple")
 	screen = commandCollection(t, proto, screen, "list.groupBy", values.Args{"field": "title"})
 	screen = listKeys(t, proto, screen, "g", "b")
+	screen = prototypeKey(t, proto, screen, "paste", "title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	if field := collectionRegion(t, screen).Nav().GroupField(); field != "" {
-		t.Fatalf("group cycle did not clear after its last property: %q", field)
+		t.Fatalf("toggling the active group did not clear it: %q", field)
 	}
 }
 

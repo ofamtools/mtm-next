@@ -2,6 +2,7 @@ package values
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -47,6 +48,9 @@ func (p Page) openInnerTab(host Region, record Record) (Page, error) {
 	}
 	route := record.DefaultRoute()
 	tabs := host.InnerTabs()
+	if host.scopeView != "" {
+		return p.openScopedTab(host, record, route)
+	}
 	if active, ok := tabs.activate(route.Key()); ok {
 		tabs = active
 	} else {
@@ -79,7 +83,7 @@ func (p Page) syncInnerCollections() (Page, error) {
 		if err != nil {
 			return p, err
 		}
-		p = p.withChildPage(host, next)
+		p = p.withChildPage(host, p.syncScopedQuery(host, next))
 	}
 	return p, nil
 }
@@ -89,8 +93,14 @@ func (r Region) innerTabCapabilities() []Capability {
 	if r.tabTarget != "" {
 		if _, ok := r.Selected(); ok {
 			caps = append(caps, Capability{
-				Name: "region.openTab", Hint: "open inner tab", Owner: r.Ref(),
+				Name: "region.openTab", Hint: "open selection", Owner: r.Ref(),
 				Apply: r.openTab,
+			})
+		}
+		if r.source.Seed != nil {
+			caps = append(caps, Capability{
+				Name: "region.pickTab", Hint: "choose a tab subject", Owner: r.Ref(),
+				Apply: r.pickTab,
 			})
 		}
 	}
@@ -117,6 +127,17 @@ func (r Region) openTab(rs RunState, _ Args) RunState {
 	if !ok {
 		return rs
 	}
+	if action, ok := record.Field("action").Value.(Command); ok {
+		action.Owner = r.Ref()
+		return rs.Invoke(action)
+	}
+	if depthControl, _ := record.Field("depthControl").AsBool(); depthControl {
+		return rs
+	}
+	return r.openTabRecord(rs, record)
+}
+
+func (r Region) openTabRecord(rs RunState, record Record) RunState {
 	var failed error
 	screen := rs.Screen().updateContainingPage(r.ID(), func(page Page) Page {
 		host, ok := page.RegionByID(r.tabTarget)
@@ -132,6 +153,57 @@ func (r Region) openTab(rs RunState, _ Args) RunState {
 		return rs.Fail(failed)
 	}
 	return rs.WithScreen(screen)
+}
+
+func (r Region) pickTab(rs RunState, args Args) RunState {
+	reader := rs.Screen().Top().Page().Reader()
+	records, err := reader.Query(*r.source.Seed)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return r.pickCollectionValue(rs, args.String("picker", ""), args.String("title", "Open tab"), records.Items(), func(state RunState, picked Record) RunState {
+		return r.openTabRecord(state.WithScreen(state.Screen().Pop()), picked)
+	})
+}
+
+func (p Page) openScopedTab(host Region, record Record, route Route) (Page, error) {
+	tabs := host.InnerTabs()
+	if record.Kind() == host.scopeKind {
+		for i, child := range tabs.pages {
+			if child.tabSubject == record.Ref() {
+				tabs.active = i
+				return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.activateInnerTab(tabs) }), nil
+			}
+		}
+		route = record.Route(host.scopeView)
+		child, err := p.Loader().Open(route)
+		if err != nil {
+			return p, err
+		}
+		child.tabSubject, child.tabTitle = record.Ref(), record.Title()
+		tabs = tabs.open(child)
+		return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.activateInnerTab(tabs) }), nil
+	}
+	current, ok := tabs.ActivePage()
+	if !ok || current.Route().Key() == route.Key() {
+		return p, nil
+	}
+	child, found := current.tabViews[route.Key()]
+	if !found {
+		var err error
+		child, err = p.Loader().Open(route)
+		if err != nil {
+			return p, err
+		}
+	}
+	child.tabSubject, child.tabTitle = current.tabSubject, current.tabTitle
+	child.tabViews = make(map[string]Page, len(current.tabViews)+1)
+	maps.Copy(child.tabViews, current.tabViews)
+	delete(child.tabViews, route.Key())
+	saved := current
+	saved.tabViews = nil
+	child.tabViews[current.Route().Key()] = saved
+	return p.withChildPage(host, child), nil
 }
 
 func (r Region) innerTabAction(verb, hint string, apply func(TabBar) TabBar) Capability {

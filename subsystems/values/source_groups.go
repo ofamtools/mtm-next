@@ -8,19 +8,32 @@ import "fmt"
 func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphReader) ([]Group, error) {
 	var groups []Group
 	for _, spec := range s.Groups {
-		rows, err := spec.rows(set, route, reader)
+		source := set
+		if spec.SubjectOnly {
+			source = set.window(0, 1)
+		}
+		rows, err := spec.rows(source, route, reader)
 		if err != nil {
 			return nil, fmt.Errorf("group %s: %w", spec.Label, err)
 		}
 		if s.From == SourceRelated {
 			rows = s.Refine(rows)
 		}
+		if spec.ScopeProperty != "" && route.Ref != nil {
+			rows = rows.Where(spec.ScopeProperty, *route.Ref)
+		}
+		if spec.Recent != "" {
+			rows = rows.SortBy(spec.Recent, true)
+		}
 		if spec.GroupBy != "" {
 			for _, group := range rows.GroupBy(spec.GroupBy) {
+				group.tone = spec.Tone
 				groups = append(groups, group.Rename(spec.Label+" · "+group.Label))
 			}
-		} else if !rows.Empty() || s.From != SourceRelated {
-			groups = append(groups, NewGroup(spec.Label, rows))
+		} else if !rows.Empty() || s.From != SourceRelated || s.Sections != nil {
+			group := NewGroup(spec.Label, rows)
+			group.tone = spec.Tone
+			groups = append(groups, group)
 		}
 	}
 	return groups, nil
@@ -54,7 +67,10 @@ func (g GroupConfig) routeItems(route Route) []Record {
 			id = fmt.Sprint(i + 1)
 		}
 		ref := Ref{Kind: item.Kind, ID: route.Key() + "/" + g.Label + "/" + id}
-		props := Map{"title": item.Title, "route": target}
+		props := Map{"title": item.Title, "route": target, "tone": item.Tone, "gapBefore": item.GapBefore, "depthControl": item.DepthControl, "initialFocus": item.InitialFocus}
+		if item.Action != nil {
+			props["action"] = *item.Action
+		}
 		items = append(items, NewRecord(ref, Schema{}, props, nil, nil).WithDefaultRoute(target))
 	}
 	return items
@@ -68,7 +84,15 @@ func (s SourceConfig) RelatedNav(title string, subject Record, route Route, read
 		ref := subject.Ref()
 		route.Ref = &ref
 		groups, err := s.ConfiguredGroups(set, route, reader)
-		return NewGroupedNav(title, groups...), err
+		nav := s.sectionNav(NewGroupedNav(title, groups...), route).withRelationCounts(s.RelationCounts)
+		if ref.IsZero() && s.Seed != nil {
+			seed, queryErr := reader.Query(*s.Seed)
+			if queryErr != nil {
+				return Nav{}, queryErr
+			}
+			nav.items = seed
+		}
+		return nav, err
 	}
 
 	var rows RecordSet

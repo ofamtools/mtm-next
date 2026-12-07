@@ -41,22 +41,47 @@ func (m MatchMode) next() MatchMode {
 // PropertyPredicate is a scalar value describing one property comparison.
 // Builders copy these values; no predicate shares mutable state.
 type PropertyPredicate struct {
-	Field string `json:"field"`
-	Op    string `json:"op"`
-	Value string `json:"value,omitempty"`
+	Field string    `json:"field"`
+	Op    string    `json:"op"`
+	Value string    `json:"value,omitempty"`
+	Mode  MatchMode `json:"mode,omitempty"`
 }
 
-// FilterSpec combines text and property predicates with AND semantics.
+// FilterRule combines alternatives for a single property. Or joins this
+// rule to the preceding rule, with AND groups evaluated before OR.
+type FilterRule struct {
+	Field        string              `json:"field"`
+	Alternatives []PropertyPredicate `json:"alternatives"`
+	Or           bool                `json:"or,omitempty"`
+}
+
+// FilterSpec combines inline text, scalar predicates and structured rules.
 type FilterSpec struct {
 	Query      string    `json:"query"`
 	Mode       MatchMode `json:"mode,omitempty"`
 	Field      string    `json:"field,omitempty"`
 	predicates []PropertyPredicate
+	rules      []FilterRule
 	all        []FilterSpec
 }
 
 // Predicates returns an independent copy of the structured predicates.
 func (f FilterSpec) Predicates() []PropertyPredicate { return slices.Clone(f.predicates) }
+
+// Rules returns a copy of the structured rule expression.
+func (f FilterSpec) Rules() []FilterRule {
+	rules := slices.Clone(f.rules)
+	for i := range rules {
+		rules[i].Alternatives = slices.Clone(rules[i].Alternatives)
+	}
+	return rules
+}
+
+func (f FilterSpec) WithRules(rules []FilterRule) FilterSpec {
+	f.rules = rules
+	f.rules = f.Rules()
+	return f
+}
 
 // WithPredicate returns a filter containing p once.
 func (f FilterSpec) WithPredicate(p PropertyPredicate) FilterSpec {
@@ -81,7 +106,7 @@ func (f FilterSpec) RemovePredicate(p PropertyPredicate) FilterSpec {
 }
 
 // ClearPredicates leaves the text query intact.
-func (f FilterSpec) ClearPredicates() FilterSpec { f.predicates = nil; return f }
+func (f FilterSpec) ClearPredicates() FilterSpec { f.predicates, f.rules = nil, nil; return f }
 
 // And preserves each query's own text semantics while requiring both filters.
 func (f FilterSpec) And(other FilterSpec) FilterSpec {
@@ -108,6 +133,7 @@ func (f FilterSpec) ReferencesField(field string) bool {
 // withoutField removes a facet's comparisons while keeping the other query context.
 func (f FilterSpec) withoutField(field string) FilterSpec {
 	f.predicates = slices.DeleteFunc(f.Predicates(), func(p PropertyPredicate) bool { return strings.EqualFold(p.Field, field) })
+	f.rules = slices.DeleteFunc(f.Rules(), func(rule FilterRule) bool { return strings.EqualFold(rule.Field, field) })
 	var terms []string
 	removed := false
 	for _, token := range queryTokens(f.Query) {
@@ -134,11 +160,12 @@ type filterJSON struct {
 	Mode       MatchMode           `json:"mode,omitempty"`
 	Field      string              `json:"field,omitempty"`
 	Predicates []PropertyPredicate `json:"predicates,omitempty"`
+	Rules      []FilterRule        `json:"rules,omitempty"`
 	All        []FilterSpec        `json:"all,omitempty"`
 }
 
 func (f FilterSpec) MarshalJSON() ([]byte, error) {
-	return json.Marshal(filterJSON{f.Query, f.Mode, f.Field, f.Predicates(), slices.Clone(f.all)})
+	return json.Marshal(filterJSON{f.Query, f.Mode, f.Field, f.Predicates(), f.Rules(), slices.Clone(f.all)})
 }
 
 func (f *FilterSpec) UnmarshalJSON(raw []byte) error {
@@ -146,23 +173,31 @@ func (f *FilterSpec) UnmarshalJSON(raw []byte) error {
 	if err := json.Unmarshal(raw, &value); err != nil {
 		return err
 	}
-	*f = FilterSpec{Query: value.Query, Mode: value.Mode, Field: value.Field, predicates: slices.Clone(value.Predicates), all: slices.Clone(value.All)}
+	*f = FilterSpec{Query: value.Query, Mode: value.Mode, Field: value.Field, predicates: slices.Clone(value.Predicates), all: slices.Clone(value.All), rules: value.Rules}
 	return nil
 }
 
 // Active reports whether any text or structured comparison is present.
 func (f FilterSpec) Active() bool {
-	return strings.TrimSpace(f.Query) != "" || len(f.predicates) != 0 || len(f.all) != 0
+	return strings.TrimSpace(f.Query) != "" || len(f.predicates) != 0 || len(f.all) != 0 || len(f.rules) != 0
 }
 
 func (f FilterSpec) equivalent(other FilterSpec) bool {
-	return (f.Query == other.Query && f.Mode == other.Mode && f.Field == other.Field && slices.Equal(f.predicates, other.predicates) && slices.EqualFunc(f.all, other.all, FilterSpec.equivalent)) || (!f.Active() && !other.Active())
+	return (f.Query == other.Query && f.Mode == other.Mode && f.Field == other.Field && slices.Equal(f.predicates, other.predicates) && slices.EqualFunc(f.rules, other.rules, func(a, b FilterRule) bool {
+		return a.Field == b.Field && a.Or == b.Or && slices.Equal(a.Alternatives, b.Alternatives)
+	}) && slices.EqualFunc(f.all, other.all, FilterSpec.equivalent)) || (!f.Active() && !other.Active())
 }
 
 // PropertyPredicates includes recognized inline comparisons alongside structured ones.
 // The complete collection's fields distinguish a property from a literal kind:id.
 func (f FilterSpec) PropertyPredicates(fields []Field) []PropertyPredicate {
 	predicates, _ := f.parse(fields)
+	for _, rule := range f.rules {
+		for _, p := range rule.Alternatives {
+			p.Field = rule.Field
+			predicates = append(predicates, p)
+		}
+	}
 	for _, filter := range f.all {
 		predicates = append(predicates, filter.PropertyPredicates(fields)...)
 	}
@@ -221,7 +256,11 @@ func (f FilterSpec) matcher(fields ...Field) func(Record) bool {
 	for i, filter := range f.all {
 		all[i] = filter.matcher(fields...)
 	}
+	rules := ruleMatcher(f.rules)
 	return func(rec Record) bool {
+		if !rules(rec) {
+			return false
+		}
 		for _, match := range all {
 			if !match(rec) {
 				return false
@@ -238,6 +277,52 @@ func (f FilterSpec) matcher(fields ...Field) func(Record) bool {
 			}
 		}
 		return true
+	}
+}
+
+func ruleMatcher(rules []FilterRule) func(Record) bool {
+	type clause struct {
+		field   string
+		matches []func(Field) bool
+	}
+	var groups [][]clause
+	for _, rule := range rules {
+		if len(rule.Alternatives) == 0 {
+			continue
+		}
+		if len(groups) == 0 || rule.Or {
+			groups = append(groups, nil)
+		}
+		c := clause{field: rule.Field}
+		for _, p := range rule.Alternatives {
+			if p.Op == "pattern" {
+				match := textMatcher(p.Value, p.Mode)
+				c.matches = append(c.matches, func(field Field) bool { return match(field.DisplayText()) })
+			} else {
+				c.matches = append(c.matches, p.matches)
+			}
+		}
+		last := len(groups) - 1
+		groups[last] = append(groups[last], c)
+	}
+	return func(rec Record) bool {
+		if len(groups) == 0 {
+			return true
+		}
+		for _, group := range groups {
+			matched := true
+			for _, c := range group {
+				field := rec.Field(c.field)
+				if !slices.ContainsFunc(c.matches, func(match func(Field) bool) bool { return match(field) }) {
+					matched = false
+					break
+				}
+			}
+			if matched {
+				return true
+			}
+		}
+		return false
 	}
 }
 
@@ -266,6 +351,8 @@ func (p PropertyPredicate) matches(field Field) bool {
 		return !equal
 	case "empty":
 		return empty
+	case "unset":
+		return field.Value == nil
 	case "nonempty":
 		return !empty
 	}

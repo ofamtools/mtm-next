@@ -21,6 +21,7 @@ type PageConfig struct {
 	Focus             string         `json:"focus,omitempty"`    // region id; the first region when empty
 	Layout            string         `json:"layout,omitempty"`
 	LayoutSetting     string         `json:"layoutSetting,omitempty"`
+	SplitRatioMax     int            `json:"splitRatioMax,omitempty"`
 	SplitRatioSetting string         `json:"splitRatioSetting,omitempty"`
 	Live              bool           `json:"live,omitempty"`
 	Regions           []RegionConfig `json:"regions"`
@@ -81,28 +82,32 @@ func (p PageConfig) CanOpenStandalone() bool {
 
 // RegionConfig is one region of a PageConfig.
 type RegionConfig struct {
-	ID             string         `json:"id,omitempty"` // the route's view when empty
-	Title          string         `json:"title,omitempty"`
-	TitleFrom      string         `json:"titleFrom,omitempty"` // "" | "plural" | "record" | "param.<key>"
-	Kind           RegionKind     `json:"kind"`
-	Outline        *OutlineConfig `json:"outline,omitempty"`
-	ViewKeys       []string       `json:"viewKeys,omitempty"`
-	BaseMode       string         `json:"baseMode,omitempty"` // a mode whose bindings this region inherits
-	Mode           string         `json:"mode,omitempty"`
-	ViewKey        string         `json:"viewKey,omitempty"`
-	ViewParams     Map            `json:"viewParams,omitempty"`
-	ViewKeySetting string         `json:"viewKeySetting,omitempty"` // a setting that overrides ViewKey
-	ViewKeyFrom    string         `json:"viewKeyFrom,omitempty"`    // "" | "route" (the route's view)
-	Follows        string         `json:"follows,omitempty"`        // a sibling region id
-	FollowMode     string         `json:"followMode,omitempty"`
-	Decorators     []string       `json:"decorators,omitempty"`
-	Columns        []string       `json:"columns,omitempty"`
-	ItemMode       string         `json:"itemMode,omitempty"` // the binding mode of the region's rows
-	InnerTabs      bool           `json:"innerTabs,omitempty"`
-	ScopeKind      string         `json:"scopeKind,omitempty"`
-	TabTarget      string         `json:"tabTarget,omitempty"`
-	FilterSubmit   string         `json:"onFilterSubmit,omitempty"` // a verb run after the filter is accepted
-	Source         SourceConfig   `json:"source,omitzero"`
+	ID                string            `json:"id,omitempty"` // the route's view when empty
+	Title             string            `json:"title,omitempty"`
+	TitleFrom         string            `json:"titleFrom,omitempty"` // "" | "plural" | "record" | "param.<key>"
+	Kind              RegionKind        `json:"kind"`
+	Outline           *OutlineConfig    `json:"outline,omitempty"`
+	ViewKeys          []string          `json:"viewKeys,omitempty"`
+	BaseMode          string            `json:"baseMode,omitempty"` // a mode whose bindings this region inherits
+	Mode              string            `json:"mode,omitempty"`
+	ViewKey           string            `json:"viewKey,omitempty"`
+	ViewParams        Map               `json:"viewParams,omitempty"`
+	ViewParamSettings map[string]string `json:"viewParamSettings,omitempty"`
+	ViewKeySetting    string            `json:"viewKeySetting,omitempty"` // a setting that overrides ViewKey
+	ViewKeyFrom       string            `json:"viewKeyFrom,omitempty"`    // "" | "route" (the route's view)
+	Follows           string            `json:"follows,omitempty"`        // a sibling region id
+	FollowMode        string            `json:"followMode,omitempty"`
+	Decorators        []string          `json:"decorators,omitempty"`
+	Columns           []string          `json:"columns,omitempty"`
+	ItemMode          string            `json:"itemMode,omitempty"` // the binding mode of the region's rows
+	InnerTabs         bool              `json:"innerTabs,omitempty"`
+	QueryScope        string            `json:"queryScope,omitempty"`
+	ScopeView         string            `json:"scopeView,omitempty"`
+	ModeFrom          string            `json:"modeFrom,omitempty"`
+	ScopeKind         string            `json:"scopeKind,omitempty"`
+	TabTarget         string            `json:"tabTarget,omitempty"`
+	FilterSubmit      string            `json:"onFilterSubmit,omitempty"` // a verb run after the filter is accepted
+	Source            SourceConfig      `json:"source,omitzero"`
 }
 
 // OutlineConfig supplies the properties that describe a collection hierarchy.
@@ -127,25 +132,29 @@ const (
 // SourceConfig is the collection a region draws: where its records come from
 // and how they are grouped.
 type SourceConfig struct {
-	From         string        `json:"from,omitempty"`
-	Kind         string        `json:"kind,omitempty"`      // a fixed kind; the route's kind when empty
-	Kinds        []string      `json:"kinds,omitempty"`     // nouns/kinds sources; the route's "kinds" param wins
-	Groups       []GroupConfig `json:"groups,omitempty"`    // labelled groups over the source
-	ScopeFrom    string        `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
-	PageSize     int           `json:"pageSize,omitempty"`
-	ScopeFields  []string      `json:"scopeFields,omitempty"`
-	Unpaged      bool          `json:"unpaged,omitempty"`
-	Selection    string        `json:"selectionProperty,omitempty"`
-	SortBy       string        `json:"sortBy,omitempty"`
-	Where        Map           `json:"where,omitempty"`
-	Record       string        `json:"record,omitempty"`   // fixed ref for property sources
-	Metadata     string        `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
-	Property     string        `json:"property,omitempty"`
-	Fallback     string        `json:"fallbackProperty,omitempty"`
-	QueryFilter  bool          `json:"queryFilter,omitempty"`  // filter the whole query, across pages
-	GroupByParam string        `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
-	Items        []Map         `json:"items,omitempty"`        // items source: rows used when the route supplies none
-	WithoutRef   *SourceConfig `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
+	From           string                `json:"from,omitempty"`
+	Kind           string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
+	Kinds          []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
+	Seed           *QuerySpec            `json:"seed,omitempty"`
+	Sections       *SectionConfig        `json:"sections,omitempty"`
+	GroupsFrom     string                `json:"groupsFrom,omitempty"`
+	RelationCounts []RelationCountConfig `json:"relationCounts,omitempty"`
+	Groups         []GroupConfig         `json:"groups,omitempty"`    // labelled groups over the source
+	ScopeFrom      string                `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
+	PageSize       int                   `json:"pageSize,omitempty"`
+	ScopeFields    []string              `json:"scopeFields,omitempty"`
+	Unpaged        bool                  `json:"unpaged,omitempty"`
+	Selection      string                `json:"selectionProperty,omitempty"`
+	SortBy         string                `json:"sortBy,omitempty"`
+	Where          Map                   `json:"where,omitempty"`
+	Record         string                `json:"record,omitempty"`   // fixed ref for property sources
+	Metadata       string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
+	Property       string                `json:"property,omitempty"`
+	Fallback       string                `json:"fallbackProperty,omitempty"`
+	QueryFilter    bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
+	GroupByParam   string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
+	Items          []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
+	WithoutRef     *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
 }
 
 // Refine applies the configured property filters and sort to resolved rows.
@@ -175,21 +184,30 @@ func (s SourceConfig) ForRoute(route Route) SourceConfig {
 // GroupConfig describes a labelled collection drawn from a set, related
 // records, an independent query or declared links.
 type GroupConfig struct {
-	Label   string            `json:"label"`
-	Related []string          `json:"related,omitempty"`
-	Query   *QuerySpec        `json:"query,omitempty"`
-	Items   []GroupItemConfig `json:"items,omitempty"`
-	Where   Map               `json:"where,omitempty"`
-	GroupBy string            `json:"groupBy,omitempty"`
+	Label         string            `json:"label"`
+	Tone          string            `json:"tone,omitempty"`
+	Recent        string            `json:"recent,omitempty"`
+	ScopeProperty string            `json:"scopeProperty,omitempty"`
+	SubjectOnly   bool              `json:"subjectOnly,omitempty"`
+	Related       []string          `json:"related,omitempty"`
+	Query         *QuerySpec        `json:"query,omitempty"`
+	Items         []GroupItemConfig `json:"items,omitempty"`
+	Where         Map               `json:"where,omitempty"`
+	GroupBy       string            `json:"groupBy,omitempty"`
 }
 
 // GroupItemConfig declares a route-bearing item in a collection.
 type GroupItemConfig struct {
-	ID       string `json:"id"`
-	Kind     string `json:"kind"`
-	Title    string `json:"title"`
-	Route    Route  `json:"route"`
-	ScopeRef bool   `json:"scopeRef,omitempty"`
+	ID           string   `json:"id"`
+	Kind         string   `json:"kind"`
+	Title        string   `json:"title"`
+	Route        Route    `json:"route"`
+	ScopeRef     bool     `json:"scopeRef,omitempty"`
+	Tone         string   `json:"tone,omitempty"`
+	GapBefore    bool     `json:"gapBefore,omitempty"`
+	DepthControl bool     `json:"depthControl,omitempty"`
+	InitialFocus bool     `json:"initialFocus,omitempty"`
+	Action       *Command `json:"action,omitempty"`
 }
 
 // PageSource answers page definitions by id (a route's view): false when it

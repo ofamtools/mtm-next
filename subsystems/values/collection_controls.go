@@ -19,14 +19,14 @@ func (n Nav) Outline() (Outline, bool) {
 	if n.outline == nil {
 		return Outline{}, false
 	}
-	if !n.filter.Active() && n.sortField == "" {
+	if !n.filter.Active() && n.SortField() == "" {
 		return *n.outline, true
 	}
 	outline := *n.outline
-	if n.sortField != "" {
+	if n.SortField() != "" {
 		outline.orderField = ""
 	}
-	return outline.WithRecords(n.projectItems(n.items)), true
+	return outline.WithRecords(n.projectItems(n.items, true)), true
 }
 
 func (n Nav) changeOutline(change func(Outline, Ref) Outline) Nav {

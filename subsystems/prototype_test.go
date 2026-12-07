@@ -214,47 +214,16 @@ func TestPrototypePortalPaneToLaneResourceDiff(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	_, _, pane := seedPrototypeGraph(t, proto)
 
-	portal, err := proto.UI().Open(values.Route{View: "portal"})
-	if err != nil {
-		t.Fatalf("ui.Open portal: %v", err)
+	h := mountPortalV2(t, proto)
+	h.selectNavTitle("● Live")
+	wantPortalPTY(t, h.key("enter"), "pty.attach", pane.Ref())
+	h.focusNav()
+	h.selectNav("lane", func(record values.Record) bool { return record.Kind() == "lane" })
+	effects := h.key("enter")
+	if !strings.Contains(h.frame.String(), "Auth refactor lane") {
+		t.Fatalf("expected right detail pane to render lane Show view, got:\n%s", h.frame.String())
 	}
-	screen := proto.UI().Mount(portal)
-	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}}
-
-	// First selected item in portal is the pane -> mounted resources include pane PTY!
-	mounts := screen.MountedResources()
-	if len(mounts) != 1 || mounts[0].PaneID != pane.Ref().ID {
-		t.Fatalf("expected pane %s mounted initially, got %+v", pane.Ref().ID, mounts)
-	}
-
-	nextScreen, _, fx, err := proto.Step(screen, values.KeyEvent{Key: "j", Text: "j"}, target)
-	if err != nil {
-		t.Fatalf("portal step j: %v", err)
-	}
-	navRegion, _ := nextScreen.Top().Page().FocusedRegion()
-	sel, ok := navRegion.Selected()
-	if !ok || sel.Kind() != "lane" {
-		t.Fatalf("expected Nav cursor to land on lane, got ok=%v ref=%s", ok, sel.Ref())
-	}
-	if slices.ContainsFunc(fx, func(e values.Effect) bool { return e.Kind == "pty.detach" }) {
-		t.Fatalf("moving the nav cursor detached the active terminal: %+v", fx)
-	}
-	_, frame, fx, err := proto.Step(nextScreen, values.KeyEvent{Key: "enter"}, target)
-	if err != nil {
-		t.Fatalf("portal step enter: %v", err)
-	}
-	if !strings.Contains(frame.String(), "Auth refactor lane") {
-		t.Fatalf("expected right detail pane to render lane Show view, got:\n%s", frame.String())
-	}
-	detached := false
-	for _, e := range fx {
-		if e.Kind == "pty.detach" && e.PaneID == pane.Ref().ID {
-			detached = true
-		}
-	}
-	if !detached {
-		t.Fatalf("expected pty.detach effect for %s on pane->lane transition, got %+v", pane.Ref().ID, fx)
-	}
+	wantPortalPTY(t, effects, "pty.detach", pane.Ref())
 }
 
 // TestPrototypeComposedStoreFetchWorkflow proves multi-step composedOf verbs

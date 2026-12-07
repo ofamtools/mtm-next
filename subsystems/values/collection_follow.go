@@ -86,11 +86,20 @@ func (r Region) followCollection(record Record, route Route, reader GraphReader,
 	if err != nil {
 		return r, fmt.Errorf("region %s: %w", r.ID(), err)
 	}
-	if r.followRef == ref || r.source.ScopeFrom != "" {
+	switch {
+	case r.followRef == ref:
 		nav = r.nav.refresh(nav)
-	}
-	if r.source.ScopeFrom != "" && r.followRef != ref {
-		nav = nav.restoreSelection(ref)
+	case r.source.ScopeFrom != "":
+		cache := make(map[Ref]Nav, len(r.scopedNav)+1)
+		maps.Copy(cache, r.scopedNav)
+		if !r.followRef.IsZero() {
+			cache[r.followRef] = r.nav
+		}
+		if prior, ok := cache[ref]; ok {
+			nav = prior.refresh(nav)
+			delete(cache, ref)
+		}
+		r.scopedNav = cache
 	}
 	r.nav, r.followRef, r.followRev = nav, ref, rev
 	return r, nil

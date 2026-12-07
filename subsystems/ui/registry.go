@@ -95,6 +95,8 @@ func (r *ViewRegistry) builtins() map[string]buildFn {
 		"tabs":          buildTabs,
 		"chips":         buildChips,
 		"picker":        buildPicker,
+		"query-editor":  buildQueryEditor,
+		"sections":      buildSections,
 		"markdown":      buildMarkdown,
 		"rich":          r.buildRich,
 		"cards":         r.buildCards,
@@ -505,6 +507,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	if len(cols) == 0 {
 		cols = tableColumns(set)
 	}
+	if in.Nav != nil {
+		cols = slices.DeleteFunc(slices.Clone(cols), func(column string) bool { return slices.Contains(in.Nav.HiddenColumns(), column) })
+	}
 	headers := cols
 	if len(in.Decorators) > 0 {
 		headers = append([]string{"flags"}, cols...)
@@ -770,6 +775,11 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			cards = append(cards, textNode(cid+"/group", heading, "accent"))
 		}
 		badges := r.decorators.Decorate(in.Decorators, rec)
+		if in.Nav != nil {
+			for _, count := range in.Nav.RelationCounts(rec.Ref()) {
+				badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("%s %d", count.Label, count.Count), Tone: count.Tone})
+			}
+		}
 		if searchMatch(in, offset+i) {
 			badges = append(badges, ochazukeui.Badge{Text: "•", Tone: "match"})
 		}
@@ -792,6 +802,7 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll"},
+		Gap:   max(0, values.Args(in.Params).Int("cardGap", 0)),
 		Props: map[string]any{"focusTarget": focusTarget}, Children: cards,
 	}, nil
 }

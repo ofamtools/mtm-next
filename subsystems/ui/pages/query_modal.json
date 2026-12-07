@@ -1,0 +1,21 @@
+{
+  "id": "query_modal",
+  "title": "Collection Query",
+  "description": "Edit filters, sort order, grouping, and visibility for a collection.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "query",
+      "title": "Collection Query",
+      "kind": "detail",
+      "mode": "query",
+      "viewKey": "query-editor",
+      "viewParamSettings": {"badgeColumns": "collection.queryBadgeColumns"},
+      "viewParams": {
+        "badgeColumns": 4,
+        "modes": {"f": "Filter", "s": "Sort", "g": "Group", "v": "Show/Hide"},
+        "groups": {"toggle": "TOGGLES", "choice": "CHOICES", "text": "TEXT / DATES"}
+      }
+    }
+  ]
+}

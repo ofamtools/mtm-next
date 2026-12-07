@@ -37,6 +37,8 @@ type RegionSpec struct {
 	PaneID     string // for RegionTerminal
 
 	InnerTabs    bool
+	QueryScope   string
+	ScopeView    string
 	ScopeKind    string
 	TabTarget    string
 	ItemMode     string
@@ -59,6 +61,8 @@ type Region struct {
 	decorators     []string
 	columns        []string
 	nav            Nav
+	query          *QueryDraft
+	queryTarget    string
 	formField      int
 	onSelect       func(RunState, Record) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
@@ -77,6 +81,9 @@ type Region struct {
 	innerTabs    TabBar
 	innerScope   Ref
 	scopeKind    string
+	scopeView    string
+	queryScope   string
+	scopedNav    map[Ref]Nav
 	tabTarget    string
 	itemMode     string
 	filterSubmit Command
@@ -111,6 +118,8 @@ func NewRegion(spec RegionSpec) Region {
 		paneID:         spec.PaneID,
 		hasInnerTabs:   spec.InnerTabs,
 		scopeKind:      spec.ScopeKind,
+		scopeView:      spec.ScopeView,
+		queryScope:     spec.QueryScope,
 		tabTarget:      spec.TabTarget,
 		itemMode:       spec.ItemMode,
 		filterSubmit:   spec.FilterSubmit,
@@ -161,7 +170,9 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.viewKey = r.viewKey
 	}
 	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
+	fresh.query, fresh.queryTarget = r.query, r.queryTarget
 	fresh.cache, fresh.preview = r.cache, r.preview
+	fresh.scopedNav = r.scopedNav
 	fresh.markdownWindow = r.markdownWindow
 	if fresh.markdown == r.markdown {
 		fresh.markdownGeometry = r.markdownGeometry
@@ -407,7 +418,8 @@ func (r Region) collectionCapabilities() []Capability {
 	return []Capability{
 		r.collectionCapability("list.filter", "filter", Region.filterCollection),
 		r.filterByCapability(),
-		r.navCapability("list.clearFilter", "clear filters", Nav.ClearFilter),
+		{Name: "collection.openQuery", Hint: "edit collection query", Owner: r.Ref(), Apply: r.openCollectionQuery},
+		{Name: "list.clearFilter", Hint: "clear filters", Owner: r.Ref(), Apply: r.clearCollectionFilter},
 		r.collectionCapability("list.search", "search", Region.searchCollection),
 		r.navCapability("list.nextMatch", "next match", Nav.NextMatch),
 		r.navCapability("list.prevMatch", "previous match", Nav.PrevMatch),
@@ -433,6 +445,9 @@ func (r Region) NounKind() string {
 }
 
 func (r Region) LocalMode() string {
+	if r.query != nil {
+		return r.mode + r.query.modeSuffix()
+	}
 	if r.kind == RegionTerminal {
 		return r.terminalLocalMode()
 	}
@@ -443,7 +458,12 @@ func (r Region) LocalMode() string {
 }
 
 // BaseMode returns the optional mode providing inherited region bindings.
-func (r Region) BaseMode() string { return r.baseMode }
+func (r Region) BaseMode() string {
+	if r.query != nil {
+		return r.mode
+	}
+	return r.baseMode
+}
 
 func (r Region) Ref() Ref { return Ref{Kind: r.NounKind(), ID: r.id} }
 
@@ -472,6 +492,9 @@ func (r Region) motionCapability(name, hint string, dir Dir, unit Unit) Capabili
 
 // Capabilities returns ONLY actions valid for this Region's current state (omits list.down at bottom!).
 func (r Region) Capabilities() []Capability {
+	if r.query != nil {
+		return r.queryCapabilities()
+	}
 	if r.kind == RegionTerminal {
 		return r.terminalCapabilities()
 	}
@@ -505,6 +528,11 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
+	if record, ok := r.Selected(); ok {
+		if depthControl, _ := record.Field("depthControl").AsBool(); depthControl {
+			caps = append(caps, r.collectionCapability("collection.sectionDepth", "adjust section depth", Region.adjustSectionDepth))
+		}
+	}
 	if r.Nav().CanCollapseGroup() {
 		caps = append(caps, r.navCapability("list.collapseGroup", "collapse group", Nav.CollapseGroup))
 	}

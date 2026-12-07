@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Collection Query and Scoped Navigation</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:65rem;margin:2rem auto;padding:0 1rem;color:#212334;background:#f7f8fb}a{color:#144695}article,nav{background:white;border:1px solid #d8deeb;padding:1rem;margin:1rem 0}code{color:#654193}b{color:#246553}td,th{padding:.3rem .8rem;text-align:left}
+</style>
+<h1>Collection Query and Scoped Navigation</h1>
+<nav><h2>Symbol Index</h2>
+<label>Search <input id="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<ul>
+<li>values/query.go<ul><li>QueryDraft<ul><li><a href="#edit">Edit draft</a></li><li><a href="#apply">Apply draft</a></li></ul></li></ul></li>
+<li>values/nav.go<ul><li>Nav<ul><li><a href="#project">Project collection</a></li></ul></li></ul></li>
+<li>values/collection_follow.go<ul><li>Region<ul><li><a href="#scope">Follow scope</a></li></ul></li></ul></li>
+<li>ui/query.go<ul><li><a href="#view">Project editor</a></li></ul></li>
+</ul></nav>
+<article id="edit"><h2>Edit draft <b>PURE</b></h2><p>The input edits the mode and field search. Focus moves between input, field badges and configuration. Ctrl+K returns to the input with the draft preserved.</p><p><b>INTERNAL</b> Resolve mode, match fields, update rules and move focus.</p></article>
+<article id="apply" data-boundary><h2>Apply draft <b>CROSS-TYPE</b></h2><p>Enter applies the draft to its source collection and pops the existing overlay. Escape pops the overlay. The underlying collection remains independent of draft edits.</p><p><b>CROSS-TYPE</b> Screen.Push, Screen.Pop, Screen.UpdateRegion, Nav.WithFilter.</p></article>
+<article id="project"><h2>Project collection <b>PURE</b></h2><p>Apply property predicates, stable sort priorities, hierarchical grouping and display selections to the same collection. A section projects the newest N records before applying its presentation order.</p><p><b>CROSS-TYPE</b> RecordSet.Filter, RecordSet.SortBy, RecordSet.GroupBy, RecordSet.Limit.</p></article>
+<article id="scope" data-boundary><h2>Follow scope <b>CROSS-SUBSYSTEM</b></h2><p>The rail follows the active pane tab. The same follower mechanism retains a collection projection for each scope. Section configuration defines item sources, header tokens, spacing and control routes.</p><p><b>CROSS-TYPE</b> SourceConfig.RelatedNav, Nav refresh. <b>CROSS-SUBSYSTEM</b> GraphReader.Load and GraphReader.Related.</p></article>
+<article id="view" data-boundary><h2>Project editor <b>CROSS-SUBSYSTEM</b></h2><p>The configured view adapter projects the input, summary, grouped badges and control rows into ordinary view nodes. The page stack supplies overlay isolation.</p><p><b>CROSS-SUBSYSTEM</b> QueryDraft accessors and ochazuke ViewNode builders.</p></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><tr><th>From</th><th>To</th><th>Contract</th></tr>
+<tr><td>Catalog</td><td>Values</td><td>Query and rail commands</td></tr>
+<tr><td>Values</td><td>Graph</td><td>Scoped records</td></tr>
+<tr><td>UI</td><td>Values</td><td>Draft and view inputs</td></tr>
+<tr><td>UI</td><td>ochazuke</td><td>View nodes</td></tr></table>
+<h2>Page configuration</h2><p><code>query_modal</code> declares the overlay, query view, mode labels and binding context. A grouped collection can declare per-scope state, a depth setting, section sources, and route-bearing control rows.</p>
+<script>
+const search=document.querySelector('#search'), boundary=document.querySelector('#boundary');
+function update(){for(const card of document.querySelectorAll('article')){
+const match=card.textContent.toLowerCase().includes(search.value.toLowerCase());
+card.hidden=boundary.checked&&!card.hasAttribute('data-boundary');
+card.style.borderColor=search.value&&match?'#144695':'';
+}}
+search.oninput=boundary.onchange=update;
+</script></html>

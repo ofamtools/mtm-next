@@ -1,0 +1,108 @@
+package ui
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/layout"
+	ui "ofam.dev/ochazuke/ui"
+)
+
+// buildSections projects configured groups as text rows in the shared scroll view.
+func buildSections(in values.ViewInput) (ui.ViewNode, error) {
+	id := nodeID(in, "sections")
+	nav := in.Nav
+	if nav == nil {
+		return textNode(id, "", "muted"), nil
+	}
+	width := values.Args(in.Params).Int("width", 0)
+	spacing := values.Args(in.Params).Bool("sectionGap", true)
+	rows := sectionRows{id: id, cursor: nav.Window().Cursor, focused: values.Args(in.Params).Bool("focused", false)}
+	for _, record := range nav.LeadingItems().Items() {
+		if gap, _ := record.Field("gapBefore").AsBool(); gap && spacing {
+			rows.add("", "", false)
+		}
+		if control, _ := record.Field("depthControl").AsBool(); control {
+			depth, limit := nav.SectionDepth(), nav.SectionLimit()
+			label := fmt.Sprintf(" N=%d", depth)
+			cells := values.Args(in.Params).Int("sliderCells", limit)
+			if width > 0 {
+				cells = min(cells, max(1, width-len(label)-2))
+			}
+			cells = max(0, cells)
+			filled := int(math.Round(float64(depth*cells) / float64(max(1, limit))))
+			rows.add("["+strings.Repeat("█", filled)+strings.Repeat("░", cells-filled)+"]"+label,
+				record.Field("tone").DisplayText(), true)
+		} else {
+			rows.add(record.Title(), record.Field("tone").DisplayText(), true)
+		}
+	}
+	activeSection, shown := "", 0
+	groups := nav.Groups()
+	for _, group := range groups {
+		if group.Section() != activeSection {
+			activeSection = group.Section()
+			shown = 0
+			for _, peer := range groups {
+				if peer.Section() == activeSection {
+					shown += peer.Items.Len()
+				}
+			}
+			if spacing {
+				rows.add("", "", false)
+			}
+			title := strings.ToUpper(activeSection)
+			count := fmt.Sprintf("(showing %d of %d)", shown, group.Total())
+			if width > 0 && len(title)+1+len(count) > width {
+				rows.add(title, group.Tone(), false)
+				rows.add(count, group.Tone(), false)
+			} else {
+				rows.add(title+" "+count, group.Tone(), false)
+			}
+		}
+		if group.Label != activeSection {
+			rows.add(strings.TrimPrefix(group.Label, activeSection+" / "), group.Tone(), false)
+		}
+		if nav.GroupExpanded(group.Label) {
+			for _, record := range group.Items.Items() {
+				tone := "text"
+				if nav.Matches(rows.item) {
+					tone = "match"
+				}
+				rows.add(record.Title(), tone, true)
+			}
+		}
+	}
+	return ui.ViewNode{ID: id, Kind: ui.KindScroll, Traits: []string{"scroll", "nav"},
+		Props: map[string]any{"focusTarget": rows.focus}, Children: rows.nodes,
+		Facts: map[string]any{"rows": rows.item, "depth": nav.SectionDepth(), "cursor": nav.Window().Cursor}}, nil
+}
+
+type sectionRows struct {
+	id      string
+	cursor  int
+	focused bool
+	item    int
+	focus   string
+	nodes   []ui.ViewNode
+}
+
+func (r *sectionRows) add(label, tone string, selectable bool) {
+	id := fmt.Sprintf("%s/line/%d", r.id, len(r.nodes))
+	if selectable {
+		id = fmt.Sprintf("%s/item/%d", r.id, r.item)
+		if r.item == r.cursor {
+			r.focus = id
+			if r.focused {
+				tone = "focus"
+			}
+		}
+		r.item++
+	}
+	n := textNode(id, label, tone)
+	n.Box = layout.Constraints{FixedH: 1}
+	n.Focusable = selectable
+	r.nodes = append(r.nodes, n)
+}

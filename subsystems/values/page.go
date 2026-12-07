@@ -20,6 +20,7 @@ type PageSpec struct {
 	Title             string
 	Layout            string
 	SplitRatioSetting string
+	SplitRatioMax     int
 	Live              bool
 	Record            Record
 	Route             Route
@@ -37,7 +38,10 @@ type Page struct {
 	title             string
 	layout            string
 	splitRatioSetting string
+	splitRatioMax     int
+	tabViews          map[string]Page
 	tabSubject        Ref
+	tabTitle          string
 	live              bool
 	revision          int64
 	record            Record
@@ -61,6 +65,7 @@ func NewPage(spec PageSpec) Page {
 		title:             spec.Title,
 		layout:            spec.Layout,
 		splitRatioSetting: spec.SplitRatioSetting,
+		splitRatioMax:     spec.SplitRatioMax,
 		live:              spec.Live,
 		revision:          rev,
 		record:            spec.Record,
@@ -75,14 +80,21 @@ func NewPage(spec PageSpec) Page {
 }
 
 func (p Page) Layout() string            { return p.layout }
+func (p Page) SplitRatioMax() int        { return p.splitRatioMax }
 func (p Page) SplitRatioSetting() string { return p.splitRatioSetting }
 func (p Page) ID() string                { return p.id }
-func (p Page) Title() string             { return p.title }
-func (p Page) Record() Record            { return p.record }
-func (p Page) Route() Route              { return p.route }
-func (p Page) FocusID() string           { return p.focusID }
-func (p Page) Regions() []Region         { return slices.Clone(p.regions) }
-func (p Page) Warnings() []string        { return slices.Clone(p.warnings) }
+func (p Page) TabTitle() string {
+	if p.tabTitle != "" {
+		return p.tabTitle
+	}
+	return p.Title()
+}
+func (p Page) Title() string      { return p.title }
+func (p Page) Record() Record     { return p.record }
+func (p Page) Route() Route       { return p.route }
+func (p Page) FocusID() string    { return p.focusID }
+func (p Page) Regions() []Region  { return slices.Clone(p.regions) }
+func (p Page) Warnings() []string { return slices.Clone(p.warnings) }
 
 // Revision reports the graph revision read to build the page.
 func (p Page) Revision() int64 { return p.revision }
@@ -318,7 +330,8 @@ func (p Page) Refresh() (Page, error) {
 		return p, err
 	}
 	next = next.Focus(p.focusID)
-	next.tabSubject = p.tabSubject
+	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
+	next.tabViews = p.tabViews
 	for _, old := range p.regions {
 		next = next.UpdateRegion(old.ID(), func(fresh Region) Region { return old.refresh(fresh) })
 	}

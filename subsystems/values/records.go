@@ -1,11 +1,13 @@
 package values
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -251,6 +253,7 @@ type QuerySpec struct {
 	Filter *FilterSpec `json:"filter,omitempty"`
 	Where  Map         `json:"where,omitempty"`
 	SortBy string      `json:"sortBy,omitempty"`
+	Sort   []SortRule  `json:"sort,omitempty"`
 	Desc   bool        `json:"desc,omitempty"`
 	Limit  int         `json:"limit,omitempty"`
 	Hops   []string    `json:"hops,omitempty"`
@@ -628,12 +631,20 @@ func (r Record) applyRecordChange(rs RunState, saved SaveResult, err error) RunS
 
 // Group pairs one label with a flat RecordSet.
 type Group struct {
-	Label string
-	Items RecordSet
+	tone    string
+	total   int
+	section string
+	Label   string
+	Items   RecordSet
 }
 
 // NewGroup creates a Group value object.
 func NewGroup(label string, items RecordSet) Group { return Group{Label: label, Items: items} }
+
+func (g Group) Tone() string                    { return g.tone }
+func (g Group) Total() int                      { return g.total }
+func (g Group) Section() string                 { return g.section }
+func (g Group) withItems(items RecordSet) Group { g.Items = items; return g }
 
 // Rename returns a copy with a new label.
 func (g Group) Rename(label string) Group { g.Label = label; return g }
@@ -749,7 +760,7 @@ func (s RecordSet) Where(field string, value any) RecordSet {
 			out = append(out, rec)
 		}
 	}
-	return NewRecordSet(out, s.reader)
+	return s.furtherProjection(out)
 }
 
 // furtherProjection retains traversal when a view selects and orders the
@@ -760,16 +771,51 @@ func (s RecordSet) furtherProjection(items []Record) RecordSet {
 
 // SortBy returns a new RecordSet sorted by field.
 func (s RecordSet) SortBy(field string, desc bool) RecordSet {
-	out := slices.Clone(s.items)
-	sort.SliceStable(out, func(i, j int) bool {
-		a := strings.ToLower(out[i].Field(field).DisplayText())
-		b := strings.ToLower(out[j].Field(field).DisplayText())
-		if desc {
-			return a > b
+	return s.OrderBy([]SortRule{{Field: field, Desc: desc}})
+}
+
+// OrderBy applies ordered property priorities with a stable tie break.
+func (s RecordSet) OrderBy(rules []SortRule) RecordSet {
+	if len(rules) == 0 {
+		return s
+	}
+	out := s.Items()
+	slices.SortStableFunc(out, func(a, b Record) int {
+		for _, rule := range rules {
+			x, y := a.Field(rule.Field), b.Field(rule.Field)
+			order := compareProperty(x, y)
+			if order == 0 {
+				continue
+			}
+			if rule.Desc {
+				return -order
+			}
+			return order
 		}
-		return a < b
+		return 0
 	})
-	return NewRecordSet(out, s.reader)
+	return s.furtherProjection(out).WithFields(s.fields)
+}
+
+func compareProperty(a, b Field) int {
+	x, y := a.DisplayText(), b.DisplayText()
+	if x == "" || y == "" {
+		return strings.Compare(x, y)
+	}
+	left, leftErr := strconv.ParseFloat(x, 64)
+	right, rightErr := strconv.ParseFloat(y, 64)
+	leftNumber := a.Kind == FieldNumber && leftErr == nil
+	rightNumber := b.Kind == FieldNumber && rightErr == nil
+	switch {
+	case leftNumber && rightNumber:
+		return cmp.Compare(left, right)
+	case leftNumber:
+		return -1
+	case rightNumber:
+		return 1
+	default:
+		return strings.Compare(strings.ToLower(x), strings.ToLower(y))
+	}
 }
 
 // Limit caps the set to at most n items.

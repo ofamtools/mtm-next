@@ -30,7 +30,9 @@ func TestLiveTerminalPortal(t *testing.T) {
 		target: values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}},
 	}
 
-	effects := probe.step(t, values.LayoutEvent{})
+	probe.step(t, values.LayoutEvent{})
+	probe.key(t, "k")
+	effects := probe.key(t, "enter")
 	attach := probe.requireEffect(t, effects, "pty.attach")
 	probe.requireViewport(t, attach)
 	probe.expectFrame(t, "PTY ready")
@@ -38,9 +40,6 @@ func TestLiveTerminalPortal(t *testing.T) {
 		t.Fatalf("live status missing from viewport: %s", probe.frame.String())
 	}
 
-	// The left region still navigates. The right region starts in browse mode.
-	probe.key(t, "tab")
-	probe.key(t, "i")
 	probe.requireMode(t, values.TerminalInputMode)
 	probe.requireCursor(t, "block")
 	for _, key := range []string{"l", "1", "enter"} {

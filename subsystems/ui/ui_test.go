@@ -158,12 +158,17 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"confirm": ochazukeui.KindCard, "help": ochazukeui.KindTable, "inspect": ochazukeui.KindTree,
 		"code": ochazukeui.KindMarkdown, "diff": ochazukeui.KindVStack, "composer": ochazukeui.KindVStack,
 		"toast": ochazukeui.KindCard, "theme-samples": ochazukeui.KindHStack,
+		"query-editor": ochazukeui.KindVStack, "sections": ochazukeui.KindScroll,
 	}
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))
 	}
+	draft, err := nav.QueryDraft(values.QueryFilter, []string{"title", "status"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for key, kind := range wantKinds {
-		in := values.ViewInput{Record: &rec, Nav: &nav, Decorators: []string{"flag_gutter"}, Params: values.Map{
+		in := values.ViewInput{Query: &draft, Record: &rec, Nav: &nav, Decorators: []string{"flag_gutter"}, Params: values.Map{
 			"diff":    "@@\n+a\n-b",
 			"samples": []map[string]any{{"label": "Text", "node": ochazukeui.ViewNode{Kind: ochazukeui.KindText}}},
 		}}
@@ -426,17 +431,16 @@ func TestTabHostProjectsSelectedChildWithLocalScrollKey(t *testing.T) {
 		}
 		return node
 	}
-	terminal := view(screen)
-	if got := terminal.Facts["view"]; got != "screen" {
-		t.Fatalf("initial inner view = %v, want screen", got)
+	home := view(screen)
+	if got := home.Facts["view"]; got != "cards" {
+		t.Fatalf("initial inner view = %v, want cards", got)
 	}
-	pty := screen.MountedResources()
-	if len(pty) != 1 || pty[0].PaneID != "p1" {
-		t.Fatalf("initial tab should mount pane p1: %+v", pty)
+	if pty := screen.MountedResources(); len(pty) != 0 {
+		t.Fatalf("Home mounted an unexpected PTY: %+v", pty)
 	}
 
 	screen = screen.UpdateRegion(nav.ID(), func(r values.Region) values.Region {
-		return r.Move(values.Motion{Direction: values.DirDown, Unit: values.UnitItem, Count: 1})
+		return r.Move(values.Motion{Direction: values.DirUp, Unit: values.UnitItem, Count: 1})
 	})
 	nav, _ = screen.Top().Page().RegionByID(nav.ID())
 	var open values.Capability
@@ -453,12 +457,15 @@ func TestTabHostProjectsSelectedChildWithLocalScrollKey(t *testing.T) {
 	if state.Err() != nil {
 		t.Fatal(state.Err())
 	}
-	show := view(state.Screen())
-	if got := show.Facts["view"]; got != "show" {
-		t.Fatalf("selected inner view = %v, want show", got)
+	terminal := view(state.Screen())
+	if got := terminal.Facts["view"]; got != "screen" {
+		t.Fatalf("selected inner view = %v, want screen", got)
 	}
-	if terminal.Props["scrollKey"] == show.Props["scrollKey"] {
-		t.Errorf("scroll key shared across child views: %v", show.Props["scrollKey"])
+	if pty := state.Screen().MountedResources(); len(pty) != 1 || pty[0].PaneID != "p1" {
+		t.Fatalf("Live did not mount pane p1: %+v", pty)
+	}
+	if terminal.Props["scrollKey"] == home.Props["scrollKey"] {
+		t.Errorf("scroll key shared across child views: %v", home.Props["scrollKey"])
 	}
 }
 

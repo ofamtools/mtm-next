@@ -1,7 +1,6 @@
 package subsystems_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -34,88 +33,161 @@ func TestPortalV2NavWidth(t *testing.T) {
 		}
 		t.Fatalf("%s does not project a two-region split", route.View)
 	}
-	wantSplit(values.Route{View: "portal"}, .22)
+	wantSplit(values.Route{View: "portal"}, .20)
 	wantSplit(index, .55)
 
 	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "portal.navWidth"})
 	mustSet(t, setting, "value", 31)
-	wantSplit(values.Route{View: "portal"}, .31)
+	wantSplit(values.Route{View: "portal"}, .20)
 	wantSplit(index, .55)
 	indexSetting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "index.listWidth"})
 	mustSet(t, indexSetting, "value", 63)
 	wantSplit(index, .63)
-	wantSplit(values.Route{View: "portal"}, .31)
+	mustSet(t, setting, "value", 16)
+	wantSplit(values.Route{View: "portal"}, .16)
 }
 
-func TestPortalV2PaneScopeAndInnerTabs(t *testing.T) {
+func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	first := seedPortalPane(t, proto, "alpha")
 	second := seedPortalPane(t, proto, "日本語")
+	var turns []values.Record
+	for i := range 5 {
+		turns = append(turns, createPortalRecord(t, proto, "turn", values.Map{
+			"title": fmt.Sprintf("Turn %d", i+1), "pane": first.pane.Ref(),
+			"createdAt": fmt.Sprintf("2026-12-07T08:00:%02dZ", i),
+		}))
+	}
+	otherTurn := createPortalRecord(t, proto, "turn", values.Map{"title": "Other turn", "pane": second.pane.Ref()})
+	if _, err := turns[4].Relate("artifact", first.document.Ref()); err != nil {
+		t.Fatal(err)
+	}
 	h := mountPortalV2(t, proto)
 	h.wantInnerTabs(1, first.pane.Title(), first.pane.Ref())
-	h.wantScope(first, second)
-	h.wantCurrentPane(first.pane.Title())
+	h.wantDepth(3)
+	h.wantGroup("Turns", turns[4].Ref(), turns[3].Ref(), turns[2].Ref())
+	h.wantGroup("Docs", first.document.Ref())
+	h.wantGroup("Questions", first.question.Ref())
+	h.wantGroup("Lanes", first.lane.Ref())
+	h.wantSectionSpacing()
+	if !strings.Contains(h.frame.String(), "TURNS (showing 3 of 5)") {
+		t.Fatal("missing recent-items count")
+	}
+	if !strings.Contains(h.frame.String(), "Docs 1") {
+		t.Fatalf("Home turn card is missing its document badge:\n%s", h.frame.String())
+	}
+	h.selectNavTitle("Nav depth")
+	h.keys("2", "+", "h")
+	h.wantDepth(2)
+	h.wantGroup("Turns", turns[4].Ref(), turns[3].Ref())
+	h.selectNavTitle("[ Filter ]")
+	h.key("enter")
+	draft := queryDraftAt(t, h.screen)
+	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 7 || !draft.Selected("Docs") {
+		t.Fatalf("Filter did not open with seven visible sections: %+v", draft)
+	}
+	h.keys("ctrl+n", "l", "space", "ctrl+k", "enter")
+	if slices.ContainsFunc(h.region("nav").Nav().Groups(), func(group values.Group) bool { return group.Label == "Docs" }) {
+		t.Fatal("Docs still visible after applying query")
+	}
+	h.selectNavTitle("[ Filter ]")
+	h.key("enter")
+	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 6 || draft.Selected("Docs") {
+		t.Fatal("reopening the query did not preserve a hidden section")
+	}
+	h.key("esc")
+	h.keys("g", "s")
+	h.step(values.KeyEvent{Key: "paste", Text: "title"})
+	h.keys("ctrl+n", "space", "enter")
+	home, _ := h.region("focus").InnerTabs().ActivePage()
+	_, homeRegion := home.FocusedLeaf()
+	if homeRegion.Nav().SortField() != "title" {
+		t.Fatal("nav sort did not reach Home")
+	}
 
-	h.selectNavRef(second.pane.Ref())
-	h.wantScope(first, second)
-	h.wantInnerTabs(1, first.pane.Title(), first.pane.Ref())
-	effects := h.key("enter")
+	h.keys("g", "P")
+	h.screen = choosePropertyRow(t, proto, h.screen, second.pane.Title())
+	h.step(values.LayoutEvent{})
 	h.wantInnerTabs(2, second.pane.Title(), second.pane.Ref())
 	h.wantPaneTabStrip("["+first.pane.Title()+"]", "["+second.pane.Title()+" *]")
-	h.wantScope(second, first)
-	h.wantCurrentPane(second.pane.Title())
-	wantPortalPTY(t, effects, "pty.detach", first.pane.Ref())
-	wantPortalPTY(t, effects, "pty.attach", second.pane.Ref())
-
-	effects = h.key("alt+h")
-	h.wantInnerTabs(2, first.pane.Title(), first.pane.Ref())
-	h.wantPaneTabStrip("["+first.pane.Title()+" *]", "["+second.pane.Title()+"]")
-	h.wantScope(first, second)
-	h.wantCurrentPane(first.pane.Title())
-	wantPortalPTY(t, effects, "pty.detach", second.pane.Ref())
-	wantPortalPTY(t, effects, "pty.attach", first.pane.Ref())
-	h.key("alt+l")
-	h.wantInnerTabs(2, second.pane.Title(), second.pane.Ref())
-	h.wantScope(second, first)
-
-	h.focusNav()
-	h.selectNavRef(second.pane.Ref())
-	h.key("enter")
-	h.wantInnerTabs(2, second.pane.Title(), second.pane.Ref())
-	h.key("alt+h")
-
-	for i, item := range []values.Record{first.lane, first.question, first.document} {
-		h.focusNav()
-		h.selectNavRef(item.Ref())
-		effects = h.key("enter")
-		h.wantInnerTabs(i+3, item.Title(), item.Ref())
-		if got := h.screen.Top().Page().WorkspaceScope(); got != first.pane.Ref() {
-			t.Fatalf("opening %s changed Portal scope to %s", item.Ref(), got)
-		}
-		if i == 0 {
-			wantPortalPTY(t, effects, "pty.detach", first.pane.Ref())
-		}
-		if mounts := h.screen.MountedResources(); len(mounts) != 0 {
-			t.Fatalf("%s mounted a PTY: %+v", item.Ref(), mounts)
-		}
+	h.wantDepth(3)
+	h.wantGroup("Docs", second.document.Ref())
+	h.wantGroup("Turns", otherTurn.Ref())
+	if h.region("nav").Nav().SortField() != "" {
+		t.Fatal("nav sort leaked to the second pane")
 	}
 	h.focusNav()
-	h.selectNavRef(first.document.Ref())
-	h.key("enter")
-	h.wantInnerTabs(5, first.document.Title(), first.document.Ref())
+	h.selectNavTitle("Nav depth")
+	h.keys("0")
+	h.wantDepth(0)
+	h.wantGroup("Turns")
 
-	effects = h.key("alt+l")
-	h.wantInnerTabs(5, first.pane.Title(), first.pane.Ref())
-	wantPortalPTY(t, effects, "pty.attach", first.pane.Ref())
-	effects = h.key("alt+h")
-	h.wantInnerTabs(5, first.document.Title(), first.document.Ref())
-	wantPortalPTY(t, effects, "pty.detach", first.pane.Ref())
-	h.key("ctrl+w")
-	h.wantTabClosed(first.document.Ref(), 4)
+	h.selectNavTitle("● Live")
+	wantPortalPTY(t, h.key("enter"), "pty.attach", second.pane.Ref())
+	if h.screen.TerminalInputPane() != second.pane.Ref().ID {
+		t.Fatal("Live did not enter interactive input")
+	}
+	h.focusNav()
+	h.selectNavTitle("⌂ Home")
+	wantPortalPTY(t, h.key("enter"), "pty.detach", second.pane.Ref())
+	h.wantInnerTabs(2, second.pane.Title(), second.pane.Ref())
+
+	h.key("alt+h")
+	h.wantInnerTabs(2, first.pane.Title(), first.pane.Ref())
+	h.wantDepth(2)
+	if h.region("nav").Nav().SortField() != "title" {
+		t.Fatal("pane lost its sort")
+	}
+	if !slices.Contains(h.region("nav").Nav().HiddenSections(), "Docs") {
+		t.Fatal("pane lost its visibility setting")
+	}
+	h.focusNav()
+	h.selectNavRef(first.lane.Ref())
+	h.key("enter")
+	h.wantInnerTabs(2, first.pane.Title(), first.lane.Ref())
+	if h.screen.Top().Page().WorkspaceScope() != first.pane.Ref() {
+		t.Fatal("opening a related item changed the pane scope")
+	}
+	h.key("alt+l")
+	h.wantInnerTabs(2, second.pane.Title(), second.pane.Ref())
+	h.wantDepth(0)
 }
 
-func TestPortalV2ContextPagingFilterAndPins(t *testing.T) {
+func (h *portalV2Harness) wantDepth(want int) {
+	h.t.Helper()
+	if got := h.region("nav").Nav().SectionDepth(); got != want {
+		h.t.Fatalf("nav depth = %d, want %d", got, want)
+	}
+}
+
+func (h *portalV2Harness) wantSectionSpacing() {
+	h.t.Helper()
+	for _, n := range h.proto.UI().Project(h.screen).Nodes() {
+		if n.ID != "z0/portal/nav/view" {
+			continue
+		}
+		if n.Kind != "scroll" {
+			h.t.Fatalf("nav draws %s instead of whitespace sections", n.Kind)
+		}
+		if len(n.Children) < 8 {
+			h.t.Fatalf("missing leading rows: %+v", n.Children)
+		}
+		var labels []string
+		for _, row := range n.Children[:7] {
+			label, _ := row.Props["text"].(string)
+			labels = append(labels, label)
+		}
+		want := []string{"[███░░░░░░░] N=3", "[ Filter ]", "", "● Live", "", "⌂ Home", ""}
+		if !slices.Equal(labels, want) {
+			h.t.Fatalf("leading rows = %q, want %q", labels, want)
+		}
+		return
+	}
+	h.t.Fatal("nav was not projected")
+}
+
+func TestScopedContextCollectionPagingFilterAndPins(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	pane := createPortalRecord(t, proto, "pane", values.Map{"title": "context shell", "runStatus": "running"})
@@ -126,10 +198,6 @@ func TestPortalV2ContextPagingFilterAndPins(t *testing.T) {
 	foreign := createPortalRecord(t, proto, "context", values.Map{
 		"title": "outside scope", "task": foreignTask.Ref(), "contextKind": "file", "pinStatus": "pinned",
 	})
-	projectPin := createPortalRecord(t, proto, "context", values.Map{
-		"title": "project-only context", "task": project.Ref(), "contextKind": "pr", "pinStatus": "pinned",
-	})
-
 	const total = 54
 	want := make(map[values.Ref]bool, total)
 	for i := range total {
@@ -150,13 +218,13 @@ func TestPortalV2ContextPagingFilterAndPins(t *testing.T) {
 		want[record.Ref()] = true
 	}
 
-	h := mountPortalV2(t, proto)
-	h.wantNavContext(projectPin.Ref())
-	h.wantGroup("Pinned · pr", projectPin.Ref())
-	h.selectNavTitle("Context Items")
-	effects := h.key("enter")
-	h.wantInnerTabs(2, "Context Items", pane.Ref())
-	wantPortalPTY(t, effects, "pty.detach", pane.Ref())
+	ref := pane.Ref()
+	page, err := proto.UI().Open(values.Route{View: "workspace-collection", Ref: &ref})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &portalV2Harness{t: t, proto: proto, screen: proto.UI().Mount(page)}
+	h.step(values.LayoutEvent{})
 	first := h.wantContextPage(1, 50, total)
 	window := h.contextRegion().Viewport()
 	if rect, ok := h.frame.Layout().RectOf(h.contextRegion().ID()); !ok || window.Height != rect.H {
@@ -195,47 +263,16 @@ func TestPortalV2ContextPagingFilterAndPins(t *testing.T) {
 	file := h.selectContextKind("file")
 	h.key("p")
 	h.wantPin(file, "pinned")
-	h.wantNavContext(projectPin.Ref(), file.Ref())
-
 	url := h.selectContextKind("url")
 	h.key("p")
 	h.wantPin(url, "pinned")
-	h.wantNavContext(projectPin.Ref(), file.Ref(), url.Ref())
-	h.wantGroup("Pinned · file", file.Ref())
-	h.wantGroup("Pinned · url", url.Ref())
-
-	h.focusNav()
-	h.selectNavRef(file.Ref())
-	h.keys("z", "c")
-	h.wantGroupExpanded("Pinned · file", false)
-	h.keys("z", "o")
-	h.wantGroupExpanded("Pinned · file", true)
-	h.key("tab")
-
-	// Navigation across inner tabs preserves the table and only the pane mounts a PTY.
-	effects = h.key("alt+h")
-	h.wantInnerTabs(2, pane.Title(), pane.Ref())
-	wantPortalPTY(t, effects, "pty.attach", pane.Ref())
-	effects = h.key("alt+l")
-	h.wantInnerTabs(2, "Context Items", pane.Ref())
-	wantPortalPTY(t, effects, "pty.detach", pane.Ref())
-	h.wantContextPage(1, 50, total)
-
 	h.selectContextRef(file.Ref())
 	h.key("p")
 	h.wantPin(file, "unpinned")
-	h.wantNavContext(projectPin.Ref(), url.Ref())
 	h.selectContextRef(url.Ref())
 	h.key("p")
 	h.wantPin(url, "unpinned")
-	h.wantNavContext(projectPin.Ref())
 	h.wantPin(foreign, "pinned")
-
-	effects = h.key("x")
-	h.wantInnerTabs(1, pane.Title(), pane.Ref())
-	wantPortalPTY(t, effects, "pty.attach", pane.Ref())
-	h.key("ctrl+w")
-	h.wantInnerTabs(1, pane.Title(), pane.Ref())
 }
 
 type portalPaneFixture struct {
@@ -327,7 +364,14 @@ func (h *portalV2Harness) region(id string) values.Region {
 
 func (h *portalV2Harness) focusNav() {
 	h.t.Helper()
-	h.key("tab")
+	if h.screen.Top().Page().FocusID() == h.region("nav").ID() {
+		return
+	}
+	if h.screen.TerminalInputPane() != "" {
+		h.keys("ctrl+a", "h")
+	} else {
+		h.key("tab")
+	}
 	if got := h.screen.Top().Page().FocusID(); got != h.region("nav").ID() {
 		h.t.Fatalf("tab focused %q, want the Portal nav", got)
 	}
@@ -378,19 +422,6 @@ func (h *portalV2Harness) moveCursor(from, to int) {
 	}
 }
 
-func (h *portalV2Harness) wantScope(want, other portalPaneFixture) {
-	h.t.Helper()
-	if got := h.screen.Top().Page().WorkspaceScope(); got != want.pane.Ref() {
-		h.t.Fatalf("Portal scope is %s, want %s", got, want.pane.Ref())
-	}
-	h.wantGroup("Panes", want.pane.Ref(), other.pane.Ref())
-	h.wantGroup("Lanes", want.lane.Ref())
-	h.wantGroup("Questions", want.question.Ref())
-	h.wantGroup("Documents", want.document.Ref())
-	h.wantGroup("Pinned · pr", want.pin.Ref())
-	h.wantNavContext(want.pin.Ref())
-}
-
 func (h *portalV2Harness) wantGroup(label string, want ...values.Ref) {
 	h.t.Helper()
 	groups := h.region("nav").Nav().Groups()
@@ -406,80 +437,12 @@ func (h *portalV2Harness) wantGroup(label string, want ...values.Ref) {
 	h.t.Fatalf("nav group %q is missing", label)
 }
 
-func (h *portalV2Harness) wantNavContext(want ...values.Ref) {
-	h.t.Helper()
-	var got []values.Ref
-	for _, rec := range h.region("nav").Nav().VisibleItems().Items() {
-		if rec.Kind() == "context" {
-			got = append(got, rec.Ref())
-		}
-	}
-	if len(got) != len(want) || slices.ContainsFunc(want, func(ref values.Ref) bool { return !slices.Contains(got, ref) }) {
-		h.t.Fatalf("Portal nav contains context %v, want %v", got, want)
-	}
-}
-
 func portalRefs(records []values.Record) []values.Ref {
 	refs := make([]values.Ref, 0, len(records))
 	for _, record := range records {
 		refs = append(refs, record.Ref())
 	}
 	return refs
-}
-
-type projectedPortalNavRow struct {
-	Label    string
-	Badge    string
-	Expanded *bool
-	Children []projectedPortalNavRow
-}
-
-func (h *portalV2Harness) projectedGroup(label string) projectedPortalNavRow {
-	h.t.Helper()
-	for _, node := range h.proto.UI().Project(h.screen).Nodes() {
-		if node.ID != "z0/portal/nav/view" || node.Kind != "tree" {
-			continue
-		}
-		raw, err := json.Marshal(node.Props["nodes"])
-		if err != nil {
-			h.t.Fatal(err)
-		}
-		var groups []projectedPortalNavRow
-		if err := json.Unmarshal(raw, &groups); err != nil {
-			h.t.Fatal(err)
-		}
-		for _, group := range groups {
-			if group.Label == label {
-				return group
-			}
-		}
-	}
-	h.t.Fatalf("no projected nav heading %q", label)
-	return projectedPortalNavRow{}
-}
-
-func (h *portalV2Harness) wantCurrentPane(title string) {
-	h.t.Helper()
-	var marked []string
-	for _, row := range h.projectedGroup("Panes").Children {
-		if row.Badge == "current" {
-			marked = append(marked, row.Label)
-		}
-	}
-	if !slices.Equal(marked, []string{title}) {
-		h.t.Fatalf("marked panes = %q, want %q", marked, title)
-	}
-}
-
-func (h *portalV2Harness) wantGroupExpanded(label string, want bool) {
-	h.t.Helper()
-	group := h.projectedGroup(label)
-	if group.Expanded == nil {
-		h.t.Fatalf("nav group %q does not expose its expansion state", label)
-	}
-	if *group.Expanded != want {
-		h.t.Fatalf("nav group %q expanded = %t, want %t", label, *group.Expanded, want)
-	}
 }
 
 func (h *portalV2Harness) wantInnerTabCount(count int) values.TabBar {
@@ -522,15 +485,6 @@ func (h *portalV2Harness) wantInnerTabs(count int, title string, ref values.Ref)
 	h.t.Fatal("missing horizontal inner tab strip")
 }
 
-func (h *portalV2Harness) wantTabClosed(ref values.Ref, remaining int) {
-	h.t.Helper()
-	for _, page := range h.wantInnerTabCount(remaining).Pages() {
-		if route := page.Route(); route.Ref != nil && *route.Ref == ref {
-			h.t.Fatalf("closed tab %s is still present", ref)
-		}
-	}
-}
-
 func (h *portalV2Harness) wantPaneTabStrip(first, second string) {
 	h.t.Helper()
 	if line := h.paneTabStripLine(); !strings.Contains(line, first+"  "+second) {
@@ -550,14 +504,9 @@ func (h *portalV2Harness) paneTabStripLine() string {
 
 func (h *portalV2Harness) contextRegion() values.Region {
 	h.t.Helper()
-	tabs := h.region("focus").InnerTabs()
-	page, ok := tabs.ActivePage()
-	if !ok {
-		h.t.Fatal("no active inner tab")
-	}
-	region, ok := page.FocusedRegion()
-	if !ok || region.Kind() != values.RegionList || h.screen.Top().Page().FocusID() != h.region("focus").ID() {
-		h.t.Fatal("expected the Context Items collection to have focus in the Portal content region")
+	_, region := h.screen.Top().Page().FocusedLeaf()
+	if region.Kind() != values.RegionList {
+		h.t.Fatal("expected the Context Items collection to have focus")
 	}
 	return region
 }
