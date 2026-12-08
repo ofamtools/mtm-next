@@ -360,6 +360,16 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				spec.Type, spec.Enum = core.ParamString, nil
 				value = f.DisplayText()
 			}
+		case values.FieldChoice:
+			if len(spec.Enum) > maxInlineEnumOptions {
+				count := len(spec.Enum)
+				spec.Type, spec.Enum = core.ParamString, nil
+				display := f.DisplayText()
+				if display == "" {
+					display = "—"
+				}
+				value = fmt.Sprintf("%s ▾  (Enter to pick from %d)", display, count)
+			}
 		case values.FieldText:
 			// Choices on text fields are suggestions for the picker.
 			spec.Enum = nil
@@ -447,9 +457,19 @@ func buildMarkdown(in values.ViewInput) (ochazukeui.ViewNode, error) {
 
 // ---- collection adapters: table / tree / grouped / tabs / chips / picker ----
 
-func tableColumns(set values.RecordSet) []string {
+func schemaDefaultColumns(set values.RecordSet, in values.ViewInput) []string {
 	if first, ok := set.First(); ok && len(first.Schema().DefaultColumns) > 0 {
 		return slices.Clone(first.Schema().DefaultColumns)
+	}
+	if schema, ok := in.Params["schema"].(values.Schema); ok && len(schema.DefaultColumns) > 0 {
+		return slices.Clone(schema.DefaultColumns)
+	}
+	return nil
+}
+
+func tableColumns(set values.RecordSet, in values.ViewInput) []string {
+	if cols := schemaDefaultColumns(set, in); len(cols) > 0 {
+		return cols
 	}
 	return fieldNames(set.AllFields())
 }
@@ -461,11 +481,16 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	cols := params.Strings("columns")
 	if in.Nav != nil {
 		if len(cols) == 0 {
-			cols = in.Nav.TableColumns()
+			if in.Nav.Items().Empty() {
+				cols = schemaDefaultColumns(all, in)
+			}
+			if len(cols) == 0 {
+				cols = in.Nav.TableColumns()
+			}
 		}
 		cols = in.Nav.VisibleColumns(cols)
 	} else if len(cols) == 0 {
-		cols = tableColumns(all)
+		cols = tableColumns(all, in)
 	}
 	multiSelect := params.Bool("multiSelect", false)
 	headers := cols
@@ -489,6 +514,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
+	refCache := make(map[values.Ref]resolvedRefCell)
 	offset := viewportOffset(in)
 	headings := collectionHeadings(in, offset, set.Len())
 	selection := selected
@@ -507,7 +533,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				selection++
 			}
 		}
-		row := r.tableRow(rec, cols, in.Decorators)
+		row := r.tableRow(rec, cols, in.Decorators, refCache)
 		if column := params.String("titleColumn", ""); column != "" {
 			if index := slices.Index(cols, column); index >= 0 {
 				if len(in.Decorators) > 0 {
@@ -535,6 +561,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	if multiSelect && in.Nav != nil {
 		facts["checkedCount"] = len(in.Nav.CheckedRefs())
 	}
+	if all.Empty() {
+		props["emptyText"] = param(in, "emptyText", "No matching records — press / to filter or o to create")
+	}
 	props["columns"], props["rows"], props["rowRefs"], props["selected"] = headers, rows, refs, selection
 	return withPageFacts(ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true,
@@ -545,7 +574,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}, in), nil
 }
 
-func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string) ochazukeui.TableRowSpec {
+func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string, refCache map[values.Ref]resolvedRefCell) ochazukeui.TableRowSpec {
 	var row ochazukeui.TableRowSpec
 	if len(decorators) > 0 {
 		badges := r.decorators.Decorate(decorators, rec)
@@ -553,9 +582,9 @@ func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string) oc
 		row.CellTones = append(row.CellTones, badgeTone(badges))
 	}
 	for _, c := range cols {
-		f := rec.Field(c)
-		row.Cells = append(row.Cells, f.DisplayText())
-		row.CellTones = append(row.CellTones, f.Tone)
+		text, tone := tableCellValue(rec, rec.Field(c), refCache)
+		row.Cells = append(row.Cells, text)
+		row.CellTones = append(row.CellTones, tone)
 	}
 	return row
 }
@@ -565,9 +594,11 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 	for _, f := range rec.Fields() {
 		fields[f.Name] = f.Value
 	}
+	badges := r.decorators.Decorate(in.Decorators, rec)
+	badges = append(badges, treeRowChips(in, rec, badges)...)
 	node := ochazukeui.TreeNode{
 		Label: rec.Title(), Icon: rec.Schema().Icon,
-		Badges: r.decorators.Decorate(in.Decorators, rec), Fields: fields,
+		Badges: badges, Fields: fields,
 	}
 	if scope, ok := in.Params["scopeRef"].(values.Ref); ok && rec.Ref() == scope {
 		node.Badge = "current"
@@ -580,12 +611,18 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 
 func (r *ViewRegistry) treeView(in values.ViewInput, key string, nodes []ochazukeui.TreeNode, rows int) ochazukeui.ViewNode {
 	id := nodeID(in, key)
+	active, selected := cursor(in), cursor(in)
+	if len(nodes) == 0 && rows == 0 && in.Input == nil {
+		emptyText := param(in, "emptyText", "No items yet — press o to create one or : for commands")
+		nodes = []ochazukeui.TreeNode{{Label: emptyText, Tone: "muted"}}
+		active, selected = -1, -1
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTree, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},
 		Filter: &ochazukeui.FilterSpec{ID: id},
 		Facts:  map[string]any{"empty": rows == 0, "rows": rows},
-		Props:  map[string]any{"nodes": nodes, "active": cursor(in), "selected": cursor(in)},
+		Props:  map[string]any{"nodes": nodes, "active": active, "selected": selected},
 	}
 }
 
@@ -603,8 +640,11 @@ func (r *ViewRegistry) buildTree(in values.ViewInput) (ochazukeui.ViewNode, erro
 				}
 			}
 			tree := outlineProjection{outline: outline, records: set.Items(), input: in, views: r}
-			return newNodeBuilder(r.treeView(in, "tree", tree.nodes(0), set.Len())).
-				WithProp("active", selected).WithProp("selected", selected).Node(), nil
+			node := r.treeView(in, "tree", tree.nodes(0), set.Len())
+			if set.Len() > 0 {
+				node = newNodeBuilder(node).WithProp("active", selected).WithProp("selected", selected).Node()
+			}
+			return node, nil
 		}
 	}
 	if in.Nav != nil && len(in.Nav.Groups()) > 0 {
@@ -823,6 +863,8 @@ func buildComposer(in values.ViewInput) (ochazukeui.ViewNode, error) {
 // toastTones maps a Toast tone to the theme tone it draws with.
 var toastTones = map[string]string{"info": "info", "success": "success", "warning": "warning", "error": "error"}
 
+var toastPrefixes = map[string]string{"info": "ℹ ", "success": "✓ ", "warning": "⚠ ", "error": "✖ "}
+
 func toastTone(tone string) string {
 	if t, ok := toastTones[tone]; ok {
 		return t
@@ -833,10 +875,12 @@ func toastTone(tone string) string {
 func buildToast(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	tone := toastTone(param(in, "tone", "info"))
 	id := nodeID(in, "toast")
+	text := toastPrefixes[tone] + param(in, "message", "")
 	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindCard, Tone: tone, Border: true,
-		Facts:    map[string]any{"toast": true, "tone": tone},
-		Children: []ochazukeui.ViewNode{textNode(id+"/message", param(in, "message", ""), tone)},
+		ID: id, Kind: ochazukeui.KindText, Tone: tone,
+		Box:   layout.Constraints{FixedH: 1},
+		Facts: map[string]any{"toast": true, "tone": tone},
+		Props: map[string]any{"text": text},
 	}, nil
 }
 

@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -44,8 +45,12 @@ func (p *projection) tree(root ochazukeui.ViewNode, screen values.Screen) viewtr
 func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 	var acc projection
 	var kids []ochazukeui.ViewNode
+	hasOverlay := false
 	// Each layer resets the focus, so the highest Z ends up owning it.
 	for _, layer := range screen.Layers() {
+		if layer.Z() > 0 {
+			hasOverlay = true
+		}
 		acc.focus("")
 		kids = append(kids, p.layerNode(screen, layer, &acc))
 	}
@@ -53,7 +58,7 @@ func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 		kids = append(kids, chordBar(screen.Chord()))
 	}
 	if toasts := screen.Notifications(); len(toasts) > 0 {
-		kids = append(kids, p.toastStack(toasts))
+		kids = append(kids, p.toastStack(toasts, hasOverlay))
 	}
 	root := ochazukeui.ViewNode{ID: "screen", Kind: ochazukeui.KindVStack, Scope: "screen", Ref: coreRef(screen.Ref()), Children: kids}
 	return acc.tree(root, screen)
@@ -125,14 +130,19 @@ func tabStrip(tabs values.TabBar, id string, inner bool) ochazukeui.ViewNode {
 			Props: map[string]any{"runs": runs}, Facts: facts,
 		}
 	}
-	kids := make([]ochazukeui.ViewNode, 0, len(pages))
+	kids := make([]ochazukeui.ViewNode, 0, len(pages)+1)
 	for i, page := range pages {
-		tone := "muted"
-		if i == tabs.Active() {
-			tone = "accent"
+		label, tone := page.Title(), "muted"
+		active := i == tabs.Active()
+		if active {
+			label, tone = "["+label+"]", "accent"
 		}
-		kids = append(kids, textNode(fmt.Sprintf("%s/%d", id, i), page.Title(), tone))
+		tab := textNode(fmt.Sprintf("%s/%d", id, i), label, tone)
+		tab.Box = layout.Constraints{FixedW: len([]rune(label)), FixedH: 1}
+		tab.Facts = map[string]any{"active": active}
+		kids = append(kids, tab)
 	}
+	kids = append(kids, ochazukeui.ViewNode{ID: id + "/spacer", Kind: ochazukeui.KindText, Box: layout.Constraints{Flex: 1, FixedH: 1}})
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindHStack, Gap: 2, Box: layout.Constraints{FixedH: 1}, Children: kids,
 		Facts: facts,
@@ -237,7 +247,7 @@ func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bool) ochazukeui.ViewNode {
 	tabs := r.InnerTabs()
 	strip := tabStrip(tabs, id+"/inner-tabs", true)
-	content := textNode(id+"/view", "No tabs open.", "muted")
+	content := textNode(id+"/view", "Select a record to inspect", "muted")
 	if child, ok := tabs.ActivePage(); ok {
 		prefix := values.InnerRegionPrefix(id)
 		p.output.warnings = append(p.output.warnings, child.Warnings()...)
@@ -377,6 +387,9 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	}
 	in.Params["trail"] = r.DetailTrail()
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
+	if schema, ok := p.regionSchema(r); ok {
+		in.Params["schema"] = schema
+	}
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
 	}
@@ -393,26 +406,39 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
 	var prefix []ochazukeui.ViewNode
+	var suffix []ochazukeui.ViewNode
 	if content.Kind == ochazukeui.KindTable {
 		view, _ := content.Facts["view"].(string)
 		switch p.tableQueryHeader(r, view) {
 		case "column":
-			prefix = append(prefix, columnQueryHeader(r.Nav(), r.QueryColumns(), id)...)
+			prefix = append(prefix, columnQueryHeader(r.Nav(), p.tableHeaderColumns(r), id)...)
 		case "inline":
 			prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
+		}
+		if content.Facts["empty"] == true {
+			if emptyText, _ := content.Props["emptyText"].(string); emptyText != "" {
+				headerH := 2
+				if cols, _ := content.Props["columns"].([]string); len(cols) == 0 {
+					headerH = 1
+				}
+				content.Box.FixedH = headerH
+				emptyNode := textNode(id+"/empty", emptyText, "muted")
+				emptyNode.Box = layout.Constraints{Flex: 1}
+				suffix = append(suffix, emptyNode)
+			}
 		}
 	}
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
 	ti, has := r.Input()
 	if has && !ti.AboveTree() && content.Facts["inlineInput"] == true {
-		return append(prefix, content), content.ID
+		return append(append(prefix, content), suffix...), content.ID
 	}
 	if !has {
 		focusID := content.ID
 		if target, _ := content.Props["focusTarget"].(string); target != "" {
 			focusID = target
 		}
-		return append(prefix, content), focusID
+		return append(append(prefix, content), suffix...), focusID
 	}
 	input := ochazukeui.ViewNode{
 		ID: id + "/input", Kind: ochazukeui.KindInput, Focusable: true,
@@ -422,9 +448,33 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		Facts: map[string]any{"mode": ti.Mode(), "empty": ti.Value() == ""},
 	}
 	if ti.IsCollectionQuery() {
-		return append(prefix, queryBar(r.Nav(), id, input), content), input.ID
+		return append(append(prefix, queryBar(r.Nav(), id, input), content), suffix...), input.ID
 	}
-	return append(prefix, input, content), input.ID
+	return append(append(prefix, input, content), suffix...), input.ID
+}
+
+func (p RegionProjector) regionSchema(r values.Region) (values.Schema, bool) {
+	reader := p.page.Reader()
+	if reader == nil {
+		return values.Schema{}, false
+	}
+	kind := r.PreviewKind()
+	if kind == "" {
+		kind = routeKind(p.page.Route())
+	}
+	if kind == "" {
+		return values.Schema{}, false
+	}
+	return reader.Schema(kind)
+}
+
+func (p RegionProjector) tableHeaderColumns(r values.Region) []string {
+	if r.Nav().Items().Empty() && len(r.Columns()) == 0 && len(values.Args(r.ViewParams()).Strings("columns")) == 0 {
+		if schema, ok := p.regionSchema(r); ok && len(schema.DefaultColumns) > 0 {
+			return slices.Clone(schema.DefaultColumns)
+		}
+	}
+	return r.QueryColumns()
 }
 
 func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {
@@ -487,7 +537,7 @@ func chordBar(c values.Chord) ochazukeui.ViewNode {
 	return ochazukeui.ViewNode{ID: "chord", Kind: ochazukeui.KindHStack, Gap: 2, Box: layout.Constraints{FixedH: 1}, Children: kids, Facts: map[string]any{"chord": true}}
 }
 
-func (p *Projector) toastStack(toasts []values.Toast) ochazukeui.ViewNode {
+func (p *Projector) toastStack(toasts []values.Toast, overlay bool) ochazukeui.ViewNode {
 	kids := make([]ochazukeui.ViewNode, 0, len(toasts))
 	for i, t := range toasts {
 		in := values.ViewInput{Params: values.Map{"id": fmt.Sprintf("toasts/%d", i), "message": t.Message, "tone": t.Tone}}
@@ -496,6 +546,15 @@ func (p *Projector) toastStack(toasts []values.Toast) ochazukeui.ViewNode {
 			node = textNode(fmt.Sprintf("toasts/%d", i), t.Message, "error")
 		}
 		kids = append(kids, node)
+	}
+	if overlay {
+		tone := toastTone(toasts[len(toasts)-1].Tone)
+		return ochazukeui.ViewNode{
+			ID: "toasts", Kind: ochazukeui.KindOverlay, Tone: tone, Border: true,
+			Box:   layout.Constraints{FixedH: len(toasts) + 2},
+			Props: map[string]any{"placement": layout.PlacementBottom, "widthPct": 100},
+			Facts: map[string]any{"notifications": len(toasts)}, Children: kids,
+		}
 	}
 	return ochazukeui.ViewNode{ID: "toasts", Kind: ochazukeui.KindVStack, Box: layout.Constraints{FixedH: len(toasts)}, Facts: map[string]any{"notifications": len(toasts)}, Children: kids}
 }

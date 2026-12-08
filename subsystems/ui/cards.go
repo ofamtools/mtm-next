@@ -22,7 +22,6 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		headings = collectionHeadings(in, offset, set.Len())
 	}
 	fields := values.Args(in.Params).Strings("columns")
-	focused, _ := in.Params["focused"].(bool)
 	showZeroBadges := values.Args(in.Params).Bool("showZeroBadges", false)
 	for i, rec := range set.Items() {
 		cid := fmt.Sprintf("%s/%d", id, offset+i)
@@ -65,9 +64,6 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 					heading.Props["runs"] = runs
 					body = append(body, ochazukeui.ViewNode{ID: childID, Kind: ochazukeui.KindVStack, Children: append([]ochazukeui.ViewNode{heading}, cardContents(childID, child, fields, in.Params)...)})
 				}
-			}
-			if focused && active {
-				badges = append(badges, ochazukeui.Badge{Text: "▸", Tone: "focus"})
 			}
 		}
 		cards = append(cards, ochazukeui.ViewNode{
