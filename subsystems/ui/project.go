@@ -522,6 +522,9 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
 		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
 		"adaptiveNarrow":     p.projector.settings.Bool("layout.adaptiveNarrow", true),
+		"table.focusMode":    p.projector.settings.String("table.focusMode", values.TableFocusCell),
+		"table.overflow":     p.projector.settings.String("table.overflow", "scroll"),
+		"tableNavigation":    r.TableNavigationEnabled(),
 		"scopeRef":           p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())
@@ -660,10 +663,13 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		case "inline":
 			prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
 		}
+		if badges, ok := content.Props["tableBadges"].([]ochazukeui.Badge); ok {
+			prefix = append(prefix, tableStatus(id, badges))
+		}
 		if content.Facts["empty"] == true {
 			if emptyText, _ := content.Props["emptyText"].(string); emptyText != "" {
 				headerH := 2
-				if cols, _ := content.Props["columns"].([]string); len(cols) == 0 {
+				if content.Facts["columnCount"] == 0 {
 					headerH = 1
 				}
 				content.Box.FixedH = headerH
@@ -694,6 +700,9 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	}
 	if ti.IsCollectionQuery() {
 		return append(append(prefix, queryBar(r.Nav(), id, input), content), suffix...), input.ID
+	}
+	if r.TableNavigationEnabled() {
+		input.Title = ti.Label()
 	}
 	return append(append(prefix, input, content), suffix...), input.ID
 }

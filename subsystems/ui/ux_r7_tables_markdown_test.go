@@ -92,7 +92,7 @@ func TestNarrowTableResponsiveColumnsAndOptOut(t *testing.T) {
 	// At width=41 (80x23 split left table), 6 columns adapt to 3 readable columns.
 	narrowNode, err := views.Build("table", values.ViewInput{
 		Nav:    &nav,
-		Params: values.Map{"id": "inbox", "width": 41, "columnQuery": true},
+		Params: values.Map{"id": "inbox", "table.overflow": "fit", "width": 41, "columnQuery": true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func TestNarrowTableResponsiveColumnsAndOptOut(t *testing.T) {
 	sortedNav := nav.SortBy("read", true)
 	sortedNode, err := views.Build("table", values.ViewInput{
 		Nav:    &sortedNav,
-		Params: values.Map{"id": "inbox", "width": 41, "columnQuery": true},
+		Params: values.Map{"id": "inbox", "table.overflow": "fit", "width": 41, "columnQuery": true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestNarrowTableResponsiveColumnsAndOptOut(t *testing.T) {
 	filteredNav := nav.WithFilter(values.FilterSpec{Field: "lane", Query: "lane-ux"})
 	filteredNode, err := views.Build("table", values.ViewInput{
 		Nav:    &filteredNav,
-		Params: values.Map{"id": "inbox", "width": 41, "columnQuery": true},
+		Params: values.Map{"id": "inbox", "table.overflow": "fit", "width": 41, "columnQuery": true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestNarrowTableResponsiveColumnsAndOptOut(t *testing.T) {
 	groupedNav := nav.GroupBy("toPane")
 	groupedNode, err := views.Build("table", values.ViewInput{
 		Nav:    &groupedNav,
-		Params: values.Map{"id": "inbox", "width": 41, "columnQuery": true},
+		Params: values.Map{"id": "inbox", "table.overflow": "fit", "width": 41, "columnQuery": true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func TestNarrowTableResponsiveColumnsAndOptOut(t *testing.T) {
 	// Opt-out adaptiveNarrow=false keeps all 6 columns.
 	optOutNode, err := views.Build("table", values.ViewInput{
 		Nav:    &nav,
-		Params: values.Map{"id": "inbox", "width": 41, "adaptiveNarrow": false},
+		Params: values.Map{"id": "inbox", "table.overflow": "fit", "width": 41, "adaptiveNarrow": false},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func TestNarrowTableResponsiveColumnsAndOptOut(t *testing.T) {
 	for _, w := range []int{0, 60} {
 		fullNode, err := views.Build("table", values.ViewInput{
 			Nav:    &nav,
-			Params: values.Map{"id": "inbox", "width": w},
+			Params: values.Map{"id": "inbox", "table.overflow": "fit", "width": w},
 		})
 		if err != nil {
 			t.Fatal(err)

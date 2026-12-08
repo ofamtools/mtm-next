@@ -218,6 +218,9 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 				return previewSettleMsg{event: settle}
 			}))
 			fxNotes = append(fxNotes, e.Kind)
+		case values.EffectClipboardCopy:
+			cmds = append(cmds, tea.SetClipboard(values.Args(e.Payload).String("text", "")))
+			fxNotes = append(fxNotes, e.Kind)
 		default:
 			if e.PaneID != "" {
 				fxNotes = append(fxNotes, fmt.Sprintf("%s(%s)", e.Kind, e.PaneID))

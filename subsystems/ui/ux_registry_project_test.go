@@ -176,9 +176,9 @@ func TestActionableEmptyStatesAndEmptyIndexColumns(t *testing.T) {
 	if table.Facts["empty"] != true {
 		t.Fatalf("empty table facts = %+v, want empty=true", table.Facts)
 	}
-	cols := table.Props["columns"].([]string)
+	cols := table.Props["columns"].([]map[string]any)
 	// Empty table has zero flagged rows, so empty "flags" column is omitted (4 default columns, never 37).
-	if len(cols) != 4 || slices.Contains(cols, "flags") {
+	if len(cols) != 4 || slices.ContainsFunc(cols, func(col map[string]any) bool { return col["title"] == "flags" }) {
 		t.Fatalf("empty index table columns = %v (len %d), want 4 default columns without empty flags", cols, len(cols))
 	}
 	indexPlain := renderPlain(t, indexTree.Root(), indexTree.FocusID(), 120, 16)

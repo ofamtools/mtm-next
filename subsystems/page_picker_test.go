@@ -234,7 +234,7 @@ func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
 	decksPage := selectPage("page:review_deck")
 	assertRouteLayer(t, decksPage, "review_deck", 0)
 	assertTitles(t, collectionRegion(t, decksPage).Nav(), "Architecture review")
-	deckPage := listKeys(t, proto, decksPage, "enter")
+	deckPage := listKeys(t, proto, decksPage, "m", "enter")
 	assertRouteLayer(t, deckPage, "review_deck:"+deck.Ref().String(), 0)
 	assertTitles(t, collectionRegion(t, deckPage).Nav(), "Check bindings")
 }

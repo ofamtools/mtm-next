@@ -42,6 +42,8 @@ func NewCursor(x, y int, shape string) *Cursor {
 
 func Batch(cmds ...Cmd) Cmd { return tea.Batch(cmds...) }
 
+func SetClipboard(text string) Cmd { return tea.SetClipboard(text) }
+
 func Tick(delay time.Duration, fn func(time.Time) Msg) Cmd { return tea.Tick(delay, fn) }
 
 func Quit() Msg { return tea.Quit() }

@@ -39,7 +39,8 @@ func tableCellValue(rec values.Record, f values.Field, cache map[values.Ref]reso
 			return cell.text, cell.tone
 		}
 	}
-	return f.DisplayText(), f.Tone
+	text, tone, _ := f.Presentation()
+	return text, tone
 }
 
 // treeRowChips projects compact schema-driven choice/status badges from a

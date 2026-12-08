@@ -142,6 +142,7 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	if !ok || selected.Title() != "Alpha keep" {
 		t.Fatalf("selected before enter = %v (%t), want Alpha keep", selected.Title(), ok)
 	}
+	screen = stepAndSettle(t, proto, screen, "m")
 	show := stepAndSettle(t, proto, screen, "enter")
 	if show.ActiveRoute().View != "context_item" || show.ActiveRoute().Ref == nil || *show.ActiveRoute().Ref != selected.Ref() {
 		t.Fatalf("enter opened %s, want context_item:%s", show.FormatSummary(), selected.Ref())
@@ -224,8 +225,8 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 		t.Fatal("expected selected task on page 2")
 	}
 
-	// Open show via Enter, then Ctrl+O back to index:task.
-	show := listKeys(t, proto, screen, "enter")
+	// Open Show from row mode, then Ctrl+O back to index:task.
+	show := listKeys(t, proto, screen, "m", "enter")
 	if show.ActiveRoute().View != "show" || show.ActiveRoute().Ref == nil || *show.ActiveRoute().Ref != selected.Ref() {
 		t.Fatalf("enter opened %s, want show:%s", show.FormatSummary(), selected.Ref())
 	}

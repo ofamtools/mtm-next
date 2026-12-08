@@ -1,12 +1,185 @@
 package ui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"unicode"
 
+	"charm.land/lipgloss/v2"
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/layout"
+	ochazukeui "ofam.dev/ochazuke/ui"
 )
+
+func tableFocusMode(in values.ViewInput, params values.Args) string {
+	mode := params.String("table.focusMode", values.TableFocusCell)
+	if in.Nav != nil && in.Nav.TableFocusMode() != "" {
+		mode = in.Nav.TableFocusMode()
+	}
+	switch mode {
+	case values.TableFocusRow, values.TableFocusColumn:
+		return mode
+	default:
+		return values.TableFocusCell
+	}
+}
+
+func tableModeBadges(mode string, left, right int) []ochazukeui.Badge {
+	label := strings.ToUpper(mode)
+	if mode == values.TableFocusColumn {
+		label = "COL"
+	}
+	badges := []ochazukeui.Badge{{Text: label, Tone: "accent"}}
+	if left > 0 {
+		badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("◂ %d", left), Tone: "muted"})
+	}
+	if right > 0 {
+		badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("%d ▸", right), Tone: "muted"})
+	}
+	return badges
+}
+
+func tableStatus(id string, badges []ochazukeui.Badge) ochazukeui.ViewNode {
+	runs := make([]ochazukeui.InlineRun, 0, len(badges)*2)
+	for _, badge := range badges {
+		if len(runs) > 0 {
+			runs = append(runs, ochazukeui.InlineRun{Text: "  "})
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: badge.Text, Tone: badge.Tone})
+	}
+	return ochazukeui.ViewNode{
+		ID: id + "/table-status", Kind: ochazukeui.KindText, Box: layout.Constraints{FixedH: 1},
+		Props: map[string]any{"runs": runs},
+	}
+}
+
+func tableNaturalWidths(headers []string, rows []ochazukeui.TableRowSpec, refs []string, leading int) []int {
+	widths := make([]int, len(headers))
+	for i, header := range headers {
+		widths[i] = lipgloss.Width(header)
+	}
+	for i, row := range rows {
+		if refs[i] == "" {
+			continue
+		}
+		for column, cell := range row.Cells {
+			text, _ := cell.(string)
+			cellWidth := lipgloss.Width(text)
+			if column == 0 || leading == 0 {
+				cellWidth += 2 // a cursor glyph and its separator
+			}
+			widths[column] = max(widths[column], cellWidth)
+		}
+	}
+	for i, width := range widths {
+		if i < leading {
+			widths[i] = min(12, max(3, width))
+		} else {
+			widths[i] = min(42, max(8, width))
+		}
+	}
+	return widths
+}
+
+// fittedTableWidths matches the native table's flexible widths when explicit
+// specs are needed to apply a tone to a single header.
+func fittedTableWidths(headers []string, rows []ochazukeui.TableRowSpec, width int) []int {
+	widths := make([]int, len(headers))
+	for i, header := range headers {
+		widths[i] = max(1, lipgloss.Width(header))
+	}
+	for _, row := range rows {
+		for i, cell := range row.Cells {
+			text, _ := cell.(string)
+			cellWidth := lipgloss.Width(text)
+			if i < len(row.CellIcons) && row.CellIcons[i] != "" {
+				cellWidth += lipgloss.Width(row.CellIcons[i])
+				if text != "" {
+					cellWidth++
+				}
+			}
+			widths[i] = min(width, max(widths[i], cellWidth))
+		}
+	}
+	total := values.TableColumnGap * (len(widths) - 1)
+	for _, columnWidth := range widths {
+		total += columnWidth
+	}
+	for total > width {
+		largest := slices.Index(widths, slices.Max(widths))
+		if widths[largest] <= 4 {
+			break
+		}
+		widths[largest]--
+		total--
+	}
+	return widths
+}
+
+func scrollTableColumns(nav values.Nav, mode string, headers []string, rows []ochazukeui.TableRowSpec, refs []string,
+	leading, width, focus int, props, facts map[string]any,
+) ([]ochazukeui.TableRowSpec, int) {
+	widths := tableNaturalWidths(headers, rows, refs, leading)
+	geometry := values.TableViewport{Width: width, ProjectedWidth: width, ColumnWidths: widths[leading:]}
+	for _, columnWidth := range widths[:leading] {
+		geometry.LeadingWidth += columnWidth + values.TableColumnGap
+	}
+	nav = nav.WithTableFocusMode(mode).RevealColumn(geometry.ColumnWidths, geometry.DataWidth())
+	start, keepLeading := nav.ColOffset(), leading
+	if width > 0 && geometry.LeadingWidth >= width && len(geometry.ColumnWidths) > 0 {
+		keepLeading = 0
+	}
+	var right int
+	if width > 0 {
+		remaining := geometry.DataWidth()
+		for i, columnWidth := range geometry.ColumnWidths[start:] {
+			if remaining <= 0 || (i > 0 && remaining < columnWidth) {
+				right = len(geometry.ColumnWidths) - start - i
+				break
+			}
+			remaining -= columnWidth + values.TableColumnGap
+		}
+	}
+	columns := tableColumnSpecs(headers, widths, leading, keepLeading, start, focus, mode)
+	if start != 0 || keepLeading != leading {
+		for i := range rows {
+			rowStart := leading + start
+			if refs[i] == "" {
+				rowStart = leading // section labels remain at the head of the window
+			}
+			rows[i].Cells = tableWindow(rows[i].Cells, keepLeading, rowStart)
+			rows[i].CellTones = tableWindow(rows[i].CellTones, keepLeading, rowStart)
+		}
+	}
+	facts["columnCount"] = len(columns)
+	facts["colOffset"] = start
+	facts["tableViewport"] = geometry
+	props["columns"] = columns
+	props["tableBadges"] = tableModeBadges(mode, start, right)
+	if focus >= 0 {
+		focus += keepLeading - start
+	}
+	return rows, focus
+}
+
+func tableColumnSpecs(headers []string, widths []int, leading, keepLeading, start, focus int, mode string) []map[string]any {
+	specs := make([]map[string]any, len(headers))
+	for i, header := range headers {
+		specs[i] = map[string]any{"title": header, "width": widths[i]}
+		if i == leading+focus && focus >= 0 && mode == values.TableFocusColumn {
+			specs[i]["headerTone"] = "accent"
+		}
+	}
+	return tableWindow(specs, keepLeading, leading+start)
+}
+
+func tableWindow[T any](cells []T, leading, start int) []T {
+	if leading == start {
+		return cells
+	}
+	return slices.Concat(cells[:min(leading, len(cells))], cells[min(start, len(cells)):])
+}
 
 const (
 	narrowTableMinColWidth   = 10
