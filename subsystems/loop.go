@@ -265,7 +265,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 	case values.LayoutEvent:
 		return t.Render(target)
 	case values.TerminalFrameEvent:
-		t.screen = t.screen.WithTerminalBuffer(input.TerminalBuffer())
+		t.applyTerminalFrame(input.TerminalBuffer())
 		return t.Render(target)
 	case values.TerminalSpawnEvent:
 		if input.Error() != "" {
@@ -293,6 +293,55 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 	return t.Render(target)
 }
 
+func (t *TurnCoordinator) applyTerminalFrame(buffer values.TerminalBuffer) {
+	prior, _ := t.screen.TerminalBuffer(buffer.PaneID())
+	t.screen = t.screen.WithTerminalBuffer(buffer)
+	if terminalFrameExited(prior, buffer) && t.proto.settings.Bool("pane.autoCloseOnExit", true) {
+		t.closeExitedPane(buffer.PaneID())
+	}
+}
+
+func terminalFrameExited(prior, buffer values.TerminalBuffer) bool {
+	if buffer.Running() {
+		return false
+	}
+	if err := buffer.Error(); err != "" {
+		// Terminal frames carry error text. The host's missing-session
+		// result confirms that a previously live pane is gone.
+		return prior.Running() && err == "terminal: no such pane: "+buffer.PaneID()
+	}
+	// A successful stopped frame can be the first one we see.
+	return prior.Running() || buffer.Size() != (values.Size{}) || buffer.Title() != "" || buffer.HasContent()
+}
+
+func (t *TurnCoordinator) refreshTop() error {
+	if t.proto.settings.Bool("pane.autoCloseOnExit", true) {
+		for _, paneID := range t.screen.TerminalTabPaneIDs() {
+			pane, err := t.proto.reader.Load(values.Ref{Kind: "pane", ID: paneID})
+			if err != nil {
+				continue
+			}
+			status := pane.Field("runStatus").DisplayText()
+			if status == "dead" || status == "exited" || pane.Field("archiveStatus").DisplayText() == "archived" {
+				t.closeExitedPane(paneID)
+			}
+		}
+	}
+	var err error
+	t.screen, err = t.screen.RefreshTop()
+	return err
+}
+
+func (t *TurnCoordinator) closeExitedPane(paneID string) {
+	var closed bool
+	t.screen, closed = t.screen.CloseExitedPane(paneID)
+	if !closed {
+		return
+	}
+	t.effects = append(t.effects, values.Effect{Kind: "pty.detach", PaneID: paneID})
+	t.screen = t.screen.NotifyAt(values.Toast{Message: "Pane exited — closed", Tone: "muted"}, t.proto.now())
+}
+
 // AdvancePreviews settles the event, then follows the current selection.
 func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 	if settle, ok := ev.(values.SettleEvent); ok {
@@ -307,11 +356,9 @@ func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	// Layout and resource-frame events also present the current live graph.
 	// Refresh owns data access; the renderer still consumes only value trees.
-	fresh, err := t.screen.RefreshTop()
-	if err != nil {
+	if err := t.refreshTop(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
-	t.screen = fresh
 	priorSize := t.screen.Size()
 	if target.Size.Width > 0 && target.Size.Height > 0 && target.Size != priorSize {
 		t.screen = t.screen.WithSize(target.Size)
@@ -334,7 +381,14 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 		}
 		t.screen = t.screen.WithLayout(frame.Layout())
 	}
-	t.effects = append(t.effects, t.previous.ResourceDiff(t.screen)...)
+	for _, effect := range t.previous.ResourceDiff(t.screen) {
+		if effect.Kind == "pty.detach" && slices.ContainsFunc(t.effects, func(emitted values.Effect) bool {
+			return emitted.Kind == effect.Kind && emitted.PaneID == effect.PaneID
+		}) {
+			continue
+		}
+		t.effects = append(t.effects, effect)
+	}
 	return t.result(frame, nil)
 }
 

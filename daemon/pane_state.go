@@ -84,20 +84,30 @@ func (s *Server) persistPaneState(paneID string) {
 	}, daemonActor)
 }
 
-// markPaneDead records that paneID's process is gone (once): runStatus "dead"
-// with exitCode. A missing record or one already ended is left alone.
-func (s *Server) markPaneDead(paneID string, exitCode int) {
+// markPaneDead records the exit and any requested archive in one patch.
+func (s *Server) markPaneDead(paneID string, exitCode int, archive bool) {
 	if s.cfg.Store == nil || paneID == "" {
 		return
 	}
 	ref := core.Ref{Kind: data.KindPane, ID: paneID}
 	rec, err := s.cfg.Store.Get(ref)
-	if err != nil || paneRecordEnded(rec) {
+	if err != nil {
+		return
+	}
+	fields := map[string]any{}
+	if !paneRecordEnded(rec) {
+		fields["runStatus"] = "dead"
+		fields["exitCode"] = exitCode
+	}
+	if archive && !rec.IsArchived() {
+		fields["archiveStatus"] = data.ArchiveArchived
+	}
+	if len(fields) == 0 {
 		return
 	}
 	_, _, _ = s.cfg.Store.Patch(data.PatchInput{
 		Ref:     ref,
-		Fields:  map[string]any{"runStatus": "dead", "exitCode": exitCode},
+		Fields:  fields,
 		Summary: "pane process exited",
 	}, daemonActor)
 }
@@ -122,9 +132,21 @@ func (s *Server) markPaneReopened(paneID string) {
 	}, daemonActor)
 }
 
-// endPane closes paneID's session and forgets every live trace of it, then
-// records the end in the store. It is the one way the daemon stops a pane.
+// endPane stops a held session on request. A process that already exited
+// follows the same policy as an exit notification.
 func (s *Server) endPane(paneID string) error {
+	s.paneMu.Lock()
+	defer s.paneMu.Unlock()
+	exited, code, _ := s.host.ExitStatus(paneID)
+	if exited {
+		return s.finishPane(paneID, code, s.autoClosePaneOnExit())
+	}
+	return s.finishPane(paneID, paneExitUnknown, false)
+}
+
+// finishPane releases the PTY and its live state, then updates the record and
+// subscribers. The caller holds paneMu across this transition.
+func (s *Server) finishPane(paneID string, exitCode int, archive bool) error {
 	err := s.host.Close(paneID)
 	s.mu.Lock()
 	delete(s.panes, paneID)
@@ -132,43 +154,75 @@ func (s *Server) endPane(paneID string) error {
 	s.telemetry.clearPane(paneID)
 	s.forgetPaneHooks(paneID)
 	s.budget.forget(paneID)
-	s.markPaneDead(paneID, paneExitUnknown)
+	s.markPaneDead(paneID, exitCode, archive)
 	s.notifyPaneChanged(paneID)
 	return err
 }
 
-// notePaneExit handles a session change: when paneID's process has exited, its
-// telemetry is dropped (an ended pane has no live hook) and the record is
-// marked dead with the exit code.
+// closeAllPaneSessions removes all held sessions. The caller holds paneMu.
+func (s *Server) closeAllPaneSessions() []string {
+	s.mu.Lock()
+	ids := make([]string, 0, len(s.panes))
+	for id := range s.panes {
+		ids = append(ids, id)
+	}
+	clear(s.panes)
+	s.mu.Unlock()
+	s.host.CloseAll()
+	return ids
+}
+
+// notePaneExit releases a session whose root process has already exited.
 func (s *Server) notePaneExit(paneID string) {
+	s.paneMu.Lock()
+	defer s.paneMu.Unlock()
 	exited, code, ok := s.host.ExitStatus(paneID)
 	if !ok || !exited {
 		return
 	}
-	s.telemetry.clearPane(paneID)
-	s.markPaneDead(paneID, code)
+	_ = s.finishPane(paneID, code, s.autoClosePaneOnExit())
 }
 
-// reconcilePaneStates makes the store and the live sessions agree. Archiving
-// is a fact in the store and the process follows it, whichever client
-// archived the pane:
-//
-//   - a live session whose record is archived is closed and marked dead;
-//   - a live session that exited is marked dead;
-//   - a live session's agent state is written to runStatus when it drifted;
-//   - an archived record with no live session is marked dead.
-func (s *Server) reconcilePaneStates() {
+func (s *Server) autoClosePaneOnExit() bool {
 	if s.cfg.Store == nil {
-		return
+		return true
 	}
+	const key = "pane.autoCloseOnExit"
+	if rec, err := s.cfg.Store.Get(core.Ref{Kind: "setting", ID: key}); err == nil {
+		return rec.Text("value") != "false"
+	}
+	// Settings created directly in the store may have a generated ID.
+	res, err := s.cfg.Store.Query(data.Query{Kind: "setting", FilterField: "key", Query: key, SortField: "updatedAt", SortDesc: true})
+	if err == nil {
+		for _, rec := range res.Items {
+			if rec.Text("key") == key {
+				return rec.Text("value") != "false"
+			}
+		}
+	}
+	return true
+}
+
+// reconcilePaneStates releases exited sessions and makes held sessions agree
+// with persisted pane records. In particular, a store archive ends a live
+// session whichever client made the change.
+func (s *Server) reconcilePaneStates() {
 	s.mu.Lock()
 	live := make(map[string]bool, len(s.panes))
 	for id := range s.panes {
 		live[id] = true
 	}
 	s.mu.Unlock()
+	for id := range live {
+		if s.paneExited(id) {
+			s.notePaneExit(id)
+			delete(live, id)
+		}
+	}
 
-	// One read of every pane record serves the whole pass.
+	if s.cfg.Store == nil {
+		return
+	}
 	res, err := s.cfg.Store.Query(data.Query{Kind: data.KindPane, IncludeArchived: true})
 	if err != nil {
 		return
@@ -178,12 +232,10 @@ func (s *Server) reconcilePaneStates() {
 		switch {
 		case !live[rec.ID]:
 			if rec.IsArchived() && !paneRecordEnded(rec) {
-				s.markPaneDead(rec.ID, paneExitUnknown)
+				s.markPaneDead(rec.ID, paneExitUnknown, false)
 			}
 		case rec.IsArchived():
 			_ = s.endPane(rec.ID)
-		case s.paneExited(rec.ID):
-			s.notePaneExit(rec.ID)
 		case s.paneStateDrifted(rec):
 			s.persistPaneState(rec.ID)
 		}

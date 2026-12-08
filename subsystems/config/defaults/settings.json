@@ -41,6 +41,7 @@
   {"key": "canvas.layout", "value": "", "description": "Canvas region layout: split by default, columns, or rows."},
   {"key": "explorer.crossref.layout", "value": "rows", "options": ["rows", "columns"], "description": "Arrange the cross-reference table and detail pane in columns or rows."},
   {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},
+  {"key": "pane.autoCloseOnExit", "value": true, "description": "Automatically close terminal panes and tabs when their root process exits."},
   {"key": "terminal.badges", "value": true, "description": "Show live status, input and scrollback badges on terminal panels."},
   {"key": "markdown.field", "value": "body", "description": "Field a markdown page renders."},
   {"key": "skillRunner.layout", "value": "columns", "description": "Skill Runner region layout: columns or rows."},

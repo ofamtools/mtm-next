@@ -152,26 +152,68 @@ func TestPaneCloseMarksDead(t *testing.T) {
 	}
 }
 
-// A pane whose process exits is marked dead with its exit code, and a pane
-// opened again leaves "dead" so its agent state is tracked again.
-func TestPaneProcessExitMarksDeadAndReopenTracksAgain(t *testing.T) {
-	f := newPaneStateFixture(t)
-	f.pane("p1", map[string]any{"runStatus": "running"})
-	f.open("p1", "exit 3")
-	rec := f.waitRunStatus("p1", "dead")
-	if code := data.Text(rec.Fields["exitCode"]); code != "3" {
-		t.Fatalf("exitCode = %q, want 3", code)
-	}
-	if err := f.client.Close(context.Background(), "p1"); err != nil {
-		t.Fatal(err)
-	}
-	f.open("p1", "exec cat")
-	if got := f.rec("p1").Text("runStatus"); got != "unknown" {
-		t.Fatalf("reopened pane runStatus = %q, want unknown", got)
-	}
-	f.hook("p1", StateIdle)
-	if got := f.rec("p1").Text("runStatus"); got != StateIdle {
-		t.Fatalf("reopened pane hook state = %q, want idle", got)
+func TestPaneProcessExitReleasesSession(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		cmd      string
+		exitCode string
+		setting  any
+		archive  bool
+	}{
+		{name: "default", cmd: "exit 3", exitCode: "3", archive: true},
+		{name: "enabled", cmd: "exit 3", exitCode: "3", setting: true, archive: true},
+		{name: "disabled", cmd: "exit 3", exitCode: "3", setting: false},
+		{name: "killed", cmd: "kill -KILL $$", exitCode: "-1", archive: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPaneStateFixture(t)
+			if tc.setting != nil {
+				if _, _, err := f.store.Create(data.CreateInput{
+					Kind:   "setting",
+					Fields: map[string]any{"key": "pane.autoCloseOnExit", "value": tc.setting},
+				}, daemonActor); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.pane("p1", map[string]any{"runStatus": "running"})
+			f.hook("p1", StateIdle)
+			f.open("p1", tc.cmd)
+
+			rec := f.waitRunStatus("p1", "dead")
+			if code := rec.Text("exitCode"); code != tc.exitCode {
+				t.Errorf("exitCode = %q, want %s", code, tc.exitCode)
+			}
+			if rec.IsArchived() != tc.archive {
+				t.Errorf("archived = %t, want %t", rec.IsArchived(), tc.archive)
+			}
+			if f.isLive("p1") {
+				t.Error("exited pane still has daemon metadata")
+			}
+			if _, ok := f.srv.host.Snapshot("p1"); ok {
+				t.Error("exited pane still has a held PTY")
+			}
+			if state := f.srv.telemetry.effectiveState("p1"); state != "" {
+				t.Errorf("exited pane kept telemetry state %q", state)
+			}
+
+			f.srv.notePaneExit("p1")
+			f.srv.reconcilePaneStates()
+			if got := f.rec("p1").ChangeSetNumber; got != rec.ChangeSetNumber {
+				t.Errorf("reconciling dead pane produced revision %d, want %d", got, rec.ChangeSetNumber)
+			}
+
+			if !tc.archive {
+				// Reopening the same record requires no explicit close.
+				f.open("p1", "exec cat")
+				if got := f.rec("p1").Text("runStatus"); got != "unknown" {
+					t.Fatalf("reopened pane runStatus = %q, want unknown", got)
+				}
+				f.hook("p1", StateIdle)
+				if got := f.rec("p1").Text("runStatus"); got != StateIdle {
+					t.Fatalf("reopened pane hook state = %q, want idle", got)
+				}
+			}
+		})
 	}
 }
 

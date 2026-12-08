@@ -301,9 +301,10 @@ func TestDaemonClientDrivesALivePTY(t *testing.T) {
 	t.Run("application keyboard modes", func(t *testing.T) {
 		// Enable application cursor keys and bracketed paste, then print the
 		// next 16 bytes verbatim as decimal values for the test to read.
+		// Keep the PTY alive until the assertion has read its output.
 		req := daemon.OpenRequest{
 			ID: "modes", Cols: 80, Rows: 8,
-			Cmd: `stty raw -echo; printf '\033[?1h\033[?2004hready\r\n'; od -An -tu1 -N 16`,
+			Cmd: `stty raw -echo; printf '\033[?1h\033[?2004hready\r\n'; od -An -tu1 -N 16; exec cat`,
 		}
 		if err := daemon.NewClient(socket).Open(context.Background(), req); err != nil {
 			t.Fatal(err)
