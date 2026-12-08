@@ -206,10 +206,8 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	dir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, dir)
 	origin := mountPickerOrigin(t, proto)
-	picker := listKeys(t, proto, origin, "g", "p", "/")
-	picker = prototypeKey(t, proto, picker, "paste", "Theme & Color Picker")
-	screen := listKeys(t, proto, picker, "enter", "enter")
-	assertRouteLayer(t, screen, "theme_picker", 0)
+	screen := listKeys(t, proto, origin, "g", "C")
+	assertRouteLayer(t, screen, "theme_picker", 1)
 	if count := collectionRegion(t, screen).Nav().VisibleItems().Len(); count != 18 {
 		t.Fatalf("picker has %d themes", count)
 	}
@@ -217,6 +215,10 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	before, err := proto.Rendering().Paint(proto.UI().Project(screen), target)
 	if err != nil {
 		t.Fatal(err)
+	}
+	beforePlain := rendering.StripEscapes(before.String())
+	if !strings.Contains(beforePlain, "● default") || !strings.Contains(beforePlain, "● theme") {
+		t.Fatalf("theme picker missing active theme/focus ● indicators:\n%s", beforePlain)
 	}
 	screen = listKeys(t, proto, screen, "/")
 	screen = prototypeKey(t, proto, screen, "paste", "paper-ink")
@@ -249,6 +251,9 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	if before.String() == after.String() {
 		t.Fatal("theme apply did not restyle frame")
 	}
+	if !strings.Contains(rendering.StripEscapes(after.String()), "● paper-ink") {
+		t.Fatalf("applied theme missing ● indicator:\n%s", rendering.StripEscapes(after.String()))
+	}
 	expected := previewFocusColor(t, proto.Rendering().Resolve("paper-ink").Color("text"))
 	if !strings.Contains(after.String(), expected) {
 		t.Fatal("frame has no applied palette text color")
@@ -261,9 +266,17 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 		if got := proto.Config().Settings().String("focus.color", ""); got != preset {
 			t.Fatalf("cycle %d: %s want %s", i, got, preset)
 		}
+		if !strings.Contains(rendering.StripEscapes(after.String()), "● "+preset) {
+			t.Fatalf("cycle %d: focus preset %q missing ● indicator:\n%s", i, preset, rendering.StripEscapes(after.String()))
+		}
 		rgb := previewFocusColor(t, proto.Rendering().Resolve("paper-ink").Color("focus"))
 		id := values.RegionViewID(screen.Top().Z(), collectionRegion(t, screen).ID()) + "/selector"
 		assertPreviewSample(t, after, id, rgb, "paper-ink", true)
+	}
+	// Esc closes the Theme Picker overlay cleanly back to Z=0.
+	closed := listKeys(t, proto, screen, "esc")
+	if closed.Top().Z() != 0 {
+		t.Fatalf("Esc did not close theme_picker overlay: Z=%d route=%s", closed.Top().Z(), closed.ActiveRoute().Key())
 	}
 	reloaded, err := config.New(dir)
 	if err != nil {
@@ -272,14 +285,17 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	if got := reloaded.Settings().String("theme", ""); got != "paper-ink" {
 		t.Fatalf("persisted theme=%s", got)
 	}
-	// The registered app verb works from its chord and command palette.
-	assertRouteLayer(t, listKeys(t, proto, origin, "g", "C"), "theme_picker", 0)
+	// The registered app verb works from its chord and command palette as a Z=1 overlay.
+	assertRouteLayer(t, listKeys(t, proto, origin, "g", "C"), "theme_picker", 1)
 	command := listKeys(t, proto, origin, ":", "/")
 	command = prototypeKey(t, proto, command, "paste", "app.openThemePicker")
 	command = listKeys(t, proto, command, "enter")
 	assertRouteLayer(t, command, "palette", 1)
 	command = listKeys(t, proto, command, "enter")
-	assertRouteLayer(t, command, "theme_picker", 0)
+	assertRouteLayer(t, command, "theme_picker", 1)
+	if escBack := listKeys(t, proto, command, "esc"); escBack.Top().Z() != 0 {
+		t.Fatalf("Esc from palette-opened theme_picker stayed at Z=%d", escBack.Top().Z())
+	}
 }
 
 func TestTwoLayerThemeScopePalette(t *testing.T) {

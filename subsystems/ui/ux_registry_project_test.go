@@ -177,9 +177,9 @@ func TestActionableEmptyStatesAndEmptyIndexColumns(t *testing.T) {
 		t.Fatalf("empty table facts = %+v, want empty=true", table.Facts)
 	}
 	cols := table.Props["columns"].([]string)
-	// decorators ("flags") + 4 default columns = 5 headers, never 37+1.
-	if len(cols) != 5 {
-		t.Fatalf("empty index table columns = %v (len %d), want flags + 4 default columns", cols, len(cols))
+	// Empty table has zero flagged rows, so empty "flags" column is omitted (4 default columns, never 37).
+	if len(cols) != 4 || slices.Contains(cols, "flags") {
+		t.Fatalf("empty index table columns = %v (len %d), want 4 default columns without empty flags", cols, len(cols))
 	}
 	indexPlain := renderPlain(t, indexTree.Root(), indexTree.FocusID(), 120, 16)
 	if !strings.Contains(indexPlain, "Cols 4/4") || strings.Contains(indexPlain, "Cols 37/37") {
@@ -366,7 +366,7 @@ func TestEditFormLargeEnumUsesCompactPickerTrigger(t *testing.T) {
 	if len(specs[1].Enum) != 0 || specs[1].Type != core.ParamString {
 		t.Fatalf("large enum (77 options) should collapse to compact picker trigger, got %+v", specs[1])
 	}
-	wantTrigger := "task ▾  (Enter to pick from 77)"
+	wantTrigger := "Task ▾  (Enter to pick from 77)"
 	if vals["kind"] != wantTrigger {
 		t.Fatalf("large enum trigger = %q, want %q", vals["kind"], wantTrigger)
 	}
@@ -375,7 +375,7 @@ func TestEditFormLargeEnumUsesCompactPickerTrigger(t *testing.T) {
 		t.Fatalf("record choices mutated: got %d, want 77", got)
 	}
 	plain := renderPlain(t, formNode, formNode.ID, 80, 12)
-	if !strings.Contains(plain, "(•) active") {
+	if !strings.Contains(plain, "(•) Active") {
 		t.Fatalf("small enum inline radio missing from rendered form:\n%s", plain)
 	}
 	if !strings.Contains(plain, wantTrigger) || strings.Contains(plain, "kind_01") {

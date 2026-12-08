@@ -320,8 +320,14 @@ func statusHints(screen values.Screen) []string {
 		return []string{"Enter Apply", "f Focus", "Esc Close"}
 	}
 	if screen.Top().Z() > 0 {
-		if screen.ActiveRoute().View == "act_picker" || region.LocalMode() == "act-context" || region.LocalMode() == "act-actions" {
+		if region.LocalMode() == "act-context" {
+			return []string{"Enter Actions", "/ Filter", "Esc Close"}
+		}
+		if region.LocalMode() == "act-actions" || screen.ActiveRoute().View == "act_picker" {
 			return []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"}
+		}
+		if screen.ActiveRoute().View == "details_modal" {
+			return []string{"Enter Inspect", "Tab Panes", "Esc Close"}
 		}
 		switch region.LocalMode() {
 		case "multi-select":

@@ -399,7 +399,7 @@ func TestDetailsModalResponsiveStackedAt80x23AndWideLabelsAt120(t *testing.T) {
 		t.Fatalf("64x23 details modal title row kind = %q, want stacked vstack", titleProp.Kind)
 	}
 
-	// At 120x38 full-width Show, label width clamps to 24 (and 22 when width unknown) so 21ch "Agent dispatched pane" stays on 1 line.
+	// At 120x38 full-width Show, label width clamps to 24 (including when width unknown) so 2-col focus gutter + 21ch "Agent dispatched pane" stays on 1 line.
 	for _, widthParam := range []int{0, 116} {
 		params := values.Map{"id": "show", "layout": "details"}
 		if widthParam > 0 {
@@ -413,10 +413,7 @@ func TestDetailsModalResponsiveStackedAt80x23AndWideLabelsAt120(t *testing.T) {
 		if !ok || prop.Kind != ochazukeui.KindHStack {
 			t.Fatalf("width=%d agentDispatchedPane node = %+v, want hstack", widthParam, prop)
 		}
-		wantW := 22
-		if widthParam >= 40 {
-			wantW = 24
-		}
+		wantW := 24
 		if gotW := prop.Children[0].Box.FixedW; gotW != wantW {
 			t.Fatalf("width=%d label FixedW = %d, want %d", widthParam, gotW, wantW)
 		}

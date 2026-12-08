@@ -632,10 +632,10 @@ func TestStatusHintsThemePickerAndActPicker(t *testing.T) {
 		return next.(model)
 	}
 
-	// Theme Picker (g C) shows Enter Apply · f Focus · Esc Close (never Enter Open).
+	// Theme Picker (g C) opens as a Z=1 overlay with Enter Apply · f Focus · Esc Close and Esc closes back to Z=0.
 	themes := stepKey(stepKey(m, "g"), "C")
-	if themes.screen.ActiveRoute().View != "theme_picker" {
-		t.Fatalf("g C opened %s, want theme_picker", themes.screen.ActiveRoute().Key())
+	if themes.screen.ActiveRoute().View != "theme_picker" || themes.screen.Top().Z() != 1 {
+		t.Fatalf("g C opened %s (Z=%d), want theme_picker at Z=1", themes.screen.ActiveRoute().Key(), themes.screen.Top().Z())
 	}
 	for _, want := range []string{"Enter Apply", "f Focus", "Esc Close"} {
 		if !strings.Contains(themes.lastEvt, want) {
@@ -645,8 +645,11 @@ func TestStatusHintsThemePickerAndActPicker(t *testing.T) {
 	if strings.Contains(themes.lastEvt, "Enter Open") {
 		t.Errorf("theme_picker status bar leaked Enter Open: %q", themes.lastEvt)
 	}
+	if closed := stepKey(themes, "esc"); closed.screen.Top().Z() != 0 {
+		t.Fatalf("Esc did not close theme_picker overlay: Z=%d", closed.screen.Top().Z())
+	}
 
-	// Act Picker (;) includes Key Run · Enter Select · / Filter · Esc Close in both actions & context panes.
+	// Act Picker (;) distinguishes act-actions (Key Run) from act-context (Enter Actions, no Key Run).
 	act := stepKey(m, ";")
 	if act.screen.Top().Z() == 0 || act.screen.ActiveRoute().View != "act_picker" {
 		t.Fatalf("; opened %s (Z=%d), want act_picker overlay", act.screen.ActiveRoute().Key(), act.screen.Top().Z())
@@ -657,10 +660,27 @@ func TestStatusHintsThemePickerAndActPicker(t *testing.T) {
 		}
 	}
 	actCtx := stepKey(act, "h")
-	for _, want := range []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"} {
+	for _, want := range []string{"Enter Actions", "/ Filter", "Esc Close"} {
 		if !strings.Contains(actCtx.lastEvt, want) {
 			t.Errorf("act_picker context status bar missing %q: %q", want, actCtx.lastEvt)
 		}
+	}
+	if strings.Contains(actCtx.lastEvt, "Key Run") {
+		t.Errorf("act_picker context status bar leaked Key Run: %q", actCtx.lastEvt)
+	}
+
+	// Details Modal (g i) shows Enter Inspect · Tab Panes · Esc Close and omits / Filter.
+	details := stepKey(stepKey(m, "g"), "i")
+	if details.screen.Top().Z() != 1 || details.screen.ActiveRoute().View != "details_modal" {
+		t.Fatalf("g i opened %s (Z=%d), want details_modal at Z=1", details.screen.ActiveRoute().Key(), details.screen.Top().Z())
+	}
+	for _, want := range []string{"Enter Inspect", "Tab Panes", "Esc Close"} {
+		if !strings.Contains(details.lastEvt, want) {
+			t.Errorf("details_modal status bar missing %q: %q", want, details.lastEvt)
+		}
+	}
+	if strings.Contains(details.lastEvt, "/ Filter") {
+		t.Errorf("details_modal status bar leaked / Filter: %q", details.lastEvt)
 	}
 }
 

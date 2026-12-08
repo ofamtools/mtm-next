@@ -105,7 +105,10 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				cells = append(cells, badge)
 			}
 		}
-		row := ochazukeui.TableRowSpec{Cells: cells}
+		row := ochazukeui.TableRowSpec{
+			Cells:     cells,
+			CellIcons: []string{rowCursorGlyph(in, i == selected)},
+		}
 		if searchMatch(in, offset+i) {
 			row.Tone = "match"
 		}

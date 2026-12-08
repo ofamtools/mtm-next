@@ -81,8 +81,11 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)
 	}
 	node, err := a.Build(in)
-	if err == nil && in.Input != nil && node.Kind == ochazukeui.KindTree {
-		node = withTreeInput(node, *in.Input)
+	if err == nil && node.Kind == ochazukeui.KindTree {
+		if in.Input != nil {
+			node = withTreeInput(node, *in.Input)
+		}
+		node = markTreeSelectionGutter(node, in)
 	}
 	return node, err
 }
@@ -351,7 +354,15 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	specs := make([]core.ParamSpec, 0, len(fields))
 	vals := make(map[string]any, len(fields))
 	labels := make(map[string]string, len(fields))
-	compact := values.Args(in.Params).Bool("compactCollections", true)
+	maxLabelW := 0
+	for _, f := range fields {
+		lbl := humanizeLabel(fieldLabel(f))
+		labels[f.Name] = lbl
+		maxLabelW = max(maxLabelW, len([]rune(lbl)))
+	}
+	params := values.Args(in.Params)
+	compact := params.Bool("compactCollections", true)
+	width := params.Int("width", 0)
 	for _, f := range fields {
 		spec := paramSpec(f)
 		value := f.Value
@@ -362,8 +373,12 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				value = f.DisplayText()
 			}
 		case values.FieldChoice:
-			if len(spec.Enum) > maxInlineEnumOptions {
-				count := len(spec.Enum)
+			formatted := make([]string, len(spec.Enum))
+			for i, opt := range spec.Enum {
+				formatted[i] = formatEditChoice(opt)
+			}
+			if shouldUseCompactEditPicker(formatted, width, maxLabelW) {
+				count := len(formatted)
 				spec.Type, spec.Enum = core.ParamString, nil
 				display := formatEditChoice(f.DisplayText())
 				if display == "" {
@@ -371,9 +386,7 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				}
 				value = fmt.Sprintf("%s ▾  (Enter to pick from %d)", display, count)
 			} else {
-				for i, opt := range spec.Enum {
-					spec.Enum[i] = formatEditChoice(opt)
-				}
+				spec.Enum = formatted
 				if s, ok := value.(string); ok {
 					value = formatEditChoice(s)
 				}
@@ -391,23 +404,18 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				value = formatShowValue(f, s)
 			}
 		}
+		if spec.Type != core.ParamBool && len(spec.Enum) == 0 && isEmptyEditValue(value) {
+			spec.Description = "—"
+		}
 		specs = append(specs, spec)
 		vals[f.Name] = value
-		labels[f.Name] = humanizeLabel(fieldLabel(f))
 	}
 	id := nodeID(in, "edit")
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindForm, Ref: coreRef(rec.Ref()), Title: "Edit " + rec.Title(),
 		Focusable: true, Facts: recordFacts(rec, nil),
-		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": values.Args(in.Params).Int("active", 0), "editing": false, "submitLabel": "Enter edit field · auto-saves"},
+		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": params.Int("active", 0), "editing": false, "submitLabel": "Enter edit field · auto-saves"},
 	}, nil
-}
-
-func formatEditChoice(raw string) string {
-	if strings.Contains(raw, "_") {
-		return humanizeLabel(raw)
-	}
-	return raw
 }
 
 func humanizedColumnHeaders(cols []string) []string {
@@ -525,12 +533,17 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		cols = tableColumns(all, in)
 	}
 	multiSelect := params.Bool("multiSelect", false)
+	showFlags := len(in.Decorators) > 0 && (multiSelect || r.anyRowDecorated(set, in.Decorators))
+	decorators := in.Decorators
+	if !showFlags {
+		decorators = nil
+	}
 	headers := humanizedColumnHeaders(cols)
 	props := map[string]any{}
 	if in.Nav != nil && len(cols) > 0 && params.Bool("columnQuery", false) {
 		focus := in.Nav.MoveColumn(0, len(cols)).FocusedColumn()
 		headers = tableColumnHeaders(*in.Nav, cols, focus)
-		if len(in.Decorators) > 0 {
+		if showFlags {
 			focus++
 		}
 		if multiSelect {
@@ -538,7 +551,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		}
 		props["selectedCol"] = focus
 	}
-	if len(in.Decorators) > 0 {
+	if showFlags {
 		headers = append([]string{"flags"}, headers...)
 	}
 	if multiSelect {
@@ -553,7 +566,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	for i, rec := range set.Items() {
 		if label, exists := headings[i]; exists {
 			cells := []any{label}
-			if len(in.Decorators) > 0 {
+			if showFlags {
 				cells = append([]any{""}, cells...)
 			}
 			if multiSelect {
@@ -565,10 +578,10 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				selection++
 			}
 		}
-		row := r.tableRow(rec, cols, in.Decorators, refCache)
+		row := r.tableRow(rec, cols, decorators, refCache)
 		if column := params.String("titleColumn", ""); column != "" {
 			if index := slices.Index(cols, column); index >= 0 {
-				if len(in.Decorators) > 0 {
+				if showFlags {
 					index++
 				}
 				row.Cells[index] = rec.HumanTitle()
@@ -582,6 +595,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			row.Cells = append([]any{mark}, row.Cells...)
 			row.CellTones = append([]string{markTone}, row.CellTones...)
 		}
+		row.CellIcons = []string{rowCursorGlyph(in, i == selected)}
 		if searchMatch(in, offset+i) {
 			row.Tone = "match"
 		}

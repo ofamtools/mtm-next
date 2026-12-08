@@ -94,9 +94,11 @@ func responderFrame(responder values.Capable, projected []core.ContextFrame) cor
 }
 
 const (
-	defaultOverlayWidthPct = 60
-	narrowOverlayWidthPct  = 92
-	narrowOverlayMaxWidth  = 90
+	defaultOverlayWidthPct  = 60
+	narrowOverlayWidthPct   = 92
+	narrowOverlayMaxWidth   = 90
+	defaultOverlayHeightPct = 82
+	compactOverlayMaxRows   = 6
 )
 
 func overlayWidthPct(screenW int) int {
@@ -106,11 +108,27 @@ func overlayWidthPct(screenW int) int {
 	return defaultOverlayWidthPct
 }
 
+func isCompactOverlay(lp values.Page) bool {
+	regions := lp.Regions()
+	if len(regions) != 1 {
+		return false
+	}
+	r := regions[0]
+	if r.Kind() != values.RegionList || r.ViewKey() != "picker" || r.Nav().Filter().Active() {
+		return false
+	}
+	if _, hasInput := r.Input(); hasInput {
+		return false
+	}
+	return r.Nav().Items().Len() <= compactOverlayMaxRows
+}
+
 func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *projection) ochazukeui.ViewNode {
 	z, lp := layer.Z(), layer.Page()
 	prefix := values.LayerNodePrefix(z)
 	inOverlay := z > 0 && len(lp.Regions()) == 1
 	screenW := screen.Size().Width
+	screenH := screen.Size().Height
 	widthPct := overlayWidthPct(screenW)
 	availW := screenW
 	if availW > 0 && z > 0 {
@@ -126,9 +144,19 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 		page.Children = append(header, page.Children...)
 		return page
 	}
+	overlayProps := map[string]any{"widthPct": widthPct}
+	if isCompactOverlay(lp) {
+		if screenH >= 10 {
+			page.Box.MaxH = screenH - 6
+		} else if screenH >= 6 {
+			page.Box.MaxH = screenH - 4
+		}
+	} else {
+		overlayProps["heightPct"] = defaultOverlayHeightPct
+	}
 	return ochazukeui.ViewNode{
 		ID: fmt.Sprintf("z%d", z), Kind: ochazukeui.KindOverlay, Title: lp.Title(), Border: true,
-		Props:    map[string]any{"widthPct": widthPct},
+		Props:    overlayProps,
 		Facts:    map[string]any{"isolate": true, "z": z},
 		Children: []ochazukeui.ViewNode{page}, Badges: page.Badges,
 	}
@@ -419,6 +447,10 @@ func (p RegionProjector) ResolveInput(r values.Region) (values.ViewInput, string
 func (p RegionProjector) regionParams(r values.Region, contentID, routeKey string) values.Map {
 	focused, _ := p.page.FocusedRegion()
 	_, hasInput := r.Input()
+	activeTheme := p.projector.settings.String("theme", p.screen.Theme())
+	if activeTheme == "" {
+		activeTheme = "default"
+	}
 	params := values.Map{
 		"layout":             p.projector.settings.String("show.layout", "details"),
 		"markdown":           r.Markdown(),
@@ -428,6 +460,8 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"columns":            r.Columns(),
 		"scroll":             r.ScrollOffset(routeKey),
 		"active":             r.FormField(),
+		"activeTheme":        activeTheme,
+		"activeFocusColor":   p.projector.settings.String("focus.color", "theme"),
 		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
 		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
 		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),

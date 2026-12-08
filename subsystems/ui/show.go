@@ -44,17 +44,18 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		width = 80
 	}
 	stacked := geometry == "stacked" || (knownWidth > 0 && knownWidth < 40)
-	labelWidth := 22
+	labelWidth := 24
 	if knownWidth >= 40 {
 		labelWidth = min(max(knownWidth/3, 14), 24)
 	}
+	focused := values.Args(in.Params).Bool("focused", true)
 	used := 0
 	section := ""
 	for i, property := range properties {
 		f := property.Field()
 		pid := id + "/" + f.Name
 		isUnset := isUnsetProperty(property)
-		node := propertyNode(pid, property, geometry, stacked, labelWidth, isUnset)
+		node := propertyNode(pid, property, geometry, stacked, labelWidth, isUnset, i == active, focused)
 		node.Facts["selected"] = i == active
 		if i == active {
 			root.Props["focusTarget"] = pid
@@ -134,7 +135,7 @@ func showTrailHeading(trail []string, panelTitle, recordTitle string) bool {
 	return !strings.EqualFold(trail[0], strings.TrimSpace(recordTitle))
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, stacked bool, labelWidth int, unset bool) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, stacked bool, labelWidth int, unset, selected, focused bool) ochazukeui.ViewNode {
 	f := p.Field()
 	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
 	if unset {
@@ -145,7 +146,16 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 		n := textNode(id, " "+chipText+" ", p.Tone())
 		n.Focusable = true
 		n.Facts = facts
-		n.Box = layout.Constraints{FixedH: 1, FixedW: len([]rune(chipText)) + 2}
+		w := len([]rune(chipText)) + 2
+		if selected {
+			glyph := "▸ "
+			if !focused {
+				glyph = "› "
+			}
+			n.Props["runs"] = []ochazukeui.InlineRun{{Text: " " + glyph}, {Text: chipText + " "}}
+			w += 2
+		}
+		n.Box = layout.Constraints{FixedH: 1, FixedW: w}
 		return n
 	}
 	text := formatShowValue(f, p.Text())
@@ -164,6 +174,14 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 	}
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Focusable: true, Facts: facts, Gap: 1}
 	name := textNode(id+"/label", label, "muted")
+	switch {
+	case selected && focused:
+		name.Props["runs"] = []ochazukeui.InlineRun{{Text: "▸ ", Tone: "focus"}, {Text: label, Tone: "focus"}}
+	case selected:
+		name.Props["runs"] = []ochazukeui.InlineRun{{Text: "› ", Tone: "accent"}, {Text: label}}
+	default:
+		name.Props["runs"] = []ochazukeui.InlineRun{{Text: "  "}, {Text: label}}
+	}
 	name.Box = layout.Constraints{FixedW: labelWidth}
 	value := textNode(id+"/value", text, valueTone)
 	value.Box = layout.Constraints{Flex: 1}
