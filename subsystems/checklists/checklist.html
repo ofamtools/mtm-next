@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
   <title>{{.Checklist.Title}}</title>
   <style>{{stylesheet}}</style>
 </head>
@@ -13,12 +14,20 @@
   <script>{{script}}</script>
   <script>
     (() => {
-      const storageKey = "mtm-checklist-theme";
+      const storageKey = "mtm-theme";
       const root = document.documentElement;
       const toggle = document.querySelector("[data-theme-toggle]");
       const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
       const readSaved = () => {
-        try { return localStorage.getItem(storageKey); } catch { return null; }
+        try {
+          const value =
+            localStorage.getItem(storageKey) ||
+            localStorage.getItem("md-live-theme") ||
+            localStorage.getItem("mtm-checklist-theme");
+          return value === "dark" || value === "light" ? value : null;
+        } catch {
+          return null;
+        }
       };
       const writeSaved = value => {
         try { localStorage.setItem(storageKey, value); } catch {}
@@ -33,11 +42,10 @@
         }
       };
       const saved = readSaved();
-      apply(saved === "dark" || saved === "light" ? saved : (systemDark && systemDark.matches ? "dark" : "light"), false);
+      apply(saved || (systemDark && systemDark.matches ? "dark" : "light"), false);
       if (systemDark) {
         systemDark.addEventListener("change", event => {
-          const stored = readSaved();
-          if (stored !== "dark" && stored !== "light") apply(event.matches ? "dark" : "light", false);
+          if (!readSaved()) apply(event.matches ? "dark" : "light", false);
         });
       }
       if (toggle) {
@@ -123,7 +131,7 @@
 <li class="checklist-item" data-item="{{.Item.ID}}" data-order="{{.Item.Order}}" data-highlighted="{{.Item.IsHighlighted}}"{{if .Action}} data-checked="{{.Item.IsChecked}}"{{end}}>
   {{if .Action}}
   <form class="item-title" method="post" action="{{.Action}}/toggle">
-    <button type="submit" aria-pressed="{{.Item.IsChecked}}">{{if .Item.IsChecked}}☑{{else}}☐{{end}} <span data-title>{{.Item.Title}}</span></button>
+    <button type="submit" aria-pressed="{{.Item.IsChecked}}"><span aria-hidden="true">{{if .Item.IsChecked}}☑{{else}}☐{{end}}</span> <span data-title>{{.Item.Title}}</span></button>
   </form>
   {{else}}
   <label class="item-title">

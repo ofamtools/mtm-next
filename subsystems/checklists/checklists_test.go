@@ -227,7 +227,7 @@ func TestChecklistItemViews(t *testing.T) {
 		"<!doctype html>", itemsHTML, c.Items()[0].ToHTML(), html.EscapeString(c.Title()),
 		html.EscapeString(c.Description()), `max="3" value="1"`, "1/3 (33%)", "+ Add item", `<template data-item-template>`,
 		"data-filter", "data-highlight", "data-group", "data-sort", "function updateProgress", ".checklist-items {",
-		"@media (prefers-color-scheme: dark)", `:root[data-theme="dark"]`, `:root:not([data-theme="light"])`, `data-theme-toggle`, `mtm-checklist-theme`, "--focus: #f59e0b;", "--on-accent: #0b1120;", "outline: 2px solid var(--focus);",
+		"@media (prefers-color-scheme: dark)", `:root[data-theme="dark"]`, `:root:not([data-theme="light"])`, `data-theme-toggle`, `mtm-theme`, `mtm-checklist-theme`, `<meta name="color-scheme" content="light dark">`, `localStorage.getItem("mtm-theme")`, "--focus: #f59e0b;", "--on-accent: #0b1120;", "outline: 2px solid var(--focus);",
 		`.checklist-item[data-checked="true"] .item-title`, `text-decoration: line-through;`,
 		`@media (pointer: coarse)`, `min-height: 44px;`, `min-width: 44px;`, `min-height: 32px;`,
 		`.checklist-item details > summary`, `.checklist-item details > summary:focus-visible`,
@@ -236,6 +236,9 @@ func TestChecklistItemViews(t *testing.T) {
 		if !strings.Contains(doc, part) {
 			t.Errorf("checklist HTML is missing %q", part)
 		}
+	}
+	if headEnd := strings.Index(doc, "</head>"); headEnd < 0 || !strings.Contains(doc[:headEnd], `localStorage.getItem("mtm-theme")`) {
+		t.Errorf("checklist HTML missing synchronous <head> FOUC theme script")
 	}
 	for _, banned := range []string{"CanvasText", "AccentColor", "background: Canvas;"} {
 		if strings.Contains(doc, banned) {
@@ -249,6 +252,8 @@ func TestChecklistItemViews(t *testing.T) {
 	for _, want := range []string{
 		`<label>Assignee <input name="assignee" value="agent"></label>`,
 		`<label>Notes <textarea name="notes" rows="2">run &lt;cmd&gt; &amp; check logs</textarea></label>`,
+		`<button type="submit" aria-pressed="true"><span aria-hidden="true">☑</span> <span data-title>Build</span></button>`,
+		`<button type="submit" aria-pressed="false"><span aria-hidden="true">☐</span> <span data-title>Verify</span></button>`,
 	} {
 		if !strings.Contains(live, want) {
 			t.Errorf("live checklist HTML missing edit field %q", want)

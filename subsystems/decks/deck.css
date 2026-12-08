@@ -467,9 +467,16 @@ main {
   visibility: hidden;
   transition: opacity .1s ease;
 }
+.actions button:hover .act-desc,
 .actions button:focus-visible .act-desc {
   opacity: 1;
   visibility: visible;
+}
+.actions button[data-desc-dismissed="true"]:hover .act-desc,
+.actions button[data-desc-dismissed="true"]:focus-visible .act-desc,
+.actions button[data-desc-dismissed="true"] .act-desc {
+  opacity: 0;
+  visibility: hidden;
 }
 
 /* Semantic Tone Styling on Action Pills */

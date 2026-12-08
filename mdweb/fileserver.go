@@ -333,6 +333,7 @@ var dirListingTmpl = template.Must(template.New("dir").Parse(`<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
 <title>{{.Title}} · files</title>
 <style>
 :root{color-scheme:light;--bg:#f8fafc;--surface:#ffffff;--surface2:#f1f5f9;--fg:#0f172a;--muted:#475569;--line:#dbe3ee;--border-control:#7a8a9e;--row:#f1f5f9;--accent:#1d4ed8;--accent-soft:#eff6ff;--accent-fg:#ffffff;--focus:#a24a08;--card:#ffffff;--error:#b91c1c;--error-soft:#fef2f2}
@@ -386,7 +387,7 @@ a.row:focus-visible{outline-offset:-2px}
 </div>
 </main>
 <script>
-(()=>{const k="md-live-theme",r=document.documentElement,b=document.getElementById("theme-toggle"),m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)");const rd=()=>{try{return localStorage.getItem(k)}catch{return null}};const wr=v=>{try{localStorage.setItem(k,v)}catch{}};const ap=(t,p)=>{const d=t==="dark";r.dataset.theme=d?"dark":"light";if(p)wr(r.dataset.theme);if(b){b.setAttribute("aria-pressed",String(d));b.textContent=d?"Light":"Dark"}};const s=rd();ap(s==="dark"||s==="light"?s:(m&&m.matches?"dark":"light"),false);if(m){m.addEventListener("change",e=>{const c=rd();if(c!=="dark"&&c!=="light")ap(e.matches?"dark":"light",false)})}if(b){b.addEventListener("click",()=>{ap(r.dataset.theme==="dark"?"light":"dark",true)})}})();
+(()=>{const k="mtm-theme",r=document.documentElement,b=document.getElementById("theme-toggle"),m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)");const rd=()=>{try{const v=localStorage.getItem(k)||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");return v==="dark"||v==="light"?v:null}catch(e){return null} };const wr=v=>{try{localStorage.setItem(k,v)}catch(e){} };const ap=(t,p)=>{const d=t==="dark";r.dataset.theme=d?"dark":"light";if(p)wr(r.dataset.theme);if(b){b.setAttribute("aria-pressed",String(d));b.textContent=d?"Light":"Dark"} };const s=rd();ap(s||(m&&m.matches?"dark":"light"),false);if(m){m.addEventListener("change",e=>{if(!rd())ap(e.matches?"dark":"light",false)})}if(b){b.addEventListener("click",()=>{ap(r.dataset.theme==="dark"?"light":"dark",true)})} })();
 </script>
 </body>
 </html>

@@ -500,6 +500,8 @@ func RenderFullPage(opts PageRenderOptions) string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
 <title>%s · md-live</title>
 <link rel="stylesheet" href="%s/static/app.css%s">
 </head>
@@ -514,11 +516,11 @@ func RenderFullPage(opts PageRenderOptions) string {
       %s
     </div>
     <div class="status-group">
-      <span class="sync-pill" id="sync-pill"><span class="sync-dot"></span><span id="sync-text">Synced · %s</span></span>
+      <span class="sync-pill" id="sync-pill"><span class="sync-dot" aria-hidden="true"></span><span id="sync-text">Synced · %s</span></span>
       <button type="button" class="bar-btn" id="refresh-btn" title="Refresh from disk">Refresh</button>
       <button type="button" class="bar-btn" id="live-toggle" aria-pressed="false" title="Opt in to live SSE auto-reload streams">Live: Off</button>
-      <button type="button" class="bar-btn" id="drawer-toggle">Source &amp; Actions</button>
-      <button type="button" class="bar-btn" id="theme-toggle">Theme</button>
+      <button type="button" class="bar-btn" id="drawer-toggle" aria-expanded="false" aria-controls="drawer">Source &amp; Actions</button>
+      <button type="button" class="bar-btn" id="theme-toggle" aria-pressed="false">Dark</button>
     </div>
   </div>
 </header>

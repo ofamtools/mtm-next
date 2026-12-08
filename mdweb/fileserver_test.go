@@ -228,6 +228,9 @@ func TestFileServerDirListingContrastTokens(t *testing.T) {
 		`a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}`,
 		`id="theme-toggle"`,
 		`localStorage`,
+		`<meta name="color-scheme" content="light dark">`,
+		`localStorage.getItem("mtm-theme")`,
+		`k="mtm-theme"`,
 		`nav.crumbs .sep{color:var(--muted)}`,
 		`<span class="sep" aria-hidden="true">›</span>`,
 		`<span aria-hidden="true">↩</span>`,
@@ -237,6 +240,9 @@ func TestFileServerDirListingContrastTokens(t *testing.T) {
 		if !strings.Contains(page, want) {
 			t.Errorf("directory listing HTML missing %q", want)
 		}
+	}
+	if headEnd := strings.Index(page, "</head>"); headEnd < 0 || !strings.Contains(page[:headEnd], `localStorage.getItem("mtm-theme")`) {
+		t.Errorf("directory listing HTML missing synchronous <head> FOUC theme script")
 	}
 	for _, banned := range []string{"#6b7280", "#dc2626", "opacity:.6"} {
 		if strings.Contains(page, banned) {

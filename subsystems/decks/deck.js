@@ -364,21 +364,46 @@
     }
   }
 
+  const themeKey = "mtm-theme";
   const themeSwitch = find("#theme-switch");
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
-  function updateTheme(isDark) {
-    themeSwitch.setAttribute("aria-pressed", String(isDark));
-    themeSwitch.textContent = isDark ? "Light theme" : "Dark theme";
+  const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  const readSavedTheme = () => {
+    try {
+      const value =
+        localStorage.getItem(themeKey) ||
+        localStorage.getItem("md-live-theme") ||
+        localStorage.getItem("mtm-checklist-theme");
+      return value === "dark" || value === "light" ? value : null;
+    } catch {
+      return null;
+    }
+  };
+  const writeSavedTheme = value => {
+    try { localStorage.setItem(themeKey, value); } catch {}
+  };
+  function applyTheme(theme, persist) {
+    const isDark = theme === "dark";
+    const mode = isDark ? "dark" : "light";
+    document.documentElement.dataset.theme = mode;
+    if (persist) writeSavedTheme(mode);
+    if (themeSwitch) {
+      themeSwitch.setAttribute("aria-pressed", String(isDark));
+      themeSwitch.textContent = isDark ? "Light" : "Dark";
+    }
   }
-  updateTheme(systemDark.matches);
-  systemDark.addEventListener("change", event => {
-    if (!document.documentElement.dataset.theme) updateTheme(event.matches);
-  });
-  themeSwitch.addEventListener("click", () => {
-    const dark = themeSwitch.getAttribute("aria-pressed") !== "true";
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    updateTheme(dark);
-  });
+  const savedTheme = readSavedTheme();
+  applyTheme(savedTheme || (systemDark && systemDark.matches ? "dark" : "light"), false);
+  if (systemDark) {
+    systemDark.addEventListener("change", event => {
+      if (!readSavedTheme()) applyTheme(event.matches ? "dark" : "light", false);
+    });
+  }
+  if (themeSwitch) {
+    themeSwitch.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      applyTheme(next, true);
+    });
+  }
 
   for (const card of cards()) initialize(card, card.dataset.entryGroup);
   for (const search of searches) search.input.addEventListener("input", () => searchEntries(search));
@@ -396,11 +421,23 @@
   deckGroups.addEventListener("input", onInput);
   deckGroups.addEventListener("click", onCardClick);
   deckGroups.addEventListener("focusout", event => {
+    const tipBtn = event.target.closest?.(".actions button[data-desc-dismissed]");
+    if (tipBtn && !tipBtn.contains(event.relatedTarget)) delete tipBtn.dataset.descDismissed;
     const card = event.target.closest(".entry");
     if (!card) return;
     if (event.target.matches("[data-field]")) void save(card);
     // The next focused element must already be known before moving its card.
     requestAnimationFrame(displayCards);
+  });
+  deckGroups.addEventListener("pointerout", event => {
+    const tipBtn = event.target.closest?.(".actions button[data-desc-dismissed]");
+    if (tipBtn && !tipBtn.contains(event.relatedTarget)) delete tipBtn.dataset.descDismissed;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    for (const btn of all(".actions button:hover, .actions button:focus-visible, .actions button:focus")) {
+      if (find(".act-desc", btn)) btn.dataset.descDismissed = "true";
+    }
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) for (const card of cards()) void save(card);

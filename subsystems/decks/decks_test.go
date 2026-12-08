@@ -264,7 +264,16 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 		`background: var(--surface-2);`,
 		`min-height: 44px;`,
 		`aria-description="Port this verb"`,
+		`.actions button:hover .act-desc`,
 		`.actions button:focus-visible .act-desc`,
+		`.actions button[data-desc-dismissed="true"] .act-desc`,
+		`event.key !== "Escape"`,
+		`dataset.descDismissed`,
+		`<meta name="color-scheme" content="light dark">`,
+		`localStorage.getItem("mtm-theme")`,
+		`const themeKey = "mtm-theme";`,
+		`localStorage.setItem(themeKey, value);`,
+		`themeSwitch.textContent = isDark ? "Light" : "Dark";`,
 		`font-size: 22px;`,
 		`font-size: 17px;`,
 		`font-size: 15px;`,
@@ -284,7 +293,10 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 			t.Errorf("deck HTML missing %q", want)
 		}
 	}
-	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }", "top: calc(100% + 6px);"} {
+	if headEnd := strings.Index(html, "</head>"); headEnd < 0 || !strings.Contains(html[:headEnd], `localStorage.getItem("mtm-theme")`) {
+		t.Errorf("deck HTML missing synchronous <head> FOUC theme script")
+	}
+	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }", "top: calc(100% + 6px);", `"Light theme"`, `"Dark theme"`} {
 		if strings.Contains(html, banned) {
 			t.Errorf("deck HTML contains banned style %q", banned)
 		}

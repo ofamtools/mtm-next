@@ -3,19 +3,46 @@
   const basePath = String(state.basePath || '').replace(/\/+$/, '');
   const apiUrl = (path) => basePath + path;
 
+  const themeKey = 'mtm-theme';
   const themeToggle = document.getElementById('theme-toggle');
-  const savedTheme = localStorage.getItem('md-live-theme');
-  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const applyTheme = (t) => {
-    document.documentElement.setAttribute('data-theme', t);
-    if (themeToggle) themeToggle.textContent = t === 'dark' ? 'Light' : 'Dark';
+  const themeMedia = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+  const readSavedTheme = () => {
+    try {
+      const v =
+        localStorage.getItem(themeKey) ||
+        localStorage.getItem('md-live-theme') ||
+        localStorage.getItem('mtm-checklist-theme');
+      return v === 'dark' || v === 'light' ? v : null;
+    } catch {
+      return null;
+    }
   };
-  applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+  const writeSavedTheme = (value) => {
+    try {
+      localStorage.setItem(themeKey, value);
+    } catch {}
+  };
+  const applyTheme = (t, persist) => {
+    const dark = t === 'dark';
+    const mode = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme = mode;
+    if (persist) writeSavedTheme(mode);
+    if (themeToggle) {
+      themeToggle.setAttribute('aria-pressed', String(dark));
+      themeToggle.textContent = dark ? 'Light' : 'Dark';
+    }
+  };
+  const savedTheme = readSavedTheme();
+  applyTheme(savedTheme || (themeMedia && themeMedia.matches ? 'dark' : 'light'), false);
+  if (themeMedia) {
+    themeMedia.addEventListener('change', (e) => {
+      if (!readSavedTheme()) applyTheme(e.matches ? 'dark' : 'light', false);
+    });
+  }
   if (themeToggle) {
     themeToggle.addEventListener('click', () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('md-live-theme', next);
-      applyTheme(next);
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next, true);
     });
   }
 
@@ -127,16 +154,24 @@
   }
 
   // Drawer setup
-  const savedDrawer = localStorage.getItem('md-live-drawer') === '1';
-  if (savedDrawer && shell && drawerToggle) {
-    shell.classList.add('with-drawer');
-    drawerToggle.classList.add('is-active');
-  }
+  const savedDrawer = (() => {
+    try {
+      return localStorage.getItem('md-live-drawer') === '1';
+    } catch {
+      return false;
+    }
+  })();
   if (drawerToggle && shell) {
+    shell.classList.toggle('with-drawer', savedDrawer);
+    drawerToggle.classList.toggle('is-active', savedDrawer);
+    drawerToggle.setAttribute('aria-expanded', String(savedDrawer));
     drawerToggle.addEventListener('click', () => {
       const open = shell.classList.toggle('with-drawer');
       drawerToggle.classList.toggle('is-active', open);
-      localStorage.setItem('md-live-drawer', open ? '1' : '0');
+      drawerToggle.setAttribute('aria-expanded', String(open));
+      try {
+        localStorage.setItem('md-live-drawer', open ? '1' : '0');
+      } catch {}
     });
   }
   document.querySelectorAll('.drawer-tab').forEach((btn) => {

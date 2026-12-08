@@ -674,4 +674,57 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 	if strings.Contains(css, "#7c3aed") {
 		t.Errorf("app.css should not contain hardcoded #7c3aed")
 	}
+	for _, want := range []string{
+		`@media (forced-colors: active)`,
+		`.md-input:focus`,
+		`.index-input:focus`,
+		`outline: 2px solid Highlight;`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css missing forced-colors fallback %q", want)
+		}
+	}
+
+	headEnd := strings.Index(page, "</head>")
+	if headEnd < 0 {
+		t.Fatalf("rendered page missing </head>")
+	}
+	head := page[:headEnd]
+	for _, want := range []string{
+		`<meta name="color-scheme" content="light dark">`,
+		`localStorage.getItem("mtm-theme")`,
+		`localStorage.getItem("md-live-theme")`,
+		`localStorage.getItem("mtm-checklist-theme")`,
+		`document.documentElement.dataset.theme`,
+	} {
+		if !strings.Contains(head, want) {
+			t.Errorf("rendered page <head> missing %q", want)
+		}
+	}
+	for _, want := range []string{
+		`<span class="sync-dot" aria-hidden="true"></span>`,
+		`id="drawer-toggle" aria-expanded="false" aria-controls="drawer"`,
+		`id="theme-toggle" aria-pressed="false">Dark</button>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing ARIA attribute %q", want)
+		}
+	}
+
+	jsRec := httptest.NewRecorder()
+	h.ServeHTTP(jsRec, httptest.NewRequest(http.MethodGet, "/static/app.js", nil))
+	if jsRec.Code != http.StatusOK {
+		t.Fatalf("GET /static/app.js: status=%d", jsRec.Code)
+	}
+	js := jsRec.Body.String()
+	for _, want := range []string{
+		`const themeKey = 'mtm-theme';`,
+		`localStorage.setItem(themeKey, value);`,
+		`themeToggle.setAttribute('aria-pressed', String(dark));`,
+		`drawerToggle.setAttribute('aria-expanded', String(open));`,
+	} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js missing %q", want)
+		}
+	}
 }
