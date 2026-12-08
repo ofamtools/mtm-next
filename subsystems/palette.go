@@ -101,15 +101,47 @@ func bindingKeysByVerb(bindings []values.LiveBinding) map[string]string {
 func commandChoice(id string, command values.Command, verb values.VerbSpec, keys, label string) values.Record {
 	description := verb.Description
 	if !command.Owner.IsZero() {
-		description = command.Owner.String() + " · " + description
+		if scope := humanScopeLabel(command.Owner.Kind); scope != "" {
+			if description != "" {
+				description = scope + " · " + description
+			} else {
+				description = scope
+			}
+		}
 	}
 	props := values.Map{
 		"title": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params,
+	}
+	if !command.Owner.IsZero() {
+		props["owner"] = command.Owner
 	}
 	if label != "" {
 		props["label"] = label
 	}
 	return values.NewRecord(values.Ref{Kind: "verb", ID: id}, values.Schema{Kind: "verb"}, props, nil, nil)
+}
+
+func humanScopeLabel(kind string) string {
+	kind = strings.TrimSpace(kind)
+	if kind == "" {
+		return ""
+	}
+	if idx := strings.LastIndex(kind, "."); idx >= 0 && idx+1 < len(kind) {
+		kind = kind[idx+1:]
+	}
+	parts := strings.FieldsFunc(kind, func(r rune) bool { return r == '_' || r == '-' })
+	for i, part := range parts {
+		lower := strings.ToLower(part)
+		switch lower {
+		case "ai", "id", "ui", "api", "cli", "pr":
+			parts[i] = strings.ToUpper(lower)
+		default:
+			runes := []rune(lower)
+			runes[0] = unicode.ToUpper(runes[0])
+			parts[i] = string(runes)
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 func (p *Prototype) stepCommandsChoose(rs values.RunState, args values.Args) values.RunState {

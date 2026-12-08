@@ -100,10 +100,20 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		refs = append(refs, rec.Ref().String())
 	}
 	id := nodeID(in, "picker")
+	props := map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection}
+	facts := map[string]any{"empty": set.Empty(), "rows": set.Len()}
+	if set.Empty() {
+		fallback := "No options available"
+		if in.Nav != nil && in.Nav.Filter().Query != "" {
+			fallback = "No matching options — press Backspace or Esc to clear"
+		}
+		props["emptyText"] = param(in, "emptyText", fallback)
+	}
 	table := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true, Title: param(in, "title", ""),
 		Traits: []string{"nav", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: filterFields},
-		Props: map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection},
+		Facts: facts,
+		Props: props,
 	}
 	if !autocomplete {
 		return table, nil
@@ -144,7 +154,19 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	}
 	table.ID, table.Box.Flex = id+"/options", 1
 	table.Filter.ID = table.ID
-	children = append(children, table)
+	if set.Empty() {
+		headerH := 2
+		if len(columns) == 0 {
+			headerH = 1
+		}
+		table.Box.FixedH = headerH
+		table.Box.Flex = 0
+		emptyNode := textNode(id+"/empty", props["emptyText"].(string), "muted")
+		emptyNode.Box = layout.Constraints{Flex: 1}
+		children = append(children, table, emptyNode)
+	} else {
+		children = append(children, table)
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindVStack, Children: children,
 		Box: layout.Constraints{Flex: 1}, Props: map[string]any{"focusTarget": table.ID},

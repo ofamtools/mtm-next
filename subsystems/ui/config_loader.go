@@ -94,7 +94,33 @@ func (a *PageAssembler) Assemble() (values.Page, error) {
 	if err != nil {
 		return values.Page{}, err
 	}
+	focusID := a.ResolveFocus(regions)
+	for i, region := range regions {
+		if region.ID() == focusID {
+			regions[i] = a.applyPickerAutoFilter(region)
+			break
+		}
+	}
 	return values.NewPage(a.pageSpec(regions)).SyncCollections()
+}
+
+func (a *PageAssembler) applyPickerAutoFilter(region values.Region) values.Region {
+	if region.ViewKey() != "picker" || region.LocalMode() == "multi-select" {
+		return region
+	}
+	params := region.ViewParams()
+	args := values.Args(params)
+	if args.String("checkField", "") != "" || args.Bool("multiSelect", false) {
+		return region
+	}
+	if opt, explicit := params["autoFilter"].(bool); explicit && !opt {
+		return region
+	}
+	threshold := a.settings.Int("picker.autoFilterThreshold", 0)
+	if threshold <= 0 || region.Nav().Items().Len() <= threshold {
+		return region
+	}
+	return region.OpenFilter()
 }
 
 // LoadSubjectRecord loads the route's record when any region draws it.

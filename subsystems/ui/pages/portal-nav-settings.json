@@ -14,7 +14,8 @@
       "viewKey": "picker",
       "viewParams": {
         "checkField": "selected",
-        "autoFilter": true
+        "autoFilter": true,
+        "columnLabels": ["", "Option", "Description"]
       },
       "viewParamSettings": {
         "autoFilter": "picker.multiAutocomplete"

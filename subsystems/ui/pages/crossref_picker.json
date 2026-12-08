@@ -11,6 +11,7 @@
       "titleFrom": "param.title",
       "kind": "list",
       "viewKey": "picker",
+      "viewParams": {"columnLabels": ["Noun", "Description", "Count"]},
       "source": {"from": "nouns"}
     },
     {
