@@ -38,6 +38,17 @@ func (s layeredSettings) Int(key string, fallback int) int {
 	return s.first.Int(key, fallback)
 }
 
+// Rev reports changes to the live setting sources when they expose revisions.
+func (s layeredSettings) Rev() int64 {
+	var rev int64
+	for _, source := range []values.SettingsReader{s.first, s.then} {
+		if versioned, ok := source.(interface{ Rev() int64 }); ok {
+			rev += versioned.Rev()
+		}
+	}
+	return rev
+}
+
 // registerConfigs registers every config kind in the registry (a builder
 // that creates a config record, a source that pages them) and keeps the
 // running catalog in step with the verb and binding records, and the

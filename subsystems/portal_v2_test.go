@@ -16,6 +16,7 @@ func TestPortalV2NavWidth(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	createPortalRecord(t, proto, "pane", values.Map{"title": "shell", "runStatus": "running"})
 	index := values.Route{View: "index", Params: values.Map{"kind": "pane"}}
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "index.splitDetail"}), "value", true)
 
 	wantSplit := func(route values.Route, want float64) {
 		t.Helper()
@@ -34,12 +35,12 @@ func TestPortalV2NavWidth(t *testing.T) {
 		t.Fatalf("%s does not project a two-region split", route.View)
 	}
 	wantSplit(values.Route{View: "portal"}, .25)
-	wantSplit(index, .55)
+	wantSplit(index, .70)
 
 	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "portal.navWidth"})
 	mustSet(t, setting, "value", 35)
 	wantSplit(values.Route{View: "portal"}, .30)
-	wantSplit(index, .55)
+	wantSplit(index, .70)
 	indexSetting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "index.listWidth"})
 	mustSet(t, indexSetting, "value", 63)
 	wantSplit(index, .63)

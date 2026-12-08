@@ -15,6 +15,7 @@ import (
 
 func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) values.RunState {
 	steps := p.baseSteps()
+	steps["context.settings"] = p.stepContextSettings
 	steps["record.property"] = p.stepRecordProperty
 	steps["filesystem.cd"] = func(rs values.RunState, args values.Args) values.RunState {
 		return p.finishDirChange(rs, p.filesystem.CD(args.String("path", "")))

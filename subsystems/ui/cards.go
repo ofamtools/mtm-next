@@ -21,17 +21,25 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	if in.Nav != nil && in.Nav.GroupField() != "" {
 		headings = collectionHeadings(in, offset, set.Len())
 	}
-	fields := values.Args(in.Params).Strings("columns")
-	showZeroBadges := values.Args(in.Params).Bool("showZeroBadges", false)
+	params := values.Args(in.Params)
+	style := params.String("style", "")
+	fields := params.Strings("columns")
+	if len(fields) == 0 && style != "" {
+		fields = schemaDefaultColumns(set, in)
+	}
+	if in.Nav != nil && style != "" {
+		fields = in.Nav.VisibleColumns(fields)
+	}
+	showZeroBadges := params.Bool("showZeroBadges", false)
 	for i, rec := range set.Items() {
 		cid := fmt.Sprintf("%s/%d", id, offset+i)
 		if heading, exists := headings[i]; exists {
 			cards = append(cards, textNode(cid+"/group", heading, "accent"))
 		}
 		badges := r.decorators.Decorate(in.Decorators, rec)
-		for _, field := range values.Args(in.Params).Strings("badgeFields") {
+		for _, field := range params.Strings("badgeFields") {
 			if text := rec.Field(field).DisplayText(); text != "" {
-				badges = append(badges, ochazukeui.Badge{Text: text, Tone: values.Args(in.Params).String("badgeTone", "accent")})
+				badges = append(badges, ochazukeui.Badge{Text: text, Tone: params.String("badgeTone", "accent")})
 			}
 		}
 		if in.Nav != nil {
@@ -50,7 +58,11 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		if active {
 			focusTarget = cid
 		}
-		if active || values.Args(in.Params).Bool("expandAll", false) {
+		if style == "compact" {
+			cards = append(cards, compactCollectionCard(in, cid, rec, active, badges))
+			continue
+		}
+		if active || params.Bool("expandAll", false) {
 			body = cardContents(cid, rec, fields, in.Params)
 			if in.Nav != nil {
 				for j, child := range in.Nav.ActivityChildren(rec.Ref()).Items() {
@@ -66,20 +78,31 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 				}
 			}
 		}
-		cards = append(cards, ochazukeui.ViewNode{
+		card := ochazukeui.ViewNode{
 			ID: cid, Kind: ochazukeui.KindCard, Title: rec.Title(), Ref: coreRef(rec.Ref()),
 			Focusable: true, Badges: badges,
 			Facts:    map[string]any{"active": active},
 			Props:    map[string]any{"collapsed": len(body) == 0, "seam": "collapsed"},
 			Children: body,
-		})
+		}
+		if style == "editorial" {
+			card = editorialCollectionCard(card, rec)
+		}
+		cards = append(cards, card)
 	}
 	if len(cards) == 0 {
 		cards = append(cards, textNode(id+"/empty", param(in, "emptyText", "No items yet"), "muted"))
 	}
+	gap := max(0, params.Int("cardGap", 0))
+	switch style {
+	case "compact":
+		gap = 0
+	case "editorial":
+		gap = max(1, gap)
+	}
 	scroll := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll"},
-		Gap:   max(0, values.Args(in.Params).Int("cardGap", 0)),
+		Gap:   gap,
 		Props: map[string]any{"focusTarget": focusTarget}, Children: cards,
 	}
 	if in.Nav == nil || len(in.Nav.ActivityBadges()) == 0 {

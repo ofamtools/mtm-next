@@ -1,12 +1,22 @@
 package values
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // SettingsReader provides read-only access to live settings without importing internal/config.
 type SettingsReader interface {
 	String(key, fallback string) string
 	Bool(key string, fallback bool) bool
 	Int(key string, fallback int) int
+}
+
+func settingsRevision(settings SettingsReader) int64 {
+	if versioned, ok := settings.(interface{ Rev() int64 }); ok {
+		return versioned.Rev()
+	}
+	return 0
 }
 
 // PageLoader resolves routes into Page aggregates.
@@ -63,6 +73,7 @@ type Page struct {
 	tabTitle          string
 	live              bool
 	revision          int64
+	settingsRevision  int64
 	record            Record
 	route             Route
 	focusID           string
@@ -87,6 +98,7 @@ func NewPage(spec PageSpec) Page {
 		splitRatioMax:     spec.SplitRatioMax,
 		live:              spec.Live,
 		revision:          rev,
+		settingsRevision:  settingsRevision(spec.Settings),
 		record:            spec.Record,
 		route:             spec.Route,
 		focusID:           spec.FocusID,
@@ -368,6 +380,14 @@ func (p Page) refreshRecord(prior Ref, fresh Record) Page {
 		ref := fresh.Ref()
 		p.route.Ref = &ref
 	}
+	if refs, ok := p.route.Params["items"].([]Ref); ok && prior != fresh.Ref() {
+		if index := slices.Index(refs, prior); index >= 0 {
+			refs = slices.Clone(refs)
+			refs[index] = fresh.Ref()
+			p.route.Params = maps.Clone(p.route.Params)
+			p.route.Params["items"] = refs
+		}
+	}
 	p.regions = slices.Clone(p.regions)
 	for i := range p.regions {
 		p.regions[i] = p.regions[i].refreshRecord(prior, fresh)
@@ -375,12 +395,16 @@ func (p Page) refreshRecord(prior Ref, fresh Record) Page {
 	return p
 }
 
-// Refresh reads a live page again when its graph changes.
+func (p Page) settingsChanged() bool {
+	return p.loader != nil && p.settingsRevision != settingsRevision(p.settings)
+}
+
+// Refresh rereads configuration after settings change and live data after graph changes.
 func (p Page) Refresh() (Page, error) {
-	if !p.live || p.reader.Rev() == p.revision {
-		return p.SyncCollections()
+	if p.settingsChanged() || (p.live && p.reader.Rev() != p.revision) {
+		return p.reload()
 	}
-	return p.reload()
+	return p.SyncCollections()
 }
 
 func (p Page) reload() (Page, error) {
@@ -388,7 +412,10 @@ func (p Page) reload() (Page, error) {
 	if err != nil {
 		return p, err
 	}
-	next = next.Focus(p.focusID).patchRuntime(p.properties)
+	if _, stillPresent := next.RegionByID(p.focusID); stillPresent {
+		next = next.Focus(p.focusID)
+	}
+	next = next.patchRuntime(p.properties)
 	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
 	next.tabViews = p.tabViews
 	for _, old := range p.regions {

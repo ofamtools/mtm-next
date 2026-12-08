@@ -286,7 +286,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	projected := make([]ochazukeui.ViewNode, 0, len(visibleRegions))
 	for i, r := range visibleRegions {
 		innerW := regionWidths[i]
-		if !bare && innerW > 0 {
+		if !bare && innerW > 0 && r.ViewStyle() != "compact" {
 			innerW = max(1, innerW-4)
 		}
 		rp := RegionProjector{projector: p, page: page, screen: screen, prefix: prefix, z: z, bare: bare, active: active, regionW: innerW, output: acc}
@@ -348,8 +348,6 @@ func (p *Projector) splitRatio(page values.Page, fallback int) int {
 	ratio := fallback
 	if key := page.SplitRatioSetting(); key != "" {
 		ratio = p.settings.Int(key, fallback)
-	} else {
-		ratio = p.settings.Int("index.listWidth", fallback)
 	}
 	if limit := page.SplitRatioMax(); limit > 0 {
 		ratio = max(1, min(ratio, limit))
@@ -511,7 +509,6 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		activeTheme = "default"
 	}
 	params := values.Map{
-		"layout":             p.projector.settings.String("show.layout", "details"),
 		"markdown":           r.Markdown(),
 		"paneID":             r.PaneID(),
 		"title":              r.Title(),
@@ -582,6 +579,13 @@ func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNod
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
+	style := r.ViewStyle()
+	if style == "" && view == "show" {
+		style = p.projector.settings.String("show.layout", "dossier")
+	}
+	if style != "" {
+		in.Params["style"] = style
+	}
 	if in.Record != nil {
 		in.Params["properties"] = in.Record.PresentProperties()
 	}
@@ -602,7 +606,8 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	// Scroll state is keyed by route so it never bleeds across selections.
 	scrollKey := r.ID() + "@" + routeKey
 	node = propagateScrollKey(node, scrollKey)
-	return newNodeBuilder(node).WithProp("scrollKey", scrollKey).WithFact("view", view).Node()
+	node = styleCollectionTree(node, style)
+	return newNodeBuilder(node).WithProp("scrollKey", scrollKey).WithFact("view", view).WithFact("viewStyle", style).Node()
 }
 
 func propagateScrollKey(node ochazukeui.ViewNode, scrollKey string) ochazukeui.ViewNode {
@@ -640,6 +645,13 @@ func propagateScrollKeyChanged(node ochazukeui.ViewNode, scrollKey string) (ocha
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
 	var prefix []ochazukeui.ViewNode
 	var suffix []ochazukeui.ViewNode
+	if content.Kind == ochazukeui.KindTable || content.Kind == ochazukeui.KindTree {
+		if _, editing := r.Input(); !editing && r.ViewStyle() == "editorial" {
+			if rec, ok := r.Selected(); ok {
+				prefix = append(prefix, editorialCollectionHeader(id+"/preview", rec))
+			}
+		}
+	}
 	if content.Kind == ochazukeui.KindTable {
 		view, _ := content.Facts["view"].(string)
 		switch p.tableQueryHeader(r, view) {
@@ -770,11 +782,18 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 	node := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindVStack, Scope: r.NounKind(),
 		Ref:      &core.Ref{Kind: r.NounKind(), ID: r.ID()},
-		Facts:    map[string]any{"focusRegion": true, "regionKind": string(r.Kind()), "focused": focused},
+		Facts:    map[string]any{"focusRegion": true, "regionKind": string(r.Kind()), "focused": focused, "view": r.ViewKey(), "viewStyle": r.ViewStyle()},
 		Children: kids,
 	}
 	node.Badges, _ = content.Props["panelBadges"].([]ochazukeui.Badge)
 	if p.bare {
+		return node
+	}
+	if r.ViewStyle() == "compact" {
+		node.Box.Flex, node.Title = 1, r.Title()
+		heading := textNode(id+"/heading", r.Title(), "accent")
+		heading.Box.FixedH = 1
+		node.Children = append([]ochazukeui.ViewNode{heading}, node.Children...)
 		return node
 	}
 	node.Kind, node.Title, node.Border = ochazukeui.KindPanel, r.Title(), true

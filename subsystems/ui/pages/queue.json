@@ -3,6 +3,7 @@
   "title": "Agent Work Queues",
   "description": "Browse work queues, their attached tasks and lanes, and each item's dispatch state.",
   "live": true,
+  "splitRatioSetting": "index.listWidth",
   "regions": [
     {
       "id": "work",
@@ -10,6 +11,9 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
+      "viewKeys": ["table", "cards", "tree"],
+      "viewStyles": ["sheet", "compact", "editorial"],
+      "viewStyleSetting": "ui.viewStyle",
       "source": {"from": "query", "kind": "queue", "queryFilter": true},
       "columns": ["title", "parent", "status", "priority", "order", "paused", "task", "lane"]
     },
@@ -17,6 +21,7 @@
       "id": "detail",
       "title": "Selection",
       "kind": "detail",
+      "whenSetting": "index.splitDetail",
       "viewKey": "show",
       "follows": "work"
     }

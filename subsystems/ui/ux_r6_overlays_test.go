@@ -12,7 +12,9 @@ import (
 
 func TestR6OverlayWidthBracketsAndColumnQueryHeaderRealPaneWidth(t *testing.T) {
 	t.Parallel()
-	g, views, loader, proj := setup(t)
+	g, views, _, _ := setup(t)
+	settings := mapSettings{"index.splitDetail": true, "index.listWidth": 55}
+	loader, proj := NewLoader(g, settings, views), NewProjector(views, settings)
 	base, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +225,6 @@ func TestR6ShowStackedValuesAlignUnderLabels(t *testing.T) {
 		w      int
 	}{
 		{"narrow_width_auto_stacked", values.Map{"id": "sh", "layout": "details", "active": 1, "width": 32, "focused": true}, 32},
-		{"explicit_stacked_layout", values.Map{"id": "sh", "layout": "stacked", "active": 1, "width": 60, "focused": true}, 60},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			node, err := views.Build("show", values.ViewInput{Record: &rec, Params: tc.params})

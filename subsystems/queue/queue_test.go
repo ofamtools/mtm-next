@@ -179,7 +179,7 @@ func TestQueueLifecycle(t *testing.T) {
 	page, err := proto.UI().Open(values.Route{View: "queue"})
 	must(t, err)
 	regions := page.Regions()
-	if len(regions) != 2 || regions[1].Follows() != regions[0].ID() || regions[0].Nav().Items().Len() != 6 {
+	if len(regions) != 1 || regions[0].Nav().Items().Len() != 6 {
 		t.Fatalf("queue page regions = %v", regions)
 	}
 	if warnings := proto.UI().Project(proto.UI().Mount(page)).Warnings(); len(warnings) != 0 {

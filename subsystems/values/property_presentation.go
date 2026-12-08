@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // WithPresentation supplies declarative styling without coupling a field to a surface.
@@ -21,6 +22,57 @@ func (f Field) Section() string {
 	}
 	return "Core Fields"
 }
+
+// DisplayFormat identifies the optional format declared for the property's full value.
+func (f Field) DisplayFormat() string { return Args(f.presentation).String("format", "") }
+
+// DisplayRole identifies the property's presentation role as declared by the schema.
+func (f Field) DisplayRole() string { return Args(f.presentation).String("role", "") }
+
+// NormalizeShowStyle resolves saved layouts from before the redesign.
+func NormalizeShowStyle(style string) string {
+	switch style {
+	case "", "classic", "ledger", "stacked":
+		return "dossier"
+	}
+	return style
+}
+
+// PropertyGroup describes a property's position in an editorial record view.
+type PropertyGroup int
+
+const (
+	PropertyTitle PropertyGroup = iota
+	PropertyMetadata
+	PropertyContent
+	PropertyShort
+	PropertyUnset
+)
+
+func (f Field) PropertyGroup(schema Schema) PropertyGroup {
+	switch {
+	case f.IsUnset():
+		return PropertyUnset
+	case f.DisplayRole() == "title" || f.Name == schema.SummaryField || slices.Contains(schema.SummaryFields, f.Name):
+		return PropertyTitle
+	case f.IsToggle() || f.IsChoice() || isReferenceField(f) || f.Kind == FieldTime:
+		return PropertyMetadata
+	case f.IsProse():
+		return PropertyContent
+	default:
+		return PropertyShort
+	}
+}
+
+// IsProse keeps configured body text and long authored text in the content flow.
+func (f Field) IsProse() bool {
+	if f.Kind != FieldText || isReferenceField(f) {
+		return false
+	}
+	text := f.DisplayText()
+	return f.DisplayRole() == "body" || strings.ContainsAny(text, "\r\n") || utf8.RuneCountInString(text) > 96
+}
+
 func (f Field) IsToggle() bool { return f.Kind == FieldBool || len(f.Choices) == 2 }
 func (f Field) ToggleValue() any {
 	if f.Kind == FieldBool {

@@ -42,16 +42,66 @@ func (n Nav) changeOutline(change func(Outline, Ref) Outline) Nav {
 	return n
 }
 
-func (r Region) cycleView(args Args) Region {
-	index := slices.Index(r.viewKeys, r.viewKey)
+func cycleChoice(options []string, current string, args Args) string {
+	index := slices.Index(options, current)
 	if index < 0 {
-		r.viewKey = r.viewKeys[0]
-		return r
+		return options[0]
 	}
-	size := len(r.viewKeys)
+	size := len(options)
 	direction := args.Int("dir", 1) % size
-	r.viewKey = r.viewKeys[(index+direction+size)%size]
-	return r
+	return options[(index+direction+size)%size]
+}
+
+func (r Region) viewCapabilities() []Capability {
+	var caps []Capability
+	if len(r.viewKeys) > 1 || len(r.viewStyles) > 1 {
+		caps = append(caps, Capability{Name: "view.cycle", Hint: "cycle view", Owner: r.Ref(), Apply: r.cycleView})
+	}
+	if len(r.viewStyles) > 1 {
+		caps = append(caps, Capability{Name: "style.cycle", Hint: "cycle style", Owner: r.Ref(), Apply: r.cycleStyle})
+	}
+	return caps
+}
+
+func (r Region) cycleView(rs RunState, args Args) RunState {
+	if len(r.viewKeys) < 2 {
+		return r.cycleStyleWithLabel(rs, args, "View")
+	}
+	next := cycleChoice(r.viewKeys, r.viewKey, args)
+	screen := rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
+		cur.viewKey = next
+		return cur
+	})
+	return rs.WithScreen(screen.Notify(Toast{Message: "View: " + next, Tone: "info"}))
+}
+
+func (r Region) cycleStyle(rs RunState, args Args) RunState {
+	return r.cycleStyleWithLabel(rs, args, "Style")
+}
+
+func (r Region) cycleStyleWithLabel(rs RunState, args Args, label string) RunState {
+	next := cycleChoice(r.viewStyles, r.viewStyle, args)
+	screen := rs.Screen()
+	if r.viewStyleSetting != "" {
+		page, _ := screen.Top().Page().FocusedLeaf()
+		if reader := page.Reader(); reader != nil {
+			ref := Ref{Kind: "setting", ID: r.viewStyleSetting}
+			rec, err := reader.Load(ref)
+			if err != nil {
+				return rs.Fail(err)
+			}
+			saved, err := rec.Set("value", next)
+			if err != nil {
+				return rs.Fail(err)
+			}
+			screen = screen.RefreshRecord(ref, saved)
+		}
+	}
+	screen = screen.UpdateRegion(r.ID(), func(cur Region) Region {
+		cur.viewStyle = next
+		return cur
+	})
+	return rs.WithScreen(screen.Notify(Toast{Message: label + ": " + next, Tone: "info"}))
 }
 
 func (r Region) outlineCapabilities() []Capability {
@@ -345,7 +395,7 @@ func (r Region) toggleFilterSetting(rs RunState, args Args) RunState {
 		}
 	}
 	baseTitle := args.String("title", r.Title())
-	nextTitle := pickerTitleWithFilter(baseTitle, next)
+	title := Map{"title": pickerTitleWithFilter(baseTitle, next)}
 	page := screen.Top().Page().UpdateRegion(r.ID(), func(cur Region) Region {
 		filter := cur.nav.Filter()
 		if next {
@@ -354,11 +404,9 @@ func (r Region) toggleFilterSetting(rs RunState, args Args) RunState {
 			filter = filter.RemovePredicate(pred)
 		}
 		cur.nav = cur.nav.WithFilter(filter)
-		cur.title = nextTitle
-		return cur
+		return cur.patchRuntime(title)
 	})
-	page.title = nextTitle
-	return rs.WithScreen(screen.withTop(page))
+	return rs.WithScreen(screen.withTop(page.patchRuntime(title)))
 }
 
 func pickerTitleWithFilter(baseTitle string, enabled bool) string {
