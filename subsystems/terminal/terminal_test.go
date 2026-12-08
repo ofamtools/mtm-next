@@ -404,3 +404,17 @@ func TestPaneLauncherReusesDaemonPane(t *testing.T) {
 	}
 	t.Fatal("launched pane did not receive the requested cwd and task environment")
 }
+
+func TestFrameMissingPaneMarksExitedWithoutError(t *testing.T) {
+	term := terminal.New(newMemClient("p1"))
+	buf := term.Frame("missing")
+	if buf.Running() {
+		t.Fatal("missing pane reported running")
+	}
+	if !buf.Exited() {
+		t.Fatal("missing pane did not mark Exited")
+	}
+	if buf.Error() != "" {
+		t.Fatalf("missing pane set Error=%q, want empty", buf.Error())
+	}
+}

@@ -314,6 +314,72 @@ func TestTerminalWaitingCopyIsModeAware(t *testing.T) {
 	}
 }
 
+func TestTerminalExitedAndMissingPaneNeverShowsErrorBadge(t *testing.T) {
+	t.Parallel()
+	_, views, _, _ := setup(t)
+	pane := values.NewRecord(
+		values.Ref{Kind: "pane", ID: "p1"},
+		values.Schema{Kind: "pane", Fields: []values.Field{{Name: "title"}, {Name: "runStatus"}}},
+		values.Map{"title": "worker", "runStatus": "dead"},
+		nil, nil,
+	)
+	cases := []struct {
+		name      string
+		buffer    values.TerminalBuffer
+		wantBadge string
+		wantText  string
+	}{
+		{
+			name:      "exited buffer",
+			buffer:    values.NewTerminalBuffer("p1", nil, nil, nil, values.Size{}).WithExited(true),
+			wantBadge: "EXITED",
+			wantText:  "The pane has exited.",
+		},
+		{
+			name:      "legacy ErrNoPane string",
+			buffer:    values.NewTerminalBuffer("p1", nil, nil, nil, values.Size{}).WithStatus("", false, "", "terminal: no such pane: p1"),
+			wantBadge: "EXITED",
+			wantText:  "The pane has exited.",
+		},
+		{
+			name:      "daemon offline",
+			buffer:    values.NewTerminalBuffer("p1", nil, nil, nil, values.Size{}).WithStatus("", false, "", "connection refused"),
+			wantBadge: "OFFLINE",
+			wantText:  "connection refused",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := tc.buffer
+			node, err := views.Build("screen", values.ViewInput{
+				Record:   &pane,
+				Terminal: &buf,
+				Params:   values.Map{"id": "term", "paneID": "p1", "terminalMode": values.TerminalBrowseMode},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			plain := renderPlain(t, node, node.ID, 100, 8)
+			badges, _ := node.Props["panelBadges"].([]ochazukeui.Badge)
+			foundWant := false
+			for _, b := range badges {
+				if b.Text == "ERROR" || b.Tone == "error" {
+					t.Fatalf("%s emitted error badge %+v", tc.name, b)
+				}
+				if b.Text == tc.wantBadge {
+					foundWant = true
+				}
+			}
+			if !foundWant {
+				t.Fatalf("%s missing badge %q in %+v", tc.name, tc.wantBadge, badges)
+			}
+			if !strings.Contains(plain, tc.wantText) || !strings.Contains(plain, "Press n to launch a shell.") {
+				t.Fatalf("%s missing expected copy %q:\n%s", tc.name, tc.wantText, plain)
+			}
+		})
+	}
+}
+
 func TestFilesEmptyDetailConfigCopy(t *testing.T) {
 	t.Parallel()
 	cfg, found, err := EmbeddedPages().PageConfig("files")

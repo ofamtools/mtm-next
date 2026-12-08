@@ -296,8 +296,12 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 func (t *TurnCoordinator) applyTerminalFrame(buffer values.TerminalBuffer) {
 	prior, _ := t.screen.TerminalBuffer(buffer.PaneID())
 	t.screen = t.screen.WithTerminalBuffer(buffer)
-	if terminalFrameExited(prior, buffer) && t.proto.settings.Bool("pane.autoCloseOnExit", true) {
+	exited := terminalFrameExited(prior, buffer)
+	if exited && t.proto.settings.Bool("pane.autoCloseOnExit", true) {
 		t.closeExitedPane(buffer.PaneID())
+	}
+	if !buffer.Running() && (exited || buffer.Error() != "") {
+		t.screen = t.screen.ExitTerminalInput(buffer.PaneID())
 	}
 }
 
@@ -305,10 +309,13 @@ func terminalFrameExited(prior, buffer values.TerminalBuffer) bool {
 	if buffer.Running() {
 		return false
 	}
+	if buffer.Exited() {
+		return true
+	}
 	if err := buffer.Error(); err != "" {
 		// Terminal frames carry error text. The host's missing-session
-		// result confirms that a previously live pane is gone.
-		return prior.Running() && err == "terminal: no such pane: "+buffer.PaneID()
+		// result confirms that the pane is gone.
+		return err == "terminal: no such pane: "+buffer.PaneID()
 	}
 	// A successful stopped frame can be the first one we see.
 	return prior.Running() || buffer.Size() != (values.Size{}) || buffer.Title() != "" || buffer.HasContent()

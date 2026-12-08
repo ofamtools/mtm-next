@@ -133,7 +133,7 @@ func (h *terminalHost) completeEffect(result terminalEffectMsg) {
 		return
 	}
 	h.geometry--
-	if result.err == nil || effect.Kind == "pty.detach" {
+	if result.err == nil || effect.Kind == "pty.detach" || errors.Is(result.err, terminal.ErrNoPane) {
 		delete(h.retries, effect.PaneID)
 		return
 	}
@@ -240,7 +240,7 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 		event := values.NewTerminalSpawnEvent(msg.pane, detail).WithTabTarget(values.Args(msg.effect.Payload).String("tabTarget", ""))
 		return m.step(event, msg.effect.Kind)
 	}
-	if msg.err != nil {
+	if msg.err != nil && !errors.Is(msg.err, terminal.ErrNoPane) {
 		m.lastEvt = statusHelp(m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})
 	}
 	return m.withCommands(nil)

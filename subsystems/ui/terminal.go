@@ -34,9 +34,12 @@ func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.B
 		}
 		return append(lines, hint), cursor, badges
 	}
+	isMissingPane := buffer.Exited() || buffer.Error() == "terminal: no such pane: "+buffer.PaneID()
 	switch {
+	case isMissingPane:
+		badges = append(badges, ochazukeui.Badge{Text: "EXITED", Tone: "muted"})
 	case buffer.Error() != "":
-		badges = append(badges, ochazukeui.Badge{Text: "ERROR", Tone: "error"})
+		badges = append(badges, ochazukeui.Badge{Text: "OFFLINE", Tone: "warning"})
 	case buffer.Running():
 		badges = append(badges, ochazukeui.Badge{Text: "LIVE", Tone: "success"})
 	default:
@@ -53,11 +56,21 @@ func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.B
 		height = buffer.Size().Height
 	}
 	lines := buffer.VisibleLines(height)
+	hint := "Press n to launch a shell."
+	switch {
+	case in.TerminalInput || mode == values.TerminalInputMode:
+		hint = "Terminal input active · press Ctrl+A d to detach"
+	case mode == values.TerminalLeaderMode:
+		hint = "Leader · d detach · q browse · z zoom · [ scroll"
+	}
+	if isMissingPane && !buffer.HasContent() {
+		return []string{"The pane has exited.", hint}, cursor, badges
+	}
 	if buffer.Error() != "" && !buffer.HasContent() {
-		return []string{buffer.Error(), "Press n to launch a shell."}, cursor, badges
+		return []string{buffer.Error(), hint}, cursor, badges
 	}
 	if !buffer.Running() && !buffer.HasContent() {
-		return []string{"The pane has exited.", "Press n to launch a shell."}, cursor, badges
+		return []string{"The pane has exited.", hint}, cursor, badges
 	}
 	width := in.TerminalSize.Width
 	if width <= 0 {

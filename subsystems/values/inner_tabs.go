@@ -286,7 +286,11 @@ func (r Region) toggleLiveTab(rs RunState, _ Args) RunState {
 		ref := active.tabSubject
 		route := Route{View: host.scopeViewFor("pane"), Ref: &ref}
 		if active.Route().View != "terminal" {
-			route = Route{View: "terminal", Ref: &ref, Params: Map{"mode": TerminalInputMode}}
+			mode := TerminalInputMode
+			if buf, ok := rs.Screen().TerminalBuffer(ref.ID); ok && !buf.Running() && (buf.Exited() || buf.Error() != "") {
+				mode = TerminalBrowseMode
+			}
+			route = Route{View: "terminal", Ref: &ref, Params: Map{"mode": mode}}
 		}
 		next, err := page.openScopedTab(host, Record{}, route, false)
 		failed = err

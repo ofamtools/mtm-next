@@ -141,3 +141,48 @@ func checkPaneAutoCloseTabs(t *testing.T, screen values.Screen, effects []values
 		t.Fatalf("exit toast present=%t, want %t", notified, closed)
 	}
 }
+
+func TestAlreadyDeadPaneAutoClosesOnFirstMissingFrame(t *testing.T) {
+	proto, pane, screen := mountPaneAutoCloseTabs(t, false)
+	id := pane.Ref().ID
+	// First frame reports the daemon already released the pane (no prior running frame).
+	missing := values.NewTerminalBuffer(id, nil, nil, nil, values.Size{}).WithExited(true)
+	next, effects := stepPaneAutoClose(t, proto, screen, values.NewTerminalFrameEvent(missing))
+	checkPaneAutoCloseTabs(t, next, effects, id, true)
+}
+
+func TestExitedPaneDropsInputModeSoNSpawnsShell(t *testing.T) {
+	proto, pane, screen := mountPaneAutoCloseTabs(t, true)
+	id := pane.Ref().ID
+	// Enter terminal input mode while live, then receive an exited frame.
+	live := values.NewTerminalBuffer(id, nil, nil, nil, values.Size{Width: 80, Height: 24}).WithStatus("Shell", true, "", "")
+	screen, _ = stepPaneAutoClose(t, proto, screen, values.NewTerminalFrameEvent(live))
+	screen, _ = stepPaneAutoClose(t, proto, screen, values.KeyEvent{Key: "i", Text: "i"})
+	if screen.TerminalInputPane() != id {
+		t.Fatalf("TerminalInputPane = %q, want %q", screen.TerminalInputPane(), id)
+	}
+	dead := values.NewTerminalBuffer(id, nil, nil, nil, values.Size{}).WithExited(true)
+	screen, _ = stepPaneAutoClose(t, proto, screen, values.NewTerminalFrameEvent(dead))
+	if screen.TerminalInputPane() != "" {
+		t.Fatalf("dead pane remained in TerminalInputPane=%q", screen.TerminalInputPane())
+	}
+	// Pressing i on an exited pane must not re-trap in input mode.
+	screen, _ = stepPaneAutoClose(t, proto, screen, values.KeyEvent{Key: "i", Text: "i"})
+	if screen.TerminalInputPane() != "" {
+		t.Fatalf("i re-entered input mode on dead pane: %q", screen.TerminalInputPane())
+	}
+	// Pressing n immediately spawns a new shell instead of sending 'n' to the dead PTY.
+	_, effects := stepPaneAutoClose(t, proto, screen, values.KeyEvent{Key: "n", Text: "n"})
+	spawned := false
+	for _, effect := range effects {
+		if effect.Kind == "pty.spawn" {
+			spawned = true
+		}
+		if effect.Kind == "pty.send" {
+			t.Fatalf("n forwarded keystroke to dead pane: %+v", effects)
+		}
+	}
+	if !spawned {
+		t.Fatalf("n on dead pane did not emit pty.spawn: %+v", effects)
+	}
+}
