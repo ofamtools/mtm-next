@@ -73,6 +73,7 @@ type Region struct {
 	formField      int
 	detailTrail    []detailFrame
 	onSelect       func(RunState, Record) RunState
+	settings       SettingsReader
 	onCommit       func(RunState, []Record, string) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
 	markdownWindow Window
@@ -622,6 +623,9 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
+	if r.TableNavigationEnabled() && r.input == nil {
+		caps = append(caps, r.tableCapabilities()...)
+	}
 	if r.ColumnQueryEnabled() {
 		caps = append(caps, r.columnQueryCapabilities()...)
 	}

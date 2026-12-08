@@ -538,7 +538,16 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	allCols := cols
 	columnQuery := params.Bool("columnQuery", false)
-	cols, focus := fitNarrowTableColumns(cols, in, params.Int("width", 0), params.Bool("adaptiveNarrow", true), columnQuery)
+	tableNav := in.Nav != nil && params.Bool("tableNavigation", true)
+	mode := tableFocusMode(in, params)
+	width := params.Int("width", 0)
+	scroll := tableNav && params.String("table.overflow", "scroll") == "scroll"
+	focus := -1
+	if !scroll {
+		cols, focus = fitNarrowTableColumns(cols, in, width, params.Bool("adaptiveNarrow", true), tableNav || columnQuery)
+	} else if len(cols) > 0 {
+		focus = min(in.Nav.FocusedColumn(), len(cols)-1)
+	}
 	multiSelect := params.Bool("multiSelect", false)
 	showFlags := len(in.Decorators) > 0 && (multiSelect || r.anyRowDecorated(set, in.Decorators))
 	decorators := in.Decorators
@@ -547,21 +556,21 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	headers := humanizedColumnHeaders(cols)
 	props := map[string]any{}
-	if in.Nav != nil && len(cols) > 0 && columnQuery {
-		headers = tableColumnHeaders(*in.Nav, cols, focus)
-		if showFlags {
-			focus++
+	if in.Nav != nil && len(cols) > 0 && (columnQuery || tableNav && mode == values.TableFocusColumn) {
+		marked := focus
+		if mode == values.TableFocusRow {
+			marked = -1
 		}
-		if multiSelect {
-			focus++
-		}
-		props["selectedCol"] = focus
+		headers = tableColumnHeaders(*in.Nav, cols, marked)
 	}
+	leading := 0
 	if showFlags {
 		headers = append([]string{"flags"}, headers...)
+		leading++
 	}
 	if multiSelect {
 		headers = append([]string{""}, headers...)
+		leading++
 	}
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
@@ -601,6 +610,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			row.Cells = append([]any{mark}, row.Cells...)
 			row.CellTones = append([]string{markTone}, row.CellTones...)
 		}
+		if tableNav && mode == values.TableFocusColumn && focus >= 0 {
+			row.CellTones[leading+focus] = "accent"
+		}
 		row.CellIcons = []string{rowCursorGlyph(in, i == selected)}
 		if searchMatch(in, offset+i) {
 			row.Tone = "match"
@@ -610,6 +622,23 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	id := nodeID(in, "table")
 	facts := map[string]any{"empty": all.Empty(), "rows": all.Len(), "cursor": cursor(in)}
+	facts["columnCount"] = len(headers)
+	props["columns"] = headers
+	if tableNav {
+		props["tableBadges"] = tableModeBadges(mode, 0, 0)
+		facts["tableFocusMode"] = mode
+	}
+	if scroll {
+		rows, focus = scrollTableColumns(*in.Nav, mode, headers, rows, refs, leading, width, focus, props, facts)
+	} else if focus >= 0 {
+		if tableNav && mode == values.TableFocusColumn && len(cols) != 0 && width > 0 {
+			props["columns"] = tableColumnSpecs(headers, fittedTableWidths(headers, rows, width), leading, leading, 0, focus, mode)
+		}
+		focus += leading
+	}
+	if len(cols) > 0 && focus >= 0 && mode != values.TableFocusRow && (tableNav || columnQuery) {
+		props["selectedCol"] = focus
+	}
 	if multiSelect && in.Nav != nil {
 		facts["checkedCount"] = len(in.Nav.CheckedRefs())
 	}
@@ -620,7 +649,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		}
 		props["emptyText"] = param(in, "emptyText", fallback)
 	}
-	props["columns"], props["rows"], props["rowRefs"], props["selected"] = headers, rows, refs, selection
+	props["rows"], props["rowRefs"], props["selected"] = rows, refs, selection
 	return withPageFacts(ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},

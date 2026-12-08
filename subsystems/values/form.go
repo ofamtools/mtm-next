@@ -45,7 +45,7 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 		return r.pickReference(rs, rec, field, referencePage)
 	case multi && multiPage != "":
 		return r.pickFieldOptions(rs, rec, field, multiPage, true)
-	case !multi && len(field.Choices) > 0 && choicePage != "":
+	case !multi && field.IsChoice() && choicePage != "":
 		return r.pickFieldOptions(rs, rec, field, choicePage, false)
 	}
 	return r.editFieldText(rs, rec, field)
@@ -69,7 +69,11 @@ func (r Region) editFieldText(rs RunState, rec Record, field Field) RunState {
 
 func (r Region) pickReference(rs RunState, rec Record, field Field, view string) RunState {
 	screen := rs.Screen()
-	page, err := screen.Top().Page().Loader().Open(Route{View: view, SetSpec: &QuerySpec{Kind: field.RefKind}})
+	loader := screen.Top().Page().Loader()
+	if loader == nil {
+		return rs.Fail(fmt.Errorf("reference picker requires a page loader"))
+	}
+	page, err := loader.Open(Route{View: view, SetSpec: &QuerySpec{Kind: field.RefKind}})
 	if err != nil {
 		return rs.Fail(err)
 	}

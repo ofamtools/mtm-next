@@ -94,7 +94,7 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 		delete(theme.Roles, "focusBg")
 		theme.Version++
 	}
-	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
+	root := styleTableHeaders(e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size), theme)
 	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: tree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
 	out, err := adapter(painted)
@@ -150,8 +150,10 @@ func resolveSize(size values.Size) (values.Size, error) {
 
 func layoutOf(solved layout.Solved, root ui.ViewNode) values.Layout {
 	rects := frameRects(solved.Rects)
-	indexRegionViewports(root, rects)
-	return values.NewLayout(rects).WithInnerRects(frameRects(solved.InnerRects))
+	inner := frameRects(solved.InnerRects)
+	tables := make(map[string]values.TableViewport)
+	indexRegionViewports(root, rects, inner, tables)
+	return values.NewLayout(rects).WithInnerRects(inner).WithTableViewports(tables)
 }
 
 func frameRects(solved map[string]layout.Rect) map[string]values.Rect {
@@ -165,19 +167,23 @@ func frameRects(solved map[string]layout.Rect) map[string]values.Rect {
 // indexRegionViewports gives domain regions the solved rectangle of their
 // scrollable content. The existing subject and focus metadata provide identity;
 // renderer node IDs remain opaque to the values package.
-func indexRegionViewports(node ui.ViewNode, rects map[string]values.Rect) {
+func indexRegionViewports(node ui.ViewNode, rects, inner map[string]values.Rect, tables map[string]values.TableViewport) {
 	if focusRegion, _ := node.Facts["focusRegion"].(bool); focusRegion && node.Ref != nil {
 		for _, child := range node.Children {
 			if slices.Contains(child.Traits, "scroll") {
 				if rect, ok := rects[child.ID]; ok {
 					rects[node.Ref.ID] = rect
 				}
+				if table, ok := child.Facts["tableViewport"].(values.TableViewport); ok && inner[child.ID].W > 0 {
+					table.Width = inner[child.ID].W
+					tables[node.Ref.ID] = table
+				}
 				break
 			}
 		}
 	}
 	for _, child := range node.Children {
-		indexRegionViewports(child, rects)
+		indexRegionViewports(child, rects, inner, tables)
 	}
 }
 

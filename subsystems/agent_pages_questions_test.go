@@ -22,7 +22,7 @@ func openAgentRecord(t *testing.T, p *subsystems.Prototype, rec values.Record) v
 	for range collectionRegion(t, screen).Nav().Items().Len() {
 		selected, _ := collectionRegion(t, screen).Selected()
 		if selected.Ref() == rec.Ref() {
-			next := listKeys(t, p, screen, "enter")
+			next := listKeys(t, p, screen, "m", "enter")
 			if len(next.Notifications()) > 0 {
 				t.Logf("open notifications: %+v", next.Notifications())
 			}

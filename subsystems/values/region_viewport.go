@@ -12,12 +12,21 @@ func (r Region) Viewport() Window {
 // require the caller to project again so the returned frame matches its state.
 func (r Region) Reflow(layout Layout) (Region, bool) {
 	before := r.Viewport()
+	priorColumn, priorOffset := r.nav.FocusedColumn(), r.nav.ColOffset()
+	table, hasTable := layout.tableViewports[r.ID()]
+	if hasTable {
+		override := r.nav.TableFocusMode()
+		r.nav = r.nav.WithTableFocusMode(r.TableFocusMode()).
+			RevealColumn(table.ColumnWidths, table.DataWidth()).
+			WithTableFocusMode(override)
+	}
 	if geometry, ok := layout.ScrollOf(r.ID()); ok && geometry.ViewportHeight > 0 {
 		r = r.WithScrollGeometry(geometry)
 	} else if rect, ok := layout.RectOf(r.ID()); ok && rect.H > 0 {
 		r = r.WithViewport(rect.H, r.nav.Window().ScrollOff)
 	}
-	return r, r.Viewport() != before
+	return r, r.Viewport() != before || priorColumn != r.nav.FocusedColumn() ||
+		priorOffset != r.nav.ColOffset() || (hasTable && table.Width != table.ProjectedWidth)
 }
 
 func (p Page) reflow(layout Layout) (Page, bool) {

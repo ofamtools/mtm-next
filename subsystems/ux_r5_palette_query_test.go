@@ -157,7 +157,7 @@ func TestR5QueryHeadersHumanizedNoMidTokenClipAndDownTriangleMarker(t *testing.T
 	screen = listKeys(t, proto, screen, "right", "S", "B")
 	region := collectionRegion(t, screen)
 	table := tableNode(t, proto, screen, region.ID())
-	cols, _ := table.props["columns"].([]string)
+	cols := tableColumnTitles(table)
 	if !slices.ContainsFunc(cols, func(col string) bool { return strings.HasPrefix(col, "▾ ") }) {
 		t.Fatalf("focused table column header missing ▾ marker: %v", cols)
 	}

@@ -222,6 +222,7 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"left->table.prevColumn", "right->table.nextColumn",
+		"m->table.cycleFocusMode",
 		"f->table.pickFilter", "F->table.cycleFilter",
 		"B->table.toggleGroup", "V->table.pickColumns", "X->table.clearColumn",
 		"t->list.findChar",
@@ -326,6 +327,8 @@ func TestCaptureBindings(t *testing.T) {
 		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
 		"/->list.filter", "class:printable->picker.search", "class:paste->picker.search",
 		"ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
+		"h->table.prevColumn", "l->table.nextColumn",
+		"enter->table.interactCell", "e->table.editCell", "space->table.toggleCell", "y->table.copyCell",
 		"S->table.cycleSort",
 		"ctrl+a->terminal.leader")
 	for _, c := range captures {

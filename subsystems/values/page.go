@@ -79,6 +79,10 @@ func NewPage(spec PageSpec) Page {
 	if spec.Live && spec.Reader != nil {
 		rev = spec.Reader.Rev()
 	}
+	regions := slices.Clone(spec.Regions)
+	for i := range regions {
+		regions[i].settings = spec.Settings
+	}
 	return Page{
 		id:                spec.ID,
 		title:             spec.Title,
@@ -90,7 +94,7 @@ func NewPage(spec PageSpec) Page {
 		record:            spec.Record,
 		route:             spec.Route,
 		focusID:           spec.FocusID,
-		regions:           slices.Clone(spec.Regions),
+		regions:           regions,
 		warnings:          slices.Clone(spec.Warnings),
 		reader:            spec.Reader,
 		settings:          spec.Settings,

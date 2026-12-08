@@ -44,7 +44,8 @@ func TestR5ThemePickerActiveIndicatorsAndResponsiveWidth(t *testing.T) {
 	baseParams["id"] = "themes"
 	baseParams["activeTheme"] = "default"
 	baseParams["activeFocusColor"] = "amber"
-	baseParams["width"] = 69 // 80x23 92% overlay inner width
+	baseParams["width"] = 69              // 80x23 92% overlay inner width
+	baseParams["tableNavigation"] = false // the theme-samples region owns selector navigation
 
 	narrowNode, err := views.Build("theme-samples", values.ViewInput{Nav: &nav, Params: baseParams})
 	if err != nil {
