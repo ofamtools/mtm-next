@@ -2,6 +2,34 @@ package values
 
 import "fmt"
 
+// RegionSourceKinds identifies the kinds addressed by the region's source,
+// including when its current collection has no selected records.
+func (p Page) RegionSourceKinds(region Region) []string {
+	for range p.regions {
+		if region.source.Kind != "" {
+			return []string{region.source.Kind}
+		}
+		if kinds := region.source.KindsForRoute(p.route); len(kinds) > 0 {
+			return kinds
+		}
+		parent, ok := p.RegionByID(region.Follows())
+		if !ok {
+			break
+		}
+		region = parent
+	}
+	if p.route.SetSpec != nil && p.route.SetSpec.Kind != "" {
+		return []string{p.route.SetSpec.Kind}
+	}
+	if kind := Args(p.route.Params).String("kind", ""); kind != "" {
+		return []string{kind}
+	}
+	if p.route.Ref != nil && p.route.Ref.Kind != "" {
+		return []string{p.route.Ref.Kind}
+	}
+	return nil
+}
+
 func (p Page) collectionKinds(rs RunState, args Args) RunState {
 	region, ok := p.RegionByID(p.route.Key() + "/" + args.String("region", ""))
 	if !ok {

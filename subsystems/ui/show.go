@@ -17,95 +17,100 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if err != nil {
 		return ochazukeui.ViewNode{}, err
 	}
-	geometry := param(in, "layout", "details")
-	if geometry != "details" && geometry != "classic" && geometry != "ledger" && geometry != "stacked" {
-		return ochazukeui.ViewNode{}, fmt.Errorf("ui: unknown show layout %q", geometry)
-	}
-	id := nodeID(in, "show")
+	geometry := param(in, "layout", values.NormalizeShowStyle(param(in, "style", "")))
 	properties, _ := in.Params["properties"].([]values.PropertyPresentation)
 	// Adapters can also draw a caller-provided immutable record without I/O.
 	if properties == nil {
 		properties = rec.WithReader(nil).PresentProperties()
 	}
-	active := values.Args(in.Params).Int("active", 0)
-	fields := rec.DetailFields()
-	root := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindScroll, Ref: coreRef(rec.Ref()), Title: rec.HumanTitle(), Traits: []string{"scroll"}, Facts: recordFacts(rec, values.Map{"layout": geometry}), Props: map[string]any{"fieldNames": fieldNames(fields)}}
-	trail := cleanTrail(values.Args(in.Params).Strings("trail"))
+	id := nodeID(in, "show")
+	args := values.Args(in.Params)
+	active := min(max(0, args.Int("active", 0)), len(properties)-1)
+	focused := args.Bool("focused", true)
+	fields := make([]showProperty, 0, len(properties))
+	for i, property := range properties {
+		fields = append(fields, presentShowProperty(id, property, i == active, focused))
+	}
+	root := ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindScroll, Ref: coreRef(rec.Ref()), Title: rec.HumanTitle(),
+		Traits: []string{"scroll"}, Facts: recordFacts(rec, values.Map{"layout": geometry}),
+		Props: map[string]any{"fieldNames": fieldNames(rec.DetailFields())},
+	}
+	if active >= 0 {
+		root.Props["focusTarget"] = fields[active].id
+	}
+	trail := cleanTrail(args.Strings("trail"))
 	panelTitle := strings.TrimSpace(param(in, "title", ""))
 	if showTrailHeading(trail, panelTitle, rec.HumanTitle()) {
 		root.Children = append(root.Children, textNode(id+"/trail", strings.Join(trail, " › "), "accent"))
 	}
-	chips := ochazukeui.ViewNode{ID: id + "/chips", Kind: ochazukeui.KindHStack, Gap: 1, Box: layout.Constraints{FixedH: 1}}
-	var populated []ochazukeui.ViewNode
-	var unset []ochazukeui.ViewNode
-	var chipRows []ochazukeui.ViewNode
-	knownWidth := values.Args(in.Params).Int("width", 0)
-	width := knownWidth
-	if width <= 0 {
-		width = 80
-	}
-	stacked := geometry == "stacked" || (knownWidth > 0 && knownWidth < 40)
-	labelWidth := 24
-	if knownWidth >= 40 {
-		labelWidth = min(max(knownWidth/3, 14), 24)
-	}
-	focused := values.Args(in.Params).Bool("focused", true)
-	used := 0
-	section := ""
-	for i, property := range properties {
-		f := property.Field()
-		pid := id + "/" + f.Name
-		isUnset := isUnsetProperty(property)
-		node := propertyNode(pid, property, geometry, stacked, labelWidth, isUnset, i == active, focused)
-		node.Facts["selected"] = i == active
-		if i == active {
-			root.Props["focusTarget"] = pid
+	width := args.Int("width", 0)
+	switch geometry {
+	case "dossier":
+		root.Children = append(root.Children, dossierProperties(id, rec, fields, showWidth(width))...)
+	case "grid":
+		root.Children = append(root.Children, gridProperties(id, fields, showWidth(width))...)
+	case "strip":
+		table := stripProperties(id+"/ribbon", fields, active, showWidth(width))
+		root.Children = append(root.Children, table)
+		if table.Focusable {
+			root.Props["focusTarget"] = table.ID
 		}
-		if f.IsToggle() {
-			if used > 0 && used+node.Box.FixedW+1 > width {
-				chipRows = append(chipRows, chips)
-				chips.Children = nil
-				chips.ID = fmt.Sprintf("%s/chips/%d", id, len(chipRows))
-				used = 0
+		for _, field := range fields {
+			if field.field.IsProse() && !field.unset {
+				panel := field.prose(false)
+				panel.ID += "/expanded"
+				root.Children = append(root.Children, panel)
 			}
-			chips.Children = append(chips.Children, node)
-			used += node.Box.FixedW + 1
+		}
+	case "details":
+		root.Children = append(root.Children, detailsProperties(id, fields, width)...)
+	default:
+		return ochazukeui.ViewNode{}, fmt.Errorf("ui: unknown show layout %q", geometry)
+	}
+	return root, nil
+}
+
+func showWidth(width int) int {
+	if width <= 0 {
+		return 80
+	}
+	return width
+}
+
+func detailsProperties(id string, properties []showProperty, width int) []ochazukeui.ViewNode {
+	var chips, populated, unset []ochazukeui.ViewNode
+	stacked := width > 0 && width < 40
+	labelWidth := 24
+	if width >= 40 {
+		labelWidth = min(max(width/3, 14), 24)
+	}
+	section := ""
+	for _, property := range properties {
+		if property.field.IsToggle() {
+			chips = append(chips, property.chip(showWidth(width), false))
 			continue
 		}
-		if isUnset {
+		node := property.detail(stacked, labelWidth)
+		if property.unset {
 			unset = append(unset, node)
 			continue
 		}
-		if geometry == "details" && f.Section() != section {
-			section = f.Section()
+		if property.field.Section() != section {
+			section = property.field.Section()
 			heading := textNode(id+"/section/"+section, section, "accent")
 			heading.Box = layout.Constraints{FixedH: 1}
 			populated = append(populated, heading)
 		}
 		populated = append(populated, node)
 	}
-	if len(chips.Children) > 0 {
-		chipRows = append(chipRows, chips)
-	}
-	root.Children = append(root.Children, chipRows...)
-	root.Children = append(root.Children, populated...)
+	out := append(wrappedShowChips(id+"/chips", chips, showWidth(width)), populated...)
 	if len(unset) > 0 {
-		if geometry == "details" {
-			heading := textNode(id+"/section/Unset fields", "Unset fields", "muted")
-			heading.Box = layout.Constraints{FixedH: 1}
-			root.Children = append(root.Children, heading)
-		}
-		root.Children = append(root.Children, unset...)
+		heading := textNode(id+"/section/Unset fields", "Unset fields", "muted")
+		heading.Box = layout.Constraints{FixedH: 1}
+		out = append(append(out, heading), unset...)
 	}
-	return root, nil
-}
-
-func isUnsetProperty(p values.PropertyPresentation) bool {
-	if p.Field().IsToggle() || !p.Target().IsZero() {
-		return false
-	}
-	text := strings.TrimSpace(p.Text())
-	return text == "" || text == "—"
+	return out
 }
 
 func cleanTrail(trail []string) []string {
@@ -136,50 +141,64 @@ func showTrailHeading(trail []string, panelTitle, recordTitle string) bool {
 	return !strings.EqualFold(trail[0], strings.TrimSpace(recordTitle))
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, stacked bool, labelWidth int, unset, selected, focused bool) ochazukeui.ViewNode {
+type showProperty struct {
+	field             values.Field
+	id, label, text   string
+	tone, value       string
+	selected, focused bool
+	unset             bool
+	facts             map[string]any
+}
+
+func presentShowProperty(id string, p values.PropertyPresentation, selected, focused bool) showProperty {
 	f := p.Field()
-	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
-	if unset {
+	facts := map[string]any{
+		"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(),
+		"active": p.Active(), "section": f.Section(), "selected": selected,
+	}
+	text, tone := formatShowValue(f, p.Text()), p.Tone()
+	unset := f.IsUnset()
+	switch {
+	case f.IsToggle():
+		text = humanizeChipText(f, p.Text())
+	case unset:
+		text, tone = "—", "muted"
 		facts["unset"] = true
-	}
-	if f.IsToggle() {
-		chipText := humanizeChipText(f, p.Text())
-		n := textNode(id, " "+chipText+" ", p.Tone())
-		n.Focusable = true
-		n.Facts = facts
-		w := len([]rune(chipText)) + 2
-		if selected {
-			glyph := "▸ "
-			if !focused {
-				glyph = "› "
-			}
-			n.Props["runs"] = []ochazukeui.InlineRun{{Text: " " + glyph}, {Text: chipText + " "}}
-			w += 2
-		}
-		n.Box = layout.Constraints{FixedH: 1, FixedW: w}
-		return n
-	}
-	text := formatShowValue(f, p.Text())
-	valueTone := p.Tone()
-	if unset {
-		text = "—"
-		valueTone = "muted"
-	}
-	if !p.Target().IsZero() {
+	case !p.Target().IsZero():
 		text = "↗ " + text
 		facts["ref"] = p.Target().String()
 	}
-	label := humanizeLabel(fieldLabel(f))
-	if geometry == "ledger" {
-		label += " · " + string(f.Kind)
+	return showProperty{
+		field: f, id: id + "/" + f.Name, label: f.DisplayLabel(), text: text, tone: tone,
+		value: p.Text(), facts: facts, unset: unset, selected: selected, focused: focused,
 	}
-	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Focusable: true, Facts: facts, Gap: 1}
-	gutterGlyph, gutterTone, labelTone := "  ", "", "muted"
-	switch {
-	case selected && focused:
-		gutterGlyph, gutterTone, labelTone = "▸ ", "focus", "focus"
-	case selected:
-		gutterGlyph, gutterTone, labelTone = "› ", "accent", "muted"
+}
+
+func (p showProperty) cursor() (glyph, tone string) {
+	if p.selected {
+		if p.focused {
+			return "▸ ", "focus"
+		}
+		return "› ", "accent"
+	}
+	return "", ""
+}
+
+func (p showProperty) node(kind string) ochazukeui.ViewNode {
+	return ochazukeui.ViewNode{ID: p.id, Kind: kind, Focusable: true, Facts: p.facts}
+}
+
+func (p showProperty) detail(stacked bool, labelWidth int) ochazukeui.ViewNode {
+	id, label, text, valueTone := p.id, p.label, p.text, p.tone
+	n := p.node(ochazukeui.KindHStack)
+	n.Gap = 1
+	gutterGlyph, gutterTone := p.cursor()
+	if gutterGlyph == "" {
+		gutterGlyph = "  "
+	}
+	labelTone := "muted"
+	if p.selected && p.focused {
+		labelTone = "focus"
 	}
 	gutter := textNode(id+"/gutter", gutterGlyph, gutterTone)
 	gutter.Box = layout.Constraints{FixedW: 2}
@@ -188,7 +207,6 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 	name := ochazukeui.ViewNode{
 		ID:       id + "/label",
 		Kind:     ochazukeui.KindHStack,
-		Gap:      0,
 		Box:      layout.Constraints{FixedW: labelWidth},
 		Props:    map[string]any{"text": label},
 		Children: []ochazukeui.ViewNode{gutter, labelText},
@@ -210,7 +228,6 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 		value = ochazukeui.ViewNode{
 			ID:       id + "/value",
 			Kind:     ochazukeui.KindHStack,
-			Gap:      0,
 			Props:    valueProps,
 			Children: []ochazukeui.ViewNode{indent, valueText},
 		}
@@ -283,10 +300,10 @@ func humanizeChipText(f values.Field, text string) string {
 	for _, prefix := range []string{"○ ", "● "} {
 		if rest, ok := strings.CutPrefix(text, prefix); ok {
 			if choiceLabel := selectedChoiceLabel(f); choiceLabel != "" {
-				return prefix + humanizeLabel(rest) + ": " + humanizeLabel(choiceLabel)
+				return prefix + values.HumanizeLabel(rest) + ": " + values.HumanizeLabel(choiceLabel)
 			}
 			if !strings.ContainsAny(rest, " \t") {
-				return prefix + humanizeLabel(rest)
+				return prefix + values.HumanizeLabel(rest)
 			}
 		}
 	}

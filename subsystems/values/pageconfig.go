@@ -92,7 +92,10 @@ type RegionConfig struct {
 	Kind              RegionKind        `json:"kind"`
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
 	ViewKeys          []string          `json:"viewKeys,omitempty"`
-	BaseMode          string            `json:"baseMode,omitempty"` // a mode whose bindings this region inherits
+	ViewStyles        []string          `json:"viewStyles,omitempty"`
+	ViewStyleSetting  string            `json:"viewStyleSetting,omitempty"`
+	WhenSetting       string            `json:"whenSetting,omitempty"` // compose this region when the boolean setting is enabled
+	BaseMode          string            `json:"baseMode,omitempty"`    // a mode whose bindings this region inherits
 	Mode              string            `json:"mode,omitempty"`
 	ViewKey           string            `json:"viewKey,omitempty"`
 	ViewParams        Map               `json:"viewParams,omitempty"`

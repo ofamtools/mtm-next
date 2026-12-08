@@ -103,6 +103,7 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 		}
 	}
 	proto, tasks := openConfiguredPrototype(t, "")
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "index.splitDetail"}), "value", true)
 	ref := tasks[0].Ref()
 	routes := map[string]values.Route{
 		"index":    {View: "index", Params: values.Map{"kind": "task"}},
@@ -203,6 +204,7 @@ func TestConfigEditsPersistAndReload(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, dir)
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "index.splitDetail"}), "value", true)
 	var changes []string
 	proto.Config().OnReload(func(c config.Change) { changes = append(changes, c.Kind()) })
 

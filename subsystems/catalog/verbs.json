@@ -22,6 +22,8 @@
   {"id": "list.nextMatch", "description": "Jump to the next search match, wrapping at the end"},
   {"id": "list.prevMatch", "description": "Jump to the previous search match, wrapping at the start"},
   {"id": "list.clearSearch", "description": "Clear the list's search matches"},
+  {"id": "view.cycle", "description": "Cycle the focused region's views", "params": [{"name": "dir", "type": "int"}]},
+  {"id": "style.cycle", "description": "Cycle the focused region's styles", "params": [{"name": "dir", "type": "int"}]},
   {"id": "collection.filterBy", "description": "Pick a property filter using the configured picker page", "params": [{"name": "field", "type": "string"}, {"name": "op", "type": "string"}, {"name": "value", "type": "string"}, {"name": "picker", "type": "string"}]},
   {"id": "collection.toggleFilterSetting", "description": "Toggle a boolean setting-backed count filter on the focused collection", "params": [{"name": "setting", "type": "string", "required": true}, {"name": "field", "type": "string", "required": true}, {"name": "title", "type": "string"}]},
   {"id": "collection.openQuery", "description": "Open a query editor for this collection", "params": [{"name": "page", "type": "string"}, {"name": "mode", "type": "string"}]},
@@ -341,8 +343,13 @@
   {"id": "question.answer", "description": "Submit the selected choice or open a custom answer", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "parentRecord"}, "as": "question"}, {"verb": "record.property", "args": {"record": "$subject", "property": "customAnswer"}, "as": "custom"}, {"verb": "record.property", "args": {"record": "$subject", "property": "id"}, "as": "answer"}, {"verb": "question.submit", "args": {"question": "$step.question", "answer": "$step.answer"}, "when": "$step.custom != true"}, {"verb": "input.open", "args": {"question": "$step.question", "label": "Custom answer", "submitVerb": "question.submit", "submitField": "answer"}, "when": "$step.custom == true"}]},
   {"id": "question.customAnswer", "description": "Enter an answer in the shared inline input", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "parentRecord"}, "as": "question"}, {"verb": "input.open", "args": {"question": "$step.question", "label": "Custom answer", "submitVerb": "question.submit", "submitField": "answer"}}]},
   {"id": "question.inspectChoice", "description": "Inspect or edit the question owning this choice", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "parentRecord"}, "as": "question"}, {"verb": "route.open", "args": {"ref": "$step.question"}}]},
+  {"id":"context.settings","description":"Find the settings relevant to the active context"},
   {"id":"context.subjects","description":"Load every subject in the active context as an editable record"},
-  {"id":"ui.openDetails","description":"Inspect and edit the active context","composedOf":[{"verb":"context.subjects","as":"subjects"},{"verb":"route.push","args":{"view":"details_modal","items":"$step.subjects"}}]},
+  {"id":"ui.openDetails","description":"Inspect and edit the active context","composedOf":[{"verb":"context.subjects","as":"subjects"},{"verb":"route.push","args":{"view":"details_modal","items":"$step.subjects","viewParams":{"details":{"layout":"details"}}}}]},
+  {"id":"ui.openContextSettings","description":"Edit settings for the active context","composedOf":[{"verb":"context.settings","as":"context"},{"verb":"route.push","args":{"view":"context_settings_modal","items":"$step.context.items","title":"$step.context.title"}}]},
+  {"id":"settings.focusValue","description":"Focus the selected setting value","composedOf":[{"verb":"page.focusRight"}]},
+  {"id":"details.previousColumn","description":"Focus the previous property in the record strip"},
+  {"id":"details.nextColumn","description":"Focus the next property in the record strip"},
   {"id":"details.activate","description":"Follow the focused reference or edit its property"},
   {"id":"details.back","description":"Walk back to the preceding inspected reference"}
 ]

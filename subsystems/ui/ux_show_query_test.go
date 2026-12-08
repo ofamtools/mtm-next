@@ -375,7 +375,9 @@ func TestDetailsModalResponsiveStackedAt80x23AndWideLabelsAt120(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	detailsModal, err := loader.Open(values.Route{View: "details_modal", Params: values.Map{"items": []values.Record{rec}}})
+	detailsModal, err := loader.Open(values.Route{View: "details_modal", Params: values.Map{
+		"items": []values.Record{rec}, "viewParams": values.Map{"details": values.Map{"layout": "details"}},
+	}})
 	if err != nil {
 		t.Fatal(err)
 	}

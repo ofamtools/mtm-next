@@ -1,7 +1,8 @@
 {
   "id": "inbox",
   "title": "Inbox",
-  "description": "The mailbox between panes: every message on the left and, on the right, the selected message with its sender, recipient, lane, thread and body.",
+  "description": "Browse messages between panes and their senders, recipients, lanes, and threads.",
+  "splitRatioSetting": "index.listWidth",
   "regions": [
     {
       "id": "messages",
@@ -9,6 +10,9 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
+      "viewKeys": ["table", "cards", "tree"],
+      "viewStyles": ["sheet", "compact", "editorial"],
+      "viewStyleSetting": "ui.viewStyle",
       "decorators": ["flag_gutter"],
       "source": {"from": "query", "kind": "message"}
     },
@@ -16,6 +20,7 @@
       "id": "message",
       "title": "Message",
       "kind": "detail",
+      "whenSetting": "index.splitDetail",
       "viewKey": "show",
       "follows": "messages"
     }

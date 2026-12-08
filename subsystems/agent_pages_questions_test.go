@@ -308,6 +308,7 @@ func TestAgentPagePreviewsAndInnerTabs(t *testing.T) {
 	for _, kind := range []string{"ui.page", "question", "document"} {
 		t.Run(kind, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
+			mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "index.splitDetail"}), "value", true)
 			fields := values.Map{"title": "Preview content", "body": "**Readable body**"}
 			want := "document"
 			if kind == "ui.page" {

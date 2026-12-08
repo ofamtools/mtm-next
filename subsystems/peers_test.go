@@ -136,19 +136,24 @@ func TestPeerPagesOpenFromJSON(t *testing.T) {
 	if _, err := proto.Messaging().Send("a", "b", "note", "Hello mailbox", values.Ref{}); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	want := map[string][]string{"inbox": {"Hello mailbox"}, "files": {"src", "notes.md"}}
-	for id, rows := range want {
+	want := map[string]struct {
+		regions int
+		rows    []string
+	}{
+		"inbox": {regions: 1, rows: []string{"Hello mailbox"}},
+		"files": {regions: 2, rows: []string{"src", "notes.md"}},
+	}
+	for id, expected := range want {
 		if !slices.Contains(names, id+".json") {
 			t.Errorf("no built-in page file %s.json", id)
 		}
-		rec := mustLoad(t, proto.Config(), values.Ref{Kind: "page", ID: id})
-		regions, _ := rec.Raw()["regions"].([]any)
+		mustLoad(t, proto.Config(), values.Ref{Kind: "page", ID: id})
 		page, err := proto.UI().Open(values.Route{View: id})
 		if err != nil {
 			t.Fatalf("open %s: %v", id, err)
 		}
-		if len(page.Regions()) != len(regions) || len(regions) != 2 {
-			t.Errorf("%s: %d regions, page record has %d", id, len(page.Regions()), len(regions))
+		if got := len(page.Regions()); got != expected.regions {
+			t.Errorf("%s opened %d regions, want %d", id, got, expected.regions)
 		}
 		if len(page.Warnings()) > 0 {
 			t.Errorf("%s: warnings %v", id, page.Warnings())
@@ -158,7 +163,7 @@ func TestPeerPagesOpenFromJSON(t *testing.T) {
 			t.Fatalf("%s: paint: %v", id, err)
 		}
 		text := strings.Join(frame.Lines(), "\n")
-		for _, row := range rows {
+		for _, row := range expected.rows {
 			if !strings.Contains(text, row) {
 				t.Errorf("%s: frame has no %q:\n%s", id, row, text)
 			}

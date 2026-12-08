@@ -3,6 +3,7 @@
   "title": "Refinements",
   "description": "Browse rewrite proposals, snapshots, and their review status.",
   "live": true,
+  "splitRatioSetting": "index.listWidth",
   "regions": [
     {
       "id": "proposals",
@@ -10,6 +11,9 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
+      "viewKeys": ["table", "cards", "tree"],
+      "viewStyles": ["sheet", "compact", "editorial"],
+      "viewStyleSetting": "ui.viewStyle",
       "columns": ["title", "refinementStatus", "snapshot"],
       "source": {"from": "query", "kind": "refinement", "queryFilter": true}
     },
@@ -17,6 +21,7 @@
       "id": "proposal",
       "title": "Proposal",
       "kind": "detail",
+      "whenSetting": "index.splitDetail",
       "viewKey": "show",
       "follows": "proposals"
     }

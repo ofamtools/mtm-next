@@ -164,12 +164,13 @@
     "kind": "setting", "file": "settings.json", "idField": "key", "bases": ["config.settings"],
     "schema": {
       "kind": "setting", "title": "Setting", "plural": "Settings", "icon": "⚙", "summaryField": "key",
-      "defaultColumns": ["key", "value", "description", "options"],
+      "defaultColumns": ["key", "value", "description", "options", "scopes"],
       "fields": [
         {"name": "key", "label": "Key", "kind": "text"},
         {"name": "value", "label": "Value", "optionsField": "options"},
         {"name": "description", "label": "Description", "kind": "text"},
-        {"name": "options", "label": "Options", "kind": "list"}
+        {"name": "options", "label": "Options", "kind": "list"},
+        {"name": "scopes", "label": "Scopes", "kind": "list"}
       ]
     }
   },

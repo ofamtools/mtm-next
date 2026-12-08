@@ -1,8 +1,16 @@
 {
   "id": "show",
   "titleFrom": "region",
-  "description": "One record's every property as a detail ledger (show.layout picks details, classic, ledger or stacked).",
+  "description": "A record with all its editable properties in a dossier, tile grid, or horizontal strip.",
   "regions": [
-    {"id": "show", "titleFrom": "record", "kind": "detail", "viewKey": "show", "source": {"from": "record"}}
+    {
+      "id": "show",
+      "titleFrom": "record",
+      "kind": "detail",
+      "viewKey": "show",
+      "viewStyles": ["dossier", "grid", "strip"],
+      "viewStyleSetting": "show.layout",
+      "source": {"from": "record"}
+    }
   ]
 }

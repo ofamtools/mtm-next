@@ -51,6 +51,13 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	splitDetail, err := cfg.Load(values.Ref{Kind: "setting", ID: "index.splitDetail"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := splitDetail.Set("value", true); err != nil {
+		t.Fatal(err)
+	}
 	var launched []aitools.Launch
 	var opens [][]string
 	tools := aitools.New(aitools.Options{

@@ -571,12 +571,30 @@ func (s Screen) withTop(page Page) Screen {
 	return s
 }
 
-// RefreshTop updates the visible live page after a graph change.
+// RefreshTop updates the active page and applies changed settings to visible layers.
 func (s Screen) RefreshTop() (Screen, error) {
-	page := s.Top().Page()
-	fresh, err := page.Refresh()
+	fresh, err := s.Top().Page().Refresh()
 	if err != nil {
 		return s, err
+	}
+	layers := s.layers.layers
+	var changed []Layer
+	for i, layer := range layers[:max(0, len(layers)-1)] {
+		if !layer.Page().settingsChanged() {
+			continue
+		}
+		page, err := layer.Page().Refresh()
+		if err != nil {
+			return s, err
+		}
+		if changed == nil {
+			changed = slices.Clone(layers)
+		}
+		changed[i] = layer.withPage(page)
+	}
+	if changed != nil {
+		s.layers.layers = changed
+		s.tabs = s.tabs.withActivePage(changed[0].Page())
 	}
 	return s.withTop(fresh), nil
 }

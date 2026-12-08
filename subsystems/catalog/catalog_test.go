@@ -200,6 +200,7 @@ func TestDefaultBindings(t *testing.T) {
 		"pgdown->list.nextPage",
 		"pgup->list.prevPage",
 		"g v->query.visibility",
+		"g V->view.cycle", "g S->style.cycle",
 		"enter->list.accept",
 		"ctrl+d->list.halfDown",
 		"ctrl+u->list.halfUp",
@@ -276,6 +277,7 @@ func TestDefaultBindings(t *testing.T) {
 		"T->text.findChar",
 	)
 	wantBound(t, e.ForNoun("region").Bindings("browse"),
+		"g V->view.cycle", "g S->style.cycle",
 		"j->list.down",
 		"down->list.down",
 		"k->list.up",
@@ -300,6 +302,7 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"j->form.nextField", "down->form.nextField", "k->form.previousField", "up->form.previousField",
+		"left->details.previousColumn", "right->details.nextColumn",
 		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
@@ -323,11 +326,11 @@ func TestCaptureBindings(t *testing.T) {
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
-		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
+		"g ,->ui.openContextSettings", "ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
 		"/->list.filter", "class:printable->picker.search", "class:paste->picker.search",
 		"ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
 		"S->table.cycleSort",
-		"ctrl+a->terminal.leader")
+		"ctrl+a->terminal.leader", "enter->settings.focusValue", "e->settings.focusValue", "space->settings.focusValue")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

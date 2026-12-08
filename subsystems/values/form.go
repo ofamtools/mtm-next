@@ -7,6 +7,18 @@ import (
 	"strings"
 )
 
+func (r Region) initialFormField(record Record) int {
+	name := Args(r.viewParams).String("focusProperty", "")
+	if name != "" {
+		for i, field := range record.Fields() {
+			if field.Name == name {
+				return i
+			}
+		}
+	}
+	return 0
+}
+
 func (r Region) formCapabilities() []Capability {
 	rec, ok := r.Selected()
 	if !ok || len(rec.Fields()) == 0 {

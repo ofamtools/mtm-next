@@ -272,8 +272,8 @@ func TestChecklistPageEnter(t *testing.T) {
 	page, err := proto.UI().Open(values.Route{View: "checklists"})
 	checkError(t, err)
 	regions := page.Regions()
-	if len(regions) != 2 || regions[0].Kind() != values.RegionList || regions[1].Follows() != regions[0].ID() || regions[1].ViewKey() != "show" {
-		t.Fatalf("checklist split regions = %v", regions)
+	if len(regions) != 1 || regions[0].Kind() != values.RegionList {
+		t.Fatalf("checklist collection regions = %v", regions)
 	}
 	screen, frame, _, err := proto.Step(proto.UI().Mount(page), values.KeyEvent{Key: "enter"}, values.RenderTarget{
 		Surface: values.SurfaceText, Size: values.Size{Width: 160, Height: 30},

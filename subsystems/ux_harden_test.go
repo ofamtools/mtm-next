@@ -460,8 +460,8 @@ func TestUndoScopeAcrossShowIndexCanvasPortalAndTextNormal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(archivedFrame.String(), "Archived") {
-		t.Fatalf("Show frame after D missing Archived:\n%s", archivedFrame.String())
+	if !strings.Contains(archivedFrame.String(), "● Archived") {
+		t.Fatalf("Show frame after D missing archived pill:\n%s", archivedFrame.String())
 	}
 	screen, restoredFrame, _, err := proto.Step(screen, values.KeyEvent{Key: "u", Text: "u"}, target)
 	if err != nil {
@@ -471,8 +471,8 @@ func TestUndoScopeAcrossShowIndexCanvasPortalAndTextNormal(t *testing.T) {
 	if err != nil || reloaded.Field("archiveStatus").DisplayText() != "active" {
 		t.Fatalf("u on Show did not restore task: err=%v status=%q", err, reloaded.Field("archiveStatus").DisplayText())
 	}
-	if strings.Contains(restoredFrame.String(), "Archived") {
-		t.Fatalf("Show frame after u still shows Archived:\n%s", restoredFrame.String())
+	if frame := restoredFrame.String(); strings.Contains(frame, "● Archived") || !strings.Contains(frame, "○ Archive: Active") {
+		t.Fatalf("Show frame after u did not restore the active archive pill:\n%s", frame)
 	}
 	if toasts := screen.Notifications(); len(toasts) != 1 || toasts[0].Message != `Restored "Undo from show"` {
 		t.Fatalf("Show undo toasts = %+v", toasts)

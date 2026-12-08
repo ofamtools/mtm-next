@@ -165,7 +165,9 @@ func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) value
 	if len(spec.RefKinds) > 0 && (spec.Type == core.ParamRef || spec.Type == core.ParamList) {
 		def.RefKind = spec.RefKinds[0]
 	}
-	meta := values.Map{"section": spec.Section}
+	meta := values.Map{
+		"section": spec.Section, "format": spec.ShowFormat, "role": spec.EffectiveRole(schema.SummaryField),
+	}
 	if spec.Style != nil {
 		meta["display"], meta["on"], meta["off"] = spec.Style.Display, spec.Style.On, spec.Style.Off
 		meta["onLabel"], meta["offLabel"] = spec.Style.OnLabel, spec.Style.OffLabel
