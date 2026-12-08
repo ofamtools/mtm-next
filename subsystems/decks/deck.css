@@ -462,18 +462,27 @@ main {
   text-align: left;
   white-space: normal;
   box-shadow: var(--shadow);
-  pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transition: opacity .1s ease;
 }
+.act-desc::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 8px;
+}
 .actions button:hover .act-desc,
-.actions button:focus-visible .act-desc {
+.actions button:focus-visible .act-desc,
+.act-desc:hover {
   opacity: 1;
   visibility: visible;
 }
 .actions button[data-desc-dismissed="true"]:hover .act-desc,
 .actions button[data-desc-dismissed="true"]:focus-visible .act-desc,
+.actions button[data-desc-dismissed="true"] .act-desc:hover,
 .actions button[data-desc-dismissed="true"] .act-desc {
   opacity: 0;
   visibility: hidden;

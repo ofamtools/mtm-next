@@ -705,6 +705,15 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		`<span class="sync-dot" aria-hidden="true"></span>`,
 		`id="drawer-toggle" aria-expanded="false" aria-controls="drawer"`,
 		`id="theme-toggle" aria-pressed="false">Dark</button>`,
+		`<div class="drawer-tabs" role="tablist">`,
+		`role="tab" aria-selected="true" aria-controls="pane-source" data-drawer-tab="source"`,
+		`role="tab" aria-selected="false" aria-controls="pane-actions" data-drawer-tab="actions"`,
+		`id="pane-source" role="tabpanel"`,
+		`id="pane-actions" role="tabpanel" hidden`,
+		`data-mermaid-view="diagram" aria-pressed="true"`,
+		`data-mermaid-view="source" aria-pressed="false"`,
+		`id="lb-theme" aria-pressed="false"`,
+		`id="mermaid-lightbox" hidden role="dialog" aria-modal="true" aria-label="Mermaid PNG lightbox" tabindex="-1"`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("rendered page missing ARIA attribute %q", want)
@@ -722,6 +731,17 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		`localStorage.setItem(themeKey, value);`,
 		`themeToggle.setAttribute('aria-pressed', String(dark));`,
 		`drawerToggle.setAttribute('aria-expanded', String(open));`,
+		`b.setAttribute('aria-selected', String(active));`,
+		`b.setAttribute('aria-pressed', String(active));`,
+		`lb.themeBtn.setAttribute('aria-pressed', String(isDark));`,
+		`function getLbFocusable()`,
+		`lb.previousFocus`,
+		`if (e.key === 'Tab')`,
+		`prev.isConnected`,
+		`const prevChecked = !nextChecked;`,
+		`target.checked = prevChecked;`,
+		`const prevSelected = group`,
+		`if (typeof onError === 'function') onError();`,
 	} {
 		if !strings.Contains(js, want) {
 			t.Errorf("app.js missing %q", want)

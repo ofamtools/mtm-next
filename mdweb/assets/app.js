@@ -176,8 +176,11 @@
   }
   document.querySelectorAll('.drawer-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.drawer-tab').forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
+      document.querySelectorAll('.drawer-tab').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
       const tab = btn.getAttribute('data-drawer-tab');
       const paneSource = document.getElementById('pane-source');
       const paneActions = document.getElementById('pane-actions');
@@ -250,7 +253,7 @@
   let queue = Promise.resolve();
   let inFlightMutations = 0;
 
-  function enqueueMutation(mutation, wrapEl) {
+  function enqueueMutation(mutation, wrapEl, onError) {
     inFlightMutations++;
     if (wrapEl) {
       wrapEl.classList.remove('is-saved');
@@ -260,6 +263,8 @@
     queue = queue
       .then(() => sendMutation(mutation, wrapEl))
       .catch((err) => {
+        if (wrapEl) wrapEl.classList.remove('is-saving');
+        if (typeof onError === 'function') onError();
         setSyncState('error', 'Save failed');
         showToast(err.message || 'Save failed');
       })
@@ -275,14 +280,19 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file: state.file, revision: state.revision, mutation }),
     });
-    const data = await res.json();
+    let data = {};
+    try {
+      data = await res.json();
+    } catch {
+      if (res.ok) throw new Error('Invalid server response');
+    }
     if (res.status === 409) {
       showToast('File changed on disk; refreshing view');
       await refreshFromServer(false);
       return;
     }
     if (!res.ok) {
-      throw new Error(data.error || 'Mutation failed');
+      throw new Error(data.error || 'Save failed');
     }
     state.revision = data.revision;
     if (data.stats) updateChecklistChip(data.stats);
@@ -309,9 +319,20 @@
     if (!kind || !id) return;
 
     if (kind === 'checkbox' && target instanceof HTMLInputElement) {
+      const nextChecked = target.checked;
+      const prevChecked = !nextChecked;
       const li = target.closest('.task-item');
-      if (li) li.classList.toggle('is-checked', target.checked);
-      enqueueMutation({ kind: 'checkbox', id, checked: target.checked }, target.closest('[data-widget-wrap]'));
+      if (li) li.classList.toggle('is-checked', nextChecked);
+      enqueueMutation(
+        { kind: 'checkbox', id, checked: nextChecked },
+        target.closest('[data-widget-wrap]'),
+        () => {
+          if (target.isConnected) {
+            target.checked = prevChecked;
+            if (li && li.isConnected) li.classList.toggle('is-checked', prevChecked);
+          }
+        },
+      );
     } else if (kind === 'select' && target instanceof HTMLSelectElement) {
       enqueueMutation({ kind: 'select', id, value: target.value }, target.closest('[data-widget-wrap]'));
     } else if (
@@ -549,7 +570,23 @@
     dragging: false,
     dragX: 0,
     dragY: 0,
+    previousFocus: null,
   };
+
+  function getLbFocusable() {
+    if (!lb.el) return [];
+    const selector =
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+    return Array.from(lb.el.querySelectorAll(selector)).filter((el) => {
+      if (!(el instanceof HTMLElement)) return false;
+      if (el.hidden || el.closest('[hidden]')) return false;
+      const closedDetails = el.closest('details:not([open])');
+      if (closedDetails && (el.tagName !== 'SUMMARY' || el.parentElement !== closedDetails)) return false;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') return false;
+      return true;
+    });
+  }
 
   function applyLbTransform() {
     lb.canvas.style.transform = 'translate(' + lb.tx + 'px, ' + lb.ty + 'px) scale(' + lb.scale + ')';
@@ -593,7 +630,9 @@
     if (dir) lb.dir.textContent = dir;
     const cardSaveBtn = lb.card.querySelector('[data-mermaid-save]');
     lb.saveBtn.hidden = !cardSaveBtn || cardSaveBtn.hidden;
-    lb.themeBtn.textContent = lb.theme === 'dark' ? 'Light PNG' : 'Dark PNG';
+    const isDark = lb.theme === 'dark';
+    lb.themeBtn.textContent = isDark ? 'Light PNG' : 'Dark PNG';
+    lb.themeBtn.setAttribute('aria-pressed', String(isDark));
   }
 
   async function renderLightboxPng(resetFit) {
@@ -620,10 +659,23 @@
 
   async function openLightbox(card) {
     if (!lb.el) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && !lb.el.contains(active)) {
+      lb.previousFocus = active;
+    } else {
+      const fallback = card && card.querySelector('[data-mermaid-lightbox]');
+      lb.previousFocus = fallback instanceof HTMLElement ? fallback : null;
+    }
     lb.card = card;
     lb.theme = currentThemeMode();
     lb.el.hidden = false;
     document.body.style.overflow = 'hidden';
+    syncLbButtons();
+    if (lb.closeBtn instanceof HTMLElement && !lb.closeBtn.hidden) {
+      lb.closeBtn.focus();
+    } else {
+      lb.el.focus();
+    }
     await renderLightboxPng(true);
   }
 
@@ -641,6 +693,11 @@
       lb.blobUrl = null;
     }
     lb.card = null;
+    const prev = lb.previousFocus;
+    lb.previousFocus = null;
+    if (prev instanceof HTMLElement && prev.isConnected) {
+      prev.focus();
+    }
   }
 
   if (lb.el) {
@@ -750,6 +807,28 @@
 
     window.addEventListener('keydown', (e) => {
       if (lb.el.hidden) return;
+      if (e.key === 'Tab') {
+        const focusable = getLbFocusable();
+        if (focusable.length === 0) {
+          e.preventDefault();
+          lb.el.focus();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (!lb.el.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && (active === first || active === lb.el)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         if (lb.exportMenu && lb.exportMenu.open) {
@@ -802,6 +881,9 @@
       const id = btn.dataset.widgetId;
       const value = btn.dataset.radioValue;
       const group = btn.closest('.widget-radio-group');
+      const prevSelected = group
+        ? group.querySelector('.md-radio-pill.is-selected, .md-radio-pill[aria-pressed="true"]')
+        : null;
       if (group) {
         group.querySelectorAll('.md-radio-pill').forEach((p) => {
           const on = p === btn;
@@ -809,7 +891,15 @@
           p.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
       }
-      enqueueMutation({ kind: 'radio', id, value }, group);
+      enqueueMutation({ kind: 'radio', id, value }, group, () => {
+        if (group && group.isConnected) {
+          group.querySelectorAll('.md-radio-pill').forEach((p) => {
+            const on = p === prevSelected;
+            p.classList.toggle('is-selected', on);
+            p.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+        }
+      });
       return;
     }
 
@@ -824,7 +914,11 @@
       const card = btn.closest('.mermaid-card');
       if (!card) return;
       const mode = btn.dataset.mermaidView;
-      card.querySelectorAll('[data-mermaid-view]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      card.querySelectorAll('[data-mermaid-view]').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
       const stageEl = card.querySelector('.mermaid-stage');
       const sourceEl = card.querySelector('.mermaid-source');
       if (stageEl) stageEl.hidden = mode !== 'diagram';

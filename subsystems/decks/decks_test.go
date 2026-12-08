@@ -264,8 +264,12 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 		`background: var(--surface-2);`,
 		`min-height: 44px;`,
 		`aria-description="Port this verb"`,
+		`<small class="act-desc" aria-hidden="true">Port this verb</small>`,
 		`.actions button:hover .act-desc`,
 		`.actions button:focus-visible .act-desc`,
+		`.act-desc:hover`,
+		`.act-desc::after`,
+		`.actions button[data-desc-dismissed="true"] .act-desc:hover`,
 		`.actions button[data-desc-dismissed="true"] .act-desc`,
 		`event.key !== "Escape"`,
 		`dataset.descDismissed`,
@@ -296,7 +300,12 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 	if headEnd := strings.Index(html, "</head>"); headEnd < 0 || !strings.Contains(html[:headEnd], `localStorage.getItem("mtm-theme")`) {
 		t.Errorf("deck HTML missing synchronous <head> FOUC theme script")
 	}
-	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }", "top: calc(100% + 6px);", `"Light theme"`, `"Dark theme"`} {
+	if start := strings.Index(html, ".act-desc {"); start >= 0 {
+		if end := strings.Index(html[start:], "}"); end > 0 && strings.Contains(html[start:start+end], "pointer-events: none") {
+			t.Errorf(".act-desc must not set pointer-events: none (breaks WCAG 1.4.13 Hoverable)")
+		}
+	}
+	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }", "top: calc(100% + 6px);", `"Light theme"`, `"Dark theme"`, `title="Port this verb"`} {
 		if strings.Contains(html, banned) {
 			t.Errorf("deck HTML contains banned style %q", banned)
 		}

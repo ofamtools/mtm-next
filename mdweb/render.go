@@ -274,7 +274,7 @@ func renderMermaidBlock(sb *strings.Builder, b BlockNode) {
 		flipFlag = "1"
 	}
 	labelEsc := escapeHTML(label)
-	fmt.Fprintf(sb, `<figure class="mermaid-card" data-mermaid-id="%s" data-mermaid-title="%s" data-mermaid-flippable="%s" data-mermaid-dir="%s" data-line="%d"><figcaption class="mermaid-bar"><div class="mermaid-meta"><span class="mermaid-title">%s</span>%s%s</div><div class="mermaid-actions"><button type="button" class="mini-btn is-active" data-mermaid-view="diagram">Diagram</button><button type="button" class="mini-btn" data-mermaid-view="source">Source</button>%s%s</div></figcaption><div class="mermaid-stage%s"%s>%s</div><pre class="mermaid-source" hidden><code>%s</code></pre></figure>`,
+	fmt.Fprintf(sb, `<figure class="mermaid-card" data-mermaid-id="%s" data-mermaid-title="%s" data-mermaid-flippable="%s" data-mermaid-dir="%s" data-line="%d"><figcaption class="mermaid-bar"><div class="mermaid-meta"><span class="mermaid-title">%s</span>%s%s</div><div class="mermaid-actions"><button type="button" class="mini-btn is-active" data-mermaid-view="diagram" aria-pressed="true">Diagram</button><button type="button" class="mini-btn" data-mermaid-view="source" aria-pressed="false">Source</button>%s%s</div></figcaption><div class="mermaid-stage%s"%s>%s</div><pre class="mermaid-source" hidden><code>%s</code></pre></figure>`,
 		escapeHTML(b.ID), labelEsc, flipFlag, escapeHTML(dir), b.Span.Line,
 		labelEsc, dirBadge, sourceTag, flipBtns, exportBtns,
 		stageClass, stageTitle, diagramBody, escapeHTML(b.Code))
@@ -529,16 +529,16 @@ func RenderFullPage(opts PageRenderOptions) string {
   %s
   <main class="doc-card"><article class="doc-body" id="doc-body">%s</article></main>
   <aside class="drawer" id="drawer" aria-label="Live markdown source and actions">
-    <div class="drawer-tabs">
-      <button type="button" class="drawer-tab is-active" data-drawer-tab="source">Live .md Source</button>
-      <button type="button" class="drawer-tab" data-drawer-tab="actions">Action Stream</button>
+    <div class="drawer-tabs" role="tablist">
+      <button type="button" class="drawer-tab is-active" role="tab" aria-selected="true" aria-controls="pane-source" data-drawer-tab="source">Live .md Source</button>
+      <button type="button" class="drawer-tab" role="tab" aria-selected="false" aria-controls="pane-actions" data-drawer-tab="actions">Action Stream</button>
     </div>
-    <div class="drawer-pane" id="pane-source"><pre class="source-pre" id="live-source">%s</pre></div>
-    <div class="drawer-pane" id="pane-actions" hidden><div class="action-list" id="action-list"><div class="action-empty">Click a checkbox, edit a field, or press an action button to see live events streamed from the server.</div></div></div>
+    <div class="drawer-pane" id="pane-source" role="tabpanel"><pre class="source-pre" id="live-source">%s</pre></div>
+    <div class="drawer-pane" id="pane-actions" role="tabpanel" hidden><div class="action-list" id="action-list"><div class="action-empty">Click a checkbox, edit a field, or press an action button to see live events streamed from the server.</div></div></div>
   </aside>
 </div>
 
-<div class="lightbox" id="mermaid-lightbox" hidden role="dialog" aria-modal="true" aria-label="Mermaid PNG lightbox">
+<div class="lightbox" id="mermaid-lightbox" hidden role="dialog" aria-modal="true" aria-label="Mermaid PNG lightbox" tabindex="-1">
   <div class="lb-bar">
     <div class="lb-left">
       <span class="lb-title" id="lb-title">Diagram</span>
@@ -548,7 +548,7 @@ func RenderFullPage(opts PageRenderOptions) string {
     <div class="lb-right">
       <button type="button" class="mini-btn" id="lb-flip" hidden title="Flip orientation (F)">Flip</button>
       <button type="button" class="mini-btn save-mmd-btn" id="lb-save" hidden title="Save flipped orientation to source file">Save to file</button>
-      <button type="button" class="mini-btn" id="lb-theme" title="Toggle PNG background theme">Dark PNG</button>
+      <button type="button" class="mini-btn" id="lb-theme" aria-pressed="false" title="Toggle PNG background theme">Dark PNG</button>
       <span class="btn-sep" aria-hidden="true"></span>
       <div class="lb-zoom-group" role="group" aria-label="Zoom controls">
         <button type="button" class="mini-btn" id="lb-zoom-out" title="Zoom out (-)">-</button>
