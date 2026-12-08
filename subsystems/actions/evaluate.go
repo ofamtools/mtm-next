@@ -182,13 +182,19 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 	for _, c := range obj.Capabilities() {
 		live[c.Name] = c
 	}
+	mode := obj.LocalMode()
 	base := ""
 	if scoped, ok := obj.(interface{ BaseMode() string }); ok {
 		base = scoped.BaseMode()
 	}
-	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), base, enabled)
+	if mode == "insert" {
+		if query, ok := obj.(interface{ IsCollectionQuery() bool }); ok && query.IsCollectionQuery() {
+			mode, base = "filter-insert", "insert"
+		}
+	}
+	rules := modeBindings(t.catalog.Noun(obj.NounKind()), mode, base, enabled)
 	if _, isRecord := obj.(values.Record); isRecord {
-		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), base, enabled)...)
+		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), mode, base, enabled)...)
 	}
 	unbound := map[string]bool{}
 	for _, r := range rules {
@@ -471,9 +477,14 @@ func (lv level) classMatch(ev values.KeyEvent) (values.LiveBinding, bool) {
 }
 
 // Step takes the first exact or class match in precedence order.
+// On a prefix match, non-shadowed continuations from deeper levels are merged
+// into NextKeys in precedence order (first level wins per key).
 func (d DispatchLevels) Step(chord values.Chord, ev values.KeyEvent) (trie.Result[values.LiveBinding], *values.LiveBinding) {
-	for _, lv := range d.levels {
+	for i, lv := range d.levels {
 		if res := lv.stepExact(chord.Keys(), ev.Key); res.Kind != trie.None {
+			if res.Kind == trie.Prefix || res.Kind == trie.Ambiguous {
+				res = d.mergeNextKeys(i, chord, ev, res)
+			}
 			return res, nil
 		}
 		if chord.Idle() {
@@ -483,6 +494,34 @@ func (d DispatchLevels) Step(chord values.Chord, ev values.KeyEvent) (trie.Resul
 		}
 	}
 	return trie.Result[values.LiveBinding]{}, nil
+}
+
+func (d DispatchLevels) mergeNextKeys(from int, chord values.Chord, ev values.KeyEvent, base trie.Result[values.LiveBinding]) trie.Result[values.LiveBinding] {
+	merged := maps.Clone(base.NextKeys)
+	for _, lv := range d.levels[from+1:] {
+		deeper := lv.stepExact(chord.Keys(), ev.Key)
+		if deeper.Kind == trie.Prefix || deeper.Kind == trie.Ambiguous {
+			if merged == nil && len(deeper.NextKeys) > 0 {
+				merged = make(map[string]values.LiveBinding, len(deeper.NextKeys))
+			}
+			for k, lb := range deeper.NextKeys {
+				if _, exists := merged[k]; !exists {
+					merged[k] = lb
+				}
+			}
+		}
+		if base.Kind == trie.Prefix && deeper.Value != nil {
+			base.Kind = trie.Ambiguous
+			base.Value = deeper.Value
+		}
+		if chord.Idle() {
+			if _, ok := lv.classMatch(ev); ok {
+				break
+			}
+		}
+	}
+	base.NextKeys = merged
+	return base
 }
 
 func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain) values.Evaluation {

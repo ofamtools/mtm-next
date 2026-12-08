@@ -12,6 +12,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	tea "ofam.dev/mtm-next/ext/bubbletea"
 	"ofam.dev/mtm-next/subsystems"
@@ -32,7 +33,10 @@ type model struct {
 	frame    values.Frame
 	target   values.RenderTarget
 	dbMode   string
+	debug    bool
 	lastEvt  string
+	lastKey  string
+	lastFx   []string
 	terminal terminalHost
 }
 
@@ -58,15 +62,27 @@ func mountModel(proto *subsystems.Prototype, page values.Page, target values.Ren
 	for _, effect := range effects {
 		host.enqueue(effect)
 	}
-	return model{
+	m := model{
 		proto:    proto,
 		screen:   screen,
 		frame:    frame,
 		target:   target,
 		dbMode:   dbMode,
-		lastEvt:  statusHelp(dbMode, "ready", screen, nil),
+		lastKey:  "ready",
 		terminal: host,
-	}, nil
+	}
+	m.lastEvt = m.statusLine()
+	return m, nil
+}
+
+func (m model) withDebug(debug bool) model {
+	m.debug = debug
+	m.lastEvt = m.statusLine()
+	return m
+}
+
+func (m model) statusLine() string {
+	return statusHelpFor(m.dbMode, m.lastKey, m.screen, m.lastFx, m.target.Size.Width, m.debug)
 }
 
 func (m model) Init() tea.Cmd {
@@ -163,12 +179,28 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 		}
 	}
 	if label != "" {
-		m.lastEvt = statusHelp(m.dbMode, label, m.screen, fxNotes)
+		m.lastKey = label
+		m.lastFx = fxNotes
 	}
+	m.lastEvt = m.statusLine()
 	return cmds, false
 }
 
 func statusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string) string {
+	return statusHelpFor(dbMode, keyLabel, screen, fxNotes, screen.Size().Width, false)
+}
+
+func statusHelpFor(dbMode, keyLabel string, screen values.Screen, fxNotes []string, width int, debug bool) string {
+	if debug {
+		return debugStatusHelp(dbMode, keyLabel, screen, fxNotes)
+	}
+	return userStatusBar(dbMode, screen, width)
+}
+
+func debugStatusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string) string {
+	if keyLabel == "" {
+		keyLabel = "ready"
+	}
 	parts := []string{
 		"mtm-next[" + dbMode + "]",
 		"key=" + keyLabel,
@@ -181,8 +213,106 @@ func statusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string)
 	if len(fxNotes) > 0 {
 		parts = append(parts, "fx="+strings.Join(fxNotes, ","))
 	}
-	parts = append(parts, "g p:Pages 1:Tasks 2:Portal 3:Explorer 4:Configs 5:Inbox 6:Files 7:AI 8:Runner 9:Rich ::Palette ?:Help ctrl+q:Quit")
+	parts = append(parts, "? Help · Ctrl+Q Quit")
 	return strings.Join(parts, " │ ")
+}
+
+func userStatusBar(dbMode string, screen values.Screen, width int) string {
+	if width <= 0 {
+		width = 80
+	}
+	prefix := "Matomeru"
+	if dbMode != "" && dbMode != "matomeru" {
+		prefix = fmt.Sprintf("Matomeru [%s]", dbMode)
+	}
+	if title := strings.TrimSpace(screen.Top().Page().Title()); width >= 100 && title != "" {
+		prefix += " · " + title
+	}
+	if !screen.Chord().Idle() {
+		prefix += " │ " + strings.Join(screen.Chord().Keys(), " ") + " …"
+	}
+	hints := statusHints(screen)
+	return fitStatusBar(prefix, hints, width)
+}
+
+func statusHints(screen values.Screen) []string {
+	if region, ok := screen.Top().Page().FocusedRegion(); ok {
+		if _, hasInput := region.Input(); hasInput {
+			return []string{"Enter Submit", "Esc Cancel", "? Help"}
+		}
+	}
+	if screen.Top().Z() > 0 {
+		return []string{"Enter Select", "/ Filter", "Esc Close", "? Help"}
+	}
+	if screen.ActiveRoute().View == "outline" {
+		return []string{"o New", "Enter Open", "; Act", ": Palette", "? Help", "Ctrl+Q Quit"}
+	}
+	return []string{"Enter Open", "; Act", ": Palette", "g p Pages", "? Help", "Ctrl+Q Quit"}
+}
+
+func fitStatusBar(prefix string, hints []string, width int) string {
+	if utf8.RuneCountInString(prefix) >= width {
+		return truncateRunes(prefix, width)
+	}
+	const sep = " │ "
+	const dot = " · "
+	sepLen := utf8.RuneCountInString(sep)
+	dotLen := utf8.RuneCountInString(dot)
+	prefixLen := utf8.RuneCountInString(prefix)
+
+	// Keep "? Help" anchored when present so help discovery survives narrow widths.
+	helpIdx := -1
+	for i, h := range hints {
+		if h == "? Help" {
+			helpIdx = i
+			break
+		}
+	}
+	reserveHelp := helpIdx >= 0 && prefixLen+sepLen+utf8.RuneCountInString("? Help") <= width
+
+	var included []string
+	curLen := prefixLen
+	helpCost := utf8.RuneCountInString("? Help")
+	for i, hint := range hints {
+		if i == helpIdx && reserveHelp {
+			gap := dotLen
+			if len(included) == 0 {
+				gap = sepLen
+			}
+			included = append(included, hint)
+			curLen += gap + helpCost
+			continue
+		}
+		gap := dotLen
+		if len(included) == 0 {
+			gap = sepLen
+		}
+		need := gap + utf8.RuneCountInString(hint)
+		budget := width
+		if reserveHelp && i < helpIdx {
+			budget -= dotLen + helpCost
+		}
+		if curLen+need > budget {
+			continue
+		}
+		included = append(included, hint)
+		curLen += need
+	}
+	if len(included) == 0 {
+		return prefix
+	}
+	return prefix + sep + strings.Join(included, dot)
+}
+
+func truncateRunes(s string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= width {
+		return s
+	}
+	return string(runes[:width])
 }
 
 func (m model) View() tea.View {
@@ -368,6 +498,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	serveOnly := flags.Bool("serve-only", false, "serve HTTP without starting the terminal UI")
 	baseURL := flags.String("base-url", "", "public base URL for Review Deck links (defaults to the listening URL)")
 	smoke := flags.Bool("smoke", false, "cycle all 9 pages, command palette, and help non-interactively and exit")
+	debug := flags.Bool("debug", false, "show debug telemetry (key, Z-layer, route, effects) in the status bar")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return nil
@@ -460,6 +591,9 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	m, err := newModel(proto, *theme, mode)
 	if err != nil {
 		return err
+	}
+	if *debug {
+		m = m.withDebug(true)
 	}
 	if *smoke {
 		return runSmoke(m)

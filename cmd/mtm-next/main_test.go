@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	tea "ofam.dev/mtm-next/ext/bubbletea"
 	"ofam.dev/mtm-next/subsystems"
@@ -45,8 +46,16 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	if m.screen.ActiveRoute().Key() != "outline:task" || m.screen.Top().Page().Title() != "Tasks" {
 		t.Fatalf("default startup opened %s (%q), want outline:task (Tasks)", m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
 	}
-	if !strings.Contains(m.lastEvt, "ctrl+q:Quit") {
-		t.Fatalf("footer missing safe-quit binding: %s", m.lastEvt)
+	if !strings.Contains(m.lastEvt, "Ctrl+Q Quit") || !strings.Contains(m.lastEvt, "? Help") {
+		t.Fatalf("footer missing safe-quit or help hint: %s", m.lastEvt)
+	}
+	for _, noise := range []string{"key=", "Z=", "route="} {
+		if strings.Contains(m.lastEvt, noise) {
+			t.Fatalf("default user footer leaked debug telemetry %q: %s", noise, m.lastEvt)
+		}
+	}
+	if w := utf8.RuneCountInString(m.lastEvt); w > 120 {
+		t.Fatalf("120-col footer overflowed width: %d chars (%s)", w, m.lastEvt)
 	}
 	if err := runSmoke(m); err != nil {
 		t.Fatalf("runSmoke: %v", err)
@@ -107,6 +116,54 @@ func TestNewModelHonorsTasksDefaultViewSetting(t *testing.T) {
 	if m.screen.ActiveRoute().Key() != "index:task" || m.screen.Top().Page().Title() != "Tasks" {
 		t.Fatalf("newModel with tasks.defaultView=table opened %s (%q), want index:task (Tasks)",
 			m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
+	}
+}
+
+func TestStatusBarWidthAwareAndDebugFlag(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg)
+	seedDemo(proto)
+
+	m, err := newModel(proto, "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Default mode at 120 cols, 80 cols, and 60 cols must never overflow or leak telemetry.
+	for _, width := range []int{120, 80, 60} {
+		next, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: 30})
+		resized := next.(model)
+		bar := resized.lastEvt
+		if got := utf8.RuneCountInString(bar); got > width {
+			t.Errorf("width %d: status bar length %d exceeds width: %q", width, got, bar)
+		}
+		if !strings.Contains(bar, "? Help") {
+			t.Errorf("width %d: status bar missing ? Help: %q", width, bar)
+		}
+		for _, noise := range []string{"key=", "Z=", "route="} {
+			if strings.Contains(bar, noise) {
+				t.Errorf("width %d: default status bar leaked %q: %q", width, noise, bar)
+			}
+		}
+	}
+
+	// Debug mode exposes raw telemetry (key=, Z=, route=).
+	dbg := m.withDebug(true)
+	for _, want := range []string{"mtm-next[demo]", "key=ready", "Z=0", "route=outline:task"} {
+		if !strings.Contains(dbg.lastEvt, want) {
+			t.Errorf("debug footer missing %q: %q", want, dbg.lastEvt)
+		}
 	}
 }
 

@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -161,21 +163,20 @@ func missingArguments(args values.Args, params []values.ParamSpec) []string {
 	return missing
 }
 
-// commandArguments opens the arguments page (a JSON page config) with the
-// verb's parameters as its Markdown and a regular text input in its focused
-// region, so it uses the same overlay and text editing actions as the
-// chooser. JSON preserves typed verb arguments.
+// commandArguments opens the arguments overlay with structured per-parameter
+// documentation and a typed key=value input (still accepting raw JSON objects
+// as a power-user shortcut when input starts with '{').
 func (p *Prototype) commandArguments(cmd values.Command, params []values.ParamSpec, view string, popPicker bool) (values.Page, error) {
-	lines := []string{"## " + cmd.Verb, ""}
-	for _, param := range params {
-		lines = append(lines, fmt.Sprintf("- **%s** (%s): %s", param.Name, param.Type, param.Description))
-	}
-	lines = append(lines, "", "Enter arguments as a JSON object.")
-	page, err := p.ui.Open(values.Route{View: view, Params: values.Map{"markdown": strings.Join(lines, "\n")}})
+	markdown := formatCommandArgumentsMarkdown(cmd, params)
+	page, err := p.ui.Open(values.Route{View: view, Params: values.Map{"markdown": markdown}})
 	if err != nil {
 		return values.Page{}, err
 	}
-	editor := values.NewTextInput(page.FocusID()+"/input", "Arguments", "", "insert",
+	label := "Arguments (key=value)"
+	if single, ok := singleTargetParam(cmd.Args, params); ok {
+		label = single.Name
+	}
+	editor := values.NewTextInput(page.FocusID()+"/input", label, "", "insert",
 		p.submitCommandArguments(cmd, params, popPicker),
 		func(rs values.RunState) values.RunState { return rs.WithScreen(rs.Screen().Pop()) },
 	)
@@ -184,13 +185,15 @@ func (p *Prototype) commandArguments(cmd values.Command, params []values.ParamSp
 
 func (p *Prototype) submitCommandArguments(cmd values.Command, params []values.ParamSpec, popPicker bool) func(values.RunState, string) values.RunState {
 	return func(rs values.RunState, text string) values.RunState {
-		args := make(values.Args)
-		maps.Copy(args, cmd.Args)
-		if err := json.Unmarshal([]byte(text), &args); err != nil || args == nil {
-			return rs.Fail(fmt.Errorf("enter command arguments as a JSON object"))
+		args, err := parseCommandArguments(text, params, cmd.Args)
+		if err != nil {
+			return rs.Fail(err)
 		}
 		if missing := missingArguments(args, params); len(missing) > 0 {
-			return rs.Fail(fmt.Errorf("missing arguments: %s", strings.Join(missing, ", ")))
+			return rs.Fail(fmt.Errorf("missing required arguments: %s", strings.Join(missing, ", ")))
+		}
+		if err := validateParamEnums(args, params); err != nil {
+			return rs.Fail(err)
 		}
 		next := cmd
 		next.Args = args
@@ -200,4 +203,292 @@ func (p *Prototype) submitCommandArguments(cmd values.Command, params []values.P
 		}
 		return rs.WithScreen(screen).Invoke(next)
 	}
+}
+
+func formatCommandArgumentsMarkdown(cmd values.Command, params []values.ParamSpec) string {
+	lines := []string{"## " + cmd.Verb, ""}
+	for _, param := range params {
+		lines = append(lines, formatParamLine(param, cmd.Args))
+	}
+	lines = append(lines, "")
+	if single, ok := singleTargetParam(cmd.Args, params); ok {
+		lines = append(lines, fmt.Sprintf("Enter a value for `%s`, or `%s=value` (JSON object also accepted).", single.Name, single.Name))
+	} else {
+		lines = append(lines, fmt.Sprintf("Enter `key=value` fields (e.g. `%s`), quote values with spaces, or paste JSON.", exampleCommandArgs(params)))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func formatParamLine(param values.ParamSpec, current values.Args) string {
+	kind := param.Type
+	if kind == "" {
+		kind = "string"
+	}
+	req := "optional"
+	if param.Required {
+		req = "required"
+	}
+	line := fmt.Sprintf("- **%s** (`%s`, %s)", param.Name, kind, req)
+	if param.Description != "" {
+		line += ": " + param.Description
+	}
+	if len(param.Enum) > 0 {
+		line += " · choices: " + strings.Join(param.Enum, ", ")
+	}
+	if val, ok := current[param.Name]; ok && val != nil {
+		line += fmt.Sprintf(" · current: `%v`", val)
+	}
+	return line
+}
+
+func singleTargetParam(existing values.Args, params []values.ParamSpec) (values.ParamSpec, bool) {
+	var missing []values.ParamSpec
+	for _, param := range params {
+		if _, present := existing[param.Name]; param.Required && !present {
+			missing = append(missing, param)
+		}
+	}
+	if len(missing) == 1 {
+		return missing[0], true
+	}
+	if len(missing) == 0 && len(params) == 1 {
+		return params[0], true
+	}
+	return values.ParamSpec{}, false
+}
+
+func exampleCommandArgs(params []values.ParamSpec) string {
+	var parts []string
+	for _, param := range params {
+		if !param.Required && len(parts) >= 2 {
+			continue
+		}
+		sample := "value"
+		switch {
+		case len(param.Enum) > 0:
+			sample = param.Enum[0]
+		case param.Type == "bool":
+			sample = "true"
+		case param.Type == "int":
+			sample = "1"
+		case param.Type == "ref":
+			sample = "task:id"
+		case param.Name == "field":
+			sample = "title"
+		}
+		parts = append(parts, param.Name+"="+sample)
+		if len(parts) >= 2 {
+			break
+		}
+	}
+	if len(parts) == 0 {
+		return "name=value"
+	}
+	return strings.Join(parts, " ")
+}
+
+func parseCommandArguments(text string, params []values.ParamSpec, base values.Args) (values.Args, error) {
+	args := make(values.Args, len(base)+len(params))
+	maps.Copy(args, base)
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return args, nil
+	}
+	if strings.HasPrefix(trimmed, "{") {
+		var parsed values.Args
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil || parsed == nil {
+			return nil, fmt.Errorf("invalid JSON object; use key=value fields or valid JSON")
+		}
+		maps.Copy(args, parsed)
+		return args, nil
+	}
+	byName := make(map[string]values.ParamSpec, len(params))
+	for _, param := range params {
+		byName[param.Name] = param
+	}
+	tokens, err := splitArgTokens(trimmed)
+	if err != nil {
+		return nil, err
+	}
+	hasPairs := len(tokens) > 0 && slices.ContainsFunc(tokens, func(tok string) bool { return strings.Contains(tok, "=") })
+	if !hasPairs {
+		if target, ok := singleTargetParam(args, params); ok {
+			val, convErr := coerceParamValue(target, unquoteArg(trimmed))
+			if convErr != nil {
+				return nil, convErr
+			}
+			args[target.Name] = val
+			return args, nil
+		}
+		return nil, fmt.Errorf("enter arguments as key=value pairs (e.g. %s) or a JSON object", exampleCommandArgs(params))
+	}
+	for _, tok := range tokens {
+		key, raw, ok := strings.Cut(tok, "=")
+		key = strings.TrimSpace(key)
+		if !ok || key == "" {
+			return nil, fmt.Errorf("expected key=value pair near %q (quote values with spaces)", tok)
+		}
+		spec, known := byName[key]
+		if !known {
+			spec = values.ParamSpec{Name: key, Type: "any"}
+		}
+		val, convErr := coerceParamValue(spec, raw)
+		if convErr != nil {
+			return nil, convErr
+		}
+		args[key] = val
+	}
+	return args, nil
+}
+
+func splitArgTokens(input string) ([]string, error) {
+	var tokens []string
+	var cur strings.Builder
+	var quote rune
+	inToken := false
+	escaped := false
+	runes := []rune(input)
+	for i := 0; i < len(runes); i++ {
+		r := runes[i]
+		if escaped {
+			cur.WriteRune(r)
+			escaped = false
+			inToken = true
+			continue
+		}
+		if quote != 0 {
+			if r == '\\' && quote == '"' {
+				escaped = true
+				continue
+			}
+			if r == quote {
+				quote = 0
+				continue
+			}
+			cur.WriteRune(r)
+			continue
+		}
+		if r == '"' || r == '\'' {
+			quote = r
+			inToken = true
+			continue
+		}
+		if unicode.IsSpace(r) || (r == ',' && cur.Len() > 0 && !strings.HasSuffix(cur.String(), "=")) {
+			if r == ',' && i+1 < len(runes) && !unicode.IsSpace(runes[i+1]) {
+				// Keep inline commas inside comma-separated list values (e.g. hops=task,lane).
+				cur.WriteRune(r)
+				inToken = true
+				continue
+			}
+			if inToken {
+				tokens = append(tokens, cur.String())
+				cur.Reset()
+				inToken = false
+			}
+			continue
+		}
+		cur.WriteRune(r)
+		inToken = true
+	}
+	if quote != 0 {
+		return nil, fmt.Errorf("unterminated quote in command arguments")
+	}
+	if inToken {
+		tokens = append(tokens, cur.String())
+	}
+	return tokens, nil
+}
+
+func unquoteArg(s string) string {
+	if len(s) >= 2 && ((s[0] == '"' && s[len(s)-1] == '"') || (s[0] == '\'' && s[len(s)-1] == '\'')) {
+		return s[1 : len(s)-1]
+	}
+	return s
+}
+
+func coerceParamValue(param values.ParamSpec, raw string) (any, error) {
+	switch param.Type {
+	case "bool":
+		b, err := strconv.ParseBool(strings.ToLower(strings.TrimSpace(raw)))
+		if err != nil {
+			return nil, fmt.Errorf("invalid bool for %s: %q (use true or false)", param.Name, raw)
+		}
+		return b, nil
+	case "int":
+		n, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil {
+			return nil, fmt.Errorf("invalid int for %s: %q", param.Name, raw)
+		}
+		return n, nil
+	case "ref":
+		ref, ok := values.ParseRef(raw)
+		if !ok {
+			return nil, fmt.Errorf("invalid ref for %s: %q (expected kind:id)", param.Name, raw)
+		}
+		return ref, nil
+	case "list":
+		trimmed := strings.TrimSpace(raw)
+		if strings.HasPrefix(trimmed, "[") {
+			var list []any
+			if err := json.Unmarshal([]byte(trimmed), &list); err != nil {
+				return nil, fmt.Errorf("invalid list for %s: %v", param.Name, err)
+			}
+			return list, nil
+		}
+		if trimmed == "" {
+			return []string{}, nil
+		}
+		parts := strings.Split(trimmed, ",")
+		for i := range parts {
+			parts[i] = strings.TrimSpace(parts[i])
+		}
+		return parts, nil
+	case "object":
+		var obj values.Map
+		if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &obj); err != nil || obj == nil {
+			return nil, fmt.Errorf("invalid object for %s: expected JSON object", param.Name)
+		}
+		return obj, nil
+	case "any":
+		return inferAnyValue(raw), nil
+	default:
+		return raw, nil
+	}
+}
+
+func inferAnyValue(raw string) any {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "true" {
+		return true
+	}
+	if trimmed == "false" {
+		return false
+	}
+	if n, err := strconv.Atoi(trimmed); err == nil {
+		return n
+	}
+	if strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "{") {
+		var parsed any
+		if err := json.Unmarshal([]byte(trimmed), &parsed); err == nil {
+			return parsed
+		}
+	}
+	return raw
+}
+
+func validateParamEnums(args values.Args, params []values.ParamSpec) error {
+	for _, param := range params {
+		if len(param.Enum) == 0 {
+			continue
+		}
+		val, present := args[param.Name]
+		if !present || val == nil {
+			continue
+		}
+		text := fmt.Sprint(val)
+		if !slices.Contains(param.Enum, text) {
+			return fmt.Errorf("invalid value %q for %s (choose: %s)", text, param.Name, strings.Join(param.Enum, ", "))
+		}
+	}
+	return nil
 }

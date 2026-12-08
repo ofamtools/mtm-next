@@ -6,6 +6,9 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
+	"time"
+	"unicode"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/actions"
@@ -46,6 +49,15 @@ type Prototype struct {
 
 	settings values.SettingsReader
 	reader   values.GraphReader
+
+	undoMu sync.Mutex
+	undo   []undoEntry
+	clock  func() time.Time
+}
+
+type undoEntry struct {
+	ref   values.Ref
+	title string
 }
 
 // NewPrototype wires every subsystem together over store (and optional
@@ -71,12 +83,20 @@ type PrototypeOption func(*prototypeOptions)
 type prototypeOptions struct {
 	deckBaseURL string
 	spawner     decks.Spawner
+	clock       func() time.Time
 }
 
 // WithDeckHost sets the public origin and optional new-agent spawner for Review Decks.
 func WithDeckHost(baseURL string, spawner decks.Spawner) PrototypeOption {
 	return func(opts *prototypeOptions) {
 		opts.deckBaseURL, opts.spawner = baseURL, spawner
+	}
+}
+
+// WithClock overrides the wall clock used for toast timestamps and expiry.
+func WithClock(now func() time.Time) PrototypeOption {
+	return func(opts *prototypeOptions) {
+		opts.clock = now
 	}
 }
 
@@ -105,6 +125,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
 		filesystem: files,
 		aiTools:    tools,
+		clock:      opts.clock,
 	}
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
@@ -211,7 +232,8 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 
 func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEvent) bool {
 	if eval.Ready() {
-		t.applyRun(t.proto.Actions().Execute(eval))
+		cmd, _ := eval.Command()
+		t.applyRun(cmd, t.proto.Actions().Execute(eval))
 		return eval.NeedsReplay()
 	}
 	if fx, ok := eval.PassThroughEffect(ev); ok {
@@ -220,11 +242,18 @@ func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEven
 	return false
 }
 
-func (t *TurnCoordinator) applyRun(run values.ActionRun) {
+func (t *TurnCoordinator) applyRun(cmd values.Command, run values.ActionRun) {
 	t.screen = run.Screen()
 	t.effects = append(t.effects, run.Effects()...)
 	if run.Failed() {
-		t.screen = t.screen.Notify(run.ErrorToast())
+		t.screen = t.screen.NotifyAt(values.Toast{
+			Message: humanizeError(run.Err()),
+			Tone:    "error",
+		}, t.proto.now())
+		return
+	}
+	if run.Completed() {
+		t.recordMutationFeedback(cmd, run)
 	}
 }
 
@@ -237,6 +266,7 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 
 // Run evaluates, advances previews, and renders one turn.
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
+	t.screen = t.screen.PruneToasts(t.proto.now())
 	switch input := ev.(type) {
 	case values.LayoutEvent:
 		return t.Render(target)
@@ -245,7 +275,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		return t.Render(target)
 	case values.TerminalSpawnEvent:
 		if input.Error() != "" {
-			t.screen = t.screen.Notify(values.Toast{Message: input.Error(), Tone: "error"})
+			t.screen = t.screen.NotifyAt(values.Toast{Message: humanizeErrorString(input.Error()), Tone: "error"}, t.proto.now())
 			return t.Render(target)
 		}
 		args := values.Args{"ref": input.Ref()}
@@ -324,6 +354,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"records.patchMany":       p.stepRecordsPatchMany,
 		"record.set":              p.stepRecordSet,
 		"record.prop.cycle":       p.stepRecordPropCycle,
+		"record.undo":             p.stepRecordUndo,
 		"question.submit":         p.stepQuestionSubmit,
 		"registry.kinds":          p.stepRegistryKinds,
 		"registry.page":           p.stepRegistryPage,
@@ -698,9 +729,175 @@ func isPickIdentChar(c byte) bool {
 }
 
 func (p *Prototype) stepUINotify(rs values.RunState, a values.Args) values.RunState {
-	msg := a.String("text", "")
-	tone := a.String("tone", "info")
-	return rs.WithScreen(rs.Screen().Notify(values.Toast{Message: msg, Tone: tone}))
+	return rs.WithScreen(rs.Screen().NotifyAt(values.Toast{Message: a.String("text", ""), Tone: a.String("tone", "info")}, p.now()))
+}
+
+func (p *Prototype) now() time.Time {
+	if p.clock != nil {
+		return p.clock()
+	}
+	return time.Now()
+}
+
+func (p *Prototype) pushUndo(ref values.Ref, title string) {
+	if ref.IsZero() {
+		return
+	}
+	p.undoMu.Lock()
+	defer p.undoMu.Unlock()
+	p.undo = append(p.undo, undoEntry{ref: ref, title: title})
+	if len(p.undo) > 50 {
+		p.undo = p.undo[len(p.undo)-50:]
+	}
+}
+
+func (p *Prototype) popUndo() (undoEntry, bool) {
+	p.undoMu.Lock()
+	defer p.undoMu.Unlock()
+	if len(p.undo) == 0 {
+		return undoEntry{}, false
+	}
+	last := p.undo[len(p.undo)-1]
+	p.undo = p.undo[:len(p.undo)-1]
+	return last, true
+}
+
+func (p *Prototype) stepRecordUndo(rs values.RunState, _ values.Args) values.RunState {
+	entry, ok := p.popUndo()
+	if !ok {
+		return rs.WithScreen(rs.Screen().NotifyAt(values.Toast{Message: "Nothing to undo", Tone: "info"}, p.now()))
+	}
+	saved, err := p.records.Writer().Restore(entry.ref)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	title := recordLabel(saved.Record(), entry.title, entry.ref)
+	screen := rs.Screen().AtRev(saved.Rev()).NotifyAt(values.Toast{Message: fmt.Sprintf("Restored %q", title), Tone: "success"}, p.now())
+	return rs.WithValue("record", saved.Record()).WithScreen(screen)
+}
+
+func (t *TurnCoordinator) recordMutationFeedback(cmd values.Command, run values.ActionRun) {
+	vals, steps := run.Values(), run.Steps()
+	if archived, ok := t.archivedRecord(cmd, steps, vals); ok {
+		title := recordLabel(archived, "", archived.Ref())
+		t.proto.pushUndo(archived.Ref(), title)
+		t.screen = t.screen.NotifyAt(values.Toast{Message: fmt.Sprintf("Archived %q · u to undo", title), Tone: "info"}, t.proto.now())
+		return
+	}
+	rec, ok := vals["$step.record"].(values.Record)
+	if !ok || rec.Ref().IsZero() {
+		return
+	}
+	title := recordLabel(rec, "", rec.Ref())
+	notify := func(msg, tone string) {
+		t.screen = t.screen.NotifyAt(values.Toast{Message: msg, Tone: tone}, t.proto.now())
+	}
+	switch {
+	case cmd.Verb == "record.star" || cmd.Verb == "record.unstar" || hasRanStep(steps, "record.star") || (hasRanStep(steps, "record.prop.toggle") && cmd.Args.String("field", "") == "starStatus"):
+		if rec.Field("starStatus").DisplayText() == "starred" {
+			notify(fmt.Sprintf("Starred %q", title), "success")
+		} else {
+			notify(fmt.Sprintf("Unstarred %q", title), "info")
+		}
+	case cmd.Verb == "record.pin" || cmd.Verb == "record.unpin" || (hasRanStep(steps, "record.prop.toggle") && cmd.Args.String("field", "") == "pinStatus"):
+		if rec.Field("pinStatus").DisplayText() == "pinned" {
+			notify(fmt.Sprintf("Pinned %q", title), "success")
+		} else {
+			notify(fmt.Sprintf("Unpinned %q", title), "info")
+		}
+	case cmd.Verb == "record.set":
+		notify(fmt.Sprintf("Saved %q", title), "success")
+	}
+}
+
+func (t *TurnCoordinator) archivedRecord(cmd values.Command, steps []values.StepTrace, vals values.Map) (values.Record, bool) {
+	for _, step := range steps {
+		if step.Skipped {
+			continue
+		}
+		if step.Verb == "record.archive" || (strings.HasSuffix(step.Verb, ".archive") && step.Verb != "outline.archive") {
+			if rec, ok := vals["$step.record"].(values.Record); ok && !rec.Ref().IsZero() {
+				return rec, true
+			}
+			if rec, ok := vals["$subject"].(values.Record); ok && !rec.Ref().IsZero() {
+				return rec, true
+			}
+		}
+		if step.Verb == "checklist.removeItem" {
+			if rec, ok := vals["$subject"].(values.Record); ok && !rec.Ref().IsZero() {
+				return rec, true
+			}
+			if ref, ok := cmd.Args.Ref("item"); ok {
+				if rec, err := t.proto.reader.Load(ref); err == nil {
+					return rec, true
+				}
+				return values.NewRecord(ref, values.Schema{Kind: ref.Kind}, nil, nil, nil), true
+			}
+		}
+	}
+	return values.Record{}, false
+}
+
+func hasRanStep(steps []values.StepTrace, verb string) bool {
+	return slices.ContainsFunc(steps, func(s values.StepTrace) bool { return !s.Skipped && s.Verb == verb })
+}
+
+func recordLabel(rec values.Record, fallback string, ref values.Ref) string {
+	if title := strings.TrimSpace(rec.Title()); title != "" {
+		return title
+	}
+	if fallback != "" {
+		return fallback
+	}
+	return ref.String()
+}
+
+func humanizeError(err error) string {
+	if err == nil {
+		return ""
+	}
+	return humanizeErrorString(err.Error())
+}
+
+func humanizeErrorString(raw string) string {
+	msg := strings.TrimSpace(raw)
+	for range 3 {
+		prefix, rest, ok := strings.Cut(msg, ": ")
+		if !ok || !isInternalPrefix(prefix) || strings.TrimSpace(rest) == "" {
+			break
+		}
+		msg = strings.TrimSpace(rest)
+	}
+	switch {
+	case strings.HasPrefix(msg, "no live capability or global step for "):
+		return fmt.Sprintf("Command %s is not available here", strings.TrimPrefix(msg, "no live capability or global step for "))
+	case strings.HasPrefix(msg, "recursive invocation of "):
+		return "Blocked " + msg
+	case msg == "no target ref or view":
+		return "Nothing selected to open"
+	case msg == "expected a target record ref":
+		return "Select a valid record first"
+	case msg == "missing from ref":
+		return "Missing source record"
+	}
+	runes := []rune(msg)
+	if len(runes) > 0 && unicode.IsLower(runes[0]) {
+		runes[0] = unicode.ToUpper(runes[0])
+		return string(runes)
+	}
+	return msg
+}
+
+func isInternalPrefix(prefix string) bool {
+	if prefix == "" {
+		return false
+	}
+	for i, r := range prefix {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (i > 0 && ((r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-'))) {
+			return false
+		}
+	}
+	return true
 }
 
 // prototypeAppRoot provides root app-level capabilities.

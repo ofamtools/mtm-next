@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 )
 
 // Layer is one Z-ordered surface in Screen. Highest Z ALWAYS owns focus and traps input.
@@ -91,14 +92,90 @@ func (s LayerStack) refreshRecord(prior Ref, fresh Record) LayerStack {
 	return LayerStack{layers: layers}
 }
 
-// ToastQueue is an immutable, oldest-first queue of toast values.
-type ToastQueue struct {
-	items []Toast
+const (
+	// DefaultMaxToasts caps visible toasts on a Screen, dropping oldest on overflow.
+	DefaultMaxToasts = 5
+	// DefaultInfoToastTTL is the lifetime of info and success toasts.
+	DefaultInfoToastTTL = 5 * time.Second
+	// DefaultErrorToastTTL is the lifetime of warning and error toasts.
+	DefaultErrorToastTTL = 8 * time.Second
+)
+
+// ToastTTL returns the default display lifetime for a toast tone.
+func ToastTTL(tone string) time.Duration {
+	switch tone {
+	case "warning", "error":
+		return DefaultErrorToastTTL
+	default:
+		return DefaultInfoToastTTL
+	}
 }
 
-// Push returns the queue with t appended.
+type toastEntry struct {
+	toast     Toast
+	createdAt time.Time
+	expiresAt time.Time
+}
+
+// ToastQueue is an immutable, oldest-first queue of toast values.
+// When limit > 0, Push drops the oldest entries on overflow.
+type ToastQueue struct {
+	items []toastEntry
+	limit int
+}
+
+// NewBoundedToastQueue constructs a ToastQueue capped at limit visible toasts.
+func NewBoundedToastQueue(limit int) ToastQueue {
+	return ToastQueue{limit: max(0, limit)}
+}
+
+// WithLimit returns a queue capped at limit visible toasts (0 = unbounded),
+// dropping the oldest items when the queue exceeds limit.
+func (q ToastQueue) WithLimit(limit int) ToastQueue {
+	limit = max(0, limit)
+	items := slices.Clone(q.items)
+	if limit > 0 && len(items) > limit {
+		items = items[len(items)-limit:]
+	}
+	return ToastQueue{items: items, limit: limit}
+}
+
+// Push returns the queue with t appended at the current time.
 func (q ToastQueue) Push(t Toast) ToastQueue {
-	return ToastQueue{items: append(q.Active(), t)}
+	return q.PushAt(t, time.Now())
+}
+
+// PushAt returns the queue with t appended at timestamp now and bounded to limit.
+func (q ToastQueue) PushAt(t Toast, now time.Time) ToastQueue {
+	entry := toastEntry{toast: t, createdAt: now}
+	if !now.IsZero() {
+		entry.expiresAt = now.Add(ToastTTL(t.Tone))
+	}
+	items := append(slices.Clone(q.items), entry)
+	if q.limit > 0 && len(items) > q.limit {
+		items = items[len(items)-q.limit:]
+	}
+	return ToastQueue{items: items, limit: q.limit}
+}
+
+// Prune returns a queue containing only toasts that have not expired by now.
+func (q ToastQueue) Prune(now time.Time) ToastQueue {
+	if len(q.items) == 0 || now.IsZero() {
+		return q
+	}
+	var kept []toastEntry
+	changed := false
+	for _, entry := range q.items {
+		if !entry.expiresAt.IsZero() && !now.Before(entry.expiresAt) {
+			changed = true
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	if !changed {
+		return q
+	}
+	return ToastQueue{items: kept, limit: q.limit}
 }
 
 // Error returns the queue with an error toast appended for a non-nil err.
@@ -117,11 +194,20 @@ func ErrorToast(err error) Toast {
 	return Toast{Message: err.Error(), Tone: "error"}
 }
 
-// Clear returns an empty queue.
-func (q ToastQueue) Clear() ToastQueue { return ToastQueue{} }
+// Clear returns an empty queue while preserving any configured capacity limit.
+func (q ToastQueue) Clear() ToastQueue { return ToastQueue{limit: q.limit} }
 
-// Active returns a caller-owned snapshot.
-func (q ToastQueue) Active() []Toast { return slices.Clone(q.items) }
+// Active returns a caller-owned snapshot of active toasts.
+func (q ToastQueue) Active() []Toast {
+	if len(q.items) == 0 {
+		return nil
+	}
+	out := make([]Toast, len(q.items))
+	for i, entry := range q.items {
+		out[i] = entry.toast
+	}
+	return out
+}
 
 // Empty reports whether the queue has no toasts.
 func (q ToastQueue) Empty() bool { return q.Len() == 0 }
@@ -134,7 +220,7 @@ func (q ToastQueue) Dismiss(index int) ToastQueue {
 	if index < 0 || index >= q.Len() {
 		return q
 	}
-	return ToastQueue{items: slices.Delete(q.Active(), index, index+1)}
+	return ToastQueue{items: slices.Delete(slices.Clone(q.items), index, index+1), limit: q.limit}
 }
 
 // TabBar holds open pages and their current selection.
@@ -269,11 +355,12 @@ func NewScreen(base Page, theme string, size Size) Screen {
 	layers := (LayerStack{}).OpenTab(base)
 	basePage := layers.Base().Page()
 	return Screen{
-		layers:  layers,
-		tabs:    NewTabBar([]Page{basePage}, 0),
-		history: (JumpList{}).Push(basePage.Route()),
-		theme:   theme,
-		size:    size,
+		layers:        layers,
+		tabs:          NewTabBar([]Page{basePage}, 0),
+		history:       (JumpList{}).Push(basePage.Route()),
+		notifications: NewBoundedToastQueue(DefaultMaxToasts),
+		theme:         theme,
+		size:          size,
 	}
 }
 
@@ -519,8 +606,16 @@ func (s Screen) Reflow(l Layout) (Screen, bool) {
 }
 
 func (s Screen) AtRev(rev int64) Screen { s.storeRev = rev; return s }
-func (s Screen) Notify(t Toast) Screen {
-	s.notifications = s.notifications.Push(t)
+func (s Screen) Notify(t Toast) Screen  { return s.NotifyAt(t, time.Now()) }
+func (s Screen) NotifyAt(t Toast, now time.Time) Screen {
+	if s.notifications.limit == 0 {
+		s.notifications = s.notifications.WithLimit(DefaultMaxToasts)
+	}
+	s.notifications = s.notifications.PushAt(t, now)
+	return s
+}
+func (s Screen) PruneToasts(now time.Time) Screen {
+	s.notifications = s.notifications.Prune(now)
 	return s
 }
 func (s Screen) ClearToasts() Screen { s.notifications = s.notifications.Clear(); return s }

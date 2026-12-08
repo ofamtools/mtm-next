@@ -200,6 +200,7 @@ func TestDefaultBindings(t *testing.T) {
 		"pgdown->list.nextPage",
 		"pgup->list.prevPage",
 		"g v->query.visibility",
+		"u->record.undo",
 		"enter->list.accept",
 		"ctrl+d->list.halfDown",
 		"ctrl+u->list.halfUp",
@@ -303,6 +304,7 @@ func TestDefaultBindings(t *testing.T) {
 		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
+	wantBound(t, e.ForNoun("text").Bindings("filter-insert"), "ctrl+n->list.down", "ctrl+p->list.up")
 	if e.ForNoun("text").Kind() != "text" {
 		t.Errorf("kind = %q", e.ForNoun("text").Kind())
 	}
@@ -323,7 +325,7 @@ func TestCaptureBindings(t *testing.T) {
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
 		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
-		"ctrl+n->list.down", "ctrl+p->list.up", "ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
+		"ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
 		"ctrl+a->terminal.leader")
 	for _, c := range captures {
 		if !c.Capture {
