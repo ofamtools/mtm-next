@@ -55,7 +55,7 @@ func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 		kids = append(kids, p.layerNode(screen, layer, &acc))
 	}
 	if !screen.Chord().Idle() {
-		kids = append(kids, chordBar(screen.Chord()))
+		kids = append(kids, chordBar(screen.Chord(), screen.Size()))
 	}
 	if toasts := screen.Notifications(); len(toasts) > 0 {
 		kids = append(kids, p.toastStack(toasts, hasOverlay))
@@ -526,15 +526,149 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 	return node
 }
 
-func chordBar(c values.Chord) ochazukeui.ViewNode {
-	hints := c.Hints()
-	kids := []ochazukeui.ViewNode{textNode("chord/prefix", strings.Join(c.Keys(), " "), "accent")}
-	for i, h := range hints {
-		n := textNode(fmt.Sprintf("chord/%d", i), h.Label, "")
-		n.Badges = []ochazukeui.Badge{{Text: h.Key, Tone: "accent"}}
-		kids = append(kids, n)
+func chordBar(c values.Chord, size values.Size) ochazukeui.ViewNode {
+	width := size.Width
+	if width <= 0 {
+		width = 80
 	}
-	return ochazukeui.ViewNode{ID: "chord", Kind: ochazukeui.KindHStack, Gap: 2, Box: layout.Constraints{FixedH: 1}, Children: kids, Facts: map[string]any{"chord": true}}
+	maxRows := 3
+	if size.Height > 0 && size.Height < 12 {
+		maxRows = 1
+	}
+	prefix := strings.Join(c.Keys(), " ")
+	hints := c.Hints()
+	if len(hints) == 0 {
+		runs := []ochazukeui.InlineRun{{Text: prefix, Tone: "accent"}}
+		return ochazukeui.ViewNode{
+			ID:    "chord",
+			Kind:  ochazukeui.KindText,
+			Box:   layout.Constraints{FixedH: 1},
+			Props: map[string]any{"text": prefix, "runs": runs},
+			Facts: map[string]any{"chord": true},
+		}
+	}
+
+	const sep = " │ "
+	const gap = "  "
+	prefixW := len([]rune(prefix)) + len([]rune(sep))
+	indent := strings.Repeat(" ", prefixW)
+	if prefixW >= width/2 {
+		indent = "  "
+	}
+	indentW := len([]rune(indent))
+	gapW := len([]rune(gap))
+
+	type chordRow struct {
+		items []values.Hint
+		width int
+		more  int
+	}
+	hintWidth := func(h values.Hint) int {
+		w := len([]rune(h.Key))
+		if lbl := strings.TrimSpace(h.Label); lbl != "" {
+			w += 1 + len([]rune(lbl))
+		}
+		return w
+	}
+
+	rows := []chordRow{{width: prefixW}}
+	rowIdx := 0
+	for i, h := range hints {
+		h.Label = strings.TrimSpace(h.Label)
+		itemW := hintWidth(h)
+		cur := &rows[rowIdx]
+		addW := itemW
+		if len(cur.items) > 0 {
+			addW += gapW
+		}
+		if len(cur.items) > 0 && cur.width+addW > width {
+			if rowIdx+1 < maxRows {
+				rowIdx++
+				rows = append(rows, chordRow{width: indentW})
+				cur = &rows[rowIdx]
+				addW = itemW
+			} else {
+				cur.more = len(hints) - i
+				for len(cur.items) > 0 {
+					moreText := fmt.Sprintf("+%d more", cur.more)
+					if cur.width+gapW+len([]rune(moreText)) <= width {
+						break
+					}
+					last := cur.items[len(cur.items)-1]
+					cur.items = cur.items[:len(cur.items)-1]
+					cur.width -= hintWidth(last)
+					if len(cur.items) > 0 {
+						cur.width -= gapW
+					}
+					cur.more++
+				}
+				break
+			}
+		}
+		avail := width - cur.width
+		if len(cur.items) > 0 {
+			avail -= gapW
+		}
+		if itemW > avail && h.Label != "" {
+			keyW := len([]rune(h.Key))
+			maxLabel := avail - keyW - 1
+			if maxLabel >= 2 {
+				r := []rune(h.Label)
+				h.Label = string(r[:maxLabel-1]) + "…"
+				itemW = keyW + 1 + maxLabel
+			} else {
+				h.Label = ""
+				itemW = keyW
+			}
+			addW = itemW
+			if len(cur.items) > 0 {
+				addW += gapW
+			}
+		}
+		cur.items = append(cur.items, h)
+		cur.width += addW
+	}
+
+	var runs []ochazukeui.InlineRun
+	var plain strings.Builder
+	appendRun := func(text, tone string) {
+		if text == "" {
+			return
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: text, Tone: tone})
+		plain.WriteString(text)
+	}
+	for ri, r := range rows {
+		if ri > 0 {
+			appendRun("\n", "")
+			appendRun(indent, "")
+		} else {
+			appendRun(prefix, "accent")
+			appendRun(sep, "muted")
+		}
+		for hi, h := range r.items {
+			if hi > 0 {
+				appendRun(gap, "")
+			}
+			appendRun(h.Key, "accent")
+			if h.Label != "" {
+				appendRun(" "+h.Label, "muted")
+			}
+		}
+		if r.more > 0 {
+			if len(r.items) > 0 {
+				appendRun(gap, "")
+			}
+			appendRun(fmt.Sprintf("+%d more", r.more), "muted")
+		}
+	}
+	return ochazukeui.ViewNode{
+		ID:    "chord",
+		Kind:  ochazukeui.KindText,
+		Box:   layout.Constraints{FixedH: len(rows)},
+		Props: map[string]any{"text": plain.String(), "runs": runs},
+		Facts: map[string]any{"chord": true, "rows": len(rows), "hints": len(hints)},
+	}
 }
 
 func (p *Projector) toastStack(toasts []values.Toast, overlay bool) ochazukeui.ViewNode {

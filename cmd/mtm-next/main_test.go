@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -277,4 +278,223 @@ func createHeadlessDeck(t *testing.T, address string) (id, webURL string) {
 		t.Fatalf("decks.create got %s: %+v", res.Status, reply)
 	}
 	return deck.ID, deck.WebURL
+}
+
+func TestStatusHintsModesAndNarrowModalPinning(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg)
+	seedDemo(proto)
+
+	m, err := newModel(proto, "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepKey := func(cur model, key string) model {
+		next, _ := cur.step(values.KeyEvent{Key: key, Text: key}, key)
+		return next.(model)
+	}
+
+	// 1. Text insert mode: Enter Submit · Esc Normal (never Esc Cancel or ? Help).
+	filtering := stepKey(m, "/")
+	if !strings.Contains(filtering.lastEvt, "Enter Submit") || !strings.Contains(filtering.lastEvt, "Esc Normal") {
+		t.Errorf("insert status bar missing submit/normal hints: %q", filtering.lastEvt)
+	}
+	for _, forbidden := range []string{"Esc Cancel", "? Help"} {
+		if strings.Contains(filtering.lastEvt, forbidden) {
+			t.Errorf("insert status bar leaked %q: %q", forbidden, filtering.lastEvt)
+		}
+	}
+	// Pressing Esc moves text input into normal mode where Esc Cancel applies.
+	normal := stepKey(filtering, "esc")
+	if !strings.Contains(normal.lastEvt, "Esc Cancel") || !strings.Contains(normal.lastEvt, "? Help") {
+		t.Errorf("text normal status bar missing cancel/help hints: %q", normal.lastEvt)
+	}
+
+	// 2. Help overlay suppresses ? Help while keeping / Filter and Esc Close.
+	help := stepKey(m, "?")
+	if strings.Contains(help.lastEvt, "? Help") {
+		t.Errorf("help overlay should suppress ? Help: %q", help.lastEvt)
+	}
+	for _, want := range []string{"Enter Select", "/ Filter", "Esc Close"} {
+		if !strings.Contains(help.lastEvt, want) {
+			t.Errorf("help overlay missing %q: %q", want, help.lastEvt)
+		}
+	}
+
+	// 3. confirm_quit 2-option dialog suppresses / Filter while keeping Esc Close.
+	confirm := stepKey(m, "ctrl+q")
+	if confirm.screen.ActiveRoute().View != "confirm_quit" {
+		t.Fatalf("ctrl+q opened %s, want confirm_quit", confirm.screen.ActiveRoute().Key())
+	}
+	if strings.Contains(confirm.lastEvt, "/ Filter") {
+		t.Errorf("confirm_quit should suppress / Filter: %q", confirm.lastEvt)
+	}
+	for _, want := range []string{"Enter Select", "Esc Close", "? Help"} {
+		if !strings.Contains(confirm.lastEvt, want) {
+			t.Errorf("confirm_quit missing %q: %q", want, confirm.lastEvt)
+		}
+	}
+
+	// 4. At narrow 60-col width on a filterable modal (command palette), Esc Close stays pinned
+	// and / Filter is dropped before Esc Close.
+	palette := stepKey(m, ":")
+	resized, _ := palette.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
+	narrow := resized.(model)
+	if got := utf8.RuneCountInString(narrow.lastEvt); got > 60 {
+		t.Errorf("60-col modal status bar overflowed (%d): %q", got, narrow.lastEvt)
+	}
+	if !strings.Contains(narrow.lastEvt, "Esc Close") {
+		t.Errorf("60-col modal dropped Esc Close: %q", narrow.lastEvt)
+	}
+	if strings.Contains(narrow.lastEvt, "/ Filter") {
+		t.Errorf("60-col modal should drop / Filter before Esc Close: %q", narrow.lastEvt)
+	}
+
+	// 5. Error status line keeps err: prefix, collapses newlines, and clamps to width.
+	longErr := errors.New("line one\nline two " + strings.Repeat("x", 120))
+	formatted := formatStatusError(longErr, 60)
+	if !strings.HasPrefix(formatted, "err: line one line two ") || strings.Contains(formatted, "\n") {
+		t.Errorf("unexpected formatted error: %q", formatted)
+	}
+	if got := utf8.RuneCountInString(formatted); got > 60 || !strings.HasSuffix(formatted, "…") {
+		t.Errorf("formatted error did not clamp to 60 cols (%d): %q", got, formatted)
+	}
+}
+
+func TestStatusHintsTerminalInputAndLeaderModes(t *testing.T) {
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	peer := terminal.New(&terminalTestClient{})
+	terminal.Register("", peer)
+	t.Cleanup(func() { terminal.Remove("") })
+
+	proto := subsystems.NewPrototype(store, nil)
+	pane, err := proto.Records().Create("pane", values.Map{"title": "Shell"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := proto.UI().Open(pane.Route("terminal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 120, Height: 24}}
+	m, err := mountModel(proto, page, target, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.terminal.cancelTick()
+
+	// Enter live terminal INPUT mode with 'i'.
+	next, _ := m.step(values.KeyEvent{Key: "i", Text: "i"}, "i")
+	typing := next.(model)
+	for _, want := range []string{"Ctrl+A Esc Exit input", "Ctrl+A q Browse", "Ctrl+A h/l Focus"} {
+		if !strings.Contains(typing.lastEvt, want) {
+			t.Errorf("terminal INPUT status bar missing %q: %q", want, typing.lastEvt)
+		}
+	}
+	for _, forbidden := range []string{"Enter Open", "? Help", "Ctrl+Q Quit"} {
+		if strings.Contains(typing.lastEvt, forbidden) {
+			t.Errorf("terminal INPUT status bar leaked PTY-swallowed %q: %q", forbidden, typing.lastEvt)
+		}
+	}
+
+	// Press Ctrl+A to enter terminal-leader mode.
+	next, _ = typing.step(values.KeyEvent{Key: "ctrl+a"}, "ctrl+a")
+	leader := next.(model)
+	for _, want := range []string{"Esc Exit", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"} {
+		if !strings.Contains(leader.lastEvt, want) {
+			t.Errorf("terminal-leader status bar missing %q: %q", want, leader.lastEvt)
+		}
+	}
+	if strings.Contains(leader.lastEvt, "? Help") {
+		t.Errorf("terminal-leader status bar leaked ? Help: %q", leader.lastEvt)
+	}
+}
+
+func TestIdleToastExpiryTickSchedulesPrunesAndStops(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, subsystems.WithClock(func() time.Time { return now }))
+	seedDemo(proto)
+
+	m, err := newModel(proto, "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.toastTickInterval = time.Millisecond
+
+	// Idle without toasts: no tick scheduled.
+	if cmd := m.Init(); cmd != nil {
+		t.Fatal("Init() scheduled a command when no toasts or terminals are active")
+	}
+	if m.toastTicking {
+		t.Fatal("toastTicking should start false")
+	}
+
+	// Star a task to emit an info toast -> schedules a toast tick.
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 's', Text: "s"})
+	m = next.(model)
+	if len(m.screen.Notifications()) == 0 {
+		t.Fatal("expected star action to emit a toast")
+	}
+	if !m.toastTicking || cmd == nil {
+		t.Fatalf("active toast did not schedule expiry tick: ticking=%v cmd=%v", m.toastTicking, cmd != nil)
+	}
+	tok := m.toastTickToken
+
+	// Stale token tick is ignored.
+	next, staleCmd := m.Update(toastTickMsg{token: tok - 1})
+	m = next.(model)
+	if staleCmd != nil || !m.toastTicking {
+		t.Fatalf("stale toast tick should be ignored: ticking=%v cmd=%v", m.toastTicking, staleCmd != nil)
+	}
+
+	// Tick before TTL expires keeps the toast and schedules the next tick.
+	now = now.Add(2 * time.Second)
+	next, cmd = m.Update(toastTickMsg{token: tok})
+	m = next.(model)
+	if len(m.screen.Notifications()) == 0 {
+		t.Fatal("toast pruned prematurely at +2s")
+	}
+	if !m.toastTicking || cmd == nil {
+		t.Fatalf("unexpired toast did not reschedule tick: ticking=%v cmd=%v", m.toastTicking, cmd != nil)
+	}
+	tok = m.toastTickToken
+
+	// Tick after TTL expires prunes the toast while idle and stops ticking.
+	now = now.Add(values.DefaultInfoToastTTL)
+	next, cmd = m.Update(toastTickMsg{token: tok})
+	m = next.(model)
+	if got := m.screen.Notifications(); len(got) != 0 {
+		t.Fatalf("expired toast not pruned on idle tick: %+v", got)
+	}
+	if m.toastTicking || cmd != nil {
+		t.Fatalf("tick did not stop after all toasts expired: ticking=%v cmd=%v", m.toastTicking, cmd != nil)
+	}
 }

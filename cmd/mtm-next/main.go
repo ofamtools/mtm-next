@@ -23,21 +23,28 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
+const defaultToastTickInterval = 500 * time.Millisecond
+
 type chordTimeoutMsg struct{ token uint64 }
 
 type previewSettleMsg struct{ event values.SettleEvent }
 
+type toastTickMsg struct{ token uint64 }
+
 type model struct {
-	proto    *subsystems.Prototype
-	screen   values.Screen
-	frame    values.Frame
-	target   values.RenderTarget
-	dbMode   string
-	debug    bool
-	lastEvt  string
-	lastKey  string
-	lastFx   []string
-	terminal terminalHost
+	proto             *subsystems.Prototype
+	screen            values.Screen
+	frame             values.Frame
+	target            values.RenderTarget
+	dbMode            string
+	debug             bool
+	lastEvt           string
+	lastKey           string
+	lastFx            []string
+	terminal          terminalHost
+	toastTicking      bool
+	toastTickToken    uint64
+	toastTickInterval time.Duration
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
@@ -86,10 +93,15 @@ func (m model) statusLine() string {
 }
 
 func (m model) Init() tea.Cmd {
-	if len(m.terminal.queue) == 0 && len(m.screen.MountedResources()) == 0 {
-		return nil
+	var cmds []tea.Cmd
+	if len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
+		cmds = append(cmds, func() tea.Msg { return terminalStartMsg{} })
 	}
-	return func() tea.Msg { return terminalStartMsg{} }
+	if len(m.screen.Notifications()) > 0 {
+		tok := m.toastTickToken
+		cmds = append(cmds, func() tea.Msg { return toastTickMsg{token: tok} })
+	}
+	return tea.Batch(cmds...)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -117,6 +129,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case previewSettleMsg:
 		return m.step(msg.event, "settle")
 
+	case toastTickMsg:
+		if msg.token != m.toastTickToken {
+			return m, nil
+		}
+		m.toastTicking = false
+		if len(m.screen.Notifications()) == 0 {
+			return m, nil
+		}
+		return m.step(values.LayoutEvent{}, "")
+
 	case tea.KeyPressMsg:
 		k := msg.Key()
 		name := tea.KeyName(msg)
@@ -138,14 +160,37 @@ func (m model) step(ev values.InputEvent, label string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) withCommands(cmds []tea.Cmd) (tea.Model, tea.Cmd) {
-	cmds = append(cmds, m.terminal.effectCmd(), m.terminal.tickCmd(m.screen))
+	cmds = append(cmds, m.terminal.effectCmd(), m.terminal.tickCmd(m.screen), m.toastTickCmd())
 	return m, tea.Batch(cmds...)
+}
+
+func (m *model) toastTickCmd() tea.Cmd {
+	if len(m.screen.Notifications()) == 0 {
+		if m.toastTicking {
+			m.toastTicking = false
+			m.toastTickToken++
+		}
+		return nil
+	}
+	if m.toastTicking {
+		return nil
+	}
+	m.toastTicking = true
+	m.toastTickToken++
+	tok := m.toastTickToken
+	interval := m.toastTickInterval
+	if interval <= 0 {
+		interval = defaultToastTickInterval
+	}
+	return tea.Tick(interval, func(time.Time) tea.Msg {
+		return toastTickMsg{token: tok}
+	})
 }
 
 func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) ([]tea.Cmd, bool) {
 	next, frame, fx, err := m.proto.Step(m.screen, ev, m.target)
 	if err != nil {
-		m.lastEvt = "err: " + err.Error()
+		m.lastEvt = formatStatusError(err, m.target.Size.Width)
 		return cmds, false
 	}
 	m.screen = next
@@ -236,13 +281,35 @@ func userStatusBar(dbMode string, screen values.Screen, width int) string {
 }
 
 func statusHints(screen values.Screen) []string {
-	if region, ok := screen.Top().Page().FocusedRegion(); ok {
-		if _, hasInput := region.Input(); hasInput {
-			return []string{"Enter Submit", "Esc Cancel", "? Help"}
+	page, region := screen.Top().Page().FocusedLeaf()
+	isHelp := screen.Top().Z() > 0 && screen.ActiveRoute().View == "help"
+	if ti, hasInput := region.Input(); hasInput {
+		if ti.Mode() == "insert" {
+			return []string{"Enter Submit", "Esc Normal"}
+		}
+		if isHelp {
+			return []string{"Enter Submit", "Esc Cancel"}
+		}
+		return []string{"Enter Submit", "Esc Cancel", "? Help"}
+	}
+	if term, ok := page.TerminalRegion(region); ok {
+		switch term.LocalMode() {
+		case values.TerminalInputMode:
+			return []string{"Ctrl+A Esc Exit input", "Ctrl+A q Browse", "Ctrl+A h/l Focus"}
+		case values.TerminalLeaderMode:
+			return []string{"Esc Exit", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
 		}
 	}
 	if screen.Top().Z() > 0 {
-		return []string{"Enter Select", "/ Filter", "Esc Close", "? Help"}
+		hints := []string{"Enter Select"}
+		if region.Kind() == values.RegionList && (region.Nav().Items().Len() > 2 || region.Nav().Filter().Active()) {
+			hints = append(hints, "/ Filter")
+		}
+		hints = append(hints, "Esc Close")
+		if !isHelp {
+			hints = append(hints, "? Help")
+		}
+		return hints
 	}
 	if screen.ActiveRoute().View == "outline" {
 		return []string{"o New", "Enter Open", "; Act", ": Palette", "? Help", "Ctrl+Q Quit"}
@@ -260,48 +327,65 @@ func fitStatusBar(prefix string, hints []string, width int) string {
 	dotLen := utf8.RuneCountInString(dot)
 	prefixLen := utf8.RuneCountInString(prefix)
 
-	// Keep "? Help" anchored when present so help discovery survives narrow widths.
-	helpIdx := -1
-	for i, h := range hints {
-		if h == "? Help" {
-			helpIdx = i
-			break
-		}
-	}
-	reserveHelp := helpIdx >= 0 && prefixLen+sepLen+utf8.RuneCountInString("? Help") <= width
-
-	var included []string
-	curLen := prefixLen
-	helpCost := utf8.RuneCountInString("? Help")
-	for i, hint := range hints {
-		if i == helpIdx && reserveHelp {
-			gap := dotLen
-			if len(included) == 0 {
-				gap = sepLen
-			}
-			included = append(included, hint)
-			curLen += gap + helpCost
-			continue
+	selected := make([]bool, len(hints))
+	used := prefixLen
+	count := 0
+	tryInclude := func(i int) bool {
+		if i < 0 || i >= len(hints) || selected[i] {
+			return false
 		}
 		gap := dotLen
-		if len(included) == 0 {
+		if count == 0 {
 			gap = sepLen
 		}
-		need := gap + utf8.RuneCountInString(hint)
-		budget := width
-		if reserveHelp && i < helpIdx {
-			budget -= dotLen + helpCost
+		need := gap + utf8.RuneCountInString(hints[i])
+		if used+need > width {
+			return false
 		}
-		if curLen+need > budget {
-			continue
-		}
-		included = append(included, hint)
-		curLen += need
+		selected[i] = true
+		used += need
+		count++
+		return true
 	}
-	if len(included) == 0 {
+
+	// Pin critical escape/help hints in priority order before filling remaining hints.
+	for _, pin := range []string{"Esc Close", "? Help"} {
+		for i, h := range hints {
+			if h == pin {
+				tryInclude(i)
+				break
+			}
+		}
+	}
+	for i := range hints {
+		tryInclude(i)
+	}
+
+	if count == 0 {
 		return prefix
 	}
+	included := make([]string, 0, count)
+	for i, h := range hints {
+		if selected[i] {
+			included = append(included, h)
+		}
+	}
 	return prefix + sep + strings.Join(included, dot)
+}
+
+func formatStatusError(err error, width int) string {
+	msg := strings.Join(strings.Fields(err.Error()), " ")
+	if msg == "" {
+		msg = "unexpected error"
+	}
+	out := "err: " + msg
+	if width <= 0 || utf8.RuneCountInString(out) <= width {
+		return out
+	}
+	if width == 1 {
+		return "…"
+	}
+	return truncateRunes(out, width-1) + "…"
 }
 
 func truncateRunes(s string, width int) string {

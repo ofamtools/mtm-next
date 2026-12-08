@@ -1,8 +1,10 @@
 package values
 
 import (
+	"cmp"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -282,6 +284,13 @@ func (c Chord) Hints() []Hint {
 		}
 		out = append(out, Hint{Key: k, Label: label, Target: lb.Capability.Owner})
 	}
+	slices.SortFunc(out, func(a, b Hint) int {
+		if c := cmp.Compare(strings.ToLower(a.Key), strings.ToLower(b.Key)); c != 0 {
+			return c
+		}
+		// Keep lowercase before uppercase when keys differ only by case (e.g. f/F, t/T).
+		return cmp.Compare(b.Key, a.Key)
+	})
 	return out
 }
 
