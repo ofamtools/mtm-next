@@ -176,7 +176,7 @@ func TestQueryModalHasZeroBlankCheckboxesAt80And120(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	blankCheckboxRe := regexp.MustCompile(`\[[ ✓]\]\s{2,}(?:\[|$|[│┃])`)
+	blankCheckboxRe := regexp.MustCompile(`\[[ ✓x]\]\s{2,}(?:\[|$|[│┃])`)
 	for _, size := range []struct {
 		name         string
 		termW, termH int

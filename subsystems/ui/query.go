@@ -142,7 +142,7 @@ func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.Vie
 	badges := d.Badges()
 	configured := max(1, values.Args(params).Int("badgeColumns", 4))
 	width := values.Args(params).Int("width", 0)
-	columns := queryBadgeColumns(configured, width)
+	columns := values.QueryBadgeColumns(configured, width)
 	maxLabelW := queryBadgeLabelWidth(columns, width)
 	labels := disambiguateBadgeLabels(badges, maxLabelW)
 	var rows []ui.ViewNode
@@ -241,20 +241,13 @@ func middleEllipsis(s string, common, maxWidth int) string {
 	return head + "…" + string(tailRunes)
 }
 
-func queryBadgeColumns(configured, width int) int {
-	if width > 0 {
-		return min(configured, max(1, width/24))
-	}
-	return min(configured, 2)
-}
-
 func queryBadgeLabelWidth(columns, width int) int {
 	effective := width
 	if effective <= 0 {
 		effective = 44
 	}
-	cellW := max(10, (effective-2-columns)/max(1, columns))
-	return max(6, cellW-4)
+	cellW := max(10, (effective-max(0, columns-1))/max(1, columns))
+	return max(6, cellW-6)
 }
 
 func truncateEllipsis(s string, maxWidth int) string {
@@ -322,14 +315,21 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 }
 
 func queryPill(id, label, tone string, checked, focused, checkbox bool) ui.ViewNode {
-	text := "[" + strings.TrimSpace(label) + "]"
+	prefix := ""
+	if checkbox {
+		prefix = "  "
+	}
+	if focused {
+		prefix = "▸ "
+	}
+	text := prefix + "[" + strings.TrimSpace(label) + "]"
 	switch {
 	case checkbox && checked:
-		text = "[✓] " + label
+		text = prefix + "[x] " + label
 	case checkbox:
-		text = "[ ] " + label
+		text = prefix + "[ ] " + label
 	case checked:
-		text = "[✓ " + strings.TrimSpace(label) + "]"
+		text = prefix + "[✓ " + strings.TrimSpace(label) + "]"
 	}
 	if focused {
 		tone = "focus"
@@ -385,19 +385,13 @@ func queryFooterHint(id string, d values.QueryDraft, params values.Map) ui.ViewN
 	return n
 }
 
-func queryRow(id string, focused bool, children ...ui.ViewNode) ui.ViewNode {
+func queryRow(id string, _ bool, children ...ui.ViewNode) ui.ViewNode {
 	if len(children) == 1 && children[0].Kind == ui.KindInput {
 		return ui.ViewNode{ID: id, Kind: ui.KindHStack,
 			Box: layout.Constraints{FixedH: 1}, Children: children}
 	}
-	marker := " "
-	if focused {
-		marker = "▎"
-	}
-	gutter := textNode(id+"/gutter", marker, "focus")
-	gutter.Box.FixedW = 1
 	return ui.ViewNode{ID: id, Kind: ui.KindHStack, Gap: 1,
-		Box: layout.Constraints{FixedH: 1}, Children: append([]ui.ViewNode{gutter}, children...)}
+		Box: layout.Constraints{FixedH: 1}, Children: children}
 }
 
 var queryHeaderSlots = []struct {

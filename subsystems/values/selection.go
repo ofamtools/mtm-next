@@ -1,6 +1,7 @@
 package values
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -54,6 +55,9 @@ func (r Region) toggleSelection(_ Args) Region {
 	fields := picked.Raw()
 	fields["selected"] = !checked
 	r.nav = r.nav.refreshRecord(picked.Ref(), NewRecord(picked.Ref(), picked.Schema(), fields, nil, nil))
+	if term := strings.ToLower(strings.TrimSpace(r.nav.filter.Query)); term != "" {
+		r.nav = r.nav.rankOptions(term).restoreSelection(picked.Ref())
+	}
 	return r
 }
 
@@ -84,18 +88,37 @@ func (r Region) searchOptions(args Args) Region {
 
 func (n Nav) filterOptions(search string) Nav {
 	n = n.WithFilter(FilterSpec{Query: search, Field: "", Mode: MatchSubstring})
-	items := n.VisibleItems().Items()
-	term := strings.ToLower(strings.TrimSpace(search))
-	index := slices.IndexFunc(items, func(item Record) bool {
-		return strings.EqualFold(item.Title(), term) || strings.EqualFold(item.Field("verb").DisplayText(), term)
-	})
-	if index < 0 {
-		index = slices.IndexFunc(items, func(item Record) bool {
-			return strings.HasPrefix(strings.ToLower(item.Title()), term) || strings.HasPrefix(strings.ToLower(item.Field("verb").DisplayText()), term)
-		})
+	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
+		n = n.rankOptions(term)
 	}
-	n.window.Cursor = max(0, index)
+	n.window.Cursor = 0
+	n.window.Offset = 0
 	return n.normalizeWindow()
+}
+
+func (n Nav) rankOptions(term string) Nav {
+	if term == "" || len(n.visibleGroups) > 0 || n.outline != nil || n.visible.Len() <= 1 {
+		return n
+	}
+	items := slices.Clone(n.visible.items)
+	slices.SortStableFunc(items, func(a, b Record) int {
+		return cmp.Compare(optionMatchRank(a, term), optionMatchRank(b, term))
+	})
+	n.visible.items = items
+	return n
+}
+
+func optionMatchRank(item Record, term string) int {
+	title := strings.ToLower(item.Title())
+	verb := strings.ToLower(item.Field("verb").DisplayText())
+	switch {
+	case title == term || verb == term:
+		return 0
+	case strings.HasPrefix(title, term) || strings.HasPrefix(verb, term):
+		return 1
+	default:
+		return 2
+	}
 }
 
 func openMultiPicker(rs RunState, view, title string, items []Map, search string, commit func(RunState, []Record, string) RunState) RunState {

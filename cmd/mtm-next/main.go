@@ -327,9 +327,14 @@ func statusHints(screen values.Screen) []string {
 			return []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"}
 		}
 		if screen.ActiveRoute().View == "details_modal" {
+			if region.Kind() == values.RegionDetail || region.Kind() == values.RegionForm || region.ViewKey() == "show" || region.ViewKey() == "edit" {
+				return []string{"Enter Edit", "Tab Panes", "Esc Close"}
+			}
 			return []string{"Enter Inspect", "Tab Panes", "Esc Close"}
 		}
 		switch region.LocalMode() {
+		case "picker-search":
+			return []string{"Type filter", "↓/↑ Move", "Enter Select", "/ Query", "Esc Close"}
 		case "multi-select":
 			return []string{"Type filter", "Space Toggle", "Ctrl+S Apply", "Esc Browse"}
 		case "multi-select-browse":

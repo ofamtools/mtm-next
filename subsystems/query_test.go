@@ -285,67 +285,79 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 		Nav:     values.NewNav("Items", rows),
 	})
 	page := values.NewPage(values.PageSpec{ID: "items", Title: "Items", Regions: []values.Region{region}, Loader: proto.UI()})
-	screen := proto.UI().Mount(page)
+	screen := proto.UI().Mount(page).WithSize(values.Size{Width: 180, Height: 40})
+	wideKeys := func(s values.Screen, keys ...string) values.Screen {
+		t.Helper()
+		target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 180, Height: 40}}
+		for _, key := range keys {
+			next, _, _, err := proto.Step(s, values.KeyEvent{Key: key, Text: key}, target)
+			if err != nil {
+				t.Fatalf("step %q: %v", key, err)
+			}
+			s = next
+		}
+		return s
+	}
 
-	// Open query modal -> QueryInput.
-	screen = listKeys(t, proto, screen, "g", "f")
+	// Open query modal at 180x40 (inner width >= 96 -> 4 badge columns) -> QueryInput.
+	screen = wideKeys(screen, "g", "f")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput {
 		t.Fatalf("expected QueryInput on open, got %v", d.Zone())
 	}
 
 	// Pressing down from query-input enters QueryBadges at index 0.
-	screen = listKeys(t, proto, screen, "down")
+	screen = wideKeys(screen, "down")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 0 {
 		t.Fatalf("down from query-input = (zone=%v, badge=%d), want (QueryBadges, 0)", d.Zone(), d.BadgeIndex())
 	}
 	// Pressing up from QueryBadges row 0 returns to QueryInput.
-	screen = listKeys(t, proto, screen, "up")
+	screen = wideKeys(screen, "up")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput {
 		t.Fatalf("up from QueryBadges row 0 = %v, want QueryInput", d.Zone())
 	}
 
 	// Badges order: stage (0, choice row 0), title..b7 (1..8, text row 1: 1,2,3,4; text row 2: 5,6,7,8).
 	// Toggle stage (0) and title (1) as filter rules.
-	screen = listKeys(t, proto, screen, "down", "space", "j", "space")
+	screen = wideKeys(screen, "down", "space", "j", "space")
 	if d := queryDraftAt(t, screen); d.BadgeIndex() != 1 || d.Count(values.QueryFilter) != 2 {
 		t.Fatalf("toggled rules failed: badge=%d count=%d", d.BadgeIndex(), d.Count(values.QueryFilter))
 	}
 
 	// Move right twice to col 2 (b2 = badge 3), then j -> text row 2 col 2 (b6 = badge 7).
-	screen = listKeys(t, proto, screen, "l", "l", "j")
+	screen = wideKeys(screen, "l", "l", "j")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 7 {
 		t.Fatalf("j from badge 3 = (zone=%v, badge=%d), want (QueryBadges, 7)", d.Zone(), d.BadgeIndex())
 	}
 	// k returns to badge 3, j back to badge 7, then j crosses into QueryConfig row 0 slot 2.
-	screen = listKeys(t, proto, screen, "k", "j", "j")
+	screen = wideKeys(screen, "k", "j", "j")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryConfig {
 		t.Fatalf("j from bottom badge row did not enter QueryConfig: zone=%v", d.Zone())
 	} else if row, slot := d.ConfigIndex(); row != 0 || slot != 2 {
 		t.Fatalf("QueryConfig entry = (%d, %d), want (0, 2)", row, slot)
 	}
 	// k from QueryConfig row 0 slot 2 crosses back up to bottom badge row col 2 (badge 7).
-	screen = listKeys(t, proto, screen, "k")
+	screen = wideKeys(screen, "k")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 7 {
 		t.Fatalf("k from QueryConfig row 0 slot 2 = (zone=%v, badge=%d), want (QueryBadges, 7)", d.Zone(), d.BadgeIndex())
 	}
 
 	// Drop back into QueryConfig row 0 slot 2 (stage choice7: 7 options wrapped 4+3).
 	// j steps into visual sub-row 1 slot 6 (still rule 0!), then j crosses to rule 1 (title) slot 2.
-	screen = listKeys(t, proto, screen, "j", "j")
+	screen = wideKeys(screen, "j", "j")
 	if row, slot := queryDraftAt(t, screen).ConfigIndex(); row != 0 || slot != 6 {
 		t.Fatalf("j inside 7-option choice rule = (%d, %d), want (0, 6)", row, slot)
 	}
-	screen = listKeys(t, proto, screen, "j")
+	screen = wideKeys(screen, "j")
 	if row, slot := queryDraftAt(t, screen).ConfigIndex(); row != 1 || slot != 2 {
 		t.Fatalf("j from wrapped sub-row 1 to next rule = (%d, %d), want (1, 2)", row, slot)
 	}
 	// Enter pattern mode on title (slot 2), type "al", then press up -> exits pattern and returns to (0, 6).
-	screen = listKeys(t, proto, screen, "space")
+	screen = wideKeys(screen, "space")
 	screen = prototypeKey(t, proto, screen, "paste", "al")
 	if !queryDraftAt(t, screen).EditingPattern() {
 		t.Fatal("expected EditingPattern=true")
 	}
-	screen = listKeys(t, proto, screen, "up")
+	screen = wideKeys(screen, "up")
 	if d := queryDraftAt(t, screen); d.EditingPattern() || d.Zone() != values.QueryConfig {
 		t.Fatalf("up from query-pattern = (zone=%v, editing=%v), want (QueryConfig, false)", d.Zone(), d.EditingPattern())
 	} else if row, slot := d.ConfigIndex(); row != 0 || slot != 6 {

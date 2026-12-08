@@ -22,6 +22,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	showDescription := params.Bool("showDescription", true)
 	scopePrefix := params.Bool("scopePrefix", false)
 	autocomplete := checkField != "" && in.Nav != nil && params.Bool("autoFilter", false)
+	pickerSearch := checkField == "" && in.Nav != nil && (param(in, "mode", "") == "picker-search" || in.Nav.Filter().Query != "")
 
 	var hints *values.HintManager
 	if badgeField == "" && showHints {
@@ -130,7 +131,45 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		Props: props,
 	}
 	if !autocomplete {
-		return table, nil
+		if !pickerSearch {
+			return table, nil
+		}
+		activeSearch := param(in, "mode", "") == "picker-search" && params.Bool("focused", true)
+		search := in.Nav.Filter().Query
+		queryText, queryTone := "Type to filter…", "muted"
+		if search != "" {
+			queryText, queryTone = search, "text"
+			if activeSearch {
+				queryText += "▏"
+			}
+		}
+		countText := fmt.Sprintf("  %d/%d", in.Nav.VisibleItems().Len(), in.Nav.Items().Len())
+		filterBar := textNode(id+"/filter", " FILTER   "+queryText+countText, "focus")
+		filterBar.Box.FixedH = 1
+		filterBar.Props["runs"] = []ochazukeui.InlineRun{
+			{Kind: "badge", Label: " FILTER ", Tone: "focus"},
+			{Text: "  " + queryText, Tone: queryTone},
+			{Text: countText, Tone: "muted"},
+		}
+		table.Box.Flex = 1
+		children := []ochazukeui.ViewNode{filterBar}
+		if set.Empty() {
+			headerH := 2
+			if len(columns) == 0 {
+				headerH = 1
+			}
+			table.Box.FixedH = headerH
+			table.Box.Flex = 0
+			emptyNode := textNode(id+"/empty", props["emptyText"].(string), "muted")
+			emptyNode.Box = layout.Constraints{Flex: 1}
+			children = append(children, table, emptyNode)
+		} else {
+			children = append(children, table)
+		}
+		return ochazukeui.ViewNode{
+			ID: id + "/picker", Kind: ochazukeui.KindVStack, Children: children,
+			Box: layout.Constraints{Flex: 1}, Props: map[string]any{"focusTarget": table.ID},
+		}, nil
 	}
 	count := 0
 	for _, record := range in.Nav.Items().Items() {

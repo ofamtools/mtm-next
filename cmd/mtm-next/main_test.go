@@ -346,9 +346,17 @@ func TestStatusHintsModesAndNarrowModalPinning(t *testing.T) {
 		}
 	}
 
-	// 4. At narrow 60-col width on a filterable modal (command palette), Esc Close stays pinned
-	// and / Filter is dropped before Esc Close.
+	// 4. Command palette in picker-search shows Type filter · ↓/↑ Move · Enter Select · / Query · Esc Close
+	// and suppresses ? Help (since ? is captured as filter text). At 60 cols Esc Close stays pinned.
 	palette := stepKey(m, ":")
+	for _, want := range []string{"Type filter", "↓/↑ Move", "Enter Select", "/ Query", "Esc Close"} {
+		if !strings.Contains(palette.lastEvt, want) {
+			t.Errorf("picker-search status bar missing %q: %q", want, palette.lastEvt)
+		}
+	}
+	if strings.Contains(palette.lastEvt, "? Help") {
+		t.Errorf("picker-search status bar leaked ? Help: %q", palette.lastEvt)
+	}
 	resized, _ := palette.Update(tea.WindowSizeMsg{Width: 60, Height: 24})
 	narrow := resized.(model)
 	if got := utf8.RuneCountInString(narrow.lastEvt); got > 60 {
@@ -357,8 +365,8 @@ func TestStatusHintsModesAndNarrowModalPinning(t *testing.T) {
 	if !strings.Contains(narrow.lastEvt, "Esc Close") {
 		t.Errorf("60-col modal dropped Esc Close: %q", narrow.lastEvt)
 	}
-	if strings.Contains(narrow.lastEvt, "/ Filter") {
-		t.Errorf("60-col modal should drop / Filter before Esc Close: %q", narrow.lastEvt)
+	if strings.Contains(narrow.lastEvt, "/ Filter") || strings.Contains(narrow.lastEvt, "? Help") {
+		t.Errorf("60-col picker-search modal leaked stale hint: %q", narrow.lastEvt)
 	}
 
 	// 5. Error status line strips redundant err: prefix, collapses newlines, and clamps to width.
@@ -669,18 +677,27 @@ func TestStatusHintsThemePickerAndActPicker(t *testing.T) {
 		t.Errorf("act_picker context status bar leaked Key Run: %q", actCtx.lastEvt)
 	}
 
-	// Details Modal (g i) shows Enter Inspect · Tab Panes · Esc Close and omits / Filter.
+	// Details Modal (g i) shows Enter Inspect on left context chain and switches to Enter Edit on right Show pane.
 	details := stepKey(stepKey(m, "g"), "i")
 	if details.screen.Top().Z() != 1 || details.screen.ActiveRoute().View != "details_modal" {
 		t.Fatalf("g i opened %s (Z=%d), want details_modal at Z=1", details.screen.ActiveRoute().Key(), details.screen.Top().Z())
 	}
 	for _, want := range []string{"Enter Inspect", "Tab Panes", "Esc Close"} {
 		if !strings.Contains(details.lastEvt, want) {
-			t.Errorf("details_modal status bar missing %q: %q", want, details.lastEvt)
+			t.Errorf("details_modal left status bar missing %q: %q", want, details.lastEvt)
 		}
 	}
-	if strings.Contains(details.lastEvt, "/ Filter") {
-		t.Errorf("details_modal status bar leaked / Filter: %q", details.lastEvt)
+	if strings.Contains(details.lastEvt, "/ Filter") || strings.Contains(details.lastEvt, "Enter Edit") {
+		t.Errorf("details_modal left status bar leaked unexpected hint: %q", details.lastEvt)
+	}
+	detailsRight := stepKey(details, "tab")
+	for _, want := range []string{"Enter Edit", "Tab Panes", "Esc Close"} {
+		if !strings.Contains(detailsRight.lastEvt, want) {
+			t.Errorf("details_modal right status bar missing %q: %q", want, detailsRight.lastEvt)
+		}
+	}
+	if strings.Contains(detailsRight.lastEvt, "Enter Inspect") {
+		t.Errorf("details_modal right status bar leaked Enter Inspect: %q", detailsRight.lastEvt)
 	}
 }
 
