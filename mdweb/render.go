@@ -532,15 +532,22 @@ func RenderFullPage(opts PageRenderOptions) string {
       <button type="button" class="mini-btn save-mmd-btn" id="lb-save" hidden title="Save flipped orientation to source file">Save to file</button>
       <button type="button" class="mini-btn" id="lb-theme" title="Toggle PNG background theme">Dark PNG</button>
       <span class="btn-sep" aria-hidden="true"></span>
-      <button type="button" class="mini-btn" id="lb-zoom-out" title="Zoom out (-)">-</button>
-      <button type="button" class="mini-btn lb-zoom-readout" id="lb-zoom-reset" title="Reset to 100%% (1)">100%%</button>
-      <button type="button" class="mini-btn" id="lb-zoom-in" title="Zoom in (+)">+</button>
-      <button type="button" class="mini-btn" id="lb-zoom-fit" title="Fit to viewport (0)">Fit</button>
+      <div class="lb-zoom-group" role="group" aria-label="Zoom controls">
+        <button type="button" class="mini-btn" id="lb-zoom-out" title="Zoom out (-)">-</button>
+        <button type="button" class="mini-btn lb-zoom-readout" id="lb-zoom-reset" title="Reset to 100%% (1)">100%%</button>
+        <button type="button" class="mini-btn" id="lb-zoom-in" title="Zoom in (+)">+</button>
+        <button type="button" class="mini-btn" id="lb-zoom-fit" title="Fit to viewport (0)">Fit</button>
+      </div>
       <span class="btn-sep" aria-hidden="true"></span>
-      <button type="button" class="mini-btn" id="lb-copy-png" title="Copy PNG image to clipboard">Copy PNG</button>
-      <button type="button" class="mini-btn" id="lb-dl-png" title="Download PNG">PNG</button>
-      <button type="button" class="mini-btn" id="lb-dl-svg" title="Download SVG">SVG</button>
-      <button type="button" class="mini-btn" id="lb-dl-mmd" title="Download Mermaid source">MMD</button>
+      <details class="lb-export-menu" id="lb-export-menu">
+        <summary class="mini-btn lb-export-trigger" title="Copy or download diagram">Export</summary>
+        <div class="lb-export-panel" role="menu" aria-label="Export diagram">
+          <button type="button" class="lb-menu-item" id="lb-copy-png" role="menuitem" title="Copy PNG image to clipboard">Copy PNG</button>
+          <button type="button" class="lb-menu-item" id="lb-dl-png" role="menuitem" title="Download PNG">Download PNG</button>
+          <button type="button" class="lb-menu-item" id="lb-dl-svg" role="menuitem" title="Download SVG">Download SVG</button>
+          <button type="button" class="lb-menu-item" id="lb-dl-mmd" role="menuitem" title="Download Mermaid source">Download MMD</button>
+        </div>
+      </details>
       <span class="btn-sep" aria-hidden="true"></span>
       <button type="button" class="mini-btn" id="lb-close" title="Close (Esc)">Close</button>
     </div>

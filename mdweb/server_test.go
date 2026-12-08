@@ -581,3 +581,47 @@ func TestSideBySideLightboxAndOptOut(t *testing.T) {
 		t.Errorf("GET /static/side_by_side.js: status=%d type=%q etag=%q", rec.Code, rec.Header().Get("Content-Type"), rec.Header().Get("ETag"))
 	}
 }
+
+func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
+	root := t.TempDir()
+	mustWriteFile(t, filepath.Join(root, "doc.md"), "# Doc\n\n```mermaid\nflowchart LR\n  A --> B\n```\n")
+	h := NewHandler(Config{RootDir: root})
+	defer h.Close()
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/view?file=doc.md", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /view?file=doc.md: status=%d", rec.Code)
+	}
+	page := rec.Body.String()
+	for _, want := range []string{
+		`<details class="lb-export-menu" id="lb-export-menu">`,
+		`id="lb-copy-png"`,
+		`id="lb-dl-png"`,
+		`id="lb-dl-svg"`,
+		`id="lb-dl-mmd"`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered page missing %q", want)
+		}
+	}
+
+	cssRec := httptest.NewRecorder()
+	h.ServeHTTP(cssRec, httptest.NewRequest(http.MethodGet, "/static/app.css", nil))
+	if cssRec.Code != http.StatusOK {
+		t.Fatalf("GET /static/app.css: status=%d", cssRec.Code)
+	}
+	css := cssRec.Body.String()
+	for _, want := range []string{
+		`.bar-btn:focus-visible`,
+		`.mini-btn:focus-visible`,
+		`.drawer-tab:focus-visible`,
+		`.entry-link:focus-visible`,
+		`outline: 2px solid var(--accent);`,
+		`outline-offset: 2px;`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("app.css missing %q", want)
+		}
+	}
+}

@@ -250,6 +250,32 @@ func TestDeckSpawnRetryUsesPersistedSubmissionKey(t *testing.T) {
 	assertDelivery(t, store, mail, result, spawner.pane, 1)
 }
 
+func TestDeckHTMLPolishInvariants(t *testing.T) {
+	store := newMemoryStore()
+	deck := createDeck(t, decks.New(store, store, store, nil, nil, nil))
+	html, err := deck.ToHTML()
+	if err != nil {
+		t.Fatalf("ToHTML: %v", err)
+	}
+	for _, want := range []string{
+		`class="entry-pending-pill"`,
+		`.entry[data-pending="true"] .entry-pending-pill`,
+		`font-size: 22px;`,
+		`font-size: 17px;`,
+		`font-size: 15px;`,
+		`:focus-visible`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("deck HTML missing %q", want)
+		}
+	}
+	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px"} {
+		if strings.Contains(html, banned) {
+			t.Errorf("deck HTML contains banned style %q", banned)
+		}
+	}
+}
+
 func createDeck(t *testing.T, service *decks.Decks) decks.Deck {
 	t.Helper()
 	deck, err := service.Create(decks.DeckSpec{

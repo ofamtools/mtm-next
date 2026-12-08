@@ -492,6 +492,7 @@
     zoomResetBtn: document.getElementById('lb-zoom-reset'),
     zoomInBtn: document.getElementById('lb-zoom-in'),
     zoomFitBtn: document.getElementById('lb-zoom-fit'),
+    exportMenu: document.getElementById('lb-export-menu'),
     copyPngBtn: document.getElementById('lb-copy-png'),
     dlPngBtn: document.getElementById('lb-dl-png'),
     dlSvgBtn: document.getElementById('lb-dl-svg'),
@@ -591,8 +592,13 @@
     await renderLightboxPng(true);
   }
 
+  function closeLbExportMenu() {
+    if (lb.exportMenu) lb.exportMenu.open = false;
+  }
+
   function closeLightbox() {
     if (!lb.el || lb.el.hidden) return;
+    closeLbExportMenu();
     lb.el.hidden = true;
     document.body.style.overflow = '';
     if (lb.blobUrl) {
@@ -628,6 +634,7 @@
       syncLbButtons();
     });
     lb.dlPngBtn.addEventListener('click', () => {
+      closeLbExportMenu();
       if (!lb.card) return;
       if (lb.blob) {
         const base = getCardFileBase(lb.card);
@@ -637,9 +644,16 @@
         downloadMermaid(lb.card, 'png', lb.theme);
       }
     });
-    lb.dlSvgBtn.addEventListener('click', () => lb.card && downloadMermaid(lb.card, 'svg', lb.theme));
-    lb.dlMmdBtn.addEventListener('click', () => lb.card && downloadMermaid(lb.card, 'mmd', lb.theme));
+    lb.dlSvgBtn.addEventListener('click', () => {
+      closeLbExportMenu();
+      if (lb.card) downloadMermaid(lb.card, 'svg', lb.theme);
+    });
+    lb.dlMmdBtn.addEventListener('click', () => {
+      closeLbExportMenu();
+      if (lb.card) downloadMermaid(lb.card, 'mmd', lb.theme);
+    });
     lb.copyPngBtn.addEventListener('click', async () => {
+      closeLbExportMenu();
       if (!lb.blob || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
         showToast('Clipboard PNG copy not supported in this browser; use PNG download');
         return;
@@ -649,6 +663,11 @@
         showToast('Copied PNG image to clipboard');
       } catch {
         showToast('Clipboard blocked; use PNG download');
+      }
+    });
+    lb.el.addEventListener('click', (e) => {
+      if (lb.exportMenu && lb.exportMenu.open && e.target instanceof Node && !lb.exportMenu.contains(e.target)) {
+        closeLbExportMenu();
       }
     });
 
@@ -698,6 +717,12 @@
       if (lb.el.hidden) return;
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (lb.exportMenu && lb.exportMenu.open) {
+          closeLbExportMenu();
+          const summary = lb.exportMenu.querySelector('summary');
+          if (summary instanceof HTMLElement) summary.focus();
+          return;
+        }
         closeLightbox();
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();

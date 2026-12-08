@@ -96,6 +96,20 @@ code, pre { font-family: var(--mono); }
 }
 .bar-btn:hover { border-color: var(--accent); color: var(--accent); }
 .bar-btn.is-active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.bar-btn:focus-visible,
+.mini-btn:focus-visible,
+.drawer-tab:focus-visible,
+.entry-link:focus-visible,
+.brand-tag:focus-visible,
+.md-radio-pill:focus-visible,
+.md-action-btn:focus-visible,
+.index-submit:focus-visible,
+.index-item a:focus-visible,
+.toc a:focus-visible,
+.lb-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 /* Main Grid */
 .shell {
@@ -274,6 +288,60 @@ code, pre { font-family: var(--mono); }
 .lb-zoom-readout {
   font: 600 11.5px/1 var(--mono); color: var(--fg); min-width: 48px; text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.lb-zoom-group {
+  display: inline-flex; align-items: center;
+}
+.lb-zoom-group .mini-btn {
+  border-radius: 0; margin-left: -1px;
+}
+.lb-zoom-group .mini-btn:first-child {
+  margin-left: 0; border-radius: 6px 0 0 6px;
+}
+.lb-zoom-group .mini-btn:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.lb-zoom-group .mini-btn:hover,
+.lb-zoom-group .mini-btn:focus-visible {
+  position: relative; z-index: 1;
+}
+.lb-export-menu {
+  position: relative;
+}
+.lb-export-trigger {
+  list-style: none;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.lb-export-trigger::-webkit-details-marker { display: none; }
+.lb-export-trigger::after {
+  content: "";
+  width: 5px; height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-1px) rotate(45deg);
+  transition: transform .12s ease;
+}
+.lb-export-menu[open] .lb-export-trigger {
+  color: var(--accent); background: var(--accent-soft); border-color: var(--accent);
+}
+.lb-export-menu[open] .lb-export-trigger::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+.lb-export-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 120;
+  min-width: 156px; padding: 4px;
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.lb-menu-item {
+  width: 100%; text-align: left;
+  font: 11.5px/1.2 var(--mono); color: var(--fg);
+  background: transparent; border: 0; border-radius: 5px;
+  padding: 7px 10px; cursor: pointer; white-space: nowrap;
+}
+.lb-menu-item:hover {
+  background: var(--surface2); color: var(--accent);
 }
 .lb-viewport {
   position: relative; flex: 1; overflow: hidden; cursor: grab;
