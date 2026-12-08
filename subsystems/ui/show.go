@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -142,7 +143,7 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 		facts["unset"] = true
 	}
 	if f.IsToggle() {
-		chipText := humanizeChipText(p.Text())
+		chipText := humanizeChipText(f, p.Text())
 		n := textNode(id, " "+chipText+" ", p.Tone())
 		n.Focusable = true
 		n.Facts = facts
@@ -173,26 +174,46 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 		label += " · " + string(f.Kind)
 	}
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Focusable: true, Facts: facts, Gap: 1}
-	name := textNode(id+"/label", label, "muted")
+	gutterGlyph, gutterTone, labelTone := "  ", "", "muted"
 	switch {
 	case selected && focused:
-		name.Props["runs"] = []ochazukeui.InlineRun{{Text: "▸ ", Tone: "focus"}, {Text: label, Tone: "focus"}}
+		gutterGlyph, gutterTone, labelTone = "▸ ", "focus", "focus"
 	case selected:
-		name.Props["runs"] = []ochazukeui.InlineRun{{Text: "› ", Tone: "accent"}, {Text: label}}
-	default:
-		name.Props["runs"] = []ochazukeui.InlineRun{{Text: "  "}, {Text: label}}
+		gutterGlyph, gutterTone, labelTone = "› ", "accent", "muted"
 	}
-	name.Box = layout.Constraints{FixedW: labelWidth}
+	gutter := textNode(id+"/gutter", gutterGlyph, gutterTone)
+	gutter.Box = layout.Constraints{FixedW: 2}
+	labelText := textNode(id+"/label/text", label, labelTone)
+	labelText.Box = layout.Constraints{Flex: 1}
+	name := ochazukeui.ViewNode{
+		ID:       id + "/label",
+		Kind:     ochazukeui.KindHStack,
+		Gap:      0,
+		Box:      layout.Constraints{FixedW: labelWidth},
+		Props:    map[string]any{"text": label},
+		Children: []ochazukeui.ViewNode{gutter, labelText},
+	}
 	value := textNode(id+"/value", text, valueTone)
 	value.Box = layout.Constraints{Flex: 1}
 	if stacked {
 		n.Kind = ochazukeui.KindVStack
 		n.Gap = 0
-		name.Box = layout.Constraints{FixedH: 1}
+		name.Box = layout.Constraints{}
+		indent := textNode(id+"/value/indent", "  ", "")
+		indent.Box = layout.Constraints{FixedW: 2}
+		valueText := textNode(id+"/value/text", text, valueTone)
+		valueText.Box = layout.Constraints{Flex: 1}
+		valueProps := map[string]any{"text": text}
 		if runs := stackedValueRuns(text, valueTone); len(runs) > 0 {
-			value.Props["runs"] = runs
+			valueProps["runs"] = runs
 		}
-		value.Box = layout.Constraints{}
+		value = ochazukeui.ViewNode{
+			ID:       id + "/value",
+			Kind:     ochazukeui.KindHStack,
+			Gap:      0,
+			Props:    valueProps,
+			Children: []ochazukeui.ViewNode{indent, valueText},
+		}
 	}
 	n.Children = []ochazukeui.ViewNode{name, value}
 	return n
@@ -218,6 +239,11 @@ func formatShowValue(f values.Field, text string) string {
 	if trimmed == "" {
 		return ""
 	}
+	if f.Name == "size" && isUnsignedDigits(trimmed) {
+		if n, err := strconv.ParseInt(trimmed, 10, 64); err == nil {
+			return formatByteSize(n)
+		}
+	}
 	if strings.Contains(trimmed, "T") {
 		if parsed, err := time.Parse(time.RFC3339Nano, trimmed); err == nil {
 			return parsed.Format("2006-01-02 15:04")
@@ -226,13 +252,64 @@ func formatShowValue(f values.Field, text string) string {
 	return text
 }
 
-func humanizeChipText(text string) string {
+func isUnsignedDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func formatByteSize(bytes int64) string {
+	const unit = 1024
+	if bytes < unit {
+		return fmt.Sprintf("%d B", bytes)
+	}
+	units := []string{"KB", "MB", "GB", "TB"}
+	val := float64(bytes) / unit
+	idx := 0
+	for val >= unit && idx < len(units)-1 {
+		val /= unit
+		idx++
+	}
+	return fmt.Sprintf("%.1f %s", val, units[idx])
+}
+
+func humanizeChipText(f values.Field, text string) string {
 	for _, prefix := range []string{"○ ", "● "} {
-		if rest, ok := strings.CutPrefix(text, prefix); ok && !strings.ContainsAny(rest, " \t") {
-			return prefix + humanizeLabel(rest)
+		if rest, ok := strings.CutPrefix(text, prefix); ok {
+			if choiceLabel := selectedChoiceLabel(f); choiceLabel != "" {
+				return prefix + humanizeLabel(rest) + ": " + humanizeLabel(choiceLabel)
+			}
+			if !strings.ContainsAny(rest, " \t") {
+				return prefix + humanizeLabel(rest)
+			}
 		}
 	}
 	return text
+}
+
+func selectedChoiceLabel(f values.Field) string {
+	if len(f.Choices) != 2 {
+		return ""
+	}
+	raw := ""
+	if f.Value != nil {
+		raw = fmt.Sprint(f.Value)
+	}
+	for _, c := range f.Choices {
+		if c.Value == raw {
+			if strings.TrimSpace(c.Label) != "" {
+				return c.Label
+			}
+			return c.Value
+		}
+	}
+	return ""
 }
 
 func humanizeLabel(raw string) string {

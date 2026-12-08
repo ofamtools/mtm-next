@@ -12,6 +12,7 @@
   {"key": "files.navWidth", "value": 20, "description": "Left file list width percentage on the Files page."},
   {"key": "configs.layout", "value": "three-pane", "options": ["three-pane", "columns", "rows"], "description": "Configs page region layout: three-pane, columns, or rows."},
   {"key": "configs.navWidth", "value": 20, "description": "Width, in percent, of the left Config Types rail on the Configs page."},
+  {"key": "layout.adaptiveNarrow", "value": true, "description": "Adapt multi-pane and wide table layouts on narrow terminals (<96 cols)."},
   {"key": "portal.navWidth", "value": 25, "description": "Width, in percent, of the Portal nav rail, up to 30."},
   {"key": "portal.navDepth", "value": 3, "description": "Initial number of recent items in each pane navigation section (0–12)."},
   {"key": "portal.navSpacing", "value": true, "description": "Separate navigation sections and the Live and Home entries with blank lines."},

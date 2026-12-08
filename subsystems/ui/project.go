@@ -102,6 +102,8 @@ const (
 	compactOverlayWidthPct  = 60
 	defaultOverlayHeightPct = 82
 	compactOverlayMaxRows   = 6
+	narrowThreePaneMaxWidth = 96
+	narrowThreePaneLeftPct  = 35
 )
 
 func overlayWidthPct(screenW int) int {
@@ -260,9 +262,10 @@ func redundantSingleTrail(screen values.Screen, lp values.Page, label string) bo
 
 func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, availW int, acc *projection) ochazukeui.ViewNode {
 	regions := page.Regions()
-	regionWidths := p.estimateRegionWidths(page, regions, availW)
-	projected := make([]ochazukeui.ViewNode, 0, len(regions))
-	for i, r := range regions {
+	visibleRegions, narrowThreePane := p.narrowThreePaneRegions(page, regions, availW)
+	regionWidths := p.estimateRegionWidths(page, visibleRegions, availW, narrowThreePane)
+	projected := make([]ochazukeui.ViewNode, 0, len(visibleRegions))
+	for i, r := range visibleRegions {
 		innerW := regionWidths[i]
 		if !bare && innerW > 0 {
 			innerW = max(1, innerW-4)
@@ -272,6 +275,10 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	}
 	body := ochazukeui.ViewNode{ID: prefix + "regions", Kind: ochazukeui.KindVStack, Box: layout.Constraints{Flex: 1}, Children: projected}
 	switch {
+	case narrowThreePane:
+		body.Kind = ochazukeui.KindSplit
+		body.Ratio = float64(narrowThreePaneLeftPct) / 100
+		body.Gap = 1
 	case page.Layout() == "three-pane":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 		if len(projected) >= 2 {
@@ -284,7 +291,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		}
 	case page.Layout() == "columns":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
-	case page.Layout() == "" && len(regions) == 2:
+	case page.Layout() == "" && len(visibleRegions) == 2:
 		body.Kind = ochazukeui.KindSplit
 		body.Ratio = float64(p.splitRatio(page, 55)) / 100
 		body.Gap = 1
@@ -302,6 +309,22 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	}
 }
 
+func (p *Projector) narrowThreePaneRegions(page values.Page, regions []values.Region, availW int) ([]values.Region, bool) {
+	if page.Layout() != "three-pane" || len(regions) != 3 {
+		return regions, false
+	}
+	if availW <= 0 || availW >= narrowThreePaneMaxWidth {
+		return regions, false
+	}
+	if !p.settings.Bool("layout.adaptiveNarrow", true) {
+		return regions, false
+	}
+	if focused, ok := page.FocusedRegion(); ok && focused.ID() == regions[2].ID() {
+		return regions[1:3], true
+	}
+	return regions[0:2], true
+}
+
 func (p *Projector) splitRatio(page values.Page, fallback int) int {
 	ratio := fallback
 	if key := page.SplitRatioSetting(); key != "" {
@@ -315,12 +338,18 @@ func (p *Projector) splitRatio(page values.Page, fallback int) int {
 	return ratio
 }
 
-func (p *Projector) estimateRegionWidths(page values.Page, regions []values.Region, availW int) []int {
+func (p *Projector) estimateRegionWidths(page values.Page, regions []values.Region, availW int, narrowThreePane bool) []int {
 	widths := make([]int, len(regions))
 	if availW <= 0 || len(regions) == 0 {
 		return widths
 	}
 	switch {
+	case narrowThreePane && len(regions) == 2:
+		ratio := float64(narrowThreePaneLeftPct) / 100
+		free := max(0, availW-1)
+		w0 := int(float64(free) * ratio)
+		widths[0] = w0
+		widths[1] = max(0, free-w0)
 	case page.Layout() == "three-pane" && len(regions) >= 2:
 		ratio := max(1, min(p.splitRatio(page, 20), 99))
 		rest := len(regions) - 1
@@ -366,8 +395,8 @@ type RegionProjector struct {
 // Project draws a region's content and places the focus for its input.
 func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 	id := p.prefix + r.ID()
-	region, _ := p.page.FocusedRegion()
-	focused := p.active && region.ID() == r.ID()
+	region, hasFocus := p.page.FocusedRegion()
+	focused := p.active && hasFocus && region.ID() == r.ID()
 	if r.HasInnerTabs() {
 		return p.projectInnerTabs(r, id, focused)
 	}
@@ -456,7 +485,7 @@ func (p RegionProjector) ResolveInput(r values.Region) (values.ViewInput, string
 }
 
 func (p RegionProjector) regionParams(r values.Region, contentID, routeKey string) values.Map {
-	focused, _ := p.page.FocusedRegion()
+	focused, hasFocus := p.page.FocusedRegion()
 	_, hasInput := r.Input()
 	activeTheme := p.projector.settings.String("theme", p.screen.Theme())
 	if activeTheme == "" {
@@ -489,7 +518,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	} else if p.regionW > 0 {
 		params["width"] = p.regionW
 	}
-	params["focused"] = focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
+	params["focused"] = p.active && hasFocus && focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
 	return params
 }
 
@@ -552,16 +581,39 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	}
 	// Scroll state is keyed by route so it never bleeds across selections.
 	scrollKey := r.ID() + "@" + routeKey
-	if node.Kind != ochazukeui.KindScroll && len(node.Children) > 0 {
-		children := slices.Clone(node.Children)
-		for i := range children {
-			if children[i].Kind == ochazukeui.KindScroll {
-				children[i] = newNodeBuilder(children[i]).WithProp("scrollKey", scrollKey).Node()
-			}
-		}
-		node.Children = children
-	}
+	node = propagateScrollKey(node, scrollKey)
 	return newNodeBuilder(node).WithProp("scrollKey", scrollKey).WithFact("view", view).Node()
+}
+
+func propagateScrollKey(node ochazukeui.ViewNode, scrollKey string) ochazukeui.ViewNode {
+	out, _ := propagateScrollKeyChanged(node, scrollKey)
+	return out
+}
+
+func propagateScrollKeyChanged(node ochazukeui.ViewNode, scrollKey string) (ochazukeui.ViewNode, bool) {
+	changed := false
+	if node.Kind == ochazukeui.KindScroll {
+		node = newNodeBuilder(node).WithProp("scrollKey", scrollKey).Node()
+		changed = true
+	}
+	if len(node.Children) == 0 {
+		return node, changed
+	}
+	var children []ochazukeui.ViewNode
+	for i := range node.Children {
+		child, childChanged := propagateScrollKeyChanged(node.Children[i], scrollKey)
+		if childChanged {
+			if children == nil {
+				children = slices.Clone(node.Children)
+			}
+			children[i] = child
+		}
+	}
+	if children != nil {
+		node.Children = children
+		changed = true
+	}
+	return node, changed
 }
 
 // AttachInput places a region's active input in front of its content.
