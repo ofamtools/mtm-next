@@ -71,7 +71,7 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	if m.screen.ActiveRoute().View != "help" || region.Kind() != values.RegionList || region.ViewKey() != "table" {
 		t.Fatalf("? did not open the help collection: %s", m.screen.FormatSummary())
 	}
-	if want := []string{"scope", "key", "verb", "owner", "hint"}; !slices.Equal(region.Columns(), want) {
+	if want := []string{"key", "hint", "scope", "verb"}; !slices.Equal(region.Columns(), want) {
 		t.Fatalf("help columns %v, want %v", region.Columns(), want)
 	}
 	send('j')
