@@ -1,7 +1,7 @@
 {
   "kind": "trait.overlay",
   "title": "Overlay",
-  "plural": "Trait.Overlays",
+  "plural": "Trait Overlays",
   "summaryField": "title",
   "fields": [
     {

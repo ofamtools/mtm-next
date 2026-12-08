@@ -414,7 +414,7 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindForm, Ref: coreRef(rec.Ref()), Title: "Edit " + rec.Title(),
 		Focusable: true, Facts: recordFacts(rec, nil),
-		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": params.Int("active", 0), "editing": false, "submitLabel": "Enter edit field · auto-saves"},
+		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": params.Int("active", 0), "editing": false, "submitLabel": editSubmitLabel(width)},
 	}, nil
 }
 
@@ -480,18 +480,22 @@ func buildScreen(in values.ViewInput) (ochazukeui.ViewNode, error) {
 func buildMarkdown(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	text := param(in, "markdown", "")
 	var ref *core.Ref
-	if rec, err := inputRecord(in); err == nil {
+	rec, recErr := inputRecord(in)
+	if recErr == nil {
 		ref = coreRef(rec.Ref())
 		if text == "" {
 			text = rec.Field(param(in, "field", "body")).DisplayText()
 		}
 	}
 	id := nodeID(in, "markdown")
+	child := ochazukeui.ViewNode{ID: id + "/body", Kind: ochazukeui.KindMarkdown, Props: map[string]any{"markdown": text}}
+	if recErr != nil && strings.TrimSpace(text) == "" {
+		child = textNode(id+"/empty", param(in, "emptyText", "No file or document selected — open Files (6) or choose a record to preview"), "muted")
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Ref: ref, Focusable: true,
 		Traits: []string{"scroll"}, Props: map[string]any{"offset": values.Args(in.Params).Int("scroll", 0)},
-		Children: []ochazukeui.ViewNode{{ID: id + "/body", Kind: ochazukeui.KindMarkdown,
-			Props: map[string]any{"markdown": text}}},
+		Children: []ochazukeui.ViewNode{child},
 	}, nil
 }
 
@@ -532,6 +536,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	} else if len(cols) == 0 {
 		cols = tableColumns(all, in)
 	}
+	allCols := cols
+	columnQuery := params.Bool("columnQuery", false)
+	cols, focus := fitNarrowTableColumns(cols, in, params.Int("width", 0), params.Bool("adaptiveNarrow", true), columnQuery)
 	multiSelect := params.Bool("multiSelect", false)
 	showFlags := len(in.Decorators) > 0 && (multiSelect || r.anyRowDecorated(set, in.Decorators))
 	decorators := in.Decorators
@@ -540,8 +547,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	headers := humanizedColumnHeaders(cols)
 	props := map[string]any{}
-	if in.Nav != nil && len(cols) > 0 && params.Bool("columnQuery", false) {
-		focus := in.Nav.MoveColumn(0, len(cols)).FocusedColumn()
+	if in.Nav != nil && len(cols) > 0 && columnQuery {
 		headers = tableColumnHeaders(*in.Nav, cols, focus)
 		if showFlags {
 			focus++
@@ -618,7 +624,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	return withPageFacts(ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},
-		Filter: &ochazukeui.FilterSpec{ID: id, Fields: cols},
+		Filter: &ochazukeui.FilterSpec{ID: id, Fields: allCols},
 		Facts:  facts,
 		Props:  props,
 	}, in), nil

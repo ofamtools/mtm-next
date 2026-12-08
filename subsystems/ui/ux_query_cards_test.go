@@ -94,7 +94,7 @@ func TestQueryModalNoDoubleCursorCompactFooterSummaryAndDisambiguation(t *testin
 				if !strings.Contains(plain, "▎") {
 					t.Fatalf("expected single input cursor bar at %s (width=%d):\n%s", tc.name, passW, plain)
 				}
-				for _, want := range []string{"Enter: apply", "Esc: close", "#f Filter", "#s Sort", "#g Group", "#v Cols"} {
+				for _, want := range []string{"Ctrl+R reset", "Ctrl+X clear", "#f Filter", "#s Sort", "#g Group", "#v Cols"} {
 					if !strings.Contains(plain, want) {
 						t.Fatalf("missing %q at %s (width=%d):\n%s", want, tc.name, passW, plain)
 					}

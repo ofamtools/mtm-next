@@ -123,12 +123,9 @@ func (a *PageAssembler) querySet(spec values.QuerySpec) (values.RecordSet, error
 
 func (a *PageAssembler) pluralTitle(kind string) string {
 	if s, ok := a.reader.Schema(kind); ok && s.Plural != "" {
-		return s.Plural
+		return cleanNounPlural(kind, s.Plural)
 	}
-	if kind == "" {
-		return "Records"
-	}
-	return kind
+	return defaultNounPlural(kind)
 }
 
 // nounColumns are the columns a nouns source draws.

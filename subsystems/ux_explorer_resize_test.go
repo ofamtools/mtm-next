@@ -143,7 +143,7 @@ func TestResizeReflowImmediateSingleFrameCollectionQueryModal(t *testing.T) {
 	}
 
 	plain := rendering.StripEscapes(frame.String())
-	for _, want := range []string{"#f", "#s", "#g", "#v", "Enter: apply", "Esc: close"} {
+	for _, want := range []string{"#f", "#s", "#g", "#v", "Ctrl+R reset", "Ctrl+X clear"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("80x23 single-frame resize clipped %q:\n%s", want, plain)
 		}

@@ -356,24 +356,28 @@ func queryPatternPill(id, text string) ui.ViewNode {
 }
 
 func queryFooterHint(id string, d values.QueryDraft, params values.Map) ui.ViewNode {
-	line1 := "#f #s #g #v · Tab: badges · ^R/^X: reset"
-	line2 := "Enter: apply · Esc: close"
-	single := "#f #s #g #v · Tab: badges · ^R/^X: reset · Enter: apply · Esc: close"
+	return queryFooterHintFor(id, d.Zone(), d.EditingPattern(), params)
+}
+
+func queryFooterHintFor(id string, zone values.QueryZone, editingPattern bool, params values.Map) ui.ViewNode {
+	line1 := "#f #s #g #v modes · Tab badges"
+	line2 := "Ctrl+R reset · Ctrl+X clear"
+	single := "#f #s #g #v modes · Tab badges · Ctrl+R reset · Ctrl+X clear"
 	tone := "muted"
 	switch {
-	case d.EditingPattern():
-		line1 = "Esc: exit pattern · ^T: match · ^O: logic"
-		line2 = "Enter: apply"
-		single = "Esc: exit pattern · ^T: match · ^O: logic · Enter: apply"
+	case editingPattern:
+		line1 = "Esc: exit pattern · Ctrl+T match"
+		line2 = "Ctrl+O logic"
+		single = "Esc: exit pattern · Ctrl+T match · Ctrl+O logic"
 		tone = "accent"
-	case d.Zone() == values.QueryConfig:
-		line1 = "hjkl: move · Space: toggle · i: pattern"
-		line2 = "^R/^X: reset · Enter: apply · Esc: close"
-		single = "hjkl · Space · i: pattern · ^R/^X · Enter: apply · Esc: close"
-	case d.Zone() == values.QueryBadges:
-		line1 = "hjkl: move · Space: toggle · Tab: config"
-		line2 = "^R/^X: reset · Enter: apply · Esc: close"
-		single = "hjkl · Space · Tab: config · ^R/^X · Enter: apply · Esc: close"
+	case zone == values.QueryConfig:
+		line1 = "hjkl move · Space toggle · i pattern"
+		line2 = "Ctrl+R reset · Ctrl+X clear"
+		single = "hjkl move · Space toggle · i pattern · Ctrl+R reset · Ctrl+X clear"
+	case zone == values.QueryBadges:
+		line1 = "hjkl move · Space toggle · Tab config"
+		line2 = "Ctrl+R reset · Ctrl+X clear"
+		single = "hjkl move · Space toggle · Tab config · Ctrl+R reset · Ctrl+X clear"
 	}
 	width := values.Args(params).Int("width", 0)
 	text, height := line1+"\n"+line2, 2
