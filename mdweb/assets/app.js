@@ -820,6 +820,8 @@
 
     // Mermaid Download PNG / SVG / MMD
     if (btn.dataset.mermaidDl) {
+      const menu = btn.closest('details.mmd-export-menu');
+      if (menu) menu.open = false;
       const card = btn.closest('.mermaid-card');
       if (card) downloadMermaid(card, btn.dataset.mermaidDl);
       return;
@@ -837,6 +839,23 @@
         });
       }
     }
+  });
+
+  // Close inline Mermaid export menus on outside click or Escape
+  document.addEventListener('click', (e) => {
+    docBody.querySelectorAll('details.mmd-export-menu[open]').forEach((menu) => {
+      if (!(e.target instanceof Node) || !menu.contains(e.target)) {
+        menu.open = false;
+      }
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || (lb.el && !lb.el.hidden)) return;
+    docBody.querySelectorAll('details.mmd-export-menu[open]').forEach((menu) => {
+      menu.open = false;
+      const summary = menu.querySelector('summary');
+      if (summary instanceof HTMLElement) summary.focus();
+    });
   });
 
   // Initial synchronous Mermaid render

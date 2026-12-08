@@ -35,7 +35,7 @@
     },
     "roles": {
       "accent": "#82aaff",
-      "border": "#626a93",
+      "border": "#767da4",
       "error": "#ff848d",
       "focus": "#f59e0b",
       "info": "#86e1fc",
@@ -64,6 +64,28 @@
           "warning": "#855a06",
           "error": "#b91c1c",
           "info": "#0369a1"
+        }
+      }
+    },
+    "focusPresets": {
+      "dark": {
+        "roles": {
+          "amber": "#f59e0b",
+          "cyan": "#22d3ee",
+          "magenta": "#f472b6",
+          "green": "#4ade80",
+          "coral": "#fb7185",
+          "violet": "#c084fc"
+        }
+      },
+      "light": {
+        "roles": {
+          "amber": "#9a4d06",
+          "cyan": "#076985",
+          "magenta": "#a61c5c",
+          "green": "#147236",
+          "coral": "#b5193d",
+          "violet": "#6d28d9"
         }
       }
     }
@@ -102,7 +124,7 @@
     },
     "roles": {
       "accent": "#82aaff",
-      "border": "#626a93",
+      "border": "#767da4",
       "error": "#ff848d",
       "focus": "#f59e0b",
       "info": "#86e1fc",
@@ -137,7 +159,7 @@
       "muted": "#94a3b8",
       "surface": "#141821",
       "surface.focus": "#1e2433",
-      "border": "#5a6680",
+      "border": "#626f8b",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -195,7 +217,7 @@
       "muted": "#919bbb",
       "surface": "#111221",
       "surface.focus": "#20223b",
-      "border": "#5c6184",
+      "border": "#676c94",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -253,7 +275,7 @@
       "muted": "#95aa9a",
       "surface": "#111e18",
       "surface.focus": "#1c2d23",
-      "border": "#526f5b",
+      "border": "#5b7b65",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -311,7 +333,7 @@
       "muted": "#a99e8c",
       "surface": "#191817",
       "surface.focus": "#292622",
-      "border": "#706453",
+      "border": "#7c6f5c",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -367,9 +389,9 @@
       "magenta": "#c0a0ba",
       "text": "#eceff4",
       "muted": "#a3afc2",
-      "surface": "#242b36",
-      "surface.focus": "#333e4e",
-      "border": "#66768d",
+      "surface": "#1f2630",
+      "surface.focus": "#2b3443",
+      "border": "#6e7f96",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -427,7 +449,7 @@
       "muted": "#a49c97",
       "surface": "#201b1a",
       "surface.focus": "#302725",
-      "border": "#78645e",
+      "border": "#856e68",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -485,7 +507,7 @@
       "muted": "#8faaaa",
       "surface": "#101e24",
       "surface.focus": "#1a3038",
-      "border": "#516d76",
+      "border": "#5c7c86",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -543,7 +565,7 @@
       "muted": "#ab95b0",
       "surface": "#211625",
       "surface.focus": "#332338",
-      "border": "#7c5c83",
+      "border": "#8a6792",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -601,7 +623,7 @@
       "muted": "#a69e92",
       "surface": "#1c1d20",
       "surface.focus": "#2c2e32",
-      "border": "#67696f",
+      "border": "#75787e",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -659,7 +681,7 @@
       "muted": "#9ba691",
       "surface": "#161c18",
       "surface.focus": "#252e26",
-      "border": "#5d6b5a",
+      "border": "#6a7a67",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -717,7 +739,7 @@
       "muted": "#99a8ba",
       "surface": "#151d2a",
       "surface.focus": "#233147",
-      "border": "#566a89",
+      "border": "#657c9e",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -775,7 +797,7 @@
       "muted": "#b1a08c",
       "surface": "#211914",
       "surface.focus": "#35281f",
-      "border": "#7a6451",
+      "border": "#89705b",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -833,7 +855,7 @@
       "muted": "#5f6b7c",
       "surface": "#fafbfc",
       "surface.focus": "#e9edf3",
-      "border": "#88919f",
+      "border": "#7d8796",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -891,7 +913,7 @@
       "muted": "#5e6b61",
       "surface": "#f6f8f1",
       "surface.focus": "#e5ebdf",
-      "border": "#84917e",
+      "border": "#7b8874",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -949,7 +971,7 @@
       "muted": "#6f6254",
       "surface": "#fbf5e9",
       "surface.focus": "#ede2ce",
-      "border": "#988b78",
+      "border": "#8c7e6b",
       "selection": "surface.focus",
       "surface.input": "surface"
     },
@@ -1007,7 +1029,7 @@
       "muted": "#576c76",
       "surface": "#f3f9fb",
       "surface.focus": "#e0edf1",
-      "border": "#7c929c",
+      "border": "#728994",
       "selection": "surface.focus",
       "surface.input": "surface"
     },

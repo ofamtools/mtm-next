@@ -38,8 +38,10 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 			modes[mode]++
 		}
 		global := globalDark
+		globalName := "default"
 		if mode == "light" {
 			global = globalLight
+			globalName = "paper-ink"
 		}
 		mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"}), "value", "theme")
 		th := proto.Rendering().Resolve(name)
@@ -72,8 +74,9 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 		for _, preset := range strings.Fields("theme amber cyan magenta green coral violet") {
 			mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"}), "value", preset)
 			focused := proto.Rendering().Resolve(name)
-			if focused.Color("focus") != global.WithFocusColor(preset).Color("focus") {
-				t.Errorf("%s/%s focus = %s, want %s", name, preset, focused.Color("focus"), global.WithFocusColor(preset).Color("focus"))
+			wantFocus := proto.Rendering().Resolve(globalName).Color("focus")
+			if focused.Color("focus") != wantFocus {
+				t.Errorf("%s/%s focus = %s, want %s", name, preset, focused.Color("focus"), wantFocus)
 			}
 			for _, signal := range signals[1:] {
 				if focused.Color(signal) != global.Color(signal) {
@@ -127,11 +130,14 @@ func TestBuiltinThemesWCAGContrast(t *testing.T) {
 	names := strings.Fields("default quiet midnight-slate obsidian-indigo deep-forest carbon-amber nordic-dusk volcanic-ash abyssal-teal velvet-plum graphite-copper pine-shadow storm-blue espresso-dark paper-ink alabaster-sage warm-linen frost-mist")
 	fgRoles := strings.Fields("text muted accent magenta focus success warning error info")
 	bgRoles := strings.Fields("surface surface.focus")
+	focusPresets := strings.Fields("amber cyan magenta green coral violet")
+	focusSetting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"})
 	const (
 		minTextContrast   = 4.5
 		minBorderContrast = 3.0
 	)
 	for _, name := range names {
+		mustSet(t, focusSetting, "value", "theme")
 		th := proto.Rendering().Resolve(name)
 		for _, fg := range fgRoles {
 			fgHex := th.Color(fg)
@@ -144,10 +150,24 @@ func TestBuiltinThemesWCAGContrast(t *testing.T) {
 			}
 		}
 		borderHex := th.Color("border")
-		surfaceHex := th.Color("surface")
-		borderRatio := wcagContrastRatio(t, borderHex, surfaceHex)
-		if borderRatio < minBorderContrast {
-			t.Errorf("%s: border (%s) on surface (%s) contrast = %.2f:1, want >= %.1f:1", name, borderHex, surfaceHex, borderRatio, minBorderContrast)
+		for _, bg := range bgRoles {
+			bgHex := th.Color(bg)
+			borderRatio := wcagContrastRatio(t, borderHex, bgHex)
+			if borderRatio < minBorderContrast {
+				t.Errorf("%s: border (%s) on %s (%s) contrast = %.2f:1, want >= %.1f:1", name, borderHex, bg, bgHex, borderRatio, minBorderContrast)
+			}
+		}
+		for _, preset := range focusPresets {
+			mustSet(t, focusSetting, "value", preset)
+			focused := proto.Rendering().Resolve(name)
+			focusHex := focused.Color("focus")
+			for _, bg := range bgRoles {
+				bgHex := focused.Color(bg)
+				ratio := wcagContrastRatio(t, focusHex, bgHex)
+				if ratio < minTextContrast {
+					t.Errorf("%s: focus preset %s (%s) on %s (%s) contrast = %.2f:1, want >= %.1f:1", name, preset, focusHex, bg, bgHex, ratio, minTextContrast)
+				}
+			}
 		}
 	}
 }

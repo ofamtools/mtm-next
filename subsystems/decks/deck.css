@@ -3,44 +3,50 @@
   --bg: #f8fafc;
   --surface: #ffffff;
   --surface-2: #f1f5f9;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border: #dbe3ee;
+  --border-strong: #7a8a9e;
   --text: #0f172a;
   --muted: #475569;
-  --faint: #64748b;
-  --accent: #4f46e5;
-  --accent-soft: #eef2ff;
-  --accent-border: #818cf8;
+  --faint: #475569;
+  --accent: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-border: #60a5fa;
+  --on-accent: #ffffff;
+  --focus: #a24a08;
+  --focus-soft: rgba(162, 74, 8, .16);
 
-  --ok-bg: #ecfdf5;    --ok-fg: #065f46;    --ok-bd: #10b981;
-  --muted-bg: #f1f5f9; --muted-fg: #334155; --muted-bd: #94a3b8;
-  --bad-bg: #fff1f2;   --bad-fg: #9f1239;   --bad-bd: #f43f5e;
-  --warn-bg: #fef9c3;  --warn-bd: #f59e0b;
+  --ok-bg: #f0fdf4;    --ok-fg: #15803d;    --ok-bd: #16a34a;
+  --muted-bg: #f1f5f9; --muted-fg: #334155; --muted-bd: #7a8a9e;
+  --bad-bg: #fef2f2;   --bad-fg: #b91c1c;   --bad-bd: #dc2626;
+  --warn-bg: #fefce8;  --warn-bd: #d97706;
 
-  --shadow: 0 1px 2px rgba(15, 23, 42, .04);
-  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 4px 12px rgba(15, 23, 42, .04);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b1120;
-  --surface: #111827;
-  --surface-2: #1a2436;
-  --border: #1f2d42;
-  --border-strong: #334155;
-  --text: #f1f5f9;
+  --bg: #0c1017;
+  --surface: #131922;
+  --surface-2: #1a2230;
+  --border: #263143;
+  --border-strong: #637591;
+  --text: #e5ecf4;
   --muted: #94a3b8;
-  --faint: #64748b;
-  --accent: #818cf8;
-  --accent-soft: rgba(99, 102, 241, .18);
-  --accent-border: rgba(129, 140, 248, .55);
+  --faint: #94a3b8;
+  --accent: #60a5fa;
+  --accent-soft: rgba(96, 165, 250, .14);
+  --accent-border: rgba(96, 165, 250, .55);
+  --on-accent: #0b1120;
+  --focus: #f59e0b;
+  --focus-soft: rgba(245, 158, 11, .2);
 
-  --ok-bg: rgba(16, 185, 129, .18);    --ok-fg: #6ee7b7;    --ok-bd: #34d399;
-  --muted-bg: rgba(148, 163, 184, .18);--muted-fg: #cbd5e1; --muted-bd: #64748b;
-  --bad-bg: rgba(244, 63, 94, .2);     --bad-fg: #fda4af;   --bad-bd: #fb7185;
-  --warn-bg: rgba(245, 158, 11, .2);   --warn-bd: #fbbf24;
+  --ok-bg: rgba(74, 222, 128, .12);     --ok-fg: #4ade80;    --ok-bd: #4ade80;
+  --muted-bg: rgba(148, 163, 184, .16); --muted-fg: #cbd5e1; --muted-bd: #637591;
+  --bad-bg: rgba(248, 113, 113, .14);   --bad-fg: #f87171;   --bad-bd: #f87171;
+  --warn-bg: rgba(251, 191, 36, .14);   --warn-bd: #fbbf24;
 
-  --shadow: 0 1px 4px rgba(0, 0, 0, .3);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 16px rgba(0, 0, 0, .22);
 }
 
 * { box-sizing: border-box; }
@@ -63,6 +69,7 @@ button, input, textarea, select {
   font: inherit;
   color: var(--text);
 }
+input, textarea { caret-color: var(--focus); }
 
 /* 2-Column App Shell */
 .app-shell {
@@ -117,7 +124,7 @@ button, input, textarea, select {
   border: 1px solid var(--border-strong);
   background: var(--bg);
 }
-.sidebar-search:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.sidebar-search:focus { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus); }
 
 .group-filters {
   flex: 1;
@@ -230,8 +237,8 @@ button, input, textarea, select {
   border-radius: 8px;
   padding: 0 9px;
 }
-.ctrl-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.ctrl-field:has(:focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.ctrl-field:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px var(--focus-soft); }
+.ctrl-field:has(:focus-visible) { border-color: var(--focus); outline: 2px solid var(--focus); outline-offset: 1px; }
 .ctrl-label {
   font-size: 12px;
   font-weight: 700;
@@ -423,7 +430,7 @@ textarea {
   min-height: 30px;
   padding: 5px 9px;
   border-radius: 7px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   background: var(--bg);
   font-size: 13px;
   line-height: 1.35;
@@ -431,7 +438,8 @@ textarea {
 }
 textarea:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 2px var(--focus-soft);
   min-height: 54px;
   background: var(--surface);
 }
@@ -544,7 +552,7 @@ textarea:focus {
   border-radius: 8px;
   border: 1px solid var(--accent);
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   font-weight: 700;
   font-size: 12.5px;
   cursor: pointer;
@@ -565,7 +573,7 @@ textarea:focus {
 .custom-fields input:focus-visible,
 .custom-fields select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

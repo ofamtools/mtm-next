@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"maps"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/mtm-next/subsystems/viewtree"
@@ -12,11 +13,12 @@ import (
 )
 
 type themeDefinition struct {
-	theme       ui.Theme
-	mode        string
-	palette     map[string]string
-	signals     []string
-	signalModes map[string]map[string]string
+	theme        ui.Theme
+	mode         string
+	palette      map[string]string
+	signals      []string
+	signalModes  map[string]map[string]string
+	focusPresets map[string]map[string]string
 }
 
 // SetThemes replaces the renderer's data snapshot. The host owns store reads;
@@ -51,11 +53,12 @@ func (e *engine) setThemes(records []values.Record, scopePalettes values.Map) er
 			}
 		}
 		definitions[rec.Ref().ID] = themeDefinition{
-			theme:       theme,
-			mode:        mode,
-			palette:     palette,
-			signals:     values.Args(raw).Strings("signals"),
-			signalModes: parseSignalModes(raw["signalModes"]),
+			theme:        theme,
+			mode:         mode,
+			palette:      palette,
+			signals:      values.Args(raw).Strings("signals"),
+			signalModes:  parseSignalModes(raw["signalModes"]),
+			focusPresets: parseFocusPresets(raw["focusPresets"]),
 		}
 	}
 	e.themes = definitions
@@ -91,6 +94,38 @@ func parseSignalModes(raw any) map[string]map[string]string {
 		}
 		if len(roles) > 0 {
 			out[mode] = roles
+		}
+	}
+	return out
+}
+
+func parseFocusPresets(raw any) map[string]map[string]string {
+	modes, ok := raw.(map[string]any)
+	if !ok || len(modes) == 0 {
+		return nil
+	}
+	out := make(map[string]map[string]string, len(modes))
+	for mode, entry := range modes {
+		presetsRaw, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		if nested, ok := presetsRaw["roles"].(map[string]any); ok {
+			presetsRaw = nested
+		}
+		presets := make(map[string]string, len(presetsRaw))
+		for name, value := range presetsRaw {
+			if color, ok := value.(string); ok {
+				key := strings.ToLower(strings.TrimSpace(name))
+				color = strings.TrimSpace(color)
+				if key != "" && color != "" {
+					presets[key] = color
+				}
+			}
+		}
+		modeKey := strings.ToLower(strings.TrimSpace(mode))
+		if modeKey != "" && len(presets) > 0 {
+			out[modeKey] = presets
 		}
 	}
 	return out
@@ -178,7 +213,11 @@ func (e *engine) withFocusColor(theme ui.Theme, choice string) ui.Theme {
 	if def, ok := e.themes[theme.Name]; ok && def.mode != "" {
 		mode = def.mode
 	}
-	if _, signals, ok := e.resolveSignals(e.signalSourceName(), mode, theme.Dark); ok {
+	if global, signals, ok := e.resolveSignals(e.signalSourceName(), mode, theme.Dark); ok {
+		key := strings.ToLower(strings.TrimSpace(choice))
+		if hex := global.focusPresets[mode][key]; hex != "" {
+			return theme.WithFocusColor(hex)
+		}
 		return theme.WithFocusColor(signals.WithFocusColor(choice).Color("focus"))
 	}
 	return theme.WithFocusColor(choice)

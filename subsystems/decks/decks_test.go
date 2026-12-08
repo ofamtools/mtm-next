@@ -264,6 +264,11 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 		`font-size: 17px;`,
 		`font-size: 15px;`,
 		`:focus-visible`,
+		`--on-accent: #0b1120;`,
+		`--faint: #94a3b8;`,
+		`--faint: #475569;`,
+		`color: var(--on-accent);`,
+		`outline: 2px solid var(--focus);`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("deck HTML missing %q", want)

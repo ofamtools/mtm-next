@@ -227,9 +227,15 @@ func TestChecklistItemViews(t *testing.T) {
 		"<!doctype html>", itemsHTML, c.Items()[0].ToHTML(), html.EscapeString(c.Title()),
 		html.EscapeString(c.Description()), `max="3" value="1"`, "1/3 (33%)", "+ Add item", `<template data-item-template>`,
 		"data-filter", "data-highlight", "data-group", "data-sort", "function updateProgress", ".checklist-items {",
+		"@media (prefers-color-scheme: dark)", "--focus: #f59e0b;", "--on-accent: #0b1120;", "outline: 2px solid var(--focus);",
 	} {
 		if !strings.Contains(doc, part) {
 			t.Errorf("checklist HTML is missing %q", part)
+		}
+	}
+	for _, banned := range []string{"CanvasText", "AccentColor", "background: Canvas;"} {
+		if strings.Contains(doc, banned) {
+			t.Errorf("checklist HTML still contains raw system color %q", banned)
 		}
 	}
 	if strings.Contains(doc, c.Title()) || strings.Contains(doc, "<dialog") {

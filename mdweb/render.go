@@ -263,7 +263,7 @@ func renderMermaidBlock(sb *strings.Builder, b BlockNode) {
 		exportBtns = `<button type="button" class="mini-btn" data-mermaid-dl="mmd">MMD</button>`
 		diagramBody = `<div class="mermaid-error"><strong>Mermaid render error:</strong> ` + escapeHTML(b.Error) + `</div>`
 	} else {
-		exportBtns = `<button type="button" class="mini-btn" data-mermaid-lightbox title="Open zoomable PNG lightbox">Lightbox</button><span class="btn-sep" aria-hidden="true"></span><button type="button" class="mini-btn" data-mermaid-dl="png" title="Download high-res PNG">PNG</button><button type="button" class="mini-btn" data-mermaid-dl="svg" title="Download SVG">SVG</button><button type="button" class="mini-btn" data-mermaid-dl="mmd" title="Download Mermaid source">MMD</button>`
+		exportBtns = `<button type="button" class="mini-btn" data-mermaid-lightbox title="Open zoomable PNG lightbox">Lightbox</button><span class="btn-sep" aria-hidden="true"></span><details class="mmd-export-menu"><summary class="mini-btn mmd-export-trigger" title="Download diagram">Export</summary><div class="mmd-export-panel" role="menu" aria-label="Export diagram"><button type="button" class="lb-menu-item" role="menuitem" data-mermaid-dl="png" title="Download high-res PNG">Download PNG</button><button type="button" class="lb-menu-item" role="menuitem" data-mermaid-dl="svg" title="Download SVG">Download SVG</button><button type="button" class="lb-menu-item" role="menuitem" data-mermaid-dl="mmd" title="Download Mermaid source">Download MMD</button></div></details>`
 		stageClass = " is-zoomable"
 		stageTitle = ` title="Click to open PNG lightbox"`
 		diagramBody = `<div class="mermaid-svg mermaid-light"></div><div class="mermaid-svg mermaid-dark"></div>`
@@ -301,9 +301,12 @@ func renderListItem(sb *strings.Builder, item ListItemNode, lc LinkContext) {
 	sb.WriteString(`</li>`)
 }
 
-func widgetLabelHTML(label string) string {
+func widgetLabelHTML(label, forID string) string {
 	if label == "" {
 		return ""
+	}
+	if forID != "" {
+		return `<label class="widget-label" for="` + escapeHTML(forID) + `">` + escapeHTML(label) + `</label>`
 	}
 	return `<span class="widget-label">` + escapeHTML(label) + `</span>`
 }
@@ -349,15 +352,17 @@ func renderInlines(sb *strings.Builder, nodes []InlineNode, lc LinkContext) {
 					typ = "text"
 				}
 				idEsc := escapeHTML(w.ID)
-				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<input class="md-input" type="%s" data-widget-kind="input" data-widget-id="%s" data-widget-name="%s" data-line="%d" value="%s" placeholder="%s"><span class="save-dot" aria-hidden="true"></span></span>`,
-					idEsc, widgetLabelHTML(w.Label), escapeHTML(typ), idEsc,
+				inputID := "inp-" + w.ID
+				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<input id="%s" class="md-input" type="%s" data-widget-kind="input" data-widget-id="%s" data-widget-name="%s" data-line="%d" value="%s" placeholder="%s"><span class="save-dot" aria-hidden="true"></span></span>`,
+					idEsc, widgetLabelHTML(w.Label, inputID), escapeHTML(inputID), escapeHTML(typ), idEsc,
 					escapeHTML(w.Name), w.Line, escapeHTML(w.Value), escapeHTML(w.Placeholder))
 			}
 		case "select":
 			if w := n.Widget; w != nil {
 				idEsc := escapeHTML(w.ID)
-				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<select class="md-select" data-widget-kind="select" data-widget-id="%s" data-widget-name="%s" data-line="%d">`,
-					idEsc, widgetLabelHTML(w.Label), idEsc, escapeHTML(w.Name), w.Line)
+				selectID := "sel-" + w.ID
+				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<select id="%s" class="md-select" data-widget-kind="select" data-widget-id="%s" data-widget-name="%s" data-line="%d">`,
+					idEsc, widgetLabelHTML(w.Label, selectID), escapeHTML(selectID), idEsc, escapeHTML(w.Name), w.Line)
 				for _, opt := range w.Options {
 					sel := ""
 					if opt == w.Value {
@@ -376,7 +381,7 @@ func renderInlines(sb *strings.Builder, nodes []InlineNode, lc LinkContext) {
 				}
 				idEsc, nameEsc := escapeHTML(w.ID), escapeHTML(w.Name)
 				fmt.Fprintf(sb, `<span class="widget-radio-group" role="group" aria-label="%s" data-widget-wrap="%s">%s`,
-					escapeHTML(aria), idEsc, widgetLabelHTML(w.Label))
+					escapeHTML(aria), idEsc, widgetLabelHTML(w.Label, ""))
 				for _, opt := range w.Options {
 					active, pressed := "", "false"
 					if opt == w.Value {

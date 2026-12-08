@@ -584,7 +584,19 @@ func TestSideBySideLightboxAndOptOut(t *testing.T) {
 
 func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 	root := t.TempDir()
-	mustWriteFile(t, filepath.Join(root, "doc.md"), "# Doc\n\n```mermaid\nflowchart LR\n  A --> B\n```\n")
+	docMD := strings.Join([]string{
+		"# Doc",
+		"",
+		`Owner: {{input:owner="alice" label="Owner"}}`,
+		`Status: {{select:status="open" options="open|closed" label="Status"}}`,
+		"",
+		"```mermaid",
+		"flowchart LR",
+		"  A --> B",
+		"```",
+		"",
+	}, "\n")
+	mustWriteFile(t, filepath.Join(root, "doc.md"), docMD)
 	h := NewHandler(Config{RootDir: root})
 	defer h.Close()
 
@@ -596,6 +608,14 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 	page := rec.Body.String()
 	for _, want := range []string{
 		`<details class="lb-export-menu" id="lb-export-menu">`,
+		`<details class="mmd-export-menu">`,
+		`data-mermaid-dl="png"`,
+		`data-mermaid-dl="svg"`,
+		`data-mermaid-dl="mmd"`,
+		`<label class="widget-label" for="inp-`,
+		`<input id="inp-`,
+		`<label class="widget-label" for="sel-`,
+		`<select id="sel-`,
 		`id="lb-copy-png"`,
 		`id="lb-dl-png"`,
 		`id="lb-dl-svg"`,
@@ -617,7 +637,11 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		`.mini-btn:focus-visible`,
 		`.drawer-tab:focus-visible`,
 		`.entry-link:focus-visible`,
-		`outline: 2px solid var(--accent);`,
+		`.doc-body .anchor:focus-visible`,
+		`--on-accent: #0b1120;`,
+		`--on-error: #0b1120;`,
+		`--on-success: #0b1120;`,
+		`outline: 2px solid var(--focus);`,
 		`outline-offset: 2px;`,
 	} {
 		if !strings.Contains(css, want) {

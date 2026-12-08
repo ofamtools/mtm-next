@@ -68,6 +68,18 @@ func TestResolveThemePolarityAwareSignalsAndFocusPresets(t *testing.T) {
 				},
 			},
 		},
+		"focusPresets": values.Map{
+			"dark": values.Map{
+				"roles": values.Map{
+					"cyan": "#22d3ee",
+				},
+			},
+			"light": values.Map{
+				"roles": values.Map{
+					"cyan": "#076985",
+				},
+			},
+		},
 	})
 	lightRec := themeRecord("paper", values.Map{
 		"name":    "paper",
@@ -115,20 +127,33 @@ func TestResolveThemePolarityAwareSignalsAndFocusPresets(t *testing.T) {
 		t.Fatalf("light error = %s, want #b91c1c", got)
 	}
 
-	// Focus presets resolve using polarity-appropriate variants from ochazuke.
+	// Focus presets resolve using polarity-appropriate data-driven focusPresets first.
 	settings["focus.color"] = "cyan"
 	darkCyan := r.Resolve("default").Color("focus")
 	lightCyan := r.Resolve("paper").Color("focus")
-	wantDarkCyan := ui.DefaultDarkTheme().WithFocusColor("cyan").Color("focus")
-	wantLightCyan := ui.DefaultLightTheme().WithFocusColor("cyan").Color("focus")
-	if darkCyan != wantDarkCyan {
-		t.Errorf("dark cyan preset = %s, want %s", darkCyan, wantDarkCyan)
+	if darkCyan != "#22d3ee" {
+		t.Errorf("dark cyan preset = %s, want #22d3ee", darkCyan)
 	}
-	if lightCyan != wantLightCyan {
-		t.Errorf("light cyan preset = %s, want %s", lightCyan, wantLightCyan)
+	if lightCyan != "#076985" {
+		t.Errorf("light cyan preset = %s, want #076985", lightCyan)
 	}
 	if darkCyan == lightCyan {
 		t.Errorf("light and dark cyan presets collided on %s", lightCyan)
+	}
+
+	// Presets not overridden in focusPresets fall back cleanly to ochazuke's polarity-aware presets.
+	settings["focus.color"] = "violet"
+	if got, want := r.Resolve("default").Color("focus"), ui.DefaultDarkTheme().WithFocusColor("violet").Color("focus"); got != want {
+		t.Errorf("dark violet fallback = %s, want %s", got, want)
+	}
+	if got, want := r.Resolve("paper").Color("focus"), ui.DefaultLightTheme().WithFocusColor("violet").Color("focus"); got != want {
+		t.Errorf("light violet fallback = %s, want %s", got, want)
+	}
+
+	// Explicit hex values pass through unchanged.
+	settings["focus.color"] = "#123456"
+	if got := r.Resolve("paper").Color("focus"); got != "#123456" {
+		t.Errorf("explicit hex focus = %s, want #123456", got)
 	}
 
 	// User theme.signals override without signalModes falls back cleanly to its own roles.
