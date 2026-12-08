@@ -294,7 +294,8 @@ func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bool) ochazukeui.ViewNode {
 	tabs := r.InnerTabs()
 	strip := tabStrip(tabs, id+"/inner-tabs", true)
-	content := textNode(id+"/view", "Select a record to inspect", "muted")
+	emptyText := values.Args(r.ViewParams()).String("emptyText", "Select a record to inspect")
+	content := textNode(id+"/view", emptyText, "muted")
 	if child, ok := tabs.ActivePage(); ok {
 		prefix := values.InnerRegionPrefix(id)
 		p.output.warnings = append(p.output.warnings, child.Warnings()...)
