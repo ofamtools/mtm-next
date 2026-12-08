@@ -44,10 +44,7 @@ func (s Screen) OpenTargetTab(target string, child Page) Screen {
 	}
 	open := func(page Page) Page {
 		return page.UpdateRegion(target, func(host Region) Region {
-			if host.hasTransientPreviewTab() {
-				return host.activateInnerTab(NewTabBar([]Page{child.withDefaultFocus()}, 0))
-			}
-			return host.activateInnerTab(host.InnerTabs().open(child.withDefaultFocus()))
+			return host.openTargetTab(child.withDefaultFocus())
 		}).Focus(target)
 	}
 	layers := s.Layers()

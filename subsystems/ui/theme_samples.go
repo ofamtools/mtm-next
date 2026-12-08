@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -127,11 +128,29 @@ func sampleHeadings(id, label string, labelWidth int, samples []themeSampleColum
 		row.Children = append(row.Children, title)
 	}
 	for i, sample := range samples {
-		heading := textNode(fmt.Sprintf("%s/%d", row.ID, i), sample.Label, "muted")
+		heading := textNode(fmt.Sprintf("%s/%d", row.ID, i), compactSampleHeading(sample.Label), "muted")
 		heading.Box.Flex = 1
 		row.Children = append(row.Children, heading)
 	}
 	return row
+}
+
+func compactSampleHeading(label string) string {
+	if len([]rune(label)) <= 24 {
+		return label
+	}
+	parts := strings.Split(label, " · ")
+	for i, part := range parts {
+		switch strings.ToLower(strings.TrimSpace(part)) {
+		case "palette slots":
+			parts[i] = "Slots"
+		case "global signals":
+			parts[i] = "Signals"
+		case "focus presets":
+			parts[i] = "Focus"
+		}
+	}
+	return strings.Join(parts, " · ")
 }
 
 func themeSampleRow(id string, rec values.Record, variation string, labelWidth, rowHeight int, samples []themeSampleColumn, variationProperty, sampleLayout, activeFocus string) ochazukeui.ViewNode {
@@ -149,31 +168,115 @@ func themeSampleRow(id string, rec values.Record, variation string, labelWidth, 
 	if labelWidth > 0 {
 		row.Children = append(row.Children, label)
 	}
+	if sampleLayout == "rows" {
+		return compactThemeSampleRows(row, id, variation, samples, variationProperty, activeFocus)
+	}
 	for i, sample := range samples {
-		sampleNode := sample.Node
-		if preset, _ := sampleNode.Props["sampleFocusColor"].(string); preset != "" && activeFocus != "" {
-			if val, ok := sampleNode.Props["value"].(string); ok && val != "" {
-				clonedProps := maps.Clone(sampleNode.Props)
-				if preset == activeFocus {
-					clonedProps["value"] = "● " + val
-				} else {
-					clonedProps["value"] = "  " + val
-				}
-				sampleNode.Props = clonedProps
-			}
-		}
-		props := map[string]any{"themeSample": sampleNode, "sampleFocus": sample.Focus, "sampleFocusColor": sampleNode.Props["sampleFocusColor"]}
-		props[variationProperty] = variation
-		box := layout.Constraints{Flex: 1}
-		if sampleLayout == "rows" {
-			box = layout.Constraints{FixedH: max(1, sampleNode.Box.FixedH)}
-		}
-		row.Children = append(row.Children, ochazukeui.ViewNode{
-			ID: fmt.Sprintf("%s/%d", id, i), Kind: ochazukeui.KindRaw, Box: box,
-			Props: props,
-		})
+		raw := themeSampleLeaf(fmt.Sprintf("%s/%d", id, i), sample, variation, variationProperty, activeFocus, layout.Constraints{Flex: 1})
+		row.Children = append(row.Children, raw)
 	}
 	return row
+}
+
+func compactThemeSampleRows(row ochazukeui.ViewNode, id, variation string, samples []themeSampleColumn, variationProperty, activeFocus string) ochazukeui.ViewNode {
+	var focusCells []ochazukeui.ViewNode
+	totalH := 0
+	flushFocus := func() {
+		if len(focusCells) == 0 {
+			return
+		}
+		if len(row.Children) > 0 {
+			spacer := textNode(id+"/focus-gap", "", "")
+			spacer.Box = layout.Constraints{FixedH: 1}
+			row.Children = append(row.Children, spacer)
+			totalH++
+		}
+		for i := 0; i < len(focusCells); i += 2 {
+			left := focusCells[i]
+			left.Box = layout.Constraints{Flex: 1, FixedH: 1}
+			pair := []ochazukeui.ViewNode{left}
+			if i+1 < len(focusCells) {
+				right := focusCells[i+1]
+				right.Box = layout.Constraints{Flex: 1, FixedH: 1}
+				pair = append(pair, right)
+			} else {
+				pad := textNode(fmt.Sprintf("%s/focus-pad/%d", id, i/2), "", "")
+				pad.Box = layout.Constraints{Flex: 1, FixedH: 1}
+				pair = append(pair, pad)
+			}
+			row.Children = append(row.Children, ochazukeui.ViewNode{
+				ID: fmt.Sprintf("%s/focus-row/%d", id, i/2), Kind: ochazukeui.KindHStack, Gap: 1,
+				Box: layout.Constraints{FixedH: 1}, Children: pair,
+			})
+			totalH++
+		}
+		focusCells = nil
+	}
+	for i, sample := range samples {
+		leafID := fmt.Sprintf("%s/%d", id, i)
+		if preset, _ := sample.Node.Props["sampleFocusColor"].(string); preset != "" {
+			focusCells = append(focusCells, themeSampleLeaf(leafID, sample, variation, variationProperty, activeFocus, layout.Constraints{Flex: 1, FixedH: 1}))
+			continue
+		}
+		flushFocus()
+		compacted := sample
+		h := max(1, sample.Node.Box.FixedH)
+		if sample.Node.Kind == ochazukeui.KindVStack && len(sample.Node.Children) >= 6 {
+			compacted.Node, h = compactSwatchGrid(sample.Node)
+		}
+		row.Children = append(row.Children, themeSampleLeaf(leafID, compacted, variation, variationProperty, activeFocus, layout.Constraints{FixedH: h}))
+		totalH += h
+	}
+	flushFocus()
+	if totalH > 0 {
+		row.Box.FixedH = totalH
+	}
+	return row
+}
+
+func compactSwatchGrid(node ochazukeui.ViewNode) (ochazukeui.ViewNode, int) {
+	items := node.Children
+	rows := make([]ochazukeui.ViewNode, 0, (len(items)+1)/2)
+	for i := 0; i < len(items); i += 2 {
+		left := items[i]
+		left.Box = layout.Constraints{Flex: 1, FixedH: 1}
+		pair := []ochazukeui.ViewNode{left}
+		if i+1 < len(items) {
+			right := items[i+1]
+			right.Box = layout.Constraints{Flex: 1, FixedH: 1}
+			pair = append(pair, right)
+		} else {
+			pad := textNode(fmt.Sprintf("%s/pad/%d", node.ID, i/2), "", "")
+			pad.Box = layout.Constraints{Flex: 1, FixedH: 1}
+			pair = append(pair, pad)
+		}
+		rows = append(rows, ochazukeui.ViewNode{
+			ID: fmt.Sprintf("%s/row/%d", node.ID, i/2), Kind: ochazukeui.KindHStack, Gap: 1,
+			Box: layout.Constraints{FixedH: 1}, Children: pair,
+		})
+	}
+	grid := node
+	grid.Children = rows
+	grid.Box = layout.Constraints{FixedH: len(rows)}
+	return grid, len(rows)
+}
+
+func themeSampleLeaf(id string, sample themeSampleColumn, variation, variationProperty, activeFocus string, box layout.Constraints) ochazukeui.ViewNode {
+	sampleNode := sample.Node
+	if preset, _ := sampleNode.Props["sampleFocusColor"].(string); preset != "" && activeFocus != "" {
+		if val, ok := sampleNode.Props["value"].(string); ok && val != "" {
+			clonedProps := maps.Clone(sampleNode.Props)
+			if preset == activeFocus {
+				clonedProps["value"] = "● " + val
+			} else {
+				clonedProps["value"] = "  " + val
+			}
+			sampleNode.Props = clonedProps
+		}
+	}
+	props := map[string]any{"themeSample": sampleNode, "sampleFocus": sample.Focus, "sampleFocusColor": sampleNode.Props["sampleFocusColor"]}
+	props[variationProperty] = variation
+	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindRaw, Box: box, Props: props}
 }
 
 func headingSamples(samples []themeSampleColumn, orientation string) []themeSampleColumn {

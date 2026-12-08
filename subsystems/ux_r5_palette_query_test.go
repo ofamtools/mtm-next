@@ -212,10 +212,14 @@ func TestR5FilesAutoPreviewsOnSelectionAndPreservesOpenedViewer(t *testing.T) {
 	root = files.Root()
 	alpha := filepath.Join(root, "alpha.md")
 	beta := filepath.Join(root, "beta.txt")
+	gamma := filepath.Join(root, "gamma.md")
 	if err := os.WriteFile(alpha, []byte("# Alpha heading\n\nBody text.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(beta, []byte("Beta plain text.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gamma, []byte("# Gamma heading\n\nSecond markdown file.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	previous, hadPrevious := filesystem.Get(filesystem.DefaultKey)
@@ -265,5 +269,56 @@ func TestR5FilesAutoPreviewsOnSelectionAndPreservesOpenedViewer(t *testing.T) {
 	opened, ok := viewer.InnerTabs().ActivePage()
 	if !ok || viewer.InnerTabs().Len() != 1 || opened.Route().View != "markdown" {
 		t.Fatalf("after o viewer tabs = len:%d active:%+v, want 1 markdown tab", viewer.InnerTabs().Len(), opened.Route())
+	}
+
+	// Tab back to entries and press j: right pane must NOT stay frozen on alpha.md;
+	// it previews beta.txt in a transient slot while preserving the explicit alpha.md tab.
+	screen = prototypeKey(t, proto, screen, "tab", "")
+	screen = prototypeKey(t, proto, screen, "j", "")
+	viewer = screen.Top().Page().Regions()[1]
+	preview, ok = viewer.InnerTabs().ActivePage()
+	if !ok || viewer.InnerTabs().Len() != 2 || preview.Route().Ref == nil || !strings.HasSuffix(preview.Route().Ref.ID, "beta.txt") {
+		t.Fatalf("after tab+j viewer = len:%d active:%+v, want 2 tabs with beta.txt preview active", viewer.InnerTabs().Len(), preview.Route())
+	}
+
+	// Moving j again to gamma.md replaces the single transient preview slot (no tab explosion).
+	screen = prototypeKey(t, proto, screen, "j", "")
+	viewer = screen.Top().Page().Regions()[1]
+	preview, ok = viewer.InnerTabs().ActivePage()
+	if !ok || viewer.InnerTabs().Len() != 2 || preview.Route().Ref == nil || !strings.HasSuffix(preview.Route().Ref.ID, "gamma.md") {
+		t.Fatalf("after second j viewer = len:%d active:%+v, want 2 tabs with gamma.md preview active", viewer.InnerTabs().Len(), preview.Route())
+	}
+
+	// Pressing Enter on gamma.md promotes it to a 2nd explicit markdown tab alongside alpha.md.
+	screen = prototypeKey(t, proto, screen, "enter", "")
+	viewer = screen.Top().Page().Regions()[1]
+	opened, ok = viewer.InnerTabs().ActivePage()
+	if !ok || viewer.InnerTabs().Len() != 2 || opened.Route().View != "markdown" || opened.Route().Ref == nil || !strings.HasSuffix(opened.Route().Ref.ID, "gamma.md") {
+		t.Fatalf("after Enter on gamma.md viewer = len:%d active:%+v, want 2 explicit markdown tabs with gamma.md active", viewer.InnerTabs().Len(), opened.Route())
+	}
+
+	// Pressing '(' switches to alpha.md without snapping back to gamma.md.
+	screen = prototypeKey(t, proto, screen, "(", "")
+	viewer = screen.Top().Page().Regions()[1]
+	switched, ok := viewer.InnerTabs().ActivePage()
+	if !ok || viewer.InnerTabs().Active() != 0 || switched.Route().Ref == nil || !strings.HasSuffix(switched.Route().Ref.ID, "alpha.md") {
+		t.Fatalf("after ( viewer = activeIdx:%d route:%+v, want Tab 0 alpha.md", viewer.InnerTabs().Active(), switched.Route())
+	}
+
+	// Tabbing back to entries and pressing k to beta.txt previews beta.txt in slot 2 while keeping both explicit tabs.
+	screen = prototypeKey(t, proto, screen, "tab", "")
+	screen = prototypeKey(t, proto, screen, "k", "")
+	viewer = screen.Top().Page().Regions()[1]
+	preview, ok = viewer.InnerTabs().ActivePage()
+	if !ok || viewer.InnerTabs().Len() != 3 || preview.Route().Ref == nil || !strings.HasSuffix(preview.Route().Ref.ID, "beta.txt") {
+		t.Fatalf("after tab+k viewer = len:%d active:%+v, want 3 tabs with beta.txt preview active", viewer.InnerTabs().Len(), preview.Route())
+	}
+
+	// Pressing k again to alpha.md activates existing explicit Tab 0 and drops the transient preview tab.
+	screen = prototypeKey(t, proto, screen, "k", "")
+	viewer = screen.Top().Page().Regions()[1]
+	back, ok := viewer.InnerTabs().ActivePage()
+	if !ok || viewer.InnerTabs().Len() != 2 || viewer.InnerTabs().Active() != 0 || back.Route().View != "markdown" {
+		t.Fatalf("after returning to alpha.md viewer = len:%d activeIdx:%d route:%+v, want 2 explicit tabs with markdown Tab 0 active", viewer.InnerTabs().Len(), viewer.InnerTabs().Active(), back.Route())
 	}
 }

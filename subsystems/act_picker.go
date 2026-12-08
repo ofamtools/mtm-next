@@ -32,7 +32,7 @@ func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args
 			display = label + " · " + title
 		}
 		rows = append(rows, values.Map{
-			"title": title, "subject": strings.TrimSpace(icon + " " + display),
+			"title": title, "subject": display,
 			"noun": label, "icon": icon, "ref": responder.Ref(), "actions": choices,
 		})
 	}

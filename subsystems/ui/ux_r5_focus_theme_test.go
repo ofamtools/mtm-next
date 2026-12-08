@@ -68,18 +68,21 @@ func TestR5ThemePickerActiveIndicatorsAndResponsiveWidth(t *testing.T) {
 	sampleRow := previewScroll.Children[0]
 	foundActiveAmber := false
 	foundInactiveTheme := false
-	for _, cell := range sampleRow.Children {
-		sample, ok := cell.Props["themeSample"].(ochazukeui.ViewNode)
-		if !ok {
-			continue
+	var walkSamples func(n ochazukeui.ViewNode)
+	walkSamples = func(n ochazukeui.ViewNode) {
+		if sample, ok := n.Props["themeSample"].(ochazukeui.ViewNode); ok {
+			if val, _ := sample.Props["value"].(string); val == "● amber" {
+				foundActiveAmber = true
+			}
+			if val, _ := sample.Props["value"].(string); val == "  theme" {
+				foundInactiveTheme = true
+			}
 		}
-		if val, _ := sample.Props["value"].(string); val == "● amber" {
-			foundActiveAmber = true
-		}
-		if val, _ := sample.Props["value"].(string); val == "  theme" {
-			foundInactiveTheme = true
+		for _, child := range n.Children {
+			walkSamples(child)
 		}
 	}
+	walkSamples(sampleRow)
 	if !foundActiveAmber || !foundInactiveTheme {
 		t.Fatalf("theme_picker focus preset active indicators missing: activeAmber=%t inactiveTheme=%t", foundActiveAmber, foundInactiveTheme)
 	}

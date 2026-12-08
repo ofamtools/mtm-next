@@ -189,10 +189,28 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, sta
 		n.Kind = ochazukeui.KindVStack
 		n.Gap = 0
 		name.Box = layout.Constraints{FixedH: 1}
+		if runs := stackedValueRuns(text, valueTone); len(runs) > 0 {
+			value.Props["runs"] = runs
+		}
 		value.Box = layout.Constraints{}
 	}
 	n.Children = []ochazukeui.ViewNode{name, value}
 	return n
+}
+
+func stackedValueRuns(text, tone string) []ochazukeui.InlineRun {
+	if text == "" {
+		return nil
+	}
+	lines := strings.Split(text, "\n")
+	runs := make([]ochazukeui.InlineRun, 0, len(lines)*3)
+	for i, line := range lines {
+		if i > 0 {
+			runs = append(runs, ochazukeui.InlineRun{Text: "\n"})
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: "  "}, ochazukeui.InlineRun{Text: line, Tone: tone})
+	}
+	return runs
 }
 
 func formatShowValue(f values.Field, text string) string {

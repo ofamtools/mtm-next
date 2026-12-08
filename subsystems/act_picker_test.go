@@ -95,9 +95,10 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 	}
 	for i, row := range rows {
 		display := row.Field("subject").DisplayText()
-		if row.Title() != titles[i] || !strings.Contains(display, labels[i]) ||
+		if row.Title() != titles[i] || !strings.HasPrefix(display, labels[i]) ||
+			strings.ContainsAny(display, "≡▤") ||
 			strings.Contains(display, record.Ref().ID) || strings.Contains(display, "private-") {
-			t.Fatalf("context row %d displays %q", i, display)
+			t.Fatalf("context row %d displays %q, want clean left-aligned %q prefix without jagged icons", i, display, labels[i])
 		}
 	}
 	var split, chips bool

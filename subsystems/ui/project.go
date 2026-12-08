@@ -94,18 +94,25 @@ func responderFrame(responder values.Capable, projected []core.ContextFrame) cor
 }
 
 const (
-	defaultOverlayWidthPct  = 60
+	wideOverlayWidthPct     = 70
+	mediumOverlayWidthPct   = 80
+	mediumOverlayMaxWidth   = 140
 	narrowOverlayWidthPct   = 92
 	narrowOverlayMaxWidth   = 90
+	compactOverlayWidthPct  = 60
 	defaultOverlayHeightPct = 82
 	compactOverlayMaxRows   = 6
 )
 
 func overlayWidthPct(screenW int) int {
-	if screenW > 0 && screenW <= narrowOverlayMaxWidth {
+	switch {
+	case screenW > 0 && screenW <= narrowOverlayMaxWidth:
 		return narrowOverlayWidthPct
+	case screenW > narrowOverlayMaxWidth && screenW <= mediumOverlayMaxWidth:
+		return mediumOverlayWidthPct
+	default:
+		return wideOverlayWidthPct
 	}
-	return defaultOverlayWidthPct
 }
 
 func isCompactOverlay(lp values.Page) bool {
@@ -129,7 +136,11 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	inOverlay := z > 0 && len(lp.Regions()) == 1
 	screenW := screen.Size().Width
 	screenH := screen.Size().Height
+	compact := z > 0 && isCompactOverlay(lp)
 	widthPct := overlayWidthPct(screenW)
+	if compact && screenW > narrowOverlayMaxWidth {
+		widthPct = min(widthPct, compactOverlayWidthPct)
+	}
 	availW := screenW
 	if availW > 0 && z > 0 {
 		availW = max(min(availW, 24), availW*widthPct/100)
@@ -145,7 +156,7 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 		return page
 	}
 	overlayProps := map[string]any{"widthPct": widthPct}
-	if isCompactOverlay(lp) {
+	if compact {
 		if screenH >= 10 {
 			page.Box.MaxH = screenH - 6
 		} else if screenH >= 6 {
@@ -540,7 +551,17 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 		return textNode(contentID, err.Error(), "error")
 	}
 	// Scroll state is keyed by route so it never bleeds across selections.
-	return newNodeBuilder(node).WithProp("scrollKey", r.ID()+"@"+routeKey).WithFact("view", view).Node()
+	scrollKey := r.ID() + "@" + routeKey
+	if node.Kind != ochazukeui.KindScroll && len(node.Children) > 0 {
+		children := slices.Clone(node.Children)
+		for i := range children {
+			if children[i].Kind == ochazukeui.KindScroll {
+				children[i] = newNodeBuilder(children[i]).WithProp("scrollKey", scrollKey).Node()
+			}
+		}
+		node.Children = children
+	}
+	return newNodeBuilder(node).WithProp("scrollKey", scrollKey).WithFact("view", view).Node()
 }
 
 // AttachInput places a region's active input in front of its content.
@@ -551,7 +572,7 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		view, _ := content.Facts["view"].(string)
 		switch p.tableQueryHeader(r, view) {
 		case "column":
-			prefix = append(prefix, columnQueryHeader(r.Nav(), p.tableHeaderColumns(r), id)...)
+			prefix = append(prefix, columnQueryHeader(r.Nav(), p.tableHeaderColumns(r), id, p.queryHeaderWidth(content.ID))...)
 		case "inline":
 			prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
 		}
@@ -575,7 +596,7 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	}
 	if !has {
 		focusID := content.ID
-		if target, _ := content.Props["focusTarget"].(string); target != "" {
+		if target := viewFocusTarget(content); target != "" {
 			focusID = target
 		}
 		return append(append(prefix, content), suffix...), focusID
@@ -591,6 +612,32 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		return append(append(prefix, queryBar(r.Nav(), id, input), content), suffix...), input.ID
 	}
 	return append(append(prefix, input, content), suffix...), input.ID
+}
+
+func (p RegionProjector) queryHeaderWidth(contentID string) int {
+	layoutMatches := true
+	if rootRect, ok := p.screen.Layout().RectOf("screen"); ok && p.screen.Size().Width > 0 && rootRect.W != p.screen.Size().Width {
+		layoutMatches = false
+	}
+	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok && rect.W > 0 && layoutMatches {
+		return max(24, rect.W)
+	}
+	if p.regionW > 0 {
+		return max(24, p.regionW)
+	}
+	return 0
+}
+
+func viewFocusTarget(node ochazukeui.ViewNode) string {
+	if target, _ := node.Props["focusTarget"].(string); target != "" {
+		return target
+	}
+	for _, child := range node.Children {
+		if target := viewFocusTarget(child); target != "" {
+			return target
+		}
+	}
+	return ""
 }
 
 func (p RegionProjector) regionSchema(r values.Region) (values.Schema, bool) {
