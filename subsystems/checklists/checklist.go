@@ -53,16 +53,24 @@ func (c Checklist) ToggleItem(itemID string) (Checklist, error) {
 	return next, err
 }
 
-// EditItem updates the supplied title and checked state together.
-func (c Checklist) EditItem(itemID string, title *string, checked *bool) (ChecklistItem, error) {
+// ItemPatch carries the optional fields to update on a checklist item.
+type ItemPatch struct {
+	Title    *string
+	Assignee *string
+	Notes    *string
+	Checked  *bool
+}
+
+// EditItem updates the supplied fields on an item together.
+func (c Checklist) EditItem(itemID string, patch ItemPatch) (ChecklistItem, error) {
 	var change func(bool) bool
-	if checked != nil {
+	if patch.Checked != nil {
 		change = uncheck
-		if *checked {
+		if *patch.Checked {
 			change = check
 		}
 	}
-	_, item, err := c.engine.editItem(c.Ref(), itemID, title, change)
+	_, item, err := c.engine.editItem(c.Ref(), itemID, patch.Title, patch.Assignee, patch.Notes, change)
 	return item, err
 }
 

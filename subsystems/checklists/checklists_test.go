@@ -241,6 +241,15 @@ func TestChecklistItemViews(t *testing.T) {
 	if strings.Contains(doc, c.Title()) || strings.Contains(doc, "<dialog") {
 		t.Fatal("checklist HTML interpolated raw content or used a dialog")
 	}
+	live := c.ToLiveHTML("/checklist/" + c.Ref().ID)
+	for _, want := range []string{
+		`<label>Assignee <input name="assignee" value="agent"></label>`,
+		`<label>Notes <textarea name="notes" rows="2">run &lt;cmd&gt; &amp; check logs</textarea></label>`,
+	} {
+		if !strings.Contains(live, want) {
+			t.Errorf("live checklist HTML missing edit field %q", want)
+		}
+	}
 }
 
 func TestChecklistPageEnter(t *testing.T) {
@@ -324,8 +333,10 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 	broken := checklists.New(reader, failingRollup{writer}, creator, bus)
 	c, err = broken.Open(c.Ref())
 	checkError(t, err)
-	title, checked := "Changed", true
-	if _, err := c.EditItem(c.Items()[0].ID(), &title, &checked); !errors.Is(err, writeFailed) {
+	title, assignee, notes, checked := "Changed", "ops", "updated note", true
+	if _, err := c.EditItem(c.Items()[0].ID(), checklists.ItemPatch{
+		Title: &title, Assignee: &assignee, Notes: &notes, Checked: &checked,
+	}); !errors.Is(err, writeFailed) {
 		t.Fatalf("edit with failed rollup = %v", err)
 	}
 	if _, _, err := c.AddItem(checklists.ItemSpec{Title: "Discard"}); !errors.Is(err, writeFailed) {
@@ -337,6 +348,9 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 	c, err = set.Open(c.Ref())
 	checkError(t, err)
 	assertTitles(t, c.Items(), "Continue")
+	if c.Items()[0].Assignee() != "" || c.Items()[0].Notes() != "" {
+		t.Fatalf("failed rollup did not revert assignee/notes: %q / %q", c.Items()[0].Assignee(), c.Items()[0].Notes())
+	}
 	assertRollup(t, reader, c, 0, 1, "active")
 	rows, err := set.Query(values.QuerySpec{})
 	checkError(t, err)

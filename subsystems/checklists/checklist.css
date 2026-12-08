@@ -284,6 +284,9 @@ main {
   margin: 0 0 0 1.45rem;
   font-size: .9rem;
 }
+.checklist-item details {
+  grid-column: 1 / -1;
+}
 .checklist .assignee {
   max-inline-size: 16ch;
   font-family: var(--mono);

@@ -138,6 +138,8 @@
     <summary>Edit item</summary>
     <form class="item-card" method="post" action="{{.Action}}">
       <label>Title <input name="title" value="{{.Item.Title}}" required></label>
+      <label>Assignee <input name="assignee" value="{{.Item.Assignee}}"></label>
+      <label>Notes <textarea name="notes" rows="2">{{.Item.Notes}}</textarea></label>
       <label>Status
         <select name="status">
           <option value="pending"{{if .Item.IsUnchecked}} selected{{end}}>Pending</option>
