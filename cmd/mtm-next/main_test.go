@@ -469,13 +469,28 @@ func TestStatusHintsMultiSelectQueryShowEditChordAndTitleClamp(t *testing.T) {
 	if qInput.screen.Top().Z() == 0 {
 		t.Fatalf("g f did not open query modal: %s", qInput.screen.FormatSummary())
 	}
-	for _, want := range []string{"Enter Apply", "Tab Mode", "Esc Close"} {
+	for _, want := range []string{"Tab Zone", "#f/#s/#g/#v Mode", "Enter Apply", "Esc Close"} {
 		if !strings.Contains(qInput.lastEvt, want) {
 			t.Errorf("query-input status bar missing %q: %q", want, qInput.lastEvt)
 		}
 	}
-	if strings.Contains(qInput.lastEvt, "? Help") {
-		t.Errorf("query-input status bar leaked ? Help: %q", qInput.lastEvt)
+	for _, forbidden := range []string{"Tab Mode", "? Help"} {
+		if strings.Contains(qInput.lastEvt, forbidden) {
+			t.Errorf("query-input status bar leaked %q: %q", forbidden, qInput.lastEvt)
+		}
+	}
+	// Narrow width compacts query status hints to Tab Zone · Enter Apply · Esc Close.
+	narrowQuery := userStatusBar("demo", qInput.screen, 60)
+	if got := utf8.RuneCountInString(narrowQuery); got > 60 {
+		t.Errorf("60-col query status bar overflowed (%d): %q", got, narrowQuery)
+	}
+	for _, want := range []string{"Tab Zone", "Enter Apply", "Esc Close"} {
+		if !strings.Contains(narrowQuery, want) {
+			t.Errorf("60-col query status bar missing %q: %q", want, narrowQuery)
+		}
+	}
+	if strings.Contains(narrowQuery, "#f/#s/#g/#v Mode") {
+		t.Errorf("60-col query status bar did not compact long mode hint: %q", narrowQuery)
 	}
 	qTypedNext, _ := qInput.step(values.KeyEvent{Key: "paste", Text: "#f:title"}, "paste")
 	qTyped := qTypedNext.(model)
@@ -485,10 +500,13 @@ func TestStatusHintsMultiSelectQueryShowEditChordAndTitleClamp(t *testing.T) {
 	if _, region := qConfig.screen.Top().Page().FocusedLeaf(); region.LocalMode() != "query-config" {
 		t.Fatalf("expected query-config mode, got %q", region.LocalMode())
 	}
-	for _, want := range []string{"Enter Apply", "Tab Mode", "Esc Close"} {
+	for _, want := range []string{"Tab Zone", "#f/#s/#g/#v Mode", "Enter Apply", "Esc Close"} {
 		if !strings.Contains(qConfig.lastEvt, want) {
 			t.Errorf("query-config status bar missing %q: %q", want, qConfig.lastEvt)
 		}
+	}
+	if strings.Contains(qConfig.lastEvt, "Tab Mode") {
+		t.Errorf("query-config status bar leaked Tab Mode: %q", qConfig.lastEvt)
 	}
 	qPattern := stepKey(qConfig, "i")
 	if _, region := qPattern.screen.Top().Page().FocusedLeaf(); region.LocalMode() != "query-pattern" {
@@ -550,6 +568,16 @@ func TestStatusHintsTerminalInputAndLeaderModes(t *testing.T) {
 	}
 	defer m.terminal.cancelTick()
 
+	// Terminal browse mode shows i Input · n Shell · ; Act · ? Help (not Enter Open).
+	for _, want := range []string{"i Input", "n Shell", "; Act", "? Help"} {
+		if !strings.Contains(m.lastEvt, want) {
+			t.Errorf("terminal browse status bar missing %q: %q", want, m.lastEvt)
+		}
+	}
+	if strings.Contains(m.lastEvt, "Enter Open") {
+		t.Errorf("terminal browse status bar leaked Enter Open: %q", m.lastEvt)
+	}
+
 	// Enter live terminal INPUT mode with 'i'.
 	next, _ := m.step(values.KeyEvent{Key: "i", Text: "i"}, "i")
 	typing := next.(model)
@@ -567,13 +595,72 @@ func TestStatusHintsTerminalInputAndLeaderModes(t *testing.T) {
 	// Press Ctrl+A to enter terminal-leader mode.
 	next, _ = typing.step(values.KeyEvent{Key: "ctrl+a"}, "ctrl+a")
 	leader := next.(model)
-	for _, want := range []string{"Esc Input", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"} {
+	for _, want := range []string{"Esc/q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"} {
 		if !strings.Contains(leader.lastEvt, want) {
 			t.Errorf("terminal-leader status bar missing %q: %q", want, leader.lastEvt)
 		}
 	}
-	if strings.Contains(leader.lastEvt, "? Help") {
-		t.Errorf("terminal-leader status bar leaked ? Help: %q", leader.lastEvt)
+	for _, forbidden := range []string{"Esc Input", "? Help"} {
+		if strings.Contains(leader.lastEvt, forbidden) {
+			t.Errorf("terminal-leader status bar leaked %q: %q", forbidden, leader.lastEvt)
+		}
+	}
+}
+
+func TestStatusHintsThemePickerAndActPicker(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg)
+	seedDemo(proto)
+
+	m, err := newModel(proto, "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepKey := func(cur model, key string) model {
+		next, _ := cur.step(values.KeyEvent{Key: key, Text: key}, key)
+		return next.(model)
+	}
+
+	// Theme Picker (g C) shows Enter Apply · f Focus · Esc Close (never Enter Open).
+	themes := stepKey(stepKey(m, "g"), "C")
+	if themes.screen.ActiveRoute().View != "theme_picker" {
+		t.Fatalf("g C opened %s, want theme_picker", themes.screen.ActiveRoute().Key())
+	}
+	for _, want := range []string{"Enter Apply", "f Focus", "Esc Close"} {
+		if !strings.Contains(themes.lastEvt, want) {
+			t.Errorf("theme_picker status bar missing %q: %q", want, themes.lastEvt)
+		}
+	}
+	if strings.Contains(themes.lastEvt, "Enter Open") {
+		t.Errorf("theme_picker status bar leaked Enter Open: %q", themes.lastEvt)
+	}
+
+	// Act Picker (;) includes Key Run · Enter Select · / Filter · Esc Close in both actions & context panes.
+	act := stepKey(m, ";")
+	if act.screen.Top().Z() == 0 || act.screen.ActiveRoute().View != "act_picker" {
+		t.Fatalf("; opened %s (Z=%d), want act_picker overlay", act.screen.ActiveRoute().Key(), act.screen.Top().Z())
+	}
+	for _, want := range []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"} {
+		if !strings.Contains(act.lastEvt, want) {
+			t.Errorf("act_picker actions status bar missing %q: %q", want, act.lastEvt)
+		}
+	}
+	actCtx := stepKey(act, "h")
+	for _, want := range []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"} {
+		if !strings.Contains(actCtx.lastEvt, want) {
+			t.Errorf("act_picker context status bar missing %q: %q", want, actCtx.lastEvt)
+		}
 	}
 }
 

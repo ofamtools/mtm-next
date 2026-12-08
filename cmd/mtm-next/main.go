@@ -311,10 +311,18 @@ func statusHints(screen values.Screen) []string {
 		case values.TerminalInputMode:
 			return []string{"Ctrl+A Esc Exit input", "Ctrl+A q Browse", "Ctrl+A h/l Focus"}
 		case values.TerminalLeaderMode:
-			return []string{"Esc Input", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
+			return []string{"Esc/q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
+		case values.TerminalBrowseMode, "":
+			return []string{"i Input", "n Shell", "; Act", "? Help"}
 		}
 	}
+	if screen.ActiveRoute().View == "theme_picker" {
+		return []string{"Enter Apply", "f Focus", "Esc Close"}
+	}
 	if screen.Top().Z() > 0 {
+		if screen.ActiveRoute().View == "act_picker" || region.LocalMode() == "act-context" || region.LocalMode() == "act-actions" {
+			return []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"}
+		}
 		switch region.LocalMode() {
 		case "multi-select":
 			return []string{"Type filter", "Space Toggle", "Ctrl+S Apply", "Esc Browse"}
@@ -323,7 +331,7 @@ func statusHints(screen values.Screen) []string {
 		case "query-pattern":
 			return []string{"Enter Apply", "Esc Back"}
 		case "query", "query-input", "query-badges", "query-config":
-			return []string{"Enter Apply", "Tab Mode", "Esc Close"}
+			return []string{"Tab Zone", "#f/#s/#g/#v Mode", "Enter Apply", "Esc Close"}
 		}
 		hints := []string{"Enter Select"}
 		if region.Kind() == values.RegionList && (region.Nav().Items().Len() > 2 || region.Nav().Filter().Active()) {
@@ -376,7 +384,7 @@ func fitStatusBar(prefix string, hints []string, width int) string {
 	}
 
 	// Pin critical escape/help hints in priority order before filling remaining hints.
-	for _, pin := range []string{"Esc Cancel chord", "Esc Close", "Esc Browse", "Esc Back", "? Help"} {
+	for _, pin := range []string{"Esc Cancel chord", "Esc Close", "Esc Browse", "Esc Back", "Enter Apply", "? Help"} {
 		for i, h := range hints {
 			if h == pin {
 				tryInclude(i)

@@ -253,8 +253,8 @@ func TestTableColumnsRowsDecoratorsAndFilter(t *testing.T) {
 		t.Fatal("table must declare a filter spec")
 	}
 	cols := n.Props["columns"].([]string)
-	if cols[0] != "flags" || !slices.Contains(cols, "extraNote") || !slices.Contains(cols, "pinStatus") {
-		t.Errorf("columns = %v: want flags plus the union of fields", cols)
+	if cols[0] != "flags" || !slices.Contains(cols, "Extra note") || !slices.Contains(cols, "Pin status") {
+		t.Errorf("columns = %v: want flags plus the humanized union of fields", cols)
 	}
 	rows := n.Props["rows"].([]ochazukeui.TableRowSpec)
 	if len(rows) != 2 || rows[0].Cells[0] != "★" {

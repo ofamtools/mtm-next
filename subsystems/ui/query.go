@@ -19,8 +19,13 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 	prefix := "#" + string(d.Mode()) + ":"
 	input := ui.ViewNode{
 		ID: id + "/input", Kind: ui.KindInput, Focusable: true, Tone: "text",
-		Box:   layout.Constraints{FixedH: 1, Flex: 1},
-		Props: map[string]any{"prefix": prefix, "value": d.Terms(), "cursor": len([]rune(d.Terms()))},
+		Box: layout.Constraints{FixedH: 1, Flex: 1},
+		Props: map[string]any{
+			"prefix":      prefix,
+			"value":       d.Terms(),
+			"placeholder": "#f: filter field · #s sort · #g group · #v cols",
+			"cursor":      len([]rune(d.Terms())),
+		},
 	}
 	focus := input.ID
 	children := []ui.ViewNode{queryRow(id+"/input-row", d.Zone() == values.QueryInput, input), querySummary(id, d, in.Params)}
@@ -67,13 +72,39 @@ func querySummary(id string, d values.QueryDraft, params values.Map) ui.ViewNode
 		colID := id + "/summary/" + key
 		title := textNode(colID+"/mode", querySummaryTitle(mode, label, count, cellW), tone)
 		title.Box.FixedH = 1
-		rules := textNode(colID+"/rules", d.Summary(mode), "muted")
+		rules := textNode(colID+"/rules", humanizeQuerySummary(d.Summary(mode)), "muted")
 		rules.Box.FixedH = 1
 		cells = append(cells, ui.ViewNode{ID: colID, Kind: ui.KindVStack,
 			Box: layout.Constraints{Flex: 1}, Children: []ui.ViewNode{title, rules}})
 	}
 	return ui.ViewNode{ID: id + "/summary", Kind: ui.KindHStack, Gap: 1,
 		Box: layout.Constraints{FixedH: 2}, Children: cells}
+}
+
+func humanizeQuerySummary(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	parts := strings.Split(raw, ",")
+	for i, part := range parts {
+		part = strings.TrimSpace(part)
+		switch {
+		case strings.HasPrefix(part, "↑ "):
+			parts[i] = "↑ " + humanizeLabel(strings.TrimPrefix(part, "↑ "))
+		case strings.HasPrefix(part, "↓ "):
+			parts[i] = "↓ " + humanizeLabel(strings.TrimPrefix(part, "↓ "))
+		default:
+			if idx := strings.Index(part, "!="); idx > 0 {
+				parts[i] = humanizeLabel(part[:idx]) + "!=" + part[idx+2:]
+			} else if idx := strings.Index(part, "="); idx > 0 {
+				parts[i] = humanizeLabel(part[:idx]) + "=" + part[idx+1:]
+			} else {
+				parts[i] = humanizeLabel(part)
+			}
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 func querySummaryTitle(mode values.QueryMode, label string, count, cellW int) string {

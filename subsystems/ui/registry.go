@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/core"
@@ -364,15 +365,31 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			if len(spec.Enum) > maxInlineEnumOptions {
 				count := len(spec.Enum)
 				spec.Type, spec.Enum = core.ParamString, nil
-				display := f.DisplayText()
+				display := formatEditChoice(f.DisplayText())
 				if display == "" {
 					display = "—"
 				}
 				value = fmt.Sprintf("%s ▾  (Enter to pick from %d)", display, count)
+			} else {
+				for i, opt := range spec.Enum {
+					spec.Enum[i] = formatEditChoice(opt)
+				}
+				if s, ok := value.(string); ok {
+					value = formatEditChoice(s)
+				}
+			}
+		case values.FieldTime:
+			if t, ok := value.(time.Time); ok {
+				value = t.Format("2006-01-02 15:04")
+			} else {
+				value = formatShowValue(f, f.DisplayText())
 			}
 		case values.FieldText:
 			// Choices on text fields are suggestions for the picker.
 			spec.Enum = nil
+			if s, ok := value.(string); ok {
+				value = formatShowValue(f, s)
+			}
 		}
 		specs = append(specs, spec)
 		vals[f.Name] = value
@@ -384,6 +401,21 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		Focusable: true, Facts: recordFacts(rec, nil),
 		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": values.Args(in.Params).Int("active", 0), "editing": false, "submitLabel": "Enter edit field · auto-saves"},
 	}, nil
+}
+
+func formatEditChoice(raw string) string {
+	if strings.Contains(raw, "_") {
+		return humanizeLabel(raw)
+	}
+	return raw
+}
+
+func humanizedColumnHeaders(cols []string) []string {
+	headers := make([]string, len(cols))
+	for i, c := range cols {
+		headers[i] = humanizeLabel(c)
+	}
+	return headers
 }
 
 func buildInspect(in values.ViewInput) (ochazukeui.ViewNode, error) {
@@ -493,7 +525,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		cols = tableColumns(all, in)
 	}
 	multiSelect := params.Bool("multiSelect", false)
-	headers := cols
+	headers := humanizedColumnHeaders(cols)
 	props := map[string]any{}
 	if in.Nav != nil && len(cols) > 0 && params.Bool("columnQuery", false) {
 		focus := in.Nav.MoveColumn(0, len(cols)).FocusedColumn()

@@ -253,13 +253,13 @@ func TestTerminalWaitingCopyIsModeAware(t *testing.T) {
 			name:      "input",
 			input:     true,
 			mode:      values.TerminalInputMode,
-			want:      "Terminal input active — press Ctrl+A Esc to exit input or n to launch a shell.",
+			want:      "Terminal input active · press Ctrl+A Esc to exit",
 			forbidden: "Press i to type",
 		},
 		{
 			name:      "leader",
 			mode:      values.TerminalLeaderMode,
-			want:      "Leader mode — Esc back to input · q browse · z zoom · [ scroll",
+			want:      "Leader · Esc/q browse · z zoom · [ scroll",
 			forbidden: "Press i to type",
 		},
 	}

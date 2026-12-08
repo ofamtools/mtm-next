@@ -380,19 +380,23 @@ func TestDetailsModalResponsiveStackedAt80x23AndWideLabelsAt120(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// At 80x23, Details Modal right pane is <40 cols -> stacked property layout renders "Auth token refresh" on one line.
+	// At 80x23, widened 92% overlay gives Details Modal enough width to render "Auth token refresh" on one line.
 	narrowScreen := values.NewScreen(base, "default", values.Size{Width: 80, Height: 23}).Push(detailsModal)
 	narrowTree := proj.Project(narrowScreen)
-	titleProp, ok := findNode(narrowTree.Root(), "z1/"+detailsModal.ID()+"/details/view/title")
+	plain80 := renderPlain(t, narrowTree.Root(), narrowTree.FocusID(), 80, 23)
+	if !strings.Contains(plain80, "Auth token refresh") {
+		t.Fatalf("80x23 Details Modal collapsed Auth token refresh:\n%s", plain80)
+	}
+
+	// At ultra-narrow 64x23, Details Modal right pane drops <40 cols -> stacked property layout.
+	ultraNarrow := values.NewScreen(base, "default", values.Size{Width: 64, Height: 23}).Push(detailsModal)
+	ultraTree := proj.Project(ultraNarrow)
+	titleProp, ok := findNode(ultraTree.Root(), "z1/"+detailsModal.ID()+"/details/view/title")
 	if !ok {
 		t.Fatal("missing details modal title property node")
 	}
 	if titleProp.Kind != ochazukeui.KindVStack {
-		t.Fatalf("80x23 details modal title row kind = %q, want stacked vstack", titleProp.Kind)
-	}
-	plain80 := renderPlain(t, narrowTree.Root(), narrowTree.FocusID(), 80, 23)
-	if !strings.Contains(plain80, "Auth token refresh") {
-		t.Fatalf("80x23 Details Modal collapsed Auth token refresh:\n%s", plain80)
+		t.Fatalf("64x23 details modal title row kind = %q, want stacked vstack", titleProp.Kind)
 	}
 
 	// At 120x38 full-width Show, label width clamps to 24 (and 22 when width unknown) so 21ch "Agent dispatched pane" stays on 1 line.

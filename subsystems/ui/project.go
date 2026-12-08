@@ -93,22 +93,42 @@ func responderFrame(responder values.Capable, projected []core.ContextFrame) cor
 	return frame
 }
 
+const (
+	defaultOverlayWidthPct = 60
+	narrowOverlayWidthPct  = 92
+	narrowOverlayMaxWidth  = 90
+)
+
+func overlayWidthPct(screenW int) int {
+	if screenW > 0 && screenW <= narrowOverlayMaxWidth {
+		return narrowOverlayWidthPct
+	}
+	return defaultOverlayWidthPct
+}
+
 func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *projection) ochazukeui.ViewNode {
 	z, lp := layer.Z(), layer.Page()
 	prefix := values.LayerNodePrefix(z)
 	inOverlay := z > 0 && len(lp.Regions()) == 1
-	availW := screen.Size().Width
+	screenW := screen.Size().Width
+	widthPct := overlayWidthPct(screenW)
+	availW := screenW
 	if availW > 0 && z > 0 {
-		availW = max(min(availW, 24), availW*60/100)
+		availW = max(min(availW, 24), availW*widthPct/100)
 		availW = max(1, availW-4)
 	}
 	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, availW, acc)
 	if z == 0 {
-		page.Children = append([]ochazukeui.ViewNode{tabStrip(screen.Tabs(), "tabs", false), trailNode(screen, layer)}, page.Children...)
+		header := []ochazukeui.ViewNode{tabStrip(screen.Tabs(), "tabs", false)}
+		if trail, ok := trailNode(screen, layer); ok {
+			header = append(header, trail)
+		}
+		page.Children = append(header, page.Children...)
 		return page
 	}
 	return ochazukeui.ViewNode{
 		ID: fmt.Sprintf("z%d", z), Kind: ochazukeui.KindOverlay, Title: lp.Title(), Border: true,
+		Props:    map[string]any{"widthPct": widthPct},
 		Facts:    map[string]any{"isolate": true, "z": z},
 		Children: []ochazukeui.ViewNode{page}, Badges: page.Badges,
 	}
@@ -155,16 +175,48 @@ func tabStrip(tabs values.TabBar, id string, inner bool) ochazukeui.ViewNode {
 }
 
 // trailNode draws the breadcrumbs of the base layer (its own focus, not the top's).
-func trailNode(screen values.Screen, layer values.Layer) ochazukeui.ViewNode {
-	crumbs := values.NewScreen(layer.Page(), screen.Theme(), screen.Size()).Trail()
+// It suppresses a redundant single-segment breadcrumb that repeats the active tab
+// (or active tab + panel title) so single-tab views do not repeat the title three times.
+func trailNode(screen values.Screen, layer values.Layer) (ochazukeui.ViewNode, bool) {
+	lp := layer.Page()
+	crumbs := values.NewScreen(lp, screen.Theme(), screen.Size()).Trail()
 	labels := make([]string, len(crumbs))
 	for i, c := range crumbs {
 		labels[i] = c.Label
 	}
 	labels = cleanTrail(labels)
+	if len(labels) == 0 {
+		return ochazukeui.ViewNode{}, false
+	}
+	if len(labels) == 1 && redundantSingleTrail(screen, lp, labels[0]) {
+		return ochazukeui.ViewNode{}, false
+	}
 	n := textNode("trail", strings.Join(labels, " › "), "muted")
 	n.Box = layout.Constraints{FixedH: 1}
-	return n
+	return n, true
+}
+
+func redundantSingleTrail(screen values.Screen, lp values.Page, label string) bool {
+	tabTitle := strings.TrimSpace(lp.Title())
+	if pages := screen.Tabs().Pages(); len(pages) > 0 {
+		active := screen.Tabs().Active()
+		if active >= 0 && active < len(pages) {
+			tabTitle = strings.TrimSpace(pages[active].Title())
+		}
+	}
+	if !strings.EqualFold(label, tabTitle) {
+		return false
+	}
+	if len(screen.Tabs().Pages()) <= 1 {
+		return true
+	}
+	if region, ok := lp.FocusedRegion(); ok && strings.EqualFold(label, strings.TrimSpace(region.Title())) {
+		return true
+	}
+	if regions := lp.Regions(); len(regions) > 0 && strings.EqualFold(label, strings.TrimSpace(regions[0].Title())) {
+		return true
+	}
+	return false
 }
 
 func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, availW int, acc *projection) ochazukeui.ViewNode {

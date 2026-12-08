@@ -28,9 +28,9 @@ func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.B
 		hint := "Press i to type or n to launch a shell."
 		switch {
 		case in.TerminalInput || mode == values.TerminalInputMode:
-			hint = "Terminal input active — press Ctrl+A Esc to exit input or n to launch a shell."
+			hint = "Terminal input active · press Ctrl+A Esc to exit"
 		case mode == values.TerminalLeaderMode:
-			hint = "Leader mode — Esc back to input · q browse · z zoom · [ scroll"
+			hint = "Leader · Esc/q browse · z zoom · [ scroll"
 		}
 		return append(lines, hint), cursor, badges
 	}

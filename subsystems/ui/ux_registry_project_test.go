@@ -456,11 +456,10 @@ func TestTrailNodeDeduplicatesAdjacentIdenticalCrumbs(t *testing.T) {
 		Reader:  g,
 	})
 	tree := proj.Project(values.NewScreen(page, "default", values.Size{Width: 100, Height: 24}))
-	trail, ok := findNode(tree.Root(), "trail")
-	if !ok {
-		t.Fatal("missing trail node")
+	if trail, ok := findNode(tree.Root(), "trail"); ok {
+		t.Fatalf("redundant single-segment trail matching tab and panel title should be suppressed, got %q", trail.Props["text"])
 	}
-	if got := trail.Props["text"]; got != "Auth token refresh" {
-		t.Fatalf("deduplicated trail = %q, want %q", got, "Auth token refresh")
+	if got := cleanTrail([]string{"Auth token refresh", "Auth token refresh"}); !slices.Equal(got, []string{"Auth token refresh"}) {
+		t.Fatalf("cleanTrail dedup = %v, want [Auth token refresh]", got)
 	}
 }

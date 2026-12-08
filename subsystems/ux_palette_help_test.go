@@ -104,12 +104,12 @@ func TestHelpColumnsOrderAndCompact80x23Readability(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := rendering.StripEscapes(frame.String())
-	keyIdx := strings.Index(plain, "key")
-	hintIdx := strings.Index(plain, "hint")
-	scopeIdx := strings.Index(plain, "scope")
-	verbIdx := strings.Index(plain, "verb")
+	keyIdx := strings.Index(plain, "Key")
+	hintIdx := strings.Index(plain, "Hint")
+	scopeIdx := strings.Index(plain, "Scope")
+	verbIdx := strings.Index(plain, "Verb")
 	if keyIdx < 0 || hintIdx < 0 || scopeIdx < 0 || verbIdx < 0 || !(keyIdx < hintIdx && hintIdx < scopeIdx && scopeIdx < verbIdx) {
-		t.Fatalf("help header columns not ordered key -> hint -> scope -> verb at 80x23:\n%s", plain)
+		t.Fatalf("help header columns not ordered Key -> Hint -> Scope -> Verb at 80x23:\n%s", plain)
 	}
 	if !strings.Contains(plain, "archive") || !strings.Contains(plain, "down") {
 		t.Fatalf("help at 80x23 did not show readable binding hints:\n%s", plain)
