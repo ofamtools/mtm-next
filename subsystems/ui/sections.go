@@ -45,11 +45,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			rows.add(prefix+"["+strings.Repeat("█", filled)+strings.Repeat("░", cells-filled)+"]"+label,
 				record.Field("tone").DisplayText(), true)
 		} else {
-			label := record.Title()
-			if activity {
-				label = "      " + label
-			}
-			rows.add(label, record.Field("tone").DisplayText(), true)
+			rows.add(record.Title(), record.Field("tone").DisplayText(), true)
 		}
 	}
 	if activity {

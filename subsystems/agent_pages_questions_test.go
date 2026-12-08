@@ -81,8 +81,9 @@ func TestAgentStoredPages(t *testing.T) {
 					t.Fatalf("%s opened %+v", check.key, inspected.ActiveRoute())
 				}
 				text := agentPageText(t, p, inspected)
-				for _, prop := range []string{"ID", "Created", field} {
-					if !strings.Contains(text, prop) {
+				lower := strings.ToLower(text)
+				for _, prop := range []string{"id", "created", field} {
+					if !strings.Contains(lower, prop) {
 						t.Fatalf("%s omitted %s: %s", check.view, prop, text)
 					}
 				}

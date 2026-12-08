@@ -8,6 +8,7 @@
       "id": "choices",
       "kind": "list",
       "viewKey": "picker",
+      "viewParams": {"columnLabels": ["", ""]},
       "itemMode": "invoke-command",
       "source": {
         "from": "items",

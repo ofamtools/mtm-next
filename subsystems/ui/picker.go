@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -14,8 +16,11 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	set, selected := viewportSet(in)
 	badgeField := param(in, "badgeField", "")
 	checkField := param(in, "checkField", "")
+	titleField := param(in, "titleField", "")
 	params := values.Args(in.Params)
 	showHints := params.Bool("showHints", false)
+	showDescription := params.Bool("showDescription", true)
+	scopePrefix := params.Bool("scopePrefix", false)
 	autocomplete := checkField != "" && in.Nav != nil && params.Bool("autoFilter", false)
 
 	var hints *values.HintManager
@@ -28,14 +33,23 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 
 	includeBadge := badgeField != "" || showHints || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
 	leadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
-	columns := []string{"label", "desc"}
+	filterFields := []string{"label"}
+	if showDescription {
+		filterFields = append(filterFields, "desc")
+	}
 	if checkField != "" {
-		columns = append([]string{"selected"}, columns...)
+		filterFields = append([]string{"selected"}, filterFields...)
 	}
 	if leadingBadge {
-		columns = append([]string{"key"}, columns...)
+		filterFields = append([]string{"key"}, filterFields...)
 	} else if includeBadge {
-		columns = append(columns, "badge")
+		filterFields = append(filterFields, "badge")
+	}
+	columns := slices.Clone(filterFields)
+	if labels := params.Strings("columnLabels"); len(labels) > 0 {
+		for i := 0; i < len(columns) && i < len(labels); i++ {
+			columns[i] = labels[i]
+		}
 	}
 
 	selection := selected
@@ -51,11 +65,14 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				selection++
 			}
 		}
-		description := rec.Field("description").DisplayText()
-		if description == "" && !autocomplete {
-			description = rec.Ref().String()
+		cells := []any{pickerItemLabel(rec, titleField, scopePrefix)}
+		if showDescription {
+			description := rec.Field("description").DisplayText()
+			if description == "" && !autocomplete {
+				description = rec.Ref().String()
+			}
+			cells = append(cells, description)
 		}
-		cells := []any{rec.Title(), description}
 		if checkField != "" {
 			mark := "[ ]"
 			if checked, _ := rec.Field(checkField).AsBool(); checked {
@@ -85,7 +102,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "picker")
 	table := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true, Title: param(in, "title", ""),
-		Traits: []string{"nav", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: columns},
+		Traits: []string{"nav", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: filterFields},
 		Props: map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection},
 	}
 	if !autocomplete {
@@ -158,4 +175,36 @@ func pickerBadgeValue(rec values.Record, badgeField string, hints *values.HintMa
 		}
 	}
 	return ""
+}
+
+func pickerItemLabel(rec values.Record, titleField string, scopePrefix bool) string {
+	if titleField != "" {
+		if text := rec.Field(titleField).DisplayText(); text != "" {
+			return text
+		}
+	}
+	if !scopePrefix {
+		return rec.Title()
+	}
+	title := strings.TrimSpace(rec.HumanTitle())
+	scope := pickerScopeLabel(rec)
+	switch {
+	case scope == "":
+		return title
+	case title == "" || strings.EqualFold(title, scope):
+		return scope
+	default:
+		return scope + " · " + title
+	}
+}
+
+func pickerScopeLabel(rec values.Record) string {
+	if title := strings.TrimSpace(rec.Schema().Title); title != "" {
+		return title
+	}
+	kind := rec.Kind()
+	if idx := strings.LastIndex(kind, "."); idx >= 0 && idx+1 < len(kind) {
+		kind = kind[idx+1:]
+	}
+	return humanizeLabel(kind)
 }

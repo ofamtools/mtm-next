@@ -103,14 +103,14 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 	var split, chips bool
 	for _, node := range p.UI().Project(screen).Nodes() {
 		if node.ID == "z1/regions" {
-			split = node.Kind == "split" && node.Ratio == .2 && len(node.Children) == 2
+			split = node.Kind == "split" && node.Ratio == .35 && len(node.Children) == 2
 		}
 		if node.ID == "z1/act_picker/actions/view" {
 			chips = actPickerLeadingBadge(t, node.Props["rows"])
 		}
 	}
 	if !split || !chips {
-		t.Fatalf("expected 20/80 split and padded leading badge, split=%t badge=%t", split, chips)
+		t.Fatalf("expected 35/65 split and padded leading badge, split=%t badge=%t", split, chips)
 	}
 	assertActPickerBadges(t, actions)
 	star := actPickerAction(t, actions, "record.star")
@@ -307,4 +307,32 @@ func TestActPickerSettings(t *testing.T) {
 		}
 	}
 	t.Fatal("Act Picker ignored the configured navigation width")
+}
+
+func TestActPickerDeduplicatesDuplicateRecordActions(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	record := actPickerTask(t, p)
+	screen := vimStep(t, p, actPickerOrigin(p, record), ";")
+	actions := actPickerRegion(t, screen, "actions")
+
+	if !actPickerHasAction(actions, "record.archive") || actPickerHasAction(actions, "task.archive") {
+		t.Fatal("expected single canonical record.archive without duplicate task.archive")
+	}
+	if !actPickerHasAction(actions, "record.cycle") || actPickerHasAction(actions, "record.prop.cycle") {
+		t.Fatal("expected single canonical record.cycle without duplicate record.prop.cycle")
+	}
+	if !actPickerHasAction(actions, "record.set") || actPickerHasAction(actions, "record.prop.set") {
+		t.Fatal("expected single canonical record.set without duplicate record.prop.set")
+	}
+
+	seen := map[string]string{}
+	for _, row := range actions.Nav().Items().Items() {
+		key := strings.ToLower(strings.TrimSpace(row.Title())) + "|" + strings.ToLower(strings.TrimSpace(row.Field("description").DisplayText()))
+		verb := row.Field("verb").DisplayText()
+		if prev, dup := seen[key]; dup {
+			t.Fatalf("duplicate action rows on task subject: %s and %s (%q)", prev, verb, key)
+		}
+		seen[key] = verb
+	}
 }

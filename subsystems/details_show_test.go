@@ -142,7 +142,7 @@ func TestDetailsShowOrderingAndAllLayouts(t *testing.T) {
 					t.Fatalf("omitted %s", f.Name)
 				}
 			}
-			if geometry == "details" && !slices.Equal(sections, []string{"Core Fields", "References & Links", "Metadata"}) {
+			if geometry == "details" && !slices.Equal(sections, []string{"Core Fields", "References & Links", "Metadata", "Unset fields"}) {
 				t.Fatalf("sections %v", sections)
 			}
 			for i, f := range rec.DetailFields() {
@@ -218,12 +218,12 @@ func TestDetailsModalRuntimePeerAndContext(t *testing.T) {
 	}
 	split := false
 	for _, n := range p.UI().Project(s).Nodes() {
-		if n.Kind == "split" && n.Ratio == .2 {
+		if n.Kind == "split" && n.Ratio == .35 {
 			split = true
 		}
 	}
 	if !split {
-		t.Fatal("20/80 split missing")
+		t.Fatal("35/65 split missing")
 	}
 	seen := map[string]bool{}
 	for i, row := range rows {

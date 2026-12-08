@@ -9,7 +9,7 @@
       "title": "Pages",
       "kind": "list",
       "viewKey": "picker",
-      "viewParams": {"badgeField": "keys"},
+      "viewParams": {"badgeField": "keys", "columnLabels": ["Page", "Description", "Keys"]},
       "itemMode": "open-page",
       "source": {"from": "pages"}
     }

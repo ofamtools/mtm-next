@@ -76,7 +76,10 @@ func querySummary(id string, d values.QueryDraft, params values.Map) ui.ViewNode
 func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.ViewNode, string) {
 	groups, _ := params["groups"].(map[string]any)
 	badges := d.Badges()
-	columns := max(1, values.Args(params).Int("badgeColumns", 4))
+	configured := max(1, values.Args(params).Int("badgeColumns", 4))
+	width := values.Args(params).Int("width", 0)
+	columns := queryBadgeColumns(configured, width)
+	maxLabelW := queryBadgeLabelWidth(columns, width)
 	var rows []ui.ViewNode
 	focus, previous := "", ""
 	for _, badgeRow := range d.BadgeRows(columns) {
@@ -92,7 +95,8 @@ func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.Vie
 		for _, i := range badgeRow.Indices {
 			badge := badges[i]
 			active := d.Zone() == values.QueryBadges && d.BadgeIndex() == i
-			n := queryPill(fmt.Sprintf("%s/badge/%d", id, i), badge.Label, badge.Tone, d.Selected(badge.Value), active, true)
+			label := truncateEllipsis(humanizeLabel(badge.Label), maxLabelW)
+			n := queryPill(fmt.Sprintf("%s/badge/%d", id, i), label, badge.Tone, d.Selected(badge.Value), active, true)
 			n.Props["field"] = badge.Value
 			if active {
 				focus, activeRow = n.ID, true
@@ -102,6 +106,36 @@ func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.Vie
 		rows = append(rows, queryRow(fmt.Sprintf("%s/badge-row/%d", id, len(rows)), activeRow, cells...))
 	}
 	return rows, focus
+}
+
+func queryBadgeColumns(configured, width int) int {
+	if width > 0 {
+		return min(configured, max(1, width/24))
+	}
+	return min(configured, 2)
+}
+
+func queryBadgeLabelWidth(columns, width int) int {
+	effective := width
+	if effective <= 0 {
+		effective = 44
+	}
+	cellW := max(10, (effective-2-columns)/max(1, columns))
+	return max(6, cellW-4)
+}
+
+func truncateEllipsis(s string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= maxWidth {
+		return s
+	}
+	if maxWidth == 1 {
+		return "…"
+	}
+	return strings.TrimRight(string(runes[:maxWidth-1]), " ") + "…"
 }
 
 func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
@@ -116,7 +150,7 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 			end := min(start+perRow, len(config.Options))
 			title := ""
 			if start == 0 {
-				title = config.Field
+				title = humanizeLabel(config.Field)
 			}
 			label := textNode(fmt.Sprintf("%s/label/%d", rowID, start), title, "accent")
 			if perRow == 5 {

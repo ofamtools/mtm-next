@@ -338,10 +338,11 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}}
 		const previewID = "explorer/preview"
 
-		// Rapid moves: j onto context, j onto note, k back onto context.
+		// Explorer sorts nouns by count DESC: context (10,000), note, task.
+		// Rapid moves: j onto note, j onto task, k onto note, k back onto context.
 		var tokens []uint64
 		var frame values.Frame
-		for _, key := range []string{"j", "j", "k"} {
+		for _, key := range []string{"j", "j", "k", "k"} {
 			var fx []values.Effect
 			start := time.Now()
 			screen, frame, fx, err = proto.Step(screen, values.KeyEvent{Key: key, Text: key}, target)
@@ -363,7 +364,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			}
 			tokens = append(tokens, settles[0].Token)
 		}
-		if !(tokens[0] < tokens[1] && tokens[1] < tokens[2]) {
+		if !(tokens[0] < tokens[1] && tokens[1] < tokens[2] && tokens[2] < tokens[3]) {
 			t.Errorf("tokens are not monotonic: %v", tokens)
 		}
 		pendingOn := func(kind string) {
@@ -382,7 +383,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		// Stale settles (an old token; another noun) are dropped unread.
 		for _, stale := range []values.SettleEvent{
 			{RegionID: previewID, Kind: bigKind, Token: tokens[0]},
-			{RegionID: previewID, Kind: "note", Token: tokens[1]},
+			{RegionID: previewID, Kind: "note", Token: tokens[2]},
 		} {
 			if screen, _, _, err = proto.Step(screen, stale, target); err != nil {
 				t.Fatal(err)
@@ -391,7 +392,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		}
 
 		// The matching settle loads page 1 alone, and only the viewport is built.
-		screen, frame, _, err = proto.Step(screen, values.SettleEvent{RegionID: previewID, Kind: bigKind, Token: tokens[2]}, target)
+		screen, frame, _, err = proto.Step(screen, values.SettleEvent{RegionID: previewID, Kind: bigKind, Token: tokens[3]}, target)
 		if err != nil {
 			t.Fatal(err)
 		}

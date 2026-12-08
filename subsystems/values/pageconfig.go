@@ -163,6 +163,7 @@ type SourceConfig struct {
 	Unpaged         bool                  `json:"unpaged,omitempty"`
 	Selection       string                `json:"selectionProperty,omitempty"`
 	SortBy          string                `json:"sortBy,omitempty"`
+	SortDesc        bool                  `json:"sortDesc,omitempty"`
 	Where           Map                   `json:"where,omitempty"`
 	Record          string                `json:"record,omitempty"`   // fixed ref for property sources
 	Metadata        string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
@@ -179,7 +180,7 @@ type SourceConfig struct {
 func (s SourceConfig) Refine(set RecordSet) RecordSet {
 	set = refineWhere(set, s.Where)
 	if s.SortBy != "" {
-		set = set.SortBy(s.SortBy, false)
+		set = set.SortBy(s.SortBy, s.SortDesc)
 	}
 	return set
 }

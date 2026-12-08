@@ -258,8 +258,8 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 		fRegion := paletteRegion(t, filtered)
 		table := tableNode(t, proto, filtered, fRegion.ID())
 		cols, _ := table.props["columns"].([]string)
-		if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
-			t.Fatalf("palette columns = %v, want [label desc badge]", cols)
+		if !slices.Equal(cols, []string{"Command", "Description", "Keys"}) {
+			t.Fatalf("palette columns = %v, want [Command Description Keys]", cols)
 		}
 		var badge string
 		var found bool

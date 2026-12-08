@@ -11,6 +11,7 @@
       "baseMode": "browse",
       "modeFrom": "param.mode",
       "viewKey": "picker",
+      "viewParams": {"columnLabels": ["Option", "Description"]},
       "source": {"from": "items"}
     }
   ]

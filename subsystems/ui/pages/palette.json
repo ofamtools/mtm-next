@@ -8,7 +8,7 @@
       "title": "Command Palette",
       "kind": "list",
       "viewKey": "picker",
-      "viewParams": {"badgeField": "keys"},
+      "viewParams": {"badgeField": "keys", "columnLabels": ["Command", "Description", "Keys"]},
       "itemMode": "choose-command",
       "source": {"from": "items"}
     }

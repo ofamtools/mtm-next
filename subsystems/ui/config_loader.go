@@ -614,7 +614,7 @@ func (a *PageAssembler) nounsSource(rc values.RegionConfig, title string) (value
 		}
 		nouns = append(nouns, a.nounRecord(kind, set.TotalItems()))
 	}
-	return values.NewNav(title, values.NewRecordSet(nouns, a.reader)), nil
+	return values.NewNav(title, rc.Source.Refine(values.NewRecordSet(nouns, a.reader))), nil
 }
 
 // kindsSource lists one group per kind, each page 1 of its records.
