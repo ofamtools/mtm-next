@@ -91,7 +91,7 @@ func TestExplorerPreviewsUnifiedPeerNouns(t *testing.T) {
 				wantKind, items.Len(), items.TotalItems(), wantCount)
 		}
 		plain := rendering.StripEscapes(frame.String())
-		if strings.Contains(plain, "0 total") || strings.Contains(plain, "No records yet") {
+		if strings.Contains(plain, "· 0 total") || strings.Contains(plain, "No records yet") {
 			t.Fatalf("%s preview frame falsely rendered empty state:\n%s", wantKind, plain)
 		}
 	}
