@@ -309,7 +309,7 @@ func statusHints(screen values.Screen) []string {
 	if term, ok := page.TerminalRegion(region); ok {
 		switch term.LocalMode() {
 		case values.TerminalInputMode:
-			return []string{"Ctrl+A Esc Exit input", "Ctrl+A q Browse", "Ctrl+A h/l Focus"}
+			return []string{"Ctrl+A d Detach", "Ctrl+A q Browse", "Ctrl+A h/l Focus"}
 		case values.TerminalLeaderMode:
 			return []string{"Esc/q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
 		case values.TerminalBrowseMode, "":

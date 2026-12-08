@@ -589,7 +589,7 @@ func TestStatusHintsTerminalInputAndLeaderModes(t *testing.T) {
 	// Enter live terminal INPUT mode with 'i'.
 	next, _ := m.step(values.KeyEvent{Key: "i", Text: "i"}, "i")
 	typing := next.(model)
-	for _, want := range []string{"Ctrl+A Esc Exit input", "Ctrl+A q Browse", "Ctrl+A h/l Focus"} {
+	for _, want := range []string{"Ctrl+A d Detach", "Ctrl+A q Browse", "Ctrl+A h/l Focus"} {
 		if !strings.Contains(typing.lastEvt, want) {
 			t.Errorf("terminal INPUT status bar missing %q: %q", want, typing.lastEvt)
 		}

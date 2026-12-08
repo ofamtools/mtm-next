@@ -136,7 +136,7 @@ func TestTerminalWaitingCopyTruthfulAndUnclippedAt80x23(t *testing.T) {
 		t.Fatal(err)
 	}
 	inPlain := renderPlain(t, inNode, inNode.ID, 76, 8)
-	if !strings.Contains(inPlain, "Terminal input active · press Ctrl+A Esc to exit") {
+	if !strings.Contains(inPlain, "Terminal input active · press Ctrl+A d to detach") {
 		t.Fatalf("input waiting copy clipped or wrong at 80x23 inner width:\n%s", inPlain)
 	}
 	for _, forbidden := range []string{"launch a shell", "shel"} {
@@ -154,7 +154,7 @@ func TestTerminalWaitingCopyTruthfulAndUnclippedAt80x23(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaderPlain := renderPlain(t, leaderNode, leaderNode.ID, 76, 8)
-	if !strings.Contains(leaderPlain, "Leader · Esc/q browse · z zoom · [ scroll") {
+	if !strings.Contains(leaderPlain, "Leader · d detach · q browse · z zoom · [ scroll") {
 		t.Fatalf("leader waiting copy wrong:\n%s", leaderPlain)
 	}
 	if strings.Contains(leaderPlain, "Esc back to input") {
