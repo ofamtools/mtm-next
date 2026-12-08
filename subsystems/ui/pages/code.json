@@ -1,6 +1,7 @@
 {
   "id": "code",
   "title": "File code",
+  "description": "Syntax-highlighted source file viewer.",
   "regions": [
     {
       "id": "content",

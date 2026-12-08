@@ -23,7 +23,10 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-const defaultToastTickInterval = 500 * time.Millisecond
+const (
+	defaultToastTickInterval = 500 * time.Millisecond
+	statusErrorPrefix        = "✖ "
+)
 
 type chordTimeoutMsg struct{ token uint64 }
 
@@ -271,7 +274,7 @@ func userStatusBar(dbMode string, screen values.Screen, width int) string {
 		prefix = fmt.Sprintf("Matomeru [%s]", dbMode)
 	}
 	if title := strings.TrimSpace(screen.Top().Page().Title()); width >= 100 && title != "" {
-		prefix += " · " + title
+		prefix += " · " + clampStatusTitle(title, width)
 	}
 	if !screen.Chord().Idle() {
 		prefix += " │ " + strings.Join(screen.Chord().Keys(), " ") + " …"
@@ -280,7 +283,18 @@ func userStatusBar(dbMode string, screen values.Screen, width int) string {
 	return fitStatusBar(prefix, hints, width)
 }
 
+func clampStatusTitle(title string, width int) string {
+	maxTitle := min(28, max(12, width/4))
+	if utf8.RuneCountInString(title) <= maxTitle {
+		return title
+	}
+	return truncateRunes(title, maxTitle-1) + "…"
+}
+
 func statusHints(screen values.Screen) []string {
+	if !screen.Chord().Idle() {
+		return []string{"Esc Cancel chord"}
+	}
 	page, region := screen.Top().Page().FocusedLeaf()
 	isHelp := screen.Top().Z() > 0 && screen.ActiveRoute().View == "help"
 	if ti, hasInput := region.Input(); hasInput {
@@ -297,10 +311,20 @@ func statusHints(screen values.Screen) []string {
 		case values.TerminalInputMode:
 			return []string{"Ctrl+A Esc Exit input", "Ctrl+A q Browse", "Ctrl+A h/l Focus"}
 		case values.TerminalLeaderMode:
-			return []string{"Esc Exit", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
+			return []string{"Esc Input", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
 		}
 	}
 	if screen.Top().Z() > 0 {
+		switch region.LocalMode() {
+		case "multi-select":
+			return []string{"Type filter", "Space Toggle", "Ctrl+S Apply", "Esc Browse"}
+		case "multi-select-browse":
+			return []string{"Space Toggle", "Enter Apply", "/ Filter", "Esc Close"}
+		case "query-pattern":
+			return []string{"Enter Apply", "Esc Back"}
+		case "query", "query-input", "query-badges", "query-config":
+			return []string{"Enter Apply", "Tab Mode", "Esc Close"}
+		}
 		hints := []string{"Enter Select"}
 		if region.Kind() == values.RegionList && (region.Nav().Items().Len() > 2 || region.Nav().Filter().Active()) {
 			hints = append(hints, "/ Filter")
@@ -313,6 +337,9 @@ func statusHints(screen values.Screen) []string {
 	}
 	if screen.ActiveRoute().View == "outline" {
 		return []string{"o New", "Enter Open", "; Act", ": Palette", "? Help", "Ctrl+Q Quit"}
+	}
+	if region.Kind() == values.RegionDetail || region.Kind() == values.RegionForm || region.ViewKey() == "show" || region.ViewKey() == "edit" {
+		return []string{"Enter Edit", "; Act", ": Palette", "g p Pages", "? Help", "Ctrl+Q Quit"}
 	}
 	return []string{"Enter Open", "; Act", ": Palette", "g p Pages", "? Help", "Ctrl+Q Quit"}
 }
@@ -349,7 +376,7 @@ func fitStatusBar(prefix string, hints []string, width int) string {
 	}
 
 	// Pin critical escape/help hints in priority order before filling remaining hints.
-	for _, pin := range []string{"Esc Close", "? Help"} {
+	for _, pin := range []string{"Esc Cancel chord", "Esc Close", "Esc Browse", "Esc Back", "? Help"} {
 		for i, h := range hints {
 			if h == pin {
 				tryInclude(i)
@@ -375,10 +402,13 @@ func fitStatusBar(prefix string, hints []string, width int) string {
 
 func formatStatusError(err error, width int) string {
 	msg := strings.Join(strings.Fields(err.Error()), " ")
+	msg = strings.TrimPrefix(msg, "err: ")
+	msg = strings.TrimPrefix(msg, "err:")
+	msg = strings.TrimSpace(msg)
 	if msg == "" {
 		msg = "unexpected error"
 	}
-	out := "err: " + msg
+	out := statusErrorPrefix + msg
 	if width <= 0 || utf8.RuneCountInString(out) <= width {
 		return out
 	}
@@ -533,7 +563,7 @@ func runSmoke(m model) error {
 	cur := tea.Model(m)
 	for _, k := range keys {
 		cur, _ = cur.(model).step(values.KeyEvent{Key: k, Text: k}, k)
-		if strings.HasPrefix(cur.(model).lastEvt, "err:") {
+		if strings.HasPrefix(cur.(model).lastEvt, statusErrorPrefix) {
 			return fmt.Errorf("smoke step %q failed: %s", k, cur.(model).lastEvt)
 		}
 	}

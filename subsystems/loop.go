@@ -792,7 +792,7 @@ func (p *Prototype) stepBindingsActive(rs values.RunState, _ values.Args) values
 	catalog := p.Catalog().Open()
 	for _, binding := range bindings {
 		verb, _ := catalog.Verb(binding.Rule.Verb)
-		rows = append(rows, bindingRecord(path[binding.Depth].NounKind(), binding, verb.Params))
+		rows = append(rows, bindingRecord(humanScopeLabel(path[binding.Depth].NounKind()), binding, verb.Params))
 	}
 	return rs.WithValue("", rows)
 }

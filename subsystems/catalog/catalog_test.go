@@ -222,7 +222,7 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"left->table.prevColumn", "right->table.nextColumn",
-		"S->table.cycleSort", "f->table.pickFilter", "F->table.cycleFilter",
+		"f->table.pickFilter", "F->table.cycleFilter",
 		"B->table.toggleGroup", "V->table.pickColumns", "X->table.clearColumn",
 		"t->list.findChar",
 		"T->list.findChar",
@@ -325,6 +325,7 @@ func TestCaptureBindings(t *testing.T) {
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
 		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
 		"ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
+		"S->table.cycleSort",
 		"ctrl+a->terminal.leader")
 	for _, c := range captures {
 		if !c.Capture {
@@ -501,4 +502,54 @@ func TestOpenNounOfAnUnknownKindCanStillBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantBound(t, e.ForNoun("gadget").Bindings("normal"), "z->app.help")
+}
+
+func TestBindingGuardsAndRegionHints(t *testing.T) {
+	rules, err := seedBindings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var foundSort, foundUndo bool
+	wantRegionHints := map[string]string{
+		"j:form.nextField":       "next field",
+		"down:form.nextField":    "next field",
+		"k:form.previousField":   "previous field",
+		"up:form.previousField":  "previous field",
+		"enter:details.activate": "open",
+		"e:form.editField":       "edit field",
+		"space:form.editField":   "edit field",
+		"backspace:details.back": "back",
+	}
+	seenRegionHints := map[string]string{}
+	for _, r := range rules {
+		if r.NounKind == "list" && r.Mode == "browse" && slices.Equal(r.Keys, []string{"S"}) && r.Verb == "table.cycleSort" {
+			foundSort = true
+			if !r.Capture || !slices.Contains(r.ExceptModes, "insert") || !slices.Contains(r.ExceptModes, "normal") {
+				t.Errorf("table.cycleSort rule = %+v, want capture with insert/normal exceptModes", r)
+			}
+		}
+		if r.NounKind == "app" && slices.Equal(r.Keys, []string{"u"}) && r.Verb == "record.undo" {
+			foundUndo = true
+			if !slices.Contains(r.ExceptModes, "multi-select-browse") {
+				t.Errorf("record.undo exceptModes = %v, want multi-select-browse", r.ExceptModes)
+			}
+		}
+		if r.NounKind == "region" && r.Mode == "" && len(r.Keys) == 1 {
+			key := r.Keys[0] + ":" + r.Verb
+			if _, ok := wantRegionHints[key]; ok {
+				seenRegionHints[key] = r.Hint
+			}
+		}
+	}
+	if !foundSort {
+		t.Error("missing list/browse S -> table.cycleSort rule")
+	}
+	if !foundUndo {
+		t.Error("missing app u -> record.undo rule")
+	}
+	for k, want := range wantRegionHints {
+		if got := seenRegionHints[k]; got != want {
+			t.Errorf("region binding %s hint = %q, want %q", k, got, want)
+		}
+	}
 }

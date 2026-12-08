@@ -85,18 +85,17 @@ func (p *Prototype) contextLabel(responder values.Capable, subjectRef values.Ref
 
 func scopedCommandChoices(responder values.Capable, bindings []values.LiveBinding, catalog values.Catalog, alphabet []string) []values.Map {
 	choices := responderChoices(catalog, 0, responder, bindings, make(map[string]bool))
+	hintsByVerb := bindingHintsByVerb(bindings)
 	rows := make([]values.Map, 0, len(choices))
 	for _, choice := range choices {
 		raw := choice.Raw()
 		cmd, _ := raw["command"].(values.Command)
 		spec, _ := catalog.Verb(cmd.Verb)
-		description := spec.Description
-		if description == "" {
-			description = cmd.Verb
-		}
-		label, _ := raw["label"].(string)
-		if label == "" {
-			label = description
+		description := strings.TrimSpace(spec.Description)
+		rawLabel, _ := raw["label"].(string)
+		label := actionLabel(rawLabel, hintsByVerb[cmd.Verb], description, cmd.Verb)
+		if sameActionText(label, description) {
+			description = ""
 		}
 		raw["title"], raw["description"], raw["verb"] = label, description, cmd.Verb
 		rows = append(rows, raw)
@@ -104,6 +103,52 @@ func scopedCommandChoices(responder values.Capable, bindings []values.LiveBindin
 	rows = dedupeCommandChoices(responder.NounKind(), rows)
 	assignCommandBadges(rows, alphabet)
 	return rows
+}
+
+func bindingHintsByVerb(bindings []values.LiveBinding) map[string]string {
+	out := make(map[string]string, len(bindings))
+	for _, binding := range bindings {
+		hint := strings.TrimSpace(binding.Rule.Hint)
+		if hint == "" {
+			continue
+		}
+		for _, name := range []string{binding.Capability.Name, binding.Rule.Verb} {
+			if name != "" && out[name] == "" {
+				out[name] = hint
+			}
+		}
+	}
+	return out
+}
+
+func actionLabel(capHint, bindingHint, description, verb string) string {
+	capHint = strings.TrimSpace(capHint)
+	bindingHint = strings.TrimSpace(bindingHint)
+	if bindingHint != "" && !sameActionText(bindingHint, description) {
+		return bindingHint
+	}
+	if capHint != "" && !sameActionText(capHint, description) {
+		return capHint
+	}
+	if bindingHint != "" {
+		return bindingHint
+	}
+	if capHint != "" {
+		return capHint
+	}
+	if description != "" {
+		return description
+	}
+	return verb
+}
+
+func sameActionText(a, b string) bool {
+	na := normalizeActionText(a)
+	return na != "" && na == normalizeActionText(b)
+}
+
+func normalizeActionText(s string) string {
+	return strings.ToLower(strings.TrimRight(strings.TrimSpace(s), "."))
 }
 
 func dedupeCommandChoices(kind string, rows []values.Map) []values.Map {

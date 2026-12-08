@@ -361,14 +361,165 @@ func TestStatusHintsModesAndNarrowModalPinning(t *testing.T) {
 		t.Errorf("60-col modal should drop / Filter before Esc Close: %q", narrow.lastEvt)
 	}
 
-	// 5. Error status line keeps err: prefix, collapses newlines, and clamps to width.
-	longErr := errors.New("line one\nline two " + strings.Repeat("x", 120))
+	// 5. Error status line strips redundant err: prefix, collapses newlines, and clamps to width.
+	longErr := errors.New("err: line one\nline two " + strings.Repeat("x", 120))
 	formatted := formatStatusError(longErr, 60)
-	if !strings.HasPrefix(formatted, "err: line one line two ") || strings.Contains(formatted, "\n") {
+	if !strings.HasPrefix(formatted, "✖ line one line two ") || strings.Contains(formatted, "\n") || strings.Contains(formatted, "err:") {
 		t.Errorf("unexpected formatted error: %q", formatted)
 	}
 	if got := utf8.RuneCountInString(formatted); got > 60 || !strings.HasSuffix(formatted, "…") {
 		t.Errorf("formatted error did not clamp to 60 cols (%d): %q", got, formatted)
+	}
+}
+
+func TestStatusHintsMultiSelectQueryShowEditChordAndTitleClamp(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg)
+	seedDemo(proto)
+	task, err := proto.Records().Create("task", values.Map{"title": "Verify status chrome"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := newModel(proto, "", "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stepKey := func(cur model, key string) model {
+		next, _ := cur.step(values.KeyEvent{Key: key, Text: key}, key)
+		return next.(model)
+	}
+
+	// 1. Active chord suppresses normal root hints and shows only Esc Cancel chord.
+	chord := stepKey(m, "g")
+	if chord.screen.Chord().Idle() {
+		t.Fatal("expected g to start an active chord")
+	}
+	if !strings.Contains(chord.lastEvt, "Esc Cancel chord") {
+		t.Errorf("active chord status bar missing Esc Cancel chord: %q", chord.lastEvt)
+	}
+	for _, forbidden := range []string{"Enter Open", "; Act", ": Palette", "? Help", "Ctrl+Q Quit"} {
+		if strings.Contains(chord.lastEvt, forbidden) {
+			t.Errorf("active chord status bar duplicated %q: %q", forbidden, chord.lastEvt)
+		}
+	}
+
+	// 2. Show and Edit pages on Z=0 display Enter Edit instead of Enter Open.
+	for _, view := range []string{"show", "edit"} {
+		page, err := proto.UI().Open(task.Route(view))
+		if err != nil {
+			t.Fatalf("open %s: %v", view, err)
+		}
+		target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 120, Height: 30}}
+		vm, err := mountModel(proto, page, target, "demo")
+		if err != nil {
+			t.Fatalf("mount %s: %v", view, err)
+		}
+		if !strings.Contains(vm.lastEvt, "Enter Edit") {
+			t.Errorf("%s status bar missing Enter Edit: %q", view, vm.lastEvt)
+		}
+		if strings.Contains(vm.lastEvt, "Enter Open") {
+			t.Errorf("%s status bar leaked Enter Open: %q", view, vm.lastEvt)
+		}
+	}
+
+	// 3. Index table -> multi-select (V columns picker) and multi-select-browse.
+	idxPage, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	idx, err := mountModel(proto, idxPage, values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 120, Height: 30}}, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	multi := stepKey(idx, "V")
+	if multi.screen.Top().Z() == 0 {
+		t.Fatalf("V did not open multi-select modal: %s", multi.screen.FormatSummary())
+	}
+	for _, want := range []string{"Type filter", "Space Toggle", "Ctrl+S Apply", "Esc Browse"} {
+		if !strings.Contains(multi.lastEvt, want) {
+			t.Errorf("multi-select status bar missing %q: %q", want, multi.lastEvt)
+		}
+	}
+	for _, forbidden := range []string{"Enter Select", "/ Filter", "? Help"} {
+		if strings.Contains(multi.lastEvt, forbidden) {
+			t.Errorf("multi-select status bar leaked %q: %q", forbidden, multi.lastEvt)
+		}
+	}
+	multiBrowse := stepKey(multi, "esc")
+	for _, want := range []string{"Space Toggle", "Enter Apply", "/ Filter", "Esc Close"} {
+		if !strings.Contains(multiBrowse.lastEvt, want) {
+			t.Errorf("multi-select-browse status bar missing %q: %q", want, multiBrowse.lastEvt)
+		}
+	}
+
+	// 4. Query modal: query-input, query-badges, query-config, and query-pattern modes.
+	qInput := stepKey(stepKey(idx, "g"), "f")
+	if qInput.screen.Top().Z() == 0 {
+		t.Fatalf("g f did not open query modal: %s", qInput.screen.FormatSummary())
+	}
+	for _, want := range []string{"Enter Apply", "Tab Mode", "Esc Close"} {
+		if !strings.Contains(qInput.lastEvt, want) {
+			t.Errorf("query-input status bar missing %q: %q", want, qInput.lastEvt)
+		}
+	}
+	if strings.Contains(qInput.lastEvt, "? Help") {
+		t.Errorf("query-input status bar leaked ? Help: %q", qInput.lastEvt)
+	}
+	qTypedNext, _ := qInput.step(values.KeyEvent{Key: "paste", Text: "#f:title"}, "paste")
+	qTyped := qTypedNext.(model)
+	qBadges := stepKey(qTyped, "tab")
+	qBadges = stepKey(qBadges, "space")
+	qConfig := stepKey(qBadges, "tab")
+	if _, region := qConfig.screen.Top().Page().FocusedLeaf(); region.LocalMode() != "query-config" {
+		t.Fatalf("expected query-config mode, got %q", region.LocalMode())
+	}
+	for _, want := range []string{"Enter Apply", "Tab Mode", "Esc Close"} {
+		if !strings.Contains(qConfig.lastEvt, want) {
+			t.Errorf("query-config status bar missing %q: %q", want, qConfig.lastEvt)
+		}
+	}
+	qPattern := stepKey(qConfig, "i")
+	if _, region := qPattern.screen.Top().Page().FocusedLeaf(); region.LocalMode() != "query-pattern" {
+		t.Fatalf("expected query-pattern mode, got %q", region.LocalMode())
+	}
+	for _, want := range []string{"Enter Apply", "Esc Back"} {
+		if !strings.Contains(qPattern.lastEvt, want) {
+			t.Errorf("query-pattern status bar missing %q: %q", want, qPattern.lastEvt)
+		}
+	}
+	if strings.Contains(qPattern.lastEvt, "? Help") {
+		t.Errorf("query-pattern status bar leaked ? Help: %q", qPattern.lastEvt)
+	}
+
+	// 5. Long page titles at width >= 100 are clamped so hints are never starved.
+	longTitle := strings.Repeat("VeryLongProjectWorkspaceTitle", 4)
+	longPage := values.NewPage(values.PageSpec{ID: "long-title", Title: longTitle})
+	longScreen := proto.UI().Mount(longPage)
+	for _, width := range []int{100, 120} {
+		bar := userStatusBar("demo", longScreen, width)
+		if got := utf8.RuneCountInString(bar); got > width {
+			t.Errorf("width %d: long title status bar overflowed (%d): %q", width, got, bar)
+		}
+		if !strings.Contains(bar, "…") {
+			t.Errorf("width %d: long title was not clamped with ellipsis: %q", width, bar)
+		}
+		for _, want := range []string{"Enter Open", "? Help"} {
+			if !strings.Contains(bar, want) {
+				t.Errorf("width %d: long title starved hint %q: %q", width, want, bar)
+			}
+		}
 	}
 }
 
@@ -416,7 +567,7 @@ func TestStatusHintsTerminalInputAndLeaderModes(t *testing.T) {
 	// Press Ctrl+A to enter terminal-leader mode.
 	next, _ = typing.step(values.KeyEvent{Key: "ctrl+a"}, "ctrl+a")
 	leader := next.(model)
-	for _, want := range []string{"Esc Exit", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"} {
+	for _, want := range []string{"Esc Input", "q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"} {
 		if !strings.Contains(leader.lastEvt, want) {
 			t.Errorf("terminal-leader status bar missing %q: %q", want, leader.lastEvt)
 		}

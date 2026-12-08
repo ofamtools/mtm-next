@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
@@ -86,7 +87,9 @@ func assertHelpOrder(t *testing.T, proto *subsystems.Prototype, screen values.Sc
 	path := eval.Chain().Path()
 	for i, binding := range bindings {
 		row := rows[i]
-		if row.Kind() != "binding" || row.Field("scope").DisplayText() != path[binding.Depth].NounKind() ||
+		kind := path[binding.Depth].NounKind()
+		wantScope := strings.ToUpper(kind[:1]) + kind[1:]
+		if row.Kind() != "binding" || row.Field("scope").DisplayText() != wantScope ||
 			row.Field("verb").DisplayText() != binding.Rule.Verb || row.Field("owner").DisplayText() != binding.Capability.Owner.String() {
 			t.Fatalf("help row %d = %s %v, want binding %+v", i, row.Kind(), row.Raw(), binding)
 		}
