@@ -10,13 +10,6 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
-
-func renderPlain(node ochazukeui.ViewNode, focusID string, w, h int) string {
-	frame, _ := ochazukeui.Render(node, ochazukeui.DefaultDarkTheme(), focusID, w, h)
-	return ansiEscapeRe.ReplaceAllString(frame.ANSI, "")
-}
-
 func TestShowClarityWrappingAndCompactTimestamps(t *testing.T) {
 	t.Parallel()
 	_, views, _, _ := setup(t)
@@ -151,7 +144,7 @@ func TestShowClarityWrappingAndCompactTimestamps(t *testing.T) {
 	}
 
 	// Render at 80x28 and prove long description wraps without clipping its tail.
-	plain := renderPlain(node, "show/title", 80, 28)
+	plain := renderPlain(t, node, "show/title", 80, 28)
 	if !strings.Contains(plain, "TAIL_WRAP_VERIFIED") {
 		t.Fatalf("long description clipped instead of wrapping:\n%s", plain)
 	}
@@ -211,7 +204,7 @@ func TestQueryModalHasZeroBlankCheckboxesAt80And120(t *testing.T) {
 					ID: "z1", Kind: ochazukeui.KindOverlay, Title: "Collection Query", Border: true,
 					Children: []ochazukeui.ViewNode{editor},
 				}
-				plain := renderPlain(overlay, "query/input", size.termW, size.termH)
+				plain := renderPlain(t, overlay, "query/input", size.termW, size.termH)
 				for _, line := range strings.Split(plain, "\n") {
 					if blankCheckboxRe.MatchString(line) {
 						t.Fatalf("blank checkbox rendered at %s (width=%d) on line %q:\n%s", size.name, passWidth, line, plain)
@@ -253,7 +246,7 @@ func TestPortalSectionsNoSixSpaceIndent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain := renderPlain(node, "nav/item/0", 16, 12)
+	plain := renderPlain(t, node, "nav/item/0", 16, 12)
 	if !strings.Contains(plain, "Target Panes") {
 		t.Fatalf("Target Panes clipped in 16-col nav:\n%s", plain)
 	}

@@ -80,7 +80,7 @@ func TestRefinementPageShowsStoredProposals(t *testing.T) {
 		t.Fatal(err)
 	}
 	rendered := strings.Join(frame.Lines(), "\n")
-	for _, want := range []string{proposal.Title(), refiner.StatusPendingReview, snapshot.Ref().String()} {
+	for _, want := range []string{proposal.Title(), refiner.StatusPendingReview, "↗ " + snapshot.Title()} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered refiner page is missing %q", want)
 		}
