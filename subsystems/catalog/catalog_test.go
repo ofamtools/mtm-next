@@ -304,7 +304,15 @@ func TestDefaultBindings(t *testing.T) {
 		"z b->list.scrollBottom",
 		"j->form.nextField", "down->form.nextField", "k->form.previousField", "up->form.previousField",
 		"left->details.previousColumn", "right->details.nextColumn",
-		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
+		"enter->details.activate", "e->form.editField", "space->form.cycleField", "c->form.cycleField", "C->form.cycleField", "backspace->details.back",
+	)
+	wantBound(t, e.ForNoun("form").Bindings("browse"),
+		"k->form.previousField", "j->form.nextField", "up->form.previousField", "down->form.nextField",
+		"enter->form.editField", "e->form.editField",
+		"space->form.cycleField", "c->form.cycleField", "C->form.cycleField",
+	)
+	wantBound(t, e.ForNoun("setting").Bindings(""),
+		"space->record.cycle", "c->record.cycle", "C->record.cycle",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
 	wantBound(t, e.ForNoun("text").Bindings("filter-insert"), "ctrl+n->list.down", "ctrl+p->list.up")
@@ -331,9 +339,9 @@ func TestCaptureBindings(t *testing.T) {
 		"/->list.filter", "class:printable->picker.search", "class:paste->picker.search",
 		"ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
 		"h->table.prevColumn", "l->table.nextColumn",
-		"enter->table.interactCell", "e->table.editCell", "space->table.toggleCell", "y->table.copyCell",
+		"enter->table.interactCell", "e->table.editCell", "space->table.toggleCell", "c->table.cycleCell", "y->table.copyCell",
 		"S->table.cycleSort",
-		"ctrl+a->terminal.leader", "enter->settings.focusValue", "e->settings.focusValue", "space->settings.focusValue")
+		"ctrl+a->terminal.leader", "enter->settings.focusValue", "e->settings.focusValue")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)
@@ -524,7 +532,9 @@ func TestBindingGuardsAndRegionHints(t *testing.T) {
 		"up:form.previousField":  "previous field",
 		"enter:details.activate": "open",
 		"e:form.editField":       "edit field",
-		"space:form.editField":   "edit field",
+		"space:form.cycleField":  "toggle or cycle field",
+		"c:form.cycleField":      "next option",
+		"C:form.cycleField":      "previous option",
 		"backspace:details.back": "back",
 	}
 	seenRegionHints := map[string]string{}

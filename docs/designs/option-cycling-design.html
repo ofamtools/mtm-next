@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Option Toggle &amp; Cycling Across Configs, Settings, Forms, Show, and Tables</title>
+<style>
+  body { font: 15px/1.5 system-ui, -apple-system, sans-serif; max-width: 1100px; margin: 36px auto; padding: 0 24px; background: #101824; color: #e7edf6; }
+  a { color: #8ad6ff; text-decoration: none; } a:hover { text-decoration: underline; }
+  h1, h2, h3 { margin: 0 0 10px; }
+  code { color: #b0edd7; background: #182334; padding: 1px 5px; border-radius: 3px; font-size: 0.92em; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 3px; margin-left: 8px; vertical-align: middle; }
+  .b-sys { background: #22425c; color: #9ee0ff; }
+  .b-int { background: #263847; color: #b8d0e4; }
+  .b-ct  { background: #3b2f56; color: #d8c2ff; }
+  .b-cs  { background: #523228; color: #ffc6a8; }
+  .b-data { background: #1f4739; color: #9ff2d2; }
+  nav, article, .controls, .matrix { padding: 16px; border: 1px solid #39506a; margin: 14px 0; border-radius: 6px; background: #141f2f; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  td, th { padding: 8px 10px; border: 1px solid #39506a; text-align: left; vertical-align: top; }
+  th { background: #1a293d; color: #b8d9f8; }
+  input, button { font: inherit; background: #1a283b; color: #e7edf6; border: 1px solid #496078; border-radius: 4px; padding: 4px 10px; margin-right: 8px; }
+  button { cursor: pointer; }
+  mark { background: #ffe588; color: #121212; padding: 0 2px; border-radius: 2px; }
+  ul { margin: 6px 0 0 18px; }
+  li { margin: 4px 0; }
+  .kw-fn { color: #8ad6ff; font-weight: 600; }
+  .kw-ty { color: #ffd48a; font-weight: 600; }
+  .kw-key { color: #c7b8ff; font-weight: 600; }
+  pre.mermaid { background: #0d1520; padding: 14px; border-radius: 6px; border: 1px solid #2b3f57; overflow-x: auto; }
+</style>
+<body>
+<h1>Universal Option Toggle &amp; Cycling <span class="badge b-sys">SINGLE SYSTEM</span></h1>
+<p>Enables one-keystroke toggling of boolean properties and forward/backward cycling of finite-option properties (starting with <code>Configs &gt; Settings</code> and extending uniformly to every <code>setting</code>, <code>form</code>, <code>show</code>, <code>context_settings_modal</code>, and cell-mode <code>table</code>) with zero modal popups, zero special cases, and strict preservation of <code>[</code> / <code>]</code> for page switching.</p>
+
+<nav>
+  <h2>Symbol Index</h2>
+  <ul>
+    <li><a href="#next-value"><code>subsystems/values/property_cycle.go</code></a>
+      <ul>
+        <li><span class="kw-ty">Record</span> · <span class="kw-fn">nextPropertyValue(field Field, args Args) (any, bool)</span> · <span class="kw-fn">cycleProperty(rs RunState, args Args) RunState</span></li>
+      </ul>
+    </li>
+    <li><a href="#form-show"><code>subsystems/values/form.go</code> &amp; <code>subsystems/values/details.go</code></a>
+      <ul>
+        <li><span class="kw-ty">Region</span> · <span class="kw-fn">fieldCapabilities(rec Record, field Field, total int) []Capability</span> · <span class="kw-fn">form.cycleField</span></li>
+      </ul>
+    </li>
+    <li><a href="#table-cell"><code>subsystems/values/table_cell.go</code></a>
+      <ul>
+        <li><span class="kw-ty">Region</span> · <span class="kw-fn">tableCapabilities() []Capability</span> · <span class="kw-fn">table.cycleCell</span></li>
+      </ul>
+    </li>
+    <li><a href="#catalog-data"><code>subsystems/catalog/verbs.json</code> · <code>bindings.json</code> · <code>config/defaults/settings.json</code></a>
+      <ul>
+        <li>Verbs: <code>record.cycle</code> (<code>delta</code>), <code>form.cycleField</code>, <code>table.cycleCell</code></li>
+        <li>Bindings: <code>setting</code>, <code>form/browse</code>, <code>region</code>, <code>list/browse</code>, <code>list/context-settings</code></li>
+        <li>Settings options: <code>outline.view</code>, <code>work.view</code>, <code>work.layout</code>, <code>canvas.view</code>, <code>canvas.layout</code>, <code>skillRunner.layout</code></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+<div class="controls">
+  <label>Filter <input id="filter" placeholder="Filter cards..."></label>
+  <label>Highlight <input id="highlight" placeholder="Highlight text..."></label>
+  <label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+</div>
+
+<pre class="mermaid">
+flowchart LR
+  K["Keypress: Space / c / C"] --> RC["ResponderChain (Child -> Parent)"]
+  RC -->|"Configs catalog / Context Settings / Row list"| S["setting -> record.cycle(field: value, delta)"]
+  RC -->|"Configs editor / Edit / Show / Details"| F["form/region -> form.cycleField(delta, fallbackEdit)"]
+  RC -->|"Explorer / Index table (cell mode, c)"| T["list -> table.cycleCell(delta)"]
+  S --> NV["Record.nextPropertyValue(field, args)"]
+  F --> NV
+  T --> NV
+  NV -->|"FieldBool -> ToggleValue · PossibleValues -> wrap(delta)"| SAVE["Record.Set -> atomic config/store write + live UI reload"]
+  F -->|"no options & fallbackEdit=true"| EDIT["Region.editField (picker or inline input)"]
+</pre>
+
+<article id="next-value">
+  <h2>1. <code>Record.nextPropertyValue</code> &amp; <code>record.cycle</code> <span class="badge b-int">INTERNAL</span></h2>
+  <p><b>File:</b> <code>subsystems/values/property_cycle.go</code> · <b>Owner:</b> <span class="kw-ty">Record</span></p>
+  <ul>
+    <li><span class="kw-fn">nextPropertyValue(field Field, args Args) (any, bool)</span> <span class="badge b-int">INTERNAL</span> — Resolves candidate options in order: explicit <code>args["values"]</code>, <code>args["optionsProperty"]</code> on <code>r.raw</code>, <code>FieldBool</code> toggle via <code>field.ToggleValue()</code>, schema/dynamic <code>field.PossibleValues()</code> (which already expands <code>optionsField</code> such as <code>setting.options</code>), and fallback <code>r.raw["options"]</code> when <code>field.Name == "value"</code>. Rejects <code>FieldMulti</code> and <code>FieldList</code> so multi-select stays in <code>multi_picker</code>. Advances by signed <code>delta</code> (default <code>1</code>) with wrap-around modulo arithmetic, handling empty-string options like <code>""</code> cleanly via raw value matching.</li>
+    <li><span class="kw-fn">cycleProperty(rs RunState, args Args) RunState</span> <span class="badge b-int">INTERNAL</span> — Loads optional target <code>record</code> ref, calls <code>nextPropertyValue</code>, and commits via <code>r.writeProperty</code>.</li>
+  </ul>
+</article>
+
+<article id="form-show" data-cross>
+  <h2>2. <code>form.cycleField</code> on Forms &amp; Show <span class="badge b-ct">CROSS-TYPE</span></h2>
+  <p><b>Files:</b> <code>subsystems/values/form.go</code>, <code>subsystems/values/details.go</code> · <b>Owner:</b> <span class="kw-ty">Region</span></p>
+  <ul>
+    <li><span class="kw-fn">formCapabilities()</span> / <span class="kw-fn">detailCapabilities()</span> <span class="badge b-ct">CROSS-TYPE</span> — Registers <code>form.cycleField</code> alongside <code>form.previousField</code>, <code>form.nextField</code>, and <code>form.editField</code> on every Form (<code>configs/editor</code>, <code>edit</code>, <code>context_settings_modal/editor</code>) and every Show/Details inspector.</li>
+    <li>Calls <code>rec.nextPropertyValue(field, args)</code> <span class="badge b-ct">CROSS-TYPE</span> and saves via <code>r.saveField(rs, rec, field.Name, next, false)</code> <span class="badge b-int">INTERNAL</span>.</li>
+    <li>When a field has no finite options: if <code>fallbackEdit: true</code> (bound on <code>space</code>), delegates to <code>r.editField</code> <span class="badge b-int">INTERNAL</span>; otherwise returns <code>rs</code> unchanged (silent no-op on <code>c</code> / <code>C</code>).</li>
+    <li><code>enter</code> and <code>e</code> continue invoking <code>form.editField</code>, so 3+ option fields still open <code>modal.picker</code> on demand.</li>
+  </ul>
+</article>
+
+<article id="table-cell" data-cross>
+  <h2>3. <code>table.cycleCell</code> on Cell-Mode Tables <span class="badge b-ct">CROSS-TYPE</span></h2>
+  <p><b>File:</b> <code>subsystems/values/table_cell.go</code> · <b>Owner:</b> <span class="kw-ty">Region</span></p>
+  <ul>
+    <li><span class="kw-fn">tableCapabilities()</span> <span class="badge b-ct">CROSS-TYPE</span> — When focused on a cell whose field satisfies <code>field.IsToggle() || field.IsChoice()</code>, exposes <code>table.cycleCell</code> backed by <code>rec.nextPropertyValue</code> + <code>r.saveField</code>.</li>
+    <li>Preserves <code>table.toggleCell</code> on <code>space</code> (toggle bool/2-option; open <code>modal.picker</code> for 3+ options) while adding <code>c</code> for direct in-place cycling on any table cell.</li>
+  </ul>
+</article>
+
+<article id="catalog-data" data-cross>
+  <h2>4. Declarative Catalog, Bindings &amp; Settings Options <span class="badge b-data">DATA</span> <span class="badge b-cs">CROSS-SUBSYSTEM</span></h2>
+  <p><b>Files:</b> <code>subsystems/catalog/verbs.json</code>, <code>subsystems/catalog/bindings.json</code>, <code>subsystems/config/defaults/settings.json</code></p>
+  <table>
+    <tr><th>Surface</th><th>Responder</th><th><span class="kw-key">space</span></th><th><span class="kw-key">c</span> / <span class="kw-key">C</span></th><th><span class="kw-key">enter</span> / <span class="kw-key">e</span></th></tr>
+    <tr><td><code>Configs &gt; Settings</code> list (<code>configs/catalog</code>)</td><td><code>setting</code></td><td><code>record.cycle</code> (+1)</td><td><code>record.cycle</code> (+1 / -1)</td><td><code>route.open</code></td></tr>
+    <tr><td><code>Configs &gt; Edit</code> (<code>configs/editor</code>), <code>edit</code>, <code>show</code></td><td><code>form</code> / <code>region</code></td><td><code>form.cycleField</code> (+1, fallbackEdit)</td><td><code>form.cycleField</code> (+1 / -1)</td><td><code>form.editField</code> / <code>details.activate</code></td></tr>
+    <tr><td><code>Context Settings</code> left list (<code>g ,</code>)</td><td><code>setting</code> / <code>list</code></td><td><code>record.cycle</code> (+1)</td><td><code>record.cycle</code> (+1 / -1)</td><td><code>settings.focusValue</code></td></tr>
+    <tr><td><code>Explorer</code> / <code>Index</code> table (cell mode)</td><td><code>list</code> (value col) / <code>setting</code> (other cols)</td><td><code>table.toggleCell</code> / <code>record.cycle</code></td><td><code>table.cycleCell</code> (c) / <code>record.cycle</code></td><td><code>table.interactCell</code> / <code>table.editCell</code></td></tr>
+  </table>
+  <p><b>Invariant:</b> <code>[</code> and <code>]</code> stay exclusively bound to <code>screen.prevTab</code> and <code>screen.nextTab</code>.</p>
+</article>
+
+<div class="matrix">
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <tr><th>Caller</th><th>Callee</th><th>Tag</th><th>Contract</th></tr>
+    <tr><td><code>subsystems/catalog</code> (JSON)</td><td><code>subsystems/values</code></td><td><span class="badge b-cs">CROSS-SUBSYSTEM</span></td><td>Declarative binding rules dispatch <code>record.cycle</code>, <code>form.cycleField</code>, <code>table.cycleCell</code> with <code>delta</code> &amp; <code>fallbackEdit</code> args</td></tr>
+    <tr><td><code>subsystems/values.Region</code></td><td><code>subsystems/values.Record</code></td><td><span class="badge b-ct">CROSS-TYPE</span></td><td><code>form.cycleField</code> and <code>table.cycleCell</code> call <code>Record.nextPropertyValue</code> and commit through <code>Record.Set</code></td></tr>
+    <tr><td><code>subsystems/values.Record.Set</code></td><td><code>subsystems/config</code></td><td><span class="badge b-cs">CROSS-SUBSYSTEM</span></td><td>Atomic JSON write to <code>settings.json</code> + live <code>OnReload</code> propagation to UI and themes</td></tr>
+    <tr><td><code>subsystems/config/defaults/settings.json</code></td><td><code>subsystems/values.Field</code></td><td><span class="badge b-data">DATA</span></td><td><code>options</code> property populates <code>Field.Choices</code> via <code>optionsField: "options"</code> in <code>kinds.json</code></td></tr>
+  </table>
+</div>
+
+<script>
+  const cards = [...document.querySelectorAll('article')];
+  const originals = new Map(cards.map(c => [c, c.innerHTML]));
+  function apply() {
+    const f = document.getElementById('filter').value.toLowerCase();
+    const h = document.getElementById('highlight').value;
+    const onlyCross = document.getElementById('boundary').checked;
+    cards.forEach(c => {
+      c.innerHTML = originals.get(c);
+      const match = c.textContent.toLowerCase().includes(f) && (!onlyCross || c.hasAttribute('data-cross'));
+      c.hidden = !match;
+      if (match && h) {
+        const re = new RegExp('(' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+        const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walk.nextNode()) nodes.push(walk.currentNode);
+        nodes.forEach(n => {
+          if (re.test(n.nodeValue)) {
+            const span = document.createElement('span');
+            span.innerHTML = n.nodeValue.replace(re, '<mark>$1</mark>');
+            n.replaceWith(span);
+          }
+        });
+      }
+    });
+  }
+  document.getElementById('filter').oninput = apply;
+  document.getElementById('highlight').oninput = apply;
+  document.getElementById('boundary').onchange = apply;
+</script>
+</body>
+</html>

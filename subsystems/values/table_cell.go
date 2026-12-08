@@ -71,7 +71,15 @@ func (r Region) tableCapabilities() []Capability {
 		}},
 	)
 	if field.IsToggle() || field.IsChoice() {
-		caps = append(caps, Capability{Name: "table.toggleCell", Hint: "toggle or choose cell value", Owner: r.Ref(), Apply: edit})
+		caps = append(caps,
+			Capability{Name: "table.toggleCell", Hint: "toggle or choose cell value", Owner: r.Ref(), Apply: edit},
+			Capability{Name: "table.cycleCell", Hint: "cycle cell value", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState {
+				if next, ok := rec.nextPropertyValue(field, args); ok {
+					return r.saveField(rs, rec, field.Name, next, false)
+				}
+				return rs
+			}},
+		)
 	}
 	return caps
 }

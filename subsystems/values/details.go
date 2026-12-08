@@ -92,6 +92,7 @@ func (r Region) detailCapabilities() []Capability {
 		{Name: "form.previousField", Hint: "previous property", Owner: r.Ref(), Apply: previous},
 		{Name: "form.nextField", Hint: "next property", Owner: r.Ref(), Apply: next},
 		{Name: "form.editField", Hint: "edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
+		r.cycleFieldCapability(rec, f),
 		{Name: "details.activate", Hint: "follow reference or edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState {
 			if isReferenceField(f) {
 				if _, ok := f.AsRef(); ok {

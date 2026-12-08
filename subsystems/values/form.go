@@ -33,6 +33,22 @@ func (r Region) formCapabilities() []Capability {
 			Name: "form.editField", Hint: "edit field", Owner: r.Ref(),
 			Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) },
 		},
+		r.cycleFieldCapability(rec, f),
+	}
+}
+
+func (r Region) cycleFieldCapability(rec Record, field Field) Capability {
+	return Capability{
+		Name: "form.cycleField", Hint: "toggle or cycle field", Owner: r.Ref(),
+		Apply: func(rs RunState, a Args) RunState {
+			if next, ok := rec.nextPropertyValue(field, a); ok {
+				return r.saveField(rs, rec, field.Name, next, false)
+			}
+			if a.Bool("fallbackEdit", false) {
+				return r.editField(rs, rec, field, a)
+			}
+			return rs
+		},
 	}
 }
 
