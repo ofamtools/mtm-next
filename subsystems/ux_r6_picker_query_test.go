@@ -178,32 +178,41 @@ func TestR6QueryModalBadgeColumnsSyncAndFocusGlyph(t *testing.T) {
 	// Untoggle so badge list stays clean.
 	s, _ = stepAtSize(t, proto, s, values.KeyEvent{Key: "space", Text: " "}, size120)
 
-	// Verify 2-column vertical step at 120x38: j from row 0 col 0 (badge 0) lands on row 1 col 0 (badge 2),
-	// matching the exact rendered 2-column grid (never skipping row 1 to badge 4!).
-	rows2 := d.BadgeRows(2)
-	if len(rows2) < 2 || len(rows2[0].Indices) != 2 {
-		t.Fatalf("expected >=2 rows of 2 toggle badges, got %+v", rows2)
+	// Verify 3-column vertical step at 120x38 (80% overlay -> ~92 inner cols -> 3 badge columns):
+	// j from row 0 col 0 (badge 0) lands on row 1 col 0 (badge 3), matching the rendered 3-column grid.
+	rows3 := d.BadgeRows(3)
+	if len(rows3) < 2 || len(rows3[0].Indices) != 3 {
+		t.Fatalf("expected >=2 rows of 3 toggle badges, got %+v", rows3)
 	}
-	wantRow1Col0 := rows2[1].Indices[0]
+	wantRow1Col0At120 := rows3[1].Indices[0]
 	s, row1Plain := stepAtSize(t, proto, s, values.KeyEvent{Key: "j", Text: "j"}, size120)
-	if got := queryDraftAt(t, s).BadgeIndex(); got != wantRow1Col0 {
-		t.Fatalf("120x38 j from badge 0 = %d (%s), want %d (%s) (2-col sync)",
-			got, d.Badges()[got].Value, wantRow1Col0, d.Badges()[wantRow1Col0].Value)
+	if got := queryDraftAt(t, s).BadgeIndex(); got != wantRow1Col0At120 {
+		t.Fatalf("120x38 j from badge 0 = %d (%s), want %d (%s) (3-col sync)",
+			got, d.Badges()[got].Value, wantRow1Col0At120, d.Badges()[wantRow1Col0At120].Value)
 	}
 	if !strings.Contains(row1Plain, "▸ [ ] ") {
 		t.Fatalf("focused row 1 badge missing ▸ glyph:\n%s", row1Plain)
 	}
 
-	// Resize live from 120x38 -> 80x23 (still 2 columns) and confirm k/j stay exact.
+	// Resize live from 120x38 -> 80x23 (92% overlay -> ~69 inner cols -> 2 columns) and confirm k/j stay exact.
+	rows2 := d.BadgeRows(2)
+	if len(rows2) < 2 || len(rows2[0].Indices) != 2 {
+		t.Fatalf("expected >=2 rows of 2 toggle badges, got %+v", rows2)
+	}
+	wantRow1Col0 := rows2[1].Indices[0]
 	s, _ = stepAtSize(t, proto, s, values.LayoutEvent{}, size80)
-	s, _ = stepAtSize(t, proto, s, values.KeyEvent{Key: "k", Text: "k"}, size80)
-	if got := queryDraftAt(t, s).BadgeIndex(); got != 0 {
-		t.Fatalf("80x23 k from row 1 col 0 = %d, want 0", got)
+	for queryDraftAt(t, s).BadgeIndex() > 0 {
+		s, _ = stepAtSize(t, proto, s, values.KeyEvent{Key: "h", Text: "h"}, size80)
 	}
 	s, plain80 := stepAtSize(t, proto, s, values.KeyEvent{Key: "j", Text: "j"}, size80)
 	if got := queryDraftAt(t, s).BadgeIndex(); got != wantRow1Col0 {
 		t.Fatalf("80x23 j from badge 0 = %d, want %d (2-col sync)", got, wantRow1Col0)
 	}
+	s, _ = stepAtSize(t, proto, s, values.KeyEvent{Key: "k", Text: "k"}, size80)
+	if got := queryDraftAt(t, s).BadgeIndex(); got != 0 {
+		t.Fatalf("80x23 k from row 1 col 0 = %d, want 0", got)
+	}
+	s, plain80 = stepAtSize(t, proto, s, values.KeyEvent{Key: "j", Text: "j"}, size80)
 	if !strings.Contains(plain80, "▸ [ ] ") {
 		t.Fatalf("80x23 focused badge missing ▸ glyph:\n%s", plain80)
 	}

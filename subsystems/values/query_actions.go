@@ -13,7 +13,9 @@ func (r Region) Query() (QueryDraft, bool) {
 }
 
 const (
-	queryOverlayWidthPct   = 60
+	queryWideOverlayPct    = 70
+	queryMediumOverlayPct  = 80
+	queryMediumOverlayMaxW = 140
 	queryNarrowOverlayPct  = 92
 	queryNarrowOverlayMaxW = 90
 )
@@ -32,9 +34,12 @@ func overlayContentWidth(screenW, z int) int {
 	if screenW <= 0 || z <= 0 {
 		return screenW
 	}
-	widthPct := queryOverlayWidthPct
-	if screenW <= queryNarrowOverlayMaxW {
+	widthPct := queryWideOverlayPct
+	switch {
+	case screenW <= queryNarrowOverlayMaxW:
 		widthPct = queryNarrowOverlayPct
+	case screenW <= queryMediumOverlayMaxW:
+		widthPct = queryMediumOverlayPct
 	}
 	availW := max(min(screenW, 24), screenW*widthPct/100)
 	return max(1, availW-4)
