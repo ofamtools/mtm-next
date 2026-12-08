@@ -34,7 +34,7 @@ func TestColorByRecencyAndFlagsOnLeft(t *testing.T) {
 		ID:        "t1",
 		Fields:    map[string]any{"title": "Recent task"},
 		CreatedAt: now.Add(-10 * 24 * time.Hour),
-		UpdatedAt: now.Add(-5 * time.Minute),
+		UpdatedAt: now,
 	}
 
 	// Default StyleOptions: Flags placed on the left edge (col 0 CellIcons) and cell-level recency coloring.
