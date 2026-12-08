@@ -3,6 +3,7 @@ package values
 import (
 	"maps"
 	"slices"
+	"strconv"
 )
 
 // RegionKind classifies the interactive view hosted in a Region.
@@ -233,6 +234,7 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.terminalPane, fresh.terminalMode = r.terminalPane, r.terminalMode
 	if r.HasInnerTabs() && fresh.HasInnerTabs() {
 		fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
+		fresh.followRef = r.followRef
 		fresh.projectRef = r.projectRef
 		fresh.targetPanes = slices.Clone(r.targetPanes)
 		fresh.projectTargetPanes = maps.Clone(r.projectTargetPanes)
@@ -537,6 +539,11 @@ func (r Region) LocalMode() string {
 		return r.modeOverride
 	}
 	if r.mode != "" {
+		if r.mode == "portal-feed" {
+			if n := len(r.nav.ActivityBadges()); n > 0 && n < 8 {
+				return "portal-feed-" + strconv.Itoa(n)
+			}
+		}
 		return r.mode
 	}
 	return "browse"

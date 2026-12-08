@@ -74,6 +74,9 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			Children: body,
 		})
 	}
+	if len(cards) == 0 {
+		cards = append(cards, textNode(id+"/empty", param(in, "emptyText", "No items yet"), "muted"))
+	}
 	scroll := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll"},
 		Gap:   max(0, values.Args(in.Params).Int("cardGap", 0)),

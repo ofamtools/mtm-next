@@ -21,7 +21,8 @@
         "cardGap": 1,
         "expandAll": true,
         "markdownFields": true,
-        "labelBrackets": false
+        "labelBrackets": false,
+        "emptyText": "No turns yet"
       },
       "source": {
         "from": "related",

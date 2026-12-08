@@ -11,10 +11,13 @@ func (r Region) activityCapabilities() []Capability {
 	if r.nav.activity == nil {
 		return nil
 	}
-	return []Capability{
-		{Name: "collection.toggleActivityType", Hint: "toggle feed type", Owner: r.Ref(), Apply: r.toggleActivityType},
+	caps := []Capability{
 		{Name: "collection.pickActivityLinks", Hint: "navigation links", Owner: r.Ref(), Apply: r.pickActivityLinks},
 	}
+	if len(r.nav.ActivityBadges()) > 0 {
+		caps = append(caps, Capability{Name: "collection.toggleActivityType", Hint: "toggle feed type", Owner: r.Ref(), Apply: r.toggleActivityType})
+	}
+	return caps
 }
 
 func (r Region) toggleActivityType(rs RunState, args Args) RunState {

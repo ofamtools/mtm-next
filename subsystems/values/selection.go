@@ -109,15 +109,19 @@ func (n Nav) rankOptions(term string) Nav {
 }
 
 func optionMatchRank(item Record, term string) int {
+	tier := 0
+	if inContext, ok := item.Field("inContext").AsBool(); ok && !inContext {
+		tier = 10
+	}
 	title := strings.ToLower(item.Title())
 	verb := strings.ToLower(item.Field("verb").DisplayText())
 	switch {
 	case title == term || verb == term:
-		return 0
+		return tier
 	case strings.HasPrefix(title, term) || strings.HasPrefix(verb, term):
-		return 1
+		return tier + 1
 	default:
-		return 2
+		return tier + 2
 	}
 }
 

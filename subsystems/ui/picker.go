@@ -136,21 +136,31 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		activeSearch := param(in, "mode", "") == "picker-search" && params.Bool("focused", true)
 		search := in.Nav.Filter().Query
-		queryText, queryTone := "Type to filter…", "muted"
+		queryText := "Type to filter…"
+		countText := fmt.Sprintf("  %d/%d", in.Nav.VisibleItems().Len(), in.Nav.Items().Len())
+		runs := []ochazukeui.InlineRun{
+			{Kind: "badge", Label: " FILTER ", Tone: "focus"},
+		}
 		if search != "" {
-			queryText, queryTone = search, "text"
+			queryText = search
 			if activeSearch {
 				queryText += "▏"
 			}
+			runs = append(runs, ochazukeui.InlineRun{Text: "  " + queryText, Tone: "text"})
+		} else if activeSearch {
+			queryText = "▏Type to filter…"
+			runs = append(runs,
+				ochazukeui.InlineRun{Text: "  "},
+				ochazukeui.InlineRun{Text: "▏", Tone: "focus"},
+				ochazukeui.InlineRun{Text: "Type to filter…", Tone: "muted"},
+			)
+		} else {
+			runs = append(runs, ochazukeui.InlineRun{Text: "  " + queryText, Tone: "muted"})
 		}
-		countText := fmt.Sprintf("  %d/%d", in.Nav.VisibleItems().Len(), in.Nav.Items().Len())
+		runs = append(runs, ochazukeui.InlineRun{Text: countText, Tone: "muted"})
 		filterBar := textNode(id+"/filter", " FILTER   "+queryText+countText, "focus")
 		filterBar.Box.FixedH = 1
-		filterBar.Props["runs"] = []ochazukeui.InlineRun{
-			{Kind: "badge", Label: " FILTER ", Tone: "focus"},
-			{Text: "  " + queryText, Tone: queryTone},
-			{Text: countText, Tone: "muted"},
-		}
+		filterBar.Props["runs"] = runs
 		table.Box.Flex = 1
 		children := []ochazukeui.ViewNode{filterBar}
 		if set.Empty() {

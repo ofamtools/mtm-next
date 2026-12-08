@@ -200,8 +200,9 @@ func commandChoice(id string, command values.Command, verb values.VerbSpec, keys
 	if verbDesc != "" && !sameActionText(title, verbDesc) && !sameActionText(command.Verb, verbDesc) {
 		detail = command.Verb + " — " + verbDesc
 	}
+	inContext := !command.Owner.IsZero()
 	description := detail
-	if !command.Owner.IsZero() {
+	if inContext {
 		if scope := humanScopeLabel(command.Owner.Kind); scope != "" {
 			if detail != "" {
 				description = scope + " · " + detail
@@ -209,11 +210,15 @@ func commandChoice(id string, command values.Command, verb values.VerbSpec, keys
 				description = scope
 			}
 		}
+	} else if detail != "" {
+		description = "Other scope · " + detail
+	} else {
+		description = "Other scope"
 	}
 	props := values.Map{
-		"title": title, "verb": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params,
+		"title": title, "verb": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params, "inContext": inContext,
 	}
-	if !command.Owner.IsZero() {
+	if inContext {
 		props["owner"] = command.Owner
 	}
 	if label != "" {
@@ -249,10 +254,29 @@ func humanizeVerbID(verbID string) string {
 	if verbID == "" {
 		return ""
 	}
-	subject := verbID
-	if _, rest, ok := strings.Cut(verbID, "."); ok && rest != "" {
-		subject = rest
+	domain, rest, hasDot := strings.Cut(verbID, ".")
+	var words []string
+	if !hasDot || rest == "" {
+		words = splitVerbWords(verbID)
+	} else {
+		domainWords := splitVerbWords(domain)
+		restWords := splitVerbWords(rest)
+		switch {
+		case len(restWords) == 1 && len(domainWords) > 0:
+			words = append(restWords, domainWords...)
+		case strings.Contains(rest, ".") && len(domainWords) > 0:
+			words = append(domainWords, restWords...)
+		default:
+			words = restWords
+		}
 	}
+	if len(words) == 0 {
+		return verbID
+	}
+	return sentenceCaseLabel(strings.Join(words, " "))
+}
+
+func splitVerbWords(s string) []string {
 	var words []string
 	var cur []rune
 	flush := func() {
@@ -269,7 +293,7 @@ func humanizeVerbID(verbID string) string {
 		}
 		cur = cur[:0]
 	}
-	runes := []rune(subject)
+	runes := []rune(s)
 	for i, r := range runes {
 		if r == '.' || r == '_' || r == '-' || unicode.IsSpace(r) {
 			flush()
@@ -285,10 +309,7 @@ func humanizeVerbID(verbID string) string {
 		cur = append(cur, r)
 	}
 	flush()
-	if len(words) == 0 {
-		return verbID
-	}
-	return sentenceCaseLabel(strings.Join(words, " "))
+	return words
 }
 
 func humanScopeLabel(kind string) string {

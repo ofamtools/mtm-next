@@ -17,16 +17,16 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	steps := p.baseSteps()
 	steps["record.property"] = p.stepRecordProperty
 	steps["filesystem.cd"] = func(rs values.RunState, args values.Args) values.RunState {
-		return rs.Fail(p.filesystem.CD(args.String("path", "")))
+		return p.finishDirChange(rs, p.filesystem.CD(args.String("path", "")))
 	}
 	steps["filesystem.parentDir"] = func(rs values.RunState, _ values.Args) values.RunState {
-		return rs.Fail(p.filesystem.ParentDir())
+		return p.finishDirChange(rs, p.filesystem.ParentDir())
 	}
 	steps["filesystem.rootDir"] = func(rs values.RunState, _ values.Args) values.RunState {
-		return rs.Fail(p.filesystem.RootDir())
+		return p.finishDirChange(rs, p.filesystem.RootDir())
 	}
 	steps["filesystem.homeDir"] = func(rs values.RunState, _ values.Args) values.RunState {
-		return rs.Fail(p.filesystem.HomeDir())
+		return p.finishDirChange(rs, p.filesystem.HomeDir())
 	}
 	steps["filesystem.toggleHidden"] = func(rs values.RunState, _ values.Args) values.RunState {
 		return rs.WithValue("", p.filesystem.ToggleHidden())
@@ -40,6 +40,30 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 
 const fileBookmarksListID = "file-bookmarks"
 
+func resetFocusedListCursor(screen values.Screen) values.Screen {
+	return screen.UpdateFocusedRegion(func(cur values.Region) values.Region {
+		if cur.Kind() == values.RegionList || cur.Kind() == values.RegionNav {
+			return cur.Move(values.Motion{Direction: values.DirTop, Unit: values.UnitEdge})
+		}
+		return cur
+	})
+}
+
+func (p *Prototype) finishDirChange(rs values.RunState, err error) values.RunState {
+	if err != nil {
+		return rs.Fail(err)
+	}
+	screen, err := resetFocusedListCursor(rs.Screen()).RefreshTop()
+	if err != nil {
+		return rs.Fail(err)
+	}
+	screen, err = resetFocusedListCursor(screen).SyncCollections()
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithScreen(screen)
+}
+
 func (p *Prototype) stepFilesSetRoot(rs values.RunState, args values.Args) values.RunState {
 	path := strings.TrimSpace(args.String("path", ""))
 	if path == "" {
@@ -48,12 +72,12 @@ func (p *Prototype) stepFilesSetRoot(rs values.RunState, args values.Args) value
 	if err := p.filesystem.SetRoot(path); err != nil {
 		return rs.Fail(err)
 	}
-	screen, err := rs.Screen().RefreshTop()
-	if err != nil {
-		return rs.Fail(err)
+	rs = p.finishDirChange(rs, nil)
+	if rs.Err() != nil {
+		return rs
 	}
 	root := p.filesystem.Root()
-	return rs.WithScreen(screen.Notify(values.Toast{
+	return rs.WithScreen(rs.Screen().Notify(values.Toast{
 		Message: "Files root: " + root,
 		Tone:    "info",
 	})).WithValue("", root)
