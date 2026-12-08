@@ -346,3 +346,234 @@ func TestRichTabTitleAndExplorerCountDescSort(t *testing.T) {
 		t.Fatalf("explorer noun order = %v, want %v (count DESC)", gotKinds, wantKinds)
 	}
 }
+
+func TestDetailsModalResponsiveStackedAt80x23AndWideLabelsAt120(t *testing.T) {
+	t.Parallel()
+	g, views, loader, _ := setup(t)
+	proj := NewProjector(views, mapSettings{"details.listWidth": 35})
+	g.schemas["task"] = values.Schema{
+		Kind: "task", Title: "Task", Plural: "Tasks", SummaryField: "title",
+		Fields: []values.Field{
+			{Name: "title", Kind: values.FieldText},
+			{Name: "workStatus", Kind: values.FieldChoice, Choices: []values.ChoiceOption{{Value: "open"}, {Value: "active"}, {Value: "done"}}},
+			{Name: "agentDispatchedPane", Kind: values.FieldText},
+			{Name: "forAgent", Kind: values.FieldBool},
+		},
+	}
+	g.add("task", "t-auth", values.Map{
+		"title":               "Auth token refresh",
+		"workStatus":          "active",
+		"agentDispatchedPane": "pane-42",
+		"forAgent":            true,
+	})
+	rec, err := g.Load(values.Ref{Kind: "task", ID: "t-auth"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	base, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	detailsModal, err := loader.Open(values.Route{View: "details_modal", Params: values.Map{"items": []values.Record{rec}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// At 80x23, Details Modal right pane is <40 cols -> stacked property layout renders "Auth token refresh" on one line.
+	narrowScreen := values.NewScreen(base, "default", values.Size{Width: 80, Height: 23}).Push(detailsModal)
+	narrowTree := proj.Project(narrowScreen)
+	titleProp, ok := findNode(narrowTree.Root(), "z1/"+detailsModal.ID()+"/details/view/title")
+	if !ok {
+		t.Fatal("missing details modal title property node")
+	}
+	if titleProp.Kind != ochazukeui.KindVStack {
+		t.Fatalf("80x23 details modal title row kind = %q, want stacked vstack", titleProp.Kind)
+	}
+	plain80 := renderPlain(t, narrowTree.Root(), narrowTree.FocusID(), 80, 23)
+	if !strings.Contains(plain80, "Auth token refresh") {
+		t.Fatalf("80x23 Details Modal collapsed Auth token refresh:\n%s", plain80)
+	}
+
+	// At 120x38 full-width Show, label width clamps to 24 (and 22 when width unknown) so 21ch "Agent dispatched pane" stays on 1 line.
+	for _, widthParam := range []int{0, 116} {
+		params := values.Map{"id": "show", "layout": "details"}
+		if widthParam > 0 {
+			params["width"] = widthParam
+		}
+		showNode, err := views.Build("show", values.ViewInput{Record: &rec, Params: params})
+		if err != nil {
+			t.Fatal(err)
+		}
+		prop, ok := findNode(showNode, "show/agentDispatchedPane")
+		if !ok || prop.Kind != ochazukeui.KindHStack {
+			t.Fatalf("width=%d agentDispatchedPane node = %+v, want hstack", widthParam, prop)
+		}
+		wantW := 22
+		if widthParam >= 40 {
+			wantW = 24
+		}
+		if gotW := prop.Children[0].Box.FixedW; gotW != wantW {
+			t.Fatalf("width=%d label FixedW = %d, want %d", widthParam, gotW, wantW)
+		}
+		plain120 := renderPlain(t, showNode, "show/title", 120, 20)
+		if !strings.Contains(plain120, "Agent dispatched pane") {
+			t.Fatalf("width=%d wrapped 21ch label Agent dispatched pane:\n%s", widthParam, plain120)
+		}
+	}
+}
+
+func TestShowDetailFieldsOrderMatchesVisualTopToBottom(t *testing.T) {
+	t.Parallel()
+	_, views, _, _ := setup(t)
+	schema := values.Schema{
+		Kind: "task", Title: "Task", Plural: "Tasks", SummaryField: "title",
+		Fields: []values.Field{
+			{Name: "title", Kind: values.FieldText},
+			{Name: "description", Kind: values.FieldText},
+			{Name: "workStatus", Kind: values.FieldChoice, Choices: []values.ChoiceOption{{Value: "open"}, {Value: "active"}, {Value: "done"}}},
+			{Name: "forAgent", Kind: values.FieldBool},
+			{Name: "parent", Kind: values.FieldRef, RefKind: "task"},
+			{Name: "createdAt", Kind: values.FieldTime},
+			{Name: "snoozedUntil", Kind: values.FieldTime},
+		},
+	}
+	rec := values.NewRecord(values.Ref{Kind: "task", ID: "t1"}, schema, values.Map{
+		"title":        "Auth token refresh",
+		"description":  "",
+		"workStatus":   "active",
+		"forAgent":     true,
+		"parent":       nil,
+		"createdAt":    "2026-12-08T02:22:09Z",
+		"snoozedUntil": "",
+	}, nil, nil)
+
+	node, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"id": "show", "layout": "details"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var visualOrder []string
+	var walk func(ochazukeui.ViewNode)
+	walk = func(n ochazukeui.ViewNode) {
+		if fieldName, ok := n.Facts["field"].(string); ok {
+			visualOrder = append(visualOrder, fieldName)
+		}
+		for _, child := range n.Children {
+			walk(child)
+		}
+	}
+	walk(node)
+
+	var detailOrder []string
+	for _, f := range rec.DetailFields() {
+		detailOrder = append(detailOrder, f.Name)
+	}
+	if !slices.Equal(visualOrder, detailOrder) {
+		t.Fatalf("Show visual order %v != DetailFields order %v", visualOrder, detailOrder)
+	}
+}
+
+func TestPickerConfirmQuitBadgeLabelsAndMultiPickerSummary(t *testing.T) {
+	t.Parallel()
+	g, views, loader, proj := setup(t)
+
+	// Confirm Quit renders clean column headers (zero blank header row above divider).
+	confirmPage, err := loader.Open(values.Route{View: "confirm_quit"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	confirmTree := proj.Project(values.NewScreen(base, "default", values.Size{Width: 80, Height: 23}).Push(confirmPage))
+	confirmPlain := renderPlain(t, confirmTree.Root(), confirmTree.FocusID(), 80, 23)
+	if !strings.Contains(confirmPlain, "Action") || !strings.Contains(confirmPlain, "Description") {
+		t.Fatalf("Confirm Quit missing clean Action/Description header:\n%s", confirmPlain)
+	}
+
+	// All-empty columnLabels passed to buildPicker fall back to human column headers rather than blank strings.
+	emptyLabelSet, _ := g.Query(values.QuerySpec{Kind: "task"})
+	fallbackNode, err := views.Build("picker", values.ViewInput{
+		Set:    &emptyLabelSet,
+		Params: values.Map{"columnLabels": []string{"", ""}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cols, _ := fallbackNode.Props["columns"].([]string); !slices.Equal(cols, []string{"Option", "Description"}) {
+		t.Fatalf("all-empty columnLabels fallback = %v, want [Option Description]", cols)
+	}
+
+	// Dynamic badge column beyond columnLabels uses Count / Keys / Info, never raw "badge".
+	for _, tc := range []struct {
+		field, val, want string
+	}{
+		{"count", "7", "Count"},
+		{"keys", "g p", "Keys"},
+		{"badge", "beta", "Info"},
+	} {
+		rec := values.NewRecord(values.Ref{Kind: "task", ID: "b1"}, values.Schema{Kind: "task", Title: "Task"}, values.Map{
+			"title": "Sample", "description": "Details", tc.field: tc.val,
+		}, nil, nil)
+		set := values.NewRecordSet([]values.Record{rec}, nil)
+		node, err := views.Build("picker", values.ViewInput{
+			Set:    &set,
+			Params: values.Map{"columnLabels": []string{"Option", "Description"}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cols, _ := node.Props["columns"].([]string)
+		if len(cols) != 3 || cols[2] != tc.want {
+			t.Fatalf("dynamic badge field %q columns = %v, want trailing %q", tc.field, cols, tc.want)
+		}
+		if slices.Contains(cols, "badge") {
+			t.Fatalf("raw 'badge' header leaked for %q: %v", tc.field, cols)
+		}
+	}
+
+	// multi_picker summary keeps Ctrl+S apply (filtering) and Enter apply (browse) visible at 80x23 (44 cols) and 120x38 (68 cols).
+	opt := values.NewRecord(values.Ref{Kind: "option", ID: "o1"}, values.Schema{Kind: "option"}, values.Map{
+		"title": "Browse", "description": "Browse mode", "selected": true,
+	}, nil, nil)
+	optNav := values.NewNav("Options", values.NewRecordSet([]values.Record{opt}, nil))
+	for _, sz := range []struct {
+		name         string
+		termW, termH int
+		innerW       int
+	}{
+		{"80x23", 80, 23, 44},
+		{"120x38", 120, 38, 68},
+	} {
+		for _, tc := range []struct {
+			mode, want string
+		}{
+			{"multi-select", "Ctrl+S apply"},
+			{"multi-select-browse", "Enter apply"},
+		} {
+			node, err := views.Build("picker", values.ViewInput{
+				Nav: &optNav,
+				Params: values.Map{
+					"id":           "mp",
+					"checkField":   "selected",
+					"autoFilter":   true,
+					"mode":         tc.mode,
+					"width":        sz.innerW,
+					"columnLabels": []string{"", "Option", "Description"},
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			overlay := ochazukeui.ViewNode{
+				ID: "z1", Kind: ochazukeui.KindOverlay, Title: "Select options", Border: true,
+				Children: []ochazukeui.ViewNode{node},
+			}
+			plain := renderPlain(t, overlay, "mp/options", sz.termW, sz.termH)
+			if !strings.Contains(plain, tc.want) {
+				t.Fatalf("%s (%s) clipped %q in multi_picker summary:\n%s", sz.name, tc.mode, tc.want, plain)
+			}
+		}
+	}
+}

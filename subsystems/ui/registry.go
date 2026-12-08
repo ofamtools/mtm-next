@@ -376,13 +376,13 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		specs = append(specs, spec)
 		vals[f.Name] = value
-		labels[f.Name] = fieldLabel(f)
+		labels[f.Name] = humanizeLabel(fieldLabel(f))
 	}
 	id := nodeID(in, "edit")
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindForm, Ref: coreRef(rec.Ref()), Title: "Edit " + rec.Title(),
 		Focusable: true, Facts: recordFacts(rec, nil),
-		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": values.Args(in.Params).Int("active", 0), "submitLabel": "auto-saves on edit"},
+		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": values.Args(in.Params).Int("active", 0), "editing": false, "submitLabel": "Enter edit field · auto-saves"},
 	}, nil
 }
 

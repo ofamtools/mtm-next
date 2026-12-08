@@ -31,7 +31,8 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 
-	includeBadge := badgeField != "" || showHints || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
+	detectedBadge := detectPickerBadgeField(inputSet(in), badgeField, defaultPickerBadgeFields)
+	includeBadge := badgeField != "" || showHints || detectedBadge != ""
 	leadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
 	filterFields := []string{"label"}
 	if showDescription {
@@ -46,17 +47,29 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		filterFields = append(filterFields, "badge")
 	}
 	columns := slices.Clone(filterFields)
-	if labels := params.Strings("columnLabels"); len(labels) > 0 {
-		for i := 0; i < len(columns) && i < len(labels); i++ {
-			columns[i] = labels[i]
+	labels := params.Strings("columnLabels")
+	if len(labels) > 0 {
+		if allEmptyLabels(labels) {
+			for i := range columns {
+				columns[i] = defaultPickerColumnLabel(filterFields[i], detectedBadge)
+			}
+		} else {
+			for i := 0; i < len(columns) && i < len(labels); i++ {
+				columns[i] = labels[i]
+			}
+			if includeBadge && !leadingBadge && len(labels) < len(columns) && columns[len(columns)-1] == "badge" {
+				columns[len(columns)-1] = pickerBadgeColumnLabel(detectedBadge)
+			}
 		}
 	}
+	id := nodeID(in, "picker")
+	offset := viewportOffset(in)
+	headings := collectionHeadings(in, offset, set.Len())
+	facts := map[string]any{"empty": set.Empty(), "rows": set.Len()}
 
 	selection := selected
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
-	offset := viewportOffset(in)
-	headings := collectionHeadings(in, offset, set.Len())
 	for i, rec := range set.Items() {
 		if label, exists := headings[i]; exists {
 			rows = append(rows, ochazukeui.TableRowSpec{Cells: []any{label}, Tone: "accent"})
@@ -99,9 +112,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		rows = append(rows, row)
 		refs = append(refs, rec.Ref().String())
 	}
-	id := nodeID(in, "picker")
 	props := map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection}
-	facts := map[string]any{"empty": set.Empty(), "rows": set.Len()}
 	if set.Empty() {
 		fallback := "No options available"
 		if in.Nav != nil && in.Nav.Filter().Query != "" {
@@ -126,9 +137,17 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	}
 	filtering := param(in, "mode", "") == "multi-select"
 	search := in.Nav.Filter().Query
-	summaryText := fmt.Sprintf("%d selected · / filter · Space/Tab toggle · Enter apply", count)
+	knownWidth := params.Int("width", 0)
+	summaryText := fmt.Sprintf("%d sel · / filter · Space toggle · Enter apply", count)
+	if knownWidth > 0 && knownWidth < 46 {
+		summaryText = fmt.Sprintf("%d sel · / filter · Space · Enter apply", count)
+	}
 	if filtering {
-		summaryText = fmt.Sprintf("%d selected · type to filter · Space/Tab toggle · Enter browse · Ctrl+S apply", count)
+		if knownWidth > 0 && knownWidth < 52 {
+			summaryText = fmt.Sprintf("%d sel · Space toggle · Ctrl+S apply", count)
+		} else {
+			summaryText = fmt.Sprintf("%d selected · type to filter · Space · Ctrl+S apply", count)
+		}
 	}
 	subtitle := textNode(id+"/summary", summaryText, "muted")
 	subtitle.Box.FixedH = 1
@@ -173,15 +192,58 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	}, nil
 }
 
-func hasPickerBadgeField(set values.RecordSet, candidates []string) bool {
+func detectPickerBadgeField(set values.RecordSet, badgeField string, candidates []string) string {
+	if badgeField != "" {
+		return badgeField
+	}
 	for _, rec := range set.Items() {
 		for _, field := range candidates {
 			if rec.Field(field).DisplayText() != "" {
-				return true
+				return field
 			}
 		}
 	}
-	return false
+	return ""
+}
+
+func pickerBadgeColumnLabel(field string) string {
+	switch field {
+	case "count":
+		return "Count"
+	case "keys", "key":
+		return "Keys"
+	default:
+		return "Info"
+	}
+}
+
+func defaultPickerColumnLabel(col, detectedBadge string) string {
+	switch col {
+	case "selected":
+		return ""
+	case "label":
+		return "Option"
+	case "desc":
+		return "Description"
+	case "key":
+		return "Key"
+	case "badge":
+		return pickerBadgeColumnLabel(detectedBadge)
+	default:
+		return humanizeLabel(col)
+	}
+}
+
+func allEmptyLabels(labels []string) bool {
+	if len(labels) == 0 {
+		return false
+	}
+	for _, label := range labels {
+		if strings.TrimSpace(label) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 func pickerBadgeValue(rec values.Record, badgeField string, hints *values.HintManager) string {

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -39,13 +38,23 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	var populated []ochazukeui.ViewNode
 	var unset []ochazukeui.ViewNode
 	var chipRows []ochazukeui.ViewNode
-	used, width := 0, values.Args(in.Params).Int("width", 80)
+	knownWidth := values.Args(in.Params).Int("width", 0)
+	width := knownWidth
+	if width <= 0 {
+		width = 80
+	}
+	stacked := geometry == "stacked" || (knownWidth > 0 && knownWidth < 40)
+	labelWidth := 22
+	if knownWidth >= 40 {
+		labelWidth = min(max(knownWidth/3, 14), 24)
+	}
+	used := 0
 	section := ""
 	for i, property := range properties {
 		f := property.Field()
 		pid := id + "/" + f.Name
 		isUnset := isUnsetProperty(property)
-		node := propertyNode(pid, property, geometry, isUnset)
+		node := propertyNode(pid, property, geometry, stacked, labelWidth, isUnset)
 		node.Facts["selected"] = i == active
 		if i == active {
 			root.Props["focusTarget"] = pid
@@ -125,7 +134,7 @@ func showTrailHeading(trail []string, panelTitle, recordTitle string) bool {
 	return !strings.EqualFold(trail[0], strings.TrimSpace(recordTitle))
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, unset bool) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, stacked bool, labelWidth int, unset bool) ochazukeui.ViewNode {
 	f := p.Field()
 	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
 	if unset {
@@ -155,11 +164,12 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, uns
 	}
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Focusable: true, Facts: facts, Gap: 1}
 	name := textNode(id+"/label", label, "muted")
-	name.Box = layout.Constraints{FixedW: 20}
+	name.Box = layout.Constraints{FixedW: labelWidth}
 	value := textNode(id+"/value", text, valueTone)
 	value.Box = layout.Constraints{Flex: 1}
-	if geometry == "stacked" {
+	if stacked {
 		n.Kind = ochazukeui.KindVStack
+		n.Gap = 0
 		name.Box = layout.Constraints{FixedH: 1}
 		value.Box = layout.Constraints{}
 	}
@@ -180,17 +190,6 @@ func formatShowValue(f values.Field, text string) string {
 	return text
 }
 
-var labelAcronyms = map[string]string{
-	"id":  "ID",
-	"url": "URL",
-	"uri": "URI",
-	"pr":  "PR",
-	"pid": "PID",
-	"cwd": "CWD",
-	"api": "API",
-	"cli": "CLI",
-}
-
 func humanizeChipText(text string) string {
 	for _, prefix := range []string{"○ ", "● "} {
 		if rest, ok := strings.CutPrefix(text, prefix); ok && !strings.ContainsAny(rest, " \t") {
@@ -201,50 +200,5 @@ func humanizeChipText(text string) string {
 }
 
 func humanizeLabel(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || strings.ContainsAny(trimmed, " \t") {
-		return trimmed
-	}
-	runes := []rune(trimmed)
-	var words []string
-	var cur []rune
-	flush := func() {
-		if len(cur) > 0 {
-			words = append(words, string(cur))
-			cur = cur[:0]
-		}
-	}
-	for i, r := range runes {
-		if r == '_' || r == '-' || r == '.' {
-			flush()
-			continue
-		}
-		if len(cur) > 0 && unicode.IsUpper(r) {
-			prev := runes[i-1]
-			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
-			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
-				flush()
-			}
-		}
-		cur = append(cur, r)
-	}
-	flush()
-	if len(words) == 0 {
-		return trimmed
-	}
-	for i, word := range words {
-		lower := strings.ToLower(word)
-		if acronym, ok := labelAcronyms[lower]; ok {
-			words[i] = acronym
-			continue
-		}
-		if i == 0 {
-			wr := []rune(lower)
-			wr[0] = unicode.ToUpper(wr[0])
-			words[i] = string(wr)
-		} else {
-			words[i] = lower
-		}
-	}
-	return strings.Join(words, " ")
+	return values.HumanizeLabel(raw)
 }

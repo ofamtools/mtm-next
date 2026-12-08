@@ -97,7 +97,12 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	z, lp := layer.Z(), layer.Page()
 	prefix := values.LayerNodePrefix(z)
 	inOverlay := z > 0 && len(lp.Regions()) == 1
-	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, acc)
+	availW := screen.Size().Width
+	if availW > 0 && z > 0 {
+		availW = max(min(availW, 24), availW*60/100)
+		availW = max(1, availW-4)
+	}
+	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, availW, acc)
 	if z == 0 {
 		page.Children = append([]ochazukeui.ViewNode{tabStrip(screen.Tabs(), "tabs", false), trailNode(screen, layer)}, page.Children...)
 		return page
@@ -156,16 +161,22 @@ func trailNode(screen values.Screen, layer values.Layer) ochazukeui.ViewNode {
 	for i, c := range crumbs {
 		labels[i] = c.Label
 	}
+	labels = cleanTrail(labels)
 	n := textNode("trail", strings.Join(labels, " › "), "muted")
 	n.Box = layout.Constraints{FixedH: 1}
 	return n
 }
 
-func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, acc *projection) ochazukeui.ViewNode {
+func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, availW int, acc *projection) ochazukeui.ViewNode {
 	regions := page.Regions()
+	regionWidths := p.estimateRegionWidths(page, regions, availW)
 	projected := make([]ochazukeui.ViewNode, 0, len(regions))
-	rp := RegionProjector{projector: p, page: page, screen: screen, prefix: prefix, z: z, bare: bare, active: active, output: acc}
-	for _, r := range regions {
+	for i, r := range regions {
+		innerW := regionWidths[i]
+		if !bare && innerW > 0 {
+			innerW = max(1, innerW-4)
+		}
+		rp := RegionProjector{projector: p, page: page, screen: screen, prefix: prefix, z: z, bare: bare, active: active, regionW: innerW, output: acc}
 		projected = append(projected, rp.Project(r))
 	}
 	body := ochazukeui.ViewNode{ID: prefix + "regions", Kind: ochazukeui.KindVStack, Box: layout.Constraints{Flex: 1}, Children: projected}
@@ -213,6 +224,41 @@ func (p *Projector) splitRatio(page values.Page, fallback int) int {
 	return ratio
 }
 
+func (p *Projector) estimateRegionWidths(page values.Page, regions []values.Region, availW int) []int {
+	widths := make([]int, len(regions))
+	if availW <= 0 || len(regions) == 0 {
+		return widths
+	}
+	switch {
+	case page.Layout() == "three-pane" && len(regions) >= 2:
+		ratio := max(1, min(p.splitRatio(page, 20), 99))
+		rest := len(regions) - 1
+		free := max(0, availW-(len(regions)-1))
+		totalFlex := 100 * rest
+		widths[0] = free * (ratio * rest) / totalFlex
+		for i := 1; i < len(regions); i++ {
+			widths[i] = free * (100 - ratio) / totalFlex
+		}
+	case page.Layout() == "columns":
+		free := max(0, availW-(len(regions)-1))
+		colW := free / len(regions)
+		for i := range regions {
+			widths[i] = colW
+		}
+	case page.Layout() == "" && len(regions) == 2:
+		ratio := float64(p.splitRatio(page, 55)) / 100
+		free := max(0, availW-1)
+		w0 := int(float64(free) * ratio)
+		widths[0] = w0
+		widths[1] = max(0, free-w0)
+	default:
+		for i := range regions {
+			widths[i] = availW
+		}
+	}
+	return widths
+}
+
 // RegionProjector draws a page's regions and tracks their focus and warnings.
 type RegionProjector struct {
 	projector *Projector
@@ -222,6 +268,7 @@ type RegionProjector struct {
 	z         int
 	bare      bool
 	active    bool
+	regionW   int
 	output    *projection
 }
 
@@ -251,7 +298,7 @@ func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bo
 	if child, ok := tabs.ActivePage(); ok {
 		prefix := values.InnerRegionPrefix(id)
 		p.output.warnings = append(p.output.warnings, child.Warnings()...)
-		content = p.projector.pageNode(p.screen, child, prefix, p.z, len(child.Regions()) == 1, focused, p.output)
+		content = p.projector.pageNode(p.screen, child, prefix, p.z, len(child.Regions()) == 1, focused, p.regionW, p.output)
 	} else if focused {
 		p.output.focus(content.ID)
 	}
@@ -335,8 +382,14 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
-	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok {
+	layoutMatches := true
+	if rootRect, ok := p.screen.Layout().RectOf("screen"); ok && p.screen.Size().Width > 0 && rootRect.W != p.screen.Size().Width {
+		layoutMatches = false
+	}
+	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok && rect.W > 0 && layoutMatches {
 		params["width"] = rect.W
+	} else if p.regionW > 0 {
+		params["width"] = p.regionW
 	}
 	params["focused"] = focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
 	return params

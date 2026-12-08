@@ -382,3 +382,85 @@ func TestEditFormLargeEnumUsesCompactPickerTrigger(t *testing.T) {
 		t.Fatalf("large enum did not render compact trigger cleanly:\n%s", plain)
 	}
 }
+
+func TestEditFormHumanizedLabelsNoPhantomCursorAndTruthfulHint(t *testing.T) {
+	_, views, _, _ := setup(t)
+	schema := values.Schema{
+		Kind: "task", Title: "Task", Plural: "Tasks",
+		Fields: []values.Field{
+			{Name: "workStatus", Kind: values.FieldChoice, Choices: []values.ChoiceOption{{Value: "open"}, {Value: "active"}, {Value: "done"}}},
+			{Name: "defaultContextMd", Kind: values.FieldText},
+			{Name: "agentDispatchedPane", Kind: values.FieldText},
+			{Name: "starStatus", Kind: values.FieldBool},
+		},
+	}
+	rec := values.NewRecord(values.Ref{Kind: "task", ID: "t1"}, schema, values.Map{
+		"workStatus":          "active",
+		"defaultContextMd":    "notes.md",
+		"agentDispatchedPane": "pane-1",
+		"starStatus":          false,
+	}, nil, nil)
+
+	formNode, err := views.Build("edit", values.ViewInput{Record: &rec, Params: values.Map{"active": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	labels, _ := formNode.Props["labels"].(map[string]string)
+	wantLabels := map[string]string{
+		"workStatus":          "Work status",
+		"defaultContextMd":    "Default context md",
+		"agentDispatchedPane": "Agent dispatched pane",
+		"starStatus":          "Star status",
+	}
+	for k, want := range wantLabels {
+		if got := labels[k]; got != want {
+			t.Errorf("edit label[%q] = %q, want %q", k, got, want)
+		}
+	}
+	if editing, ok := formNode.Props["editing"].(bool); !ok || editing {
+		t.Fatalf("edit form Props[editing] = %v (ok=%t), want false", formNode.Props["editing"], ok)
+	}
+	if got := formNode.Props["submitLabel"]; got != "Enter edit field · auto-saves" {
+		t.Fatalf("edit form submitLabel = %q, want %q", got, "Enter edit field · auto-saves")
+	}
+
+	frame, _ := ochazukeui.Render(formNode, ochazukeui.DefaultDarkTheme(), formNode.ID, 80, 14)
+	if frame.Cursor.Shape != 0 {
+		t.Fatalf("edit form in browse mode painted phantom cursor: %+v", frame.Cursor)
+	}
+	plain := stripANSI(frame.ANSI)
+	for _, want := range []string{"Work status", "Default context md", "Agent dispatched pane", "Star status", "enter edit field · auto-saves"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("rendered edit form missing %q:\n%s", want, plain)
+		}
+	}
+}
+
+func TestTrailNodeDeduplicatesAdjacentIdenticalCrumbs(t *testing.T) {
+	g, _, _, proj := setup(t)
+	rec := values.NewRecord(values.Ref{Kind: "task", ID: "t-dup"}, values.Schema{Kind: "task", Title: "Task"}, values.Map{
+		"title": "Auth token refresh",
+	}, g, nil)
+	region := values.NewRegion(values.RegionSpec{
+		ID:      "content",
+		Title:   "Auth token refresh",
+		Kind:    values.RegionDetail,
+		ViewKey: "show",
+		Nav:     values.NewNav("Auth token refresh", rec.AsSet()),
+	})
+	page := values.NewPage(values.PageSpec{
+		ID:      "show",
+		Title:   "Auth token refresh",
+		FocusID: "content",
+		Regions: []values.Region{region},
+		Reader:  g,
+	})
+	tree := proj.Project(values.NewScreen(page, "default", values.Size{Width: 100, Height: 24}))
+	trail, ok := findNode(tree.Root(), "trail")
+	if !ok {
+		t.Fatal("missing trail node")
+	}
+	if got := trail.Props["text"]; got != "Auth token refresh" {
+		t.Fatalf("deduplicated trail = %q, want %q", got, "Auth token refresh")
+	}
+}

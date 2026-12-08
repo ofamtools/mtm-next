@@ -52,7 +52,7 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 }
 
 func (r Region) editFieldText(rs RunState, rec Record, field Field) RunState {
-	input := NewTextInput(r.ID()+".field", field.Name, field.DisplayText(), "insert",
+	input := NewTextInput(r.ID()+".field", field.DisplayLabel(), field.DisplayText(), "insert",
 		func(state RunState, text string) RunState {
 			value, err := parseFieldText(field, text)
 			if err != nil {

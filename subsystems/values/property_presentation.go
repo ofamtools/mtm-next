@@ -3,6 +3,8 @@ package values
 import (
 	"fmt"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 // WithPresentation supplies declarative styling without coupling a field to a surface.
@@ -60,12 +62,98 @@ func (f Field) Presentation() (string, string, bool) {
 	return label, tone, active
 }
 
-// DetailFields orders every property once. Layout changes never omit a property.
+// IsUnset reports whether a non-toggle field currently carries no value.
+func (f Field) IsUnset() bool {
+	if f.IsToggle() {
+		return false
+	}
+	if isReferenceField(f) {
+		if _, has := f.AsRef(); has {
+			return false
+		}
+	}
+	text := strings.TrimSpace(f.DisplayText())
+	return text == "" || text == "—"
+}
+
+// DisplayLabel returns the human-readable display label for f.
+func (f Field) DisplayLabel() string {
+	if strings.TrimSpace(f.Label) != "" {
+		return HumanizeLabel(f.Label)
+	}
+	return HumanizeLabel(f.Name)
+}
+
+var labelAcronyms = map[string]string{
+	"id":  "ID",
+	"url": "URL",
+	"uri": "URI",
+	"pr":  "PR",
+	"pid": "PID",
+	"cwd": "CWD",
+	"api": "API",
+	"cli": "CLI",
+}
+
+// HumanizeLabel converts camelCase, snake_case, kebab-case, or dotted identifiers into readable labels.
+func HumanizeLabel(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.ContainsAny(trimmed, " \t") {
+		return trimmed
+	}
+	runes := []rune(trimmed)
+	var words []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			words = append(words, string(cur))
+			cur = cur[:0]
+		}
+	}
+	for i, r := range runes {
+		if r == '_' || r == '-' || r == '.' {
+			flush()
+			continue
+		}
+		if len(cur) > 0 && unicode.IsUpper(r) {
+			prev := runes[i-1]
+			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				flush()
+			}
+		}
+		cur = append(cur, r)
+	}
+	flush()
+	if len(words) == 0 {
+		return trimmed
+	}
+	for i, word := range words {
+		lower := strings.ToLower(word)
+		if acronym, ok := labelAcronyms[lower]; ok {
+			words[i] = acronym
+			continue
+		}
+		if i == 0 {
+			wr := []rune(lower)
+			wr[0] = unicode.ToUpper(wr[0])
+			words[i] = string(wr)
+		} else {
+			words[i] = lower
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// DetailFields orders every property once in visual top-to-bottom order. Layout changes never omit a property.
 func (r Record) DetailFields() []Field {
 	fields := r.Fields()
 	rank := func(f Field) int {
 		if f.IsToggle() {
 			return 0
+		}
+		if f.IsUnset() {
+			return 4
 		}
 		switch f.Section() {
 		case "References & Links":

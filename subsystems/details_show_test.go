@@ -422,3 +422,34 @@ func TestDetailsMetadataScrollsIntoView(t *testing.T) {
 		t.Fatalf("focused Metadata ID scrolled out of view:\n%s", frame.String())
 	}
 }
+
+func TestDetailsKeyboardWalkMatchesVisualOrderMonotonically(t *testing.T) {
+	p, _, _, s := detailsFixture(t)
+	node := detailsShowNode(t, p, s)
+	var visual []string
+	var walk func(detailsNode)
+	walk = func(n detailsNode) {
+		if name, ok := n.Facts["field"].(string); ok {
+			visual = append(visual, name)
+		}
+		for _, child := range n.Children {
+			walk(child)
+		}
+	}
+	walk(node)
+
+	var walked []string
+	for range len(visual) {
+		projected := detailsShowNode(t, p, s)
+		focusTarget, _ := projected.Props["focusTarget"].(string)
+		idx := strings.LastIndex(focusTarget, "/")
+		if idx < 0 {
+			t.Fatalf("unexpected focusTarget %q", focusTarget)
+		}
+		walked = append(walked, focusTarget[idx+1:])
+		s = detailsKey(t, p, s, "down", "")
+	}
+	if !slices.Equal(walked, visual) {
+		t.Fatalf("keyboard j/down order %v != visual Show order %v", walked, visual)
+	}
+}
