@@ -327,3 +327,236 @@ func TestPaletteArgumentsAcceptsTypedKeyValueAndJSON(t *testing.T) {
 		t.Fatalf("JSON shortcut failed: title=%q err=%v %s", loaded.Title(), err, jsonArgs.FormatSummary())
 	}
 }
+
+func TestTasksIndexArchiveAndUndoRefreshesTableDetailAndReplacesToast(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	task, err := proto.Records().Create("task", values.Map{"title": "Ship live undo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := proto.UI().Mount(page)
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 24}}
+	step := func(s values.Screen, key string) (values.Screen, string) {
+		t.Helper()
+		next, frame, _, err := proto.Step(s, values.KeyEvent{Key: key, Text: key}, target)
+		if err != nil {
+			t.Fatalf("step %q: %v", key, err)
+		}
+		return next, frame.String()
+	}
+
+	// Lowercase 'a' no longer triggers accidental archive on Tasks Index.
+	screen, _ = step(screen, "a")
+	stillActive, err := proto.Records().Load(task.Ref())
+	if err != nil || stillActive.Field("archiveStatus").DisplayText() != "active" {
+		t.Fatalf("lowercase a archived task unexpectedly: err=%v status=%q", err, stillActive.Field("archiveStatus").DisplayText())
+	}
+
+	// 'D' archives the task, updating both table flag gutter (▣) and Detail pane (Archived).
+	var archivedFrame string
+	screen, archivedFrame = step(screen, "D")
+	archivedRec, err := proto.Records().Load(task.Ref())
+	if err != nil || archivedRec.Field("archiveStatus").DisplayText() != "archived" {
+		t.Fatalf("D did not archive task: err=%v status=%q", err, archivedRec.Field("archiveStatus").DisplayText())
+	}
+	if !strings.Contains(archivedFrame, "▣") || !strings.Contains(archivedFrame, "Archived") {
+		t.Fatalf("archived frame missing ▣ or Archived:\n%s", archivedFrame)
+	}
+	if toasts := screen.Notifications(); len(toasts) != 1 || toasts[0].Message != `Archived "Ship live undo" · u to undo` {
+		t.Fatalf("archive toasts = %+v", toasts)
+	}
+
+	// Pressing 'u' immediately refreshes rendered table + Detail AND replaces the Archived toast.
+	var restoredFrame string
+	screen, restoredFrame = step(screen, "u")
+	restoredRec, err := proto.Records().Load(task.Ref())
+	if err != nil || restoredRec.Field("archiveStatus").DisplayText() != "active" {
+		t.Fatalf("u did not restore task: err=%v status=%q", err, restoredRec.Field("archiveStatus").DisplayText())
+	}
+	if strings.Contains(restoredFrame, "▣") {
+		t.Fatalf("restored table still shows stale ▣:\n%s", restoredFrame)
+	}
+	if strings.Contains(restoredFrame, "Archived") {
+		t.Fatalf("restored Detail pane or toast still shows stale Archived:\n%s", restoredFrame)
+	}
+	if toasts := screen.Notifications(); len(toasts) != 1 || toasts[0].Message != `Restored "Ship live undo"` {
+		t.Fatalf("expected Restored toast to replace Archived toast without stacking, got %+v", toasts)
+	}
+}
+
+func TestRepeatedIdenticalErrorToastUpdatesInPlace(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	store, err := data.Open(t.TempDir() + "/mtm.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	proto := subsystems.NewPrototype(store, nil, subsystems.WithClock(func() time.Time { return now }))
+
+	page, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := proto.UI().Mount(page)
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 24}}
+
+	// Submitting the same failing command twice refreshes expiry in place without stacking.
+	failCmd := values.CommandEvent{Command: values.Command{Verb: "nonexistent.verb"}}
+	screen, _, _, err = proto.Step(screen, failCmd, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(4 * time.Second)
+	screen, _, _, err = proto.Step(screen, failCmd, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := screen.Notifications(); len(got) != 1 || got[0].Tone != "error" {
+		t.Fatalf("duplicate error toast stacked: %+v", got)
+	}
+	// At +9s from t0 (5s after refresh), error toast (8s TTL) is still active.
+	now = now.Add(5 * time.Second)
+	screen, _, _, err = proto.Step(screen, values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := screen.Notifications(); len(got) != 1 {
+		t.Fatalf("refreshed error toast expired early: %+v", got)
+	}
+	// At +13s from t0 (9s after refresh), error toast expires.
+	now = now.Add(4 * time.Second)
+	screen, _, _, err = proto.Step(screen, values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := screen.Notifications(); len(got) != 0 {
+		t.Fatalf("refreshed error toast did not expire: %+v", got)
+	}
+}
+
+func TestUndoScopeAcrossShowIndexCanvasPortalAndTextNormal(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	task, err := proto.Records().Create("task", values.Map{"title": "Undo from show"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := task.Ref()
+	showPage, err := proto.UI().Open(values.Route{View: "show", Ref: &ref})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := proto.UI().Mount(showPage)
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 24}}
+
+	// On Show (region), 'D' archives and 'u' restores immediately without stacking toasts.
+	screen, archivedFrame, _, err := proto.Step(screen, values.KeyEvent{Key: "D", Text: "D"}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(archivedFrame.String(), "Archived") {
+		t.Fatalf("Show frame after D missing Archived:\n%s", archivedFrame.String())
+	}
+	screen, restoredFrame, _, err := proto.Step(screen, values.KeyEvent{Key: "u", Text: "u"}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := proto.Records().Load(ref)
+	if err != nil || reloaded.Field("archiveStatus").DisplayText() != "active" {
+		t.Fatalf("u on Show did not restore task: err=%v status=%q", err, reloaded.Field("archiveStatus").DisplayText())
+	}
+	if strings.Contains(restoredFrame.String(), "Archived") {
+		t.Fatalf("Show frame after u still shows Archived:\n%s", restoredFrame.String())
+	}
+	if toasts := screen.Notifications(); len(toasts) != 1 || toasts[0].Message != `Restored "Undo from show"` {
+		t.Fatalf("Show undo toasts = %+v", toasts)
+	}
+
+	// Verify 'u' resolves to record.undo across index, outline, show, canvas, and portal.
+	for _, route := range []values.Route{
+		{View: "index", Params: values.Map{"kind": "task"}},
+		{View: "outline", Params: values.Map{"kind": "task"}},
+		{View: "show", Ref: &ref},
+		{View: "canvas"},
+		{View: "portal"},
+	} {
+		page, err := proto.UI().Open(route)
+		if err != nil {
+			t.Fatalf("open %s: %v", route.View, err)
+		}
+		eval := proto.Actions().Evaluate(values.KeyEvent{Key: "u"}, proto.UI().Mount(page))
+		cmd, ok := eval.Command()
+		if !ok || cmd.Verb != "record.undo" {
+			t.Errorf("view %q: u resolved to %+v (ok=%v), want record.undo", route.View, cmd, ok)
+		}
+	}
+
+	// Verify text normal mode still binds 'u' to text.undo (never record.undo).
+	input := values.NewTextInput("edit", "Edit", "hello", "insert", nil, nil)
+	textScreen := screen.UpdateFocusedRegion(func(r values.Region) values.Region { return r.WithInput(input) })
+	textScreen = vimStep(t, proto, textScreen, "!", "esc")
+	eval := proto.Actions().Evaluate(values.KeyEvent{Key: "u"}, textScreen)
+	if cmd, ok := eval.Command(); !ok || cmd.Verb != "text.undo" {
+		t.Fatalf("text normal u = %+v (ok=%v), want text.undo", cmd, ok)
+	}
+	textScreen = vimStep(t, proto, textScreen, "u")
+	region, _ := textScreen.Top().Page().FocusedRegion()
+	if got, ok := region.Input(); !ok || got.Value() != "hello" {
+		t.Fatalf("text normal u value = %q (ok=%v), want hello", got.Value(), ok)
+	}
+}
+
+func TestEmptyTableCopyReflectsFilterState(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 150, Height: 24}}
+
+	// 1. Unfiltered empty Tasks Index never prints dead "o to create".
+	emptyPage, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	emptyScreen, emptyFrame, _, err := proto.Step(proto.UI().Mount(emptyPage), values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(emptyFrame.String(), "o to create") {
+		t.Fatalf("unfiltered empty Tasks Index still prints dead 'o to create':\n%s", emptyFrame.String())
+	}
+	if !strings.Contains(emptyFrame.String(), "No records yet — press : or ; for actions") {
+		t.Fatalf("unfiltered empty Tasks Index missing truthful empty copy:\n%s", emptyFrame.String())
+	}
+	_ = emptyScreen
+
+	// 2. Filtered-empty Tasks Index prints "g F to clear" and clears cleanly on g F.
+	if _, err := proto.Records().Create("task", values.Map{"title": "Alpha task"}); err != nil {
+		t.Fatal(err)
+	}
+	populatedPage, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := proto.UI().Mount(populatedPage)
+	screen = prototypeKey(t, proto, screen, "/", "")
+	screen = prototypeKey(t, proto, screen, "paste", "zzzznomatch")
+	screen, filteredFrame, _, err := proto.Step(screen, values.KeyEvent{Key: "enter"}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(filteredFrame.String(), "o to create") {
+		t.Fatalf("filtered empty Tasks Index prints dead 'o to create':\n%s", filteredFrame.String())
+	}
+	if !strings.Contains(filteredFrame.String(), "No matching records — press / to adjust filter or g F to clear") {
+		t.Fatalf("filtered empty Tasks Index missing filter-clear copy:\n%s", filteredFrame.String())
+	}
+	screen = vimStep(t, proto, screen, "g", "F")
+	if region, ok := screen.Top().Page().FocusedRegion(); !ok || region.Nav().VisibleItems().Len() != 1 {
+		t.Fatalf("g F did not restore filtered table: ok=%v len=%d", ok, region.Nav().VisibleItems().Len())
+	}
+}

@@ -81,3 +81,47 @@ func TestScreenNotifyBoundedAndPruned(t *testing.T) {
 		t.Fatalf("PruneToasts left %+v", pruned.Notifications())
 	}
 }
+
+func TestToastQueueDedupesConsecutiveIdenticalAndDismissesMessage(t *testing.T) {
+	t.Parallel()
+	t0 := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	q := NewBoundedToastQueue(DefaultMaxToasts)
+	q = q.PushAt(Toast{Message: "Invalid args", Tone: "error"}, t0)
+	// Pushing the exact same (Message, Tone) again updates expiry in place without stacking.
+	q = q.PushAt(Toast{Message: "Invalid args", Tone: "error"}, t0.Add(4*time.Second))
+	if q.Len() != 1 {
+		t.Fatalf("duplicate consecutive toast stacked: len=%d (%+v)", q.Len(), q.Active())
+	}
+	// Still alive at t0+9s because expiry was refreshed to t0+12s (4s + 8s TTL).
+	if q.Prune(t0.Add(9*time.Second)).Len() != 1 {
+		t.Fatal("refreshed duplicate toast expired at original deadline")
+	}
+	// Expires at t0+12s.
+	if !q.Prune(t0.Add(12 * time.Second)).Empty() {
+		t.Fatal("refreshed duplicate toast did not expire at updated deadline")
+	}
+
+	// Same message with a different tone does NOT collapse.
+	diffTone := q.PushAt(Toast{Message: "Invalid args", Tone: "info"}, t0.Add(5*time.Second))
+	if diffTone.Len() != 2 {
+		t.Fatalf("different tone collapsed unexpectedly: %+v", diffTone.Active())
+	}
+
+	// Non-consecutive identical messages are kept separately.
+	nonConsec := q.PushAt(Toast{Message: "Other", Tone: "info"}, t0.Add(5*time.Second)).
+		PushAt(Toast{Message: "Invalid args", Tone: "error"}, t0.Add(6*time.Second))
+	if nonConsec.Len() != 3 {
+		t.Fatalf("non-consecutive identical toast collapsed: %+v", nonConsec.Active())
+	}
+
+	// DismissMessage removes matching toasts while keeping others intact.
+	screen := NewScreen(NewPage(PageSpec{ID: "home"}), "", Size{Width: 80, Height: 24})
+	screen = screen.NotifyAt(Toast{Message: "Other notice", Tone: "info"}, t0).
+		NotifyAt(Toast{Message: `Archived "Alpha" · u to undo`, Tone: "info"}, t0)
+	replaced := screen.DismissToastMessage(`Archived "Alpha" · u to undo`).
+		NotifyAt(Toast{Message: `Restored "Alpha"`, Tone: "success"}, t0.Add(time.Second))
+	got := replaced.Notifications()
+	if len(got) != 2 || got[0].Message != "Other notice" || got[1].Message != `Restored "Alpha"` {
+		t.Fatalf("DismissToastMessage + NotifyAt = %+v", got)
+	}
+}

@@ -185,7 +185,7 @@ func TestActionableEmptyStatesAndEmptyIndexColumns(t *testing.T) {
 	if !strings.Contains(indexPlain, "Cols 4/4") || strings.Contains(indexPlain, "Cols 37/37") {
 		t.Fatalf("empty index header did not use schema default columns:\n%s", indexPlain)
 	}
-	if !strings.Contains(indexPlain, "No matching records — press / to filter or o to create") {
+	if !strings.Contains(indexPlain, "No records yet — press : or ; for actions") {
 		t.Fatalf("empty index missing actionable empty-state message:\n%s", indexPlain)
 	}
 }

@@ -146,12 +146,19 @@ func (q ToastQueue) Push(t Toast) ToastQueue {
 }
 
 // PushAt returns the queue with t appended at timestamp now and bounded to limit.
+// If the latest toast has the same Message and Tone, its timestamp and expiry
+// are refreshed in place instead of stacking a consecutive duplicate.
 func (q ToastQueue) PushAt(t Toast, now time.Time) ToastQueue {
 	entry := toastEntry{toast: t, createdAt: now}
 	if !now.IsZero() {
 		entry.expiresAt = now.Add(ToastTTL(t.Tone))
 	}
-	items := append(slices.Clone(q.items), entry)
+	items := slices.Clone(q.items)
+	if n := len(items); n > 0 && items[n-1].toast.Message == t.Message && items[n-1].toast.Tone == t.Tone {
+		items[n-1] = entry
+		return ToastQueue{items: items, limit: q.limit}
+	}
+	items = append(items, entry)
 	if q.limit > 0 && len(items) > q.limit {
 		items = items[len(items)-q.limit:]
 	}
@@ -221,6 +228,26 @@ func (q ToastQueue) Dismiss(index int) ToastQueue {
 		return q
 	}
 	return ToastQueue{items: slices.Delete(slices.Clone(q.items), index, index+1), limit: q.limit}
+}
+
+// DismissMessage returns a queue with every toast matching msg removed.
+func (q ToastQueue) DismissMessage(msg string) ToastQueue {
+	if msg == "" || len(q.items) == 0 {
+		return q
+	}
+	var kept []toastEntry
+	changed := false
+	for _, entry := range q.items {
+		if entry.toast.Message == msg {
+			changed = true
+			continue
+		}
+		kept = append(kept, entry)
+	}
+	if !changed {
+		return q
+	}
+	return ToastQueue{items: kept, limit: q.limit}
 }
 
 // TabBar holds open pages and their current selection.
@@ -578,11 +605,17 @@ func (s Screen) UpdateFocusedText(fn func(TextInput) TextInput) Screen {
 	return s.UpdateFocusedRegion(func(cur Region) Region { return cur.UpdateInput(fn) })
 }
 
-func (s Screen) refreshRecord(prior Ref, saved SaveResult) Screen {
+// RefreshRecord updates cached copies of prior across all live layers and tabs
+// and advances the screen's store revision to saved.Rev().
+func (s Screen) RefreshRecord(prior Ref, saved SaveResult) Screen {
 	fresh := saved.Record()
 	s.layers = s.layers.refreshRecord(prior, fresh)
 	s.tabs = s.tabs.refreshRecord(prior, fresh)
 	return s.AtRev(saved.Rev())
+}
+
+func (s Screen) refreshRecord(prior Ref, saved SaveResult) Screen {
+	return s.RefreshRecord(prior, saved)
 }
 
 func (s Screen) WithChord(c Chord) Screen { s.chord = c; return s }
@@ -616,6 +649,10 @@ func (s Screen) NotifyAt(t Toast, now time.Time) Screen {
 }
 func (s Screen) PruneToasts(now time.Time) Screen {
 	s.notifications = s.notifications.Prune(now)
+	return s
+}
+func (s Screen) DismissToastMessage(msg string) Screen {
+	s.notifications = s.notifications.DismissMessage(msg)
 	return s
 }
 func (s Screen) ClearToasts() Screen { s.notifications = s.notifications.Clear(); return s }

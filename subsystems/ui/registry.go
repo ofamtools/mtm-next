@@ -562,7 +562,11 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		facts["checkedCount"] = len(in.Nav.CheckedRefs())
 	}
 	if all.Empty() {
-		props["emptyText"] = param(in, "emptyText", "No matching records — press / to filter or o to create")
+		fallback := "No records yet — press : or ; for actions"
+		if in.Nav != nil && in.Nav.Filter().Active() {
+			fallback = "No matching records — press / to adjust filter or g F to clear"
+		}
+		props["emptyText"] = param(in, "emptyText", fallback)
 	}
 	props["columns"], props["rows"], props["rowRefs"], props["selected"] = headers, rows, refs, selection
 	return withPageFacts(ochazukeui.ViewNode{
