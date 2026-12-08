@@ -505,6 +505,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
 		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
 		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
+		"adaptiveNarrow":     p.projector.settings.Bool("layout.adaptiveNarrow", true),
 		"scopeRef":           p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())
