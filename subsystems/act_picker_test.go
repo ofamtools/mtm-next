@@ -89,7 +89,7 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 	}
 	rows := context.Nav().Items().Items()
 	titles := []string{"Ship the picker", "Sprint List", "Sprint Board", "Sprint Board", "Matomeru"}
-	labels := []string{"Task", "Region", "Page", "Screen", "App"}
+	labels := []string{"Task", "List", "Page", "Screen", "App"}
 	if len(rows) != len(titles) {
 		t.Fatalf("context chain has %d rows, wanted %d", len(rows), len(titles))
 	}

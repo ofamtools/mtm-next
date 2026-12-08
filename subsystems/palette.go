@@ -41,7 +41,7 @@ func commandChoices(chain values.ResponderChain, catalog values.Catalog) []value
 	slices.SortFunc(verbs, func(a, b values.VerbSpec) int { return cmp.Compare(a.ID, b.ID) })
 	for _, verb := range verbs {
 		if !seen[verb.ID] {
-			rows = append(rows, commandChoice(verb.ID, values.Command{Verb: verb.ID}, verb, "", ""))
+			rows = append(rows, commandChoice(verb.ID, values.Command{Verb: verb.ID}, verb, "", "", ""))
 		}
 	}
 	return rows
@@ -51,6 +51,7 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 	var rows []values.Record
 	atDepth := map[string]bool{}
 	keysByVerb := bindingKeysByVerb(bindings)
+	hintsByVerb := bindingHintsByVerb(bindings)
 	add := func(cap values.Capability, args values.Args) {
 		if atDepth[cap.Name] {
 			return
@@ -61,7 +62,7 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 			verb.Description = cap.Hint
 		}
 		command := values.Command{Verb: cap.Name, Owner: cap.Owner, Args: args}
-		rows = append(rows, commandChoice(fmt.Sprintf("%d/%s", depth, cap.Name), command, verb, keysByVerb[cap.Name], cap.Hint))
+		rows = append(rows, commandChoice(fmt.Sprintf("%d/%s", depth, cap.Name), command, verb, keysByVerb[cap.Name], cap.Hint, hintsByVerb[cap.Name]))
 	}
 	for _, cap := range responder.Capabilities() {
 		i := slices.IndexFunc(bindings, func(binding values.LiveBinding) bool { return binding.Capability.Name == cap.Name })
@@ -77,7 +78,7 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 	rows = dedupeResponderChoices(responder.NounKind(), rows)
 	orderResponderChoices(rows)
 	for _, row := range rows {
-		seen[row.Title()] = true
+		seen[commandChoiceVerb(row)] = true
 	}
 	return rows
 }
@@ -129,8 +130,18 @@ func withCommandChoiceKeys(row values.Record, keys string) values.Record {
 
 func orderResponderChoices(rows []values.Record) {
 	slices.SortStableFunc(rows, func(a, b values.Record) int {
-		return cmp.Compare(commandChoiceRank(a.Title()), commandChoiceRank(b.Title()))
+		return cmp.Compare(commandChoiceRank(commandChoiceVerb(a)), commandChoiceRank(commandChoiceVerb(b)))
 	})
+}
+
+func commandChoiceVerb(row values.Record) string {
+	if verb := row.Field("verb").DisplayText(); verb != "" {
+		return verb
+	}
+	if cmd, ok := row.Raw()["command"].(values.Command); ok && cmd.Verb != "" {
+		return cmd.Verb
+	}
+	return row.Title()
 }
 
 func commandChoiceRank(verb string) int {
@@ -182,19 +193,25 @@ func bindingKeysByVerb(bindings []values.LiveBinding) map[string]string {
 	return out
 }
 
-func commandChoice(id string, command values.Command, verb values.VerbSpec, keys, label string) values.Record {
-	description := verb.Description
+func commandChoice(id string, command values.Command, verb values.VerbSpec, keys, label, bindingHint string) values.Record {
+	title := humanCommandTitle(label, bindingHint, command.Verb)
+	verbDesc := strings.TrimSpace(verb.Description)
+	detail := command.Verb
+	if verbDesc != "" && !sameActionText(title, verbDesc) && !sameActionText(command.Verb, verbDesc) {
+		detail = command.Verb + " — " + verbDesc
+	}
+	description := detail
 	if !command.Owner.IsZero() {
 		if scope := humanScopeLabel(command.Owner.Kind); scope != "" {
-			if description != "" {
-				description = scope + " · " + description
+			if detail != "" {
+				description = scope + " · " + detail
 			} else {
 				description = scope
 			}
 		}
 	}
 	props := values.Map{
-		"title": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params,
+		"title": title, "verb": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params,
 	}
 	if !command.Owner.IsZero() {
 		props["owner"] = command.Owner
@@ -203,6 +220,75 @@ func commandChoice(id string, command values.Command, verb values.VerbSpec, keys
 		props["label"] = label
 	}
 	return values.NewRecord(values.Ref{Kind: "verb", ID: id}, values.Schema{Kind: "verb"}, props, nil, nil)
+}
+
+func humanCommandTitle(capHint, bindingHint, verbID string) string {
+	capHint = strings.TrimSpace(capHint)
+	bindingHint = strings.TrimSpace(bindingHint)
+	switch {
+	case bindingHint != "":
+		return sentenceCaseLabel(bindingHint)
+	case capHint != "" && len(capHint) <= 36:
+		return sentenceCaseLabel(capHint)
+	default:
+		return humanizeVerbID(verbID)
+	}
+}
+
+func sentenceCaseLabel(s string) string {
+	runes := []rune(strings.TrimSpace(s))
+	if len(runes) == 0 {
+		return ""
+	}
+	runes[0] = unicode.ToUpper(runes[0])
+	return string(runes)
+}
+
+func humanizeVerbID(verbID string) string {
+	verbID = strings.TrimSpace(verbID)
+	if verbID == "" {
+		return ""
+	}
+	subject := verbID
+	if _, rest, ok := strings.Cut(verbID, "."); ok && rest != "" {
+		subject = rest
+	}
+	var words []string
+	var cur []rune
+	flush := func() {
+		if len(cur) == 0 {
+			return
+		}
+		word := string(cur)
+		lower := strings.ToLower(word)
+		switch lower {
+		case "ai", "id", "ui", "api", "cli", "pr", "url", "mcp":
+			words = append(words, strings.ToUpper(lower))
+		default:
+			words = append(words, lower)
+		}
+		cur = cur[:0]
+	}
+	runes := []rune(subject)
+	for i, r := range runes {
+		if r == '.' || r == '_' || r == '-' || unicode.IsSpace(r) {
+			flush()
+			continue
+		}
+		if unicode.IsUpper(r) && len(cur) > 0 {
+			prev := cur[len(cur)-1]
+			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				flush()
+			}
+		}
+		cur = append(cur, r)
+	}
+	flush()
+	if len(words) == 0 {
+		return verbID
+	}
+	return sentenceCaseLabel(strings.Join(words, " "))
 }
 
 func humanScopeLabel(kind string) string {

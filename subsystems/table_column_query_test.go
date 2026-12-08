@@ -111,7 +111,7 @@ func TestTableColumnQueryKeysAndProjection(t *testing.T) {
 		t.Fatalf("group fields = %v", nav().GroupFields())
 	}
 	columns := tableNode(t, proto, screen, region.ID()).props["columns"].([]string)
-	if got := columns[3]; got != "▸ Noun kind ↓2 ⏷ ⊞" {
+	if got := columns[3]; got != "▾ Noun kind ↓2 ⏷ ⊞" {
 		t.Fatalf("focused header = %q", got)
 	}
 	step("B")

@@ -55,7 +55,9 @@ func (p *Prototype) contextLabel(responder values.Capable, subjectRef values.Ref
 		schema := subject.Schema()
 		label, icon = schema.Title, schema.Icon
 	case values.Region:
-		kind = "region"
+		if kind == "" {
+			kind = "region"
+		}
 	case values.Page:
 		ref = subject.Record().Ref()
 	case values.Screen:

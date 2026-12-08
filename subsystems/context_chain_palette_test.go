@@ -134,7 +134,7 @@ func assertPaletteComplete(t *testing.T, proto *subsystems.Prototype, origin val
 	t.Helper()
 	var names []string
 	for _, row := range region.Nav().Items().Items() {
-		names = append(names, row.Title())
+		names = append(names, row.Field("verb").DisplayText())
 	}
 	seen := make(map[string]bool, len(names))
 	for _, name := range names {
@@ -188,7 +188,7 @@ func TestCommandPaletteRunsCatalogAndLiveCommands(t *testing.T) {
 	palette = prototypeKey(t, proto, palette, "/", "")
 	palette = prototypeKey(t, proto, palette, "paste", "test.goTwoRows")
 	items := paletteRegion(t, palette).Nav().VisibleItems()
-	if item, selected := items.First(); !selected || items.Len() != 1 || item.Title() != "test.goTwoRows" {
+	if item, selected := items.First(); !selected || items.Len() != 1 || item.Field("verb").DisplayText() != "test.goTwoRows" {
 		t.Fatalf("live filter produced %d results instead of only test.goTwoRows", items.Len())
 	}
 	next := prototypeKey(t, proto, palette, "enter", "")
@@ -241,8 +241,9 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 
 	byVerb := map[string]string{}
 	for _, rec := range region.Nav().Items().Items() {
-		if _, exists := byVerb[rec.Title()]; !exists {
-			byVerb[rec.Title()] = rec.Field("keys").DisplayText()
+		verb := rec.Field("verb").DisplayText()
+		if _, exists := byVerb[verb]; !exists {
+			byVerb[verb] = rec.Field("keys").DisplayText()
 		}
 	}
 	for verb, wantSub := range map[string]string{
@@ -277,7 +278,7 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 		var badge string
 		var found bool
 		for _, row := range collectionTableRows(t, table) {
-			if len(row.Cells) == 3 && row.Cells[0] == verb {
+			if len(row.Cells) == 3 && strings.Contains(row.Cells[1], verb) {
 				badge, found = row.Cells[2], true
 				break
 			}

@@ -28,7 +28,7 @@
   {"key": "collection.queryBadgeColumns", "value": 4, "description": "Maximum number of field badges per query editor row."},
   {"key": "table.queryHeader", "value": "column", "options": ["column", "inline", "modal", "hidden"], "description": "Collection query header above main tables: column, inline, modal, or hidden."},
   {"key": "picker.multiAutocomplete", "value": true, "description": "Filter multi-select picker options as you type and show the selected count."},
-  {"key": "picker.autoFilterThreshold", "value": 0, "description": "Automatically focus filter input when a picker opens with more than this many items (0 disables)."},
+  {"key": "picker.autoFilterThreshold", "value": 8, "description": "Automatically enable instant type-to-filter when a picker opens with more than this many items (0 disables)."},
   {"key": "form.compactCollections", "value": true, "description": "Show collection values as compact text in forms."},
   {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
   {"key": "outline.inlineEdit", "value": true, "description": "Enable inline outline editing shortcuts."},

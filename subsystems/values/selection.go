@@ -18,13 +18,31 @@ func (r Region) selectionCapabilities() []Capability {
 		}
 		return caps
 	}
+	var caps []Capability
 	if rec, ok := r.Selected(); ok && r.onSelect != nil {
-		return []Capability{{
+		caps = append(caps, Capability{
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
-		}}
+		})
 	}
-	return nil
+	if r.LocalMode() == "picker-search" {
+		caps = append(caps, r.collectionCapability("picker.search", "filter options", Region.searchOptions))
+	}
+	return caps
+}
+
+// EnablePickerSearch switches a single-select picker region into instant
+// type-to-filter mode while inheriting browse (or its existing base mode).
+func (r Region) EnablePickerSearch() Region {
+	if r.baseMode == "" {
+		if r.mode != "" && r.mode != "picker-search" {
+			r.baseMode = r.mode
+		} else {
+			r.baseMode = "browse"
+		}
+	}
+	r.mode = "picker-search"
+	return r
 }
 
 func (r Region) toggleSelection(_ Args) Region {
@@ -65,12 +83,16 @@ func (r Region) searchOptions(args Args) Region {
 }
 
 func (n Nav) filterOptions(search string) Nav {
-	n = n.WithFilter(FilterSpec{Query: search, Field: "title", Mode: MatchSubstring})
+	n = n.WithFilter(FilterSpec{Query: search, Field: "", Mode: MatchSubstring})
 	items := n.VisibleItems().Items()
 	term := strings.ToLower(strings.TrimSpace(search))
-	index := slices.IndexFunc(items, func(item Record) bool { return strings.EqualFold(item.Title(), term) })
+	index := slices.IndexFunc(items, func(item Record) bool {
+		return strings.EqualFold(item.Title(), term) || strings.EqualFold(item.Field("verb").DisplayText(), term)
+	})
 	if index < 0 {
-		index = slices.IndexFunc(items, func(item Record) bool { return strings.HasPrefix(strings.ToLower(item.Title()), term) })
+		index = slices.IndexFunc(items, func(item Record) bool {
+			return strings.HasPrefix(strings.ToLower(item.Title()), term) || strings.HasPrefix(strings.ToLower(item.Field("verb").DisplayText()), term)
+		})
 	}
 	n.window.Cursor = max(0, index)
 	return n.normalizeWindow()

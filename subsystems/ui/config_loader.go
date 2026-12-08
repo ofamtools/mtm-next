@@ -105,7 +105,7 @@ func (a *PageAssembler) Assemble() (values.Page, error) {
 }
 
 func (a *PageAssembler) applyPickerAutoFilter(region values.Region) values.Region {
-	if region.ViewKey() != "picker" || region.LocalMode() == "multi-select" {
+	if region.ViewKey() != "picker" || region.LocalMode() != "browse" {
 		return region
 	}
 	params := region.ViewParams()
@@ -120,7 +120,7 @@ func (a *PageAssembler) applyPickerAutoFilter(region values.Region) values.Regio
 	if threshold <= 0 || region.Nav().Items().Len() <= threshold {
 		return region
 	}
-	return region.OpenFilter()
+	return region.EnablePickerSearch()
 }
 
 // LoadSubjectRecord loads the route's record when any region draws it.

@@ -107,7 +107,7 @@ func TestMainTableRendersLiveInlineQueryHeaderAndHonorsSetting(t *testing.T) {
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 
 	active := renderPlain(screen)
-	for _, want := range []string{"#f: Filter (title)", "#s: Sort (↓ title)", "#g: Group (group)", "#v: Show/Hide (status hidden)", "[g f/s/b/v]"} {
+	for _, want := range []string{"#f: Filter (Title)", "#s: Sort (↓ Title)", "#g: Group (Group)", "#v: Show/Hide (Status hidden)", "[g f/s/b/v]"} {
 		if !strings.Contains(active, want) {
 			t.Errorf("active main table missing %q:\n%s", want, active)
 		}

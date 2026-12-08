@@ -247,7 +247,7 @@ func TestCommandPaletteDedupAndSafeRowZero(t *testing.T) {
 		if !strings.HasPrefix(owner, "task:") {
 			break
 		}
-		verb := row.Title()
+		verb := row.Field("verb").DisplayText()
 		taskVerbs = append(taskVerbs, verb)
 		if verb == "record.archive" {
 			recordArchiveKeys = row.Field("keys").DisplayText()
@@ -275,8 +275,8 @@ func TestCommandPaletteDedupAndSafeRowZero(t *testing.T) {
 	}
 
 	// Row 0 must be safe & non-destructive; record.archive must sort after safe open/edit/toggle verbs.
-	if rows[0].Title() != "route.open" {
-		t.Errorf("palette row 0 = %q, want safe non-destructive route.open (task verbs: %v)", rows[0].Title(), taskVerbs)
+	if rows[0].Field("verb").DisplayText() != "route.open" {
+		t.Errorf("palette row 0 = %q (%q), want safe non-destructive route.open (task verbs: %v)", rows[0].Title(), rows[0].Field("verb").DisplayText(), taskVerbs)
 	}
 	archiveIdx := slices.Index(taskVerbs, "record.archive")
 	for _, safe := range []string{"route.open", "ui.openDetails", "record.star", "record.pin", "record.set"} {

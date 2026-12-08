@@ -417,7 +417,7 @@ func inlineQueryHeader(nav values.Nav, id string) ui.ViewNode {
 		if i > 0 {
 			runs = append(runs, ui.InlineRun{Text: "  │  ", Tone: "muted"})
 		}
-		value := nav.QuerySummary(slot.mode)
+		value := humanizeQuerySummary(nav.QuerySummary(slot.mode))
 		tone := "muted"
 		if value != "" {
 			tone = "accent"
@@ -441,12 +441,16 @@ func inlineQueryHeader(nav values.Nav, id string) ui.ViewNode {
 	}
 }
 
-func columnQueryHeader(nav values.Nav, columns []string, id string) []ui.ViewNode {
+func columnQueryHeader(nav values.Nav, columns []string, id string, width ...int) []ui.ViewNode {
+	budget := 0
+	if len(width) > 0 && width[0] > 0 {
+		budget = width[0]
+	}
 	visible := nav.VisibleColumns(columns)
 	if len(columns) == 1 {
 		var active []string
 		for _, slot := range queryHeaderSlots[:3] {
-			if value := nav.QuerySummary(slot.mode); value != "" {
+			if value := humanizeQuerySummary(nav.QuerySummary(slot.mode)); value != "" {
 				active = append(active, slot.label+" "+value)
 			}
 		}
@@ -456,33 +460,122 @@ func columnQueryHeader(nav values.Nav, columns []string, id string) []ui.ViewNod
 			summary.Facts = map[string]any{"queryHeader": true}
 			return []ui.ViewNode{summary}
 		}
-		summary := textNode(id+"/query-header", strings.Join(active, " · "), "muted")
+		summaryText := strings.Join(active, " · ")
+		if budget > 0 {
+			summaryText = fitQueryTokens(active, " · ", budget)
+		}
+		summary := textNode(id+"/query-header", summaryText, "muted")
 		summary.Box.FixedH = 1
 		summary.Facts = map[string]any{"queryHeader": true}
-		controls := textNode(id+"/query-column", "f filter · S sort · g R", "accent")
+		controlsText := "f filter · S sort · g R"
+		if budget > 0 {
+			controlsText = fitQueryTokens([]string{"f filter", "S sort", "g R"}, " · ", budget)
+		}
+		controls := textNode(id+"/query-column", controlsText, "accent")
 		controls.Box.FixedH = 1
 		return []ui.ViewNode{summary, controls}
 	}
-	var summaries []string
-	for _, slot := range queryHeaderSlots[:3] {
-		value := nav.QuerySummary(slot.mode)
-		if value == "" {
-			value = slot.fallback
-		}
-		summaries = append(summaries, slot.label+" "+value)
+	summaryBudget := budget
+	if summaryBudget <= 0 {
+		summaryBudget = 40
 	}
-	summaries = append(summaries, fmt.Sprintf("Cols %d/%d", len(visible), len(columns)))
-	summary := textNode(id+"/query-header", strings.Join(summaries, "  │  "), "muted")
+	summary := textNode(id+"/query-header", formatColumnQuerySummary(nav, len(visible), len(columns), summaryBudget), "muted")
 	summary.Box.FixedH = 1
 	summary.Facts = map[string]any{"queryHeader": true}
 	hint := "V cols · g R reset"
 	if len(visible) > 0 {
 		column := visible[nav.MoveColumn(0, len(visible)).FocusedColumn()]
-		hint = "▸ " + humanizeLabel(column) + " · ←/→ · S sort · f/F filter · B group · V cols · X clear"
+		hint = formatColumnQueryControls(column, summaryBudget)
+	} else if budget > 0 {
+		hint = fitQueryTokens([]string{"V cols", "g R reset"}, " · ", budget)
 	}
 	controls := textNode(id+"/query-column", hint, "accent")
 	controls.Box.FixedH = 1
 	return []ui.ViewNode{summary, controls}
+}
+
+func formatColumnQuerySummary(nav values.Nav, visibleCount, totalCount, budget int) string {
+	var allParts []string
+	var activeParts []string
+	for _, slot := range queryHeaderSlots[:3] {
+		value := humanizeQuerySummary(nav.QuerySummary(slot.mode))
+		if value != "" {
+			clause := slot.label + " " + value
+			allParts = append(allParts, clause)
+			activeParts = append(activeParts, clause)
+		} else {
+			allParts = append(allParts, slot.label+" "+slot.fallback)
+		}
+	}
+	colsText := fmt.Sprintf("Cols %d/%d", visibleCount, totalCount)
+	allParts = append(allParts, colsText)
+	activeParts = append(activeParts, colsText)
+
+	if full := strings.Join(allParts, "  │  "); len([]rune(full)) <= budget {
+		return full
+	}
+	if tight := strings.Join(allParts, " · "); len([]rune(tight)) <= budget {
+		return tight
+	}
+	if active := strings.Join(activeParts, " · "); len([]rune(active)) <= budget {
+		return active
+	}
+	return fitQueryTokens(append([]string{colsText}, activeParts[:len(activeParts)-1]...), " · ", budget)
+}
+
+func formatColumnQueryControls(column string, budget int) string {
+	base := "▾ " + humanizeLabel(column)
+	if budget <= 0 {
+		return base + " · ←/→ · S sort · f/F filter · B group · V cols · X clear"
+	}
+	if len([]rune(base)) >= budget {
+		return truncateEllipsis(base, budget)
+	}
+	out := base
+	hints := []struct {
+		full     string
+		fallback string
+	}{
+		{full: "←/→"},
+		{full: "S sort"},
+		{full: "f/F filter", fallback: "f filter"},
+		{full: "B group"},
+		{full: "V cols"},
+		{full: "X clear"},
+	}
+	for _, h := range hints {
+		candidate := out + " · " + h.full
+		if len([]rune(candidate)) <= budget {
+			out = candidate
+			continue
+		}
+		if h.fallback != "" {
+			alt := out + " · " + h.fallback
+			if len([]rune(alt)) <= budget {
+				out = alt
+			}
+		}
+		break
+	}
+	return out
+}
+
+func fitQueryTokens(tokens []string, sep string, budget int) string {
+	if len(tokens) == 0 {
+		return ""
+	}
+	out := tokens[0]
+	if budget > 0 && len([]rune(out)) > budget {
+		return truncateEllipsis(out, budget)
+	}
+	for _, tok := range tokens[1:] {
+		candidate := out + sep + tok
+		if budget > 0 && len([]rune(candidate)) > budget {
+			break
+		}
+		out = candidate
+	}
+	return out
 }
 
 func tableColumnHeaders(nav values.Nav, columns []string, focus int) []string {
@@ -491,7 +584,7 @@ func tableColumnHeaders(nav values.Nav, columns []string, focus int) []string {
 	for i, column := range columns {
 		headers[i] = humanizeLabel(column)
 		if i == focus {
-			headers[i] = "▸ " + headers[i]
+			headers[i] = "▾ " + headers[i]
 		}
 		for priority, rule := range sort {
 			if rule.Field == column {

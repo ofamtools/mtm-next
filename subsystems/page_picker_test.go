@@ -95,32 +95,53 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	assertQueryBar(t, proto, picker, target, "", "")
 	all := collectionRegion(t, picker).Nav().VisibleItems().Len()
 
-	picker = listKeys(t, proto, picker, "j")
+	picker = listKeys(t, proto, picker, "down")
 	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 1 {
-		t.Fatalf("j moved to row %d", got)
+		t.Fatalf("down moved to row %d", got)
 	}
-	picker = listKeys(t, proto, picker, "k")
+	picker = listKeys(t, proto, picker, "up")
 	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 0 {
-		t.Fatalf("k moved to row %d", got)
+		t.Fatalf("up moved to row %d", got)
 	}
-	picker = listKeys(t, proto, picker, "G")
-	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != all-1 {
-		t.Fatalf("G moved to row %d, want %d", got, all-1)
+	picker = listKeys(t, proto, picker, "ctrl+n")
+	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 1 {
+		t.Fatalf("ctrl+n moved to row %d", got)
 	}
-	picker = listKeys(t, proto, picker, "g", "g")
+	picker = listKeys(t, proto, picker, "ctrl+p")
 	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 0 {
-		t.Fatalf("gg moved to row %d", got)
+		t.Fatalf("ctrl+p moved to row %d", got)
 	}
 
-	picker = listKeys(t, proto, picker, "g", "/")
-	picker = prototypeKey(t, proto, picker, "paste", "Board")
-	assertQueryBar(t, proto, picker, target, "Search · substring /", "Board")
-	search := collectionRegion(t, picker).Nav()
+	// Verify Vim motions and g / search when picker.autoFilterThreshold=0 (browse opt-out).
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "picker.autoFilterThreshold"})
+	mustSet(t, setting, "value", 0)
+	browsePicker := listKeys(t, proto, origin, "g", "p")
+	browsePicker = listKeys(t, proto, browsePicker, "j")
+	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != 1 {
+		t.Fatalf("j in browse mode moved to row %d", got)
+	}
+	browsePicker = listKeys(t, proto, browsePicker, "k")
+	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != 0 {
+		t.Fatalf("k in browse mode moved to row %d", got)
+	}
+	browsePicker = listKeys(t, proto, browsePicker, "G")
+	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != all-1 {
+		t.Fatalf("G in browse mode moved to row %d, want %d", got, all-1)
+	}
+	browsePicker = listKeys(t, proto, browsePicker, "g", "g")
+	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != 0 {
+		t.Fatalf("gg in browse mode moved to row %d", got)
+	}
+	browsePicker = listKeys(t, proto, browsePicker, "g", "/")
+	browsePicker = prototypeKey(t, proto, browsePicker, "paste", "Board")
+	assertQueryBar(t, proto, browsePicker, target, "Search · substring /", "Board")
+	search := collectionRegion(t, browsePicker).Nav()
 	if search.VisibleItems().Len() != all || len(search.MatchIndices()) != 2 {
 		t.Fatalf("search kept %d rows with matches %v", search.VisibleItems().Len(), search.MatchIndices())
 	}
-	picker = listKeys(t, proto, picker, "esc", "esc")
-	assertRouteLayer(t, picker, "page_picker", 1)
+	browsePicker = listKeys(t, proto, browsePicker, "esc", "esc")
+	assertRouteLayer(t, browsePicker, "page_picker", 1)
+	mustSet(t, setting, "value", 8)
 
 	picker = listKeys(t, proto, picker, "/")
 	picker = prototypeKey(t, proto, picker, "paste", "Board")
@@ -145,12 +166,12 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	}
 	picker = listKeys(t, proto, picker, "enter")
 	assertRouteLayer(t, picker, "page_picker", 1)
-	if region := collectionRegion(t, picker); region.LocalMode() != "browse" || region.Nav().Filter().Query != "Board" {
-		t.Fatal("filter Enter did not commit the filter and return to browse")
+	if region := collectionRegion(t, picker); region.LocalMode() != "picker-search" || region.Nav().Filter().Query != "Board" {
+		t.Fatal("filter Enter did not commit the filter and return to picker-search")
 	}
-	picker = listKeys(t, proto, picker, "j")
+	picker = listKeys(t, proto, picker, "down")
 	assertCursor(picker, 1)
-	picker = listKeys(t, proto, picker, "k")
+	picker = listKeys(t, proto, picker, "up")
 	assertCursor(picker, 0)
 	opened := listKeys(t, proto, picker, "enter")
 	assertRouteLayer(t, opened, "custom_board", 0)

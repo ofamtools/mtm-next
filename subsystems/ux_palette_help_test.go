@@ -35,8 +35,9 @@ func TestPaletteDescriptionsUseHumanScopeAndPreserveOwner(t *testing.T) {
 
 	byVerb := map[string]values.Record{}
 	for _, row := range rows {
-		if _, seen := byVerb[row.Title()]; !seen {
-			byVerb[row.Title()] = row
+		verb := row.Field("verb").DisplayText()
+		if _, seen := byVerb[verb]; !seen {
+			byVerb[verb] = row
 		}
 	}
 
@@ -197,26 +198,22 @@ func TestPickerAutoFilterThresholdSettingAndEmptyState(t *testing.T) {
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
 	origin := mountPickerOrigin(t, proto)
 
-	// Default setting exists and starts at 0 (disabled).
+	// Default setting exists and starts at 8 (instant picker-search on high-cardinality pickers).
 	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "picker.autoFilterThreshold"})
-	if got := proto.Config().Settings().Int("picker.autoFilterThreshold", -1); got != 0 {
-		t.Fatalf("default picker.autoFilterThreshold = %d, want 0", got)
+	if got := proto.Config().Settings().Int("picker.autoFilterThreshold", -1); got != 8 {
+		t.Fatalf("default picker.autoFilterThreshold = %d, want 8", got)
 	}
-	if _, ok := collectionRegion(t, listKeys(t, proto, origin, "g", "p")).Input(); ok {
-		t.Fatal("page_picker auto-focused filter when picker.autoFilterThreshold=0")
-	}
-
-	// Enable picker.autoFilterThreshold=8: high-cardinality pickers (>8 items) auto-focus filter,
-	// while small pickers (confirm_quit with 2 items) stay on direct selection.
-	mustSet(t, setting, "value", 8)
 
 	palette := prototypeKey(t, proto, origin, ":", "")
 	pRegion := paletteRegion(t, palette)
 	if pRegion.Nav().Items().Len() <= 8 {
 		t.Fatalf("expected >8 palette items, got %d", pRegion.Nav().Items().Len())
 	}
-	if in, ok := pRegion.Input(); !ok || !in.IsCollectionQuery() {
-		t.Fatalf("palette did not auto-open filter input with threshold=8: ok=%t", ok)
+	if pRegion.LocalMode() != "picker-search" {
+		t.Fatalf("palette mode = %q, want picker-search with threshold=8", pRegion.LocalMode())
+	}
+	if _, ok := pRegion.Input(); ok {
+		t.Fatal("palette unexpectedly opened modal Vim filter input instead of instant picker-search")
 	}
 	// Typing immediately filters without pressing '/'.
 	palette = prototypeKey(t, proto, palette, "paste", "app.quit")
@@ -236,33 +233,36 @@ func TestPickerAutoFilterThresholdSettingAndEmptyState(t *testing.T) {
 		t.Fatalf("empty filtered picker missing clear guidance:\n%s", plain)
 	}
 
-	// Page picker (>8 items) auto-focuses filter and filters immediately on typing.
+	// Page picker (>8 items) enables picker-search and filters immediately on typing.
 	pagePicker := listKeys(t, proto, origin, "g", "p")
 	ppRegion := collectionRegion(t, pagePicker)
 	if ppRegion.Nav().Items().Len() <= 8 {
 		t.Fatalf("expected >8 page_picker items, got %d", ppRegion.Nav().Items().Len())
 	}
-	if in, ok := ppRegion.Input(); !ok || !in.IsCollectionQuery() {
-		t.Fatalf("page_picker did not auto-open filter input with threshold=8: ok=%t", ok)
+	if ppRegion.LocalMode() != "picker-search" {
+		t.Fatalf("page_picker mode = %q, want picker-search with threshold=8", ppRegion.LocalMode())
 	}
 	pagePicker = prototypeKey(t, proto, pagePicker, "paste", "portal")
 	if got := collectionRegion(t, pagePicker).Nav().VisibleItems().Len(); got == 0 || got >= ppRegion.Nav().Items().Len() {
 		t.Fatalf("immediate typing in auto-filtered page_picker left %d of %d rows", got, ppRegion.Nav().Items().Len())
 	}
 
-	// Confirm Quit (2 items <= 8) stays on direct selection without opening filter input.
+	// Confirm Quit (2 items <= 8) stays on direct browse mode.
 	confirm := listKeys(t, proto, origin, "ctrl+q")
 	cRegion := collectionRegion(t, confirm)
 	if cRegion.Nav().Items().Len() != 2 {
 		t.Fatalf("expected 2 confirm_quit items, got %d", cRegion.Nav().Items().Len())
 	}
-	if _, ok := cRegion.Input(); ok {
-		t.Fatal("confirm_quit (2 items <= 8) unexpectedly opened filter input")
+	if cRegion.LocalMode() != "browse" {
+		t.Fatalf("confirm_quit mode = %q, want browse", cRegion.LocalMode())
 	}
 
-	// Resetting picker.autoFilterThreshold to 0 disables auto-filter again.
+	// Resetting picker.autoFilterThreshold to 0 disables picker-search and restores browse.
 	mustSet(t, setting, "value", 0)
-	if _, ok := paletteRegion(t, prototypeKey(t, proto, origin, ":", "")).Input(); ok {
-		t.Fatal("palette opened filter input after setting picker.autoFilterThreshold=0")
+	if got := paletteRegion(t, prototypeKey(t, proto, origin, ":", "")).LocalMode(); got != "browse" {
+		t.Fatalf("palette mode after picker.autoFilterThreshold=0 = %q, want browse", got)
+	}
+	if got := collectionRegion(t, listKeys(t, proto, origin, "g", "p")).LocalMode(); got != "browse" {
+		t.Fatalf("page_picker mode after picker.autoFilterThreshold=0 = %q, want browse", got)
 	}
 }

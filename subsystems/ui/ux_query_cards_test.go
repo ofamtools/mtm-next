@@ -113,7 +113,7 @@ func TestTableHeadersHumanizedAndSingleColumnQueryHeaderCompact(t *testing.T) {
 	nav := values.NewNav("Tasks", values.NewRecordSet([]values.Record{rec}, nil))
 
 	got := tableColumnHeaders(nav, []string{"workStatus", "runStatus", "dueAt", "flags"}, 0)
-	want := []string{"▸ Work status", "Run status", "Due at", "Flags"}
+	want := []string{"▾ Work status", "Run status", "Due at", "Flags"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("tableColumnHeaders = %v, want %v", got, want)
 	}
@@ -144,8 +144,37 @@ func TestTableHeadersHumanizedAndSingleColumnQueryHeaderCompact(t *testing.T) {
 	if !strings.Contains(summaryText, "Cols 4/4") {
 		t.Fatalf("multi-col summary = %q, want Cols 4/4", summaryText)
 	}
-	if !strings.Contains(controlText, "▸ Work status") {
+	if !strings.Contains(controlText, "▾ Work status") {
 		t.Fatalf("multi-col controls = %q, want humanized focused column", controlText)
+	}
+
+	// Width-aware columnQueryHeader drops secondary hints cleanly before clipping at 80x23 / 120x38.
+	narrow := columnQueryHeader(nav, []string{"title", "workStatus", "runStatus", "dueAt"}, "tasks", 40)
+	narrowSummary, _ := narrow[0].Props["text"].(string)
+	narrowControls, _ := narrow[1].Props["text"].(string)
+	if len([]rune(narrowSummary)) > 40 {
+		t.Fatalf("narrow summary exceeded 40 chars: %q (%d)", narrowSummary, len([]rune(narrowSummary)))
+	}
+	if len([]rune(narrowControls)) > 40 {
+		t.Fatalf("narrow controls exceeded 40 chars: %q (%d)", narrowControls, len([]rune(narrowControls)))
+	}
+	if strings.Contains(narrowControls, "X clear") || strings.Contains(narrowControls, "V cols") || strings.Contains(narrowControls, "B group") {
+		t.Fatalf("narrow controls did not drop secondary hints: %q", narrowControls)
+	}
+
+	medium := columnQueryHeader(nav, []string{"title", "workStatus", "runStatus", "dueAt"}, "tasks", 62)
+	mediumControls, _ := medium[1].Props["text"].(string)
+	if len([]rune(mediumControls)) > 62 {
+		t.Fatalf("medium controls exceeded 62 chars: %q (%d)", mediumControls, len([]rune(mediumControls)))
+	}
+	if !strings.Contains(mediumControls, "V cols") || strings.Contains(mediumControls, "X clear") {
+		t.Fatalf("medium controls should include V cols and drop X clear cleanly: %q", mediumControls)
+	}
+
+	wide := columnQueryHeader(nav, []string{"title", "workStatus", "runStatus", "dueAt"}, "tasks", 80)
+	wideControls, _ := wide[1].Props["text"].(string)
+	if !strings.Contains(wideControls, "X clear") {
+		t.Fatalf("wide controls missing X clear: %q", wideControls)
 	}
 }
 

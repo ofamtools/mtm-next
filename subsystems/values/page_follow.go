@@ -5,6 +5,9 @@ import "fmt"
 // syncPageFollower composes the selected record's page in the shared tab host.
 // Retaining a matching child preserves its inputs, focus and scroll state.
 func (p Page) syncPageFollower(host Region) (Page, error) {
+	if host.tabReturn != "" && host.hasExplicitInnerTabs() {
+		return p, nil
+	}
 	record, selected := p.FollowedRecord(host)
 	if !selected {
 		return p.UpdateRegion(host.ID(), func(cur Region) Region {
@@ -39,4 +42,14 @@ func (p Page) syncPageFollower(host Region) (Page, error) {
 		cur.hasInnerTabs = true
 		return cur.activateInnerTab(NewTabBar([]Page{child}, 0))
 	}), nil
+}
+
+func (r Region) hasExplicitInnerTabs() bool {
+	pages := r.InnerTabs().Pages()
+	return len(pages) > 1 || (len(pages) == 1 && pages[0].tabSubject.IsZero())
+}
+
+func (r Region) hasTransientPreviewTab() bool {
+	pages := r.InnerTabs().Pages()
+	return r.Follows() != "" && len(pages) == 1 && !pages[0].tabSubject.IsZero()
 }
