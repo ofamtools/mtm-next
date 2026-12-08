@@ -322,8 +322,8 @@ var dirListingTmpl = template.Must(template.New("dir").Parse(`<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · files</title>
 <style>
-:root{--bg:#fbfbfa;--fg:#1f2328;--muted:#6b7280;--line:#e5e7eb;--row:#f3f4f6;--accent:#2563eb;--accent-fg:#fff;--card:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--fg:#e6e8eb;--muted:#9aa3af;--line:#262a33;--row:#1a1d24;--accent:#60a5fa;--accent-fg:#0b1220;--card:#151821}}
+:root{--bg:#fbfbfa;--fg:#1f2328;--muted:#475569;--line:#e5e7eb;--row:#f3f4f6;--accent:#2563eb;--accent-fg:#fff;--card:#fff;--error:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--fg:#e6e8eb;--muted:#9aa3af;--line:#262a33;--row:#1a1d24;--accent:#60a5fa;--accent-fg:#0b1220;--card:#151821;--error:#f87171}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
@@ -343,7 +343,7 @@ a.row:hover{background:var(--row);text-decoration:none}
 .dir .name{font-weight:600}
 .size,.time{color:var(--muted);font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .empty,.error{padding:18px 14px;color:var(--muted)}
-.error{color:#dc2626}
+.error{color:var(--error)}
 @media (max-width:600px){.row{grid-template-columns:24px minmax(0,1fr) auto}.time{display:none}}
 </style>
 </head>

@@ -200,3 +200,30 @@ func TestHumanSize(t *testing.T) {
 		}
 	}
 }
+
+func TestFileServerDirListingContrastTokens(t *testing.T) {
+	root, _ := filepath.EvalSymlinks(t.TempDir())
+	h := NewHandler(Config{RootDir: root})
+	defer h.Close()
+
+	rec := get(h, "/files/")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /files/: status=%d", rec.Code)
+	}
+	page := rec.Body.String()
+	for _, want := range []string{
+		"--muted:#475569",
+		"--error:#b91c1c",
+		"--error:#f87171",
+		".error{color:var(--error)}",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("directory listing HTML missing %q", want)
+		}
+	}
+	for _, banned := range []string{"#6b7280", "#dc2626"} {
+		if strings.Contains(page, banned) {
+			t.Errorf("directory listing HTML still contains low-contrast color %q", banned)
+		}
+	}
+}

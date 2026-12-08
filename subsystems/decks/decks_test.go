@@ -260,6 +260,11 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 	for _, want := range []string{
 		`class="entry-pending-pill"`,
 		`.entry[data-pending="true"] .entry-pending-pill`,
+		`.entry[data-submitted="true"]`,
+		`background: var(--surface-2);`,
+		`min-height: 44px;`,
+		`aria-description="Port this verb"`,
+		`.actions button:focus-visible .act-desc`,
 		`font-size: 22px;`,
 		`font-size: 17px;`,
 		`font-size: 15px;`,
@@ -274,7 +279,7 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 			t.Errorf("deck HTML missing %q", want)
 		}
 	}
-	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px"} {
+	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }"} {
 		if strings.Contains(html, banned) {
 			t.Errorf("deck HTML contains banned style %q", banned)
 		}

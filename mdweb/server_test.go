@@ -638,6 +638,7 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		`.drawer-tab:focus-visible`,
 		`.entry-link:focus-visible`,
 		`.doc-body .anchor:focus-visible`,
+		`.alert-important .alert-title { color: var(--accent); }`,
 		`--on-accent: #0b1120;`,
 		`--on-error: #0b1120;`,
 		`--on-success: #0b1120;`,

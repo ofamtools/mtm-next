@@ -218,6 +218,7 @@ code, pre { font-family: var(--mono); }
 .alert-title { font: 700 11px/1.2 var(--mono); letter-spacing: .06em; margin-bottom: 6px; }
 .alert-note .alert-title { color: var(--accent); }
 .alert-tip .alert-title { color: var(--success); }
+.alert-important .alert-title { color: var(--accent); }
 .alert-warning .alert-title { color: var(--warning); }
 .alert-caution .alert-title { color: var(--error); }
 

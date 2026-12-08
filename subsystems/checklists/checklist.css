@@ -1,5 +1,6 @@
-:root {
-  color-scheme: light dark;
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
   --bg: #f8fafc;
   --surface: #ffffff;
   --surface-2: #f1f5f9;
@@ -21,8 +22,29 @@
   font: 15px/1.55 var(--sans);
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c1017;
+  --surface: #131922;
+  --surface-2: #1a2230;
+  --fg: #e5ecf4;
+  --muted: #94a3b8;
+  --border: #263143;
+  --border-control: #637591;
+  --accent: #60a5fa;
+  --accent-soft: rgba(96, 165, 250, .14);
+  --on-accent: #0b1120;
+  --focus: #f59e0b;
+  --focus-soft: rgba(245, 158, 11, .2);
+  --success: #4ade80;
+  --match: rgba(251, 191, 36, .14);
+  --match-border: #fbbf24;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 16px rgba(0, 0, 0, .22);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #0c1017;
     --surface: #131922;
     --surface-2: #1a2230;
@@ -72,6 +94,19 @@ main {
 }
 
 .checklist [hidden] { display: none; }
+.checklist .header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.checklist .theme-toggle {
+  flex-shrink: 0;
+  min-block-size: 2rem;
+  padding: .3rem .75rem;
+  font-size: .82rem;
+  font-weight: 600;
+}
 .checklist h1 {
   margin: 0;
   font-size: 1.55rem;

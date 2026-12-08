@@ -11,6 +11,42 @@
 <body>
   <main>{{template "checklist" .}}</main>
   <script>{{script}}</script>
+  <script>
+    (() => {
+      const storageKey = "mtm-checklist-theme";
+      const root = document.documentElement;
+      const toggle = document.querySelector("[data-theme-toggle]");
+      const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+      const readSaved = () => {
+        try { return localStorage.getItem(storageKey); } catch { return null; }
+      };
+      const writeSaved = value => {
+        try { localStorage.setItem(storageKey, value); } catch {}
+      };
+      const apply = (theme, persist) => {
+        const dark = theme === "dark";
+        root.dataset.theme = dark ? "dark" : "light";
+        if (persist) writeSaved(root.dataset.theme);
+        if (toggle) {
+          toggle.setAttribute("aria-pressed", String(dark));
+          toggle.textContent = dark ? "Light" : "Dark";
+        }
+      };
+      const saved = readSaved();
+      apply(saved === "dark" || saved === "light" ? saved : (systemDark && systemDark.matches ? "dark" : "light"), false);
+      if (systemDark) {
+        systemDark.addEventListener("change", event => {
+          const stored = readSaved();
+          if (stored !== "dark" && stored !== "light") apply(event.matches ? "dark" : "light", false);
+        });
+      }
+      if (toggle) {
+        toggle.addEventListener("click", () => {
+          apply(root.dataset.theme === "dark" ? "light" : "dark", true);
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
 {{- end}}
@@ -18,7 +54,10 @@
 {{define "checklist" -}}
 <article class="checklist" data-checklist="{{.Checklist.Ref}}"{{if .Action}} data-live{{end}}>
   <header>
-    <h1>{{.Checklist.Title}}</h1>
+    <div class="header-row">
+      <h1>{{.Checklist.Title}}</h1>
+      <button type="button" class="theme-toggle" id="theme-switch" data-theme-toggle aria-pressed="false">Dark</button>
+    </div>
     {{if .Checklist.Description}}<p class="description">{{.Checklist.Description}}</p>{{end}}
     {{with .Checklist.Progress}}<div class="progress" data-tone="{{.Tone}}">
       <progress aria-label="Checklist progress" max="{{if .IsEmpty}}1{{else}}{{.TotalCount}}{{end}}" value="{{.DoneCount}}"></progress>

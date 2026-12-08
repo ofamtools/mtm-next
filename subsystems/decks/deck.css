@@ -311,7 +311,13 @@ main {
   border-color: var(--accent-border);
   background: color-mix(in srgb, var(--accent-soft) 24%, var(--surface));
 }
-.entry[data-submitted="true"] { opacity: .72; }
+.entry[data-submitted="true"] {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.entry[data-submitted="true"] .subtitle {
+  background: var(--surface);
+}
 .entry[data-match="true"] {
   border-color: var(--warn-bd);
   background: color-mix(in srgb, var(--warn-bg) 35%, var(--surface));
@@ -362,12 +368,16 @@ main {
 }
 .entry[data-pending="true"] .entry-pending-pill { display: inline-flex; }
 .entry-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .04em;
-  padding: 1.5px 7px;
-  border-radius: 5px;
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ok-bd) 55%, transparent);
   background: var(--ok-bg);
   color: var(--ok-fg);
 }
@@ -392,6 +402,7 @@ main {
   gap: 6px;
 }
 .actions button {
+  position: relative;
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
@@ -405,7 +416,33 @@ main {
 }
 .actions button:hover { border-color: var(--accent); }
 .act-label { font-weight: 700; }
-.act-desc { display: none; }
+.act-desc {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 25;
+  width: max-content;
+  max-width: 240px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  box-shadow: var(--shadow);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .1s ease;
+}
+.actions button:focus-visible .act-desc {
+  opacity: 1;
+  visibility: visible;
+}
 
 /* Semantic Tone Styling on Action Pills */
 .actions button[data-tone="success"]:hover { border-color: var(--ok-bd); color: var(--ok-fg); }
@@ -427,8 +464,8 @@ main {
 .notes-wrap { flex: 1; min-width: 220px; display: block; }
 textarea {
   width: 100%;
-  min-height: 30px;
-  padding: 5px 9px;
+  min-height: 44px;
+  padding: 6px 9px;
   border-radius: 7px;
   border: 1px solid var(--border-strong);
   background: var(--bg);
@@ -440,7 +477,6 @@ textarea:focus {
   outline: none;
   border-color: var(--focus);
   box-shadow: 0 0 0 2px var(--focus-soft);
-  min-height: 54px;
   background: var(--surface);
 }
 

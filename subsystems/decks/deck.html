@@ -162,9 +162,9 @@
     {{if .Actions}}
     <div class="actions" role="group" aria-label="Actions">
       {{range .Actions}}
-      <button type="button" data-action="{{.ID}}" data-tone="{{.Tone}}" aria-pressed="{{eq .ID $.Decision}}" title="{{.Description}}">
+      <button type="button" data-action="{{.ID}}" data-tone="{{.Tone}}" aria-pressed="{{eq .ID $.Decision}}"{{if .Description}} title="{{.Description}}" aria-description="{{.Description}}"{{end}}>
         <span class="act-label">{{.Label}}</span>
-        {{if .Description}}<small class="act-desc">{{.Description}}</small>{{end}}
+        {{if .Description}}<small class="act-desc" aria-hidden="true">{{.Description}}</small>{{end}}
       </button>
       {{end}}
     </div>
