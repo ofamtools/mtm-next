@@ -443,14 +443,25 @@ func RenderFullPage(opts PageRenderOptions) string {
 	query := formatAssetQuery(opts.AssetQuery)
 	bodyHTML, tocHTML := RenderDocumentHTML(ir, base, ir.File)
 
-	var fileOpts strings.Builder
-	for _, f := range opts.Files {
-		sel := ""
-		if f == ir.File {
-			sel = " selected"
+	var fileControl string
+	if len(opts.Files) <= 1 {
+		label := ir.File
+		if len(opts.Files) == 1 && opts.Files[0] != "" {
+			label = opts.Files[0]
 		}
-		fEsc := escapeHTML(f)
-		fmt.Fprintf(&fileOpts, `<option value="%s"%s>%s</option>`, fEsc, sel, fEsc)
+		labelEsc := escapeHTML(label)
+		fileControl = fmt.Sprintf(`<span class="file-pill" title="%s">%s</span>`, labelEsc, labelEsc)
+	} else {
+		var fileOpts strings.Builder
+		for _, f := range opts.Files {
+			sel := ""
+			if f == ir.File {
+				sel = " selected"
+			}
+			fEsc := escapeHTML(f)
+			fmt.Fprintf(&fileOpts, `<option value="%s"%s>%s</option>`, fEsc, sel, fEsc)
+		}
+		fileControl = fmt.Sprintf(`<select class="file-picker" id="file-picker" aria-label="Select markdown file">%s</select>`, fileOpts.String())
 	}
 
 	bootstrap := safeBootstrapJSON(struct {
@@ -499,7 +510,7 @@ func RenderFullPage(opts PageRenderOptions) string {
       <a class="brand-tag" href="%s/" title="Root: %s">md-live</a>
       <a class="bar-btn index-nav-link" href="%s/index">Index</a>
       %s
-      <select class="file-picker" id="file-picker" aria-label="Select markdown file">%s</select>
+      %s
       %s
     </div>
     <div class="status-group">
@@ -571,7 +582,7 @@ func RenderFullPage(opts PageRenderOptions) string {
 </html>`,
 		escapeHTML(ir.Title), base, query, escapeHTML(base), escapeHTML(opts.RootLabel),
 		escapeHTML(base), pairedHTMLLink,
-		fileOpts.String(), renderStatChips(ir.Stats), escapeHTML(shortRevision(ir.Revision)),
+		fileControl, renderStatChips(ir.Stats), escapeHTML(shortRevision(ir.Revision)),
 		shellClass, tocHTML, bodyHTML, escapeHTML(opts.Source),
 		sideBySideBox, bootstrap, mermaidScript, base, query, sideBySideScript)
 }

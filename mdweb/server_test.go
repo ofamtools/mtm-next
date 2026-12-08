@@ -620,10 +620,25 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		`id="lb-dl-png"`,
 		`id="lb-dl-svg"`,
 		`id="lb-dl-mmd"`,
+		`<span class="file-pill" title="doc.md">doc.md</span>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("rendered page missing %q", want)
 		}
+	}
+	if strings.Contains(page, `<select class="file-picker"`) {
+		t.Errorf("single-file page should render a static file pill instead of <select class=\"file-picker\">")
+	}
+
+	// With multiple files, the picker should be a <select class="file-picker">.
+	mustWriteFile(t, filepath.Join(root, "second.md"), "# Second\n")
+	multiRec := httptest.NewRecorder()
+	h.ServeHTTP(multiRec, httptest.NewRequest(http.MethodGet, "/view?file=doc.md", nil))
+	if multiRec.Code != http.StatusOK {
+		t.Fatalf("GET /view?file=doc.md (multi): status=%d", multiRec.Code)
+	}
+	if !strings.Contains(multiRec.Body.String(), `<select class="file-picker" id="file-picker"`) {
+		t.Errorf("multi-file page should render <select class=\"file-picker\">")
 	}
 
 	cssRec := httptest.NewRecorder()
@@ -638,7 +653,14 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		`.drawer-tab:focus-visible`,
 		`.entry-link:focus-visible`,
 		`.doc-body .anchor:focus-visible`,
-		`.alert-important .alert-title { color: var(--accent); }`,
+		`@media (prefers-color-scheme: dark)`,
+		`:root:not([data-theme="light"])`,
+		`@media (prefers-reduced-motion: reduce)`,
+		`html { scroll-behavior: auto; }`,
+		`--important: #6d28d9;`,
+		`--important: #c4b5fd;`,
+		`.alert-important .alert-title { color: var(--important); }`,
+		`.file-pill {`,
 		`--on-accent: #0b1120;`,
 		`--on-error: #0b1120;`,
 		`--on-success: #0b1120;`,
@@ -648,5 +670,8 @@ func TestLightboxExportMenuAndFocusStyles(t *testing.T) {
 		if !strings.Contains(css, want) {
 			t.Errorf("app.css missing %q", want)
 		}
+	}
+	if strings.Contains(css, "#7c3aed") {
+		t.Errorf("app.css should not contain hardcoded #7c3aed")
 	}
 }

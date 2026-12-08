@@ -1,6 +1,7 @@
 package mdweb
 
 import (
+	"errors"
 	"html"
 	"net/http"
 	"net/http/httptest"
@@ -203,27 +204,64 @@ func TestHumanSize(t *testing.T) {
 
 func TestFileServerDirListingContrastTokens(t *testing.T) {
 	root, _ := filepath.EvalSymlinks(t.TempDir())
+	writeTree(t, root, map[string]string{"sub/note.txt": "hi"})
 	h := NewHandler(Config{RootDir: root})
 	defer h.Close()
 
-	rec := get(h, "/files/")
+	rec := get(h, "/files/sub/")
 	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /files/: status=%d", rec.Code)
+		t.Fatalf("GET /files/sub/: status=%d", rec.Code)
 	}
 	page := rec.Body.String()
 	for _, want := range []string{
+		"--bg:#f8fafc",
+		"--bg:#0c1017",
+		"--accent:#1d4ed8",
+		"--focus:#a24a08",
+		"--focus:#f59e0b",
 		"--muted:#475569",
 		"--error:#b91c1c",
 		"--error:#f87171",
-		".error{color:var(--error)}",
+		`.error{color:var(--error)}`,
+		`:root[data-theme="dark"]`,
+		`@media (prefers-color-scheme:dark){:root:not([data-theme="light"])`,
+		`a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}`,
+		`id="theme-toggle"`,
+		`localStorage`,
+		`nav.crumbs .sep{color:var(--muted)}`,
+		`<span class="sep" aria-hidden="true">›</span>`,
+		`<span aria-hidden="true">↩</span>`,
+		`<span aria-hidden="true">📄</span>`,
+		`@media (prefers-reduced-motion:reduce)`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("directory listing HTML missing %q", want)
 		}
 	}
-	for _, banned := range []string{"#6b7280", "#dc2626"} {
+	for _, banned := range []string{"#6b7280", "#dc2626", "opacity:.6"} {
 		if strings.Contains(page, banned) {
-			t.Errorf("directory listing HTML still contains low-contrast color %q", banned)
+			t.Errorf("directory listing HTML still contains banned style %q", banned)
+		}
+	}
+}
+
+func TestHumanizeDirErrorDoesNotLeakPaths(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"permission", &os.PathError{Op: "open", Path: "/private/secret/dir", Err: os.ErrPermission}, "Permission denied"},
+		{"not_exist", &os.PathError{Op: "open", Path: "/private/secret/missing", Err: os.ErrNotExist}, "Directory not found"},
+		{"generic", &os.PathError{Op: "readdirent", Path: "/private/secret/broken", Err: errors.New("input/output error")}, "Could not read directory"},
+	}
+	for _, tc := range cases {
+		got := humanizeDirError(tc.err)
+		if !strings.Contains(got, tc.want) {
+			t.Errorf("%s: humanizeDirError = %q, want substring %q", tc.name, got, tc.want)
+		}
+		if strings.Contains(got, "/private/secret") || strings.Contains(got, "readdirent") {
+			t.Errorf("%s: humanizeDirError leaked raw OS path/syscall: %q", tc.name, got)
 		}
 	}
 }

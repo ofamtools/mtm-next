@@ -274,12 +274,17 @@ func TestDeckHTMLPolishInvariants(t *testing.T) {
 		`--faint: #475569;`,
 		`color: var(--on-accent);`,
 		`outline: 2px solid var(--focus);`,
+		`@media (prefers-color-scheme: dark)`,
+		`:root:not([data-theme="light"])`,
+		`@media (prefers-reduced-motion: reduce)`,
+		`bottom: calc(100% + 6px);`,
+		`top: auto;`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("deck HTML missing %q", want)
 		}
 	}
-	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }"} {
+	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }", "top: calc(100% + 6px);"} {
 		if strings.Contains(html, banned) {
 			t.Errorf("deck HTML contains banned style %q", banned)
 		}

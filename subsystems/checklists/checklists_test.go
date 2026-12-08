@@ -228,6 +228,10 @@ func TestChecklistItemViews(t *testing.T) {
 		html.EscapeString(c.Description()), `max="3" value="1"`, "1/3 (33%)", "+ Add item", `<template data-item-template>`,
 		"data-filter", "data-highlight", "data-group", "data-sort", "function updateProgress", ".checklist-items {",
 		"@media (prefers-color-scheme: dark)", `:root[data-theme="dark"]`, `:root:not([data-theme="light"])`, `data-theme-toggle`, `mtm-checklist-theme`, "--focus: #f59e0b;", "--on-accent: #0b1120;", "outline: 2px solid var(--focus);",
+		`.checklist-item[data-checked="true"] .item-title`, `text-decoration: line-through;`,
+		`@media (pointer: coarse)`, `min-height: 44px;`, `min-width: 44px;`, `min-height: 32px;`,
+		`.checklist-item details > summary`, `.checklist-item details > summary:focus-visible`,
+		`@media (prefers-reduced-motion: reduce)`,
 	} {
 		if !strings.Contains(doc, part) {
 			t.Errorf("checklist HTML is missing %q", part)

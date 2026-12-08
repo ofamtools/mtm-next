@@ -17,6 +17,8 @@
   --on-success: #ffffff;
   --warning: #92400e;
   --warning-soft: #fefce8;
+  --important: #6d28d9;
+  --important-soft: #f5f3ff;
   --error: #b91c1c;
   --error-soft: #fef2f2;
   --on-error: #ffffff;
@@ -43,10 +45,42 @@
   --on-success: #0b1120;
   --warning: #fbbf24;
   --warning-soft: rgba(251, 191, 36, .12);
+  --important: #c4b5fd;
+  --important-soft: rgba(196, 181, 253, .14);
   --error: #f87171;
   --error-soft: rgba(248, 113, 113, .12);
   --on-error: #0b1120;
   --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 16px rgba(0, 0, 0, .22);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0c1017;
+    --surface: #131922;
+    --surface2: #1a2230;
+    --fg: #e5ecf4;
+    --muted: #94a3b8;
+    --border: #263143;
+    --border-control: #637591;
+    --accent: #60a5fa;
+    --accent-soft: rgba(96, 165, 250, .14);
+    --on-accent: #0b1120;
+    --focus: #f59e0b;
+    --focus-soft: rgba(245, 158, 11, .2);
+    --success: #4ade80;
+    --success-soft: rgba(74, 222, 128, .12);
+    --on-success: #0b1120;
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, .12);
+    --important: #c4b5fd;
+    --important-soft: rgba(196, 181, 253, .14);
+    --error: #f87171;
+    --error-soft: rgba(248, 113, 113, .12);
+    --on-error: #0b1120;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 6px 16px rgba(0, 0, 0, .22);
+  }
+  :root:not([data-theme="light"]) .mermaid-light { display: none; }
+  :root:not([data-theme="light"]) .mermaid-dark { display: block; }
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
@@ -86,6 +120,11 @@ code, pre { font-family: var(--mono); }
   max-width: 380px; cursor: pointer;
 }
 .file-picker:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-color: var(--focus); }
+.file-pill {
+  font: 13px/1.2 var(--mono); color: var(--fg); background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 7px; padding: 6px 10px;
+  max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .status-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .stat-pill {
   font: 11.5px/1 var(--mono); color: var(--muted); background: var(--surface2);
@@ -212,13 +251,13 @@ code, pre { font-family: var(--mono); }
 .doc-body blockquote.alert { color: var(--fg); }
 .doc-body blockquote.alert-note { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
 .doc-body blockquote.alert-tip { border-color: color-mix(in srgb, var(--success) 45%, var(--border)); background: var(--success-soft); }
-.doc-body blockquote.alert-important { border-color: color-mix(in srgb, #7c3aed 45%, var(--border)); background: rgba(124, 58, 237, .09); }
+.doc-body blockquote.alert-important { border-color: color-mix(in srgb, var(--important) 45%, var(--border)); background: var(--important-soft); }
 .doc-body blockquote.alert-warning { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); background: var(--warning-soft); }
 .doc-body blockquote.alert-caution { border-color: color-mix(in srgb, var(--error) 45%, var(--border)); background: var(--error-soft); }
 .alert-title { font: 700 11px/1.2 var(--mono); letter-spacing: .06em; margin-bottom: 6px; }
 .alert-note .alert-title { color: var(--accent); }
 .alert-tip .alert-title { color: var(--success); }
-.alert-important .alert-title { color: var(--accent); }
+.alert-important .alert-title { color: var(--important); }
 .alert-warning .alert-title { color: var(--warning); }
 .alert-caution .alert-title { color: var(--error); }
 
@@ -715,3 +754,12 @@ html.sbs-open { overflow: hidden; }
 .sbs-frame-wrap { flex: 1; min-height: 0; background: var(--bg); }
 .sbs-iframe { width: 100%; height: 100%; border: 0; display: block; }
 .sbs-iframe[sandbox] { background: white; color-scheme: light; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
