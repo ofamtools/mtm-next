@@ -55,7 +55,7 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 		if atDepth[cap.Name] {
 			return
 		}
-		atDepth[cap.Name], seen[cap.Name] = true, true
+		atDepth[cap.Name] = true
 		verb, _ := catalog.Verb(cap.Name)
 		if verb.Description == "" {
 			verb.Description = cap.Hint
@@ -74,7 +74,91 @@ func responderChoices(catalog values.Catalog, depth int, responder values.Capabl
 	for _, binding := range bindings {
 		add(binding.Capability, maps.Clone(binding.Rule.Args))
 	}
+	rows = dedupeResponderChoices(responder.NounKind(), rows)
+	orderResponderChoices(rows)
+	for _, row := range rows {
+		seen[row.Title()] = true
+	}
 	return rows
+}
+
+func dedupeResponderChoices(kind string, rows []values.Record) []values.Record {
+	out := make([]values.Record, 0, len(rows))
+	byAlias := make(map[string]int, len(rows))
+	for _, row := range rows {
+		raw := row.Raw()
+		cmd, _ := raw["command"].(values.Command)
+		canonical := canonicalActionVerb(kind, cmd.Verb, len(cmd.Args) == 0)
+		if canonical == "" {
+			out = append(out, row)
+			continue
+		}
+		key := canonical + "|" + commandArgsSignature(cmd.Args)
+		existing, dup := byAlias[key]
+		if !dup {
+			byAlias[key] = len(out)
+			out = append(out, row)
+			continue
+		}
+		prev := out[existing]
+		prevKeys := values.Args(prev.Raw()).String("keys", "")
+		candKeys := values.Args(raw).String("keys", "")
+		mergedKeys := mergeCommandKeys(prevKeys, candKeys)
+		prevCmd, _ := prev.Raw()["command"].(values.Command)
+		switch {
+		case cmd.Verb == canonical && prevCmd.Verb != canonical:
+			out[existing] = withCommandChoiceKeys(row, mergedKeys)
+		case prevCmd.Verb == canonical && cmd.Verb != canonical:
+			if mergedKeys != prevKeys {
+				out[existing] = withCommandChoiceKeys(prev, mergedKeys)
+			}
+		case strings.TrimSpace(prevKeys) == "" && strings.TrimSpace(candKeys) != "":
+			out[existing] = withCommandChoiceKeys(row, mergedKeys)
+		case mergedKeys != prevKeys:
+			out[existing] = withCommandChoiceKeys(prev, mergedKeys)
+		}
+	}
+	return out
+}
+
+func withCommandChoiceKeys(row values.Record, keys string) values.Record {
+	props := maps.Clone(row.Raw())
+	props["keys"] = keys
+	return values.NewRecord(row.Ref(), row.Schema(), props, nil, nil)
+}
+
+func orderResponderChoices(rows []values.Record) {
+	slices.SortStableFunc(rows, func(a, b values.Record) int {
+		return cmp.Compare(commandChoiceRank(a.Title()), commandChoiceRank(b.Title()))
+	})
+}
+
+func commandChoiceRank(verb string) int {
+	switch verb {
+	case "route.open", "file.open":
+		return 0
+	case "ui.openDetails", "route.push":
+		return 1
+	case "record.star", "record.pin", "record.set", "record.cycle", "record.prop.toggle":
+		return 2
+	}
+	if isDestructiveVerb(verb) {
+		return 4
+	}
+	return 3
+}
+
+func isDestructiveVerb(verb string) bool {
+	for _, seg := range strings.Split(strings.ToLower(verb), ".") {
+		switch seg {
+		case "archive", "delete", "remove", "purge", "destroy", "drop", "kill":
+			return true
+		}
+		if strings.HasPrefix(seg, "delete") || strings.HasPrefix(seg, "remove") || strings.HasPrefix(seg, "archive") {
+			return true
+		}
+	}
+	return false
 }
 
 func bindingKeysByVerb(bindings []values.LiveBinding) map[string]string {

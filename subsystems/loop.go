@@ -312,6 +312,10 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 		return t.result(values.Frame{}, err)
 	}
 	t.screen = fresh
+	priorSize := t.screen.Size()
+	if target.Size.Width > 0 && target.Size.Height > 0 && target.Size != priorSize {
+		t.screen = t.screen.WithSize(target.Size)
+	}
 	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
@@ -321,7 +325,9 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	var reflow bool
 	t.screen, reflow = t.screen.WithSize(frame.Size()).Reflow(frame.Layout())
 	nextMounts := t.screen.MountedResources()
-	if reflow || len(nextMounts) > 0 && !slices.Equal(priorMounts, nextMounts) {
+	resized := priorSize.Width > 0 && priorSize.Height > 0 && frame.Size() != priorSize
+	if reflow || resized || len(nextMounts) > 0 && !slices.Equal(priorMounts, nextMounts) {
+		t.proto.ui.Runtime().Sync(t.screen)
 		frame, err = t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 		if err != nil {
 			return t.result(frame, err)

@@ -142,8 +142,18 @@ func assertPaletteComplete(t *testing.T, proto *subsystems.Prototype, origin val
 	}
 	chain := proto.Actions().Evaluate(values.KeyEvent{}, origin).Chain()
 	for _, responder := range chain.Path() {
+		kind := responder.NounKind()
 		for _, cap := range responder.Capabilities() {
-			if !seen[cap.Name] {
+			canonical := ""
+			switch cap.Name {
+			case kind + ".archive":
+				canonical = "record.archive"
+			case "record.prop.set":
+				canonical = "record.set"
+			case "record.prop.cycle":
+				canonical = "record.cycle"
+			}
+			if !seen[cap.Name] && (canonical == "" || !seen[canonical]) {
 				t.Errorf("live capability %q omitted", cap.Name)
 			}
 		}
