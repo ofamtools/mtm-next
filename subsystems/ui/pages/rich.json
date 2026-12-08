@@ -3,7 +3,7 @@
   "title": "Rich",
   "openWith": "app.openRich",
   "routeDefaults": {"kind": "task"},
-  "description": "A queried set as grouped headings over compact cards (route param groupBy names the field).",
+  "description": "A queried set as compact cards with schema fields (route param groupBy adds group headings).",
   "regions": [
     {
       "id": "rich",

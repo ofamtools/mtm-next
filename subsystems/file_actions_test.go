@@ -66,7 +66,7 @@ func TestFilesKeyboardActions(t *testing.T) {
 	}
 
 	press("6")
-	assertRows(root, "empty", "sub")
+	assertRows(root, "empty/", "sub/")
 	press("j", "enter")
 	assertRows(sub, "report.html")
 	press("o", "e")
@@ -90,15 +90,15 @@ func TestFilesKeyboardActions(t *testing.T) {
 		t.Fatalf("file default handler route = %+v", route)
 	}
 	press("6", "-")
-	assertRows(root, "empty", "sub")
+	assertRows(root, "empty/", "sub/")
 	press("j", "l")
 	assertRows(sub, "report.html")
 	press("backspace")
-	assertRows(root, "empty", "sub")
+	assertRows(root, "empty/", "sub/")
 	press("~")
 	assertRows(filesTestRealPath(t, home), "notes.txt")
 	press("g", "r")
-	assertRows(root, "empty", "sub")
+	assertRows(root, "empty/", "sub/")
 }
 
 func registerFilesForTest(t *testing.T, files *filesystem.Filesystem) {

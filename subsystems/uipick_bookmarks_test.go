@@ -149,7 +149,7 @@ func TestFilesBookmarkDirAndPickBookmarkDir(t *testing.T) {
 
 	// Open Files at dirA (contains subA dir + files, so cursor sits on a file record).
 	screen = filesTestKey(t, p, screen, "6")
-	if got := visibleTitles(screen); !slices.Equal(got, []string{"subA", "alpha.txt", "zeta.txt"}) {
+	if got := visibleTitles(screen); !slices.Equal(got, []string{"subA/", "alpha.txt", "zeta.txt"}) {
 		t.Fatalf("initial dirA entries = %v", got)
 	}
 
@@ -229,7 +229,7 @@ func TestFilesBookmarkDirAndPickBookmarkDir(t *testing.T) {
 	if fsys.Root() != realA || fsys.CurrentDir() != realA {
 		t.Fatalf("root/dir after picking bookmark = %q / %q, want %q", fsys.Root(), fsys.CurrentDir(), realA)
 	}
-	if got := visibleTitles(screen); !slices.Equal(got, []string{"subA", "alpha.txt", "zeta.txt"}) {
+	if got := visibleTitles(screen); !slices.Equal(got, []string{"subA/", "alpha.txt", "zeta.txt"}) {
 		t.Fatalf("dirA entries after picking bookmark = %v", got)
 	}
 	if len(screen.Notifications()) == 0 || screen.Notifications()[0].Message != "Files root: "+realA {

@@ -159,31 +159,50 @@ func cardFieldLabel(f values.Field) string {
 
 func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "rich")
-	nodes, total, selected := r.groupNodes(in, inputGroups(in))
-	treeIn := in
-	treeIn.Params = make(values.Map, len(in.Params)+1)
-	maps.Copy(treeIn.Params, in.Params)
-	treeIn.Params["id"] = id + "/outline"
-	tree := r.treeView(treeIn, "rich", nodes, total)
-	tree.Props["selected"] = selected
-	if in.Nav != nil {
-		if _, ok := in.Nav.Outline(); ok && in.Nav.GroupField() == "" {
-			tree, _ = r.buildTree(treeIn)
-		}
-	}
-	tree.Props["headingLayout"] = "heading"
 	cardsIn := in
-	cardsIn.Params = make(values.Map, len(in.Params)+1)
+	cardsIn.Params = make(values.Map, len(in.Params)+2)
 	maps.Copy(cardsIn.Params, in.Params)
 	cardsIn.Params["id"] = id + "/cards"
+	if len(values.Args(cardsIn.Params).Strings("columns")) == 0 {
+		if cols := schemaDefaultColumns(inputSet(in), in); len(cols) > 0 {
+			if in.Nav != nil {
+				cols = in.Nav.VisibleColumns(cols)
+			}
+			cardsIn.Params["columns"] = cols
+		}
+	}
 	cards, err := r.buildCards(cardsIn)
 	if err != nil {
 		return ochazukeui.ViewNode{}, err
 	}
+	cards.Box = layout.Constraints{Flex: 1}
+	children := []ochazukeui.ViewNode{cards}
+	if in.Nav != nil && len(in.Nav.Groups()) > 0 && in.Nav.GroupField() == "" {
+		headings := make([]ochazukeui.TreeNode, 0, len(in.Nav.Groups()))
+		for _, g := range in.Nav.Groups() {
+			headings = append(headings, ochazukeui.TreeNode{
+				Label: g.Label,
+				Tone:  "accent",
+				Badge: fmt.Sprint(g.Items.Len()),
+			})
+		}
+		treeIn := in
+		treeIn.Params = make(values.Map, len(in.Params)+1)
+		maps.Copy(treeIn.Params, in.Params)
+		treeIn.Params["id"] = id + "/outline"
+		tree := r.treeView(treeIn, "rich", headings, len(headings))
+		tree.Focusable = false
+		tree.Props["headingLayout"] = "heading"
+		tree.Props["active"] = -1
+		tree.Props["selected"] = -1
+		tree.Box = layout.Constraints{FixedH: len(headings)}
+		children = []ochazukeui.ViewNode{tree, cards}
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindVStack, Facts: map[string]any{"view": "rich"},
+		Box:      layout.Constraints{Flex: 1},
 		Props:    map[string]any{"focusTarget": cards.Props["focusTarget"]},
-		Children: []ochazukeui.ViewNode{tree, cards},
+		Children: children,
 	}, nil
 }
 

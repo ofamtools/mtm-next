@@ -32,7 +32,7 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 	if d.Zone() == values.QueryInput {
 		body.Props = map[string]any{"offset": 0}
 	}
-	children = append(children, body, queryFooterHint(id, d))
+	children = append(children, body, queryFooterHint(id, d, in.Params))
 	switch d.Zone() {
 	case values.QueryBadges:
 		focus = badgeFocus
@@ -49,20 +49,23 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 
 func querySummary(id string, d values.QueryDraft, params values.Map) ui.ViewNode {
 	modes, _ := params["modes"].(map[string]any)
+	width := values.Args(params).Int("width", 0)
+	effective := width
+	if effective <= 0 {
+		effective = 44
+	}
+	cellW := max(8, (effective-3)/4)
 	var cells []ui.ViewNode
 	for _, mode := range []values.QueryMode{values.QueryFilter, values.QuerySort, values.QueryGroup, values.QueryShow} {
 		key := string(mode)
-		count := fmt.Sprint(d.Count(mode))
-		if mode == values.QueryShow {
-			count += " hidden"
-		}
+		count := d.Count(mode)
 		tone := "muted"
 		if d.Mode() == mode {
 			tone = "accent"
 		}
 		label, _ := modes[key].(string)
 		colID := id + "/summary/" + key
-		title := textNode(colID+"/mode", fmt.Sprintf("#%s: %s · %s", key, label, count), tone)
+		title := textNode(colID+"/mode", querySummaryTitle(mode, label, count, cellW), tone)
 		title.Box.FixedH = 1
 		rules := textNode(colID+"/rules", d.Summary(mode), "muted")
 		rules.Box.FixedH = 1
@@ -73,6 +76,36 @@ func querySummary(id string, d values.QueryDraft, params values.Map) ui.ViewNode
 		Box: layout.Constraints{FixedH: 2}, Children: cells}
 }
 
+func querySummaryTitle(mode values.QueryMode, label string, count, cellW int) string {
+	key := string(mode)
+	short := label
+	if mode == values.QueryShow && (short == "" || short == "Show/Hide") {
+		short = "Cols"
+	}
+	if short == "" {
+		short = key
+	}
+	if cellW >= 24 {
+		countText := fmt.Sprint(count)
+		if mode == values.QueryShow {
+			countText += " hidden"
+		}
+		return fmt.Sprintf("#%s: %s · %s", key, label, countText)
+	}
+	if cellW >= 13 {
+		return fmt.Sprintf("#%s %s · %d", key, short, count)
+	}
+	base := fmt.Sprintf("#%s %s", key, short)
+	if count > 0 {
+		suffix := fmt.Sprintf(" %d", count)
+		if len([]rune(base))+len([]rune(suffix)) <= cellW {
+			return base + suffix
+		}
+		return truncateEllipsis(base, max(4, cellW-len([]rune(suffix)))) + suffix
+	}
+	return truncateEllipsis(base, cellW)
+}
+
 func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.ViewNode, string) {
 	groups, _ := params["groups"].(map[string]any)
 	badges := d.Badges()
@@ -80,6 +113,7 @@ func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.Vie
 	width := values.Args(params).Int("width", 0)
 	columns := queryBadgeColumns(configured, width)
 	maxLabelW := queryBadgeLabelWidth(columns, width)
+	labels := disambiguateBadgeLabels(badges, maxLabelW)
 	var rows []ui.ViewNode
 	focus, previous := "", ""
 	for _, badgeRow := range d.BadgeRows(columns) {
@@ -95,8 +129,7 @@ func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.Vie
 		for _, i := range badgeRow.Indices {
 			badge := badges[i]
 			active := d.Zone() == values.QueryBadges && d.BadgeIndex() == i
-			label := truncateEllipsis(humanizeLabel(badge.Label), maxLabelW)
-			n := queryPill(fmt.Sprintf("%s/badge/%d", id, i), label, badge.Tone, d.Selected(badge.Value), active, true)
+			n := queryPill(fmt.Sprintf("%s/badge/%d", id, i), labels[i], badge.Tone, d.Selected(badge.Value), active, true)
 			n.Props["field"] = badge.Value
 			if active {
 				focus, activeRow = n.ID, true
@@ -106,6 +139,75 @@ func queryBadgeRows(id string, d values.QueryDraft, params values.Map) ([]ui.Vie
 		rows = append(rows, queryRow(fmt.Sprintf("%s/badge-row/%d", id, len(rows)), activeRow, cells...))
 	}
 	return rows, focus
+}
+
+func disambiguateBadgeLabels(badges []values.ChoiceOption, maxWidth int) []string {
+	raw := make([]string, len(badges))
+	out := make([]string, len(badges))
+	groups := make(map[string][]int, len(badges))
+	for i, badge := range badges {
+		raw[i] = humanizeLabel(badge.Label)
+		out[i] = truncateEllipsis(raw[i], maxWidth)
+		groups[out[i]] = append(groups[out[i]], i)
+	}
+	for _, indices := range groups {
+		if len(indices) < 2 {
+			continue
+		}
+		common := commonRunePrefix(indices, raw)
+		for _, idx := range indices {
+			out[idx] = middleEllipsis(raw[idx], common, maxWidth)
+		}
+	}
+	return out
+}
+
+func commonRunePrefix(indices []int, raw []string) int {
+	first := []rune(raw[indices[0]])
+	n := len(first)
+	for _, idx := range indices[1:] {
+		other := []rune(raw[idx])
+		n = min(n, len(other))
+		for i := 0; i < n; i++ {
+			if first[i] != other[i] {
+				n = i
+				break
+			}
+		}
+	}
+	return n
+}
+
+func middleEllipsis(s string, common, maxWidth int) string {
+	runes := []rune(s)
+	if len(runes) <= maxWidth || maxWidth <= 2 || common >= len(runes) {
+		return truncateEllipsis(s, maxWidth)
+	}
+	maxTail := max(2, maxWidth/2)
+	start := common
+	if start > 0 && runes[start-1] != ' ' {
+		wordStart := start
+		for wordStart > 0 && runes[wordStart-1] != ' ' {
+			wordStart--
+		}
+		if common-wordStart < maxTail {
+			start = wordStart
+		}
+	}
+	tail := strings.TrimSpace(string(runes[start:]))
+	if tail == "" {
+		return truncateEllipsis(s, maxWidth)
+	}
+	tailRunes := []rune(tail)
+	if len(tailRunes) > maxTail {
+		tailRunes = tailRunes[:maxTail]
+	}
+	headBudget := maxWidth - 1 - len(tailRunes)
+	if headBudget <= 0 {
+		return truncateEllipsis(string(tailRunes), maxWidth)
+	}
+	head := strings.TrimRight(string(runes[:min(headBudget, len(runes))]), " ")
+	return head + "…" + string(tailRunes)
 }
 
 func queryBadgeColumns(configured, width int) int {
@@ -222,24 +324,41 @@ func queryPatternPill(id, text string) ui.ViewNode {
 	return n
 }
 
-func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
-	text := "Type filter (#f #s #g #v) · Tab: badges · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
+func queryFooterHint(id string, d values.QueryDraft, params values.Map) ui.ViewNode {
+	line1 := "#f #s #g #v · Tab: badges · ^R/^X: reset"
+	line2 := "Enter: apply · Esc: close"
+	single := "#f #s #g #v · Tab: badges · ^R/^X: reset · Enter: apply · Esc: close"
 	tone := "muted"
 	switch {
 	case d.EditingPattern():
-		text = "Esc: exit pattern · Ctrl+T: match · Ctrl+O: logic · Enter: apply"
+		line1 = "Esc: exit pattern · ^T: match · ^O: logic"
+		line2 = "Enter: apply"
+		single = "Esc: exit pattern · ^T: match · ^O: logic · Enter: apply"
 		tone = "accent"
 	case d.Zone() == values.QueryConfig:
-		text = "h/l/j/k: move · Space: toggle · i: pattern · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
+		line1 = "hjkl: move · Space: toggle · i: pattern"
+		line2 = "^R/^X: reset · Enter: apply · Esc: close"
+		single = "hjkl · Space · i: pattern · ^R/^X · Enter: apply · Esc: close"
 	case d.Zone() == values.QueryBadges:
-		text = "h/l/j/k: move · Space: toggle · Tab: config · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
+		line1 = "hjkl: move · Space: toggle · Tab: config"
+		line2 = "^R/^X: reset · Enter: apply · Esc: close"
+		single = "hjkl · Space · Tab: config · ^R/^X · Enter: apply · Esc: close"
+	}
+	width := values.Args(params).Int("width", 0)
+	text, height := line1+"\n"+line2, 2
+	if width > 0 && width >= len([]rune(single)) {
+		text, height = single, 1
 	}
 	n := textNode(id+"/hint", text, tone)
-	n.Box = layout.Constraints{FixedH: 1}
+	n.Box = layout.Constraints{FixedH: height}
 	return n
 }
 
 func queryRow(id string, focused bool, children ...ui.ViewNode) ui.ViewNode {
+	if len(children) == 1 && children[0].Kind == ui.KindInput {
+		return ui.ViewNode{ID: id, Kind: ui.KindHStack,
+			Box: layout.Constraints{FixedH: 1}, Children: children}
+	}
 	marker := " "
 	if focused {
 		marker = "▎"
@@ -293,6 +412,26 @@ func inlineQueryHeader(nav values.Nav, id string) ui.ViewNode {
 
 func columnQueryHeader(nav values.Nav, columns []string, id string) []ui.ViewNode {
 	visible := nav.VisibleColumns(columns)
+	if len(columns) == 1 {
+		var active []string
+		for _, slot := range queryHeaderSlots[:3] {
+			if value := nav.QuerySummary(slot.mode); value != "" {
+				active = append(active, slot.label+" "+value)
+			}
+		}
+		if len(active) == 0 {
+			summary := textNode(id+"/query-header", "f filter · S sort", "muted")
+			summary.Box.FixedH = 1
+			summary.Facts = map[string]any{"queryHeader": true}
+			return []ui.ViewNode{summary}
+		}
+		summary := textNode(id+"/query-header", strings.Join(active, " · "), "muted")
+		summary.Box.FixedH = 1
+		summary.Facts = map[string]any{"queryHeader": true}
+		controls := textNode(id+"/query-column", "f filter · S sort · g R", "accent")
+		controls.Box.FixedH = 1
+		return []ui.ViewNode{summary, controls}
+	}
 	var summaries []string
 	for _, slot := range queryHeaderSlots[:3] {
 		value := nav.QuerySummary(slot.mode)
@@ -308,7 +447,7 @@ func columnQueryHeader(nav values.Nav, columns []string, id string) []ui.ViewNod
 	hint := "V cols · g R reset"
 	if len(visible) > 0 {
 		column := visible[nav.MoveColumn(0, len(visible)).FocusedColumn()]
-		hint = "▸ " + column + " · ←/→ col · S sort · f filter · F cycle · B group · V cols · X clear col · g R reset"
+		hint = "▸ " + humanizeLabel(column) + " · ←/→ · S sort · f/F filter · B group · V cols · X clear"
 	}
 	controls := textNode(id+"/query-column", hint, "accent")
 	controls.Box.FixedH = 1
@@ -316,9 +455,10 @@ func columnQueryHeader(nav values.Nav, columns []string, id string) []ui.ViewNod
 }
 
 func tableColumnHeaders(nav values.Nav, columns []string, focus int) []string {
-	headers := slices.Clone(columns)
+	headers := make([]string, len(columns))
 	sort, groups, filter := nav.SortRules(), nav.GroupFields(), nav.Filter()
 	for i, column := range columns {
+		headers[i] = humanizeLabel(column)
 		if i == focus {
 			headers[i] = "▸ " + headers[i]
 		}

@@ -37,12 +37,16 @@ var _ values.GraphReader = (*engine)(nil)
 // record is entry as a record of the file noun, with its git status word.
 func (e *engine) record(entry Entry, status map[string]string) values.Record {
 	kind := "file"
+	name := entry.Name
 	if entry.IsDir {
 		kind = "dir"
+		if !strings.HasSuffix(name, "/") {
+			name += "/"
+		}
 	}
 	uri := e.recordURI(entry.Path)
 	return values.NewRecord(values.Ref{Kind: Kind, ID: entry.Path}, fileSchema, values.Map{
-		"name": entry.Name, "path": entry.Path, "uri": uri, dirField: parentOf(entry.Path), "directory": filepath.Dir(uri), "type": kind,
+		"name": name, "path": entry.Path, "uri": uri, dirField: parentOf(entry.Path), "directory": filepath.Dir(uri), "type": kind,
 		"size": entry.Size, "mode": entry.Mode, "modifiedAt": entry.ModTime.UTC().Format(time.RFC3339),
 		"gitStatus": status[entry.Path], "mimeType": MIMEType(uri),
 	}, e, nil)

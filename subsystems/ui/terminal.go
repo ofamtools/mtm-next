@@ -10,10 +10,11 @@ import (
 func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.Badge) {
 	cursor := values.Map{"x": 0, "y": 0, "shape": "hidden"}
 	var badges []ochazukeui.Badge
+	mode := values.Args(in.Params).String("terminalMode", "")
 	switch {
-	case in.TerminalInput:
+	case in.TerminalInput || mode == values.TerminalInputMode:
 		badges = append(badges, ochazukeui.Badge{Text: "INPUT", Tone: "accent"})
-	case values.Args(in.Params).String("terminalMode", "") == values.TerminalLeaderMode:
+	case mode == values.TerminalLeaderMode:
 		badges = append(badges, ochazukeui.Badge{Text: "LEADER", Tone: "accent"})
 	}
 	buffer := in.Terminal
@@ -24,7 +25,14 @@ func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.B
 				lines = append(lines, "Pane status: "+status)
 			}
 		}
-		return append(lines, "Press i to type or n to launch a shell."), cursor, badges
+		hint := "Press i to type or n to launch a shell."
+		switch {
+		case in.TerminalInput || mode == values.TerminalInputMode:
+			hint = "Terminal input active — press Ctrl+A Esc to exit input or n to launch a shell."
+		case mode == values.TerminalLeaderMode:
+			hint = "Leader mode — Esc back to input · q browse · z zoom · [ scroll"
+		}
+		return append(lines, hint), cursor, badges
 	}
 	switch {
 	case buffer.Error() != "":

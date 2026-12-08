@@ -24,7 +24,10 @@
       "kind": "detail",
       "innerTabs": true,
       "mode": "inner-tabs",
-      "tabReturn": "entries"
+      "tabReturn": "entries",
+      "viewParams": {
+        "emptyText": "Select a file or folder to inspect"
+      }
     }
   ]
 }
