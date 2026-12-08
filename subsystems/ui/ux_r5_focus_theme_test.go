@@ -264,8 +264,8 @@ func TestR5OverlayPreservesTabBarAndBottomMarginAt80x23And120x38(t *testing.T) {
 				if rect.Y+rect.H > sz.h-2 {
 					t.Fatalf("%s/%s overlay bottom=%d overlaps bottom border (h=%d):\n%s", sz.name, tc.name, rect.Y+rect.H, sz.h, stripANSI(frame.ANSI))
 				}
-				if tc.compact && rect.H > 8 {
-					t.Fatalf("%s/%s compact confirmation stretched to H=%d, want <=8", sz.name, tc.name, rect.H)
+				if wantW, wantH := sz.w*70/100, sz.h*70/100; rect.W != wantW || rect.H != wantH {
+					t.Fatalf("%s/%s fixed modal rect = %dx%d, want %dx%d (70%%x70%%)", sz.name, tc.name, rect.W, rect.H, wantW, wantH)
 				}
 				lines := strings.Split(stripANSI(frame.ANSI), "\n")
 				if !strings.Contains(lines[0], "[Tasks]") || strings.Contains(lines[0], "┏") {
@@ -276,6 +276,14 @@ func TestR5OverlayPreservesTabBarAndBottomMarginAt80x23And120x38(t *testing.T) {
 				}
 			})
 		}
+	}
+
+	// Opt-out modal.fixedSize=false restores compact confirm_quit height <= 8.
+	respProj := NewProjector(views, mapSettings{"modal.fixedSize": false})
+	respTree := respProj.Project(values.NewScreen(base, "default", values.Size{Width: 120, Height: 38}).Push(confirmModal))
+	_, respSolved := ochazukeui.Render(respTree.Root(), ochazukeui.DefaultDarkTheme(), respTree.FocusID(), 120, 38)
+	if rect := respSolved.Rects["z1"]; rect.H > 8 {
+		t.Fatalf("opt-out confirm_quit stretched to H=%d, want <=8", rect.H)
 	}
 }
 

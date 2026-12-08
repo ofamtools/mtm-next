@@ -12,13 +12,7 @@ func (r Region) Query() (QueryDraft, bool) {
 	return *r.query, true
 }
 
-const (
-	queryWideOverlayPct    = 70
-	queryMediumOverlayPct  = 80
-	queryMediumOverlayMaxW = 140
-	queryNarrowOverlayPct  = 92
-	queryNarrowOverlayMaxW = 90
-)
+const queryDefaultOverlayPct = 70
 
 // QueryBadgeColumns returns the effective badge column count for a configured
 // maximum and available content width.
@@ -34,14 +28,7 @@ func overlayContentWidth(screenW, z int) int {
 	if screenW <= 0 || z <= 0 {
 		return screenW
 	}
-	widthPct := queryWideOverlayPct
-	switch {
-	case screenW <= queryNarrowOverlayMaxW:
-		widthPct = queryNarrowOverlayPct
-	case screenW <= queryMediumOverlayMaxW:
-		widthPct = queryMediumOverlayPct
-	}
-	availW := max(min(screenW, 24), screenW*widthPct/100)
+	availW := max(min(screenW, 24), screenW*queryDefaultOverlayPct/100)
 	return max(1, availW-4)
 }
 

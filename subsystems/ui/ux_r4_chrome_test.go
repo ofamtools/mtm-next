@@ -10,9 +10,9 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func TestNarrowOverlayWidensTo92PctAndWideStays60Pct(t *testing.T) {
+func TestModalFixedSizeDefault70x70AndResponsiveOptOut(t *testing.T) {
 	t.Parallel()
-	_, _, loader, proj := setup(t)
+	_, views, loader, proj := setup(t)
 	base, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {
 		t.Fatal(err)
@@ -22,31 +22,37 @@ func TestNarrowOverlayWidensTo92PctAndWideStays60Pct(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// 80x23 overlay widens to widthPct=92 (73 outer cols, 69 inner cols).
-	narrowScreen := values.NewScreen(base, "default", values.Size{Width: 80, Height: 23}).Push(modal)
-	narrowTree := proj.Project(narrowScreen)
-	narrowOverlay, ok := findNode(narrowTree.Root(), "z1")
-	if !ok {
-		t.Fatal("missing z1 overlay at 80x23")
+	// Default modal.fixedSize=true keeps every modal at fixed 70% x 70%.
+	for _, sz := range []values.Size{{Width: 80, Height: 23}, {Width: 120, Height: 34}} {
+		tree := proj.Project(values.NewScreen(base, "default", sz).Push(modal))
+		ov, ok := findNode(tree.Root(), "z1")
+		if !ok {
+			t.Fatalf("missing z1 overlay at %dx%d", sz.Width, sz.Height)
+		}
+		if ov.Props["widthPct"] != 70 || ov.Props["heightPct"] != 70 {
+			t.Fatalf("%dx%d default modal size = %vx%v, want 70x70", sz.Width, sz.Height, ov.Props["widthPct"], ov.Props["heightPct"])
+		}
 	}
-	if got := narrowOverlay.Props["widthPct"]; got != 92 {
-		t.Fatalf("80x23 overlay widthPct = %v, want 92", got)
+
+	// Opt-out modal.fixedSize=false restores responsive 92% narrow / 60% compact sizing.
+	respProj := NewProjector(views, mapSettings{"modal.fixedSize": false})
+	narrowScreen := values.NewScreen(base, "default", values.Size{Width: 80, Height: 23}).Push(modal)
+	narrowTree := respProj.Project(narrowScreen)
+	narrowOverlay, ok := findNode(narrowTree.Root(), "z1")
+	if !ok || narrowOverlay.Props["widthPct"] != 92 {
+		t.Fatalf("opt-out 80x23 overlay widthPct = %v (ok=%t), want 92", narrowOverlay.Props["widthPct"], ok)
 	}
 	frame80, layout80 := ochazukeui.Render(narrowTree.Root(), ochazukeui.DefaultDarkTheme(), narrowTree.FocusID(), 80, 23)
 	rect80, ok := layout80.Rects["z1"]
 	if !ok || rect80.W < 70 {
-		t.Fatalf("80x23 overlay rendered width = %+v (ok=%t), want >=70 cols:\n%s", rect80, ok, stripANSI(frame80.ANSI))
+		t.Fatalf("opt-out 80x23 overlay rendered width = %+v (ok=%t), want >=70 cols:\n%s", rect80, ok, stripANSI(frame80.ANSI))
 	}
 
-	// 120x34 overlay keeps default widthPct=60 (72 outer cols).
 	wideScreen := values.NewScreen(base, "default", values.Size{Width: 120, Height: 34}).Push(modal)
-	wideTree := proj.Project(wideScreen)
+	wideTree := respProj.Project(wideScreen)
 	wideOverlay, ok := findNode(wideTree.Root(), "z1")
-	if !ok {
-		t.Fatal("missing z1 overlay at 120x34")
-	}
-	if got := wideOverlay.Props["widthPct"]; got != 60 {
-		t.Fatalf("120x34 overlay widthPct = %v, want 60", got)
+	if !ok || wideOverlay.Props["widthPct"] != 60 {
+		t.Fatalf("opt-out 120x34 overlay widthPct = %v (ok=%t), want 60", wideOverlay.Props["widthPct"], ok)
 	}
 }
 

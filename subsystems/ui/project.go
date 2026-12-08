@@ -94,6 +94,10 @@ func responderFrame(responder values.Capable, projected []core.ContextFrame) cor
 }
 
 const (
+	defaultModalWidthPct    = 70
+	defaultModalHeightPct   = 70
+	minModalPct             = 20
+	maxModalPct             = 100
 	wideOverlayWidthPct     = 70
 	mediumOverlayWidthPct   = 80
 	mediumOverlayMaxWidth   = 140
@@ -105,6 +109,13 @@ const (
 	narrowThreePaneMaxWidth = 96
 	narrowThreePaneLeftPct  = 35
 )
+
+func clampModalPct(v, fallback int) int {
+	if v <= 0 {
+		return fallback
+	}
+	return min(max(v, minModalPct), maxModalPct)
+}
 
 func overlayWidthPct(screenW int) int {
 	switch {
@@ -138,10 +149,16 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	inOverlay := z > 0 && len(lp.Regions()) == 1
 	screenW := screen.Size().Width
 	screenH := screen.Size().Height
-	compact := z > 0 && isCompactOverlay(lp)
-	widthPct := overlayWidthPct(screenW)
-	if compact && screenW > narrowOverlayMaxWidth {
-		widthPct = min(widthPct, compactOverlayWidthPct)
+	fixedModal := p.settings.Bool("modal.fixedSize", true)
+	compact := z > 0 && !fixedModal && isCompactOverlay(lp)
+	var widthPct int
+	if fixedModal {
+		widthPct = clampModalPct(p.settings.Int("modal.widthPct", defaultModalWidthPct), defaultModalWidthPct)
+	} else {
+		widthPct = overlayWidthPct(screenW)
+		if compact && screenW > narrowOverlayMaxWidth {
+			widthPct = min(widthPct, compactOverlayWidthPct)
+		}
 	}
 	availW := screenW
 	if availW > 0 && z > 0 {
@@ -158,7 +175,9 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 		return page
 	}
 	overlayProps := map[string]any{"widthPct": widthPct}
-	if compact {
+	if fixedModal {
+		overlayProps["heightPct"] = clampModalPct(p.settings.Int("modal.heightPct", defaultModalHeightPct), defaultModalHeightPct)
+	} else if compact {
 		if screenH >= 10 {
 			page.Box.MaxH = screenH - 6
 		} else if screenH >= 6 {

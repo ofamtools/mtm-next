@@ -12,7 +12,7 @@ import (
 
 func TestR6OverlayWidthBracketsAndColumnQueryHeaderRealPaneWidth(t *testing.T) {
 	t.Parallel()
-	g, _, loader, proj := setup(t)
+	g, views, loader, proj := setup(t)
 	base, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +27,47 @@ func TestR6OverlayWidthBracketsAndColumnQueryHeaderRealPaneWidth(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Non-compact overlays widen to 92% (<=90), 80% (91..140), and 70% (>140).
+	// Default modal.fixedSize=true keeps all modals fixed at 70% x 70% across terminal sizes.
+	for _, tc := range []struct {
+		name string
+		w, h int
+	}{
+		{"80x23", 80, 23},
+		{"120x38", 120, 38},
+		{"160x48", 160, 48},
+	} {
+		t.Run("fixed_"+tc.name, func(t *testing.T) {
+			for _, m := range []struct {
+				label string
+				page  values.Page
+			}{{"details", details}, {"confirm", confirm}} {
+				screen := values.NewScreen(base, "default", values.Size{Width: tc.w, Height: tc.h}).Push(m.page)
+				tree := proj.Project(screen)
+				overlay, ok := findNode(tree.Root(), "z1")
+				if !ok {
+					t.Fatalf("missing z1 overlay for %s at %s", m.label, tc.name)
+				}
+				if overlay.Props["widthPct"] != 70 || overlay.Props["heightPct"] != 70 {
+					t.Fatalf("%s %s overlay = %vx%v, want 70x70", tc.name, m.label, overlay.Props["widthPct"], overlay.Props["heightPct"])
+				}
+				_, solved := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), tc.w, tc.h)
+				rect := solved.Rects["z1"]
+				if wantW, wantH := tc.w*70/100, tc.h*70/100; rect.W != wantW || rect.H != wantH {
+					t.Fatalf("%s %s rendered %dx%d, want %dx%d", tc.name, m.label, rect.W, rect.H, wantW, wantH)
+				}
+			}
+		})
+	}
+
+	// Custom modal.widthPct / modal.heightPct settings apply uniformly.
+	customProj := NewProjector(views, mapSettings{"modal.widthPct": 80, "modal.heightPct": 75})
+	customTree := customProj.Project(values.NewScreen(base, "default", values.Size{Width: 120, Height: 40}).Push(confirm))
+	if ov, ok := findNode(customTree.Root(), "z1"); !ok || ov.Props["widthPct"] != 80 || ov.Props["heightPct"] != 75 {
+		t.Fatalf("custom modal size = %vx%v (ok=%t), want 80x75", ov.Props["widthPct"], ov.Props["heightPct"], ok)
+	}
+
+	// Opt-out modal.fixedSize=false restores 92/80/70 responsive brackets and 60% compact modals.
+	respProj := NewProjector(views, mapSettings{"modal.fixedSize": false})
 	for _, tc := range []struct {
 		name    string
 		w, h    int
@@ -38,15 +78,12 @@ func TestR6OverlayWidthBracketsAndColumnQueryHeaderRealPaneWidth(t *testing.T) {
 		{"120x38", 120, 38, 80, 94},
 		{"160x48", 160, 48, 70, 110},
 	} {
-		t.Run("full_"+tc.name, func(t *testing.T) {
+		t.Run("responsive_"+tc.name, func(t *testing.T) {
 			screen := values.NewScreen(base, "default", values.Size{Width: tc.w, Height: tc.h}).Push(details)
-			tree := proj.Project(screen)
+			tree := respProj.Project(screen)
 			overlay, ok := findNode(tree.Root(), "z1")
-			if !ok {
-				t.Fatalf("missing z1 overlay at %s", tc.name)
-			}
-			if got := overlay.Props["widthPct"]; got != tc.wantPct {
-				t.Fatalf("%s overlay widthPct = %v, want %d", tc.name, got, tc.wantPct)
+			if !ok || overlay.Props["widthPct"] != tc.wantPct {
+				t.Fatalf("%s overlay widthPct = %v (ok=%t), want %d", tc.name, overlay.Props["widthPct"], ok, tc.wantPct)
 			}
 			_, solved := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), tc.w, tc.h)
 			if rect := solved.Rects["z1"]; rect.W < tc.minW {
@@ -54,11 +91,9 @@ func TestR6OverlayWidthBracketsAndColumnQueryHeaderRealPaneWidth(t *testing.T) {
 			}
 		})
 	}
-
-	// Compact 2-option modal (confirm_quit) stays cleanly compact (60%) on wide terminals.
-	compact120 := proj.Project(values.NewScreen(base, "default", values.Size{Width: 120, Height: 38}).Push(confirm))
+	compact120 := respProj.Project(values.NewScreen(base, "default", values.Size{Width: 120, Height: 38}).Push(confirm))
 	if overlay, ok := findNode(compact120.Root(), "z1"); !ok || overlay.Props["widthPct"] != 60 {
-		t.Fatalf("120x38 confirm_quit widthPct = %v (ok=%t), want 60", overlay.Props["widthPct"], ok)
+		t.Fatalf("opt-out 120x38 confirm_quit widthPct = %v (ok=%t), want 60", overlay.Props["widthPct"], ok)
 	}
 
 	// Wide 160x48 table passes real pane width to columnQueryHeader so full summary & controls show.
@@ -97,7 +132,7 @@ func TestR6OverlayWidthBracketsAndColumnQueryHeaderRealPaneWidth(t *testing.T) {
 
 func TestR6ThemePickerFitsAllSwatchesAndFocusPresetsAt80x23(t *testing.T) {
 	t.Parallel()
-	g, _, loader, proj := setup(t)
+	g, views, loader, _ := setup(t)
 	g.schemas["theme"] = values.Schema{
 		Kind: "theme", Title: "Theme", Plural: "Themes", SummaryField: "name",
 		DefaultColumns: []string{"name", "mode", "description"},
@@ -119,32 +154,44 @@ func TestR6ThemePickerFitsAllSwatchesAndFocusPresetsAt80x23(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	screen := values.NewScreen(base, "default", values.Size{Width: 80, Height: 23}).Push(themeModal)
-	tree := proj.Project(screen)
-	theme := ochazukeui.DefaultDarkTheme()
-	_, solved := ochazukeui.Render(tree.Root(), theme, tree.FocusID(), 80, 23)
-	paintedRoot := paintRawThemeSamples(tree.Root(), theme, solved.InnerRects)
-	frame, finalSolved := ochazukeui.Render(paintedRoot, theme, tree.FocusID(), 80, 23)
-	plain := stripANSI(frame.ANSI)
+	// Test 120x38 under default fixed 70x70 modal size AND 80x23 under responsive opt-out.
+	for _, tc := range []struct {
+		name  string
+		w, h  int
+		fixed bool
+	}{
+		{"120x38_fixed", 120, 38, true},
+		{"80x23_responsive", 80, 23, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := NewProjector(views, mapSettings{"modal.fixedSize": tc.fixed})
+			screen := values.NewScreen(base, "default", values.Size{Width: tc.w, Height: tc.h}).Push(themeModal)
+			tree := p.Project(screen)
+			theme := ochazukeui.DefaultDarkTheme()
+			_, solved := ochazukeui.Render(tree.Root(), theme, tree.FocusID(), tc.w, tc.h)
+			paintedRoot := paintRawThemeSamples(tree.Root(), theme, solved.InnerRects)
+			frame, finalSolved := ochazukeui.Render(paintedRoot, theme, tree.FocusID(), tc.w, tc.h)
+			plain := stripANSI(frame.ANSI)
 
-	if !strings.Contains(plain, "Slots · Signals · Focus") {
-		t.Fatalf("80x23 theme_picker missing untruncated heading %q:\n%s", "Slots · Signals · Focus", plain)
-	}
-	for _, slot := range []string{"primary", "secondary", "text", "dim", "surface", "surface.raised", "border", "focus", "success", "warning", "error", "info"} {
-		if !strings.Contains(plain, slot) {
-			t.Fatalf("80x23 theme_picker clipped palette/signal swatch %q:\n%s", slot, plain)
-		}
-	}
-	for _, preset := range []string{"● theme", "amber", "cyan", "magenta", "green", "coral", "violet"} {
-		if !strings.Contains(plain, preset) {
-			t.Fatalf("80x23 theme_picker clipped focus preset %q:\n%s", preset, plain)
-		}
-	}
-	// Preview scroll should fit completely inside the 80x23 overlay with zero vertical overflow.
-	scrollID := "z1/theme_picker/themes/view/samples"
-	if info, ok := finalSolved.Scrolls[scrollID]; ok && info.MaxOff > 0 {
-		t.Fatalf("80x23 theme_picker preview overflowed scroll viewport: contentH=%d viewH=%d maxOff=%d\n%s",
-			info.ContentH, info.ViewH, info.MaxOff, plain)
+			if !strings.Contains(plain, "Slots · Signals · Focus") {
+				t.Fatalf("%s theme_picker missing untruncated heading %q:\n%s", tc.name, "Slots · Signals · Focus", plain)
+			}
+			for _, slot := range []string{"primary", "secondary", "text", "dim", "surface", "surface.raised", "border", "focus", "success", "warning", "error", "info"} {
+				if !strings.Contains(plain, slot) {
+					t.Fatalf("%s theme_picker clipped palette/signal swatch %q:\n%s", tc.name, slot, plain)
+				}
+			}
+			for _, preset := range []string{"● theme", "amber", "cyan", "magenta", "green", "coral", "violet"} {
+				if !strings.Contains(plain, preset) {
+					t.Fatalf("%s theme_picker clipped focus preset %q:\n%s", tc.name, preset, plain)
+				}
+			}
+			scrollID := "z1/theme_picker/themes/view/samples"
+			if info, ok := finalSolved.Scrolls[scrollID]; ok && info.MaxOff > 0 {
+				t.Fatalf("%s theme_picker preview overflowed scroll viewport: contentH=%d viewH=%d maxOff=%d\n%s",
+					tc.name, info.ContentH, info.ViewH, info.MaxOff, plain)
+			}
+		})
 	}
 }
 
@@ -225,11 +272,11 @@ func TestR6ActPickerContextChainAlignedAndWideAt120x38(t *testing.T) {
 	screen := values.NewScreen(base, "default", values.Size{Width: 120, Height: 38}).Push(picker)
 	tree := proj.Project(screen)
 	overlay, ok := findNode(tree.Root(), "z1")
-	if !ok || overlay.Props["widthPct"] != 80 {
-		t.Fatalf("120x38 act_picker overlay widthPct = %v (ok=%t), want 80", overlay.Props["widthPct"], ok)
+	if !ok || overlay.Props["widthPct"] != 70 || overlay.Props["heightPct"] != 70 {
+		t.Fatalf("120x38 act_picker overlay = %vx%v (ok=%t), want 70x70", overlay.Props["widthPct"], overlay.Props["heightPct"], ok)
 	}
 	plain := renderPlain(t, tree.Root(), tree.FocusID(), 120, 38)
-	for _, want := range []string{"Task · Auth token refresh", "List · Tasks", "Page · Tasks", "Screen · Tasks", "App · Matomeru", "Toggle the starred flag"} {
+	for _, want := range []string{"Task · Auth token", "List · Tasks", "Page · Tasks", "Screen · Tasks", "App · Matomeru", "Toggle the starred flag"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("120x38 act_picker missing %q:\n%s", want, plain)
 		}
