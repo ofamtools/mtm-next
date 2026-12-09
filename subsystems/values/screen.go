@@ -176,6 +176,22 @@ func (t TabBar) open(page Page) TabBar {
 	return TabBar{pages: pages, active: len(pages) - 1}
 }
 
+// close removes the active tab when more than one tab is open and returns the
+// newly focused neighbor tab.
+func (t TabBar) close() (TabBar, Page, bool) {
+	if len(t.pages) <= 1 {
+		return t, Page{}, false
+	}
+	pages := make([]Page, 0, len(t.pages)-1)
+	pages = append(pages, t.pages[:t.active]...)
+	pages = append(pages, t.pages[t.active+1:]...)
+	next := t.active
+	if next >= len(pages) {
+		next = len(pages) - 1
+	}
+	return TabBar{pages: pages, active: next}, pages[next], true
+}
+
 // step moves the active tab by delta, wrapping across open tabs.
 func (t TabBar) step(delta int) (TabBar, Page, bool) {
 	if len(t.pages) <= 1 {
@@ -297,6 +313,10 @@ func (s Screen) Capabilities() []Capability {
 			Name: "screen.nextTab", Hint: "next page", Owner: s.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().NextTab()) },
 		},
+		{
+			Name: "screen.closeTab", Hint: "close page", Owner: s.Ref(),
+			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().CloseTab()) },
+		},
 	}
 }
 func (s Screen) Title() string          { return Args(s.properties).String("title", s.Top().Page().Title()) }
@@ -410,6 +430,25 @@ func (s Screen) NextTab() Screen { return s.stepTab(1) }
 
 // PrevTab switches to the previous open base tab without adding a jump entry.
 func (s Screen) PrevTab() Screen { return s.stepTab(-1) }
+
+// CloseTab closes the top overlay if open, or closes the active base tab when
+// more than one tab is open and focuses its neighbor.
+func (s Screen) CloseTab() Screen {
+	if s.layers.HasOverlay() {
+		return s.Pop()
+	}
+	tabs, page, ok := s.tabs.close()
+	if !ok {
+		return s
+	}
+	if page.IsLoading() {
+		page = page.RearmLoad()
+		tabs = tabs.withActivePage(page)
+	}
+	s.tabs = tabs
+	s.layers = s.layers.OpenTab(page)
+	return s
+}
 
 // SelectTab activates the numbered tab and records the navigation.
 func (s Screen) SelectTab(number int) Screen {

@@ -63,7 +63,7 @@ func (r Region) editFieldText(rs RunState, rec Record, field Field) RunState {
 		func(state RunState) RunState {
 			return state.WithScreen(state.Screen().UpdateRegion(r.ID(), Region.CloseInput))
 		},
-	)
+	).withInlinePlacement("replace")
 	return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(region Region) Region { return region.WithInput(input) }))
 }
 

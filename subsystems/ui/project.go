@@ -462,7 +462,11 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
 	ti, has := r.Input()
 	if has && !ti.AboveTree() && content.Facts["inlineInput"] == true {
-		return append(prefix, content), content.ID
+		focusID := content.ID
+		if target, _ := content.Props["focusTarget"].(string); target != "" {
+			focusID = target
+		}
+		return append(prefix, content), focusID
 	}
 	if !has {
 		focusID := content.ID

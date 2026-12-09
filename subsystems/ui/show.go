@@ -44,11 +44,21 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if len(trail) > 0 {
 		root.Children = append(root.Children, textNode(id+"/trail", strings.Join(trail, " › "), "accent"))
 	}
+	var inlineInput *values.TextInput
+	if in.Input != nil && in.Input.InlinePlacement() == "replace" {
+		inlineInput = in.Input
+	}
 	if active >= 0 && active < len(properties) {
-		root.Props["focusTarget"] = id + "/" + properties[active].Field().Name
+		target := id + "/" + properties[active].Field().Name
+		if inlineInput != nil && !properties[active].Field().IsToggle() {
+			target += "/input"
+			root.Facts["inlineInput"] = true
+			root.Facts["mode"] = inlineInput.Mode()
+		}
+		root.Props["focusTarget"] = target
 	}
 	if geometry == "dossier" {
-		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width)...)
+		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput)...)
 		return root, nil
 	}
 	var toggleItems []alignedToggleItem
@@ -61,7 +71,11 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			toggleItems = append(toggleItems, alignedToggleItem{id: pid, prop: property, selected: i == active})
 			continue
 		}
-		node := propertyNode(pid, property, geometry)
+		var fieldInput *values.TextInput
+		if i == active {
+			fieldInput = inlineInput
+		}
+		node := propertyNode(pid, property, geometry, fieldInput)
 		node.Facts["selected"] = i == active
 		if geometry == "details" && f.Section() != section {
 			section = f.Section()
@@ -221,7 +235,7 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 	return rows
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput) ochazukeui.ViewNode {
 	f := p.Field()
 	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
 	if f.IsToggle() {
@@ -237,14 +251,6 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string) och
 		n.Box = layout.Constraints{FixedH: 1, FixedW: len([]rune(padded))}
 		return n
 	}
-	text := p.Text()
-	if text == "" {
-		text = "—"
-	}
-	if !p.Target().IsZero() {
-		text = "↗ " + text
-		facts["ref"] = p.Target().String()
-	}
 	label := fieldLabel(f)
 	if geometry == "ledger" {
 		label += " · " + string(f.Kind)
@@ -252,8 +258,31 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string) och
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Focusable: true, Facts: facts, Gap: 1, Box: layout.Constraints{FixedH: 1}}
 	name := textNode(id+"/label", label, "muted")
 	name.Box = layout.Constraints{FixedW: 20}
-	value := textNode(id+"/value", text, p.Tone())
-	value.Box = layout.Constraints{Flex: 1}
+	var value ochazukeui.ViewNode
+	if inlineInput != nil {
+		facts["editing"] = true
+		value = ochazukeui.ViewNode{
+			ID:        id + "/input",
+			Kind:      ochazukeui.KindInput,
+			Focusable: true,
+			Scope:     inlineInput.NounKind(),
+			Ref:       coreRef(inlineInput.Ref()),
+			Box:       layout.Constraints{Flex: 1},
+			Props:     map[string]any{"value": inlineInput.Value(), "prefix": "", "cursor": inlineInput.Cursor()},
+			Facts:     map[string]any{"mode": inlineInput.Mode(), "empty": inlineInput.Value() == ""},
+		}
+	} else {
+		text := p.Text()
+		if text == "" {
+			text = "—"
+		}
+		if !p.Target().IsZero() {
+			text = "↗ " + text
+			facts["ref"] = p.Target().String()
+		}
+		value = textNode(id+"/value", text, p.Tone())
+		value.Box = layout.Constraints{Flex: 1}
+	}
 	if geometry == "stacked" {
 		n.Kind = ochazukeui.KindVStack
 		n.Box.FixedH = 2

@@ -230,7 +230,9 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
 	wantBound(t, e.ForNoun("screen").Bindings(""),
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
-		"g T->screen.prevTab", "g t->screen.nextTab", "ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward")
+		"g T->screen.prevTab", "g t->screen.nextTab",
+		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
+		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward")
 	wantBound(t, e.ForNoun("file").Bindings(""),
 		"enter->file.open", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
 		"~->filesystem.homeDir", "g r->filesystem.rootDir", ".->filesystem.toggleHidden",

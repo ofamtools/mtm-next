@@ -65,6 +65,7 @@
   {"id": "page.close", "description": "Close the page"},
   {"id": "screen.prevTab", "description": "Switch to the previous open page tab"},
   {"id": "screen.nextTab", "description": "Switch to the next open page tab"},
+  {"id": "screen.closeTab", "description": "Close the active page tab (or top overlay)"},
   {"id": "screen.jumpBack", "description": "Jump backward in the navigation jump list", "composedOf": [{"verb": "navigation.jumpBack"}]},
   {"id": "screen.jumpForward", "description": "Jump forward in the navigation jump list", "composedOf": [{"verb": "navigation.jumpForward"}]},
   {"id": "navigation.jumpBack", "description": "Step backward in Screen JumpList"},

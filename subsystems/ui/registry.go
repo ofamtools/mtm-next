@@ -365,7 +365,9 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if enumStyle == "" {
 		enumStyle = "value"
 	}
-	for _, f := range fields {
+	active := args.Int("active", 0)
+	editingInline := in.Input != nil && in.Input.InlinePlacement() == "replace"
+	for i, f := range fields {
 		spec := paramSpec(f)
 		value := f.Value
 		switch f.Kind {
@@ -377,6 +379,10 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		case values.FieldText:
 			// Choices on text fields are suggestions for the picker.
 			spec.Enum = nil
+		}
+		if editingInline && i == active {
+			spec.Type, spec.Enum = core.ParamString, nil
+			value = in.Input.Value()
 		}
 		if meta := f.FormStyleMeta(); len(meta) > 0 || f.IsToggle() {
 			if boolStyle == "badge" && f.IsToggle() {
@@ -397,17 +403,24 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		"fields":      specs,
 		"values":      vals,
 		"labels":      labels,
-		"active":      args.Int("active", 0),
+		"active":      active,
 		"submitLabel": "auto-saves on edit",
 		"boolStyle":   boolStyle,
 		"enumStyle":   enumStyle,
+	}
+	facts := recordFacts(rec, nil)
+	if editingInline {
+		props["editing"] = true
+		props["cursor"] = in.Input.Cursor()
+		facts["inlineInput"] = true
+		facts["mode"] = in.Input.Mode()
 	}
 	if len(fieldStyles) > 0 {
 		props["fieldStyles"] = fieldStyles
 	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindForm, Ref: coreRef(rec.Ref()), Title: "Edit " + rec.Title(),
-		Focusable: true, Facts: recordFacts(rec, nil),
+		Focusable: true, Facts: facts,
 		Props: props,
 	}, nil
 }
