@@ -303,6 +303,9 @@ type KeyTrace struct {
 }
 
 // Effect represents one side effect emitted outside pure Value Objects.
+// EffectUpgrade asks the host binary to upgrade a handoff-capable daemon and re-exec itself.
+const EffectUpgrade = "upgrade"
+
 type Effect struct {
 	Kind       string // "timeout" | "passToWidget" | "pty.attach" | "pty.detach" | "pty.resize" | "pty.send" | "pty.spawn" | "async" | "previewSettle" | "pageLoad" | "regionLoad"
 	Token      uint64

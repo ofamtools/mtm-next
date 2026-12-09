@@ -214,7 +214,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.viewKey == "show" || r.viewKey == "relation-graph" || r.viewKey == "paint" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.viewKey == "show" || r.viewKey == "relation-graph" || r.viewKey == "paint" || r.viewKey == "query-editor" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 func (r Region) refresh(fresh Region) Region {

@@ -94,3 +94,37 @@ func (c *Client) hookState(ctx context.Context, paneID string) string {
 	}
 	return res.Telemetry[paneID].State
 }
+
+// UpgradeResult summarizes a zero-downtime daemon exec handoff.
+type UpgradeResult struct {
+	PID        int
+	Binary     string
+	Socket     string
+	PaneCount  int
+	Generation int
+}
+
+// DaemonRunning reports whether a Matomeru daemon is reachable on this client's socket.
+func (c *Client) DaemonRunning(ctx context.Context) (bool, int, error) {
+	st, err := c.client.Status(ctx)
+	if err != nil {
+		return false, 0, err
+	}
+	return true, st.PaneCount, nil
+}
+
+// Upgrade performs a zero-downtime in-place exec handoff of the running daemon
+// so live agent sessions and PTY panes survive untouched.
+func (c *Client) Upgrade(ctx context.Context, binary string) (UpgradeResult, error) {
+	res, err := c.client.Upgrade(ctx, binary)
+	if err != nil {
+		return UpgradeResult{}, err
+	}
+	return UpgradeResult{
+		PID:        res.PID,
+		Binary:     res.Binary,
+		Socket:     res.Socket,
+		PaneCount:  res.PaneCount,
+		Generation: res.Generation,
+	}, nil
+}

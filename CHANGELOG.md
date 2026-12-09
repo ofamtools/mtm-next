@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.3 — Modal Key Isolation, `binding.reload` & `app.upgrade`
+
+- **Modal & Input Key Isolation:** Made `TextInput` exclusive in both `insert` and `normal` modes, made `query-input`, `query-pattern`, and `multi-select` regions exclusive, and excluded record/app/query chords (`g G`, `g i`, `g f`, `g p`, etc.) from picker modal modes so `g` and other keys never leak to the app, page, or session from inside modals or inputs.
+- **Live `binding.reload` (`g B`):** Reloads bindings, verbs, settings, routes, themes, and pages from disk without restarting the TUI.
+- **In-Place `app.upgrade` (`g U`):** Upgrades a running handoff-capable daemon via zero-downtime `syscall.Exec` (leaving all live agent sessions untouched) and re-execs the TUI binary with automatic or explicit `mtm-next` <-> `mtm` binary switching (`app.upgradeTarget`).
+
 ## v0.3.2 — Core Fixes, Work Noun Views, Extensions & Collaborative Paint Canvas
 
 - **Unified `g f` Query Filter & Full Property Universe (L1):** Made the `g f` query modal and inline query header the default and sole collection filter (`/` routes to `query.filter`), removed the legacy column-query system, and exposed every declared, universal, and extra property for Sort (`#s`), Group (`#g`), Filter (`#f`), and Visibility (`#v`) regardless of hidden table columns.

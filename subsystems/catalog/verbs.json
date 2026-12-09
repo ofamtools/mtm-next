@@ -383,5 +383,7 @@
   {"id": "paint.undo", "description": "Undo the last Paint Canvas edit"},
   {"id": "paint.clear", "description": "Clear all cells on the Paint Canvas", "params": [{"name": "ref", "type": "ref", "description": "Optional paint record reference"}]},
   {"id": "paint.snapshot", "description": "Return an agent-readable ASCII snapshot, dimensions, and cell count of a Paint Canvas", "params": [{"name": "ref", "type": "ref", "description": "Optional paint record reference"}]},
-  {"id": "app.about", "description": "Open the About page with version, commit SHA, ofam dependency versions, and changelog"}
+  {"id": "app.about", "description": "Open the About page with version, commit SHA, ofam dependency versions, and changelog"},
+  {"id": "binding.reload", "description": "Reload bindings, verbs, settings, routes, themes, and pages from disk without restarting"},
+  {"id": "app.upgrade", "description": "Upgrade the running daemon with zero-downtime agent handoff and restart the TUI binary (supports mtm-next <-> mtm switch)", "params": [{"name": "binary", "type": "string", "description": "Optional target binary name or path (auto, mtm-next, mtm, or absolute path)"}, {"name": "skipDaemon", "type": "bool", "description": "Skip daemon upgrade and only re-exec the TUI binary"}]}
 ]

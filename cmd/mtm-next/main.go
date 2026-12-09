@@ -35,6 +35,7 @@ type model struct {
 	lastEvt     string
 	terminal    terminalHost
 	initEffects []values.Effect
+	upgradeReq  *upgradeRequest
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
@@ -163,6 +164,13 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 	for _, e := range fx {
 		switch e.Kind {
 		case "quit":
+			return cmds, true
+		case values.EffectUpgrade:
+			args := values.Args(e.Payload)
+			m.upgradeReq = &upgradeRequest{
+				Binary:     args.String("binary", "auto"),
+				SkipDaemon: args.Bool("skipDaemon", false),
+			}
 			return cmds, true
 		case "pty.attach", "pty.detach", "pty.resize", "pty.send", "pty.spawn":
 			m.terminal.enqueue(e)
@@ -526,6 +534,17 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	defer cancelHost()
 	m.terminal.ctx = hostCtx
 	m.terminal.spawn = terminalSpawner{db: absPath, launcher: launcher, creator: rec.Creator()}.Spawn
-	_, err = tea.Run(m)
-	return err
+	finalModel, err := tea.Run(m)
+	if err != nil {
+		return err
+	}
+	if fm, ok := finalModel.(model); ok && fm.upgradeReq != nil {
+		cancelHost()
+		if listener != nil {
+			_ = listener.Close()
+		}
+		_ = store.Close()
+		return performUpgradeWithHooks(ctx, *fm.upgradeReq, *socket, os.Args, os.Stderr, defaultUpgradeHooks())
+	}
+	return nil
 }

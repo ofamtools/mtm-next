@@ -76,5 +76,6 @@
   {"key": "approvals.layout", "value": "", "options": ["", "columns", "rows"], "description": "Approvals page region layout: split by default, columns, or rows."},
   {"key": "approvals.listWidth", "value": 42, "description": "Width, in percent, of the Approvals queue list pane."},
   {"key": "paint.view", "value": "paint", "options": ["paint", "show"], "description": "Open paint canvases in the live Paint Canvas or every property in Show."},
-  {"key": "paint.showGrid", "value": true, "description": "Show subtle alignment dots on empty cells of the Paint Canvas."}
+  {"key": "paint.showGrid", "value": true, "description": "Show subtle alignment dots on empty cells of the Paint Canvas."},
+  {"key": "app.upgradeTarget", "value": "auto", "options": ["auto", "mtm-next", "mtm"], "description": "Target binary for app.upgrade: auto (current binary, falling back between mtm-next and mtm), mtm-next, or mtm."}
 ]

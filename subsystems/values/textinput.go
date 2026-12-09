@@ -76,17 +76,22 @@ func (t TextInput) withCommand(args Args) TextInput {
 	return t
 }
 
-func (t TextInput) ID() string              { return t.id }
-func (t TextInput) Label() string           { return t.label }
-func (t TextInput) Value() string           { return t.value }
-func (t TextInput) Title() string           { return t.label }
-func (t TextInput) Mode() string            { return t.mode }
-func (t TextInput) Cursor() int             { return t.cursor }
-func (t TextInput) KillRing() string        { return t.killRing }
-func (t TextInput) NounKind() string        { return "text" }
-func (t TextInput) LocalMode() string       { return t.mode }
-func (t TextInput) ExclusiveKeys() bool     { return t.mode == "insert" }
-func (t TextInput) KeyScope() Ref           { return t.keyScope }
+func (t TextInput) ID() string          { return t.id }
+func (t TextInput) Label() string       { return t.label }
+func (t TextInput) Value() string       { return t.value }
+func (t TextInput) Title() string       { return t.label }
+func (t TextInput) Mode() string        { return t.mode }
+func (t TextInput) Cursor() int         { return t.cursor }
+func (t TextInput) KillRing() string    { return t.killRing }
+func (t TextInput) NounKind() string    { return "text" }
+func (t TextInput) LocalMode() string   { return t.mode }
+func (t TextInput) ExclusiveKeys() bool { return t.mode == "insert" || t.mode == "normal" }
+func (t TextInput) KeyScope() Ref {
+	if t.mode == "insert" {
+		return t.keyScope
+	}
+	return Ref{}
+}
 func (t TextInput) Ref() Ref                { return runtimeRef(t.properties, "text", t.id) }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
 func (t TextInput) InlinePlacement() string { return t.inlinePlacement }

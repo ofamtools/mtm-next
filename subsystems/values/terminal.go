@@ -254,10 +254,15 @@ func (r Region) terminalLocalMode() string {
 
 // ExclusiveKeys restricts key dispatch to applicable captures and this region.
 func (r Region) ExclusiveKeys() bool {
-	if r.viewKey == "paint" && r.LocalMode() == PaintTextMode {
+	mode := r.LocalMode()
+	switch mode {
+	case "query-input", "query-pattern", "multi-select":
 		return true
 	}
-	return r.kind == RegionTerminal && (r.LocalMode() == TerminalInputMode || r.LocalMode() == TerminalLeaderMode)
+	if r.viewKey == "paint" && mode == PaintTextMode {
+		return true
+	}
+	return r.kind == RegionTerminal && (mode == TerminalInputMode || mode == TerminalLeaderMode)
 }
 
 // PassThroughKeys forwards unmatched input to the PTY during live typing.

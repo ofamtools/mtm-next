@@ -565,9 +565,9 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 		t.Fatalf("Region prefix groups not ordered specific->generic: %v", regionGroups)
 	}
 
-	// 4. App responder: app (exact) -> terminal (domain) -> route (generic).
+	// 4. App responder: app (exact) -> binding, terminal (domain) -> route (generic).
 	appScreen := vimStep(t, p, regionScreen, "h", "j", "j", "j", "l")
-	wantAppGroups := []string{"app", "terminal", "route"}
+	wantAppGroups := []string{"app", "binding", "terminal", "route"}
 	if got := actPickerGroupLabels(actPickerRegion(t, appScreen, "actions")); !slices.Equal(got, wantAppGroups) {
 		t.Fatalf("App prefix groups = %v, want %v", got, wantAppGroups)
 	}
