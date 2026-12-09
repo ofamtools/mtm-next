@@ -1,0 +1,23 @@
+{
+  "id": "list_editor",
+  "title": "Edit List",
+  "titleFrom": "param.title",
+  "description": "Edit an ordered list of items with native controls and a raw JSON fallback.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "editor",
+      "title": "Edit List",
+      "titleFrom": "param.title",
+      "kind": "form",
+      "mode": "structured-list",
+      "baseMode": "browse",
+      "viewKey": "list_editor",
+      "viewParams": {
+        "objectEditor": "object_editor",
+        "listEditor": "list_editor"
+      },
+      "source": {"from": "items"}
+    }
+  ]
+}

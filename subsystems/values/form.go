@@ -20,21 +20,46 @@ func (r Region) initialFormField(record Record) int {
 }
 
 func (r Region) formCapabilities() []Capability {
+	if r.viewKey == "object_editor" || r.viewKey == "list_editor" {
+		return r.structuredEditorCapabilities()
+	}
 	rec, ok := r.Selected()
 	if !ok || len(rec.Fields()) == 0 {
-		return nil
+		return r.formActionCapabilities(rec, ok)
 	}
 	fields := rec.Fields()
-	f := fields[min(r.formField, len(fields)-1)]
-	return []Capability{
-		{Name: "form.previousField", Hint: "previous field", Owner: r.Ref(), Apply: r.moveField(-1, len(fields))},
-		{Name: "form.nextField", Hint: "next field", Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
-		{
-			Name: "form.editField", Hint: "edit field", Owner: r.Ref(),
-			Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) },
-		},
-		r.cycleFieldCapability(rec, f),
+	total := len(fields)
+	hasSubmit := r.onSelect != nil
+	if hasSubmit {
+		total++
 	}
+	idx := min(r.formField, total-1)
+	caps := []Capability{
+		{Name: "form.previousField", Hint: "previous field", Owner: r.Ref(), Apply: r.moveField(-1, total)},
+		{Name: "form.nextField", Hint: "next field", Owner: r.Ref(), Apply: r.moveField(1, total)},
+	}
+	if hasSubmit && idx == len(fields) {
+		caps = append(caps,
+			Capability{
+				Name: "form.editField", Hint: "run command", Owner: r.Ref(),
+				Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
+			},
+			Capability{
+				Name: "form.cycleField", Hint: "run command", Owner: r.Ref(),
+				Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
+			},
+		)
+	} else {
+		f := fields[idx]
+		caps = append(caps,
+			Capability{
+				Name: "form.editField", Hint: "edit field", Owner: r.Ref(),
+				Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) },
+			},
+			r.cycleFieldCapability(rec, f),
+		)
+	}
+	return append(caps, r.formActionCapabilities(rec, ok)...)
 }
 
 func (r Region) cycleFieldCapability(rec Record, field Field) Capability {
@@ -62,10 +87,14 @@ func (r Region) moveField(delta, total int) func(RunState, Args) RunState {
 }
 
 func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunState {
-	referencePage := args.String("picker", "")
-	choicePage := args.String("choicePicker", "")
-	multiPage := args.String("multiPicker", "")
+	referencePage := args.String("picker", Args(r.viewParams).String("picker", ""))
+	choicePage := args.String("choicePicker", Args(r.viewParams).String("choicePicker", ""))
+	multiPage := args.String("multiPicker", Args(r.viewParams).String("multiPicker", ""))
+	objectPage := args.String("objectEditor", Args(r.viewParams).String("objectEditor", ""))
+	listPage := args.String("listEditor", Args(r.viewParams).String("listEditor", ""))
 	multi := field.Kind == FieldMulti || (field.Kind == FieldList && (len(field.Choices) > 0 || field.RefKind != ""))
+	settings := rs.Screen().Top().Page().Settings()
+	structuredEnabled := settings == nil || settings.Bool("form.structuredJsonEditor", true)
 	switch {
 	case field.IsToggle():
 		return r.saveField(rs, rec, field.Name, field.ToggleValue(), false)
@@ -75,6 +104,10 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 		return r.pickFieldOptions(rs, rec, field, multiPage, true)
 	case !multi && field.IsChoice() && choicePage != "":
 		return r.pickFieldOptions(rs, rec, field, choicePage, false)
+	case field.Kind == FieldObject && structuredEnabled && objectPage != "":
+		return r.editStructuredObject(rs, rec, field, objectPage, args)
+	case !multi && field.Kind == FieldList && structuredEnabled && listPage != "":
+		return r.editStructuredList(rs, rec, field, listPage, args)
 	}
 	return r.editFieldText(rs, rec, field)
 }

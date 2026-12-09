@@ -386,24 +386,106 @@ func missingArguments(args values.Args, params []values.ParamSpec) []string {
 	return missing
 }
 
-// commandArguments opens the arguments overlay with structured per-parameter
-// documentation and a typed key=value input (still accepting raw JSON objects
-// as a power-user shortcut when input starts with '{').
+// commandArguments opens the universal arguments overlay as a typed form when
+// palette.structuredArgs is enabled (default true), or as a direct key=value /
+// JSON prompt when disabled. Both paths preserve the raw JSON escape hatch.
 func (p *Prototype) commandArguments(cmd values.Command, params []values.ParamSpec, view string, popPicker bool) (values.Page, error) {
 	markdown := formatCommandArgumentsMarkdown(cmd, params)
-	page, err := p.ui.Open(values.Route{View: view, Params: values.Map{"markdown": markdown}})
+	paramRec := values.SynthesizeParamRecordWithReader(cmd.Verb, params, cmd.Args, p.reader)
+	page, err := p.ui.Open(values.Route{
+		View: view,
+		Params: values.Map{
+			"title":    "Arguments · " + cmd.Verb,
+			"items":    []values.Record{paramRec},
+			"markdown": markdown,
+		},
+	})
 	if err != nil {
 		return values.Page{}, err
 	}
-	label := "Arguments (key=value)"
+	structured := p.settings == nil || p.settings.Bool("palette.structuredArgs", true)
+	focusID := page.FocusID()
+	if !structured {
+		editor := p.rawArgumentsInput(focusID, cmd, params, "", popPicker, func(rs values.RunState) values.RunState {
+			return rs.WithScreen(rs.Screen().Pop())
+		})
+		return page.UpdateRegion(focusID, func(r values.Region) values.Region {
+			return r.WithSelection(p.submitStructuredArguments(cmd, params, popPicker)).WithInput(editor)
+		}), nil
+	}
+	initialField := firstMissingParamIndex(cmd.Args, params)
+	return page.UpdateRegion(focusID, func(r values.Region) values.Region {
+		return r.
+			WithFormField(initialField).
+			WithSelection(p.submitStructuredArguments(cmd, params, popPicker)).
+			WithCommit(p.openRawCommandArguments(cmd, params, popPicker))
+	}), nil
+}
+
+func firstMissingParamIndex(existing values.Args, params []values.ParamSpec) int {
+	for i, param := range params {
+		if _, present := existing[param.Name]; param.Required && !present {
+			return i
+		}
+	}
+	return 0
+}
+
+func (p *Prototype) rawArgumentsInput(regionID string, cmd values.Command, params []values.ParamSpec, initial string, popPicker bool, onCancel func(values.RunState) values.RunState) values.TextInput {
+	label := "Arguments (key=value or JSON)"
 	if single, ok := singleTargetParam(cmd.Args, params); ok {
 		label = single.Name
 	}
-	editor := values.NewTextInput(page.FocusID()+"/input", label, "", "insert",
+	return values.NewTextInput(regionID+"/input", label, initial, "insert",
 		p.submitCommandArguments(cmd, params, popPicker),
-		func(rs values.RunState) values.RunState { return rs.WithScreen(rs.Screen().Pop()) },
+		onCancel,
 	)
-	return page.UpdateRegion(page.FocusID(), func(r values.Region) values.Region { return r.WithInput(editor) }), nil
+}
+
+func (p *Prototype) openRawCommandArguments(cmd values.Command, params []values.ParamSpec, popPicker bool) func(values.RunState, []values.Record, string) values.RunState {
+	return func(rs values.RunState, records []values.Record, _ string) values.RunState {
+		initial := ""
+		if len(records) > 0 {
+			if current, err := values.ExtractParamArgs(records[0], params, nil); err == nil && len(current) > 0 {
+				if encoded, err := json.Marshal(current); err == nil {
+					initial = string(encoded)
+				}
+			}
+		}
+		region, ok := rs.Screen().Top().Page().FocusedRegion()
+		if !ok {
+			return rs
+		}
+		id := region.ID()
+		editor := p.rawArgumentsInput(id, cmd, params, initial, popPicker, func(st values.RunState) values.RunState {
+			return st.WithScreen(st.Screen().UpdateRegion(id, values.Region.CloseInput))
+		})
+		return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur values.Region) values.Region {
+			return cur.WithInput(editor)
+		}))
+	}
+}
+
+func (p *Prototype) submitStructuredArguments(cmd values.Command, params []values.ParamSpec, popPicker bool) func(values.RunState, values.Record) values.RunState {
+	return func(rs values.RunState, rec values.Record) values.RunState {
+		args, err := values.ExtractParamArgs(rec, params, cmd.Args)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		if missing := missingArguments(args, params); len(missing) > 0 {
+			return rs.Fail(fmt.Errorf("missing required arguments: %s", strings.Join(missing, ", ")))
+		}
+		if err := validateParamEnums(args, params); err != nil {
+			return rs.Fail(err)
+		}
+		next := cmd
+		next.Args = args
+		screen := rs.Screen().Pop()
+		if popPicker {
+			screen = screen.Pop()
+		}
+		return rs.WithScreen(screen).Invoke(next)
+	}
 }
 
 func (p *Prototype) submitCommandArguments(cmd values.Command, params []values.ParamSpec, popPicker bool) func(values.RunState, string) values.RunState {
