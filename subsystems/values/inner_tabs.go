@@ -441,7 +441,7 @@ func (r Region) pickTab(rs RunState, args Args) RunState {
 		}
 		return page
 	}, func(state RunState, picked Record) RunState {
-		return r.openTabRecordWithOptions(state.WithScreen(state.Screen().CloseTab()), picked, forceScope, replaceRoot)
+		return r.openTabRecordWithOptions(state.WithScreen(state.Screen().Pop()), picked, forceScope, replaceRoot)
 	})
 }
 

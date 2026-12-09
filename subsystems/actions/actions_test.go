@@ -44,7 +44,7 @@ func listBindings() []values.BindingRule {
 		bind("list", "", "list.up", "k"),
 		bind("list", "", "list.top", "g", "g"),
 		bind("list", "", "list.bottom", "G"),
-		bind("page", "", "page.close", "q"),
+		bind("trait.overlay", "", "overlay.close", "q"),
 		{NounKind: "text", Mode: "insert", Class: "printable", Verb: "text.insert"},
 		bind("text", "insert", "text.backspace", "backspace"),
 	}
@@ -271,7 +271,7 @@ func TestTopLayerTrapsInput(t *testing.T) {
 	}
 
 	closeEv := eng.Evaluate(key("q"), scrolled)
-	if c := mustCommand(t, closeEv, "page.close"); c.Owner.ID != "modal" {
+	if c := mustCommand(t, closeEv, "overlay.close"); c.Owner.ID != "modal" {
 		t.Fatalf("close owner = %v, want modal", c.Owner)
 	}
 	closed := eng.Execute(closeEv).Screen()

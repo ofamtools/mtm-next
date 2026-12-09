@@ -176,7 +176,7 @@ func TestCancelKeysLeaveBaseTabsAlone(t *testing.T) {
 	}
 }
 
-// esc and ctrl+c close an open overlay.
+// esc and ctrl+c close an open overlay; ctrl+c also clears a pending chord.
 func TestCancelKeysCloseOverlay(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
@@ -189,6 +189,14 @@ func TestCancelKeysCloseOverlay(t *testing.T) {
 		if got := listKeys(t, proto, screen, key).Top().Z(); got != 0 {
 			t.Errorf("%s left Z=%d", key, got)
 		}
+	}
+	quit := listKeys(t, proto, origin, "ctrl+q", "g")
+	if quit.Chord().Idle() {
+		t.Fatal("g did not start a chord in the modal")
+	}
+	cleared := listKeys(t, proto, quit, "ctrl+c")
+	if !cleared.Chord().Idle() || cleared.Top().Z() != 1 {
+		t.Errorf("ctrl+c mid-chord in modal: Z=%d idle=%v, want chord cleared and modal open", cleared.Top().Z(), cleared.Chord().Idle())
 	}
 }
 

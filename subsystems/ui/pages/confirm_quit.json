@@ -20,7 +20,7 @@
             "id": "cancel",
             "title": "Cancel",
             "description": "Return to Matomeru",
-            "command": "page.close"
+            "command": "overlay.close"
           },
           {
             "id": "quit",

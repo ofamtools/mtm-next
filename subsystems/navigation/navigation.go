@@ -44,7 +44,7 @@ func AtBottom(win v.Window) bool { return NewAxis(win).AtBottom() }
 // Neighbor finds the nearest node in dir.
 func Neighbor(l v.Layout, id string, dir v.Dir) (string, bool) { return NewGrid(l).Neighbor(id, dir) }
 
-// CancelOverlay clears the pending chord and closes the top overlay, if any.
-func CancelOverlay(screen v.Screen) v.Screen {
-	return screen.WithChord(screen.Chord().Clear()).Pop()
+// ClearChord drops the pending key chord. Closing a modal is the overlay's own close.
+func ClearChord(screen v.Screen) v.Screen {
+	return screen.WithChord(screen.Chord().Clear())
 }

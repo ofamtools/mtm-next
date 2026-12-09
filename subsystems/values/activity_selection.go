@@ -53,7 +53,7 @@ func (r Region) pickActivityLinks(rs RunState, args Args) RunState {
 		}
 	}
 	return openMultiPicker(rs, args.String("picker", "multi_picker"), args.String("title", "Navigation links"), optionRows(choices, selected), "", func(state RunState, picked []Record, _ string) RunState {
-		return r.saveActivitySelection(state.WithScreen(state.Screen().CloseTab()), a.config.LinksSetting, selectionValues(picked, selected))
+		return r.saveActivitySelection(state.WithScreen(state.Screen().Pop()), a.config.LinksSetting, selectionValues(picked, selected))
 	})
 }
 

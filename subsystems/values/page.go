@@ -425,14 +425,6 @@ func (p Page) Capabilities() []Capability {
 		p.focusDirCap("page.focusDown", "focus below", DirDown),
 		{Name: "page.collectionKinds", Hint: "list collection kinds", Owner: p.Ref(), Apply: p.collectionKinds},
 		{Name: "page.selectRecord", Hint: "select a record in a region", Owner: p.Ref(), Apply: p.selectRecord},
-		{
-			Name:  "page.close",
-			Hint:  "close",
-			Owner: p.Ref(),
-			Apply: func(rs RunState, _ Args) RunState {
-				return rs.WithScreen(rs.Screen().Pop())
-			},
-		},
 	}
 }
 

@@ -19,11 +19,19 @@ func NewLayer(z int, page Page) Layer { return Layer{z: z, page: page} }
 func (l Layer) Z() int     { return l.z }
 func (l Layer) Page() Page { return l.page }
 
-func (l Layer) NounKind() string           { return "trait.overlay" }
-func (l Layer) LocalMode() string          { return "" }
-func (l Layer) ExclusiveKeys() bool        { return l.z > 0 }
-func (l Layer) Ref() Ref                   { return runtimeRef(l.properties, l.NounKind(), l.page.ID()) }
-func (l Layer) Capabilities() []Capability { return nil }
+func (l Layer) NounKind() string    { return "trait.overlay" }
+func (l Layer) LocalMode() string   { return "" }
+func (l Layer) ExclusiveKeys() bool { return l.z > 0 }
+func (l Layer) Ref() Ref            { return runtimeRef(l.properties, l.NounKind(), l.page.ID()) }
+
+// Capabilities gives every layer on the responder path its own close. The path
+// holds a layer only while it is a modal, so the capability needs no condition.
+func (l Layer) Capabilities() []Capability {
+	return []Capability{{
+		Name: "overlay.close", Hint: "close", Owner: l.Ref(),
+		Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().Pop()) },
+	}}
+}
 
 // LayerStack holds the mounted base page and its overlays in ascending Z order.
 type LayerStack struct {
@@ -301,26 +309,23 @@ func (s Screen) Ref() Ref          { return runtimeRef(s.properties, "screen", "
 func (s Screen) NounKind() string  { return "screen" }
 func (s Screen) LocalMode() string { return "" }
 func (s Screen) Capabilities() []Capability {
-	var caps []Capability
-	if len(s.tabs.pages) > 1 {
-		caps = append(caps,
-			Capability{
-				Name: "screen.prevTab", Hint: "previous page", Owner: s.Ref(),
-				Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().PrevTab()) },
-			},
-			Capability{
-				Name: "screen.nextTab", Hint: "next page", Owner: s.Ref(),
-				Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().NextTab()) },
-			})
+	if len(s.tabs.pages) <= 1 {
+		return nil
 	}
-	// CloseTab pops the top overlay first, so it exists with one tab too.
-	if len(s.tabs.pages) > 1 || s.layers.HasOverlay() {
-		caps = append(caps, Capability{
+	return []Capability{
+		{
+			Name: "screen.prevTab", Hint: "previous page", Owner: s.Ref(),
+			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().PrevTab()) },
+		},
+		{
+			Name: "screen.nextTab", Hint: "next page", Owner: s.Ref(),
+			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().NextTab()) },
+		},
+		{
 			Name: "screen.closeTab", Hint: "close page", Owner: s.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().CloseTab()) },
-		})
+		},
 	}
-	return caps
 }
 func (s Screen) Title() string          { return Args(s.properties).String("title", s.Top().Page().Title()) }
 func (s Screen) Layers() []Layer        { return s.layers.Layers() }
@@ -434,12 +439,8 @@ func (s Screen) NextTab() Screen { return s.stepTab(1) }
 // PrevTab switches to the previous open base tab without adding a jump entry.
 func (s Screen) PrevTab() Screen { return s.stepTab(-1) }
 
-// CloseTab closes the top overlay if open, or closes the active base tab when
-// more than one tab is open and focuses its neighbor.
+// CloseTab closes the active base tab when more than one tab is open and focuses its neighbor.
 func (s Screen) CloseTab() Screen {
-	if s.layers.HasOverlay() {
-		return s.Pop()
-	}
 	tabs, page, ok := s.tabs.close()
 	if !ok {
 		return s

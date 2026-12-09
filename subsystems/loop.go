@@ -625,7 +625,7 @@ func (p *Prototype) stepUIPick(rs values.RunState, a values.Args) values.RunStat
 		tmpl, hasArgs := pickArgsTemplate(a["onPickArgs"])
 		page = page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
 			return region.WithSelection(func(state values.RunState, picked values.Record) values.RunState {
-				state = state.WithScreen(state.Screen().CloseTab())
+				state = state.WithScreen(state.Screen().Pop())
 				return state.Invoke(values.Command{
 					Verb: onPick,
 					Args: resolveOnPickArgs(tmpl, hasArgs, picked),
@@ -779,7 +779,7 @@ func (a prototypeAppRoot) Ref() values.Ref   { return values.Ref{Kind: "app", ID
 
 func (a prototypeAppRoot) Capabilities() []values.Capability {
 	return []values.Capability{
-		a.screenCap("app.cancel", "cancel", navigation.CancelOverlay),
+		a.screenCap("app.cancel", "cancel", navigation.ClearChord),
 		a.openTabCap("app.openTasks", "tasks", a.proto.TasksRoute),
 		a.openTabCap("app.openPortal", "project portal", routeFor("portal", "")),
 		a.openTabCap("app.openRich", "rich view", routeFor("rich", "task")),

@@ -232,7 +232,7 @@ func (r Region) openHierarchyInput(rs RunState, args Args) RunState {
 	if err != nil {
 		return rs.Fail(err)
 	}
-	close := func(rs RunState) RunState { return rs.WithScreen(rs.Screen().CloseTab()) }
+	close := func(rs RunState) RunState { return rs.WithScreen(rs.Screen().Pop()) }
 	overlay = overlay.UpdateRegion(overlay.FocusID(), func(region Region) Region {
 		return install(region, close)
 	})

@@ -157,7 +157,7 @@ func (r Region) pickFieldOptions(rs RunState, rec Record, field Field, view stri
 		}
 		return region.WithSelection(func(state RunState, picked Record) RunState {
 			if custom, _ := picked.Field("custom").AsBool(); custom {
-				return r.editFieldText(state.WithScreen(state.Screen().CloseTab()), rec, field)
+				return r.editFieldText(state.WithScreen(state.Screen().Pop()), rec, field)
 			}
 			return r.saveField(state, rec, field.Name, picked.Field("value").Value, true)
 		})
