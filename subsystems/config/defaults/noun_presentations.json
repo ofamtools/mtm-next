@@ -1,0 +1,491 @@
+{
+  "task": {
+    "card": {
+      "icon": "☐",
+      "accentTone": "info",
+      "eyebrowFields": ["workStatus", "priority", "agentStatus"],
+      "subtitleField": "parent",
+      "previewField": "description",
+      "metaFields": ["repo", "agentAssignee"],
+      "toggleFields": ["starStatus", "forAgent"],
+      "relationBadges": ["lane", "pane", "document", "note"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["parent", "repo"],
+        "badgeFields": ["workStatus", "priority", "agentStatus", "readiness"],
+        "toggleFields": ["starStatus", "pinStatus", "forAgent", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "brief",
+          "title": "Brief & Default Context",
+          "kind": "prose",
+          "fields": ["description", "defaultContextMd"]
+        },
+        {
+          "id": "execution",
+          "title": "Execution & Agent Routing",
+          "kind": "card-grid",
+          "fields": [
+            "defaultDir",
+            "defaultHarness",
+            "agentAssignee",
+            "agentDispatchedPane",
+            "agentDispatchedAt",
+            "queue",
+            "queueName",
+            "taskType",
+            "order",
+            "projectTheme"
+          ]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["parent", "lane", "pane", "document", "pr", "question", "note", "context"]
+        }
+      ]
+    }
+  },
+  "pane": {
+    "card": {
+      "icon": "▣",
+      "accentTone": "accent",
+      "eyebrowFields": ["runStatus", "harness", "role"],
+      "subtitleField": "cwd",
+      "previewField": "command",
+      "metaFields": ["task", "watchMode", "pid"],
+      "toggleFields": ["pinned", "starStatus"],
+      "relationBadges": ["turn", "lane", "document", "question"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["cwd", "task"],
+        "badgeFields": ["runStatus", "harness", "role", "paneState"],
+        "toggleFields": ["pinned", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "command",
+          "title": "Command",
+          "kind": "prose",
+          "fields": ["command"]
+        },
+        {
+          "id": "runtime",
+          "title": "Runtime & Watch Routing",
+          "kind": "card-grid",
+          "fields": [
+            "pid",
+            "parentPane",
+            "watchMode",
+            "watchQueues",
+            "watchIntervalSec",
+            "sessionId",
+            "transcriptPath",
+            "promptedAt",
+            "lastAgentBy",
+            "lastAgentInputAt",
+            "handoffAt"
+          ]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["task", "parentPane", "lane", "turn", "document", "worktree", "note"]
+        }
+      ]
+    }
+  },
+  "lane": {
+    "card": {
+      "icon": "≡",
+      "accentTone": "info",
+      "eyebrowFields": ["laneStatus", "harness", "agentModel"],
+      "subtitleField": "branch",
+      "previewField": "summary",
+      "metaFields": ["repo", "task", "worktree"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pane", "document", "pr", "note"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["branch", "task"],
+        "badgeFields": ["laneStatus", "harness", "agentModel"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "summary",
+          "title": "Summary & Intent",
+          "kind": "prose",
+          "fields": ["summary", "ownerWords", "description"]
+        },
+        {
+          "id": "workspace",
+          "title": "Branch, Worktree & Queue",
+          "kind": "card-grid",
+          "fields": [
+            "repo",
+            "branch",
+            "worktree",
+            "baseCommit",
+            "headCommit",
+            "parentLane",
+            "queue",
+            "queueName"
+          ]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["task", "parentLane", "pane", "document", "pr", "worktree", "branch", "note"]
+        }
+      ]
+    }
+  },
+  "document": {
+    "card": {
+      "icon": "▤",
+      "accentTone": "info",
+      "eyebrowFields": ["archiveStatus"],
+      "subtitleField": "filePath",
+      "previewField": "summary",
+      "metaFields": ["task", "baseDir"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["note", "context", "tag"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["filePath", "task"],
+        "badgeFields": ["archiveStatus"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "content",
+          "title": "Summary & Body",
+          "kind": "prose",
+          "fields": ["summary", "body"]
+        },
+        {
+          "id": "source",
+          "title": "Source & Location",
+          "kind": "card-grid",
+          "fields": ["filePath", "baseDir", "task", "updatedAt", "createdAt"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["task", "note", "context", "tag"]
+        }
+      ]
+    }
+  },
+  "note": {
+    "card": {
+      "icon": "✎",
+      "accentTone": "accent",
+      "eyebrowFields": ["authorKind", "authorLabel"],
+      "subtitleField": "task",
+      "previewField": "body",
+      "metaFields": ["pane", "filePath", "readAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pr", "context", "tag"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["task", "pane"],
+        "badgeFields": ["authorKind", "authorLabel"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "body",
+          "title": "Note",
+          "kind": "prose",
+          "fields": ["body"]
+        },
+        {
+          "id": "provenance",
+          "title": "Author & References",
+          "kind": "card-grid",
+          "fields": ["authorKind", "authorLabel", "pane", "filePath", "readAt", "attachments"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["task", "pane", "pr", "note", "context", "tag"]
+        }
+      ]
+    }
+  },
+  "question": {
+    "card": {
+      "icon": "?",
+      "accentTone": "warning",
+      "eyebrowFields": ["status", "questionKind"],
+      "subtitleField": "task",
+      "previewField": "answer",
+      "metaFields": ["pane", "answeredAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["note", "context", "tag"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "prompt",
+        "subtitleFields": ["task", "pane"],
+        "badgeFields": ["status", "questionKind"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "dialogue",
+          "title": "Context & Answer",
+          "kind": "prose",
+          "fields": ["details", "answer"]
+        },
+        {
+          "id": "routing",
+          "title": "Choices & Provenance",
+          "kind": "card-grid",
+          "fields": ["choices", "answeredAt", "pane", "page", "cardId"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["task", "pane", "page", "note", "context"]
+        }
+      ]
+    }
+  },
+  "turn": {
+    "card": {
+      "icon": "◈",
+      "accentTone": "accent",
+      "eyebrowFields": ["turnStatus", "harness", "agentModel"],
+      "subtitleField": "pane",
+      "previewField": "summary",
+      "metaFields": ["sequence", "task", "lane"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["document", "ui.page", "question", "lane"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["pane", "task"],
+        "badgeFields": ["turnStatus", "harness", "agentModel"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "transcript",
+          "title": "Summary, Prompt & Response",
+          "kind": "prose",
+          "fields": ["summary", "prompt", "response"]
+        },
+        {
+          "id": "telemetry",
+          "title": "Turn Metadata",
+          "kind": "card-grid",
+          "fields": ["sequence", "pane", "task", "lane", "sessionId", "startedAt", "endedAt"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["pane", "task", "lane", "document", "ui.page", "question", "note"]
+        }
+      ]
+    }
+  },
+  "setting": {
+    "card": {
+      "icon": "⚙",
+      "accentTone": "accent",
+      "eyebrowFields": ["value"],
+      "previewField": "description",
+      "metaFields": ["scopes", "options"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "key",
+        "subtitleFields": ["scopes"],
+        "badgeFields": ["value"]
+      },
+      "sections": [
+        {
+          "id": "description",
+          "title": "Description",
+          "kind": "prose",
+          "fields": ["description"]
+        },
+        {
+          "id": "details",
+          "title": "Options & Scopes",
+          "kind": "card-grid",
+          "fields": ["value", "options", "scopes"]
+        }
+      ]
+    }
+  },
+  "context": {
+    "card": {
+      "icon": "↗",
+      "accentTone": "info",
+      "eyebrowFields": ["contextKind", "source"],
+      "subtitleField": "value",
+      "previewField": "notes",
+      "metaFields": ["task", "pane", "occurrences"],
+      "toggleFields": ["official", "pinned", "starStatus"],
+      "relationBadges": ["pr", "note", "tag"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["value", "task"],
+        "badgeFields": ["contextKind", "source"],
+        "toggleFields": ["official", "pinned", "starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "notes",
+          "title": "Notes & Value",
+          "kind": "prose",
+          "fields": ["notes", "value"]
+        },
+        {
+          "id": "details",
+          "title": "Provenance & Sightings",
+          "kind": "card-grid",
+          "fields": ["language", "line", "col", "occurrences", "firstSeenAt", "lastSeenAt", "pane", "task"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["task", "pane", "pr", "note", "context", "tag"]
+        }
+      ]
+    }
+  },
+  "pr": {
+    "card": {
+      "icon": "⇅",
+      "accentTone": "success",
+      "eyebrowFields": ["state", "checks", "number"],
+      "subtitleField": "headBranch",
+      "previewField": "url",
+      "metaFields": ["repo", "author", "baseBranch"],
+      "toggleFields": ["draft", "starStatus"],
+      "relationBadges": ["lane", "task", "note", "context"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["repo", "headBranch"],
+        "badgeFields": ["state", "checks", "number"],
+        "toggleFields": ["draft", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "details",
+          "title": "Pull Request Details",
+          "kind": "card-grid",
+          "fields": ["url", "owner", "repo", "author", "headBranch", "baseBranch", "lastActivityAt"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["repo", "branch", "lane", "task", "note", "context"]
+        }
+      ]
+    }
+  },
+  "worktree": {
+    "card": {
+      "icon": "⌘",
+      "accentTone": "info",
+      "eyebrowFields": ["branch"],
+      "subtitleField": "path",
+      "metaFields": ["head"],
+      "toggleFields": ["exists", "starStatus"],
+      "relationBadges": ["lane", "task", "pane", "repo"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "path",
+        "subtitleFields": ["branch"],
+        "badgeFields": ["branch"],
+        "toggleFields": ["exists", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "git",
+          "title": "Worktree State",
+          "kind": "card-grid",
+          "fields": ["path", "branch", "head", "exists"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["repo", "branch", "lane", "task", "pane", "note"]
+        }
+      ]
+    }
+  },
+  "ui.page": {
+    "card": {
+      "icon": "¶",
+      "accentTone": "success",
+      "eyebrowFields": ["pageKind", "slug"],
+      "subtitleField": "pane",
+      "previewField": "summary",
+      "metaFields": ["task", "viewedAt"],
+      "toggleFields": ["pinned", "starStatus"],
+      "relationBadges": ["note", "context", "tag"]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["slug", "pane"],
+        "badgeFields": ["pageKind"],
+        "toggleFields": ["pinned", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {
+          "id": "content",
+          "title": "Summary & Content",
+          "kind": "prose",
+          "fields": ["summary", "markdown", "body"]
+        },
+        {
+          "id": "routing",
+          "title": "Page Metadata & Routes",
+          "kind": "card-grid",
+          "fields": ["slug", "pageKind", "pane", "task", "baseDir", "tabSetting", "viewedAt", "routes"]
+        },
+        {
+          "id": "relations",
+          "title": "Relations",
+          "kind": "relation-graph",
+          "focusRelations": ["pane", "task", "note", "context", "tag"]
+        }
+      ]
+    }
+  }
+}

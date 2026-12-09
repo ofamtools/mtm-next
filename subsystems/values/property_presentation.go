@@ -87,29 +87,148 @@ func (f Field) ToggleValue() any {
 	return on
 }
 
+var semanticChoiceTones = map[string]string{
+	"active":      "success",
+	"running":     "success",
+	"passing":     "success",
+	"done":        "success",
+	"open":        "success",
+	"merged":      "accent",
+	"starred":     "warning",
+	"pending":     "warning",
+	"waiting":     "warning",
+	"needs_you":   "warning",
+	"needs_input": "warning",
+	"p1":          "warning",
+	"pinned":      "info",
+	"marked":      "info",
+	"review":      "info",
+	"queued":      "info",
+	"working":     "info",
+	"p2":          "info",
+	"p0":          "error",
+	"blocked":     "error",
+	"failing":     "error",
+	"dead":        "error",
+	"error":       "error",
+	"errored":     "error",
+	"archived":    "error",
+	"cancelled":   "error",
+	"interrupted": "error",
+	"closed":      "muted",
+	"dismissed":   "muted",
+	"parked":      "muted",
+	"exited":      "muted",
+	"idle":        "muted",
+	"none":        "muted",
+	"unknown":     "muted",
+	"p3":          "muted",
+	"p5":          "muted",
+}
+
+// HasDropdown reports whether this field uses an option or reference dropdown picker
+// rather than a binary toggle or plain text input.
+func (f Field) HasDropdown() bool {
+	if f.Kind == FieldRef || (f.RefKind != "" && f.Kind != FieldList && f.Kind != FieldMulti) {
+		return true
+	}
+	if f.Kind == FieldBool {
+		return false
+	}
+	if f.OptionsField() != "" && len(f.Choices) > 0 {
+		return true
+	}
+	return f.IsChoice() && len(f.Choices) > 2
+}
+
+// ChoiceTone returns the active option's semantic tone: choice-declared tone first,
+// then field Tone, then a semantic value fallback for common status/priority tokens.
+func (f Field) ChoiceTone() string {
+	val := strings.TrimSpace(f.DisplayText())
+	if val == "" && f.Value != nil {
+		val = strings.TrimSpace(fmt.Sprint(f.Value))
+	}
+	if val != "" {
+		for _, c := range f.Choices {
+			if c.Value == val || strings.EqualFold(c.Value, val) {
+				if c.Tone != "" {
+					return c.Tone
+				}
+				break
+			}
+		}
+	}
+	if f.Tone != "" {
+		return f.Tone
+	}
+	if val != "" && (f.IsChoice() || f.IsToggle()) {
+		if tone, ok := semanticChoiceTones[strings.ToLower(val)]; ok {
+			return tone
+		}
+	}
+	return ""
+}
+
 // Presentation returns text, tone and active state from the same schema on every surface.
 func (f Field) Presentation() (string, string, bool) {
 	if !f.IsToggle() {
-		return f.DisplayText(), f.Tone, false
+		return f.DisplayText(), f.ChoiceTone(), false
 	}
 	active := false
+	var activeChoice ChoiceOption
+	var hasChoice bool
 	if f.Kind == FieldBool {
 		active, _ = f.AsBool()
 	} else {
-		active = fmt.Sprint(f.Value) == Args(f.presentation).String("on", f.Choices[len(f.Choices)-1].Value)
+		onVal := Args(f.presentation).String("on", f.Choices[len(f.Choices)-1].Value)
+		curVal := fmt.Sprint(f.Value)
+		active = curVal == onVal
+		for _, c := range f.Choices {
+			if c.Value == curVal || strings.EqualFold(c.Value, curVal) {
+				activeChoice, hasChoice = c, true
+				break
+			}
+		}
 	}
 	label := f.Label
 	if label == "" {
 		label = f.Name
 	}
-	key, prefix, tone := "offLabel", "○ ", "muted"
+	labelKey, iconKey, toneKey, defaultIcon := "offLabel", "offIcon", "offTone", "○ "
 	if active {
-		key, prefix, tone = "onLabel", "● ", "accent"
+		labelKey, iconKey, toneKey, defaultIcon = "onLabel", "onIcon", "onTone", "● "
 	}
-	if styled := Args(f.presentation).String(key, ""); styled != "" {
+	if styled := Args(f.presentation).String(labelKey, ""); styled != "" {
 		label = styled
 	} else {
+		prefix := defaultIcon
+		if icon := Args(f.presentation).String(iconKey, ""); icon != "" {
+			if !strings.HasSuffix(icon, " ") {
+				icon += " "
+			}
+			prefix = icon
+		}
 		label = prefix + label
+	}
+	tone := Args(f.presentation).String(toneKey, "")
+	if tone == "" && hasChoice && activeChoice.Tone != "" {
+		tone = activeChoice.Tone
+	}
+	if tone == "" && active {
+		if f.Tone != "" {
+			tone = f.Tone
+		} else if hasChoice {
+			if semantic, ok := semanticChoiceTones[strings.ToLower(activeChoice.Value)]; ok {
+				tone = semantic
+			}
+		}
+	}
+	if tone == "" {
+		if active {
+			tone = "success"
+		} else {
+			tone = "muted"
+		}
 	}
 	return label, tone, active
 }
