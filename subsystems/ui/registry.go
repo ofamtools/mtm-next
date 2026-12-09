@@ -470,17 +470,6 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	multiSelect := params.Bool("multiSelect", false)
 	headers := cols
 	props := map[string]any{}
-	if in.Nav != nil && len(cols) > 0 && params.Bool("columnQuery", false) {
-		focus := in.Nav.MoveColumn(0, len(cols)).FocusedColumn()
-		headers = tableColumnHeaders(*in.Nav, cols, focus)
-		if len(in.Decorators) > 0 {
-			focus++
-		}
-		if multiSelect {
-			focus++
-		}
-		props["selectedCol"] = focus
-	}
 	if len(in.Decorators) > 0 {
 		headers = append([]string{"flags"}, headers...)
 	}

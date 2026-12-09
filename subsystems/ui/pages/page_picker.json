@@ -8,6 +8,8 @@
       "id": "pages",
       "title": "Pages",
       "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
       "viewKey": "picker",
       "viewParams": {"badgeField": "keys"},
       "itemMode": "open-page",

@@ -50,16 +50,32 @@ func (p Page) syncScopedQuery(host Region, child Page) Page {
 }
 
 func (n Nav) committedQuery() QueryDraft {
-	hidden := n.HiddenColumns()
-	if len(n.groupSources) > 0 {
-		hidden = n.HiddenSections()
+	if n.HasSections() {
+		return QueryDraft{sections: true, hidden: n.HiddenSections(), sort: n.SortRules(),
+			groups: n.GroupFields(), rules: n.filter.Rules()}
 	}
-	return QueryDraft{sections: len(n.groupSources) > 0, hidden: hidden, sort: n.SortRules(),
+	return QueryDraft{hidden: n.HiddenColumns(), shown: n.ShownColumns(), sort: n.SortRules(),
 		groups: n.GroupFields(), rules: n.filter.Rules()}
 }
 
 // QuerySummary returns the live, human-readable summary for mode.
 func (n Nav) QuerySummary(mode QueryMode) string {
+	if mode == QueryShow {
+		if n.HasSections() {
+			if len(n.hiddenSections) == 0 {
+				return ""
+			}
+			return strings.Join(n.hiddenSections, ", ") + " hidden"
+		}
+		var parts []string
+		if len(n.shownColumns) > 0 {
+			parts = append(parts, "+"+strings.Join(n.shownColumns, ", +"))
+		}
+		if len(n.hiddenColumns) > 0 {
+			parts = append(parts, strings.Join(n.hiddenColumns, ", ")+" hidden")
+		}
+		return strings.Join(parts, ", ")
+	}
 	summary := n.committedQuery().Summary(mode)
 	if mode != QueryFilter {
 		return summary
@@ -108,7 +124,7 @@ func (r Region) clearCollectionFilter(rs RunState, _ Args) RunState {
 }
 
 func (r Region) clearCollectionQuery(rs RunState, _ Args) RunState {
-	draft := QueryDraft{sections: len(r.nav.groupSources) > 0}
+	draft := QueryDraft{sections: r.nav.HasSections()}
 	screen := rs.Screen().UpdateRegion(r.ID(), func(region Region) Region {
 		region.nav = region.nav.ClearQuery()
 		return region

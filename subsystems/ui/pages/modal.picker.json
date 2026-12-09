@@ -8,6 +8,7 @@
       "title": "Pick",
       "titleFrom": "param.title",
       "kind": "list",
+      "mode": "picker",
       "baseMode": "browse",
       "modeFrom": "param.mode",
       "viewKey": "picker",

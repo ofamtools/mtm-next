@@ -48,6 +48,7 @@ type Nav struct {
 	queryOrder     bool
 	hiddenSections []string
 	hiddenColumns  []string
+	shownColumns   []string
 	sectionDepth   int
 	sectionLimit   int
 	sectionPages   map[string]int
@@ -55,7 +56,6 @@ type Nav struct {
 	sections       bool
 	relationCounts map[Ref][]ChoiceOption
 	checked        map[Ref]bool
-	focusedColumn  int
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -84,14 +84,6 @@ func (n Nav) WithQueryFilter() Nav {
 	source := n.items
 	n.querySource = &source
 	return n.rebuild()
-}
-
-func (n Nav) FocusedColumn() int { return n.focusedColumn }
-
-func (n Nav) MoveColumn(delta, colCount int) Nav {
-	last := max(1, colCount) - 1
-	n.focusedColumn += min(max(delta, -n.focusedColumn), last-n.focusedColumn)
-	return n
 }
 
 func (n Nav) Title() string       { return n.title }
@@ -522,11 +514,12 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 }
 
 func (n Nav) hasViewState() bool {
-	return n.focusedColumn != 0 || n.filter.Active() ||
+	return n.filter.Active() ||
 		n.search.Active() ||
 		len(n.sortRules) > 0 ||
 		len(n.groupFields) > 0 ||
 		len(n.hiddenColumns) > 0 ||
+		len(n.shownColumns) > 0 ||
 		len(n.hiddenSections) > 0 ||
 		len(n.collapsed) > 0 ||
 		len(n.checked) > 0 ||
@@ -537,7 +530,6 @@ func (n Nav) hasViewState() bool {
 
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
-	fresh.focusedColumn = n.focusedColumn
 	fresh.sortRules, fresh.queryOrder, fresh.groupFields = n.sortRules, n.queryOrder, n.groupFields
 	fresh = fresh.withFilter(n.filter, n.queryOrder)
 	if page := min(n.items.PageNumber(), fresh.items.TotalPages()); page > 1 {
@@ -549,7 +541,7 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh.search = n.search
 	fresh.collapsed = n.collapsed
 	fresh.matchMode, fresh.queryEdit = n.matchMode, n.queryEdit
-	fresh.hiddenColumns, fresh.hiddenSections = n.hiddenColumns, n.hiddenSections
+	fresh.hiddenColumns, fresh.shownColumns, fresh.hiddenSections = slices.Clone(n.hiddenColumns), slices.Clone(n.shownColumns), slices.Clone(n.hiddenSections)
 	if n.checked != nil {
 		fresh.checked = maps.Clone(n.checked)
 	}

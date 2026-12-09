@@ -213,11 +213,11 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 	screen := proto.UI().Mount(page)
 
 	// Filter to children (60 rows -> 2 pages), go to Page 2, move cursor down twice.
-	screen = applyPropertyQuery(t, proto, screen, "parent:*")
+	screen = applyTextFieldQuery(t, proto, screen, []string{"/"}, "parent", "nonempty", "")
 	screen = listKeys(t, proto, screen, "pgdown", "j", "j")
 	nav := collectionRegion(t, screen).Nav()
-	if nav.Filter().Query != "parent:*" || nav.Items().PageNumber() != 2 || nav.Window().Cursor != 2 {
-		t.Fatalf("setup mismatch: filter=%+v page=%d cursor=%d", nav.Filter(), nav.Items().PageNumber(), nav.Window().Cursor)
+	if !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 || nav.Window().Cursor != 2 {
+		t.Fatalf("setup mismatch: filter=%+v total=%d page=%d cursor=%d", nav.Filter(), nav.Items().TotalItems(), nav.Items().PageNumber(), nav.Window().Cursor)
 	}
 	selected, ok := nav.Selected()
 	if !ok {
@@ -234,9 +234,9 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 		t.Fatalf("ctrl+o opened %q, want index:task", back.ActiveRoute().Key())
 	}
 	backNav := collectionRegion(t, back).Nav()
-	if backNav.Filter().Query != "parent:*" || backNav.Items().PageNumber() != 2 || backNav.Window().Cursor != 2 {
-		t.Fatalf("after ctrl+o: filter=%+v page=%d cursor=%d, want parent:* page 2 cursor 2",
-			backNav.Filter(), backNav.Items().PageNumber(), backNav.Window().Cursor)
+	if !backNav.Filter().Active() || backNav.Items().TotalItems() != 60 || backNav.Items().PageNumber() != 2 || backNav.Window().Cursor != 2 {
+		t.Fatalf("after ctrl+o: filter=%+v total=%d page=%d cursor=%d, want active total 60 page 2 cursor 2",
+			backNav.Filter(), backNav.Items().TotalItems(), backNav.Items().PageNumber(), backNav.Window().Cursor)
 	}
 	if cur, ok := backNav.Selected(); !ok || cur.Ref() != selected.Ref() {
 		t.Fatalf("after ctrl+o selected = %v (%t), want %s", cur.Ref(), ok, selected.Ref())
@@ -247,9 +247,9 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 	starred := listKeys(t, proto, show2, "s")
 	backEdited := listKeys(t, proto, starred, "ctrl+o")
 	editedNav := collectionRegion(t, backEdited).Nav()
-	if editedNav.Filter().Query != "parent:*" || editedNav.Items().PageNumber() != 2 {
-		t.Fatalf("after edit + ctrl+o: filter=%+v page=%d, want parent:* page 2",
-			editedNav.Filter(), editedNav.Items().PageNumber())
+	if !editedNav.Filter().Active() || editedNav.Items().TotalItems() != 60 || editedNav.Items().PageNumber() != 2 {
+		t.Fatalf("after edit + ctrl+o: filter=%+v total=%d page=%d, want active total 60 page 2",
+			editedNav.Filter(), editedNav.Items().TotalItems(), editedNav.Items().PageNumber())
 	}
 	if cur, ok := editedNav.Selected(); !ok || cur.Ref() != selected.Ref() || cur.Field("starStatus").DisplayText() != "starred" {
 		t.Fatalf("after edit + ctrl+o selected = %v (star=%q), want %s starred",
@@ -260,9 +260,9 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 	reopened := commandCollection(t, proto, backEdited, "app.openExplorer", nil)
 	reopened = commandCollection(t, proto, reopened, "app.openTasks", nil)
 	reopenedNav := collectionRegion(t, reopened).Nav()
-	if reopenedNav.Filter().Query != "parent:*" || reopenedNav.Items().PageNumber() != 2 {
-		t.Fatalf("after 3 -> 1: filter=%+v page=%d, want parent:* page 2",
-			reopenedNav.Filter(), reopenedNav.Items().PageNumber())
+	if !reopenedNav.Filter().Active() || reopenedNav.Items().TotalItems() != 60 || reopenedNav.Items().PageNumber() != 2 {
+		t.Fatalf("after 3 -> 1: filter=%+v total=%d page=%d, want active total 60 page 2",
+			reopenedNav.Filter(), reopenedNav.Items().TotalItems(), reopenedNav.Items().PageNumber())
 	}
 	if got := reopenedNav.VisibleItems().Len(); got != 10 {
 		t.Fatalf("page 2 row count = %d, want 10 (60 filtered items)", got)

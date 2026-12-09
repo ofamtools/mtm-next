@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -245,9 +244,6 @@ func inlineQueryHeader(nav values.Nav, id string) ui.ViewNode {
 		tone := "muted"
 		if value != "" {
 			tone = "accent"
-			if slot.mode == values.QueryShow {
-				value += " hidden"
-			}
 		} else {
 			value = slot.fallback
 		}
@@ -263,55 +259,4 @@ func inlineQueryHeader(nav values.Nav, id string) ui.ViewNode {
 		Props: map[string]any{"runs": runs},
 		Facts: map[string]any{"queryHeader": true},
 	}
-}
-
-func columnQueryHeader(nav values.Nav, columns []string, id string) []ui.ViewNode {
-	visible := nav.VisibleColumns(columns)
-	var summaries []string
-	for _, slot := range queryHeaderSlots[:3] {
-		value := nav.QuerySummary(slot.mode)
-		if value == "" {
-			value = slot.fallback
-		}
-		summaries = append(summaries, slot.label+" "+value)
-	}
-	summaries = append(summaries, fmt.Sprintf("Cols %d/%d", len(visible), len(columns)))
-	summary := textNode(id+"/query-header", strings.Join(summaries, "  │  "), "muted")
-	summary.Box.FixedH = 1
-	summary.Facts = map[string]any{"queryHeader": true}
-	hint := "V cols · g R reset"
-	if len(visible) > 0 {
-		column := visible[nav.MoveColumn(0, len(visible)).FocusedColumn()]
-		hint = "▸ " + column + " · ←/→ col · S sort · f filter · F cycle · B group · V cols · X clear col · g R reset"
-	}
-	controls := textNode(id+"/query-column", hint, "accent")
-	controls.Box.FixedH = 1
-	return []ui.ViewNode{summary, controls}
-}
-
-func tableColumnHeaders(nav values.Nav, columns []string, focus int) []string {
-	headers := slices.Clone(columns)
-	sort, groups, filter := nav.SortRules(), nav.GroupFields(), nav.Filter()
-	for i, column := range columns {
-		if i == focus {
-			headers[i] = "▸ " + headers[i]
-		}
-		for priority, rule := range sort {
-			if rule.Field == column {
-				direction := "↑"
-				if rule.Desc {
-					direction = "↓"
-				}
-				headers[i] += fmt.Sprintf(" %s%d", direction, priority+1)
-				break
-			}
-		}
-		if filter.ReferencesField(column) || (filter.Field == column && filter.Query != "") {
-			headers[i] += " ⏷"
-		}
-		if slices.Contains(groups, column) {
-			headers[i] += " ⊞"
-		}
-	}
-	return headers
 }

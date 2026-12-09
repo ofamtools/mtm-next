@@ -26,7 +26,7 @@
   {"key": "cards.showZeroBadges", "value": false, "description": "Show relation-count badges on cards even when their count is 0."},
   {"key": "cards.focusBg", "value": false, "description": "Tint the interior background of focused cards with focus.bg."},
   {"key": "collection.queryBadgeColumns", "value": 4, "description": "Maximum number of field badges per query editor row."},
-  {"key": "table.queryHeader", "value": "column", "options": ["column", "inline", "modal", "hidden"], "description": "Collection query header above main tables: column, inline, modal, or hidden."},
+  {"key": "table.queryHeader", "value": "inline", "options": ["inline", "modal", "hidden"], "description": "Collection query header above main tables: inline, modal, or hidden."},
   {"key": "picker.multiAutocomplete", "value": true, "description": "Filter multi-select picker options as you type and show the selected count."},
   {"key": "form.compactCollections", "value": true, "description": "Show collection values as compact text in forms."},
   {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},

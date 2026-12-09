@@ -39,15 +39,17 @@ type QueryDraft struct {
 	base           FilterSpec
 	fields         []Field
 	visibility     []ChoiceOption
+	defaultCols    []string
 	sections       bool
 	rules          []FilterRule
 	sort           []SortRule
 	groups         []string
 	hidden         []string
+	shown          []string
 	optionCache    map[string][]QueryOption
 }
 
-func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
+func (n Nav) QueryDraft(mode QueryMode, defaults []string) (QueryDraft, error) {
 	source, err := n.querySourceCapped()
 	if err != nil {
 		return QueryDraft{}, err
@@ -58,15 +60,24 @@ func (n Nav) QueryDraft(mode QueryMode, cols []string) (QueryDraft, error) {
 	if !validQueryMode(d.mode) {
 		d.mode = QueryFilter
 	}
-	d.visibility = n.SectionOptions()
-	d.sections = len(d.visibility) > 0
-	if d.sections {
+	if n.HasSections() {
+		d.visibility = n.SectionOptions()
+		d.sections = len(d.visibility) > 0
 		d.hidden = n.HiddenSections()
 	} else {
-		for _, name := range cols {
-			d.visibility = append(d.visibility, ChoiceOption{Value: name, Label: name})
+		if len(defaults) == 0 {
+			defaults = n.TableColumns()
+			if len(defaults) == 0 {
+				defaults = collectionFieldNames(source)
+			}
 		}
-		d.hidden = n.HiddenColumns()
+		d.defaultCols = slices.Clone(defaults)
+		for _, name := range mergeColumns(defaults, d.fields, n.shownColumns) {
+			d.visibility = append(d.visibility, ChoiceOption{Value: name, Label: name})
+			if !n.isColumnVisible(name, defaults) {
+				d.hidden = append(d.hidden, name)
+			}
+		}
 	}
 	return d.refreshOptionCache(), nil
 }
@@ -620,7 +631,7 @@ func (d QueryDraft) resetMode() QueryDraft {
 	case QueryGroup:
 		d.groups = nil
 	case QueryShow:
-		d.hidden = nil
+		d.hidden = d.defaultHidden()
 	default:
 		d.rules = nil
 		d = d.refreshOptionCache()
@@ -633,7 +644,37 @@ func (d QueryDraft) resetAll() QueryDraft {
 	d.rules = nil
 	d.sort = nil
 	d.groups = nil
-	d.hidden = nil
+	d.hidden = d.defaultHidden()
 	d.row, d.slot, d.editingPattern = 0, 0, false
 	return d.refreshOptionCache().clamp()
+}
+
+func (d QueryDraft) defaultHidden() []string {
+	if d.sections || len(d.defaultCols) == 0 {
+		return nil
+	}
+	var hidden []string
+	for _, choice := range d.visibility {
+		if !slices.Contains(d.defaultCols, choice.Value) {
+			hidden = append(hidden, choice.Value)
+		}
+	}
+	return hidden
+}
+
+func (d QueryDraft) columnVisibilityDelta() (hidden, shown []string) {
+	if len(d.defaultCols) == 0 && len(d.visibility) == 0 {
+		return slices.Clone(d.hidden), slices.Clone(d.shown)
+	}
+	for _, col := range d.defaultCols {
+		if slices.Contains(d.hidden, col) {
+			hidden = append(hidden, col)
+		}
+	}
+	for _, choice := range d.visibility {
+		if !slices.Contains(d.defaultCols, choice.Value) && !slices.Contains(d.hidden, choice.Value) {
+			shown = append(shown, choice.Value)
+		}
+	}
+	return hidden, shown
 }

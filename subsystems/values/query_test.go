@@ -191,8 +191,7 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 	// Badges order: choice7 (0), f1..f8 (1..8).
 	// Wait: choice7 is group "choice" (row 0: [0]), f1..f8 are group "text" (row 1: [1,2,3,4], row 2: [5,6,7,8]).
 	// First test pure single-group 4-column grid in QueryShow mode (9 columns -> 4 + 4 + 1).
-	rows := NewRecordSet(nil, nil).WithFields(fields)
-	showDraft, err := NewNav("Items", rows).QueryDraft(QueryShow, []string{"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"})
+	showDraft, err := NewNav("Items", NewRecordSet(nil, nil)).QueryDraft(QueryShow, []string{"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,5 +348,114 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 	// And k from QueryConfig row 0 with empty badges returns to QueryInput.
 	if up := emptyBadges.move(-1, "row"); up.Zone() != QueryInput {
 		t.Fatalf("up from QueryConfig with empty badges = zone %v, want QueryInput", up.Zone())
+	}
+}
+
+func TestQueryDraftFullColumnUniverseAndVisibilityDeltas(t *testing.T) {
+	schema := Schema{
+		Kind:           "task",
+		DefaultColumns: []string{"title", "workStatus"},
+		Fields: []Field{
+			{Name: "title", Label: "Title", Kind: FieldText},
+			{Name: "workStatus", Label: "Status", Kind: FieldChoice},
+			{Name: "starStatus", Label: "Star", Kind: FieldChoice},
+			{Name: "parent", Label: "Parent", Kind: FieldRef, RefKind: "task"},
+		},
+	}
+	rec := NewRecord(Ref{Kind: "task", ID: "t1"}, schema, Map{
+		"title": "Alpha", "workStatus": "open", "starStatus": "starred", "extraNote": "secret",
+	}, nil, nil)
+	set := NewRecordSet([]Record{rec}, nil).WithFields(schema.Fields)
+	nav := NewNav("Tasks", set)
+	region := NewRegion(RegionSpec{ID: "tasks/list", Kind: RegionList, ViewKey: "table", Nav: nav})
+
+	wantAll := []string{"title", "workStatus", "starStatus", "parent", "extraNote"}
+	if got := region.QueryColumns(); !slices.Equal(got, wantAll) {
+		t.Fatalf("QueryColumns() = %v, want %v", got, wantAll)
+	}
+	if got := nav.VisibleColumns(region.DefaultColumns()); !slices.Equal(got, []string{"title", "workStatus"}) {
+		t.Fatalf("initial VisibleColumns = %v, want [title workStatus]", got)
+	}
+
+	draft, err := nav.QueryDraft(QueryShow, region.DefaultColumns())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if draft.VisibleCount() != 2 || draft.Count(QueryShow) != 3 {
+		t.Fatalf("initial draft visibility = %d visible, %d hidden, want 2 visible, 3 hidden", draft.VisibleCount(), draft.Count(QueryShow))
+	}
+	if !draft.Selected("title") || !draft.Selected("workStatus") || draft.Selected("starStatus") || draft.Selected("extraNote") {
+		t.Fatalf("unexpected initial selected states in #v: %+v", draft.Badges())
+	}
+
+	// Toggle non-default universal field starStatus and extra field extraNote ON, and default workStatus OFF.
+	draft = draft.toggleBadge("starStatus").toggleBadge("extraNote").toggleBadge("workStatus")
+	updated := nav.WithQuery(draft)
+	if got := updated.HiddenColumns(); !slices.Equal(got, []string{"workStatus"}) {
+		t.Fatalf("HiddenColumns = %v, want [workStatus]", got)
+	}
+	if got := updated.ShownColumns(); !slices.Equal(got, []string{"starStatus", "extraNote"}) {
+		t.Fatalf("ShownColumns = %v, want [starStatus extraNote]", got)
+	}
+	if got := updated.VisibleColumns(region.DefaultColumns()); !slices.Equal(got, []string{"title", "starStatus", "extraNote"}) {
+		t.Fatalf("VisibleColumns after toggle = %v, want [title starStatus extraNote]", got)
+	}
+	if got := updated.QuerySummary(QueryShow); got != "+starStatus, +extraNote, workStatus hidden" {
+		t.Fatalf("QuerySummary(QueryShow) = %q", got)
+	}
+
+	// Show All makes every property visible.
+	allDraft, err := updated.QueryDraft(QueryShow, region.DefaultColumns())
+	if err != nil {
+		t.Fatal(err)
+	}
+	allNav := updated.WithQuery(allDraft.configure("show-all", ""))
+	if got := allNav.VisibleColumns(region.DefaultColumns()); !slices.Equal(got, wantAll) {
+		t.Fatalf("Show All VisibleColumns = %v, want %v", got, wantAll)
+	}
+
+	// Hide All hides every column.
+	noneNav := allNav.WithQuery(allDraft.configure("hide-all", ""))
+	if got := noneNav.VisibleColumns(region.DefaultColumns()); len(got) != 0 {
+		t.Fatalf("Hide All VisibleColumns = %v, want empty", got)
+	}
+
+	// Only Selected keeps only matching columns (even a hidden non-default column).
+	onlyDraft := allDraft.editText("extraNote", false).configure("only-selected", "")
+	onlyNav := allNav.WithQuery(onlyDraft)
+	if got := onlyNav.VisibleColumns(region.DefaultColumns()); !slices.Equal(got, []string{"extraNote"}) {
+		t.Fatalf("Only Selected VisibleColumns = %v, want [extraNote]", got)
+	}
+
+	// Ctrl+R in #v restores defaults inside the draft.
+	resetDraft := onlyDraft.resetMode()
+	if resetDraft.VisibleCount() != 2 || !resetDraft.Selected("title") || !resetDraft.Selected("workStatus") || resetDraft.Selected("extraNote") {
+		t.Fatalf("resetMode in #v did not restore defaults: visible=%d hidden=%v", resetDraft.VisibleCount(), resetDraft.hidden)
+	}
+
+	// ClearQuery (g R) restores exact default visible columns.
+	cleared := onlyNav.ClearQuery()
+	if got := cleared.VisibleColumns(region.DefaultColumns()); !slices.Equal(got, []string{"title", "workStatus"}) {
+		t.Fatalf("ClearQuery VisibleColumns = %v, want [title workStatus]", got)
+	}
+	if len(cleared.HiddenColumns()) != 0 || len(cleared.ShownColumns()) != 0 {
+		t.Fatalf("ClearQuery left deltas: hidden=%v shown=%v", cleared.HiddenColumns(), cleared.ShownColumns())
+	}
+
+	// Grouped table without HasSections uses column visibility, NOT section visibility.
+	grouped := NewGroupedNav("Related", NewGroup("Tasks", set))
+	if grouped.HasSections() {
+		t.Fatal("ordinary grouped nav must not report HasSections")
+	}
+	gDraft, err := grouped.QueryDraft(QueryShow, []string{"title"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gDraft.sections || !gDraft.Selected("title") || gDraft.Selected("starStatus") {
+		t.Fatalf("grouped table #v did not use column visibility: sections=%v badges=%+v", gDraft.sections, gDraft.Badges())
+	}
+	gUpdated := grouped.WithQuery(gDraft.toggleBadge("starStatus"))
+	if got := gUpdated.VisibleColumns([]string{"title"}); !slices.Equal(got, []string{"title", "starStatus"}) {
+		t.Fatalf("grouped table VisibleColumns after toggling hidden prop = %v, want [title starStatus]", got)
 	}
 }

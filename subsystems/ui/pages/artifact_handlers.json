@@ -3,6 +3,6 @@
   "title": "Choose a File Handler",
   "description": "Select a compatible handler for the selected file or URL.",
   "regions": [
-    {"id": "handlers", "title": "File Handlers", "kind": "list", "viewKey": "table", "source": {"from": "items"}}
+    {"id": "handlers", "title": "File Handlers", "kind": "list", "mode": "picker", "baseMode": "browse", "viewKey": "table", "source": {"from": "items"}}
   ]
 }

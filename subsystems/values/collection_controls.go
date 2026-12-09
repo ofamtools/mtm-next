@@ -3,7 +3,6 @@ package values
 import (
 	"fmt"
 	"slices"
-	"strings"
 )
 
 // WithOutline projects this collection through the configured hierarchy.
@@ -242,73 +241,6 @@ func (n Nav) FilterPredicates() []PropertyPredicate {
 
 // ClearFilter clears text and property comparisons together.
 func (n Nav) ClearFilter() Nav { return n.WithFilter(FilterSpec{}) }
-
-func (r Region) filterByCapability() Capability {
-	return Capability{Name: "collection.filterBy", Hint: "filter by property", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState {
-		if field := args.String("field", ""); field != "" {
-			predicate := PropertyPredicate{Field: field, Op: args.String("op", "eq"), Value: args.String("value", "")}
-			return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(current Region) Region {
-				current.nav = current.nav.WithFilter(current.nav.Filter().TogglePredicate(predicate))
-				return current
-			}))
-		}
-		source, err := r.nav.FilterSource()
-		if err != nil {
-			return rs.Fail(err)
-		}
-		return r.pickFilterProperty(rs, source, args.String("picker", ""))
-	}}
-}
-
-func (r Region) pickFilterProperty(rs RunState, source RecordSet, picker string) RunState {
-	fields := source.WithFields(append(source.AllFields(), r.nav.items.AllFields()...)).AllFields()
-	slices.SortFunc(fields, func(a, b Field) int { return strings.Compare(a.Name, b.Name) })
-	rows := make([]Record, 0, len(fields))
-	for _, field := range fields {
-		rows = append(rows, NewRecord(Ref{Kind: "field", ID: field.Name}, Schema{}, Map{
-			"title": field.Name, "description": field.Label, "field": field.Name,
-		}, nil, nil))
-	}
-	return r.pickCollectionValue(rs, picker, "Filter by property", rows, func(state RunState, picked Record) RunState {
-		state = state.WithScreen(state.Screen().Pop())
-		return r.pickFilterValue(state, picked.Field("field").DisplayText(), picker)
-	})
-}
-
-func (r Region) pickFilterValue(rs RunState, field, picker string) RunState {
-	source, err := r.nav.FilterValues(field)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	options := source.PossibleValuesWithEmpty(field)
-	empty := source.Filter(FilterSpec{}.WithPredicate(PropertyPredicate{Field: field, Op: "empty"})).Len()
-	rows := make([]Record, 0, len(options)+2)
-	add := func(op, value, label string, count int) {
-		rows = append(rows, NewRecord(Ref{Kind: "field", ID: fmt.Sprintf("%s/%d", field, len(rows))}, Schema{}, Map{
-			"title": label, "description": fmt.Sprintf("%d records", count), "field": field, "op": op, "value": value, "count": count,
-		}, nil, nil))
-	}
-	add("empty", "", "(empty)", empty)
-	add("nonempty", "", "(non-empty)", source.Len()-empty)
-	for _, option := range options {
-		if option.Value != "" {
-			add("eq", option.Value, option.Label, option.Count)
-		}
-	}
-	return r.pickCollectionValue(rs, picker, "Filter "+field, rows, func(state RunState, picked Record) RunState {
-		predicate := PropertyPredicate{Field: field, Op: picked.Field("op").DisplayText(), Value: picked.Field("value").DisplayText()}
-		screen := state.Screen().Pop().UpdateRegion(r.ID(), func(current Region) Region {
-			current.nav = current.nav.WithFilter(current.nav.Filter().TogglePredicate(predicate))
-			return current
-		})
-		return state.WithScreen(screen)
-	})
-}
-
-// pickCollectionValue composes a configured page with ordinary records and a selection action.
-func (r Region) pickCollectionValue(rs RunState, view, title string, rows []Record, choose func(RunState, Record) RunState) RunState {
-	return r.pickCollectionValueWith(rs, view, Map{"title": title, "items": rows}, nil, choose)
-}
 
 func (r Region) pickCollectionValueWith(rs RunState, view string, params Map, customize func(Page) Page, choose func(RunState, Record) RunState) RunState {
 	loader := rs.Screen().Top().Page().Loader()

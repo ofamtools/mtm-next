@@ -7,6 +7,8 @@
       "id": "list",
       "title": "Command Palette",
       "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
       "viewKey": "picker",
       "viewParams": {"badgeField": "keys"},
       "itemMode": "choose-command",
