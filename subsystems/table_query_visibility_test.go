@@ -62,9 +62,9 @@ func TestExplorerNounsAndPreviewQueryHiddenAndUniversalProperties(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	screen := stepAndSettle(t, proto, proto.UI().Mount(tasksPage), "3")
+	screen := commandCollection(t, proto, proto.UI().Mount(tasksPage), "app.openExplorer", nil)
 	if screen.ActiveRoute().Key() != "explorer" {
-		t.Fatalf("3 opened %q, want explorer", screen.ActiveRoute().Key())
+		t.Fatalf("app.openExplorer opened %q, want explorer", screen.ActiveRoute().Key())
 	}
 
 	// 1. Explorer nouns table: default columns are clean ["kind", "plural", "count"],

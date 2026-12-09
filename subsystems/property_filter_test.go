@@ -107,6 +107,7 @@ func applyTextFieldQuery(t *testing.T, proto *subsystems.Prototype, screen value
 	case "pattern":
 		screen = listKeys(t, proto, screen, "l", "l", "space")
 		screen = prototypeKey(t, proto, screen, "paste", pattern)
+		screen = listKeys(t, proto, screen, "enter")
 	default:
 		t.Fatalf("unsupported text op %q", op)
 	}
@@ -140,7 +141,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	}
 
 	// Canceling an edit in query_modal preserves the active rule and page 2.
-	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc")
+	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc", "esc")
 	if nav = collectionRegion(t, screen).Nav(); !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 {
 		t.Fatalf("cancel lost predicate or page: filter=%+v total=%d page=%d", nav.Filter(), nav.Items().TotalItems(), nav.Items().PageNumber())
 	}
@@ -183,7 +184,7 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 			t.Errorf("property omitted from g f: %s", name)
 		}
 	}
-	cancelled := listKeys(t, proto, screen, "esc")
+	cancelled := listKeys(t, proto, screen, "esc", "esc")
 	if cancelled.Top().Z() != 0 || collectionRegion(t, cancelled).Nav().Filter().Active() {
 		t.Fatal("cancel changed origin")
 	}
@@ -231,7 +232,7 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 	screen = selectQueryBadge(t, proto, screen, "f", "extraLate")
 	screen = listKeys(t, proto, screen, "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "yes")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter", "enter")
 	if nav = collectionRegion(t, screen).Nav(); nav.Items().TotalItems() != 1 || len(nav.Filter().Rules()) != 2 {
 		t.Fatalf("combined rules did not match Daily: total=%d rules=%+v", nav.Items().TotalItems(), nav.Filter().Rules())
 	}
@@ -316,7 +317,7 @@ func TestPropertyFilterQueryModalArchivedAndEmptyVocabulary(t *testing.T) {
 	screen = selectQueryBadge(t, proto, screen, "f", "archiveOnly")
 	screen = listKeys(t, proto, screen, "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "present")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter", "enter")
 	if collectionRegion(t, screen).Nav().Items().TotalItems() != 1 {
 		t.Fatal("archived-only extra property candidate lost")
 	}

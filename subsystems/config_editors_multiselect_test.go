@@ -415,6 +415,7 @@ func (h *configEditorHarness) filter(query string) {
 		}
 		h.step(values.KeyEvent{Key: "paste", Text: query})
 		h.key("enter")
+		h.key("enter")
 		return
 	}
 	h.key("/")

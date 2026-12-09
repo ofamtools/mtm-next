@@ -79,17 +79,19 @@ func TestAsyncStartupShellMountAndHydration(t *testing.T) {
 		t.Fatalf("expected seeded demo task after hydration:\n%s", m.frame.String())
 	}
 
-	// Switch to Configs ('4'), verify shell mount then async hydration via Bubble Tea commands.
-	next, cmd := m.Update(tea.KeyPressMsg{Code: '4', Text: "4"})
+	// Switch to Approvals ('g A'), verify shell mount then async hydration via Bubble Tea commands.
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'g', Text: "g"})
 	m = next.(model)
-	if !m.screen.Top().Page().IsLoading() || m.screen.ActiveRoute().View != "configs" {
-		t.Fatalf("expected loading configs shell, got route=%s loading=%v", m.screen.ActiveRoute().Key(), m.screen.Top().Page().IsLoading())
+	next, cmd := m.Update(tea.KeyPressMsg{Code: 'A', Text: "A"})
+	m = next.(model)
+	if !m.screen.Top().Page().IsLoading() || m.screen.ActiveRoute().View != "approvals" {
+		t.Fatalf("expected loading approvals shell, got route=%s loading=%v", m.screen.ActiveRoute().Key(), m.screen.Top().Page().IsLoading())
 	}
 	m = drainCmds(m, cmd)
 	if m.screen.Top().Page().IsLoading() {
-		t.Fatalf("configs page did not hydrate")
+		t.Fatalf("approvals page did not hydrate")
 	}
-	if !strings.Contains(m.frame.String(), "Config Types") {
-		t.Fatalf("expected hydrated Configs frame:\n%s", m.frame.String())
+	if !strings.Contains(m.frame.String(), "Approvals") {
+		t.Fatalf("expected hydrated Approvals frame:\n%s", m.frame.String())
 	}
 }

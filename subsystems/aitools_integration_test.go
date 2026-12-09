@@ -138,6 +138,7 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 	key("space")
 	typeText("subsystems")
 	key("enter")
+	key("enter")
 	tool := focusRecord()
 	if tool.Ref().ID != "skill/subsystems" {
 		t.Fatalf("wrong tool %s", tool.Ref())

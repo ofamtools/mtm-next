@@ -94,7 +94,7 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "Outline Child")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter", "enter")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Outline Child")
 	screen = listKeys(t, proto, screen, "g", "F")
 

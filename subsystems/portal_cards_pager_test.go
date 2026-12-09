@@ -303,7 +303,7 @@ func TestPortalNavPerSectionPager(t *testing.T) {
 	h.step(values.KeyEvent{Key: "paste", Text: "#f:title"})
 	h.keys("ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	h.step(values.KeyEvent{Key: "paste", Text: "Turn 7"})
-	h.key("enter")
+	h.keys("enter", "enter")
 	h.wantGroup("Turns", turns[6].Ref())
 	if !strings.Contains(h.frame.String(), "TURNS (showing 1 of 1)") {
 		t.Fatalf("filter did not clamp Turns section cleanly:\n%s", h.frame.String())

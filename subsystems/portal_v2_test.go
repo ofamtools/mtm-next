@@ -616,7 +616,7 @@ func (h *portalV2Harness) filterContext(text string) {
 	h.step(values.KeyEvent{Key: "paste", Text: "#f:title"})
 	h.keys("ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	h.step(values.KeyEvent{Key: "paste", Text: text})
-	h.key("enter")
+	h.keys("enter", "enter")
 }
 
 func (h *portalV2Harness) selectContextKind(kind string) values.Record {

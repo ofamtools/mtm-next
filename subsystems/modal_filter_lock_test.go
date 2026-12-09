@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
@@ -270,16 +271,24 @@ func TestModalFilterLockModalPicker(t *testing.T) {
 
 func TestModalFilterLockMultiPicker(t *testing.T) {
 	t.Parallel()
-	proto, origin, _, _ := modalLockTasksFixture(t)
+	proto, _, _, _ := modalLockTasksFixture(t)
+	bindingSet, err := proto.Config().Query(values.QuerySpec{Kind: "binding"})
+	if err != nil || bindingSet.Empty() {
+		t.Fatalf("query bindings: %v (len=%d)", err, bindingSet.Len())
+	}
+	bindingRec, _ := bindingSet.First()
+	origModes := bindingRec.Field("exceptModes").DisplayText()
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
-			picker := listKeys(t, proto, origin, "V")
+			mustSet(t, bindingRec, "exceptModes", []any{})
+			reloaded := mustLoad(t, proto.Config(), bindingRec.Ref())
+			picker := openEditField(t, proto, reloaded, "exceptModes")
 			assertRouteLayer(t, picker, "multi_picker", 1)
 			if got := collectionRegion(t, picker).LocalMode(); got != "multi-select" {
 				t.Fatalf("multi_picker opened in mode %q, want multi-select", got)
 			}
-			screen := prototypeKey(t, proto, picker, "paste", "priority")
+			screen := prototypeKey(t, proto, picker, "paste", "terminal")
 
 			// Phase 1: Enter or Esc transitions to multi-select-browse at Z=1 keeping filter.
 			locked := listKeys(t, proto, screen, lockKey)
@@ -287,7 +296,7 @@ func TestModalFilterLockMultiPicker(t *testing.T) {
 				t.Fatalf("%s in multi-select closed modal: Z=%d view=%q", lockKey, locked.Top().Z(), locked.ActiveRoute().View)
 			}
 			region := collectionRegion(t, locked)
-			if region.LocalMode() != "multi-select-browse" || region.Nav().Filter().Query != "priority" {
+			if region.LocalMode() != "multi-select-browse" || region.Nav().Filter().Query != "terminal" {
 				t.Fatalf("%s in multi-select got mode=%q query=%q", lockKey, region.LocalMode(), region.Nav().Filter().Query)
 			}
 
@@ -296,8 +305,8 @@ func TestModalFilterLockMultiPicker(t *testing.T) {
 			if closed.Top().Z() != 0 {
 				t.Fatalf("Esc in multi-select-browse did not close: Z=%d", closed.Top().Z())
 			}
-			if len(collectionRegion(t, closed).Nav().HiddenColumns()) != 0 {
-				t.Fatalf("Esc in multi-select-browse committed hidden columns: %v", collectionRegion(t, closed).Nav().HiddenColumns())
+			if got := mustLoad(t, proto.Config(), bindingRec.Ref()).Field("exceptModes").DisplayText(); got != "" {
+				t.Fatalf("Esc in multi-select-browse committed exceptModes: %q", got)
 			}
 
 			// Phase 2b: Space toggles and Enter commits and closes.
@@ -305,8 +314,8 @@ func TestModalFilterLockMultiPicker(t *testing.T) {
 			if committed.Top().Z() != 0 {
 				t.Fatalf("Enter in multi-select-browse did not commit and close: Z=%d", committed.Top().Z())
 			}
-			if !slices.Contains(collectionRegion(t, committed).Nav().HiddenColumns(), "priority") {
-				t.Fatalf("Enter in multi-select-browse did not hide priority: %v", collectionRegion(t, committed).Nav().HiddenColumns())
+			if got := mustLoad(t, proto.Config(), bindingRec.Ref()).Field("exceptModes").DisplayText(); !strings.Contains(got, "terminal") {
+				t.Fatalf("Enter in multi-select-browse did not save terminal: %q (orig=%q)", got, origModes)
 			}
 		})
 	}

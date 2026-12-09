@@ -136,7 +136,7 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "au")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter", "enter")
 	r, _ = screen.Top().Page().FocusedRegion()
 	if r.Nav().VisibleItems().Len() != 1 {
 		t.Fatalf("expected filter 'au' to match 1 task ('Auth token refresh'), got %d", r.Nav().VisibleItems().Len())
