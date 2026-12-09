@@ -9,6 +9,7 @@ import (
 )
 
 type (
+	BatchMsg      = tea.BatchMsg
 	Cmd           = tea.Cmd
 	Cursor        = tea.Cursor
 	KeyPressMsg   = tea.KeyPressMsg

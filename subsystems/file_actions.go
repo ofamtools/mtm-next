@@ -226,7 +226,7 @@ func (p *Prototype) stepHandleFile(rs values.RunState, args values.Args) values.
 			target = &ref
 		}
 		route := values.Route{View: handler.View(), Ref: target, Params: values.Map{"markdown": handler.Content(content.Text)}}
-		page, err := p.ui.Open(route)
+		page, err := p.openPageForScreen(route)
 		if err != nil {
 			return rs.Fail(err)
 		}

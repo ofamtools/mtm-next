@@ -238,7 +238,12 @@ func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bo
 	tabs := r.InnerTabs()
 	strip := tabStrip(tabs, id+"/inner-tabs", true)
 	content := textNode(id+"/view", "No tabs open.", "muted")
-	if child, ok := tabs.ActivePage(); ok {
+	if r.IsLoading() {
+		content = loadingRegion(id+"/view", r)
+		if focused {
+			p.output.focus(content.ID)
+		}
+	} else if child, ok := tabs.ActivePage(); ok {
 		prefix := values.InnerRegionPrefix(id)
 		p.output.warnings = append(p.output.warnings, child.Warnings()...)
 		content = p.projector.pageNode(p.screen, child, prefix, p.z, len(child.Regions()) == 1, focused, p.output)
@@ -334,6 +339,9 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 
 // BuildContent draws the region's configured view or its loading state.
 func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazukeui.ViewNode {
+	if r.IsLoading() {
+		return loadingRegion(contentID, r)
+	}
 	if kind, count, _, pending := r.PendingPreview(); pending {
 		return loadingPreview(contentID, r.PreviewLoadingLabel(), kind, count)
 	}
@@ -366,6 +374,20 @@ func (p RegionProjector) terminalInput(r values.Region, in values.ViewInput) val
 func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNode {
 	n := textNode(contentID, label, "muted")
 	n.Facts = map[string]any{"loading": true, "nounKind": kind, "totalItems": count}
+	return n
+}
+
+func loadingRegion(contentID string, r values.Region) ochazukeui.ViewNode {
+	label := r.LoadingLabel()
+	if label == "" {
+		title := r.Title()
+		if title == "" {
+			title = r.ID()
+		}
+		label = fmt.Sprintf("Loading %s...", title)
+	}
+	n := textNode(contentID, label, "muted")
+	n.Facts = map[string]any{"loading": true, "regionID": r.ID()}
 	return n
 }
 

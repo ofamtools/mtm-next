@@ -27,17 +27,24 @@ type chordTimeoutMsg struct{ token uint64 }
 type previewSettleMsg struct{ event values.SettleEvent }
 
 type model struct {
-	proto    *subsystems.Prototype
-	screen   values.Screen
-	frame    values.Frame
-	target   values.RenderTarget
-	dbMode   string
-	lastEvt  string
-	terminal terminalHost
+	proto       *subsystems.Prototype
+	screen      values.Screen
+	frame       values.Frame
+	target      values.RenderTarget
+	dbMode      string
+	lastEvt     string
+	terminal    terminalHost
+	initEffects []values.Effect
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
-	page, err := proto.UI().Open(proto.TasksRoute())
+	var page values.Page
+	var err error
+	if proto.AsyncLoadEnabled() {
+		page, err = proto.UI().OpenShell(proto.TasksRoute())
+	} else {
+		page, err = proto.UI().Open(proto.TasksRoute())
+	}
 	if err != nil {
 		return model{}, err
 	}
@@ -55,25 +62,36 @@ func mountModel(proto *subsystems.Prototype, page values.Page, target values.Ren
 		return model{}, err
 	}
 	host := terminalHost{ctx: context.Background()}
+	var initEffects []values.Effect
 	for _, effect := range effects {
-		host.enqueue(effect)
+		switch effect.Kind {
+		case "pty.attach", "pty.detach", "pty.resize", "pty.send", "pty.spawn":
+			host.enqueue(effect)
+		case values.EffectPageLoad, values.EffectRegionLoad, values.EffectPreviewSettle:
+			initEffects = append(initEffects, effect)
+		}
 	}
 	return model{
-		proto:    proto,
-		screen:   screen,
-		frame:    frame,
-		target:   target,
-		dbMode:   dbMode,
-		lastEvt:  statusHelp(dbMode, "ready", screen, nil),
-		terminal: host,
+		proto:       proto,
+		screen:      screen,
+		frame:       frame,
+		target:      target,
+		dbMode:      dbMode,
+		lastEvt:     statusHelp(dbMode, "ready", screen, nil),
+		terminal:    host,
+		initEffects: initEffects,
 	}, nil
 }
 
 func (m model) Init() tea.Cmd {
-	if len(m.terminal.queue) == 0 && len(m.screen.MountedResources()) == 0 {
+	cmds := effectCmds(m.context(), m.proto, m.initEffects)
+	if len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
+		cmds = append(cmds, func() tea.Msg { return terminalStartMsg{} })
+	}
+	if len(cmds) == 0 {
 		return nil
 	}
-	return func() tea.Msg { return terminalStartMsg{} }
+	return tea.Batch(cmds...)
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -100,6 +118,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case previewSettleMsg:
 		return m.step(msg.event, "settle")
+
+	case pageLoadedMsg:
+		return m.step(msg.event, "")
+
+	case regionLoadedMsg:
+		return m.step(msg.event, "")
 
 	case tea.KeyPressMsg:
 		k := msg.Key()
@@ -153,6 +177,16 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 			cmds = append(cmds, tea.Tick(e.Delay, func(time.Time) tea.Msg {
 				return previewSettleMsg{event: settle}
 			}))
+			fxNotes = append(fxNotes, e.Kind)
+		case values.EffectPageLoad:
+			if cmd := pageLoadCmd(m.context(), m.proto, e); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			fxNotes = append(fxNotes, e.Kind)
+		case values.EffectRegionLoad:
+			if cmd := regionLoadCmd(m.context(), m.proto, e); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
 			fxNotes = append(fxNotes, e.Kind)
 		default:
 			if e.PaneID != "" {
@@ -432,7 +466,11 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		db: absPath, launcher: launcher,
 		records: rec.Reader(), creator: rec.Creator(),
 	}
-	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, subsystems.WithDeckHost(*baseURL, spawner))
+	opts := []subsystems.PrototypeOption{subsystems.WithDeckHost(*baseURL, spawner)}
+	if !*smoke && !*serveOnly {
+		opts = append(opts, subsystems.WithAsyncHost())
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, opts...)
 	if mode == "demo" {
 		seedDemo(proto)
 	}

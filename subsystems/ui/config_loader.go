@@ -160,8 +160,16 @@ func (a *PageAssembler) ResolveTitle(regions []values.Region) string {
 	if param, ok := strings.CutPrefix(a.config.TitleFrom, "param."); ok {
 		return values.Args(a.route.Params).String(param, a.config.Title)
 	}
-	if a.config.TitleFrom == "record" && a.record != nil {
-		return a.record.HumanTitle()
+	if a.config.TitleFrom == "record" {
+		if a.record != nil {
+			return a.record.HumanTitle()
+		}
+		if a.config.Title != "" {
+			return a.config.Title
+		}
+		if a.route.Ref != nil {
+			return a.route.Ref.String()
+		}
 	}
 	if a.config.TitleFrom == "region" && len(regions) > 0 {
 		return regions[0].Title()
@@ -184,17 +192,42 @@ func regionID(route values.Route, id string) string { return route.Key() + "/" +
 
 // AssembleRegion builds a region from its declared source and view.
 func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, error) {
+	rc, spec, src, err := a.resolveRegionSpec(rc)
+	if err != nil {
+		return values.Region{}, err
+	}
+	nav, err := src(a, rc, spec.Title)
+	if err != nil {
+		return values.Region{}, err
+	}
+	if rc.Outline != nil {
+		nav = nav.WithOutline(*rc.Outline)
+	}
+	if nav.Title() != "" {
+		spec.Title = nav.Title()
+	}
+	spec.Nav = nav
+	a.recordContent(rc, &spec)
+	if spec.Kind == values.RegionMarkdown && spec.Markdown == "" {
+		spec.Markdown = values.Args(a.route.Params).String("markdown", "")
+	}
+	return values.NewRegion(spec), nil
+}
+
+// resolveRegionSpec resolves rc's settings, references, layout metadata, and
+// source function purely from in-memory config without performing data I/O.
+func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.RegionConfig, values.RegionSpec, source, error) {
 	var resolveErr error
 	rc, resolveErr = rc.ResolveSettings(a.settings)
 	if resolveErr != nil {
-		return values.Region{}, resolveErr
+		return values.RegionConfig{}, values.RegionSpec{}, nil, resolveErr
 	}
 	rc.Source = rc.Source.ForRoute(a.route)
 	if ref := rc.Source.ActivityFrom; ref != "" {
 		page, id, _ := strings.Cut(ref, "/")
 		cfg, found, err := a.loader.pages.PageConfig(page)
 		if err != nil {
-			return values.Region{}, err
+			return values.RegionConfig{}, values.RegionSpec{}, nil, err
 		}
 		if found {
 			for _, origin := range cfg.Regions {
@@ -205,14 +238,14 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 			}
 		}
 		if rc.Source.Activity == nil {
-			return values.Region{}, fmt.Errorf("ui: no activity source at %q", ref)
+			return values.RegionConfig{}, values.RegionSpec{}, nil, fmt.Errorf("ui: no activity source at %q", ref)
 		}
 	}
 	if ref := rc.Source.GroupsFrom; ref != "" {
 		page, id, _ := strings.Cut(ref, "/")
 		cfg, found, err := a.loader.pages.PageConfig(page)
 		if err != nil {
-			return values.Region{}, err
+			return values.RegionConfig{}, values.RegionSpec{}, nil, err
 		}
 		var groups []values.GroupConfig
 		if found {
@@ -224,13 +257,13 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 			}
 		}
 		if len(groups) == 0 {
-			return values.Region{}, fmt.Errorf("ui: region %q: no groups at %q", rc.ID, ref)
+			return values.RegionConfig{}, values.RegionSpec{}, nil, fmt.Errorf("ui: region %q: no groups at %q", rc.ID, ref)
 		}
 		rc.Source.Groups = slices.Concat(rc.Source.Groups, groups)
 	}
 	src, ok := sources[rc.Source.From]
 	if !ok {
-		return values.Region{}, fmt.Errorf("ui: region %q: no source %q", rc.ID, rc.Source.From)
+		return values.RegionConfig{}, values.RegionSpec{}, nil, fmt.Errorf("ui: region %q: no source %q", rc.ID, rc.Source.From)
 	}
 	if rc.Source.Sections != nil {
 		sections := *rc.Source.Sections
@@ -289,22 +322,7 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if rc.TabReturn != "" {
 		spec.TabReturn = regionID(a.route, rc.TabReturn)
 	}
-	nav, err := src(a, rc, spec.Title)
-	if err != nil {
-		return values.Region{}, err
-	}
-	if rc.Outline != nil {
-		nav = nav.WithOutline(*rc.Outline)
-	}
-	if nav.Title() != "" {
-		spec.Title = nav.Title()
-	}
-	spec.Nav = nav
-	a.recordContent(rc, &spec)
-	if spec.Kind == values.RegionMarkdown && spec.Markdown == "" {
-		spec.Markdown = values.Args(a.route.Params).String("markdown", "")
-	}
-	return values.NewRegion(spec), nil
+	return rc, spec, src, nil
 }
 
 // pagesSource reads the registered page collection without pagination.
@@ -414,6 +432,12 @@ func (a *PageAssembler) regionTitle(rc values.RegionConfig) string {
 	case "record":
 		if a.record != nil {
 			return a.record.HumanTitle()
+		}
+		if rc.Title != "" {
+			return rc.Title
+		}
+		if a.route.Ref != nil {
+			return a.route.Ref.String()
 		}
 	}
 	return rc.Title

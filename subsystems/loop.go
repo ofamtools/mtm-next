@@ -44,8 +44,9 @@ type Prototype struct {
 	serving    *serving.Serving
 	aiTools    *aitools.AITools
 
-	settings values.SettingsReader
-	reader   values.GraphReader
+	settings  values.SettingsReader
+	reader    values.GraphReader
+	asyncHost bool
 }
 
 // NewPrototype wires every subsystem together over store (and optional
@@ -71,12 +72,21 @@ type PrototypeOption func(*prototypeOptions)
 type prototypeOptions struct {
 	deckBaseURL string
 	spawner     decks.Spawner
+	asyncHost   bool
 }
 
 // WithDeckHost sets the public origin and optional new-agent spawner for Review Decks.
 func WithDeckHost(baseURL string, spawner decks.Spawner) PrototypeOption {
 	return func(opts *prototypeOptions) {
 		opts.deckBaseURL, opts.spawner = baseURL, spawner
+	}
+}
+
+// WithAsyncHost enables instant page-shell mounting and asynchronous page/region
+// loading effects when the ui.asyncLoad setting is true.
+func WithAsyncHost() PrototypeOption {
+	return func(opts *prototypeOptions) {
+		opts.asyncHost = true
 	}
 }
 
@@ -101,6 +111,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		config:    cfg,
 		settings:  live,
 		reader:    reader,
+		asyncHost: opts.asyncHost,
 
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
 		filesystem: files,
@@ -163,6 +174,12 @@ func (p *Prototype) Serving() *serving.Serving { return p.serving }
 // AITools returns the AI tools discovery, Skill Runner, and artifact file handler subsystem.
 func (p *Prototype) AITools() *aitools.AITools { return p.aiTools }
 
+// AsyncLoadEnabled reports whether this Prototype mounts page shells and loads
+// page/region data asynchronously off the UI thread.
+func (p *Prototype) AsyncLoadEnabled() bool {
+	return p.asyncHost && p.settings.Bool("ui.asyncLoad", true)
+}
+
 // TasksRoute returns the configured route for Tasks based on tasks.defaultView.
 func (p *Prototype) TasksRoute() values.Route {
 	if p.settings.String("tasks.defaultView", "outline") == "table" {
@@ -193,11 +210,10 @@ func (p *Prototype) newTurn(prev values.Screen) TurnCoordinator {
 // ApplyEvaluation refreshes live data, applies input, and reports whether the
 // same event must be evaluated again after completing a shorter chord.
 func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
-	ready, err := t.screen.RefreshTop()
-	if err != nil {
+	if err := t.refreshTop(); err != nil {
 		return false, err
 	}
-	eval := t.proto.Actions().Evaluate(ev, ready)
+	eval := t.proto.Actions().Evaluate(ev, t.screen)
 	t.screen = eval.Screen()
 	if fx, ok := eval.TimeoutEffect(); ok {
 		t.effects = append(t.effects, fx)
@@ -205,8 +221,7 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 	if t.applyInput(eval, ev) {
 		return true, nil
 	}
-	t.screen, err = t.screen.RefreshTop()
-	return false, err
+	return false, t.refreshTop()
 }
 
 func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEvent) bool {
@@ -239,6 +254,27 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	switch input := ev.(type) {
 	case values.LayoutEvent:
+		t.scheduleAsyncLoads()
+		return t.Render(target)
+	case values.PageLoadedEvent:
+		if !t.applyPageLoaded(input) {
+			return t.Render(target)
+		}
+		t.AdvancePreviews(ev)
+		if err := t.syncCollections(); err != nil {
+			return t.result(values.Frame{}, err)
+		}
+		t.scheduleAsyncLoads()
+		return t.Render(target)
+	case values.RegionLoadedEvent:
+		if !t.applyRegionLoaded(input) {
+			return t.Render(target)
+		}
+		t.AdvancePreviews(ev)
+		if err := t.syncCollections(); err != nil {
+			return t.result(values.Frame{}, err)
+		}
+		t.scheduleAsyncLoads()
 		return t.Render(target)
 	case values.TerminalFrameEvent:
 		t.screen = t.screen.WithTerminalBuffer(input.TerminalBuffer())
@@ -262,10 +298,10 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		return t.Replay(ev, target)
 	}
 	t.AdvancePreviews(ev)
-	t.screen, err = t.screen.SyncCollections()
-	if err != nil {
+	if err := t.syncCollections(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
+	t.scheduleAsyncLoads()
 	return t.Render(target)
 }
 
@@ -283,11 +319,9 @@ func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	// Layout and resource-frame events also present the current live graph.
 	// Refresh owns data access; the renderer still consumes only value trees.
-	fresh, err := t.screen.RefreshTop()
-	if err != nil {
+	if err := t.refreshTop(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
-	t.screen = fresh
 	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
@@ -432,7 +466,7 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 			return p.activateLiveTab(rs, rs.Screen(), tab, true)
 		}
 	}
-	page, err := p.ui.Open(route)
+	page, err := p.openPageForScreen(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -452,7 +486,7 @@ func (p *Prototype) stepRoutePush(rs values.RunState, a values.Args) values.RunS
 	if top.Z() > 0 && top.Page().Route().Key() == route.Key() {
 		return rs
 	}
-	page, err := p.ui.Open(route)
+	page, err := p.openPageForScreen(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -475,7 +509,7 @@ func (p *Prototype) stepJump(rs values.RunState, move func(values.Screen) (value
 	if tab, exists := next.TabForRoute(route); exists {
 		return p.activateLiveTab(rs, next, tab, false)
 	}
-	page, err := p.ui.Open(route)
+	page, err := p.openPageForScreen(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -488,7 +522,7 @@ func (p *Prototype) activateLiveTab(rs values.RunState, screen values.Screen, ta
 	} else {
 		screen = screen.ActivateRoutePage(tab)
 	}
-	if tab.Revision() != p.reader.Rev() {
+	if !p.AsyncLoadEnabled() && tab.Revision() != p.reader.Rev() {
 		refreshed, err := screen.RefreshTop()
 		if err != nil {
 			return rs.Fail(err)
@@ -504,6 +538,17 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 		ref, ok = a.Ref("fallbackRef")
 	}
 	if ok {
+		if view := a.String("view", ""); view != "" && p.AsyncLoadEnabled() {
+			r := ref
+			return values.Route{View: view, Ref: &r}, nil
+		}
+		_, region := rs.Screen().Top().Page().FocusedLeaf()
+		if rec, sel := region.Selected(); sel && rec.Ref() == ref {
+			if view := a.String("view", ""); view != "" {
+				return rec.Route(view), nil
+			}
+			return p.config.DefaultRoute(rec, p.settings)
+		}
 		rec, err := p.reader.Load(ref)
 		if err != nil {
 			return values.Route{}, err
@@ -553,7 +598,7 @@ func (p *Prototype) stepUIPick(rs values.RunState, a values.Args) values.RunStat
 	if top.Z() > 0 && top.Page().Route().Key() == route.Key() {
 		return rs
 	}
-	page, err := p.ui.Open(route)
+	page, err := p.openPageForScreen(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -740,7 +785,7 @@ func (a prototypeAppRoot) openTabCap(name, hint string, route func() values.Rout
 		if tab, exists := screen.TabForRoute(target); exists {
 			return a.proto.activateLiveTab(rs, screen, tab, true)
 		}
-		page, err := a.proto.UI().Open(target)
+		page, err := a.proto.openPageForScreen(target)
 		if err != nil {
 			return rs.Fail(err)
 		}

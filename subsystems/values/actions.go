@@ -304,17 +304,19 @@ type KeyTrace struct {
 
 // Effect represents one side effect emitted outside pure Value Objects.
 type Effect struct {
-	Kind    string // "timeout" | "passToWidget" | "pty.attach" | "pty.detach" | "pty.resize" | "pty.send" | "pty.spawn" | "async" | "previewSettle"
-	Token   uint64
-	NodeID  string
-	Delay   time.Duration // how long to wait before delivering the effect's event
-	Ref     Ref           // what the effect is about (previewSettle: Ref.Kind is the noun kind to load)
-	PaneID  string
-	Key     KeyEvent
-	Width   int
-	Height  int
-	Slot    string
-	Payload Map
+	Kind       string // "timeout" | "passToWidget" | "pty.attach" | "pty.detach" | "pty.resize" | "pty.send" | "pty.spawn" | "async" | "previewSettle" | "pageLoad" | "regionLoad"
+	Token      uint64
+	NodeID     string
+	Delay      time.Duration      // how long to wait before delivering the effect's event
+	Ref        Ref                // what the effect is about (previewSettle: Ref.Kind is the noun kind to load)
+	Route      *Route             // target route for pageLoad effects
+	RegionLoad *RegionLoadRequest // immutable snapshot for regionLoad effects
+	PaneID     string
+	Key        KeyEvent
+	Width      int
+	Height     int
+	Slot       string
+	Payload    Map
 }
 
 // StepTrace records one atomic step executed during an ActionRun.

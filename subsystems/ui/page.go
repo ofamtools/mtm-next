@@ -60,6 +60,19 @@ func (l *Loader) Open(route values.Route) (values.Page, error) {
 	return l.build(cfg, cfg.ApplyRouteDefaults(route))
 }
 
+// OpenShell builds route's Page shell immediately from PageConfig without
+// running SQLite or disk I/O. Data-backed regions are marked loading.
+func (l *Loader) OpenShell(route values.Route) (values.Page, error) {
+	if l.reader == nil {
+		return values.Page{}, fmt.Errorf("ui: no graph reader")
+	}
+	cfg, err := l.pageConfig(route)
+	if err != nil {
+		return values.Page{}, err
+	}
+	return l.buildShell(cfg, cfg.ApplyRouteDefaults(route))
+}
+
 // DefaultRoute resolves the record against this loader's pages and settings.
 func (l *Loader) DefaultRoute(record values.Record) (values.Route, error) {
 	if source, ok := l.pages.(values.RecordRouteSource); ok {

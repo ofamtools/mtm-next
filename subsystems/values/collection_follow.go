@@ -132,15 +132,19 @@ func (r Region) followCollectionTargets(record Record, route Route, reader Graph
 }
 
 func (r Region) swapScopedNav(next Ref, fresh Nav) (Region, Nav) {
-	cache := make(map[Ref]Nav, len(r.scopedNav)+1)
+	cache := make(map[Ref]scopedNavEntry, len(r.scopedNav)+1)
 	maps.Copy(cache, r.scopedNav)
 	order := slices.Clone(r.scopedNavOrder)
 	if !r.followRef.IsZero() {
-		cache[r.followRef] = r.nav
+		cache[r.followRef] = scopedNavEntry{
+			nav:     r.nav,
+			rev:     r.followRev,
+			targets: slices.Clone(r.followTargets),
+		}
 		order = touchScopedCacheOrder(order, r.followRef, maxScopedNavs, cache)
 	}
 	if prior, ok := cache[next]; ok {
-		fresh = prior.refresh(fresh)
+		fresh = prior.nav.refresh(fresh)
 		delete(cache, next)
 		order = removeScopedCacheOrder(order, next)
 	}
@@ -166,6 +170,38 @@ func removeScopedCacheOrder[K comparable](order []K, key K) []K {
 
 func (r Region) collectionFor(record Record, route Route, reader GraphReader) (Nav, error) {
 	return r.collectionForTargets(record, route, reader, nil)
+}
+
+// LoadCollection resolves a collection follower's fresh Nav off the UI thread
+// for targetRef (falling back to reader.Load when needed).
+func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
+	if targetRef.IsZero() {
+		selected = Record{}
+	} else if targetRef != selected.Ref() || r.source.From == SourceRecord {
+		if reader == nil {
+			return Nav{}, fmt.Errorf("region %s: no graph reader", r.ID())
+		}
+		var err error
+		selected, err = reader.Load(targetRef)
+		if err != nil {
+			return Nav{}, err
+		}
+	}
+	if targetRef == r.followRef && len(r.detailTrail) > 0 {
+		current, _ := r.Selected()
+		if !current.Ref().IsZero() && reader != nil {
+			fresh, err := reader.Load(current.Ref())
+			if err != nil {
+				return Nav{}, err
+			}
+			return NewNav(r.title, NewRecordSet([]Record{fresh}, reader)), nil
+		}
+	}
+	nav, err := r.collectionForTargets(selected, route, reader, targets)
+	if err != nil {
+		return Nav{}, fmt.Errorf("region %s: %w", r.ID(), err)
+	}
+	return nav, nil
 }
 
 func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {

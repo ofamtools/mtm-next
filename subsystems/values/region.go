@@ -48,6 +48,8 @@ type RegionSpec struct {
 	ItemMode     string
 	Input        *TextInput
 	FilterSubmit Command
+	Loading      bool
+	LoadingLabel string
 }
 
 // Region is one interactive surface inside a Page (owns its own Cursor, Filter, and per-route Cache).
@@ -96,14 +98,27 @@ type Region struct {
 	scopeView          string
 	scopeViews         map[string]string
 	queryScope         string
-	scopedNav          map[Ref]Nav
+	scopedNav          map[Ref]scopedNavEntry
 	scopedNavOrder     []Ref
+	followedPages      map[string]followedPageEntry
+	followedPagesOrder []string
 	followTargets      []Ref
 	tabTarget          string
 	tabReturn          string
 	trailField         string
 	itemMode           string
 	filterSubmit       Command
+
+	loading              bool
+	loadingLabel         string
+	loadToken            uint64
+	pendingFollowRef     Ref
+	pendingFollowRev     int64
+	pendingFollowTargets []Ref
+	pendingFollowRoute   string
+	failedFollowRef      Ref
+	failedFollowRev      int64
+	failedFollowRoute    string
 
 	markdownGeometry *ScrollGeometry
 }
@@ -145,6 +160,8 @@ func NewRegion(spec RegionSpec) Region {
 		itemMode:       spec.ItemMode,
 		filterSubmit:   spec.FilterSubmit,
 		input:          input,
+		loading:        spec.Loading,
+		loadingLabel:   spec.LoadingLabel,
 	}
 }
 
@@ -223,6 +240,8 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.cache, fresh.preview = r.cache, r.preview
 	fresh.scopedNav = r.scopedNav
 	fresh.scopedNavOrder = slices.Clone(r.scopedNavOrder)
+	fresh.followedPages = r.followedPages
+	fresh.followedPagesOrder = slices.Clone(r.followedPagesOrder)
 	fresh.markdownWindow = r.markdownWindow
 	if fresh.markdown == r.markdown {
 		fresh.markdownGeometry = r.markdownGeometry

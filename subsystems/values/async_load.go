@@ -1,0 +1,757 @@
+package values
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// EffectPageLoad asks the host to load Route off the UI thread and deliver a
+// PageLoadedEvent carrying the matching RouteKey, LayerZ, and Token.
+const EffectPageLoad = "pageLoad"
+
+// EffectRegionLoad asks the host to load a follower region's data off the UI
+// thread and deliver a RegionLoadedEvent carrying the matching RouteKey,
+// RegionID, and Token.
+const EffectRegionLoad = "regionLoad"
+
+// PageLoadedEvent delivers an asynchronously loaded Page back into Step.
+type PageLoadedEvent struct {
+	RouteKey     string
+	HostRegionID string
+	LayerZ       int
+	Token        uint64
+	Rev          int64
+	Page         Page
+	Err          error
+}
+
+// RegionLoadedEvent delivers an asynchronously loaded follower Region back into Step.
+type RegionLoadedEvent struct {
+	RouteKey      string
+	RegionID      string
+	ChildRouteKey string
+	Token         uint64
+	FollowKind    string // "page" | "collection"
+	Ref           Ref
+	Rev           int64
+	Targets       []Ref
+	Nav           Nav
+	Page          *Page
+	Err           error
+}
+
+func (PageLoadedEvent) isInputEvent()   {}
+func (RegionLoadedEvent) isInputEvent() {}
+
+// RegionLoadRequest is the immutable snapshot handed to an off-thread loader
+// for a single follower region.
+type RegionLoadRequest struct {
+	RouteKey   string
+	RegionID   string
+	PageRoute  Route
+	FollowKind string // "page" | "collection"
+	ChildRoute Route
+	TargetRef  Ref
+	Selected   Record
+	Targets    []Ref
+	Rev        int64
+	Region     Region
+}
+
+type scopedNavEntry struct {
+	nav     Nav
+	rev     int64
+	targets []Ref
+}
+
+type followedPageEntry struct {
+	page Page
+	rev  int64
+}
+
+func cloneRoute(r Route) Route {
+	out := Route{View: r.View}
+	if r.Ref != nil {
+		ref := *r.Ref
+		out.Ref = &ref
+	}
+	if r.SetSpec != nil {
+		spec := *r.SetSpec
+		spec.Hops = slices.Clone(spec.Hops)
+		spec.Where = maps.Clone(spec.Where)
+		if spec.Page != nil {
+			pg := *spec.Page
+			spec.Page = &pg
+		}
+		out.SetSpec = &spec
+	}
+	if r.Params != nil {
+		out.Params = maps.Clone(r.Params)
+	}
+	return out
+}
+
+// IsLoading reports whether this Page is a mounted shell waiting for its initial load.
+func (p Page) IsLoading() bool { return p.loading }
+
+// LoadToken returns the generation token of the in-flight load or refresh, if any.
+func (p Page) LoadToken() uint64 { return p.loadToken }
+
+// RefreshingRev returns the store revision of an in-flight background refresh, if any.
+func (p Page) RefreshingRev() int64 { return p.refreshingRev }
+
+// NeedsInitialLoad reports whether this shell has not yet emitted an EffectPageLoad.
+func (p Page) NeedsInitialLoad() bool { return p.loading && p.loadToken == 0 }
+
+// NeedsRefresh reports whether this live Page is behind the current store revision
+// and does not already have a refresh in flight for that revision.
+func (p Page) NeedsRefresh() (int64, bool) {
+	if p.loading || !p.live || p.reader == nil {
+		return 0, false
+	}
+	rev := p.reader.Rev()
+	if rev == p.revision || rev == p.refreshingRev || rev == p.lastFailedRev {
+		return 0, false
+	}
+	return rev, true
+}
+
+// AcceptsLoad reports whether token matches this Page's active load or refresh.
+func (p Page) AcceptsLoad(token uint64) bool {
+	return token != 0 && p.loadToken == token && (p.loading || p.refreshingRev != 0)
+}
+
+// StartLoad records token for this shell's initial async load.
+func (p Page) StartLoad(token uint64) Page {
+	p.loadToken = token
+	return p
+}
+
+// StartRefresh records token and target rev for a background live refresh.
+func (p Page) StartRefresh(token uint64, rev int64) Page {
+	p.loadToken = token
+	p.refreshingRev = rev
+	return p
+}
+
+// RearmLoad resets an unhydrated shell's token so re-activating the tab dispatches a fresh load.
+func (p Page) RearmLoad() Page {
+	if p.loading {
+		p.loadToken = 0
+	}
+	return p
+}
+
+// FailLoad clears the in-flight load state after an async load error.
+func (p Page) FailLoad(rev int64) Page {
+	p.loading = false
+	p.loadToken = 0
+	p.refreshingRev = 0
+	if rev != 0 {
+		p.lastFailedRev = rev
+	}
+	p.regions = slices.Clone(p.regions)
+	for i := range p.regions {
+		p.regions[i].loading = false
+		p.regions[i].loadingLabel = ""
+		p.regions[i].loadToken = 0
+	}
+	return p
+}
+
+// Hydrate merges an asynchronously loaded Page into this mounted shell or live Page,
+// preserving focus, cursor, inputs, filters, scroll caches, and runtime properties.
+func (p Page) Hydrate(loaded Page) Page {
+	next := loaded
+	if p.focusID != "" {
+		if _, ok := next.RegionByID(p.focusID); ok {
+			next = next.Focus(p.focusID)
+		}
+	}
+	next = next.patchRuntime(p.properties)
+	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
+	if len(p.tabViews) > 0 {
+		next.tabViews = p.tabViews
+	}
+	for _, old := range p.regions {
+		next = next.UpdateRegion(old.ID(), func(fresh Region) Region {
+			if p.loading && old.loading {
+				return old.hydrateFromShell(fresh)
+			}
+			return old.refresh(fresh)
+		})
+	}
+	next.loading = false
+	next.loadToken = 0
+	next.refreshingRev = 0
+	next.lastFailedRev = 0
+	return next
+}
+
+// IsLoading reports whether this Region is waiting on its initial or follower async load.
+func (r Region) IsLoading() bool { return r.loading }
+
+// LoadingLabel returns the placeholder text drawn while this Region is loading.
+func (r Region) LoadingLabel() string { return r.loadingLabel }
+
+// LoadToken returns the generation token of this Region's in-flight async load.
+func (r Region) LoadToken() uint64 { return r.loadToken }
+
+// AcceptsLoad reports whether token matches this Region's current pending load.
+func (r Region) AcceptsLoad(token uint64) bool { return token != 0 && r.loadToken == token }
+
+func (r Region) hydrateFromShell(fresh Region) Region {
+	fresh.properties = CopyJSONMap(r.properties)
+	fresh.onSelect = r.onSelect
+	fresh.onCommit = r.onCommit
+	fresh.cache = r.cache
+	if r.input != nil {
+		in := *r.input
+		fresh.input = &in
+		fresh = fresh.syncFilter()
+	}
+	if fresh.mode == r.mode && r.modeOverride != "" {
+		fresh.modeOverride = r.modeOverride
+	}
+	if slices.Contains(fresh.viewKeys, r.viewKey) {
+		fresh.viewKey = r.viewKey
+	}
+	fresh.loading = false
+	fresh.loadingLabel = ""
+	fresh.loadToken = 0
+	return r.retainRuntime(fresh)
+}
+
+func (r Region) hydratePageFollow(child Page, ref Ref, rev int64) Region {
+	child.tabSubject = ref
+	routeKey := child.Route().Key()
+	if routeKey != "" {
+		cache := make(map[string]followedPageEntry, len(r.followedPages)+1)
+		maps.Copy(cache, r.followedPages)
+		cache[routeKey] = followedPageEntry{page: child, rev: rev}
+		r.followedPagesOrder = touchScopedCacheOrder(slices.Clone(r.followedPagesOrder), routeKey, maxScopedNavs, cache)
+		r.followedPages = cache
+	}
+	r.hasInnerTabs = true
+	r = r.activateInnerTab(NewTabBar([]Page{child}, 0))
+	r.loading = false
+	r.loadingLabel = ""
+	r.loadToken = 0
+	r.pendingFollowRoute = ""
+	r.pendingFollowRef = Ref{}
+	r.pendingFollowRev = 0
+	r.failedFollowRoute = ""
+	r.failedFollowRev = 0
+	return r
+}
+
+func (r Region) hydrateCollectionFollow(nav Nav, ref Ref, rev int64, targets []Ref) Region {
+	if ref == r.followRef && len(r.detailTrail) > 0 {
+		r.nav = nav
+		r.followRev = rev
+	} else {
+		if ref != r.followRef {
+			r.detailTrail = nil
+			r.formField = 0
+		}
+		switch {
+		case r.followRef == ref:
+			nav = r.nav.refresh(nav)
+		case r.kind == RegionForm:
+			r.formField = 0
+			r = r.CloseInput()
+		default:
+			r, nav = r.swapScopedNav(ref, nav)
+		}
+		r.nav, r.followRef, r.followRev, r.followTargets = nav, ref, rev, slices.Clone(targets)
+	}
+	r.loading = false
+	r.loadingLabel = ""
+	r.loadToken = 0
+	r.pendingFollowRef = Ref{}
+	r.pendingFollowRev = 0
+	r.pendingFollowTargets = nil
+	r.failedFollowRef = Ref{}
+	r.failedFollowRev = 0
+	return r
+}
+
+func (r Region) failRegionLoad(ref Ref, rev int64, routeKey string) Region {
+	r.loading = false
+	r.loadingLabel = ""
+	r.loadToken = 0
+	r.pendingFollowRef = Ref{}
+	r.pendingFollowRev = 0
+	r.pendingFollowTargets = nil
+	r.pendingFollowRoute = ""
+	r.failedFollowRef = ref
+	r.failedFollowRev = rev
+	r.failedFollowRoute = routeKey
+	return r
+}
+
+func (r Region) clearPendingLoad() Region {
+	r.loading = false
+	r.loadingLabel = ""
+	r.loadToken = 0
+	r.pendingFollowRef = Ref{}
+	r.pendingFollowRev = 0
+	r.pendingFollowTargets = nil
+	r.pendingFollowRoute = ""
+	return r
+}
+
+func (r Region) cachedCollectionNav(ref Ref, rev int64, targets []Ref) (scopedNavEntry, bool) {
+	entry, ok := r.scopedNav[ref]
+	if !ok {
+		return scopedNavEntry{}, false
+	}
+	return entry, entry.rev == rev && slices.Equal(entry.targets, targets)
+}
+
+func (r Region) cachedFollowedPage(routeKey string, rev int64) (followedPageEntry, bool) {
+	entry, ok := r.followedPages[routeKey]
+	if !ok {
+		return followedPageEntry{}, false
+	}
+	return entry, entry.rev == rev
+}
+
+func (s Screen) nextLoadToken() (Screen, uint64) {
+	s.loadSeq++
+	return s, s.loadSeq
+}
+
+func pageLoadEffect(route Route, layerZ int, hostRegionID string, token uint64, refresh bool, rev int64) Effect {
+	cloned := cloneRoute(route)
+	payload := Map{
+		"routeKey": cloned.Key(),
+		"layerZ":   layerZ,
+	}
+	if hostRegionID != "" {
+		payload["hostRegionID"] = hostRegionID
+	}
+	if refresh {
+		payload["refresh"] = true
+		payload["rev"] = rev
+	}
+	return Effect{
+		Kind:    EffectPageLoad,
+		Token:   token,
+		NodeID:  hostRegionID,
+		Route:   &cloned,
+		Payload: payload,
+	}
+}
+
+// ScheduleAsyncLoads emits EffectPageLoad for any unhydrated shell mounted on
+// the active top layer or its active inner tabs.
+func (s Screen) ScheduleAsyncLoads() (Screen, []Effect) {
+	if s.layers.Depth() == 0 {
+		return s, nil
+	}
+	top := s.Top()
+	z := top.Z()
+	page := top.Page()
+	var effects []Effect
+	if page.NeedsInitialLoad() {
+		var tok uint64
+		s, tok = s.nextLoadToken()
+		page = page.StartLoad(tok)
+		s = s.withTop(page)
+		effects = append(effects, pageLoadEffect(page.Route(), z, "", tok, false, 0))
+		return s, effects
+	}
+	changed := false
+	for _, host := range page.Regions() {
+		child, ok := host.InnerTabs().ActivePage()
+		if !ok || !child.NeedsInitialLoad() {
+			continue
+		}
+		var tok uint64
+		s, tok = s.nextLoadToken()
+		child = child.StartLoad(tok)
+		page = page.withChildPage(host, child)
+		changed = true
+		effects = append(effects, pageLoadEffect(child.Route(), z, host.ID(), tok, false, 0))
+	}
+	if changed {
+		s = s.withTop(page)
+	}
+	return s, effects
+}
+
+// RefreshTopAsync checks whether the active live page (or an active inner tab)
+// is behind the store revision and emits non-blocking EffectPageLoad refreshes.
+func (s Screen) RefreshTopAsync() (Screen, []Effect) {
+	if s.layers.Depth() == 0 {
+		return s, nil
+	}
+	top := s.Top()
+	z := top.Z()
+	page := top.Page()
+	var effects []Effect
+	if page.IsLoading() {
+		return s, nil
+	}
+	if rev, ok := page.NeedsRefresh(); ok {
+		var tok uint64
+		s, tok = s.nextLoadToken()
+		page = page.StartRefresh(tok, rev)
+		s = s.withTop(page)
+		effects = append(effects, pageLoadEffect(page.Route(), z, "", tok, true, rev))
+		return s, effects
+	}
+	changed := false
+	for _, host := range page.Regions() {
+		child, ok := host.InnerTabs().ActivePage()
+		if !ok || child.IsLoading() {
+			continue
+		}
+		if rev, ok := child.NeedsRefresh(); ok {
+			var tok uint64
+			s, tok = s.nextLoadToken()
+			child = child.StartRefresh(tok, rev)
+			page = page.withChildPage(host, child)
+			changed = true
+			effects = append(effects, pageLoadEffect(child.Route(), z, host.ID(), tok, true, rev))
+		}
+	}
+	if changed {
+		s = s.withTop(page)
+	}
+	return s, effects
+}
+
+// SyncCollectionsAsync keeps follower regions in step without blocking on SQLite
+// or disk I/O: cache hits apply immediately; misses emit EffectRegionLoad.
+func (s Screen) SyncCollectionsAsync() (Screen, []Effect, error) {
+	if s.layers.Depth() == 0 {
+		return s, nil, nil
+	}
+	page := s.Top().Page()
+	if page.reader == nil || page.IsLoading() {
+		return s, nil, nil
+	}
+	if !page.hasAsyncFollowers() {
+		return s, nil, nil
+	}
+	rev := page.reader.Rev()
+	var effects []Effect
+	var err error
+	for _, follower := range page.Regions() {
+		if follower.Follows() != "" && follower.FollowMode() == "route" {
+			s, page, effects, err = s.syncPageFollowerAsync(page, follower, rev, effects)
+			if err != nil {
+				return s, effects, err
+			}
+			continue
+		}
+		if !follower.IsCollectionFollower() {
+			continue
+		}
+		s, page, effects = s.syncCollectionFollowerAsync(page, follower, rev, effects)
+	}
+	for _, host := range page.Regions() {
+		child, ok := host.InnerTabs().ActivePage()
+		if !ok || child.IsLoading() {
+			continue
+		}
+		page = page.withChildPage(host, page.syncScopedQuery(host, child))
+	}
+	return s.withTop(page), effects, nil
+}
+
+func (p Page) hasAsyncFollowers() bool {
+	for _, r := range p.regions {
+		if (r.Follows() != "" && r.FollowMode() == "route") || r.IsCollectionFollower() || r.HasInnerTabs() {
+			return true
+		}
+	}
+	return false
+}
+
+func (s Screen) syncPageFollowerAsync(page Page, host Region, rev int64, effects []Effect) (Screen, Page, []Effect, error) {
+	record, selected := page.FollowedRecord(host)
+	if !selected {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+			cur = cur.clearPendingLoad()
+			cur.hasInnerTabs = true
+			cur.innerTabs = NewTabBar(nil, 0)
+			return cur
+		})
+		return s, page, effects, nil
+	}
+	route, err := page.DefaultRoute(record)
+	if err != nil {
+		return s, page, effects, err
+	}
+	if route.View == host.ViewKey() {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+			cur = cur.clearPendingLoad()
+			cur.hasInnerTabs = false
+			cur.innerTabs = NewTabBar(nil, 0)
+			return cur
+		})
+		return s, page, effects, nil
+	}
+	routeKey := route.Key()
+	if current, ok := host.InnerTabs().ActivePage(); ok && current.Route().Key() == routeKey && (!current.Live() || current.Revision() == rev) {
+		if host.loadToken != 0 || host.loading {
+			page = page.UpdateRegion(host.ID(), Region.clearPendingLoad)
+		}
+		return s, page, effects, nil
+	}
+	if entry, exact := host.cachedFollowedPage(routeKey, rev); exact {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+			cur = cur.clearPendingLoad()
+			cur.hasInnerTabs = true
+			return cur.activateInnerTab(NewTabBar([]Page{entry.page}, 0))
+		})
+		return s, page, effects, nil
+	}
+	if host.loadToken != 0 && host.pendingFollowRoute == routeKey && host.pendingFollowRev == rev {
+		return s, page, effects, nil
+	}
+	if host.failedFollowRoute == routeKey && host.failedFollowRev == rev {
+		return s, page, effects, nil
+	}
+	var tok uint64
+	s, tok = s.nextLoadToken()
+	title := record.HumanTitle()
+	if title == "" {
+		title = host.Title()
+	}
+	label := fmt.Sprintf("Loading %s...", title)
+	staleEntry, hasStale := host.followedPages[routeKey]
+	page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+		if prevPage, ok := cur.InnerTabs().ActivePage(); ok && !prevPage.IsLoading() {
+			if prevKey := prevPage.Route().Key(); prevKey != "" && (!prevPage.Live() || prevPage.Revision() == rev) {
+				cache := make(map[string]followedPageEntry, len(cur.followedPages)+1)
+				maps.Copy(cache, cur.followedPages)
+				cache[prevKey] = followedPageEntry{page: prevPage, rev: rev}
+				cur.followedPagesOrder = touchScopedCacheOrder(slices.Clone(cur.followedPagesOrder), prevKey, maxScopedNavs, cache)
+				cur.followedPages = cache
+			}
+		}
+		cur.loadToken = tok
+		cur.pendingFollowRoute = routeKey
+		cur.pendingFollowRef = record.Ref()
+		cur.pendingFollowRev = rev
+		if hasStale {
+			cur.hasInnerTabs = true
+			cur = cur.activateInnerTab(NewTabBar([]Page{staleEntry.page}, 0))
+			cur.loading = false
+			cur.loadingLabel = ""
+		} else {
+			cur.hasInnerTabs = true
+			cur.innerTabs = NewTabBar(nil, 0)
+			cur.loading = true
+			cur.loadingLabel = label
+		}
+		return cur
+	})
+	req := &RegionLoadRequest{
+		RouteKey:   page.Route().Key(),
+		RegionID:   host.ID(),
+		PageRoute:  cloneRoute(page.Route()),
+		FollowKind: "page",
+		ChildRoute: cloneRoute(route),
+		TargetRef:  record.Ref(),
+		Rev:        rev,
+	}
+	effects = append(effects, Effect{
+		Kind:       EffectRegionLoad,
+		Token:      tok,
+		NodeID:     host.ID(),
+		Ref:        record.Ref(),
+		Route:      &req.ChildRoute,
+		RegionLoad: req,
+		Payload: Map{
+			"routeKey":   req.RouteKey,
+			"regionID":   req.RegionID,
+			"followKind": "page",
+		},
+	})
+	return s, page, effects, nil
+}
+
+func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int64, effects []Effect) (Screen, Page, []Effect) {
+	sourceID := follower.Follows()
+	if follower.source.ScopeFrom != "" {
+		sourceID = follower.source.ScopeFrom
+	}
+	source, _ := page.RegionByID(sourceID)
+	selected, _ := source.Selected()
+	ref := selected.Ref()
+	var targets []Ref
+	if follower.source.ScopeFrom != "" {
+		ref = source.ScopeRef()
+		if ref.Kind == "project" || (!ref.IsZero() && ref == source.ProjectRef()) {
+			targets = source.TargetPanes()
+		}
+	}
+	if follower.followRef == ref && follower.followRev == rev && slices.Equal(follower.followTargets, targets) {
+		if follower.loadToken != 0 || follower.loading {
+			page = page.UpdateRegion(follower.ID(), Region.clearPendingLoad)
+		}
+		return s, page, effects
+	}
+	if ref.IsZero() {
+		next, err := follower.followCollectionTargets(Record{}, page.route, page.reader, rev, targets)
+		if err == nil {
+			next = next.clearPendingLoad()
+			page = page.UpdateRegion(follower.ID(), func(Region) Region { return next })
+		}
+		return s, page, effects
+	}
+	if entry, exact := follower.cachedCollectionNav(ref, rev, targets); exact && follower.kind != RegionForm {
+		page = page.UpdateRegion(follower.ID(), func(cur Region) Region {
+			cur = cur.clearPendingLoad()
+			cur.detailTrail = nil
+			cur.formField = 0
+			var nav Nav
+			cur, nav = cur.swapScopedNav(ref, entry.nav)
+			cur.nav, cur.followRef, cur.followRev, cur.followTargets = nav, ref, rev, slices.Clone(targets)
+			return cur
+		})
+		return s, page, effects
+	}
+	if follower.loadToken != 0 && follower.pendingFollowRef == ref && follower.pendingFollowRev == rev && slices.Equal(follower.pendingFollowTargets, targets) {
+		return s, page, effects
+	}
+	if follower.failedFollowRef == ref && follower.failedFollowRev == rev {
+		return s, page, effects
+	}
+	var tok uint64
+	s, tok = s.nextLoadToken()
+	staleEntry, hasStale := follower.scopedNav[ref]
+	sameRefRefresh := follower.followRef == ref
+	title := follower.Title()
+	if title == "" {
+		title = follower.ID()
+	}
+	label := fmt.Sprintf("Loading %s...", title)
+	page = page.UpdateRegion(follower.ID(), func(cur Region) Region {
+		cur.loadToken = tok
+		cur.pendingFollowRef = ref
+		cur.pendingFollowRev = rev
+		cur.pendingFollowTargets = slices.Clone(targets)
+		switch {
+		case sameRefRefresh:
+			cur.loading = false
+			cur.loadingLabel = ""
+		case hasStale && cur.kind != RegionForm:
+			cur.detailTrail = nil
+			cur.formField = 0
+			var nav Nav
+			cur, nav = cur.swapScopedNav(ref, staleEntry.nav)
+			cur.nav = nav
+			cur.followRef = ref
+			cur.followRev = staleEntry.rev
+			cur.followTargets = slices.Clone(staleEntry.targets)
+			cur.loading = false
+			cur.loadingLabel = ""
+		default:
+			cur.loading = true
+			cur.loadingLabel = label
+		}
+		return cur
+	})
+	req := &RegionLoadRequest{
+		RouteKey:   page.Route().Key(),
+		RegionID:   follower.ID(),
+		PageRoute:  cloneRoute(page.Route()),
+		FollowKind: "collection",
+		TargetRef:  ref,
+		Selected:   selected,
+		Targets:    slices.Clone(targets),
+		Rev:        rev,
+		Region:     follower,
+	}
+	effects = append(effects, Effect{
+		Kind:       EffectRegionLoad,
+		Token:      tok,
+		NodeID:     follower.ID(),
+		Ref:        ref,
+		RegionLoad: req,
+		Payload: Map{
+			"routeKey":   req.RouteKey,
+			"regionID":   req.RegionID,
+			"followKind": "collection",
+		},
+	})
+	return s, page, effects
+}
+
+// ApplyPageLoaded hydrates a matching in-flight Page load or refresh.
+// Stale events (tab switched, overlay closed, or superseded token) are dropped silently.
+func (s Screen) ApplyPageLoaded(ev PageLoadedEvent) (Screen, bool) {
+	if s.layers.Depth() == 0 {
+		return s, false
+	}
+	top := s.Top()
+	if top.Z() != ev.LayerZ {
+		return s, false
+	}
+	page := top.Page()
+	if ev.HostRegionID == "" {
+		if page.Route().Key() != ev.RouteKey || !page.AcceptsLoad(ev.Token) {
+			return s, false
+		}
+		if ev.Err != nil {
+			s = s.withTop(page.FailLoad(ev.Rev)).Notify(ErrorToast(ev.Err))
+			return s, true
+		}
+		s = s.withTop(page.Hydrate(ev.Page))
+		return s, true
+	}
+	host, ok := page.RegionByID(ev.HostRegionID)
+	if !ok {
+		return s, false
+	}
+	child, ok := host.InnerTabs().ActivePage()
+	if !ok || child.Route().Key() != ev.RouteKey || !child.AcceptsLoad(ev.Token) {
+		return s, false
+	}
+	if ev.Err != nil {
+		s = s.withTop(page.withChildPage(host, child.FailLoad(ev.Rev))).Notify(ErrorToast(ev.Err))
+		return s, true
+	}
+	s = s.withTop(page.withChildPage(host, child.Hydrate(ev.Page)))
+	return s, true
+}
+
+// ApplyRegionLoaded hydrates a matching in-flight follower Region load.
+// Stale events (cursor moved, tab switched, overlay closed, or superseded token) are dropped silently.
+func (s Screen) ApplyRegionLoaded(ev RegionLoadedEvent) (Screen, bool) {
+	if s.layers.Depth() == 0 {
+		return s, false
+	}
+	page := s.Top().Page()
+	if page.Route().Key() != ev.RouteKey {
+		return s, false
+	}
+	region, ok := page.RegionByID(ev.RegionID)
+	if !ok || !region.AcceptsLoad(ev.Token) {
+		return s, false
+	}
+	if ev.Err != nil {
+		s = s.UpdateRegion(ev.RegionID, func(cur Region) Region {
+			return cur.failRegionLoad(ev.Ref, ev.Rev, ev.ChildRouteKey)
+		}).Notify(ErrorToast(ev.Err))
+		return s, true
+	}
+	if ev.FollowKind == "page" && ev.Page != nil {
+		child := *ev.Page
+		s = s.UpdateRegion(ev.RegionID, func(cur Region) Region {
+			return cur.hydratePageFollow(child, ev.Ref, ev.Rev)
+		})
+		return s, true
+	}
+	s = s.UpdateRegion(ev.RegionID, func(cur Region) Region {
+		return cur.hydrateCollectionFollow(ev.Nav, ev.Ref, ev.Rev, ev.Targets)
+	})
+	return s, true
+}

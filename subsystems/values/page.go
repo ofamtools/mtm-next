@@ -40,6 +40,7 @@ type PageSpec struct {
 	SplitRatioSetting string
 	SplitRatioMax     int
 	Live              bool
+	Loading           bool
 	Record            Record
 	Route             Route
 	FocusID           string
@@ -63,6 +64,10 @@ type Page struct {
 	tabTitle          string
 	live              bool
 	revision          int64
+	loading           bool
+	loadToken         uint64
+	refreshingRev     int64
+	lastFailedRev     int64
 	record            Record
 	route             Route
 	focusID           string
@@ -76,7 +81,7 @@ type Page struct {
 // NewPage constructs a Page from spec.
 func NewPage(spec PageSpec) Page {
 	rev := int64(0)
-	if spec.Live && spec.Reader != nil {
+	if spec.Live && spec.Reader != nil && !spec.Loading {
 		rev = spec.Reader.Rev()
 	}
 	return Page{
@@ -87,6 +92,7 @@ func NewPage(spec PageSpec) Page {
 		splitRatioMax:     spec.SplitRatioMax,
 		live:              spec.Live,
 		revision:          rev,
+		loading:           spec.Loading,
 		record:            spec.Record,
 		route:             spec.Route,
 		focusID:           spec.FocusID,
@@ -114,6 +120,9 @@ func (p Page) Route() Route       { return p.route }
 func (p Page) FocusID() string    { return p.focusID }
 func (p Page) Regions() []Region  { return slices.Clone(p.regions) }
 func (p Page) Warnings() []string { return slices.Clone(p.warnings) }
+
+// Live reports whether the page refreshes when the graph changes.
+func (p Page) Live() bool { return p.live }
 
 // Revision reports the graph revision read to build the page.
 func (p Page) Revision() int64 { return p.revision }

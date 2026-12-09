@@ -261,6 +261,7 @@ type Screen struct {
 	theme         string
 	size          Size
 	storeRev      int64
+	loadSeq       uint64
 	terminals     map[string]TerminalBuffer
 }
 
@@ -361,6 +362,9 @@ func (s Screen) Pop() Screen {
 
 // OpenTab activates an existing tab matching page.Route.Key() or appends a new tab at Z=0.
 func (s Screen) OpenTab(page Page) Screen {
+	if page.IsLoading() {
+		page = page.RearmLoad()
+	}
 	s.layers = s.layers.OpenTab(page)
 	base := s.layers.Base().Page()
 	s.tabs = s.tabs.open(base)
@@ -416,6 +420,10 @@ func (s Screen) stepTab(delta int) Screen {
 	if !ok {
 		return s
 	}
+	if page.IsLoading() {
+		page = page.RearmLoad()
+		tabs = tabs.withActivePage(page)
+	}
 	s.tabs = tabs
 	s.layers = s.layers.OpenTab(page)
 	return s
@@ -443,6 +451,9 @@ func (s Screen) JumpForward() (Screen, Route, bool) {
 
 // ActivateRoutePage mounts page at Z=0 and syncs TabBar without mutating JumpList.
 func (s Screen) ActivateRoutePage(page Page) Screen {
+	if page.IsLoading() {
+		page = page.RearmLoad()
+	}
 	s.layers = s.layers.OpenTab(page)
 	s.tabs = s.tabs.open(s.layers.Base().Page())
 	return s
