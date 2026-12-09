@@ -22,7 +22,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	showDescription := params.Bool("showDescription", true)
 	scopePrefix := params.Bool("scopePrefix", false)
 	autocomplete := checkField != "" && in.Nav != nil && params.Bool("autoFilter", false)
-	pickerSearch := checkField == "" && in.Nav != nil && (param(in, "mode", "") == "picker-search" || in.Nav.Filter().Query != "")
+	pickerSearch := checkField == "" && in.Nav != nil && (param(in, "mode", "") == "picker-search" || in.Nav.Filter().Query != "" || params.Bool("autoFilter", false))
 
 	var hints *values.HintManager
 	if badgeField == "" && showHints {
@@ -79,7 +79,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 				selection++
 			}
 		}
-		cells := []any{pickerItemLabel(rec, titleField, scopePrefix)}
+		cells := []any{pickerItemCell(rec, titleField, scopePrefix)}
 		if showDescription {
 			description := rec.Field("description").DisplayText()
 			if description == "" && !autocomplete {
@@ -99,7 +99,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			if leadingBadge {
 				var chip any = ""
 				if badge != "" {
-					chip = []ochazukeui.InlineRun{{Kind: "badge", Text: " " + badge + " "}}
+					chip = []ochazukeui.InlineRun{{Kind: "badge", Text: " " + badge + " ", Tone: rec.Field("tone").DisplayText()}}
 				}
 				cells = append([]any{chip}, cells...)
 			} else {
@@ -157,7 +157,15 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		} else {
 			runs = append(runs, ochazukeui.InlineRun{Text: "  " + queryText, Tone: "muted"})
 		}
-		runs = append(runs, ochazukeui.InlineRun{Text: countText, Tone: "muted"})
+		countTone := "muted"
+		if search != "" {
+			if in.Nav.VisibleItems().Len() == 0 {
+				countTone = "warning"
+			} else {
+				countTone = "info"
+			}
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: countText, Tone: countTone})
 		filterBar := textNode(id+"/filter", " FILTER   "+queryText+countText, "focus")
 		filterBar.Box.FixedH = 1
 		filterBar.Props["runs"] = runs
@@ -308,6 +316,68 @@ func pickerBadgeValue(rec values.Record, badgeField string, hints *values.HintMa
 	for _, field := range defaultPickerBadgeFields {
 		if text := rec.Field(field).DisplayText(); text != "" {
 			return text
+		}
+	}
+	return ""
+}
+
+func pickerItemCell(rec values.Record, titleField string, scopePrefix bool) any {
+	label := pickerItemLabel(rec, titleField, scopePrefix)
+	if scopePrefix || label == "" {
+		return label
+	}
+	if tone := pickerOptionTone(rec); tone != "" {
+		return []ochazukeui.InlineRun{{Kind: "badge", Label: " " + label + " ", Tone: tone}}
+	}
+	if titleField == "" && rec.Schema().Presentation != nil {
+		spec := cardSpecFor(rec)
+		runs := make([]ochazukeui.InlineRun, 0, 5)
+		if spec.Icon != "" {
+			runs = append(runs, ochazukeui.InlineRun{Text: spec.Icon + " ", Tone: spec.AccentTone})
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: label, Tone: "text"})
+		added := 0
+		for _, name := range spec.EyebrowFields {
+			if added >= 2 {
+				break
+			}
+			f := rec.Field(name)
+			if f.IsToggle() {
+				text, tone, on := f.Presentation()
+				if on && text != "" {
+					runs = append(runs, ochazukeui.InlineRun{Text: " "}, ochazukeui.InlineRun{Kind: "badge", Label: " " + text + " ", Tone: tone})
+					added++
+				}
+				continue
+			}
+			if f.IsUnset() {
+				continue
+			}
+			text, tone, _ := f.Presentation()
+			text = singleLine(text)
+			if text == "" || strings.EqualFold(text, "none") || strings.EqualFold(text, "unknown") {
+				continue
+			}
+			if tone == "" {
+				tone = spec.AccentTone
+			}
+			runs = append(runs, ochazukeui.InlineRun{Text: " "}, ochazukeui.InlineRun{Kind: "badge", Label: " " + text + " ", Tone: tone})
+			added++
+		}
+		if len(runs) > 1 {
+			return runs
+		}
+	}
+	return label
+}
+
+func pickerOptionTone(rec values.Record) string {
+	if tone := strings.TrimSpace(rec.Field("tone").DisplayText()); tone != "" {
+		return tone
+	}
+	if rec.Schema().Kind == "" {
+		if val := strings.TrimSpace(rec.Field("value").DisplayText()); val != "" {
+			return values.Field{Kind: values.FieldChoice, Value: val}.ChoiceTone()
 		}
 	}
 	return ""

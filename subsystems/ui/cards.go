@@ -23,6 +23,9 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	params := values.Args(in.Params)
 	style := params.String("style", "")
+	if style == "" {
+		style = params.String("cards.style", "")
+	}
 	fields := params.Strings("columns")
 	if len(fields) == 0 && style != "" {
 		fields = schemaDefaultColumns(set, in)
@@ -31,6 +34,7 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		fields = in.Nav.VisibleColumns(fields)
 	}
 	showZeroBadges := params.Bool("showZeroBadges", false)
+	refCache := map[values.Ref]resolvedRefCell{}
 	for i, rec := range set.Items() {
 		cid := fmt.Sprintf("%s/%d", id, offset+i)
 		if heading, exists := headings[i]; exists {
@@ -42,8 +46,12 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 				badges = append(badges, ochazukeui.Badge{Text: text, Tone: params.String("badgeTone", "accent")})
 			}
 		}
+		var relCounts []values.ChoiceOption
 		if in.Nav != nil {
-			for _, count := range in.Nav.RelationCounts(rec.Ref()) {
+			relCounts = in.Nav.RelationCounts(rec.Ref())
+		}
+		if style != "tailored" {
+			for _, count := range relCounts {
 				if count.Count == 0 && !showZeroBadges {
 					continue
 				}
@@ -54,7 +62,6 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			badges = append(badges, ochazukeui.Badge{Text: "•", Tone: "match"})
 		}
 		active := in.Nav != nil && i == selected
-		var body []ochazukeui.ViewNode
 		if active {
 			focusTarget = cid
 		}
@@ -62,21 +69,18 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			cards = append(cards, compactCollectionCard(in, cid, rec, active, badges))
 			continue
 		}
+		if style == "tailored" {
+			var activityChildren []ochazukeui.ViewNode
+			if active || params.Bool("expandAll", false) {
+				activityChildren = cardActivityChildren(cid, rec, fields, in)
+			}
+			cards = append(cards, tailoredCollectionCard(cid, rec, active, badges, relCounts, showZeroBadges, refCache, activityChildren))
+			continue
+		}
+		var body []ochazukeui.ViewNode
 		if active || params.Bool("expandAll", false) {
 			body = cardContents(cid, rec, fields, in.Params)
-			if in.Nav != nil {
-				for j, child := range in.Nav.ActivityChildren(rec.Ref()).Items() {
-					childID := fmt.Sprintf("%s/child/%d", cid, j)
-					var runs []ochazukeui.InlineRun
-					for _, part := range in.Nav.ActivityGutter(child) {
-						runs = append(runs, ochazukeui.InlineRun{Label: part.Label + " ", Tone: part.Tone})
-					}
-					runs = append(runs, ochazukeui.InlineRun{Label: child.Title()})
-					heading := textNode(childID+"/title", child.Title(), "text")
-					heading.Props["runs"] = runs
-					body = append(body, ochazukeui.ViewNode{ID: childID, Kind: ochazukeui.KindVStack, Children: append([]ochazukeui.ViewNode{heading}, cardContents(childID, child, fields, in.Params)...)})
-				}
-			}
+			body = append(body, cardActivityChildren(cid, rec, fields, in)...)
 		}
 		card := ochazukeui.ViewNode{
 			ID: cid, Kind: ochazukeui.KindCard, Title: rec.Title(), Ref: coreRef(rec.Ref()),
@@ -97,7 +101,7 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	switch style {
 	case "compact":
 		gap = 0
-	case "editorial":
+	case "editorial", "tailored":
 		gap = max(1, gap)
 	}
 	scroll := ochazukeui.ViewNode{
@@ -230,6 +234,29 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 		Props:    map[string]any{"focusTarget": cards.Props["focusTarget"]},
 		Children: children,
 	}, nil
+}
+
+func cardActivityChildren(cid string, rec values.Record, fields []string, in values.ViewInput) []ochazukeui.ViewNode {
+	if in.Nav == nil {
+		return nil
+	}
+	var out []ochazukeui.ViewNode
+	for j, child := range in.Nav.ActivityChildren(rec.Ref()).Items() {
+		childID := fmt.Sprintf("%s/child/%d", cid, j)
+		var runs []ochazukeui.InlineRun
+		for _, part := range in.Nav.ActivityGutter(child) {
+			runs = append(runs, ochazukeui.InlineRun{Label: part.Label + " ", Tone: part.Tone})
+		}
+		runs = append(runs, ochazukeui.InlineRun{Label: child.Title()})
+		heading := textNode(childID+"/title", child.Title(), "text")
+		heading.Props["runs"] = runs
+		out = append(out, ochazukeui.ViewNode{
+			ID:       childID,
+			Kind:     ochazukeui.KindVStack,
+			Children: append([]ochazukeui.ViewNode{heading}, cardContents(childID, child, fields, in.Params)...),
+		})
+	}
+	return out
 }
 
 func cardContents(id string, record values.Record, fields []string, params values.Map) []ochazukeui.ViewNode {
