@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"maps"
+	"strconv"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/mtm-next/subsystems/viewtree"
@@ -36,6 +38,7 @@ func (e *engine) setThemes(records []values.Record, scopePalettes values.Map) er
 			return fmt.Errorf("theme %s: %w", rec.Ref().ID, err)
 		}
 		theme.Dark = values.Args(raw).String("mode", "dark") == "dark"
+		normalizeThemeRoles(&theme)
 		hash := fnv.New64a()
 		_, _ = hash.Write(encoded)
 		theme.Version = hash.Sum64()
@@ -59,6 +62,70 @@ func (e *engine) setThemes(records []values.Record, scopePalettes values.Map) er
 	return nil
 }
 
+// NormalizeColor normalizes a direct color spec ("#RRGGBB", "#RGB", "0".."255",
+// or "ansi:0".."ansi:255") into the concrete form ochazuke/Lip Gloss accepts.
+// Non-color strings (such as role names) are returned unchanged.
+func NormalizeColor(spec string) string {
+	s := strings.TrimSpace(spec)
+	if s == "" {
+		return ""
+	}
+	if strings.HasPrefix(strings.ToLower(s), "ansi:") {
+		idx := strings.TrimSpace(s[5:])
+		if n, err := strconv.Atoi(idx); err == nil && n >= 0 && n <= 255 {
+			return strconv.Itoa(n)
+		}
+		return s
+	}
+	if len(s) == 4 && s[0] == '#' {
+		if _, err := strconv.ParseUint(s[1:], 16, 16); err == nil {
+			return fmt.Sprintf("#%c%c%c%c%c%c", s[1], s[1], s[2], s[2], s[3], s[3])
+		}
+	}
+	return s
+}
+
+// IsDirectColor reports whether spec is a literal hex (#RGB / #RRGGBB) or
+// ANSI-256 ("0".."255" / "ansi:N") color value.
+func IsDirectColor(spec string) bool {
+	s := NormalizeColor(spec)
+	if len(s) == 7 && s[0] == '#' {
+		_, err := strconv.ParseUint(s[1:], 16, 32)
+		return err == nil
+	}
+	if n, err := strconv.Atoi(s); err == nil && n >= 0 && n <= 255 {
+		return true
+	}
+	return false
+}
+
+// ResolveColor resolves a named role, tone, hex string (#RGB/#RRGGBB), or
+// ANSI-256 palette index ("0".."255", "ansi:N") against theme.
+func ResolveColor(theme ui.Theme, spec string) string {
+	norm := NormalizeColor(spec)
+	if norm == "" {
+		return ""
+	}
+	if c := theme.Color(norm); c != "" {
+		return c
+	}
+	if ts := theme.Tone(norm); ts.Fg != "" {
+		return ts.Fg
+	} else if ts.Bg != "" {
+		return ts.Bg
+	}
+	return ""
+}
+
+func normalizeThemeRoles(theme *ui.Theme) {
+	if theme == nil || len(theme.Roles) == 0 {
+		return
+	}
+	for role, val := range theme.Roles {
+		theme.Roles[role] = NormalizeColor(val)
+	}
+}
+
 // Resolve resolves the live palette and global signals without a store read.
 // An explicit name previews that palette; an empty name uses the live setting.
 func (r *Rendering) Resolve(name string) ui.Theme {
@@ -66,8 +133,12 @@ func (r *Rendering) Resolve(name string) ui.Theme {
 }
 
 func (e *engine) resolveTheme(name string) ui.Theme {
-	if name == "" && e.settings != nil {
-		name = e.settings.String("theme", "default")
+	if name == "" {
+		if e.settings != nil {
+			name = e.settings.String("theme", "default")
+		} else if _, hasDefault := e.themes["default"]; hasDefault {
+			name = "default"
+		}
 	}
 	base := ResolveTheme(name)
 	definition, found := e.themes[name]
@@ -96,8 +167,116 @@ func (e *engine) resolveTheme(name string) ui.Theme {
 		tone.Fg = role
 		theme.Tones[role] = tone
 	}
+	// Inherit full-palette semantic roles (noun.*, card.*) from the matching
+	// mode's base theme unless overridden on the active theme.
+	inheritPaletteRoles(&theme, e.paletteFallback(theme.Dark, global.theme))
+	synthesizeSemanticTones(&theme)
 	theme.Version += signals.Version
 	return theme
+}
+
+func (e *engine) paletteFallback(dark bool, global ui.Theme) ui.Theme {
+	if !dark {
+		if light, ok := e.themes["paper-ink"]; ok {
+			return light.theme
+		}
+	}
+	return global
+}
+
+func inheritPaletteRoles(theme *ui.Theme, fallback ui.Theme) {
+	if theme.Roles == nil {
+		theme.Roles = map[string]string{}
+	}
+	for role, val := range fallback.Roles {
+		if !strings.HasPrefix(role, "noun.") && !strings.HasPrefix(role, "card.") {
+			continue
+		}
+		if _, exists := theme.Roles[role]; !exists {
+			theme.Roles[role] = NormalizeColor(val)
+		}
+	}
+}
+
+// synthesizeSemanticTones derives reusable foreground, badge, and tinted
+// surface tones directly from theme.Roles (purely data-driven, zero per-noun
+// code). Explicit entries in theme.Tones always take precedence.
+func synthesizeSemanticTones(theme *ui.Theme) {
+	if theme.Tones == nil {
+		theme.Tones = map[string]ui.ToneStyle{}
+	}
+	surfaceRole, textRole := "surface", "text"
+	for role := range theme.Roles {
+		if !strings.HasPrefix(role, "noun.") || strings.HasSuffix(role, ".bg") {
+			continue
+		}
+		if _, exists := theme.Tones[role]; !exists {
+			var ts ui.ToneStyle
+			ts.Fg = role
+			theme.Tones[role] = ts
+		}
+		boldName := role + ".bold"
+		if _, exists := theme.Tones[boldName]; !exists {
+			var ts ui.ToneStyle
+			ts.Fg = role
+			ts.Bold = true
+			theme.Tones[boldName] = ts
+		}
+		badgeName := role + ".badge"
+		if _, exists := theme.Tones[badgeName]; !exists {
+			var ts ui.ToneStyle
+			ts.Fg = surfaceRole
+			ts.Bg = role
+			ts.Bold = true
+			theme.Tones[badgeName] = ts
+		}
+		bgRole := role + ".bg"
+		if _, hasBg := theme.Roles[bgRole]; hasBg {
+			if _, exists := theme.Tones[bgRole]; !exists {
+				var ts ui.ToneStyle
+				ts.Fg = textRole
+				ts.Bg = bgRole
+				theme.Tones[bgRole] = ts
+			}
+			tintName := role + ".tint"
+			if _, exists := theme.Tones[tintName]; !exists {
+				var ts ui.ToneStyle
+				ts.Fg = role
+				ts.Bg = bgRole
+				ts.Bold = true
+				theme.Tones[tintName] = ts
+			}
+		}
+	}
+	for _, bgRole := range []string{"card.bg", "card.bg.alt"} {
+		if _, has := theme.Roles[bgRole]; has {
+			if _, exists := theme.Tones[bgRole]; !exists {
+				var ts ui.ToneStyle
+				ts.Fg = textRole
+				ts.Bg = bgRole
+				theme.Tones[bgRole] = ts
+			}
+		}
+	}
+	if _, has := theme.Roles["card.focus.bg"]; has {
+		if _, exists := theme.Tones["card.focus"]; !exists {
+			var ts ui.ToneStyle
+			ts.Fg = textRole
+			if _, hasFg := theme.Roles["card.focus.fg"]; hasFg {
+				ts.Fg = "card.focus.fg"
+			}
+			ts.Bg = "card.focus.bg"
+			ts.Bold = true
+			theme.Tones["card.focus"] = ts
+		}
+	}
+	if _, has := theme.Roles["card.divider"]; has {
+		if _, exists := theme.Tones["card.divider"]; !exists {
+			var ts ui.ToneStyle
+			ts.Fg = "card.divider"
+			theme.Tones["card.divider"] = ts
+		}
+	}
 }
 
 func mergeTheme(base, overlay ui.Theme) ui.Theme {

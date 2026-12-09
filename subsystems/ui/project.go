@@ -310,7 +310,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	focused, _ := p.page.FocusedRegion()
 	_, hasInput := r.Input()
 	params := values.Map{
-		"layout":             p.projector.settings.String("show.layout", "details"),
+		"layout":             p.projector.settings.String("show.layout", "dossier"),
 		"markdown":           r.Markdown(),
 		"paneID":             r.PaneID(),
 		"title":              r.Title(),
@@ -319,8 +319,16 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"scroll":             r.ScrollOffset(routeKey),
 		"active":             r.FormField(),
 		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
+		"cardStyle":          p.projector.settings.String("cards.style", "bordered"),
+		"cardBorder":         p.projector.settings.String("cards.border", "rounded"),
+		"cardLines":          p.projector.settings.Int("cards.lines", 3),
+		"cardGap":            p.projector.settings.Int("cards.gap", 1),
+		"cardColorBy":        p.projector.settings.String("cards.colorBy", "noun"),
+		"cardPaged":          p.projector.settings.Bool("cards.paged", true),
 		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
 		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
+		"boolStyle":          p.projector.settings.String("form.boolStyle", "badge"),
+		"enumStyle":          p.projector.settings.String("form.enumStyle", "value"),
 		"scopeRef":           p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())

@@ -6,13 +6,13 @@ import "ofam.dev/mtm-next/subsystems/values"
 // page, verb, binding, route, theme, setting) read, edited and written back
 // to its JSON file through the one record pipeline.
 type Config struct {
-	engine *engine
+	engine        *engine
+	presentations *presentationStore
 }
 
 // New returns the config of dir ("" keeps every change in memory).
 func New(dir string) (*Config, error) {
-	e, err := newEngine(dir)
-	return &Config{engine: e}, err
+	return newConfig(dir)
 }
 
 // Dir returns the config directory ("" when changes stay in memory).
@@ -41,7 +41,7 @@ func (c *Config) Create(kind string, fields values.Map) (values.Record, error) {
 func (c *Config) OnReload(fn func(Change)) { c.engine.OnReload(fn) }
 
 // Reload reads the config directory again.
-func (c *Config) Reload() error { return c.engine.Reload() }
+func (c *Config) Reload() error { return c.reloadConfig() }
 
 // Pages answers page definitions from the page records.
 func (c *Config) Pages() values.PageSource { return c.engine }
@@ -51,7 +51,7 @@ func (c *Config) Settings() values.SettingsReader { return c.engine }
 
 // Over returns one reader of primary's records and the config records.
 func (c *Config) Over(primary values.GraphReader) values.GraphReader {
-	return newUnion(primary, c.engine)
+	return c.overReader(primary)
 }
 
 // DefaultRoute resolves the configured page for a record using live settings.

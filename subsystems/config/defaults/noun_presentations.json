@@ -1,0 +1,951 @@
+{
+  "task": {
+    "card": {
+      "icon": "☐",
+      "color": "noun.task",
+      "bgColor": "noun.task.bg",
+      "eyebrowFields": ["workStatus", "priority", "agentStatus", "readiness"],
+      "subtitleField": "parent",
+      "previewField": "description",
+      "metaFields": ["repo", "agentAssignee", "defaultHarness"],
+      "toggleFields": ["starStatus", "forAgent"],
+      "relationBadges": ["lane", "pane", "document", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["defaultDir", "defaultHarness", "agentAssignee", "queueName", "taskType", "agentDispatchedPane", "readiness", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["parent", "repo"],
+        "badgeFields": ["workStatus", "priority", "agentStatus", "readiness"],
+        "toggleFields": ["starStatus", "pinStatus", "forAgent", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "brief", "title": "Brief & Default Context", "kind": "prose", "fields": ["description", "defaultContextMd"]},
+        {"id": "execution", "title": "Execution & Agent Routing", "kind": "card-grid", "fields": ["defaultDir", "defaultHarness", "agentAssignee", "agentDispatchedPane", "queue", "queueName", "taskType", "order", "projectTheme"]}
+      ]
+    }
+  },
+  "project": {
+    "card": {
+      "icon": "◆",
+      "color": "noun.project",
+      "bgColor": "noun.project.bg",
+      "eyebrowFields": ["workStatus", "priority", "readiness"],
+      "subtitleField": "defaultDir",
+      "previewField": "description",
+      "metaFields": ["repo", "defaultHarness", "projectTheme"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["task", "lane", "pane", "document"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["defaultDir", "repo", "defaultHarness", "projectTheme", "defaultContextMd", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["defaultDir", "repo"],
+        "badgeFields": ["workStatus", "priority", "readiness"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "overview", "title": "Overview", "kind": "prose", "fields": ["description", "defaultContextMd"]},
+        {"id": "defaults", "title": "Project Defaults", "kind": "card-grid", "fields": ["defaultDir", "repo", "defaultHarness", "projectTheme"]}
+      ]
+    }
+  },
+  "lane": {
+    "card": {
+      "icon": "≡",
+      "color": "noun.lane",
+      "bgColor": "noun.lane.bg",
+      "eyebrowFields": ["laneStatus", "harness", "agentModel"],
+      "subtitleField": "branch",
+      "previewField": "summary",
+      "metaFields": ["repo", "task", "worktree"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pane", "document", "pr", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["ownerWords", "worktree", "baseCommit", "headCommit", "parentLane", "queueName", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["branch", "task"],
+        "badgeFields": ["laneStatus", "harness", "agentModel"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "summary", "title": "Summary & Intent", "kind": "prose", "fields": ["summary", "ownerWords", "description"]},
+        {"id": "workspace", "title": "Branch & Worktree", "kind": "card-grid", "fields": ["repo", "branch", "worktree", "baseCommit", "headCommit", "parentLane", "queue", "queueName"]}
+      ]
+    }
+  },
+  "queue": {
+    "card": {
+      "icon": "☰",
+      "color": "noun.queue",
+      "bgColor": "noun.queue.bg",
+      "eyebrowFields": ["status", "watchMode", "approvalMode"],
+      "subtitleField": "project",
+      "previewField": "description",
+      "metaFields": ["defaultHarness", "maxConcurrent", "priority"],
+      "toggleFields": ["paused", "orchestratorDefault"],
+      "relationBadges": ["task", "lane", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["defaultCwd", "agentProfile", "defaultWorkerProfile", "watchIntervalSec", "model", "reason", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["project", "defaultCwd"],
+        "badgeFields": ["status", "watchMode", "approvalMode"],
+        "toggleFields": ["paused", "orchestratorDefault", "includeContextDefault"]
+      },
+      "sections": [
+        {"id": "description", "title": "Queue Policy", "kind": "prose", "fields": ["description", "reason", "promptOverride"]},
+        {"id": "dispatch", "title": "Dispatch Settings", "kind": "card-grid", "fields": ["defaultHarness", "agentProfile", "defaultWorkerProfile", "maxConcurrent", "priority", "watchIntervalSec"]}
+      ]
+    }
+  },
+  "checklist": {
+    "card": {
+      "icon": "☑",
+      "color": "noun.checklist",
+      "bgColor": "noun.checklist.bg",
+      "eyebrowFields": ["status", "ownerKind"],
+      "subtitleField": "doneCount",
+      "previewField": "description",
+      "metaFields": ["doneCount", "totalCount", "updatedAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["checklist_item", "task", "lane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["ownerKind", "status", "doneCount", "totalCount", "archiveStatus", "createdAt", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["ownerKind"],
+        "badgeFields": ["status", "doneCount", "totalCount"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "notes", "title": "Description", "kind": "prose", "fields": ["description"]}
+      ]
+    }
+  },
+  "checklist_item": {
+    "card": {
+      "icon": "✓",
+      "color": "noun.checklist_item",
+      "bgColor": "noun.checklist_item.bg",
+      "eyebrowFields": ["checked", "assignee"],
+      "subtitleField": "parent",
+      "previewField": "notes",
+      "metaFields": ["assignee", "order", "parent"],
+      "toggleFields": ["checked", "starStatus"],
+      "relationBadges": ["checklist"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["parent", "assignee", "order", "notes", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["parent", "assignee"],
+        "badgeFields": ["assignee", "order"],
+        "toggleFields": ["checked", "starStatus"]
+      },
+      "sections": [
+        {"id": "notes", "title": "Item Notes", "kind": "prose", "fields": ["notes"]}
+      ]
+    }
+  },
+  "reminder": {
+    "card": {
+      "icon": "◷",
+      "color": "noun.reminder",
+      "bgColor": "noun.reminder.bg",
+      "eyebrowFields": ["status", "priority", "dueAt"],
+      "subtitleField": "targetRef",
+      "previewField": "message",
+      "metaFields": ["dueAt", "targetRef", "snoozedUntil"],
+      "toggleFields": ["recurring", "starStatus"],
+      "relationBadges": ["task", "lane", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["dueAt", "snoozedUntil", "followUpOf", "targetRef", "recurring", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["dueAt", "targetRef"],
+        "badgeFields": ["status", "priority"],
+        "toggleFields": ["recurring", "starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "message", "title": "Reminder Message", "kind": "prose", "fields": ["message"]},
+        {"id": "timing", "title": "Timing & Target", "kind": "card-grid", "fields": ["dueAt", "snoozedUntil", "targetRef", "followUpOf"]}
+      ]
+    }
+  },
+  "refinement": {
+    "card": {
+      "icon": "↻",
+      "color": "noun.refinement",
+      "bgColor": "noun.refinement.bg",
+      "eyebrowFields": ["refinementStatus"],
+      "subtitleField": "snapshot",
+      "previewField": "rejectionReason",
+      "metaFields": ["snapshot", "deliveryError", "updatedAt"],
+      "toggleFields": ["starStatus", "archiveStatus"],
+      "relationBadges": ["task", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["refinementStatus", "snapshot", "deliveryError", "rejectionReason", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["snapshot"],
+        "badgeFields": ["refinementStatus"],
+        "toggleFields": ["starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "feedback", "title": "Refinement Outcome", "kind": "prose", "fields": ["rejectionReason", "deliveryError"]},
+        {"id": "payload", "title": "Diff & Rewrites", "kind": "card-grid", "fields": ["originals", "rewrites", "originalStates"]}
+      ]
+    }
+  },
+  "review_deck": {
+    "card": {
+      "icon": "◫",
+      "color": "noun.review_deck",
+      "bgColor": "noun.review_deck.bg",
+      "eyebrowFields": ["archiveStatus"],
+      "subtitleField": "task",
+      "previewField": "description",
+      "metaFields": ["lane", "originPane", "webUrl"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["task", "lane", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["task", "lane", "originPane", "pane", "sourcePage", "webUrl", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["task", "lane"],
+        "badgeFields": ["archiveStatus"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "description", "title": "Deck Brief", "kind": "prose", "fields": ["description"]},
+        {"id": "routing", "title": "Origin & Delivery", "kind": "card-grid", "fields": ["originPane", "pane", "sourcePage", "webUrl", "defaultActions"]}
+      ]
+    }
+  },
+  "pane": {
+    "card": {
+      "icon": "▣",
+      "color": "noun.pane",
+      "bgColor": "noun.pane.bg",
+      "eyebrowFields": ["runStatus", "harness", "role", "paneState"],
+      "subtitleField": "cwd",
+      "previewField": "command",
+      "metaFields": ["task", "watchMode", "pid"],
+      "toggleFields": ["pinned", "starStatus"],
+      "relationBadges": ["turn", "lane", "document", "question"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["pid", "parentPane", "watchMode", "watchQueues", "sessionId", "lastAgentBy", "promptedAt", "transcriptPath"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["cwd", "task"],
+        "badgeFields": ["runStatus", "harness", "role", "paneState"],
+        "toggleFields": ["pinned", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "command", "title": "Command", "kind": "prose", "fields": ["command"]},
+        {"id": "runtime", "title": "Runtime & Watch Routing", "kind": "card-grid", "fields": ["pid", "parentPane", "watchMode", "watchQueues", "watchIntervalSec", "sessionId", "transcriptPath", "promptedAt", "lastAgentBy"]}
+      ]
+    }
+  },
+  "turn": {
+    "card": {
+      "icon": "⟳",
+      "color": "noun.turn",
+      "bgColor": "noun.turn.bg",
+      "eyebrowFields": ["turnStatus", "sequence", "harness", "agentModel"],
+      "subtitleField": "pane",
+      "previewField": "summary",
+      "metaFields": ["prompt", "task", "lane"],
+      "toggleFields": ["starStatus"],
+      "relationBadges": ["document", "question", "pane", "lane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["prompt", "response", "sessionId", "startedAt", "endedAt", "lane", "task"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["pane", "task"],
+        "badgeFields": ["turnStatus", "sequence", "harness", "agentModel"],
+        "toggleFields": ["starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "exchange", "title": "Prompt & Summary", "kind": "prose", "fields": ["prompt", "summary", "response"]},
+        {"id": "session", "title": "Session Timing", "kind": "card-grid", "fields": ["pane", "lane", "sessionId", "startedAt", "endedAt"]}
+      ]
+    }
+  },
+  "run": {
+    "card": {
+      "icon": "▶",
+      "color": "noun.run",
+      "bgColor": "noun.run.bg",
+      "eyebrowFields": ["runStatus", "exitCode"],
+      "subtitleField": "cwd",
+      "previewField": "command",
+      "metaFields": ["durationMs", "task", "startedAt"],
+      "toggleFields": ["outputTruncated", "starStatus"],
+      "relationBadges": ["task", "note", "context"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["cwd", "path", "exitCode", "durationMs", "startedAt", "finishedAt", "output"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["cwd", "task"],
+        "badgeFields": ["runStatus", "exitCode", "durationMs"],
+        "toggleFields": ["outputTruncated", "starStatus"]
+      },
+      "sections": [
+        {"id": "command", "title": "Command & Output", "kind": "prose", "fields": ["command", "output"]},
+        {"id": "timing", "title": "Execution Timing", "kind": "card-grid", "fields": ["cwd", "path", "startedAt", "finishedAt", "durationMs"]}
+      ]
+    }
+  },
+  "question": {
+    "card": {
+      "icon": "?",
+      "color": "noun.question",
+      "bgColor": "noun.question.bg",
+      "eyebrowFields": ["status", "questionKind"],
+      "subtitleField": "pane",
+      "previewField": "details",
+      "metaFields": ["answer", "task", "answeredAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pane", "task", "ui.page"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["prompt", "answer", "answeredAt", "page", "cardId", "task", "pane"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "prompt",
+        "subtitleFields": ["pane", "task"],
+        "badgeFields": ["status", "questionKind"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "details", "title": "Question & Answer", "kind": "prose", "fields": ["details", "answer"]},
+        {"id": "context", "title": "Origin", "kind": "card-grid", "fields": ["pane", "task", "page", "answeredAt", "cardId"]}
+      ]
+    }
+  },
+  "message": {
+    "card": {
+      "icon": "✉",
+      "color": "noun.message",
+      "bgColor": "noun.message.bg",
+      "eyebrowFields": ["msgKind", "thread"],
+      "subtitleField": "fromPane",
+      "previewField": "body",
+      "metaFields": ["fromPane", "toPane", "lane"],
+      "toggleFields": ["starStatus"],
+      "relationBadges": ["pane", "lane", "document"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["fromPane", "toPane", "lane", "thread", "readAt", "artifacts"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "subject",
+        "subtitleFields": ["fromPane", "toPane"],
+        "badgeFields": ["msgKind", "thread"],
+        "toggleFields": ["starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "body", "title": "Message", "kind": "prose", "fields": ["body"]},
+        {"id": "routing", "title": "Delivery", "kind": "card-grid", "fields": ["fromPane", "toPane", "lane", "thread", "readAt", "artifacts"]}
+      ]
+    }
+  },
+  "signal": {
+    "card": {
+      "icon": "⚑",
+      "color": "noun.signal",
+      "bgColor": "noun.signal.bg",
+      "eyebrowFields": ["triageState", "source", "eventKind"],
+      "subtitleField": "author",
+      "previewField": "body",
+      "metaFields": ["container", "task", "occurredAt"],
+      "toggleFields": ["starStatus"],
+      "relationBadges": ["task", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["source", "eventKind", "author", "container", "url", "occurredAt", "task"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["source", "author"],
+        "badgeFields": ["triageState", "eventKind"],
+        "toggleFields": ["starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "body", "title": "Signal Payload", "kind": "prose", "fields": ["body"]},
+        {"id": "origin", "title": "Source & Triage", "kind": "card-grid", "fields": ["source", "container", "url", "occurredAt", "task"]}
+      ]
+    }
+  },
+  "agent.profile": {
+    "card": {
+      "icon": "◎",
+      "color": "noun.agent.profile",
+      "bgColor": "noun.agent.profile.bg",
+      "eyebrowFields": ["role", "harness", "model", "reasoningLevel"],
+      "subtitleField": "provider",
+      "previewField": "notes",
+      "metaFields": ["defaultCwd", "source"],
+      "toggleFields": ["default", "disabled"],
+      "relationBadges": ["agent.role", "harness", "model"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["provider", "defaultCwd", "systemPrompt", "promptPrefix", "promptSuffix", "definedIn"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "name",
+        "subtitleFields": ["provider", "defaultCwd"],
+        "badgeFields": ["role", "harness", "model", "reasoningLevel"],
+        "toggleFields": ["default", "disabled", "builtIn"]
+      },
+      "sections": [
+        {"id": "prompts", "title": "Prompts & Notes", "kind": "prose", "fields": ["notes", "systemPrompt", "promptPrefix", "promptSuffix"]},
+        {"id": "definition", "title": "Profile Source", "kind": "card-grid", "fields": ["provider", "defaultCwd", "source", "definedIn", "tags"]}
+      ]
+    }
+  },
+  "agent.role": {
+    "card": {
+      "icon": "♟",
+      "color": "noun.agent.role",
+      "bgColor": "noun.agent.role.bg",
+      "eyebrowFields": ["source"],
+      "subtitleField": "definedIn",
+      "previewField": "message",
+      "metaFields": ["start", "every", "source"],
+      "toggleFields": ["enabled", "overrides"],
+      "relationBadges": ["agent.profile"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["enabled", "start", "every", "builtIn", "overrides", "definedIn"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "id",
+        "subtitleFields": ["source", "definedIn"],
+        "badgeFields": ["start", "every"],
+        "toggleFields": ["enabled", "builtIn", "overrides"]
+      },
+      "sections": [
+        {"id": "message", "title": "Role Guidance", "kind": "prose", "fields": ["message"]}
+      ]
+    }
+  },
+  "document": {
+    "card": {
+      "icon": "▤",
+      "color": "noun.document",
+      "bgColor": "noun.document.bg",
+      "eyebrowFields": ["archiveStatus"],
+      "subtitleField": "filePath",
+      "previewField": "summary",
+      "metaFields": ["filePath", "task", "updatedAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["task", "lane", "pane", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["filePath", "baseDir", "task", "body", "createdAt", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["filePath", "task"],
+        "badgeFields": ["archiveStatus"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "content", "title": "Summary & Body", "kind": "prose", "fields": ["summary", "body"]},
+        {"id": "location", "title": "Location", "kind": "card-grid", "fields": ["filePath", "baseDir", "task"]}
+      ]
+    }
+  },
+  "note": {
+    "card": {
+      "icon": "✎",
+      "color": "noun.note",
+      "bgColor": "noun.note.bg",
+      "eyebrowFields": ["authorKind", "authorLabel"],
+      "subtitleField": "task",
+      "previewField": "body",
+      "metaFields": ["pane", "filePath", "createdAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["task", "lane", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["authorKind", "authorLabel", "pane", "filePath", "readAt", "task"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["task", "pane"],
+        "badgeFields": ["authorKind", "authorLabel"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "body", "title": "Note Body", "kind": "prose", "fields": ["body"]},
+        {"id": "meta", "title": "Attribution", "kind": "card-grid", "fields": ["filePath", "pane", "readAt", "attachments"]}
+      ]
+    }
+  },
+  "context": {
+    "card": {
+      "icon": "↗",
+      "color": "noun.context",
+      "bgColor": "noun.context.bg",
+      "eyebrowFields": ["contextKind", "source", "language"],
+      "subtitleField": "value",
+      "previewField": "notes",
+      "metaFields": ["occurrences", "pane", "task"],
+      "toggleFields": ["official", "pinned"],
+      "relationBadges": ["task", "pane", "lane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["value", "canonKey", "line", "col", "occurrences", "firstSeenAt", "lastSeenAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["value", "task"],
+        "badgeFields": ["contextKind", "source", "language", "occurrences"],
+        "toggleFields": ["official", "pinned", "starStatus"]
+      },
+      "sections": [
+        {"id": "notes", "title": "Value & Notes", "kind": "prose", "fields": ["value", "notes"]},
+        {"id": "sightings", "title": "Sightings", "kind": "card-grid", "fields": ["line", "col", "occurrences", "firstSeenAt", "lastSeenAt", "pane"]}
+      ]
+    }
+  },
+  "capture": {
+    "card": {
+      "icon": "✦",
+      "color": "noun.capture",
+      "bgColor": "noun.capture.bg",
+      "eyebrowFields": ["captureStatus", "source"],
+      "subtitleField": "pane",
+      "previewField": "body",
+      "metaFields": ["project", "sentAt", "error"],
+      "toggleFields": ["starStatus"],
+      "relationBadges": ["pane", "task"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["captureStatus", "source", "pane", "project", "sentAt", "error", "attachments"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["pane", "project"],
+        "badgeFields": ["captureStatus", "source"],
+        "toggleFields": ["starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "body", "title": "Captured Text", "kind": "prose", "fields": ["body", "error"]},
+        {"id": "delivery", "title": "Delivery", "kind": "card-grid", "fields": ["pane", "project", "sentAt", "attachments"]}
+      ]
+    }
+  },
+  "clip": {
+    "card": {
+      "icon": "⧉",
+      "color": "noun.clip",
+      "bgColor": "noun.clip.bg",
+      "eyebrowFields": ["clipKind", "authorKind"],
+      "subtitleField": "fromPane",
+      "previewField": "content",
+      "metaFields": ["project", "copiedAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pane", "task"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["clipKind", "authorKind", "fromPane", "project", "copiedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["fromPane", "project"],
+        "badgeFields": ["clipKind", "authorKind"],
+        "toggleFields": ["starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "content", "title": "Clipped Content", "kind": "prose", "fields": ["content"]},
+        {"id": "source", "title": "Origin", "kind": "card-grid", "fields": ["fromPane", "project", "copiedAt"]}
+      ]
+    }
+  },
+  "tag": {
+    "card": {
+      "icon": "#",
+      "color": "noun.tag",
+      "bgColor": "noun.tag.bg",
+      "eyebrowFields": ["tone"],
+      "subtitleField": "name",
+      "previewField": "description",
+      "metaFields": ["tone", "createdAt"],
+      "toggleFields": ["starStatus"],
+      "relationBadges": ["task", "document", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["name", "tone", "description", "createdAt", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "name",
+        "subtitleFields": ["tone"],
+        "badgeFields": ["tone"],
+        "toggleFields": ["starStatus"]
+      },
+      "sections": [
+        {"id": "description", "title": "Description", "kind": "prose", "fields": ["description"]}
+      ]
+    }
+  },
+  "repo": {
+    "card": {
+      "icon": "⎇",
+      "color": "noun.repo",
+      "bgColor": "noun.repo.bg",
+      "eyebrowFields": ["source", "defaultBranch"],
+      "subtitleField": "path",
+      "previewField": "remoteUrl",
+      "metaFields": ["defaultBranch", "path"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["branch", "worktree", "pr", "lane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["path", "remoteUrl", "defaultBranch", "source", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "name",
+        "subtitleFields": ["path", "defaultBranch"],
+        "badgeFields": ["source", "defaultBranch"],
+        "toggleFields": ["starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "location", "title": "Repository Details", "kind": "card-grid", "fields": ["path", "remoteUrl", "defaultBranch", "source"]}
+      ]
+    }
+  },
+  "branch": {
+    "card": {
+      "icon": "ᚠ",
+      "color": "noun.branch",
+      "bgColor": "noun.branch.bg",
+      "eyebrowFields": ["repo", "ahead", "behind"],
+      "subtitleField": "upstream",
+      "previewField": "head",
+      "metaFields": ["repo", "lastCommitAt"],
+      "toggleFields": ["merged", "starStatus"],
+      "relationBadges": ["repo", "worktree", "pr", "lane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["repo", "upstream", "head", "ahead", "behind", "merged", "lastCommitAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "name",
+        "subtitleFields": ["repo", "upstream"],
+        "badgeFields": ["ahead", "behind"],
+        "toggleFields": ["merged", "starStatus"]
+      },
+      "sections": [
+        {"id": "git", "title": "Branch State", "kind": "card-grid", "fields": ["repo", "head", "upstream", "ahead", "behind", "lastCommitAt"]}
+      ]
+    }
+  },
+  "worktree": {
+    "card": {
+      "icon": "⌘",
+      "color": "noun.worktree",
+      "bgColor": "noun.worktree.bg",
+      "eyebrowFields": ["branch"],
+      "subtitleField": "path",
+      "previewField": "head",
+      "metaFields": ["branch", "path"],
+      "toggleFields": ["exists", "starStatus"],
+      "relationBadges": ["repo", "branch", "lane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["path", "branch", "head", "exists", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "path",
+        "subtitleFields": ["branch"],
+        "badgeFields": ["branch"],
+        "toggleFields": ["exists", "starStatus"]
+      },
+      "sections": [
+        {"id": "worktree", "title": "Worktree Location", "kind": "card-grid", "fields": ["path", "branch", "head", "exists"]}
+      ]
+    }
+  },
+  "pr": {
+    "card": {
+      "icon": "⇅",
+      "color": "noun.pr",
+      "bgColor": "noun.pr.bg",
+      "eyebrowFields": ["state", "checks", "number"],
+      "subtitleField": "headBranch",
+      "previewField": "url",
+      "metaFields": ["repo", "author", "baseBranch"],
+      "toggleFields": ["draft", "starStatus"],
+      "relationBadges": ["lane", "task", "repo"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["owner", "repo", "headBranch", "baseBranch", "author", "checks", "lastActivityAt", "url"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["repo", "headBranch"],
+        "badgeFields": ["number", "state", "checks"],
+        "toggleFields": ["draft", "starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "review", "title": "Pull Request Metadata", "kind": "card-grid", "fields": ["url", "owner", "repo", "author", "headBranch", "baseBranch", "lastActivityAt"]}
+      ]
+    }
+  },
+  "service": {
+    "card": {
+      "icon": "◍",
+      "color": "noun.service",
+      "bgColor": "noun.service.bg",
+      "eyebrowFields": ["serviceStatus", "port", "pid"],
+      "subtitleField": "url",
+      "previewField": "command",
+      "metaFields": ["host", "pane", "cwd"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pane", "lane", "task", "repo"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["url", "host", "port", "pid", "cwd", "startedAt", "checkedAt", "pane"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "name",
+        "subtitleFields": ["url", "pane"],
+        "badgeFields": ["serviceStatus", "port", "pid"],
+        "toggleFields": ["starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "command", "title": "Command", "kind": "prose", "fields": ["command"]},
+        {"id": "runtime", "title": "Endpoint & Process", "kind": "card-grid", "fields": ["url", "host", "port", "pid", "cwd", "startedAt", "checkedAt"]}
+      ]
+    }
+  },
+  "schedule": {
+    "card": {
+      "icon": "⏰",
+      "color": "noun.schedule",
+      "bgColor": "noun.schedule.bg",
+      "eyebrowFields": ["scheduleKind", "notifyChannel", "cron"],
+      "subtitleField": "nextDueAt",
+      "previewField": "reminderMessage",
+      "metaFields": ["timeOfDay", "task", "harness"],
+      "toggleFields": ["paused", "starStatus"],
+      "relationBadges": ["task", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["cron", "timeOfDay", "nextDueAt", "notifyChannel", "notifyPersistence", "command", "prompt", "harness"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["nextDueAt", "task"],
+        "badgeFields": ["scheduleKind", "notifyChannel", "cron"],
+        "toggleFields": ["paused", "starStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "payload", "title": "Action & Message", "kind": "prose", "fields": ["reminderMessage", "command", "prompt"]},
+        {"id": "cadence", "title": "Schedule Cadence", "kind": "card-grid", "fields": ["cron", "timeOfDay", "nextDueAt", "notifyChannel", "notifyPersistence", "notifyTTLSeconds", "harness", "pane"]}
+      ]
+    }
+  }
+}

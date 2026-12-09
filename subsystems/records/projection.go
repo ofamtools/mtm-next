@@ -132,6 +132,7 @@ func (p *projector) baseSchema(kind string) (values.Schema, data.Schema, bool) {
 		Kind: src.Kind, Title: src.Title, Plural: src.Plural, Icon: src.Icon,
 		SummaryField: src.SummaryField, DefaultColumns: append([]string(nil), src.DefaultColumns...),
 		Parent: place.Parent, Refs: place.Refs, Paths: place.Paths,
+		Presentation: p.owner.presentationOf(kind).Clone(),
 	}
 	if !found {
 		out.Kind, out.Title, out.Plural = kind, kind, kind

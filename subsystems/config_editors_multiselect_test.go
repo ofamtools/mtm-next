@@ -41,7 +41,7 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	}
 	h.edit("exceptModes")
 	h.assertView("multi_picker", 1)
-	if frame := h.frame.String(); !strings.Contains(frame, "[x]") || !strings.Contains(frame, "[ ]") {
+	if frame := h.frame.String(); !strings.Contains(frame, "●") || !strings.Contains(frame, "○") {
 		t.Fatalf("picker does not show both check states\n%s", frame)
 	}
 	h.filter("browse")

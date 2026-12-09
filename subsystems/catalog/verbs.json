@@ -343,5 +343,9 @@
   {"id":"context.subjects","description":"Load every subject in the active context as an editable record"},
   {"id":"ui.openDetails","description":"Inspect and edit the active context","composedOf":[{"verb":"context.subjects","as":"subjects"},{"verb":"route.push","args":{"view":"details_modal","items":"$step.subjects"}}]},
   {"id":"details.activate","description":"Follow the focused reference or edit its property"},
-  {"id":"details.back","description":"Walk back to the preceding inspected reference"}
+  {"id":"details.back","description":"Walk back to the preceding inspected reference"},
+  {"id": "card.flip", "description": "Flip the focused card between its front and back faces"},
+  {"id": "card.nextPage", "description": "Advance the focused card to its next face or page"},
+  {"id": "card.prevPage", "description": "Return the focused card to its previous face or page"},
+  {"id": "card.toggleExpand", "description": "Expand or collapse all properties inline on the focused card"}
 ]

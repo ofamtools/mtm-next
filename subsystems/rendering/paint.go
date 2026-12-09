@@ -95,6 +95,7 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 		theme.Version++
 	}
 	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
+	root = e.renderCardLists(root, theme, tree.FocusID(), size, focusBg)
 	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: tree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
 	out, err := adapter(painted)

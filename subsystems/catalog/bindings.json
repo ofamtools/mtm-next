@@ -465,5 +465,11 @@
   {"nounKind":"region","keys":["enter"],"verb":"details.activate","args":{"picker":"ref_picker","choicePicker":"modal.picker","multiPicker":"multi_picker"}},
   {"nounKind":"region","keys":["e"],"verb":"form.editField","args":{"picker":"ref_picker","choicePicker":"modal.picker","multiPicker":"multi_picker"}},
   {"nounKind":"region","keys":["space"],"verb":"form.editField","args":{"picker":"ref_picker","choicePicker":"modal.picker","multiPicker":"multi_picker"}},
-  {"nounKind":"region","keys":["backspace"],"verb":"details.back"}
+  {"nounKind":"region","keys":["backspace"],"verb":"details.back"},
+  {"nounKind": "list", "mode": "cards", "keys": ["space"], "verb": "card.flip", "hint": "flip card"},
+  {"nounKind": "list", "mode": "cards", "keys": ["f"], "verb": "card.flip", "hint": "flip card"},
+  {"nounKind": "list", "mode": "cards", "keys": ["F"], "verb": "card.prevPage", "hint": "previous card face"},
+  {"nounKind": "list", "mode": "cards", "keys": ["right"], "verb": "card.nextPage", "hint": "next card face"},
+  {"nounKind": "list", "mode": "cards", "keys": ["left"], "verb": "card.prevPage", "hint": "previous card face"},
+  {"nounKind": "list", "mode": "cards", "keys": ["E"], "verb": "card.toggleExpand", "hint": "expand or collapse card"}
 ]

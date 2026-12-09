@@ -88,10 +88,10 @@ func TestDetailsShowOrderingAndAllLayouts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if setting.Field("value").Value != "details" {
-		t.Fatal("details is not default")
+	if setting.Field("value").Value != "dossier" {
+		t.Fatalf("dossier is not default: %v", setting.Field("value").Value)
 	}
-	for _, geometry := range []string{"details", "classic", "ledger", "stacked"} {
+	for _, geometry := range []string{"dossier", "details", "classic", "ledger", "stacked"} {
 		t.Run(geometry, func(t *testing.T) {
 			if _, err := setting.Set("value", geometry); err != nil {
 				t.Fatal(err)
