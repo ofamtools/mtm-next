@@ -151,3 +151,60 @@ func TestSelfClosingOverlaysKeepBaseTabs(t *testing.T) {
 		})
 	}
 }
+
+// esc and ctrl+c never close a base tab; ctrl+c still clears a pending chord.
+func TestCancelKeysLeaveBaseTabsAlone(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	origin := mountPickerOrigin(t, proto)
+	second, err := proto.UI().Open(values.Route{View: "portal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	multi := origin.OpenTab(second)
+	want := len(multi.Tabs().Pages())
+	if got := len(listKeys(t, proto, multi, "esc").Tabs().Pages()); got != want {
+		t.Errorf("esc with no overlay left %d tabs, want %d", got, want)
+	}
+	pending := listKeys(t, proto, multi, "g")
+	if pending.Chord().Idle() {
+		t.Fatal("g did not start a chord")
+	}
+	cleared := listKeys(t, proto, pending, "ctrl+c")
+	if !cleared.Chord().Idle() || len(cleared.Tabs().Pages()) != want {
+		t.Errorf("ctrl+c: chord idle=%v tabs=%d, want idle and %d", cleared.Chord().Idle(), len(cleared.Tabs().Pages()), want)
+	}
+}
+
+// esc and ctrl+c close an open overlay.
+func TestCancelKeysCloseOverlay(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	origin := mountPickerOrigin(t, proto)
+	for _, key := range []string{"esc", "ctrl+c"} {
+		screen := listKeys(t, proto, origin, ":")
+		if screen.Top().Z() != 1 {
+			t.Fatalf("palette left Z=%d", screen.Top().Z())
+		}
+		if got := listKeys(t, proto, screen, key).Top().Z(); got != 0 {
+			t.Errorf("%s left Z=%d", key, got)
+		}
+	}
+}
+
+// Choosing a command with no overlay open never closes a base tab.
+func TestChooseOnBaseKeepsTabs(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	origin := mountPickerOrigin(t, proto)
+	second, err := proto.UI().Open(values.Route{View: "portal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	multi := origin.OpenTab(second)
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 40}}
+	next, _, _, _ := proto.Step(multi, values.CommandEvent{Command: values.Command{Verb: "ui.commands.choose"}}, target)
+	if got := len(next.Tabs().Pages()); got != len(multi.Tabs().Pages()) {
+		t.Errorf("choose on base left %d tabs", got)
+	}
+}
