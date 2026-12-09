@@ -4,7 +4,11 @@ import (
 	"encoding/json"
 	"slices"
 
+	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/subsystems/aitools"
+	"ofam.dev/mtm-next/subsystems/catalog"
 	"ofam.dev/mtm-next/subsystems/config"
+	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -84,11 +88,29 @@ func (p *Prototype) applyConfigChange(c config.Change) {
 	}
 }
 
-// syncCatalog applies every record of kinds to the catalog.
+// syncCatalog applies every record of kinds to the catalog. On binding reload,
+// any binding previously applied from config that is no longer present is
+// cleanly unbound so disabling or removing an extension takes effect live.
 func (p *Prototype) syncCatalog(kinds ...string) {
 	for _, kind := range kinds {
 		set, err := p.config.Query(values.QuerySpec{Kind: kind})
 		if err != nil {
+			continue
+		}
+		if kind == "binding" {
+			next := make(map[string]values.BindingRule, set.Len())
+			for _, rec := range set.Items() {
+				if rule, err := as[values.BindingRule](rec); err == nil {
+					next[catalog.RuleID(rule)] = rule
+					_, _ = p.catalog.Writer().Bind(rule)
+				}
+			}
+			for id, oldRule := range p.configBindings {
+				if _, kept := next[id]; !kept {
+					_, _ = p.catalog.Writer().Unbind(oldRule)
+				}
+			}
+			p.configBindings = next
 			continue
 		}
 		for _, rec := range set.Items() {
@@ -98,13 +120,11 @@ func (p *Prototype) syncCatalog(kinds ...string) {
 }
 
 // applyConfigRecord registers a verb record, binds a binding record, or
-// sets a noun record's place in the records hierarchy.
+// sets a noun record's place in the records hierarchy and live schema registry.
 func (p *Prototype) applyConfigRecord(rec values.Record) {
 	switch rec.Kind() {
 	case "noun":
-		if spec, err := as[values.HierarchySpec](rec); err == nil && spec.Kind != "" {
-			p.applyHierarchy(spec)
-		}
+		p.applyNounRecord(rec)
 	case "verb":
 		if v, err := as[values.VerbSpec](rec); err == nil {
 			_, _ = p.catalog.Writer().RegisterVerb(v)
@@ -112,7 +132,71 @@ func (p *Prototype) applyConfigRecord(rec values.Record) {
 	case "binding":
 		if rule, err := as[values.BindingRule](rec); err == nil {
 			_, _ = p.catalog.Writer().Bind(rule)
+			if p.configBindings == nil {
+				p.configBindings = map[string]values.BindingRule{}
+			}
+			p.configBindings[catalog.RuleID(rule)] = rule
 		}
+	}
+}
+
+func (p *Prototype) applyNounRecord(rec values.Record) {
+	if spec, err := as[values.HierarchySpec](rec); err == nil && spec.Kind != "" {
+		p.applyHierarchy(spec)
+	}
+	kind := rec.Ref().ID
+	if kind == "" || p.config.Owns(kind) || kind == filesystem.Kind || slices.Contains(aitools.Kinds(), kind) {
+		return
+	}
+	if !p.records.HasSchema(kind) {
+		if schema, ok := decodeCustomSchema(rec); ok {
+			p.records.RegisterSchema(schema)
+		}
+	}
+	if !slices.Contains(p.registry.Kinds(), kind) {
+		p.registry.Register(kind, p.recordBuilder(kind))
+		p.registry.RegisterSource(kind, p.recordSource(kind))
+	}
+}
+
+func decodeCustomSchema(rec values.Record) (data.Schema, bool) {
+	raw := values.CopyJSONMap(rec.Raw())
+	if rawFields, ok := raw["fields"].([]any); ok {
+		for _, item := range rawFields {
+			m, ok := item.(values.Map)
+			if !ok {
+				continue
+			}
+			if t, _ := m["type"].(string); t == "" {
+				m["type"] = dataFieldTypeFromKind(values.Args(m).String("kind", ""))
+			}
+		}
+	}
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return data.Schema{}, false
+	}
+	var schema data.Schema
+	if err := json.Unmarshal(b, &schema); err != nil || schema.Kind == "" {
+		return data.Schema{}, false
+	}
+	return schema, true
+}
+
+func dataFieldTypeFromKind(kind string) string {
+	switch kind {
+	case string(values.FieldNumber):
+		return "int"
+	case string(values.FieldBool):
+		return "bool"
+	case string(values.FieldRef):
+		return "ref"
+	case string(values.FieldList), string(values.FieldMulti):
+		return "list"
+	case string(values.FieldObject):
+		return "object"
+	default:
+		return "string"
 	}
 }
 

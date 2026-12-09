@@ -86,13 +86,14 @@ const externalDrivers = mod + "/ext/"
 
 // Each driver has explicit importers. Ownership is by exact package path.
 var extOwners = map[string][]string{
-	externalDrivers + "files":     {mod + "/subsystems/ui"},
-	externalDrivers + "git":       {mod + "/subsystems/filesystem"},
-	externalDrivers + "exec":      {mod + "/subsystems/filesystem", mod + "/subsystems/aitools"},
-	externalDrivers + "daemon":    {mod + "/subsystems/terminal"},
-	externalDrivers + "sqlite":    {mod + "/subsystems/records"},
-	externalDrivers + "http":      {mod + "/subsystems/serving"},
-	externalDrivers + "bubbletea": {mod + "/cmd/mtm-next"},
+	externalDrivers + "files":      {mod + "/subsystems/ui"},
+	externalDrivers + "git":        {mod + "/subsystems/filesystem"},
+	externalDrivers + "exec":       {mod + "/subsystems/filesystem", mod + "/subsystems/aitools"},
+	externalDrivers + "extensions": {mod + "/subsystems/extensions"},
+	externalDrivers + "daemon":     {mod + "/subsystems/terminal"},
+	externalDrivers + "sqlite":     {mod + "/subsystems/records"},
+	externalDrivers + "http":       {mod + "/subsystems/serving"},
+	externalDrivers + "bubbletea":  {mod + "/cmd/mtm-next"},
 }
 var policies = map[string]policy{
 	mod + "/subsystems/values": {
@@ -134,6 +135,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/values", mod + "/subsystems/catalog", mod + "/subsystems/records",
 			mod + "/subsystems/ui", mod + "/subsystems/events", mod + "/subsystems/search",
 			mod + "/subsystems/filesystem",                              // Config reads the canonical handler JSON base.
+			mod + "/subsystems/extensions",                              // Config reads declarative extension bundles.
 			mod + "/defaults/routes", mod + "/data", ochazuke + "/expr", // Config evaluates declarative route guards.
 		},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noTea...),
@@ -169,6 +171,13 @@ var policies = map[string]policy{
 	},
 	externalDrivers + "exec": {
 		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
+	},
+	externalDrivers + "extensions": {
+		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
+	},
+	mod + "/subsystems/extensions": {
+		allow:      []string{mod + "/subsystems/values", externalDrivers + "extensions"},
+		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", mod + "/daemon", sqlite, ochazuke}, noUI...),
 	},
 	externalDrivers + "daemon": {
 		allow:      []string{mod + "/daemon"},
@@ -241,6 +250,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/actions", mod + "/subsystems/ui", mod + "/subsystems/rendering",
 			mod + "/subsystems/registry", mod + "/subsystems/config",
 			mod + "/subsystems/messaging", mod + "/subsystems/filesystem",
+			mod + "/subsystems/extensions",
 			mod + "/subsystems/aitools", mod + "/subsystems/serving",
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",

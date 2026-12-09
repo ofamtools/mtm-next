@@ -63,6 +63,17 @@ func (r *Records) Scope() values.Scope { return r.engine.Scope() }
 // Hierarchy returns every noun's place in the graph, by kind.
 func (r *Records) Hierarchy() map[string]values.HierarchySpec { return r.engine.Hierarchy() }
 
+// HasSchema reports whether kind has a registered schema in the live store.
+func (r *Records) HasSchema(kind string) bool {
+	_, ok := r.engine.store.Registry().Get(kind)
+	return ok
+}
+
+// RegisterSchema registers or updates a noun schema in the live store registry.
+func (r *Records) RegisterSchema(schema data.Schema) {
+	r.engine.store.Registry().Register(schema)
+}
+
 // SetHierarchy declares kind's immediate parent kind and the refs it
 // originates; records created from then on are linked by it.
 func (r *Records) SetHierarchy(kind, parent string, refs []string) {

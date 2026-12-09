@@ -432,7 +432,11 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		db: absPath, launcher: launcher,
 		records: rec.Reader(), creator: rec.Creator(),
 	}
-	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, subsystems.WithDeckHost(*baseURL, spawner))
+	protoOpts := []subsystems.PrototypeOption{subsystems.WithDeckHost(*baseURL, spawner)}
+	if !useDemo && !*smoke && !*serveOnly && cfg.Settings().Bool("extensions.enabled", true) && !cfg.HasOverride("setting", "extensions.probeTools") {
+		protoOpts = append(protoOpts, subsystems.WithExtensionProbing(true))
+	}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, protoOpts...)
 	if mode == "demo" {
 		seedDemo(proto)
 	}
