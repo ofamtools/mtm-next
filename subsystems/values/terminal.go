@@ -259,7 +259,7 @@ func (r Region) ExclusiveKeys() bool {
 	case "query-input", "query-pattern", "multi-select":
 		return true
 	}
-	if r.viewKey == "paint" && mode == PaintTextMode {
+	if r.viewKey == "paint" && (mode == PaintTextMode || mode == PaintPaletteMode) {
 		return true
 	}
 	return r.kind == RegionTerminal && (mode == TerminalInputMode || mode == TerminalLeaderMode)

@@ -58,12 +58,24 @@ type PaintSwatch struct {
 //go:embed paint_palette.json
 var paintPaletteData []byte
 
+type paintGridSwatchConfig struct {
+	Name string `json:"name"`
+	Role string `json:"role"`
+}
+
+type paintGridRowConfig struct {
+	Label    string                  `json:"label"`
+	Swatches []paintGridSwatchConfig `json:"swatches"`
+}
+
 type paintPaletteConfig struct {
-	Order        []string          `json:"order"`
-	Roles        map[string]string `json:"roles"`
-	Aliases      map[string]string `json:"aliases"`
-	Brushes      []string          `json:"brushes"`
-	BorderStyles []string          `json:"borderStyles"`
+	Order        []string             `json:"order"`
+	Roles        map[string]string    `json:"roles"`
+	Aliases      map[string]string    `json:"aliases"`
+	HueColumns   []string             `json:"hueColumns"`
+	GridRows     []paintGridRowConfig `json:"gridRows"`
+	Brushes      []string             `json:"brushes"`
+	BorderStyles []string             `json:"borderStyles"`
 }
 
 var (
@@ -81,6 +93,15 @@ func init() {
 	}
 	defaultPaintRoles = cfg.Roles
 	defaultPaintAliases = cfg.Aliases
+	defaultPaintHueColumns = cfg.HueColumns
+	defaultPaintGridRows = make([]PaintPaletteRow, 0, len(cfg.GridRows))
+	for _, row := range cfg.GridRows {
+		sw := make([]PaintSwatch, 0, len(row.Swatches))
+		for _, item := range row.Swatches {
+			sw = append(sw, PaintSwatch{Name: item.Name, Hex: cfg.Roles[item.Role]})
+		}
+		defaultPaintGridRows = append(defaultPaintGridRows, PaintPaletteRow{Label: row.Label, Swatches: sw})
+	}
 	defaultPaintBrushes = cfg.Brushes
 	defaultPaintBorderStyles = cfg.BorderStyles
 	defaultPaintPalette = make([]PaintSwatch, 0, len(cfg.Order))
@@ -681,21 +702,27 @@ func (c PaintCanvas) SnapshotSummary(rec Record) Map {
 
 // PaintState holds per-region interactive cursor, tool, color, anchor and undo state.
 type PaintState struct {
-	CursorX     int
-	CursorY     int
-	DrawMode    bool
-	TextMode    bool
-	TextAnchorX int
-	BoxAnchor   *PaintPoint
-	LineAnchor  *PaintPoint
-	BrushIndex  int
-	FgIndex     int
-	BgIndex     int
-	BorderIndex int
-	CustomBrush string
-	CustomFg    string
-	CustomBg    string
-	UndoStack   []PaintCanvas
+	CursorX       int
+	CursorY       int
+	DrawMode      bool
+	TextMode      bool
+	TextAnchorX   int
+	BoxAnchor     *PaintPoint
+	LineAnchor    *PaintPoint
+	BrushIndex    int
+	FgIndex       int
+	BgIndex       int
+	BorderIndex   int
+	CustomBrush   string
+	CustomFg      string
+	CustomBg      string
+	PaletteOpen   bool
+	PaletteTarget string
+	PaletteRow    int
+	PaletteCol    int
+	PalettePrevFg string
+	PalettePrevBg string
+	UndoStack     []PaintCanvas
 }
 
 // DefaultPaintState initializes a ready-to-draw tool state.
@@ -745,7 +772,7 @@ func (s PaintState) Fg() string {
 // FgName returns a human-readable foreground swatch name.
 func (s PaintState) FgName() string {
 	if s.CustomFg != "" {
-		return s.CustomFg
+		return PaintColorName(s.CustomFg)
 	}
 	idx := wrapIndex(s.FgIndex, len(defaultPaintPalette))
 	return defaultPaintPalette[idx].Name
@@ -763,7 +790,7 @@ func (s PaintState) Bg() string {
 // BgName returns a human-readable background swatch name.
 func (s PaintState) BgName() string {
 	if s.CustomBg != "" {
-		return s.CustomBg
+		return PaintColorName(s.CustomBg)
 	}
 	idx := wrapIndex(s.BgIndex, len(defaultPaintPalette))
 	return defaultPaintPalette[idx].Name
@@ -950,6 +977,11 @@ func wrapIndex(idx, n int) int {
 // FormatPaintStatusLabel builds a compact summary of the active paint mode.
 func (s PaintState) FormatPaintStatusLabel() string {
 	switch {
+	case s.PaletteOpen:
+		if s.PaletteTarget == "bg" {
+			return "PALETTE:BG"
+		}
+		return "PALETTE:FG"
 	case s.TextMode:
 		return "TEXT"
 	case s.BoxAnchor != nil:

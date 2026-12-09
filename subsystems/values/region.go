@@ -561,8 +561,13 @@ func (r Region) LocalMode() string {
 	if r.kind == RegionTerminal {
 		return r.terminalLocalMode()
 	}
-	if r.viewKey == "paint" && r.paint != nil && r.paint.TextMode {
-		return PaintTextMode
+	if r.viewKey == "paint" && r.paint != nil {
+		if r.paint.PaletteOpen {
+			return PaintPaletteMode
+		}
+		if r.paint.TextMode {
+			return PaintTextMode
+		}
 	}
 	if r.modeOverride != "" {
 		return r.modeOverride

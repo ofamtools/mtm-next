@@ -85,6 +85,20 @@ func buildPaint(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		},
 	}
 
+	children := []ochazukeui.ViewNode{toolbar}
+	if state.PaletteOpen {
+		palLines := paintPaletteDrawerLines(state)
+		children = append(children, ochazukeui.ViewNode{
+			ID:   id + "/palette",
+			Kind: ochazukeui.KindRaw,
+			Box:  layout.Constraints{FixedH: len(palLines)},
+			Props: map[string]any{
+				"lines": palLines,
+			},
+		})
+	}
+	children = append(children, grid)
+
 	return ochazukeui.ViewNode{
 		ID:       id,
 		Kind:     ochazukeui.KindVStack,
@@ -94,7 +108,7 @@ func buildPaint(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		Box:      layout.Constraints{Flex: 1},
 		Facts:    facts,
 		Props:    map[string]any{"focusTarget": grid.ID},
-		Children: []ochazukeui.ViewNode{toolbar, grid},
+		Children: children,
 	}, nil
 }
 
@@ -156,13 +170,84 @@ func paintToolbarLine(canvas values.PaintCanvas, state values.PaintState) string
 
 	// Mode-sensitive hints
 	b.WriteString(mutedFg)
-	if state.TextMode {
+	switch {
+	case state.PaletteOpen:
+		b.WriteString("hjkl:pick swatch · Tab:FG/BG · s:swap · 0:clear · Enter/Space:apply · Esc:cancel")
+	case state.TextMode:
 		b.WriteString("type directly · Enter:newline · Backspace:erase · Esc:done")
-	} else {
-		b.WriteString("hjkl:move spc:stamp d:draw i:text b:box v:line f:fill c/C:fg/bg []:brush B:box-style y:pick u:undo X:clear")
+	default:
+		b.WriteString("hjkl:move spc:stamp d:draw i:text b:box v:line f:fill p/c:fg-pal P/C:bg-pal s:swap []:brush B:box y:drop u:undo X:clear")
 	}
 	b.WriteString(reset)
 	return b.String()
+}
+
+func paintPaletteDrawerLines(state values.PaintState) []string {
+	reset := paintSGR("0")
+	bold := paintSGR("1")
+	mutedFg := ansiFgSeq(values.PaintSwatchHex("toolbarMuted"))
+	accentBg := ansiBgSeq(values.PaintSwatchHex("cyan"))
+	amberBg := ansiBgSeq(values.PaintSwatchHex("amber"))
+	darkInk := ansiFgSeq(values.PaintSwatchHex("black"))
+	whiteFg := ansiFgSeq(values.PaintSwatchHex("white"))
+
+	sw := state.HoveredPaletteSwatch()
+	hexLabel := sw.Hex
+	if hexLabel == "" {
+		hexLabel = "transparent"
+	}
+
+	var hdr strings.Builder
+	if state.PaletteTarget != "bg" {
+		hdr.WriteString(bold + accentBg + darkInk + " FG " + reset + " ")
+	} else {
+		hdr.WriteString(mutedFg + " FG " + reset + " ")
+	}
+	if state.PaletteTarget == "bg" {
+		hdr.WriteString(bold + amberBg + darkInk + " BG " + reset + " ")
+	} else {
+		hdr.WriteString(mutedFg + " BG " + reset + " ")
+	}
+	hdr.WriteString(mutedFg + "Preview:" + reset + "[" + stylePaintCell(state.ActiveCell()) + "] ")
+	if sw.Hex != "" {
+		hdr.WriteString(ansiFgSeq(sw.Hex) + "██" + reset + " ")
+	}
+	fmt.Fprintf(&hdr, "%s%s%s %s(%s)%s  %sTab:FG/BG · s:swap · 0:clear · Enter:pick · Esc:cancel%s",
+		bold, sw.Name, reset, mutedFg, hexLabel, reset, mutedFg, reset)
+
+	cols := values.PaintHueColumns()
+	var colHdr strings.Builder
+	colHdr.WriteString(fmt.Sprintf("%s%-10s%s", mutedFg, "", reset))
+	for _, name := range cols {
+		colHdr.WriteString(fmt.Sprintf("%s %-3s%s", mutedFg, name, reset))
+	}
+
+	grid := values.PaintPaletteGrid()
+	lines := make([]string, 0, len(grid)+2)
+	lines = append(lines, hdr.String(), colHdr.String())
+	for r, row := range grid {
+		var line strings.Builder
+		line.WriteString(fmt.Sprintf("%s%-10s%s", mutedFg, row.Label, reset))
+		for c, swatch := range row.Swatches {
+			selected := r == state.PaletteRow && c == state.PaletteCol
+			if swatch.Hex == "" {
+				if selected {
+					line.WriteString(bold + whiteFg + "[··]" + reset)
+				} else {
+					line.WriteString(mutedFg + " ·· " + reset)
+				}
+				continue
+			}
+			block := ansiBgSeq(swatch.Hex) + "  " + reset
+			if selected {
+				line.WriteString(bold + whiteFg + "[" + reset + block + bold + whiteFg + "]" + reset)
+			} else {
+				line.WriteString(" " + block + " ")
+			}
+		}
+		lines = append(lines, line.String())
+	}
+	return lines
 }
 
 func paintCanvasLines(canvas values.PaintCanvas, state values.PaintState, showGrid, focused bool) []string {

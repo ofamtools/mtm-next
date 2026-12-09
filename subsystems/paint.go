@@ -25,6 +25,12 @@ func (p *Prototype) registerPaintSteps(steps map[string]func(values.RunState, va
 	steps["paint.cells"] = p.stepPaintCells
 	steps["paint.cycleFg"] = p.stepPaintCycleFg
 	steps["paint.cycleBg"] = p.stepPaintCycleBg
+	steps["paint.swapColors"] = p.stepPaintSwapColors
+	steps["paint.openPalette"] = p.stepPaintOpenPalette
+	steps["paint.paletteMove"] = p.stepPaintPaletteMove
+	steps["paint.paletteSwitch"] = p.stepPaintPaletteSwitch
+	steps["paint.paletteCommit"] = p.stepPaintPaletteCommit
+	steps["paint.paletteCancel"] = p.stepPaintPaletteCancel
 	steps["paint.clearColors"] = p.stepPaintClearColors
 	steps["paint.cycleBrush"] = p.stepPaintCycleBrush
 	steps["paint.cycleBorder"] = p.stepPaintCycleBorder
@@ -713,4 +719,44 @@ func (p *Prototype) stepPaintSnapshot(rs values.RunState, args values.Args) valu
 	}
 	canvas := values.PaintCanvasFromRecord(rec)
 	return rs.WithValue("", canvas.SnapshotSummary(rec))
+}
+
+func (p *Prototype) stepPaintSwapColors(rs values.RunState, _ values.Args) values.RunState {
+	return p.updatePaintStateOnly(rs, func(st values.PaintState) values.PaintState {
+		return st.SwapColors()
+	})
+}
+
+func (p *Prototype) stepPaintOpenPalette(rs values.RunState, args values.Args) values.RunState {
+	target := args.String("target", "fg")
+	return p.updatePaintStateOnly(rs, func(st values.PaintState) values.PaintState {
+		st.TextMode = false
+		return st.OpenPalette(target)
+	})
+}
+
+func (p *Prototype) stepPaintPaletteMove(rs values.RunState, args values.Args) values.RunState {
+	dx := args.Int("dx", 0)
+	dy := args.Int("dy", 0)
+	return p.updatePaintStateOnly(rs, func(st values.PaintState) values.PaintState {
+		return st.MovePalette(dx, dy)
+	})
+}
+
+func (p *Prototype) stepPaintPaletteSwitch(rs values.RunState, _ values.Args) values.RunState {
+	return p.updatePaintStateOnly(rs, func(st values.PaintState) values.PaintState {
+		return st.TogglePaletteTarget()
+	})
+}
+
+func (p *Prototype) stepPaintPaletteCommit(rs values.RunState, _ values.Args) values.RunState {
+	return p.updatePaintStateOnly(rs, func(st values.PaintState) values.PaintState {
+		return st.CommitPalette()
+	})
+}
+
+func (p *Prototype) stepPaintPaletteCancel(rs values.RunState, _ values.Args) values.RunState {
+	return p.updatePaintStateOnly(rs, func(st values.PaintState) values.PaintState {
+		return st.CancelPalette()
+	})
 }

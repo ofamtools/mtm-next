@@ -102,7 +102,7 @@ func TestPaintCanvasInteractiveToolsAndPersistence(t *testing.T) {
 	}
 
 	// Cycle colors & brush, stamp, erase, undo.
-	screen = listKeys(t, proto, screen, "c", "C", "]", "space")
+	screen = listKeys(t, proto, screen, "n", "N", "]", "space")
 	st = paintRegionOf(t, screen).PaintState()
 	rec, err := proto.Records().Load(canvasRef)
 	if err != nil {
@@ -326,5 +326,60 @@ func TestPaintCanvasLiveHumanAgentCoEditing(t *testing.T) {
 	finalASCII, _ := finalSnap["result"].(map[string]any)["ascii"].(string)
 	if !strings.Contains(finalASCII, "HUMAN") || !strings.Contains(finalASCII, "CO-EDIT LIVE!") {
 		t.Fatalf("subsequent human edit clobbered collaborative canvas:\n%s", finalASCII)
+	}
+}
+
+func TestPaint2DPalettePickerAndColorSwap(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	screen := commandCollection(t, proto, mountPickerOrigin(t, proto), "paint.open", values.Args{"title": "Palette Test"})
+
+	// Open 2D FG palette via 'p', navigate 2D with live preview, switch to BG with Tab, commit with Enter.
+	screen = listKeys(t, proto, screen, "p")
+	reg := paintRegionOf(t, screen)
+	if reg.LocalMode() != values.PaintPaletteMode || !reg.PaintState().PaletteOpen || reg.PaintState().PaletteTarget != "fg" {
+		t.Fatalf("expected open FG palette, got mode=%q state=%+v", reg.LocalMode(), reg.PaintState())
+	}
+	// Render check: palette drawer renders Neutrals, Pastel..Dark and hue columns.
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 110, Height: 30}}
+	frame, err := proto.Rendering().Paint(proto.UI().Project(screen), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Neutrals", "Pastel", "Vivid", "Red", "Sky", "Preview:"} {
+		if !strings.Contains(frame.String(), want) {
+			t.Fatalf("palette drawer missing %q:\n%s", want, frame.String())
+		}
+	}
+
+	// Move right & down -> live previews FG; Tab switches to BG; move to Neutrals Black; Enter commits.
+	screen = listKeys(t, proto, screen, "l", "j")
+	pickedFg := paintRegionOf(t, screen).PaintState().Fg()
+	if pickedFg == "" {
+		t.Fatalf("moving in palette did not live-preview FG")
+	}
+	screen = listKeys(t, proto, screen, "tab", "j", "l", "enter")
+	st := paintRegionOf(t, screen).PaintState()
+	if st.PaletteOpen || paintRegionOf(t, screen).LocalMode() != values.PaintMode {
+		t.Fatalf("Enter did not close palette: open=%v mode=%q", st.PaletteOpen, paintRegionOf(t, screen).LocalMode())
+	}
+	pickedBg := st.Bg()
+	if st.Fg() != pickedFg || pickedBg == "" {
+		t.Fatalf("committed colors fg=%q bg=%q, want fg=%q non-empty bg", st.Fg(), pickedBg, pickedFg)
+	}
+
+	// Instant 's' swaps FG <-> BG.
+	screen = listKeys(t, proto, screen, "s")
+	swapped := paintRegionOf(t, screen).PaintState()
+	if swapped.Fg() != pickedBg || swapped.Bg() != pickedFg {
+		t.Fatalf("s did not swap FG/BG: got (%q,%q), want (%q,%q)", swapped.Fg(), swapped.Bg(), pickedBg, pickedFg)
+	}
+
+	// Open palette via 'C' (BG), preview a change, then Esc restores previous colors.
+	screen = listKeys(t, proto, screen, "C", "j", "l", "esc")
+	restored := paintRegionOf(t, screen).PaintState()
+	if restored.PaletteOpen || restored.Fg() != swapped.Fg() || restored.Bg() != swapped.Bg() {
+		t.Fatalf("Esc did not restore colors: got (%q,%q) open=%v, want (%q,%q)",
+			restored.Fg(), restored.Bg(), restored.PaletteOpen, swapped.Fg(), swapped.Bg())
 	}
 }
