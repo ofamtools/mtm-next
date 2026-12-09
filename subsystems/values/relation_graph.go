@@ -93,12 +93,14 @@ type discoveredEdge struct {
 }
 
 type relationGraphBuilder struct {
-	reader         GraphReader
-	maxDepth       int
-	pinned         map[string]Ref
-	focusRelations []string
-	knownKinds     []string
-	loaded         map[Ref]Record
+	reader          GraphReader
+	maxDepth        int
+	pinned          map[string]Ref
+	focusRelations  []string
+	knownKinds      []string
+	referringKinds  map[string][]string
+	schemalessKinds []string
+	loaded          map[Ref]Record
 }
 
 // BuildRelationGraph expands relations starting at r up to maxDepth hops
@@ -122,6 +124,7 @@ func (r Record) BuildRelationGraph(maxDepth int, pinned map[string]Ref, focusRel
 		loaded:         map[Ref]Record{r.ref: r},
 	}
 	b.knownKinds = b.discoverKnownKinds()
+	b.indexReferringKinds()
 
 	originTitle := r.HumanTitle()
 	status, statusTone := recordStatusInfo(r)
@@ -239,13 +242,62 @@ func (b *relationGraphBuilder) discoverKnownKinds() []string {
 			add(k)
 		}
 	}
-	if nouns, err := b.reader.Query(QuerySpec{Kind: "noun"}); err == nil {
-		for _, noun := range nouns.Items() {
-			add(noun.NamedKind())
+	if len(kinds) == 0 {
+		if nouns, err := b.reader.Query(QuerySpec{Kind: "noun"}); err == nil {
+			for _, noun := range nouns.Items() {
+				add(noun.NamedKind())
+			}
 		}
 	}
 	slices.Sort(kinds)
 	return kinds
+}
+
+type relationLister interface {
+	Relations(Ref) ([]RelativeRelation, error)
+}
+
+func (b *relationGraphBuilder) indexReferringKinds() {
+	if b.reader == nil || len(b.knownKinds) == 0 {
+		return
+	}
+	if _, ok := b.reader.(relationLister); !ok {
+		b.schemalessKinds = slices.Clone(b.knownKinds)
+		return
+	}
+	b.referringKinds = map[string][]string{}
+	for _, kind := range b.knownKinds {
+		schema, ok := b.reader.Schema(kind)
+		if !ok || (len(schema.Fields) == 0 && len(schema.Refs) == 0 && schema.Parent == "") {
+			b.schemalessKinds = append(b.schemalessKinds, kind)
+			continue
+		}
+		targets := map[string]bool{}
+		if schema.Parent != "" {
+			targets[kind] = true
+		}
+		for _, rk := range schema.Refs {
+			if rk != "" {
+				targets[rk] = true
+			}
+		}
+		for _, f := range schema.Fields {
+			if !isReferenceField(f) {
+				continue
+			}
+			if f.RefKind != "" {
+				targets[f.RefKind] = true
+			} else {
+				targets["*"] = true
+			}
+		}
+		for target := range targets {
+			b.referringKinds[target] = append(b.referringKinds[target], kind)
+		}
+	}
+	for target := range b.referringKinds {
+		slices.Sort(b.referringKinds[target])
+	}
 }
 
 func (b *relationGraphBuilder) loadRecord(ref Ref) (Record, bool) {
@@ -307,20 +359,16 @@ func (b *relationGraphBuilder) expandOneLevel(m *mutableGraphNode) {
 		return
 	}
 
-	edges := b.discoverEdges(rec, m.node.Hop)
 	if m.node.Hop >= b.maxDepth {
-		for _, e := range edges {
-			if len(e.targets) == 0 {
-				continue
-			}
-			if len(e.targets) == 1 && m.parent != nil && e.targets[0] == m.parent.node.Ref {
-				continue
-			}
-			m.node.HasHidden = true
-			break
+		var parentRef Ref
+		if m.parent != nil {
+			parentRef = m.parent.node.Ref
 		}
+		m.node.HasHidden = b.hasHiddenRelations(rec, parentRef)
 		return
 	}
+
+	edges := b.discoverEdges(rec, m.node.Hop)
 
 	onAncestor := map[Ref]bool{}
 	for anc := m; anc != nil; anc = anc.parent {
@@ -526,7 +574,7 @@ func (b *relationGraphBuilder) discoverEdges(rec Record, hop int) []discoveredEd
 
 	// 3. GraphReader.Related across candidate hops (focusRelations, schema, known kinds).
 	if b.reader != nil {
-		for _, candidate := range b.candidateHops(rec) {
+		for _, candidate := range b.candidateHops(rec, hop) {
 			linked, err := b.reader.Related(rec.ref, candidate)
 			if err != nil || len(linked) == 0 {
 				continue
@@ -570,7 +618,39 @@ func (b *relationGraphBuilder) discoverEdges(rec Record, hop int) []discoveredEd
 	return edges
 }
 
-func (b *relationGraphBuilder) candidateHops(rec Record) []string {
+func (b *relationGraphBuilder) hasHiddenRelations(rec Record, parentRef Ref) bool {
+	for _, f := range rec.Fields() {
+		if !isReferenceField(f) {
+			continue
+		}
+		if ref, ok := f.AsRef(); ok && !ref.IsZero() && ref != rec.ref && ref != parentRef {
+			return true
+		}
+	}
+	if rels, err := rec.Relations(); err == nil {
+		for _, rel := range rels {
+			if !rel.Target.IsZero() && rel.Target != rec.ref && rel.Target != parentRef {
+				return true
+			}
+		}
+	}
+	if b.reader != nil {
+		for _, candidate := range b.candidateHops(rec, b.maxDepth) {
+			linked, err := b.reader.Related(rec.ref, candidate)
+			if err != nil {
+				continue
+			}
+			for _, linkedRec := range linked {
+				if tRef := linkedRec.Ref(); !tRef.IsZero() && tRef != rec.ref && tRef != parentRef {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (b *relationGraphBuilder) candidateHops(rec Record, hop int) []string {
 	seen := map[string]bool{}
 	var hops []string
 	add := func(h string) {
@@ -581,8 +661,10 @@ func (b *relationGraphBuilder) candidateHops(rec Record) []string {
 		seen[h] = true
 		hops = append(hops, h)
 	}
-	for _, h := range b.focusRelations {
-		add(h)
+	if hop == 0 {
+		for _, h := range b.focusRelations {
+			add(h)
+		}
 	}
 	add(rec.schema.Parent)
 	for _, refKind := range rec.schema.Refs {
@@ -591,13 +673,13 @@ func (b *relationGraphBuilder) candidateHops(rec Record) []string {
 	for _, p := range slices.Sorted(maps.Keys(rec.schema.Paths)) {
 		add(p)
 	}
-	for _, f := range rec.schema.Fields {
-		if isReferenceField(f) {
-			add(f.RefKind)
-			add(f.Name)
-		}
+	for _, k := range b.referringKinds[rec.Kind()] {
+		add(k)
 	}
-	for _, k := range b.knownKinds {
+	for _, k := range b.referringKinds["*"] {
+		add(k)
+	}
+	for _, k := range b.schemalessKinds {
 		add(k)
 	}
 	return hops
