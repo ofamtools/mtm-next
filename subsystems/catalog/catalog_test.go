@@ -239,12 +239,12 @@ func TestDefaultBindings(t *testing.T) {
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails")
+		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker",
 		"1->app.openTasks", "2->app.openPortal", "3->app.openExplorer", "4->route.open",
 		"5->route.open", "6->route.open", "7->route.open", "8->app.openSkillRunner", "9->app.openRich",
-		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker")
+		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker", "g A->route.open")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
@@ -324,7 +324,20 @@ func TestCaptureBindings(t *testing.T) {
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
 		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
 		"ctrl+n->list.down", "ctrl+p->list.up", "ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
-		"ctrl+a->terminal.leader")
+		"ctrl+a->terminal.leader",
+		"l->graph.moveRight", "right->graph.moveRight", "h->graph.moveLeft", "left->graph.moveLeft",
+		"j->graph.moveDown", "down->graph.moveDown", "k->graph.moveUp", "up->graph.moveUp",
+		"+->graph.depthInc", "=->graph.depthInc", "-->graph.depthDec", "_->graph.depthDec",
+		"enter->graph.activate", "backspace->graph.back", "u->graph.unpin", "x->graph.unpin",
+		"0->graph.resetFocus", "o->graph.openFocused", "S->graph.openFocused", "e->graph.openFocused",
+		"y->approval.allowOnce", "a->approval.allowAlways", "d->approval.deny", "n->approval.deny",
+		"f->approval.feedback", "c->approval.feedback",
+		"1->approval.chooseOption", "2->approval.chooseOption", "3->approval.chooseOption", "4->approval.chooseOption",
+		"o->approval.jumpPane", "H->approval.cycleScope",
+		"y->approval.allowOnce", "a->approval.allowAlways", "d->approval.deny", "n->approval.deny",
+		"f->approval.feedback", "c->approval.feedback",
+		"1->approval.chooseOption", "2->approval.chooseOption", "3->approval.chooseOption", "4->approval.chooseOption",
+		"o->approval.jumpPane", "H->approval.cycleScope")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

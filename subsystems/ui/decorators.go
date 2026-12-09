@@ -37,6 +37,7 @@ func NewDecoratorRegistry() *DecoratorRegistry {
 	r.Register(DecoratorFunc{Name: "lane_strip", Fn: laneStrip})
 	r.Register(DecoratorFunc{Name: "lane_bars", Fn: laneBars})
 	r.Register(DecoratorFunc{Name: "needs_me_strip", Fn: needsMeStrip})
+	r.Register(DecoratorFunc{Name: "approval_badge", Fn: approvalBadge})
 	return r
 }
 
@@ -199,4 +200,12 @@ func needsMeStrip(rec values.Record) []ochazukeui.Badge {
 		return []ochazukeui.Badge{{Text: "needs you", Tone: tone}}
 	}
 	return nil
+}
+
+func approvalBadge(rec values.Record) []ochazukeui.Badge {
+	item := values.PresentApprovalItem(rec.WithReader(nil))
+	if item.Handled && item.Verdict != "" {
+		return []ochazukeui.Badge{{Text: item.Verdict, Tone: item.VerdictTone}}
+	}
+	return []ochazukeui.Badge{{Text: item.Risk, Tone: item.RiskTone}}
 }

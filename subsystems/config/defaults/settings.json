@@ -55,5 +55,13 @@
   {"key": "document.view", "value": "rich", "options": ["rich", "rendered", "show"], "description": "Open documents as rendered content or every property in Show."},
   {"key": "lane.view", "value": "rich", "options": ["rich", "show"], "description": "Open lane records as rich content or every property in Show."},
   {"key": "context.view", "value": "rich", "options": ["rich", "show"], "description": "Open context records as rich content or every property in Show."},
-  {"key": "note.view", "value": "rich", "options": ["rich", "show"], "description": "Open note records as rich content or every property in Show."}
+  {"key": "note.view", "value": "rich", "options": ["rich", "show"], "description": "Open note records as rich content or every property in Show."},
+  {"key": "show.relationGraph", "value": true, "description": "Enable the Relation Graph walker shortcut (g G) for inspecting record links."},
+  {"key": "show.relationsDepth", "value": 2, "options": [1, 2, 3, 4], "description": "Initial hop depth (1-4) for the Relation Graph walker."},
+  {"key": "relationGraph.width", "value": 60, "description": "Width, in percent, of the Relation Graph canvas pane."},
+  {"key": "approvals.scope", "value": "all", "options": ["all", "pending", "history"], "description": "Items shown on the Approvals page: all, pending, or history."},
+  {"key": "approvals.view", "value": "approval-queue", "options": ["approval-queue", "table", "cards"], "description": "Queue adapter for the Approvals page: approval-queue, table, or cards."},
+  {"key": "approvals.detailView", "value": "approval-detail", "options": ["approval-detail", "show"], "description": "Detail preview adapter for the Approvals page: approval-detail or show."},
+  {"key": "approvals.layout", "value": "", "options": ["", "columns", "rows"], "description": "Approvals page region layout: split by default, columns, or rows."},
+  {"key": "approvals.listWidth", "value": 42, "description": "Width, in percent, of the Approvals queue list pane."}
 ]

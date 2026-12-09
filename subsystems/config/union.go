@@ -58,3 +58,15 @@ func (u *union) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
 	}
 	return nil, nil
 }
+
+// SchemaKinds returns known schema kinds from both primary and config stores.
+func (u *union) SchemaKinds() []string {
+	var kinds []string
+	if primary, ok := u.primary.(interface{ SchemaKinds() []string }); ok {
+		kinds = append(kinds, primary.SchemaKinds()...)
+	}
+	for _, k := range u.configs.Kinds() {
+		kinds = append(kinds, k)
+	}
+	return kinds
+}

@@ -375,6 +375,32 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	if in.Record != nil {
 		in.Params["properties"] = in.Record.PresentProperties()
 	}
+	if view == "relation-graph" && in.Record != nil {
+		if graph, ok := r.BuildRegionRelationGraph(); ok {
+			in.Params["relationGraph"] = graph
+			in.Params["focusedPath"] = r.GraphFocusedPath()
+			in.Params["graphTrail"] = r.GraphTrail(graph)
+			in.Params["graphHistoryCount"] = r.GraphHistoryCount()
+		}
+	}
+	if view == "approval-queue" {
+		set, _ := viewportSet(in)
+		resolved := make(map[values.Ref]values.ApprovalItem, set.Len())
+		for _, rec := range set.Items() {
+			resolved[rec.Ref()] = values.PresentApprovalItem(rec)
+		}
+		if in.Nav != nil {
+			for _, rec := range in.Nav.VisibleItems().Items() {
+				if _, ok := resolved[rec.Ref()]; !ok {
+					resolved[rec.Ref()] = values.PresentApprovalItem(rec)
+				}
+			}
+		}
+		in.Params["approvalItems"] = resolved
+	}
+	if view == "approval-detail" && in.Record != nil {
+		in.Params["approvalItem"] = values.PresentApprovalItem(*in.Record)
+	}
 	in.Params["trail"] = r.DetailTrail()
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {

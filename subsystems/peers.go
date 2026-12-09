@@ -91,6 +91,18 @@ func (r peerReader) Related(from values.Ref, targetKind string) ([]values.Record
 
 func (r peerReader) Schema(kind string) (values.Schema, bool) { return r.reader(kind).Schema(kind) }
 
+// SchemaKinds lists known schema kinds from primary and peer readers.
+func (r peerReader) SchemaKinds() []string {
+	var kinds []string
+	if primary, ok := r.primary.(interface{ SchemaKinds() []string }); ok {
+		kinds = append(kinds, primary.SchemaKinds()...)
+	}
+	for kind := range r.peers {
+		kinds = append(kinds, kind)
+	}
+	return kinds
+}
+
 // Rev grows with a change on any side.
 func (r peerReader) Rev() int64 {
 	rev := r.primary.Rev()
