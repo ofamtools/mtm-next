@@ -1,0 +1,22 @@
+{
+  "id": "relation_graph",
+  "title": "Relation Graph",
+  "titleFrom": "record",
+  "description": "Mermaid-style relation graph around a record: horizontal spine chains, vertical branch trunks, has-many pills, and cycle return links.",
+  "regions": [
+    {
+      "id": "graph",
+      "titleFrom": "record",
+      "kind": "detail",
+      "viewKey": "relation-graph",
+      "viewParams": {
+        "maxDepth": 2,
+        "scroll": true
+      },
+      "viewParamSettings": {
+        "maxDepth": "show.relationsDepth"
+      },
+      "source": {"from": "record"}
+    }
+  ]
+}
