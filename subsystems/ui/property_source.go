@@ -46,6 +46,9 @@ func (a *PageAssembler) propertySource(rc values.RegionConfig, title string) (va
 	}
 	items, err := src.PropertyRows(rec, a.route, a.reader, metadata)
 	nav := values.NewNav(title, src.Refine(values.NewRecordSet(items, a.reader)))
+	if src.GroupBy != "" {
+		nav = nav.GroupBy(src.GroupBy)
+	}
 	for i, item := range nav.Items().Items() {
 		if selected, _ := item.Field("selected").Value.(bool); selected && i > 0 {
 			nav, _ = nav.ApplyMotion(values.Motion{Direction: values.DirDown, Unit: values.UnitItem, Count: i})

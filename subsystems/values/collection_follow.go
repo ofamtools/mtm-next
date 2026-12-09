@@ -181,7 +181,11 @@ func (r Region) collectionForTargets(record Record, route Route, reader GraphRea
 			return NewNav(r.title, NewRecordSet(nil, reader)), nil
 		}
 		rows, err := r.source.PropertyRows(record, route, reader, nil)
-		return NewNav(r.title, NewRecordSet(rows, reader)), err
+		nav := NewNav(r.title, NewRecordSet(rows, reader))
+		if r.source.GroupBy != "" {
+			nav = nav.GroupBy(r.source.GroupBy)
+		}
+		return nav, err
 	}
 	if r.source.From == SourceQuery {
 		return r.source.followQuery(r.title, record, reader)

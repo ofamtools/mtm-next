@@ -571,6 +571,9 @@ func queryNav(set values.RecordSet, route values.Route, src values.SourceConfig,
 		}
 	}
 	nav := values.NewNav(title, set)
+	if src.GroupBy != "" {
+		nav = nav.GroupBy(src.GroupBy)
+	}
 	if src.QueryFilter {
 		return nav.WithQueryFilter(), nil
 	}

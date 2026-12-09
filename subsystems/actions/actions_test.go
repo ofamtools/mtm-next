@@ -2,6 +2,7 @@ package actions_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems/actions"
@@ -319,10 +320,21 @@ func TestCaptureAndAppRoot(t *testing.T) {
 }
 
 func TestTerminalPassThrough(t *testing.T) {
-	eng := actions.New(catalogOf(nil, listBindings()...), nil, nil)
+	rules := append(listBindings(), bind("app", "", "app.help", "?"))
+	eng := actions.New(catalogOf(nil, rules...), nil, map[string]actions.StepFunc{
+		"app.help": func(rs values.RunState, _ values.Args) values.RunState { return rs },
+	})
 	page := values.NewPage(values.PageSpec{ID: "t", Regions: []values.Region{values.NewRegion(values.RegionSpec{ID: "t.pty", Kind: values.RegionTerminal, PaneID: "p1", Mode: values.TerminalInputMode})}})
-	if ev := eng.Evaluate(key("x"), screenOf(page)); !ev.PassThrough() {
+	ev := eng.Evaluate(key("x"), screenOf(page))
+	if !ev.PassThrough() {
 		t.Fatalf("terminal key = %v, want PassThrough", ev.Outcome())
+	}
+	// Shadowed non-capture bindings across the context chain stay inspectable for Act Picker.
+	chain := ev.Chain()
+	appDepth := len(chain.Path()) - 1
+	appBindings := eng.SubjectBindings(chain, appDepth)
+	if !slices.ContainsFunc(appBindings, func(lb values.LiveBinding) bool { return lb.Rule.Verb == "app.help" }) {
+		t.Fatalf("pass-through terminal hid app bindings from SubjectBindings: %+v", appBindings)
 	}
 }
 

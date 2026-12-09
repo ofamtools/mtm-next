@@ -30,7 +30,17 @@ func (t BindingTable) subjectBindings(chain values.ResponderChain, depth int) []
 		return target != nil && target != "" && target != "$subject" && target != "$subject.ref"
 	}
 	if _, record := subject.(values.Record); record {
-		for name := range available {
+		otherRecords := make(map[values.Ref]bool)
+		for _, responder := range path {
+			if rec, ok := responder.(values.Record); ok && rec.Ref() != subject.Ref() {
+				otherRecords[rec.Ref()] = true
+			}
+		}
+		for name, cap := range available {
+			if otherRecords[cap.Owner] {
+				delete(available, name)
+				continue
+			}
 			spec, _ := t.catalog.Verb(name)
 			if spec.SubjectParam != "" && owned[name].Name == "" {
 				delete(available, name)

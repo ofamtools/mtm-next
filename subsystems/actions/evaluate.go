@@ -75,13 +75,14 @@ func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
 	byName := capabilities.Mapping(path)
 	enabled := bindingAvailability(path)
 	all := t.captureBindings(path, byName, enabled)
-	if len(path) > 0 && !passThroughKeys(path[0]) {
-		focusMode := focusedMode(path)
-		for depth, obj := range path {
-			all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled)...)
-		}
+	focusMode := focusedMode(path)
+	for depth, obj := range path {
+		all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled)...)
 	}
 	maxDepth, scopeOwner := exclusiveKeyScope(path)
+	if len(path) > 0 && passThroughKeys(path[0]) {
+		maxDepth, scopeOwner = -1, path[0].Ref()
+	}
 	sortByPrecedence(all)
 	live, shadowed := partitionShadowed(all, maxDepth, scopeOwner)
 	return values.NewResponderChain(path, byName, live, shadowed)

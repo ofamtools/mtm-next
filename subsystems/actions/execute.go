@@ -43,6 +43,9 @@ func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.Re
 		}
 	}
 	stack = append(slices.Clone(stack), invocation{command: cmd, route: route})
+	if sub, ok := cmd.Args["subject"].(values.Capable); ok && !slices.ContainsFunc(chain.Path(), func(c values.Capable) bool { return c.Ref() == sub.Ref() }) {
+		chain = newBindingTable(e.open(), e.globals).Build(append([]values.Capable{sub}, chain.Path()...))
+	}
 	steps := e.expand(cmd)
 	var owner values.Ref
 	if len(steps) == 1 && steps[0].Verb == cmd.Verb {
@@ -265,8 +268,17 @@ func (r RefResolver) Resolve(v any) any {
 			return value
 		}
 	}
-	if record, ok := r.values[base].(values.Record); ok && accessor == "ref" {
-		return record.Ref()
+	if record, ok := r.values[base].(values.Record); ok {
+		switch accessor {
+		case "ref":
+			return record.Ref()
+		case "id":
+			return record.Ref().ID
+		default:
+			if field := record.Field(accessor); !field.IsZero() {
+				return field.Value
+			}
+		}
 	}
 	switch accessor {
 	case "first":
