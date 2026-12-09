@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -15,8 +16,10 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if err != nil {
 		return ochazukeui.ViewNode{}, err
 	}
-	geometry := param(in, "layout", "details")
-	if geometry != "details" && geometry != "classic" && geometry != "ledger" && geometry != "stacked" {
+	geometry := param(in, "layout", "dossier")
+	switch geometry {
+	case "dossier", "details", "classic", "ledger", "stacked":
+	default:
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: unknown show layout %q", geometry)
 	}
 	id := nodeID(in, "show")
@@ -26,36 +29,40 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		properties = rec.WithReader(nil).PresentProperties()
 	}
 	active := values.Args(in.Params).Int("active", 0)
+	width := values.Args(in.Params).Int("width", 80)
+	if width <= 0 {
+		width = 80
+	}
 	fields := rec.DetailFields()
-	root := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindScroll, Ref: coreRef(rec.Ref()), Title: rec.HumanTitle(), Traits: []string{"scroll"}, Facts: recordFacts(rec, values.Map{"layout": geometry}), Props: map[string]any{"fieldNames": fieldNames(fields)}}
+	root := ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindScroll, Ref: coreRef(rec.Ref()),
+		Title: rec.HumanTitle(), Traits: []string{"scroll"},
+		Facts: recordFacts(rec, values.Map{"layout": geometry}),
+		Props: map[string]any{"fieldNames": fieldNames(fields)},
+	}
 	trail := values.Args(in.Params).Strings("trail")
 	if len(trail) > 0 {
 		root.Children = append(root.Children, textNode(id+"/trail", strings.Join(trail, " › "), "accent"))
 	}
-	chips := ochazukeui.ViewNode{ID: id + "/chips", Kind: ochazukeui.KindHStack, Gap: 1, Box: layout.Constraints{FixedH: 1}}
+	if active >= 0 && active < len(properties) {
+		root.Props["focusTarget"] = id + "/" + properties[active].Field().Name
+	}
+	if geometry == "dossier" {
+		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width)...)
+		return root, nil
+	}
+	var toggleItems []alignedToggleItem
 	var body []ochazukeui.ViewNode
-	var chipRows []ochazukeui.ViewNode
-	used, width := 0, values.Args(in.Params).Int("width", 80)
 	section := ""
 	for i, property := range properties {
 		f := property.Field()
 		pid := id + "/" + f.Name
-		node := propertyNode(pid, property, geometry)
-		node.Facts["selected"] = i == active
-		if i == active {
-			root.Props["focusTarget"] = pid
-		}
 		if f.IsToggle() {
-			if used > 0 && used+node.Box.FixedW+1 > width {
-				chipRows = append(chipRows, chips)
-				chips.Children = nil
-				chips.ID = fmt.Sprintf("%s/chips/%d", id, len(chipRows))
-				used = 0
-			}
-			chips.Children = append(chips.Children, node)
-			used += node.Box.FixedW + 1
+			toggleItems = append(toggleItems, alignedToggleItem{id: pid, prop: property, selected: i == active})
 			continue
 		}
+		node := propertyNode(pid, property, geometry)
+		node.Facts["selected"] = i == active
 		if geometry == "details" && f.Section() != section {
 			section = f.Section()
 			heading := textNode(id+"/section/"+section, section, "accent")
@@ -64,22 +71,170 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		body = append(body, node)
 	}
-	if len(chips.Children) > 0 {
-		chipRows = append(chipRows, chips)
-	}
-	root.Children = append(root.Children, chipRows...)
+	root.Children = append(root.Children, buildAlignedToggleGrid(id+"/chips", toggleItems, width)...)
 	root.Children = append(root.Children, body...)
 	return root, nil
+}
+
+type alignedToggleItem struct {
+	id       string
+	prop     values.PropertyPresentation
+	selected bool
+}
+
+func formatAlignedToggleLabel(p values.PropertyPresentation) string {
+	f := p.Field()
+	raw := strings.TrimSpace(p.Text())
+	raw = strings.TrimLeft(raw, "●○★☆⚐⚑✓✕ ")
+	raw = strings.TrimSpace(raw)
+	if raw == "" || raw == f.Name {
+		raw = cardFieldLabel(f)
+	} else if isIdentifierText(raw) {
+		raw = humanizeIdentifier(raw)
+	}
+	glyph := "○"
+	if p.Active() {
+		glyph = "●"
+	}
+	return glyph + " " + raw
+}
+
+func isIdentifierText(s string) bool {
+	if strings.ContainsRune(s, ' ') {
+		return false
+	}
+	hasSepOrCase := false
+	for i, r := range s {
+		if r == '_' || r == '-' {
+			hasSepOrCase = true
+		}
+		if i > 0 && unicode.IsUpper(r) {
+			hasSepOrCase = true
+		}
+	}
+	return hasSepOrCase
+}
+
+func humanizeIdentifier(raw string) string {
+	var b strings.Builder
+	runes := []rune(raw)
+	for i, r := range runes {
+		switch {
+		case r == '_' || r == '-':
+			if b.Len() > 0 {
+				b.WriteByte(' ')
+			}
+		case i == 0 || runes[i-1] == '_' || runes[i-1] == '-':
+			b.WriteRune(unicode.ToUpper(r))
+		case unicode.IsUpper(r) && unicode.IsLower(runes[i-1]):
+			b.WriteByte(' ')
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// buildAlignedToggleGrid arranges boolean/two-state toggle badges into a crisp
+// fixed-column grid where every cell shares one uniform width so rows align
+// vertically across every Show geometry.
+func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int) []ochazukeui.ViewNode {
+	if len(items) == 0 {
+		return nil
+	}
+	labels := make([]string, len(items))
+	cellW := 14
+	for i, item := range items {
+		labels[i] = formatAlignedToggleLabel(item.prop)
+		if w := len([]rune(labels[i])) + 2; w > cellW {
+			cellW = w
+		}
+	}
+	availW := width
+	if availW > 4 {
+		availW -= 2
+	}
+	if availW > 0 && cellW > availW {
+		cellW = max(8, availW)
+	}
+	cols := 1
+	if availW > 0 {
+		cols = max(1, (availW+1)/(cellW+1))
+	}
+	if cols > len(items) {
+		cols = len(items)
+	}
+
+	var rows []ochazukeui.ViewNode
+	for start := 0; start < len(items); start += cols {
+		end := min(start+cols, len(items))
+		rowID := baseID
+		if len(rows) > 0 {
+			rowID = fmt.Sprintf("%s/%d", baseID, len(rows))
+		}
+		row := ochazukeui.ViewNode{
+			ID:   rowID,
+			Kind: ochazukeui.KindHStack,
+			Gap:  1,
+			Box:  layout.Constraints{FixedH: 1},
+		}
+		for i := start; i < end; i++ {
+			item := items[i]
+			f := item.prop.Field()
+			label := labels[i]
+			pad := max(0, cellW-len([]rune(label))-2)
+			padded := " " + label + strings.Repeat(" ", pad) + " "
+			tone := "badge.off"
+			if item.prop.Active() {
+				tone = "badge.on"
+			}
+			if item.selected {
+				tone = "focus"
+			}
+			facts := map[string]any{
+				"field":     f.Name,
+				"fieldKind": string(f.Kind),
+				"toggle":    true,
+				"active":    item.prop.Active(),
+				"section":   f.Section(),
+				"selected":  item.selected,
+				"cellWidth": cellW,
+				"gridCols":  cols,
+			}
+			n := ochazukeui.ViewNode{
+				ID:        item.id,
+				Kind:      ochazukeui.KindText,
+				Tone:      tone,
+				Focusable: true,
+				Facts:     facts,
+				Box:       layout.Constraints{FixedH: 1, FixedW: cellW},
+				Props: map[string]any{
+					"text": padded,
+					"runs": []ochazukeui.InlineRun{{Kind: "badge", Label: padded, Tone: tone}},
+				},
+			}
+			row.Children = append(row.Children, n)
+		}
+		rows = append(rows, row)
+	}
+	return rows
 }
 
 func propertyNode(id string, p values.PropertyPresentation, geometry string) ochazukeui.ViewNode {
 	f := p.Field()
 	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
 	if f.IsToggle() {
-		n := textNode(id, " "+p.Text()+" ", p.Tone())
+		label := formatAlignedToggleLabel(p)
+		tone := "badge.off"
+		if p.Active() {
+			tone = "badge.on"
+		}
+		padded := " " + label + " "
+		n := textNode(id, padded, tone)
 		n.Focusable = true
 		n.Facts = facts
-		n.Box = layout.Constraints{FixedH: 1, FixedW: len([]rune(p.Text())) + 2}
+		n.Box = layout.Constraints{FixedH: 1, FixedW: len([]rune(padded))}
 		return n
 	}
 	text := p.Text()

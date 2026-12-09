@@ -1,0 +1,524 @@
+package rendering
+
+import (
+	"maps"
+	"slices"
+	"strings"
+
+	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/layout"
+	"ofam.dev/ochazuke/ui"
+)
+
+type borderGlyphSet struct {
+	tl, tr, bl, br, hz, vt, left, ml, mr string
+}
+
+func cardBorderGlyphs(style string, focused bool) borderGlyphSet {
+	switch style {
+	case "double":
+		return borderGlyphSet{tl: "╔", tr: "╗", bl: "╚", br: "╝", hz: "═", vt: "║", left: "║", ml: "╠", mr: "╣"}
+	case "thick":
+		return borderGlyphSet{tl: "┏", tr: "┓", bl: "┗", br: "┛", hz: "━", vt: "┃", left: "┃", ml: "┣", mr: "┫"}
+	case "none":
+		if focused {
+			return borderGlyphSet{tl: " ", tr: " ", bl: " ", br: " ", hz: "─", vt: " ", left: "┃", ml: "─", mr: "─"}
+		}
+		return borderGlyphSet{tl: " ", tr: " ", bl: " ", br: " ", hz: "─", vt: " ", left: " ", ml: "─", mr: "─"}
+	case "normal":
+		if focused {
+			return borderGlyphSet{tl: "┏", tr: "┓", bl: "┗", br: "┛", hz: "━", vt: "┃", left: "┃", ml: "┣", mr: "┫"}
+		}
+		return borderGlyphSet{tl: "┌", tr: "┐", bl: "└", br: "┘", hz: "─", vt: "│", left: "│", ml: "├", mr: "┤"}
+	default: // rounded
+		if focused {
+			return borderGlyphSet{tl: "┏", tr: "┓", bl: "┗", br: "┛", hz: "━", vt: "┃", left: "┃", ml: "┣", mr: "┫"}
+		}
+		return borderGlyphSet{tl: "╭", tr: "╮", bl: "╰", br: "╯", hz: "─", vt: "│", left: "│", ml: "├", mr: "┤"}
+	}
+}
+
+// renderCardLists transforms any KindScroll carrying a declarative "cardStyle"
+// prop into pre-styled card units while preserving every card's exact ID, Ref,
+// Focusable flag, and Facts so layout rects, scrolling, and focus stay native.
+func (e *engine) renderCardLists(root ui.ViewNode, theme ui.Theme, focusID string, size values.Size, focusBgEnabled bool) ui.ViewNode {
+	if !containsStyledCardList(root) {
+		return root
+	}
+	_, geometry := e.renderer.Render(root, theme, focusID, size.Width, size.Height)
+	cache := &tonePaintCache{theme: theme, entries: map[string][2]string{}}
+	return paintStyledCardLists(root, theme, focusID, geometry.InnerRects, focusBgEnabled, cache)
+}
+
+func containsStyledCardList(node ui.ViewNode) bool {
+	if node.Kind == ui.KindScroll {
+		if style, _ := node.Props["cardStyle"].(string); style != "" {
+			return true
+		}
+	}
+	return slices.ContainsFunc(node.Children, containsStyledCardList)
+}
+
+func paintStyledCardLists(node ui.ViewNode, theme ui.Theme, focusID string, innerRects map[string]layout.Rect, focusBgEnabled bool, cache *tonePaintCache) ui.ViewNode {
+	if node.Kind == ui.KindScroll {
+		if style, _ := node.Props["cardStyle"].(string); style != "" {
+			return styleCardScroll(node, style, theme, focusID, innerRects[node.ID], focusBgEnabled, cache)
+		}
+	}
+	if len(node.Children) == 0 {
+		return node
+	}
+	node.Children = slices.Clone(node.Children)
+	for i, child := range node.Children {
+		node.Children[i] = paintStyledCardLists(child, theme, focusID, innerRects, focusBgEnabled, cache)
+	}
+	return node
+}
+
+func styleCardScroll(scroll ui.ViewNode, style string, theme ui.Theme, focusID string, rect layout.Rect, focusBgEnabled bool, cache *tonePaintCache) ui.ViewNode {
+	borderStyle, _ := scroll.Props["cardBorder"].(string)
+	if borderStyle == "" {
+		borderStyle = "rounded"
+	}
+	width := rect.W
+	if width <= 0 {
+		width = DefaultSize.Width
+	}
+	cardGap := scroll.Gap
+	switch style {
+	case "joined", "stacked-bg", "divider":
+		cardGap = 0
+	case "borderless":
+		if cardGap < 1 {
+			cardGap = 1
+		}
+	}
+
+	renderPass := func(cardW int) ([]ui.ViewNode, int) {
+		out := make([]ui.ViewNode, len(scroll.Children))
+		totalH := 0
+		prevBg := ""
+		for i, child := range scroll.Children {
+			if child.Kind != ui.KindCard {
+				out[i] = child
+				totalH++
+				prevBg = ""
+				continue
+			}
+			prevIsCard := i > 0 && scroll.Children[i-1].Kind == ui.KindCard
+			nextIsCard := i+1 < len(scroll.Children) && scroll.Children[i+1].Kind == ui.KindCard
+			prevFocused := prevIsCard && scroll.Children[i-1].ID == focusID
+			isFocused := child.ID == focusID
+
+			lines, usedBg := renderSingleStyledCard(child, style, borderStyle, cardW, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
+			prevBg = usedBg
+			raw := ui.ViewNode{
+				ID:        child.ID,
+				Kind:      ui.KindRaw,
+				Scope:     child.Scope,
+				Ref:       child.Ref,
+				Focusable: child.Focusable,
+				Title:     child.Title,
+				Facts:     child.Facts,
+				Box:       layout.Constraints{FixedH: len(lines)},
+				Props:     map[string]any{"ansi": strings.Join(lines, "\n")},
+			}
+			out[i] = raw
+			totalH += len(lines)
+		}
+		if len(out) > 1 && cardGap > 0 {
+			totalH += (len(out) - 1) * cardGap
+		}
+		return out, totalH
+	}
+
+	children, totalH := renderPass(width)
+	if rect.H > 0 && totalH > rect.H && width > 8 {
+		// Leave room for KindScroll's 1-column scrollbar so right borders never clip.
+		children, _ = renderPass(width - 1)
+	}
+	scroll.Gap = cardGap
+	scroll.Children = children
+	return scroll
+}
+
+func renderSingleStyledCard(
+	card ui.ViewNode,
+	style, borderStyle string,
+	cardW int,
+	isFocused, prevIsCard, nextIsCard, prevFocused bool,
+	prevBg string,
+	theme ui.Theme,
+	focusBgEnabled bool,
+	cache *tonePaintCache,
+) ([]string, string) {
+	accentSpec, _ := card.Props["cardAccent"].(string)
+	bgSpec, _ := card.Props["cardBg"].(string)
+
+	innerW := max(1, cardW-2)
+	if style == "stacked-bg" {
+		innerW = max(1, cardW-1)
+	}
+
+	// Pick interior background tone according to style & focus.
+	bgTone := ""
+	switch style {
+	case "stacked-bg":
+		if isFocused {
+			bgTone = "card.focus"
+			if resolveBgColor(theme, bgTone) == "" {
+				bgTone = "surface.focus"
+			}
+		} else {
+			bgTone = resolveStackedCardBg(theme, bgSpec, prevBg, card.Props["cardIndex"])
+		}
+	default:
+		if isFocused && focusBgEnabled {
+			bgTone = "focus.bg"
+		}
+	}
+
+	innerTheme := themeForCardInterior(theme, bgTone)
+	innerLines := renderCardInterior(card, innerTheme, innerW, isFocused)
+
+	borderTone := "border"
+	if _, ok := theme.Tones["unfocused.border"]; ok {
+		borderTone = "unfocused.border"
+	}
+	if accentSpec != "" {
+		borderTone = accentSpec
+	}
+	if isFocused {
+		borderTone = "focus.border"
+	}
+	g := cardBorderGlyphs(borderStyle, isFocused)
+
+	switch style {
+	case "joined":
+		return wrapJoinedCard(innerLines, g, borderStyle, innerW, isFocused, prevIsCard, nextIsCard, prevFocused, borderTone, cache), bgTone
+	case "stacked-bg":
+		return wrapStackedBgCard(innerLines, isFocused, accentSpec, bgTone, theme, cache), bgTone
+	case "borderless":
+		return wrapBorderlessCard(innerLines, isFocused, accentSpec, bgTone, theme, cache), bgTone
+	case "divider":
+		return wrapDividerCard(innerLines, cardW, isFocused, prevIsCard, prevFocused, accentSpec, bgTone, theme, cache), bgTone
+	default: // bordered
+		return wrapBorderedCard(innerLines, g, borderStyle, innerW, isFocused, borderTone, cache), bgTone
+	}
+}
+
+func resolveStackedCardBg(theme ui.Theme, bgSpec, prevBg string, rawIndex any) string {
+	idx, _ := rawIndex.(int)
+	primary := bgSpec
+	if primary == "" || ResolveColor(theme, primary) == "" {
+		if idx%2 == 1 {
+			primary = "card.bg.alt"
+		} else {
+			primary = "card.bg"
+		}
+	}
+	// If two adjacent cards would paint the exact same background (e.g. a homogeneous
+	// list of tasks), alternate to card.bg.alt / card.bg so every card boundary is clear.
+	if primary != "" && primary == prevBg {
+		if primary != "card.bg.alt" && ResolveColor(theme, "card.bg.alt") != "" {
+			return "card.bg.alt"
+		}
+		if ResolveColor(theme, "card.bg") != "" {
+			return "card.bg"
+		}
+	}
+	return primary
+}
+
+func themeForCardInterior(base ui.Theme, bgTone string) ui.Theme {
+	if bgTone == "" {
+		return base
+	}
+	bgColor := resolveBgColor(base, bgTone)
+	if bgColor == "" {
+		return base
+	}
+	cp := base
+	cp.Tones = maps.Clone(base.Tones)
+	if cp.Tones == nil {
+		cp.Tones = map[string]ui.ToneStyle{}
+	}
+	var canvas ui.ToneStyle
+	if ts := base.Tone(bgTone); ts.Fg != "" {
+		canvas.Fg = ts.Fg
+	} else {
+		canvas.Fg = base.Color("text")
+	}
+	canvas.Bg = bgColor
+	cp.Tones["canvas"] = canvas
+	cp.Version++
+	return cp
+}
+
+func resolveBgColor(theme ui.Theme, spec string) string {
+	norm := NormalizeColor(spec)
+	if norm == "" {
+		return ""
+	}
+	if ts, ok := theme.Tones[norm]; ok {
+		if c := theme.Color(ts.Bg); c != "" {
+			return c
+		}
+	}
+	if ts := theme.Tone(norm); ts.Bg != "" {
+		return ts.Bg
+	}
+	if c := theme.Color(norm); c != "" {
+		return c
+	}
+	return ""
+}
+
+func renderCardInterior(card ui.ViewNode, theme ui.Theme, innerW int, isFocused bool) []string {
+	var rows []ui.ViewNode
+
+	if head := buildCardHeadRow(card, isFocused); head != nil {
+		rows = append(rows, *head)
+	}
+	if badgeRow := buildCardBadgesRow(card); badgeRow != nil {
+		rows = append(rows, *badgeRow)
+	}
+	rows = append(rows, card.Children...)
+	if len(rows) == 0 {
+		rows = append(rows, ui.ViewNode{ID: card.ID + "/empty", Kind: ui.KindText, Props: map[string]any{"text": ""}})
+	}
+
+	stack := ui.ViewNode{ID: card.ID + "/inner", Kind: ui.KindVStack, Children: rows}
+	maxH := max(len(rows)*4+4, 16)
+	frame, solved := ui.Render(stack, theme, "", innerW, maxH)
+	contentH := 0
+	for _, child := range rows {
+		if r, ok := solved.Rects[child.ID]; ok && r.Y+r.H > contentH {
+			contentH = r.Y + r.H
+		}
+	}
+	all := strings.Split(frame.ANSI, "\n")
+	if contentH <= 0 {
+		contentH = min(len(rows), len(all))
+	}
+	if contentH > len(all) {
+		contentH = len(all)
+	}
+	if contentH == 0 {
+		return []string{""}
+	}
+	return all[:contentH]
+}
+
+func buildCardHeadRow(card ui.ViewNode, isFocused bool) *ui.ViewNode {
+	markerText, markerTone := "  ", "muted"
+	if isFocused {
+		markerText, markerTone = "▸ ", "focus.title"
+	}
+	if rawRuns, ok := card.Props["titleRuns"]; ok {
+		if runs, ok := ui.DecodeInlineRuns(rawRuns); ok && len(runs) > 0 {
+			out := make([]ui.InlineRun, 0, len(runs)+1)
+			out = append(out, ui.InlineRun{Text: markerText, Tone: markerTone})
+			for _, run := range runs {
+				if isFocused && run.Kind == "" && run.Tone == "title" {
+					run.Tone = "focus.title"
+				}
+				out = append(out, run)
+			}
+			plain, _, _ := ui.CompileInlineRuns(out, -1)
+			return &ui.ViewNode{
+				ID:    card.ID + "/head",
+				Kind:  ui.KindText,
+				Box:   layout.Constraints{FixedH: 1},
+				Props: map[string]any{"text": plain, "runs": out},
+			}
+		}
+	}
+	if card.Title == "" {
+		return nil
+	}
+	titleTone := "title"
+	if isFocused {
+		titleTone = "focus.title"
+	}
+	runs := []ui.InlineRun{
+		{Text: markerText, Tone: markerTone},
+		{Text: card.Title, Tone: titleTone},
+	}
+	return &ui.ViewNode{
+		ID:    card.ID + "/head",
+		Kind:  ui.KindText,
+		Box:   layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": markerText + card.Title, "runs": runs},
+	}
+}
+
+func buildCardBadgesRow(card ui.ViewNode) *ui.ViewNode {
+	if len(card.Badges) == 0 {
+		return nil
+	}
+	runs := make([]ui.InlineRun, 0, len(card.Badges)*2+1)
+	runs = append(runs, ui.InlineRun{Text: "  "})
+	for i, b := range card.Badges {
+		if i > 0 {
+			runs = append(runs, ui.InlineRun{Text: " "})
+		}
+		runs = append(runs, ui.InlineRun{Kind: "badge", Label: " " + b.Text + " ", Tone: b.Tone})
+	}
+	plain, _, _ := ui.CompileInlineRuns(runs, -1)
+	return &ui.ViewNode{
+		ID:    card.ID + "/badges",
+		Kind:  ui.KindText,
+		Box:   layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": plain, "runs": runs},
+	}
+}
+
+func wrapBorderedCard(lines []string, g borderGlyphSet, borderStyle string, innerW int, isFocused bool, borderTone string, cache *tonePaintCache) []string {
+	if borderStyle == "none" {
+		out := make([]string, len(lines))
+		rail := cache.paint(borderTone, g.left)
+		for i, ln := range lines {
+			out[i] = rail + " " + ln
+		}
+		return out
+	}
+	out := make([]string, 0, len(lines)+2)
+	out = append(out, cache.paint(borderTone, g.tl+strings.Repeat(g.hz, innerW)+g.tr))
+	left := cache.paint(borderTone, g.left)
+	right := cache.paint(borderTone, g.vt)
+	for _, ln := range lines {
+		out = append(out, left+ln+right)
+	}
+	out = append(out, cache.paint(borderTone, g.bl+strings.Repeat(g.hz, innerW)+g.br))
+	return out
+}
+
+func wrapJoinedCard(lines []string, g borderGlyphSet, borderStyle string, innerW int, isFocused, prevIsCard, nextIsCard, prevFocused bool, borderTone string, cache *tonePaintCache) []string {
+	out := make([]string, 0, len(lines)+2)
+	if !prevIsCard {
+		if borderStyle != "none" {
+			out = append(out, cache.paint(borderTone, g.tl+strings.Repeat(g.hz, innerW)+g.tr))
+		}
+	} else {
+		seamFocused := isFocused || prevFocused
+		sg := cardBorderGlyphs(borderStyle, seamFocused)
+		seamTone := "border"
+		if seamFocused {
+			seamTone = "focus.border"
+		}
+		out = append(out, cache.paint(seamTone, sg.ml+strings.Repeat(sg.hz, innerW)+sg.mr))
+	}
+	left := cache.paint(borderTone, g.left)
+	right := cache.paint(borderTone, g.vt)
+	if borderStyle == "none" {
+		right = " "
+	}
+	for _, ln := range lines {
+		out = append(out, left+ln+right)
+	}
+	if !nextIsCard && borderStyle != "none" {
+		out = append(out, cache.paint(borderTone, g.bl+strings.Repeat(g.hz, innerW)+g.br))
+	}
+	return out
+}
+
+func wrapStackedBgCard(lines []string, isFocused bool, accentSpec, bgTone string, theme ui.Theme, cache *tonePaintCache) []string {
+	barGlyph, barFg := "▎", accentSpec
+	if barFg == "" {
+		barFg = "accent"
+	}
+	if isFocused {
+		barGlyph, barFg = "┃", "focus.border"
+	}
+	bar := paintBarWithBg(theme, barFg, bgTone, barGlyph)
+	out := make([]string, len(lines))
+	for i, ln := range lines {
+		out[i] = bar + ln
+	}
+	return out
+}
+
+func wrapBorderlessCard(lines []string, isFocused bool, accentSpec, bgTone string, theme ui.Theme, cache *tonePaintCache) []string {
+	barGlyph, barTone := "▎", accentSpec
+	if barTone == "" {
+		barTone = "accent"
+	}
+	if isFocused {
+		barGlyph, barTone = "┃", "focus.border"
+	}
+	bar := paintBarWithBg(theme, barTone, bgTone, barGlyph)
+	pad := " "
+	if bgTone != "" {
+		pad = paintBarWithBg(theme, barTone, bgTone, " ")
+	}
+	out := make([]string, len(lines))
+	for i, ln := range lines {
+		out[i] = bar + pad + ln
+	}
+	return out
+}
+
+func wrapDividerCard(lines []string, cardW int, isFocused, prevIsCard, prevFocused bool, accentSpec, bgTone string, theme ui.Theme, cache *tonePaintCache) []string {
+	out := make([]string, 0, len(lines)+1)
+	if prevIsCard {
+		divTone := "card.divider"
+		if ResolveColor(theme, divTone) == "" {
+			divTone = "border"
+		}
+		if isFocused || prevFocused {
+			divTone = "focus.border"
+		}
+		out = append(out, cache.paint(divTone, strings.Repeat("─", cardW)))
+	}
+	out = append(out, wrapBorderlessCard(lines, isFocused, accentSpec, bgTone, theme, cache)...)
+	return out
+}
+
+func paintBarWithBg(theme ui.Theme, fgSpec, bgSpec, glyph string) string {
+	fg := ResolveColor(theme, fgSpec)
+	bg := resolveBgColor(theme, bgSpec)
+	if fg == "" && bg == "" {
+		return glyph
+	}
+	cp := theme
+	cp.Tones = maps.Clone(theme.Tones)
+	if cp.Tones == nil {
+		cp.Tones = map[string]ui.ToneStyle{}
+	}
+	var ts ui.ToneStyle
+	ts.Fg = fg
+	ts.Bg = bg
+	if fgSpec == "focus.border" {
+		ts.Bold = true
+	}
+	probeTone := "card.bar.probe"
+	cp.Tones[probeTone] = ts
+	cp.Version++
+	frame, _ := ui.Render(ui.ViewNode{ID: "bar", Kind: ui.KindText, Tone: probeTone, Props: map[string]any{"text": glyph}}, cp, "", 1, 1)
+	return frame.ANSI
+}
+
+type tonePaintCache struct {
+	theme   ui.Theme
+	entries map[string][2]string
+}
+
+func (c *tonePaintCache) paint(toneSpec, text string) string {
+	if text == "" || toneSpec == "" {
+		return text
+	}
+	norm := NormalizeColor(toneSpec)
+	pair, ok := c.entries[norm]
+	if !ok {
+		frame, _ := ui.Render(ui.ViewNode{ID: "probe", Kind: ui.KindText, Tone: norm, Props: map[string]any{"text": "X"}}, c.theme, "", 1, 1)
+		if idx := strings.Index(frame.ANSI, "X"); idx >= 0 {
+			pair = [2]string{frame.ANSI[:idx], frame.ANSI[idx+1:]}
+		}
+		c.entries[norm] = pair
+	}
+	if pair[0] == "" && pair[1] == "" {
+		return text
+	}
+	return pair[0] + text + pair[1]
+}

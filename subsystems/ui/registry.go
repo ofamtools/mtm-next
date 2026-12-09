@@ -350,7 +350,17 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	specs := make([]core.ParamSpec, 0, len(fields))
 	vals := make(map[string]any, len(fields))
 	labels := make(map[string]string, len(fields))
-	compact := values.Args(in.Params).Bool("compactCollections", true)
+	fieldStyles := make(map[string]map[string]any)
+	args := values.Args(in.Params)
+	compact := args.Bool("compactCollections", true)
+	boolStyle := args.String("boolStyle", "badge")
+	if boolStyle == "" {
+		boolStyle = "badge"
+	}
+	enumStyle := args.String("enumStyle", "value")
+	if enumStyle == "" {
+		enumStyle = "value"
+	}
 	for _, f := range fields {
 		spec := paramSpec(f)
 		value := f.Value
@@ -364,15 +374,37 @@ func buildEdit(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			// Choices on text fields are suggestions for the picker.
 			spec.Enum = nil
 		}
+		if meta := f.FormStyleMeta(); len(meta) > 0 || f.IsToggle() {
+			if boolStyle == "badge" && f.IsToggle() {
+				meta["display"] = "badge"
+			} else if boolStyle == "checkbox" && meta["display"] == "badge" {
+				delete(meta, "display")
+			}
+			if len(meta) > 0 {
+				fieldStyles[f.Name] = meta
+			}
+		}
 		specs = append(specs, spec)
 		vals[f.Name] = value
 		labels[f.Name] = fieldLabel(f)
 	}
 	id := nodeID(in, "edit")
+	props := map[string]any{
+		"fields":      specs,
+		"values":      vals,
+		"labels":      labels,
+		"active":      args.Int("active", 0),
+		"submitLabel": "auto-saves on edit",
+		"boolStyle":   boolStyle,
+		"enumStyle":   enumStyle,
+	}
+	if len(fieldStyles) > 0 {
+		props["fieldStyles"] = fieldStyles
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindForm, Ref: coreRef(rec.Ref()), Title: "Edit " + rec.Title(),
 		Focusable: true, Facts: recordFacts(rec, nil),
-		Props: map[string]any{"fields": specs, "values": vals, "labels": labels, "active": values.Args(in.Params).Int("active", 0), "submitLabel": "auto-saves on edit"},
+		Props: props,
 	}, nil
 }
 

@@ -22,8 +22,10 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		headings = collectionHeadings(in, offset, set.Len())
 	}
 	fields := values.Args(in.Params).Strings("columns")
-	focused, _ := in.Params["focused"].(bool)
-	showZeroBadges := values.Args(in.Params).Bool("showZeroBadges", false)
+	opts := cardOptionsFromParams(in.Params)
+	focused := opts.focused
+	showZeroBadges := opts.showZeroBadges
+	usedPresentation := false
 	for i, rec := range set.Items() {
 		cid := fmt.Sprintf("%s/%d", id, offset+i)
 		if heading, exists := headings[i]; exists {
@@ -35,22 +37,29 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 				badges = append(badges, ochazukeui.Badge{Text: text, Tone: values.Args(in.Params).String("badgeTone", "accent")})
 			}
 		}
+		var relCounts []values.ChoiceOption
 		if in.Nav != nil {
-			for _, count := range in.Nav.RelationCounts(rec.Ref()) {
-				if count.Count == 0 && !showZeroBadges {
-					continue
-				}
-				badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("%s %d", count.Label, count.Count), Tone: count.Tone})
-			}
+			relCounts = in.Nav.RelationCounts(rec.Ref())
 		}
 		if searchMatch(in, offset+i) {
 			badges = append(badges, ochazukeui.Badge{Text: "•", Tone: "match"})
 		}
 		active := in.Nav != nil && i == selected
-		var body []ochazukeui.ViewNode
 		if active {
 			focusTarget = cid
 		}
+		if shouldUsePresentationCard(rec, fields, in.Params) {
+			usedPresentation = true
+			cards = append(cards, buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts))
+			continue
+		}
+		for _, count := range relCounts {
+			if count.Count == 0 && !showZeroBadges {
+				continue
+			}
+			badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("%s %d", count.Label, count.Count), Tone: count.Tone})
+		}
+		var body []ochazukeui.ViewNode
 		if active || values.Args(in.Params).Bool("expandAll", false) {
 			body = cardContents(cid, rec, fields, in.Params)
 			if in.Nav != nil {
@@ -70,11 +79,16 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 				badges = append(badges, ochazukeui.Badge{Text: "▸", Tone: "focus"})
 			}
 		}
+		spec := cardSpecFor(rec)
+		accent, bg := cardAccentAndBg(rec, spec, opts.colorBy)
 		cards = append(cards, ochazukeui.ViewNode{
 			ID: cid, Kind: ochazukeui.KindCard, Title: rec.Title(), Ref: coreRef(rec.Ref()),
 			Focusable: true, Badges: badges,
-			Facts:    map[string]any{"active": active},
-			Props:    map[string]any{"collapsed": len(body) == 0, "seam": "collapsed"},
+			Facts: map[string]any{"active": active, "nounKind": rec.Kind()},
+			Props: map[string]any{
+				"collapsed": len(body) == 0, "seam": "collapsed",
+				"cardAccent": accent, "cardBg": bg, "cardIndex": offset + i,
+			},
 			Children: body,
 		})
 	}
@@ -83,6 +97,8 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		Gap:   max(0, values.Args(in.Params).Int("cardGap", 0)),
 		Props: map[string]any{"focusTarget": focusTarget}, Children: cards,
 	}
+	enableStyled := usedPresentation || (hasExplicitCardStyle(in.Params) && (opts.style != "bordered" || opts.border != "rounded"))
+	scroll = cardStyleScrollProps(scroll, opts, enableStyled)
 	if in.Nav == nil || len(in.Nav.ActivityBadges()) == 0 {
 		return scroll, nil
 	}
@@ -177,9 +193,10 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 	}
 	tree.Props["headingLayout"] = "heading"
 	cardsIn := in
-	cardsIn.Params = make(values.Map, len(in.Params)+1)
+	cardsIn.Params = make(values.Map, len(in.Params)+2)
 	maps.Copy(cardsIn.Params, in.Params)
 	cardsIn.Params["id"] = id + "/cards"
+	cardsIn.Params["cardMode"] = "compact"
 	cards, err := r.buildCards(cardsIn)
 	if err != nil {
 		return ochazukeui.ViewNode{}, err

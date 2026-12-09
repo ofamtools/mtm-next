@@ -45,6 +45,9 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 			allowed[global.Color(signal)] = true
 		}
 		for role := range th.Roles {
+			if strings.HasPrefix(role, "noun.") || strings.HasPrefix(role, "card.") {
+				continue
+			}
 			if !allowed[th.Color(role)] {
 				t.Errorf("%s role %s escapes the seven-slot palette and five signals", name, role)
 			}

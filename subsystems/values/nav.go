@@ -56,6 +56,8 @@ type Nav struct {
 	sections       bool
 	relationCounts map[Ref][]ChoiceOption
 	checked        map[Ref]bool
+	cardPages      map[Ref]int
+	expandedCards  map[Ref]bool
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -523,6 +525,8 @@ func (n Nav) hasViewState() bool {
 		len(n.hiddenSections) > 0 ||
 		len(n.collapsed) > 0 ||
 		len(n.checked) > 0 ||
+		len(n.cardPages) > 0 ||
+		len(n.expandedCards) > 0 ||
 		n.items.PageNumber() > 1 ||
 		n.window.Cursor != 0 ||
 		n.window.Offset != 0
@@ -544,6 +548,12 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh.hiddenColumns, fresh.shownColumns, fresh.hiddenSections = slices.Clone(n.hiddenColumns), slices.Clone(n.shownColumns), slices.Clone(n.hiddenSections)
 	if n.checked != nil {
 		fresh.checked = maps.Clone(n.checked)
+	}
+	if n.cardPages != nil {
+		fresh.cardPages = maps.Clone(n.cardPages)
+	}
+	if n.expandedCards != nil {
+		fresh.expandedCards = maps.Clone(n.expandedCards)
 	}
 	if n.sections {
 		fresh.sectionDepth = n.sectionDepth

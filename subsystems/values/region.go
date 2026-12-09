@@ -554,6 +554,9 @@ func (r Region) LocalMode() string {
 	if r.modeOverride != "" {
 		return r.modeOverride
 	}
+	if r.viewKey == "cards" && (r.mode == "" || r.mode == "browse") {
+		return "cards"
+	}
 	if r.mode != "" {
 		return r.mode
 	}
@@ -564,6 +567,9 @@ func (r Region) LocalMode() string {
 func (r Region) BaseMode() string {
 	if r.query != nil {
 		return r.mode
+	}
+	if r.viewKey == "cards" && (r.mode == "" || r.mode == "browse") && r.baseMode == "" {
+		return "browse"
 	}
 	return r.baseMode
 }
@@ -633,6 +639,9 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
+	if r.CardPagingEnabled() {
+		caps = append(caps, r.cardPageCapabilities()...)
+	}
 	if record, ok := r.Selected(); ok {
 		if depthControl, _ := record.Field("depthControl").AsBool(); depthControl {
 			caps = append(caps, r.collectionCapability("collection.sectionDepth", "adjust section depth", Region.adjustSectionDepth))

@@ -1,0 +1,733 @@
+package ui
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/layout"
+	ochazukeui "ofam.dev/ochazuke/ui"
+)
+
+type cardRenderOptions struct {
+	style          string
+	border         string
+	lines          int
+	gap            int
+	colorBy        string
+	paged          bool
+	showZeroBadges bool
+	focused        bool
+}
+
+func cardOptionsFromParams(params values.Map) cardRenderOptions {
+	args := values.Args(params)
+	style := args.String("cardStyle", "")
+	if style == "" {
+		style = args.String("style", "")
+	}
+	if style == "" {
+		style = "bordered"
+	}
+	border := args.String("cardBorder", "rounded")
+	if border == "" {
+		border = "rounded"
+	}
+	lines := args.Int("cardLines", 3)
+	if lines < 1 {
+		lines = 1
+	}
+	if lines > 6 {
+		lines = 6
+	}
+	gap := max(0, args.Int("cardGap", 1))
+	colorBy := args.String("cardColorBy", "noun")
+	if colorBy == "" {
+		colorBy = "noun"
+	}
+	return cardRenderOptions{
+		style:          style,
+		border:         border,
+		lines:          lines,
+		gap:            gap,
+		colorBy:        colorBy,
+		paged:          args.Bool("cardPaged", true),
+		showZeroBadges: args.Bool("showZeroBadges", false),
+		focused:        args.Bool("focused", false),
+	}
+}
+
+func cardSpecFor(rec values.Record) values.CardSpec {
+	var spec values.CardSpec
+	if pres := rec.Schema().Presentation; pres != nil {
+		spec = pres.Card
+	}
+	if spec.Icon == "" {
+		spec.Icon = rec.Schema().Icon
+	}
+	return spec
+}
+
+func cardAccentAndBg(rec values.Record, spec values.CardSpec, colorBy string) (accent, bg string) {
+	switch colorBy {
+	case "theme":
+		return "", ""
+	case "status":
+		if tone := primaryStatusTone(rec, spec); tone != "" {
+			return tone, spec.BgColor
+		}
+		return spec.EffectiveColor(), spec.BgColor
+	default: // "noun"
+		return spec.EffectiveColor(), spec.BgColor
+	}
+}
+
+func primaryStatusTone(rec values.Record, spec values.CardSpec) string {
+	for _, name := range spec.EyebrowFields {
+		f := rec.Field(name)
+		if f.Tone != "" {
+			return f.Tone
+		}
+	}
+	for _, f := range rec.Fields() {
+		if f.Kind == values.FieldChoice && f.Tone != "" {
+			return f.Tone
+		}
+	}
+	return ""
+}
+
+func cardAnchorTitle(rec values.Record) string {
+	if t := strings.TrimSpace(rec.HumanTitle()); t != "" {
+		return singleLineText(t)
+	}
+	if t := strings.TrimSpace(rec.Title()); t != "" {
+		return singleLineText(t)
+	}
+	return rec.Ref().String()
+}
+
+func buildPresentationCard(
+	cid string,
+	rec values.Record,
+	index int,
+	active bool,
+	in values.ViewInput,
+	opts cardRenderOptions,
+	extraBadges []ochazukeui.Badge,
+	relCounts []values.ChoiceOption,
+) ochazukeui.ViewNode {
+	spec := cardSpecFor(rec)
+	accent, bg := cardAccentAndBg(rec, spec, opts.colorBy)
+	title := cardAnchorTitle(rec)
+
+	faceIdx := 0
+	expanded := false
+	totalFaces := 1
+	if opts.paged {
+		totalFaces = values.CardFaceCount(rec)
+	}
+	if in.Nav != nil {
+		if totalFaces > 1 {
+			faceIdx = in.Nav.CardPage(rec.Ref()) % totalFaces
+		}
+		expanded = in.Nav.CardExpanded(rec.Ref())
+	}
+
+	faceLabel := cardFaceLabel(spec, faceIdx)
+	titleRuns := buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
+
+	var body []ochazukeui.ViewNode
+	switch {
+	case expanded:
+		body = buildExpandedCardBody(cid, rec)
+	case faceIdx > 0:
+		body = buildBackFaceCardBody(cid, rec, spec, faceIdx, opts.lines, relCounts, opts.showZeroBadges)
+	default:
+		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges)
+	}
+
+	facts := map[string]any{
+		"active":     active,
+		"nounKind":   rec.Kind(),
+		"cardStyle":  opts.style,
+		"cardPage":   faceIdx,
+		"cardPages":  totalFaces,
+		"cardFace":   faceLabel,
+		"expanded":   expanded,
+		"anchorText": title,
+	}
+	props := map[string]any{
+		"collapsed":  len(body) == 0,
+		"seam":       "collapsed",
+		"titleRuns":  titleRuns,
+		"cardAccent": accent,
+		"cardBg":     bg,
+		"cardIndex":  index,
+		"cardFace":   faceLabel,
+		"cardPage":   faceIdx,
+		"cardPages":  totalFaces,
+		"expanded":   expanded,
+	}
+	return ochazukeui.ViewNode{
+		ID:        cid,
+		Kind:      ochazukeui.KindCard,
+		Title:     title,
+		Ref:       coreRef(rec.Ref()),
+		Focusable: true,
+		Facts:     facts,
+		Props:     props,
+		Children:  body,
+	}
+}
+
+func cardFaceLabel(spec values.CardSpec, faceIdx int) string {
+	if faceIdx == 0 {
+		return "Front"
+	}
+	if idx := faceIdx - 1; idx >= 0 && idx < len(spec.Faces) && spec.Faces[idx].Label != "" {
+		return spec.Faces[idx].Label
+	}
+	if faceIdx == 1 {
+		return "Back"
+	}
+	return fmt.Sprintf("Page %d", faceIdx+1)
+}
+
+func pageDots(current, total int) string {
+	if total <= 1 || total > 6 {
+		return ""
+	}
+	var b strings.Builder
+	for i := range total {
+		if i == current {
+			b.WriteRune('●')
+		} else {
+			b.WriteRune('○')
+		}
+	}
+	return b.String()
+}
+
+func buildCardTitleRuns(
+	rec values.Record,
+	spec values.CardSpec,
+	accent, title, faceLabel string,
+	faceIdx, totalFaces int,
+	expanded, isFocused bool,
+	colorBy string,
+	extraBadges []ochazukeui.Badge,
+) []ochazukeui.InlineRun {
+	runs := make([]ochazukeui.InlineRun, 0, 10)
+	iconTone := accent
+	if iconTone == "" {
+		iconTone = "accent"
+	}
+	if spec.Icon != "" {
+		runs = append(runs, ochazukeui.InlineRun{Text: spec.Icon + " ", Tone: iconTone})
+	}
+	kindLabel := rec.Kind()
+	if kindLabel != "" {
+		badgeTone := "accent"
+		if colorBy != "theme" && spec.EffectiveColor() != "" {
+			if strings.HasPrefix(spec.EffectiveColor(), "noun.") {
+				badgeTone = spec.EffectiveColor() + ".badge"
+			} else {
+				badgeTone = spec.EffectiveColor()
+			}
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + kindLabel + " ", Tone: badgeTone},
+			ochazukeui.InlineRun{Text: " "},
+		)
+	}
+	runs = append(runs, ochazukeui.InlineRun{Text: title, Tone: "title"})
+
+	for _, b := range extraBadges {
+		if b.Text == "" || b.Text == "▸" {
+			continue
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + b.Text + " ", Tone: b.Tone},
+		)
+	}
+	if expanded {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ▾ All ", Tone: "info"},
+		)
+	} else if totalFaces > 1 {
+		indicator := fmt.Sprintf(" %s %d/%d", faceLabel, faceIdx+1, totalFaces)
+		if dots := pageDots(faceIdx, totalFaces); dots != "" {
+			indicator += " " + dots
+		}
+		indicator += " "
+		indTone := "muted"
+		if faceIdx > 0 {
+			indTone = "info"
+		}
+		if isFocused {
+			indTone = "focus"
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: indicator, Tone: indTone},
+		)
+	}
+	return runs
+}
+
+func buildFrontFaceCardBody(
+	cid string,
+	rec values.Record,
+	spec values.CardSpec,
+	accent string,
+	cardLines int,
+	relCounts []values.ChoiceOption,
+	showZeroBadges bool,
+) []ochazukeui.ViewNode {
+	maxBody := cardLines - 1
+	if maxBody <= 0 {
+		return nil
+	}
+	var body []ochazukeui.ViewNode
+	usedFields := map[string]bool{"title": true}
+	if sf := rec.Schema().SummaryField; sf != "" {
+		usedFields[sf] = true
+	}
+
+	// Line 2: Eyebrow pills, active toggles, relation counts, and subtitle cue.
+	if len(body) < maxBody {
+		if row := buildCardEyebrowRow(cid+"/eyebrow", rec, spec, accent, relCounts, showZeroBadges, usedFields); row != nil {
+			body = append(body, *row)
+		}
+	}
+
+	// Line 3: Preview / summary / description snippet (or fallback metadata cue).
+	if len(body) < maxBody {
+		if row := buildCardPreviewRow(cid+"/preview", rec, spec, usedFields); row != nil {
+			body = append(body, *row)
+		}
+	}
+
+	// Line 4: Structured metadata footer (metaFields + ref/timestamp).
+	if len(body) < maxBody {
+		if row := buildCardMetaRow(cid+"/meta", rec, spec, usedFields); row != nil {
+			body = append(body, *row)
+		}
+	}
+
+	// Lines 5..6 (or filling up to maxBody if earlier sections were sparse):
+	// pull remaining populated fields so cards consistently deliver rich 3–4 line density.
+	if len(body) < maxBody {
+		for _, f := range rec.DetailFields() {
+			if len(body) >= maxBody {
+				break
+			}
+			if usedFields[f.Name] || f.IsToggle() {
+				continue
+			}
+			val := singleLineText(resolveFieldDisplay(rec, f))
+			if val == "" || val == "—" {
+				continue
+			}
+			usedFields[f.Name] = true
+			body = append(body, cardKVLineNode(cid+"/extra/"+f.Name, cardFieldLabel(f), val, f.Tone))
+		}
+	}
+
+	// Guarantee at least ref/kind cue if a sparse record produced fewer than maxBody lines.
+	if len(body) < maxBody && !usedFields["__ref"] {
+		usedFields["__ref"] = true
+		body = append(body, cardMutedLineNode(cid+"/ref", rec.Ref().String()))
+	}
+	return body
+}
+
+func buildCardEyebrowRow(
+	id string,
+	rec values.Record,
+	spec values.CardSpec,
+	accent string,
+	relCounts []values.ChoiceOption,
+	showZeroBadges bool,
+	used map[string]bool,
+) *ochazukeui.ViewNode {
+	runs := []ochazukeui.InlineRun{{Text: "  "}}
+	added := 0
+	appendBadge := func(label, tone string) {
+		if label == "" {
+			return
+		}
+		if added > 0 {
+			runs = append(runs, ochazukeui.InlineRun{Text: " "})
+		}
+		if tone == "" {
+			tone = accent
+		}
+		if tone == "" {
+			tone = "accent"
+		}
+		runs = append(runs, ochazukeui.InlineRun{Kind: "badge", Label: " " + label + " ", Tone: tone})
+		added++
+	}
+
+	for _, name := range spec.EyebrowFields {
+		f := rec.Field(name)
+		if f.IsToggle() {
+			text, tone, on := f.Presentation()
+			if on && text != "" {
+				used[name] = true
+				appendBadge(text, tone)
+			}
+			continue
+		}
+		val := singleLineText(resolveFieldDisplay(rec, f))
+		if val == "" {
+			continue
+		}
+		used[name] = true
+		tone := f.Tone
+		if tone == "" && added == 0 {
+			tone = accent
+		}
+		appendBadge(val, tone)
+	}
+
+	for _, name := range spec.ToggleFields {
+		if used[name] {
+			continue
+		}
+		f := rec.Field(name)
+		if !f.IsToggle() {
+			continue
+		}
+		text, tone, on := f.Presentation()
+		if on && text != "" {
+			used[name] = true
+			appendBadge(text, tone)
+		}
+	}
+
+	for _, count := range relCounts {
+		if count.Count == 0 && !showZeroBadges {
+			continue
+		}
+		appendBadge(fmt.Sprintf("%s %d", count.Label, count.Count), count.Tone)
+	}
+
+	if spec.SubtitleField != "" && !used[spec.SubtitleField] {
+		f := rec.Field(spec.SubtitleField)
+		if val := singleLineText(resolveFieldDisplay(rec, f)); val != "" {
+			used[spec.SubtitleField] = true
+			prefix := ""
+			if added > 0 {
+				prefix = "  "
+			}
+			if _, ok := f.AsRef(); ok {
+				prefix += "↗ "
+			}
+			runs = append(runs, ochazukeui.InlineRun{Text: prefix + val, Tone: "muted"})
+			added++
+		}
+	}
+
+	if added == 0 {
+		// Fallback to populated DefaultColumns for sparse records.
+		for _, name := range rec.Schema().DefaultColumns {
+			if used[name] {
+				continue
+			}
+			f := rec.Field(name)
+			if val := singleLineText(resolveFieldDisplay(rec, f)); val != "" {
+				used[name] = true
+				appendBadge(val, f.Tone)
+				if added >= 3 {
+					break
+				}
+			}
+		}
+	}
+	if added == 0 {
+		return nil
+	}
+	plain, _, _ := ochazukeui.CompileInlineRuns(runs, -1)
+	return &ochazukeui.ViewNode{
+		ID:    id,
+		Kind:  ochazukeui.KindText,
+		Box:   layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": plain, "runs": runs},
+	}
+}
+
+var cardPreviewFallbacks = []string{"summary", "description", "body", "prompt", "command", "content", "message", "notes", "value", "url", "filePath"}
+
+func buildCardPreviewRow(id string, rec values.Record, spec values.CardSpec, used map[string]bool) *ochazukeui.ViewNode {
+	candidates := make([]string, 0, len(cardPreviewFallbacks)+1)
+	if spec.PreviewField != "" {
+		candidates = append(candidates, spec.PreviewField)
+	}
+	candidates = append(candidates, cardPreviewFallbacks...)
+	for _, name := range candidates {
+		if used[name] {
+			continue
+		}
+		f := rec.Field(name)
+		val := singleLineText(resolveFieldDisplay(rec, f))
+		if val == "" {
+			continue
+		}
+		used[name] = true
+		if len([]rune(val)) > 120 {
+			val = string([]rune(val)[:119]) + "…"
+		}
+		runs := []ochazukeui.InlineRun{
+			{Text: "  "},
+			{Text: val, Tone: "text"},
+		}
+		return &ochazukeui.ViewNode{
+			ID:    id,
+			Kind:  ochazukeui.KindText,
+			Box:   layout.Constraints{FixedH: 1},
+			Props: map[string]any{"text": "  " + val, "runs": runs},
+		}
+	}
+	return nil
+}
+
+func buildCardMetaRow(id string, rec values.Record, spec values.CardSpec, used map[string]bool) *ochazukeui.ViewNode {
+	var parts []string
+	for _, name := range spec.MetaFields {
+		if used[name] {
+			continue
+		}
+		f := rec.Field(name)
+		val := singleLineText(resolveFieldDisplay(rec, f))
+		if val == "" {
+			continue
+		}
+		used[name] = true
+		if _, ok := f.AsRef(); ok {
+			val = "↗ " + val
+		}
+		parts = append(parts, cardFieldLabel(f)+": "+val)
+	}
+	if len(parts) == 0 {
+		if updated := singleLineText(rec.Field("updatedAt").DisplayText()); updated != "" && !used["updatedAt"] {
+			used["updatedAt"] = true
+			parts = append(parts, "Updated: "+updated)
+		}
+		if len(parts) == 0 {
+			used["__ref"] = true
+			parts = append(parts, rec.Ref().String())
+		}
+	}
+	text := strings.Join(parts, " · ")
+	return cardMutedLineNodePtr(id, text)
+}
+
+func buildBackFaceCardBody(
+	cid string,
+	rec values.Record,
+	spec values.CardSpec,
+	faceIdx int,
+	cardLines int,
+	relCounts []values.ChoiceOption,
+	showZeroBadges bool,
+) []ochazukeui.ViewNode {
+	maxBody := max(2, cardLines-1)
+	var body []ochazukeui.ViewNode
+	seen := map[string]bool{}
+
+	// 1. Pull fields declared on this face first.
+	var declared []string
+	if idx := faceIdx - 1; idx >= 0 && idx < len(spec.Faces) {
+		declared = spec.Faces[idx].Fields
+	}
+	for _, name := range declared {
+		if len(body) >= maxBody {
+			break
+		}
+		seen[name] = true
+		f := rec.Field(name)
+		val := singleLineText(resolveFieldDisplay(rec, f))
+		if val == "" {
+			continue
+		}
+		body = append(body, cardKVLineNode(cid+"/back/"+name, cardFieldLabel(f), val, f.Tone))
+	}
+
+	// 2. Fill remaining lines with secondary populated properties not on Front.
+	frontSet := map[string]bool{"title": true}
+	if sf := rec.Schema().SummaryField; sf != "" {
+		frontSet[sf] = true
+	}
+	for _, name := range spec.EyebrowFields {
+		frontSet[name] = true
+	}
+	if spec.PreviewField != "" {
+		frontSet[spec.PreviewField] = true
+	}
+	for _, f := range rec.DetailFields() {
+		if len(body) >= maxBody {
+			break
+		}
+		if seen[f.Name] || frontSet[f.Name] {
+			continue
+		}
+		seen[f.Name] = true
+		val := singleLineText(resolveFieldDisplay(rec, f))
+		if val == "" {
+			continue
+		}
+		body = append(body, cardKVLineNode(cid+"/back/"+f.Name, cardFieldLabel(f), val, f.Tone))
+	}
+
+	// 3. Include relation summary if space allows.
+	if len(body) < maxBody && len(relCounts) > 0 {
+		var rels []string
+		for _, rc := range relCounts {
+			if rc.Count == 0 && !showZeroBadges {
+				continue
+			}
+			rels = append(rels, fmt.Sprintf("%s %d", rc.Label, rc.Count))
+		}
+		if len(rels) > 0 {
+			body = append(body, cardMutedLineNode(cid+"/back/rels", "Relations: "+strings.Join(rels, " · ")))
+		}
+	}
+
+	// 4. Always show ref + expand hint if sparse.
+	if len(body) == 0 {
+		body = append(body, cardMutedLineNode(cid+"/back/ref", rec.Ref().String()+" · press E to expand all properties"))
+	}
+	return body
+}
+
+func buildExpandedCardBody(cid string, rec values.Record) []ochazukeui.ViewNode {
+	props := rec.DetailFields()
+	body := make([]ochazukeui.ViewNode, 0, len(props))
+	for _, f := range props {
+		var val, tone string
+		if f.IsToggle() {
+			val, tone, _ = f.Presentation()
+		} else {
+			val = singleLineText(resolveFieldDisplay(rec, f))
+			tone = f.Tone
+		}
+		if val == "" {
+			val = "—"
+			tone = "muted"
+		}
+		body = append(body, cardKVLineNode(cid+"/prop/"+f.Name, cardFieldLabel(f), val, tone))
+	}
+	return body
+}
+
+func cardKVLineNode(id, label, value, valueTone string) ochazukeui.ViewNode {
+	if valueTone == "" {
+		valueTone = "text"
+	}
+	runs := []ochazukeui.InlineRun{
+		{Text: "  "},
+		{Text: label + ": ", Tone: "muted"},
+		{Text: value, Tone: valueTone},
+	}
+	return ochazukeui.ViewNode{
+		ID:    id,
+		Kind:  ochazukeui.KindText,
+		Box:   layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": "  " + label + ": " + value, "runs": runs},
+	}
+}
+
+func cardMutedLineNode(id, text string) ochazukeui.ViewNode {
+	return ochazukeui.ViewNode{
+		ID:    id,
+		Kind:  ochazukeui.KindText,
+		Tone:  "muted",
+		Box:   layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": "  " + text},
+	}
+}
+
+func cardMutedLineNodePtr(id, text string) *ochazukeui.ViewNode {
+	n := cardMutedLineNode(id, text)
+	return &n
+}
+
+func resolveFieldDisplay(rec values.Record, f values.Field) string {
+	if ref, ok := f.AsRef(); ok {
+		if target, err := rec.Resolve(ref); err == nil {
+			if title := strings.TrimSpace(target.HumanTitle()); title != "" {
+				return title
+			}
+		}
+		return ref.String()
+	}
+	return f.DisplayText()
+}
+
+func singleLineText(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	return strings.Join(strings.Fields(s), " ")
+}
+
+func hasExplicitCardStyle(params values.Map) bool {
+	if params == nil {
+		return false
+	}
+	for _, key := range []string{"cardStyle", "cardBorder", "cardLines", "cardColorBy", "style"} {
+		if v, ok := params[key]; ok && v != nil && v != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func shouldUsePresentationCard(rec values.Record, explicitColumns []string, params values.Map) bool {
+	args := values.Args(params)
+	if args.Bool("usePresentation", false) {
+		return true
+	}
+	if len(explicitColumns) > 0 {
+		return false
+	}
+	if rec.Schema().Presentation != nil {
+		return true
+	}
+	if args.String("cardStyle", "") != "" && args.String("cardMode", "") != "compact" {
+		return true
+	}
+	return false
+}
+
+func cardStyleScrollProps(scroll ochazukeui.ViewNode, opts cardRenderOptions, enableStyled bool) ochazukeui.ViewNode {
+	if !enableStyled {
+		return scroll
+	}
+	if scroll.Props == nil {
+		scroll.Props = map[string]any{}
+	}
+	scroll.Props["cardStyle"] = opts.style
+	scroll.Props["cardBorder"] = opts.border
+	scroll.Props["cardLines"] = opts.lines
+	scroll.Props["cardColorBy"] = opts.colorBy
+	scroll.Props["cardPaged"] = opts.paged
+	switch opts.style {
+	case "joined", "stacked-bg", "divider":
+		scroll.Gap = 0
+	case "borderless":
+		scroll.Gap = max(1, opts.gap)
+	default:
+		scroll.Gap = opts.gap
+	}
+	return scroll
+}
+
+var _ = slices.Contains[[]string, string]

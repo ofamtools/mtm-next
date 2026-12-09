@@ -7,6 +7,36 @@ import (
 
 // WithPresentation supplies declarative styling without coupling a field to a surface.
 func (f Field) WithPresentation(meta Map) Field { f.presentation = CopyJSONMap(meta); return f }
+
+// IsUnset reports whether a non-toggle field currently has no value.
+func (f Field) IsUnset() bool {
+	if f.IsToggle() {
+		return false
+	}
+	return f.IsZero() || f.DisplayText() == ""
+}
+
+// FormStyleMeta returns the declarative field style metadata (display, on, off,
+// onLabel, offLabel) for form renderers without exposing internal maps directly.
+func (f Field) FormStyleMeta() Map {
+	out := Map{}
+	args := Args(f.presentation)
+	for _, key := range []string{"display", "on", "off", "onLabel", "offLabel"} {
+		if v := args.String(key, ""); v != "" {
+			out[key] = v
+		}
+	}
+	if f.IsToggle() && f.Kind != FieldBool && len(f.Choices) == 2 {
+		if _, ok := out["on"]; !ok {
+			out["on"] = f.Choices[len(f.Choices)-1].Value
+		}
+		if _, ok := out["off"]; !ok {
+			out["off"] = f.Choices[0].Value
+		}
+	}
+	return out
+}
+
 func (f Field) Section() string {
 	if section := Args(f.presentation).String("section", ""); section != "" {
 		return section

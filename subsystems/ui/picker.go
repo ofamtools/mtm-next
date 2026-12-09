@@ -55,11 +55,11 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		if description == "" && !autocomplete {
 			description = rec.Ref().String()
 		}
-		cells := []any{rec.Title(), description}
+		cells := []any{pickerTitleCell(rec), description}
 		if checkField != "" {
-			mark := "[ ]"
+			var mark any = []ochazukeui.InlineRun{{Text: " ○ ", Tone: "muted"}}
 			if checked, _ := rec.Field(checkField).AsBool(); checked {
-				mark = "[x]"
+				mark = []ochazukeui.InlineRun{{Kind: "badge", Label: " ● ", Tone: "badge.on"}}
 			}
 			cells = append([]any{mark}, cells...)
 		}
@@ -143,6 +143,25 @@ func hasPickerBadgeField(set values.RecordSet, candidates []string) bool {
 		}
 	}
 	return false
+}
+
+func pickerTitleCell(rec values.Record) any {
+	title := rec.Title()
+	if rec.Schema().Presentation == nil {
+		return title
+	}
+	spec := cardSpecFor(rec)
+	if spec.Icon == "" {
+		return title
+	}
+	tone := spec.EffectiveColor()
+	if tone == "" {
+		tone = "accent"
+	}
+	return []ochazukeui.InlineRun{
+		{Text: spec.Icon + " ", Tone: tone},
+		{Text: title, Tone: "text"},
+	}
 }
 
 func pickerBadgeValue(rec values.Record, badgeField string, hints *values.HintManager) string {
