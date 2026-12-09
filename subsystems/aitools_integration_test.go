@@ -124,6 +124,28 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 		t.Fatalf("field %s unavailable", field)
 	}
 
+	editList := func(field string, items ...string) {
+		t.Helper()
+		fields := focusRecord().Fields()
+		for range fields {
+			region, _ := screen.Top().Page().FocusedRegion()
+			if fields[region.FormField()].Name == field {
+				key("enter")
+				assertView("list_editor")
+				for _, item := range items {
+					key("a")
+					typeText(item)
+					key("enter")
+				}
+				key("esc")
+				assertView("skill_runner")
+				return
+			}
+			key("down")
+		}
+		t.Fatalf("field %s unavailable", field)
+	}
+
 	key("7")
 	assertView("ai_tools")
 	if !strings.Contains(frame.String(), "Tool Details") || !strings.Contains(frame.String(), "Harnesses") {
@@ -150,7 +172,7 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 	}
 	edit("mode", "build")
 	edit("baseDir", home)
-	edit("subdirs", "src, docs")
+	editList("subdirs", "src", "docs")
 	edit("harness", "codex")
 	edit("model", "demo")
 	edit("prompt", "Summarize the project.")

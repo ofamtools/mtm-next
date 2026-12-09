@@ -80,10 +80,7 @@ func (r Region) detailCapabilities() []Capability {
 		order[i] = i
 	}
 	if style == "dossier" {
-		schema := rec.Schema()
-		slices.SortStableFunc(order, func(a, b int) int {
-			return int(fields[a].PropertyGroup(schema) - fields[b].PropertyGroup(schema))
-		})
+		order = rec.PlanShowDossier().Order()
 	}
 	position := slices.Index(order, current)
 	previous := r.selectDetailField(order[(position+len(order)-1)%len(order)])

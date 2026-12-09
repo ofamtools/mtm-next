@@ -24,6 +24,9 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	params := values.Args(in.Params)
 	style := params.String("style", "")
 	if style == "" {
+		style = params.String("cardsStyle", "")
+	}
+	if style == "" {
 		style = params.String("cards.style", "")
 	}
 	fields := params.Strings("columns")

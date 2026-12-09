@@ -285,13 +285,19 @@ func TestPageRouteDefaultsRoundTripThroughForm(t *testing.T) {
 		screen = listKeys(t, proto, screen, "down")
 	}
 	screen = listKeys(t, proto, screen, "enter")
+	if screen.ActiveRoute().View != "object_editor" || screen.Top().Z() != 1 {
+		t.Fatalf("enter on routeDefaults opened %s (Z=%d), want object_editor (Z=1)", screen.ActiveRoute().View, screen.Top().Z())
+	}
+	// J raw JSON escape hatch still shows and accepts raw JSON payloads.
+	screen = listKeys(t, proto, screen, "J")
 	field, ok := collectionRegion(t, screen).Input()
 	if !ok || field.Value() != `{"kind":"task"}` {
-		t.Fatalf("route defaults in editor = %q, input active = %v", field.Value(), ok)
+		t.Fatalf("route defaults raw JSON editor = %q, input active = %v", field.Value(), ok)
 	}
 	screen = listKeys(t, proto, screen, "ctrl+u")
 	screen = prototypeKey(t, proto, screen, "paste", `{"kind":"lane"}`)
-	_ = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter")
+	_ = listKeys(t, proto, screen, "esc")
 	if err := proto.Config().Reload(); err != nil {
 		t.Fatal(err)
 	}

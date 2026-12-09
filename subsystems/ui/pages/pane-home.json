@@ -11,6 +11,7 @@
       "kind": "list",
       "viewKey": "cards",
       "viewParams": {
+        "style": "classic",
         "cardGap": 1
       },
       "viewParamSettings": {
@@ -89,6 +90,7 @@
               "summary"
             ],
             "viewParams": {
+              "style": "classic",
               "cardGap": 1,
               "expandAll": true,
               "markdownFields": true,

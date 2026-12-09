@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/mtm-next/subsystems/viewtree"
@@ -13,10 +14,50 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
+type relationGraphCacheKey struct {
+	ref      values.Ref
+	rev      int64
+	depth    int
+	focusKey string
+}
+
 // Projector compiles a Screen into a ViewTree through the view registry.
 type Projector struct {
 	views    *ViewRegistry
 	settings values.SettingsReader
+
+	graphMu    sync.Mutex
+	graphCache map[relationGraphCacheKey]values.RelationGraph
+}
+
+func (p *Projector) cachedRelationGraph(rec values.Record, rev int64, depth int, focusRelations []string) values.RelationGraph {
+	if rev <= 0 || rec.Ref().IsZero() {
+		return rec.BuildRelationGraph(depth, nil, focusRelations)
+	}
+	key := relationGraphCacheKey{
+		ref:      rec.Ref(),
+		rev:      rev,
+		depth:    depth,
+		focusKey: strings.Join(focusRelations, ","),
+	}
+	p.graphMu.Lock()
+	if p.graphCache != nil {
+		if hit, ok := p.graphCache[key]; ok {
+			p.graphMu.Unlock()
+			return hit
+		}
+	}
+	p.graphMu.Unlock()
+
+	graph := rec.BuildRelationGraph(depth, nil, focusRelations)
+
+	p.graphMu.Lock()
+	if p.graphCache == nil || len(p.graphCache) >= 64 {
+		p.graphCache = make(map[relationGraphCacheKey]values.RelationGraph, 16)
+	}
+	p.graphCache[key] = graph
+	p.graphMu.Unlock()
+	return graph
 }
 
 // NewProjector returns a Projector drawing with views and settings.
@@ -509,23 +550,24 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		activeTheme = "default"
 	}
 	params := values.Map{
-		"markdown":           r.Markdown(),
-		"paneID":             r.PaneID(),
-		"title":              r.Title(),
-		"mode":               r.LocalMode(),
-		"columns":            r.Columns(),
-		"scroll":             r.ScrollOffset(routeKey),
-		"active":             r.FormField(),
-		"activeTheme":        activeTheme,
-		"activeFocusColor":   p.projector.settings.String("focus.color", "theme"),
-		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
-		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
-		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
-		"adaptiveNarrow":     p.projector.settings.Bool("layout.adaptiveNarrow", true),
-		"table.focusMode":    p.projector.settings.String("table.focusMode", values.TableFocusCell),
-		"table.overflow":     p.projector.settings.String("table.overflow", "scroll"),
-		"tableNavigation":    r.TableNavigationEnabled(),
-		"scopeRef":           p.page.ScopeForRegion(r),
+		"markdown":             r.Markdown(),
+		"paneID":               r.PaneID(),
+		"title":                r.Title(),
+		"mode":                 r.LocalMode(),
+		"columns":              r.Columns(),
+		"scroll":               r.ScrollOffset(routeKey),
+		"active":               r.FormField(),
+		"activeTheme":          activeTheme,
+		"activeFocusColor":     p.projector.settings.String("focus.color", "theme"),
+		"terminalBadges":       p.projector.settings.Bool("terminal.badges", true),
+		"showZeroBadges":       p.projector.settings.Bool("cards.showZeroBadges", false),
+		"compactCollections":   p.projector.settings.Bool("form.compactCollections", true),
+		"structuredJsonEditor": p.projector.settings.Bool("form.structuredJsonEditor", true),
+		"adaptiveNarrow":       p.projector.settings.Bool("layout.adaptiveNarrow", true),
+		"table.focusMode":      p.projector.settings.String("table.focusMode", values.TableFocusCell),
+		"table.overflow":       p.projector.settings.String("table.overflow", "scroll"),
+		"tableNavigation":      r.TableNavigationEnabled(),
+		"scopeRef":             p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
@@ -588,6 +630,29 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	}
 	if style != "" {
 		in.Params["style"] = style
+	}
+	if view == "cards" || view == "rich" {
+		if _, explicit := in.Params["cardsStyle"]; !explicit {
+			in.Params["cardsStyle"] = p.projector.settings.String("cards.style", "tailored")
+		}
+	}
+	if view == "show" || view == "relation-graph" {
+		showGraph := values.Args(in.Params).Bool("showRelationsGraph", p.projector.settings.Bool("show.relationsGraph", true))
+		in.Params["showRelationsGraph"] = showGraph
+		if in.Record != nil && (view == "relation-graph" || showGraph) {
+			if _, precomputed := in.Params["relationGraph"]; !precomputed {
+				depth := values.Args(in.Params).Int("maxDepth", p.projector.settings.Int("show.relationsDepth", 2))
+				focusRelations := values.Args(in.Params).Strings("focusRelations")
+				if len(focusRelations) == 0 {
+					focusRelations = showRelationGraphFocus(*in.Record)
+				}
+				var rev int64
+				if reader := p.page.Reader(); reader != nil {
+					rev = reader.Rev()
+				}
+				in.Params["relationGraph"] = p.projector.cachedRelationGraph(*in.Record, rev, depth, focusRelations)
+			}
+		}
 	}
 	if in.Record != nil {
 		in.Params["properties"] = in.Record.PresentProperties()
@@ -813,169 +878,15 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 	return node
 }
 
-func chordBar(c values.Chord, size values.Size) ochazukeui.ViewNode {
-	width := size.Width
-	if width <= 0 {
-		width = 80
+func showRelationGraphFocus(rec values.Record) []string {
+	pres := rec.Schema().Presentation
+	if pres == nil {
+		return nil
 	}
-	maxRows := 3
-	if size.Height > 0 && size.Height < 12 {
-		maxRows = 1
-	}
-	prefix := strings.Join(c.Keys(), " ")
-	hints := c.Hints()
-	if len(hints) == 0 {
-		runs := []ochazukeui.InlineRun{{Text: prefix, Tone: "accent"}}
-		return ochazukeui.ViewNode{
-			ID:    "chord",
-			Kind:  ochazukeui.KindText,
-			Box:   layout.Constraints{FixedH: 1},
-			Props: map[string]any{"text": prefix, "runs": runs},
-			Facts: map[string]any{"chord": true},
+	for _, sec := range pres.Show.Sections {
+		if sec.Kind == "relation-graph" && len(sec.FocusRelations) > 0 {
+			return slices.Clone(sec.FocusRelations)
 		}
 	}
-
-	const sep = " │ "
-	const gap = "  "
-	prefixW := len([]rune(prefix)) + len([]rune(sep))
-	indent := strings.Repeat(" ", prefixW)
-	if prefixW >= width/2 {
-		indent = "  "
-	}
-	indentW := len([]rune(indent))
-	gapW := len([]rune(gap))
-
-	type chordRow struct {
-		items []values.Hint
-		width int
-		more  int
-	}
-	hintWidth := func(h values.Hint) int {
-		w := len([]rune(h.Key))
-		if lbl := strings.TrimSpace(h.Label); lbl != "" {
-			w += 1 + len([]rune(lbl))
-		}
-		return w
-	}
-
-	rows := []chordRow{{width: prefixW}}
-	rowIdx := 0
-	for i, h := range hints {
-		h.Label = strings.TrimSpace(h.Label)
-		itemW := hintWidth(h)
-		cur := &rows[rowIdx]
-		addW := itemW
-		if len(cur.items) > 0 {
-			addW += gapW
-		}
-		if len(cur.items) > 0 && cur.width+addW > width {
-			if rowIdx+1 < maxRows {
-				rowIdx++
-				rows = append(rows, chordRow{width: indentW})
-				cur = &rows[rowIdx]
-				addW = itemW
-			} else {
-				cur.more = len(hints) - i
-				for len(cur.items) > 0 {
-					moreText := fmt.Sprintf("+%d more", cur.more)
-					if cur.width+gapW+len([]rune(moreText)) <= width {
-						break
-					}
-					last := cur.items[len(cur.items)-1]
-					cur.items = cur.items[:len(cur.items)-1]
-					cur.width -= hintWidth(last)
-					if len(cur.items) > 0 {
-						cur.width -= gapW
-					}
-					cur.more++
-				}
-				break
-			}
-		}
-		avail := width - cur.width
-		if len(cur.items) > 0 {
-			avail -= gapW
-		}
-		if itemW > avail && h.Label != "" {
-			keyW := len([]rune(h.Key))
-			maxLabel := avail - keyW - 1
-			if maxLabel >= 2 {
-				r := []rune(h.Label)
-				h.Label = string(r[:maxLabel-1]) + "…"
-				itemW = keyW + 1 + maxLabel
-			} else {
-				h.Label = ""
-				itemW = keyW
-			}
-			addW = itemW
-			if len(cur.items) > 0 {
-				addW += gapW
-			}
-		}
-		cur.items = append(cur.items, h)
-		cur.width += addW
-	}
-
-	var runs []ochazukeui.InlineRun
-	var plain strings.Builder
-	appendRun := func(text, tone string) {
-		if text == "" {
-			return
-		}
-		runs = append(runs, ochazukeui.InlineRun{Text: text, Tone: tone})
-		plain.WriteString(text)
-	}
-	for ri, r := range rows {
-		if ri > 0 {
-			appendRun("\n", "")
-			appendRun(indent, "")
-		} else {
-			appendRun(prefix, "accent")
-			appendRun(sep, "muted")
-		}
-		for hi, h := range r.items {
-			if hi > 0 {
-				appendRun(gap, "")
-			}
-			appendRun(h.Key, "accent")
-			if h.Label != "" {
-				appendRun(" "+h.Label, "muted")
-			}
-		}
-		if r.more > 0 {
-			if len(r.items) > 0 {
-				appendRun(gap, "")
-			}
-			appendRun(fmt.Sprintf("+%d more", r.more), "muted")
-		}
-	}
-	return ochazukeui.ViewNode{
-		ID:    "chord",
-		Kind:  ochazukeui.KindText,
-		Box:   layout.Constraints{FixedH: len(rows)},
-		Props: map[string]any{"text": plain.String(), "runs": runs},
-		Facts: map[string]any{"chord": true, "rows": len(rows), "hints": len(hints)},
-	}
-}
-
-func (p *Projector) toastStack(toasts []values.Toast, overlay bool) ochazukeui.ViewNode {
-	kids := make([]ochazukeui.ViewNode, 0, len(toasts))
-	for i, t := range toasts {
-		in := values.ViewInput{Params: values.Map{"id": fmt.Sprintf("toasts/%d", i), "message": t.Message, "tone": t.Tone}}
-		node, err := p.views.Build("toast", in)
-		if err != nil {
-			node = textNode(fmt.Sprintf("toasts/%d", i), t.Message, "error")
-		}
-		kids = append(kids, node)
-	}
-	if overlay {
-		tone := toastTone(toasts[len(toasts)-1].Tone)
-		return ochazukeui.ViewNode{
-			ID: "toasts", Kind: ochazukeui.KindOverlay, Tone: tone, Border: true,
-			Box:   layout.Constraints{FixedH: len(toasts) + 2},
-			Props: map[string]any{"placement": layout.PlacementBottom, "widthPct": 100},
-			Facts: map[string]any{"notifications": len(toasts)}, Children: kids,
-		}
-	}
-	return ochazukeui.ViewNode{ID: "toasts", Kind: ochazukeui.KindVStack, Box: layout.Constraints{FixedH: len(toasts)}, Facts: map[string]any{"notifications": len(toasts)}, Children: kids}
+	return nil
 }

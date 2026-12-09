@@ -71,6 +71,9 @@ func collectionMetadata(rec values.Record) []ochazukeui.Badge {
 			continue
 		}
 		if text, tone, _ := field.Presentation(); !field.IsZero() && text != "" {
+			if field.IsToggle() {
+				text = humanizeChipText(field, text)
+			}
 			badges = append(badges, ochazukeui.Badge{Text: text, Tone: tone})
 		}
 	}
@@ -78,7 +81,7 @@ func collectionMetadata(rec values.Record) []ochazukeui.Badge {
 }
 
 func collectionPreview(rec values.Record) string {
-	names := slices.Concat([]string{"body", "description"}, rec.Schema().SummaryFields, []string{rec.Schema().SummaryField})
+	names := slices.Concat([]string{"summary", "body", "description"}, rec.Schema().SummaryFields, []string{rec.Schema().SummaryField})
 	for _, name := range names {
 		if name == "" || name == "title" {
 			continue

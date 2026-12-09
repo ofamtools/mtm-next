@@ -18,6 +18,7 @@
         "summary"
       ],
       "viewParams": {
+        "style": "classic",
         "cardGap": 1,
         "expandAll": true,
         "markdownFields": true,
