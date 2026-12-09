@@ -3,7 +3,72 @@ package values
 import (
 	"fmt"
 	"slices"
+	"strings"
+	"unicode"
 )
+
+var labelAcronyms = map[string]string{
+	"id":  "ID",
+	"url": "URL",
+	"uri": "URI",
+	"pr":  "PR",
+	"pid": "PID",
+	"cwd": "CWD",
+	"api": "API",
+	"cli": "CLI",
+	"mcp": "MCP",
+	"ui":  "UI",
+}
+
+// HumanizeLabel converts camelCase, snake_case, kebab-case, or dotted identifiers into readable labels.
+func HumanizeLabel(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.ContainsAny(trimmed, " \t") {
+		return trimmed
+	}
+	runes := []rune(trimmed)
+	var words []string
+	var cur []rune
+	flush := func() {
+		if len(cur) > 0 {
+			words = append(words, string(cur))
+			cur = cur[:0]
+		}
+	}
+	for i, r := range runes {
+		if r == '_' || r == '-' || r == '.' {
+			flush()
+			continue
+		}
+		if len(cur) > 0 && unicode.IsUpper(r) {
+			prev := runes[i-1]
+			nextLower := i+1 < len(runes) && unicode.IsLower(runes[i+1])
+			if unicode.IsLower(prev) || unicode.IsDigit(prev) || (unicode.IsUpper(prev) && nextLower) {
+				flush()
+			}
+		}
+		cur = append(cur, r)
+	}
+	flush()
+	if len(words) == 0 {
+		return trimmed
+	}
+	for i, word := range words {
+		lower := strings.ToLower(word)
+		if acronym, ok := labelAcronyms[lower]; ok {
+			words[i] = acronym
+			continue
+		}
+		if i == 0 {
+			wr := []rune(lower)
+			wr[0] = unicode.ToUpper(wr[0])
+			words[i] = string(wr)
+		} else {
+			words[i] = lower
+		}
+	}
+	return strings.Join(words, " ")
+}
 
 // WithPresentation supplies declarative styling without coupling a field to a surface.
 func (f Field) WithPresentation(meta Map) Field { f.presentation = CopyJSONMap(meta); return f }
@@ -37,6 +102,8 @@ func (f Field) FormStyleMeta() Map {
 	return out
 }
 
+// DisplayRole identifies the property's presentation role as declared by the schema.
+func (f Field) DisplayRole() string { return Args(f.presentation).String("role", "") }
 func (f Field) Section() string {
 	if section := Args(f.presentation).String("section", ""); section != "" {
 		return section

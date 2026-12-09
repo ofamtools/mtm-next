@@ -1,0 +1,150 @@
+{
+  "id": "approvals",
+  "title": "Approvals",
+  "description": "Agent permission approvals, ui.ask decisions, actionable signals, and resolution history.",
+  "layoutSetting": "approvals.layout",
+  "splitRatioSetting": "approvals.listWidth",
+  "live": true,
+  "focus": "queue",
+  "regions": [
+    {
+      "id": "queue",
+      "title": "Approvals & Decisions",
+      "kind": "list",
+      "mode": "approvals",
+      "baseMode": "browse",
+      "itemMode": "approvals",
+      "viewKey": "approval-queue",
+      "viewKeySetting": "approvals.view",
+      "viewKeys": ["approval-queue", "table", "cards"],
+      "decorators": ["approval_badge", "flag_gutter"],
+      "columns": ["prompt", "title", "status", "triageState"],
+      "source": {
+        "from": "query",
+        "kind": "question",
+        "queryFilter": true,
+        "groups": [
+          {
+            "label": "Pending Decisions & Approvals",
+            "tone": "warning",
+            "query": {"kind": "question"},
+            "where": {"status": "open"}
+          },
+          {
+            "label": "Pending Signals",
+            "tone": "info",
+            "query": {"kind": "signal"},
+            "where": {"triageState": "unreviewed"}
+          },
+          {
+            "label": "Actionable Signals",
+            "tone": "accent",
+            "query": {"kind": "signal"},
+            "where": {"triageState": "actionable"}
+          },
+          {
+            "label": "History · Answered",
+            "tone": "muted",
+            "query": {"kind": "question"},
+            "where": {"status": "answered"}
+          },
+          {
+            "label": "History · Dismissed",
+            "tone": "muted",
+            "query": {"kind": "question"},
+            "where": {"status": "dismissed"}
+          },
+          {
+            "label": "History · Triaged Signals",
+            "tone": "muted",
+            "query": {"kind": "signal"},
+            "where": {"triageState": "done"}
+          }
+        ]
+      },
+      "variants": [
+        {
+          "setting": "approvals.scope",
+          "value": "pending",
+          "config": {
+            "title": "Approvals · Pending",
+            "source": {
+              "from": "query",
+              "kind": "question",
+              "queryFilter": true,
+              "groups": [
+                {
+                  "label": "Pending Decisions & Approvals",
+                  "tone": "warning",
+                  "query": {"kind": "question"},
+                  "where": {"status": "open"}
+                },
+                {
+                  "label": "Pending Signals",
+                  "tone": "info",
+                  "query": {"kind": "signal"},
+                  "where": {"triageState": "unreviewed"}
+                },
+                {
+                  "label": "Actionable Signals",
+                  "tone": "accent",
+                  "query": {"kind": "signal"},
+                  "where": {"triageState": "actionable"}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "setting": "approvals.scope",
+          "value": "history",
+          "config": {
+            "title": "Approvals · History",
+            "source": {
+              "from": "query",
+              "kind": "question",
+              "queryFilter": true,
+              "groups": [
+                {
+                  "label": "History · Answered",
+                  "tone": "muted",
+                  "query": {"kind": "question"},
+                  "where": {"status": "answered"}
+                },
+                {
+                  "label": "History · Dismissed",
+                  "tone": "muted",
+                  "query": {"kind": "question"},
+                  "where": {"status": "dismissed"}
+                },
+                {
+                  "label": "History · Triaged Signals",
+                  "tone": "muted",
+                  "query": {"kind": "signal"},
+                  "where": {"triageState": "done"}
+                },
+                {
+                  "label": "History · Dismissed Signals",
+                  "tone": "muted",
+                  "query": {"kind": "signal"},
+                  "where": {"triageState": "noise"}
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "preview",
+      "title": "Preview & Actions",
+      "kind": "detail",
+      "mode": "approvals-detail",
+      "baseMode": "browse",
+      "viewKey": "approval-detail",
+      "viewKeySetting": "approvals.detailView",
+      "viewKeys": ["approval-detail", "show"],
+      "follows": "queue"
+    }
+  ]
+}

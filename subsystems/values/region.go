@@ -73,6 +73,7 @@ type Region struct {
 	queryTarget    string
 	formField      int
 	detailTrail    []detailFrame
+	graph          *graphWalkState
 	onSelect       func(RunState, Record) RunState
 	onCommit       func(RunState, []Record, string) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
@@ -212,7 +213,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.viewKey == "show" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.viewKey == "show" || r.viewKey == "relation-graph" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 func (r Region) refresh(fresh Region) Region {
@@ -228,6 +229,10 @@ func (r Region) refresh(fresh Region) Region {
 	}
 	fresh.detailTrail = slices.Clone(r.detailTrail)
 	if len(r.detailTrail) > 0 {
+		fresh.nav = r.nav
+	}
+	fresh.graph = cloneGraphWalk(r.graph)
+	if r.graph != nil && len(r.graph.history) > 0 {
 		fresh.nav = r.nav
 	}
 	fresh.properties = CopyJSONMap(r.properties)
@@ -578,6 +583,13 @@ func (r Region) Ref() Ref { return runtimeRef(r.properties, r.NounKind(), r.id) 
 
 // Selected returns the focused Record inside this Region (for list/nav regions).
 func (r Region) Selected() (Record, bool) {
+	if r.viewKey == "relation-graph" && r.graph != nil && r.graph.focusedRecord != nil {
+		rec := *r.graph.focusedRecord
+		if r.itemMode != "" {
+			rec = rec.InMode(r.itemMode)
+		}
+		return rec, true
+	}
 	rec, ok := r.nav.Selected()
 	if ok && r.itemMode != "" {
 		rec = rec.InMode(r.itemMode)
@@ -610,6 +622,9 @@ func (r Region) Capabilities() []Capability {
 	if r.viewKey == "show" {
 		return r.detailCapabilities()
 	}
+	if r.viewKey == "relation-graph" {
+		return r.graphCapabilities()
+	}
 	if r.kind == RegionForm {
 		return r.formCapabilities()
 	}
@@ -618,6 +633,9 @@ func (r Region) Capabilities() []Capability {
 		return append(append(caps, r.collectionCapabilities()...), r.markdownCapabilities()...)
 	}
 	if r.kind != RegionList && r.kind != RegionNav {
+		if r.kind == RegionDetail && r.input == nil {
+			caps = append(caps, r.inputCapability())
+		}
 		return caps
 	}
 	win := r.nav.Window()

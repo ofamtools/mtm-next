@@ -114,6 +114,9 @@ func (r *ViewRegistry) builtins() map[string]buildFn {
 		"composer":        buildComposer,
 		"toast":           buildToast,
 		"theme-samples":   r.buildThemeSamples,
+		"relation-graph":  BuildRelationGraph,
+		"approval-queue":  r.buildApprovalQueue,
+		"approval-detail": buildApprovalDetail,
 	}
 }
 

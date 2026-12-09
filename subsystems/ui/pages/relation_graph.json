@@ -1,0 +1,33 @@
+{
+  "id": "relation_graph",
+  "title": "Relation Graph",
+  "titleFrom": "record",
+  "description": "Interactive Mermaid-style multi-hop relation graph walker with has-many picking, hop depth 1..4, jump-back history, and live record details.",
+  "splitRatioSetting": "relationGraph.width",
+  "focus": "graph",
+  "regions": [
+    {
+      "id": "graph",
+      "titleFrom": "record",
+      "kind": "detail",
+      "mode": "relation-graph",
+      "baseMode": "browse",
+      "viewKey": "relation-graph",
+      "viewParams": {
+        "maxDepth": 2,
+        "scroll": true
+      },
+      "viewParamSettings": {
+        "maxDepth": "show.relationsDepth"
+      },
+      "source": {"from": "record"}
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "graph"
+    }
+  ]
+}
