@@ -175,7 +175,7 @@ while IFS= read -r line; do printf 'got %s\n' "$line"; done
 		proto: proto, screen: proto.UI().Mount(page), term: terminal.New(terminal.NewDaemonClient(socket)),
 		target: values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}},
 	}
-	probe.key(t, "6")
+	probe.screen = commandCollection(t, proto, probe.screen, "route.open", values.Args{"view": "files"})
 	var paneIDs []string
 	for i, tc := range cases {
 		if i > 0 {

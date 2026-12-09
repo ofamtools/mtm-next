@@ -129,8 +129,8 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	}
 	screen := proto.UI().Mount(tasksPage)
 
-	// Open Explorer (3), select context, focus Preview, apply filter + descending sort.
-	screen = stepAndSettle(t, proto, screen, "3")
+	// Open Explorer, select context, focus Preview, apply filter + descending sort.
+	screen = commandCollection(t, proto, screen, "app.openExplorer", nil)
 	screen = selectExplorerNoun(t, proto, screen, "context")
 	screen = stepAndSettle(t, proto, screen, "tab")
 	screen = applyModalQueryControls(t, proto, screen, "keep", "title", true, "contextKind", "value")
@@ -161,12 +161,12 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	backAgain := stepAndSettle(t, proto, forward, "ctrl+o")
 	assertPreviewQueryIntact(t, backAgain, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
-	// Switch to Tasks (1), then back to Explorer (3): filter, sort, group, visibility, and focus stay intact.
-	onTasks := stepAndSettle(t, proto, backAgain, "1")
+	// Switch to Tasks, then back to Explorer: filter, sort, group, visibility, and focus stay intact.
+	onTasks := commandCollection(t, proto, backAgain, "app.openTasks", nil)
 	if onTasks.ActiveRoute().Key() != proto.TasksRoute().Key() {
-		t.Fatalf("1 opened %q, want %q", onTasks.ActiveRoute().Key(), proto.TasksRoute().Key())
+		t.Fatalf("app.openTasks opened %q, want %q", onTasks.ActiveRoute().Key(), proto.TasksRoute().Key())
 	}
-	reopened := stepAndSettle(t, proto, onTasks, "3")
+	reopened := commandCollection(t, proto, onTasks, "app.openExplorer", nil)
 	assertPreviewQueryIntact(t, reopened, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
 	// Switch Explorer noun selection to task, then back to context: context filter, sort, group, visibility restore.
@@ -256,8 +256,9 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 			cur.Ref(), cur.Field("starStatus").DisplayText(), selected.Ref())
 	}
 
-	// Re-open via 3 -> 1: filter and Page 2 still hold.
-	reopened := listKeys(t, proto, backEdited, "3", "1")
+	// Re-open via Explorer -> Tasks: filter and Page 2 still hold.
+	reopened := commandCollection(t, proto, backEdited, "app.openExplorer", nil)
+	reopened = commandCollection(t, proto, reopened, "app.openTasks", nil)
 	reopenedNav := collectionRegion(t, reopened).Nav()
 	if reopenedNav.Filter().Query != "parent:*" || reopenedNav.Items().PageNumber() != 2 {
 		t.Fatalf("after 3 -> 1: filter=%+v page=%d, want parent:* page 2",

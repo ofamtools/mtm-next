@@ -65,7 +65,7 @@ func TestFilesKeyboardActions(t *testing.T) {
 		}
 	}
 
-	press("6")
+	screen = filesTestCommand(t, p, screen, "route.open", values.Args{"view": "files"})
 	assertRows(root, "empty", "sub")
 	press("j", "enter")
 	assertRows(sub, "report.html")
@@ -143,6 +143,16 @@ func filesTestKey(t *testing.T, p *Prototype, screen values.Screen, key string) 
 	return next
 }
 
+func filesTestCommand(t *testing.T, p *Prototype, screen values.Screen, verb string, args values.Args) values.Screen {
+	t.Helper()
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 140, Height: 35}}
+	next, _, _, err := p.Step(screen, values.CommandEvent{Command: values.Command{Verb: verb, Args: args}}, target)
+	if err != nil || len(next.Notifications()) != 0 {
+		t.Fatalf("command %q: error %v, notifications %v", verb, err, next.Notifications())
+	}
+	return next
+}
+
 func filesTestRealPath(t *testing.T, path string) string {
 	t.Helper()
 	real, err := filepath.EvalSymlinks(path)
@@ -168,7 +178,8 @@ func TestMIMEFileOpenAndOpenWith(t *testing.T) {
 			screen = filesTestKey(t, p, screen, key)
 		}
 	}
-	press("6", "o")
+	screen = filesTestCommand(t, p, screen, "route.open", values.Args{"view": "files"})
+	press("o")
 	assertMarkdown := func() {
 		t.Helper()
 		page := screen.Top().Page()
@@ -276,7 +287,7 @@ func TestFilesAbspathTrailAndEmptyDirBookmarks(t *testing.T) {
 		screen = next
 	}
 
-	step("6")
+	screen = filesTestCommand(t, p, screen, "route.open", values.Args{"view": "files"})
 	entries := screen.Top().Page().Regions()[0]
 	if entries.LocalMode() != "files" || entries.BaseMode() != "browse" {
 		t.Fatalf("entries mode/baseMode = %q/%q, want files/browse", entries.LocalMode(), entries.BaseMode())

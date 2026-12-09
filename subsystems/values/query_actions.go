@@ -101,6 +101,8 @@ func (r Region) editCollectionQuery(args Args) Region {
 		draft = draft.editText("", true)
 	case "focus":
 		draft = draft.moveZone(delta)
+	case "exitInput":
+		draft = draft.exitInput()
 	case "move":
 		draft = draft.move(delta, args.String("axis", ""))
 	case "toggle":

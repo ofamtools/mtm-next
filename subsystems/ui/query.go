@@ -35,9 +35,17 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 	children = append(children, body, queryFooterHint(id, d))
 	switch d.Zone() {
 	case values.QueryBadges:
-		focus = badgeFocus
+		if badgeFocus != "" {
+			focus = badgeFocus
+		} else {
+			focus = body.ID
+		}
 	case values.QueryConfig:
-		focus = configFocus
+		if configFocus != "" {
+			focus = configFocus
+		} else {
+			focus = body.ID
+		}
 	}
 	return ui.ViewNode{
 		ID: id, Kind: ui.KindVStack,
@@ -189,11 +197,11 @@ func queryPatternPill(id, text string) ui.ViewNode {
 }
 
 func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
-	text := "Type filter (#f #s #g #v) · Tab: badges · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
+	text := "Type filter (#f #s #g #v) · Tab: badges · Ctrl+R: reset · Ctrl+X: reset all · Enter/Esc: browse"
 	tone := "muted"
 	switch {
 	case d.EditingPattern():
-		text = "Esc: exit pattern · Ctrl+T: match · Ctrl+O: logic · Enter: apply"
+		text = "Esc: exit pattern · Enter: done · Ctrl+T: match · Ctrl+O: logic"
 		tone = "accent"
 	case d.Zone() == values.QueryConfig:
 		text = "h/l/j/k: move · Space: toggle · i: pattern · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"

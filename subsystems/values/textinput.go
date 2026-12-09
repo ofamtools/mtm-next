@@ -107,6 +107,11 @@ func (t TextInput) forCollectionQuery() TextInput {
 	return t
 }
 
+func (t TextInput) withSaveOnEscape() TextInput {
+	t.saveOnEscape = true
+	return t
+}
+
 func (t TextInput) snapshot() textSnapshot { return textSnapshot{value: t.value, cursor: t.cursor} }
 
 func (t TextInput) move(cursor int) TextInput {

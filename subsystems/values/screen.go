@@ -318,6 +318,11 @@ func (s Screen) ResponderPath(app Capable) []Capable {
 		top := s.Top()
 		path = top.Page().FocusedPath()
 		if top.Z() > 0 {
+			if len(path) > 0 {
+				if in, ok := path[0].(TextInput); ok && in.IsCollectionQuery() {
+					path[0] = in.withSaveOnEscape()
+				}
+			}
 			path = append(path, top)
 		}
 	}

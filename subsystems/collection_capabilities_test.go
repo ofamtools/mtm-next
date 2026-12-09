@@ -55,9 +55,16 @@ func TestHelpCollectionScrollAndLiveFilter(t *testing.T) {
 	if row, ok := rows.First(); !ok || rows.Len() != 1 || row.Field("key").DisplayText() != "?" {
 		t.Fatalf("live help filter returned %d rows: %v", rows.Len(), row.Raw())
 	}
-	help = listKeys(t, proto, help, "esc", "esc")
+	help = listKeys(t, proto, help, "esc")
+	if help.Top().Z() != 1 || collectionRegion(t, help).Nav().VisibleItems().Len() != 1 {
+		t.Fatalf("Esc in modal filter should lock filter and stay in browse mode: Z=%d rows=%d", help.Top().Z(), collectionRegion(t, help).Nav().VisibleItems().Len())
+	}
+	if _, hasInput := collectionRegion(t, help).Input(); hasInput {
+		t.Fatal("Esc in modal filter left input open")
+	}
+	help = listKeys(t, proto, help, "g", "F")
 	if n := collectionRegion(t, help).Nav().VisibleItems().Len(); n != nav.VisibleItems().Len() {
-		t.Fatalf("canceling the filter restored %d rows, want %d", n, nav.VisibleItems().Len())
+		t.Fatalf("clearing the filter restored %d rows, want %d", n, nav.VisibleItems().Len())
 	}
 	closed := listKeys(t, proto, help, "esc")
 	if closed.Top().Z() != 0 || closed.ActiveRoute().Key() != origin.ActiveRoute().Key() {
@@ -69,7 +76,7 @@ func TestPageKeysSwitchTabsAndQuitRequiresSelection(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	origin := mixedScreen(t, proto, values.RegionList)
-	screen := listKeys(t, proto, origin, "2")
+	screen := commandCollection(t, proto, origin, "app.openPortal", nil)
 	if want := "portal"; screen.ActiveRoute().View != want {
 		t.Fatalf("second tab did not open: %s", screen.FormatSummary())
 	}
