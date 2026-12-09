@@ -98,6 +98,8 @@ func (r *ViewRegistry) builtins() map[string]buildFn {
 		"stored_page":     buildStoredPage,
 		"record-markdown": buildRecordMarkdown,
 		"edit":            buildEdit,
+		"object_editor":   buildObjectEditor,
+		"list_editor":     buildListEditor,
 		"table":           r.buildTable,
 		"tree":            r.buildTree,
 		"grouped":         r.buildGrouped,

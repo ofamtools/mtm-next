@@ -282,7 +282,12 @@ func TestPaletteArgumentsAcceptsTypedKeyValueAndJSON(t *testing.T) {
 		if screen.ActiveRoute().View != "arguments" {
 			t.Fatalf("%s did not open arguments overlay: %s", verb, screen.FormatSummary())
 		}
-		return screen
+		target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 100, Height: 30}}
+		next, _, _, err := proto.Step(screen, values.CommandEvent{Command: values.Command{Verb: "form.rawJson"}}, target)
+		if err != nil {
+			t.Fatalf("open raw arguments fallback: %v", err)
+		}
+		return next
 	}
 
 	// 1. Typed key=value fields with quoted value (no JSON required).

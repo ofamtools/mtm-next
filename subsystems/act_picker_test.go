@@ -209,8 +209,11 @@ func TestActPickerFilterAndArguments(t *testing.T) {
 	if screen.ActiveRoute().View != "arguments" || screen.Top().Z() != 1 {
 		t.Fatalf("argument overlay did not replace the picker: %s", screen.FormatSummary())
 	}
-	screen = prototypeKey(t, p, screen, "paste", `{"field":"title","value":"Picker verified"}`)
 	screen = vimStep(t, p, screen, "enter")
+	screen = prototypeKey(t, p, screen, "paste", "title")
+	screen = vimStep(t, p, screen, "enter", "j", "enter")
+	screen = prototypeKey(t, p, screen, "paste", "Picker verified")
+	screen = vimStep(t, p, screen, "enter", "j", "enter")
 	saved, err := p.Records().Reader().Load(record.Ref())
 	if err != nil || saved.Title() != "Picker verified" || screen.Top().Z() != 0 {
 		t.Fatalf("arguments did not invoke the original record: %v, %s", err, screen.FormatSummary())

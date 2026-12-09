@@ -219,7 +219,15 @@ func TestCommandPaletteAcceptsRequiredArguments(t *testing.T) {
 	if screen.Top().Z() != 2 {
 		t.Fatalf("required arguments did not open a standard overlay: %s", screen.FormatSummary())
 	}
-	screen = prototypeKey(t, proto, screen, "paste", `{"field":"title","value":"Edited by palette"}`)
+	// Structured form focuses the first missing required param ("field"), then "value", then Submit.
+	screen = prototypeKey(t, proto, screen, "enter", "")
+	screen = prototypeKey(t, proto, screen, "paste", "title")
+	screen = prototypeKey(t, proto, screen, "enter", "")
+	screen = prototypeKey(t, proto, screen, "j", "")
+	screen = prototypeKey(t, proto, screen, "enter", "")
+	screen = prototypeKey(t, proto, screen, "paste", "Edited by palette")
+	screen = prototypeKey(t, proto, screen, "enter", "")
+	screen = prototypeKey(t, proto, screen, "j", "")
 	screen = prototypeKey(t, proto, screen, "enter", "")
 	loaded, err := proto.Records().Load(record.Ref())
 	if err != nil || loaded.Title() != "Edited by palette" || screen.Top().Z() != 0 {
