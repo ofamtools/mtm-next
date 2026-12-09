@@ -1,0 +1,18 @@
+{
+  "id": "paint",
+  "title": "Paint Canvas",
+  "titleFrom": "record",
+  "description": "Collaborative ANSI truecolor TUI paint canvas shared live between human and agents.",
+  "openWith": "paint.open",
+  "live": true,
+  "regions": [
+    {
+      "id": "paint",
+      "titleFrom": "record",
+      "kind": "detail",
+      "mode": "paint",
+      "viewKey": "paint",
+      "source": {"from": "record", "kind": "paint"}
+    }
+  ]
+}

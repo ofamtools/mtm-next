@@ -117,6 +117,7 @@ func (r *ViewRegistry) builtins() map[string]buildFn {
 		"relation-graph":  BuildRelationGraph,
 		"approval-queue":  r.buildApprovalQueue,
 		"approval-detail": buildApprovalDetail,
+		"paint":           buildPaint,
 	}
 }
 

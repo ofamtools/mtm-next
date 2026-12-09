@@ -330,6 +330,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"cardGap":            p.projector.settings.Int("cards.gap", 1),
 		"cardColorBy":        p.projector.settings.String("cards.colorBy", "noun"),
 		"cardPaged":          p.projector.settings.Bool("cards.paged", true),
+		"paintShowGrid":      p.projector.settings.Bool("paint.showGrid", true),
 		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
 		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
 		"boolStyle":          p.projector.settings.String("form.boolStyle", "badge"),
@@ -434,6 +435,10 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	in.Params["trail"] = r.DetailTrail()
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
+	}
+	if view == "paint" {
+		paintState := r.PaintState()
+		in.Paint = &paintState
 	}
 	in = p.terminalInput(r, in)
 	node, err := p.projector.views.Build(view, in)

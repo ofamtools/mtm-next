@@ -74,5 +74,7 @@
   {"key": "approvals.view", "value": "approval-queue", "options": ["approval-queue", "table", "cards"], "description": "Queue adapter for the Approvals page: approval-queue, table, or cards."},
   {"key": "approvals.detailView", "value": "approval-detail", "options": ["approval-detail", "show"], "description": "Detail preview adapter for the Approvals page: approval-detail or show."},
   {"key": "approvals.layout", "value": "", "options": ["", "columns", "rows"], "description": "Approvals page region layout: split by default, columns, or rows."},
-  {"key": "approvals.listWidth", "value": 42, "description": "Width, in percent, of the Approvals queue list pane."}
+  {"key": "approvals.listWidth", "value": 42, "description": "Width, in percent, of the Approvals queue list pane."},
+  {"key": "paint.view", "value": "paint", "options": ["paint", "show"], "description": "Open paint canvases in the live Paint Canvas or every property in Show."},
+  {"key": "paint.showGrid", "value": true, "description": "Show subtle alignment dots on empty cells of the Paint Canvas."}
 ]

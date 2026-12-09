@@ -161,6 +161,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"query-editor": ochazukeui.KindVStack, "sections": ochazukeui.KindScroll,
 		"stored_page": ochazukeui.KindScroll, "record-markdown": ochazukeui.KindScroll,
 		"relation-graph": ochazukeui.KindVStack, "approval-queue": ochazukeui.KindTable, "approval-detail": ochazukeui.KindScroll,
+		"paint": ochazukeui.KindVStack,
 	}
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))
