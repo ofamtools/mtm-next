@@ -88,8 +88,8 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 		t.Fatal("picker regions or initial focus differ from the configured modes")
 	}
 	rows := context.Nav().Items().Items()
-	titles := []string{"Ship the picker", "Sprint List", "Sprint Board", "Sprint Board", "Matomeru"}
-	labels := []string{"Task", "Region", "Page", "Screen", "App"}
+	titles := []string{"Ship the picker", "Task", "Sprint List", "Sprint Board", "Sprint Board", "Matomeru"}
+	labels := []string{"Task", "Noun", "Region", "Page", "Screen", "App"}
 	if len(rows) != len(titles) {
 		t.Fatalf("context chain has %d rows, wanted %d", len(rows), len(titles))
 	}
@@ -127,12 +127,18 @@ func actPickerLeadingBadge(t *testing.T, props any) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rows []struct{ Cells []json.RawMessage }
-	if err := json.Unmarshal(data, &rows); err != nil || len(rows) == 0 || len(rows[0].Cells) == 0 {
+	var rows []struct {
+		Tone  string
+		Cells []json.RawMessage
+	}
+	if err := json.Unmarshal(data, &rows); err != nil || len(rows) < 2 || len(rows[0].Cells) == 0 || len(rows[1].Cells) == 0 {
 		t.Fatalf("decode picker rows: %s, %v", data, err)
 	}
+	if rows[0].Tone != "accent" {
+		t.Fatalf("first picker row is not a group header: %+v", rows[0])
+	}
 	var runs []struct{ Kind, Text string }
-	return json.Unmarshal(rows[0].Cells[0], &runs) == nil && len(runs) == 1 && runs[0].Kind == "badge" &&
+	return json.Unmarshal(rows[1].Cells[0], &runs) == nil && len(runs) == 1 && runs[0].Kind == "badge" &&
 		runs[0].Text == " "+strings.TrimSpace(runs[0].Text)+" " && !strings.ContainsAny(runs[0].Text, "[]")
 }
 
@@ -157,6 +163,11 @@ func TestActPickerScopeAndReadOnlyAvailability(t *testing.T) {
 	if screen.Top().Page().FocusID() != "act_picker/context" {
 		t.Fatal("h/j did not keep focus in the context pane")
 	}
+	nounActions := actPickerRegion(t, screen, "actions")
+	for _, want := range []string{"route.open", "records.create", "crossref.pick", "ui.openDetails"} {
+		actPickerAction(t, nounActions, want)
+	}
+	screen = vimStep(t, p, screen, "j")
 	regionActions := actPickerRegion(t, screen, "actions")
 	actPickerAction(t, regionActions, "list.down")
 	if actPickerHasAction(regionActions, "record.star") {
@@ -167,7 +178,7 @@ func TestActPickerScopeAndReadOnlyAvailability(t *testing.T) {
 	if screen.Top().Page().FocusID() != "act_picker/actions" {
 		t.Fatal("Tab did not focus actions")
 	}
-	screen = vimStep(t, p, screen, "shift+tab", "k", "k", "l")
+	screen = vimStep(t, p, screen, "shift+tab", "k", "k", "k", "l")
 	actPickerAction(t, actPickerRegion(t, screen, "actions"), "record.star")
 
 	readOnly := values.NewRecord(values.Ref{Kind: "task", ID: "private-record-id"}, writable.Schema(), values.Map{"title": "Archived report"}, nil, nil)
@@ -307,4 +318,313 @@ func TestActPickerSettings(t *testing.T) {
 		}
 	}
 	t.Fatal("Act Picker ignored the configured navigation width")
+}
+
+func actPickerGroupLabels(region values.Region) []string {
+	groups := region.Nav().Groups()
+	labels := make([]string, 0, len(groups))
+	for _, g := range groups {
+		if !g.Items.Empty() {
+			labels = append(labels, g.Label)
+		}
+	}
+	return labels
+}
+
+func actPickerProjectedRows(t *testing.T, p *subsystems.Prototype, screen values.Screen) (rows []struct {
+	Tone  string
+	Cells []json.RawMessage
+}, selected int) {
+	t.Helper()
+	for _, node := range p.UI().Project(screen).Nodes() {
+		if node.ID != "z1/act_picker/actions/view" {
+			continue
+		}
+		data, err := json.Marshal(node.Props["rows"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &rows); err != nil {
+			t.Fatal(err)
+		}
+		selected, _ = node.Props["selected"].(int)
+		return rows, selected
+	}
+	t.Fatal("no projected act_picker actions view")
+	return nil, 0
+}
+
+func TestActPickerNounKindActions(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	record := actPickerTask(t, p)
+	origin := actPickerOrigin(p, record)
+
+	openNounSection := func(base values.Screen) values.Screen {
+		t.Helper()
+		screen := vimStep(t, p, base, ";", "h", "j", "l")
+		ctx := actPickerRegion(t, screen, "context")
+		sel, ok := ctx.Selected()
+		if !ok || sel.Field("noun").DisplayText() != "Noun" || sel.Title() != "Task" {
+			t.Fatalf("expected Noun · Task selected, got %+v", sel.Raw())
+		}
+		return screen
+	}
+
+	// 1. route.open opens the noun's index page.
+	screen := openNounSection(origin)
+	openIdx := actPickerAction(t, actPickerRegion(t, screen, "actions"), "route.open")
+	opened := vimStep(t, p, screen, openIdx.Field("badge").DisplayText())
+	if opened.Top().Z() != 0 || opened.ActiveRoute().View != "index" ||
+		opened.ActiveRoute().SetSpec == nil || opened.ActiveRoute().SetSpec.Kind != "task" {
+		t.Fatalf("Noun · Task route.open opened %+v", opened.ActiveRoute())
+	}
+
+	// 2. records.create creates a new task record.
+	beforeSet, err := p.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen = openNounSection(origin)
+	createAct := actPickerAction(t, actPickerRegion(t, screen, "actions"), "records.create")
+	afterCreate := vimStep(t, p, screen, createAct.Field("badge").DisplayText())
+	afterSet, err := p.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if afterCreate.Top().Z() != 0 || afterSet.Len() != beforeSet.Len()+1 {
+		t.Fatalf("Noun · Task records.create did not create a task: before=%d after=%d screen=%s",
+			beforeSet.Len(), afterSet.Len(), afterCreate.FormatSummary())
+	}
+
+	// 3. crossref.pick opens schema comparison picker for noun:task.
+	screen = openNounSection(origin)
+	compareAct := actPickerAction(t, actPickerRegion(t, screen, "actions"), "crossref.pick")
+	comparing := vimStep(t, p, screen, compareAct.Field("badge").DisplayText())
+	if comparing.Top().Z() != 1 || comparing.ActiveRoute().View != "modal.picker" ||
+		!strings.Contains(comparing.Top().Page().Title(), "noun:task") {
+		t.Fatalf("Noun · Task crossref.pick opened %s (%s)", comparing.ActiveRoute().View, comparing.Top().Page().Title())
+	}
+
+	// 4. ui.openDetails opens details_modal with noun:task at the top.
+	screen = openNounSection(origin)
+	detailsAct := actPickerAction(t, actPickerRegion(t, screen, "actions"), "ui.openDetails")
+	details := vimStep(t, p, screen, detailsAct.Field("badge").DisplayText())
+	if details.Top().Z() != 1 || details.ActiveRoute().View != "details_modal" {
+		t.Fatalf("Noun · Task ui.openDetails opened %s", details.FormatSummary())
+	}
+	detailsCtx, _ := details.Top().Page().FocusedRegion()
+	firstSubject, ok := detailsCtx.Selected()
+	if !ok || firstSubject.Ref() != (values.Ref{Kind: "noun", ID: "task"}) {
+		t.Fatalf("details_modal first subject = %s, want noun:task", firstSubject.Ref())
+	}
+
+	// 5. Focusing a noun record directly (Explorer) must not duplicate Noun · Noun.
+	explorerPage, err := p.UI().Open(values.Route{View: "explorer", Params: values.Map{"kinds": []string{"task", "lane"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	explorerPicker := vimStep(t, p, p.UI().Mount(explorerPage), ";")
+	nounCount := 0
+	for _, row := range actPickerRegion(t, explorerPicker, "context").Nav().Items().Items() {
+		if row.Field("noun").DisplayText() == "Noun" {
+			nounCount++
+		}
+	}
+	if nounCount != 1 {
+		t.Fatalf("Explorer context chain duplicated Noun responder: count=%d", nounCount)
+	}
+}
+
+func TestActPickerTerminalAndPaneLevels(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	pane, err := p.Records().Create("pane", values.Map{"title": "Agent pane"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	paneRef := pane.Ref()
+	termPage, err := p.UI().Open(values.Route{View: "terminal", Ref: &paneRef, Params: values.Map{"mode": values.TerminalInputMode}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	termScreen := p.UI().Mount(termPage)
+
+	// In live terminal input mode (passThroughKeys == true), ordinary keys pass through,
+	// while Ctrl+A enters terminal-leader and `;` opens the Act Picker.
+	if ev := p.Actions().Evaluate(values.KeyEvent{Key: ";"}, termScreen); !ev.PassThrough() {
+		t.Fatalf("semicolon in live terminal input mode evaluated to %v, want PassThrough", ev.Outcome())
+	}
+	leader := vimStep(t, p, termScreen, "ctrl+a")
+	picker := vimStep(t, p, leader, ";")
+	if picker.Top().Z() != 1 || picker.ActiveRoute().View != "act_picker" {
+		t.Fatalf("ctrl+a ; from terminal did not open Act Picker: %s", picker.FormatSummary())
+	}
+
+	ctxRows := actPickerRegion(t, picker, "context").Nav().Items().Items()
+	wantLabels := []string{"Terminal", "Pane", "Noun", "Page", "Screen", "App"}
+	if len(ctxRows) != len(wantLabels) {
+		t.Fatalf("terminal context chain has %d rows, wanted %d", len(ctxRows), len(wantLabels))
+	}
+	for i, want := range wantLabels {
+		if got := ctxRows[i].Field("noun").DisplayText(); got != want {
+			t.Errorf("terminal context row %d noun = %q, want %q (subject=%q)", i, got, want, ctxRows[i].Field("subject").DisplayText())
+		}
+	}
+	if got := ctxRows[0].Field("subject").DisplayText(); !strings.Contains(got, "Terminal") || strings.Contains(got, "Region") {
+		t.Fatalf("terminal responder mislabeled: %q", got)
+	}
+	if got := ctxRows[2].Field("subject").DisplayText(); !strings.Contains(got, "Noun · Pane") {
+		t.Fatalf("pane noun responder mislabeled: %q", got)
+	}
+
+	// Terminal responder (depth 0) exposes terminal.* actions first.
+	termActions := actPickerRegion(t, picker, "actions")
+	assertActPickerBadges(t, termActions)
+	actPickerAction(t, termActions, "terminal.exitInput")
+	actPickerAction(t, termActions, "terminal.zoom")
+	if groups := actPickerGroupLabels(termActions); len(groups) == 0 || groups[0] != "terminal" {
+		t.Fatalf("terminal action groups = %v, want terminal first", groups)
+	}
+
+	// Pane responder (depth 1) exposes pane-level bindings (terminal.open, terminal.zoom, route.open edit/show, record.star).
+	panePicker := vimStep(t, p, picker, "h", "j", "l")
+	paneActions := actPickerRegion(t, panePicker, "actions")
+	assertActPickerBadges(t, paneActions)
+	for _, verb := range []string{"pane.archive", "terminal.open", "terminal.zoom", "record.star", "route.open", "ui.openDetails"} {
+		actPickerAction(t, paneActions, verb)
+	}
+	var hasEdit, hasShow bool
+	for _, row := range paneActions.Nav().VisibleItems().Items() {
+		if row.Field("verb").DisplayText() == "route.open" {
+			switch row.Title() {
+			case "edit properties":
+				hasEdit = true
+			case "show properties":
+				hasShow = true
+			}
+		}
+	}
+	if !hasEdit || !hasShow {
+		t.Fatalf("pane route.open bindings missing edit=%t show=%t", hasEdit, hasShow)
+	}
+	// Execute record.star on Pane from inside Act Picker opened via terminal-leader.
+	star := actPickerAction(t, paneActions, "record.star")
+	starred := vimStep(t, p, panePicker, star.Field("badge").DisplayText())
+	savedPane, err := p.Records().Reader().Load(paneRef)
+	if err != nil || savedPane.Field("starStatus").DisplayText() != "starred" || starred.Top().Z() != 0 {
+		t.Fatalf("pane record.star failed from terminal Act Picker: err=%v star=%q screen=%s",
+			err, savedPane.Field("starStatus").DisplayText(), starred.FormatSummary())
+	}
+
+	// Noun · Pane responder (depth 2) exposes noun-level actions.
+	nounPanePicker := vimStep(t, p, picker, "h", "j", "j", "l")
+	nounPaneActions := actPickerRegion(t, nounPanePicker, "actions")
+	for _, verb := range []string{"route.open", "records.create", "crossref.pick", "ui.openDetails"} {
+		actPickerAction(t, nounPaneActions, verb)
+	}
+
+	// Direct command invocation while terminal is in pass-through input mode STILL populates the full chain.
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}}
+	directPicker, _, _, err := p.Step(termScreen, values.CommandEvent{Command: values.Command{Verb: "app.actPicker"}}, target)
+	if err != nil || directPicker.Top().Z() != 1 {
+		t.Fatalf("direct app.actPicker from pass-through terminal failed: err=%v screen=%s", err, directPicker.FormatSummary())
+	}
+	directPanePicker := vimStep(t, p, directPicker, "h", "j", "l")
+	actPickerAction(t, actPickerRegion(t, directPanePicker, "actions"), "terminal.open")
+	actPickerAction(t, actPickerRegion(t, directPanePicker, "actions"), "record.star")
+}
+
+func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	record := actPickerTask(t, p)
+	origin := actPickerOrigin(p, record)
+	screen := vimStep(t, p, origin, ";")
+
+	// 1. Task responder: task (exact) -> record (container/record) -> route, ui (generic).
+	taskActions := actPickerRegion(t, screen, "actions")
+	wantTaskGroups := []string{"task", "record", "route", "ui"}
+	if got := actPickerGroupLabels(taskActions); !slices.Equal(got, wantTaskGroups) {
+		t.Fatalf("Task prefix groups = %v, want %v", got, wantTaskGroups)
+	}
+
+	// 2. Noun · Task responder: noun (exact) -> crossref (domain) -> record, records (container/record) -> route, ui (generic).
+	nounScreen := vimStep(t, p, screen, "h", "j", "l")
+	wantNounGroups := []string{"noun", "crossref", "record", "records", "route", "ui"}
+	if got := actPickerGroupLabels(actPickerRegion(t, nounScreen, "actions")); !slices.Equal(got, wantNounGroups) {
+		t.Fatalf("Noun prefix groups = %v, want %v", got, wantNounGroups)
+	}
+
+	// 3. List Region responder: list (exact) -> crossref, table (domain) -> query (container).
+	regionScreen := vimStep(t, p, nounScreen, "h", "j", "l")
+	regionGroups := actPickerGroupLabels(actPickerRegion(t, regionScreen, "actions"))
+	if len(regionGroups) < 3 || regionGroups[0] != "list" ||
+		slices.Index(regionGroups, "crossref") > slices.Index(regionGroups, "query") ||
+		slices.Index(regionGroups, "table") > slices.Index(regionGroups, "query") {
+		t.Fatalf("Region prefix groups not ordered specific->generic: %v", regionGroups)
+	}
+
+	// 4. App responder: app (exact) -> terminal (domain) -> route (generic).
+	appScreen := vimStep(t, p, regionScreen, "h", "j", "j", "j", "l")
+	wantAppGroups := []string{"app", "terminal", "route"}
+	if got := actPickerGroupLabels(actPickerRegion(t, appScreen, "actions")); !slices.Equal(got, wantAppGroups) {
+		t.Fatalf("App prefix groups = %v, want %v", got, wantAppGroups)
+	}
+
+	// 5. Projected table renders visible accent group headers and skips them during cursor navigation.
+	projRows, selIdx := actPickerProjectedRows(t, p, screen)
+	if projRows[0].Tone != "accent" || selIdx != 1 || projRows[selIdx].Tone == "accent" {
+		t.Fatalf("initial projection did not place accent header at 0 and selection at 1: tone0=%q sel=%d", projRows[0].Tone, selIdx)
+	}
+	var headerCount int
+	for _, r := range projRows {
+		if r.Tone == "accent" {
+			headerCount++
+		}
+	}
+	if headerCount != len(wantTaskGroups) {
+		t.Fatalf("rendered %d group headers, want %d", headerCount, len(wantTaskGroups))
+	}
+	// Moving down past the last item in "task" skips the "record" header cleanly.
+	taskCount := taskActions.Nav().Groups()[0].Items.Len()
+	moved := screen
+	for range taskCount {
+		moved = vimStep(t, p, moved, "j")
+	}
+	movedRows, movedSel := actPickerProjectedRows(t, p, moved)
+	if movedSel >= len(movedRows) || movedRows[movedSel].Tone == "accent" {
+		t.Fatalf("cursor landed on a group header at projected index %d", movedSel)
+	}
+	if chosen, ok := actPickerRegion(t, moved, "actions").Selected(); !ok || chosen.Field("group").DisplayText() != "record" {
+		t.Fatalf("cursor after crossing first group = %+v, want record group", chosen.Raw())
+	}
+
+	// 6. Filtering with `/` preserves matching group headers, drops non-matching ones, and keeps cursor on action rows.
+	filtered := vimStep(t, p, screen, "/", "r", "e", "c", "o", "r", "d", ".", "enter")
+	filteredActions := actPickerRegion(t, filtered, "actions")
+	if got := actPickerGroupLabels(filteredActions); !slices.Equal(got, []string{"record"}) {
+		t.Fatalf("filtered prefix groups = %v, want [record]", got)
+	}
+	fRows, fSel := actPickerProjectedRows(t, p, filtered)
+	if len(fRows) < 2 || fRows[0].Tone != "accent" || fSel != 1 || fRows[fSel].Tone == "accent" {
+		t.Fatalf("filtered projection broke group headers or cursor: len=%d tone0=%q sel=%d", len(fRows), fRows[0].Tone, fSel)
+	}
+	if movedFiltered := vimStep(t, p, filtered, "j"); movedFiltered.Top().Z() == 1 {
+		mfRows, mfSel := actPickerProjectedRows(t, p, movedFiltered)
+		if mfSel != 2 || mfRows[mfSel].Tone == "accent" {
+			t.Fatalf("filtered cursor did not advance cleanly to next action: sel=%d", mfSel)
+		}
+	}
+
+	// 7. Full render paints visible group headers cleanly without error.
+	frame, err := p.Rendering().Paint(p.UI().Project(screen), values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 110, Height: 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, header := range wantTaskGroups {
+		if !strings.Contains(frame.String(), header) {
+			t.Errorf("rendered Act Picker missing group header %q:\n%s", header, frame.String())
+		}
+	}
 }

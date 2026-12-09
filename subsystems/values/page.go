@@ -241,7 +241,15 @@ func (p Page) focusedRecord(region Region) (Record, bool) {
 	if region.Follows() != "" {
 		return p.FollowedRecord(region)
 	}
-	return p.record, !p.record.Ref().IsZero()
+	if !p.record.Ref().IsZero() {
+		return p.record, true
+	}
+	if region.Kind() == RegionTerminal && region.PaneID() != "" && p.reader != nil {
+		if rec, err := p.reader.Load(Ref{Kind: "pane", ID: region.PaneID()}); err == nil {
+			return rec, true
+		}
+	}
+	return Record{}, false
 }
 
 // FollowedRecord returns the sibling's current selection for a follower.

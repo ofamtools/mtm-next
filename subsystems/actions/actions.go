@@ -19,6 +19,11 @@ func (a *Actions) Evaluate(ev values.InputEvent, screen values.Screen) values.Ev
 	return a.engine.Evaluate(ev, screen)
 }
 
+// ChainForPath builds a ResponderChain for an explicit responder path.
+func (a *Actions) ChainForPath(path []values.Capable) values.ResponderChain {
+	return newBindingTable(a.engine.open(), a.engine.globals).Build(path)
+}
+
 // SubjectBindings returns a responder's available binding candidates, including
 // actions whose keys are shadowed during keyboard dispatch.
 func (a *Actions) SubjectBindings(chain values.ResponderChain, depth int) []values.LiveBinding {

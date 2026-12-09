@@ -15,13 +15,24 @@ func (p *Prototype) stepCrossRefPick(rs values.RunState, args values.Args) value
 	screen := rs.Screen()
 	_, origin := screen.Top().Page().FocusedLeaf()
 	left, ok := origin.Selected()
+	items := origin.Nav().Items()
+	if subject, has := rs.Value("$subject"); has {
+		if rec, isRec := subject.(values.Record); isRec && !rec.Ref().IsZero() && (args.Bool("schemas", false) || !ok) {
+			left, ok = rec, true
+		}
+	}
 	if !ok {
 		return rs.Fail(fmt.Errorf("select a row to compare"))
+	}
+	if args.Bool("schemas", false) && (items.Empty() || (left.Kind() == "noun" && items.Items()[0].Kind() != "noun")) {
+		if nouns, err := p.Config().Query(values.QuerySpec{Kind: "noun"}); err == nil && !nouns.Empty() {
+			items = nouns
+		}
 	}
 	kinds := slices.DeleteFunc(p.explorerKinds(), func(kind string) bool { return kind == left.Kind() })
 	params := values.Map{
 		"title": "Choose B · A: " + left.Ref().String(),
-		"items": origin.Nav().Items(),
+		"items": items,
 		"kinds": append([]string{left.Kind()}, kinds...),
 	}
 

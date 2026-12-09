@@ -561,6 +561,11 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 	if view := a.String("view", ""); view != "" {
 		return values.Route{View: view, Params: values.Map(a)}, nil
 	}
+	if subject, ok := rs.Value("$subject"); ok {
+		if rec, ok := subject.(values.Record); ok && !rec.Ref().IsZero() {
+			return p.config.DefaultRoute(rec, p.settings)
+		}
+	}
 	_, region := rs.Screen().Top().Page().FocusedLeaf()
 	if rec, ok := region.Selected(); ok {
 		return p.config.DefaultRoute(rec, p.settings)
