@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensions Authoring Declarative Pages — Architecture Design</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --ink: #18233a;
+    --muted: #52607a;
+    --border: #cad4e4;
+    --code: #503a88;
+    --internal: #1b6b4c;
+    --crosstype: #9a5b13;
+    --crosssub: #a62639;
+    --accent: #224d9a;
+  }
+  body {
+    max-width: 64rem;
+    margin: 2rem auto;
+    padding: 0 1.25rem 3rem;
+    font: 0.95rem/1.55 system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  header, nav, article, section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.65rem;
+    padding: 1rem 1.2rem;
+    margin: 1rem 0;
+  }
+  h1, h2, h3 { line-height: 1.25; margin-top: 0.2rem; }
+  p.lead { color: var(--muted); margin: 0.4rem 0 0.8rem; }
+  code { color: var(--code); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+  pre {
+    background: #f8f9fc;
+    border: 1px solid var(--border);
+    border-radius: 0.45rem;
+    padding: 0.8rem;
+    overflow-x: auto;
+    font-size: 0.84rem;
+    line-height: 1.45;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.65rem;
+    position: sticky;
+    top: 0.5rem;
+    z-index: 10;
+  }
+  .controls input[type="search"] {
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+  }
+  .controls button {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: #eef2f9;
+    cursor: pointer;
+  }
+  details {
+    margin: 0.35rem 0 0.35rem 0.8rem;
+    padding-left: 0.6rem;
+    border-left: 2px solid #dfe6f2;
+  }
+  details.file-node { margin-left: 0; border-left: 3px solid var(--accent); padding-left: 0.75rem; }
+  summary { cursor: pointer; font-weight: 600; padding: 0.15rem 0; }
+  ul.calls { list-style: none; padding-left: 0.25rem; margin: 0.35rem 0; }
+  ul.calls li { margin: 0.25rem 0; }
+  .tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 0.1rem 0.42rem;
+    border-radius: 0.3rem;
+    color: #fff;
+    margin-right: 0.35rem;
+    vertical-align: middle;
+  }
+  .tag.internal { background: var(--internal); }
+  .tag.cross-type { background: var(--crosstype); }
+  .tag.cross-subsystem { background: var(--crosssub); }
+  .hit { outline: 2px solid #3460ab; border-radius: 0.4rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+  th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: #f8f9fc; }
+  .muted { color: var(--muted); }
+</style>
+
+<header>
+  <h1>Extensions Authoring Declarative Pages</h1>
+  <p class="lead">
+    One universal contribution pipeline: declarative extension bundle directories
+    (<code>&lt;configDir&gt;/extensions/&lt;name&gt;/</code>) and probed <code>o-*</code>
+    extension binaries (<code>TOOL capabilities --json</code>) emit ordinary
+    <code>values.ConfigContribution</code> layers merged through <code>subsystems/config</code>
+    above built-in defaults and below user config overrides. Extension pages, nouns, verbs,
+    bindings, routes, settings, themes, and handlers become first-class records with zero
+    special cases in <code>ui</code>, <code>Page Picker</code>, <code>Configs</code>,
+    <code>Explorer</code>, or <code>route.open</code>.
+  </p>
+  <p class="muted">
+    <strong>Precedence:</strong> built-in defaults &lt; probed tool contributions &lt; extension bundle directories &lt; user noun bundles &lt; user config overrides.
+    <strong>Opt-out settings:</strong> <code>extensions.enabled</code> (default <code>true</code>), <code>extensions.probeTools</code> (default <code>false</code> headless, <code>true</code> live TUI unless overridden).
+  </p>
+</header>
+
+<div class="controls">
+  <label>Search <input id="search" type="search" placeholder="filter files, types, calls..."></label>
+  <label><input id="boundaryOnly" type="checkbox"> Cross-Boundary only</label>
+  <button id="expandAll" type="button">Expand All</button>
+  <button id="collapseAll" type="button">Collapse All</button>
+</div>
+
+<section>
+  <h2>Architecture Accordions (File &rarr; Type / Facade &rarr; Members &rarr; Outgoing Call Graph)</h2>
+
+  <details class="file-node" open data-node>
+    <summary><code>subsystems/values/config_contribution.go</code> — Shared immutable contribution value object</summary>
+    <details open data-node>
+      <summary><code>ConfigContribution</code> (Struct)</summary>
+      <p><strong>Fields:</strong> <code>Name string</code>, <code>Records map[string][]Map</code></p>
+      <details open data-node>
+        <summary><code>Clone() ConfigContribution</code> (Method)</summary>
+        <ul class="calls">
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>CopyJSONMap(row)</code> — deep-copies every contributed record map so callers cannot mutate cached layers.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+
+  <details class="file-node" open data-node>
+    <summary><code>ext/extensions/extensions.go</code> — Thin OS/process I/O adapter (stdlib only; owned exclusively by <code>subsystems/extensions</code>)</summary>
+    <details open data-node>
+      <summary><code>ProbeResult</code> (Struct) &amp; Stateless I/O Functions</summary>
+      <p><strong>Fields:</strong> <code>Stdout []byte</code>, <code>Exited bool</code>, <code>Err error</code></p>
+      <p><strong>Functions:</strong> <code>FindBinary(name, searchDirs, usePATH)</code>, <code>DiscoverTools(searchDirs)</code>, <code>Probe(ctx, bin, timeout, maxOutput, args...)</code></p>
+      <details open data-node>
+        <summary><code>Probe(...) ProbeResult</code></summary>
+        <ul class="calls">
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>limitedBuffer.Write</code> — caps captured stdout without breaking the pipe.</li>
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>os/exec.CommandContext</code> + <code>syscall.Kill(-pid, SIGKILL)</code> — enforces timeout and kills whole process group cleanly.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+
+  <details class="file-node" open data-node>
+    <summary><code>subsystems/extensions/manifest.go</code> — Declarative bundle directory &amp; manifest parser</summary>
+    <details open data-node>
+      <summary><code>Manifest</code> &amp; <code>Bundle</code> (Structs) + Stateless Parsers</summary>
+      <p><strong>Manifest Fields:</strong> <code>Name</code>, <code>Summary</code>, <code>Version</code>, <code>Binary</code>, <code>InstallPkg</code>, <code>Category</code>, <code>Capabilities []string</code>, <code>Commands []string</code>, <code>PagesDir</code>, <code>BundleDir</code>, <code>Pages</code>, <code>Nouns</code>, <code>Verbs</code>, <code>Bindings</code>, <code>Routes</code>, <code>Settings</code>, <code>Themes</code>, <code>Handlers</code></p>
+      <p><strong>Functions:</strong> <code>LoadBundlesDir(root)</code>, <code>LoadBundleDir(dir)</code>, <code>ParseManifest(raw, fallbackName, baseDir)</code></p>
+      <details open data-node>
+        <summary><code>Bundle.Contribution() values.ConfigContribution</code></summary>
+        <ul class="calls">
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>values.ConfigContribution.Clone()</code> — emits a normalized copy of contributed records keyed by config kind.</li>
+        </ul>
+      </details>
+      <details open data-node>
+        <summary><code>LoadBundleDir(dir) (Bundle, error)</code></summary>
+        <ul class="calls">
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>loadBundleDirVisited(dir, visited)</code> — prevents cycles when <code>bundleDir</code> references itself or a parent.</li>
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>readDirJSONObjects(dir, idField)</code> — reads <code>pages/*.json</code> and <code>nouns/*.json</code>, filling missing ids from filename stems.</li>
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>readOptionalJSONRecords(path)</code> — reads <code>verbs.json</code>, <code>bindings.json</code>, <code>routes.json</code>, <code>settings.json</code>, <code>themes.json</code>, <code>handlers.json</code>.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+
+  <details class="file-node" open data-node>
+    <summary><code>subsystems/extensions/probe.go</code> — Executable <code>o-*</code> probing &amp; capabilities decoding</summary>
+    <details open data-node>
+      <summary><code>Result</code> (Struct) &amp; Prober methods on <code>engine</code></summary>
+      <p><strong>Fields:</strong> <code>Name</code>, <code>Binary</code>, <code>Status</code>, <code>Version</code>, <code>Summary</code>, <code>InstallPkg</code>, <code>Category</code>, <code>Capabilities</code>, <code>Commands</code>, <code>Source</code>, <code>Contribution</code>, <code>Err</code>, <code>Record *values.Record</code>, <code>Changed bool</code></p>
+      <details open data-node>
+        <summary><code>engine.probeTool(ctx, name) Result</code></summary>
+        <ul class="calls">
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>ext/extensions.FindBinary</code> — resolves binary in <code>SearchDirs</code> then optionally <code>PATH</code>.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>ext/extensions.Probe</code> — runs <code>--version</code>, <code>capabilities --json</code>, and fallback <code>--help</code> under concurrency semaphore and timeout.</li>
+          <li data-tag="cross-type"><span class="tag cross-type">CROSS-TYPE</span> <code>ParseManifest</code> — decodes inline <code>pages</code>/<code>nouns</code>/<code>verbs</code>/<code>bindings</code>/<code>routes</code>/<code>settings</code>/<code>themes</code>/<code>handlers</code> and loads any declared <code>pagesDir</code> or <code>bundleDir</code>.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+
+  <details class="file-node" open data-node>
+    <summary><code>subsystems/extensions/extensions.go</code> — Subsystem facade, discovery, and record sync</summary>
+    <details open data-node>
+      <summary><code>Extensions</code> (Facade) &rarr; <code>engine</code> (Struct)</summary>
+      <p><strong>Constructors:</strong> <code>New(opts Options, reader values.GraphReader, writer values.RecordWriter, creator values.RecordCreator) *Extensions</code></p>
+      <p><strong>Methods:</strong> <code>Discover(ctx)</code>, <code>SyncBundles()</code>, <code>Results()</code>, <code>Contributions()</code>, <code>ProbedContributions()</code></p>
+      <details open data-node>
+        <summary><code>engine.discover(ctx, probeBinaries) ([]Result, error)</code></summary>
+        <ul class="calls">
+          <li data-tag="cross-type"><span class="tag cross-type">CROSS-TYPE</span> <code>LoadBundlesDir</code> — discovers declarative bundle directories under <code>Options.BundlesDir</code>.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>ext/extensions.DiscoverTools</code> — scans <code>SearchDirs</code> for additional <code>o-*</code> binaries.</li>
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>engine.probeTool</code> — probes each executable in parallel bounded by semaphore.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>values.GraphReader.Query</code> / <code>RecordCreator.Create</code> / <code>RecordWriter.Patch</code> — idempotently upserts <code>extension</code> records matching <code>data/nouns/extension.json</code>.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+
+  <details class="file-node" open data-node>
+    <summary><code>subsystems/config/bundle.go</code>, <code>store.go</code>, <code>config.go</code>, <code>write.go</code> — Universal layered config merge</summary>
+    <details open data-node>
+      <summary><code>Config</code> (Facade) &rarr; <code>engine</code> (Struct)</summary>
+      <p><strong>New Methods:</strong> <code>SetContributions([]values.ConfigContribution) error</code>, <code>HasOverride(kind, id string) bool</code></p>
+      <details open data-node>
+        <summary><code>engine.readLayersWith(contribs, keepInMemory) error</code></summary>
+        <ul class="calls">
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>embeddedLayers()</code> — loads built-in defaults first.</li>
+          <li data-tag="cross-type"><span class="tag cross-type">CROSS-TYPE</span> <code>KindFileStore.ReadOverrides</code> — reads user overrides to check <code>extensions.enabled</code> and layer on top last.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>extensions.LoadBundlesDir</code> — reads <code>&lt;configDir&gt;/extensions/*</code> when <code>extensions.enabled</code> is true.</li>
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>normalizeContribution</code> / <code>expandNounMap</code> / <code>fileRecordID</code> — feeds extension rows through the exact same schema &amp; noun-bundle normalizer as built-ins and user bundles.</li>
+          <li data-tag="cross-type"><span class="tag cross-type">CROSS-TYPE</span> <code>KindTable.Lay</code> &amp; <code>KindTable.ReplaceOverrides</code> — stages all layers atomically before publishing.</li>
+        </ul>
+      </details>
+      <details open data-node>
+        <summary><code>engine.Patch(ref, fields)</code></summary>
+        <ul class="calls">
+          <li data-tag="internal"><span class="tag internal">INTERNAL</span> <code>engine.readLayersWith</code> — when <code>setting:extensions.enabled</code> changes, immediately rebuilds layers and fires <code>OnReload</code> for every kind.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+
+  <details class="file-node" open data-node>
+    <summary><code>subsystems/extension_wiring.go</code>, <code>subsystems/configs.go</code>, <code>subsystems/loop.go</code> — Prototype wiring</summary>
+    <details open data-node>
+      <summary><code>Prototype</code> (Struct)</summary>
+      <p><strong>Options:</strong> <code>WithExtensionOptions(extensions.Options)</code>, <code>WithExtensionProbing(bool)</code></p>
+      <p><strong>Methods:</strong> <code>Extensions()</code>, <code>DiscoverExtensions(ctx)</code>, <code>stepExtensionRefresh(rs, args)</code></p>
+      <details open data-node>
+        <summary><code>Prototype.DiscoverExtensions(ctx)</code></summary>
+        <ul class="calls">
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>extensions.Extensions.Discover(ctx)</code> — discovers bundles &amp; probes tools, syncing <code>extension</code> records.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>config.Config.SetContributions(contribs)</code> — publishes probed contributions into the universal config pipeline, firing <code>OnReload</code>.</li>
+        </ul>
+      </details>
+      <details open data-node>
+        <summary><code>Prototype.applyConfigRecord(rec)</code> &amp; <code>Prototype.syncCatalog(kinds...)</code></summary>
+        <ul class="calls">
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>records.Records.RegisterSchema(schema)</code> — registers extension-contributed noun schemas into the live record store.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>registry.Registry.Register</code> / <code>RegisterSource</code> — exposes extension nouns in Explorer and registry paging.</li>
+          <li data-tag="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>catalog.Catalog.Writer().RegisterVerb</code> / <code>Bind</code> / <code>Unbind</code> — syncs extension composed verbs and keybindings, pruning removed config bindings on reload.</li>
+        </ul>
+      </details>
+    </details>
+  </details>
+</section>
+
+<section>
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>From</th>
+        <th>To</th>
+        <th>Direction / Contract</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>subsystems/extensions</code></td>
+        <td><code>ext/extensions</code></td>
+        <td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Exclusive driver ownership: binary lookup, directory <code>o-*</code> discovery, timeout-bounded process-group probing.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/extensions</code></td>
+        <td><code>subsystems/values</code></td>
+        <td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Emits <code>ConfigContribution</code> value objects; syncs <code>extension</code> records through <code>GraphReader</code>, <code>RecordWriter</code>, <code>RecordCreator</code>.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/config</code></td>
+        <td><code>subsystems/extensions</code></td>
+        <td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Calls <code>LoadBundlesDir</code> during <code>readLayers</code> when <code>extensions.enabled</code> is true.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems</code> (<code>Prototype</code>)</td>
+        <td><code>subsystems/extensions</code> &amp; <code>subsystems/config</code></td>
+        <td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Runs <code>Discover</code>, feeds probed <code>ConfigContribution</code>s into <code>Config.SetContributions</code>, handles <code>extension.refresh</code> verb.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems</code> (<code>Prototype</code>)</td>
+        <td><code>subsystems/records</code> &amp; <code>subsystems/registry</code></td>
+        <td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Registers extension-contributed noun schemas and lazy query sources on config sync/reload.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/ui</code></td>
+        <td><code>subsystems/config</code> (via <code>values.PageSource</code> &amp; <code>values.GraphReader</code>)</td>
+        <td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Unchanged! Reads extension pages identically to built-in pages for <code>g p</code> Page Picker, <code>Configs</code>, and <code>route.open</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Declarative Extension Schemas</h2>
+
+  <h3>1. Extension Bundle Directory Layout (<code>&lt;configDir&gt;/extensions/&lt;name&gt;/</code>)</h3>
+  <pre>{
+  "name": "o-deploy",
+  "summary": "Release and deployment dashboards",
+  "version": "1.2.0",
+  "capabilities": ["pages", "nouns", "verbs"],
+  "commands": ["status", "promote"],
+  "pagesDir": "pages",
+  "pages": [
+    {
+      "id": "deploy_board",
+      "title": "Deployments",
+      "description": "Live release pipeline across environments",
+      "regions": [
+        {
+          "id": "list",
+          "title": "Deployments",
+          "kind": "list",
+          "viewKey": "table",
+          "source": {"from": "query", "kind": "deploy"}
+        },
+        {
+          "id": "detail",
+          "title": "Release Details",
+          "kind": "detail",
+          "viewKey": "show",
+          "follows": "list"
+        }
+      ]
+    }
+  ]
+}</pre>
+  <p class="muted">
+    Sibling files loaded automatically from the bundle directory: <code>pages/*.json</code>,
+    <code>nouns/*.json</code> (plain schemas or full noun bundles), <code>verbs.json</code>,
+    <code>bindings.json</code>, <code>routes.json</code>, <code>settings.json</code>,
+    <code>themes.json</code>, and <code>handlers.json</code>.
+  </p>
+
+  <h3>2. Executable Probe Payload (<code>&lt;tool&gt; capabilities --json</code>)</h3>
+  <pre>{
+  "name": "o-metrics",
+  "summary": "Service latency and SLO panels",
+  "version": "0.9.0",
+  "capabilities": ["pages", "verbs"],
+  "commands": ["snapshot", "tail"],
+  "pagesDir": "./share/pages",
+  "bundleDir": "./share/bundle",
+  "pages": [
+    {
+      "id": "metrics_home",
+      "title": "Metrics Home",
+      "regions": [
+        {
+          "id": "overview",
+          "title": "Overview",
+          "kind": "markdown",
+          "viewKey": "markdown"
+        }
+      ]
+    }
+  ],
+  "nouns": [],
+  "verbs": [
+    {
+      "id": "metrics.open",
+      "description": "Open Metrics Home",
+      "composedOf": [{"verb": "route.open", "args": {"view": "metrics_home"}}]
+    }
+  ],
+  "bindings": [
+    {"nounKind": "app", "keys": ["g", "m"], "verb": "metrics.open", "hint": "metrics"}
+  ],
+  "routes": [],
+  "settings": [],
+  "themes": []
+}</pre>
+</section>
+
+<script>
+const searchInput = document.getElementById('search');
+const boundaryOnly = document.getElementById('boundaryOnly');
+const expandAll = document.getElementById('expandAll');
+const collapseAll = document.getElementById('collapseAll');
+
+function applyFilters() {
+  const q = searchInput.value.trim().toLowerCase();
+  const onlyCross = boundaryOnly.checked;
+
+  for (const li of document.querySelectorAll('ul.calls li')) {
+    const tag = li.getAttribute('data-tag') || '';
+    const isCross = tag === 'cross-type' || tag === 'cross-subsystem';
+    const matchText = !q || li.textContent.toLowerCase().includes(q);
+    li.hidden = (onlyCross && !isCross) || !matchText;
+  }
+
+  for (const fileNode of document.querySelectorAll('details.file-node')) {
+    const textMatch = !q || fileNode.textContent.toLowerCase().includes(q);
+    const hasVisibleCall = !onlyCross || Array.from(fileNode.querySelectorAll('ul.calls li')).some(li => !li.hidden);
+    fileNode.hidden = !textMatch || !hasVisibleCall;
+    fileNode.classList.toggle('hit', !!q && !fileNode.hidden);
+  }
+}
+
+searchInput.addEventListener('input', applyFilters);
+boundaryOnly.addEventListener('change', applyFilters);
+expandAll.addEventListener('click', () => {
+  for (const d of document.querySelectorAll('details')) d.open = true;
+});
+collapseAll.addEventListener('click', () => {
+  for (const d of document.querySelectorAll('details')) d.open = false;
+});
+</script>
+</html>

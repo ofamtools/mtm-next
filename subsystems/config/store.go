@@ -147,12 +147,13 @@ func (t *KindTable) OrderOverridesLast() {
 // implements values.GraphReader, values.RecordWriter, values.PageSource and
 // values.SettingsReader.
 type engine struct {
-	mu      sync.RWMutex
-	files   KindFileStore
-	kinds   []string
-	tables  map[string]*KindTable
-	rev     int64
-	changes *events.Events
+	mu            sync.RWMutex
+	files         KindFileStore
+	kinds         []string
+	tables        map[string]*KindTable
+	contributions []values.ConfigContribution
+	rev           int64
+	changes       *events.Events
 }
 
 var (
@@ -267,17 +268,58 @@ func (s *engine) notify(changes ...Change) {
 func (s *engine) Reload() error {
 	s.mu.Lock()
 	err := s.readAll()
-	s.rev++
+	if err == nil {
+		s.rev++
+	}
 	s.mu.Unlock()
 	if err != nil {
 		return err
 	}
+	s.notifyReloadAll()
+	return nil
+}
+
+// SetContributions replaces external extension contributions layered above
+// built-in defaults and below user overrides, and notifies reload hooks.
+func (s *engine) SetContributions(contribs []values.ConfigContribution) error {
+	cloned := make([]values.ConfigContribution, 0, len(contribs))
+	for _, c := range contribs {
+		if !c.Empty() {
+			cloned = append(cloned, c.Clone())
+		}
+	}
+	s.mu.Lock()
+	err := s.readLayersWith(cloned, s.Dir() == "")
+	if err == nil {
+		s.contributions = cloned
+		s.rev++
+	}
+	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.notifyReloadAll()
+	return nil
+}
+
+// HasOverride reports whether kind/id has an explicit user override.
+func (s *engine) HasOverride(kind, id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	t, ok := s.tables[kind]
+	if !ok {
+		return false
+	}
+	_, exists := t.overrides[id]
+	return exists
+}
+
+func (s *engine) notifyReloadAll() {
 	changes := make([]Change, 0, len(s.kinds))
 	for _, kind := range s.kinds {
 		changes = append(changes, Change{kind: kind, reload: true})
 	}
 	s.notify(changes...)
-	return nil
 }
 
 // Rev returns the store revision: it grows by one with every change.

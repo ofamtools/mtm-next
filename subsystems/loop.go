@@ -15,6 +15,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/events"
+	"ofam.dev/mtm-next/subsystems/extensions"
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/messaging"
 	"ofam.dev/mtm-next/subsystems/navigation"
@@ -43,6 +44,10 @@ type Prototype struct {
 	filesystem *filesystem.Filesystem
 	serving    *serving.Serving
 	aiTools    *aitools.AITools
+	extensions *extensions.Extensions
+
+	extBundlesDir  string
+	configBindings map[string]values.BindingRule
 
 	settings  values.SettingsReader
 	reader    values.GraphReader
@@ -73,6 +78,7 @@ type prototypeOptions struct {
 	deckBaseURL string
 	spawner     decks.Spawner
 	asyncHost   bool
+	extensions  extensions.Options
 }
 
 // WithDeckHost sets the public origin and optional new-agent spawner for Review Decks.
@@ -125,6 +131,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		p.registry.RegisterSource(kind, pagedSource(reader.Query, kind))
 	}
 	p.registerConfigs()
+	p.initExtensions(opts.extensions)
 	steps := p.globalSteps()
 	maps.Copy(steps, serving.DeckSteps(p.Decks()))
 	maps.Copy(steps, serving.ChecklistSteps(p.Checklists()))
@@ -378,6 +385,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"ui.commands.choose":      p.stepCommandsChoose,
 		"bindings.active":         p.stepBindingsActive,
 		"context.subjects":        p.stepContextSubjects,
+		"extension.refresh":       p.stepExtensionRefresh,
 	}
 }
 

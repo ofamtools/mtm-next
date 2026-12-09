@@ -56,6 +56,17 @@ func (s *engine) Patch(ref values.Ref, fields values.Map) (values.SaveResult, er
 	before, res, err := s.patch(ref, fields)
 	if err == nil {
 		s.notify(Change{kind: ref.Kind, before: before, after: res.Record()})
+		if ref.Kind == "setting" && ref.ID == "extensions.enabled" {
+			s.mu.Lock()
+			reloadErr := s.readLayersWith(s.contributions, s.Dir() == "")
+			if reloadErr == nil {
+				s.rev++
+			}
+			s.mu.Unlock()
+			if reloadErr == nil {
+				s.notifyReloadAll()
+			}
+		}
 	}
 	return res, err
 }

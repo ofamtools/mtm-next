@@ -486,6 +486,9 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if !*smoke && !*serveOnly {
 		opts = append(opts, subsystems.WithAsyncHost())
 	}
+	if !useDemo && !*smoke && !*serveOnly && cfg.Settings().Bool("extensions.enabled", true) && !cfg.HasOverride("setting", "extensions.probeTools") {
+		opts = append(opts, subsystems.WithExtensionProbing(true))
+	}
 	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, opts...)
 	if mode == "demo" {
 		seedDemo(proto)

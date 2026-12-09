@@ -43,6 +43,17 @@ func (c *Config) OnReload(fn func(Change)) { c.engine.OnReload(fn) }
 // Reload reads the config directory again.
 func (c *Config) Reload() error { return c.engine.Reload() }
 
+// SetContributions replaces external extension contributions layered above
+// built-in defaults and below user overrides, and notifies OnReload hooks.
+func (c *Config) SetContributions(contribs []values.ConfigContribution) error {
+	return c.engine.SetContributions(contribs)
+}
+
+// HasOverride reports whether kind/id has an explicit user override.
+func (c *Config) HasOverride(kind, id string) bool {
+	return c.engine.HasOverride(kind, id)
+}
+
 // Pages answers page definitions from the page records.
 func (c *Config) Pages() values.PageSource { return c.engine }
 
