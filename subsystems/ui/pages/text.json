@@ -1,7 +1,6 @@
 {
   "id": "text",
   "title": "File text",
-  "description": "Plain text file viewer.",
   "regions": [
     {
       "id": "content",

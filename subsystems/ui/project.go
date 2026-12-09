@@ -3,9 +3,7 @@ package ui
 import (
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
-	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/mtm-next/subsystems/viewtree"
@@ -14,50 +12,10 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-type relationGraphCacheKey struct {
-	ref      values.Ref
-	rev      int64
-	depth    int
-	focusKey string
-}
-
 // Projector compiles a Screen into a ViewTree through the view registry.
 type Projector struct {
 	views    *ViewRegistry
 	settings values.SettingsReader
-
-	graphMu    sync.Mutex
-	graphCache map[relationGraphCacheKey]values.RelationGraph
-}
-
-func (p *Projector) cachedRelationGraph(rec values.Record, rev int64, depth int, focusRelations []string) values.RelationGraph {
-	if rev <= 0 || rec.Ref().IsZero() {
-		return rec.BuildRelationGraph(depth, nil, focusRelations)
-	}
-	key := relationGraphCacheKey{
-		ref:      rec.Ref(),
-		rev:      rev,
-		depth:    depth,
-		focusKey: strings.Join(focusRelations, ","),
-	}
-	p.graphMu.Lock()
-	if p.graphCache != nil {
-		if hit, ok := p.graphCache[key]; ok {
-			p.graphMu.Unlock()
-			return hit
-		}
-	}
-	p.graphMu.Unlock()
-
-	graph := rec.BuildRelationGraph(depth, nil, focusRelations)
-
-	p.graphMu.Lock()
-	if p.graphCache == nil || len(p.graphCache) >= 64 {
-		p.graphCache = make(map[relationGraphCacheKey]values.RelationGraph, 16)
-	}
-	p.graphCache[key] = graph
-	p.graphMu.Unlock()
-	return graph
 }
 
 // NewProjector returns a Projector drawing with views and settings.
@@ -86,20 +44,16 @@ func (p *projection) tree(root ochazukeui.ViewNode, screen values.Screen) viewtr
 func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 	var acc projection
 	var kids []ochazukeui.ViewNode
-	hasOverlay := false
 	// Each layer resets the focus, so the highest Z ends up owning it.
 	for _, layer := range screen.Layers() {
-		if layer.Z() > 0 {
-			hasOverlay = true
-		}
 		acc.focus("")
 		kids = append(kids, p.layerNode(screen, layer, &acc))
 	}
 	if !screen.Chord().Idle() {
-		kids = append(kids, chordBar(screen.Chord(), screen.Size()))
+		kids = append(kids, chordBar(screen.Chord()))
 	}
 	if toasts := screen.Notifications(); len(toasts) > 0 {
-		kids = append(kids, p.toastStack(toasts, hasOverlay))
+		kids = append(kids, p.toastStack(toasts))
 	}
 	root := ochazukeui.ViewNode{ID: "screen", Kind: ochazukeui.KindVStack, Scope: "screen", Ref: coreRef(screen.Ref()), Children: kids}
 	return acc.tree(root, screen)
@@ -134,102 +88,17 @@ func responderFrame(responder values.Capable, projected []core.ContextFrame) cor
 	return frame
 }
 
-const (
-	defaultModalWidthPct    = 70
-	defaultModalHeightPct   = 70
-	minModalPct             = 20
-	maxModalPct             = 100
-	wideOverlayWidthPct     = 70
-	mediumOverlayWidthPct   = 80
-	mediumOverlayMaxWidth   = 140
-	narrowOverlayWidthPct   = 92
-	narrowOverlayMaxWidth   = 90
-	compactOverlayWidthPct  = 60
-	defaultOverlayHeightPct = 82
-	compactOverlayMaxRows   = 6
-	narrowThreePaneMaxWidth = 96
-	narrowThreePaneLeftPct  = 35
-)
-
-func clampModalPct(v, fallback int) int {
-	if v <= 0 {
-		return fallback
-	}
-	return min(max(v, minModalPct), maxModalPct)
-}
-
-func overlayWidthPct(screenW int) int {
-	switch {
-	case screenW > 0 && screenW <= narrowOverlayMaxWidth:
-		return narrowOverlayWidthPct
-	case screenW > narrowOverlayMaxWidth && screenW <= mediumOverlayMaxWidth:
-		return mediumOverlayWidthPct
-	default:
-		return wideOverlayWidthPct
-	}
-}
-
-func isCompactOverlay(lp values.Page) bool {
-	regions := lp.Regions()
-	if len(regions) != 1 {
-		return false
-	}
-	r := regions[0]
-	if r.Kind() != values.RegionList || r.ViewKey() != "picker" || r.Nav().Filter().Active() {
-		return false
-	}
-	if _, hasInput := r.Input(); hasInput {
-		return false
-	}
-	return r.Nav().Items().Len() <= compactOverlayMaxRows
-}
-
 func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *projection) ochazukeui.ViewNode {
 	z, lp := layer.Z(), layer.Page()
 	prefix := values.LayerNodePrefix(z)
 	inOverlay := z > 0 && len(lp.Regions()) == 1
-	screenW := screen.Size().Width
-	screenH := screen.Size().Height
-	fixedModal := p.settings.Bool("modal.fixedSize", true)
-	compact := z > 0 && !fixedModal && isCompactOverlay(lp)
-	var widthPct int
-	if fixedModal {
-		widthPct = clampModalPct(p.settings.Int("modal.widthPct", defaultModalWidthPct), defaultModalWidthPct)
-	} else {
-		widthPct = overlayWidthPct(screenW)
-		if compact && screenW > narrowOverlayMaxWidth {
-			widthPct = min(widthPct, compactOverlayWidthPct)
-		}
-	}
-	availW := screenW
-	if availW > 0 && z > 0 {
-		availW = max(min(availW, 24), availW*widthPct/100)
-		availW = max(1, availW-4)
-	}
-	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, availW, acc)
+	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, acc)
 	if z == 0 {
-		header := []ochazukeui.ViewNode{tabStrip(screen.Tabs(), "tabs", false)}
-		if trail, ok := trailNode(screen, layer); ok {
-			header = append(header, trail)
-		}
-		page.Children = append(header, page.Children...)
+		page.Children = append([]ochazukeui.ViewNode{tabStrip(screen.Tabs(), "tabs", false), trailNode(screen, layer)}, page.Children...)
 		return page
-	}
-	overlayProps := map[string]any{"widthPct": widthPct}
-	if fixedModal {
-		overlayProps["heightPct"] = clampModalPct(p.settings.Int("modal.heightPct", defaultModalHeightPct), defaultModalHeightPct)
-	} else if compact {
-		if screenH >= 10 {
-			page.Box.MaxH = screenH - 6
-		} else if screenH >= 6 {
-			page.Box.MaxH = screenH - 4
-		}
-	} else {
-		overlayProps["heightPct"] = defaultOverlayHeightPct
 	}
 	return ochazukeui.ViewNode{
 		ID: fmt.Sprintf("z%d", z), Kind: ochazukeui.KindOverlay, Title: lp.Title(), Border: true,
-		Props:    overlayProps,
 		Facts:    map[string]any{"isolate": true, "z": z},
 		Children: []ochazukeui.ViewNode{page}, Badges: page.Badges,
 	}
@@ -256,19 +125,14 @@ func tabStrip(tabs values.TabBar, id string, inner bool) ochazukeui.ViewNode {
 			Props: map[string]any{"runs": runs}, Facts: facts,
 		}
 	}
-	kids := make([]ochazukeui.ViewNode, 0, len(pages)+1)
+	kids := make([]ochazukeui.ViewNode, 0, len(pages))
 	for i, page := range pages {
-		label, tone := page.Title(), "muted"
-		active := i == tabs.Active()
-		if active {
-			label, tone = "["+label+"]", "accent"
+		tone := "muted"
+		if i == tabs.Active() {
+			tone = "accent"
 		}
-		tab := textNode(fmt.Sprintf("%s/%d", id, i), label, tone)
-		tab.Box = layout.Constraints{FixedW: len([]rune(label)), FixedH: 1}
-		tab.Facts = map[string]any{"active": active}
-		kids = append(kids, tab)
+		kids = append(kids, textNode(fmt.Sprintf("%s/%d", id, i), page.Title(), tone))
 	}
-	kids = append(kids, ochazukeui.ViewNode{ID: id + "/spacer", Kind: ochazukeui.KindText, Box: layout.Constraints{Flex: 1, FixedH: 1}})
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindHStack, Gap: 2, Box: layout.Constraints{FixedH: 1}, Children: kids,
 		Facts: facts,
@@ -276,69 +140,26 @@ func tabStrip(tabs values.TabBar, id string, inner bool) ochazukeui.ViewNode {
 }
 
 // trailNode draws the breadcrumbs of the base layer (its own focus, not the top's).
-// It suppresses a redundant single-segment breadcrumb that repeats the active tab
-// (or active tab + panel title) so single-tab views do not repeat the title three times.
-func trailNode(screen values.Screen, layer values.Layer) (ochazukeui.ViewNode, bool) {
-	lp := layer.Page()
-	crumbs := values.NewScreen(lp, screen.Theme(), screen.Size()).Trail()
+func trailNode(screen values.Screen, layer values.Layer) ochazukeui.ViewNode {
+	crumbs := values.NewScreen(layer.Page(), screen.Theme(), screen.Size()).Trail()
 	labels := make([]string, len(crumbs))
 	for i, c := range crumbs {
 		labels[i] = c.Label
 	}
-	labels = cleanTrail(labels)
-	if len(labels) == 0 {
-		return ochazukeui.ViewNode{}, false
-	}
-	if len(labels) == 1 && redundantSingleTrail(screen, lp, labels[0]) {
-		return ochazukeui.ViewNode{}, false
-	}
 	n := textNode("trail", strings.Join(labels, " › "), "muted")
 	n.Box = layout.Constraints{FixedH: 1}
-	return n, true
+	return n
 }
 
-func redundantSingleTrail(screen values.Screen, lp values.Page, label string) bool {
-	tabTitle := strings.TrimSpace(lp.Title())
-	if pages := screen.Tabs().Pages(); len(pages) > 0 {
-		active := screen.Tabs().Active()
-		if active >= 0 && active < len(pages) {
-			tabTitle = strings.TrimSpace(pages[active].Title())
-		}
-	}
-	if !strings.EqualFold(label, tabTitle) {
-		return false
-	}
-	if len(screen.Tabs().Pages()) <= 1 {
-		return true
-	}
-	if region, ok := lp.FocusedRegion(); ok && strings.EqualFold(label, strings.TrimSpace(region.Title())) {
-		return true
-	}
-	if regions := lp.Regions(); len(regions) > 0 && strings.EqualFold(label, strings.TrimSpace(regions[0].Title())) {
-		return true
-	}
-	return false
-}
-
-func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, availW int, acc *projection) ochazukeui.ViewNode {
+func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, acc *projection) ochazukeui.ViewNode {
 	regions := page.Regions()
-	visibleRegions, narrowThreePane := p.narrowThreePaneRegions(page, regions, availW)
-	regionWidths := p.estimateRegionWidths(page, visibleRegions, availW, narrowThreePane)
-	projected := make([]ochazukeui.ViewNode, 0, len(visibleRegions))
-	for i, r := range visibleRegions {
-		innerW := regionWidths[i]
-		if !bare && innerW > 0 && r.ViewStyle() != "compact" {
-			innerW = max(1, innerW-4)
-		}
-		rp := RegionProjector{projector: p, page: page, screen: screen, prefix: prefix, z: z, bare: bare, active: active, regionW: innerW, output: acc}
+	projected := make([]ochazukeui.ViewNode, 0, len(regions))
+	rp := RegionProjector{projector: p, page: page, screen: screen, prefix: prefix, z: z, bare: bare, active: active, output: acc}
+	for _, r := range regions {
 		projected = append(projected, rp.Project(r))
 	}
 	body := ochazukeui.ViewNode{ID: prefix + "regions", Kind: ochazukeui.KindVStack, Box: layout.Constraints{Flex: 1}, Children: projected}
 	switch {
-	case narrowThreePane:
-		body.Kind = ochazukeui.KindSplit
-		body.Ratio = float64(narrowThreePaneLeftPct) / 100
-		body.Gap = 1
 	case page.Layout() == "three-pane":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 		if len(projected) >= 2 {
@@ -351,7 +172,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		}
 	case page.Layout() == "columns":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
-	case page.Layout() == "" && len(visibleRegions) == 2:
+	case page.Layout() == "" && len(regions) == 2:
 		body.Kind = ochazukeui.KindSplit
 		body.Ratio = float64(p.splitRatio(page, 55)) / 100
 		body.Gap = 1
@@ -369,72 +190,17 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	}
 }
 
-func (p *Projector) narrowThreePaneRegions(page values.Page, regions []values.Region, availW int) ([]values.Region, bool) {
-	if page.Layout() != "three-pane" || len(regions) != 3 {
-		return regions, false
-	}
-	if availW <= 0 || availW >= narrowThreePaneMaxWidth {
-		return regions, false
-	}
-	if !p.settings.Bool("layout.adaptiveNarrow", true) {
-		return regions, false
-	}
-	if focused, ok := page.FocusedRegion(); ok && focused.ID() == regions[2].ID() {
-		return regions[1:3], true
-	}
-	return regions[0:2], true
-}
-
 func (p *Projector) splitRatio(page values.Page, fallback int) int {
 	ratio := fallback
 	if key := page.SplitRatioSetting(); key != "" {
 		ratio = p.settings.Int(key, fallback)
+	} else {
+		ratio = p.settings.Int("index.listWidth", fallback)
 	}
 	if limit := page.SplitRatioMax(); limit > 0 {
 		ratio = max(1, min(ratio, limit))
 	}
 	return ratio
-}
-
-func (p *Projector) estimateRegionWidths(page values.Page, regions []values.Region, availW int, narrowThreePane bool) []int {
-	widths := make([]int, len(regions))
-	if availW <= 0 || len(regions) == 0 {
-		return widths
-	}
-	switch {
-	case narrowThreePane && len(regions) == 2:
-		ratio := float64(narrowThreePaneLeftPct) / 100
-		free := max(0, availW-1)
-		w0 := int(float64(free) * ratio)
-		widths[0] = w0
-		widths[1] = max(0, free-w0)
-	case page.Layout() == "three-pane" && len(regions) >= 2:
-		ratio := max(1, min(p.splitRatio(page, 20), 99))
-		rest := len(regions) - 1
-		free := max(0, availW-(len(regions)-1))
-		totalFlex := 100 * rest
-		widths[0] = free * (ratio * rest) / totalFlex
-		for i := 1; i < len(regions); i++ {
-			widths[i] = free * (100 - ratio) / totalFlex
-		}
-	case page.Layout() == "columns":
-		free := max(0, availW-(len(regions)-1))
-		colW := free / len(regions)
-		for i := range regions {
-			widths[i] = colW
-		}
-	case page.Layout() == "" && len(regions) == 2:
-		ratio := float64(p.splitRatio(page, 55)) / 100
-		free := max(0, availW-1)
-		w0 := int(float64(free) * ratio)
-		widths[0] = w0
-		widths[1] = max(0, free-w0)
-	default:
-		for i := range regions {
-			widths[i] = availW
-		}
-	}
-	return widths
 }
 
 // RegionProjector draws a page's regions and tracks their focus and warnings.
@@ -446,15 +212,14 @@ type RegionProjector struct {
 	z         int
 	bare      bool
 	active    bool
-	regionW   int
 	output    *projection
 }
 
 // Project draws a region's content and places the focus for its input.
 func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 	id := p.prefix + r.ID()
-	region, hasFocus := p.page.FocusedRegion()
-	focused := p.active && hasFocus && region.ID() == r.ID()
+	region, _ := p.page.FocusedRegion()
+	focused := p.active && region.ID() == r.ID()
 	if r.HasInnerTabs() {
 		return p.projectInnerTabs(r, id, focused)
 	}
@@ -472,12 +237,11 @@ func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bool) ochazukeui.ViewNode {
 	tabs := r.InnerTabs()
 	strip := tabStrip(tabs, id+"/inner-tabs", true)
-	emptyText := values.Args(r.ViewParams()).String("emptyText", "Select a record to inspect")
-	content := textNode(id+"/view", emptyText, "muted")
+	content := textNode(id+"/view", "No tabs open.", "muted")
 	if child, ok := tabs.ActivePage(); ok {
 		prefix := values.InnerRegionPrefix(id)
 		p.output.warnings = append(p.output.warnings, child.Warnings()...)
-		content = p.projector.pageNode(p.screen, child, prefix, p.z, len(child.Regions()) == 1, focused, p.regionW, p.output)
+		content = p.projector.pageNode(p.screen, child, prefix, p.z, len(child.Regions()) == 1, focused, p.output)
 	} else if focused {
 		p.output.focus(content.ID)
 	}
@@ -543,44 +307,28 @@ func (p RegionProjector) ResolveInput(r values.Region) (values.ViewInput, string
 }
 
 func (p RegionProjector) regionParams(r values.Region, contentID, routeKey string) values.Map {
-	focused, hasFocus := p.page.FocusedRegion()
+	focused, _ := p.page.FocusedRegion()
 	_, hasInput := r.Input()
-	activeTheme := p.projector.settings.String("theme", p.screen.Theme())
-	if activeTheme == "" {
-		activeTheme = "default"
-	}
 	params := values.Map{
-		"markdown":             r.Markdown(),
-		"paneID":               r.PaneID(),
-		"title":                r.Title(),
-		"mode":                 r.LocalMode(),
-		"columns":              r.Columns(),
-		"scroll":               r.ScrollOffset(routeKey),
-		"active":               r.FormField(),
-		"activeTheme":          activeTheme,
-		"activeFocusColor":     p.projector.settings.String("focus.color", "theme"),
-		"terminalBadges":       p.projector.settings.Bool("terminal.badges", true),
-		"showZeroBadges":       p.projector.settings.Bool("cards.showZeroBadges", false),
-		"compactCollections":   p.projector.settings.Bool("form.compactCollections", true),
-		"structuredJsonEditor": p.projector.settings.Bool("form.structuredJsonEditor", true),
-		"adaptiveNarrow":       p.projector.settings.Bool("layout.adaptiveNarrow", true),
-		"table.focusMode":      p.projector.settings.String("table.focusMode", values.TableFocusCell),
-		"table.overflow":       p.projector.settings.String("table.overflow", "scroll"),
-		"tableNavigation":      r.TableNavigationEnabled(),
-		"scopeRef":             p.page.ScopeForRegion(r),
+		"layout":             p.projector.settings.String("show.layout", "details"),
+		"markdown":           r.Markdown(),
+		"paneID":             r.PaneID(),
+		"title":              r.Title(),
+		"mode":               r.LocalMode(),
+		"columns":            r.Columns(),
+		"scroll":             r.ScrollOffset(routeKey),
+		"active":             r.FormField(),
+		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
+		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
+		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
+		"scopeRef":           p.page.ScopeForRegion(r),
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
-	layoutMatches := true
-	if rootRect, ok := p.screen.Layout().RectOf("screen"); ok && p.screen.Size().Width > 0 && rootRect.W != p.screen.Size().Width {
-		layoutMatches = false
-	}
-	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok && rect.W > 0 && layoutMatches {
+	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok {
 		params["width"] = rect.W
-	} else if p.regionW > 0 {
-		params["width"] = p.regionW
 	}
-	params["focused"] = p.active && hasFocus && focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
+	params["focused"] = focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
 	return params
 }
 
@@ -624,44 +372,11 @@ func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNod
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
-	style := r.ViewStyle()
-	if style == "" && view == "show" {
-		style = p.projector.settings.String("show.layout", "dossier")
-	}
-	if style != "" {
-		in.Params["style"] = style
-	}
-	if view == "cards" || view == "rich" {
-		if _, explicit := in.Params["cardsStyle"]; !explicit {
-			in.Params["cardsStyle"] = p.projector.settings.String("cards.style", "tailored")
-		}
-	}
-	if view == "show" || view == "relation-graph" {
-		showGraph := values.Args(in.Params).Bool("showRelationsGraph", p.projector.settings.Bool("show.relationsGraph", true))
-		in.Params["showRelationsGraph"] = showGraph
-		if in.Record != nil && (view == "relation-graph" || showGraph) {
-			if _, precomputed := in.Params["relationGraph"]; !precomputed {
-				depth := values.Args(in.Params).Int("maxDepth", p.projector.settings.Int("show.relationsDepth", 2))
-				focusRelations := values.Args(in.Params).Strings("focusRelations")
-				if len(focusRelations) == 0 {
-					focusRelations = showRelationGraphFocus(*in.Record)
-				}
-				var rev int64
-				if reader := p.page.Reader(); reader != nil {
-					rev = reader.Rev()
-				}
-				in.Params["relationGraph"] = p.projector.cachedRelationGraph(*in.Record, rev, depth, focusRelations)
-			}
-		}
-	}
 	if in.Record != nil {
 		in.Params["properties"] = in.Record.PresentProperties()
 	}
 	in.Params["trail"] = r.DetailTrail()
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
-	if schema, ok := p.regionSchema(r); ok {
-		in.Params["schema"] = schema
-	}
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
 	}
@@ -672,89 +387,32 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 		return textNode(contentID, err.Error(), "error")
 	}
 	// Scroll state is keyed by route so it never bleeds across selections.
-	scrollKey := r.ID() + "@" + routeKey
-	node = propagateScrollKey(node, scrollKey)
-	node = styleCollectionTree(node, style)
-	return newNodeBuilder(node).WithProp("scrollKey", scrollKey).WithFact("view", view).WithFact("viewStyle", style).Node()
-}
-
-func propagateScrollKey(node ochazukeui.ViewNode, scrollKey string) ochazukeui.ViewNode {
-	out, _ := propagateScrollKeyChanged(node, scrollKey)
-	return out
-}
-
-func propagateScrollKeyChanged(node ochazukeui.ViewNode, scrollKey string) (ochazukeui.ViewNode, bool) {
-	changed := false
-	if node.Kind == ochazukeui.KindScroll {
-		node = newNodeBuilder(node).WithProp("scrollKey", scrollKey).Node()
-		changed = true
-	}
-	if len(node.Children) == 0 {
-		return node, changed
-	}
-	var children []ochazukeui.ViewNode
-	for i := range node.Children {
-		child, childChanged := propagateScrollKeyChanged(node.Children[i], scrollKey)
-		if childChanged {
-			if children == nil {
-				children = slices.Clone(node.Children)
-			}
-			children[i] = child
-		}
-	}
-	if children != nil {
-		node.Children = children
-		changed = true
-	}
-	return node, changed
+	return newNodeBuilder(node).WithProp("scrollKey", r.ID()+"@"+routeKey).WithFact("view", view).Node()
 }
 
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
 	var prefix []ochazukeui.ViewNode
-	var suffix []ochazukeui.ViewNode
-	if content.Kind == ochazukeui.KindTable || content.Kind == ochazukeui.KindTree {
-		if _, editing := r.Input(); !editing && r.ViewStyle() == "editorial" {
-			if rec, ok := r.Selected(); ok {
-				prefix = append(prefix, editorialCollectionHeader(id+"/preview", rec))
-			}
-		}
-	}
 	if content.Kind == ochazukeui.KindTable {
 		view, _ := content.Facts["view"].(string)
 		switch p.tableQueryHeader(r, view) {
 		case "column":
-			prefix = append(prefix, columnQueryHeader(r.Nav(), p.tableHeaderColumns(r), id, p.queryHeaderWidth(content.ID))...)
+			prefix = append(prefix, columnQueryHeader(r.Nav(), r.QueryColumns(), id)...)
 		case "inline":
 			prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
-		}
-		if badges, ok := content.Props["tableBadges"].([]ochazukeui.Badge); ok {
-			prefix = append(prefix, tableStatus(id, badges))
-		}
-		if content.Facts["empty"] == true {
-			if emptyText, _ := content.Props["emptyText"].(string); emptyText != "" {
-				headerH := 2
-				if content.Facts["columnCount"] == 0 {
-					headerH = 1
-				}
-				content.Box.FixedH = headerH
-				emptyNode := textNode(id+"/empty", emptyText, "muted")
-				emptyNode.Box = layout.Constraints{Flex: 1}
-				suffix = append(suffix, emptyNode)
-			}
 		}
 	}
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
 	ti, has := r.Input()
 	if has && !ti.AboveTree() && content.Facts["inlineInput"] == true {
-		return append(append(prefix, content), suffix...), content.ID
+		return append(prefix, content), content.ID
 	}
 	if !has {
 		focusID := content.ID
-		if target := viewFocusTarget(content); target != "" {
+		if target, _ := content.Props["focusTarget"].(string); target != "" {
 			focusID = target
 		}
-		return append(append(prefix, content), suffix...), focusID
+		return append(prefix, content), focusID
 	}
 	input := ochazukeui.ViewNode{
 		ID: id + "/input", Kind: ochazukeui.KindInput, Focusable: true,
@@ -764,62 +422,9 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		Facts: map[string]any{"mode": ti.Mode(), "empty": ti.Value() == ""},
 	}
 	if ti.IsCollectionQuery() {
-		return append(append(prefix, queryBar(r.Nav(), id, input), content), suffix...), input.ID
+		return append(prefix, queryBar(r.Nav(), id, input), content), input.ID
 	}
-	if r.TableNavigationEnabled() {
-		input.Title = ti.Label()
-	}
-	return append(append(prefix, input, content), suffix...), input.ID
-}
-
-func (p RegionProjector) queryHeaderWidth(contentID string) int {
-	layoutMatches := true
-	if rootRect, ok := p.screen.Layout().RectOf("screen"); ok && p.screen.Size().Width > 0 && rootRect.W != p.screen.Size().Width {
-		layoutMatches = false
-	}
-	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok && rect.W > 0 && layoutMatches {
-		return max(24, rect.W)
-	}
-	if p.regionW > 0 {
-		return max(24, p.regionW)
-	}
-	return 0
-}
-
-func viewFocusTarget(node ochazukeui.ViewNode) string {
-	if target, _ := node.Props["focusTarget"].(string); target != "" {
-		return target
-	}
-	for _, child := range node.Children {
-		if target := viewFocusTarget(child); target != "" {
-			return target
-		}
-	}
-	return ""
-}
-
-func (p RegionProjector) regionSchema(r values.Region) (values.Schema, bool) {
-	reader := p.page.Reader()
-	if reader == nil {
-		return values.Schema{}, false
-	}
-	kind := r.PreviewKind()
-	if kind == "" {
-		kind = routeKind(p.page.Route())
-	}
-	if kind == "" {
-		return values.Schema{}, false
-	}
-	return reader.Schema(kind)
-}
-
-func (p RegionProjector) tableHeaderColumns(r values.Region) []string {
-	if r.Nav().Items().Empty() && len(r.Columns()) == 0 && len(values.Args(r.ViewParams()).Strings("columns")) == 0 {
-		if schema, ok := p.regionSchema(r); ok && len(schema.DefaultColumns) > 0 {
-			return slices.Clone(schema.DefaultColumns)
-		}
-	}
-	return r.QueryColumns()
+	return append(prefix, input, content), input.ID
 }
 
 func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {
@@ -856,18 +461,11 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 	node := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindVStack, Scope: r.NounKind(),
 		Ref:      &core.Ref{Kind: r.NounKind(), ID: r.ID()},
-		Facts:    map[string]any{"focusRegion": true, "regionKind": string(r.Kind()), "focused": focused, "view": r.ViewKey(), "viewStyle": r.ViewStyle()},
+		Facts:    map[string]any{"focusRegion": true, "regionKind": string(r.Kind()), "focused": focused},
 		Children: kids,
 	}
 	node.Badges, _ = content.Props["panelBadges"].([]ochazukeui.Badge)
 	if p.bare {
-		return node
-	}
-	if r.ViewStyle() == "compact" {
-		node.Box.Flex, node.Title = 1, r.Title()
-		heading := textNode(id+"/heading", r.Title(), "accent")
-		heading.Box.FixedH = 1
-		node.Children = append([]ochazukeui.ViewNode{heading}, node.Children...)
 		return node
 	}
 	node.Kind, node.Title, node.Border = ochazukeui.KindPanel, r.Title(), true
@@ -878,15 +476,26 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 	return node
 }
 
-func showRelationGraphFocus(rec values.Record) []string {
-	pres := rec.Schema().Presentation
-	if pres == nil {
-		return nil
+func chordBar(c values.Chord) ochazukeui.ViewNode {
+	hints := c.Hints()
+	kids := []ochazukeui.ViewNode{textNode("chord/prefix", strings.Join(c.Keys(), " "), "accent")}
+	for i, h := range hints {
+		n := textNode(fmt.Sprintf("chord/%d", i), h.Label, "")
+		n.Badges = []ochazukeui.Badge{{Text: h.Key, Tone: "accent"}}
+		kids = append(kids, n)
 	}
-	for _, sec := range pres.Show.Sections {
-		if sec.Kind == "relation-graph" && len(sec.FocusRelations) > 0 {
-			return slices.Clone(sec.FocusRelations)
+	return ochazukeui.ViewNode{ID: "chord", Kind: ochazukeui.KindHStack, Gap: 2, Box: layout.Constraints{FixedH: 1}, Children: kids, Facts: map[string]any{"chord": true}}
+}
+
+func (p *Projector) toastStack(toasts []values.Toast) ochazukeui.ViewNode {
+	kids := make([]ochazukeui.ViewNode, 0, len(toasts))
+	for i, t := range toasts {
+		in := values.ViewInput{Params: values.Map{"id": fmt.Sprintf("toasts/%d", i), "message": t.Message, "tone": t.Tone}}
+		node, err := p.views.Build("toast", in)
+		if err != nil {
+			node = textNode(fmt.Sprintf("toasts/%d", i), t.Message, "error")
 		}
+		kids = append(kids, node)
 	}
-	return nil
+	return ochazukeui.ViewNode{ID: "toasts", Kind: ochazukeui.KindVStack, Box: layout.Constraints{FixedH: len(toasts)}, Facts: map[string]any{"notifications": len(toasts)}, Children: kids}
 }

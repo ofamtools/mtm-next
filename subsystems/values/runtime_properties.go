@@ -3,7 +3,7 @@ package values
 import "slices"
 
 func (r Region) runtimeProperties() Map {
-	return runtimeProperties(r.properties, Map{"title": runtimeTitle(r.Title(), r.Nav().Title(), string(r.Kind())), "regionKind": string(r.Kind()), "viewKey": r.ViewKey(), "viewKeys": slices.Clone(r.viewKeys), "viewStyle": r.ViewStyle(), "viewStyles": slices.Clone(r.viewStyles), "viewStyleSetting": r.viewStyleSetting, "mode": r.LocalMode(), "baseMode": r.BaseMode(), "follows": r.Follows(), "markdown": r.Markdown(), "paneID": r.PaneID(), "cursor": r.Nav().Window().Cursor}, r.Ref())
+	return runtimeProperties(r.properties, Map{"title": runtimeTitle(r.Title(), r.Nav().Title(), string(r.Kind())), "regionKind": string(r.Kind()), "viewKey": r.ViewKey(), "mode": r.LocalMode(), "baseMode": r.BaseMode(), "follows": r.Follows(), "markdown": r.Markdown(), "paneID": r.PaneID(), "cursor": r.Nav().Window().Cursor}, r.Ref())
 }
 func (r Region) patchRuntime(patch Map) Region {
 	a := Args(patch)
@@ -12,14 +12,6 @@ func (r Region) patchRuntime(patch Map) Region {
 	r.title = a.String("title", r.title)
 	r.kind = RegionKind(a.String("regionKind", string(r.kind)))
 	r.viewKey = a.String("viewKey", r.viewKey)
-	r.viewStyle = a.String("viewStyle", r.viewStyle)
-	r.viewStyleSetting = a.String("viewStyleSetting", r.viewStyleSetting)
-	if _, ok := patch["viewKeys"]; ok {
-		r.viewKeys = a.Strings("viewKeys")
-	}
-	if _, ok := patch["viewStyles"]; ok {
-		r.viewStyles = a.Strings("viewStyles")
-	}
 	r.mode = a.String("mode", r.mode)
 	r.baseMode = a.String("baseMode", r.baseMode)
 	r.follows = a.String("follows", r.follows)

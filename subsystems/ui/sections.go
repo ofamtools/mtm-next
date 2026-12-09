@@ -31,8 +31,8 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			label := fmt.Sprintf(" %d", depth)
 			cells := values.Args(in.Params).Int("sliderCells", limit)
 			if width > 0 {
-				// Reserve 1 cell for a scroll bar and 2 cells for the focus glyph alongside prefix, brackets, and label.
-				avail := width - 1 - 2 - len(label) - 2
+				// Reserve 1 cell for a scroll bar alongside prefix, brackets, and label.
+				avail := width - 1 - len(label) - 2
 				if avail-len(prefix) >= 4 {
 					avail -= len(prefix)
 				} else {
@@ -45,7 +45,11 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			rows.add(prefix+"["+strings.Repeat("█", filled)+strings.Repeat("░", cells-filled)+"]"+label,
 				record.Field("tone").DisplayText(), true)
 		} else {
-			rows.add(record.Title(), record.Field("tone").DisplayText(), true)
+			label := record.Title()
+			if activity {
+				label = "      " + label
+			}
+			rows.add(label, record.Field("tone").DisplayText(), true)
 		}
 	}
 	if activity {
@@ -141,27 +145,17 @@ type sectionRows struct {
 
 func (r *sectionRows) add(label, tone string, selectable bool) {
 	id := fmt.Sprintf("%s/line/%d", r.id, len(r.nodes))
-	prefix := ""
-	glyphTone := ""
 	if selectable {
 		id = fmt.Sprintf("%s/item/%d", r.id, r.item)
-		prefix = "  "
 		if r.item == r.cursor {
 			r.focus = id
 			if r.focused {
 				tone = "focus"
-				prefix = "▸ "
-			} else {
-				prefix = "› "
-				glyphTone = "accent"
 			}
 		}
 		r.item++
 	}
 	n := textNode(id, label, tone)
-	if prefix != "" {
-		n.Props["runs"] = []ui.InlineRun{{Text: prefix, Tone: glyphTone}, {Text: label}}
-	}
 	n.Box = layout.Constraints{FixedH: 1}
 	n.Focusable = selectable
 	r.nodes = append(r.nodes, n)
@@ -179,10 +173,6 @@ func (r *sectionRows) addGutter(label string, gutter []values.ChoiceOption) {
 		runs = append(runs, ui.InlineRun{Label: glyph + " ", Tone: part.Tone})
 	}
 	r.add(prefix.String()+label, "text", true)
-	node := &r.nodes[len(r.nodes)-1]
-	if existing, ok := node.Props["runs"].([]ui.InlineRun); ok && len(existing) > 0 {
-		runs = append([]ui.InlineRun{existing[0]}, runs...)
-	}
 	runs = append(runs, ui.InlineRun{Label: label})
-	node.Props["runs"] = runs
+	r.nodes[len(r.nodes)-1].Props["runs"] = runs
 }

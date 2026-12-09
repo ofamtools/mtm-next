@@ -1,7 +1,6 @@
 package subsystems
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -32,7 +31,7 @@ func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args
 			display = label + " · " + title
 		}
 		rows = append(rows, values.Map{
-			"title": title, "subject": display,
+			"title": title, "subject": strings.TrimSpace(icon + " " + display),
 			"noun": label, "icon": icon, "ref": responder.Ref(), "actions": choices,
 		})
 	}
@@ -55,9 +54,7 @@ func (p *Prototype) contextLabel(responder values.Capable, subjectRef values.Ref
 		schema := subject.Schema()
 		label, icon = schema.Title, schema.Icon
 	case values.Region:
-		if kind == "" {
-			kind = "region"
-		}
+		kind = "region"
 	case values.Page:
 		ref = subject.Record().Ref()
 	case values.Screen:
@@ -87,176 +84,24 @@ func (p *Prototype) contextLabel(responder values.Capable, subjectRef values.Ref
 
 func scopedCommandChoices(responder values.Capable, bindings []values.LiveBinding, catalog values.Catalog, alphabet []string) []values.Map {
 	choices := responderChoices(catalog, 0, responder, bindings, make(map[string]bool))
-	hintsByVerb := bindingHintsByVerb(bindings)
 	rows := make([]values.Map, 0, len(choices))
 	for _, choice := range choices {
 		raw := choice.Raw()
 		cmd, _ := raw["command"].(values.Command)
 		spec, _ := catalog.Verb(cmd.Verb)
-		description := strings.TrimSpace(spec.Description)
-		rawLabel, _ := raw["label"].(string)
-		label := actionLabel(rawLabel, hintsByVerb[cmd.Verb], description, cmd.Verb)
-		if sameActionText(label, description) {
-			description = ""
+		description := spec.Description
+		if description == "" {
+			description = cmd.Verb
+		}
+		label, _ := raw["label"].(string)
+		if label == "" {
+			label = description
 		}
 		raw["title"], raw["description"], raw["verb"] = label, description, cmd.Verb
 		rows = append(rows, raw)
 	}
-	rows = dedupeCommandChoices(responder.NounKind(), rows)
 	assignCommandBadges(rows, alphabet)
 	return rows
-}
-
-func bindingHintsByVerb(bindings []values.LiveBinding) map[string]string {
-	out := make(map[string]string, len(bindings))
-	for _, binding := range bindings {
-		hint := strings.TrimSpace(binding.Rule.Hint)
-		if hint == "" {
-			continue
-		}
-		for _, name := range []string{binding.Capability.Name, binding.Rule.Verb} {
-			if name != "" && out[name] == "" {
-				out[name] = hint
-			}
-		}
-	}
-	return out
-}
-
-func actionLabel(capHint, bindingHint, description, verb string) string {
-	capHint = strings.TrimSpace(capHint)
-	bindingHint = strings.TrimSpace(bindingHint)
-	if bindingHint != "" && !sameActionText(bindingHint, description) {
-		return bindingHint
-	}
-	if capHint != "" && !sameActionText(capHint, description) {
-		return capHint
-	}
-	if bindingHint != "" {
-		return bindingHint
-	}
-	if capHint != "" {
-		return capHint
-	}
-	if description != "" {
-		return description
-	}
-	return verb
-}
-
-func sameActionText(a, b string) bool {
-	na := normalizeActionText(a)
-	return na != "" && na == normalizeActionText(b)
-}
-
-func normalizeActionText(s string) string {
-	return strings.ToLower(strings.TrimRight(strings.TrimSpace(s), "."))
-}
-
-func dedupeCommandChoices(kind string, rows []values.Map) []values.Map {
-	out := make([]values.Map, 0, len(rows))
-	byAlias := make(map[string]int, len(rows))
-	byDisplay := make(map[string]int, len(rows))
-	for _, row := range rows {
-		cmd, _ := row["command"].(values.Command)
-		argSig := commandArgsSignature(cmd.Args)
-		alias := canonicalActionVerb(kind, cmd.Verb, len(cmd.Args) == 0)
-		aliasKey := ""
-		if alias != "" {
-			aliasKey = alias + "|" + argSig
-		}
-		title := strings.ToLower(strings.TrimSpace(values.Args(row).String("title", "")))
-		desc := strings.ToLower(strings.TrimSpace(values.Args(row).String("description", "")))
-		displayKey := title + "|" + desc + "|" + argSig
-
-		existing := -1
-		if aliasKey != "" {
-			if idx, ok := byAlias[aliasKey]; ok {
-				existing = idx
-			}
-		}
-		if existing < 0 && (title != "" || desc != "") {
-			if idx, ok := byDisplay[displayKey]; ok {
-				existing = idx
-			}
-		}
-		if existing >= 0 {
-			prev := out[existing]
-			mergedKeys := mergeCommandKeys(values.Args(prev).String("keys", ""), values.Args(row).String("keys", ""))
-			if preferCommandRow(alias, prev, row) {
-				if mergedKeys != "" {
-					row["keys"] = mergedKeys
-				}
-				out[existing] = row
-			} else if mergedKeys != "" {
-				prev["keys"] = mergedKeys
-			}
-			continue
-		}
-		idx := len(out)
-		out = append(out, row)
-		if aliasKey != "" {
-			byAlias[aliasKey] = idx
-		}
-		if title != "" || desc != "" {
-			byDisplay[displayKey] = idx
-		}
-	}
-	return out
-}
-
-func canonicalActionVerb(kind, verb string, noArgs bool) string {
-	if !noArgs {
-		return ""
-	}
-	switch verb {
-	case "record.archive", kind + ".archive":
-		return "record.archive"
-	case "record.set", "record.prop.set":
-		return "record.set"
-	case "record.cycle", "record.prop.cycle":
-		return "record.cycle"
-	default:
-		return ""
-	}
-}
-
-func preferCommandRow(canonical string, prev, candidate values.Map) bool {
-	prevVerb := values.Args(prev).String("verb", "")
-	candVerb := values.Args(candidate).String("verb", "")
-	if canonical != "" && candVerb == canonical && prevVerb != canonical {
-		return true
-	}
-	if canonical != "" && prevVerb == canonical && candVerb != canonical {
-		return false
-	}
-	prevKeys := strings.TrimSpace(values.Args(prev).String("keys", ""))
-	candKeys := strings.TrimSpace(values.Args(candidate).String("keys", ""))
-	return prevKeys == "" && candKeys != ""
-}
-
-func mergeCommandKeys(a, b string) string {
-	var keys []string
-	for _, raw := range []string{a, b} {
-		for _, part := range strings.Split(raw, ", ") {
-			part = strings.TrimSpace(part)
-			if part != "" && !slices.Contains(keys, part) {
-				keys = append(keys, part)
-			}
-		}
-	}
-	return strings.Join(keys, ", ")
-}
-
-func commandArgsSignature(args values.Args) string {
-	if len(args) == 0 {
-		return ""
-	}
-	b, err := json.Marshal(args)
-	if err != nil {
-		return fmt.Sprint(args)
-	}
-	return string(b)
 }
 
 func badgeAlphabet(input string, reserved []string) []string {

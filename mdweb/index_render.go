@@ -28,8 +28,6 @@ func RenderIndexView(opts IndexRenderOptions) string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
 <title>Index · md-live</title>
 <link rel="stylesheet" href="%s/static/app.css">
 </head>
@@ -43,7 +41,7 @@ func RenderIndexView(opts IndexRenderOptions) string {
     </div>
     <div class="status-group">
       <button type="button" class="bar-btn" id="index-refresh-btn" title="Rescan all sources on disk">Refresh</button>
-      <button type="button" class="bar-btn" id="theme-toggle" aria-pressed="false">Dark</button>
+      <button type="button" class="bar-btn" id="theme-toggle">Theme</button>
     </div>
   </div>
 </header>

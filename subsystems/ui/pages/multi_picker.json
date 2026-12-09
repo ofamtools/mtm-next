@@ -12,7 +12,7 @@
       "mode": "multi-select",
       "baseMode": "browse",
       "viewKey": "picker",
-      "viewParams": {"checkField": "selected", "autoFilter": true, "columnLabels": ["", "Option", "Description"]},
+      "viewParams": {"checkField": "selected", "autoFilter": true},
       "viewParamSettings": {"autoFilter": "picker.multiAutocomplete"},
       "source": {"from": "items"}
     }

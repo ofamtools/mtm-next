@@ -200,7 +200,6 @@ func TestDefaultBindings(t *testing.T) {
 		"pgdown->list.nextPage",
 		"pgup->list.prevPage",
 		"g v->query.visibility",
-		"g V->view.cycle", "g S->style.cycle",
 		"enter->list.accept",
 		"ctrl+d->list.halfDown",
 		"ctrl+u->list.halfUp",
@@ -223,8 +222,7 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"left->table.prevColumn", "right->table.nextColumn",
-		"m->table.cycleFocusMode",
-		"f->table.pickFilter", "F->table.cycleFilter",
+		"S->table.cycleSort", "f->table.pickFilter", "F->table.cycleFilter",
 		"B->table.toggleGroup", "V->table.pickColumns", "X->table.clearColumn",
 		"t->list.findChar",
 		"T->list.findChar",
@@ -241,12 +239,12 @@ func TestDefaultBindings(t *testing.T) {
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"D->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails")
+		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker",
 		"1->app.openTasks", "2->app.openPortal", "3->app.openExplorer", "4->route.open",
 		"5->route.open", "6->route.open", "7->route.open", "8->app.openSkillRunner", "9->app.openRich",
-		"c->app.clearToasts", "u->record.undo", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker")
+		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
@@ -278,7 +276,6 @@ func TestDefaultBindings(t *testing.T) {
 		"T->text.findChar",
 	)
 	wantBound(t, e.ForNoun("region").Bindings("browse"),
-		"g V->view.cycle", "g S->style.cycle",
 		"j->list.down",
 		"down->list.down",
 		"k->list.up",
@@ -303,19 +300,9 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"j->form.nextField", "down->form.nextField", "k->form.previousField", "up->form.previousField",
-		"left->details.previousColumn", "right->details.nextColumn",
-		"enter->details.activate", "e->form.editField", "space->form.cycleField", "c->form.cycleField", "C->form.cycleField", "backspace->details.back",
-	)
-	wantBound(t, e.ForNoun("form").Bindings("browse"),
-		"k->form.previousField", "j->form.nextField", "up->form.previousField", "down->form.nextField",
-		"enter->form.editField", "e->form.editField",
-		"space->form.cycleField", "c->form.cycleField", "C->form.cycleField",
-	)
-	wantBound(t, e.ForNoun("setting").Bindings(""),
-		"space->record.cycle", "c->record.cycle", "C->record.cycle",
+		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
-	wantBound(t, e.ForNoun("text").Bindings("filter-insert"), "ctrl+n->list.down", "ctrl+p->list.up")
 	if e.ForNoun("text").Kind() != "text" {
 		t.Errorf("kind = %q", e.ForNoun("text").Kind())
 	}
@@ -335,13 +322,9 @@ func TestCaptureBindings(t *testing.T) {
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
-		"g ,->ui.openContextSettings", "ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
-		"/->list.filter", "class:printable->picker.search", "class:paste->picker.search",
-		"ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
-		"h->table.prevColumn", "l->table.nextColumn",
-		"enter->table.interactCell", "e->table.editCell", "space->table.toggleCell", "c->table.cycleCell", "y->table.copyCell",
-		"S->table.cycleSort",
-		"ctrl+a->terminal.leader", "enter->settings.focusValue", "e->settings.focusValue")
+		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
+		"ctrl+n->list.down", "ctrl+p->list.up", "ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
+		"ctrl+a->terminal.leader")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)
@@ -517,56 +500,4 @@ func TestOpenNounOfAnUnknownKindCanStillBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantBound(t, e.ForNoun("gadget").Bindings("normal"), "z->app.help")
-}
-
-func TestBindingGuardsAndRegionHints(t *testing.T) {
-	rules, err := seedBindings()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var foundSort, foundUndo bool
-	wantRegionHints := map[string]string{
-		"j:form.nextField":       "next field",
-		"down:form.nextField":    "next field",
-		"k:form.previousField":   "previous field",
-		"up:form.previousField":  "previous field",
-		"enter:details.activate": "open",
-		"e:form.editField":       "edit field",
-		"space:form.cycleField":  "toggle or cycle field",
-		"c:form.cycleField":      "next option",
-		"C:form.cycleField":      "previous option",
-		"backspace:details.back": "back",
-	}
-	seenRegionHints := map[string]string{}
-	for _, r := range rules {
-		if r.NounKind == "list" && r.Mode == "browse" && slices.Equal(r.Keys, []string{"S"}) && r.Verb == "table.cycleSort" {
-			foundSort = true
-			if !r.Capture || !slices.Contains(r.ExceptModes, "insert") || !slices.Contains(r.ExceptModes, "normal") {
-				t.Errorf("table.cycleSort rule = %+v, want capture with insert/normal exceptModes", r)
-			}
-		}
-		if r.NounKind == "app" && slices.Equal(r.Keys, []string{"u"}) && r.Verb == "record.undo" {
-			foundUndo = true
-			if !slices.Contains(r.ExceptModes, "multi-select-browse") {
-				t.Errorf("record.undo exceptModes = %v, want multi-select-browse", r.ExceptModes)
-			}
-		}
-		if r.NounKind == "region" && r.Mode == "" && len(r.Keys) == 1 {
-			key := r.Keys[0] + ":" + r.Verb
-			if _, ok := wantRegionHints[key]; ok {
-				seenRegionHints[key] = r.Hint
-			}
-		}
-	}
-	if !foundSort {
-		t.Error("missing list/browse S -> table.cycleSort rule")
-	}
-	if !foundUndo {
-		t.Error("missing app u -> record.undo rule")
-	}
-	for k, want := range wantRegionHints {
-		if got := seenRegionHints[k]; got != want {
-			t.Errorf("region binding %s hint = %q, want %q", k, got, want)
-		}
-	}
 }

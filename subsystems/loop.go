@@ -6,8 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
-	"time"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/actions"
@@ -48,10 +46,6 @@ type Prototype struct {
 
 	settings values.SettingsReader
 	reader   values.GraphReader
-
-	undoMu sync.Mutex
-	undo   []undoEntry
-	clock  func() time.Time
 }
 
 // NewPrototype wires every subsystem together over store (and optional
@@ -77,20 +71,12 @@ type PrototypeOption func(*prototypeOptions)
 type prototypeOptions struct {
 	deckBaseURL string
 	spawner     decks.Spawner
-	clock       func() time.Time
 }
 
 // WithDeckHost sets the public origin and optional new-agent spawner for Review Decks.
 func WithDeckHost(baseURL string, spawner decks.Spawner) PrototypeOption {
 	return func(opts *prototypeOptions) {
 		opts.deckBaseURL, opts.spawner = baseURL, spawner
-	}
-}
-
-// WithClock overrides the wall clock used for toast timestamps and expiry.
-func WithClock(now func() time.Time) PrototypeOption {
-	return func(opts *prototypeOptions) {
-		opts.clock = now
 	}
 }
 
@@ -119,7 +105,6 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
 		filesystem: files,
 		aiTools:    tools,
-		clock:      opts.clock,
 	}
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
@@ -226,8 +211,7 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 
 func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEvent) bool {
 	if eval.Ready() {
-		cmd, _ := eval.Command()
-		t.applyRun(cmd, t.proto.Actions().Execute(eval))
+		t.applyRun(t.proto.Actions().Execute(eval))
 		return eval.NeedsReplay()
 	}
 	if fx, ok := eval.PassThroughEffect(ev); ok {
@@ -236,18 +220,11 @@ func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEven
 	return false
 }
 
-func (t *TurnCoordinator) applyRun(cmd values.Command, run values.ActionRun) {
+func (t *TurnCoordinator) applyRun(run values.ActionRun) {
 	t.screen = run.Screen()
 	t.effects = append(t.effects, run.Effects()...)
 	if run.Failed() {
-		t.screen = t.screen.NotifyAt(values.Toast{
-			Message: humanizeError(run.Err()),
-			Tone:    "error",
-		}, t.proto.now())
-		return
-	}
-	if run.Completed() {
-		t.recordMutationFeedback(cmd, run)
+		t.screen = t.screen.Notify(run.ErrorToast())
 	}
 }
 
@@ -260,16 +237,15 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 
 // Run evaluates, advances previews, and renders one turn.
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
-	t.screen = t.screen.PruneToasts(t.proto.now())
 	switch input := ev.(type) {
 	case values.LayoutEvent:
 		return t.Render(target)
 	case values.TerminalFrameEvent:
-		t.applyTerminalFrame(input.TerminalBuffer())
+		t.screen = t.screen.WithTerminalBuffer(input.TerminalBuffer())
 		return t.Render(target)
 	case values.TerminalSpawnEvent:
 		if input.Error() != "" {
-			t.screen = t.screen.NotifyAt(values.Toast{Message: humanizeErrorString(input.Error()), Tone: "error"}, t.proto.now())
+			t.screen = t.screen.Notify(values.Toast{Message: input.Error(), Tone: "error"})
 			return t.Render(target)
 		}
 		args := values.Args{"ref": input.Ref()}
@@ -293,62 +269,6 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 	return t.Render(target)
 }
 
-func (t *TurnCoordinator) applyTerminalFrame(buffer values.TerminalBuffer) {
-	prior, _ := t.screen.TerminalBuffer(buffer.PaneID())
-	t.screen = t.screen.WithTerminalBuffer(buffer)
-	exited := terminalFrameExited(prior, buffer)
-	if exited && t.proto.settings.Bool("pane.autoCloseOnExit", true) {
-		t.closeExitedPane(buffer.PaneID())
-	}
-	if !buffer.Running() && (exited || buffer.Error() != "") {
-		t.screen = t.screen.ExitTerminalInput(buffer.PaneID())
-	}
-}
-
-func terminalFrameExited(prior, buffer values.TerminalBuffer) bool {
-	if buffer.Running() {
-		return false
-	}
-	if buffer.Exited() {
-		return true
-	}
-	if err := buffer.Error(); err != "" {
-		// Terminal frames carry error text. The host's missing-session
-		// result confirms that the pane is gone.
-		return err == "terminal: no such pane: "+buffer.PaneID()
-	}
-	// A successful stopped frame can be the first one we see.
-	return prior.Running() || buffer.Size() != (values.Size{}) || buffer.Title() != "" || buffer.HasContent()
-}
-
-func (t *TurnCoordinator) refreshTop() error {
-	if t.proto.settings.Bool("pane.autoCloseOnExit", true) {
-		for _, paneID := range t.screen.TerminalTabPaneIDs() {
-			pane, err := t.proto.reader.Load(values.Ref{Kind: "pane", ID: paneID})
-			if err != nil {
-				continue
-			}
-			status := pane.Field("runStatus").DisplayText()
-			if status == "dead" || status == "exited" || pane.Field("archiveStatus").DisplayText() == "archived" {
-				t.closeExitedPane(paneID)
-			}
-		}
-	}
-	var err error
-	t.screen, err = t.screen.RefreshTop()
-	return err
-}
-
-func (t *TurnCoordinator) closeExitedPane(paneID string) {
-	var closed bool
-	t.screen, closed = t.screen.CloseExitedPane(paneID)
-	if !closed {
-		return
-	}
-	t.effects = append(t.effects, values.Effect{Kind: "pty.detach", PaneID: paneID})
-	t.screen = t.screen.NotifyAt(values.Toast{Message: "Pane exited — closed", Tone: "muted"}, t.proto.now())
-}
-
 // AdvancePreviews settles the event, then follows the current selection.
 func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 	if settle, ok := ev.(values.SettleEvent); ok {
@@ -363,13 +283,11 @@ func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	// Layout and resource-frame events also present the current live graph.
 	// Refresh owns data access; the renderer still consumes only value trees.
-	if err := t.refreshTop(); err != nil {
+	fresh, err := t.screen.RefreshTop()
+	if err != nil {
 		return t.result(values.Frame{}, err)
 	}
-	priorSize := t.screen.Size()
-	if target.Size.Width > 0 && target.Size.Height > 0 && target.Size != priorSize {
-		t.screen = t.screen.WithSize(target.Size)
-	}
+	t.screen = fresh
 	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
@@ -379,23 +297,14 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	var reflow bool
 	t.screen, reflow = t.screen.WithSize(frame.Size()).Reflow(frame.Layout())
 	nextMounts := t.screen.MountedResources()
-	resized := priorSize.Width > 0 && priorSize.Height > 0 && frame.Size() != priorSize
-	if reflow || resized || len(nextMounts) > 0 && !slices.Equal(priorMounts, nextMounts) {
-		t.proto.ui.Runtime().Sync(t.screen)
+	if reflow || len(nextMounts) > 0 && !slices.Equal(priorMounts, nextMounts) {
 		frame, err = t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 		if err != nil {
 			return t.result(frame, err)
 		}
 		t.screen = t.screen.WithLayout(frame.Layout())
 	}
-	for _, effect := range t.previous.ResourceDiff(t.screen) {
-		if effect.Kind == "pty.detach" && slices.ContainsFunc(t.effects, func(emitted values.Effect) bool {
-			return emitted.Kind == effect.Kind && emitted.PaneID == effect.PaneID
-		}) {
-			continue
-		}
-		t.effects = append(t.effects, effect)
-	}
+	t.effects = append(t.effects, t.previous.ResourceDiff(t.screen)...)
 	return t.result(frame, nil)
 }
 
@@ -415,7 +324,6 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"records.patchMany":       p.stepRecordsPatchMany,
 		"record.set":              p.stepRecordSet,
 		"record.prop.cycle":       p.stepRecordPropCycle,
-		"record.undo":             p.stepRecordUndo,
 		"question.submit":         p.stepQuestionSubmit,
 		"registry.kinds":          p.stepRegistryKinds,
 		"registry.page":           p.stepRegistryPage,
@@ -789,6 +697,12 @@ func isPickIdentChar(c byte) bool {
 	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_'
 }
 
+func (p *Prototype) stepUINotify(rs values.RunState, a values.Args) values.RunState {
+	msg := a.String("text", "")
+	tone := a.String("tone", "info")
+	return rs.WithScreen(rs.Screen().Notify(values.Toast{Message: msg, Tone: tone}))
+}
+
 // prototypeAppRoot provides root app-level capabilities.
 type prototypeAppRoot struct {
 	proto *Prototype
@@ -859,7 +773,7 @@ func (p *Prototype) stepBindingsActive(rs values.RunState, _ values.Args) values
 	catalog := p.Catalog().Open()
 	for _, binding := range bindings {
 		verb, _ := catalog.Verb(binding.Rule.Verb)
-		rows = append(rows, bindingRecord(humanScopeLabel(path[binding.Depth].NounKind()), binding, verb.Params))
+		rows = append(rows, bindingRecord(path[binding.Depth].NounKind(), binding, verb.Params))
 	}
 	return rs.WithValue("", rows)
 }

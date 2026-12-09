@@ -5,47 +5,6 @@ import (
 	"slices"
 )
 
-// nextPropertyValue computes the next value for field according to explicit or
-// schema-declared options and a signed delta.
-func (r Record) nextPropertyValue(field Field, args Args) (any, bool) {
-	options := args.Strings("values")
-	if len(options) == 0 {
-		if source := args.String("optionsProperty", ""); source != "" {
-			options = stringList(r.raw[source])
-		} else {
-			if field.Kind == FieldMulti || field.Kind == FieldList {
-				return nil, false
-			}
-			if field.Kind == FieldBool {
-				return field.ToggleValue(), true
-			}
-			for _, choice := range field.PossibleValues() {
-				options = append(options, choice.Value)
-			}
-			if len(options) == 0 && field.Name == "value" {
-				options = stringList(r.raw["options"])
-			}
-		}
-	}
-	if len(options) == 0 {
-		return nil, false
-	}
-	delta := args.Int("delta", 1)
-	curText := ""
-	if field.Value != nil {
-		curText = fmt.Sprint(field.Value)
-	}
-	current := slices.Index(options, curText)
-	if current < 0 {
-		if delta < 0 {
-			return options[len(options)-1], true
-		}
-		return options[0], true
-	}
-	size := len(options)
-	return options[(current+delta%size+size)%size], true
-}
-
 // cycleProperty advances a property through options declared on its record.
 func (r Record) cycleProperty(rs RunState, args Args) RunState {
 	target, valid := args.Ref("record")
@@ -66,9 +25,20 @@ func (r Record) cycleProperty(rs RunState, args Args) RunState {
 	if field == "" {
 		return rs.Fail(fmt.Errorf("record.cycle: expected a property name"))
 	}
-	next, ok := r.nextPropertyValue(r.Field(field), args)
-	if !ok {
+	options := args.Strings("values")
+	if optionsProperty := args.String("optionsProperty", ""); len(options) == 0 && optionsProperty != "" {
+		options = Args(r.Raw()).Strings(optionsProperty)
+	} else if len(options) == 0 {
+		for _, choice := range r.Field(field).PossibleValues() {
+			options = append(options, choice.Value)
+		}
+		if len(options) == 0 {
+			options = Args(r.Raw()).Strings("options")
+		}
+	}
+	if len(options) == 0 {
 		return rs.Fail(fmt.Errorf("record.cycle: %s has no options", r.ref))
 	}
-	return r.writeProperty(rs, Args{"field": field, "value": next})
+	current := slices.Index(options, r.Field(field).DisplayText())
+	return r.writeProperty(rs, Args{"field": field, "value": options[(current+1)%len(options)]})
 }

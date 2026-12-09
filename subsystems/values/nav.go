@@ -56,8 +56,6 @@ type Nav struct {
 	relationCounts map[Ref][]ChoiceOption
 	checked        map[Ref]bool
 	focusedColumn  int
-	tableFocusMode string
-	colOffset      int
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -540,7 +538,6 @@ func (n Nav) hasViewState() bool {
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
 	fresh.focusedColumn = n.focusedColumn
-	fresh.tableFocusMode, fresh.colOffset = n.tableFocusMode, n.colOffset
 	fresh.sortRules, fresh.queryOrder, fresh.groupFields = n.sortRules, n.queryOrder, n.groupFields
 	fresh = fresh.withFilter(n.filter, n.queryOrder)
 	if page := min(n.items.PageNumber(), fresh.items.TotalPages()); page > 1 {

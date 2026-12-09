@@ -94,33 +94,7 @@ func (a *PageAssembler) Assemble() (values.Page, error) {
 	if err != nil {
 		return values.Page{}, err
 	}
-	focusID := a.ResolveFocus(regions)
-	for i, region := range regions {
-		if region.ID() == focusID {
-			regions[i] = a.applyPickerAutoFilter(region)
-			break
-		}
-	}
 	return values.NewPage(a.pageSpec(regions)).SyncCollections()
-}
-
-func (a *PageAssembler) applyPickerAutoFilter(region values.Region) values.Region {
-	if region.ViewKey() != "picker" || region.LocalMode() != "browse" {
-		return region
-	}
-	params := region.ViewParams()
-	args := values.Args(params)
-	if args.String("checkField", "") != "" || args.Bool("multiSelect", false) {
-		return region
-	}
-	if opt, explicit := params["autoFilter"].(bool); explicit && !opt {
-		return region
-	}
-	threshold := a.settings.Int("picker.autoFilterThreshold", 0)
-	if threshold <= 0 || region.Nav().Items().Len() <= threshold {
-		return region
-	}
-	return region.EnablePickerSearch()
 }
 
 // LoadSubjectRecord loads the route's record when any region draws it.
@@ -129,7 +103,7 @@ func (a *PageAssembler) LoadSubjectRecord() error {
 		return a.loadRouteRecord()
 	}
 	for _, rc := range a.config.Regions {
-		if a.includesRegion(rc) && rc.Follows == "" && rc.Source.ForRoute(a.route).From == values.SourceRecord {
+		if rc.Follows == "" && rc.Source.ForRoute(a.route).From == values.SourceRecord {
 			return a.loadRouteRecord()
 		}
 	}
@@ -152,9 +126,6 @@ func (a *PageAssembler) loadRouteRecord() error {
 func (a *PageAssembler) AssembleRegions() ([]values.Region, error) {
 	regions := make([]values.Region, 0, len(a.config.Regions))
 	for _, rc := range a.config.Regions {
-		if !a.includesRegion(rc) {
-			continue
-		}
 		region, err := a.AssembleRegion(rc)
 		if err != nil {
 			return nil, err
@@ -162,10 +133,6 @@ func (a *PageAssembler) AssembleRegions() ([]values.Region, error) {
 		regions = append(regions, region)
 	}
 	return regions, nil
-}
-
-func (a *PageAssembler) includesRegion(rc values.RegionConfig) bool {
-	return rc.WhenSetting == "" || a.settings.Bool(rc.WhenSetting, false)
 }
 
 func (a *PageAssembler) pageSpec(regions []values.Region) values.PageSpec {
@@ -205,10 +172,7 @@ func (a *PageAssembler) ResolveTitle(regions []values.Region) string {
 // ResolveFocus returns the configured region or the first region's ID.
 func (a *PageAssembler) ResolveFocus(regions []values.Region) string {
 	if a.config.Focus != "" {
-		focus := regionID(a.route, a.config.Focus)
-		if slices.ContainsFunc(regions, func(region values.Region) bool { return region.ID() == focus }) {
-			return focus
-		}
+		return regionID(a.route, a.config.Focus)
 	}
 	if len(regions) > 0 {
 		return regions[0].ID()
@@ -300,12 +264,10 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 		scopeKind = a.settings.String(rc.ScopeKindSetting, scopeKind)
 	}
 	scopeViews := applyViewSettings(rc.ScopeViews, rc.ScopeViewSettings, a.settings)
-	viewKey, viewParams := a.viewKey(rc), a.viewParams(rc)
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
-		ViewKey: viewKey, ViewParams: viewParams, FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
+		ViewKey: a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, ViewKeys: rc.ViewKeys, Source: rc.Source,
-		ViewStyles: rc.ViewStyles, ViewStyle: a.viewStyle(rc, viewKey, viewParams), ViewStyleSetting: rc.ViewStyleSetting,
 		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: scopeViews, QueryScope: rc.QueryScope,
 		TrailField: rc.TrailField, ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},
 	}
@@ -469,28 +431,8 @@ func (a *PageAssembler) viewKey(rc values.RegionConfig) string {
 	return rc.ViewKey
 }
 
-func (a *PageAssembler) viewStyle(rc values.RegionConfig, viewKey string, params values.Map) string {
-	if viewKey == "show" {
-		if layout := values.Args(params).String("layout", ""); layout != "" {
-			return layout
-		}
-	}
-	fallback := ""
-	if len(rc.ViewStyles) > 0 {
-		fallback = rc.ViewStyles[0]
-	} else if viewKey == "show" {
-		fallback = a.settings.String("show.layout", "dossier")
-	}
-	if rc.ViewStyleSetting != "" {
-		return a.settings.String(rc.ViewStyleSetting, fallback)
-	}
-	return fallback
-}
-
 func (a *PageAssembler) viewParams(rc values.RegionConfig) values.Map {
-	overrides, _ := a.route.Params["viewParams"].(map[string]any)
-	viewParams, _ := overrides[rc.ID].(map[string]any)
-	if len(rc.ViewParamSettings) == 0 && len(viewParams) == 0 {
+	if len(rc.ViewParamSettings) == 0 {
 		return rc.ViewParams
 	}
 	params := maps.Clone(rc.ViewParams)
@@ -509,7 +451,6 @@ func (a *PageAssembler) viewParams(rc values.RegionConfig) values.Map {
 			params[name] = a.settings.String(key, values.Args(params).String(name, ""))
 		}
 	}
-	maps.Copy(params, viewParams)
 	return params
 }
 
@@ -573,16 +514,6 @@ func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (value
 		return queryNav(items, a.route, rc.Source, title, a.reader)
 	case []values.Record:
 		return queryNav(values.NewRecordSet(items, nil), a.route, rc.Source, title, a.reader)
-	case []values.Ref:
-		rows := make([]values.Record, 0, len(items))
-		for _, ref := range items {
-			record, err := a.reader.Load(ref)
-			if err != nil {
-				return values.Nav{}, err
-			}
-			rows = append(rows, record)
-		}
-		return queryNav(values.NewRecordSet(rows, a.reader), a.route, rc.Source, title, a.reader)
 	case []values.Map:
 		provided = items
 	}
@@ -683,7 +614,7 @@ func (a *PageAssembler) nounsSource(rc values.RegionConfig, title string) (value
 		}
 		nouns = append(nouns, a.nounRecord(kind, set.TotalItems()))
 	}
-	return values.NewNav(title, rc.Source.Refine(values.NewRecordSet(nouns, a.reader))), nil
+	return values.NewNav(title, values.NewRecordSet(nouns, a.reader)), nil
 }
 
 // kindsSource lists one group per kind, each page 1 of its records.

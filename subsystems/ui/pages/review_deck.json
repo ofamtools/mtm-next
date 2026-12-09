@@ -3,18 +3,14 @@
   "title": "Review Deck",
   "description": "Browse review decks and their entries.",
   "focus": "entries",
+  "layoutSetting": "review_deck.layout",
   "live": true,
-  "splitRatioSetting": "index.listWidth",
   "regions": [
     {
       "id": "entries",
       "titleFrom": "plural",
       "kind": "list",
       "viewKey": "table",
-      "viewKeySetting": "index.view",
-      "viewKeys": ["table", "cards", "tree"],
-      "viewStyles": ["sheet", "compact", "editorial"],
-      "viewStyleSetting": "ui.viewStyle",
       "columns": ["position", "title", "decision", "groupKey", "subtitle"],
       "source": {
         "from": "related",
@@ -26,7 +22,6 @@
       "id": "entry",
       "title": "Selection",
       "kind": "detail",
-      "whenSetting": "index.splitDetail",
       "viewKey": "show",
       "follows": "entries"
     }

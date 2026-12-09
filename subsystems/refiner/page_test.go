@@ -60,14 +60,6 @@ func TestRefinementPageShowsStoredProposals(t *testing.T) {
 		t.Fatal("page picker does not include refiner")
 	}
 
-	split, err := proto.Config().Load(values.Ref{Kind: "setting", ID: "index.splitDetail"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := split.Set("value", true); err != nil {
-		t.Fatal(err)
-	}
-
 	page, err := proto.UI().Open(values.Route{View: "refiner"})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +80,7 @@ func TestRefinementPageShowsStoredProposals(t *testing.T) {
 		t.Fatal(err)
 	}
 	rendered := strings.Join(frame.Lines(), "\n")
-	for _, want := range []string{proposal.Title(), refiner.StatusPendingReview, "↗ " + snapshot.Title()} {
+	for _, want := range []string{proposal.Title(), refiner.StatusPendingReview, snapshot.Ref().String()} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("rendered refiner page is missing %q", want)
 		}

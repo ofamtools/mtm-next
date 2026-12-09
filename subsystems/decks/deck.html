@@ -5,7 +5,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
   <title>{{.Title}} · Review Deck</title>
   <style>{{sheet}}</style>
 </head>
@@ -154,7 +153,6 @@
   <div class="entry-head">
     <h3>{{.Title}}</h3>
     {{if .Subtitle}}<span class="subtitle">{{.Subtitle}}</span>{{end}}
-    <span class="entry-pending-pill">Pending</span>
     <span class="entry-state">{{if .Submitted}}Submitted{{end}}</span>
   </div>
   {{end}}
@@ -163,9 +161,9 @@
     {{if .Actions}}
     <div class="actions" role="group" aria-label="Actions">
       {{range .Actions}}
-      <button type="button" data-action="{{.ID}}" data-tone="{{.Tone}}" aria-pressed="{{eq .ID $.Decision}}"{{if .Description}} aria-description="{{.Description}}"{{end}}>
+      <button type="button" data-action="{{.ID}}" data-tone="{{.Tone}}" aria-pressed="{{eq .ID $.Decision}}" title="{{.Description}}">
         <span class="act-label">{{.Label}}</span>
-        {{if .Description}}<small class="act-desc" aria-hidden="true">{{.Description}}</small>{{end}}
+        {{if .Description}}<small class="act-desc">{{.Description}}</small>{{end}}
       </button>
       {{end}}
     </div>

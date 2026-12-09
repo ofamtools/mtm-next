@@ -15,7 +15,6 @@
         "description"
       ],
       "viewParams": {
-        "style": "classic",
         "expandAll": true,
         "markdownFields": true,
         "labelBrackets": false,

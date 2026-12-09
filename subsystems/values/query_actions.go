@@ -12,44 +12,6 @@ func (r Region) Query() (QueryDraft, bool) {
 	return *r.query, true
 }
 
-const queryDefaultOverlayPct = 70
-
-// QueryBadgeColumns returns the effective badge column count for a configured
-// maximum and available content width.
-func QueryBadgeColumns(configured, width int) int {
-	configured = max(1, configured)
-	if width > 0 {
-		return min(configured, max(1, width/24))
-	}
-	return min(configured, 2)
-}
-
-func overlayContentWidth(screenW, z int) int {
-	if screenW <= 0 || z <= 0 {
-		return screenW
-	}
-	availW := max(min(screenW, 24), screenW*queryDefaultOverlayPct/100)
-	return max(1, availW-4)
-}
-
-func queryRegionWidth(screen Screen, regionID string) int {
-	z := screen.Top().Z()
-	layout := screen.Layout()
-	layoutMatches := true
-	if rootRect, ok := layout.RectOf("screen"); ok && screen.Size().Width > 0 && rootRect.W != screen.Size().Width {
-		layoutMatches = false
-	}
-	if layoutMatches {
-		if rect, ok := layout.InnerRectOf(RegionViewID(z, regionID)); ok && rect.W > 0 {
-			return rect.W
-		}
-		if rect, ok := layout.InnerRectOf(regionID); ok && rect.W > 0 {
-			return rect.W
-		}
-	}
-	return overlayContentWidth(screen.Size().Width, z)
-}
-
 func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	loader := rs.Screen().Top().Page().Loader()
 	if loader == nil {
@@ -63,10 +25,8 @@ func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	if err != nil {
 		return rs.Fail(err)
 	}
-	width := overlayContentWidth(rs.Screen().Size().Width, rs.Screen().Top().Z()+1)
 	page = page.UpdateRegion(page.FocusID(), func(editor Region) Region {
-		configured := max(1, Args(editor.viewParams).Int("badgeColumns", 4))
-		draft.badgeCols = QueryBadgeColumns(configured, width)
+		draft.badgeCols = max(1, Args(editor.viewParams).Int("badgeColumns", 4))
 		editor.query = &draft
 		editor.queryTarget = r.ID()
 		return editor
@@ -122,25 +82,17 @@ func (n Nav) VisibleColumns(columns []string) []string {
 }
 
 func (r Region) queryCapabilities() []Capability {
-	id := r.id
 	return []Capability{
-		{
-			Name: "query.edit", Hint: "edit query", Owner: r.Ref(),
-			Apply: func(rs RunState, args Args) RunState {
-				width := queryRegionWidth(rs.Screen(), id)
-				return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region {
-					return cur.editCollectionQueryAtWidth(args, width)
-				}))
-			},
-		},
+		r.collectionCapability("query.edit", "edit query", Region.editCollectionQuery),
 		{Name: "query.apply", Hint: "apply query", Owner: r.Ref(), Apply: r.applyCollectionQuery},
 	}
 }
 
-func (r Region) editCollectionQueryAtWidth(args Args, width int) Region {
+func (r Region) editCollectionQuery(args Args) Region {
 	draft := *r.query
-	configured := max(1, Args(r.viewParams).Int("badgeColumns", 4))
-	draft.badgeCols = QueryBadgeColumns(configured, width)
+	if _, ok := r.viewParams["badgeColumns"]; ok {
+		draft.badgeCols = max(1, Args(r.viewParams).Int("badgeColumns", 4))
+	}
 	delta := args.Int("by", 1)
 	switch args.String("action", "") {
 	case "type":

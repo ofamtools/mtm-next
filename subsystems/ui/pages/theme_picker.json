@@ -1,6 +1,5 @@
 {
   "id": "theme_picker",
-  "presentation": "overlay",
   "title": "Theme & Color Picker",
   "description": "Choose a palette with j/k or /. Enter applies it; f cycles the global focus color.",
   "live": true,

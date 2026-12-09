@@ -29,9 +29,8 @@ func TestCommandPaletteDoesNotBindOrRunRecordMutations(t *testing.T) {
 
 	for _, k := range []string{"a", "p", "s"} {
 		ev := proto.Actions().Evaluate(values.KeyEvent{Key: k}, palette)
-		cmd, ok := ev.Command()
-		if ev.Outcome() != values.OutcomeMatched || !ok || cmd.Verb != "picker.search" {
-			t.Errorf("palette Evaluate(%q) = %v (%+v, ok=%t), want picker.search", k, ev.Outcome(), cmd, ok)
+		if ev.Outcome() != values.OutcomeUnmatched {
+			t.Errorf("palette Evaluate(%q) = %v, want OutcomeUnmatched", k, ev.Outcome())
 		}
 		palette = prototypeKey(t, proto, palette, k, "")
 		paletteRegion(t, palette)

@@ -227,37 +227,13 @@ func TestChecklistItemViews(t *testing.T) {
 		"<!doctype html>", itemsHTML, c.Items()[0].ToHTML(), html.EscapeString(c.Title()),
 		html.EscapeString(c.Description()), `max="3" value="1"`, "1/3 (33%)", "+ Add item", `<template data-item-template>`,
 		"data-filter", "data-highlight", "data-group", "data-sort", "function updateProgress", ".checklist-items {",
-		"@media (prefers-color-scheme: dark)", `:root[data-theme="dark"]`, `:root:not([data-theme="light"])`, `data-theme-toggle`, `mtm-theme`, `mtm-checklist-theme`, `<meta name="color-scheme" content="light dark">`, `localStorage.getItem("mtm-theme")`, "--focus: #f59e0b;", "--on-accent: #0b1120;", "outline: 2px solid var(--focus);",
-		`.checklist-item[data-checked="true"] .item-title`, `text-decoration: line-through;`,
-		`@media (pointer: coarse)`, `min-height: 44px;`, `min-width: 44px;`, `min-height: 32px;`,
-		`.checklist-item details > summary`, `.checklist-item details > summary:focus-visible`,
-		`@media (prefers-reduced-motion: reduce)`,
 	} {
 		if !strings.Contains(doc, part) {
 			t.Errorf("checklist HTML is missing %q", part)
 		}
 	}
-	if headEnd := strings.Index(doc, "</head>"); headEnd < 0 || !strings.Contains(doc[:headEnd], `localStorage.getItem("mtm-theme")`) {
-		t.Errorf("checklist HTML missing synchronous <head> FOUC theme script")
-	}
-	for _, banned := range []string{"CanvasText", "AccentColor", "background: Canvas;"} {
-		if strings.Contains(doc, banned) {
-			t.Errorf("checklist HTML still contains raw system color %q", banned)
-		}
-	}
 	if strings.Contains(doc, c.Title()) || strings.Contains(doc, "<dialog") {
 		t.Fatal("checklist HTML interpolated raw content or used a dialog")
-	}
-	live := c.ToLiveHTML("/checklist/" + c.Ref().ID)
-	for _, want := range []string{
-		`<label>Assignee <input name="assignee" value="agent"></label>`,
-		`<label>Notes <textarea name="notes" rows="2">run &lt;cmd&gt; &amp; check logs</textarea></label>`,
-		`<button type="submit" aria-pressed="true"><span aria-hidden="true">☑</span> <span data-title>Build</span></button>`,
-		`<button type="submit" aria-pressed="false"><span aria-hidden="true">☐</span> <span data-title>Verify</span></button>`,
-	} {
-		if !strings.Contains(live, want) {
-			t.Errorf("live checklist HTML missing edit field %q", want)
-		}
 	}
 }
 
@@ -272,8 +248,8 @@ func TestChecklistPageEnter(t *testing.T) {
 	page, err := proto.UI().Open(values.Route{View: "checklists"})
 	checkError(t, err)
 	regions := page.Regions()
-	if len(regions) != 1 || regions[0].Kind() != values.RegionList {
-		t.Fatalf("checklist collection regions = %v", regions)
+	if len(regions) != 2 || regions[0].Kind() != values.RegionList || regions[1].Follows() != regions[0].ID() || regions[1].ViewKey() != "show" {
+		t.Fatalf("checklist split regions = %v", regions)
 	}
 	screen, frame, _, err := proto.Step(proto.UI().Mount(page), values.KeyEvent{Key: "enter"}, values.RenderTarget{
 		Surface: values.SurfaceText, Size: values.Size{Width: 160, Height: 30},
@@ -342,10 +318,8 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 	broken := checklists.New(reader, failingRollup{writer}, creator, bus)
 	c, err = broken.Open(c.Ref())
 	checkError(t, err)
-	title, assignee, notes, checked := "Changed", "ops", "updated note", true
-	if _, err := c.EditItem(c.Items()[0].ID(), checklists.ItemPatch{
-		Title: &title, Assignee: &assignee, Notes: &notes, Checked: &checked,
-	}); !errors.Is(err, writeFailed) {
+	title, checked := "Changed", true
+	if _, err := c.EditItem(c.Items()[0].ID(), &title, &checked); !errors.Is(err, writeFailed) {
 		t.Fatalf("edit with failed rollup = %v", err)
 	}
 	if _, _, err := c.AddItem(checklists.ItemSpec{Title: "Discard"}); !errors.Is(err, writeFailed) {
@@ -357,9 +331,6 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 	c, err = set.Open(c.Ref())
 	checkError(t, err)
 	assertTitles(t, c.Items(), "Continue")
-	if c.Items()[0].Assignee() != "" || c.Items()[0].Notes() != "" {
-		t.Fatalf("failed rollup did not revert assignee/notes: %q / %q", c.Items()[0].Assignee(), c.Items()[0].Notes())
-	}
 	assertRollup(t, reader, c, 0, 1, "active")
 	rows, err := set.Query(values.QuerySpec{})
 	checkError(t, err)

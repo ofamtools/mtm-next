@@ -7,7 +7,7 @@ import (
 
 // ColumnQueryEnabled reports whether this region exposes direct column controls.
 func (r Region) ColumnQueryEnabled() bool {
-	return r.TableNavigationEnabled() && Args(r.viewParams).Bool("columnQuery", true)
+	return r.ViewKey() == "table" && r.onSelect == nil && Args(r.viewParams).Bool("columnQuery", true)
 }
 
 func (r Region) columnQueryCapabilities() []Capability {
@@ -18,6 +18,8 @@ func (r Region) columnQueryCapabilities() []Capability {
 		return caps
 	}
 	return append(caps,
+		r.collectionCapability("table.prevColumn", "previous column", func(cur Region, _ Args) Region { return cur.moveColumn(-1) }),
+		r.collectionCapability("table.nextColumn", "next column", func(cur Region, _ Args) Region { return cur.moveColumn(1) }),
 		Capability{Name: "table.cycleSort", Hint: "cycle column sort", Owner: r.Ref(), Apply: r.cycleColumnSort},
 		Capability{Name: "table.pickFilter", Hint: "choose column filters", Owner: r.Ref(), Apply: r.pickColumnFilter},
 		Capability{Name: "table.cycleFilter", Hint: "cycle column filter", Owner: r.Ref(), Apply: r.cycleColumnFilter},
@@ -27,12 +29,7 @@ func (r Region) columnQueryCapabilities() []Capability {
 }
 
 func (r Region) moveColumn(delta int) Region {
-	count := len(r.nav.VisibleColumns(r.QueryColumns()))
-	if r.TableFocusMode() == TableFocusRow {
-		r.nav = r.nav.WithColOffset(min(r.nav.ColOffset()+delta, count-1))
-	} else {
-		r.nav = r.nav.MoveColumn(delta, count)
-	}
+	r.nav = r.nav.MoveColumn(delta, len(r.nav.VisibleColumns(r.QueryColumns())))
 	return r
 }
 

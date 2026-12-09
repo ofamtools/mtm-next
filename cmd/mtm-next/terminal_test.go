@@ -175,39 +175,3 @@ func TestTerminalHostOrdersEffectsAndRejectsStaleFrames(t *testing.T) {
 	}
 	m.terminal.cancelTick()
 }
-
-func TestFinishTerminalEffectIgnoresErrNoPaneStatusAndRetry(t *testing.T) {
-	store, err := records.OpenStore(filepath.Join(t.TempDir(), "mtm.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	proto := subsystems.NewPrototype(store, nil)
-	pane, err := proto.Records().Create("pane", values.Map{"title": "Dead"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	page, err := proto.UI().Open(pane.Route("terminal"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 100, Height: 24}}
-	m, err := mountModel(proto, page, target, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.terminal.enqueue(values.Effect{Kind: "pty.attach", PaneID: pane.Ref().ID, Width: 80, Height: 24})
-	m.terminal.running = true
-	next, _ := m.finishTerminalEffect(terminalEffectMsg{
-		effect: values.Effect{Kind: "pty.attach", PaneID: pane.Ref().ID, Width: 80, Height: 24},
-		err:    terminal.ErrNoPane,
-	})
-	got := next.(model)
-	if strings.HasPrefix(got.lastEvt, statusErrorPrefix) || strings.Contains(got.lastEvt, "no such pane") {
-		t.Fatalf("ErrNoPane polluted status bar: %q", got.lastEvt)
-	}
-	if len(got.terminal.retries) != 0 {
-		t.Fatalf("ErrNoPane queued geometry retry: %+v", got.terminal.retries)
-	}
-	got.terminal.cancelTick()
-}

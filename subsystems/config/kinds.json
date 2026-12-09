@@ -91,14 +91,14 @@
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "mode", "label": "Mode", "kind": "text", "choices": [
           {"value": "act-context"}, {"value": "act-actions"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
-          {"value": "checklists"}, {"value": "choose-command"}, {"value": "command-args"}, {"value": "config-edit"},
+          {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
           {"value": "outline"}, {"value": "portal-nav"}, {"value": "portal-panes"},
           {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
           {"value": "query-config"}, {"value": "query-input"}, {"value": "query-pattern"},
-          {"value": "setting-options"}, {"value": "structured-list"}, {"value": "structured-object"}, {"value": "terminal"}, {"value": "terminal-browse"},
+          {"value": "setting-options"}, {"value": "terminal"}, {"value": "terminal-browse"},
           {"value": "terminal-leader"}, {"value": "theme-picker"}, {"value": "work"}
         ]},
         {"name": "keys", "label": "Keys", "kind": "list"},
@@ -111,7 +111,7 @@
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "choices": [
           {"value": "act-context"}, {"value": "act-actions"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
-          {"value": "checklists"}, {"value": "choose-command"}, {"value": "command-args"}, {"value": "config-edit"},
+          {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
@@ -164,13 +164,12 @@
     "kind": "setting", "file": "settings.json", "idField": "key", "bases": ["config.settings"],
     "schema": {
       "kind": "setting", "title": "Setting", "plural": "Settings", "icon": "⚙", "summaryField": "key",
-      "defaultColumns": ["key", "value", "description", "options", "scopes"],
+      "defaultColumns": ["key", "value", "description", "options"],
       "fields": [
         {"name": "key", "label": "Key", "kind": "text"},
         {"name": "value", "label": "Value", "optionsField": "options"},
         {"name": "description", "label": "Description", "kind": "text"},
-        {"name": "options", "label": "Options", "kind": "list"},
-        {"name": "scopes", "label": "Scopes", "kind": "list"}
+        {"name": "options", "label": "Options", "kind": "list"}
       ]
     }
   },

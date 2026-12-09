@@ -1,7 +1,6 @@
 package values
 
 import (
-	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -19,31 +18,13 @@ func (r Region) selectionCapabilities() []Capability {
 		}
 		return caps
 	}
-	var caps []Capability
 	if rec, ok := r.Selected(); ok && r.onSelect != nil {
-		caps = append(caps, Capability{
+		return []Capability{{
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
-		})
+		}}
 	}
-	if r.LocalMode() == "picker-search" {
-		caps = append(caps, r.collectionCapability("picker.search", "filter options", Region.searchOptions))
-	}
-	return caps
-}
-
-// EnablePickerSearch switches a single-select picker region into instant
-// type-to-filter mode while inheriting browse (or its existing base mode).
-func (r Region) EnablePickerSearch() Region {
-	if r.baseMode == "" {
-		if r.mode != "" && r.mode != "picker-search" {
-			r.baseMode = r.mode
-		} else {
-			r.baseMode = "browse"
-		}
-	}
-	r.mode = "picker-search"
-	return r
+	return nil
 }
 
 func (r Region) toggleSelection(_ Args) Region {
@@ -55,9 +36,6 @@ func (r Region) toggleSelection(_ Args) Region {
 	fields := picked.Raw()
 	fields["selected"] = !checked
 	r.nav = r.nav.refreshRecord(picked.Ref(), NewRecord(picked.Ref(), picked.Schema(), fields, nil, nil))
-	if term := strings.ToLower(strings.TrimSpace(r.nav.filter.Query)); term != "" {
-		r.nav = r.nav.rankOptions(term).restoreSelection(picked.Ref())
-	}
 	return r
 }
 
@@ -87,42 +65,15 @@ func (r Region) searchOptions(args Args) Region {
 }
 
 func (n Nav) filterOptions(search string) Nav {
-	n = n.WithFilter(FilterSpec{Query: search, Field: "", Mode: MatchSubstring})
-	if term := strings.ToLower(strings.TrimSpace(search)); term != "" {
-		n = n.rankOptions(term)
+	n = n.WithFilter(FilterSpec{Query: search, Field: "title", Mode: MatchSubstring})
+	items := n.VisibleItems().Items()
+	term := strings.ToLower(strings.TrimSpace(search))
+	index := slices.IndexFunc(items, func(item Record) bool { return strings.EqualFold(item.Title(), term) })
+	if index < 0 {
+		index = slices.IndexFunc(items, func(item Record) bool { return strings.HasPrefix(strings.ToLower(item.Title()), term) })
 	}
-	n.window.Cursor = 0
-	n.window.Offset = 0
+	n.window.Cursor = max(0, index)
 	return n.normalizeWindow()
-}
-
-func (n Nav) rankOptions(term string) Nav {
-	if term == "" || len(n.visibleGroups) > 0 || n.outline != nil || n.visible.Len() <= 1 {
-		return n
-	}
-	items := slices.Clone(n.visible.items)
-	slices.SortStableFunc(items, func(a, b Record) int {
-		return cmp.Compare(optionMatchRank(a, term), optionMatchRank(b, term))
-	})
-	n.visible.items = items
-	return n
-}
-
-func optionMatchRank(item Record, term string) int {
-	tier := 0
-	if inContext, ok := item.Field("inContext").AsBool(); ok && !inContext {
-		tier = 10
-	}
-	title := strings.ToLower(item.Title())
-	verb := strings.ToLower(item.Field("verb").DisplayText())
-	switch {
-	case title == term || verb == term:
-		return tier
-	case strings.HasPrefix(title, term) || strings.HasPrefix(verb, term):
-		return tier + 1
-	default:
-		return tier + 2
-	}
 }
 
 func openMultiPicker(rs RunState, view, title string, items []Map, search string, commit func(RunState, []Record, string) RunState) RunState {

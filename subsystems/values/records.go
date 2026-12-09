@@ -214,10 +214,9 @@ type Schema struct {
 	// Parent, Refs and Paths are the noun's place in the implicit graph
 	// (see HierarchySpec): its immediate parent kind, the 1-to-1 refs it
 	// originates, and named shortcut paths.
-	Parent       string              `json:"parent,omitempty"`
-	Refs         []string            `json:"refs,omitempty"`
-	Paths        map[string][]string `json:"paths,omitempty"`
-	Presentation *NounPresentation   `json:"presentation,omitempty"`
+	Parent string              `json:"parent,omitempty"`
+	Refs   []string            `json:"refs,omitempty"`
+	Paths  map[string][]string `json:"paths,omitempty"`
 }
 
 // FieldDef returns the schema definition for name.

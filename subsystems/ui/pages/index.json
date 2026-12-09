@@ -3,8 +3,7 @@
   "title": "Tasks",
   "titleFrom": "region",
   "routeDefaults": {"kind": "task"},
-  "description": "Browse a noun's records in a paged collection.",
-  "splitRatioSetting": "index.listWidth",
+  "description": "A noun's records: a paged list on the left and, on the right, the selected record's detail.",
   "regions": [
     {
       "id": "noun.table",
@@ -12,9 +11,6 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
-      "viewKeys": ["table", "cards", "tree"],
-      "viewStyles": ["sheet", "compact", "editorial"],
-      "viewStyleSetting": "ui.viewStyle",
       "decorators": ["flag_gutter"],
       "source": {"from": "query", "queryFilter": true}
     },
@@ -22,7 +18,6 @@
       "id": "noun.detail",
       "title": "Detail",
       "kind": "detail",
-      "whenSetting": "index.splitDetail",
       "viewKey": "show",
       "follows": "noun.table",
       "followMode": "route",

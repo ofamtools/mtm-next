@@ -72,16 +72,6 @@ func (r *Records) SetHierarchy(kind, parent string, refs []string) {
 // SetPath names a shortcut on kind: Singular(name) walks hops.
 func (r *Records) SetPath(kind, name string, hops []string) { r.engine.SetPath(kind, name, hops) }
 
-// SetPresentation attaches a declarative NounPresentation onto kind's Schema.
-func (r *Records) SetPresentation(kind string, spec *values.NounPresentation) {
-	r.engine.SetPresentation(kind, spec)
-}
-
-// SetPresentations replaces the declarative NounPresentation table.
-func (r *Records) SetPresentations(all map[string]*values.NounPresentation) {
-	r.engine.SetPresentations(all)
-}
-
 // named returns the instance with its database known by key.
 func (r *Records) named(key string) *Records { return &Records{engine: r.engine.Named(key)} }
 

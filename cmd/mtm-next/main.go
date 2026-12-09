@@ -12,7 +12,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode/utf8"
 
 	tea "ofam.dev/mtm-next/ext/bubbletea"
 	"ofam.dev/mtm-next/subsystems"
@@ -23,31 +22,18 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-const (
-	defaultToastTickInterval = 500 * time.Millisecond
-	statusErrorPrefix        = "✖ "
-)
-
 type chordTimeoutMsg struct{ token uint64 }
 
 type previewSettleMsg struct{ event values.SettleEvent }
 
-type toastTickMsg struct{ token uint64 }
-
 type model struct {
-	proto             *subsystems.Prototype
-	screen            values.Screen
-	frame             values.Frame
-	target            values.RenderTarget
-	dbMode            string
-	debug             bool
-	lastEvt           string
-	lastKey           string
-	lastFx            []string
-	terminal          terminalHost
-	toastTicking      bool
-	toastTickToken    uint64
-	toastTickInterval time.Duration
+	proto    *subsystems.Prototype
+	screen   values.Screen
+	frame    values.Frame
+	target   values.RenderTarget
+	dbMode   string
+	lastEvt  string
+	terminal terminalHost
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
@@ -72,39 +58,22 @@ func mountModel(proto *subsystems.Prototype, page values.Page, target values.Ren
 	for _, effect := range effects {
 		host.enqueue(effect)
 	}
-	m := model{
+	return model{
 		proto:    proto,
 		screen:   screen,
 		frame:    frame,
 		target:   target,
 		dbMode:   dbMode,
-		lastKey:  "ready",
+		lastEvt:  statusHelp(dbMode, "ready", screen, nil),
 		terminal: host,
-	}
-	m.lastEvt = m.statusLine()
-	return m, nil
-}
-
-func (m model) withDebug(debug bool) model {
-	m.debug = debug
-	m.lastEvt = m.statusLine()
-	return m
-}
-
-func (m model) statusLine() string {
-	return statusHelpFor(m.dbMode, m.lastKey, m.screen, m.lastFx, m.target.Size.Width, m.debug)
+	}, nil
 }
 
 func (m model) Init() tea.Cmd {
-	var cmds []tea.Cmd
-	if len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
-		cmds = append(cmds, func() tea.Msg { return terminalStartMsg{} })
+	if len(m.terminal.queue) == 0 && len(m.screen.MountedResources()) == 0 {
+		return nil
 	}
-	if len(m.screen.Notifications()) > 0 {
-		tok := m.toastTickToken
-		cmds = append(cmds, func() tea.Msg { return toastTickMsg{token: tok} })
-	}
-	return tea.Batch(cmds...)
+	return func() tea.Msg { return terminalStartMsg{} }
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -132,16 +101,6 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case previewSettleMsg:
 		return m.step(msg.event, "settle")
 
-	case toastTickMsg:
-		if msg.token != m.toastTickToken {
-			return m, nil
-		}
-		m.toastTicking = false
-		if len(m.screen.Notifications()) == 0 {
-			return m, nil
-		}
-		return m.step(values.LayoutEvent{}, "")
-
 	case tea.KeyPressMsg:
 		k := msg.Key()
 		name := tea.KeyName(msg)
@@ -163,37 +122,14 @@ func (m model) step(ev values.InputEvent, label string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) withCommands(cmds []tea.Cmd) (tea.Model, tea.Cmd) {
-	cmds = append(cmds, m.terminal.effectCmd(), m.terminal.tickCmd(m.screen), m.toastTickCmd())
+	cmds = append(cmds, m.terminal.effectCmd(), m.terminal.tickCmd(m.screen))
 	return m, tea.Batch(cmds...)
-}
-
-func (m *model) toastTickCmd() tea.Cmd {
-	if len(m.screen.Notifications()) == 0 {
-		if m.toastTicking {
-			m.toastTicking = false
-			m.toastTickToken++
-		}
-		return nil
-	}
-	if m.toastTicking {
-		return nil
-	}
-	m.toastTicking = true
-	m.toastTickToken++
-	tok := m.toastTickToken
-	interval := m.toastTickInterval
-	if interval <= 0 {
-		interval = defaultToastTickInterval
-	}
-	return tea.Tick(interval, func(time.Time) tea.Msg {
-		return toastTickMsg{token: tok}
-	})
 }
 
 func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) ([]tea.Cmd, bool) {
 	next, frame, fx, err := m.proto.Step(m.screen, ev, m.target)
 	if err != nil {
-		m.lastEvt = formatStatusError(err, m.target.Size.Width)
+		m.lastEvt = "err: " + err.Error()
 		return cmds, false
 	}
 	m.screen = next
@@ -218,9 +154,6 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 				return previewSettleMsg{event: settle}
 			}))
 			fxNotes = append(fxNotes, e.Kind)
-		case values.EffectClipboardCopy:
-			cmds = append(cmds, tea.SetClipboard(values.Args(e.Payload).String("text", "")))
-			fxNotes = append(fxNotes, e.Kind)
 		default:
 			if e.PaneID != "" {
 				fxNotes = append(fxNotes, fmt.Sprintf("%s(%s)", e.Kind, e.PaneID))
@@ -230,28 +163,12 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 		}
 	}
 	if label != "" {
-		m.lastKey = label
-		m.lastFx = fxNotes
+		m.lastEvt = statusHelp(m.dbMode, label, m.screen, fxNotes)
 	}
-	m.lastEvt = m.statusLine()
 	return cmds, false
 }
 
 func statusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string) string {
-	return statusHelpFor(dbMode, keyLabel, screen, fxNotes, screen.Size().Width, false)
-}
-
-func statusHelpFor(dbMode, keyLabel string, screen values.Screen, fxNotes []string, width int, debug bool) string {
-	if debug {
-		return debugStatusHelp(dbMode, keyLabel, screen, fxNotes)
-	}
-	return userStatusBar(dbMode, screen, width)
-}
-
-func debugStatusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string) string {
-	if keyLabel == "" {
-		keyLabel = "ready"
-	}
 	parts := []string{
 		"mtm-next[" + dbMode + "]",
 		"key=" + keyLabel,
@@ -264,191 +181,8 @@ func debugStatusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []st
 	if len(fxNotes) > 0 {
 		parts = append(parts, "fx="+strings.Join(fxNotes, ","))
 	}
-	parts = append(parts, "? Help · Ctrl+Q Quit")
+	parts = append(parts, "g p:Pages 1:Tasks 2:Portal 3:Explorer 4:Configs 5:Inbox 6:Files 7:AI 8:Runner 9:Rich ::Palette ?:Help ctrl+q:Quit")
 	return strings.Join(parts, " │ ")
-}
-
-func userStatusBar(dbMode string, screen values.Screen, width int) string {
-	if width <= 0 {
-		width = 80
-	}
-	prefix := "Matomeru"
-	if dbMode != "" && dbMode != "matomeru" {
-		prefix = fmt.Sprintf("Matomeru [%s]", dbMode)
-	}
-	if title := strings.TrimSpace(screen.Top().Page().Title()); width >= 100 && title != "" {
-		prefix += " · " + clampStatusTitle(title, width)
-	}
-	if !screen.Chord().Idle() {
-		prefix += " │ " + strings.Join(screen.Chord().Keys(), " ") + " …"
-	}
-	hints := statusHints(screen)
-	return fitStatusBar(prefix, hints, width)
-}
-
-func clampStatusTitle(title string, width int) string {
-	maxTitle := min(28, max(12, width/4))
-	if utf8.RuneCountInString(title) <= maxTitle {
-		return title
-	}
-	return truncateRunes(title, maxTitle-1) + "…"
-}
-
-func statusHints(screen values.Screen) []string {
-	if !screen.Chord().Idle() {
-		return []string{"Esc Cancel chord"}
-	}
-	page, region := screen.Top().Page().FocusedLeaf()
-	isHelp := screen.Top().Z() > 0 && screen.ActiveRoute().View == "help"
-	if ti, hasInput := region.Input(); hasInput {
-		if ti.Mode() == "insert" {
-			return []string{"Enter Submit", "Esc Normal"}
-		}
-		if isHelp {
-			return []string{"Enter Submit", "Esc Cancel"}
-		}
-		return []string{"Enter Submit", "Esc Cancel", "? Help"}
-	}
-	if term, ok := page.TerminalRegion(region); ok {
-		switch term.LocalMode() {
-		case values.TerminalInputMode:
-			return []string{"Ctrl+A d Detach", "Ctrl+A q Browse", "Ctrl+A h/l Focus"}
-		case values.TerminalLeaderMode:
-			return []string{"Esc/q Browse", "z Zoom", "[ Scroll", "1-9 Tabs"}
-		case values.TerminalBrowseMode, "":
-			return []string{"i Input", "n Shell", "; Act", "? Help"}
-		}
-	}
-	if screen.ActiveRoute().View == "theme_picker" {
-		return []string{"Enter Apply", "f Focus", "Esc Close"}
-	}
-	if screen.Top().Z() > 0 {
-		if region.LocalMode() == "act-context" {
-			return []string{"Enter Actions", "/ Filter", "Esc Close"}
-		}
-		if region.LocalMode() == "act-actions" || screen.ActiveRoute().View == "act_picker" {
-			return []string{"Key Run", "Enter Select", "/ Filter", "Esc Close"}
-		}
-		if screen.ActiveRoute().View == "details_modal" {
-			if region.Kind() == values.RegionDetail || region.Kind() == values.RegionForm || region.ViewKey() == "show" || region.ViewKey() == "edit" {
-				return []string{"Enter Edit", "Tab Panes", "Esc Close"}
-			}
-			return []string{"Enter Inspect", "Tab Panes", "Esc Close"}
-		}
-		switch region.LocalMode() {
-		case "picker-search":
-			return []string{"Type filter", "↓/↑ Move", "Enter Select", "/ Query", "Esc Close"}
-		case "multi-select":
-			return []string{"Type filter", "Space Toggle", "Ctrl+S Apply", "Esc Browse"}
-		case "multi-select-browse":
-			return []string{"Space Toggle", "Enter Apply", "/ Filter", "Esc Close"}
-		case "query-pattern":
-			return []string{"Enter Apply", "Esc Back"}
-		case "query", "query-input", "query-badges", "query-config":
-			return []string{"Tab Zone", "#f/#s/#g/#v Mode", "Enter Apply", "Esc Close"}
-		}
-		hints := []string{"Enter Select"}
-		if region.Kind() == values.RegionList && (region.Nav().Items().Len() > 2 || region.Nav().Filter().Active()) {
-			hints = append(hints, "/ Filter")
-		}
-		hints = append(hints, "Esc Close")
-		if !isHelp {
-			hints = append(hints, "? Help")
-		}
-		return hints
-	}
-	if screen.ActiveRoute().View == "outline" {
-		return []string{"o New", "Enter Open", "; Act", ": Palette", "? Help", "Ctrl+Q Quit"}
-	}
-	if region.Kind() == values.RegionDetail || region.Kind() == values.RegionForm || region.ViewKey() == "show" || region.ViewKey() == "edit" {
-		return []string{"Enter Edit", "; Act", ": Palette", "g p Pages", "? Help", "Ctrl+Q Quit"}
-	}
-	return []string{"Enter Open", "; Act", ": Palette", "g p Pages", "? Help", "Ctrl+Q Quit"}
-}
-
-func fitStatusBar(prefix string, hints []string, width int) string {
-	if utf8.RuneCountInString(prefix) >= width {
-		return truncateRunes(prefix, width)
-	}
-	const sep = " │ "
-	const dot = " · "
-	sepLen := utf8.RuneCountInString(sep)
-	dotLen := utf8.RuneCountInString(dot)
-	prefixLen := utf8.RuneCountInString(prefix)
-
-	selected := make([]bool, len(hints))
-	used := prefixLen
-	count := 0
-	tryInclude := func(i int) bool {
-		if i < 0 || i >= len(hints) || selected[i] {
-			return false
-		}
-		gap := dotLen
-		if count == 0 {
-			gap = sepLen
-		}
-		need := gap + utf8.RuneCountInString(hints[i])
-		if used+need > width {
-			return false
-		}
-		selected[i] = true
-		used += need
-		count++
-		return true
-	}
-
-	// Pin critical escape/help hints in priority order before filling remaining hints.
-	for _, pin := range []string{"Esc Cancel chord", "Esc Close", "Esc Browse", "Esc Back", "Enter Apply", "? Help"} {
-		for i, h := range hints {
-			if h == pin {
-				tryInclude(i)
-				break
-			}
-		}
-	}
-	for i := range hints {
-		tryInclude(i)
-	}
-
-	if count == 0 {
-		return prefix
-	}
-	included := make([]string, 0, count)
-	for i, h := range hints {
-		if selected[i] {
-			included = append(included, h)
-		}
-	}
-	return prefix + sep + strings.Join(included, dot)
-}
-
-func formatStatusError(err error, width int) string {
-	msg := strings.Join(strings.Fields(err.Error()), " ")
-	msg = strings.TrimPrefix(msg, "err: ")
-	msg = strings.TrimPrefix(msg, "err:")
-	msg = strings.TrimSpace(msg)
-	if msg == "" {
-		msg = "unexpected error"
-	}
-	out := statusErrorPrefix + msg
-	if width <= 0 || utf8.RuneCountInString(out) <= width {
-		return out
-	}
-	if width == 1 {
-		return "…"
-	}
-	return truncateRunes(out, width-1) + "…"
-}
-
-func truncateRunes(s string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-	runes := []rune(s)
-	if len(runes) <= width {
-		return s
-	}
-	return string(runes[:width])
 }
 
 func (m model) View() tea.View {
@@ -585,7 +319,7 @@ func runSmoke(m model) error {
 	cur := tea.Model(m)
 	for _, k := range keys {
 		cur, _ = cur.(model).step(values.KeyEvent{Key: k, Text: k}, k)
-		if strings.HasPrefix(cur.(model).lastEvt, statusErrorPrefix) {
+		if strings.HasPrefix(cur.(model).lastEvt, "err:") {
 			return fmt.Errorf("smoke step %q failed: %s", k, cur.(model).lastEvt)
 		}
 	}
@@ -634,7 +368,6 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	serveOnly := flags.Bool("serve-only", false, "serve HTTP without starting the terminal UI")
 	baseURL := flags.String("base-url", "", "public base URL for Review Deck links (defaults to the listening URL)")
 	smoke := flags.Bool("smoke", false, "cycle all 9 pages, command palette, and help non-interactively and exit")
-	debug := flags.Bool("debug", false, "show debug telemetry (key, Z-layer, route, effects) in the status bar")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return nil
@@ -727,9 +460,6 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	m, err := newModel(proto, *theme, mode)
 	if err != nil {
 		return err
-	}
-	if *debug {
-		m = m.withDebug(true)
 	}
 	if *smoke {
 		return runSmoke(m)

@@ -99,13 +99,14 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 
 func choosePropertyRow(t *testing.T, proto *subsystems.Prototype, screen values.Screen, title string) values.Screen {
 	t.Helper()
+	screen = listKeys(t, proto, screen, "g", "g")
 	rows := collectionRegion(t, screen).Nav().VisibleItems().Items()
 	for i, rec := range rows {
 		if rec.Title() != title && rec.Field("value").DisplayText() != title {
 			continue
 		}
 		for range i {
-			screen = listKeys(t, proto, screen, "down")
+			screen = listKeys(t, proto, screen, "j")
 		}
 		return listKeys(t, proto, screen, "enter")
 	}

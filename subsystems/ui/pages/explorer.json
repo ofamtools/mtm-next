@@ -11,7 +11,7 @@
       "baseMode": "browse",
       "kind": "list",
       "viewKey": "table",
-      "source": {"from": "nouns", "sortBy": "count", "sortDesc": true}
+      "source": {"from": "nouns"}
     },
     {
       "id": "preview",

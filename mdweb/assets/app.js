@@ -3,46 +3,19 @@
   const basePath = String(state.basePath || '').replace(/\/+$/, '');
   const apiUrl = (path) => basePath + path;
 
-  const themeKey = 'mtm-theme';
   const themeToggle = document.getElementById('theme-toggle');
-  const themeMedia = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-  const readSavedTheme = () => {
-    try {
-      const v =
-        localStorage.getItem(themeKey) ||
-        localStorage.getItem('md-live-theme') ||
-        localStorage.getItem('mtm-checklist-theme');
-      return v === 'dark' || v === 'light' ? v : null;
-    } catch {
-      return null;
-    }
+  const savedTheme = localStorage.getItem('md-live-theme');
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const applyTheme = (t) => {
+    document.documentElement.setAttribute('data-theme', t);
+    if (themeToggle) themeToggle.textContent = t === 'dark' ? 'Light' : 'Dark';
   };
-  const writeSavedTheme = (value) => {
-    try {
-      localStorage.setItem(themeKey, value);
-    } catch {}
-  };
-  const applyTheme = (t, persist) => {
-    const dark = t === 'dark';
-    const mode = dark ? 'dark' : 'light';
-    document.documentElement.dataset.theme = mode;
-    if (persist) writeSavedTheme(mode);
-    if (themeToggle) {
-      themeToggle.setAttribute('aria-pressed', String(dark));
-      themeToggle.textContent = dark ? 'Light' : 'Dark';
-    }
-  };
-  const savedTheme = readSavedTheme();
-  applyTheme(savedTheme || (themeMedia && themeMedia.matches ? 'dark' : 'light'), false);
-  if (themeMedia) {
-    themeMedia.addEventListener('change', (e) => {
-      if (!readSavedTheme()) applyTheme(e.matches ? 'dark' : 'light', false);
-    });
-  }
+  applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
   if (themeToggle) {
     themeToggle.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-      applyTheme(next, true);
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('md-live-theme', next);
+      applyTheme(next);
     });
   }
 
@@ -154,33 +127,22 @@
   }
 
   // Drawer setup
-  const savedDrawer = (() => {
-    try {
-      return localStorage.getItem('md-live-drawer') === '1';
-    } catch {
-      return false;
-    }
-  })();
+  const savedDrawer = localStorage.getItem('md-live-drawer') === '1';
+  if (savedDrawer && shell && drawerToggle) {
+    shell.classList.add('with-drawer');
+    drawerToggle.classList.add('is-active');
+  }
   if (drawerToggle && shell) {
-    shell.classList.toggle('with-drawer', savedDrawer);
-    drawerToggle.classList.toggle('is-active', savedDrawer);
-    drawerToggle.setAttribute('aria-expanded', String(savedDrawer));
     drawerToggle.addEventListener('click', () => {
       const open = shell.classList.toggle('with-drawer');
       drawerToggle.classList.toggle('is-active', open);
-      drawerToggle.setAttribute('aria-expanded', String(open));
-      try {
-        localStorage.setItem('md-live-drawer', open ? '1' : '0');
-      } catch {}
+      localStorage.setItem('md-live-drawer', open ? '1' : '0');
     });
   }
   document.querySelectorAll('.drawer-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.drawer-tab').forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
+      document.querySelectorAll('.drawer-tab').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
       const tab = btn.getAttribute('data-drawer-tab');
       const paneSource = document.getElementById('pane-source');
       const paneActions = document.getElementById('pane-actions');
@@ -253,7 +215,7 @@
   let queue = Promise.resolve();
   let inFlightMutations = 0;
 
-  function enqueueMutation(mutation, wrapEl, onError) {
+  function enqueueMutation(mutation, wrapEl) {
     inFlightMutations++;
     if (wrapEl) {
       wrapEl.classList.remove('is-saved');
@@ -263,8 +225,6 @@
     queue = queue
       .then(() => sendMutation(mutation, wrapEl))
       .catch((err) => {
-        if (wrapEl) wrapEl.classList.remove('is-saving');
-        if (typeof onError === 'function') onError();
         setSyncState('error', 'Save failed');
         showToast(err.message || 'Save failed');
       })
@@ -280,19 +240,14 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ file: state.file, revision: state.revision, mutation }),
     });
-    let data = {};
-    try {
-      data = await res.json();
-    } catch {
-      if (res.ok) throw new Error('Invalid server response');
-    }
+    const data = await res.json();
     if (res.status === 409) {
       showToast('File changed on disk; refreshing view');
       await refreshFromServer(false);
       return;
     }
     if (!res.ok) {
-      throw new Error(data.error || 'Save failed');
+      throw new Error(data.error || 'Mutation failed');
     }
     state.revision = data.revision;
     if (data.stats) updateChecklistChip(data.stats);
@@ -319,20 +274,9 @@
     if (!kind || !id) return;
 
     if (kind === 'checkbox' && target instanceof HTMLInputElement) {
-      const nextChecked = target.checked;
-      const prevChecked = !nextChecked;
       const li = target.closest('.task-item');
-      if (li) li.classList.toggle('is-checked', nextChecked);
-      enqueueMutation(
-        { kind: 'checkbox', id, checked: nextChecked },
-        target.closest('[data-widget-wrap]'),
-        () => {
-          if (target.isConnected) {
-            target.checked = prevChecked;
-            if (li && li.isConnected) li.classList.toggle('is-checked', prevChecked);
-          }
-        },
-      );
+      if (li) li.classList.toggle('is-checked', target.checked);
+      enqueueMutation({ kind: 'checkbox', id, checked: target.checked }, target.closest('[data-widget-wrap]'));
     } else if (kind === 'select' && target instanceof HTMLSelectElement) {
       enqueueMutation({ kind: 'select', id, value: target.value }, target.closest('[data-widget-wrap]'));
     } else if (
@@ -548,7 +492,6 @@
     zoomResetBtn: document.getElementById('lb-zoom-reset'),
     zoomInBtn: document.getElementById('lb-zoom-in'),
     zoomFitBtn: document.getElementById('lb-zoom-fit'),
-    exportMenu: document.getElementById('lb-export-menu'),
     copyPngBtn: document.getElementById('lb-copy-png'),
     dlPngBtn: document.getElementById('lb-dl-png'),
     dlSvgBtn: document.getElementById('lb-dl-svg'),
@@ -570,23 +513,7 @@
     dragging: false,
     dragX: 0,
     dragY: 0,
-    previousFocus: null,
   };
-
-  function getLbFocusable() {
-    if (!lb.el) return [];
-    const selector =
-      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
-    return Array.from(lb.el.querySelectorAll(selector)).filter((el) => {
-      if (!(el instanceof HTMLElement)) return false;
-      if (el.hidden || el.closest('[hidden]')) return false;
-      const closedDetails = el.closest('details:not([open])');
-      if (closedDetails && (el.tagName !== 'SUMMARY' || el.parentElement !== closedDetails)) return false;
-      const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden') return false;
-      return true;
-    });
-  }
 
   function applyLbTransform() {
     lb.canvas.style.transform = 'translate(' + lb.tx + 'px, ' + lb.ty + 'px) scale(' + lb.scale + ')';
@@ -630,9 +557,7 @@
     if (dir) lb.dir.textContent = dir;
     const cardSaveBtn = lb.card.querySelector('[data-mermaid-save]');
     lb.saveBtn.hidden = !cardSaveBtn || cardSaveBtn.hidden;
-    const isDark = lb.theme === 'dark';
-    lb.themeBtn.textContent = isDark ? 'Light PNG' : 'Dark PNG';
-    lb.themeBtn.setAttribute('aria-pressed', String(isDark));
+    lb.themeBtn.textContent = lb.theme === 'dark' ? 'Light PNG' : 'Dark PNG';
   }
 
   async function renderLightboxPng(resetFit) {
@@ -659,33 +584,15 @@
 
   async function openLightbox(card) {
     if (!lb.el) return;
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && active !== document.body && !lb.el.contains(active)) {
-      lb.previousFocus = active;
-    } else {
-      const fallback = card && card.querySelector('[data-mermaid-lightbox]');
-      lb.previousFocus = fallback instanceof HTMLElement ? fallback : null;
-    }
     lb.card = card;
     lb.theme = currentThemeMode();
     lb.el.hidden = false;
     document.body.style.overflow = 'hidden';
-    syncLbButtons();
-    if (lb.closeBtn instanceof HTMLElement && !lb.closeBtn.hidden) {
-      lb.closeBtn.focus();
-    } else {
-      lb.el.focus();
-    }
     await renderLightboxPng(true);
-  }
-
-  function closeLbExportMenu() {
-    if (lb.exportMenu) lb.exportMenu.open = false;
   }
 
   function closeLightbox() {
     if (!lb.el || lb.el.hidden) return;
-    closeLbExportMenu();
     lb.el.hidden = true;
     document.body.style.overflow = '';
     if (lb.blobUrl) {
@@ -693,11 +600,6 @@
       lb.blobUrl = null;
     }
     lb.card = null;
-    const prev = lb.previousFocus;
-    lb.previousFocus = null;
-    if (prev instanceof HTMLElement && prev.isConnected) {
-      prev.focus();
-    }
   }
 
   if (lb.el) {
@@ -726,7 +628,6 @@
       syncLbButtons();
     });
     lb.dlPngBtn.addEventListener('click', () => {
-      closeLbExportMenu();
       if (!lb.card) return;
       if (lb.blob) {
         const base = getCardFileBase(lb.card);
@@ -736,16 +637,9 @@
         downloadMermaid(lb.card, 'png', lb.theme);
       }
     });
-    lb.dlSvgBtn.addEventListener('click', () => {
-      closeLbExportMenu();
-      if (lb.card) downloadMermaid(lb.card, 'svg', lb.theme);
-    });
-    lb.dlMmdBtn.addEventListener('click', () => {
-      closeLbExportMenu();
-      if (lb.card) downloadMermaid(lb.card, 'mmd', lb.theme);
-    });
+    lb.dlSvgBtn.addEventListener('click', () => lb.card && downloadMermaid(lb.card, 'svg', lb.theme));
+    lb.dlMmdBtn.addEventListener('click', () => lb.card && downloadMermaid(lb.card, 'mmd', lb.theme));
     lb.copyPngBtn.addEventListener('click', async () => {
-      closeLbExportMenu();
       if (!lb.blob || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
         showToast('Clipboard PNG copy not supported in this browser; use PNG download');
         return;
@@ -755,11 +649,6 @@
         showToast('Copied PNG image to clipboard');
       } catch {
         showToast('Clipboard blocked; use PNG download');
-      }
-    });
-    lb.el.addEventListener('click', (e) => {
-      if (lb.exportMenu && lb.exportMenu.open && e.target instanceof Node && !lb.exportMenu.contains(e.target)) {
-        closeLbExportMenu();
       }
     });
 
@@ -807,36 +696,8 @@
 
     window.addEventListener('keydown', (e) => {
       if (lb.el.hidden) return;
-      if (e.key === 'Tab') {
-        const focusable = getLbFocusable();
-        if (focusable.length === 0) {
-          e.preventDefault();
-          lb.el.focus();
-          return;
-        }
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement;
-        if (!lb.el.contains(active)) {
-          e.preventDefault();
-          (e.shiftKey ? last : first).focus();
-        } else if (e.shiftKey && (active === first || active === lb.el)) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && active === last) {
-          e.preventDefault();
-          first.focus();
-        }
-        return;
-      }
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (lb.exportMenu && lb.exportMenu.open) {
-          closeLbExportMenu();
-          const summary = lb.exportMenu.querySelector('summary');
-          if (summary instanceof HTMLElement) summary.focus();
-          return;
-        }
         closeLightbox();
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
@@ -881,9 +742,6 @@
       const id = btn.dataset.widgetId;
       const value = btn.dataset.radioValue;
       const group = btn.closest('.widget-radio-group');
-      const prevSelected = group
-        ? group.querySelector('.md-radio-pill.is-selected, .md-radio-pill[aria-pressed="true"]')
-        : null;
       if (group) {
         group.querySelectorAll('.md-radio-pill').forEach((p) => {
           const on = p === btn;
@@ -891,15 +749,7 @@
           p.setAttribute('aria-pressed', on ? 'true' : 'false');
         });
       }
-      enqueueMutation({ kind: 'radio', id, value }, group, () => {
-        if (group && group.isConnected) {
-          group.querySelectorAll('.md-radio-pill').forEach((p) => {
-            const on = p === prevSelected;
-            p.classList.toggle('is-selected', on);
-            p.setAttribute('aria-pressed', on ? 'true' : 'false');
-          });
-        }
-      });
+      enqueueMutation({ kind: 'radio', id, value }, group);
       return;
     }
 
@@ -914,11 +764,7 @@
       const card = btn.closest('.mermaid-card');
       if (!card) return;
       const mode = btn.dataset.mermaidView;
-      card.querySelectorAll('[data-mermaid-view]').forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle('is-active', active);
-        b.setAttribute('aria-pressed', String(active));
-      });
+      card.querySelectorAll('[data-mermaid-view]').forEach((b) => b.classList.toggle('is-active', b === btn));
       const stageEl = card.querySelector('.mermaid-stage');
       const sourceEl = card.querySelector('.mermaid-source');
       if (stageEl) stageEl.hidden = mode !== 'diagram';
@@ -949,8 +795,6 @@
 
     // Mermaid Download PNG / SVG / MMD
     if (btn.dataset.mermaidDl) {
-      const menu = btn.closest('details.mmd-export-menu');
-      if (menu) menu.open = false;
       const card = btn.closest('.mermaid-card');
       if (card) downloadMermaid(card, btn.dataset.mermaidDl);
       return;
@@ -968,23 +812,6 @@
         });
       }
     }
-  });
-
-  // Close inline Mermaid export menus on outside click or Escape
-  document.addEventListener('click', (e) => {
-    docBody.querySelectorAll('details.mmd-export-menu[open]').forEach((menu) => {
-      if (!(e.target instanceof Node) || !menu.contains(e.target)) {
-        menu.open = false;
-      }
-    });
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || (lb.el && !lb.el.hidden)) return;
-    docBody.querySelectorAll('details.mmd-export-menu[open]').forEach((menu) => {
-      menu.open = false;
-      const summary = menu.querySelector('summary');
-      if (summary instanceof HTMLElement) summary.focus();
-    });
   });
 
   // Initial synchronous Mermaid render

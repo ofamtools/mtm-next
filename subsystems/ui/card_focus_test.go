@@ -34,37 +34,27 @@ func TestRichRouteFollowsFocusedCardWithoutColumns(t *testing.T) {
 			t.Errorf("card %q has expanded content with no columns", node.ID)
 		}
 		for _, badge := range node.Badges {
-			if badge.Tone == "focus" || badge.Text == "▸" {
-				t.Errorf("card %s %q emitted orphan focus badge %+v", node.ID, node.Title, badge)
+			if badge.Tone != "focus" {
+				continue
 			}
-		}
-		if node.ID == tree.FocusID() {
 			focusedCount++
-			if node.Title != "Card 18" {
-				t.Errorf("focused card = %s %q, want Card 18", node.ID, node.Title)
+			if node.ID != tree.FocusID() || node.Title != "Card 18" {
+				t.Errorf("focus badge on %s %q, focus target = %s", node.ID, node.Title, tree.FocusID())
 			}
 		}
 	}
 	if focusedCount != 1 {
-		t.Fatalf("got %d focused cards, want 1", focusedCount)
+		t.Fatalf("got %d focus badges, want 1", focusedCount)
 	}
-	frame, solved := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), 80, 24)
+	frame, _ := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), 80, 24)
 	var markedCards int
-	lines := strings.Split(frame.ANSI, "\n")
-	for _, line := range lines {
+	for _, line := range strings.Split(frame.ANSI, "\n") {
 		if strings.Contains(line, "Card 18") && strings.Contains(line, "▸") {
 			markedCards++
 		}
 	}
 	if markedCards != 1 {
 		t.Fatalf("selected card and focus mark not drawn together exactly once:\n%s", frame.ANSI)
-	}
-	if cardRect, ok := solved.Rects[tree.FocusID()]; ok {
-		for y := cardRect.Y; y < cardRect.Y+cardRect.H && y < len(lines); y++ {
-			if strings.Contains(lines[y], "▸") && !strings.Contains(lines[y], "Card 18") {
-				t.Fatalf("orphan focus marker rendered without title on row %d: %q", y, lines[y])
-			}
-		}
 	}
 	input := values.NewTextInput("query", "Filter", "", "insert", nil, nil)
 	withInput := screen.UpdateFocusedRegion(func(r values.Region) values.Region {

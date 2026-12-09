@@ -250,68 +250,6 @@ func TestDeckSpawnRetryUsesPersistedSubmissionKey(t *testing.T) {
 	assertDelivery(t, store, mail, result, spawner.pane, 1)
 }
 
-func TestDeckHTMLPolishInvariants(t *testing.T) {
-	store := newMemoryStore()
-	deck := createDeck(t, decks.New(store, store, store, nil, nil, nil))
-	html, err := deck.ToHTML()
-	if err != nil {
-		t.Fatalf("ToHTML: %v", err)
-	}
-	for _, want := range []string{
-		`class="entry-pending-pill"`,
-		`.entry[data-pending="true"] .entry-pending-pill`,
-		`.entry[data-submitted="true"]`,
-		`background: var(--surface-2);`,
-		`min-height: 44px;`,
-		`aria-description="Port this verb"`,
-		`<small class="act-desc" aria-hidden="true">Port this verb</small>`,
-		`.actions button:hover .act-desc`,
-		`.actions button:focus-visible .act-desc`,
-		`.act-desc:hover`,
-		`.act-desc::after`,
-		`.actions button[data-desc-dismissed="true"] .act-desc:hover`,
-		`.actions button[data-desc-dismissed="true"] .act-desc`,
-		`event.key !== "Escape"`,
-		`dataset.descDismissed`,
-		`<meta name="color-scheme" content="light dark">`,
-		`localStorage.getItem("mtm-theme")`,
-		`const themeKey = "mtm-theme";`,
-		`localStorage.setItem(themeKey, value);`,
-		`themeSwitch.textContent = isDark ? "Light" : "Dark";`,
-		`font-size: 22px;`,
-		`font-size: 17px;`,
-		`font-size: 15px;`,
-		`:focus-visible`,
-		`--on-accent: #0b1120;`,
-		`--faint: #94a3b8;`,
-		`--faint: #475569;`,
-		`color: var(--on-accent);`,
-		`outline: 2px solid var(--focus);`,
-		`@media (prefers-color-scheme: dark)`,
-		`:root:not([data-theme="light"])`,
-		`@media (prefers-reduced-motion: reduce)`,
-		`bottom: calc(100% + 6px);`,
-		`top: auto;`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("deck HTML missing %q", want)
-		}
-	}
-	if headEnd := strings.Index(html, "</head>"); headEnd < 0 || !strings.Contains(html[:headEnd], `localStorage.getItem("mtm-theme")`) {
-		t.Errorf("deck HTML missing synchronous <head> FOUC theme script")
-	}
-	if start := strings.Index(html, ".act-desc {"); start >= 0 {
-		if end := strings.Index(html[start:], "}"); end > 0 && strings.Contains(html[start:start+end], "pointer-events: none") {
-			t.Errorf(".act-desc must not set pointer-events: none (breaks WCAG 1.4.13 Hoverable)")
-		}
-	}
-	for _, banned := range []string{"border-left: 3px", "font-size: 10.5px", "opacity: .72", "min-height: 54px", ".act-desc { display: none; }", "top: calc(100% + 6px);", `"Light theme"`, `"Dark theme"`, `title="Port this verb"`} {
-		if strings.Contains(html, banned) {
-			t.Errorf("deck HTML contains banned style %q", banned)
-		}
-	}
-}
-
 func createDeck(t *testing.T, service *decks.Decks) decks.Deck {
 	t.Helper()
 	deck, err := service.Create(decks.DeckSpec{

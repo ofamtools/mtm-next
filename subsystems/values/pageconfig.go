@@ -92,10 +92,7 @@ type RegionConfig struct {
 	Kind              RegionKind        `json:"kind"`
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
 	ViewKeys          []string          `json:"viewKeys,omitempty"`
-	ViewStyles        []string          `json:"viewStyles,omitempty"`
-	ViewStyleSetting  string            `json:"viewStyleSetting,omitempty"`
-	WhenSetting       string            `json:"whenSetting,omitempty"` // compose this region when the boolean setting is enabled
-	BaseMode          string            `json:"baseMode,omitempty"`    // a mode whose bindings this region inherits
+	BaseMode          string            `json:"baseMode,omitempty"` // a mode whose bindings this region inherits
 	Mode              string            `json:"mode,omitempty"`
 	ViewKey           string            `json:"viewKey,omitempty"`
 	ViewParams        Map               `json:"viewParams,omitempty"`
@@ -166,7 +163,6 @@ type SourceConfig struct {
 	Unpaged         bool                  `json:"unpaged,omitempty"`
 	Selection       string                `json:"selectionProperty,omitempty"`
 	SortBy          string                `json:"sortBy,omitempty"`
-	SortDesc        bool                  `json:"sortDesc,omitempty"`
 	Where           Map                   `json:"where,omitempty"`
 	Record          string                `json:"record,omitempty"`   // fixed ref for property sources
 	Metadata        string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
@@ -183,7 +179,7 @@ type SourceConfig struct {
 func (s SourceConfig) Refine(set RecordSet) RecordSet {
 	set = refineWhere(set, s.Where)
 	if s.SortBy != "" {
-		set = set.SortBy(s.SortBy, s.SortDesc)
+		set = set.SortBy(s.SortBy, false)
 	}
 	return set
 }

@@ -7,7 +7,7 @@
   "focus": "context",
   "splitRatioSetting": "details.listWidth",
   "regions": [
-    {"id": "context", "title": "Context Chain", "kind": "list", "viewKey": "picker", "viewParams": {"scopePrefix": true, "showDescription": false, "columnLabels": ["Scope"]}, "source": {"from": "items"}},
+    {"id": "context", "title": "Context Chain", "kind": "list", "viewKey": "table", "columns": ["title"], "viewParams": {"titleColumn": "title"}, "source": {"from": "items"}},
     {"id": "details", "title": "Properties", "kind": "detail", "viewKey": "show", "follows": "context", "source": {"from": "record"}}
   ]
 }

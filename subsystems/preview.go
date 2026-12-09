@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/subsystems/notifications"
+	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/scheduling"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -18,12 +19,12 @@ const (
 
 // PreviewBridge connects preview scheduling to the first-page records query.
 type PreviewBridge struct {
-	reader   values.GraphReader
+	records  *records.Records
 	settings values.SettingsReader
 }
 
 func (p *Prototype) previewBridge() PreviewBridge {
-	return PreviewBridge{reader: p.reader, settings: p.settings}
+	return PreviewBridge{records: p.Records(), settings: p.settings}
 }
 
 func (b PreviewBridge) settingInt(key string, fallback int) int {
@@ -63,7 +64,7 @@ func (b PreviewBridge) Settle(screen values.Screen, ev values.SettleEvent) value
 
 func (b PreviewBridge) firstPage(kind string) (values.RecordSet, error) {
 	size := b.settingInt(settingPreviewPageSize, values.DefaultPageSize)
-	return b.reader.Query(values.QuerySpec{Kind: kind, Page: values.NewPagination(1, size)})
+	return b.records.Query(values.QuerySpec{Kind: kind, Page: values.NewPagination(1, size)})
 }
 
 func showPreview(screen values.Screen, ev values.SettleEvent, set values.RecordSet, err error) values.Screen {

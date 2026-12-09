@@ -203,9 +203,8 @@ func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
 }
 
 type collectionTableRow struct {
-	Cells     []string `json:"cells"`
-	Tone      string   `json:"tone"`
-	CellTones []string `json:"cellTones"`
+	Cells []string `json:"cells"`
+	Tone  string   `json:"tone"`
 }
 
 func collectionTableRows(t *testing.T, table tableView) []collectionTableRow {

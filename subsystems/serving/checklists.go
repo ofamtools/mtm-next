@@ -52,8 +52,8 @@ func (h checklistHTTP) show(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h checklistHTTP) add(w http.ResponseWriter, r *http.Request) {
-	var input checklistItemEdit
-	if !readChecklistItem(w, r, &input) {
+	var input checklistItemAdd
+	if !readChecklistItem(w, r, &input.checklistItemEdit, &input) {
 		return
 	}
 	if input.Title == nil {
@@ -66,10 +66,8 @@ func (h checklistHTTP) add(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, item, err := checklist.AddItem(checklists.ItemSpec{
-		Title:    *input.Title,
-		Assignee: stringValue(input.Assignee),
-		Notes:    stringValue(input.Notes),
-		Checked:  input.Checked != nil && *input.Checked,
+		Title: *input.Title, Assignee: input.Assignee, Notes: input.Notes,
+		Checked: input.Checked != nil && *input.Checked,
 	})
 	h.writeMutation(w, r, http.StatusCreated, item, err)
 }
@@ -91,11 +89,11 @@ func (h checklistHTTP) toggle(w http.ResponseWriter, r *http.Request) {
 
 func (h checklistHTTP) edit(w http.ResponseWriter, r *http.Request) {
 	var input checklistItemEdit
-	if !readChecklistItem(w, r, &input) {
+	if !readChecklistItem(w, r, &input, nil) {
 		return
 	}
-	if input.Title == nil && input.Checked == nil && input.Assignee == nil && input.Notes == nil {
-		checklistHTTPError(w, r, http.StatusBadRequest, "Supply a field to update")
+	if input.Title == nil && input.Checked == nil {
+		checklistHTTPError(w, r, http.StatusBadRequest, "Supply a title or status")
 		return
 	}
 	checklist, err := h.open(r)
@@ -103,12 +101,7 @@ func (h checklistHTTP) edit(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err)
 		return
 	}
-	item, err := checklist.EditItem(r.PathValue("itemID"), checklists.ItemPatch{
-		Title:    input.Title,
-		Assignee: input.Assignee,
-		Notes:    input.Notes,
-		Checked:  input.Checked,
-	})
+	item, err := checklist.EditItem(r.PathValue("itemID"), input.Title, input.Checked)
 	h.writeMutation(w, r, http.StatusOK, item, err)
 }
 
@@ -117,12 +110,16 @@ func (h checklistHTTP) open(r *http.Request) (checklists.Checklist, error) {
 }
 
 type checklistItemEdit struct {
-	Title    *string `json:"title"`
-	Label    *string `json:"label"`
-	Assignee *string `json:"assignee"`
-	Notes    *string `json:"notes"`
-	Checked  *bool   `json:"checked"`
-	Status   *string `json:"status"`
+	Title   *string `json:"title"`
+	Label   *string `json:"label"`
+	Checked *bool   `json:"checked"`
+	Status  *string `json:"status"`
+}
+
+type checklistItemAdd struct {
+	checklistItemEdit
+	Assignee string `json:"assignee"`
+	Notes    string `json:"notes"`
 }
 
 func (input *checklistItemEdit) normalize() error {
@@ -149,20 +146,26 @@ func (input *checklistItemEdit) normalize() error {
 	return nil
 }
 
-func readChecklistItem(w http.ResponseWriter, r *http.Request, input *checklistItemEdit) bool {
+func readChecklistItem(w http.ResponseWriter, r *http.Request, input *checklistItemEdit, add *checklistItemAdd) bool {
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	var err error
 	switch media {
 	case "application/json":
-		err = decodeJSONObject(w, r, input)
+		if add == nil {
+			err = decodeJSONObject(w, r, input)
+		} else {
+			err = decodeJSONObject(w, r, add)
+		}
 	case "application/x-www-form-urlencoded":
 		r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		err = r.ParseForm()
 		input.Title = formValue(r.PostForm, "title")
 		input.Label = formValue(r.PostForm, "label")
-		input.Assignee = formValue(r.PostForm, "assignee")
-		input.Notes = formValue(r.PostForm, "notes")
 		input.Status = formValue(r.PostForm, "status")
+		if add != nil {
+			add.Assignee = r.PostForm.Get("assignee")
+			add.Notes = r.PostForm.Get("notes")
+		}
 	default:
 		checklistHTTPError(w, r, http.StatusUnsupportedMediaType, "Expected JSON or form data")
 		return false
@@ -179,13 +182,6 @@ func readChecklistItem(w http.ResponseWriter, r *http.Request, input *checklistI
 		checklistHTTPError(w, r, status, err.Error())
 	}
 	return err == nil
-}
-
-func stringValue(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
 }
 
 func formValue(form url.Values, key string) *string {

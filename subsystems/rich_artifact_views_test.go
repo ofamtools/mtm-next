@@ -129,9 +129,9 @@ func TestRichArtifactLanePortalAndRelations(t *testing.T) {
 			t.Errorf("lane lacks linked %s", ref)
 		}
 	}
-	// From row mode, Enter on a linked dossier uses its configured default route.
+	// Focus a linked dossier; a single Enter uses its configured default route.
 	screen = f.proto.UI().Mount(screen.Top().Page().Focus(links.ID()))
-	screen = listKeys(t, f.proto, screen, "m", "enter")
+	screen = listKeys(t, f.proto, screen, "enter")
 	if screen.ActiveRoute().View != "document" || *screen.ActiveRoute().Ref != f.items[1].Ref() {
 		t.Fatalf("dossier opened %+v", screen.ActiveRoute())
 	}

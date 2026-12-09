@@ -263,7 +263,7 @@ func renderMermaidBlock(sb *strings.Builder, b BlockNode) {
 		exportBtns = `<button type="button" class="mini-btn" data-mermaid-dl="mmd">MMD</button>`
 		diagramBody = `<div class="mermaid-error"><strong>Mermaid render error:</strong> ` + escapeHTML(b.Error) + `</div>`
 	} else {
-		exportBtns = `<button type="button" class="mini-btn" data-mermaid-lightbox title="Open zoomable PNG lightbox">Lightbox</button><span class="btn-sep" aria-hidden="true"></span><details class="mmd-export-menu"><summary class="mini-btn mmd-export-trigger" title="Download diagram">Export</summary><div class="mmd-export-panel" role="menu" aria-label="Export diagram"><button type="button" class="lb-menu-item" role="menuitem" data-mermaid-dl="png" title="Download high-res PNG">Download PNG</button><button type="button" class="lb-menu-item" role="menuitem" data-mermaid-dl="svg" title="Download SVG">Download SVG</button><button type="button" class="lb-menu-item" role="menuitem" data-mermaid-dl="mmd" title="Download Mermaid source">Download MMD</button></div></details>`
+		exportBtns = `<button type="button" class="mini-btn" data-mermaid-lightbox title="Open zoomable PNG lightbox">Lightbox</button><span class="btn-sep" aria-hidden="true"></span><button type="button" class="mini-btn" data-mermaid-dl="png" title="Download high-res PNG">PNG</button><button type="button" class="mini-btn" data-mermaid-dl="svg" title="Download SVG">SVG</button><button type="button" class="mini-btn" data-mermaid-dl="mmd" title="Download Mermaid source">MMD</button>`
 		stageClass = " is-zoomable"
 		stageTitle = ` title="Click to open PNG lightbox"`
 		diagramBody = `<div class="mermaid-svg mermaid-light"></div><div class="mermaid-svg mermaid-dark"></div>`
@@ -274,7 +274,7 @@ func renderMermaidBlock(sb *strings.Builder, b BlockNode) {
 		flipFlag = "1"
 	}
 	labelEsc := escapeHTML(label)
-	fmt.Fprintf(sb, `<figure class="mermaid-card" data-mermaid-id="%s" data-mermaid-title="%s" data-mermaid-flippable="%s" data-mermaid-dir="%s" data-line="%d"><figcaption class="mermaid-bar"><div class="mermaid-meta"><span class="mermaid-title">%s</span>%s%s</div><div class="mermaid-actions"><button type="button" class="mini-btn is-active" data-mermaid-view="diagram" aria-pressed="true">Diagram</button><button type="button" class="mini-btn" data-mermaid-view="source" aria-pressed="false">Source</button>%s%s</div></figcaption><div class="mermaid-stage%s"%s>%s</div><pre class="mermaid-source" hidden><code>%s</code></pre></figure>`,
+	fmt.Fprintf(sb, `<figure class="mermaid-card" data-mermaid-id="%s" data-mermaid-title="%s" data-mermaid-flippable="%s" data-mermaid-dir="%s" data-line="%d"><figcaption class="mermaid-bar"><div class="mermaid-meta"><span class="mermaid-title">%s</span>%s%s</div><div class="mermaid-actions"><button type="button" class="mini-btn is-active" data-mermaid-view="diagram">Diagram</button><button type="button" class="mini-btn" data-mermaid-view="source">Source</button>%s%s</div></figcaption><div class="mermaid-stage%s"%s>%s</div><pre class="mermaid-source" hidden><code>%s</code></pre></figure>`,
 		escapeHTML(b.ID), labelEsc, flipFlag, escapeHTML(dir), b.Span.Line,
 		labelEsc, dirBadge, sourceTag, flipBtns, exportBtns,
 		stageClass, stageTitle, diagramBody, escapeHTML(b.Code))
@@ -301,12 +301,9 @@ func renderListItem(sb *strings.Builder, item ListItemNode, lc LinkContext) {
 	sb.WriteString(`</li>`)
 }
 
-func widgetLabelHTML(label, forID string) string {
+func widgetLabelHTML(label string) string {
 	if label == "" {
 		return ""
-	}
-	if forID != "" {
-		return `<label class="widget-label" for="` + escapeHTML(forID) + `">` + escapeHTML(label) + `</label>`
 	}
 	return `<span class="widget-label">` + escapeHTML(label) + `</span>`
 }
@@ -352,17 +349,15 @@ func renderInlines(sb *strings.Builder, nodes []InlineNode, lc LinkContext) {
 					typ = "text"
 				}
 				idEsc := escapeHTML(w.ID)
-				inputID := "inp-" + w.ID
-				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<input id="%s" class="md-input" type="%s" data-widget-kind="input" data-widget-id="%s" data-widget-name="%s" data-line="%d" value="%s" placeholder="%s"><span class="save-dot" aria-hidden="true"></span></span>`,
-					idEsc, widgetLabelHTML(w.Label, inputID), escapeHTML(inputID), escapeHTML(typ), idEsc,
+				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<input class="md-input" type="%s" data-widget-kind="input" data-widget-id="%s" data-widget-name="%s" data-line="%d" value="%s" placeholder="%s"><span class="save-dot" aria-hidden="true"></span></span>`,
+					idEsc, widgetLabelHTML(w.Label), escapeHTML(typ), idEsc,
 					escapeHTML(w.Name), w.Line, escapeHTML(w.Value), escapeHTML(w.Placeholder))
 			}
 		case "select":
 			if w := n.Widget; w != nil {
 				idEsc := escapeHTML(w.ID)
-				selectID := "sel-" + w.ID
-				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<select id="%s" class="md-select" data-widget-kind="select" data-widget-id="%s" data-widget-name="%s" data-line="%d">`,
-					idEsc, widgetLabelHTML(w.Label, selectID), escapeHTML(selectID), idEsc, escapeHTML(w.Name), w.Line)
+				fmt.Fprintf(sb, `<span class="widget-inline" data-widget-wrap="%s">%s<select class="md-select" data-widget-kind="select" data-widget-id="%s" data-widget-name="%s" data-line="%d">`,
+					idEsc, widgetLabelHTML(w.Label), idEsc, escapeHTML(w.Name), w.Line)
 				for _, opt := range w.Options {
 					sel := ""
 					if opt == w.Value {
@@ -381,7 +376,7 @@ func renderInlines(sb *strings.Builder, nodes []InlineNode, lc LinkContext) {
 				}
 				idEsc, nameEsc := escapeHTML(w.ID), escapeHTML(w.Name)
 				fmt.Fprintf(sb, `<span class="widget-radio-group" role="group" aria-label="%s" data-widget-wrap="%s">%s`,
-					escapeHTML(aria), idEsc, widgetLabelHTML(w.Label, ""))
+					escapeHTML(aria), idEsc, widgetLabelHTML(w.Label))
 				for _, opt := range w.Options {
 					active, pressed := "", "false"
 					if opt == w.Value {
@@ -443,25 +438,14 @@ func RenderFullPage(opts PageRenderOptions) string {
 	query := formatAssetQuery(opts.AssetQuery)
 	bodyHTML, tocHTML := RenderDocumentHTML(ir, base, ir.File)
 
-	var fileControl string
-	if len(opts.Files) <= 1 {
-		label := ir.File
-		if len(opts.Files) == 1 && opts.Files[0] != "" {
-			label = opts.Files[0]
+	var fileOpts strings.Builder
+	for _, f := range opts.Files {
+		sel := ""
+		if f == ir.File {
+			sel = " selected"
 		}
-		labelEsc := escapeHTML(label)
-		fileControl = fmt.Sprintf(`<span class="file-pill" title="%s">%s</span>`, labelEsc, labelEsc)
-	} else {
-		var fileOpts strings.Builder
-		for _, f := range opts.Files {
-			sel := ""
-			if f == ir.File {
-				sel = " selected"
-			}
-			fEsc := escapeHTML(f)
-			fmt.Fprintf(&fileOpts, `<option value="%s"%s>%s</option>`, fEsc, sel, fEsc)
-		}
-		fileControl = fmt.Sprintf(`<select class="file-picker" id="file-picker" aria-label="Select markdown file">%s</select>`, fileOpts.String())
+		fEsc := escapeHTML(f)
+		fmt.Fprintf(&fileOpts, `<option value="%s"%s>%s</option>`, fEsc, sel, fEsc)
 	}
 
 	bootstrap := safeBootstrapJSON(struct {
@@ -500,8 +484,6 @@ func RenderFullPage(opts PageRenderOptions) string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
 <title>%s · md-live</title>
 <link rel="stylesheet" href="%s/static/app.css%s">
 </head>
@@ -512,15 +494,15 @@ func RenderFullPage(opts PageRenderOptions) string {
       <a class="brand-tag" href="%s/" title="Root: %s">md-live</a>
       <a class="bar-btn index-nav-link" href="%s/index">Index</a>
       %s
-      %s
+      <select class="file-picker" id="file-picker" aria-label="Select markdown file">%s</select>
       %s
     </div>
     <div class="status-group">
-      <span class="sync-pill" id="sync-pill"><span class="sync-dot" aria-hidden="true"></span><span id="sync-text">Synced · %s</span></span>
+      <span class="sync-pill" id="sync-pill"><span class="sync-dot"></span><span id="sync-text">Synced · %s</span></span>
       <button type="button" class="bar-btn" id="refresh-btn" title="Refresh from disk">Refresh</button>
       <button type="button" class="bar-btn" id="live-toggle" aria-pressed="false" title="Opt in to live SSE auto-reload streams">Live: Off</button>
-      <button type="button" class="bar-btn" id="drawer-toggle" aria-expanded="false" aria-controls="drawer">Source &amp; Actions</button>
-      <button type="button" class="bar-btn" id="theme-toggle" aria-pressed="false">Dark</button>
+      <button type="button" class="bar-btn" id="drawer-toggle">Source &amp; Actions</button>
+      <button type="button" class="bar-btn" id="theme-toggle">Theme</button>
     </div>
   </div>
 </header>
@@ -529,16 +511,16 @@ func RenderFullPage(opts PageRenderOptions) string {
   %s
   <main class="doc-card"><article class="doc-body" id="doc-body">%s</article></main>
   <aside class="drawer" id="drawer" aria-label="Live markdown source and actions">
-    <div class="drawer-tabs" role="tablist">
-      <button type="button" class="drawer-tab is-active" role="tab" aria-selected="true" aria-controls="pane-source" data-drawer-tab="source">Live .md Source</button>
-      <button type="button" class="drawer-tab" role="tab" aria-selected="false" aria-controls="pane-actions" data-drawer-tab="actions">Action Stream</button>
+    <div class="drawer-tabs">
+      <button type="button" class="drawer-tab is-active" data-drawer-tab="source">Live .md Source</button>
+      <button type="button" class="drawer-tab" data-drawer-tab="actions">Action Stream</button>
     </div>
-    <div class="drawer-pane" id="pane-source" role="tabpanel"><pre class="source-pre" id="live-source">%s</pre></div>
-    <div class="drawer-pane" id="pane-actions" role="tabpanel" hidden><div class="action-list" id="action-list"><div class="action-empty">Click a checkbox, edit a field, or press an action button to see live events streamed from the server.</div></div></div>
+    <div class="drawer-pane" id="pane-source"><pre class="source-pre" id="live-source">%s</pre></div>
+    <div class="drawer-pane" id="pane-actions" hidden><div class="action-list" id="action-list"><div class="action-empty">Click a checkbox, edit a field, or press an action button to see live events streamed from the server.</div></div></div>
   </aside>
 </div>
 
-<div class="lightbox" id="mermaid-lightbox" hidden role="dialog" aria-modal="true" aria-label="Mermaid PNG lightbox" tabindex="-1">
+<div class="lightbox" id="mermaid-lightbox" hidden role="dialog" aria-modal="true" aria-label="Mermaid PNG lightbox">
   <div class="lb-bar">
     <div class="lb-left">
       <span class="lb-title" id="lb-title">Diagram</span>
@@ -548,24 +530,17 @@ func RenderFullPage(opts PageRenderOptions) string {
     <div class="lb-right">
       <button type="button" class="mini-btn" id="lb-flip" hidden title="Flip orientation (F)">Flip</button>
       <button type="button" class="mini-btn save-mmd-btn" id="lb-save" hidden title="Save flipped orientation to source file">Save to file</button>
-      <button type="button" class="mini-btn" id="lb-theme" aria-pressed="false" title="Toggle PNG background theme">Dark PNG</button>
+      <button type="button" class="mini-btn" id="lb-theme" title="Toggle PNG background theme">Dark PNG</button>
       <span class="btn-sep" aria-hidden="true"></span>
-      <div class="lb-zoom-group" role="group" aria-label="Zoom controls">
-        <button type="button" class="mini-btn" id="lb-zoom-out" title="Zoom out (-)">-</button>
-        <button type="button" class="mini-btn lb-zoom-readout" id="lb-zoom-reset" title="Reset to 100%% (1)">100%%</button>
-        <button type="button" class="mini-btn" id="lb-zoom-in" title="Zoom in (+)">+</button>
-        <button type="button" class="mini-btn" id="lb-zoom-fit" title="Fit to viewport (0)">Fit</button>
-      </div>
+      <button type="button" class="mini-btn" id="lb-zoom-out" title="Zoom out (-)">-</button>
+      <button type="button" class="mini-btn lb-zoom-readout" id="lb-zoom-reset" title="Reset to 100%% (1)">100%%</button>
+      <button type="button" class="mini-btn" id="lb-zoom-in" title="Zoom in (+)">+</button>
+      <button type="button" class="mini-btn" id="lb-zoom-fit" title="Fit to viewport (0)">Fit</button>
       <span class="btn-sep" aria-hidden="true"></span>
-      <details class="lb-export-menu" id="lb-export-menu">
-        <summary class="mini-btn lb-export-trigger" title="Copy or download diagram">Export</summary>
-        <div class="lb-export-panel" role="menu" aria-label="Export diagram">
-          <button type="button" class="lb-menu-item" id="lb-copy-png" role="menuitem" title="Copy PNG image to clipboard">Copy PNG</button>
-          <button type="button" class="lb-menu-item" id="lb-dl-png" role="menuitem" title="Download PNG">Download PNG</button>
-          <button type="button" class="lb-menu-item" id="lb-dl-svg" role="menuitem" title="Download SVG">Download SVG</button>
-          <button type="button" class="lb-menu-item" id="lb-dl-mmd" role="menuitem" title="Download Mermaid source">Download MMD</button>
-        </div>
-      </details>
+      <button type="button" class="mini-btn" id="lb-copy-png" title="Copy PNG image to clipboard">Copy PNG</button>
+      <button type="button" class="mini-btn" id="lb-dl-png" title="Download PNG">PNG</button>
+      <button type="button" class="mini-btn" id="lb-dl-svg" title="Download SVG">SVG</button>
+      <button type="button" class="mini-btn" id="lb-dl-mmd" title="Download Mermaid source">MMD</button>
       <span class="btn-sep" aria-hidden="true"></span>
       <button type="button" class="mini-btn" id="lb-close" title="Close (Esc)">Close</button>
     </div>
@@ -584,7 +559,7 @@ func RenderFullPage(opts PageRenderOptions) string {
 </html>`,
 		escapeHTML(ir.Title), base, query, escapeHTML(base), escapeHTML(opts.RootLabel),
 		escapeHTML(base), pairedHTMLLink,
-		fileControl, renderStatChips(ir.Stats), escapeHTML(shortRevision(ir.Revision)),
+		fileOpts.String(), renderStatChips(ir.Stats), escapeHTML(shortRevision(ir.Revision)),
 		shellClass, tocHTML, bodyHTML, escapeHTML(opts.Source),
 		sideBySideBox, bootstrap, mermaidScript, base, query, sideBySideScript)
 }

@@ -2,25 +2,8 @@
   "id": "arguments",
   "presentation": "overlay",
   "title": "Arguments",
-  "titleFrom": "param.title",
-  "description": "Collect a command's parameters with native form controls, with raw key=value or JSON fallback.",
+  "description": "A command's parameters as Markdown (the route's markdown param) above a text input that takes its arguments as a JSON object.",
   "regions": [
-    {
-      "id": "body",
-      "title": "Arguments",
-      "titleFrom": "param.title",
-      "kind": "form",
-      "mode": "command-args",
-      "baseMode": "browse",
-      "viewKey": "edit",
-      "viewParams": {
-        "picker": "ref_picker",
-        "choicePicker": "modal.picker",
-        "multiPicker": "multi_picker",
-        "objectEditor": "object_editor",
-        "listEditor": "list_editor"
-      },
-      "source": {"from": "items"}
-    }
+    {"id": "body", "title": "Arguments", "kind": "markdown", "viewKey": "markdown"}
   ]
 }

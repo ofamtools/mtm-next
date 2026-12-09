@@ -240,9 +240,8 @@ func TestPrototypePolymorphicGroupAndOutlineMotions(t *testing.T) {
 		t.Fatal("l did not reopen the root")
 	}
 	// Flat lists delegate h/l through the existing page focus capability.
-	list := values.NewRegion(values.RegionSpec{ID: "flat", Kind: values.RegionList, ViewKey: "tree", Nav: values.NewNav("flat", vimRows("alpha", "bravo"))})
-	flat := values.NewScreen(values.NewPage(values.PageSpec{ID: "flat", Regions: []values.Region{list}}), "", values.Size{Width: 80, Height: 24})
 	for _, key := range []string{"h", "l"} {
+		flat := vimScreen(values.NewNav("flat", vimRows("alpha", "bravo")))
 		cmd, ok := p.Actions().Evaluate(values.KeyEvent{Key: key, Text: key}, flat).Command()
 		want := "page.focusLeft"
 		if key == "l" {
@@ -299,8 +298,8 @@ func TestPrototypeMarkdownAndSpatialMotions(t *testing.T) {
 	if r.ScrollOffset() != 0 {
 		t.Fatalf("markdown previous block offset=%d", r.ScrollOffset())
 	}
-	left := values.NewRegion(values.RegionSpec{ID: "left", Kind: values.RegionList, ViewKey: "tree", Nav: values.NewNav("left", vimRows("alpha"))})
-	right := values.NewRegion(values.RegionSpec{ID: "right", Kind: values.RegionList, ViewKey: "tree", Nav: values.NewNav("right", vimRows("beta"))})
+	left := values.NewRegion(values.RegionSpec{ID: "left", Kind: values.RegionList, ViewKey: "table", Nav: values.NewNav("left", vimRows("alpha"))})
+	right := values.NewRegion(values.RegionSpec{ID: "right", Kind: values.RegionList, ViewKey: "table", Nav: values.NewNav("right", vimRows("beta"))})
 	spatial := values.NewScreen(values.NewPage(values.PageSpec{ID: "spatial", Layout: "columns", Regions: []values.Region{left, right}}), "", values.Size{Width: 80, Height: 24})
 	spatial = vimStep(t, p, spatial, "f12", "l")
 	if spatial.Top().Page().FocusID() != "right" {

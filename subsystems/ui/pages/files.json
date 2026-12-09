@@ -24,12 +24,7 @@
       "kind": "detail",
       "innerTabs": true,
       "mode": "inner-tabs",
-      "tabReturn": "entries",
-      "follows": "entries",
-      "followMode": "route",
-      "viewParams": {
-        "emptyText": "Select a file or folder to inspect"
-      }
+      "tabReturn": "entries"
     }
   ]
 }

@@ -124,7 +124,6 @@ type Server struct {
 	startedAt  time.Time
 	generation int // exec generation: 1 fresh, handoff+1 after an upgrade
 
-	paneMu  sync.Mutex // serializes PTY opens and teardown
 	mu      sync.Mutex
 	panes   map[string]*paneMeta
 	unixLn  net.Listener
@@ -237,11 +236,7 @@ func New(cfg Config) (*Server, error) {
 		if prevOnChange != nil {
 			prevOnChange(id)
 		}
-		if srv.paneExited(id) {
-			// Closing the PTY waits for the goroutine calling OnChange.
-			go srv.notePaneExit(id)
-			return
-		}
+		srv.notePaneExit(id)
 		srv.notifyPaneChanged(id)
 	}
 	return srv, nil
@@ -333,9 +328,7 @@ func (s *Server) Start(ctx context.Context) error {
 
 	// Restore inherited panes, PTY sessions, and telemetry before serving.
 	if handoff != nil {
-		s.paneMu.Lock()
 		if err := s.host.AdoptFromUpgrade(handoff.Sessions); err != nil {
-			s.paneMu.Unlock()
 			_ = unixLn.Close()
 			return err
 		}
@@ -347,7 +340,6 @@ func (s *Server) Start(ctx context.Context) error {
 		s.mu.Unlock()
 		s.telemetry.restore(handoff.Telemetry)
 		s.callbacks.restore(handoff.Hooks)
-		s.paneMu.Unlock()
 	}
 	// The store and the live sessions agree before the first client reads them.
 	s.reconcilePaneStates()
@@ -400,6 +392,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		httpSrv := s.httpSrv
 		tsSrv := s.tsSrv
 		mdWeb := s.mdWeb
+		s.panes = map[string]*paneMeta{}
 		s.mu.Unlock()
 
 		if mdWeb != nil {
@@ -416,9 +409,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 				cancel()
 			}
 		}
-		s.paneMu.Lock()
-		s.closeAllPaneSessions()
-		s.paneMu.Unlock()
+		s.host.CloseAll()
 		_ = os.Remove(s.socketPath)
 		s.wg.Wait()
 	})
@@ -714,8 +705,6 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		if mcpBase := s.MCPURL(); mcpBase != "" {
 			env[EnvMCPURL] = mcpBase + "/mcp/" + url.PathEscape(id)
 		}
-		s.paneMu.Lock()
-		defer s.paneMu.Unlock()
 		if err := s.host.OpenWithEnv(id, req.Cmd, req.Cwd, cols, rows, env); err != nil {
 			return Response{OK: false, Error: err.Error()}, false
 		}
@@ -781,9 +770,14 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		return Response{OK: true}, false
 
 	case OpReset:
-		s.paneMu.Lock()
-		defer s.paneMu.Unlock()
-		closedIDs := s.closeAllPaneSessions()
+		s.mu.Lock()
+		closedIDs := make([]string, 0, len(s.panes))
+		for pid := range s.panes {
+			closedIDs = append(closedIDs, pid)
+		}
+		s.panes = map[string]*paneMeta{}
+		s.mu.Unlock()
+		s.host.CloseAll()
 		s.telemetry.reset("daemon reset")
 		for _, pid := range closedIDs {
 			s.forgetPaneHooks(pid)

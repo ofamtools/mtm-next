@@ -347,18 +347,10 @@ func TestIndexHTMLServingAndUIRoutes(t *testing.T) {
 	body := rec.Body.String()
 	wantMDLink := `/?file=` + url.QueryEscape(repMD)
 	wantHTMLLink := `/html?file=` + url.QueryEscape(repHTML)
-	for _, want := range []string{
-		"Paired Report", "MD + HTML", wantMDLink, wantHTMLLink, `/static/index.js`, `id="index-filter"`,
-		`<meta name="color-scheme" content="light dark">`,
-		`localStorage.getItem("mtm-theme")`,
-		`id="theme-toggle" aria-pressed="false">Dark</button>`,
-	} {
+	for _, want := range []string{"Paired Report", "MD + HTML", wantMDLink, wantHTMLLink, `/static/index.js`, `id="index-filter"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("GET /index missing %q", want)
 		}
-	}
-	if headEnd := strings.Index(body, "</head>"); headEnd < 0 || !strings.Contains(body[:headEnd], `localStorage.getItem("mtm-theme")`) {
-		t.Errorf("GET /index missing synchronous <head> FOUC theme script")
 	}
 
 	// 2. Rendered Markdown doc page includes Index nav link and paired HTML link.

@@ -56,8 +56,7 @@ func TestChecklistHTTPRoundTrip(t *testing.T) {
 	itemPath := page + "/items/" + id
 	html := request(http.MethodGet, page, "", "text/html", "", http.StatusOK)
 	for _, fragment := range []string{"Release &lt;checklist&gt;", "Verify &lt;build&gt;",
-		`action="` + page + `/items"`, `action="` + itemPath + `/toggle"`, `action="` + itemPath + `"`,
-		`name="assignee" value="Owner"`, `<textarea name="notes" rows="2">Keep log</textarea>`, "Keep log"} {
+		`action="` + page + `/items"`, `action="` + itemPath + `/toggle"`, `action="` + itemPath + `"`, "Keep log"} {
 		if !strings.Contains(html.Body.String(), fragment) {
 			t.Errorf("live HTML is missing %q", fragment)
 		}
@@ -73,25 +72,14 @@ func TestChecklistHTTPRoundTrip(t *testing.T) {
 	request(http.MethodPost, page+"/items/missing/toggle", "", jsonType, "", http.StatusNotFound)
 	request(http.MethodGet, "/checklist/missing", "", jsonType, "", http.StatusNotFound)
 
-	edit := request(http.MethodPost, itemPath, formType, "text/html",
-		"title=Verify+again&assignee=Release+Lead&notes=Check+artifacts&status=pending", http.StatusSeeOther)
+	edit := request(http.MethodPost, itemPath, formType, "text/html", "title=Verify+again&status=pending", http.StatusSeeOther)
 	if location := edit.Header().Get("Location"); location != page {
 		t.Fatalf("edit redirect = %q, want %q", location, page)
 	}
-	afterFormEdit := deckObject(t, request(http.MethodGet, page, "", jsonType, "", http.StatusOK).Body.Bytes())
-	formItem := afterFormEdit["items"].([]any)[0].(map[string]any)
-	if formItem["title"] != "Verify again" || formItem["assignee"] != "Release Lead" || formItem["notes"] != "Check artifacts" || formItem["checked"] != false {
-		t.Fatalf("form edit item = %v", formItem)
-	}
 	edited := deckObject(t, request(http.MethodPost, itemPath, jsonType, jsonType,
 		`{"label":"Verify logs","status":"done"}`, http.StatusOK).Body.Bytes())
-	if edited["title"] != "Verify logs" || edited["checked"] != true || edited["assignee"] != "Release Lead" || edited["notes"] != "Check artifacts" {
+	if edited["title"] != "Verify logs" || edited["checked"] != true {
 		t.Fatalf("edit returned %v", edited)
-	}
-	editedMeta := deckObject(t, request(http.MethodPost, itemPath, jsonType, jsonType,
-		`{"assignee":"","notes":"Final log"}`, http.StatusOK).Body.Bytes())
-	if editedMeta["assignee"] != "" || editedMeta["notes"] != "Final log" || editedMeta["title"] != "Verify logs" {
-		t.Fatalf("assignee/notes-only edit returned %v", editedMeta)
 	}
 	request(http.MethodPost, page+"/items", formType, "text/html", "title=Publish", http.StatusSeeOther)
 	snapshot := deckObject(t, request(http.MethodGet, page, "", jsonType, "", http.StatusOK).Body.Bytes())

@@ -26,7 +26,6 @@ type TerminalBuffer struct {
 	visible    bool
 	title      string
 	running    bool
-	exited     bool
 	hookState  string
 	offset     int
 	errorText  string
@@ -47,7 +46,6 @@ func (b TerminalBuffer) Size() Size                       { return b.size }
 func (b TerminalBuffer) Cursor() (x, y int, visible bool) { return b.x, b.y, b.visible }
 func (b TerminalBuffer) Title() string                    { return b.title }
 func (b TerminalBuffer) Running() bool                    { return b.running }
-func (b TerminalBuffer) Exited() bool                     { return b.exited }
 func (b TerminalBuffer) HookState() string                { return b.hookState }
 func (b TerminalBuffer) ScrollOffset() int                { return b.offset }
 func (b TerminalBuffer) Error() string                    { return b.errorText }
@@ -59,11 +57,6 @@ func (b TerminalBuffer) WithCursor(x, y int, visible bool) TerminalBuffer {
 
 func (b TerminalBuffer) WithStatus(title string, running bool, hookState, errorText string) TerminalBuffer {
 	b.title, b.running, b.hookState, b.errorText = title, running, hookState, errorText
-	return b
-}
-
-func (b TerminalBuffer) WithExited(exited bool) TerminalBuffer {
-	b.exited = exited
 	return b
 }
 
@@ -129,7 +122,7 @@ func (b TerminalBuffer) JumpBottom() TerminalBuffer {
 func (b TerminalBuffer) SameFrame(other TerminalBuffer) bool {
 	return b.paneID == other.paneID && b.size == other.size &&
 		b.x == other.x && b.y == other.y && b.visible == other.visible &&
-		b.title == other.title && b.running == other.running && b.exited == other.exited &&
+		b.title == other.title && b.running == other.running &&
 		b.hookState == other.hookState && b.errorText == other.errorText &&
 		slices.Equal(b.lines, other.lines) && slices.Equal(b.styled, other.styled) &&
 		slices.Equal(b.scrollback, other.scrollback)
@@ -204,74 +197,6 @@ func (s Screen) setTerminalBuffer(buffer TerminalBuffer) Screen {
 	return s
 }
 
-// ExitTerminalInput leaves typing and leader modes for every mounted region
-// displaying paneID so a dead or unavailable pane never traps keystrokes.
-func (s Screen) ExitTerminalInput(paneID string) Screen {
-	if paneID == "" {
-		return s
-	}
-	tabs, tabsChanged := s.tabs.exitTerminalInput(paneID)
-	layers := s.Layers()
-	changed := tabsChanged
-	if tabsChanged {
-		s.tabs = tabs
-		if active, ok := tabs.ActivePage(); ok {
-			layers[0] = layers[0].withPage(active)
-		}
-	}
-	for i := 1; i < len(layers); i++ {
-		if page, ok := layers[i].Page().exitTerminalInput(paneID); ok {
-			layers[i] = layers[i].withPage(page)
-			changed = true
-		}
-	}
-	if changed {
-		s.layers.layers = layers
-	}
-	return s
-}
-
-func (tabs TabBar) exitTerminalInput(paneID string) (TabBar, bool) {
-	pages := tabs.Pages()
-	changed := false
-	for i, page := range pages {
-		if next, ok := page.exitTerminalInput(paneID); ok {
-			pages[i] = next
-			changed = true
-		}
-	}
-	if !changed {
-		return tabs, false
-	}
-	return TabBar{pages: pages, active: tabs.Active()}, true
-}
-
-func (p Page) exitTerminalInput(paneID string) (Page, bool) {
-	regions := slices.Clone(p.regions)
-	changed := false
-	for i, region := range regions {
-		if region.HasInnerTabs() {
-			if inner, ok := region.innerTabs.exitTerminalInput(paneID); ok {
-				region.innerTabs = inner
-				regions[i] = region
-				changed = true
-			}
-		}
-		if term, ok := p.TerminalRegion(region); ok && term.PaneID() == paneID &&
-			(term.LocalMode() == TerminalInputMode || term.LocalMode() == TerminalLeaderMode) {
-			region.terminalPane = paneID
-			region.terminalMode = TerminalBrowseMode
-			regions[i] = region
-			changed = true
-		}
-	}
-	if !changed {
-		return p, false
-	}
-	p.regions = regions
-	return p, true
-}
-
 // TerminalInputPane identifies the focused pane in typing or leader mode.
 func (s Screen) TerminalInputPane() string {
 	page, focus := s.Top().Page().FocusedLeaf()
@@ -341,15 +266,6 @@ func (r Region) terminalModeCapability(name, hint, mode string) Capability {
 	return Capability{
 		Name: name, Hint: hint, Owner: r.Ref(),
 		Apply: func(rs RunState, args Args) RunState {
-			if mode == TerminalInputMode {
-				if buffer, ok := rs.Screen().TerminalBuffer(r.PaneID()); ok && !buffer.Running() && (buffer.Exited() || buffer.Error() != "") {
-					s := rs.Screen().ExitTerminalInput(r.PaneID()).Notify(Toast{
-						Message: "Pane has exited — press n to launch a shell",
-						Tone:    "muted",
-					})
-					return rs.WithScreen(s.WithChord(s.Chord().Clear()))
-				}
-			}
 			s := rs.Screen().UpdateRegion(r.ID(), func(current Region) Region {
 				current.terminalPane, current.terminalMode = r.PaneID(), mode
 				return current

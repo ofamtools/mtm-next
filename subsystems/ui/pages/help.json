@@ -9,7 +9,7 @@
       "kind": "list",
       "viewKey": "table",
       "itemMode": "choose-command",
-      "columns": ["key", "hint", "scope", "verb"],
+      "columns": ["scope", "key", "verb", "owner", "hint"],
       "source": {"from": "items", "kind": "binding"}
     }
   ]

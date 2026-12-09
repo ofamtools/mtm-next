@@ -18,12 +18,10 @@
         "summary"
       ],
       "viewParams": {
-        "style": "classic",
         "cardGap": 1,
         "expandAll": true,
         "markdownFields": true,
-        "labelBrackets": false,
-        "emptyText": "No turns yet"
+        "labelBrackets": false
       },
       "source": {
         "from": "related",

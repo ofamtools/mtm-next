@@ -40,7 +40,7 @@ func TestPaletteQueryBar(t *testing.T) {
 	}
 	step("tab", "")
 	fuzzy := showBar("Filter · fuzzy /", "appqut")
-	if !slices.ContainsFunc(fuzzy.VisibleItems().Items(), func(r values.Record) bool { return r.Field("verb").DisplayText() == "app.quit" }) {
+	if !slices.ContainsFunc(fuzzy.VisibleItems().Items(), func(r values.Record) bool { return r.Title() == "app.quit" }) {
 		t.Fatal("fuzzy mode did not match app.quit")
 	}
 	step("tab", "")
@@ -62,29 +62,23 @@ func TestPaletteQueryBar(t *testing.T) {
 	const regex = `^app\.quit$`
 	step("paste", regex)
 	filtered := showBar("Filter · regex /", regex)
-	if items := filtered.VisibleItems().Items(); len(items) != 1 || items[0].Field("verb").DisplayText() != "app.quit" {
-		t.Fatalf("regex filtered = %v, want only app.quit", items)
-	}
+	assertTitles(t, filtered, "app.quit")
 	step("shift+tab", "")
 	search := showBar("Search · regex /", regex)
 	matches := search.MatchIndices()
 	if search.VisibleItems().Len() != all || !slices.Equal(matches, []int{search.Window().Cursor}) {
 		t.Fatalf("search kept %d of %d rows, matches=%v, cursor=%d", search.VisibleItems().Len(), all, matches, search.Window().Cursor)
 	}
-	if sel, ok := search.Selected(); !ok || sel.Field("verb").DisplayText() != "app.quit" {
-		t.Fatalf("search selected %+v, want app.quit", sel)
-	}
+	assertSelection(t, search, "app.quit")
 	table := tableNode(t, proto, screen, collectionRegion(t, screen).ID())
 	rows := collectionTableRows(t, table)
 	if !slices.ContainsFunc(rows, func(row collectionTableRow) bool {
-		return row.Tone == "match" && len(row.Cells) > 1 && strings.Contains(row.Cells[1], "app.quit")
+		return row.Tone == "match" && len(row.Cells) > 0 && row.Cells[0] == "app.quit"
 	}) {
 		t.Fatal("search match lacks its highlight in the projected picker")
 	}
 	step("shift+tab", "")
-	if items := showBar("Filter · regex /", regex).VisibleItems().Items(); len(items) != 1 || items[0].Field("verb").DisplayText() != "app.quit" {
-		t.Fatalf("toggled back to filter = %v, want only app.quit", items)
-	}
+	assertTitles(t, showBar("Filter · regex /", regex), "app.quit")
 	step("tab", "")
 	showBar("Filter · substring /", regex)
 	step("ctrl+u", "")
@@ -93,11 +87,6 @@ func TestPaletteQueryBar(t *testing.T) {
 		t.Fatalf("empty backspace left %d of %d rows in %s", n, all, screen.ActiveRoute().View)
 	}
 
-	// With auto-filter disabled (browse mode), g / opens Search directly.
-	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "picker.autoFilterThreshold"})
-	mustSet(t, setting, "value", 0)
-	step("esc", "")
-	step(":", ":")
 	step("g", "g")
 	step("/", "/")
 	showBar("Search · substring /", "")

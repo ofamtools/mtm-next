@@ -3,7 +3,6 @@ package values
 import (
 	"maps"
 	"slices"
-	"strconv"
 )
 
 // RegionKind classifies the interactive view hosted in a Region.
@@ -36,10 +35,6 @@ type RegionSpec struct {
 	Nav        Nav
 	Markdown   string // static or loaded markdown content
 	PaneID     string // for RegionTerminal
-
-	ViewStyles       []string
-	ViewStyle        string
-	ViewStyleSetting string
 
 	InnerTabs    bool
 	QueryScope   string
@@ -77,7 +72,6 @@ type Region struct {
 	formField      int
 	detailTrail    []detailFrame
 	onSelect       func(RunState, Record) RunState
-	settings       SettingsReader
 	onCommit       func(RunState, []Record, string) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
 	markdownWindow Window
@@ -90,12 +84,6 @@ type Region struct {
 	followRev      int64
 	followMode     string
 	preview        PreviewSlot // the debounced preview this Region shows (see preview.go)
-
-	viewKeyDefault   string
-	viewStyles       []string
-	viewStyle        string
-	viewStyleDefault string
-	viewStyleSetting string
 
 	hasInnerTabs       bool
 	innerTabs          TabBar
@@ -157,12 +145,6 @@ func NewRegion(spec RegionSpec) Region {
 		itemMode:       spec.ItemMode,
 		filterSubmit:   spec.FilterSubmit,
 		input:          input,
-
-		viewKeyDefault:   spec.ViewKey,
-		viewStyles:       slices.Clone(spec.ViewStyles),
-		viewStyle:        spec.ViewStyle,
-		viewStyleDefault: spec.ViewStyle,
-		viewStyleSetting: spec.ViewStyleSetting,
 	}
 }
 
@@ -171,7 +153,6 @@ func (r Region) Title() string        { return r.title }
 func (r Region) Kind() RegionKind     { return r.kind }
 func (r Region) ViewParams() Map      { return maps.Clone(r.viewParams) }
 func (r Region) ViewKey() string      { return r.viewKey }
-func (r Region) ViewStyle() string    { return r.viewStyle }
 func (r Region) Follows() string      { return r.follows }
 func (r Region) FollowMode() string   { return r.followMode }
 func (r Region) Decorators() []string { return slices.Clone(r.decorators) }
@@ -225,11 +206,8 @@ func (r Region) refresh(fresh Region) Region {
 	} else {
 		fresh.nav = r.nav.refresh(fresh.nav)
 	}
-	if fresh.viewKeyDefault == r.viewKeyDefault && slices.Contains(fresh.viewKeys, r.viewKey) {
+	if slices.Contains(fresh.viewKeys, r.viewKey) {
 		fresh.viewKey = r.viewKey
-	}
-	if fresh.viewStyleDefault == r.viewStyleDefault && slices.Contains(fresh.viewStyles, r.viewStyle) {
-		fresh.viewStyle = r.viewStyle
 	}
 	fresh.detailTrail = slices.Clone(r.detailTrail)
 	if len(r.detailTrail) > 0 {
@@ -255,7 +233,6 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.terminalPane, fresh.terminalMode = r.terminalPane, r.terminalMode
 	if r.HasInnerTabs() && fresh.HasInnerTabs() {
 		fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
-		fresh.followRef = r.followRef
 		fresh.projectRef = r.projectRef
 		fresh.targetPanes = slices.Clone(r.targetPanes)
 		fresh.projectTargetPanes = maps.Clone(r.projectTargetPanes)
@@ -560,11 +537,6 @@ func (r Region) LocalMode() string {
 		return r.modeOverride
 	}
 	if r.mode != "" {
-		if r.mode == "portal-feed" {
-			if n := len(r.nav.ActivityBadges()); n > 0 && n < 8 {
-				return "portal-feed-" + strconv.Itoa(n)
-			}
-		}
 		return r.mode
 	}
 	return "browse"
@@ -612,12 +584,12 @@ func (r Region) Capabilities() []Capability {
 		return r.terminalCapabilities()
 	}
 	if r.viewKey == "show" {
-		return append(r.detailCapabilities(), r.viewCapabilities()...)
+		return r.detailCapabilities()
 	}
 	if r.kind == RegionForm {
 		return r.formCapabilities()
 	}
-	caps := append(r.innerTabCapabilities(), r.viewCapabilities()...)
+	caps := r.innerTabCapabilities()
 	if r.kind == RegionMarkdown {
 		return append(append(caps, r.collectionCapabilities()...), r.markdownCapabilities()...)
 	}
@@ -643,9 +615,6 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
-	if r.TableNavigationEnabled() && r.input == nil {
-		caps = append(caps, r.tableCapabilities()...)
-	}
 	if r.ColumnQueryEnabled() {
 		caps = append(caps, r.columnQueryCapabilities()...)
 	}
@@ -666,6 +635,9 @@ func (r Region) Capabilities() []Capability {
 	caps = append(caps, r.motionCapabilities()...)
 	caps = append(caps, r.findCapabilities()...)
 	caps = append(caps, r.horizontalCapabilities()...)
+	if len(r.viewKeys) > 1 {
+		caps = append(caps, r.collectionCapability("view.cycle", "cycle view", Region.cycleView))
+	}
 	if r.nav.outline != nil {
 		caps = append(caps, r.outlineCapabilities()...)
 	}

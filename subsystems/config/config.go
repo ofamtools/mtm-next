@@ -6,12 +6,14 @@ import "ofam.dev/mtm-next/subsystems/values"
 // page, verb, binding, route, theme, setting) read, edited and written back
 // to its JSON file through the one record pipeline.
 type Config struct {
-	engine        *engine
-	presentations *presentationStore
+	engine *engine
 }
 
 // New returns the config of dir ("" keeps every change in memory).
-func New(dir string) (*Config, error) { return newConfig(dir) }
+func New(dir string) (*Config, error) {
+	e, err := newEngine(dir)
+	return &Config{engine: e}, err
+}
 
 // Dir returns the config directory ("" when changes stay in memory).
 func (c *Config) Dir() string { return c.engine.Dir() }
@@ -39,17 +41,7 @@ func (c *Config) Create(kind string, fields values.Map) (values.Record, error) {
 func (c *Config) OnReload(fn func(Change)) { c.engine.OnReload(fn) }
 
 // Reload reads the config directory again.
-func (c *Config) Reload() error { return c.reloadConfig() }
-
-// Presentation returns the declarative NounPresentation for kind, or nil.
-func (c *Config) Presentation(kind string) *values.NounPresentation {
-	return c.presentations.get(kind)
-}
-
-// Presentations returns a cloned map of all loaded NounPresentations by kind.
-func (c *Config) Presentations() map[string]*values.NounPresentation {
-	return c.presentations.all()
-}
+func (c *Config) Reload() error { return c.engine.Reload() }
 
 // Pages answers page definitions from the page records.
 func (c *Config) Pages() values.PageSource { return c.engine }
@@ -59,7 +51,7 @@ func (c *Config) Settings() values.SettingsReader { return c.engine }
 
 // Over returns one reader of primary's records and the config records.
 func (c *Config) Over(primary values.GraphReader) values.GraphReader {
-	return c.overReader(primary)
+	return newUnion(primary, c.engine)
 }
 
 // DefaultRoute resolves the configured page for a record using live settings.

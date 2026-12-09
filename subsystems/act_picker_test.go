@@ -89,29 +89,28 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 	}
 	rows := context.Nav().Items().Items()
 	titles := []string{"Ship the picker", "Sprint List", "Sprint Board", "Sprint Board", "Matomeru"}
-	labels := []string{"Task", "List", "Page", "Screen", "App"}
+	labels := []string{"Task", "Region", "Page", "Screen", "App"}
 	if len(rows) != len(titles) {
 		t.Fatalf("context chain has %d rows, wanted %d", len(rows), len(titles))
 	}
 	for i, row := range rows {
 		display := row.Field("subject").DisplayText()
-		if row.Title() != titles[i] || !strings.HasPrefix(display, labels[i]) ||
-			strings.ContainsAny(display, "≡▤") ||
+		if row.Title() != titles[i] || !strings.Contains(display, labels[i]) ||
 			strings.Contains(display, record.Ref().ID) || strings.Contains(display, "private-") {
-			t.Fatalf("context row %d displays %q, want clean left-aligned %q prefix without jagged icons", i, display, labels[i])
+			t.Fatalf("context row %d displays %q", i, display)
 		}
 	}
 	var split, chips bool
 	for _, node := range p.UI().Project(screen).Nodes() {
 		if node.ID == "z1/regions" {
-			split = node.Kind == "split" && node.Ratio == .35 && len(node.Children) == 2
+			split = node.Kind == "split" && node.Ratio == .2 && len(node.Children) == 2
 		}
 		if node.ID == "z1/act_picker/actions/view" {
 			chips = actPickerLeadingBadge(t, node.Props["rows"])
 		}
 	}
 	if !split || !chips {
-		t.Fatalf("expected 35/65 split and padded leading badge, split=%t badge=%t", split, chips)
+		t.Fatalf("expected 20/80 split and padded leading badge, split=%t badge=%t", split, chips)
 	}
 	assertActPickerBadges(t, actions)
 	star := actPickerAction(t, actions, "record.star")
@@ -209,11 +208,8 @@ func TestActPickerFilterAndArguments(t *testing.T) {
 	if screen.ActiveRoute().View != "arguments" || screen.Top().Z() != 1 {
 		t.Fatalf("argument overlay did not replace the picker: %s", screen.FormatSummary())
 	}
+	screen = prototypeKey(t, p, screen, "paste", `{"field":"title","value":"Picker verified"}`)
 	screen = vimStep(t, p, screen, "enter")
-	screen = prototypeKey(t, p, screen, "paste", "title")
-	screen = vimStep(t, p, screen, "enter", "j", "enter")
-	screen = prototypeKey(t, p, screen, "paste", "Picker verified")
-	screen = vimStep(t, p, screen, "enter", "j", "enter")
 	saved, err := p.Records().Reader().Load(record.Ref())
 	if err != nil || saved.Title() != "Picker verified" || screen.Top().Z() != 0 {
 		t.Fatalf("arguments did not invoke the original record: %v, %s", err, screen.FormatSummary())
@@ -311,166 +307,4 @@ func TestActPickerSettings(t *testing.T) {
 		}
 	}
 	t.Fatal("Act Picker ignored the configured navigation width")
-}
-
-func TestActPickerDeduplicatesDuplicateRecordActions(t *testing.T) {
-	t.Parallel()
-	_, p := openPrototypeStore(t)
-	record := actPickerTask(t, p)
-	screen := vimStep(t, p, actPickerOrigin(p, record), ";")
-	actions := actPickerRegion(t, screen, "actions")
-
-	if !actPickerHasAction(actions, "record.archive") || actPickerHasAction(actions, "task.archive") {
-		t.Fatal("expected single canonical record.archive without duplicate task.archive")
-	}
-	if !actPickerHasAction(actions, "record.cycle") || actPickerHasAction(actions, "record.prop.cycle") {
-		t.Fatal("expected single canonical record.cycle without duplicate record.prop.cycle")
-	}
-	if !actPickerHasAction(actions, "record.set") || actPickerHasAction(actions, "record.prop.set") {
-		t.Fatal("expected single canonical record.set without duplicate record.prop.set")
-	}
-
-	seen := map[string]string{}
-	for _, row := range actions.Nav().Items().Items() {
-		key := strings.ToLower(strings.TrimSpace(row.Title())) + "|" + strings.ToLower(strings.TrimSpace(row.Field("description").DisplayText()))
-		verb := row.Field("verb").DisplayText()
-		if prev, dup := seen[key]; dup {
-			t.Fatalf("duplicate action rows on task subject: %s and %s (%q)", prev, verb, key)
-		}
-		seen[key] = verb
-	}
-}
-
-func TestActPickerDeduplicatesActionAndDescription(t *testing.T) {
-	t.Parallel()
-	_, p := openPrototypeStore(t)
-	record := actPickerTask(t, p)
-	writer := p.Catalog().Writer()
-	if _, err := writer.RegisterVerb(values.VerbSpec{
-		ID:          "task.sameHintDesc",
-		Description: "Run custom check",
-		ComposedOf:  []values.StepSpec{{Verb: "ui.notify", Args: values.Args{"text": "ok"}}},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := writer.Bind(values.BindingRule{NounKind: "task", Keys: []string{"y"}, Verb: "task.sameHintDesc"}); err != nil {
-		t.Fatal(err)
-	}
-
-	screen := vimStep(t, p, actPickerOrigin(p, record), ";")
-	actions := actPickerRegion(t, screen, "actions")
-
-	for _, row := range actions.Nav().Items().Items() {
-		title := strings.TrimSpace(row.Title())
-		desc := strings.TrimSpace(row.Field("description").DisplayText())
-		if title == "" {
-			t.Errorf("action %s has empty title", row.Field("verb").DisplayText())
-		}
-		if desc != "" && strings.EqualFold(strings.TrimRight(title, "."), strings.TrimRight(desc, ".")) {
-			t.Errorf("action %s repeats identical title and description: %q", row.Field("verb").DisplayText(), title)
-		}
-	}
-
-	openLane := actPickerAction(t, actions, "task.openLane")
-	if got := openLane.Title(); got != "open linked lane" {
-		t.Errorf("task.openLane title = %q, want %q", got, "open linked lane")
-	}
-	if got := openLane.Field("description").DisplayText(); got == "" || strings.EqualFold(got, openLane.Title()) {
-		t.Errorf("task.openLane description = %q, want distinct verb description", got)
-	}
-
-	pin := actPickerAction(t, actions, "record.pin")
-	if got := pin.Title(); got != "toggle pin" {
-		t.Errorf("record.pin title = %q, want %q", got, "toggle pin")
-	}
-
-	openRoute := actPickerAction(t, actions, "route.open")
-	if got := openRoute.Title(); got != "open route" && got != "open" {
-		t.Errorf("route.open title = %q, want concise binding hint", got)
-	}
-
-	details := actPickerAction(t, actions, "ui.openDetails")
-	if got := details.Title(); got != "details" {
-		t.Errorf("ui.openDetails title = %q, want %q", got, "details")
-	}
-
-	same := actPickerAction(t, actions, "task.sameHintDesc")
-	if got := same.Field("description").DisplayText(); got != "" {
-		t.Errorf("task.sameHintDesc description = %q, want blank when identical to title %q", got, same.Title())
-	}
-}
-
-func TestIndexSortNotShadowedAndPageDescriptionsHumanized(t *testing.T) {
-	t.Parallel()
-	_, p := openPrototypeStore(t)
-	for _, kind := range []string{"question", "ui.page", "lane", "context", "note", "document"} {
-		t.Run("sort_"+kind, func(t *testing.T) {
-			if _, err := p.Records().Create(kind, values.Map{"title": "Alpha " + kind, "prompt": "Alpha"}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := p.Records().Create(kind, values.Map{"title": "Beta " + kind, "prompt": "Beta"}); err != nil {
-				t.Fatal(err)
-			}
-			page, err := p.UI().Open(values.Route{View: "index", Params: values.Map{"kind": kind}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			screen := p.UI().Mount(page)
-			sorted := vimStep(t, p, screen, "S")
-			if sorted.ActiveRoute().View != "index" {
-				t.Fatalf("S on %s index left index view and opened %+v", kind, sorted.ActiveRoute())
-			}
-			region, _ := sorted.Top().Page().FocusedRegion()
-			if len(region.Nav().SortRules()) == 0 {
-				t.Fatalf("S on %s index did not apply column sort", kind)
-			}
-		})
-	}
-
-	for id, want := range map[string]string{
-		"code": "Syntax-highlighted source file viewer.",
-		"text": "Plain text file viewer.",
-	} {
-		rec, err := p.Config().Load(values.Ref{Kind: "page", ID: id})
-		if err != nil {
-			t.Fatalf("load page:%s: %v", id, err)
-		}
-		if got := rec.Field("description").DisplayText(); got != want {
-			t.Errorf("page:%s description = %q, want %q", id, got, want)
-		}
-	}
-}
-
-func TestHelpHumanizesScopeLabels(t *testing.T) {
-	t.Parallel()
-	_, p := openPrototypeStore(t)
-	cases := []struct {
-		kind      string
-		wantScope string
-	}{
-		{"checklist_item", "Checklist Item"},
-		{"review_entry", "Review Entry"},
-		{"ui.page", "Page"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.kind, func(t *testing.T) {
-			rec := values.NewRecord(values.Ref{Kind: tc.kind, ID: "sample"}, values.Schema{Kind: tc.kind}, values.Map{"title": "Sample"}, nil, nil)
-			help := vimStep(t, p, actPickerOrigin(p, rec), "?")
-			region, _ := help.Top().Page().FocusedRegion()
-			var scopes []string
-			for _, row := range region.Nav().Items().Items() {
-				scopes = append(scopes, row.Field("scope").DisplayText())
-			}
-			for _, want := range []string{tc.wantScope, "List", "Page", "Screen", "App"} {
-				if !slices.Contains(scopes, want) {
-					t.Errorf("help for %s missing humanized scope %q in %v", tc.kind, want, scopes)
-				}
-			}
-			for _, raw := range []string{tc.kind, "list", "ui.page", "app"} {
-				if slices.Contains(scopes, raw) {
-					t.Errorf("help for %s leaked raw scope %q", tc.kind, raw)
-				}
-			}
-		})
-	}
 }

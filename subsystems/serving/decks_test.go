@@ -109,14 +109,6 @@ func TestDeckHTTPRoundTrip(t *testing.T) {
 		t.Fatal("no agent spawn was recorded")
 	}
 
-	split, err := proto.Config().Load(values.Ref{Kind: "setting", ID: "index.splitDetail"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := split.Set("value", true); err != nil {
-		t.Fatal(err)
-	}
-
 	route := values.Route{View: "review_deck", Ref: ptrDeckRef(deck.Ref())}
 	tui, err := proto.UI().Open(route)
 	if err != nil {

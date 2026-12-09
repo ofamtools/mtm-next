@@ -122,7 +122,7 @@ func (r Region) followCollectionTargets(record Record, route Route, reader Graph
 	case r.followRef == ref:
 		nav = r.nav.refresh(nav)
 	case r.kind == RegionForm:
-		r.formField = r.initialFormField(record)
+		r.formField = 0
 		r = r.CloseInput()
 	case r.kind != RegionForm:
 		r, nav = r.swapScopedNav(ref, nav)

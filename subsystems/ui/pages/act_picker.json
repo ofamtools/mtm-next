@@ -13,8 +13,8 @@
       "kind": "list",
       "mode": "act-context",
       "itemMode": "act-context",
-      "viewKey": "picker",
-      "viewParams": {"titleField": "subject", "showDescription": false, "columnLabels": ["Subject"]},
+      "viewKey": "table",
+      "columns": ["subject"],
       "source": {"from": "items", "kind": "context"}
     },
     {
@@ -24,7 +24,7 @@
       "mode": "act-actions",
       "itemMode": "act-actions",
       "viewKey": "picker",
-      "viewParams": {"badgeField": "badge", "badgePlacement": "leading", "columnLabels": ["Key", "Action", "Description"]},
+      "viewParams": {"badgeField": "badge", "badgePlacement": "leading"},
       "follows": "context",
       "source": {"from": "property", "kind": "verb", "property": "actions"}
     }

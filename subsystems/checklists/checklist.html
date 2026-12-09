@@ -4,57 +4,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
   <title>{{.Checklist.Title}}</title>
   <style>{{stylesheet}}</style>
 </head>
 <body>
   <main>{{template "checklist" .}}</main>
   <script>{{script}}</script>
-  <script>
-    (() => {
-      const storageKey = "mtm-theme";
-      const root = document.documentElement;
-      const toggle = document.querySelector("[data-theme-toggle]");
-      const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
-      const readSaved = () => {
-        try {
-          const value =
-            localStorage.getItem(storageKey) ||
-            localStorage.getItem("md-live-theme") ||
-            localStorage.getItem("mtm-checklist-theme");
-          return value === "dark" || value === "light" ? value : null;
-        } catch {
-          return null;
-        }
-      };
-      const writeSaved = value => {
-        try { localStorage.setItem(storageKey, value); } catch {}
-      };
-      const apply = (theme, persist) => {
-        const dark = theme === "dark";
-        root.dataset.theme = dark ? "dark" : "light";
-        if (persist) writeSaved(root.dataset.theme);
-        if (toggle) {
-          toggle.setAttribute("aria-pressed", String(dark));
-          toggle.textContent = dark ? "Light" : "Dark";
-        }
-      };
-      const saved = readSaved();
-      apply(saved || (systemDark && systemDark.matches ? "dark" : "light"), false);
-      if (systemDark) {
-        systemDark.addEventListener("change", event => {
-          if (!readSaved()) apply(event.matches ? "dark" : "light", false);
-        });
-      }
-      if (toggle) {
-        toggle.addEventListener("click", () => {
-          apply(root.dataset.theme === "dark" ? "light" : "dark", true);
-        });
-      }
-    })();
-  </script>
 </body>
 </html>
 {{- end}}
@@ -62,10 +17,7 @@
 {{define "checklist" -}}
 <article class="checklist" data-checklist="{{.Checklist.Ref}}"{{if .Action}} data-live{{end}}>
   <header>
-    <div class="header-row">
-      <h1>{{.Checklist.Title}}</h1>
-      <button type="button" class="theme-toggle" id="theme-switch" data-theme-toggle aria-pressed="false">Dark</button>
-    </div>
+    <h1>{{.Checklist.Title}}</h1>
     {{if .Checklist.Description}}<p class="description">{{.Checklist.Description}}</p>{{end}}
     {{with .Checklist.Progress}}<div class="progress" data-tone="{{.Tone}}">
       <progress aria-label="Checklist progress" max="{{if .IsEmpty}}1{{else}}{{.TotalCount}}{{end}}" value="{{.DoneCount}}"></progress>
@@ -131,7 +83,7 @@
 <li class="checklist-item" data-item="{{.Item.ID}}" data-order="{{.Item.Order}}" data-highlighted="{{.Item.IsHighlighted}}"{{if .Action}} data-checked="{{.Item.IsChecked}}"{{end}}>
   {{if .Action}}
   <form class="item-title" method="post" action="{{.Action}}/toggle">
-    <button type="submit" aria-pressed="{{.Item.IsChecked}}"><span aria-hidden="true">{{if .Item.IsChecked}}☑{{else}}☐{{end}}</span> <span data-title>{{.Item.Title}}</span></button>
+    <button type="submit" aria-pressed="{{.Item.IsChecked}}">{{if .Item.IsChecked}}☑{{else}}☐{{end}} <span data-title>{{.Item.Title}}</span></button>
   </form>
   {{else}}
   <label class="item-title">
@@ -146,8 +98,6 @@
     <summary>Edit item</summary>
     <form class="item-card" method="post" action="{{.Action}}">
       <label>Title <input name="title" value="{{.Item.Title}}" required></label>
-      <label>Assignee <input name="assignee" value="{{.Item.Assignee}}"></label>
-      <label>Notes <textarea name="notes" rows="2">{{.Item.Notes}}</textarea></label>
       <label>Status
         <select name="status">
           <option value="pending"{{if .Item.IsUnchecked}} selected{{end}}>Pending</option>

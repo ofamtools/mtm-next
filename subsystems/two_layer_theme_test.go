@@ -3,8 +3,6 @@ package subsystems_test
 import (
 	"fmt"
 	"maps"
-	"math"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -19,13 +17,7 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 	names := strings.Fields("default quiet midnight-slate obsidian-indigo deep-forest carbon-amber nordic-dusk volcanic-ash abyssal-teal velvet-plum graphite-copper pine-shadow storm-blue espresso-dark paper-ink alabaster-sage warm-linen frost-mist")
 	slots := strings.Fields("primary secondary text dim surface surface.raised border")
 	signals := strings.Fields("focus success warning error info")
-	globalDark := proto.Rendering().Resolve("default")
-	globalLight := proto.Rendering().Resolve("paper-ink")
-	for _, signal := range signals {
-		if globalLight.Color(signal) == globalDark.Color(signal) {
-			t.Errorf("light global %s (%s) did not adapt from dark global", signal, globalLight.Color(signal))
-		}
-	}
+	global := proto.Rendering().Resolve("default")
 	modes := map[string]int{}
 	for _, name := range names {
 		rec := mustLoad(t, proto.Config(), values.Ref{Kind: "theme", ID: name})
@@ -36,12 +28,6 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 		mode := rec.Field("mode").DisplayText()
 		if name != "default" && name != "quiet" {
 			modes[mode]++
-		}
-		global := globalDark
-		globalName := "default"
-		if mode == "light" {
-			global = globalLight
-			globalName = "paper-ink"
 		}
 		mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"}), "value", "theme")
 		th := proto.Rendering().Resolve(name)
@@ -74,9 +60,8 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 		for _, preset := range strings.Fields("theme amber cyan magenta green coral violet") {
 			mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"}), "value", preset)
 			focused := proto.Rendering().Resolve(name)
-			wantFocus := proto.Rendering().Resolve(globalName).Color("focus")
-			if focused.Color("focus") != wantFocus {
-				t.Errorf("%s/%s focus = %s, want %s", name, preset, focused.Color("focus"), wantFocus)
+			if focused.Color("focus") != global.WithFocusColor(preset).Color("focus") {
+				t.Errorf("%s/%s focus varies by palette", name, preset)
 			}
 			for _, signal := range signals[1:] {
 				if focused.Color(signal) != global.Color(signal) {
@@ -92,7 +77,7 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 		t.Fatal("palettes do not change colors")
 	}
 	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"}), "value", "theme")
-	// A user record takes the identical pipeline, including polarity-aware global signal isolation.
+	// A user record takes the identical pipeline, including global signal isolation.
 	source := mustLoad(t, proto.Config(), values.Ref{Kind: "theme", ID: "paper-ink"})
 	raw := source.Raw()
 	raw["name"] = "custom-paper"
@@ -106,8 +91,8 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 	}
 	custom := proto.Rendering().Resolve("custom-paper")
 	for _, signal := range signals {
-		if custom.Color(signal) != globalLight.Color(signal) {
-			t.Errorf("user theme changed %s: got %s, want %s", signal, custom.Color(signal), globalLight.Color(signal))
+		if custom.Color(signal) != global.Color(signal) {
+			t.Errorf("user theme changed %s", signal)
 		}
 	}
 	// Editing the palette is live and changes the renderer cache version.
@@ -124,90 +109,15 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 	}
 }
 
-func TestBuiltinThemesWCAGContrast(t *testing.T) {
-	t.Parallel()
-	proto, _ := openConfiguredPrototype(t, t.TempDir())
-	names := strings.Fields("default quiet midnight-slate obsidian-indigo deep-forest carbon-amber nordic-dusk volcanic-ash abyssal-teal velvet-plum graphite-copper pine-shadow storm-blue espresso-dark paper-ink alabaster-sage warm-linen frost-mist")
-	fgRoles := strings.Fields("text muted accent magenta focus success warning error info")
-	bgRoles := strings.Fields("surface surface.focus")
-	focusPresets := strings.Fields("amber cyan magenta green coral violet")
-	focusSetting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"})
-	const (
-		minTextContrast   = 4.5
-		minBorderContrast = 3.0
-	)
-	for _, name := range names {
-		mustSet(t, focusSetting, "value", "theme")
-		th := proto.Rendering().Resolve(name)
-		for _, fg := range fgRoles {
-			fgHex := th.Color(fg)
-			for _, bg := range bgRoles {
-				bgHex := th.Color(bg)
-				ratio := wcagContrastRatio(t, fgHex, bgHex)
-				if ratio < minTextContrast {
-					t.Errorf("%s: %s (%s) on %s (%s) contrast = %.2f:1, want >= %.1f:1", name, fg, fgHex, bg, bgHex, ratio, minTextContrast)
-				}
-			}
-		}
-		borderHex := th.Color("border")
-		for _, bg := range bgRoles {
-			bgHex := th.Color(bg)
-			borderRatio := wcagContrastRatio(t, borderHex, bgHex)
-			if borderRatio < minBorderContrast {
-				t.Errorf("%s: border (%s) on %s (%s) contrast = %.2f:1, want >= %.1f:1", name, borderHex, bg, bgHex, borderRatio, minBorderContrast)
-			}
-		}
-		for _, preset := range focusPresets {
-			mustSet(t, focusSetting, "value", preset)
-			focused := proto.Rendering().Resolve(name)
-			focusHex := focused.Color("focus")
-			for _, bg := range bgRoles {
-				bgHex := focused.Color(bg)
-				ratio := wcagContrastRatio(t, focusHex, bgHex)
-				if ratio < minTextContrast {
-					t.Errorf("%s: focus preset %s (%s) on %s (%s) contrast = %.2f:1, want >= %.1f:1", name, preset, focusHex, bg, bgHex, ratio, minTextContrast)
-				}
-			}
-		}
-	}
-}
-
-func wcagContrastRatio(t *testing.T, fgHex, bgHex string) float64 {
-	t.Helper()
-	l1 := relativeLuminance(t, fgHex)
-	l2 := relativeLuminance(t, bgHex)
-	if l1 < l2 {
-		l1, l2 = l2, l1
-	}
-	return (l1 + 0.05) / (l2 + 0.05)
-}
-
-func relativeLuminance(t *testing.T, hex string) float64 {
-	t.Helper()
-	value, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 24)
-	if err != nil {
-		t.Fatalf("invalid hex color %q: %v", hex, err)
-	}
-	linear := func(channel uint64) float64 {
-		c := float64(channel) / 255.0
-		if c <= 0.04045 {
-			return c / 12.92
-		}
-		return math.Pow((c+0.055)/1.055, 2.4)
-	}
-	r := linear((value >> 16) & 0xff)
-	g := linear((value >> 8) & 0xff)
-	b := linear(value & 0xff)
-	return 0.2126*r + 0.7152*g + 0.0722*b
-}
-
 func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, dir)
 	origin := mountPickerOrigin(t, proto)
-	screen := listKeys(t, proto, origin, "g", "C")
-	assertRouteLayer(t, screen, "theme_picker", 1)
+	picker := listKeys(t, proto, origin, "g", "p", "/")
+	picker = prototypeKey(t, proto, picker, "paste", "Theme & Color Picker")
+	screen := listKeys(t, proto, picker, "enter", "enter")
+	assertRouteLayer(t, screen, "theme_picker", 0)
 	if count := collectionRegion(t, screen).Nav().VisibleItems().Len(); count != 18 {
 		t.Fatalf("picker has %d themes", count)
 	}
@@ -215,10 +125,6 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	before, err := proto.Rendering().Paint(proto.UI().Project(screen), target)
 	if err != nil {
 		t.Fatal(err)
-	}
-	beforePlain := rendering.StripEscapes(before.String())
-	if !strings.Contains(beforePlain, "● default") || !strings.Contains(beforePlain, "● theme") {
-		t.Fatalf("theme picker missing active theme/focus ● indicators:\n%s", beforePlain)
 	}
 	screen = listKeys(t, proto, screen, "/")
 	screen = prototypeKey(t, proto, screen, "paste", "paper-ink")
@@ -251,9 +157,6 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	if before.String() == after.String() {
 		t.Fatal("theme apply did not restyle frame")
 	}
-	if !strings.Contains(rendering.StripEscapes(after.String()), "● paper-ink") {
-		t.Fatalf("applied theme missing ● indicator:\n%s", rendering.StripEscapes(after.String()))
-	}
 	expected := previewFocusColor(t, proto.Rendering().Resolve("paper-ink").Color("text"))
 	if !strings.Contains(after.String(), expected) {
 		t.Fatal("frame has no applied palette text color")
@@ -266,17 +169,9 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 		if got := proto.Config().Settings().String("focus.color", ""); got != preset {
 			t.Fatalf("cycle %d: %s want %s", i, got, preset)
 		}
-		if !strings.Contains(rendering.StripEscapes(after.String()), "● "+preset) {
-			t.Fatalf("cycle %d: focus preset %q missing ● indicator:\n%s", i, preset, rendering.StripEscapes(after.String()))
-		}
 		rgb := previewFocusColor(t, proto.Rendering().Resolve("paper-ink").Color("focus"))
 		id := values.RegionViewID(screen.Top().Z(), collectionRegion(t, screen).ID()) + "/selector"
 		assertPreviewSample(t, after, id, rgb, "paper-ink", true)
-	}
-	// Esc closes the Theme Picker overlay cleanly back to Z=0.
-	closed := listKeys(t, proto, screen, "esc")
-	if closed.Top().Z() != 0 {
-		t.Fatalf("Esc did not close theme_picker overlay: Z=%d route=%s", closed.Top().Z(), closed.ActiveRoute().Key())
 	}
 	reloaded, err := config.New(dir)
 	if err != nil {
@@ -285,17 +180,14 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 	if got := reloaded.Settings().String("theme", ""); got != "paper-ink" {
 		t.Fatalf("persisted theme=%s", got)
 	}
-	// The registered app verb works from its chord and command palette as a Z=1 overlay.
-	assertRouteLayer(t, listKeys(t, proto, origin, "g", "C"), "theme_picker", 1)
+	// The registered app verb works from its chord and command palette.
+	assertRouteLayer(t, listKeys(t, proto, origin, "g", "C"), "theme_picker", 0)
 	command := listKeys(t, proto, origin, ":", "/")
 	command = prototypeKey(t, proto, command, "paste", "app.openThemePicker")
 	command = listKeys(t, proto, command, "enter")
 	assertRouteLayer(t, command, "palette", 1)
 	command = listKeys(t, proto, command, "enter")
-	assertRouteLayer(t, command, "theme_picker", 1)
-	if escBack := listKeys(t, proto, command, "esc"); escBack.Top().Z() != 0 {
-		t.Fatalf("Esc from palette-opened theme_picker stayed at Z=%d", escBack.Top().Z())
-	}
+	assertRouteLayer(t, command, "theme_picker", 0)
 }
 
 func TestTwoLayerThemeScopePalette(t *testing.T) {

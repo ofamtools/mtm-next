@@ -157,11 +157,9 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"rich": ochazukeui.KindVStack, "cards": ochazukeui.KindScroll, "screen": ochazukeui.KindTerminal,
 		"confirm": ochazukeui.KindCard, "help": ochazukeui.KindTable, "inspect": ochazukeui.KindTree,
 		"code": ochazukeui.KindMarkdown, "diff": ochazukeui.KindVStack, "composer": ochazukeui.KindVStack,
-		"toast": ochazukeui.KindText, "theme-samples": ochazukeui.KindHStack,
+		"toast": ochazukeui.KindCard, "theme-samples": ochazukeui.KindHStack,
 		"query-editor": ochazukeui.KindVStack, "sections": ochazukeui.KindScroll,
 		"stored_page": ochazukeui.KindScroll, "record-markdown": ochazukeui.KindScroll,
-		"object_editor": ochazukeui.KindVStack, "list_editor": ochazukeui.KindVStack,
-		"relation-graph": ochazukeui.KindVStack,
 	}
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))
@@ -192,70 +190,34 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 func TestShowRendersEveryFieldInEveryLayout(t *testing.T) {
 	g, views, _, _ := setup(t)
 	rec := load(t, g, "task", "t1")
-	for _, geometry := range []string{"details", "dossier", "grid", "strip"} {
-		t.Run(geometry, func(t *testing.T) {
-			n, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"layout": geometry, "width": 20}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := n.Props["fieldNames"].([]string)
-			for _, f := range rec.Fields() {
-				if !slices.Contains(got, f.Name) {
-					t.Errorf("field %s omitted", f.Name)
-				}
-			}
-			if geometry == "strip" {
-				assertStripColumns(t, views, rec)
-				return
-			}
-			fields := make(map[string]bool)
-			var visit func(ochazukeui.ViewNode)
-			visit = func(node ochazukeui.ViewNode) {
-				if name, ok := node.Facts["field"].(string); ok {
-					if fields[name] || !node.Focusable {
-						t.Errorf("duplicate or unfocusable property %s", name)
-					}
-					if geometry != "details" && node.Kind == ochazukeui.KindHStack {
-						t.Errorf("property %s used an inspector row in %s", name, geometry)
-					}
-					fields[name] = true
-				}
-				for _, child := range node.Children {
-					visit(child)
-				}
-			}
-			visit(n)
-			if len(fields) != len(rec.Fields()) {
-				t.Errorf("%d focusable properties for %d fields", len(fields), len(rec.Fields()))
-			}
-		})
-	}
-	if _, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"layout": "nope"}}); err == nil {
-		t.Error("unknown layout should fail")
-	}
-}
-
-func assertStripColumns(t *testing.T, views *ViewRegistry, rec values.Record) {
-	t.Helper()
-	for i, field := range rec.DetailFields() {
-		node, err := views.Build("show", values.ViewInput{
-			Record: &rec, Params: values.Map{"layout": "strip", "width": 20, "active": i},
-		})
+	for _, layout := range []string{"details", "classic", "ledger", "stacked"} {
+		n, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"layout": layout}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		table := node.Children[0]
-		if table.Kind != ochazukeui.KindTable || !table.Focusable || node.Props["focusTarget"] != table.ID {
-			t.Fatalf("%s has no focusable one-row table", field.Name)
+		got := n.Props["fieldNames"].([]string)
+		for _, f := range rec.Fields() {
+			if !slices.Contains(got, f.Name) {
+				t.Errorf("%s: field %s omitted", layout, f.Name)
+			}
 		}
-		if table.Facts["field"] != field.Name || len(table.Props["rows"].([]ochazukeui.TableRowSpec)) != 1 {
-			t.Fatalf("expected selected column %s, got %+v", field.Name, table.Facts)
+		var count int
+		var visit func(ochazukeui.ViewNode)
+		visit = func(node ochazukeui.ViewNode) {
+			if _, ok := node.Facts["field"]; ok {
+				count++
+			}
+			for _, child := range node.Children {
+				visit(child)
+			}
 		}
-		columns := table.Props["columns"].([]map[string]any)
-		visibleIndex := table.Props["selectedCol"].(int)
-		if columns[visibleIndex]["key"] != field.Name || len(table.Props["columnFields"].([]string)) != len(rec.Fields()) {
-			t.Fatalf("selected column %s is outside the viewport", field.Name)
+		visit(n)
+		if count != len(rec.Fields()) {
+			t.Errorf("%s: %d properties for %d fields", layout, count, len(rec.Fields()))
 		}
+	}
+	if _, err := views.Build("show", values.ViewInput{Record: &rec, Params: values.Map{"layout": "nope"}}); err == nil {
+		t.Error("unknown layout should fail")
 	}
 }
 
@@ -291,8 +253,8 @@ func TestTableColumnsRowsDecoratorsAndFilter(t *testing.T) {
 		t.Fatal("table must declare a filter spec")
 	}
 	cols := n.Props["columns"].([]string)
-	if cols[0] != "flags" || !slices.Contains(cols, "Extra note") || !slices.Contains(cols, "Pin status") {
-		t.Errorf("columns = %v: want flags plus the humanized union of fields", cols)
+	if cols[0] != "flags" || !slices.Contains(cols, "extraNote") || !slices.Contains(cols, "pinStatus") {
+		t.Errorf("columns = %v: want flags plus the union of fields", cols)
 	}
 	rows := n.Props["rows"].([]ochazukeui.TableRowSpec)
 	if len(rows) != 2 || rows[0].Cells[0] != "★" {
@@ -444,9 +406,7 @@ func TestDecoratorRegistry(t *testing.T) {
 // ---- pages and projection -----------------------------------------------------
 
 func TestOpenIndexSplitsListAndFollowingDetail(t *testing.T) {
-	g, views, _, _ := setup(t)
-	settings := mapSettings{"index.splitDetail": true, "index.listWidth": 70}
-	loader, proj := NewLoader(g, settings, views), NewProjector(views, settings)
+	_, _, loader, proj := setup(t)
 	page, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {
 		t.Fatal(err)
@@ -457,8 +417,8 @@ func TestOpenIndexSplitsListAndFollowingDetail(t *testing.T) {
 	}
 	tree := proj.Project(loader.Mount(page))
 	body, ok := findNode(tree.Root(), "z0/regions")
-	if !ok || body.Kind != ochazukeui.KindSplit || body.Ratio != .7 {
-		t.Fatalf("opted-in index split = %s at %.2f", body.Kind, body.Ratio)
+	if !ok || body.Kind != ochazukeui.KindSplit {
+		t.Fatalf("index body = %+v", body.Kind)
 	}
 	detail, _ := findNode(tree.Root(), "z0/"+regions[1].ID()+"/view")
 	if detail.Ref == nil || detail.Ref.ID != "t1" || detail.Facts["view"] != "show" {
@@ -731,8 +691,7 @@ func TestFocusPreviewUsesFrameworkPresetMetadata(t *testing.T) {
 }
 
 func TestTableInlineQueryHeaderSetting(t *testing.T) {
-	graph, views, _, _ := setup(t)
-	loader := NewLoader(graph, mapSettings{"index.splitDetail": true}, views)
+	graph, views, loader, _ := setup(t)
 	page, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {
 		t.Fatal(err)
@@ -780,6 +739,7 @@ func TestTableInlineQueryHeaderSetting(t *testing.T) {
 			t.Fatalf("table.queryHeader=%q should suppress inline query header", mode)
 		}
 	}
+	_ = graph
 }
 
 func TestPortalSectionsSliderPaddingAndWidthClamp(t *testing.T) {

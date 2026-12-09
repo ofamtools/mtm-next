@@ -2,7 +2,6 @@ package subsystems_test
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
@@ -87,9 +86,7 @@ func assertHelpOrder(t *testing.T, proto *subsystems.Prototype, screen values.Sc
 	path := eval.Chain().Path()
 	for i, binding := range bindings {
 		row := rows[i]
-		kind := path[binding.Depth].NounKind()
-		wantScope := strings.ToUpper(kind[:1]) + kind[1:]
-		if row.Kind() != "binding" || row.Field("scope").DisplayText() != wantScope ||
+		if row.Kind() != "binding" || row.Field("scope").DisplayText() != path[binding.Depth].NounKind() ||
 			row.Field("verb").DisplayText() != binding.Rule.Verb || row.Field("owner").DisplayText() != binding.Capability.Owner.String() {
 			t.Fatalf("help row %d = %s %v, want binding %+v", i, row.Kind(), row.Raw(), binding)
 		}
@@ -134,7 +131,7 @@ func assertPaletteComplete(t *testing.T, proto *subsystems.Prototype, origin val
 	t.Helper()
 	var names []string
 	for _, row := range region.Nav().Items().Items() {
-		names = append(names, row.Field("verb").DisplayText())
+		names = append(names, row.Title())
 	}
 	seen := make(map[string]bool, len(names))
 	for _, name := range names {
@@ -142,18 +139,8 @@ func assertPaletteComplete(t *testing.T, proto *subsystems.Prototype, origin val
 	}
 	chain := proto.Actions().Evaluate(values.KeyEvent{}, origin).Chain()
 	for _, responder := range chain.Path() {
-		kind := responder.NounKind()
 		for _, cap := range responder.Capabilities() {
-			canonical := ""
-			switch cap.Name {
-			case kind + ".archive":
-				canonical = "record.archive"
-			case "record.prop.set":
-				canonical = "record.set"
-			case "record.prop.cycle":
-				canonical = "record.cycle"
-			}
-			if !seen[cap.Name] && (canonical == "" || !seen[canonical]) {
+			if !seen[cap.Name] {
 				t.Errorf("live capability %q omitted", cap.Name)
 			}
 		}
@@ -188,7 +175,7 @@ func TestCommandPaletteRunsCatalogAndLiveCommands(t *testing.T) {
 	palette = prototypeKey(t, proto, palette, "/", "")
 	palette = prototypeKey(t, proto, palette, "paste", "test.goTwoRows")
 	items := paletteRegion(t, palette).Nav().VisibleItems()
-	if item, selected := items.First(); !selected || items.Len() != 1 || item.Field("verb").DisplayText() != "test.goTwoRows" {
+	if item, selected := items.First(); !selected || items.Len() != 1 || item.Title() != "test.goTwoRows" {
 		t.Fatalf("live filter produced %d results instead of only test.goTwoRows", items.Len())
 	}
 	next := prototypeKey(t, proto, palette, "enter", "")
@@ -219,15 +206,7 @@ func TestCommandPaletteAcceptsRequiredArguments(t *testing.T) {
 	if screen.Top().Z() != 2 {
 		t.Fatalf("required arguments did not open a standard overlay: %s", screen.FormatSummary())
 	}
-	// Structured form focuses the first missing required param ("field"), then "value", then Submit.
-	screen = prototypeKey(t, proto, screen, "enter", "")
-	screen = prototypeKey(t, proto, screen, "paste", "title")
-	screen = prototypeKey(t, proto, screen, "enter", "")
-	screen = prototypeKey(t, proto, screen, "j", "")
-	screen = prototypeKey(t, proto, screen, "enter", "")
-	screen = prototypeKey(t, proto, screen, "paste", "Edited by palette")
-	screen = prototypeKey(t, proto, screen, "enter", "")
-	screen = prototypeKey(t, proto, screen, "j", "")
+	screen = prototypeKey(t, proto, screen, "paste", `{"field":"title","value":"Edited by palette"}`)
 	screen = prototypeKey(t, proto, screen, "enter", "")
 	loaded, err := proto.Records().Load(record.Ref())
 	if err != nil || loaded.Title() != "Edited by palette" || screen.Top().Z() != 0 {
@@ -249,9 +228,8 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 
 	byVerb := map[string]string{}
 	for _, rec := range region.Nav().Items().Items() {
-		verb := rec.Field("verb").DisplayText()
-		if _, exists := byVerb[verb]; !exists {
-			byVerb[verb] = rec.Field("keys").DisplayText()
+		if _, exists := byVerb[rec.Title()]; !exists {
+			byVerb[rec.Title()] = rec.Field("keys").DisplayText()
 		}
 	}
 	for verb, wantSub := range map[string]string{
@@ -280,13 +258,13 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 		fRegion := paletteRegion(t, filtered)
 		table := tableNode(t, proto, filtered, fRegion.ID())
 		cols, _ := table.props["columns"].([]string)
-		if !slices.Equal(cols, []string{"Command", "Description", "Keys"}) {
-			t.Fatalf("palette columns = %v, want [Command Description Keys]", cols)
+		if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+			t.Fatalf("palette columns = %v, want [label desc badge]", cols)
 		}
 		var badge string
 		var found bool
 		for _, row := range collectionTableRows(t, table) {
-			if len(row.Cells) == 3 && strings.Contains(row.Cells[1], verb) {
+			if len(row.Cells) == 3 && row.Cells[0] == verb {
 				badge, found = row.Cells[2], true
 				break
 			}

@@ -95,53 +95,32 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	assertQueryBar(t, proto, picker, target, "", "")
 	all := collectionRegion(t, picker).Nav().VisibleItems().Len()
 
-	picker = listKeys(t, proto, picker, "down")
+	picker = listKeys(t, proto, picker, "j")
 	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 1 {
-		t.Fatalf("down moved to row %d", got)
+		t.Fatalf("j moved to row %d", got)
 	}
-	picker = listKeys(t, proto, picker, "up")
+	picker = listKeys(t, proto, picker, "k")
 	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 0 {
-		t.Fatalf("up moved to row %d", got)
+		t.Fatalf("k moved to row %d", got)
 	}
-	picker = listKeys(t, proto, picker, "ctrl+n")
-	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 1 {
-		t.Fatalf("ctrl+n moved to row %d", got)
+	picker = listKeys(t, proto, picker, "G")
+	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != all-1 {
+		t.Fatalf("G moved to row %d, want %d", got, all-1)
 	}
-	picker = listKeys(t, proto, picker, "ctrl+p")
+	picker = listKeys(t, proto, picker, "g", "g")
 	if got := collectionRegion(t, picker).Nav().Window().Cursor; got != 0 {
-		t.Fatalf("ctrl+p moved to row %d", got)
+		t.Fatalf("gg moved to row %d", got)
 	}
 
-	// Verify Vim motions and g / search when picker.autoFilterThreshold=0 (browse opt-out).
-	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "picker.autoFilterThreshold"})
-	mustSet(t, setting, "value", 0)
-	browsePicker := listKeys(t, proto, origin, "g", "p")
-	browsePicker = listKeys(t, proto, browsePicker, "j")
-	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != 1 {
-		t.Fatalf("j in browse mode moved to row %d", got)
-	}
-	browsePicker = listKeys(t, proto, browsePicker, "k")
-	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != 0 {
-		t.Fatalf("k in browse mode moved to row %d", got)
-	}
-	browsePicker = listKeys(t, proto, browsePicker, "G")
-	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != all-1 {
-		t.Fatalf("G in browse mode moved to row %d, want %d", got, all-1)
-	}
-	browsePicker = listKeys(t, proto, browsePicker, "g", "g")
-	if got := collectionRegion(t, browsePicker).Nav().Window().Cursor; got != 0 {
-		t.Fatalf("gg in browse mode moved to row %d", got)
-	}
-	browsePicker = listKeys(t, proto, browsePicker, "g", "/")
-	browsePicker = prototypeKey(t, proto, browsePicker, "paste", "Board")
-	assertQueryBar(t, proto, browsePicker, target, "Search · substring /", "Board")
-	search := collectionRegion(t, browsePicker).Nav()
+	picker = listKeys(t, proto, picker, "g", "/")
+	picker = prototypeKey(t, proto, picker, "paste", "Board")
+	assertQueryBar(t, proto, picker, target, "Search · substring /", "Board")
+	search := collectionRegion(t, picker).Nav()
 	if search.VisibleItems().Len() != all || len(search.MatchIndices()) != 2 {
 		t.Fatalf("search kept %d rows with matches %v", search.VisibleItems().Len(), search.MatchIndices())
 	}
-	browsePicker = listKeys(t, proto, browsePicker, "esc", "esc")
-	assertRouteLayer(t, browsePicker, "page_picker", 1)
-	mustSet(t, setting, "value", 8)
+	picker = listKeys(t, proto, picker, "esc", "esc")
+	assertRouteLayer(t, picker, "page_picker", 1)
 
 	picker = listKeys(t, proto, picker, "/")
 	picker = prototypeKey(t, proto, picker, "paste", "Board")
@@ -166,12 +145,12 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	}
 	picker = listKeys(t, proto, picker, "enter")
 	assertRouteLayer(t, picker, "page_picker", 1)
-	if region := collectionRegion(t, picker); region.LocalMode() != "picker-search" || region.Nav().Filter().Query != "Board" {
-		t.Fatal("filter Enter did not commit the filter and return to picker-search")
+	if region := collectionRegion(t, picker); region.LocalMode() != "browse" || region.Nav().Filter().Query != "Board" {
+		t.Fatal("filter Enter did not commit the filter and return to browse")
 	}
-	picker = listKeys(t, proto, picker, "down")
+	picker = listKeys(t, proto, picker, "j")
 	assertCursor(picker, 1)
-	picker = listKeys(t, proto, picker, "up")
+	picker = listKeys(t, proto, picker, "k")
 	assertCursor(picker, 0)
 	opened := listKeys(t, proto, picker, "enter")
 	assertRouteLayer(t, opened, "custom_board", 0)
@@ -234,7 +213,7 @@ func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
 	decksPage := selectPage("page:review_deck")
 	assertRouteLayer(t, decksPage, "review_deck", 0)
 	assertTitles(t, collectionRegion(t, decksPage).Nav(), "Architecture review")
-	deckPage := listKeys(t, proto, decksPage, "m", "enter")
+	deckPage := listKeys(t, proto, decksPage, "enter")
 	assertRouteLayer(t, deckPage, "review_deck:"+deck.Ref().String(), 0)
 	assertTitles(t, collectionRegion(t, deckPage).Nav(), "Check bindings")
 }
@@ -285,19 +264,13 @@ func TestPageRouteDefaultsRoundTripThroughForm(t *testing.T) {
 		screen = listKeys(t, proto, screen, "down")
 	}
 	screen = listKeys(t, proto, screen, "enter")
-	if screen.ActiveRoute().View != "object_editor" || screen.Top().Z() != 1 {
-		t.Fatalf("enter on routeDefaults opened %s (Z=%d), want object_editor (Z=1)", screen.ActiveRoute().View, screen.Top().Z())
-	}
-	// J raw JSON escape hatch still shows and accepts raw JSON payloads.
-	screen = listKeys(t, proto, screen, "J")
 	field, ok := collectionRegion(t, screen).Input()
 	if !ok || field.Value() != `{"kind":"task"}` {
-		t.Fatalf("route defaults raw JSON editor = %q, input active = %v", field.Value(), ok)
+		t.Fatalf("route defaults in editor = %q, input active = %v", field.Value(), ok)
 	}
 	screen = listKeys(t, proto, screen, "ctrl+u")
 	screen = prototypeKey(t, proto, screen, "paste", `{"kind":"lane"}`)
-	screen = listKeys(t, proto, screen, "enter")
-	_ = listKeys(t, proto, screen, "esc")
+	_ = listKeys(t, proto, screen, "enter")
 	if err := proto.Config().Reload(); err != nil {
 		t.Fatal(err)
 	}
@@ -317,8 +290,8 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 	region := collectionRegion(t, picker)
 	table := tableNode(t, proto, picker, region.ID())
 	cols, _ := table.props["columns"].([]string)
-	if !slices.Equal(cols, []string{"Page", "Description", "Keys"}) {
-		t.Fatalf("page picker columns = %v, want [Page Description Keys]", cols)
+	if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+		t.Fatalf("page picker columns = %v, want [label desc badge]", cols)
 	}
 	rows := collectionTableRows(t, table)
 	refs, _ := table.props["rowRefs"].([]string)

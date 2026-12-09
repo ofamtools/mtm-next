@@ -182,10 +182,10 @@ func (e *engine) addItem(ref values.Ref, spec ItemSpec) (Checklist, ChecklistIte
 }
 
 func (e *engine) changeChecked(ref values.Ref, itemID string, change func(bool) bool) (Checklist, ChecklistItem, error) {
-	return e.editItem(ref, itemID, nil, nil, nil, change)
+	return e.editItem(ref, itemID, nil, change)
 }
 
-func (e *engine) editItem(ref values.Ref, itemID string, title, assignee, notes *string, change func(bool) bool) (Checklist, ChecklistItem, error) {
+func (e *engine) editItem(ref values.Ref, itemID string, title *string, change func(bool) bool) (Checklist, ChecklistItem, error) {
 	emit, finish := e.beginMutation()
 	defer finish()
 	current, index, err := e.loadItem(ref, itemID)
@@ -197,12 +197,6 @@ func (e *engine) editItem(ref values.Ref, itemID string, title, assignee, notes 
 	patch, rollback := values.Map{}, values.Map{}
 	if title != nil && *title != prior.Title() {
 		patch["title"], rollback["title"] = *title, prior.Title()
-	}
-	if assignee != nil && *assignee != prior.Assignee() {
-		patch["assignee"], rollback["assignee"] = *assignee, prior.Assignee()
-	}
-	if notes != nil && *notes != prior.Notes() {
-		patch["notes"], rollback["notes"] = *notes, prior.Notes()
 	}
 	if change != nil {
 		if checked := change(prior.IsChecked()); checked != prior.IsChecked() {

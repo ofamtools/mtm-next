@@ -72,24 +72,11 @@ func (r Region) detailCapabilities() []Capability {
 	if len(fields) == 0 {
 		return nil
 	}
-	current := min(r.formField, len(fields)-1)
-	f := fields[current]
-	style := Args(r.viewParams).String("layout", NormalizeShowStyle(r.ViewStyle()))
-	order := make([]int, len(fields))
-	for i := range order {
-		order[i] = i
-	}
-	if style == "dossier" {
-		order = rec.PlanShowDossier().Order()
-	}
-	position := slices.Index(order, current)
-	previous := r.selectDetailField(order[(position+len(order)-1)%len(order)])
-	next := r.selectDetailField(order[(position+1)%len(order)])
+	f := fields[min(r.formField, len(fields)-1)]
 	caps := []Capability{
-		{Name: "form.previousField", Hint: "previous property", Owner: r.Ref(), Apply: previous},
-		{Name: "form.nextField", Hint: "next property", Owner: r.Ref(), Apply: next},
+		{Name: "form.previousField", Hint: "previous property", Owner: r.Ref(), Apply: r.moveField(-1, len(fields))},
+		{Name: "form.nextField", Hint: "next property", Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
 		{Name: "form.editField", Hint: "edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
-		r.cycleFieldCapability(rec, f),
 		{Name: "details.activate", Hint: "follow reference or edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState {
 			if isReferenceField(f) {
 				if _, ok := f.AsRef(); ok {
@@ -108,12 +95,6 @@ func (r Region) detailCapabilities() []Capability {
 			return r.editField(rs, rec, f, a)
 		}},
 	}
-	if style == "strip" {
-		caps = append(caps,
-			Capability{Name: "details.previousColumn", Hint: "previous property column", Owner: r.Ref(), Apply: previous},
-			Capability{Name: "details.nextColumn", Hint: "next property column", Owner: r.Ref(), Apply: next},
-		)
-	}
 	if len(r.detailTrail) > 0 {
 		caps = append(caps, Capability{Name: "details.back", Hint: "previous reference", Owner: r.Ref(), Apply: func(rs RunState, _ Args) RunState {
 			frame := r.detailTrail[len(r.detailTrail)-1]
@@ -130,15 +111,4 @@ func (r Region) detailCapabilities() []Capability {
 		}})
 	}
 	return caps
-}
-
-// selectDetailField keeps the cursor keyed to its canonical field index even
-// when a layout arranges the same properties in a different order.
-func (r Region) selectDetailField(index int) func(RunState, Args) RunState {
-	return func(rs RunState, _ Args) RunState {
-		return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
-			cur.formField = index
-			return cur
-		}))
-	}
 }

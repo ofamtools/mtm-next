@@ -132,7 +132,6 @@ func (p *projector) baseSchema(kind string) (values.Schema, data.Schema, bool) {
 		Kind: src.Kind, Title: src.Title, Plural: src.Plural, Icon: src.Icon,
 		SummaryField: src.SummaryField, DefaultColumns: append([]string(nil), src.DefaultColumns...),
 		Parent: place.Parent, Refs: place.Refs, Paths: place.Paths,
-		Presentation: p.owner.presentationOf(kind),
 	}
 	if !found {
 		out.Kind, out.Title, out.Plural = kind, kind, kind
@@ -166,9 +165,7 @@ func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) value
 	if len(spec.RefKinds) > 0 && (spec.Type == core.ParamRef || spec.Type == core.ParamList) {
 		def.RefKind = spec.RefKinds[0]
 	}
-	meta := values.Map{
-		"section": spec.Section, "format": spec.ShowFormat, "role": spec.EffectiveRole(schema.SummaryField),
-	}
+	meta := values.Map{"section": spec.Section}
 	if spec.Style != nil {
 		meta["display"], meta["on"], meta["off"] = spec.Style.Display, spec.Style.On, spec.Style.Off
 		meta["onLabel"], meta["offLabel"] = spec.Style.OnLabel, spec.Style.OffLabel

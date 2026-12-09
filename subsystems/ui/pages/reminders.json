@@ -3,7 +3,6 @@
   "title": "Reminders",
   "description": "Browse reminders and inspect their due times, status, and related records.",
   "live": true,
-  "splitRatioSetting": "index.listWidth",
   "regions": [
     {
       "id": "reminders",
@@ -11,9 +10,6 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
-      "viewKeys": ["table", "cards", "tree"],
-      "viewStyles": ["sheet", "compact", "editorial"],
-      "viewStyleSetting": "ui.viewStyle",
       "columns": ["title", "dueAt", "status", "priority", "targetRef", "snoozedUntil"],
       "source": {
         "from": "query",
@@ -25,7 +21,6 @@
       "id": "detail",
       "title": "Detail",
       "kind": "detail",
-      "whenSetting": "index.splitDetail",
       "viewKey": "show",
       "follows": "reminders"
     }

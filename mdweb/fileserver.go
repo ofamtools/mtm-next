@@ -1,7 +1,6 @@
 package mdweb
 
 import (
-	"errors"
 	"fmt"
 	"html/template"
 	"mime"
@@ -300,24 +299,13 @@ func humanSize(n int64) string {
 	return fmt.Sprintf("%.1f %s", v, units[i])
 }
 
-func humanizeDirError(err error) string {
-	switch {
-	case errors.Is(err, os.ErrPermission):
-		return "Permission denied. You do not have access to read this directory."
-	case errors.Is(err, os.ErrNotExist):
-		return "Directory not found. It may have been moved or removed."
-	default:
-		return "Could not read directory. Check that it exists and is accessible."
-	}
-}
-
 func (h *Handler) serveDirListing(w http.ResponseWriter, r *http.Request, abs, display string) {
 	entries, err := os.ReadDir(abs)
 	listing := buildDirListing(h.basePath, filepath.Base(h.rootDir), display, entries, func(name string) (os.FileInfo, error) {
 		return os.Stat(filepath.Join(abs, name))
 	})
 	if err != nil {
-		listing.Error = humanizeDirError(err)
+		listing.Error = "This directory cannot be read: " + err.Error()
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -332,26 +320,18 @@ var dirListingTmpl = template.Must(template.New("dir").Parse(`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<script>(()=>{try{const t=localStorage.getItem("mtm-theme")||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){} })();</script>
 <title>{{.Title}} · files</title>
 <style>
-:root{color-scheme:light;--bg:#f8fafc;--surface:#ffffff;--surface2:#f1f5f9;--fg:#0f172a;--muted:#475569;--line:#dbe3ee;--border-control:#7a8a9e;--row:#f1f5f9;--accent:#1d4ed8;--accent-soft:#eff6ff;--accent-fg:#ffffff;--focus:#a24a08;--card:#ffffff;--error:#b91c1c;--error-soft:#fef2f2}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0c1017;--surface:#131922;--surface2:#1a2230;--fg:#e5ecf4;--muted:#94a3b8;--line:#263143;--border-control:#637591;--row:#1a2230;--accent:#60a5fa;--accent-soft:rgba(96,165,250,.14);--accent-fg:#0b1120;--focus:#f59e0b;--card:#131922;--error:#f87171;--error-soft:rgba(248,113,113,.12)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0c1017;--surface:#131922;--surface2:#1a2230;--fg:#e5ecf4;--muted:#94a3b8;--line:#263143;--border-control:#637591;--row:#1a2230;--accent:#60a5fa;--accent-soft:rgba(96,165,250,.14);--accent-fg:#0b1120;--focus:#f59e0b;--card:#131922;--error:#f87171;--error-soft:rgba(248,113,113,.12)}}
+:root{--bg:#fbfbfa;--fg:#1f2328;--muted:#6b7280;--line:#e5e7eb;--row:#f3f4f6;--accent:#2563eb;--accent-fg:#fff;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--fg:#e6e8eb;--muted:#9aa3af;--line:#262a33;--row:#1a1d24;--accent:#60a5fa;--accent-fg:#0b1220;--card:#151821}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-::selection{background:var(--accent-soft);color:var(--fg)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 main{max-width:960px;margin:0 auto;padding:24px 16px 48px}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
-a:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:8px 0 16px}
-.head-row h1{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.02em;overflow-wrap:anywhere}
-.theme-btn{flex-shrink:0;padding:6px 12px;border-radius:7px;border:1px solid var(--border-control);background:var(--surface);color:var(--fg);font:600 12.5px/1.2 inherit;cursor:pointer}
-.theme-btn:hover{border-color:var(--accent);color:var(--accent)}
 nav.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
-nav.crumbs .sep{color:var(--muted)}
+nav.crumbs .sep{opacity:.6}
+h1{margin:8px 0 16px;font-size:22px;overflow-wrap:anywhere}
 .buttons{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
 .btn{display:inline-block;padding:8px 14px;border-radius:8px;background:var(--accent);color:var(--accent-fg);font-weight:600}
 .btn:hover{text-decoration:none;filter:brightness(1.08)}
@@ -359,36 +339,27 @@ nav.crumbs .sep{color:var(--muted)}
 .row{display:grid;grid-template-columns:28px minmax(0,1fr) 90px 150px;gap:8px;align-items:center;padding:9px 14px;border-top:1px solid var(--line);color:inherit}
 .row:first-child{border-top:0}
 a.row:hover{background:var(--row);text-decoration:none}
-a.row:focus-visible{outline-offset:-2px}
 .name{overflow-wrap:anywhere;color:var(--accent)}
 .dir .name{font-weight:600}
 .size,.time{color:var(--muted);font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .empty,.error{padding:18px 14px;color:var(--muted)}
-.error{color:var(--error)}
-.list .error{background:var(--error-soft)}
+.error{color:#dc2626}
 @media (max-width:600px){.row{grid-template-columns:24px minmax(0,1fr) auto}.time{display:none}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
 <main>
 <nav class="crumbs" aria-label="Breadcrumb">
-{{range .Crumbs}}<a href="{{.Href}}">{{.Name}}</a><span class="sep" aria-hidden="true">›</span>{{end}}<span aria-current="page">{{.Current}}</span>
+{{range .Crumbs}}<a href="{{.Href}}">{{.Name}}</a><span class="sep">›</span>{{end}}<span aria-current="page">{{.Current}}</span>
 </nav>
-<div class="head-row">
 <h1>{{.Title}}</h1>
-<button type="button" class="theme-btn" id="theme-toggle" aria-pressed="false">Dark</button>
-</div>
 {{if .Buttons}}<div class="buttons">{{range .Buttons}}<a class="btn" href="{{.Href}}">{{.Label}}</a>{{end}}</div>{{end}}
 <div class="list">
-{{if .Parent}}<a class="row dir parent" href="{{.Parent}}"><span aria-hidden="true">↩</span><span class="name">..</span><span class="size"></span><span class="time"></span></a>{{end}}
-{{range .Entries}}<a class="row{{if .IsDir}} dir{{end}}" href="{{.Href}}"><span aria-hidden="true">{{.Icon}}</span><span class="name">{{.Name}}</span><span class="size">{{.Size}}</span><span class="time">{{.Modified}}</span></a>
-{{end}}{{if .Error}}<div class="error" role="alert">{{.Error}}</div>{{else if not .Entries}}<div class="empty">This directory is empty.</div>{{end}}
+{{if .Parent}}<a class="row dir parent" href="{{.Parent}}"><span>↩</span><span class="name">..</span><span class="size"></span><span class="time"></span></a>{{end}}
+{{range .Entries}}<a class="row{{if .IsDir}} dir{{end}}" href="{{.Href}}"><span>{{.Icon}}</span><span class="name">{{.Name}}</span><span class="size">{{.Size}}</span><span class="time">{{.Modified}}</span></a>
+{{end}}{{if .Error}}<div class="error">{{.Error}}</div>{{else if not .Entries}}<div class="empty">This directory is empty.</div>{{end}}
 </div>
 </main>
-<script>
-(()=>{const k="mtm-theme",r=document.documentElement,b=document.getElementById("theme-toggle"),m=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)");const rd=()=>{try{const v=localStorage.getItem(k)||localStorage.getItem("md-live-theme")||localStorage.getItem("mtm-checklist-theme");return v==="dark"||v==="light"?v:null}catch(e){return null} };const wr=v=>{try{localStorage.setItem(k,v)}catch(e){} };const ap=(t,p)=>{const d=t==="dark";r.dataset.theme=d?"dark":"light";if(p)wr(r.dataset.theme);if(b){b.setAttribute("aria-pressed",String(d));b.textContent=d?"Light":"Dark"} };const s=rd();ap(s||(m&&m.matches?"dark":"light"),false);if(m){m.addEventListener("change",e=>{if(!rd())ap(e.matches?"dark":"light",false)})}if(b){b.addEventListener("click",()=>{ap(r.dataset.theme==="dark"?"light":"dark",true)})} })();
-</script>
 </body>
 </html>
 `))

@@ -15,7 +15,6 @@ const (
 	ochazuke  = "ofam.dev/ochazuke"
 	sqlite    = "modernc.org/sqlite"
 	bubbletea = "charm.land/bubbletea/v2"
-	lipgloss  = "charm.land/lipgloss/v2"
 )
 
 type pkgError struct {
@@ -119,7 +118,7 @@ var policies = map[string]policy{
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", sqlite}, noUI...),
 	},
 	mod + "/subsystems/ui": {
-		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/viewtree", mod + "/defaults/pages", mod + "/internal/config", externalDrivers + "files", ochazuke + "/core", ochazuke + "/layout", ochazuke + "/ui", lipgloss},
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/viewtree", mod + "/defaults/pages", mod + "/internal/config", externalDrivers + "files", ochazuke + "/core", ochazuke + "/layout", ochazuke + "/ui"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems/rendering"}, noTea...),
 	},
 	mod + "/subsystems/rendering": {

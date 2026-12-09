@@ -22,7 +22,7 @@ func openAgentRecord(t *testing.T, p *subsystems.Prototype, rec values.Record) v
 	for range collectionRegion(t, screen).Nav().Items().Len() {
 		selected, _ := collectionRegion(t, screen).Selected()
 		if selected.Ref() == rec.Ref() {
-			next := listKeys(t, p, screen, "m", "enter")
+			next := listKeys(t, p, screen, "enter")
 			if len(next.Notifications()) > 0 {
 				t.Logf("open notifications: %+v", next.Notifications())
 			}
@@ -81,9 +81,8 @@ func TestAgentStoredPages(t *testing.T) {
 					t.Fatalf("%s opened %+v", check.key, inspected.ActiveRoute())
 				}
 				text := agentPageText(t, p, inspected)
-				lower := strings.ToLower(text)
-				for _, prop := range []string{"id", "created", field} {
-					if !strings.Contains(lower, prop) {
+				for _, prop := range []string{"ID", "Created", field} {
+					if !strings.Contains(text, prop) {
 						t.Fatalf("%s omitted %s: %s", check.view, prop, text)
 					}
 				}
@@ -308,7 +307,6 @@ func TestAgentPagePreviewsAndInnerTabs(t *testing.T) {
 	for _, kind := range []string{"ui.page", "question", "document"} {
 		t.Run(kind, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
-			mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "index.splitDetail"}), "value", true)
 			fields := values.Map{"title": "Preview content", "body": "**Readable body**"}
 			want := "document"
 			if kind == "ui.page" {
