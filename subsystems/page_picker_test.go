@@ -145,8 +145,8 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	}
 	picker = listKeys(t, proto, picker, "enter")
 	assertRouteLayer(t, picker, "page_picker", 1)
-	if region := collectionRegion(t, picker); region.LocalMode() != "browse" || region.Nav().Filter().Query != "Board" {
-		t.Fatal("filter Enter did not commit the filter and return to browse")
+	if region := collectionRegion(t, picker); region.LocalMode() != "picker" || region.Nav().Filter().Query != "Board" {
+		t.Fatal("filter Enter did not commit the filter and return to picker mode")
 	}
 	picker = listKeys(t, proto, picker, "j")
 	assertCursor(picker, 1)

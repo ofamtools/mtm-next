@@ -186,7 +186,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g g->list.top",
 		"G->list.bottom",
 		"C->crossref.pick",
-		"/->list.filter",
+		"/->query.filter",
 		"g /->list.search",
 		"n->list.nextMatch",
 		"N->list.prevMatch",
@@ -221,12 +221,10 @@ func TestDefaultBindings(t *testing.T) {
 		"z z->list.center",
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
-		"left->table.prevColumn", "right->table.nextColumn",
-		"S->table.cycleSort", "f->table.pickFilter", "F->table.cycleFilter",
-		"B->table.toggleGroup", "V->table.pickColumns", "X->table.clearColumn",
 		"t->list.findChar",
 		"T->list.findChar",
 	)
+	wantBound(t, e.ForNoun("list").Bindings("picker"), "/->list.filter")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
 		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close")
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")

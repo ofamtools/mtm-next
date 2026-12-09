@@ -188,6 +188,8 @@ func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
 	}
 
 	screen = listKeys(t, proto, screen, "/")
+	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "apple")
 	screen = listKeys(t, proto, screen, "enter")
 	nav = collectionRegion(t, screen).Nav()
@@ -197,7 +199,7 @@ func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
 	}
 	screen = commandCollection(t, proto, screen, "list.clearSearch", nil)
 	nav = collectionRegion(t, screen).Nav()
-	if nav.SearchQuery() != "" || len(nav.MatchIndices()) != 0 || nav.Filter().Query != "apple" {
+	if nav.SearchQuery() != "" || len(nav.MatchIndices()) != 0 || !nav.Filter().Active() {
 		t.Fatalf("clearing search changed filter or left matches: %q %v %+v", nav.SearchQuery(), nav.MatchIndices(), nav.Filter())
 	}
 }

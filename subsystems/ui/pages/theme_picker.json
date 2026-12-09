@@ -8,6 +8,8 @@
       "id": "themes",
       "title": "Themes \u00b7 Enter applies \u00b7 f cycles focus",
       "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
       "viewKey": "theme-samples",
       "itemMode": "theme-picker",
       "source": {

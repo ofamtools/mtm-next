@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -138,6 +139,50 @@ var nounColumns = []string{"kind", "plural", "count"}
 func (a *PageAssembler) nounRecord(kind string, count int) values.Record {
 	schema, _ := a.reader.Schema("noun")
 	schema.Kind, schema.SummaryField, schema.DefaultColumns = "noun", "kind", nounColumns
-	fields := values.Map{"kind": kind, "plural": a.pluralTitle(kind), "count": count}
+	fields := values.Map{}
+	if rec, err := a.reader.Load(values.Ref{Kind: "noun", ID: kind}); err == nil {
+		maps.Copy(fields, rec.Raw())
+	}
+	if target, ok := a.reader.Schema(kind); ok {
+		setIfAbsent(fields, "title", target.Title)
+		setIfAbsent(fields, "plural", target.Plural)
+		setIfAbsent(fields, "icon", target.Icon)
+		setIfAbsent(fields, "summaryField", target.SummaryField)
+		if len(target.SummaryFields) > 0 {
+			setIfAbsent(fields, "summaryFields", target.SummaryFields)
+		}
+		if len(target.DefaultColumns) > 0 {
+			setIfAbsent(fields, "defaultColumns", target.DefaultColumns)
+		}
+		if target.Parent != "" {
+			setIfAbsent(fields, "parent", values.Ref{Kind: "noun", ID: target.Parent})
+		}
+		if len(target.Refs) > 0 {
+			setIfAbsent(fields, "refs", target.Refs)
+		}
+		if len(target.Paths) > 0 {
+			setIfAbsent(fields, "paths", target.Paths)
+		}
+		if len(target.Fields) > 0 {
+			setIfAbsent(fields, "fields", target.Fields)
+		}
+	}
+	fields["kind"] = kind
+	if s, _ := fields["plural"].(string); s == "" {
+		fields["plural"] = a.pluralTitle(kind)
+	}
+	fields["count"] = count
 	return values.NewRecord(values.Ref{Kind: "noun", ID: kind}, schema, fields, a.reader, nil)
+}
+
+func setIfAbsent(fields values.Map, key string, value any) {
+	if value == nil {
+		return
+	}
+	if s, ok := value.(string); ok && s == "" {
+		return
+	}
+	if existing, ok := fields[key]; !ok || existing == nil || existing == "" {
+		fields[key] = value
+	}
 }

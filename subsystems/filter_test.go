@@ -168,7 +168,7 @@ func TestQueryFilterModesApplyAcrossPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	nav := values.NewNav("Tasks", items).WithQueryFilter().WithFilter(values.FilterSpec{Field: "title"})
-	region := values.NewRegion(values.RegionSpec{ID: "list", Kind: values.RegionList, ViewKey: "table", Nav: nav})
+	region := values.NewRegion(values.RegionSpec{ID: "list", Kind: values.RegionList, Mode: "picker", BaseMode: "browse", ViewKey: "table", Nav: nav})
 	screen := proto.UI().Mount(values.NewPage(values.PageSpec{ID: "fixture", Regions: []values.Region{region}}))
 	screen = listKeys(t, proto, screen, "/")
 	screen = prototypeKey(t, proto, screen, "paste", "btr")

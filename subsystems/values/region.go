@@ -497,7 +497,6 @@ func (r Region) collectionCapabilities() []Capability {
 			return cur
 		}),
 		r.filterCapability(),
-		r.filterByCapability(),
 		{Name: "collection.toggleFilterSetting", Hint: "toggle filter setting", Owner: r.Ref(), Apply: r.toggleFilterSetting},
 		{Name: "collection.openQuery", Hint: "edit collection query", Owner: r.Ref(), Apply: r.openCollectionQuery},
 		{Name: "list.clearFilter", Hint: "clear filters", Owner: r.Ref(), Apply: r.clearCollectionFilter},
@@ -615,9 +614,6 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
-	if r.ColumnQueryEnabled() {
-		caps = append(caps, r.columnQueryCapabilities()...)
-	}
 	if record, ok := r.Selected(); ok {
 		if depthControl, _ := record.Field("depthControl").AsBool(); depthControl {
 			caps = append(caps, r.collectionCapability("collection.sectionDepth", "adjust section depth", Region.adjustSectionDepth))

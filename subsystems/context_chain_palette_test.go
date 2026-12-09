@@ -250,7 +250,7 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 	// Also verify the projected picker table renders real keys in the badge column (and "" for unbound).
 	for verb, want := range map[string]string{
 		"app.help":     "?",
-		"query.filter": "g f",
+		"query.filter": "/, g f",
 		"app.quit":     "",
 	} {
 		filtered := prototypeKey(t, proto, palette, "/", "")

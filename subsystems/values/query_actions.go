@@ -17,7 +17,7 @@ func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	if loader == nil {
 		return rs.Fail(fmt.Errorf("collection query requires a page loader"))
 	}
-	draft, err := r.nav.QueryDraft(QueryMode(args.String("mode", "")), r.QueryColumns())
+	draft, err := r.nav.QueryDraft(QueryMode(args.String("mode", "")), r.DefaultColumns())
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -34,24 +34,49 @@ func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	return rs.WithScreen(rs.Screen().Push(page))
 }
 
-func (r Region) QueryColumns() []string {
+// DefaultColumns returns the columns that start visible before user visibility edits.
+func (r Region) DefaultColumns() []string {
 	if columns := Args(r.viewParams).Strings("columns"); len(columns) > 0 {
 		return columns
 	}
 	if len(r.columns) > 0 {
 		return r.Columns()
 	}
-	if r.ViewKey() == "table" {
-		return r.nav.TableColumns()
-	}
-	if record, ok := r.nav.Items().First(); ok && len(record.Schema().DefaultColumns) > 0 {
-		return slices.Clone(record.Schema().DefaultColumns)
-	}
+	return r.nav.TableColumns()
+}
+
+// QueryColumns returns the full column universe: configured default columns first,
+// followed by every remaining declared, universal, and extra property on the source.
+func (r Region) QueryColumns() []string {
+	defaults := r.DefaultColumns()
 	source, err := r.nav.querySourceCapped()
 	if err != nil {
 		source = r.nav.Items()
 	}
-	return collectionFieldNames(source)
+	fields := append(r.nav.Items().AllFields(), source.AllFields()...)
+	return mergeColumns(defaults, fields, r.nav.shownColumns)
+}
+
+func mergeColumns(defaults []string, fields []Field, extra []string) []string {
+	out := make([]string, 0, len(defaults)+len(fields)+len(extra))
+	seen := make(map[string]bool, len(defaults)+len(fields)+len(extra))
+	add := func(name string) {
+		if name == "" || seen[name] {
+			return
+		}
+		seen[name] = true
+		out = append(out, name)
+	}
+	for _, col := range defaults {
+		add(col)
+	}
+	for _, field := range fields {
+		add(field.Name)
+	}
+	for _, col := range extra {
+		add(col)
+	}
+	return out
 }
 
 // TableColumns returns the collection's default data columns, without chrome.
@@ -75,10 +100,33 @@ func collectionFieldNames(source RecordSet) []string {
 	return columns
 }
 
-func (n Nav) VisibleColumns(columns []string) []string {
-	return slices.DeleteFunc(slices.Clone(columns), func(column string) bool {
-		return slices.Contains(n.hiddenColumns, column)
-	})
+func (n Nav) isColumnVisible(column string, defaults []string) bool {
+	if slices.Contains(defaults, column) {
+		return !slices.Contains(n.hiddenColumns, column)
+	}
+	return slices.Contains(n.shownColumns, column)
+}
+
+// VisibleColumns returns the columns currently shown: default columns minus
+// hiddenColumns, followed by any non-default columns enabled in shownColumns.
+func (n Nav) VisibleColumns(defaults []string) []string {
+	out := make([]string, 0, len(defaults)+len(n.shownColumns))
+	seen := make(map[string]bool, len(defaults)+len(n.shownColumns))
+	for _, column := range defaults {
+		if seen[column] || slices.Contains(n.hiddenColumns, column) {
+			continue
+		}
+		seen[column] = true
+		out = append(out, column)
+	}
+	for _, column := range n.shownColumns {
+		if seen[column] || slices.Contains(n.hiddenColumns, column) {
+			continue
+		}
+		seen[column] = true
+		out = append(out, column)
+	}
+	return out
 }
 
 func (r Region) queryCapabilities() []Capability {

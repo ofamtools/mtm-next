@@ -372,11 +372,10 @@ func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNod
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
-	if in.Record != nil {
+	if in.Record != nil && view == "show" {
 		in.Params["properties"] = in.Record.PresentProperties()
 	}
 	in.Params["trail"] = r.DetailTrail()
-	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
 	}
@@ -395,10 +394,7 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	var prefix []ochazukeui.ViewNode
 	if content.Kind == ochazukeui.KindTable {
 		view, _ := content.Facts["view"].(string)
-		switch p.tableQueryHeader(r, view) {
-		case "column":
-			prefix = append(prefix, columnQueryHeader(r.Nav(), r.QueryColumns(), id)...)
-		case "inline":
+		if p.tableQueryHeader(r, view) == "inline" {
 			prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
 		}
 	}
@@ -431,11 +427,7 @@ func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {
 	if p.z != 0 || r.Kind() != values.RegionList || r.ViewKey() == "picker" || view == "picker" {
 		return ""
 	}
-	mode := p.projector.settings.String("table.queryHeader", "column")
-	if mode == "column" && (view != "table" || !r.ColumnQueryEnabled()) {
-		return ""
-	}
-	return mode
+	return p.projector.settings.String("table.queryHeader", "inline")
 }
 
 func queryBar(nav values.Nav, id string, input ochazukeui.ViewNode) ochazukeui.ViewNode {

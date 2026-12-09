@@ -15,6 +15,7 @@ type SortRule struct {
 func (n Nav) SortRules() []SortRule    { return slices.Clone(n.sortRules) }
 func (n Nav) GroupFields() []string    { return slices.Clone(n.groupFields) }
 func (n Nav) HiddenColumns() []string  { return slices.Clone(n.hiddenColumns) }
+func (n Nav) ShownColumns() []string   { return slices.Clone(n.shownColumns) }
 func (n Nav) HiddenSections() []string { return slices.Clone(n.hiddenSections) }
 
 func (n Nav) groupItems(items RecordSet, label string, fields []string) []Group {
@@ -116,7 +117,7 @@ func (n Nav) SectionOptions() []ChoiceOption {
 }
 
 func (n Nav) sectionGroups(group Group) []Group {
-	if slices.Contains(n.hiddenSections, group.Label) {
+	if n.sections && slices.Contains(n.hiddenSections, group.Label) {
 		return nil
 	}
 	items := group.Items.WithFields(n.items.AllFields())
@@ -158,11 +159,15 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	sameOrder := slices.Equal(n.groupFields, d.groups) && slices.Equal(n.sortRules, d.sort)
 	ordered := len(d.groups) > 0 || len(d.sort) > 0
 	filter := base.WithRules(d.rules)
-	hidden := n.hiddenColumns
+	var sameVisibility bool
+	var nextHidden, nextShown []string
 	if d.sections {
-		hidden = n.hiddenSections
+		sameVisibility = slices.Equal(n.hiddenSections, d.hidden)
+	} else {
+		nextHidden, nextShown = d.columnVisibilityDelta()
+		sameVisibility = slices.Equal(n.hiddenColumns, nextHidden) && slices.Equal(n.shownColumns, nextShown)
 	}
-	if sameOrder && n.queryOrder == ordered && filter.equivalent(n.filter) && slices.Equal(hidden, d.hidden) {
+	if sameOrder && n.queryOrder == ordered && filter.equivalent(n.filter) && sameVisibility {
 		return n
 	}
 	n.groupFields = slices.Clone(d.groups)
@@ -172,7 +177,8 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	if d.sections {
 		n.hiddenSections = slices.Clone(d.hidden)
 	} else {
-		n.hiddenColumns = slices.Clone(d.hidden)
+		n.hiddenColumns = nextHidden
+		n.shownColumns = nextShown
 	}
 	return n.withFilter(filter, reload)
 }
@@ -223,8 +229,8 @@ func (n Nav) rebuildOrder() Nav {
 	return n.rebuild()
 }
 
-// ClearQuery resets filters, sort rules, grouping, and hidden columns/sections.
+// ClearQuery resets filters, sort rules, grouping, and hidden/shown columns or sections.
 func (n Nav) ClearQuery() Nav {
-	n = n.WithQuery(QueryDraft{sections: len(n.groupSources) > 0})
+	n = n.WithQuery(QueryDraft{sections: n.HasSections()})
 	return n.ClearFilter()
 }

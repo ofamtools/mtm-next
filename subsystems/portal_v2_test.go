@@ -608,10 +608,14 @@ func (h *portalV2Harness) wantContextPage(page, rows, total int) values.RecordSe
 
 func (h *portalV2Harness) filterContext(text string) {
 	h.t.Helper()
-	h.keys("/", "ctrl+u")
-	if text != "" {
-		h.step(values.KeyEvent{Key: "paste", Text: text})
+	if text == "" {
+		h.keys("g", "F")
+		return
 	}
+	h.key("/")
+	h.step(values.KeyEvent{Key: "paste", Text: "#f:title"})
+	h.keys("ctrl+n", "space", "ctrl+n", "l", "l", "space")
+	h.step(values.KeyEvent{Key: "paste", Text: text})
 	h.key("enter")
 }
 

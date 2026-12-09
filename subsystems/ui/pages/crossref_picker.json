@@ -10,6 +10,8 @@
       "title": "Nouns",
       "titleFrom": "param.title",
       "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
       "viewKey": "picker",
       "source": {"from": "nouns"}
     },
@@ -17,6 +19,8 @@
       "id": "records",
       "title": "Choose a record",
       "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
       "viewKey": "table",
       "follows": "nouns",
       "source": {"from": "query", "queryFilter": true, "includeArchived": true}

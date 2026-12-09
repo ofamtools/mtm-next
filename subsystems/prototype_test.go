@@ -127,33 +127,24 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 		t.Fatalf("expected gg to jump to top (cursor=0) and clear chord, got cursor=%d chord=%v", r.Nav().Window().Cursor, screen.Chord().Keys())
 	}
 
-	// Inline filter: '/' opens TextInput in local insert mode; typing 'j' inserts 'j' (child beats parent!),
-	// while 'down' bubbles to parent list; Esc restores all 3 tasks cleanly!
-	screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: "/", Text: "/"}, target)
-	if err != nil {
-		t.Fatalf("step /: %v", err)
+	// Unified query filter: '/' opens query_modal at Z=1; filtering title by 'au' matches 1 task,
+	// and g F restores all 3 tasks cleanly!
+	screen = listKeys(t, proto, screen, "/")
+	if screen.Top().Z() != 1 || screen.ActiveRoute().View != "query_modal" {
+		t.Fatalf("expected / to open query_modal at Z=1, got %s", screen.FormatSummary())
 	}
-	screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: "a", Text: "a"}, target)
-	if err != nil {
-		t.Fatalf("step a: %v", err)
-	}
-	screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: "u", Text: "u"}, target)
-	if err != nil {
-		t.Fatalf("step u: %v", err)
-	}
+	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
+	screen = prototypeKey(t, proto, screen, "paste", "au")
+	screen = listKeys(t, proto, screen, "enter")
 	r, _ = screen.Top().Page().FocusedRegion()
 	if r.Nav().VisibleItems().Len() != 1 {
 		t.Fatalf("expected filter 'au' to match 1 task ('Auth token refresh'), got %d", r.Nav().VisibleItems().Len())
 	}
-	for range 2 {
-		screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: "esc"}, target)
-		if err != nil {
-			t.Fatalf("step esc filter: %v", err)
-		}
-	}
+	screen = listKeys(t, proto, screen, "g", "F")
 	r, _ = screen.Top().Page().FocusedRegion()
-	if _, hasInput := r.Input(); hasInput || r.Nav().VisibleItems().Len() != 3 {
-		t.Fatalf("expected two Esc presses to close filter and restore 3 tasks, got input=%v len=%d", hasInput, r.Nav().VisibleItems().Len())
+	if r.Nav().VisibleItems().Len() != 3 {
+		t.Fatalf("expected g F to restore 3 tasks, got len=%d", r.Nav().VisibleItems().Len())
 	}
 
 	// Press '?' -> pushes Binding Help modal at Z=1; 'j' inside modal MUST NOT move Z=0 table!
