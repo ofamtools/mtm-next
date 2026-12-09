@@ -88,7 +88,7 @@ func TestExplorerCrossReference(t *testing.T) {
 	diff = prototypeKey(t, proto, diff, "paste", "#f:A")
 	diff = listKeys(t, proto, diff, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	diff = prototypeKey(t, proto, diff, "paste", "Alpha task")
-	diff = listKeys(t, proto, diff, "enter")
+	diff = listKeys(t, proto, diff, "enter", "enter")
 	nav := collectionRegion(t, diff).Nav()
 	groups := slices.DeleteFunc(nav.Groups(), func(group values.Group) bool { return group.Items.Empty() })
 	if nav.VisibleItems().Len() != 1 || len(groups) != 1 || groups[0].Label != values.CrossRefDifferent.String() {

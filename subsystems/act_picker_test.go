@@ -542,16 +542,16 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	origin := actPickerOrigin(p, record)
 	screen := vimStep(t, p, origin, ";")
 
-	// 1. Task responder: task (exact) -> record (container/record) -> route, ui (generic).
+	// 1. Task responder: task (exact) -> graph (domain) -> record (container/record) -> route, ui (generic).
 	taskActions := actPickerRegion(t, screen, "actions")
-	wantTaskGroups := []string{"task", "record", "route", "ui"}
+	wantTaskGroups := []string{"task", "graph", "record", "route", "ui"}
 	if got := actPickerGroupLabels(taskActions); !slices.Equal(got, wantTaskGroups) {
 		t.Fatalf("Task prefix groups = %v, want %v", got, wantTaskGroups)
 	}
 
-	// 2. Noun · Task responder: noun (exact) -> crossref (domain) -> record, records (container/record) -> route, ui (generic).
+	// 2. Noun · Task responder: noun (exact) -> crossref, graph (domain) -> record, records (container/record) -> route, ui (generic).
 	nounScreen := vimStep(t, p, screen, "h", "j", "l")
-	wantNounGroups := []string{"noun", "crossref", "record", "records", "route", "ui"}
+	wantNounGroups := []string{"noun", "crossref", "graph", "record", "records", "route", "ui"}
 	if got := actPickerGroupLabels(actPickerRegion(t, nounScreen, "actions")); !slices.Equal(got, wantNounGroups) {
 		t.Fatalf("Noun prefix groups = %v, want %v", got, wantNounGroups)
 	}
@@ -586,7 +586,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	if headerCount != len(wantTaskGroups) {
 		t.Fatalf("rendered %d group headers, want %d", headerCount, len(wantTaskGroups))
 	}
-	// Moving down past the last item in "task" skips the "record" header cleanly.
+	// Moving down past the last item in "task" skips the next group header cleanly.
 	taskCount := taskActions.Nav().Groups()[0].Items.Len()
 	moved := screen
 	for range taskCount {
@@ -596,8 +596,8 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	if movedSel >= len(movedRows) || movedRows[movedSel].Tone == "accent" {
 		t.Fatalf("cursor landed on a group header at projected index %d", movedSel)
 	}
-	if chosen, ok := actPickerRegion(t, moved, "actions").Selected(); !ok || chosen.Field("group").DisplayText() != "record" {
-		t.Fatalf("cursor after crossing first group = %+v, want record group", chosen.Raw())
+	if chosen, ok := actPickerRegion(t, moved, "actions").Selected(); !ok || chosen.Field("group").DisplayText() != wantTaskGroups[1] {
+		t.Fatalf("cursor after crossing first group = %+v, want %s group", chosen.Raw(), wantTaskGroups[1])
 	}
 
 	// 6. Filtering with `/` preserves matching group headers, drops non-matching ones, and keeps cursor on action rows.

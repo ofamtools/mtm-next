@@ -229,7 +229,7 @@ func TestAsyncStaleTokensDroppedOnTabSwitchAndOverlayClose(t *testing.T) {
 	staleTab0Event := execPageLoad(t, proto, loads1[0])
 
 	// Switch to Portal tab BEFORE Tab 0 finishes loading.
-	screen, frame, fx2, err := proto.Step(screen, values.KeyEvent{Key: "2", Text: "2"}, target)
+	screen, frame, fx2, err := proto.Step(screen, values.CommandEvent{Command: values.Command{Verb: "app.openPortal"}}, target)
 	if err != nil {
 		t.Fatalf("switch to portal: %v", err)
 	}
@@ -263,7 +263,7 @@ func TestAsyncStaleTokensDroppedOnTabSwitchAndOverlayClose(t *testing.T) {
 	}
 
 	// Switch back to Tab 0 (still unhydrated) -> must re-arm a fresh token!
-	screen, _, fx3, err := proto.Step(screen, values.KeyEvent{Key: "1", Text: "1"}, target)
+	screen, _, fx3, err := proto.Step(screen, values.CommandEvent{Command: values.Command{Verb: "screen.prevTab"}}, target)
 	if err != nil {
 		t.Fatalf("switch back to tab 0: %v", err)
 	}

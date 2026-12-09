@@ -198,7 +198,7 @@ func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
 	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "apple")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	assertTitles(t, nav, "Apple")
 	if !slices.Equal(nav.MatchIndices(), []int{0}) {
