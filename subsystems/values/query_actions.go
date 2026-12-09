@@ -169,7 +169,7 @@ func (r Region) editCollectionQuery(args Args) Region {
 }
 
 func (r Region) applyCollectionQuery(rs RunState, _ Args) RunState {
-	return rs.WithScreen(rs.Screen().Pop().applyCollectionQuery(r.queryTarget, *r.query))
+	return rs.WithScreen(rs.Screen().CloseTab().applyCollectionQuery(r.queryTarget, *r.query))
 }
 
 func (d QueryDraft) modeSuffix() string {

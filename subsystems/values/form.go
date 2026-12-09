@@ -87,7 +87,7 @@ func (r Region) saveField(rs RunState, rec Record, field string, value any, clos
 		return rs.Fail(err)
 	}
 	if closePicker {
-		rs = rs.WithScreen(rs.Screen().Pop())
+		rs = rs.WithScreen(rs.Screen().CloseTab())
 	}
 	rs = rec.applyRecordChange(rs, saved, nil)
 	return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), Region.CloseInput))

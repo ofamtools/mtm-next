@@ -111,3 +111,43 @@ func TestInnerTabsKeepCtrlWClosingInnerTab(t *testing.T) {
 		t.Errorf("ctrl+w closed a screen tab: %d -> %d", tabs, len(h.screen.Tabs().Pages()))
 	}
 }
+
+// Overlays that close themselves through the shared close path leave the base
+// tabs alone, even when several tabs are open.
+func TestSelfClosingOverlaysKeepBaseTabs(t *testing.T) {
+	t.Parallel()
+	proto, origin, alpha, _ := modalLockTasksFixture(t)
+	second, err := proto.UI().Open(values.Route{View: "portal"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	multi := origin.OpenTab(second)
+	cases := map[string]func() (values.Screen, []string){
+		"query apply": func() (values.Screen, []string) {
+			return listKeys(t, proto, multi, "g", "f"), []string{"paste:title", "enter", "space", "enter"}
+		},
+		"field picker select": func() (values.Screen, []string) {
+			edit := openEditField(t, proto, alpha, "workStatus")
+			return edit.OpenTab(second), []string{"enter", "enter"}
+		},
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			screen, keys := setup()
+			tabs := len(screen.Tabs().Pages())
+			for _, key := range keys {
+				if text, ok := strings.CutPrefix(key, "paste:"); ok {
+					screen = prototypeKey(t, proto, screen, "paste", text)
+					continue
+				}
+				screen = listKeys(t, proto, screen, key)
+			}
+			if screen.Top().Z() != 0 {
+				t.Errorf("overlay still open: Z=%d", screen.Top().Z())
+			}
+			if got := len(screen.Tabs().Pages()); got != tabs {
+				t.Errorf("base tabs %d -> %d", tabs, got)
+			}
+		})
+	}
+}

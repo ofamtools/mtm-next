@@ -177,7 +177,7 @@ func (p *Prototype) commandArguments(cmd values.Command, params []values.ParamSp
 	}
 	editor := values.NewTextInput(page.FocusID()+"/input", "Arguments", "", "insert",
 		p.submitCommandArguments(cmd, params, popPicker),
-		func(rs values.RunState) values.RunState { return rs.WithScreen(rs.Screen().Pop()) },
+		func(rs values.RunState) values.RunState { return rs.WithScreen(rs.Screen().CloseTab()) },
 	)
 	return page.UpdateRegion(page.FocusID(), func(r values.Region) values.Region { return r.WithInput(editor) }), nil
 }
@@ -194,7 +194,7 @@ func (p *Prototype) submitCommandArguments(cmd values.Command, params []values.P
 		}
 		next := cmd
 		next.Args = args
-		screen := rs.Screen().Pop()
+		screen := rs.Screen().CloseTab()
 		if popPicker {
 			screen = screen.Pop()
 		}

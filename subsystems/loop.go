@@ -625,7 +625,7 @@ func (p *Prototype) stepUIPick(rs values.RunState, a values.Args) values.RunStat
 		tmpl, hasArgs := pickArgsTemplate(a["onPickArgs"])
 		page = page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
 			return region.WithSelection(func(state values.RunState, picked values.Record) values.RunState {
-				state = state.WithScreen(state.Screen().Pop())
+				state = state.WithScreen(state.Screen().CloseTab())
 				return state.Invoke(values.Command{
 					Verb: onPick,
 					Args: resolveOnPickArgs(tmpl, hasArgs, picked),
