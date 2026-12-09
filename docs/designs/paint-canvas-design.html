@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Collaborative Paint Canvas — Design Doc</title>
+<style>
+  :root {
+    --bg: #11151d;
+    --panel: #181e29;
+    --border: #2f3a4d;
+    --text: #e6ecf5;
+    --muted: #8b9bb4;
+    --accent: #7dcfff;
+    --internal: #9ece6a;
+    --crosstype: #e0af68;
+    --crosssub: #f7768e;
+    --code: #c0caf5;
+  }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.55 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); max-width: 1160px; margin: 2rem auto; padding: 0 1.25rem 4rem; }
+  h1, h2, h3 { margin: 0 0 .5rem; }
+  h1 { font-size: 1.75rem; }
+  h2 { font-size: 1.2rem; margin-top: 1.5rem; color: var(--accent); }
+  p, li { color: var(--text); }
+  .subtitle { color: var(--muted); margin-bottom: 1.25rem; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: .75rem 1rem; margin: 1rem 0 1.5rem; position: sticky; top: .5rem; z-index: 10; }
+  .controls input[type="search"] { background: #0d1118; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: .4rem .65rem; min-width: 240px; }
+  .controls button { background: #232c3d; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: .4rem .75rem; cursor: pointer; }
+  .controls button:hover { border-color: var(--accent); }
+  .controls label { display: flex; align-items: center; gap: .4rem; color: var(--muted); cursor: pointer; }
+  details { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin: .65rem 0; padding: .5rem .85rem; }
+  details details { background: #131822; margin: .5rem 0; }
+  details details details { background: #0f131b; }
+  summary { cursor: pointer; font-weight: 600; list-style-position: outside; padding: .2rem 0; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--code); }
+  pre { background: #0c1017; border: 1px solid var(--border); border-radius: 6px; padding: .75rem; overflow-x: auto; font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: .12rem .45rem; border-radius: 4px; margin-left: .4rem; vertical-align: middle; }
+  .t-int { background: rgba(158,206,106,.16); color: var(--internal); border: 1px solid rgba(158,206,106,.35); }
+  .t-type { background: rgba(224,175,104,.16); color: var(--crosstype); border: 1px solid rgba(224,175,104,.35); }
+  .t-sub { background: rgba(247,118,142,.16); color: var(--crosssub); border: 1px solid rgba(247,118,142,.35); }
+  table { width: 100%; border-collapse: collapse; margin-top: .75rem; background: var(--panel); border: 1px solid var(--border); }
+  th, td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid var(--border); font-size: 14px; }
+  th { color: var(--accent); background: #141a24; }
+  .law-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .75rem; margin: 1rem 0; }
+  .law { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: .75rem; }
+  .law strong { color: var(--accent); display: block; margin-bottom: .25rem; }
+  .hidden { display: none !important; }
+  .match { outline: 2px solid var(--crosstype); }
+</style>
+</head>
+<body>
+<h1>Live Collaborative Paint Canvas</h1>
+<p class="subtitle">First-class SQLite-backed <code>paint</code> noun + pure immutable canvas engine + truecolor ANSI <code>KindRaw</code> view + unified TUI/MCP atomic verbs for live human + agent co-editing.</p>
+
+<div class="law-box">
+  <div class="law"><strong>1. Complete Transparency</strong><code>paint</code> is an ordinary noun (<code>data/nouns/paint.json</code>) with zero hidden props; Show (<code>S</code>) and Edit (<code>e</code>) expose every field including <code>cells</code>, <code>width</code>, <code>height</code>, <code>palette</code>, <code>notes</code>.</div>
+  <div class="law"><strong>2. Enabling Principle</strong>Both humans (keyboard TUI) and agents (MCP/CLI) edit the same canvas live through one SQLite record and one catalog of atomic <code>paint.*</code> verbs.</div>
+  <div class="law"><strong>3. Instances Are Data</strong>Noun schema, routes, settings (<code>paint.view</code>, <code>paint.showGrid</code>), page config (<code>paint.json</code>), verbs, and bindings are pure JSON loaded through the universal pipeline.</div>
+  <div class="law"><strong>4. Zero Limitations</strong>No custom modal wrapper, no parallel renderer, no frozen legacy mode; <code>live: true</code> reloads updated SQLite revisions while preserving local cursor/tool state in <code>Region.refresh</code>.</div>
+</div>
+
+<div class="controls">
+  <input id="search" type="search" placeholder="Search files, structs, methods, calls...">
+  <label><input id="crossOnly" type="checkbox"> Cross-boundary calls only</label>
+  <button type="button" id="expandAll">Expand All</button>
+  <button type="button" id="collapseAll">Collapse All</button>
+</div>
+
+<h2>Architecture &amp; Call Graph Accordions</h2>
+
+<details class="file-node" open>
+  <summary><code>subsystems/values/paint.go</code> · <code>subsystems/values/paint_palette.json</code> — Immutable Canvas Engine, Data-Driven Palette, Brushes &amp; Region Tool State</summary>
+
+  <details class="type-node" open>
+    <summary><code>PaintCanvas</code> (Immutable Value Object) · <code>PaintCell</code> · <code>PaintPoint</code> · <code>PaintCellUpdate</code></summary>
+    <p><strong>Fields:</strong> <code>width int</code>, <code>height int</code>, <code>cells map[PaintPoint]PaintCell</code> (unexported; cloned on every write).</p>
+    <p><strong>Constructors:</strong> <code>NewPaintCanvas(width, height int) PaintCanvas</code>, <code>PaintCanvasFromRecord(rec Record) PaintCanvas</code>, <code>DecodePaintCells(raw any) map[PaintPoint]PaintCell</code>.</p>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>PaintCanvasFromRecord(rec Record) PaintCanvas</code></summary>
+      <ul>
+        <li><code>rec.Field("width").AsInt()</code> / <code>rec.Field("height").AsInt()</code> <span class="tag t-type">CROSS-TYPE</span></li>
+        <li><code>rec.Field("cells").Value</code> <span class="tag t-type">CROSS-TYPE</span></li>
+        <li><code>NewPaintCanvas(w, h)</code> <span class="tag t-int">INTERNAL</span></li>
+        <li><code>DecodePaintCells(raw)</code> <span class="tag t-int">INTERNAL</span></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>SetCell / SetCells / EraseCell / DrawText / DrawBox / DrawLine / FloodFill / Clear / Eyedrop</code></summary>
+      <ul>
+        <li><code>cloneCells()</code> — defensive map clone preserving value immutability <span class="tag t-int">INTERNAL</span></li>
+        <li><code>InBounds(x, y)</code> — bounds guard against canvas dimensions <span class="tag t-int">INTERNAL</span></li>
+        <li><code>normalizeCell(cell)</code> — single-rune &amp; color normalization <span class="tag t-int">INTERNAL</span></li>
+        <li><code>borderGlyphs(style)</code> — maps <code>single | rounded | heavy | double</code> to box runes <span class="tag t-int">INTERNAL</span></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>ToRecordMap() Map</code> &amp; <code>SnapshotASCII() string</code> &amp; <code>SnapshotSummary(rec Record) Map</code></summary>
+      <ul>
+        <li><code>encodeCoord(x, y)</code> — canonical <code>"x,y"</code> sparse key serialization <span class="tag t-int">INTERNAL</span></li>
+        <li><code>SnapshotASCII()</code> — coordinate-aligned plain text lines for agent inspection <span class="tag t-int">INTERNAL</span></li>
+        <li><code>rec.Ref()</code> / <code>rec.Title()</code> / <code>rec.Field("notes")</code> <span class="tag t-type">CROSS-TYPE</span></li>
+      </ul>
+    </details>
+  </details>
+
+  <details class="type-node" open>
+    <summary><code>PaintState</code> (Per-Region Tool State) &amp; <code>Region</code> Integration (<code>subsystems/values/region.go</code>)</summary>
+    <p><strong>Fields:</strong> <code>CursorX, CursorY int</code>, <code>DrawMode bool</code>, <code>TextMode bool</code>, <code>TextAnchorX int</code>, <code>BoxAnchor *PaintPoint</code>, <code>LineAnchor *PaintPoint</code>, <code>BrushIndex, FgIndex, BgIndex, BorderIndex int</code>, <code>CustomBrush, CustomFg, CustomBg string</code>, <code>UndoStack []PaintCanvas</code>.</p>
+    <p><strong>Tables:</strong> <code>PaintPalette() []PaintSwatch</code> (transparent + 24 vivid truecolor swatches), <code>PaintBrushes() []string</code> (20 glyphs), <code>PaintBorderStyles() []string</code> (4 styles).</p>
+    <details class="method-node" data-boundary="crosstype">
+      <summary><code>Region.PaintState / WithPaintState / UpdatePaintState / LocalMode / ExclusiveKeys / refresh</code></summary>
+      <ul>
+        <li><code>PaintState.Clone()</code> — deep-copies anchors and undo slice during <code>Region.refresh</code> <span class="tag t-type">CROSS-TYPE</span></li>
+        <li><code>Region.LocalMode()</code> — returns <code>PaintTextMode</code> (<code>"paint-text"</code>) while inline typing <span class="tag t-int">INTERNAL</span></li>
+        <li><code>Region.ExclusiveKeys()</code> — isolates depth-0 bindings in <code>paint-text</code> mode so printable chars never leak to global bindings <span class="tag t-int">INTERNAL</span></li>
+        <li><code>Region.ownsLeafFocus()</code> — places paint region at depth 0 ahead of record/page/screen/app <span class="tag t-int">INTERNAL</span></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details class="file-node" open>
+  <summary><code>subsystems/ui/paint.go</code> · <code>subsystems/ui/registry.go</code> · <code>subsystems/ui/project.go</code> — Pure Truecolor View Adapter</summary>
+
+  <details class="type-node" open>
+    <summary><code>buildPaint(in values.ViewInput) (ochazukeui.ViewNode, error)</code> (Stateless Adapter)</summary>
+    <p><strong>Inputs:</strong> <code>in.Record</code> (<code>paint</code> record), <code>in.Paint</code> (<code>*values.PaintState</code>), <code>in.Params["showGrid"]</code> (from <code>paint.showGrid</code> setting), <code>in.Params["focused"]</code>.</p>
+    <p><strong>Output:</strong> <code>KindVStack</code> containing a 1-line truecolor ANSI toolbar (<code>KindRaw</code>, <code>FixedH: 1</code>) + live ANSI canvas grid (<code>KindRaw</code>, <code>Flex: 1</code>, <code>Focusable: true</code>, <code>Props["lines"]</code>, <code>Props["cursor"]</code>) + truthful <code>Facts</code>.</p>
+    <details class="method-node" data-boundary="crosssub">
+      <summary><code>buildPaint</code> → <code>paintToolbarLine</code> / <code>paintCanvasLines</code></summary>
+      <ul>
+        <li><code>inputRecord(in)</code> — reads projected <code>paint</code> record <span class="tag t-int">INTERNAL</span></li>
+        <li><code>values.PaintCanvasFromRecord(rec)</code> — decodes sparse grid <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>values.DefaultPaintState()</code> — fallback state when projected standalone <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>paintToolbarLine(canvas, state, focused)</code> — renders mode pill, brush/FG/BG truecolor swatches, coords, hints <span class="tag t-int">INTERNAL</span></li>
+        <li><code>paintCanvasLines(canvas, state, showGrid, focused)</code> — emits 24-bit ANSI <code>\x1b[38;2;...;48;2;...m</code> cells, anchor marker, and high-contrast cursor <span class="tag t-int">INTERNAL</span></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="crosssub">
+      <summary><code>RegionProjector.buildView</code> (<code>subsystems/ui/project.go</code>)</summary>
+      <ul>
+        <li><code>r.PaintState()</code> — attaches region paint state to <code>ViewInput.Paint</code> when <code>view == "paint"</code> <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>ViewRegistry.Build("paint", in)</code> — dispatches via standard registry <span class="tag t-type">CROSS-TYPE</span></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details class="file-node" open>
+  <summary><code>subsystems/paint.go</code> · <code>subsystems/file_actions.go</code> — Atomic Verb Handlers &amp; Live SQLite Co-Editing</summary>
+
+  <details class="type-node" open>
+    <summary><code>Prototype</code> Paint Global Steps (Registered in <code>globalSteps()</code>)</summary>
+    <p><strong>Exposed Verbs:</strong> <code>paint.open</code>, <code>paint.move</code>, <code>paint.stamp</code>, <code>paint.toggleDraw</code>, <code>paint.erase</code>, <code>paint.enterText</code>, <code>paint.typeChar</code>, <code>paint.textNewline</code>, <code>paint.textBackspace</code>, <code>paint.exitText</code>, <code>paint.box</code>, <code>paint.line</code>, <code>paint.fill</code>, <code>paint.text</code>, <code>paint.cells</code>, <code>paint.cycleFg</code>, <code>paint.cycleBg</code>, <code>paint.clearColors</code>, <code>paint.cycleBrush</code>, <code>paint.cycleBorder</code>, <code>paint.eyedrop</code>, <code>paint.undo</code>, <code>paint.clear</code>, <code>paint.snapshot</code>.</p>
+    <details class="method-node" data-boundary="crosssub">
+      <summary><code>resolvePaintRecord(rs, args)</code> &amp; <code>persistPaintCanvas(rs, rec, canvas, pushUndo)</code></summary>
+      <ul>
+        <li><code>p.reader.Load(ref)</code> / <code>p.reader.Query(QuerySpec{Kind: "paint"})</code> — always reloads latest SQLite state before mutating so concurrent human &amp; agent edits merge cleanly <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>rec.Set("cells", canvas.ToRecordMap())</code> — writes sparse cells through the single universal record mutation pipeline <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>screen.AtRev(saved.Rev()).RefreshTop()</code> — syncs live TUI immediately on the same turn <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>serving.Serving</code> — automatically exposes every verb in <code>catalog/verbs.json</code> as an MCP tool with zero special cases <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="crosssub">
+      <summary><code>stepPaintOpen</code></summary>
+      <ul>
+        <li><code>p.records.Create("paint", fields)</code> — creates a new SQLite <code>paint</code> record when <code>new: true</code> or none exists <span class="tag t-sub">CROSS-SUBSYSTEM</span></li>
+        <li><code>p.stepRouteOpen(rs, args)</code> — opens the <code>paint</code> page tab via standard route opener <span class="tag t-int">INTERNAL</span></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<h2>Boundary Crossings Matrix</h2>
+<table>
+  <thead>
+    <tr><th>Caller</th><th>Callee</th><th>Kind</th><th>Contract / Guarantee</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>subsystems/paint.go</code></td><td><code>subsystems/values</code> (<code>PaintCanvas</code>, <code>PaintState</code>)</td><td><span class="tag t-sub">CROSS-SUBSYSTEM</span></td><td>Pure immutable canvas operations &amp; undo snapshots; zero I/O</td></tr>
+    <tr><td><code>subsystems/paint.go</code></td><td><code>subsystems/records</code> (<code>Load</code>, <code>Query</code>, <code>Create</code>, <code>Record.Set</code>)</td><td><span class="tag t-sub">CROSS-SUBSYSTEM</span></td><td>SQLite persistence &amp; monotonic store revision increments</td></tr>
+    <tr><td><code>subsystems/ui/paint.go</code></td><td><code>subsystems/values</code> (<code>PaintCanvasFromRecord</code>)</td><td><span class="tag t-sub">CROSS-SUBSYSTEM</span></td><td>Pure <code>ViewInput → ViewNode</code> projection; zero store imports</td></tr>
+    <tr><td><code>subsystems/ui/paint.go</code></td><td><code>ochazuke/ui</code> (<code>KindRaw</code>, <code>KindVStack</code>)</td><td><span class="tag t-sub">CROSS-SUBSYSTEM</span></td><td>ANSI 24-bit color lines + relative hardware cursor spec</td></tr>
+    <tr><td><code>subsystems/serving</code></td><td><code>subsystems/catalog</code> + <code>subsystems/actions</code></td><td><span class="tag t-sub">CROSS-SUBSYSTEM</span></td><td>Automatic MCP tool exposure for all <code>paint.*</code> catalog verbs</td></tr>
+    <tr><td><code>subsystems/values/page.go</code></td><td><code>Region.refresh</code></td><td><span class="tag t-type">CROSS-TYPE</span></td><td>Reloads fresh SQLite record on <code>live: true</code> while preserving local tool state</td></tr>
+  </tbody>
+</table>
+
+<h2>Declarative JSON Schemas</h2>
+<details open>
+  <summary><code>data/nouns/paint.json</code> &amp; <code>subsystems/ui/pages/paint.json</code></summary>
+<pre>{
+  "kind": "paint",
+  "title": "Paint Canvas",
+  "plural": "Paint Canvases",
+  "icon": "◈",
+  "summaryField": "title",
+  "defaultColumns": ["title", "width", "height", "updatedAt"],
+  "fields": [
+    {"name": "title", "type": "string", "required": true},
+    {"name": "width", "type": "int", "default": 80},
+    {"name": "height", "type": "int", "default": 28},
+    {"name": "cells", "type": "object"},
+    {"name": "palette", "type": "list"},
+    {"name": "notes", "type": "string"}
+  ]
+}
+
+// subsystems/ui/pages/paint.json
+{
+  "id": "paint",
+  "title": "Paint Canvas",
+  "titleFrom": "record",
+  "description": "Collaborative ANSI truecolor TUI paint canvas shared live between human and agents.",
+  "openWith": "paint.open",
+  "live": true,
+  "regions": [
+    {
+      "id": "paint",
+      "titleFrom": "record",
+      "kind": "detail",
+      "mode": "paint",
+      "viewKey": "paint",
+      "viewParams": {"showGrid": true},
+      "viewParamSettings": {"showGrid": "paint.showGrid"},
+      "source": {"from": "record", "kind": "paint"}
+    }
+  ]
+}</pre>
+</details>
+
+<script>
+const searchInput = document.getElementById('search');
+const crossOnly = document.getElementById('crossOnly');
+const expandAll = document.getElementById('expandAll');
+const collapseAll = document.getElementById('collapseAll');
+
+function applyFilters() {
+  const q = searchInput.value.trim().toLowerCase();
+  const onlyCross = crossOnly.checked;
+  document.querySelectorAll('.method-node').forEach(node => {
+    const hasCross = !!node.querySelector('.t-sub, .t-type');
+    const textMatch = !q || node.textContent.toLowerCase().includes(q);
+    const crossMatch = !onlyCross || hasCross;
+    node.classList.toggle('hidden', !(textMatch && crossMatch));
+    node.classList.toggle('match', !!q && textMatch);
+    if (q && textMatch && crossMatch) node.open = true;
+  });
+  document.querySelectorAll('.type-node, .file-node').forEach(node => {
+    const visibleChild = node.querySelector('.method-node:not(.hidden)');
+    const selfText = node.querySelector('summary').textContent.toLowerCase();
+    const show = !!visibleChild || (!onlyCross && (!q || selfText.includes(q)));
+    node.classList.toggle('hidden', !show);
+    if (q && show) node.open = true;
+  });
+}
+
+searchInput.addEventListener('input', applyFilters);
+crossOnly.addEventListener('change', applyFilters);
+expandAll.addEventListener('click', () => document.querySelectorAll('details').forEach(d => d.open = true));
+collapseAll.addEventListener('click', () => document.querySelectorAll('details').forEach(d => d.open = false));
+</script>
+</body>
+</html>

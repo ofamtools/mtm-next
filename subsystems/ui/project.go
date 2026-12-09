@@ -319,6 +319,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"scroll":             r.ScrollOffset(routeKey),
 		"active":             r.FormField(),
 		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
+		"paintShowGrid":      p.projector.settings.Bool("paint.showGrid", true),
 		"showZeroBadges":     p.projector.settings.Bool("cards.showZeroBadges", false),
 		"compactCollections": p.projector.settings.Bool("form.compactCollections", true),
 		"scopeRef":           p.page.ScopeForRegion(r),
@@ -379,6 +380,10 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	in.Params["columnQuery"] = p.tableQueryHeader(r, view) == "column"
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
+	}
+	if view == "paint" {
+		paintState := r.PaintState()
+		in.Paint = &paintState
 	}
 	in = p.terminalInput(r, in)
 	node, err := p.projector.views.Build(view, in)

@@ -35,6 +35,7 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	steps["filesystem.handlers"] = p.stepFileHandlers
 	steps["files.setRoot"] = p.stepFilesSetRoot
 	steps["files.bookmarkDir"] = p.stepFilesBookmarkDir
+	p.registerPaintSteps(steps)
 	return steps
 }
 

@@ -661,6 +661,7 @@ type ViewInput struct {
 	Terminal      *TerminalBuffer
 	TerminalInput bool
 	TerminalSize  Size
+	Paint         *PaintState
 }
 
 // FormatSummary returns a compact debug summary of Screen.

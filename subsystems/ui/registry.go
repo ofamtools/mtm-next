@@ -114,6 +114,7 @@ func (r *ViewRegistry) builtins() map[string]buildFn {
 		"composer":        buildComposer,
 		"toast":           buildToast,
 		"theme-samples":   r.buildThemeSamples,
+		"paint":           buildPaint,
 	}
 }
 

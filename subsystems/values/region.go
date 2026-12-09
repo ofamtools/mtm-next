@@ -106,6 +106,7 @@ type Region struct {
 	filterSubmit       Command
 
 	markdownGeometry *ScrollGeometry
+	paint            *PaintState
 }
 
 // NewRegion constructs a Region from spec.
@@ -195,7 +196,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.viewKey == "show" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.viewKey == "show" || r.viewKey == "paint" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 func (r Region) refresh(fresh Region) Region {
@@ -231,6 +232,10 @@ func (r Region) refresh(fresh Region) Region {
 	}
 	fresh = fresh.normalizeMarkdown()
 	fresh.terminalPane, fresh.terminalMode = r.terminalPane, r.terminalMode
+	if r.paint != nil {
+		cp := r.paint.Clone()
+		fresh.paint = &cp
+	}
 	if r.HasInnerTabs() && fresh.HasInnerTabs() {
 		fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
 		fresh.projectRef = r.projectRef
@@ -533,6 +538,9 @@ func (r Region) LocalMode() string {
 	if r.kind == RegionTerminal {
 		return r.terminalLocalMode()
 	}
+	if r.viewKey == "paint" && r.paint != nil && r.paint.TextMode {
+		return PaintTextMode
+	}
 	if r.modeOverride != "" {
 		return r.modeOverride
 	}
@@ -540,6 +548,26 @@ func (r Region) LocalMode() string {
 		return r.mode
 	}
 	return "browse"
+}
+
+// PaintState returns this region's local paint tool state (or defaults).
+func (r Region) PaintState() PaintState {
+	if r.paint == nil {
+		return DefaultPaintState()
+	}
+	return r.paint.Clone()
+}
+
+// WithPaintState stores an immutable copy of state on this region.
+func (r Region) WithPaintState(state PaintState) Region {
+	cp := state.Clone()
+	r.paint = &cp
+	return r
+}
+
+// UpdatePaintState transforms this region's paint tool state.
+func (r Region) UpdatePaintState(fn func(PaintState) PaintState) Region {
+	return r.WithPaintState(fn(r.PaintState()))
 }
 
 // BaseMode returns the optional mode providing inherited region bindings.

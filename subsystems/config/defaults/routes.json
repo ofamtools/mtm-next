@@ -37,5 +37,7 @@
   {"path": "context.content-show", "subjectKind": "context", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.context.view == \"show\""},
   {"path": "context.content", "subjectKind": "context", "name": "content", "label": "Read context", "pageTemplate": "context_item", "isDefault": true, "priority": 1},
   {"path": "note.content-show", "subjectKind": "note", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.note.view == \"show\""},
-  {"path": "note.content", "subjectKind": "note", "name": "content", "label": "Read note", "pageTemplate": "note", "isDefault": true, "priority": 1}
+  {"path": "note.content", "subjectKind": "note", "name": "content", "label": "Read note", "pageTemplate": "note", "isDefault": true, "priority": 1},
+  {"path": "paint.content-show", "subjectKind": "paint", "name": "content-show", "label": "Show properties", "pageTemplate": "show", "isDefault": true, "priority": 0, "when": "settings.paint.view == \"show\""},
+  {"path": "paint.canvas", "subjectKind": "paint", "name": "paint", "label": "Paint Canvas", "pageTemplate": "paint", "isDefault": true, "priority": 1}
 ]
