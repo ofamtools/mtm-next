@@ -34,18 +34,18 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 		t.Fatalf("startup outline region ViewKey = %q, want tree", region.ViewKey())
 	}
 
-	// Pressing 1 from another tab opens Outline with fold and hierarchy support.
-	screen = listKeys(t, proto, screen, "2")
+	// Invoking app.openTasks from another tab opens Outline with fold and hierarchy support.
+	screen = commandCollection(t, proto, screen, "app.openPortal", nil)
 	if screen.ActiveRoute().View != "portal" {
-		t.Fatalf("2 did not switch to portal: %s", screen.FormatSummary())
+		t.Fatalf("app.openPortal did not switch to portal: %s", screen.FormatSummary())
 	}
-	screen = listKeys(t, proto, screen, "1")
+	screen = commandCollection(t, proto, screen, "app.openTasks", nil)
 	if screen.ActiveRoute().Key() != "outline:task" || screen.Top().Page().Title() != "Tasks" {
-		t.Fatalf("1 opened %s (%q), want outline:task (Tasks)", screen.ActiveRoute().Key(), screen.Top().Page().Title())
+		t.Fatalf("app.openTasks opened %s (%q), want outline:task (Tasks)", screen.ActiveRoute().Key(), screen.Top().Page().Title())
 	}
 	region = collectionRegion(t, screen)
 	if region.ViewKey() != "tree" {
-		t.Fatalf("1 outline region ViewKey = %q, want tree", region.ViewKey())
+		t.Fatalf("outline region ViewKey = %q, want tree", region.ViewKey())
 	}
 
 	// Top tab bar shows "Tasks" cleanly while Page Picker still offers both Outline and Tasks.
@@ -100,7 +100,7 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "Outline")
-	screen = listKeys(t, proto, screen, "enter")
+	screen = listKeys(t, proto, screen, "enter", "enter")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Outline Parent", "Outline Child")
 	screen = listKeys(t, proto, screen, "g", "F")
 
@@ -126,7 +126,7 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	}
 
 	// Reset grouping/sorting and confirm enter opens the selected task's show page.
-	screen = listKeys(t, proto, screen, "1")
+	screen = commandCollection(t, proto, screen, "app.openTasks", nil)
 	screen = listKeys(t, proto, screen, "g", "g")
 	selected, ok := collectionRegion(t, screen).Nav().Selected()
 	if !ok {
@@ -154,10 +154,10 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	if tableRoute.View != "index" || values.Args(tableRoute.Params).String("kind", "") != "task" {
 		t.Fatalf("table TasksRoute = %+v, want view=index kind=task", tableRoute)
 	}
-	tableScreen := listKeys(t, proto, indexScreen, "2")
-	tableScreen = listKeys(t, proto, tableScreen, "1")
+	tableScreen := commandCollection(t, proto, indexScreen, "app.openPortal", nil)
+	tableScreen = commandCollection(t, proto, tableScreen, "app.openTasks", nil)
 	if tableScreen.ActiveRoute().Key() != "index:task" || tableScreen.Top().Page().Title() != "Tasks" {
-		t.Fatalf("1 with tasks.defaultView=table opened %s (%q), want index:task (Tasks)",
+		t.Fatalf("app.openTasks with tasks.defaultView=table opened %s (%q), want index:task (Tasks)",
 			tableScreen.ActiveRoute().Key(), tableScreen.Top().Page().Title())
 	}
 	if got := collectionRegion(t, tableScreen).ViewKey(); got != "table" {

@@ -39,7 +39,7 @@ func propertyFilterFixture(t *testing.T) (*subsystems.Prototype, values.Screen, 
 		t.Fatal(err)
 	}
 	screen := proto.UI().Mount(page)
-	screen = listKeys(t, proto, screen, "1")
+	screen = commandCollection(t, proto, screen, "app.openTasks", nil)
 	nav := collectionRegion(t, screen).Nav()
 	if nav.Items().TotalItems() != 62 || nav.Items().Len() != 50 || slices.ContainsFunc(nav.Items().Items(), func(r values.Record) bool { return r.Ref() == daily.Ref() }) {
 		t.Fatalf("fixture must put Daily past page 1: %d/%d", nav.Items().Len(), nav.Items().TotalItems())

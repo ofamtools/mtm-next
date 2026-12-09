@@ -119,8 +119,11 @@ func TestPagePickerSearchFilterSelectionAndCancel(t *testing.T) {
 	if search.VisibleItems().Len() != all || len(search.MatchIndices()) != 2 {
 		t.Fatalf("search kept %d rows with matches %v", search.VisibleItems().Len(), search.MatchIndices())
 	}
-	picker = listKeys(t, proto, picker, "esc", "esc")
+	picker = listKeys(t, proto, picker, "esc")
 	assertRouteLayer(t, picker, "page_picker", 1)
+	if _, hasInput := collectionRegion(t, picker).Input(); hasInput {
+		t.Fatal("search Esc left input open")
+	}
 
 	picker = listKeys(t, proto, picker, "/")
 	picker = prototypeKey(t, proto, picker, "paste", "Board")
@@ -198,7 +201,7 @@ func TestPagePickerOpensTasksSkillRunnerAndReviewDeck(t *testing.T) {
 		}
 	}
 
-	for _, runner := range []values.Screen{selectPage("page:skill_runner"), listKeys(t, proto, origin, "8")} {
+	for _, runner := range []values.Screen{selectPage("page:skill_runner"), commandCollection(t, proto, origin, "app.openSkillRunner", nil)} {
 		route := runner.ActiveRoute()
 		if runner.Top().Z() != 0 || route.View != "skill_runner" || route.Ref == nil ||
 			route.Ref.Kind != "ai_run" || runner.Top().Page().Record().Ref() != *route.Ref {
@@ -305,16 +308,16 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		}
 	}
 	for ref, want := range map[string]string{
-		"page:outline":      "1",
+		"page:outline":      "",
 		"page:index":        "",
-		"page:portal":       "2",
-		"page:rich":         "9",
-		"page:explorer":     "3",
-		"page:configs":      "4",
-		"page:inbox":        "5",
-		"page:files":        "6",
-		"page:ai_tools":     "7",
-		"page:skill_runner": "8",
+		"page:portal":       "",
+		"page:rich":         "",
+		"page:explorer":     "",
+		"page:configs":      "",
+		"page:inbox":        "",
+		"page:files":        "",
+		"page:ai_tools":     "",
+		"page:skill_runner": "",
 		"page:terminal":     "g n",
 		"page:checklists":   "",
 	} {

@@ -377,7 +377,7 @@ func (r Region) openQuery(search bool) Region {
 				cur.nav = cur.nav.acceptQuery(val)
 				return cur.CloseInput()
 			}))
-			if submit && r.filterSubmit.Verb != "" {
+			if submit && r.filterSubmit.Verb != "" && st.Screen().Top().Z() == 0 {
 				return st.Invoke(r.filterSubmit)
 			}
 			return st

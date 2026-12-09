@@ -378,7 +378,7 @@ func TestPrototypeWrappedMarkdownMotions(t *testing.T) {
 func TestPrototypePagePickerFilterKeepsOverlay(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
-	origin := vimStep(t, p, mountPickerOrigin(t, p), "1")
+	origin := commandCollection(t, p, mountPickerOrigin(t, p), "app.openTasks", nil)
 	picker := vimStep(t, p, origin, "ctrl+p", "/", "p", "o", "r", "t", "a", "l", "ctrl+p", "ctrl+o")
 	assertRouteLayer(t, picker, "page_picker", 1)
 	input, ok := collectionRegion(t, picker).Input()
@@ -395,7 +395,7 @@ func TestPrototypePagePickerFilterKeepsOverlay(t *testing.T) {
 func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
-	origin := vimStep(t, p, mountPickerOrigin(t, p), "1")
+	origin := commandCollection(t, p, mountPickerOrigin(t, p), "app.openTasks", nil)
 	picker := vimStep(t, p, origin, "ctrl+p")
 	assertRouteLayer(t, picker, "page_picker", 1)
 	for _, keys := range [][]string{
@@ -417,7 +417,7 @@ func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
 func TestPrototypeBindingHelpRunsSelectedBinding(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
-	origin := vimStep(t, p, mountPickerOrigin(t, p), "1")
+	origin := commandCollection(t, p, mountPickerOrigin(t, p), "app.openTasks", nil)
 	for _, tc := range []struct {
 		name string
 		keys []string
@@ -428,10 +428,10 @@ func TestPrototypeBindingHelpRunsSelectedBinding(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			help := vimStep(t, p, origin, tc.keys...)
 			assertRouteLayer(t, help, "help", 1)
-			help = prototypeKey(t, p, help, "paste", "app.openPortal")
+			help = prototypeKey(t, p, help, "paste", "app.openThemePicker")
 			row, ok := collectionRegion(t, help).Selected()
-			if !ok || row.Field("verb").DisplayText() != "app.openPortal" {
-				t.Fatalf("did not select the Portal binding: %v", row.Raw())
+			if !ok || row.Field("verb").DisplayText() != "app.openThemePicker" {
+				t.Fatalf("did not select the Theme Picker binding: %v", row.Raw())
 			}
 			help = vimStep(t, p, help, "enter")
 			assertRouteLayer(t, help, "help", 1)
@@ -439,7 +439,7 @@ func TestPrototypeBindingHelpRunsSelectedBinding(t *testing.T) {
 				t.Fatal("submitting the filter/search left the input open")
 			}
 			opened := vimStep(t, p, help, "enter")
-			assertRouteLayer(t, opened, "portal", 0)
+			assertRouteLayer(t, opened, "theme_picker", 0)
 			for _, toast := range opened.Notifications() {
 				if toast.Tone == "error" {
 					t.Errorf("invoking the binding produced an error toast: %s", toast.Message)

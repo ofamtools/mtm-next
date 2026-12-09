@@ -117,7 +117,10 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 		t.Fatalf("field %s unavailable", field)
 	}
 
-	key("7")
+	screen, frame, _, err = p.Step(screen, values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "ai_tools"}}}, target)
+	if err != nil {
+		t.Fatalf("open ai_tools: %v", err)
+	}
 	assertView("ai_tools")
 	if !strings.Contains(frame.String(), "Tool Details") || !strings.Contains(frame.String(), "Harnesses") {
 		t.Fatalf("hub lacks detail or harnesses\n%s", frame.String())
@@ -186,11 +189,14 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 		t.Fatalf("handler calls: %v", opens)
 	}
 
-	key("8")
+	screen, frame, _, err = p.Step(screen, values.CommandEvent{Command: values.Command{Verb: "app.openSkillRunner"}}, target)
+	if err != nil {
+		t.Fatalf("app.openSkillRunner: %v", err)
+	}
 	assertView("skill_runner")
 	fresh := focusRecord()
 	if _, hasTool := fresh.Field("tool").AsRef(); fresh.Ref() == draft.Ref() || hasTool {
-		t.Fatalf("key 9 should open a blank draft: %v", fresh.Raw())
+		t.Fatalf("app.openSkillRunner should open a blank draft: %v", fresh.Raw())
 	}
 	key("down") // Tool, after Title.
 	key("enter")

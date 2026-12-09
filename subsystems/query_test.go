@@ -143,7 +143,7 @@ func TestQueryOverlayParentEmptyAndAnyPills(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	screen := listKeys(t, proto, proto.UI().Mount(page), "1", "g", "f")
+	screen := listKeys(t, proto, commandCollection(t, proto, proto.UI().Mount(page), "app.openTasks", nil), "g", "f")
 	screen = prototypeKey(t, proto, screen, "paste", "#f:parent")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n")
 
@@ -191,7 +191,7 @@ func TestQueryOverlayPatternInsertEscExitsWithoutClosingModal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	screen := listKeys(t, proto, proto.UI().Mount(page), "1", "g", "f")
+	screen := listKeys(t, proto, commandCollection(t, proto, proto.UI().Mount(page), "app.openTasks", nil), "g", "f")
 	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 

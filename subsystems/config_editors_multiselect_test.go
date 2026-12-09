@@ -322,7 +322,7 @@ func newConfigEditorHarness(t *testing.T) *configEditorHarness {
 		t.Fatal(err)
 	}
 	h := &configEditorHarness{t: t, proto: proto, dir: dir, screen: proto.UI().Mount(page)}
-	h.key("4")
+	h.step(values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "configs"}}})
 	h.assertView("configs", 0)
 	return h
 }

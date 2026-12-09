@@ -338,6 +338,21 @@ func editQueryText(text, addition string, backspace bool) string {
 	return text + addition
 }
 
+func (d QueryDraft) exitInput() QueryDraft {
+	d.editingPattern = false
+	if d.zone != QueryInput {
+		return d
+	}
+	if len(d.Badges()) > 0 {
+		d.zone = QueryBadges
+	} else if d.configCount() > 0 {
+		d.zone = QueryConfig
+	} else {
+		d.zone = QueryBadges
+	}
+	return d.clamp()
+}
+
 func (d QueryDraft) moveZone(delta int) QueryDraft {
 	d.editingPattern = false
 	switch {

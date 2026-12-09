@@ -181,7 +181,7 @@ func statusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string)
 	if len(fxNotes) > 0 {
 		parts = append(parts, "fx="+strings.Join(fxNotes, ","))
 	}
-	parts = append(parts, "g p:Pages 1:Tasks 2:Portal 3:Explorer 4:Configs 5:Inbox 6:Files 7:AI 8:Runner 9:Rich ::Palette ?:Help ctrl+q:Quit")
+	parts = append(parts, "g p:Pages  ;:Act  ::Palette  ?:Help  ctrl+q:Quit")
 	return strings.Join(parts, " │ ")
 }
 
@@ -271,7 +271,7 @@ func seedDemo(proto *subsystems.Prototype) {
 	_, _ = l3.Relate("track", t2.Ref())
 	_, _ = l1.Relate("claim", p1.Ref())
 	_, _ = l2.Relate("claim", p2.Ref())
-	_, _ = proto.Messaging().Send(p2.Ref().ID, p1.Ref().ID, "note", "mtm-next ready: try keys 1-9, : palette, / filter, [ ] page tabs, PgUp/PgDn list paging, and ? help.", l2.Ref())
+	_, _ = proto.Messaging().Send(p2.Ref().ID, p1.Ref().ID, "note", "mtm-next ready: try g p pages, ; act picker, : palette, / filter, [ ] page tabs, PgUp/PgDn list paging, and ? help.", l2.Ref())
 	_, _ = t3, t4
 }
 
@@ -315,12 +315,28 @@ func resolveDB(dbFlag string, live, snapshot, demo bool) (path, mode string, cle
 }
 
 func runSmoke(m model) error {
-	keys := []string{"j", "2", "3", "4", "5", "6", "7", "8", "9", ":", "esc", "?"}
+	steps := []struct {
+		label string
+		event values.InputEvent
+	}{
+		{"j", values.KeyEvent{Key: "j", Text: "j"}},
+		{"portal", values.CommandEvent{Command: values.Command{Verb: "app.openPortal"}}},
+		{"explorer", values.CommandEvent{Command: values.Command{Verb: "app.openExplorer"}}},
+		{"configs", values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "configs"}}}},
+		{"inbox", values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "inbox"}}}},
+		{"files", values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "files"}}}},
+		{"ai_tools", values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "ai_tools"}}}},
+		{"skill_runner", values.CommandEvent{Command: values.Command{Verb: "app.openSkillRunner"}}},
+		{"rich", values.CommandEvent{Command: values.Command{Verb: "app.openRich"}}},
+		{":", values.KeyEvent{Key: ":", Text: ":"}},
+		{"esc", values.KeyEvent{Key: "esc", Text: "esc"}},
+		{"?", values.KeyEvent{Key: "?", Text: "?"}},
+	}
 	cur := tea.Model(m)
-	for _, k := range keys {
-		cur, _ = cur.(model).step(values.KeyEvent{Key: k, Text: k}, k)
+	for _, s := range steps {
+		cur, _ = cur.(model).step(s.event, s.label)
 		if strings.HasPrefix(cur.(model).lastEvt, "err:") {
-			return fmt.Errorf("smoke step %q failed: %s", k, cur.(model).lastEvt)
+			return fmt.Errorf("smoke step %q failed: %s", s.label, cur.(model).lastEvt)
 		}
 	}
 	fmt.Println(cur.(model).frame.String())
