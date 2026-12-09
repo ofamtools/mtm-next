@@ -181,7 +181,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 
 	noun := values.Ref{Kind: "noun", ID: "note"}
 	h.selectRecord(noun)
-	h.editText("paths", `{"owner":["task","project"]}`)
+	h.editStructuredRaw("paths", "object_editor", `{"owner":["task","project"]}`)
 	h.assertSaved(noun, "paths", values.Map{"owner": []any{"task", "project"}})
 	h.edit("parent")
 	h.assertView("ref_picker", 1)
@@ -196,7 +196,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	h.assertSaved(page, "presentation", "overlay")
 	h.editText("titleFrom", "param.heading")
 	h.assertSaved(page, "titleFrom", "param.heading")
-	h.editText("regions", `[{"id":"content","kind":"detail","viewKey":"show","source":{"from":"record"}}]`)
+	h.editStructuredRaw("regions", "list_editor", `[{"id":"content","kind":"detail","viewKey":"show","source":{"from":"record"}}]`)
 	h.assertSaved(page, "regions", []any{values.Map{
 		"id": "content", "kind": "detail", "viewKey": "show", "source": values.Map{"from": "record"},
 	}})
@@ -223,7 +223,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 
 	binding := findBinding(t, h.proto.Config(), "app.help").Ref()
 	h.selectRecord(binding)
-	h.editText("args", `{"title":"Help","scopes":["page","region"]}`)
+	h.editStructuredRaw("args", "object_editor", `{"title":"Help","scopes":["page","region"]}`)
 	h.assertSaved(binding, "args", values.Map{"title": "Help", "scopes": []any{"page", "region"}})
 
 	route := values.Ref{Kind: "route", ID: "/editor-test"}
@@ -234,10 +234,14 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	h.editText("priority", "25")
 	h.assertSaved(route, "priority", float64(25))
 
+	// Opt-out setting form.structuredJsonEditor=false restores direct inline JSON TextInput.
+	structuredSetting := mustLoad(t, h.proto.Config(), values.Ref{Kind: "setting", ID: "form.structuredJsonEditor"})
+	mustSet(t, structuredSetting, "value", false)
 	theme := values.Ref{Kind: "theme", ID: "default"}
 	h.selectRecord(theme)
 	h.editText("tones", `{"focus":{"bold":true}}`)
 	h.assertSaved(theme, "tones", values.Map{"focus": values.Map{"bold": true}})
+	mustSet(t, structuredSetting, "value", true)
 
 	handler := values.Ref{Kind: "handler", ID: "system-html"}
 	h.selectRecord(handler)
@@ -398,6 +402,18 @@ func (h *configEditorHarness) editText(field, value string) {
 	h.key("ctrl+u")
 	h.text(value)
 	h.key("enter")
+}
+
+func (h *configEditorHarness) editStructuredRaw(field, wantView, rawJSON string) {
+	h.t.Helper()
+	h.edit(field)
+	h.assertView(wantView, 1)
+	h.key("J")
+	h.key("ctrl+u")
+	h.text(rawJSON)
+	h.key("enter")
+	h.key("esc")
+	h.assertView("configs", 0)
 }
 
 func (h *configEditorHarness) filter(query string) {

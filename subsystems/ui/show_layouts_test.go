@@ -70,3 +70,54 @@ func TestShowDocumentAndTileGeometry(t *testing.T) {
 		t.Fatalf("dossier lost its title or prose in the render:\n%s", frame)
 	}
 }
+
+func TestBuildEditStructuredObjectAndListCues(t *testing.T) {
+	_, views, _, _ := setup(t)
+	schema := values.Schema{
+		Kind: "config", Title: "Config",
+		Fields: []values.Field{
+			{Name: "emptyObj", Kind: values.FieldObject},
+			{Name: "palettes", Kind: values.FieldObject},
+			{Name: "emptyList", Kind: values.FieldList},
+			{Name: "tags", Kind: values.FieldList},
+		},
+	}
+	rec := values.NewRecord(values.Ref{Kind: "config", ID: "c1"}, schema, values.Map{
+		"emptyObj":  values.Map{},
+		"palettes":  values.Map{"a": "nord", "b": "dracula", "c": "gruvbox"},
+		"emptyList": []any{},
+		"tags":      []any{"one", "two", "three", "four"},
+	}, nil, nil)
+
+	structuredNode, err := views.Build("edit", values.ViewInput{
+		Record: &rec,
+		Params: values.Map{"structuredJsonEditor": true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vals := structuredNode.Props["values"].(map[string]any)
+	wantStructured := map[string]string{
+		"emptyObj":  "(empty object) ▸  (Enter to edit)",
+		"palettes":  "{3 keys} ▸  (Enter to edit)",
+		"emptyList": "(empty list) ▸  (Enter to edit)",
+		"tags":      "[4 items] ▸  (Enter to edit)",
+	}
+	for k, want := range wantStructured {
+		if got := vals[k]; got != want {
+			t.Errorf("structured edit[%s] = %#v, want %q", k, got, want)
+		}
+	}
+
+	rawNode, err := views.Build("edit", values.ViewInput{
+		Record: &rec,
+		Params: values.Map{"structuredJsonEditor": false},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawVals := rawNode.Props["values"].(map[string]any)
+	if s, _ := rawVals["palettes"].(string); strings.Contains(s, "Enter to edit") {
+		t.Errorf("opt-out structuredJsonEditor=false still rendered structured cue: %q", s)
+	}
+}

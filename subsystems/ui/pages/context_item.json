@@ -18,6 +18,7 @@
         "filePath"
       ],
       "viewParams": {
+        "style": "classic",
         "expandAll": true,
         "labelBrackets": false,
         "badgeFields": [

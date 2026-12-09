@@ -47,7 +47,12 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	width := args.Int("width", 0)
 	switch geometry {
 	case "dossier":
-		root.Children = append(root.Children, dossierProperties(id, rec, fields, showWidth(width))...)
+		opts := showDossierOpts{
+			width:              showWidth(width),
+			showRelationsGraph: args.Bool("showRelationsGraph", true),
+			relationGraph:      resolveShowRelationGraph(rec, in.Params),
+		}
+		root.Children = append(root.Children, dossierProperties(id, rec, fields, opts)...)
 	case "grid":
 		root.Children = append(root.Children, gridProperties(id, fields, showWidth(width))...)
 	case "strip":
@@ -146,18 +151,20 @@ type showProperty struct {
 	id, label, text   string
 	tone, value       string
 	selected, focused bool
-	unset             bool
+	unset, dropdown   bool
 	facts             map[string]any
 }
 
 func presentShowProperty(id string, p values.PropertyPresentation, selected, focused bool) showProperty {
 	f := p.Field()
+	unset := f.IsUnset()
+	dropdown := f.HasDropdown() && !f.IsToggle() && !unset
 	facts := map[string]any{
 		"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(),
 		"active": p.Active(), "section": f.Section(), "selected": selected,
+		"dropdown": dropdown,
 	}
 	text, tone := formatShowValue(f, p.Text()), p.Tone()
-	unset := f.IsUnset()
 	switch {
 	case f.IsToggle():
 		text = humanizeChipText(f, p.Text())
@@ -167,11 +174,28 @@ func presentShowProperty(id string, p values.PropertyPresentation, selected, foc
 	case !p.Target().IsZero():
 		text = "↗ " + text
 		facts["ref"] = p.Target().String()
+		if tone == "" {
+			tone = "accent"
+		}
+	case dropdown:
+		if tone == "" {
+			tone = f.ChoiceTone()
+		}
+		if tone == "" {
+			tone = "info"
+		}
 	}
 	return showProperty{
 		field: f, id: id + "/" + f.Name, label: f.DisplayLabel(), text: text, tone: tone,
-		value: p.Text(), facts: facts, unset: unset, selected: selected, focused: focused,
+		value: p.Text(), facts: facts, unset: unset, dropdown: dropdown, selected: selected, focused: focused,
 	}
+}
+
+func (p showProperty) badgeValueText() string {
+	if p.dropdown {
+		return p.text + " ▾"
+	}
+	return p.text
 }
 
 func (p showProperty) cursor() (glyph, tone string) {
