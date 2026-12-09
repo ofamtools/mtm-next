@@ -1,8 +1,9 @@
 {
   "id": "confirm_quit",
   "presentation": "overlay",
+  "layout": "rows",
   "title": "Quit Matomeru?",
-  "description": "Choose Quit to exit or Cancel to return.",
+  "description": "Choose Quit to exit or Cancel to return. Panes keep running if you quit.",
   "regions": [
     {
       "id": "choices",
@@ -15,8 +16,78 @@
         "from": "items",
         "kind": "verb",
         "items": [
-          {"id": "cancel", "title": "Cancel", "description": "Return to Matomeru", "command": "page.close"},
-          {"id": "quit", "title": "Quit", "description": "Exit Matomeru", "command": "app.quit"}
+          {
+            "id": "cancel",
+            "title": "Cancel",
+            "description": "Return to Matomeru",
+            "command": "page.close"
+          },
+          {
+            "id": "quit",
+            "title": "Quit",
+            "description": "Exit Matomeru",
+            "command": "app.quit"
+          }
+        ]
+      }
+    },
+    {
+      "id": "running_panes",
+      "title": "Still running",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "runStatus",
+        "harness",
+        "cwd"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "groups": [
+          {
+            "label": "Running panes",
+            "tone": "success",
+            "query": {
+              "kind": "pane"
+            },
+            "where": {
+              "runStatus": "running"
+            }
+          },
+          {
+            "label": "Needs you",
+            "tone": "warning",
+            "query": {
+              "kind": "pane"
+            },
+            "where": {
+              "runStatus": "needs_you"
+            }
+          },
+          {
+            "label": "Waiting panes",
+            "tone": "info",
+            "query": {
+              "kind": "pane"
+            },
+            "where": {
+              "runStatus": "waiting"
+            }
+          },
+          {
+            "label": "Idle panes",
+            "tone": "muted",
+            "query": {
+              "kind": "pane"
+            },
+            "where": {
+              "runStatus": "idle"
+            }
+          }
         ]
       }
     }

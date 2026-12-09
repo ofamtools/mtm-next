@@ -227,11 +227,10 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("list").Bindings("picker"), "/->list.filter")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
 		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close")
-	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
+	wantBound(t, e.ForNoun("page").Bindings("open-page"), "esc->page.close", "enter->page.openEntry")
 	wantBound(t, e.ForNoun("screen").Bindings(""),
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
 		"g T->screen.prevTab", "g t->screen.nextTab",
-		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
 		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward")
 	wantBound(t, e.ForNoun("file").Bindings(""),
 		"enter->file.open", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
@@ -317,6 +316,7 @@ func TestCaptureBindings(t *testing.T) {
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
+		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",

@@ -301,23 +301,26 @@ func (s Screen) Ref() Ref          { return runtimeRef(s.properties, "screen", "
 func (s Screen) NounKind() string  { return "screen" }
 func (s Screen) LocalMode() string { return "" }
 func (s Screen) Capabilities() []Capability {
-	if len(s.tabs.pages) <= 1 {
-		return nil
+	var caps []Capability
+	if len(s.tabs.pages) > 1 {
+		caps = append(caps,
+			Capability{
+				Name: "screen.prevTab", Hint: "previous page", Owner: s.Ref(),
+				Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().PrevTab()) },
+			},
+			Capability{
+				Name: "screen.nextTab", Hint: "next page", Owner: s.Ref(),
+				Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().NextTab()) },
+			})
 	}
-	return []Capability{
-		{
-			Name: "screen.prevTab", Hint: "previous page", Owner: s.Ref(),
-			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().PrevTab()) },
-		},
-		{
-			Name: "screen.nextTab", Hint: "next page", Owner: s.Ref(),
-			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().NextTab()) },
-		},
-		{
+	// CloseTab pops the top overlay first, so it exists with one tab too.
+	if len(s.tabs.pages) > 1 || s.layers.HasOverlay() {
+		caps = append(caps, Capability{
 			Name: "screen.closeTab", Hint: "close page", Owner: s.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return rs.WithScreen(rs.Screen().CloseTab()) },
-		},
+		})
 	}
+	return caps
 }
 func (s Screen) Title() string          { return Args(s.properties).String("title", s.Top().Page().Title()) }
 func (s Screen) Layers() []Layer        { return s.layers.Layers() }
