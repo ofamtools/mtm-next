@@ -398,6 +398,7 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout io.Writer) error {
+	values.SetBuildVersion(Version)
 	if ok, asJSON := isVersionSubcommand(args); ok {
 		return printVersion(stdout, false, asJSON)
 	}

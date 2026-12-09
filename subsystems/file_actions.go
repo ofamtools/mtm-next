@@ -36,6 +36,7 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	steps["files.setRoot"] = p.stepFilesSetRoot
 	steps["files.bookmarkDir"] = p.stepFilesBookmarkDir
 	p.registerPaintSteps(steps)
+	p.registerAboutSteps(steps)
 	return steps
 }
 

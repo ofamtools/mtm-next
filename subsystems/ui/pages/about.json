@@ -1,0 +1,14 @@
+{
+  "id": "about",
+  "title": "About mtm-next",
+  "description": "Version, commit SHA, ofam dependency versions, and changelog.",
+  "openWith": "app.about",
+  "regions": [
+    {
+      "id": "about",
+      "title": "About mtm-next",
+      "kind": "markdown",
+      "viewKey": "markdown"
+    }
+  ]
+}

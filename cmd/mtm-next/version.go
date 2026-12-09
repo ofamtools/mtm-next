@@ -8,32 +8,42 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+
+	"ofam.dev/mtm-next/subsystems/values"
 )
 
 // Version is injected at build time by o-release via -ldflags "-X main.Version=...".
 var Version = "dev"
 
 type buildInfo struct {
-	Name      string `json:"name"`
-	Version   string `json:"version"`
-	Commit    string `json:"commit,omitempty"`
-	ShortSHA  string `json:"shortSha,omitempty"`
-	Dirty     bool   `json:"dirty,omitempty"`
-	BuiltAt   string `json:"builtAt,omitempty"`
-	GoVersion string `json:"goVersion"`
-	Binary    string `json:"binary,omitempty"`
+	Name      string                 `json:"name"`
+	Version   string                 `json:"version"`
+	Commit    string                 `json:"commit,omitempty"`
+	ShortSHA  string                 `json:"shortSha,omitempty"`
+	Dirty     bool                   `json:"dirty,omitempty"`
+	BuiltAt   string                 `json:"builtAt,omitempty"`
+	GoVersion string                 `json:"goVersion"`
+	Binary    string                 `json:"binary,omitempty"`
+	OfamDeps  []values.ModuleVersion `json:"ofamDeps,omitempty"`
 }
 
 func currentBuildInfo() buildInfo {
+	values.SetBuildVersion(Version)
+	about := values.CurrentAbout()
 	info := buildInfo{
 		Name:      "mtm-next",
 		Version:   Version,
+		Commit:    about.Commit,
+		ShortSHA:  about.ShortSHA,
+		Dirty:     about.Dirty,
+		BuiltAt:   about.BuiltAt,
 		GoVersion: runtime.Version(),
+		OfamDeps:  about.OfamDeps,
 	}
 	if exe, err := os.Executable(); err == nil {
 		info.Binary = exe
 	}
-	if bi, ok := debug.ReadBuildInfo(); ok {
+	if bi, ok := debug.ReadBuildInfo(); ok && info.Commit == "" {
 		for _, s := range bi.Settings {
 			switch s.Key {
 			case "vcs.revision":
@@ -89,6 +99,11 @@ func printVersion(w io.Writer, compact, asJSON bool) error {
 	}
 	if info.Binary != "" {
 		if _, err := fmt.Fprintf(w, "binary:  %s\n", info.Binary); err != nil {
+			return err
+		}
+	}
+	for _, dep := range info.OfamDeps {
+		if _, err := fmt.Fprintf(w, "dep:     %s %s\n", dep.Path, dep.Version); err != nil {
 			return err
 		}
 	}

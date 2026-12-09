@@ -382,5 +382,6 @@
   {"id": "paint.eyedrop", "description": "Sample brush and colors from a Paint Canvas cell", "params": [{"name": "ref", "type": "ref", "description": "Optional paint record reference"}, {"name": "x", "type": "int", "description": "X coordinate (defaults to cursor)"}, {"name": "y", "type": "int", "description": "Y coordinate (defaults to cursor)"}]},
   {"id": "paint.undo", "description": "Undo the last Paint Canvas edit"},
   {"id": "paint.clear", "description": "Clear all cells on the Paint Canvas", "params": [{"name": "ref", "type": "ref", "description": "Optional paint record reference"}]},
-  {"id": "paint.snapshot", "description": "Return an agent-readable ASCII snapshot, dimensions, and cell count of a Paint Canvas", "params": [{"name": "ref", "type": "ref", "description": "Optional paint record reference"}]}
+  {"id": "paint.snapshot", "description": "Return an agent-readable ASCII snapshot, dimensions, and cell count of a Paint Canvas", "params": [{"name": "ref", "type": "ref", "description": "Optional paint record reference"}]},
+  {"id": "app.about", "description": "Open the About page with version, commit SHA, ofam dependency versions, and changelog"}
 ]
