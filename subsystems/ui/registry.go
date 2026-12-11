@@ -520,6 +520,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		cols = tableColumns(all)
 	}
 	multiSelect := params.Bool("multiSelect", false)
+	hintKeys := hasPickerHints(set)
 	headers := cols
 	props := map[string]any{}
 	if len(in.Decorators) > 0 {
@@ -527,6 +528,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	if multiSelect {
 		headers = append([]string{""}, headers...)
+	}
+	if hintKeys {
+		headers = append([]string{"hint"}, headers...)
 	}
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
@@ -540,6 +544,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				cells = append([]any{""}, cells...)
 			}
 			if multiSelect {
+				cells = append([]any{""}, cells...)
+			}
+			if hintKeys {
 				cells = append([]any{""}, cells...)
 			}
 			rows = append(rows, ochazukeui.TableRowSpec{Cells: cells, Tone: "accent"})
@@ -564,6 +571,10 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			}
 			row.Cells = append([]any{mark}, row.Cells...)
 			row.CellTones = append([]string{markTone}, row.CellTones...)
+		}
+		if hintKeys {
+			row.Cells = append([]any{pickerHintCell(pickerRowHint(rec))}, row.Cells...)
+			row.CellTones = append([]string{"key"}, row.CellTones...)
 		}
 		if searchMatch(in, offset+i) {
 			row.Tone = "match"
@@ -617,6 +628,9 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 	node := ochazukeui.TreeNode{
 		Label: rec.Title(), Icon: rec.Schema().Icon,
 		Badges: r.decorators.Decorate(in.Decorators, rec), Fields: fields,
+	}
+	if hint := pickerRowHint(rec); hint != "" {
+		node.Gutter, node.GutterTone = "["+hint+"]", "key"
 	}
 	if scope, ok := in.Params["scopeRef"].(values.Ref); ok && rec.Ref() == scope {
 		node.Badge = "current"

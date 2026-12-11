@@ -100,6 +100,9 @@ func (l *Loader) findPageConfig(route values.Route) (values.PageConfig, bool, er
 
 // Mount puts base on a fresh Screen at Z=0 with the configured theme and size.
 func (l *Loader) Mount(base values.Page) values.Screen {
+	if base.Settings() == nil {
+		base = base.WithSettings(l.settings)
+	}
 	size := values.Size{Width: l.settings.Int("screen.width", 120), Height: l.settings.Int("screen.height", 40)}
 	return values.NewScreen(base, l.settings.String("theme", "default"), size)
 }

@@ -111,7 +111,8 @@ func (h *modalHarness) listRect() values.Rect {
 var sgrRun = regexp.MustCompile("\x1b\\[([0-9;]*)m")
 
 // cursorRow finds the highlighted row drawn inside rect: its screen line and
-// text. The cursor row is the only run inside a modal list with a background.
+// text. Exactly one screen row has a background; differently styled cells
+// within that row may produce several ANSI runs.
 func (h *modalHarness) cursorRow(rect values.Rect) (int, string) {
 	h.t.Helper()
 	line, text, found := -1, "", 0
@@ -120,11 +121,11 @@ func (h *modalHarness) cursorRow(rect values.Rect) (int, string) {
 			continue
 		}
 		col, lit := 0, false
+		var highlighted []string
 		last := 0
 		emit := func(chunk string) {
 			if lit && col >= rect.X && col < rect.X+rect.W && strings.TrimSpace(chunk) != "" {
-				line, text = y, strings.TrimSpace(chunk)
-				found++
+				highlighted = append(highlighted, strings.TrimSpace(chunk))
 			}
 			col += len([]rune(chunk))
 		}
@@ -134,6 +135,10 @@ func (h *modalHarness) cursorRow(rect values.Rect) (int, string) {
 			last = m[1]
 		}
 		emit(raw[last:])
+		if len(highlighted) > 0 {
+			line, text = y, strings.Join(highlighted, " ")
+			found++
+		}
 	}
 	if found != 1 {
 		h.t.Fatalf("modal list draws %d cursor rows, want exactly 1:\n%s", found, h.frame.String())

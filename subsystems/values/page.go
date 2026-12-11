@@ -145,7 +145,11 @@ func (p Page) Revision() int64 { return p.revision }
 
 func (p Page) Reader() GraphReader      { return p.reader }
 func (p Page) Settings() SettingsReader { return p.settings }
-func (p Page) Loader() PageLoader       { return p.loader }
+
+// WithSettings supplies the settings dependency used by projection and bindings.
+func (p Page) WithSettings(settings SettingsReader) Page { p.settings = settings; return p }
+
+func (p Page) Loader() PageLoader { return p.loader }
 
 func (p Page) NounKind() string  { return "page" }
 func (p Page) LocalMode() string { return "normal" }

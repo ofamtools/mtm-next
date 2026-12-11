@@ -27,15 +27,33 @@ func TestCommandPaletteDoesNotBindOrRunRecordMutations(t *testing.T) {
 		}
 	}
 
+	// With hints enabled these keys may select command rows or start a
+	// multi-key hint. They must never dispatch a record mutation binding.
 	for _, k := range []string{"a", "p", "s"} {
 		ev := proto.Actions().Evaluate(values.KeyEvent{Key: k}, palette)
-		if ev.Outcome() != values.OutcomeUnmatched {
-			t.Errorf("palette Evaluate(%q) = %v, want OutcomeUnmatched", k, ev.Outcome())
+		if command, matched := ev.Command(); matched && command.Verb != "picker.chooseHint" {
+			t.Errorf("palette key %q dispatched %s instead of a hint", k, command.Verb)
+		}
+		for _, next := range ev.Screen().Chord().NextKeys() {
+			if next.Rule.Verb != "picker.chooseHint" {
+				t.Errorf("palette prefix %q offered %s", k, next.Rule.Verb)
+			}
+		}
+	}
+
+	// Opting out keeps ordinary typing in the palette's filter. Running these
+	// keys must leave the underlying record untouched.
+	pickerHintsSetting(t, proto, false)
+	for _, k := range []string{"a", "p", "s"} {
+		ev := proto.Actions().Evaluate(values.KeyEvent{Key: k}, palette)
+		command, matched := ev.Command()
+		if !matched || command.Verb != "picker.search" && command.Verb != "text.insert" {
+			t.Fatalf("palette typing %q dispatched %s, want filter input", k, command.Verb)
 		}
 		palette = prototypeKey(t, proto, palette, k, "")
 		paletteRegion(t, palette)
 		if toasts := palette.Notifications(); len(toasts) != 0 {
-			t.Fatalf("pressing %q in Command Palette emitted unexpected notifications: %+v", k, toasts)
+			t.Fatalf("typing %q emitted unexpected notifications: %+v", k, toasts)
 		}
 	}
 

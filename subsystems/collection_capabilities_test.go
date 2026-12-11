@@ -222,10 +222,34 @@ func collectionTableRows(t *testing.T, table tableView) []collectionTableRow {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var rows []collectionTableRow
-	if err := json.Unmarshal(data, &rows); err != nil {
+	var raw []struct {
+		Cells []json.RawMessage `json:"cells"`
+		Tone  string            `json:"tone"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
 		t.Fatal(err)
 	}
+	rows := make([]collectionTableRow, len(raw))
+	for i, row := range raw {
+		rows[i].Tone = row.Tone
+		for _, cell := range row.Cells {
+			var text string
+			if err := json.Unmarshal(cell, &text); err != nil {
+				var runs []struct {
+					Text  string `json:"text"`
+					Label string `json:"label"`
+				}
+				if err := json.Unmarshal(cell, &runs); err != nil {
+					t.Fatal(err)
+				}
+				for _, run := range runs {
+					text += run.Text + run.Label
+				}
+			}
+			rows[i].Cells = append(rows[i].Cells, text)
+		}
+	}
+
 	return rows
 }
 

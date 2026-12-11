@@ -19,12 +19,17 @@ func (r Region) selectionCapabilities() []Capability {
 		return caps
 	}
 	if rec, ok := r.Selected(); ok && r.onSelect != nil {
-		return []Capability{{
+		return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker), {
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
 		}}
 	}
-	return nil
+	return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker)}
+}
+
+func (r Region) searchPicker(args Args) Region {
+	r = r.OpenFilter()
+	return r.UpdateInput(func(input TextInput) TextInput { return input.Insert(args.String("text", "")) })
 }
 
 func (r Region) toggleSelection(_ Args) Region {

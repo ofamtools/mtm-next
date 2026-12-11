@@ -308,7 +308,7 @@ func (p RegionProjector) ResolveInput(r values.Region) (values.ViewInput, string
 	if r.Follows() != "" && r.FollowMode() != values.FollowDebounced && !r.IsCollectionFollower() {
 		return p.followInput(r)
 	}
-	nav := r.Nav()
+	nav := r.WithPickerHints(p.page.Settings()).Nav()
 	route := p.page.Route()
 	if r.FollowMode() == values.FollowDebounced {
 		// A debounced follower draws the preview its own Nav holds, keyed by

@@ -114,7 +114,7 @@ func TestApprovalsPageInPagePickerAndShortcut(t *testing.T) {
 	trows := collectionTableRows(t, table)
 	refs, _ := table.props["rowRefs"].([]string)
 	idx := slices.Index(refs, "page:approvals")
-	if idx < 0 || len(trows[idx].Cells) != 3 || trows[idx].Cells[2] != "g A" {
+	if idx < 0 || len(trows[idx].Cells) != 4 || trows[idx].Cells[3] != "g A" {
 		t.Fatalf("page:approvals picker badge = %v, want g A", trows[idx].Cells)
 	}
 

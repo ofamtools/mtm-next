@@ -210,7 +210,13 @@ func assertContextualTableHeading(t *testing.T, proto *subsystems.Prototype, scr
 			continue
 		}
 		columns, _ := node.Props["columns"].([]string)
-		if !slices.Equal(columns, []string{"key", "value", "description"}) {
+		headingCol := 0
+		switch {
+		case slices.Equal(columns, []string{"key", "value", "description"}):
+			headingCol = 0
+		case slices.Equal(columns, []string{"hint", "key", "value", "description"}):
+			headingCol = 1
+		default:
 			t.Fatalf("settings table uses columns %v", columns)
 		}
 		data, err := json.Marshal(node.Props["rows"])
@@ -223,7 +229,7 @@ func assertContextualTableHeading(t *testing.T, proto *subsystems.Prototype, scr
 		if err := json.Unmarshal(data, &rows); err != nil {
 			t.Fatal(err)
 		}
-		if len(rows) > 0 && len(rows[0].Cells) == 1 && rows[0].Cells[0] == label {
+		if len(rows) > 0 && len(rows[0].Cells) == headingCol+1 && rows[0].Cells[headingCol] == label {
 			return
 		}
 		t.Fatalf("settings viewport does not start with group %q: %v", label, rows)

@@ -26,8 +26,11 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 
-	includeBadge := badgeField != "" || showHints || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
-	leadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
+	hintKeys := hasPickerHints(set)
+	includeBadge := badgeField != "" || showHints || hintKeys || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
+	separateHint := hintKeys && (badgeField != "" && badgeField != "badge" && badgeField != "badgeKeys" || distinctPickerBadges(set, badgeField))
+	configuredLeadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
+	leadingBadge := configuredLeadingBadge || includeBadge && hintKeys && !separateHint
 	columns := []string{"label", "desc"}
 	if checkField != "" {
 		columns = append([]string{"selected"}, columns...)
@@ -38,6 +41,9 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		columns = append(columns, "badge")
 	}
 
+	if separateHint {
+		columns = append([]string{"key"}, columns...)
+	}
 	selection := selected
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
@@ -65,15 +71,28 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		if includeBadge {
 			badge := pickerBadgeValue(rec, badgeField, hints)
+			if hint := pickerRowHint(rec); hint != "" {
+				if !separateHint {
+					badge = hint
+				} else if badge == hint {
+					badge = ""
+				}
+			}
 			if leadingBadge {
 				var chip any = ""
 				if badge != "" {
-					chip = []ochazukeui.InlineRun{{Kind: "badge", Text: " " + badge + " "}}
+					chip = pickerHintCell(badge)
+					if configuredLeadingBadge {
+						chip = []ochazukeui.InlineRun{{Kind: "badge", Text: " " + badge + " "}}
+					}
 				}
 				cells = append([]any{chip}, cells...)
 			} else {
 				cells = append(cells, badge)
 			}
+		}
+		if separateHint {
+			cells = append([]any{pickerHintCell(pickerRowHint(rec))}, cells...)
 		}
 		row := ochazukeui.TableRowSpec{Cells: cells}
 		if searchMatch(in, offset+i) {
