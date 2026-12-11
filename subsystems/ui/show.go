@@ -206,9 +206,6 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 			if item.prop.Field().IsStatus() {
 				tone = item.prop.Tone()
 			}
-			if item.selected {
-				tone = "focus"
-			}
 			facts := map[string]any{
 				"field":     f.Name,
 				"fieldKind": string(f.Kind),
