@@ -5,10 +5,10 @@ import "strings"
 // applyCollectionQuery updates the current region and its matching mounted
 // scope. A shared scope is declared on both regions in page data.
 func (s Screen) applyCollectionQuery(target string, d QueryDraft) Screen {
-	return s.applyQuery(target, d, func(nav Nav) Nav { return nav.WithQuery(d) })
+	return s.applyQuery(target, func(nav Nav) Nav { return nav.WithQuery(d) })
 }
 
-func (s Screen) applyQuery(target string, d QueryDraft, update func(Nav) Nav) Screen {
+func (s Screen) applyQuery(target string, update func(Nav) Nav) Screen {
 	var scope string
 	screen := s.UpdateRegion(target, func(region Region) Region {
 		scope = region.queryScope
@@ -19,19 +19,19 @@ func (s Screen) applyQuery(target string, d QueryDraft, update func(Nav) Nav) Sc
 		return screen
 	}
 	page := screen.Top().Page()
-	return screen.withTop(page.shareQuery(target, scope, d))
+	return screen.withTop(page.shareQuery(target, scope, update))
 }
 
-func (p Page) shareQuery(target, scope string, d QueryDraft) Page {
+func (p Page) shareQuery(target, scope string, update func(Nav) Nav) Page {
 	for _, r := range p.regions {
 		if r.ID() != target && r.queryScope == scope {
 			p = p.UpdateRegion(r.ID(), func(region Region) Region {
-				region.nav = region.nav.WithQuery(d)
+				region.nav = update(region.nav)
 				return region
 			})
 		}
 		if child, ok := r.InnerTabs().ActivePage(); ok {
-			p = p.withChildPage(r, child.shareQuery(target, scope, d))
+			p = p.withChildPage(r, child.shareQuery(target, scope, update))
 		}
 	}
 	return p
@@ -44,7 +44,8 @@ func (p Page) syncScopedQuery(host Region, child Page) Page {
 		if source.source.ScopeFrom != host.ID() || source.queryScope == "" {
 			continue
 		}
-		child = child.shareQuery(source.ID(), source.queryScope, source.nav.committedQuery())
+		draft := source.nav.committedQuery()
+		child = child.shareQuery(source.ID(), source.queryScope, func(nav Nav) Nav { return nav.WithQuery(draft) })
 	}
 	return child
 }
@@ -111,26 +112,9 @@ func formatFilterPredicate(p PropertyPredicate) string {
 }
 
 func (r Region) clearCollectionFilter(rs RunState, _ Args) RunState {
-	screen := rs.Screen().UpdateRegion(r.ID(), func(region Region) Region {
-		region.nav = region.nav.ClearFilter()
-		return region
-	})
-	if r.queryScope != "" {
-		draft := r.nav.committedQuery()
-		draft.rules = nil
-		screen = screen.withTop(screen.Top().Page().shareQuery(r.ID(), r.queryScope, draft))
-	}
-	return rs.WithScreen(screen)
+	return rs.WithScreen(rs.Screen().applyQuery(r.ID(), Nav.ClearFilter))
 }
 
 func (r Region) clearCollectionQuery(rs RunState, _ Args) RunState {
-	draft := QueryDraft{sections: r.nav.HasSections()}
-	screen := rs.Screen().UpdateRegion(r.ID(), func(region Region) Region {
-		region.nav = region.nav.ClearQuery()
-		return region
-	})
-	if r.queryScope != "" {
-		screen = screen.withTop(screen.Top().Page().shareQuery(r.ID(), r.queryScope, draft))
-	}
-	return rs.WithScreen(screen)
+	return rs.WithScreen(rs.Screen().applyQuery(r.ID(), Nav.ClearQuery))
 }

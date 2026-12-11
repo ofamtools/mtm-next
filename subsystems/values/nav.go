@@ -26,18 +26,22 @@ type NavSpec struct {
 
 // Nav owns a collection's projection and cursor.
 type Nav struct {
-	activity       *activityProjection
-	title          string
-	items          RecordSet
-	outline        *Outline
-	groups         []Group
-	groupSources   []Group
-	collapsed      map[string]bool
-	window         Window
-	filter         FilterSpec
-	querySource    *RecordSet
-	lastFind       *FindChar
-	viewportIntent *viewportIntent
+	activity        *activityProjection
+	title           string
+	items           RecordSet
+	outline         *Outline
+	groups          []Group
+	groupSources    []Group
+	collapsed       map[string]bool
+	window          Window
+	filter          FilterSpec
+	querySource     *RecordSet
+	collectionQuery *collectionQuery
+	defaultRules    []FilterRule
+	defaultSort     []SortRule
+	defaultGroups   []string
+	lastFind        *FindChar
+	viewportIntent  *viewportIntent
 
 	search         FilterSpec
 	matchMode      MatchMode
@@ -208,7 +212,7 @@ func (n Nav) turnPage(set RecordSet, err error) (Nav, error) {
 	if err != nil {
 		return n, err
 	}
-	if n.querySource == nil {
+	if n.querySource == nil && n.collectionQuery == nil {
 		source := n.items
 		if n.filter.Active() {
 			filtered, filterErr := source.filterPage(n.filter, set.PageSize())
@@ -255,6 +259,23 @@ func (n Nav) WithFilter(f FilterSpec) Nav {
 func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 	n.viewportIntent = nil
 	selected, _ := n.Selected()
+	if n.panes != nil {
+		n.filter = f
+		return n.projectPanes().restoreSelection(selected.Ref())
+	}
+	if n.collectionQuery != nil {
+		if reload || !f.equivalent(n.filter) {
+			page := n.collectionQuery.base.Page
+			if n.items.IsPaged() {
+				page = NewPagination(1, n.items.PageSize())
+			}
+			next, err := n.loadCollectionQuery(f, page)
+			if err == nil {
+				n = next
+			}
+		}
+		return n.rebuild().restoreSelection(selected.Ref())
+	}
 	if len(n.groupSources) > 0 && !f.equivalent(n.filter) {
 		groups := slices.Clone(n.groupSources)
 		if f.Active() {
@@ -346,8 +367,11 @@ func (n Nav) ReverseSort() Nav {
 }
 
 func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
-	if filter && n.querySource == nil {
+	if filter && n.querySource == nil && n.collectionQuery == nil {
 		set = set.Filter(n.filter)
+	}
+	if n.collectionQuery != nil {
+		return set
 	}
 	return set.OrderBy(n.sortRules)
 }
@@ -492,7 +516,13 @@ func (n Nav) restoreSelection(ref Ref) Nav {
 
 func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 	selected, _ := n.Selected()
-	n = n.refreshPanesRecord(prior, fresh)
+	if n.panes != nil {
+		ref := selected.Ref()
+		if ref == prior {
+			ref = fresh.Ref()
+		}
+		return n.refreshPanesRecord(prior, fresh).restoreSelection(ref)
+	}
 	n.items = n.items.refreshRecord(prior, fresh)
 	if n.querySource != nil {
 		source := n.querySource.refreshRecord(prior, fresh)
@@ -518,10 +548,10 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 }
 
 func (n Nav) hasViewState() bool {
-	return n.filter.Active() ||
+	return !n.filter.equivalent(n.defaultFilter()) ||
 		n.search.Active() ||
-		len(n.sortRules) > 0 ||
-		len(n.groupFields) > 0 ||
+		!slices.Equal(n.sortRules, n.defaultSort) ||
+		!slices.Equal(n.groupFields, n.defaultGroups) ||
 		len(n.hiddenColumns) > 0 ||
 		len(n.shownColumns) > 0 ||
 		len(n.hiddenSections) > 0 ||
@@ -537,8 +567,19 @@ func (n Nav) hasViewState() bool {
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
 	fresh = n.adoptPanes(fresh)
-	fresh.sortRules, fresh.queryOrder, fresh.groupFields = n.sortRules, n.queryOrder, n.groupFields
-	fresh = fresh.withFilter(n.filter, n.queryOrder)
+	orderChanged := !slices.Equal(n.sortRules, n.defaultSort) || !slices.Equal(n.groupFields, n.defaultGroups)
+	if !slices.Equal(n.sortRules, n.defaultSort) {
+		fresh.sortRules = n.sortRules
+	}
+	if !slices.Equal(n.groupFields, n.defaultGroups) {
+		fresh.groupFields = n.groupFields
+	}
+	fresh.queryOrder = len(fresh.sortRules) > 0 || len(fresh.groupFields) > 0
+	filter := n.filter
+	if slices.EqualFunc(filter.rules, n.defaultRules, sameFilterRule) {
+		filter = filter.WithRules(fresh.defaultRules)
+	}
+	fresh = fresh.withFilter(filter, orderChanged || n.queryOrder && fresh.collectionQuery == nil)
 	if page := min(n.items.PageNumber(), fresh.items.TotalPages()); page > 1 {
 		fresh, _ = fresh.GoToPage(page, n.items.PageSize())
 	}

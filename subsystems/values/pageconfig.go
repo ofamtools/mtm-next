@@ -221,6 +221,7 @@ type SourceConfig struct {
 	Unpaged         bool                  `json:"unpaged,omitempty"`
 	Selection       string                `json:"selectionProperty,omitempty"`
 	SortBy          string                `json:"sortBy,omitempty"`
+	Sort            []SortRule            `json:"sort,omitempty"`
 	Where           Map                   `json:"where,omitempty"`
 	Record          string                `json:"record,omitempty"`   // fixed ref for property sources
 	Metadata        string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions

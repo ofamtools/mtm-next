@@ -67,7 +67,7 @@ func (g *fakeGraph) Query(spec values.QuerySpec) (values.RecordSet, error) {
 			out = append(out, rec)
 		}
 	}
-	return values.NewRecordSet(out, g), nil
+	return spec.SelectRecords(out, g), nil
 }
 
 func (g *fakeGraph) Related(from values.Ref, kind string) ([]values.Record, error) {
@@ -720,7 +720,7 @@ func TestTableInlineQueryHeaderSetting(t *testing.T) {
 	for _, r := range runs {
 		text.WriteString(r.Text)
 	}
-	for _, want := range []string{"#f: Filter (none)", "#s: Sort (none)", "#g: Group (none)", "#v: Show/Hide (all)", "[g f/s/b/v]"} {
+	for _, want := range []string{"#f: Filter (archiveStatus)", "#s: Sort (none)", "#g: Group (none)", "#v: Show/Hide (all)", "[g f/s/b/v]"} {
 		if !strings.Contains(text.String(), want) {
 			t.Errorf("inline query header %q missing %q", text.String(), want)
 		}

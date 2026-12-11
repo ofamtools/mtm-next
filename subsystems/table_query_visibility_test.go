@@ -230,6 +230,8 @@ func TestIndexTableShowAllHideAllOnlySelectedAndHiddenProperties(t *testing.T) {
 
 	// Sort and group by hidden extraTag across paged store query.
 	screen = listKeys(t, proto, screen, "g", "s")
+	screen = selectQueryBadge(t, proto, screen, "s", "title")
+	screen = listKeys(t, proto, screen, "space")
 	screen = selectQueryBadge(t, proto, screen, "s", "extraTag")
 	screen = listKeys(t, proto, screen, "space")
 	screen = selectQueryBadge(t, proto, screen, "g", "parent")

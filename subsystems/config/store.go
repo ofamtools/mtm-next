@@ -417,10 +417,11 @@ func (s *engine) querySet(recs []values.Record, spec values.QuerySpec) values.Re
 	plan := search.NewPlan(refinement)
 	set := values.NewRecordSet(recs, s).Filter(values.FilterSpec{Query: spec.Query})
 	items := plan.Refine(set, false, spec.Limit).Items()
+	schema, _ := s.Schema(spec.Kind)
 	if !plan.IsPaged() {
-		return values.NewQueriedRecordSet(items, s, spec)
+		return values.NewQueriedRecordSet(items, s, spec).WithFields(schema.Fields)
 	}
-	return values.NewPagedRecordSet(plan.CutPage(items), s, spec, plan.Page(), len(items))
+	return values.NewPagedRecordSet(plan.CutPage(items), s, spec, plan.Page(), len(items)).WithFields(schema.Fields)
 }
 
 // Related returns the records of targetKind that from names in a property,

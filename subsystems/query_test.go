@@ -151,13 +151,14 @@ func TestQueryOverlayParentEmptyAndAnyPills(t *testing.T) {
 	if region := collectionRegion(t, screen); region.LocalMode() != "query-config" || draft.EditingPattern() {
 		t.Fatalf("expected query-config on parent, got mode=%q editing=%v", region.LocalMode(), draft.EditingPattern())
 	}
-	opts := draft.Configuration()[0].Options
+	row, _ := draft.ConfigIndex()
+	opts := draft.Configuration()[row].Options
 	if len(opts) != 5 || opts[0].Label != "(empty)" || opts[1].Label != "(any)" || opts[2].Label != "Pattern" || opts[3].Label != "substring" || opts[4].Label != "AND" {
 		t.Fatalf("unexpected parent options order: %+v", opts)
 	}
 
 	screen = listKeys(t, proto, screen, "space")
-	if !queryDraftAt(t, screen).Configuration()[0].Options[0].Checked {
+	if !queryDraftAt(t, screen).Configuration()[row].Options[0].Checked {
 		t.Fatal("Space did not select (empty)")
 	}
 	screen = listKeys(t, proto, screen, "enter")

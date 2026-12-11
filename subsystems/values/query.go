@@ -40,6 +40,10 @@ type QueryDraft struct {
 	fields         []Field
 	visibility     []ChoiceOption
 	defaultCols    []string
+	resetFilter    bool
+	defaultRules   []FilterRule
+	defaultSort    []SortRule
+	defaultGroups  []string
 	sections       bool
 	rules          []FilterRule
 	sort           []SortRule
@@ -47,6 +51,7 @@ type QueryDraft struct {
 	hidden         []string
 	shown          []string
 	optionCache    map[string][]QueryOption
+	archiveCounts  map[string]int
 }
 
 func (n Nav) QueryDraft(mode QueryMode, defaults []string) (QueryDraft, error) {
@@ -54,9 +59,17 @@ func (n Nav) QueryDraft(mode QueryMode, defaults []string) (QueryDraft, error) {
 	if err != nil {
 		return QueryDraft{}, err
 	}
-	source = source.WithFields(append(n.items.AllFields(), source.AllFields()...))
+	source = source.WithFields(n.queryDraftFields(source))
 	d := QueryDraft{mode: mode, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
-		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields()}
+		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields(),
+		defaultRules: n.defaultRules, defaultSort: n.defaultSort, defaultGroups: n.defaultGroups}
+	if n.collectionQuery != nil && source.TotalItems() > source.Len() {
+		active, err := n.collectionQuery.load((FilterSpec{}).WithRules([]FilterRule{EqualRule("archiveStatus", "active")}), nil, NewPagination(1, 1))
+		if err != nil {
+			return QueryDraft{}, err
+		}
+		d.archiveCounts = map[string]int{"active": active.TotalItems(), "archived": source.TotalItems() - active.TotalItems()}
+	}
 	if !validQueryMode(d.mode) {
 		d.mode = QueryFilter
 	}
@@ -627,13 +640,14 @@ func (d QueryDraft) commitMode() QueryDraft {
 func (d QueryDraft) resetMode() QueryDraft {
 	switch d.mode {
 	case QuerySort:
-		d.sort = nil
+		d.sort = slices.Clone(d.defaultSort)
 	case QueryGroup:
-		d.groups = nil
+		d.groups = slices.Clone(d.defaultGroups)
 	case QueryShow:
 		d.hidden = d.defaultHidden()
 	default:
-		d.rules = nil
+		d.base, d.resetFilter = FilterSpec{}, true
+		d.rules = (FilterSpec{}).WithRules(d.defaultRules).rules
 		d = d.refreshOptionCache()
 	}
 	d.row, d.slot, d.editingPattern = 0, 0, false
@@ -641,9 +655,10 @@ func (d QueryDraft) resetMode() QueryDraft {
 }
 
 func (d QueryDraft) resetAll() QueryDraft {
-	d.rules = nil
-	d.sort = nil
-	d.groups = nil
+	d.base, d.resetFilter = FilterSpec{}, true
+	d.rules = (FilterSpec{}).WithRules(d.defaultRules).rules
+	d.sort = slices.Clone(d.defaultSort)
+	d.groups = slices.Clone(d.defaultGroups)
 	d.hidden = d.defaultHidden()
 	d.row, d.slot, d.editingPattern = 0, 0, false
 	return d.refreshOptionCache().clamp()

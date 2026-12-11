@@ -95,7 +95,7 @@ func TestModalFilterLockQueryModalInputAndPattern(t *testing.T) {
 			if closed.Top().Z() != 0 {
 				t.Fatalf("Esc in query-badges did not close modal: Z=%d", closed.Top().Z())
 			}
-			if collectionRegion(t, closed).Nav().Filter().Active() {
+			if !hasOnlyArchiveDefault(collectionRegion(t, closed).Nav(), "active") {
 				t.Fatal("Esc in query-badges applied filter unexpectedly")
 			}
 
@@ -104,7 +104,7 @@ func TestModalFilterLockQueryModalInputAndPattern(t *testing.T) {
 			if applied.Top().Z() != 0 {
 				t.Fatalf("Enter in query-badges did not apply and close modal: Z=%d", applied.Top().Z())
 			}
-			if rules := collectionRegion(t, applied).Nav().Filter().Rules(); len(rules) != 1 || rules[0].Field != "title" {
+			if rules := collectionRegion(t, applied).Nav().Filter().Rules(); len(rules) != 2 || rules[0].Field != "archiveStatus" || rules[1].Field != "title" {
 				t.Fatalf("Enter in query-badges did not apply title rule: %+v", rules)
 			}
 		})
@@ -113,7 +113,7 @@ func TestModalFilterLockQueryModalInputAndPattern(t *testing.T) {
 			screen := listKeys(t, proto, origin, "g", "f")
 			screen = prototypeKey(t, proto, screen, "paste", "zzzznonexistent")
 			locked := listKeys(t, proto, screen, lockKey)
-			if locked.Top().Z() != 1 || collectionRegion(t, locked).LocalMode() != "query-badges" {
+			if locked.Top().Z() != 1 || collectionRegion(t, locked).LocalMode() != "query-config" {
 				t.Fatalf("%s with 0 badges: Z=%d mode=%q", lockKey, locked.Top().Z(), collectionRegion(t, locked).LocalMode())
 			}
 			if got := queryDraftAt(t, locked).Terms(); got != "zzzznonexistent" {

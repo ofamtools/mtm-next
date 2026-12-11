@@ -36,13 +36,17 @@ func (p QueryPlan) Page() values.Pagination {
 
 // CanStorePage reports whether pagination can precede all in-memory steps.
 func (p QueryPlan) CanStorePage() bool {
-	return !p.IsTextSearch() && len(p.spec.Sort) == 0 && len(p.fields) == 0 && len(p.spec.Hops) == 0 && (p.spec.Filter == nil || !p.spec.Filter.Active())
+	return !p.IsTextSearch() && len(p.spec.Sort) == 0 && len(p.fields) == 0 && len(p.spec.Hops) == 0 && (p.spec.Filter == nil || !p.spec.Filter.Active() || p.storeActiveOnly())
 }
 
 // IncludesArchived reports whether the query requests archived records.
 func (p QueryPlan) IncludesArchived() bool {
 	return p.spec.IncludeArchived || p.hasField("archiveStatus") || p.hasField("archivedAt") ||
-		(p.spec.Filter != nil && (p.spec.Filter.ReferencesField("archiveStatus") || p.spec.Filter.ReferencesField("archivedAt")))
+		(p.spec.Filter != nil && !p.storeActiveOnly() && (p.spec.Filter.ReferencesField("archiveStatus") || p.spec.Filter.ReferencesField("archivedAt")))
+}
+
+func (p QueryPlan) storeActiveOnly() bool {
+	return !p.spec.IncludeArchived && !p.IsTextSearch() && p.spec.Filter != nil && p.spec.Filter.OnlyEqualRule("archiveStatus", "active")
 }
 
 // IsTextSearch reports whether the store needs to search query text.

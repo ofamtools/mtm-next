@@ -92,8 +92,8 @@ func assertPreviewQueryIntact(t *testing.T, screen values.Screen, wantKind, want
 	}
 	nav := preview.Nav()
 	filterRules := nav.Filter().Rules()
-	if !nav.Filter().Active() || len(filterRules) != 1 || filterRules[0].Field != "title" ||
-		len(filterRules[0].Alternatives) != 1 || filterRules[0].Alternatives[0].Value != wantQuery {
+	if !nav.Filter().Active() || len(filterRules) != 2 || filterRules[0].Field != "archiveStatus" || filterRules[1].Field != "title" ||
+		len(filterRules[1].Alternatives) != 1 || filterRules[1].Alternatives[0].Value != wantQuery {
 		t.Fatalf("preview filter = %+v, want title rule %q", nav.Filter(), wantQuery)
 	}
 	rules := nav.SortRules()
