@@ -42,6 +42,7 @@
     {
       "name": "promptedAt",
       "type": "string",
+      "showFormat": "time",
       "description": "when the owner last submitted a prompt (RFC 3339); human prompts only, never agent input"
     },
     {

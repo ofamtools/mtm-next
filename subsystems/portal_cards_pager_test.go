@@ -151,7 +151,7 @@ func TestFocusedTurnCardNoFocusBgAndReadableBadgeFields(t *testing.T) {
 		}
 	}
 
-	theme := rendering.ResolveTheme(target.Theme)
+	theme := proto.Rendering().Resolve(target.Theme)
 	focusBgSGR := sgrRGB(t, "48", theme.Tone("focus.bg").Bg)
 	focusBorderSGR := sgrRGB(t, "38", theme.Tone("focus.border").Fg)
 	rect, ok := termFrame.Layout().RectOf(focusedCard.ID)

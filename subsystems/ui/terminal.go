@@ -7,9 +7,15 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.Badge) {
-	cursor := values.Map{"x": 0, "y": 0, "shape": "hidden"}
-	var badges []ochazukeui.Badge
+func terminalContents(in values.ViewInput) (lines []string, cursor values.Map, badges []ochazukeui.Badge) {
+	cursor = values.Map{"x": 0, "y": 0, "shape": "hidden"}
+	defer func() {
+		if values.Args(in.Params).Bool("terminalHeaderPromptedAt", true) && in.Record != nil {
+			if raw := in.Record.Field("promptedAt").DisplayText(); raw != "" {
+				badges = append(badges, ochazukeui.Badge{Text: "prompted " + timestampDisplayFromParams(in.Params).header(raw), Tone: "info"})
+			}
+		}
+	}()
 	switch {
 	case in.TerminalInput:
 		badges = append(badges, ochazukeui.Badge{Text: "INPUT", Tone: "accent"})
@@ -35,7 +41,14 @@ func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.B
 		badges = append(badges, ochazukeui.Badge{Text: "EXITED", Tone: "muted"})
 	}
 	if hook := buffer.HookState(); hook != "" {
-		badges = append(badges, ochazukeui.Badge{Text: hook, Tone: "muted"})
+		label := hook
+		if values.Args(in.Params).Bool("statusIcons", true) {
+			glyphs, _ := in.Params["statusGlyphs"].(values.Map)
+			if glyph := values.Args(glyphs).String(hook, ""); glyph != "" {
+				label = glyph + " " + label
+			}
+		}
+		badges = append(badges, ochazukeui.Badge{Text: label, Tone: "status." + hook})
 	}
 	if offset := buffer.ScrollOffset(); offset > 0 {
 		badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("SCROLL -%d", offset), Tone: "warning"})
@@ -44,7 +57,7 @@ func terminalContents(in values.ViewInput) ([]string, values.Map, []ochazukeui.B
 	if height <= 0 {
 		height = buffer.Size().Height
 	}
-	lines := buffer.VisibleLines(height)
+	lines = buffer.VisibleLines(height)
 	if buffer.Error() != "" && !buffer.HasContent() {
 		return []string{buffer.Error(), "Press n to launch a shell."}, cursor, badges
 	}

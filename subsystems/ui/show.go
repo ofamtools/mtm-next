@@ -16,6 +16,7 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if err != nil {
 		return ochazukeui.ViewNode{}, err
 	}
+	display := timestampDisplayFromParams(in.Params)
 	geometry := param(in, "layout", "dossier")
 	switch geometry {
 	case "dossier", "details", "classic", "ledger", "stacked":
@@ -58,7 +59,7 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		root.Props["focusTarget"] = target
 	}
 	if geometry == "dossier" {
-		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput)...)
+		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput, display)...)
 		return root, nil
 	}
 	var toggleItems []alignedToggleItem
@@ -75,7 +76,7 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		if i == active {
 			fieldInput = inlineInput
 		}
-		node := propertyNode(pid, property, geometry, fieldInput)
+		node := propertyNode(pid, property, geometry, fieldInput, display)
 		node.Facts["selected"] = i == active
 		if geometry == "details" && f.Section() != section {
 			section = f.Section()
@@ -235,7 +236,7 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 	return rows
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay) ochazukeui.ViewNode {
 	f := p.Field()
 	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
 	if f.IsToggle() {
@@ -276,6 +277,9 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 		}
 	} else {
 		text := p.Text()
+		if f.Kind == values.FieldTime {
+			text = display.field(f)
+		}
 		if text == "" {
 			text = "—"
 		}

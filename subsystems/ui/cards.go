@@ -33,7 +33,7 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		}
 		badges := r.decorators.Decorate(in.Decorators, rec)
 		for _, field := range values.Args(in.Params).Strings("badgeFields") {
-			if text := rec.Field(field).DisplayText(); text != "" {
+			if text := opts.time.field(rec.Field(field)); text != "" {
 				tone := rec.Field(field).Tone
 				if tone == "" {
 					tone = values.Args(in.Params).String("badgeTone", "accent")
@@ -119,14 +119,14 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	return ochazukeui.ViewNode{ID: id + "/feed", Kind: ochazukeui.KindVStack, Children: []ochazukeui.ViewNode{{ID: id + "/types", Kind: ochazukeui.KindHStack, Box: layout.Constraints{FixedH: 1}, Children: pills}, scroll}}, nil
 }
 
-func cardFields(id string, record values.Record, names []string, brackets bool) []ochazukeui.ViewNode {
+func cardFields(id string, record values.Record, names []string, brackets bool, display timestampDisplay) []ochazukeui.ViewNode {
 	var fields []ochazukeui.ViewNode
 	for _, name := range names {
 		if name == "title" {
 			continue
 		}
 		field := record.Field(name)
-		text := field.DisplayText()
+		text := display.field(field)
 		if text == "" {
 			continue
 		}
@@ -213,7 +213,7 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 }
 
 func cardContents(id string, record values.Record, fields []string, params values.Map) []ochazukeui.ViewNode {
-	body := cardFields(id, record, fields, values.Args(params).Bool("labelBrackets", true))
+	body := cardFields(id, record, fields, values.Args(params).Bool("labelBrackets", true), timestampDisplayFromParams(params))
 	if values.Args(params).Bool("markdownFields", false) {
 		for i, field := range body {
 			value := field.Children[1]

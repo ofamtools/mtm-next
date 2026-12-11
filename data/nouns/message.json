@@ -67,6 +67,7 @@
     {
       "name": "readAt",
       "type": "string",
+      "showFormat": "time",
       "description": "when the recipient acknowledged the message (RFC 3339; empty = unread)"
     }
   ],

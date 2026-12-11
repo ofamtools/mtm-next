@@ -11,6 +11,7 @@ import (
 )
 
 type cardRenderOptions struct {
+	time           timestampDisplay
 	style          string
 	border         string
 	lines          int
@@ -47,6 +48,7 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 		colorBy = "noun"
 	}
 	return cardRenderOptions{
+		time:           timestampDisplayFromParams(params),
 		style:          style,
 		border:         border,
 		lines:          lines,
@@ -141,11 +143,11 @@ func buildPresentationCard(
 	var body []ochazukeui.ViewNode
 	switch {
 	case expanded:
-		body = buildExpandedCardBody(cid, rec)
+		body = buildExpandedCardBody(cid, rec, opts.time)
 	case faceIdx > 0:
-		body = buildBackFaceCardBody(cid, rec, spec, faceIdx, opts.lines, relCounts, opts.showZeroBadges)
+		body = buildBackFaceCardBody(cid, rec, spec, faceIdx, opts.lines, relCounts, opts.showZeroBadges, opts.time)
 	default:
-		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges)
+		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges, opts.time)
 	}
 
 	facts := map[string]any{
@@ -287,6 +289,7 @@ func buildFrontFaceCardBody(
 	cardLines int,
 	relCounts []values.ChoiceOption,
 	showZeroBadges bool,
+	display timestampDisplay,
 ) []ochazukeui.ViewNode {
 	maxBody := cardLines - 1
 	if maxBody <= 0 {
@@ -300,21 +303,21 @@ func buildFrontFaceCardBody(
 
 	// Line 2: Eyebrow pills, active toggles, relation counts, and subtitle cue.
 	if len(body) < maxBody {
-		if row := buildCardEyebrowRow(cid+"/eyebrow", rec, spec, accent, relCounts, showZeroBadges, usedFields); row != nil {
+		if row := buildCardEyebrowRow(cid+"/eyebrow", rec, spec, accent, relCounts, showZeroBadges, usedFields, display); row != nil {
 			body = append(body, *row)
 		}
 	}
 
 	// Line 3: Preview / summary / description snippet (or fallback metadata cue).
 	if len(body) < maxBody {
-		if row := buildCardPreviewRow(cid+"/preview", rec, spec, usedFields); row != nil {
+		if row := buildCardPreviewRow(cid+"/preview", rec, spec, usedFields, display); row != nil {
 			body = append(body, *row)
 		}
 	}
 
 	// Line 4: Structured metadata footer (metaFields + ref/timestamp).
 	if len(body) < maxBody {
-		if row := buildCardMetaRow(cid+"/meta", rec, spec, usedFields); row != nil {
+		if row := buildCardMetaRow(cid+"/meta", rec, spec, usedFields, display); row != nil {
 			body = append(body, *row)
 		}
 	}
@@ -329,7 +332,7 @@ func buildFrontFaceCardBody(
 			if usedFields[f.Name] || f.IsToggle() {
 				continue
 			}
-			val := singleLineText(resolveFieldDisplay(rec, f))
+			val := singleLineText(resolveFieldDisplay(rec, f, display))
 			if val == "" || val == "—" {
 				continue
 			}
@@ -354,6 +357,7 @@ func buildCardEyebrowRow(
 	relCounts []values.ChoiceOption,
 	showZeroBadges bool,
 	used map[string]bool,
+	display timestampDisplay,
 ) *ochazukeui.ViewNode {
 	runs := []ochazukeui.InlineRun{{Text: "  "}}
 	added := 0
@@ -384,7 +388,7 @@ func buildCardEyebrowRow(
 			}
 			continue
 		}
-		val := singleLineText(resolveFieldDisplay(rec, f))
+		val := singleLineText(resolveFieldDisplay(rec, f, display))
 		if val == "" {
 			continue
 		}
@@ -420,13 +424,13 @@ func buildCardEyebrowRow(
 
 	if spec.SubtitleField != "" && !used[spec.SubtitleField] {
 		f := rec.Field(spec.SubtitleField)
-		if val := singleLineText(resolveFieldDisplay(rec, f)); val != "" {
+		if val := singleLineText(resolveFieldDisplay(rec, f, display)); val != "" {
 			used[spec.SubtitleField] = true
 			prefix := ""
 			if added > 0 {
 				prefix = "  "
 			}
-			if _, ok := f.AsRef(); ok {
+			if _, ok := f.AsRef(); ok && f.Kind != values.FieldTime {
 				prefix += "↗ "
 			}
 			runs = append(runs, ochazukeui.InlineRun{Text: prefix + val, Tone: "muted"})
@@ -441,7 +445,7 @@ func buildCardEyebrowRow(
 				continue
 			}
 			f := rec.Field(name)
-			if val := singleLineText(resolveFieldDisplay(rec, f)); val != "" {
+			if val := singleLineText(resolveFieldDisplay(rec, f, display)); val != "" {
 				used[name] = true
 				appendBadge(val, f.Tone)
 				if added >= 3 {
@@ -464,7 +468,7 @@ func buildCardEyebrowRow(
 
 var cardPreviewFallbacks = []string{"summary", "description", "body", "prompt", "command", "content", "message", "notes", "value", "url", "filePath"}
 
-func buildCardPreviewRow(id string, rec values.Record, spec values.CardSpec, used map[string]bool) *ochazukeui.ViewNode {
+func buildCardPreviewRow(id string, rec values.Record, spec values.CardSpec, used map[string]bool, display timestampDisplay) *ochazukeui.ViewNode {
 	candidates := make([]string, 0, len(cardPreviewFallbacks)+1)
 	if spec.PreviewField != "" {
 		candidates = append(candidates, spec.PreviewField)
@@ -475,7 +479,7 @@ func buildCardPreviewRow(id string, rec values.Record, spec values.CardSpec, use
 			continue
 		}
 		f := rec.Field(name)
-		val := singleLineText(resolveFieldDisplay(rec, f))
+		val := singleLineText(resolveFieldDisplay(rec, f, display))
 		if val == "" {
 			continue
 		}
@@ -497,25 +501,25 @@ func buildCardPreviewRow(id string, rec values.Record, spec values.CardSpec, use
 	return nil
 }
 
-func buildCardMetaRow(id string, rec values.Record, spec values.CardSpec, used map[string]bool) *ochazukeui.ViewNode {
+func buildCardMetaRow(id string, rec values.Record, spec values.CardSpec, used map[string]bool, display timestampDisplay) *ochazukeui.ViewNode {
 	var parts []string
 	for _, name := range spec.MetaFields {
 		if used[name] {
 			continue
 		}
 		f := rec.Field(name)
-		val := singleLineText(resolveFieldDisplay(rec, f))
+		val := singleLineText(resolveFieldDisplay(rec, f, display))
 		if val == "" {
 			continue
 		}
 		used[name] = true
-		if _, ok := f.AsRef(); ok {
+		if _, ok := f.AsRef(); ok && f.Kind != values.FieldTime {
 			val = "↗ " + val
 		}
 		parts = append(parts, cardFieldLabel(f)+": "+val)
 	}
 	if len(parts) == 0 {
-		if updated := singleLineText(rec.Field("updatedAt").DisplayText()); updated != "" && !used["updatedAt"] {
+		if updated := singleLineText(display.field(rec.Field("updatedAt"))); updated != "" && !used["updatedAt"] {
 			used["updatedAt"] = true
 			parts = append(parts, "Updated: "+updated)
 		}
@@ -536,6 +540,7 @@ func buildBackFaceCardBody(
 	cardLines int,
 	relCounts []values.ChoiceOption,
 	showZeroBadges bool,
+	display timestampDisplay,
 ) []ochazukeui.ViewNode {
 	maxBody := max(2, cardLines-1)
 	var body []ochazukeui.ViewNode
@@ -552,7 +557,7 @@ func buildBackFaceCardBody(
 		}
 		seen[name] = true
 		f := rec.Field(name)
-		val := singleLineText(resolveFieldDisplay(rec, f))
+		val := singleLineText(resolveFieldDisplay(rec, f, display))
 		if val == "" {
 			continue
 		}
@@ -578,7 +583,7 @@ func buildBackFaceCardBody(
 			continue
 		}
 		seen[f.Name] = true
-		val := singleLineText(resolveFieldDisplay(rec, f))
+		val := singleLineText(resolveFieldDisplay(rec, f, display))
 		if val == "" {
 			continue
 		}
@@ -606,7 +611,7 @@ func buildBackFaceCardBody(
 	return body
 }
 
-func buildExpandedCardBody(cid string, rec values.Record) []ochazukeui.ViewNode {
+func buildExpandedCardBody(cid string, rec values.Record, display timestampDisplay) []ochazukeui.ViewNode {
 	props := rec.DetailFields()
 	body := make([]ochazukeui.ViewNode, 0, len(props))
 	for _, f := range props {
@@ -614,7 +619,7 @@ func buildExpandedCardBody(cid string, rec values.Record) []ochazukeui.ViewNode 
 		if f.IsToggle() {
 			val, tone, _ = f.Presentation()
 		} else {
-			val = singleLineText(resolveFieldDisplay(rec, f))
+			val = singleLineText(resolveFieldDisplay(rec, f, display))
 			tone = f.Tone
 		}
 		if val == "" {
@@ -658,7 +663,10 @@ func cardMutedLineNodePtr(id, text string) *ochazukeui.ViewNode {
 	return &n
 }
 
-func resolveFieldDisplay(rec values.Record, f values.Field) string {
+func resolveFieldDisplay(rec values.Record, f values.Field, display timestampDisplay) string {
+	if f.Kind == values.FieldTime {
+		return display.field(f)
+	}
 	if ref, ok := f.AsRef(); ok {
 		if target, err := rec.Resolve(ref); err == nil {
 			if title := strings.TrimSpace(target.HumanTitle()); title != "" {
@@ -667,7 +675,7 @@ func resolveFieldDisplay(rec values.Record, f values.Field) string {
 		}
 		return ref.String()
 	}
-	return f.DisplayText()
+	return display.field(f)
 }
 
 func singleLineText(s string) string {

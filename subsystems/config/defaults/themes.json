@@ -117,18 +117,18 @@
       "info": "#86e1fc",
       "magenta": "#c099ff",
       "muted": "#8a93b8",
-      "selection": "#374167",
-      "selection.inactive": "#363d5c",
+      "selection": "#414353",
+      "selection.inactive": "#303242",
       "success": "#c3e88d",
       "surface": "#1e2030",
-      "surface.focus": "#2d3352",
+      "surface.focus": "#232535",
       "surface.input": "surface",
       "text": "#c8d3f5",
       "warning": "#ffc777",
       "card.bg": "#1b1f30",
       "card.bg.alt": "#23283d",
       "card.divider": "#4a5278",
-      "card.focus.bg": "#30385e",
+      "card.focus.bg": "#404252",
       "card.focus.fg": "#ffffff",
       "noun.agent.profile": "#818cf8",
       "noun.agent.profile.bg": "#1c1e38",
@@ -238,6 +238,7 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#404252",
       "accent": "#82aaff",
       "border": "#4a5278",
       "error": "#ff757f",
@@ -245,11 +246,11 @@
       "info": "#86e1fc",
       "magenta": "#c099ff",
       "muted": "#8a93b8",
-      "selection": "#374167",
-      "selection.inactive": "#363d5c",
+      "selection": "#414353",
+      "selection.inactive": "#303242",
       "success": "#c3e88d",
       "surface": "#1e2030",
-      "surface.focus": "#2d3352",
+      "surface.focus": "#232535",
       "surface.input": "surface",
       "text": "#c8d3f5",
       "warning": "#ffc777"
@@ -271,16 +272,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#363a43",
       "focus": "#38bdf8",
       "accent": "#82aaff",
       "magenta": "#c099ff",
       "text": "#e2e8f0",
       "muted": "#94a3b8",
       "surface": "#141821",
-      "surface.focus": "#1e2433",
+      "surface.focus": "#191d26",
       "border": "#46516a",
-      "selection": "#344160",
-      "selection.inactive": "#2a3140",
+      "selection": "#373b44",
+      "selection.inactive": "#262a33",
       "surface.input": "surface"
     },
     "tones": {
@@ -339,16 +341,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#333443",
       "focus": "#f59e0b",
       "accent": "#a5b4fc",
       "magenta": "#c4b5fd",
       "text": "#e0e7ff",
       "muted": "#919bbb",
       "surface": "#111221",
-      "surface.focus": "#20223b",
+      "surface.focus": "#161726",
       "border": "#434766",
-      "selection": "#3b3f62",
-      "selection.inactive": "#2b2e48",
+      "selection": "#343544",
+      "selection.inactive": "#232433",
       "surface.input": "surface"
     },
     "tones": {
@@ -407,16 +410,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#33403a",
       "focus": "#eab308",
       "accent": "#86c99b",
       "magenta": "#b3c989",
       "text": "#e2ede4",
       "muted": "#95aa9a",
       "surface": "#111e18",
-      "surface.focus": "#1c2d23",
+      "surface.focus": "#16231d",
       "border": "#405b48",
-      "selection": "#334f3d",
-      "selection.inactive": "#283a2f",
+      "selection": "#34413b",
+      "selection.inactive": "#23302a",
       "surface.input": "surface"
     },
     "tones": {
@@ -475,16 +479,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#3b3a39",
       "focus": "#f59e0b",
       "accent": "#e9b96e",
       "magenta": "#d69475",
       "text": "#eee7dd",
       "muted": "#a99e8c",
       "surface": "#191817",
-      "surface.focus": "#292622",
+      "surface.focus": "#1e1d1c",
       "border": "#574c3d",
-      "selection": "#4c4030",
-      "selection.inactive": "#36322d",
+      "selection": "#3c3b3a",
+      "selection.inactive": "#2b2a29",
       "surface.input": "surface"
     },
     "tones": {
@@ -543,16 +548,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#464d58",
       "focus": "#b4bbf8",
       "accent": "#88c0d0",
       "magenta": "#b48ead",
       "text": "#eceff4",
       "muted": "#a3afc2",
       "surface": "#242b36",
-      "surface.focus": "#333e4e",
+      "surface.focus": "#29303b",
       "border": "#526279",
-      "selection": "#3d4e5e",
-      "selection.inactive": "#3e495a",
+      "selection": "#474e59",
+      "selection.inactive": "#363d48",
       "surface.input": "surface"
     },
     "tones": {
@@ -611,16 +617,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#3d3837",
       "focus": "#fb7c8f",
       "accent": "#d9a18b",
       "magenta": "#cbb09e",
       "text": "#e8e4e1",
       "muted": "#a49c97",
-      "surface": "#201b1a",
-      "surface.focus": "#302725",
+      "surface": "#1b1615",
+      "surface.focus": "#201b1a",
       "border": "#5b4944",
-      "selection": "#443631",
-      "selection.inactive": "#3c3330",
+      "selection": "#3e3938",
+      "selection.inactive": "#2d2827",
       "surface.input": "surface"
     },
     "tones": {
@@ -679,16 +686,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#324046",
       "focus": "#22d3ee",
       "accent": "#73c7c5",
       "magenta": "#9eb9df",
       "text": "#e1efef",
       "muted": "#8faaaa",
       "surface": "#101e24",
-      "surface.focus": "#1a3038",
+      "surface.focus": "#152329",
       "border": "#3f5962",
-      "selection": "#2e5157",
-      "selection.inactive": "#263c43",
+      "selection": "#334147",
+      "selection.inactive": "#223036",
       "surface.input": "surface"
     },
     "tones": {
@@ -747,16 +755,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#413645",
       "focus": "#f47dbc",
       "accent": "#c9a0dc",
       "magenta": "#e2b1c2",
       "text": "#f0e6f2",
       "muted": "#ab95b0",
-      "surface": "#211625",
-      "surface.focus": "#332338",
+      "surface": "#1f1423",
+      "surface.focus": "#241928",
       "border": "#604366",
-      "selection": "#45324c",
-      "selection.inactive": "#3f2e44",
+      "selection": "#423746",
+      "selection.inactive": "#312635",
       "surface.input": "surface"
     },
     "tones": {
@@ -815,16 +824,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#3e3f42",
       "focus": "#fb923c",
       "accent": "#d9a07d",
       "magenta": "#c5b78d",
       "text": "#e9e5df",
       "muted": "#a69e92",
       "surface": "#1c1d20",
-      "surface.focus": "#2c2e32",
+      "surface.focus": "#212225",
       "border": "#52545a",
-      "selection": "#443e3c",
-      "selection.inactive": "#38393c",
+      "selection": "#3f4043",
+      "selection.inactive": "#2e2f32",
       "surface.input": "surface"
     },
     "tones": {
@@ -883,16 +893,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#383e3a",
       "focus": "#34d399",
       "accent": "#a2c29a",
       "magenta": "#c4c28d",
       "text": "#e7ece1",
       "muted": "#9ba691",
       "surface": "#161c18",
-      "surface.focus": "#252e26",
+      "surface.focus": "#1b211d",
       "border": "#4c5a49",
-      "selection": "#3e4c3d",
-      "selection.inactive": "#313a31",
+      "selection": "#393f3b",
+      "selection.inactive": "#282e2a",
       "surface.input": "surface"
     },
     "tones": {
@@ -951,16 +962,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#373f4c",
       "focus": "#78b2fa",
       "accent": "#9bbce0",
       "magenta": "#b5addc",
       "text": "#e4eaf2",
       "muted": "#99a8ba",
       "surface": "#151d2a",
-      "surface.focus": "#233147",
+      "surface.focus": "#1a222f",
       "border": "#455978",
-      "selection": "#314259",
-      "selection.inactive": "#2f3d52",
+      "selection": "#38404d",
+      "selection.inactive": "#272f3c",
       "surface.input": "surface"
     },
     "tones": {
@@ -1019,16 +1031,17 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
+      "card.focus.bg": "#433b36",
       "focus": "#fbbf24",
       "accent": "#d8ba91",
       "magenta": "#c89b8b",
       "text": "#f1e8dc",
       "muted": "#b1a08c",
       "surface": "#211914",
-      "surface.focus": "#35281f",
+      "surface.focus": "#261e19",
       "border": "#65503e",
-      "selection": "#594838",
-      "selection.inactive": "#41342a",
+      "selection": "#443c37",
+      "selection.inactive": "#332b26",
       "surface.input": "surface"
     },
     "tones": {
@@ -1087,7 +1100,7 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
-      "focus": "#934409",
+      "focus": "#8e3f04",
       "accent": "#305e9a",
       "magenta": "#79579b",
       "text": "#222b38",
@@ -1095,13 +1108,13 @@
       "surface": "#fafbfc",
       "surface.focus": "#e9edf3",
       "border": "#a9b3c3",
-      "selection": "#cbd6e5",
+      "selection": "#c9cdd3",
       "selection.inactive": "#dbe0e7",
       "surface.input": "surface",
       "card.bg": "#f3f6fa",
       "card.bg.alt": "#eaeff6",
       "card.divider": "#a9b3c3",
-      "card.focus.bg": "#dce6f7",
+      "card.focus.bg": "#cdd1d7",
       "card.focus.fg": "#111827",
       "noun.agent.profile": "#4f46e5",
       "noun.agent.profile.bg": "#eef2ff",
@@ -1218,7 +1231,8 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
-      "focus": "#9e360c",
+      "card.focus.bg": "#c9cfc3",
+      "focus": "#983006",
       "accent": "#456c52",
       "magenta": "#756c96",
       "text": "#293a2e",
@@ -1226,7 +1240,7 @@
       "surface": "#f6f8f1",
       "surface.focus": "#e5ebdf",
       "border": "#a8b7a1",
-      "selection": "#cbd7c8",
+      "selection": "#c5cbbf",
       "selection.inactive": "#d8dfd3",
       "surface.input": "surface"
     },
@@ -1286,7 +1300,8 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
-      "focus": "#035989",
+      "card.focus.bg": "#d1c6b2",
+      "focus": "#005484",
       "accent": "#8c542f",
       "magenta": "#83638e",
       "text": "#3c3027",
@@ -1294,7 +1309,7 @@
       "surface": "#fbf5e9",
       "surface.focus": "#ede2ce",
       "border": "#bfb09a",
-      "selection": "#ddcbb5",
+      "selection": "#cdc2ae",
       "selection.inactive": "#e1d6c2",
       "surface.input": "surface"
     },
@@ -1354,7 +1369,8 @@
       "selection.parked": "selection.inactive"
     },
     "roles": {
-      "focus": "#1c4bcf",
+      "card.focus.bg": "#c4d1d5",
+      "focus": "#1847cb",
       "accent": "#326c86",
       "magenta": "#71669c",
       "text": "#263942",
@@ -1362,7 +1378,7 @@
       "surface": "#f3f9fb",
       "surface.focus": "#e0edf1",
       "border": "#a0b8c4",
-      "selection": "#c4d8e0",
+      "selection": "#c0cdd1",
       "selection.inactive": "#d3e1e6",
       "surface.input": "surface"
     },
