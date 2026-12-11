@@ -135,7 +135,7 @@ func (e *engine) RegisterVerb(v values.VerbSpec) (values.SaveResult, error) {
 }
 
 // Bind adds a binding rule, or replaces the rule with the same noun kind,
-// mode, keys, class and capture flag.
+// mode, keys, class, capture flag and setting condition.
 func (e *engine) Bind(rule values.BindingRule) (values.SaveResult, error) {
 	if err := checkRule(rule); err != nil {
 		return values.SaveResult{}, err
@@ -154,7 +154,7 @@ func (e *engine) Bind(rule values.BindingRule) (values.SaveResult, error) {
 }
 
 // Unbind removes the rule with the same noun kind, mode, keys, class and
-// capture flag. Removing a rule that is not there changes nothing and keeps
+// capture flag and setting condition. Removing a missing rule keeps
 // the revision.
 func (e *engine) Unbind(rule values.BindingRule) (values.SaveResult, error) {
 	if err := checkRule(rule); err != nil {
@@ -254,7 +254,11 @@ func ruleID(rule values.BindingRule) string {
 	if rule.KeysFrom != "" {
 		keys = "from:" + rule.KeysFrom
 	}
-	return strings.Join([]string{rule.NounKind, rule.Mode, capture, rule.Class, keys}, "|")
+	parts := []string{rule.NounKind, rule.Mode, capture, rule.Class, keys}
+	if rule.IfSetting != "" {
+		parts = append(parts, "if:"+rule.IfSetting)
+	}
+	return strings.Join(parts, "|")
 }
 
 func cloneRule(rule values.BindingRule) values.BindingRule {

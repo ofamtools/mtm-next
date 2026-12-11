@@ -252,6 +252,18 @@ func (r RefResolver) Resolve(v any) any {
 	if text, ok := v.(literalArg); ok {
 		return string(text)
 	}
+	switch nested := v.(type) {
+	case values.Args:
+		return r.ResolveArgs(nested)
+	case values.Map:
+		return values.Map(r.ResolveArgs(values.Args(nested)))
+	case []any:
+		out := make([]any, len(nested))
+		for i, item := range nested {
+			out[i] = r.Resolve(item)
+		}
+		return out
+	}
 	s, ok := v.(string)
 	if !ok || !isReference(s) {
 		return v

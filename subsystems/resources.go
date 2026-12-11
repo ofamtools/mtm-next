@@ -108,3 +108,20 @@ func decodePropertyPatches(input any) ([]values.PropertyPatch, error) {
 	}
 	return patches, nil
 }
+
+func (p *Prototype) stepRecordsUndo(rs values.RunState, _ values.Args) values.RunState {
+	change, err := p.records.Undo()
+	if err != nil {
+		return rs.Fail(err)
+	}
+	message := "Nothing to undo"
+	if change.Rev() != 0 {
+		message = "Undid " + change.Summary()
+		screen, err := rs.Screen().ReloadTop()
+		if err != nil {
+			return rs.Fail(err)
+		}
+		rs = rs.WithScreen(screen.AtRev(p.reader.Rev()))
+	}
+	return rs.WithValue("", change).WithScreen(rs.Screen().Notify(values.Toast{Message: message, Tone: "info"}))
+}

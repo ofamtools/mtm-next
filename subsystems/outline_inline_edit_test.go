@@ -382,7 +382,7 @@ func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
 
 	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEdit"})
 	mustSet(t, setting, "value", false)
-	fallbacks := map[string]string{"a": "record.archive", "o": "task.openLane"}
+	fallbacks := map[string]string{"a": "record.confirmArchive", "o": "task.openLane"}
 	for _, key := range []string{"r", "i", "a", "o", "O", "A", "space", "x", "D"} {
 		eval := proto.Actions().Evaluate(values.KeyEvent{Key: key}, screen)
 		cmd, _ := eval.Command()
@@ -391,8 +391,12 @@ func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
 		}
 	}
 	screen = listKeys(t, proto, screen, "a")
+	if screen.Top().Z() != 1 || loadPrototypeRecord(t, proto, sibling.Ref()).Field("archiveStatus").DisplayText() != "active" {
+		t.Fatal("inline-edit opt-out must retain the default archive confirmation")
+	}
+	screen = listKeys(t, proto, screen, "j", "enter")
 	if got := loadPrototypeRecord(t, proto, sibling.Ref()).Field("archiveStatus").DisplayText(); got != "archived" {
-		t.Fatalf("opt-out failed to restore a's archive binding: %q", got)
+		t.Fatalf("confirmed archive after inline-edit opt-out saved %q", got)
 	}
 }
 

@@ -475,7 +475,8 @@ func buildScreen(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		ID: nodeID(in, "screen"), Kind: ochazukeui.KindTerminal, Title: title, Focusable: true,
 		Scope: "pane", Ref: &core.Ref{Kind: "pane", ID: paneID}, Tone: tone, Box: layout.Constraints{Flex: 1},
 		Facts: map[string]any{"nounKind": "pane", "paneID": paneID, "terminalInput": in.TerminalInput},
-		Props: map[string]any{"paneID": paneID, "lines": lines, "cursor": cursor, "panelBadges": badges},
+		Props: map[string]any{"paneID": paneID, "lines": lines, "cursor": cursor, "panelBadges": badges,
+			"nativeBg": !values.Args(in.Params).Bool("terminalThemeBg", false)},
 	}, nil
 }
 
