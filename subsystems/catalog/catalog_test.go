@@ -139,6 +139,29 @@ func TestActiveProjectBindingsHaveNoCollisions(t *testing.T) {
 	}
 }
 
+func TestPaneArchiveBinding(t *testing.T) {
+	e := newEngine(t)
+	var overlays []values.BindingRule
+	for _, rule := range e.ForNoun("pane").BindingRules() {
+		if rule.Verb == "pane.confirmArchiveLive" || slices.Equal(rule.Keys, []string{"a"}) {
+			overlays = append(overlays, rule)
+		}
+	}
+	if len(overlays) != 1 {
+		t.Fatalf("pane archive bindings = %+v", overlays)
+	}
+	pane := overlays[0]
+	if !slices.Equal(pane.Keys, []string{"a"}) || pane.Verb != "pane.confirmArchiveLive" ||
+		pane.IfSetting != "record.confirmArchive" || pane.When != "facts.liveProcess" {
+		t.Fatalf("pane archive binding = %+v", pane)
+	}
+	for _, rule := range e.ForNoun("*").BindingRules() {
+		if slices.Equal(rule.Keys, pane.Keys) && !slices.Equal(rule.ExceptModes, pane.ExceptModes) {
+			t.Errorf("archive mode exclusions differ for %s and %s", pane.Verb, rule.Verb)
+		}
+	}
+}
+
 func TestBundledRoutesLoad(t *testing.T) {
 	e := newEngine(t)
 	any := e.ForNoun("*").Routes()

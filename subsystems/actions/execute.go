@@ -43,8 +43,12 @@ func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.Re
 		}
 	}
 	stack = append(slices.Clone(stack), invocation{command: cmd, route: route})
-	if sub, ok := cmd.Args["subject"].(values.Capable); ok && !slices.ContainsFunc(chain.Path(), func(c values.Capable) bool { return c.Ref() == sub.Ref() }) {
-		chain = newBindingTable(e.open(), e.globals).Build(append([]values.Capable{sub}, chain.Path()...))
+	if sub, ok := cmd.Args["subject"].(values.Capable); ok {
+		if slices.ContainsFunc(chain.Path(), func(c values.Capable) bool { return c.Ref() == sub.Ref() }) {
+			chain = chain.PreferOwner(sub.Ref())
+		} else {
+			chain = newBindingTable(e.open(), e.globals).Build(append([]values.Capable{sub}, chain.Path()...))
+		}
 	}
 	steps := e.expand(cmd)
 	var owner values.Ref

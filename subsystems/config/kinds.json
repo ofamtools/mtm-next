@@ -114,6 +114,7 @@
         {"name": "capture", "label": "Capture", "kind": "bool"},
         {"name": "awaitChar", "label": "Await character", "kind": "bool"},
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "text"},
+        {"name": "when", "label": "When", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "choices": [
           {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},

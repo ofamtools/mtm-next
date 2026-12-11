@@ -39,7 +39,11 @@ func newEngine(cat values.CatalogReader, appRoot values.Capable, globals map[str
 
 // Evaluate resolves one InputEvent against the Screen's top Z layer.
 func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Evaluation {
-	chain := e.Chain(screen)
+	var candidate func(values.BindingRule) bool
+	if key, ok := ev.(values.KeyEvent); ok && key.Key != "" {
+		candidate = bindingCandidate(key.Key, screen.Chord().Keys())
+	}
+	chain := newBindingTable(e.open(), e.globals).build(screen.ResponderPath(e.appRoot), candidate)
 	switch in := ev.(type) {
 	case values.KeyEvent:
 		return e.evalKey(in, screen, chain)
@@ -72,8 +76,12 @@ func newBindingTable(cat values.Catalog, globals map[string]StepFunc) BindingTab
 
 // Build resolves bindings in precedence order against the focused path.
 func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
+	return t.build(path, nil)
+}
+
+func (t BindingTable) build(path []values.Capable, candidate func(values.BindingRule) bool) values.ResponderChain {
 	byName := capabilities.Mapping(path)
-	enabled := bindingAvailability(path)
+	enabled := bindingAvailability(path, candidate)
 	all := t.captureBindings(path, byName, enabled)
 	focusMode := focusedMode(path)
 	for depth, obj := range path {
@@ -97,21 +105,6 @@ func pathSettings(path []values.Capable) values.SettingsReader {
 		}
 	}
 	return settings
-}
-
-func bindingAvailability(path []values.Capable) func(values.BindingRule) bool {
-	settings := pathSettings(path)
-	return func(rule values.BindingRule) bool {
-		if rule.IfSetting == "" {
-			return true
-		}
-		key, inverse := strings.CutPrefix(rule.IfSetting, "!")
-		enabled := true
-		if settings != nil {
-			enabled = settings.Bool(key, true)
-		}
-		return enabled != inverse
-	}
 }
 
 // exclusiveKeyScope bounds ordinary dispatch at the first exclusive responder

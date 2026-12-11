@@ -63,7 +63,7 @@ func mountModel(proto *subsystems.Prototype, page values.Page, target values.Ren
 	if err != nil {
 		return model{}, err
 	}
-	host := terminalHost{ctx: context.Background()}
+	host := terminalHost{ctx: context.Background(), liveness: proto.PaneLive}
 	var initEffects []values.Effect
 	for _, effect := range effects {
 		switch effect.Kind {
@@ -467,7 +467,6 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if *dirFlag != "" {
 		filesystem.Register(filesystem.DefaultKey, filesystem.New(*dirFlag))
 	}
-	terminal.Register(terminal.DefaultKey, terminal.New(terminal.NewDaemonClient(*socket)))
 
 	store, err := records.OpenStore(path)
 	if err != nil {
@@ -498,7 +497,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return err
 	}
 	rec := records.New(store)
-	launcher := terminal.NewPaneLauncher(*socket)
+	terminal.Register(terminal.DefaultKey, terminal.New(terminal.NewDaemonClient(*socket), terminal.WithPaneRecords(rec.Reader())))
+	launcher := terminal.NewPaneLauncher(*socket).WithPaneRecords(rec.Reader())
 	spawner := deckSpawner{
 		db: absPath, launcher: launcher,
 		records: rec.Reader(), creator: rec.Creator(),

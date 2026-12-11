@@ -82,6 +82,10 @@ func (d daemonClient) Write(paneID string, data []byte) error {
 	return d.client.Send(context.Background(), paneID, data)
 }
 
+func (d daemonClient) Close(paneID string) error {
+	return d.client.Close(context.Background(), paneID)
+}
+
 func (d daemonClient) Resize(paneID string, size values.Size) error {
 	return d.client.Resize(context.Background(), paneID, size.Width, size.Height)
 }

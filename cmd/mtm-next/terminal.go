@@ -41,8 +41,9 @@ type terminalGeometryRetry struct {
 // terminalHost schedules daemon work from Update. Only one effect runs at a
 // time so keystrokes, resizes, and attachment changes keep their order.
 type terminalHost struct {
-	ctx   context.Context
-	spawn func(values.Args) (values.Ref, error)
+	ctx      context.Context
+	spawn    func(values.Args) (values.Ref, error)
+	liveness func(string) (bool, bool)
 
 	queue      []values.Effect
 	running    bool
@@ -225,14 +226,14 @@ func (h *terminalHost) readFrames(tick terminalTickMsg, screen values.Screen) te
 	var frames, nav tea.Cmd
 	if !h.polling && h.geometry == 0 && len(mounted) > 0 {
 		h.polling = true
-		frames = readMountedFrames(h.ctx, h.generation, mounted)
+		frames = readMountedFrames(h.ctx, h.generation, mounted, h.liveness)
 	}
 	if !h.navPolling && !now.Before(h.navPollAt) {
 		ids := railOnlyPanes(screen, mounted)
 		h.navPollAt = now.Add(500 * time.Millisecond)
 		if len(ids) > 0 {
 			h.navPolling = true
-			nav = readRailLiveness(h.ctx, ids)
+			nav = readRailLiveness(h.ctx, ids, h.liveness)
 		}
 	}
 	return tea.Batch(frames, nav, h.tickCmd(screen))
@@ -242,7 +243,7 @@ func railOnlyPanes(screen values.Screen, mounted []string) []string {
 	return slices.DeleteFunc(screen.LivePaneIDs(), func(id string) bool { return slices.Contains(mounted, id) })
 }
 
-func readMountedFrames(ctx context.Context, generation uint64, panes []string) tea.Cmd {
+func readMountedFrames(ctx context.Context, generation uint64, panes []string, liveness func(string) (bool, bool)) tea.Cmd {
 	return func() tea.Msg {
 		result := terminalFrameMsg{generation: generation}
 		term, ok := terminal.Get("")
@@ -261,7 +262,7 @@ func readMountedFrames(ctx context.Context, generation uint64, panes []string) t
 			default:
 				// The frame combines snapshot and status errors. Confirm
 				// process state before deciding that an errored frame died.
-				if running, known := term.PaneLive(pane); known {
+				if running, known := liveness(pane); known {
 					result.observe(pane, running)
 				}
 			}
@@ -270,21 +271,15 @@ func readMountedFrames(ctx context.Context, generation uint64, panes []string) t
 	}
 }
 
-func readRailLiveness(ctx context.Context, panes []string) tea.Cmd {
+func readRailLiveness(ctx context.Context, panes []string, liveness func(string) (bool, bool)) tea.Cmd {
 	return func() tea.Msg {
 		result := terminalFrameMsg{navOnly: true}
-		term, ok := terminal.Get("")
-		if !ok {
-			return result
-		}
 		for _, pane := range panes {
 			if ctx.Err() != nil {
 				break
 			}
-			if running, known := term.PaneLive(pane); known {
+			if running, known := liveness(pane); known {
 				result.observe(pane, running)
-			} else {
-				break
 			}
 		}
 		return result
@@ -327,7 +322,9 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 		return m.step(event, msg.effect.Kind)
 	}
 	if errors.Is(msg.err, terminal.ErrNoPane) && msg.effect.PaneID != "" {
-		return m.step(values.PaneLivenessEvent{At: time.Now(), Running: map[string]bool{msg.effect.PaneID: false}}, "")
+		if running, known := m.terminal.liveness(msg.effect.PaneID); known {
+			return m.step(values.PaneLivenessEvent{At: time.Now(), Running: map[string]bool{msg.effect.PaneID: running}}, "")
+		}
 	}
 	if msg.err != nil {
 		m.lastEvt = statusHelp(m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})

@@ -13,7 +13,24 @@ type Terminal struct {
 }
 
 // New returns the terminal subsystem over client.
-func New(client Client) *Terminal { return &Terminal{engine: newEngine(client)} }
+func New(client Client, options ...Option) *Terminal {
+	e := newEngine(client)
+	for _, apply := range options {
+		apply(e)
+	}
+	return &Terminal{engine: e}
+}
+
+// Option configures how a Terminal uses its host and the app's record store.
+type Option func(*engine)
+
+// WithPaneRecords persists observed PIDs on successful attachments.
+func WithPaneRecords(reader values.GraphReader) Option {
+	return func(e *engine) { e.records = reader }
+}
+
+// Close stops a hosted pane and removes its local attachment.
+func (t *Terminal) Close(paneID string) error { return t.engine.Close(paneID) }
 
 // Attach joins pane paneID at size (a zero size keeps the pane's own) and
 // returns the Session that drives it.

@@ -1,8 +1,9 @@
 package subsystems
 
 import (
-	"ofam.dev/mtm-next/subsystems/values"
 	"strconv"
+
+	"ofam.dev/mtm-next/subsystems/values"
 )
 
 // peerReader is one values.GraphReader over the record store and the peer
@@ -15,18 +16,42 @@ type peerReader struct {
 	readers  []values.GraphReader
 	subjects []subjectReader
 	panes    values.PaneLiveness
+	pages    values.PageSource
 }
 
 var _ values.PaneLiveness = peerReader{}
 
 // PaneLive asks the terminal host whether pane paneID still runs. With no
-// host attached, or one that cannot answer, nothing is known and the pane's
-// record decides.
+// host attached, or one that cannot answer, the caller can check the PID.
 func (r peerReader) PaneLive(paneID string) (live, known bool) {
 	if r.panes == nil {
 		return false, false
 	}
 	return r.panes.PaneLive(paneID)
+}
+
+func (r peerReader) PaneProcessLive(pid int, command, harness string) bool {
+	probe, ok := r.panes.(values.PaneProcessLiveness)
+	return ok && probe.PaneProcessLive(pid, command, harness)
+}
+
+func (r peerReader) RecordBindingFacts(record values.Record) values.Map {
+	if record.Kind() != "pane" {
+		return nil
+	}
+	var cfg values.PanesNavConfig
+	if r.pages != nil {
+		page, found, err := r.pages.PageConfig("panes")
+		if err == nil && found {
+			for _, region := range page.Regions {
+				if region.Source.Panes != nil {
+					cfg = *region.Source.Panes
+					break
+				}
+			}
+		}
+	}
+	return values.Map{"liveProcess": cfg.IsLive(record, r)}
 }
 
 var _ values.GraphReader = peerReader{}

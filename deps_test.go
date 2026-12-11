@@ -111,11 +111,11 @@ var policies = map[string]policy{
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noUI...),
 	},
 	mod + "/subsystems/catalog": {
-		allow:      []string{mod + "/subsystems/values", mod + "/defaults/verbs", mod + "/defaults/routes", ochazuke + "/core"},
+		allow:      []string{mod + "/subsystems/values", mod + "/defaults/verbs", mod + "/defaults/routes", ochazuke + "/core", ochazuke + "/expr"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noUI...),
 	},
 	mod + "/subsystems/actions": {
-		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/capabilities", ochazuke + "/trie"},
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/capabilities", ochazuke + "/trie", ochazuke + "/expr"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", sqlite}, noUI...),
 	},
 	mod + "/subsystems/ui": {

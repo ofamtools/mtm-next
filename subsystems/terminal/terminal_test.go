@@ -418,7 +418,7 @@ func TestPaneLive(t *testing.T) {
 	for id, want := range map[string][2]bool{
 		"running": {true, true},
 		"exited":  {false, true},
-		"absent":  {false, true},
+		"absent":  {false, false},
 	} {
 		if live, known := term.PaneLive(id); live != want[0] || known != want[1] {
 			t.Errorf("PaneLive(%s) = %v, %v, want %v, %v", id, live, known, want[0], want[1])

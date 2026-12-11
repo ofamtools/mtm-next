@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/expr"
 )
 
 // BindingKind is the noun kind of the record a Bind or Unbind SaveResult carries.
@@ -232,6 +233,9 @@ func (e *engine) saved(rule values.BindingRule) values.SaveResult {
 }
 
 func checkRule(rule values.BindingRule) error {
+	if _, err := expr.Parse(rule.When); err != nil {
+		return err
+	}
 	if rule.NounKind == "" {
 		return errors.New("catalog: a binding rule needs a nounKind")
 	}
@@ -258,6 +262,9 @@ func ruleID(rule values.BindingRule) string {
 	if rule.IfSetting != "" {
 		parts = append(parts, "if:"+rule.IfSetting)
 	}
+	if rule.When != "" {
+		parts = append(parts, "when:"+rule.When)
+	}
 	return strings.Join(parts, "|")
 }
 
@@ -283,6 +290,7 @@ func ruleRecord(rule values.BindingRule) values.Record {
 		"capture":     rule.Capture,
 		"awaitChar":   rule.AwaitChar,
 		"ifSetting":   rule.IfSetting,
+		"when":        rule.When,
 		"exceptModes": slices.Clone(rule.ExceptModes),
 		"unbind":      rule.Unbind,
 		"hint":        rule.Hint,

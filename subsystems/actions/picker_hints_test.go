@@ -26,7 +26,7 @@ func TestHintSettingNegation(t *testing.T) {
 		{"enabled", hintSettings{"picker.hintKeys": true}, true}, {"disabled", hintSettings{"picker.hintKeys": false}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			available := bindingAvailability([]values.Capable{values.NewPage(values.PageSpec{ID: "test", Settings: test.settings})})
+			available := bindingAvailability([]values.Capable{values.NewPage(values.PageSpec{ID: "test", Settings: test.settings})}, nil)
 			if got := available(values.BindingRule{IfSetting: "picker.hintKeys"}); got != test.enabled {
 				t.Fatalf("positive guard = %v", got)
 			}
