@@ -15,14 +15,14 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
 	names := strings.Fields("default quiet midnight-slate obsidian-indigo deep-forest carbon-amber nordic-dusk volcanic-ash abyssal-teal velvet-plum graphite-copper pine-shadow storm-blue espresso-dark paper-ink alabaster-sage warm-linen frost-mist")
-	slots := strings.Fields("primary secondary text dim surface surface.raised border")
+	slots := strings.Fields("primary secondary text dim surface surface.raised border selection selection.parked")
 	signals := strings.Fields("focus success warning error info")
 	global := proto.Rendering().Resolve("default")
 	modes := map[string]int{}
 	for _, name := range names {
 		rec := mustLoad(t, proto.Config(), values.Ref{Kind: "theme", ID: name})
 		palette, ok := rec.Field("palette").Value.(map[string]any)
-		if !ok || len(palette) != 7 {
+		if !ok || len(palette) != len(slots) {
 			t.Fatalf("%s palette = %#v", name, palette)
 		}
 		mode := rec.Field("mode").DisplayText()
@@ -44,23 +44,30 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 		for _, signal := range signals {
 			allowed[global.Color(signal)] = true
 		}
+		// The focus signal follows the palette's own role under "theme".
+		roles, _ := rec.Raw()["roles"].(map[string]any)
+		own, _ := roles["focus"].(string)
+		if th.Color("focus") != own {
+			t.Errorf("%s focus = %s, want its own role %s", name, th.Color("focus"), own)
+		}
+		allowed[th.Color("focus")] = true
 		for role := range th.Roles {
 			if strings.HasPrefix(role, "noun.") || strings.HasPrefix(role, "card.") {
 				continue
 			}
 			if !allowed[th.Color(role)] {
-				t.Errorf("%s role %s escapes the seven-slot palette and five signals", name, role)
+				t.Errorf("%s role %s escapes the palette slots and five signals", name, role)
 			}
 		}
 		if th.Dark != (mode == "dark") {
 			t.Errorf("%s mode not applied", name)
 		}
-		for _, signal := range signals {
+		for _, signal := range signals[1:] {
 			if th.Color(signal) != global.Color(signal) {
 				t.Errorf("%s changed global %s", name, signal)
 			}
 		}
-		for _, preset := range strings.Fields("theme amber cyan magenta green coral violet") {
+		for _, preset := range strings.Fields("amber cyan magenta green coral violet") {
 			mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "focus.color"}), "value", preset)
 			focused := proto.Rendering().Resolve(name)
 			if focused.Color("focus") != global.WithFocusColor(preset).Color("focus") {
@@ -93,10 +100,13 @@ func TestTwoLayerThemeCatalogAndSignals(t *testing.T) {
 		t.Fatal(err)
 	}
 	custom := proto.Rendering().Resolve("custom-paper")
-	for _, signal := range signals {
+	for _, signal := range signals[1:] {
 		if custom.Color(signal) != global.Color(signal) {
 			t.Errorf("user theme changed %s", signal)
 		}
+	}
+	if custom.Color("focus") != custom.Color("accent") {
+		t.Errorf("user theme focus = %s, want its own role %s", custom.Color("focus"), custom.Color("accent"))
 	}
 	// Editing the palette is live and changes the renderer cache version.
 	before := custom

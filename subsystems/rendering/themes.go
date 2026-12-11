@@ -179,7 +179,7 @@ func (e *engine) resolveTheme(name string) ui.Theme {
 	inheritPaletteRoles(&theme, e.paletteFallback(theme.Dark, global.theme))
 	synthesizeSemanticTones(&theme)
 	theme.Version += signals.Version
-	return e.withStatusColors(theme)
+	return e.withStatusColors(e.withPanelChrome(theme))
 }
 
 func (e *engine) paletteFallback(dark bool, global ui.Theme) ui.Theme {
@@ -298,8 +298,10 @@ func mergeTheme(base, overlay ui.Theme) ui.Theme {
 // SetThemeError records a host projection failure for the next paint.
 func (r *Rendering) SetThemeError(err error) { r.engine.themeError = err }
 
-// withFocusColor resolves presets against the global layer, so switching a
-// dark/light palette cannot silently change a universal signal.
+// withFocusColor resolves the focus signal. The "theme" choice honors the
+// active palette's own focus role, falling back to the global layer's; a named
+// preset or hex resolves against the global layer, so it reads the same on
+// every palette.
 func (e *engine) withFocusColor(theme ui.Theme, choice string) ui.Theme {
 	if choice == "" && e.settings != nil {
 		choice = e.settings.String("focus.color", "theme")
@@ -308,11 +310,18 @@ func (e *engine) withFocusColor(theme ui.Theme, choice string) ui.Theme {
 	if e.settings != nil {
 		source = e.settings.String("theme.signals", source)
 	}
-	if definition, ok := e.themes[source]; ok {
-		global := mergeTheme(ResolveTheme(source), definition.theme)
+	definition, ok := e.themes[source]
+	if !ok {
+		return theme.WithFocusColor(choice)
+	}
+	global := mergeTheme(ResolveTheme(source), definition.theme)
+	if (ui.Theme{Dark: global.Dark}).WithFocusColor(choice).Color("focus") != "" {
 		return theme.WithFocusColor(global.WithFocusColor(choice).Color("focus"))
 	}
-	return theme.WithFocusColor(choice)
+	if own := e.themes[theme.Name].theme.Color("focus"); own != "" {
+		return theme.WithFocusColor(own)
+	}
+	return theme.WithFocusColor(global.Color("focus"))
 }
 
 // scopedTheme selects the active surface's palette. The outer-to-inner

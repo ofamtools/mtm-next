@@ -87,6 +87,8 @@
   {"key": "theme.signals", "value": "default", "description": "Theme record supplying the universal global signal roles."},
   {"key": "theme.scopePalettes", "value": {}, "description": "Optional per-scope palette overrides (project, noun, page, or view -> theme name)."},
   {"key": "focus.color", "value": "theme", "options": ["theme", "amber", "cyan", "magenta", "green", "coral", "violet"], "description": "Color of the focused element."},
+  {"key": "ui.style", "value": "workbench", "options": ["workbench", "classic"], "description": "Visual chrome preset: workbench (Neon Workbench: glowing active pane border & tinted header, elevated focus surface, distinct selection) or classic (flat borders)."},
+  {"key": "ui.dimUnfocused", "value": true, "description": "Dim unfocused panes so the active pane stands out cleanly in workbench style."},
   {"key": "screen.width", "value": 120, "description": "Screen width before the terminal reports its size."},
   {"key": "screen.height", "value": 40, "description": "Screen height before the terminal reports its size."},
   {"key": "ui.asyncLoad", "value": true, "description": "Mount page shells immediately and load data asynchronously off the UI thread."},

@@ -3,6 +3,12 @@
     "name": "default",
     "description": "The preset's own palette: every tone names a role of ochazuke's token set.",
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
+      "selected": {"fg": "focus", "bg": "selection", "bold": true},
       "focus": {
         "fg": "focus",
         "bold": true
@@ -99,7 +105,9 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
       "accent": "#82aaff",
@@ -109,7 +117,8 @@
       "info": "#86e1fc",
       "magenta": "#c099ff",
       "muted": "#8a93b8",
-      "selection": "surface.focus",
+      "selection": "#374167",
+      "selection.inactive": "#363d5c",
       "success": "#c3e88d",
       "surface": "#1e2030",
       "surface.focus": "#2d3352",
@@ -192,6 +201,12 @@
     "name": "quiet",
     "description": "Underlined headings and an exclusive focus highlight.",
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
+      "selected": {"fg": "focus", "bg": "selection", "bold": true},
       "focus": {
         "fg": "focus",
         "bold": true
@@ -218,17 +233,20 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
       "accent": "#82aaff",
       "border": "#4a5278",
       "error": "#ff757f",
-      "focus": "#f59e0b",
+      "focus": "#a8b4c5",
       "info": "#86e1fc",
       "magenta": "#c099ff",
       "muted": "#8a93b8",
-      "selection": "surface.focus",
+      "selection": "#374167",
+      "selection.inactive": "#363d5c",
       "success": "#c3e88d",
       "surface": "#1e2030",
       "surface.focus": "#2d3352",
@@ -248,9 +266,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#38bdf8",
       "accent": "#82aaff",
       "magenta": "#c099ff",
       "text": "#e2e8f0",
@@ -258,10 +279,16 @@
       "surface": "#141821",
       "surface.focus": "#1e2433",
       "border": "#46516a",
-      "selection": "surface.focus",
+      "selection": "#344160",
+      "selection.inactive": "#2a3140",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -272,7 +299,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -306,9 +334,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#f59e0b",
       "accent": "#a5b4fc",
       "magenta": "#c4b5fd",
       "text": "#e0e7ff",
@@ -316,10 +347,16 @@
       "surface": "#111221",
       "surface.focus": "#20223b",
       "border": "#434766",
-      "selection": "surface.focus",
+      "selection": "#3b3f62",
+      "selection.inactive": "#2b2e48",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -330,7 +367,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -364,9 +402,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#eab308",
       "accent": "#86c99b",
       "magenta": "#b3c989",
       "text": "#e2ede4",
@@ -374,10 +415,16 @@
       "surface": "#111e18",
       "surface.focus": "#1c2d23",
       "border": "#405b48",
-      "selection": "surface.focus",
+      "selection": "#334f3d",
+      "selection.inactive": "#283a2f",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -388,7 +435,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -422,9 +470,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#f59e0b",
       "accent": "#e9b96e",
       "magenta": "#d69475",
       "text": "#eee7dd",
@@ -432,10 +483,16 @@
       "surface": "#191817",
       "surface.focus": "#292622",
       "border": "#574c3d",
-      "selection": "surface.focus",
+      "selection": "#4c4030",
+      "selection.inactive": "#36322d",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -446,7 +503,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -480,9 +538,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#b4bbf8",
       "accent": "#88c0d0",
       "magenta": "#b48ead",
       "text": "#eceff4",
@@ -490,10 +551,16 @@
       "surface": "#242b36",
       "surface.focus": "#333e4e",
       "border": "#526279",
-      "selection": "surface.focus",
+      "selection": "#3d4e5e",
+      "selection.inactive": "#3e495a",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -504,7 +571,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -538,9 +606,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#fb7c8f",
       "accent": "#d9a18b",
       "magenta": "#cbb09e",
       "text": "#e8e4e1",
@@ -548,10 +619,16 @@
       "surface": "#201b1a",
       "surface.focus": "#302725",
       "border": "#5b4944",
-      "selection": "surface.focus",
+      "selection": "#443631",
+      "selection.inactive": "#3c3330",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -562,7 +639,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -596,9 +674,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#22d3ee",
       "accent": "#73c7c5",
       "magenta": "#9eb9df",
       "text": "#e1efef",
@@ -606,10 +687,16 @@
       "surface": "#101e24",
       "surface.focus": "#1a3038",
       "border": "#3f5962",
-      "selection": "surface.focus",
+      "selection": "#2e5157",
+      "selection.inactive": "#263c43",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -620,7 +707,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -654,9 +742,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#f47dbc",
       "accent": "#c9a0dc",
       "magenta": "#e2b1c2",
       "text": "#f0e6f2",
@@ -664,10 +755,16 @@
       "surface": "#211625",
       "surface.focus": "#332338",
       "border": "#604366",
-      "selection": "surface.focus",
+      "selection": "#45324c",
+      "selection.inactive": "#3f2e44",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -678,7 +775,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -712,9 +810,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#fb923c",
       "accent": "#d9a07d",
       "magenta": "#c5b78d",
       "text": "#e9e5df",
@@ -722,10 +823,16 @@
       "surface": "#1c1d20",
       "surface.focus": "#2c2e32",
       "border": "#52545a",
-      "selection": "surface.focus",
+      "selection": "#443e3c",
+      "selection.inactive": "#38393c",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -736,7 +843,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -770,9 +878,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#34d399",
       "accent": "#a2c29a",
       "magenta": "#c4c28d",
       "text": "#e7ece1",
@@ -780,10 +891,16 @@
       "surface": "#161c18",
       "surface.focus": "#252e26",
       "border": "#4c5a49",
-      "selection": "surface.focus",
+      "selection": "#3e4c3d",
+      "selection.inactive": "#313a31",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -794,7 +911,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -828,9 +946,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#78b2fa",
       "accent": "#9bbce0",
       "magenta": "#b5addc",
       "text": "#e4eaf2",
@@ -838,10 +959,16 @@
       "surface": "#151d2a",
       "surface.focus": "#233147",
       "border": "#455978",
-      "selection": "surface.focus",
+      "selection": "#314259",
+      "selection.inactive": "#2f3d52",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -852,7 +979,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -886,9 +1014,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#fbbf24",
       "accent": "#d8ba91",
       "magenta": "#c89b8b",
       "text": "#f1e8dc",
@@ -896,10 +1027,16 @@
       "surface": "#211914",
       "surface.focus": "#35281f",
       "border": "#65503e",
-      "selection": "surface.focus",
+      "selection": "#594838",
+      "selection.inactive": "#41342a",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -910,7 +1047,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -944,9 +1082,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#934409",
       "accent": "#305e9a",
       "magenta": "#79579b",
       "text": "#222b38",
@@ -954,7 +1095,8 @@
       "surface": "#fafbfc",
       "surface.focus": "#e9edf3",
       "border": "#a9b3c3",
-      "selection": "surface.focus",
+      "selection": "#cbd6e5",
+      "selection.inactive": "#dbe0e7",
       "surface.input": "surface",
       "card.bg": "#f3f6fa",
       "card.bg.alt": "#eaeff6",
@@ -1021,6 +1163,11 @@
       "noun.worktree.bg": "#e6f4f8"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -1031,7 +1178,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -1065,9 +1213,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#9e360c",
       "accent": "#456c52",
       "magenta": "#756c96",
       "text": "#293a2e",
@@ -1075,10 +1226,16 @@
       "surface": "#f6f8f1",
       "surface.focus": "#e5ebdf",
       "border": "#a8b7a1",
-      "selection": "surface.focus",
+      "selection": "#cbd7c8",
+      "selection.inactive": "#d8dfd3",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -1089,7 +1246,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -1123,9 +1281,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#035989",
       "accent": "#8c542f",
       "magenta": "#83638e",
       "text": "#3c3027",
@@ -1133,10 +1294,16 @@
       "surface": "#fbf5e9",
       "surface.focus": "#ede2ce",
       "border": "#bfb09a",
-      "selection": "surface.focus",
+      "selection": "#ddcbb5",
+      "selection.inactive": "#e1d6c2",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -1147,7 +1314,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"
@@ -1181,9 +1349,12 @@
       "dim": "muted",
       "surface": "surface",
       "surface.raised": "surface.focus",
-      "border": "border"
+      "border": "border",
+      "selection": "selection",
+      "selection.parked": "selection.inactive"
     },
     "roles": {
+      "focus": "#1c4bcf",
       "accent": "#326c86",
       "magenta": "#71669c",
       "text": "#263942",
@@ -1191,10 +1362,16 @@
       "surface": "#f3f9fb",
       "surface.focus": "#e0edf1",
       "border": "#a0b8c4",
-      "selection": "surface.focus",
+      "selection": "#c4d8e0",
+      "selection.inactive": "#d3e1e6",
       "surface.input": "surface"
     },
     "tones": {
+      "panel.focus.border": {"fg": "focus", "bold": true},
+      "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
+      "panel.focus.bg": {"bg": "surface.focus"},
+      "panel.unfocused": {"dim": true},
+      "selected.inactive": {"fg": "text", "bg": "selection.inactive"},
       "canvas": {
         "fg": "text",
         "bg": "surface"
@@ -1205,7 +1382,8 @@
       },
       "selected": {
         "fg": "focus",
-        "bg": "selection"
+        "bg": "selection",
+        "bold": true
       },
       "muted": {
         "fg": "muted"

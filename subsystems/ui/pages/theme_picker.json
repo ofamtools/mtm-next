@@ -26,7 +26,7 @@
           "mode",
           "description"
         ],
-        "sampleHeight": 26,
+        "sampleHeight": 28,
         "sampleMode": "selected",
         "sampleLayout": "rows",
         "variationField": "name",
@@ -38,7 +38,7 @@
               "id": "swatches",
               "kind": "vstack",
               "box": {
-                "fixedH": 13
+                "fixedH": 15
               },
               "children": [
                 {
@@ -116,6 +116,28 @@
                   },
                   "props": {
                     "text": "\u2588\u2588 border"
+                  }
+                },
+                {
+                  "id": "slot-selection",
+                  "kind": "text",
+                  "tone": "selected",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 selection"
+                  }
+                },
+                {
+                  "id": "slot-selection.parked",
+                  "kind": "text",
+                  "tone": "selected.inactive",
+                  "box": {
+                    "fixedH": 1
+                  },
+                  "props": {
+                    "text": "\u2588\u2588 selection.parked"
                   }
                 },
                 {

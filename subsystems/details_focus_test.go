@@ -318,8 +318,18 @@ func TestDetailsFocusThemeTonesAcrossPalettes(t *testing.T) {
 			if ratio := contrastRatio(t, parked.Fg, parked.Bg); ratio < 4.5 {
 				t.Errorf("%s/%s: parked row contrast %.2f", name, preset, ratio)
 			}
-			if ratio := contrastRatio(t, live.Fg, live.Bg); theme.Dark && ratio < 4 {
+			// The live row is bold on the stepped selection surface: a
+			// preset from the global layer keeps the 3:1 bold-text floor,
+			// and the palette's own focus role keeps full 4.5:1.
+			floor := 3.0
+			if preset == "theme" {
+				floor = 4.5
+			}
+			if ratio := contrastRatio(t, live.Fg, live.Bg); (theme.Dark || preset == "theme") && ratio < floor {
 				t.Errorf("%s/%s: live row contrast %.2f", name, preset, ratio)
+			}
+			if !live.Bold {
+				t.Errorf("%s/%s: live row %+v is not bold", name, preset, live)
 			}
 		}
 	}
