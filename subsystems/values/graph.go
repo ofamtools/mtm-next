@@ -1,6 +1,7 @@
 package values
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -16,8 +17,9 @@ const (
 	EdgeParent = "parent"
 	// EdgeRef links a record to a 1-to-1 ref its own noun declares.
 	EdgeRef = "ref"
-	// EdgeBelongsTo links a child straight to a singular ancestor it
-	// inherited; its meta holds the depth it was inherited at.
+	// EdgeBelongsTo links a child straight to an ancestor it inherited; its
+	// meta says so (inherited), names who handed it down (inheritedFrom,
+	// via) and holds the depth it was inherited at.
 	EdgeBelongsTo = "belongsTo"
 )
 
@@ -108,13 +110,16 @@ func (s Scope) All() map[string]Ref { return maps.Clone(s.refs) }
 // Kinds returns, sorted, every kind the scope has an active record of.
 func (s Scope) Kinds() []string { return slices.Sorted(maps.Keys(s.refs)) }
 
-// LineageItem is one outgoing reference a record tracks and how far up it
-// came from: depth 0 is a reference the record set itself (its parent, a
-// declared ref, a Ref-typed field), 1 one its immediate parent set, 2 its
-// grandparent, and so on.
+// LineageItem is one outgoing reference a record tracks, how far up it
+// came from, and who handed it down: depth 0 is a reference the record set
+// itself (its parent, a declared ref, a Ref-typed field), 1 one its
+// immediate parent set, 2 its grandparent, and so on. Via names every value
+// object the reference was inherited through, closest first; a reference
+// the record set itself has none.
 type LineageItem struct {
 	ref   Ref
 	depth int
+	via   []Ref
 }
 
 // NewLineageItem returns ref tracked at depth (never below 0).
@@ -131,9 +136,38 @@ func (i LineageItem) Kind() string { return i.ref.Kind }
 // Depth returns how many generations up the reference was set.
 func (i LineageItem) Depth() int { return i.depth }
 
+// Inherited reports whether the reference was handed down (depth 1 or
+// more) rather than set by the record itself (depth 0).
+func (i LineageItem) Inherited() bool { return i.depth > 0 }
+
+// Via returns every value object the reference was inherited through, the
+// one at the closest depth first.
+func (i LineageItem) Via() []Ref { return slices.Clone(i.via) }
+
+// InheritedFrom returns the closest value object the reference was
+// inherited through; false when nothing handed it down.
+func (i LineageItem) InheritedFrom() (Ref, bool) {
+	if len(i.via) == 0 {
+		return Ref{}, false
+	}
+	return i.via[0], true
+}
+
+// From returns the item as handed down by source alone (a zero source
+// names nobody). The depth is unchanged: MergeLineage moves it deeper.
+func (i LineageItem) From(source Ref) LineageItem {
+	next := LineageItem{ref: i.ref, depth: i.depth}
+	if !source.IsZero() {
+		next.via = []Ref{source}
+	}
+	return next
+}
+
 // Deeper returns the item one generation further away: what it is to a
 // child of the record that tracks it.
-func (i LineageItem) Deeper() LineageItem { return LineageItem{ref: i.ref, depth: i.depth + 1} }
+func (i LineageItem) Deeper() LineageItem {
+	return LineageItem{ref: i.ref, depth: i.depth + 1, via: slices.Clone(i.via)}
+}
 
 // LineageReader is a GraphReader that also knows the outgoing edges a
 // stored record holds; Record.TrackedLineage asks it for them.
@@ -186,13 +220,26 @@ func (r Record) TrackedLineage() []LineageItem {
 			continue
 		}
 		if i, seen := at[item.ref]; seen {
-			out[i].depth = min(out[i].depth, item.depth)
+			if item.depth < out[i].depth {
+				out[i] = item
+			}
 			continue
 		}
 		at[item.ref] = len(out)
 		out = append(out, item)
 	}
 	return out
+}
+
+// InheritableLineage returns TrackedLineage as the record hands it down to
+// a value object made from it: every item names the record as the one it
+// is inherited from. It is what MergeLineage takes per source.
+func (r Record) InheritableLineage() []LineageItem {
+	items := r.TrackedLineage()
+	for i, item := range items {
+		items[i] = item.From(r.ref)
+	}
+	return items
 }
 
 // Lineage returns the references of TrackedLineage: a flat, deduplicated
@@ -209,20 +256,27 @@ func (r Record) Lineage() []Ref {
 
 // MergeLineage composes the lineage of a new record of childKind by one
 // rule, closest depth wins. direct are the references the child sets itself
-// (depth 0); each inherited slice is the TrackedLineage of one value object
-// the child is made from, and every item in it moves one generation deeper
-// on its way down. Per kind, only the references at the smallest depth
-// count: exactly one of them wins (a direct model beats the parent's, the
-// parent's beats the grandparent's), and several distinct ones at that same
-// depth are a true tie, so the kind is left out rather than guessed.
-// childKind itself is never inherited. The result is sorted by kind.
+// (depth 0); each inherited slice is the InheritableLineage of one value
+// object the child is made from, and every item in it moves one generation
+// deeper on its way down. Per kind, the references at the smallest depth
+// count (a direct model beats the parent's, the parent's beats the
+// grandparent's), and every distinct one at that depth is kept: a record
+// that reaches two projects or two tasks through different channels belongs
+// to both, none is dropped. One reference reached several ways is kept once
+// at its closest depth, and its Via names every source that handed it down,
+// closest first. childKind itself is never inherited. The result is sorted
+// by kind; within a kind it keeps the order the references were met in.
 func MergeLineage(childKind string, direct []Ref, inherited ...[]LineageItem) []LineageItem {
-	closest := map[string][]LineageItem{}
+	var met []LineageItem
+	closest := map[string]int{}
 	consider := func(item LineageItem) {
 		if item.ref.IsZero() || item.ref.Kind == childKind {
 			return
 		}
-		closest[item.ref.Kind] = closerLineage(closest[item.ref.Kind], item)
+		if depth, seen := closest[item.ref.Kind]; !seen || item.depth < depth {
+			closest[item.ref.Kind] = item.depth
+		}
+		met = append(met, item)
 	}
 	for _, ref := range direct {
 		consider(NewLineageItem(ref, 0))
@@ -232,28 +286,37 @@ func MergeLineage(childKind string, direct []Ref, inherited ...[]LineageItem) []
 			consider(item.Deeper())
 		}
 	}
+	slices.SortStableFunc(met, func(a, b LineageItem) int { return a.depth - b.depth })
+	at := map[Ref]int{}
 	var out []LineageItem
-	for _, kind := range slices.Sorted(maps.Keys(closest)) {
-		if len(closest[kind]) == 1 {
-			out = append(out, closest[kind][0])
+	for _, item := range met {
+		i, kept := at[item.ref]
+		switch {
+		case kept:
+			out[i] = out[i].alsoVia(item.via)
+		case item.depth == closest[item.ref.Kind]:
+			at[item.ref] = len(out)
+			out = append(out, item)
 		}
 	}
+	slices.SortStableFunc(out, func(a, b LineageItem) int { return cmp.Compare(a.ref.Kind, b.ref.Kind) })
 	return out
 }
 
-// closerLineage keeps, of held (the distinct references of one kind at
-// their smallest depth so far) and item, the ones at the smaller depth.
-func closerLineage(held []LineageItem, item LineageItem) []LineageItem {
-	if len(held) == 0 || item.depth < held[0].depth {
-		return []LineageItem{item}
+// alsoVia returns the item naming sources too among the value objects it
+// was inherited through, each once. A reference the record set itself
+// (depth 0) is not inherited, so it names none.
+func (i LineageItem) alsoVia(sources []Ref) LineageItem {
+	if i.depth == 0 {
+		return i
 	}
-	if item.depth > held[0].depth {
-		return held
+	next := LineageItem{ref: i.ref, depth: i.depth, via: slices.Clone(i.via)}
+	for _, source := range sources {
+		if !slices.Contains(next.via, source) {
+			next.via = append(next.via, source)
+		}
 	}
-	if slices.ContainsFunc(held, func(h LineageItem) bool { return h.ref == item.ref }) {
-		return held
-	}
-	return append(held, item)
+	return next
 }
 
 // Singular returns the one record of kind directly linked to r: a singular

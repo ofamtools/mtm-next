@@ -138,7 +138,8 @@ func TestImplicitGraphNeverGuessesOnMany(t *testing.T) {
 	if got, ok := toolCall.Singular("task"); ok {
 		t.Errorf("tool_call.Singular(task) = %s, want none (the turn touches 2 tasks)", got.Ref())
 	}
-	wantRelated(t, toolCall, "task")
+	// Both tasks are inherited: a tie is never dropped.
+	wantRelated(t, toolCall, "task", taskA, taskB)
 	if got, ok := r.turn.Singular("task"); ok {
 		t.Errorf("turn.Singular(task) = %s, want none (2 tasks)", got.Ref())
 	}
@@ -399,23 +400,23 @@ func TestMergeLineageClosestDepthWins(t *testing.T) {
 			// (a) a turn made from (session[model:opus], prompt, model:haiku).
 			name: "direct beats inherited", childKind: "turn",
 			direct:    []values.Ref{session.Ref(), mkRef("prompt", "pr1"), mkRef("model", "haiku")},
-			inherited: [][]values.LineageItem{session.TrackedLineage()},
+			inherited: [][]values.LineageItem{session.InheritableLineage()},
 			want:      []string{"model:haiku@0", "pane:p1@1", "prompt:pr1@0", "session:s1@0"},
 		},
 		{
 			name: "depth 1 beats depth 2", childKind: "tool_call",
 			direct:    []values.Ref{turn.Ref()},
-			inherited: [][]values.LineageItem{turn.TrackedLineage()},
+			inherited: [][]values.LineageItem{turn.InheritableLineage()},
 			want:      []string{"model:sonnet@1", "pane:p1@2", "session:s1@1", "turn:t1@0"},
 		},
 		{
-			name: "same-depth tie is skipped", childKind: "report",
+			name: "same-depth tie keeps both", childKind: "report",
 			direct: []values.Ref{mkRef("task", "1"), mkRef("task", "2")},
 			inherited: [][]values.LineageItem{
-				memoryNoun(mkRef("task", "1"), mkRef("project", "A"), mkRef("owner", "o")).TrackedLineage(),
-				memoryNoun(mkRef("task", "2"), mkRef("project", "B"), mkRef("owner", "o")).TrackedLineage(),
+				memoryNoun(mkRef("task", "1"), mkRef("project", "A"), mkRef("owner", "o")).InheritableLineage(),
+				memoryNoun(mkRef("task", "2"), mkRef("project", "B"), mkRef("owner", "o")).InheritableLineage(),
 			},
-			want: []string{"owner:o@1"},
+			want: []string{"owner:o@1", "project:A@1", "project:B@1", "task:1@0", "task:2@0"},
 		},
 		{
 			// (b) a sub-subtask under a subtask: its own kind is never
@@ -424,7 +425,7 @@ func TestMergeLineageClosestDepthWins(t *testing.T) {
 			direct: []values.Ref{mkRef("task", "sub")},
 			inherited: [][]values.LineageItem{
 				memoryNoun(mkRef("task", "sub"), mkRef("task", "root")).
-					WithTrackedLineage(values.NewLineageItem(mkRef("project", "A"), 1)).TrackedLineage(),
+					WithTrackedLineage(values.NewLineageItem(mkRef("project", "A"), 1)).InheritableLineage(),
 			},
 			want: []string{"project:A@2"},
 		},
@@ -489,15 +490,16 @@ func TestCreateFromSources(t *testing.T) {
 	wantRelated(t, task, "merge_report", report)
 	wantRelated(t, lane1, "merge_report", report)
 
-	// Lanes of two tasks in two projects tie on both: neither is stamped.
-	otherTask := mustCreate(t, recs, "task", values.Map{"title": "T2", "project": mustCreate(t, recs, "project", values.Map{"title": "P2"}).Ref()})
+	// Lanes of two tasks in two projects tie on both: both are stamped.
+	otherProject := mustCreate(t, recs, "project", values.Map{"title": "P2"})
+	otherTask := mustCreate(t, recs, "task", values.Map{"title": "T2", "project": otherProject.Ref()})
 	lane3 := mustCreate(t, recs, "lane", values.Map{"title": "L3", "task": otherTask.Ref()})
 	torn, err := recs.CreateFrom("merge_report", values.Map{"title": "torn"}, lane1, lane3)
 	if err != nil {
 		t.Fatalf("CreateFrom: %v", err)
 	}
-	wantRelated(t, torn, "task")
-	wantRelated(t, torn, "project")
+	wantRelated(t, torn, "task", task, otherTask)
+	wantRelated(t, torn, "project", project, otherProject)
 	wantRelated(t, torn, "lane", lane1, lane3)
 }
 
