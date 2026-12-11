@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -63,7 +64,10 @@ func TestAsyncStartupShellMountAndHydration(t *testing.T) {
 	if !m.screen.Top().Page().IsLoading() {
 		t.Fatalf("expected async startup to mount shell in loading state")
 	}
-	if !strings.Contains(m.frame.String(), "Loading Tasks...") {
+	if m.screen.ActiveRoute().Key() != "panes" {
+		t.Fatalf("async startup opened %s, want panes (Live Panes)", m.screen.ActiveRoute().Key())
+	}
+	if !strings.Contains(m.frame.String(), "Loading Live Panes...") {
 		t.Fatalf("expected loading placeholder in startup frame:\n%s", m.frame.String())
 	}
 
@@ -75,8 +79,20 @@ func TestAsyncStartupShellMountAndHydration(t *testing.T) {
 	if m.screen.Top().Page().IsLoading() {
 		t.Fatalf("expected Init() async load to hydrate startup page")
 	}
-	if !strings.Contains(m.frame.String(), "Auth token refresh") {
-		t.Fatalf("expected seeded demo task after hydration:\n%s", m.frame.String())
+	if frame := m.frame.String(); strings.Contains(frame, "Loading Live Panes...") || !strings.Contains(frame, "EVERYWHERE") {
+		t.Fatalf("expected the hydrated Live Panes rail:\n%s", frame)
+	}
+	if tabs := tabIDs(m.screen); !slices.Equal(tabs, []string{"panes"}) {
+		t.Fatalf("async startup tabs %v, want only panes and no portal", tabs)
+	}
+
+	tasks := startupModel(t, map[string]any{"startup.page": "outline"}, subsystems.WithAsyncHost())
+	if !tasks.screen.Top().Page().IsLoading() || !strings.Contains(tasks.frame.String(), "Loading Tasks...") {
+		t.Fatalf("startup.page=outline did not mount the loading Tasks shell:\n%s", tasks.frame.String())
+	}
+	tasks = drainCmds(tasks, tasks.Init())
+	if !strings.Contains(tasks.frame.String(), "Auth token refresh") {
+		t.Fatalf("expected seeded demo task after hydration:\n%s", tasks.frame.String())
 	}
 
 	// Switch to Approvals ('g A'), verify shell mount then async hydration via Bubble Tea commands.

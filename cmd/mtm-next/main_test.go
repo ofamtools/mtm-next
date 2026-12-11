@@ -42,8 +42,11 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.screen.ActiveRoute().Key() != "outline:task" || m.screen.Top().Page().Title() != "Tasks" {
-		t.Fatalf("default startup opened %s (%q), want outline:task (Tasks)", m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
+	if m.screen.ActiveRoute().Key() != "panes" || m.screen.Top().Page().Title() != "Live Panes" {
+		t.Fatalf("default startup opened %s (%q), want panes (Live Panes)", m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
+	}
+	if tabs := tabIDs(m.screen); !slices.Equal(tabs, []string{"panes"}) {
+		t.Fatalf("default startup tabs %v, want only panes and no portal", tabs)
 	}
 	if !strings.Contains(m.lastEvt, "ctrl+q:Quit") {
 		t.Fatalf("footer missing safe-quit binding: %s", m.lastEvt)
@@ -79,34 +82,91 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	}
 }
 
-func TestNewModelHonorsTasksDefaultViewSetting(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+func tabIDs(screen values.Screen) []string {
+	var ids []string
+	for _, page := range screen.Tabs().Pages() {
+		ids = append(ids, page.ID())
+	}
+	return ids
+}
+
+// startupModel opens a model over a fresh store with the given settings.
+func startupModel(t *testing.T, settings map[string]any, options ...subsystems.PrototypeOption) model {
+	t.Helper()
+	store, err := records.OpenStore(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-
 	cfg, err := config.New("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	setting, err := cfg.Load(values.Ref{Kind: "setting", ID: "tasks.defaultView"})
-	if err != nil {
-		t.Fatal(err)
+	for key, value := range settings {
+		setting, err := cfg.Load(values.Ref{Kind: "setting", ID: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := setting.Set("value", value); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if _, err := setting.Set("value", "table"); err != nil {
-		t.Fatal(err)
-	}
-	proto := subsystems.NewConfiguredPrototype(store, nil, cfg)
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, options...)
+	seedDemo(proto)
 	m, err := newModel(proto, "", "demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.screen.ActiveRoute().Key() != "index:task" || m.screen.Top().Page().Title() != "Tasks" {
-		t.Fatalf("newModel with tasks.defaultView=table opened %s (%q), want index:task (Tasks)",
-			m.screen.ActiveRoute().Key(), m.screen.Top().Page().Title())
+	return m
+}
+
+func TestStartupPageSetting(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		route    string
+		title    string
+	}{
+		{"default is Live Panes", nil, "panes", "Live Panes"},
+		{"outline opts out", map[string]any{"startup.page": "outline"}, "outline:task", "Tasks"},
+		{"page with a kind", map[string]any{"startup.page": "index:task"}, "index:task", "Tasks"},
+		{"portal only when asked", map[string]any{"startup.page": "portal"}, "portal", "Portal"},
+		{"classic alternate applies", map[string]any{"startup.page": "outline", "pages.preferClassic": true}, "classic_outline", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			m := startupModel(t, tc.settings)
+			page := m.screen.Top().Page()
+			if got := m.screen.ActiveRoute().Key(); got != tc.route || tc.title != "" && page.Title() != tc.title {
+				t.Fatalf("startup opened %s (%q), want %s (%q)", got, page.Title(), tc.route, tc.title)
+			}
+			if tabs := tabIDs(m.screen); len(tabs) != 1 || tabs[0] != page.ID() {
+				t.Fatalf("startup tabs %v, want only %s", tabs, page.ID())
+			}
+			if m.screen.Top().Z() != 0 {
+				t.Fatalf("startup opened an overlay: %s", m.screen.FormatSummary())
+			}
+		})
+	}
+}
+
+// TestPortalOpensOnlyOnRequest keeps app.openPortal registered while
+// startup and the first turns leave the Portal closed.
+func TestPortalOpensOnlyOnRequest(t *testing.T) {
+	t.Parallel()
+	m := startupModel(t, nil)
+	next, _ := m.Update(tea.KeyPressMsg{Code: 'j', Text: "j"})
+	m = next.(model)
+	if tabs := tabIDs(m.screen); slices.Contains(tabs, "portal") {
+		t.Fatalf("portal opened without a request: %v", tabs)
+	}
+	screen, _, _, err := m.proto.Step(m.screen, values.CommandEvent{Command: values.Command{Verb: "app.openPortal"}}, m.target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tabs := tabIDs(screen); !slices.Equal(tabs, []string{"panes", "portal"}) || screen.ActiveRoute().View != "portal" {
+		t.Fatalf("app.openPortal left tabs %v on %s, want panes then an active portal", tabs, screen.ActiveRoute().Key())
 	}
 }
 

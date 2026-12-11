@@ -573,7 +573,13 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	}
 
 	// 5. Projected table renders visible accent group headers and skips them during cursor navigation.
-	projRows, selIdx := actPickerProjectedRows(t, p, screen)
+	// The picker draws only the rows its measured viewport holds, so the
+	// header count is taken on a screen tall enough for every group.
+	tall, _, _, err := p.Step(screen, values.LayoutEvent{}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 80, Height: 90}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	projRows, selIdx := actPickerProjectedRows(t, p, tall)
 	if projRows[0].Tone != "accent" || selIdx != 1 || projRows[selIdx].Tone == "accent" {
 		t.Fatalf("initial projection did not place accent header at 0 and selection at 1: tone0=%q sel=%d", projRows[0].Tone, selIdx)
 	}
@@ -618,7 +624,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	}
 
 	// 7. Full render paints visible group headers cleanly without error.
-	frame, err := p.Rendering().Paint(p.UI().Project(screen), values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 110, Height: 30}})
+	frame, err := p.Rendering().Paint(p.UI().Project(tall), values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 110, Height: 90}})
 	if err != nil {
 		t.Fatal(err)
 	}
