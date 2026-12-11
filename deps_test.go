@@ -230,6 +230,10 @@ var policies = map[string]policy{
 		allowTests: []string{mod + "/data", mod + "/subsystems/config", mod + "/subsystems/records"},
 		forbidDeps: horizontalPeerPolicy.forbidDeps,
 	},
+	mod + "/subsystems/sysstats": {
+		allow:      []string{mod + "/subsystems/values", "golang.org/x/sys/unix"},
+		forbidDeps: horizontalPeerPolicy.forbidDeps,
+	},
 	mod + "/cmd/mtm-next": {
 		allow: []string{
 			mod + "/subsystems",
@@ -238,6 +242,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/records",
 			mod + "/subsystems/terminal",
 			mod + "/subsystems/decks",
+			mod + "/subsystems/sysstats",
 			mod + "/subsystems/values",
 			externalDrivers + "bubbletea",
 		},

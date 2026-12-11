@@ -36,6 +36,7 @@ type model struct {
 	terminal    terminalHost
 	initEffects []values.Effect
 	upgradeReq  *upgradeRequest
+	stats       *statsFeed
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
@@ -89,6 +90,9 @@ func (m model) Init() tea.Cmd {
 	if len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
 		cmds = append(cmds, func() tea.Msg { return terminalStartMsg{} })
 	}
+	if next := m.stats.next(); next != nil {
+		cmds = append(cmds, next)
+	}
 	if len(cmds) == 0 {
 		return nil
 	}
@@ -113,6 +117,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case terminalFrameMsg:
 		return m.receiveTerminalFrames(msg)
+
+	case systemStatsMsg:
+		return m.receiveSystemStats(msg)
 
 	case chordTimeoutMsg:
 		return m.step(values.TimeoutEvent{Token: msg.token}, "timeout")
@@ -537,6 +544,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	defer cancelHost()
 	m.terminal.ctx = hostCtx
 	m.terminal.spawn = terminalSpawner{db: absPath, launcher: launcher, creator: rec.Creator()}.Spawn
+	m.stats = startStatsFeed(statsInterval(cfg.Settings()))
+	defer m.stats.close()
 	finalModel, err := tea.Run(m)
 	if err != nil {
 		return err
