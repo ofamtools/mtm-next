@@ -37,7 +37,9 @@ func (e *engine) paintThemeSamples(node ui.ViewNode, base ui.Theme, rects map[st
 			base = e.resolveTheme(name)
 		}
 		if rect.W > 0 && rect.H > 0 {
-			frame, _ := ui.Render(sample, e.withFocusColor(base, preset), focus, rect.W, rect.H)
+			palette := e.withFocusColor(base, preset)
+			sample, palette = e.scopeRecordThemes(sample, palette, palette)
+			frame, _ := ui.Render(sample, palette, focus, rect.W, rect.H)
 			node.Props = map[string]any{"ansi": frame.ANSI}
 		}
 		return node

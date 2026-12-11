@@ -169,7 +169,7 @@ func columnAggregates() ([]universalField, []string, []any) {
 	var parts []string
 	var args []any
 	for _, c := range universalFields() {
-		if c.Relation != "" {
+		if c.Column == "" {
 			continue
 		}
 		cond := c.Column + " IS NOT NULL"

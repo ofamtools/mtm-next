@@ -154,6 +154,9 @@ func (f Field) Presentation() (string, string, bool) {
 	} else {
 		label = prefix + label
 	}
+	if f.Tone != "" {
+		tone = f.Tone
+	}
 	return label, tone, active
 }
 
@@ -225,3 +228,6 @@ func (r Record) Resolve(ref Ref) (Record, error) {
 	}
 	return r.reader.Load(ref)
 }
+
+// IsStatus reports the schema's semantic status presentation.
+func (f Field) IsStatus() bool { return Args(f.presentation).Bool("status", false) }

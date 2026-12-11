@@ -159,7 +159,10 @@ func (q *recordQuery) universalName(name string) string {
 	return name
 }
 
-func (q *recordQuery) isUniversal(name string) bool { return IsUniversalField(q.universalName(name)) }
+func (q *recordQuery) isUniversal(name string) bool {
+	field, ok := universalFieldNamed(q.universalName(name))
+	return ok && (field.Column != "" || field.Relation != "")
+}
 
 // addUniversal adds a universal property's value: a time property as a time.
 func (q *recordQuery) addUniversal(b *valueBuilder, name string, v any) {

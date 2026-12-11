@@ -230,6 +230,7 @@ type SourceConfig struct {
 	GroupBy         string                `json:"groupBy,omitempty"`      // static property name to group collection rows by
 	GroupByParam    string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
 	Items           []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
+	WithoutItems    *SourceConfig         `json:"withoutItems,omitempty"` // alternative when no route or static items are supplied
 	WithoutRef      *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
 	IncludeArchived bool                  `json:"includeArchived,omitempty"`
 	Panes           *PanesNavConfig       `json:"panes,omitempty"`     // panes sources: the Live Panes rail as data
@@ -276,10 +277,13 @@ func refineWhere(set RecordSet, where Map) RecordSet {
 	return set
 }
 
-// ForRoute resolves a source's reference-free alternative.
+// ForRoute resolves explicitly declared alternatives for missing route context.
 func (s SourceConfig) ForRoute(route Route) SourceConfig {
 	if route.Ref == nil && s.WithoutRef != nil {
-		return *s.WithoutRef
+		return s.WithoutRef.ForRoute(route)
+	}
+	if route.Params["items"] == nil && len(s.Items) == 0 && s.WithoutItems != nil {
+		return s.WithoutItems.ForRoute(route)
 	}
 	return s
 }

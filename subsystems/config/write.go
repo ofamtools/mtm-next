@@ -215,3 +215,10 @@ func (s *engine) Int(key string, fallback int) int {
 	v, _ := s.setting(key)
 	return values.Args{"v": v}.Int("v", fallback)
 }
+
+// Map returns an object setting as an independent value snapshot.
+func (s *engine) Map(key string) values.Map {
+	v, _ := s.setting(key)
+	m, _ := v.(map[string]any)
+	return values.CopyJSONMap(m)
+}

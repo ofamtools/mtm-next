@@ -1,6 +1,8 @@
 package mtmnext_test
 
 import (
+	"encoding/json"
+	"os"
 	"testing"
 
 	mtmconfig "ofam.dev/mtm-next/internal/config"
@@ -10,7 +12,7 @@ import (
 
 // TestNoColourLiterals checks both the Go renderers and their JSON assets.
 func TestNoColourLiterals(t *testing.T) {
-	set := themecheck.DefaultTokenSet(themecheck.AppTones(mtmconfig.DefaultThemeTokens)...)
+	set := declaredThemeTokens(t)
 	for _, dir := range []string{"subsystems", "cmd"} {
 		hits, err := themecheck.Scan(dir, set)
 		if err != nil {
@@ -42,4 +44,31 @@ func TestBuiltinThemesDefineEveryToken(t *testing.T) {
 			}
 		}
 	}
+}
+
+// declaredThemeTokens inventories the same declarative roles and tones consumed
+// by the renderer. Unknown uses still fail the scanner; declarations live in data.
+func declaredThemeTokens(t *testing.T) themecheck.TokenSet {
+	t.Helper()
+	set := themecheck.DefaultTokenSet(themecheck.AppTones(mtmconfig.DefaultThemeTokens)...)
+	content, err := os.ReadFile("subsystems/config/defaults/themes.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var themes []struct {
+		Roles map[string]json.RawMessage `json:"roles"`
+		Tones map[string]json.RawMessage `json:"tones"`
+	}
+	if err := json.Unmarshal(content, &themes); err != nil {
+		t.Fatal(err)
+	}
+	for _, theme := range themes {
+		for name := range theme.Roles {
+			set.Roles[name] = true
+		}
+		for name := range theme.Tones {
+			set.Tones[name] = true
+		}
+	}
+	return set
 }

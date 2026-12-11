@@ -81,8 +81,9 @@ func TestFlagGutterIndexTable(t *testing.T) {
 	grouped := frame(t, tbl.View("t"), "", 60, 10)
 	t.Log("\n" + grouped)
 	checkGutter(t, grouped, wantFlags)
-	if !strings.Contains(grouped, "★ Starred (2)") || !strings.Contains(grouped, "☆ Star (2)") {
-		t.Fatalf("group headers lost their text:\n%s", grouped)
+	if !strings.Contains(grouped, "Starred (2)") || !strings.Contains(grouped, "Star (2)") ||
+		strings.Contains(grouped, "★ Starred (2)") || strings.Contains(grouped, "☆ Star (2)") {
+		t.Fatalf("group headers must use plain schema labels without embedded glyphs:\n%s", grouped)
 	}
 	// ui.flagsOnLeft off: the legacy flags column at the right end.
 	opts.FlagsOnLeft = false

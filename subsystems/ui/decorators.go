@@ -94,10 +94,10 @@ type flagRow struct {
 }
 
 var flagRows = []flagRow{
-	{Field: "starStatus", On: "starred", Text: "★", Tone: "warning"},
-	{Field: "pinStatus", On: "pinned", Text: "▲", Tone: "accent"},
+	{Field: "starStatus", On: "starred", Text: "★", Tone: "status.starred"},
+	{Field: "pinStatus", On: "pinned", Text: "▲", Tone: "status.pinned"},
 	{Field: "markStatus", On: "marked", Text: "●", Tone: "info"},
-	{Field: "archiveStatus", On: "archived", Text: "▣", Tone: "muted"},
+	{Field: "archiveStatus", On: "archived", Text: "▣", Tone: "status.archived"},
 }
 
 func flagOn(f values.Field, on string) bool {
@@ -115,20 +115,9 @@ func flagGutter(rec values.Record) []ochazukeui.Badge {
 		}
 	}
 	if !rec.Field("snoozedUntil").IsZero() {
-		out = append(out, ochazukeui.Badge{Text: "z", Tone: "muted"})
+		out = append(out, ochazukeui.Badge{Text: "", Tone: "status.snoozed"})
 	}
 	return out
-}
-
-// laneTones maps a laneStatus value to its tone.
-var laneTones = map[string]string{
-	"planned":   "muted",
-	"running":   "info",
-	"review":    "accent",
-	"merged":    "success",
-	"done":      "success",
-	"parked":    "muted",
-	"cancelled": "error",
 }
 
 func laneStrip(rec values.Record) []ochazukeui.Badge {
@@ -136,11 +125,7 @@ func laneStrip(rec values.Record) []ochazukeui.Badge {
 	if status == "" {
 		return nil
 	}
-	tone, ok := laneTones[status]
-	if !ok {
-		tone = "muted"
-	}
-	return []ochazukeui.Badge{{Text: status, Tone: tone}}
+	return []ochazukeui.Badge{{Text: status, Tone: "status." + status}}
 }
 
 func numberField(rec values.Record, name string) (float64, bool) {
@@ -190,11 +175,11 @@ func laneBars(rec values.Record) []ochazukeui.Badge {
 }
 
 // needsMeStates maps an agentState value that waits on the owner to its tone.
-var needsMeStates = map[string]string{"needs_input": "warning", "blocked": "error"}
+var needsMeStates = map[string]string{"needs_input": "status.needs_you", "blocked": "status.blocked"}
 
 func needsMeStrip(rec values.Record) []ochazukeui.Badge {
 	if b, ok := rec.Field("needsMe").AsBool(); ok && b {
-		return []ochazukeui.Badge{{Text: "needs you", Tone: "warning"}}
+		return []ochazukeui.Badge{{Text: "needs you", Tone: "status.needs_you"}}
 	}
 	if tone, ok := needsMeStates[rec.Field("agentState").DisplayText()]; ok {
 		return []ochazukeui.Badge{{Text: "needs you", Tone: tone}}

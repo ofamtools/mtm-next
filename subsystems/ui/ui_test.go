@@ -384,7 +384,7 @@ func TestDecoratorRegistry(t *testing.T) {
 		want          []string
 	}{
 		{"flag_gutter", "task", "t1", []string{"★"}},
-		{"flag_gutter", "task", "t2", []string{"▲", "z"}},
+		{"flag_gutter", "task", "t2", []string{"▲", ""}},
 		{"lane_strip", "lane", "l1", []string{"running"}},
 		{"lane_bars", "lane", "l1", []string{"▰▰▱▱ 2/4"}},
 		{"needs_me_strip", "pane", "p1", []string{"needs you"}},
@@ -402,6 +402,10 @@ func TestDecoratorRegistry(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s(%s) = %v, want %v", c.key, c.id, got, c.want)
 		}
+	}
+	snoozed := d.Decorate([]string{"flag_gutter"}, load(t, g, "task", "t2"))
+	if len(snoozed) != 2 || snoozed[1].Text != "" || snoozed[1].Tone != "status.snoozed" {
+		t.Fatalf("snoozed signal must retain its semantic glyph slot: %+v", snoozed)
 	}
 }
 

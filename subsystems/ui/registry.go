@@ -83,6 +83,9 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 	if err == nil && in.Input != nil && node.Kind == ochazukeui.KindTree {
 		node = withTreeInput(node, *in.Input)
 	}
+	if err == nil {
+		node = withRecordThemes(node, in)
+	}
 	return node, err
 }
 
@@ -589,6 +592,14 @@ func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string) oc
 		badges := r.decorators.Decorate(decorators, rec)
 		row.Cells = append(row.Cells, badgeText(badges))
 		row.CellTones = append(row.CellTones, badgeTone(badges))
+		var spans []ochazukeui.ToneSpan
+		offset := 0
+		for _, badge := range badges {
+			end := offset + len([]rune(badge.Text))
+			spans = append(spans, ochazukeui.ToneSpan{From: offset, To: end, Tone: badge.Tone})
+			offset = end + 1
+		}
+		row.CellSpans = append(row.CellSpans, spans)
 	}
 	for _, c := range cols {
 		f := rec.Field(c)

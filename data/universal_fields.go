@@ -60,8 +60,8 @@ var universalFields = sync.OnceValue(func() []universalField {
 		panic("data: universal_fields.json: " + err.Error())
 	}
 	for i, f := range fields {
-		if (f.Relation == "") == (f.Column == "") || (f.Column != "" && !sqlColumnName.MatchString(f.Column)) {
-			panic(fmt.Sprintf("data: universal_fields.json: %s needs one of a column name or a relation", f.Name))
+		if (f.Relation != "" && f.Column != "") || (f.Column != "" && !sqlColumnName.MatchString(f.Column)) {
+			panic(fmt.Sprintf("data: universal_fields.json: %s must declare at most one valid storage column or relation", f.Name))
 		}
 		if f.Type == FieldTypeEnum {
 			fields[i].Type = core.ParamString

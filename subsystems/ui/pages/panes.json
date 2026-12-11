@@ -17,10 +17,13 @@
       "baseMode": "browse",
       "viewKey": "sections",
       "viewParams": {
-        "sectionGap": true
+        "sectionGap": true,
+        "summaryFields": ["runStatus"],
+        "summaryFieldsEnabled": true
       },
       "viewParamSettings": {
-        "sectionGap": "panes.navSpacing"
+        "sectionGap": "panes.navSpacing",
+        "summaryFieldsEnabled": "panes.showStatus"
       },
       "source": {
         "from": "panes",

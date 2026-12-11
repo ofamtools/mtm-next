@@ -1,20 +1,21 @@
 {
   "id": "theme_picker",
   "title": "Theme & Color Picker",
-  "description": "Choose a palette with j/k or /. Enter applies it; f cycles the global focus color.",
+  "description": "Enter applies to the chosen destination; Ctrl+G applies globally; f cycles focus. Use record.setTheme to assign or clear a focused record palette.",
   "live": true,
   "regions": [
     {
       "id": "themes",
-      "title": "Themes \u00b7 Enter applies \u00b7 f cycles focus",
+      "title": "Themes \u00b7 Enter applies \u00b7 Ctrl+G globally \u00b7 f focus",
       "kind": "list",
       "mode": "picker",
       "baseMode": "browse",
       "viewKey": "theme-samples",
       "itemMode": "theme-picker",
       "source": {
-        "from": "query",
-        "kind": "theme"
+        "from": "items",
+        "kind": "theme",
+        "withoutItems": {"from": "query", "kind": "theme"}
       },
       "viewParams": {
         "labelWidth": 0,
@@ -25,7 +26,7 @@
           "mode",
           "description"
         ],
-        "sampleHeight": 20,
+        "sampleHeight": 26,
         "sampleMode": "selected",
         "sampleLayout": "rows",
         "variationField": "name",
@@ -286,7 +287,15 @@
                 "sampleFocusColor": "violet"
               }
             }
-          }
+          },
+          {"label":"Status colors","node":{"id":"status-swatches","kind":"vstack","box":{"fixedH":6},"children":[
+            {"id":"status-0","kind":"hstack","box":{"fixedH":1},"gap":1,"children":[{"id":"status-running","kind":"text","tone":"status.running","box":{"flex":1},"props":{"text":"running"}},{"id":"status-needs_you","kind":"text","tone":"status.needs_you","box":{"flex":1},"props":{"text":"needs_you"}},{"id":"status-idle","kind":"text","tone":"status.idle","box":{"flex":1},"props":{"text":"idle"}}]},
+            {"id":"status-1","kind":"hstack","box":{"fixedH":1},"gap":1,"children":[{"id":"status-waiting","kind":"text","tone":"status.waiting","box":{"flex":1},"props":{"text":"waiting"}},{"id":"status-active","kind":"text","tone":"status.active","box":{"flex":1},"props":{"text":"active"}},{"id":"status-in_progress","kind":"text","tone":"status.in_progress","box":{"flex":1},"props":{"text":"in_progress"}}]},
+            {"id":"status-2","kind":"hstack","box":{"fixedH":1},"gap":1,"children":[{"id":"status-planned","kind":"text","tone":"status.planned","box":{"flex":1},"props":{"text":"planned"}},{"id":"status-review","kind":"text","tone":"status.review","box":{"flex":1},"props":{"text":"review"}},{"id":"status-blocked","kind":"text","tone":"status.blocked","box":{"flex":1},"props":{"text":"blocked"}}]},
+            {"id":"status-3","kind":"hstack","box":{"fixedH":1},"gap":1,"children":[{"id":"status-done","kind":"text","tone":"status.done","box":{"flex":1},"props":{"text":"done"}},{"id":"status-merged","kind":"text","tone":"status.merged","box":{"flex":1},"props":{"text":"merged"}},{"id":"status-dead","kind":"text","tone":"status.dead","box":{"flex":1},"props":{"text":"dead"}}]},
+            {"id":"status-4","kind":"hstack","box":{"fixedH":1},"gap":1,"children":[{"id":"status-exited","kind":"text","tone":"status.exited","box":{"flex":1},"props":{"text":"exited"}},{"id":"status-failed","kind":"text","tone":"status.failed","box":{"flex":1},"props":{"text":"failed"}},{"id":"status-cancelled","kind":"text","tone":"status.cancelled","box":{"flex":1},"props":{"text":"cancelled"}}]},
+            {"id":"status-5","kind":"hstack","box":{"fixedH":1},"gap":1,"children":[{"id":"status-archived","kind":"text","tone":"status.archived","box":{"flex":1},"props":{"text":"archived"}},{"id":"status-paused","kind":"text","tone":"status.paused","box":{"flex":1},"props":{"text":"paused"}},{"id":"status-parked","kind":"text","tone":"status.parked","box":{"flex":1},"props":{"text":"parked"}}]}
+          ]}}
         ]
       }
     }
