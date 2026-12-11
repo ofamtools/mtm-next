@@ -225,6 +225,9 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 	if resolveErr != nil {
 		return values.RegionConfig{}, values.RegionSpec{}, nil, resolveErr
 	}
+	if rc, resolveErr = rc.ForRoute(a.route); resolveErr != nil {
+		return values.RegionConfig{}, values.RegionSpec{}, nil, resolveErr
+	}
 	rc.Source = rc.Source.ForRoute(a.route)
 	if ref := rc.Source.ActivityFrom; ref != "" {
 		page, id, _ := strings.Cut(ref, "/")
@@ -446,11 +449,16 @@ func (a *PageAssembler) regionTitle(rc values.RegionConfig) string {
 	return rc.Title
 }
 
-// viewKey is the adapter key rc draws with: the route's view, a setting's
-// value, or rc's own key.
+// viewKey is the adapter key rc draws with: the route's view, a route
+// param's value, a setting's value, or rc's own key.
 func (a *PageAssembler) viewKey(rc values.RegionConfig) string {
 	if rc.ViewKeyFrom == "route" {
 		return a.route.View
+	}
+	if param, ok := strings.CutPrefix(rc.ViewKeyFrom, "param."); ok {
+		if key := values.Args(a.route.Params).String(param, ""); key != "" {
+			return key
+		}
 	}
 	if rc.ViewKeySetting != "" {
 		return a.settings.String(rc.ViewKeySetting, rc.ViewKey)

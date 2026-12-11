@@ -2,8 +2,10 @@ package values
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // PageConfig is one page definition as data: a JSON file under
@@ -107,6 +109,7 @@ type RegionConfig struct {
 	TrailField        string            `json:"trailField,omitempty"` // field whose value replaces the page breadcrumb trail
 	Kind              RegionKind        `json:"kind"`
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
+	OutlineFrom       string            `json:"outlineFrom,omitempty"` // "" | "param.<key>" (a route param holding an outline)
 	ViewKeys          []string          `json:"viewKeys,omitempty"`
 	BaseMode          string            `json:"baseMode,omitempty"` // a mode whose bindings this region inherits
 	Mode              string            `json:"mode,omitempty"`
@@ -114,7 +117,7 @@ type RegionConfig struct {
 	ViewParams        Map               `json:"viewParams,omitempty"`
 	ViewParamSettings map[string]string `json:"viewParamSettings,omitempty"`
 	ViewKeySetting    string            `json:"viewKeySetting,omitempty"` // a setting that overrides ViewKey
-	ViewKeyFrom       string            `json:"viewKeyFrom,omitempty"`    // "" | "route" (the route's view)
+	ViewKeyFrom       string            `json:"viewKeyFrom,omitempty"`    // "" | "route" (the route's view) | "param.<key>"
 	Follows           string            `json:"follows,omitempty"`        // a sibling region id
 	FollowMode        string            `json:"followMode,omitempty"`
 	FollowModeSetting string            `json:"followModeSetting,omitempty"`
@@ -138,9 +141,35 @@ type RegionConfig struct {
 
 // OutlineConfig supplies the properties that describe a collection hierarchy.
 type OutlineConfig struct {
-	Parent string `json:"parent"`
-	Order  string `json:"order"`
-	Status string `json:"status,omitempty"`
+	Parent   string `json:"parent"`
+	Order    string `json:"order"`
+	Status   string `json:"status,omitempty"`
+	Siblings string `json:"siblings,omitempty"` // "" (the order property) | "source" (the collection's own order)
+}
+
+// OutlineSiblingsSource keeps siblings in the order their collection lists them.
+const OutlineSiblingsSource = "source"
+
+// ForRoute fills the outline a route param supplies when outlineFrom names one.
+func (r RegionConfig) ForRoute(route Route) (RegionConfig, error) {
+	param, ok := strings.CutPrefix(r.OutlineFrom, "param.")
+	if !ok {
+		return r, nil
+	}
+	value, present := route.Params[param]
+	if !present || value == nil {
+		return r, nil
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return r, err
+	}
+	var outline OutlineConfig
+	if err = json.Unmarshal(raw, &outline); err != nil {
+		return r, fmt.Errorf("region %q: route param %q is not an outline: %w", r.ID, param, err)
+	}
+	r.Outline = &outline
+	return r, nil
 }
 
 // Source names the collection a region draws.

@@ -60,8 +60,8 @@
             "label": "Everywhere",
             "tone": "info",
             "items": [
-              {"id": "tasks", "kind": "route", "title": "Tasks", "route": {"view": "panes_collection", "params": {"kind": "task", "title": "Tasks"}}},
-              {"id": "lanes", "kind": "route", "title": "Lanes", "route": {"view": "panes_collection", "params": {"kind": "lane", "title": "Lanes"}}},
+              {"id": "tasks", "kind": "route", "title": "Tasks", "route": {"view": "panes_collection", "params": {"kind": "task", "title": "Tasks", "viewKey": "tree", "outline": {"parent": "parent", "order": "order", "status": "workStatus", "siblings": "source"}}}},
+              {"id": "lanes", "kind": "route", "title": "Lanes", "route": {"view": "panes_collection", "params": {"kind": "lane", "title": "Lanes", "viewKey": "tree", "outline": {"parent": "parentLane", "order": "rank", "status": "laneStatus", "siblings": "source"}}}},
               {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
               {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
               {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},

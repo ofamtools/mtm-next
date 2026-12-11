@@ -7,8 +7,10 @@ import (
 
 // WithOutline projects this collection through the configured hierarchy.
 func (n Nav) WithOutline(config OutlineConfig) Nav {
-	outline := NewOutline(n.items, config.Parent, config.Order)
-	outline.statusField = config.Status
+	outline := (Outline{
+		parentField: config.Parent, orderField: config.Order, statusField: config.Status,
+		sourceOrder: config.Siblings == OutlineSiblingsSource,
+	}).WithRecords(n.items)
 	n.outline = &outline
 	return n.rebuild()
 }
