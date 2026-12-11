@@ -937,16 +937,7 @@ func buildToast(in values.ViewInput) (ochazukeui.ViewNode, error) {
 func collectionFilterChips(nav values.Nav, id string) []ochazukeui.ViewNode {
 	var chips []string
 	for _, predicate := range nav.FilterPredicates() {
-		operator, value := "=", predicate.Value
-		switch predicate.Op {
-		case "neq":
-			operator = "!="
-		case "empty":
-			value = "empty"
-		case "nonempty":
-			value = "non-empty"
-		}
-		chips = append(chips, "["+predicate.Field+operator+value+"]")
+		chips = append(chips, "["+values.FormatFilterPredicate(predicate)+"]")
 	}
 	if len(chips) == 0 {
 		return nil

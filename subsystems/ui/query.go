@@ -148,7 +148,7 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 				picked := active && j == slot
 				var n ui.ViewNode
 				if picked && d.EditingPattern() {
-					n = queryPatternPill(fmt.Sprintf("%s/%d", rowID, j), d.PatternText())
+					n = queryPatternPill(fmt.Sprintf("%s/%d", rowID, j), d.PatternText(), d.PatternPlaceholder())
 				} else {
 					n = queryPill(fmt.Sprintf("%s/%d", rowID, j), choice.Label, choice.Tone, choice.Checked, picked, false)
 					if perRow == 5 {
@@ -197,8 +197,11 @@ func queryPill(id, label, tone string, checked, focused, checkbox bool) ui.ViewN
 	return n
 }
 
-func queryPatternPill(id, text string) ui.ViewNode {
+func queryPatternPill(id, text, hint string) ui.ViewNode {
 	label := "[ Pattern: " + text + "▏ ]"
+	if text == "" && hint != "Pattern" {
+		label = "[ Pattern: " + hint + "▏ ]"
+	}
 	n := textNode(id, label, "focus")
 	n.Box = layout.Constraints{Flex: 1, MinW: len([]rune(label))}
 	n.Focusable = true

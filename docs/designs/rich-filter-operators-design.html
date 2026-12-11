@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rich property filter operators</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;color:#202338;background:#f7f8fb;max-width:62rem;margin:2rem auto;padding:0 1rem}
+nav,article{background:#fff;border:1px solid #d8deeb;padding:1rem;margin:1rem 0}
+a{color:#17498c}code{color:#633594}b{color:#246553}
+td,th{text-align:left;padding:.35rem .8rem}th{background:#e9edf6}
+.highlight{outline:2px solid #ba8400}details details{margin-left:1rem}
+</style>
+<h1>Rich property filter operators</h1>
+<nav>
+<h2>Symbol Index</h2>
+<p><button id="expand">Expand all</button> <button id="collapse">Collapse all</button></p>
+<label>Filter <input id="filter"></label>
+<label>Highlight <input id="highlight"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>values/filter.go</code> and <code>values/filter_operators.go</code></summary>
+  <details open><summary><code>FilterSpec</code></summary>
+    <ul><li><a href="#parse">parse, inlinePredicate, queryTokens</a></li><li><a href="#match">matcher, ruleMatcher</a></li></ul>
+  </details>
+  <details open><summary><code>PropertyPredicate</code></summary>
+    <ul><li><code>Field</code>, <code>Op</code>, <code>Value</code>, <code>Mode</code></li><li><a href="#match">Predicate matcher</a></li><li><a href="#parse">Shorthand normalization</a></li></ul>
+  </details>
+</details>
+<details open><summary><code>values/query.go</code> and <code>values/query_options.go</code></summary>
+  <details open><summary><code>QueryDraft</code></summary>
+    <ul><li><a href="#draft">PatternText, operator hints, computeFilterOptions, editText, selectConfigOption</a></li></ul>
+  </details>
+</details>
+<details open><summary><code>values/scoped_query.go</code>, <code>ui/query.go</code> and <code>ui/registry.go</code></summary>
+  <details open><summary>Collection query projections</summary>
+    <ul><li><a href="#render">QuerySummary, formatFilterPredicate, query pattern input, collectionFilterChips</a></li></ul>
+  </details>
+</details>
+</nav>
+<article id="parse"><h2>Inline and pattern syntax <b>PURE</b></h2>
+<p><code>field:&gt;5</code>, <code>date:2026-12-01..2026-12-11</code>,
+<code>status:in(active, review)</code> and <code>title:like(v0.3.%)</code>
+produce scalar predicates. Inline field names resolve against the collection schema. Quoting the
+whole inline operand preserves literal equality. The pattern editor keeps raw input while editing
+and shares the shorthand parser for evaluation and display.</p>
+<p><b>INTERNAL</b> Tokenize quoted values and operator arguments, resolve comparison prefixes before ranges,
+and use the existing equality and presence parsing for other input.</p></article>
+<article id="match"><h2>Predicate matching <b>CROSS-TYPE</b></h2>
+<p>Compile each predicate for reuse across rows. Ordered predicates reject empty fields, then compare
+numeric pairs, chronological pairs, or case-insensitive text. The clock is captured once per filter.
+The upper inclusive date bound covers the entire UTC day. Ranges accept either omitted endpoint.
+Sets trim tokens and accept an explicitly quoted empty member. LIKE anchors the whole value,
+quotes literal runes, and translates SQL wildcards before compiling a regexp.</p>
+<p><b>INTERNAL</b> Compile operands, range bounds, sets and wildcard patterns.
+<b>CROSS-TYPE</b> Read fields through <code>Record.Field</code> and compare against <code>Field.DisplayText</code>
+or the typed value. The boolean rule matcher preserves AND and OR composition.</p></article>
+<article id="draft"><h2>QueryDraft filter row <b>PURE</b></h2>
+<p><code>[(empty)] [(any)] [Pattern] [operator] [AND|OR]</code></p>
+<p>The fourth slot cycles substring, fuzzy, regex, LIKE, NOT LIKE, equality, inequality,
+ordered comparisons, between and set membership. Editing the pattern preserves the chosen
+operator. The pattern hint comes from the same operator definitions as the pill label.</p>
+<p><b>INTERNAL</b> Read and replace the row's predicate, cycle the operator, and refresh the existing option cache.
+<b>CROSS-TYPE</b> Resolve the predicate label and placeholder from the shared operator definitions.</p></article>
+<article id="render" data-boundary><h2>Query summaries and chips <b>CROSS-SUBSYSTEM</b></h2>
+<p>Rich comparisons share one formatter for headers and chips, for example
+<code>occurrences&gt;5</code>, <code>date 2026-12-01..2026-12-11</code>
+and <code>status in (active,review)</code>. The existing query row renderer receives
+the operator hint through its draft. Apply and clear use the existing collection actions.</p>
+<p><b>INTERNAL</b> Compose formatted predicates into the header or chip node.
+<b>CROSS-SUBSYSTEM</b> UI reads <code>Nav</code> and <code>QueryDraft</code> projections
+and writes the existing ochazuke view nodes.</p></article>
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<tr><th>From</th><th>To</th><th>Contract</th></tr>
+<tr><td>FilterSpec</td><td>Record</td><td>Property lookup</td></tr>
+<tr><td>QueryDraft</td><td>Predicate</td><td>Operator and operand</td></tr>
+<tr><td>UI</td><td>Values</td><td>Labels and hints</td></tr>
+<tr><td>UI</td><td>ochazuke</td><td>Existing view nodes</td></tr>
+</table>
+<h2>Configuration</h2>
+<p>The existing <code>FilterSpec</code> JSON accepts the expanded
+<code>predicates[].op</code> and <code>rules[].alternatives[].op</code> vocabulary.
+For example, <code>{"predicates":[{"field":"occurrences","op":"gte","value":"10"}]}</code>.
+The existing query overlay, bindings and collection header settings still control the surface.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.classList.toggle('highlight',Boolean(highlight.value&&text.includes(highlight.value.toLowerCase())));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

@@ -270,11 +270,15 @@ func (n Nav) FilterValues(field string) (RecordSet, error) {
 
 // FilterPredicates returns the active structured and recognized inline predicates.
 func (n Nav) FilterPredicates() []PropertyPredicate {
+	return n.filter.PropertyPredicates(n.filterFields())
+}
+
+func (n Nav) filterFields() []Field {
 	fields := n.items.AllFields()
 	if n.querySource != nil {
 		fields = append(fields, n.querySource.AllFields()...)
 	}
-	return n.filter.PropertyPredicates(fields)
+	return fields
 }
 
 func (r Region) pickCollectionValueWith(rs RunState, view string, params Map, customize func(Page) Page, choose func(RunState, Record) RunState) RunState {

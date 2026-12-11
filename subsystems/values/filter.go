@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -199,10 +200,13 @@ func sameFilterRule(a, b FilterRule) bool {
 // The complete collection's fields distinguish a property from a literal kind:id.
 func (f FilterSpec) PropertyPredicates(fields []Field) []PropertyPredicate {
 	predicates, _ := f.parse(fields)
+	for i, p := range predicates {
+		predicates[i] = p.normalizedOperator()
+	}
 	for _, rule := range f.rules {
 		for _, p := range rule.Alternatives {
 			p.Field = rule.Field
-			predicates = append(predicates, p)
+			predicates = append(predicates, p.normalizedOperator())
 		}
 	}
 	for _, filter := range f.all {
@@ -250,6 +254,10 @@ func (f FilterSpec) resolved(fields []Field) FilterSpec {
 }
 
 func (f FilterSpec) matcher(fields ...Field) func(Record) bool {
+	return f.matcherAt(time.Now(), fields)
+}
+
+func (f FilterSpec) matcherAt(now time.Time, fields []Field) func(Record) bool {
 	predicates, terms := f.parse(fields)
 	// Preserve literal phrase and regex semantics for ordinary text queries.
 	if len(predicates) == len(f.predicates) {
@@ -261,9 +269,13 @@ func (f FilterSpec) matcher(fields ...Field) func(Record) bool {
 	}
 	all := make([]func(Record) bool, len(f.all))
 	for i, filter := range f.all {
-		all[i] = filter.matcher(fields...)
+		all[i] = filter.matcherAt(now, fields)
 	}
-	rules := ruleMatcher(f.rules)
+	predMatches := make([]func(Field) bool, len(predicates))
+	for i, p := range predicates {
+		predMatches[i] = p.matcher(now)
+	}
+	rules := ruleMatcher(f.rules, now)
 	return func(rec Record) bool {
 		if !rules(rec) {
 			return false
@@ -273,8 +285,8 @@ func (f FilterSpec) matcher(fields ...Field) func(Record) bool {
 				return false
 			}
 		}
-		for _, p := range predicates {
-			if !p.matches(rec.Field(p.Field)) {
+		for i, p := range predicates {
+			if !predMatches[i](rec.Field(p.Field)) {
 				return false
 			}
 		}
@@ -287,7 +299,7 @@ func (f FilterSpec) matcher(fields ...Field) func(Record) bool {
 	}
 }
 
-func ruleMatcher(rules []FilterRule) func(Record) bool {
+func ruleMatcher(rules []FilterRule, now time.Time) func(Record) bool {
 	type clause struct {
 		field   string
 		matches []func(Field) bool
@@ -302,12 +314,7 @@ func ruleMatcher(rules []FilterRule) func(Record) bool {
 		}
 		c := clause{field: rule.Field}
 		for _, p := range rule.Alternatives {
-			if p.Op == "pattern" || p.Op == "contains" {
-				match := textMatcher(p.Value, p.Mode)
-				c.matches = append(c.matches, func(field Field) bool { return match(field.DisplayText()) })
-			} else {
-				c.matches = append(c.matches, p.matches)
-			}
+			c.matches = append(c.matches, p.matcher(now))
 		}
 		last := len(groups) - 1
 		groups[last] = append(groups[last], c)
@@ -353,20 +360,7 @@ func (f Field) isEmpty() bool {
 }
 
 func (p PropertyPredicate) matches(field Field) bool {
-	empty := field.isEmpty()
-	switch p.Op {
-	case "eq":
-		return field.matchesValue(p.Value)
-	case "neq":
-		return !field.matchesValue(p.Value)
-	case "empty":
-		return empty
-	case "unset":
-		return field.Value == nil
-	case "nonempty":
-		return !empty
-	}
-	return false
+	return p.matcher(time.Now())(field)
 }
 
 func (f Field) matchesValue(value string) bool {
@@ -405,6 +399,11 @@ func inlinePredicate(token string) (PropertyPredicate, bool) {
 		return PropertyPredicate{}, false
 	}
 	quoted := len(value) > 0 && (value[0] == '"' || value[0] == '\'')
+	if token[at] == ':' && !nonempty && op == "eq" && !quoted {
+		if op, operand, ok := operatorShorthand(value); ok {
+			return PropertyPredicate{Field: field, Op: op, Value: operand}, true
+		}
+	}
 	value = unquoteQueryValue(value)
 	if nonempty {
 		op = "nonempty"
@@ -419,16 +418,20 @@ func inlinePredicate(token string) (PropertyPredicate, bool) {
 	return PropertyPredicate{Field: field, Op: op, Value: value}, true
 }
 
-// queryTokens splits outside quotes and preserves escapes for regex text.
+// queryTokens splits outside quotes and operator calls, preserving escapes.
 func queryTokens(query string) []string {
 	var tokens []string
-	start, quote, escaped := -1, rune(0), false
+	start, callEnd, quote, escaped := -1, -1, rune(0), false
 	for i, r := range query {
 		if start < 0 {
 			if unicode.IsSpace(r) {
 				continue
 			}
 			start = i
+			callEnd = i + operatorCallEnd(query[i:])
+		}
+		if i <= callEnd {
+			continue
 		}
 		if escaped {
 			escaped = false
