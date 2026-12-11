@@ -1,4 +1,5 @@
 [
+  {"id": "picker.chooseHint", "description": "Focus a hinted option and invoke its selection action", "params": [{"name": "choice", "type": "ref", "required": true}]},
   {"id": "collection.toggleActivityType", "description": "Toggle a configured activity type in this scoped collection", "params": [{"name": "index", "type": "int"}, {"name": "type", "type": "string"}]},
   {"id": "collection.pickActivityLinks", "description": "Pick the navigation links for this scope", "params": [{"name": "picker", "type": "string"}, {"name": "title", "type": "string"}]},
   {"id": "portal.toggleTypeBadge", "description": "Toggle an independent Portal feed type", "params": [{"name": "index", "type": "int"}, {"name": "type", "type": "string"}], "composedOf": [{"verb": "collection.toggleActivityType"}]},

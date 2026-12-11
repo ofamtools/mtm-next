@@ -400,7 +400,6 @@ func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
 	assertRouteLayer(t, picker, "page_picker", 1)
 	for _, keys := range [][]string{
 		{"ctrl+p"}, {"g", "p"}, {":"}, {"ctrl+o"},
-		{"1"}, {"2"}, {"3"}, {"4"}, {"5"}, {"6"}, {"7"}, {"8"}, {"9"},
 	} {
 		picker = vimStep(t, p, picker, keys...)
 		assertRouteLayer(t, picker, "page_picker", 1)

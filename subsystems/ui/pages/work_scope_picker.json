@@ -10,7 +10,8 @@
       "title": "Pick Work Scope",
       "kind": "list",
       "mode": "work-scope-picker",
-      "baseMode": "browse",
+      "baseMode": "picker",
+      "baseModes": ["browse"],
       "itemMode": "work-scope",
       "viewKey": "tree",
       "outline": {

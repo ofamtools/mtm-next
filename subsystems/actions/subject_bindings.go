@@ -75,12 +75,12 @@ func copySubjectBinding(binding values.LiveBinding) values.LiveBinding {
 	return binding
 }
 
-func collectionBindings(obj values.Capable, rule values.BindingRule, capability values.Capability, depth int) []values.LiveBinding {
+func collectionBindings(obj values.Capable, rule values.BindingRule, capability values.Capability, depth int, settings values.SettingsReader) []values.LiveBinding {
 	region, ok := obj.(values.Region)
 	if !ok {
 		return nil
 	}
-	rows := region.Nav().VisibleItems().Items()
+	rows := region.WithPickerHints(settings).Nav().VisibleItems().Items()
 	out := make([]values.LiveBinding, 0, len(rows))
 	for _, row := range rows {
 		value := row.Field(rule.KeysFrom).Value

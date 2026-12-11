@@ -337,9 +337,13 @@ func TestDefaultBindings(t *testing.T) {
 func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
-	wantBound(t, captures, "enter->region.openTab",
+	wantBound(t, captures,
+		"from:badgeKeys->picker.chooseHint", "class:graphic->picker.search",
+		"from:badgeKeys->picker.chooseHint", "class:graphic->picker.search",
+		"enter->region.openTab",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
 		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust",
+		"from:badgeKeys->picker.chooseHint", "class:graphic->picker.search",
 		"enter->region.openTab", "t->portal.toggleLive",
 		"tab->outline.demote", "shift+tab->outline.promote",
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",

@@ -293,8 +293,8 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 	region := collectionRegion(t, picker)
 	table := tableNode(t, proto, picker, region.ID())
 	cols, _ := table.props["columns"].([]string)
-	if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
-		t.Fatalf("page picker columns = %v, want [label desc badge]", cols)
+	if !slices.Equal(cols, []string{"key", "label", "desc", "badge"}) {
+		t.Fatalf("page picker columns = %v, want [key label desc badge]", cols)
 	}
 	byRef := map[string]string{}
 	collectViewport := func(s values.Screen) {
@@ -305,8 +305,8 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 			t.Fatalf("rows=%d refs=%d", len(rws), len(rfs))
 		}
 		for i, ref := range rfs {
-			if len(rws[i].Cells) == 3 {
-				byRef[ref] = rws[i].Cells[2]
+			if len(rws[i].Cells) == 4 {
+				byRef[ref] = rws[i].Cells[3]
 			}
 		}
 	}

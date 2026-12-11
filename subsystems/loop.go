@@ -470,6 +470,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"aitools.launch_handler":  p.stepLaunchHandler,
 		"aitools.record_artifact": p.stepRecordArtifact,
 		"ui.pick":                 p.stepUIPick,
+		"picker.chooseHint":       p.stepPickerChooseHint,
 		"ui.notify":               p.stepUINotify,
 		"ui.commands.open":        p.stepCommandsOpen,
 		"ui.commands.openContext": p.stepCommandsOpenContext,

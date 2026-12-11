@@ -77,7 +77,7 @@ func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
 	all := t.captureBindings(path, byName, enabled)
 	focusMode := focusedMode(path)
 	for depth, obj := range path {
-		all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled)...)
+		all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled, pathSettings(path))...)
 	}
 	maxDepth, scopeOwner := exclusiveKeyScope(path)
 	if len(path) > 0 && passThroughKeys(path[0]) {
@@ -88,7 +88,7 @@ func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
 	return values.NewResponderChain(path, byName, live, shadowed)
 }
 
-func bindingAvailability(path []values.Capable) func(values.BindingRule) bool {
+func pathSettings(path []values.Capable) values.SettingsReader {
 	var settings values.SettingsReader
 	for _, obj := range path {
 		if page, ok := obj.(values.Page); ok && page.Settings() != nil {
@@ -96,8 +96,21 @@ func bindingAvailability(path []values.Capable) func(values.BindingRule) bool {
 			break
 		}
 	}
+	return settings
+}
+
+func bindingAvailability(path []values.Capable) func(values.BindingRule) bool {
+	settings := pathSettings(path)
 	return func(rule values.BindingRule) bool {
-		return rule.IfSetting == "" || settings == nil || settings.Bool(rule.IfSetting, true)
+		if rule.IfSetting == "" {
+			return true
+		}
+		key, inverse := strings.CutPrefix(rule.IfSetting, "!")
+		enabled := true
+		if settings != nil {
+			enabled = settings.Bool(key, true)
+		}
+		return enabled != inverse
 	}
 }
 
@@ -143,7 +156,7 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 				continue
 			}
 			if rule.KeysFrom != "" && depth >= 0 {
-				out = append(out, collectionBindings(path[depth], rule, c, depth)...)
+				out = append(out, collectionBindings(path[depth], rule, c, depth, pathSettings(path))...)
 				continue
 			}
 			out = append(out, values.LiveBinding{Keys: rule.Keys, Class: rule.Class, Rule: rule, Capability: c, Depth: depth, Capture: true})
@@ -178,7 +191,7 @@ func captureDepth(path []values.Capable, owner values.Ref, noun string) int {
 	return len(path) - 1
 }
 
-func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability, enabled func(values.BindingRule) bool) []values.LiveBinding {
+func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability, enabled func(values.BindingRule) bool, settings values.SettingsReader) []values.LiveBinding {
 	live := map[string]values.Capability{}
 	for _, c := range obj.Capabilities() {
 		live[c.Name] = c
@@ -205,7 +218,7 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 		}
 		if ok {
 			if r.KeysFrom != "" {
-				out = append(out, collectionBindings(obj, r, c, depth)...)
+				out = append(out, collectionBindings(obj, r, c, depth, settings)...)
 			} else {
 				out = append(out, values.LiveBinding{Keys: r.Keys, Class: r.Class, Rule: r, Capability: c, Depth: depth})
 			}
