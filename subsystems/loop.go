@@ -79,6 +79,12 @@ type prototypeOptions struct {
 	spawner     decks.Spawner
 	asyncHost   bool
 	extensions  extensions.Options
+	panes       values.PaneLiveness
+}
+
+// WithPaneHost names the terminal host that knows which panes still run.
+func WithPaneHost(host values.PaneLiveness) PrototypeOption {
+	return func(opts *prototypeOptions) { opts.panes = host }
 }
 
 // WithDeckHost sets the public origin and optional new-agent spawner for Review Decks.
@@ -106,6 +112,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	live := layeredSettings{first: settings, then: cfg.Settings()}
 	files, _ := filesystem.Get(filesystem.DefaultKey)
 	reader := newPeerReader(cfg.Over(rec.Reader()))
+	reader.panes = opts.panes
 	reader.add(files.Reader(), filesystem.Kind)
 	reader.add(tools.Reader(), aitools.Kinds()...)
 	p := &Prototype{
@@ -819,6 +826,7 @@ func (a prototypeAppRoot) Capabilities() []values.Capability {
 		a.screenCap("app.cancel", "cancel", navigation.CancelOverlay),
 		a.openTabCap("app.openTasks", "tasks", a.proto.tasksRoute),
 		a.openTabCap("app.openPortal", "project portal", routeFor("portal", "")),
+		a.openTabCap("app.openPanes", "live panes", routeFor("panes", "")),
 		a.openTabCap("app.openRich", "rich view", routeFor("rich", "task")),
 		a.openTabCap("app.openExplorer", "noun explorer", a.explorerRoute),
 		a.screenCap("app.clearToasts", "clear toasts", values.Screen.ClearToasts),

@@ -241,7 +241,7 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
 		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
-		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages",
+		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")

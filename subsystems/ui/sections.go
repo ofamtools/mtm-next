@@ -123,7 +123,11 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 				if nav.Matches(rows.item) {
 					tone = "match"
 				}
-				rows.add(record.Title(), tone, true)
+				if gutter := nav.RowGutter(record); len(gutter) > 0 {
+					rows.addGutter(record.Title(), gutter)
+				} else {
+					rows.add(record.Title(), tone, true)
+				}
 			}
 		}
 	}

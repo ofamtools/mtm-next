@@ -311,6 +311,12 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		}
 	}
 	collectViewport(picker)
+	// Page through the whole list: it is longer than two viewports.
+	paged := picker
+	for range 8 {
+		paged = listKeys(t, proto, paged, "ctrl+f")
+		collectViewport(paged)
+	}
 	collectViewport(listKeys(t, proto, picker, "G"))
 	for ref, want := range map[string]string{
 		"page:outline":      "",

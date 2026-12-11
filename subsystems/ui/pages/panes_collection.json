@@ -1,0 +1,20 @@
+{
+  "id": "panes_collection",
+  "title": "Tasks",
+  "titleFrom": "param.title",
+  "routeDefaults": {"kind": "task", "title": "Tasks"},
+  "description": "One app-wide collection in Live Panes order: newest unread, then pinned, then newest to oldest.",
+  "live": true,
+  "regions": [
+    {
+      "id": "list",
+      "title": "Tasks",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeySetting": "panes.collectionView",
+      "decorators": ["flag_gutter"],
+      "source": {"from": "panes.collection", "panesFrom": "panes/nav"}
+    }
+  ]
+}

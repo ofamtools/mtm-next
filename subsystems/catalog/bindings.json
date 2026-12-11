@@ -1,5 +1,8 @@
 [
   {"nounKind": "*", "mode": "portal-activity-item", "keys": ["s"], "verb": "record.prop.toggle", "args": {"field": "starStatus", "on": "starred", "off": "unstarred"}, "hint": "toggle star"},
+  {"nounKind": "list", "mode": "panes-nav", "keys": ["x"], "verb": "panes.toggleExtras", "hint": "toggle this pane's extras"},
+  {"nounKind": "list", "mode": "panes-nav", "keys": ["X"], "verb": "panes.toggleAllExtras", "hint": "toggle all panes' extras"},
+  {"nounKind": "list", "mode": "panes-nav", "keys": ["l"], "verb": "page.focusRight", "hint": "focus the selection"},
   {"nounKind": "list", "mode": "portal-turn-nav", "keys": ["N"], "verb": "portal.navSettings", "hint": "navigation settings"},
   {"nounKind": "list", "mode": "portal-turn-nav", "keys": [")"], "verb": "region.nextInnerTab", "hint": "switch tab"},
   {"nounKind": "list", "mode": "portal-turn-nav", "keys": ["("], "verb": "region.prevInnerTab", "hint": "switch tab"},
@@ -253,6 +256,7 @@
   {"nounKind": "app", "keys": ["g", "p"], "verb": "app.openPagePicker", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "open pages"},
   {"nounKind": "app", "keys": ["ctrl+p"], "verb": "app.openPagePicker", "hint": "open pages"},
   {"nounKind": "app", "keys": ["g", "O"], "verb": "app.openClassicPages", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "classic pages"},
+  {"nounKind": "app", "keys": ["g", "l"], "verb": "app.openPanes", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "live panes"},
   {"nounKind": "app", "keys": ["c"], "verb": "app.clearToasts", "hint": "clear toasts"},
   {"nounKind": "task", "keys": ["o"], "verb": "task.openLane", "hint": "open linked lane"},
   {"nounKind": "app", "keys": ["?"], "verb": "app.help", "hint": "help"},

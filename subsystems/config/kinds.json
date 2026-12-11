@@ -99,7 +99,7 @@
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
-          {"value": "outline"}, {"value": "portal-nav"}, {"value": "portal-panes"},
+          {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "portal-panes"},
           {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
           {"value": "query-config"}, {"value": "query-input"}, {"value": "query-pattern"},
           {"value": "relation-graph"}, {"value": "setting-options"}, {"value": "terminal"}, {"value": "terminal-browse"},
@@ -119,7 +119,7 @@
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
-          {"value": "outline"}, {"value": "portal-nav"}, {"value": "query"},
+          {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "query"},
           {"value": "query-badges"}, {"value": "query-config"}, {"value": "query-input"},
           {"value": "query-pattern"}, {"value": "relation-graph"}, {"value": "setting-options"}, {"value": "terminal"},
           {"value": "terminal-browse"}, {"value": "terminal-leader"}, {"value": "work"}

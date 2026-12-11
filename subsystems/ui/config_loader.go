@@ -74,6 +74,9 @@ var sources = map[string]source{
 	values.SourceItems:    (*PageAssembler).itemsSource,
 	values.SourcePages:    (*PageAssembler).pagesSource,
 	values.SourceProperty: (*PageAssembler).propertySource,
+
+	values.SourcePanes:          (*PageAssembler).panesSource,
+	values.SourcePaneCollection: (*PageAssembler).paneCollectionSource,
 }
 
 // build turns cfg into the Page route opens.
@@ -664,4 +667,42 @@ func (a *PageAssembler) kindsSource(rc values.RegionConfig, title string) (value
 		groups = append(groups, values.NewGroup(a.pluralTitle(kind), set))
 	}
 	return values.NewGroupedNav(title, groups...), nil
+}
+
+// panesConfig is rc's own panes config, or the one its panesFrom names.
+func (a *PageAssembler) panesConfig(rc values.RegionConfig) (values.PanesNavConfig, error) {
+	if rc.Source.Panes != nil {
+		return *rc.Source.Panes, nil
+	}
+	page, id, _ := strings.Cut(rc.Source.PanesFrom, "/")
+	cfg, found, err := a.loader.pages.PageConfig(page)
+	if err != nil {
+		return values.PanesNavConfig{}, err
+	}
+	if found {
+		for _, origin := range cfg.Regions {
+			if origin.ID == id && origin.Source.Panes != nil {
+				return *origin.Source.Panes, nil
+			}
+		}
+	}
+	return values.PanesNavConfig{}, fmt.Errorf("ui: region %q: no panes config at %q", rc.ID, rc.Source.PanesFrom)
+}
+
+// panesSource draws live panes grouped by project above the app-wide entries.
+func (a *PageAssembler) panesSource(rc values.RegionConfig, title string) (values.Nav, error) {
+	cfg, err := a.panesConfig(rc)
+	if err != nil {
+		return values.Nav{}, err
+	}
+	return cfg.PanesNav(title, a.route, a.reader, a.settings)
+}
+
+// paneCollectionSource draws one app-wide collection in the panes rank order.
+func (a *PageAssembler) paneCollectionSource(rc values.RegionConfig, title string) (values.Nav, error) {
+	cfg, err := a.panesConfig(rc)
+	if err != nil {
+		return values.Nav{}, err
+	}
+	return cfg.CollectionNav(title, a.route, a.reader, a.settings)
 }

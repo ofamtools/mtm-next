@@ -14,6 +14,19 @@ type peerReader struct {
 	peers    map[string]values.GraphReader
 	readers  []values.GraphReader
 	subjects []subjectReader
+	panes    values.PaneLiveness
+}
+
+var _ values.PaneLiveness = peerReader{}
+
+// PaneLive asks the terminal host whether pane paneID still runs. With no
+// host attached, or one that cannot answer, nothing is known and the pane's
+// record decides.
+func (r peerReader) PaneLive(paneID string) (live, known bool) {
+	if r.panes == nil {
+		return false, false
+	}
+	return r.panes.PaneLive(paneID)
 }
 
 var _ values.GraphReader = peerReader{}
