@@ -9,7 +9,7 @@ import (
 
 // Version is the Matomeru release version. Can be overridden at link time with
 // -ldflags "-X ofam.dev/mtm-next/daemon.Version=...".
-var Version = "0.3.16"
+var Version = "0.3.17"
 
 // BuildCommit and BuildTime can optionally be injected at link time; when
 // empty, CurrentBuildInfo reads them from Go's embedded VCS metadata.
