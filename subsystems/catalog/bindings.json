@@ -1,4 +1,7 @@
 [
+  {"nounKind":"screen","keys":["g","E"],"verb":"app.openOfam","exceptModes":["insert","normal","terminal","terminal-leader","query-input","query-pattern","multi-select","paint-text","paint-palette","query-badges","query-config"],"hint":"OFAM tools"},
+  {"nounKind":"list","mode":"ofam-tools","keys":["I"],"verb":"ofam.install","args":{"tool":"$subject"},"hint":"install or upgrade"},
+  {"nounKind":"list","mode":"ofam-tools","keys":["r"],"verb":"ofam.refresh","hint":"refresh tools"},
   {"nounKind": "list", "mode": "open-page", "keysFrom": "badgeKeys", "verb": "picker.chooseHint", "hint": "select by hint", "capture": true, "exceptModes": ["insert", "normal"], "ifSetting": "picker.hintKeys"},
   {"nounKind": "list", "mode": "open-page", "class": "graphic", "verb": "picker.search", "hint": "type to filter", "capture": true, "exceptModes": ["insert", "normal"], "ifSetting": "!picker.hintKeys"},
   {"nounKind": "list", "mode": "open-page", "keys": ["/"], "verb": "list.filter", "hint": "filter"},

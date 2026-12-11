@@ -1,0 +1,14 @@
+{
+ "kind":"ofam.tool","title":"OFAM Tool","plural":"OFAM Tools","summaryField":"name",
+ "defaultColumns":["name","installStatus","category","package","summary"],
+ "statusColumns":[{"name":"installStatus","title":"Installation","values":[{"name":"installed","label":"Installed","tone":"success","position":0},{"name":"available","label":"Available","tone":"info","position":1}]}],
+ "fields":[
+  {"name":"name","type":"string","description":"Executable name"},
+  {"name":"title","type":"string","description":"Tool title"},
+  {"name":"installStatus","type":"string","enum":["installed","available"],"description":"Executable installation status"},
+  {"name":"category","type":"string","enum":["core","optional","app"],"description":"Catalog category"},
+  {"name":"package","type":"string","description":"Exact Go install package and version"},
+  {"name":"binary","type":"path","description":"Installed executable path"},
+  {"name":"summary","type":"string","description":"Tool summary"}
+ ]
+}

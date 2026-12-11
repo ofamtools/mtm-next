@@ -22,6 +22,13 @@ import (
 
 // Options tunes extension discovery and binary probing.
 type Options struct {
+	// Catalog overrides embedded OFAM catalog data when non-nil.
+	Catalog []CatalogEntry
+	// BinDir is the installation destination (default ~/bin).
+	BinDir string
+	// Installer substitutes installation I/O, including in offline tests.
+	Installer func(context.Context, string, string) (InstallResult, error)
+
 	// BundlesDir is the declarative extensions directory (e.g.
 	// <configDir>/extensions). Empty skips bundle directory scanning.
 	BundlesDir string
@@ -82,6 +89,9 @@ func (x *Extensions) ProbedContributions() []values.ConfigContribution {
 }
 
 type engine struct {
+	toolScan   sync.Mutex
+	toolsReady bool
+
 	mu      sync.RWMutex
 	opts    Options
 	reader  values.GraphReader

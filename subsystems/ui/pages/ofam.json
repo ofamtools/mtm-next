@@ -1,0 +1,7 @@
+{
+ "id":"ofam","title":"OFAM Tools","description":"Installed and available OFAM tools. I installs or upgrades the selected tool; r rescans executables.","live":true,
+ "regions":[
+  {"id":"tools","title":"OFAM Tools","kind":"list","mode":"ofam-tools","baseMode":"browse","viewKey":"table","viewKeySetting":"index.view","columns":["name","installStatus","category","package","summary"],"source":{"from":"query","kind":"ofam.tool","queryFilter":true,"sortBy":"name"}},
+  {"id":"detail","title":"Tool Details","kind":"detail","viewKey":"show","follows":"tools"}
+ ]
+}

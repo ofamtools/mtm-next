@@ -1,4 +1,8 @@
 [
+  {"id":"app.openOfam","description":"Open OFAM Tools: installed and available tools","composedOf":[{"verb":"route.open","args":{"view":"ofam"}}]},
+  {"id":"ofam.install","description":"Install or upgrade the focused OFAM tool","params":[{"name":"tool","type":"ref"}]},
+  {"id":"ofam.refresh","description":"Rescan installed OFAM tools"},
+  {"id":"ofam.installed","description":"Complete an OFAM tool installation","params":[{"name":"name","type":"string"},{"name":"error","type":"string"}]},
   {"id": "picker.chooseHint", "description": "Focus a hinted option and invoke its selection action", "params": [{"name": "choice", "type": "ref", "required": true}]},
   {"id": "collection.toggleActivityType", "description": "Toggle a configured activity type in this scoped collection", "params": [{"name": "index", "type": "int"}, {"name": "type", "type": "string"}]},
   {"id": "collection.pickActivityLinks", "description": "Pick the navigation links for this scope", "params": [{"name": "picker", "type": "string"}, {"name": "title", "type": "string"}]},

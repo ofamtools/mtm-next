@@ -130,6 +130,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pageLoadedMsg:
 		return m.step(msg.event, "")
 
+	case installFinishedMsg:
+		return m.step(msg.event, "")
+
 	case regionLoadedMsg:
 		return m.step(msg.event, "")
 
@@ -198,6 +201,8 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 				cmds = append(cmds, cmd)
 			}
 			fxNotes = append(fxNotes, e.Kind)
+		case "ofam.install":
+			cmds = append(cmds, installCmd(m.context(), m.proto, e))
 		case values.EffectRegionLoad:
 			if cmd := regionLoadCmd(m.context(), m.proto, e); cmd != nil {
 				cmds = append(cmds, cmd)

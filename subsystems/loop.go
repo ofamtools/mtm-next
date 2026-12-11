@@ -158,6 +158,8 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	}
 	p.registerConfigs()
 	p.initExtensions(opts.extensions)
+	reader.add(p.extensions.OFAMReader(), extensions.ToolKind)
+	p.registry.RegisterSource(extensions.ToolKind, pagedSource(reader.Query, extensions.ToolKind))
 	steps := p.globalSteps()
 	maps.Copy(steps, serving.DeckSteps(p.Decks()))
 	maps.Copy(steps, serving.ChecklistSteps(p.Checklists()))
@@ -466,6 +468,9 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"app.unpinProject":        p.stepUnpinProject,
 		"navigation.jumpBack":     p.stepJumpBack,
 		"navigation.jumpForward":  p.stepJumpForward,
+		"ofam.install":            p.stepOFAMInstall,
+		"ofam.refresh":            p.stepOFAMRefresh,
+		"ofam.installed":          p.stepOFAMInstalled,
 		"aitools.prepare":         p.stepAIPrepare,
 		"aitools.invoke":          p.stepAIInvoke,
 		"aitools.launch_handler":  p.stepLaunchHandler,
