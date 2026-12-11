@@ -489,11 +489,27 @@ func buildMarkdown(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 	id := nodeID(in, "markdown")
+	params := values.Args(in.Params)
+	scrollProps := map[string]any{"offset": params.Int("scroll", 0)}
+	markdownProps := map[string]any{"markdown": text}
+	if highlight := params.String("highlight", ""); highlight != "" {
+		markdownProps["highlight"] = highlight
+		markdownProps["highlightTone"] = params.String("highlightTone", "")
+		if !params.Bool("markdownScrolled", false) {
+			delete(scrollProps, "offset")
+			scrollProps["scrollToHighlight"] = true
+			if ref != nil {
+				scrollProps["scrollKey"] = ref.Kind + ":" + ref.ID
+			}
+			if _, configured := params["highlightContextLines"]; configured {
+				scrollProps["highlightContextLines"] = params.Int("highlightContextLines", 3)
+			}
+		}
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Ref: ref, Focusable: true,
-		Traits: []string{"scroll"}, Props: map[string]any{"offset": values.Args(in.Params).Int("scroll", 0)},
-		Children: []ochazukeui.ViewNode{{ID: id + "/body", Kind: ochazukeui.KindMarkdown,
-			Props: map[string]any{"markdown": text}}},
+		Traits: []string{"scroll"}, Props: scrollProps,
+		Children: []ochazukeui.ViewNode{{ID: id + "/body", Kind: ochazukeui.KindMarkdown, Props: markdownProps}},
 	}, nil
 }
 

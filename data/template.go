@@ -102,9 +102,16 @@ func (s *Store) computeOpenSchemaVersion() string {
 			}
 		}
 		for _, f := range schema.Fields {
-			if f.Type == core.ParamRef && plainField(f.Name) && !indexedParentFields[f.Name] {
+			if f.Type != core.ParamRef || !plainField(f.Name) {
+				continue
+			}
+			if !indexedParentFields[f.Name] {
 				h.Write([]byte{2})
 				h.Write([]byte(f.Name))
+			}
+			if safeJSONField(f.Name) {
+				h.Write([]byte{3})
+				h.Write([]byte(refTextIndexSQL(f.Name)))
 			}
 		}
 	}

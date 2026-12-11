@@ -133,14 +133,45 @@ func (e *engine) Query(spec values.QuerySpec) (values.RecordSet, error) {
 }
 
 func (e *engine) query(plan search.QueryPlan) (values.RecordSet, error) {
+	if q, ok := e.refWhereQuery(plan); ok {
+		if plan.IsPaged() {
+			return e.queryPagedInStore(plan, q)
+		}
+		res, err := e.store.QueryCurrent(q)
+		if err != nil {
+			return values.RecordSet{}, err
+		}
+		schema, _ := e.Schema(q.Kind)
+		return values.NewQueriedRecordSet(e.projector().records(res.Items), e, plan.Spec()).WithFields(schema.Fields), nil
+	}
 	if plan.IsPaged() && plan.CanStorePage() {
-		return e.queryPagedInStore(plan)
+		return e.queryPagedInStore(plan, currentQuery(plan))
 	}
 	return e.queryRefined(plan)
 }
 
-func (e *engine) queryPagedInStore(plan search.QueryPlan) (values.RecordSet, error) {
-	q, page := currentQuery(plan), plan.Page()
+// refWhereQuery pushes a plain, bounded, single-reference Where comparison
+// into the same store query used for unfiltered pages.
+func (e *engine) refWhereQuery(plan search.QueryPlan) (sqlite.Query, bool) {
+	spec := plan.Spec()
+	if len(spec.Where) != 1 || spec.Kind == "" || spec.SortBy != "" || len(spec.Sort) != 0 ||
+		plan.IsTextSearch() || len(spec.Hops) != 0 || spec.Filter != nil && spec.Filter.Active() ||
+		(spec.Limit <= 0 && !plan.IsPaged()) {
+		return sqlite.Query{}, false
+	}
+	for field, want := range spec.Where {
+		ref, ok := want.(values.Ref)
+		if ok && ref.Kind != "" && ref.ID != "" && e.store.CanMatchRefText(spec.Kind, field) {
+			q, parent := currentQuery(plan), coreRef(ref)
+			q.Parent, q.ParentField, q.MatchRefText, q.Limit = &parent, field, true, spec.Limit
+			return q, true
+		}
+	}
+	return sqlite.Query{}, false
+}
+
+func (e *engine) queryPagedInStore(plan search.QueryPlan, q sqlite.Query) (values.RecordSet, error) {
+	page := plan.Page()
 	q.Limit, q.Offset = page.MaxSize(), page.Offset()
 	res, err := e.store.QueryCurrent(q)
 	if err != nil {

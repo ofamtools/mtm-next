@@ -128,6 +128,8 @@ type Region struct {
 	failedFollowRev      int64
 	failedFollowRoute    string
 
+	markdownScrolled bool
+
 	markdownGeometry *ScrollGeometry
 	paint            *PaintState
 }
@@ -191,6 +193,8 @@ func (r Region) Nav() Nav             { return r.nav }
 func (r Region) Markdown() string     { return r.markdown }
 func (r Region) PaneID() string       { return r.paneID }
 func (r Region) TrailField() string   { return r.trailField }
+
+func (r Region) MarkdownScrolled() bool { return r.markdownScrolled }
 
 func (r Region) trailValue(field string) string {
 	candidates := []func() (Record, bool){
@@ -259,6 +263,7 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.followedPages = r.followedPages
 	fresh.followedPagesOrder = slices.Clone(r.followedPagesOrder)
 	fresh.markdownWindow = r.markdownWindow
+	fresh.markdownScrolled = r.markdownScrolled
 	if fresh.markdown == r.markdown {
 		fresh.markdownGeometry = r.markdownGeometry
 	} else {

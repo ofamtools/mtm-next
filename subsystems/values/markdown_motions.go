@@ -64,18 +64,29 @@ func (r Region) normalizeMarkdown() Region {
 }
 
 func (r Region) markdownAt(offset int) Region {
+	r.markdownScrolled = true
 	r.markdownWindow.Offset = offset
 	return r.normalizeMarkdown()
 }
 
-func (r Region) moveMarkdown(m Motion) Region {
+// markdownMotionWindow starts the first manual motion at the viewport the
+// renderer actually painted, including an initial highlight-driven scroll.
+func (r Region) markdownMotionWindow() Window {
 	win := r.MarkdownWindow()
+	if !r.markdownScrolled && r.markdownGeometry != nil {
+		win.Offset, win.Cursor = r.markdownGeometry.Offset, r.markdownGeometry.Offset
+	}
+	return win
+}
+
+func (r Region) moveMarkdown(m Motion) Region {
+	win := r.markdownMotionWindow()
 	result := m.Apply(win)
 	return r.markdownAt(result.Window.Cursor)
 }
 
 func (r Region) markdownViewport(operation, anchor string, delta int) Region {
-	win := r.MarkdownWindow()
+	win := r.markdownMotionWindow()
 	switch operation {
 	case "scroll":
 		return r.markdownAt(win.Offset + delta)
@@ -104,7 +115,7 @@ func (r Region) moveBlock(forward bool) Region {
 		return r
 	}
 	offsets := r.markdownBlocks()
-	current := r.MarkdownWindow().Offset
+	current := r.markdownMotionWindow().Offset
 	if forward {
 		for _, offset := range offsets {
 			if offset > current {
