@@ -111,7 +111,8 @@ type RegionConfig struct {
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
 	OutlineFrom       string            `json:"outlineFrom,omitempty"` // "" | "param.<key>" (a route param holding an outline)
 	ViewKeys          []string          `json:"viewKeys,omitempty"`
-	BaseMode          string            `json:"baseMode,omitempty"` // a mode whose bindings this region inherits
+	BaseMode          string            `json:"baseMode,omitempty"`  // a mode whose bindings this region inherits
+	BaseModes         []string          `json:"baseModes,omitempty"` // further inherited modes, in order, after baseMode
 	Mode              string            `json:"mode,omitempty"`
 	ViewKey           string            `json:"viewKey,omitempty"`
 	ViewParams        Map               `json:"viewParams,omitempty"`
@@ -137,6 +138,12 @@ type RegionConfig struct {
 	TabReturn         string            `json:"tabReturn,omitempty"`
 	FilterSubmit      string            `json:"onFilterSubmit,omitempty"` // a verb run after the filter is accepted
 	Source            SourceConfig      `json:"source,omitzero"`
+
+	// Stacked layouts ("nav-stack") size each stacked region by its share of
+	// the column: heightPct, or the setting heightPctSetting names. A region
+	// with neither shares what the others leave.
+	HeightPct        int    `json:"heightPct,omitempty"`
+	HeightPctSetting string `json:"heightPctSetting,omitempty"`
 }
 
 // OutlineConfig supplies the properties that describe a collection hierarchy.
@@ -145,6 +152,12 @@ type OutlineConfig struct {
 	Order    string `json:"order"`
 	Status   string `json:"status,omitempty"`
 	Siblings string `json:"siblings,omitempty"` // "" (the order property) | "source" (the collection's own order)
+	// Parents are further reference properties read, in order, when Parent
+	// is empty: a mixed-kind tree nests tasks under projects and panes
+	// under tasks.
+	Parents []string `json:"parents,omitempty"`
+	// InitialCollapsed opens the outline with every fold closed.
+	InitialCollapsed bool `json:"initialCollapsed,omitempty"`
 }
 
 // OutlineSiblingsSource keeps siblings in the order their collection lists them.
@@ -221,6 +234,30 @@ type SourceConfig struct {
 	IncludeArchived bool                  `json:"includeArchived,omitempty"`
 	Panes           *PanesNavConfig       `json:"panes,omitempty"`     // panes sources: the Live Panes rail as data
 	PanesFrom       string                `json:"panesFrom,omitempty"` // "page/region" whose panes config this source shares
+	// ScopeAncestor walks a related source's subject up its scopeFields to
+	// the first record of this kind, which becomes the subject.
+	ScopeAncestor string `json:"scopeAncestor,omitempty"`
+	// RouteScope narrows a query source by the route record's kind: rows
+	// whose property equals the route ref, or an outline focused on it.
+	RouteScope map[string]RouteScopeRule `json:"routeScope,omitempty"`
+	// ClosestScope draws the records related to the nearest record on the
+	// subject's scope chain (the subject, then each record its first set
+	// scopeFields property names) that has any.
+	ClosestScope bool `json:"closestScope,omitempty"`
+	// RootField replaces each row by its root: the last record reached by
+	// following this property, deduplicated. RootSetting names a boolean
+	// setting that turns the rollup off when false.
+	RootField   string `json:"rootField,omitempty"`
+	RootSetting string `json:"rootSetting,omitempty"`
+}
+
+// RouteScopeRule scopes a collection to a route record of one kind. Where
+// keeps rows whose property refers to the route record. Focus zooms the
+// outline on the route record ("ref") or on the record a property of the
+// route record names.
+type RouteScopeRule struct {
+	Where string `json:"where,omitempty"`
+	Focus string `json:"focus,omitempty"`
 }
 
 // Refine applies the configured property filters and sort to resolved rows.

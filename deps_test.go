@@ -259,6 +259,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/aitools", mod + "/subsystems/serving",
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
+			mod + "/subsystems/queue",
 			mod + "/data",
 		},
 		allowTests: []string{mod + "/daemon", mod + "/subsystems/terminal"},

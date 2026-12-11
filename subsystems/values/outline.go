@@ -11,6 +11,7 @@ import (
 // Record changes replace the snapshot without resetting its fold or focus state.
 type Outline struct {
 	parentField   string
+	parentFields  []string // read in order when parentField is empty
 	orderField    string
 	preserveOrder bool
 	sourceOrder   bool
@@ -47,9 +48,7 @@ func (o Outline) WithRecords(set RecordSet) Outline {
 		}
 		o.items[ref] = rec
 		refs = append(refs, ref)
-		if o.parentField != "" {
-			o.parents[ref], _ = rec.Field(o.parentField).AsRef()
-		}
+		o.parents[ref] = o.parentOf(rec)
 		parent := o.parents[ref]
 		o.siblings[parent] = append(o.siblings[parent], ref)
 	}
@@ -58,6 +57,19 @@ func (o Outline) WithRecords(set RecordSet) Outline {
 		o.focus, o.unfoldFocus = Ref{}, false
 	}
 	return o
+}
+
+// parentOf reads the parent property, then each fallback property in order.
+func (o Outline) parentOf(rec Record) Ref {
+	for _, field := range append([]string{o.parentField}, o.parentFields...) {
+		if field == "" {
+			continue
+		}
+		if ref, ok := rec.Field(field).AsRef(); ok && !ref.IsZero() {
+			return ref
+		}
+	}
+	return Ref{}
 }
 
 // buildTree gives missing parents and each cycle a visible root while

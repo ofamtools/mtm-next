@@ -8,8 +8,12 @@ import (
 // WithOutline projects this collection through the configured hierarchy.
 func (n Nav) WithOutline(config OutlineConfig) Nav {
 	outline := (Outline{
-		parentField: config.Parent, orderField: config.Order, statusField: config.Status,
-		sourceOrder: config.Siblings == OutlineSiblingsSource,
+		parentField:  config.Parent,
+		parentFields: slices.Clone(config.Parents),
+		orderField:   config.Order,
+		statusField:  config.Status,
+		sourceOrder:  config.Siblings == OutlineSiblingsSource,
+		foldAll:      config.InitialCollapsed,
 	}).WithRecords(n.items)
 	n.outline = &outline
 	return n.rebuild()
@@ -41,6 +45,20 @@ func (n Nav) changeOutline(change func(Outline, Ref) Outline) Nav {
 		}
 	}
 	return n
+}
+
+// FocusOutline zooms the outline on ref and selects it; a ref outside the
+// outline leaves the collection as it is.
+func (n Nav) FocusOutline(ref Ref) Nav {
+	if n.outline == nil {
+		return n
+	}
+	if _, present := n.outline.items[ref]; !present {
+		return n
+	}
+	next := n.outline.Focus(ref)
+	n.outline = &next
+	return n.rebuild().restoreSelection(ref)
 }
 
 func (r Region) cycleView(args Args) Region {

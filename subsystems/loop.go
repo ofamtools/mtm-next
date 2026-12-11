@@ -20,6 +20,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/messaging"
 	"ofam.dev/mtm-next/subsystems/navigation"
+	"ofam.dev/mtm-next/subsystems/queue"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/registry"
 	"ofam.dev/mtm-next/subsystems/rendering"
@@ -41,6 +42,7 @@ type Prototype struct {
 
 	checklists *checklists.Checklists
 	decks      *decks.Decks
+	queue      *queue.Queue
 	messaging  *messaging.Messaging
 	filesystem *filesystem.Filesystem
 	serving    *serving.Serving
@@ -149,6 +151,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
+	p.queue = queue.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.registerNouns()
 	for _, kind := range aitools.Kinds() {
 		p.registry.RegisterSource(kind, pagedSource(reader.Query, kind))
@@ -546,10 +549,13 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 	}
 	route, err := p.resolveRouteArg(rs, a)
 	if err == nil {
-		route, err = p.defaultPageRoute(route, named)
+		route, err = p.defaultPageRoute(withRefKinds(route, a), named)
 	}
 	if err != nil {
 		return rs.Fail(err)
+	}
+	if a.Bool("replaceTab", false) {
+		return p.replaceActiveTab(rs, route)
 	}
 	if a.Bool("toggle", false) && rs.Screen().ActiveRoute().Key() == route.Key() {
 		return p.stepReturnToPreviousRoute(rs)
@@ -647,7 +653,7 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 func routeWithParams(route values.Route, args values.Args) values.Route {
 	payload := maps.Clone(values.Map(args))
 	nested, _ := argumentMap(payload["params"])
-	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "topTab", "exactPage", "params"} {
+	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "topTab", "exactPage", "params", "refKinds", "replaceTab"} {
 		delete(payload, name)
 	}
 	if len(payload) == 0 && len(nested) == 0 {

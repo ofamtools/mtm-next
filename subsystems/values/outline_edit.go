@@ -179,6 +179,12 @@ func insertionDefaults(source SourceConfig, route Route, args Args, anchor Ref) 
 			fields[field] = value
 		}
 	}
+	if route.Ref != nil {
+		// A row created in a route-scoped collection joins that scope.
+		if rule := source.RouteScope[route.Ref.Kind]; rule.Where != "" {
+			fields[rule.Where] = *route.Ref
+		}
+	}
 	fields["title"] = args.String("title", "")
 	return kind, fields
 }

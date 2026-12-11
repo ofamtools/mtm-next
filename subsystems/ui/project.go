@@ -184,6 +184,9 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 				projected[i].Box.Flex = 100 - ratio
 			}
 		}
+	case page.Layout() == "nav-stack" && len(projected) >= 2:
+		body.Kind, body.Gap = ochazukeui.KindHStack, 1
+		body.Children = p.navStack(page, regions, projected, prefix)
 	case page.Layout() == "columns":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 	case page.Layout() == "" && len(regions) == 2:

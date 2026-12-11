@@ -1,0 +1,35 @@
+{
+  "id": "work_scope_picker",
+  "title": "Pick Work Scope",
+  "description": "Walk projects, tasks, sub-tasks, and panes as a collapsed tree; Enter scopes the Work page to the focused node at any depth.",
+  "presentation": "overlay",
+  "defaultContainer": "overlay",
+  "regions": [
+    {
+      "id": "scopes",
+      "title": "Pick Work Scope",
+      "kind": "list",
+      "mode": "work-scope-picker",
+      "baseMode": "browse",
+      "itemMode": "work-scope",
+      "viewKey": "tree",
+      "outline": {
+        "parent": "parent",
+        "parents": [
+          "task",
+          "project"
+        ],
+        "order": "order",
+        "initialCollapsed": true
+      },
+      "source": {
+        "from": "query",
+        "kinds": [
+          "project",
+          "task",
+          "pane"
+        ]
+      }
+    }
+  ]
+}

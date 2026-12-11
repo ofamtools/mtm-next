@@ -124,7 +124,8 @@ func TestWorkPageCyclesTemplatesAndFollowsLiveExtras(t *testing.T) {
 	}
 
 	screen := pickPrototypePage(t, proto, mountPickerOrigin(t, proto), "work")
-	assertTitles(t, collectionRegion(t, screen).Nav(), first.Title(), second.Title())
+	// Work's task region is the full editable outline, finished tasks included.
+	assertTitles(t, collectionRegion(t, screen).Nav(), first.Title(), second.Title(), "Finished task")
 	firstExtras := []string{lane.Title(), pane.Title(), doc.Title()}
 	assertPrototypeFrameText(t, proto, screen, firstExtras, nil)
 	for i, template := range []string{"tree", "table", "cards", "rich"} {
@@ -142,7 +143,8 @@ func TestWorkPageCyclesTemplatesAndFollowsLiveExtras(t *testing.T) {
 	live := mustCreate(t, recs, "document", values.Map{"title": "Live second-task notes", "task": second.Ref()})
 	screen = listKeys(t, proto, screen, "j")
 	assertSelection(t, collectionRegion(t, screen).Nav(), second.Title())
-	assertPrototypeFrameText(t, proto, screen, []string{live.Title()}, firstExtras)
+	// The lane still shows on the first task's lane bar; the followed nav drops the rest.
+	assertPrototypeFrameText(t, proto, screen, []string{live.Title()}, []string{pane.Title(), doc.Title()})
 }
 
 func assertPrototypeFrameText(t *testing.T, proto *subsystems.Prototype, screen values.Screen, present, absent []string) {
