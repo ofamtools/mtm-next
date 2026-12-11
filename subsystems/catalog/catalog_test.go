@@ -271,6 +271,7 @@ func TestDefaultBindings(t *testing.T) {
 		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close")
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
 	wantBound(t, e.ForNoun("screen").Bindings(""),
+		"g E->app.openOfam",
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
 		"g T->screen.prevTab", "g t->screen.nextTab",
 		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
@@ -561,4 +562,33 @@ func TestOpenNounOfAnUnknownKindCanStillBind(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantBound(t, e.ForNoun("gadget").Bindings("normal"), "z->app.help")
+}
+
+func TestOFAMBindingsHaveNoCollisions(t *testing.T) {
+	rules, err := seedBindings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		mode string
+		keys []string
+		verb string
+	}{
+		{"", []string{"g", "E"}, "app.openOfam"},
+		{"ofam-tools", []string{"I"}, "ofam.install"},
+		{"ofam-tools", []string{"r"}, "ofam.refresh"},
+	} {
+		var found []string
+		for _, rule := range rules {
+			if !slices.Equal(rule.Keys, want.keys) {
+				continue
+			}
+			if want.mode == "" || rule.Mode == want.mode || rule.Mode == "browse" || rule.NounKind == "screen" {
+				found = append(found, rule.Verb)
+			}
+		}
+		if !slices.Equal(found, []string{want.verb}) {
+			t.Errorf("%s %v has owners %v", want.mode, want.keys, found)
+		}
+	}
 }

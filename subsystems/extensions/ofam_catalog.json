@@ -1,0 +1,182 @@
+[
+  {
+    "name": "mtm",
+    "package": "ofam.dev/matomeru/cmd/mtm@latest",
+    "summary": "Matomeru terminal workspace for projects, tasks, and agents",
+    "category": "app"
+  },
+  {
+    "name": "mtm-hook",
+    "package": "ofam.dev/matomeru/cmd/mtm-hook@latest",
+    "summary": "Fast agent hook forwarding for Matomeru",
+    "category": "optional"
+  },
+  {
+    "name": "mtm-md",
+    "package": "ofam.dev/matomeru/cmd/mtm-md@latest",
+    "summary": "Matomeru Markdown web server and document viewer",
+    "category": "optional"
+  },
+  {
+    "name": "mtm-next",
+    "package": "ofam.dev/mtm-next/cmd/mtm-next@latest",
+    "summary": "Matomeru Next universal record and agent workspace",
+    "category": "app"
+  },
+  {
+    "name": "o",
+    "package": "ofam.dev/oden/cmd/o@latest",
+    "summary": "OFAM root command for installed o-* tools",
+    "category": "core"
+  },
+  {
+    "name": "o-ai",
+    "package": "ofam.dev/o-ai@latest",
+    "summary": "AI provider catalog, model queries, and prompt helpers",
+    "category": "core"
+  },
+  {
+    "name": "o-cmds",
+    "package": "ofam.dev/o-cmds@latest",
+    "summary": "Saved shell commands and runnable command catalogs",
+    "category": "core"
+  },
+  {
+    "name": "o-csv",
+    "package": "ofam.dev/o-csv@latest",
+    "summary": "CSV inspection, querying, and tabular transforms",
+    "category": "core"
+  },
+  {
+    "name": "o-df",
+    "package": "ofam.dev/o-df@latest",
+    "summary": "Disk usage and filesystem inspection",
+    "category": "core"
+  },
+  {
+    "name": "o-dotfiles",
+    "package": "github.com/unixsuperhero/o-dotfiles/cmd/o-dotfiles@latest",
+    "summary": "Managed dotfiles, settings, fragments, and secret audits",
+    "category": "optional"
+  },
+  {
+    "name": "o-family",
+    "package": "ofam.dev/o-family@latest",
+    "summary": "OFAM suite manifest, release checks, and family status",
+    "category": "optional"
+  },
+  {
+    "name": "o-fleet",
+    "package": "ofam.dev/o-fleet@latest",
+    "summary": "Multi-repo and fleet workspace orchestration",
+    "category": "core"
+  },
+  {
+    "name": "o-gh",
+    "package": "ofam.dev/o-gh@latest",
+    "summary": "GitHub issues, pull requests, and CI checks",
+    "category": "core"
+  },
+  {
+    "name": "o-git",
+    "package": "ofam.dev/o-git@latest",
+    "summary": "Git repositories, branches, diffs, and worktrees",
+    "category": "core"
+  },
+  {
+    "name": "o-inventory",
+    "package": "ofam.dev/o-inventory@latest",
+    "summary": "Machine, tool, and workspace asset inventory",
+    "category": "optional"
+  },
+  {
+    "name": "o-json",
+    "package": "ofam.dev/o-json@latest",
+    "summary": "JSON querying, formatting, and schema inspection",
+    "category": "core"
+  },
+  {
+    "name": "o-koe",
+    "package": "ofam.dev/o-koe/cmd/o-koe@latest",
+    "summary": "Voice dictation and audio transcription helper",
+    "category": "optional"
+  },
+  {
+    "name": "o-lane",
+    "package": "ofam.dev/o-lane@latest",
+    "summary": "Agent work lanes, plans, and progress tracking",
+    "category": "core"
+  },
+  {
+    "name": "o-mcp",
+    "package": "ofam.dev/o-mcp@latest",
+    "summary": "Model Context Protocol server inspection and calls",
+    "category": "optional"
+  },
+  {
+    "name": "o-md",
+    "package": "ofam.dev/o-md@latest",
+    "summary": "Markdown documents, outlines, and note browsing",
+    "category": "core"
+  },
+  {
+    "name": "o-mermaid",
+    "package": "ofam.dev/o-mermaid@latest",
+    "summary": "Mermaid diagram rendering and preview",
+    "category": "core"
+  },
+  {
+    "name": "o-proj",
+    "package": "ofam.dev/o-proj@latest",
+    "summary": "Project directory registry and workspace discovery",
+    "category": "core"
+  },
+  {
+    "name": "o-qbt",
+    "package": "ofam.dev/o-qbt@latest",
+    "summary": "qBittorrent transfer monitoring and control",
+    "category": "optional"
+  },
+  {
+    "name": "o-questions",
+    "package": "ofam.dev/o-questions@latest",
+    "summary": "Agent questions, decisions, and Q&A records",
+    "category": "core"
+  },
+  {
+    "name": "o-release",
+    "package": "ofam.dev/hub/tools/o-release@latest",
+    "summary": "OFAM versioning, signing, releases, and atomic installation",
+    "category": "optional"
+  },
+  {
+    "name": "o-services",
+    "package": "ofam.dev/o-services@latest",
+    "summary": "Local background services and process supervision",
+    "category": "core"
+  },
+  {
+    "name": "o-slack",
+    "package": "ofam.dev/o-slack@latest",
+    "summary": "Slack channels, messages, and signal ingestion",
+    "category": "optional"
+  },
+  {
+    "name": "o-sqlite",
+    "package": "ofam.dev/o-sqlite@latest",
+    "summary": "SQLite database explorer and interactive query builder",
+    "category": "optional"
+  },
+  {
+    "name": "ofam-site",
+    "package": "ofam.dev/ofam.dev/cmd/ofam-site@latest",
+    "summary": "Build the OFAM website from its project catalog",
+    "category": "optional"
+  },
+  {
+    "name": "proto",
+    "package": "ofam.dev/o-proto/cmd/proto@latest",
+    "summary": "o-proto launcher for discovering and running prototypes",
+    "category": "app"
+  }
+]
