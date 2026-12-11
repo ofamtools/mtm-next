@@ -1,0 +1,72 @@
+{
+  "id": "classic_noun_archived",
+  "title": "Classic · Archived Records",
+  "description": "Classic archived noun index (defaults/pages/noun_index.json, route archived:{kind}): a noun's archived records, flat.",
+  "origin": "classic",
+  "legacyKind": "json",
+  "defaultContainer": "tab",
+  "titleFrom": "region",
+  "routeDefaults": {
+    "kind": "task"
+  },
+  "splitRatioMax": 55,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "noun.index",
+      "label": "Archived Records",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "queryFilter": true,
+        "includeArchived": true,
+        "where": {
+          "archiveStatus": "archived"
+        }
+      }
+    },
+    {
+      "id": "detail",
+      "region": "noun.detail",
+      "label": "Detail",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "noun.index",
+      "kind": "list",
+      "viewKey": "table",
+      "titleFrom": "plural",
+      "viewKeySetting": "index.view",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "queryFilter": true,
+        "includeArchived": true,
+        "where": {
+          "archiveStatus": "archived"
+        }
+      }
+    },
+    {
+      "id": "noun.detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "noun.index",
+      "followModeSetting": "index.preview"
+    }
+  ]
+}

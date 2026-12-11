@@ -1,0 +1,69 @@
+{
+  "id": "classic_ideas",
+  "title": "Classic · Ideas",
+  "description": "Classic Ideas: exploration-only ideas with their summary and last update.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "ideas.list",
+      "label": "Idea List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "concept",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Idea",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "ideas.list",
+      "title": "Ideas",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "columns": [
+        "title",
+        "summary",
+        "conceptStatus",
+        "updatedAt"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "concept",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Idea",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "ideas.list"
+    }
+  ]
+}

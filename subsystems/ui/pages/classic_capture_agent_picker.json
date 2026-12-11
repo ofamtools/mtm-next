@@ -1,0 +1,46 @@
+{
+  "id": "classic_capture_agent_picker",
+  "title": "Classic · Send Capture to Agent",
+  "description": "Classic capture agent picker: choose the pane a capture is sent to; pinned agents first.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "capture.agent.picker",
+      "label": "Agent Panes",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "sortBy": "pinnedAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "capture.agent.picker",
+      "title": "Send Capture to Agent",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "harness"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "sortBy": "pinnedAt"
+      }
+    }
+  ]
+}

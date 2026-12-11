@@ -1,0 +1,28 @@
+{
+  "id": "classic_arguments",
+  "title": "Classic · Required Arguments",
+  "description": "Classic missing-arguments form: the verb's required parameters before it runs.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "missing.args",
+      "label": "Argument List",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "markdown"
+    }
+  ],
+  "regions": [
+    {
+      "id": "missing.args",
+      "title": "Required Arguments",
+      "kind": "markdown",
+      "viewKey": "markdown"
+    }
+  ]
+}

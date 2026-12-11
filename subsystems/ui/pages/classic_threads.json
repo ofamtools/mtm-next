@@ -1,0 +1,93 @@
+{
+  "id": "classic_threads",
+  "title": "Classic · Threads",
+  "description": "Classic Threads: thread cards (tasks with their notes) and the selected thread's chat.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "threads.index",
+      "label": "Thread Cards",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "cards",
+      "defaultSource": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "threads.transcript",
+      "label": "Thread Chat",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "cards",
+      "defaultSource": {
+        "from": "related",
+        "kind": "note",
+        "sortBy": "createdAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "threads.index",
+      "title": "Threads",
+      "kind": "list",
+      "viewKey": "cards",
+      "mode": "browse",
+      "columns": [
+        "title",
+        "description",
+        "agentStatus"
+      ],
+      "decorators": [
+        "flag_gutter"
+      ],
+      "viewParams": {
+        "cardGap": 1
+      },
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "threads.transcript",
+      "title": "Chat",
+      "kind": "list",
+      "viewKey": "cards",
+      "follows": "threads.index",
+      "mode": "browse",
+      "columns": [
+        "body",
+        "authorLabel"
+      ],
+      "viewParams": {
+        "cardGap": 1,
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false
+      },
+      "source": {
+        "from": "related",
+        "kind": "note",
+        "sortBy": "createdAt"
+      }
+    }
+  ]
+}

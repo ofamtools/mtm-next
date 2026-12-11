@@ -1,0 +1,39 @@
+{
+  "id": "classic_scratch",
+  "title": "Classic · Scratch",
+  "description": "Classic scratch pane: the scratch terminal or scratch notes buffer of the session.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "scratch.screen",
+      "label": "Scratch Pane",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "screen",
+      "defaultSource": {
+        "from": "record",
+        "kind": "pane"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "scratch.screen",
+      "kind": "terminal",
+      "viewKey": "screen",
+      "titleFrom": "record",
+      "mode": "terminal-browse",
+      "modeFrom": "param.mode",
+      "source": {
+        "from": "record",
+        "kind": "pane"
+      }
+    }
+  ]
+}

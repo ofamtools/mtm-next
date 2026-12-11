@@ -1,0 +1,45 @@
+{
+  "id": "classic_rich_view",
+  "title": "Classic · Rich",
+  "description": "Classic Rich view (defaults/pages/rich_view.json): a queried set as grouped sections of compact rows.",
+  "origin": "classic",
+  "legacyKind": "json",
+  "defaultContainer": "tab",
+  "titleFrom": "region",
+  "routeDefaults": {
+    "kind": "task",
+    "groupBy": "kind"
+  },
+  "slots": [
+    {
+      "id": "primary",
+      "region": "rich.tree",
+      "label": "Rich Groups",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "rich",
+      "defaultSource": {
+        "from": "query",
+        "groupByParam": "groupBy"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "rich.tree",
+      "kind": "nav",
+      "viewKey": "rich",
+      "titleFrom": "plural",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "groupByParam": "groupBy"
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "id": "classic_table_presets",
+  "title": "Classic · Presets",
+  "description": "Classic table presets: saved filter, sort and grouping presets of the focused table.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "table.presets",
+      "label": "Table Presets",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "search.query",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "table.presets",
+      "title": "Presets",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "search.query",
+        "queryFilter": true
+      }
+    }
+  ]
+}

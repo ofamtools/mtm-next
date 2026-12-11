@@ -1,0 +1,44 @@
+{
+  "id": "classic_route_menu",
+  "title": "Classic · Go to",
+  "description": "Classic route menu: every route with its key and count; enter opens it.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "routes.menu",
+      "label": "Routes",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "route",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "routes.menu",
+      "title": "Go to",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "key"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "route",
+        "queryFilter": true
+      }
+    }
+  ]
+}

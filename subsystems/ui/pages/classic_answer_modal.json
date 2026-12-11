@@ -1,0 +1,94 @@
+{
+  "id": "classic_answer_modal",
+  "title": "Classic · Answer",
+  "description": "Classic answer modal: the question with its details above the answer choices.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "layout": "rows",
+  "focus": "answer.form",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "answer.question",
+      "label": "Question",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "record-markdown",
+      "defaultSource": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "answer.form",
+      "region": "answer.form",
+      "label": "Answer Choices",
+      "accepts": [
+        "property",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "property",
+        "kind": "action",
+        "property": "choices",
+        "items": [
+          {
+            "id": "custom-answer",
+            "title": "Custom answer…",
+            "customAnswer": true
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "answer.question",
+      "kind": "markdown",
+      "viewKey": "record-markdown",
+      "titleFrom": "record",
+      "viewParams": {
+        "fields": [
+          "prompt",
+          "details",
+          "status",
+          "questionKind",
+          "answer"
+        ]
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "answer.form",
+      "title": "Answer",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "question-choices",
+      "baseMode": "browse",
+      "itemMode": "question-choices",
+      "columns": [
+        "title",
+        "description"
+      ],
+      "source": {
+        "from": "property",
+        "kind": "action",
+        "property": "choices",
+        "items": [
+          {
+            "id": "custom-answer",
+            "title": "Custom answer…",
+            "customAnswer": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "id": "classic_preset_picker",
+  "title": "Classic · Picker-Picker · Choose Noun or Verbs",
+  "description": "Classic picker-picker: choose a noun, then one of its verbs.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "layout": "columns",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "picker.picker",
+      "label": "Nouns",
+      "accepts": [
+        "nouns",
+        "kinds"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "nouns",
+        "kinds": [
+          "task",
+          "lane",
+          "pane",
+          "note",
+          "document",
+          "question",
+          "queue"
+        ]
+      }
+    },
+    {
+      "id": "picker.picker.verbs",
+      "region": "picker.picker.verbs",
+      "label": "Verbs",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "verb",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "picker.picker",
+      "title": "Choose Noun or Verbs",
+      "kind": "list",
+      "viewKey": "picker",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "nouns",
+        "kinds": [
+          "task",
+          "lane",
+          "pane",
+          "note",
+          "document",
+          "question",
+          "queue"
+        ]
+      }
+    },
+    {
+      "id": "picker.picker.verbs",
+      "title": "Verbs",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "keys"
+      },
+      "itemMode": "choose-command",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "verb",
+        "queryFilter": true
+      }
+    }
+  ]
+}

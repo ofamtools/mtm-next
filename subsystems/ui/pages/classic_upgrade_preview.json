@@ -1,0 +1,28 @@
+{
+  "id": "classic_upgrade_preview",
+  "title": "Classic · Pending g U Upgrade Preview",
+  "description": "Classic upgrade preview: what the pending self-upgrade will change, as Markdown.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "upgrade.preview.md",
+      "label": "Upgrade Notes",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "markdown"
+    }
+  ],
+  "regions": [
+    {
+      "id": "upgrade.preview.md",
+      "title": "Pending g U Upgrade Preview",
+      "kind": "markdown",
+      "viewKey": "markdown"
+    }
+  ]
+}

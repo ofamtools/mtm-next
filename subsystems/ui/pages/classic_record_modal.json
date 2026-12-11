@@ -1,0 +1,35 @@
+{
+  "id": "classic_record_modal",
+  "title": "Classic · Record",
+  "description": "Classic record page modal: the record's Show page with every property editable in place.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "show",
+      "label": "Record",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "show",
+      "kind": "detail",
+      "viewKey": "show",
+      "titleFrom": "record",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

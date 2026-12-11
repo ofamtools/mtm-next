@@ -1,0 +1,66 @@
+{
+  "id": "classic_files",
+  "title": "Classic · Files & Directories",
+  "description": "Classic Files & Directories: browse paths, base dirs and repos, and preview the selected file.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioSetting": "files.navWidth",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "files.list",
+      "label": "File List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "file"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "file",
+      "label": "File Preview",
+      "accepts": [
+        "record",
+        "related"
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "id": "files.list",
+      "kind": "list",
+      "viewKey": "table",
+      "titleFrom": "plural",
+      "mode": "files",
+      "baseMode": "browse",
+      "trailField": "directory",
+      "viewKeySetting": "index.view",
+      "columns": [
+        "name",
+        "size",
+        "modified"
+      ],
+      "tabTarget": "file",
+      "source": {
+        "from": "query",
+        "kind": "file"
+      }
+    },
+    {
+      "id": "file",
+      "title": "File",
+      "kind": "detail",
+      "innerTabs": true,
+      "mode": "inner-tabs",
+      "tabReturn": "files.list"
+    }
+  ]
+}

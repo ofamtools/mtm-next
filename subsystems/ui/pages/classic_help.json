@@ -1,0 +1,48 @@
+{
+  "id": "classic_help",
+  "title": "Classic · Bindings",
+  "description": "Classic binding help: the active bindings of the current mode in responder order.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "bindings",
+      "label": "Binding Rows",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "items",
+        "kind": "binding"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "bindings",
+      "title": "Active Bindings",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "picker",
+      "baseMode": "browse",
+      "itemMode": "choose-command",
+      "columns": [
+        "scope",
+        "key",
+        "verb",
+        "owner",
+        "hint"
+      ],
+      "source": {
+        "from": "items",
+        "kind": "binding"
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "classic_recents",
+  "title": "Classic · Recents",
+  "description": "Classic Recents: recently opened records across every noun, newest first.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "routeDefaults": {
+    "kind": "task"
+  },
+  "slots": [
+    {
+      "id": "primary",
+      "region": "recents",
+      "label": "Recent Records",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "recents",
+      "title": "Recents",
+      "kind": "list",
+      "viewKey": "picker",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ]
+}

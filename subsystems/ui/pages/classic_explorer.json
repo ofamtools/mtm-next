@@ -1,0 +1,81 @@
+{
+  "id": "classic_explorer",
+  "title": "Classic · Explorer",
+  "description": "Classic Explorer (defaults/pages/explorer.json): nouns, then the selected noun's records, then the selected record.",
+  "origin": "classic",
+  "legacyKind": "json",
+  "defaultContainer": "tab",
+  "layout": "three-pane",
+  "splitRatioMax": 24,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "nouns",
+      "label": "Noun List",
+      "accepts": [
+        "nouns",
+        "kinds"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "nouns"
+      }
+    },
+    {
+      "id": "records",
+      "region": "records",
+      "label": "Noun Records",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "table"
+    },
+    {
+      "id": "detail",
+      "region": "record",
+      "label": "Record",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "nouns",
+      "title": "Nouns",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "noun-schemas",
+      "baseMode": "browse",
+      "columns": [
+        "plural",
+        "count"
+      ],
+      "source": {
+        "from": "nouns"
+      }
+    },
+    {
+      "id": "records",
+      "title": "Records",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "follows": "nouns",
+      "followMode": "debounced",
+      "decorators": [
+        "flag_gutter"
+      ]
+    },
+    {
+      "id": "record",
+      "title": "Record",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "records"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "classic_outline_modal",
+  "title": "Classic · Outline",
+  "description": "Classic Outline modal: the task hierarchy as a floating outline.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "outline.tree",
+      "label": "Outline Tree",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "tree",
+      "defaultSource": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "outline.tree",
+      "title": "Outline",
+      "kind": "list",
+      "viewKey": "tree",
+      "mode": "outline",
+      "baseMode": "browse",
+      "outline": {
+        "parent": "parent",
+        "order": "order",
+        "status": "workStatus"
+      },
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ]
+}

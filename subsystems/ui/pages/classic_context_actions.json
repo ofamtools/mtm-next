@@ -1,0 +1,81 @@
+{
+  "id": "classic_context_actions",
+  "title": "Classic · Actions",
+  "description": "Classic context actions: the focused record and its relations on the left, the chosen subject's actions on the right.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "focus": "record.actions.verbs",
+  "splitRatioSetting": "actPicker.navWidth",
+  "splitRatioMax": 99,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "record.actions",
+      "label": "Context Subjects",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "items",
+        "kind": "context"
+      }
+    },
+    {
+      "id": "record.actions.verbs",
+      "region": "record.actions.verbs",
+      "label": "Actions",
+      "accepts": [
+        "property",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "property",
+        "kind": "verb",
+        "property": "actions",
+        "groupBy": "group"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "record.actions",
+      "title": "Context Chain",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "act-context",
+      "itemMode": "act-context",
+      "columns": [
+        "subject"
+      ],
+      "source": {
+        "from": "items",
+        "kind": "context"
+      }
+    },
+    {
+      "id": "record.actions.verbs",
+      "title": "Actions",
+      "kind": "list",
+      "viewKey": "picker",
+      "follows": "record.actions",
+      "mode": "act-actions",
+      "itemMode": "act-actions",
+      "viewParams": {
+        "badgeField": "badge",
+        "badgePlacement": "leading"
+      },
+      "source": {
+        "from": "property",
+        "kind": "verb",
+        "property": "actions",
+        "groupBy": "group"
+      }
+    }
+  ]
+}

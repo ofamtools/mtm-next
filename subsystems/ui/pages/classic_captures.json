@@ -1,0 +1,77 @@
+{
+  "id": "classic_captures",
+  "title": "Classic · Captures",
+  "description": "Classic Captures: captured notes with their send status above a preview of the selected capture.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "layout": "rows",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "captures.list",
+      "label": "Capture List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "capture",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "captures.preview",
+      "label": "Capture Preview",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "stored_page"
+    }
+  ],
+  "regions": [
+    {
+      "id": "captures.list",
+      "title": "Captures",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "captureStatus",
+        "title",
+        "pane",
+        "project",
+        "sentAt"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "capture",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "captures.preview",
+      "title": "Capture Preview",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "follows": "captures.list",
+      "mode": "stored-page",
+      "baseMode": "browse",
+      "viewParams": {
+        "contentFields": [
+          "body",
+          "markdown"
+        ],
+        "emptyText": "Nothing is selected."
+      }
+    }
+  ]
+}

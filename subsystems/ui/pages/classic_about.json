@@ -1,0 +1,29 @@
+{
+  "id": "classic_about",
+  "title": "Classic · About Matomeru",
+  "description": "Classic About page: version, commit and changelog as Markdown.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "overlay",
+  "openWith": "app.about",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "about.md",
+      "label": "About Text",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "markdown"
+    }
+  ],
+  "regions": [
+    {
+      "id": "about.md",
+      "title": "About Matomeru",
+      "kind": "markdown",
+      "viewKey": "markdown"
+    }
+  ]
+}

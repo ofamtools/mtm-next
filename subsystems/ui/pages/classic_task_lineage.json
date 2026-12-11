@@ -1,0 +1,63 @@
+{
+  "id": "classic_task_lineage",
+  "title": "Classic · Task Lineage",
+  "description": "Classic task lineage: the task's ancestors, splits and joins as a walkable graph beside the selected task.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "focus": "graph",
+  "splitRatioSetting": "relationGraph.width",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "graph",
+      "label": "Lineage Graph",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "relation-graph",
+      "defaultSource": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "details",
+      "label": "Details",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "graph",
+      "kind": "detail",
+      "viewKey": "relation-graph",
+      "titleFrom": "record",
+      "mode": "relation-graph",
+      "baseMode": "browse",
+      "viewParams": {
+        "maxDepth": 2,
+        "scroll": true
+      },
+      "viewParamSettings": {
+        "maxDepth": "show.relationsDepth"
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "graph"
+    }
+  ]
+}

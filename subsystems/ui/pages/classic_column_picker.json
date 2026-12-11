@@ -1,0 +1,50 @@
+{
+  "id": "classic_column_picker",
+  "title": "Classic · Columns",
+  "description": "Classic column picker: toggle and order the visible columns of the focused table.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "table.columns",
+      "label": "Columns",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "field",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "table.columns",
+      "title": "Columns",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "mode": "multi-select",
+      "viewParams": {
+        "checkField": "selected",
+        "autoFilter": true
+      },
+      "viewParamSettings": {
+        "autoFilter": "picker.multiAutocomplete"
+      },
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "field",
+        "queryFilter": true
+      }
+    }
+  ]
+}

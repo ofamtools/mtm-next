@@ -1,0 +1,46 @@
+{
+  "id": "classic_project_pin_picker",
+  "title": "Classic · Pin Project",
+  "description": "Classic project pin picker: pin a project and enter its scope.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "project.pin.picker",
+      "label": "Projects",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "project",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "project.pin.picker",
+      "title": "Pin Project",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "workStatus"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "project",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ]
+}

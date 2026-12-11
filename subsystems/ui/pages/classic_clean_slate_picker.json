@@ -1,0 +1,46 @@
+{
+  "id": "classic_clean_slate_picker",
+  "title": "Classic · Clean Slate · start in project",
+  "description": "Classic Clean Slate picker: choose the project (then the task) a clean outline starts in.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "outline.clean_slate.projects",
+      "label": "Projects & Tasks",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "tree",
+      "defaultSource": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "outline.clean_slate.projects",
+      "title": "Clean Slate · start in project",
+      "kind": "list",
+      "viewKey": "tree",
+      "mode": "picker",
+      "baseMode": "browse",
+      "outline": {
+        "parent": "parent",
+        "order": "order",
+        "status": "workStatus"
+      },
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ]
+}

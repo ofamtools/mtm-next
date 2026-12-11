@@ -1,0 +1,61 @@
+{
+  "id": "classic_reader",
+  "title": "Classic · Reader",
+  "description": "Classic Markdown reader: a document or inline text rendered as a page.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "reader.md",
+      "label": "Document",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "stored_page",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "reader.md",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "titleFrom": "record",
+      "mode": "stored-page",
+      "baseMode": "browse",
+      "viewParams": {
+        "view": "rich",
+        "fileFields": [
+          "path",
+          "filePath"
+        ],
+        "baseDirFields": [
+          "baseDir",
+          "cwd"
+        ],
+        "markdownExtensions": [
+          "",
+          ".md",
+          ".markdown",
+          ".txt",
+          ".text"
+        ],
+        "contentFields": [
+          "markdown",
+          "body",
+          "content"
+        ],
+        "emptyText": "Nothing to read."
+      },
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

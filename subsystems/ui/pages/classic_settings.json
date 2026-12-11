@@ -1,0 +1,76 @@
+{
+  "id": "classic_settings",
+  "title": "Classic · Settings",
+  "description": "Classic Settings: setting groups on the left and the selected setting's editable properties on the right.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioMax": 40,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "settings.sections",
+      "label": "Setting List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "setting",
+        "queryFilter": true,
+        "groupBy": "group"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "settings.form",
+      "label": "Setting Form",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "edit",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "settings.sections",
+      "title": "Settings",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "config-edit",
+      "baseMode": "browse",
+      "columns": [
+        "key",
+        "value",
+        "description"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "setting",
+        "queryFilter": true,
+        "groupBy": "group"
+      }
+    },
+    {
+      "id": "settings.form",
+      "title": "Edit",
+      "kind": "form",
+      "viewKey": "edit",
+      "follows": "settings.sections",
+      "mode": "config-edit",
+      "baseMode": "browse",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

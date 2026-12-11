@@ -1,0 +1,214 @@
+{
+  "id": "classic_project_home",
+  "title": "Classic · Home",
+  "description": "Classic Project Home: the project's description, queues, decisions, unread items and workspace sections.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "titleFrom": "record",
+  "layout": "rows",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "overview",
+      "label": "Project Summary",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "cards",
+      "defaultSource": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "sections",
+      "region": "sections",
+      "label": "Home Sections",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Queues",
+            "tone": "accent",
+            "related": [
+              "queue"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Unanswered Decisions",
+            "tone": "warning",
+            "related": [
+              "question"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Commands",
+            "related": [
+              "command"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Official Context",
+            "related": [
+              "context"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "overview",
+      "title": "Project",
+      "kind": "list",
+      "viewKey": "cards",
+      "mode": "browse",
+      "columns": [
+        "description",
+        "defaultDir",
+        "repo"
+      ],
+      "viewParams": {
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false,
+        "badgeFields": [
+          "workStatus",
+          "priority"
+        ],
+        "badgeTone": "accent"
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "sections",
+      "title": "Workspace",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "browse",
+      "columns": [
+        "title"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Queues",
+            "tone": "accent",
+            "related": [
+              "queue"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Unanswered Decisions",
+            "tone": "warning",
+            "related": [
+              "question"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Commands",
+            "related": [
+              "command"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Official Context",
+            "related": [
+              "context"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ]
+}

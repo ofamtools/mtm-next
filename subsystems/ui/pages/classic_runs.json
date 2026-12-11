@@ -1,0 +1,65 @@
+{
+  "id": "classic_runs",
+  "title": "Classic · Runs",
+  "description": "Classic Runs page (defaults/pages/runs.json): command runs with state and exit code beside the selected run.",
+  "origin": "classic",
+  "legacyKind": "json",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioMax": 50,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "runs",
+      "label": "Run List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "run",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Run",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "runs",
+      "title": "Runs",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "runStatus",
+        "exitCode",
+        "startedAt"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "run",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Run",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "runs"
+    }
+  ]
+}

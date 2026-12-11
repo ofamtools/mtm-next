@@ -1,0 +1,83 @@
+{
+  "id": "classic_features",
+  "title": "Classic · Features",
+  "description": "Classic Features space: the feature list on the left and the active item's body on the right.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioMax": 24,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "nav",
+      "label": "Feature List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "concept",
+        "queryFilter": true,
+        "where": {
+          "conceptKind": "feature"
+        }
+      }
+    },
+    {
+      "id": "detail",
+      "region": "content",
+      "label": "Feature Body",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "stored_page"
+    }
+  ],
+  "regions": [
+    {
+      "id": "nav",
+      "title": "Features",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "columns": [
+        "title",
+        "conceptStatus",
+        "targetKind"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "concept",
+        "queryFilter": true,
+        "where": {
+          "conceptKind": "feature"
+        }
+      }
+    },
+    {
+      "id": "content",
+      "title": "Feature",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "follows": "nav",
+      "mode": "stored-page",
+      "baseMode": "browse",
+      "viewParams": {
+        "contentFields": [
+          "body",
+          "summary",
+          "markdown"
+        ],
+        "emptyText": "No feature selected."
+      }
+    }
+  ]
+}

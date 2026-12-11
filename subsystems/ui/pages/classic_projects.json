@@ -1,0 +1,160 @@
+{
+  "id": "classic_projects",
+  "title": "Classic · Projects",
+  "description": "Classic Projects space: the project directory on the left and the focused project's Home overview on the right.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioMax": 20,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "projects",
+      "label": "Project Directory",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "project",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "home",
+      "label": "Project Home",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "grouped",
+      "defaultSource": {
+        "from": "related",
+        "scopeFields": [
+          "project",
+          "parent"
+        ],
+        "groups": [
+          {
+            "label": "Unanswered Decisions",
+            "tone": "warning",
+            "related": [
+              "question"
+            ]
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ]
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ]
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ]
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ]
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "projects",
+      "title": "Projects",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "columns": [
+        "title"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "project",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    },
+    {
+      "id": "home",
+      "title": "Home",
+      "kind": "nav",
+      "viewKey": "grouped",
+      "follows": "projects",
+      "source": {
+        "from": "related",
+        "scopeFields": [
+          "project",
+          "parent"
+        ],
+        "groups": [
+          {
+            "label": "Unanswered Decisions",
+            "tone": "warning",
+            "related": [
+              "question"
+            ]
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ]
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ]
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ]
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ]
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

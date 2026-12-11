@@ -1,0 +1,47 @@
+{
+  "id": "classic_global_search",
+  "title": "Classic · Search",
+  "description": "Classic global search: hits across every noun with the matched properties.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "routeDefaults": {
+    "kind": "task"
+  },
+  "slots": [
+    {
+      "id": "primary",
+      "region": "search.global",
+      "label": "Search Hits",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "search.global",
+      "title": "Search",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "queryFilter": true
+      }
+    }
+  ]
+}

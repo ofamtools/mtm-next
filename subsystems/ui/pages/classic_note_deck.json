@@ -1,0 +1,52 @@
+{
+  "id": "classic_note_deck",
+  "title": "Classic · Note Deck",
+  "description": "Classic Note Deck: the record's notes as a paged deck of rendered cards.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "note.deck.preview",
+      "label": "Note Cards",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "cards",
+      "defaultSource": {
+        "from": "related",
+        "kind": "note",
+        "sortBy": "createdAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "note.deck.preview",
+      "title": "Rendered Note Deck",
+      "kind": "list",
+      "viewKey": "cards",
+      "mode": "browse",
+      "columns": [
+        "title",
+        "body"
+      ],
+      "viewParams": {
+        "cardGap": 1,
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false
+      },
+      "source": {
+        "from": "related",
+        "kind": "note",
+        "sortBy": "createdAt"
+      }
+    }
+  ]
+}

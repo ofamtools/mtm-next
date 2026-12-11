@@ -1,0 +1,47 @@
+{
+  "id": "classic_undo_picker",
+  "title": "Classic · Undo a change",
+  "description": "Classic undo picker: recent change sets with their actor and page; choose one to undo or redo.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "change.pick",
+      "label": "Change Sets",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "change",
+        "queryFilter": true,
+        "sortBy": "number"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "change.pick",
+      "title": "Undo a change",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "state"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "change",
+        "queryFilter": true,
+        "sortBy": "number"
+      }
+    }
+  ]
+}

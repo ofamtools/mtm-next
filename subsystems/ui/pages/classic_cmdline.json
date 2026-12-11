@@ -1,0 +1,44 @@
+{
+  "id": "classic_cmdline",
+  "title": "Classic · Shell (!)",
+  "description": "Classic command line: run a shell command, pipe the focused record, or read output into a note.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "commandline.input",
+      "label": "Commands",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "items",
+        "kind": "verb"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "commandline.input",
+      "title": "Command Line",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "keys"
+      },
+      "itemMode": "choose-command",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "items",
+        "kind": "verb"
+      }
+    }
+  ]
+}

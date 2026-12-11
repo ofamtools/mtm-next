@@ -1,0 +1,35 @@
+{
+  "id": "classic_inspect",
+  "title": "Classic · Inspect",
+  "description": "Classic inspector: a record's raw properties.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "inspect",
+      "label": "Inspected Record",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "inspect",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "inspect",
+      "kind": "detail",
+      "viewKey": "inspect",
+      "titleFrom": "record",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "classic_tag_picker",
+  "title": "Classic · Tags",
+  "description": "Classic tag picker: add or remove tags on the record or selection.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "record.tag.pick",
+      "label": "Tags",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "tag",
+        "queryFilter": true,
+        "sortBy": "name"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "record.tag.pick",
+      "title": "Tags",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "mode": "multi-select",
+      "viewParams": {
+        "checkField": "selected",
+        "autoFilter": true
+      },
+      "viewParamSettings": {
+        "autoFilter": "picker.multiAutocomplete"
+      },
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "tag",
+        "queryFilter": true,
+        "sortBy": "name"
+      }
+    }
+  ]
+}
