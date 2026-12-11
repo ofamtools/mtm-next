@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 )
 
 // Layer is one Z-ordered surface in Screen. Highest Z ALWAYS owns focus and traps input.
@@ -279,6 +280,7 @@ type Screen struct {
 	storeRev      int64
 	loadSeq       uint64
 	terminals     map[string]TerminalBuffer
+	paneExpiry    time.Time
 }
 
 // NewScreen mounts a base Page at Z=0.
@@ -329,6 +331,101 @@ func (s Screen) Size() Size             { return s.size }
 func (s Screen) StoreRev() int64        { return s.storeRev }
 func (s Screen) Tabs() TabBar           { return s.tabs }
 func (s Screen) ActiveRoute() Route     { return s.Top().Page().Route() }
+
+// PaneExpiry is the next instant at which the Live Panes rail needs a refresh.
+func (s Screen) PaneExpiry() time.Time { return s.paneExpiry }
+
+func (s Screen) PaneExited(id string) bool { return s.Top().Page().paneExited(id) }
+
+func (s Screen) WithPaneExpiry(at time.Time) Screen {
+	s.paneExpiry = at
+	return s
+}
+
+// LivePaneIDs lists the rail's poll candidates, including unmounted panes.
+func (s Screen) LivePaneIDs() []string {
+	ids := make(map[string]bool)
+	for _, layer := range s.Layers() {
+		layer.Page().collectLivePaneIDs(ids)
+	}
+	return slices.Sorted(maps.Keys(ids))
+}
+
+func (p Page) collectLivePaneIDs(ids map[string]bool) {
+	for _, region := range p.regions {
+		region.Nav().livePaneIDs(ids)
+		if child, ok := region.InnerTabs().ActivePage(); ok {
+			child.collectLivePaneIDs(ids)
+		}
+	}
+}
+
+// FocusTabHost activates the enclosing base tab of an explicit launch target.
+func (s Screen) FocusTabHost(target string) Screen {
+	if _, found := s.Top().Page().updateContainingPage(target, func(page Page) Page { return page }); found {
+		return s
+	}
+	for _, page := range s.tabs.pages {
+		if _, found := page.updateContainingPage(target, func(page Page) Page { return page }); found {
+			return s.OpenTab(page)
+		}
+	}
+	return s
+}
+
+// CloseExitedTerminals closes terminal tabs and returns focus to their caller.
+// The caller supplies a replacement when the only base page has exited.
+func (s Screen) CloseExitedTerminals(fallback Page) Screen {
+	closedFocusedTab := false
+	for s.layers.HasOverlay() && s.Top().Page().exitedTerminal() {
+		s = s.Pop()
+		s.chord = s.chord.Clear()
+		closedFocusedTab = true
+	}
+	for !s.layers.HasOverlay() && s.Top().Page().exitedTerminal() {
+		s.chord = s.chord.Clear()
+		closedFocusedTab = true
+		if s.tabs.Len() == 1 {
+			s.tabs = NewTabBar(nil, 0)
+			s = s.ActivateRoutePage(fallback)
+			break
+		}
+		hasPrevious := s.tabs.Active() > 0 && s.tabs.Active() < s.tabs.Len()-1
+		s = s.CloseTab()
+		if hasPrevious {
+			s = s.PrevTab()
+		}
+	}
+	for i, layer := range s.Layers() {
+		next, changed := layer.Page().closeExitedInnerTabs(s.layout, LayerNodePrefix(layer.Z()))
+		if !changed {
+			continue
+		}
+		s.chord = s.chord.Clear()
+		layers := s.Layers()
+		layers[i] = layer.withPage(next)
+		s.layers.layers = layers
+		if i == 0 {
+			s.tabs = s.tabs.withActivePage(next)
+		}
+	}
+	if closedFocusedTab {
+		s = s.releaseTerminalFocus()
+	}
+	return s
+}
+
+// NeedsTerminalFallback reports when closing exited terminals leaves no base tab.
+func (s Screen) NeedsTerminalFallback() bool {
+	for _, layer := range s.Layers() {
+		if layer.Z() > 0 && !layer.Page().exitedTerminal() {
+			return false
+		}
+	}
+	return len(s.tabs.pages) > 0 && !slices.ContainsFunc(s.tabs.pages, func(page Page) bool {
+		return !page.exitedTerminal()
+	})
+}
 
 // ResponderPath walks from the active leaf to the shared screen and app.
 // The top overlay ends ordinary key dispatch before those shared roots.
@@ -684,7 +781,12 @@ func (t ResourceTable) diff(next ResourceTable) []Effect {
 
 // ResourceDiff computes PTY attach/detach/resize Effects between prev (s) and next.
 func (s Screen) ResourceDiff(next Screen) []Effect {
-	return resourceTable(s.MountedResources()).diff(resourceTable(next.MountedResources()))
+	return next.ResourceDiffFrom(s.MountedResources())
+}
+
+// ResourceDiffFrom compares a captured mount list to the current screen.
+func (s Screen) ResourceDiffFrom(previous []ResourceMount) []Effect {
+	return resourceTable(previous).diff(resourceTable(s.MountedResources()))
 }
 
 // Trail builds breadcrumbs for the active layer.

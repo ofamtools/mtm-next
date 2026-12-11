@@ -2,8 +2,10 @@ package values
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -198,13 +200,124 @@ func settingBool(settings SettingsReader, key string) bool {
 	return key != "" && settings != nil && settings.Bool(key, false)
 }
 
+// PaneExitSnapshot is the daemon state shared by page loads and the live rail.
+type PaneExitSnapshot struct {
+	DiedAt map[string]time.Time
+	At     time.Time
+	Polled bool
+	rev    int64
+}
+
+// PaneLifecycle stores confirmed exits for background page loaders.
+type PaneLifecycle struct {
+	mu       sync.RWMutex
+	snapshot PaneExitSnapshot
+}
+
+func NewPaneLifecycle(polled bool) *PaneLifecycle {
+	return &PaneLifecycle{snapshot: PaneExitSnapshot{Polled: polled}}
+}
+
+// PaneExits returns a snapshot whose map is immutable.
+func (l *PaneLifecycle) PaneExits() PaneExitSnapshot {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	return l.snapshot
+}
+
+func (l *PaneLifecycle) PaneExited(id string) bool {
+	_, exited := l.PaneExits().DiedAt[id]
+	return exited
+}
+
+func (l *PaneLifecycle) Revision() int64 {
+	return l.PaneExits().rev
+}
+
+// Observe advances the graph revision on transitions and at grace expiry.
+func (l *PaneLifecycle) Observe(event PaneLivenessEvent, grace time.Duration) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	before := l.snapshot
+	now := event.At
+	if now.Before(before.At) {
+		return
+	}
+	l.snapshot.At = now
+	changed := false
+	for id, running := range event.Running {
+		_, exited := before.DiedAt[id]
+		if running != exited {
+			continue
+		}
+		if !changed {
+			l.snapshot.DiedAt = maps.Clone(before.DiedAt)
+			if l.snapshot.DiedAt == nil {
+				l.snapshot.DiedAt = make(map[string]time.Time)
+			}
+		}
+		if running {
+			delete(l.snapshot.DiedAt, id)
+		} else {
+			l.snapshot.DiedAt[id] = now
+		}
+		changed = true
+	}
+	expiry := before.nextExpiry(grace)
+	if changed || !expiry.IsZero() && !now.Before(expiry) {
+		l.snapshot.rev++
+	}
+}
+
+func (l *PaneLifecycle) NextExpiry(grace time.Duration) time.Time {
+	return l.PaneExits().nextExpiry(grace)
+}
+
+func (s PaneExitSnapshot) nextExpiry(grace time.Duration) time.Time {
+	var next time.Time
+	for _, diedAt := range s.DiedAt {
+		expiry := diedAt.Add(grace)
+		if s.At.Before(expiry) && (next.IsZero() || expiry.Before(next)) {
+			next = expiry
+		}
+	}
+	return next
+}
+
+func paneExits(reader GraphReader) PaneExitSnapshot {
+	if lifecycle, ok := reader.(interface{ PaneExits() PaneExitSnapshot }); ok {
+		return lifecycle.PaneExits()
+	}
+	return PaneExitSnapshot{}
+}
+
+// RecheckPaneSnapshot keeps a page refreshable if liveness changed while
+// its rail was loading in the background.
+func (p Page) RecheckPaneSnapshot() Page {
+	exitRev := paneExits(p.Reader()).rev
+	for _, r := range p.regions {
+		if rail := r.Nav().panes; rail != nil && rail.exits.rev != exitRev {
+			p.revision = 0
+			break
+		}
+	}
+	return p
+}
+
+// PaneDeadGrace is the configured time an exited pane stays in the rail.
+func PaneDeadGrace(settings SettingsReader) time.Duration {
+	seconds := 10
+	if settings != nil {
+		seconds = settings.Int("panes.deadGraceSeconds", seconds)
+	}
+	return time.Duration(max(0, seconds)) * time.Second
+}
+
 // IsLive reports whether pane still runs: its record must satisfy a liveWhen
 // predicate, and a reader that knows the terminal host's panes must not
 // report it gone.
 func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
-	if !slices.ContainsFunc(c.LiveWhen, func(p PropertyPredicate) bool {
-		return p.matches(pane.Field(p.Field))
-	}) {
+	if !c.recordIsLive(pane) {
 		return false
 	}
 	if host, ok := reader.(PaneLiveness); ok {
@@ -213,6 +326,12 @@ func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
 		}
 	}
 	return true
+}
+
+func (c PanesNavConfig) recordIsLive(pane Record) bool {
+	return slices.ContainsFunc(c.LiveWhen, func(p PropertyPredicate) bool {
+		return p.matches(pane.Field(p.Field))
+	})
 }
 
 // ParentPane returns the pane a child pane belongs to. A pane that satisfies
@@ -231,7 +350,7 @@ func (c PanesNavConfig) ParentPane(pane Record) (Ref, bool) {
 
 // shownPanes reads every pane the page may show, split into top-level panes
 // and the children of each parent, both in rank order.
-func (c PanesNavConfig) shownPanes(reader GraphReader, settings SettingsReader) (top []Record, children map[Ref][]Record, orphans []Record, fields []Field, err error) {
+func (c PanesNavConfig) shownPanes(reader GraphReader, settings SettingsReader, exits PaneExitSnapshot) (top []Record, children map[Ref][]Record, orphans []Record, fields []Field, err error) {
 	showDefunct := settingBool(settings, c.ShowDefunctSetting)
 	set, err := reader.Query(QuerySpec{Kind: c.paneKind(), IncludeArchived: showDefunct})
 	if err != nil {
@@ -239,7 +358,7 @@ func (c PanesNavConfig) shownPanes(reader GraphReader, settings SettingsReader) 
 	}
 	children = map[Ref][]Record{}
 	for _, pane := range c.Rank.Rank(set.Items()) {
-		if !showDefunct && !c.IsLive(pane, reader) {
+		if !showDefunct && !c.showPane(pane, reader, settings, exits) {
 			continue
 		}
 		parent, child := c.ParentPane(pane)
@@ -253,6 +372,16 @@ func (c PanesNavConfig) shownPanes(reader GraphReader, settings SettingsReader) 
 		}
 	}
 	return top, children, orphans, set.AllFields(), nil
+}
+
+func (c PanesNavConfig) showPane(pane Record, reader GraphReader, settings SettingsReader, exits PaneExitSnapshot) bool {
+	if diedAt, exited := exits.DiedAt[pane.Ref().ID]; exited {
+		return exits.At.Before(diedAt.Add(PaneDeadGrace(settings)))
+	}
+	if exits.Polled {
+		return c.recordIsLive(pane)
+	}
+	return c.IsLive(pane, reader)
 }
 
 // panesProject is one project group of the rail.
@@ -290,6 +419,7 @@ type panesNavState struct {
 	extrasByDefault bool
 	allExtras       *bool
 	paneView        string
+	exits           PaneExitSnapshot
 }
 
 // PanesNav builds the Live Panes rail: one group of live top-level panes per
@@ -300,7 +430,8 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 	if reader == nil {
 		return Nav{}, fmt.Errorf("panes source needs a graph reader")
 	}
-	top, children, _, _, err := c.shownPanes(reader, settings)
+	exits := paneExits(reader)
+	top, children, _, _, err := c.shownPanes(reader, settings, exits)
 	if err != nil {
 		return Nav{}, err
 	}
@@ -313,6 +444,7 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 		extras:          map[Ref][]panesExtra{},
 		extrasByDefault: settingBool(settings, c.ShowExtrasSetting),
 		global:          (GroupConfig{Label: c.Global.Label, Items: c.Global.Items}).routeItems(route),
+		exits:           exits,
 	}
 	state.projects = c.projectGroups(top, view, reader)
 	nav := Nav{title: title, panes: state, sections: true, window: Window{Height: 20}}
@@ -665,6 +797,9 @@ func (n Nav) RowGutter(rec Record) []ChoiceOption {
 	for range row.depth {
 		out = append(out, ChoiceOption{Label: " "})
 	}
+	if _, exited := n.panes.exits.DiedAt[rec.Ref().ID]; rec.Kind() == n.panes.config.paneKind() && exited {
+		return append(out, ChoiceOption{Label: "exited", Tone: "muted"})
+	}
 	rank := n.panes.config.Rank
 	for _, mark := range n.panes.config.Gutter {
 		glyph := " "
@@ -681,6 +816,19 @@ func (n Nav) RowGutter(rec Record) []ChoiceOption {
 		out = append(out, ChoiceOption{Label: row.glyph, Tone: row.tone})
 	}
 	return out
+}
+
+func (n Nav) livePaneIDs(ids map[string]bool) {
+	if n.panes == nil {
+		return
+	}
+	for _, pane := range n.Items().items {
+		id := pane.Ref().ID
+		if _, exited := n.panes.exits.DiedAt[id]; pane.Kind() == n.panes.config.paneKind() &&
+			!exited && n.panes.config.recordIsLive(pane) {
+			ids[id] = true
+		}
+	}
 }
 
 func (r Region) panesCapabilities() []Capability {
@@ -702,7 +850,7 @@ func (c PanesNavConfig) CollectionNav(title string, route Route, reader GraphRea
 	}
 	params := Args(route.Params)
 	if params.Bool("children", false) {
-		_, children, orphans, fields, err := c.shownPanes(reader, settings)
+		_, children, orphans, fields, err := c.shownPanes(reader, settings, paneExits(reader))
 		if err != nil {
 			return Nav{}, err
 		}
