@@ -92,6 +92,7 @@
   {"key": "screen.width", "value": 120, "description": "Screen width before the terminal reports its size."},
   {"key": "screen.height", "value": 40, "description": "Screen height before the terminal reports its size."},
   {"key": "ui.asyncLoad", "value": true, "description": "Mount page shells immediately and load data asynchronously off the UI thread."},
+  {"key": "settings.contextualFirst", "value": true, "description": "Show settings for the active context first in Contextual Settings. Turn off to use standard setting groups."},
   {"key": "uiPage.view", "value": "rendered", "options": ["rendered", "show"], "description": "Open authored pages as rendered content or every property in Show."},
   {"key": "question.view", "value": "interactive", "options": ["interactive", "show"], "description": "Open questions with answer choices or every property in Show."},
   {"key": "reviewDeck.view", "value": "canvas", "options": ["canvas", "table", "show"], "description": "Open review decks in Canvas cards, table view, or Show."},

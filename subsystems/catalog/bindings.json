@@ -254,6 +254,7 @@
   {"nounKind": "verb", "mode": "act-actions", "keys": ["@"], "verb": "route.open", "unbind": true},
   {"nounKind": "context", "mode": "act-context", "keys": ["@"], "verb": "route.open", "unbind": true},
   {"nounKind": "app", "keys": ["g", "p"], "verb": "app.openPagePicker", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "open pages"},
+  {"nounKind": "app", "keys": ["g", ","], "verb": "app.openContextualSettings", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "contextual settings"},
   {"nounKind": "app", "keys": ["ctrl+p"], "verb": "app.openPagePicker", "hint": "open pages"},
   {"nounKind": "app", "keys": ["g", "O"], "verb": "app.openClassicPages", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "classic pages"},
   {"nounKind": "app", "keys": ["g", "l"], "verb": "app.openPanes", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "live panes"},

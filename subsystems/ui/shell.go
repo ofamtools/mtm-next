@@ -29,7 +29,7 @@ func (a *PageAssembler) AssembleShell() (values.Page, error) {
 		if err != nil {
 			return values.Page{}, err
 		}
-		needsIO := shellRegionNeedsIO(rc, spec)
+		needsIO := shellRegionNeedsIO(rc, spec, a.route)
 		if needsIO {
 			pageLoads = true
 		}
@@ -72,14 +72,10 @@ func (a *PageAssembler) validateShellSubject() error {
 	return nil
 }
 
-func shellRegionNeedsIO(rc values.RegionConfig, spec values.RegionSpec) bool {
-	if rc.Follows == "" && rc.Source.From != values.SourceNone && rc.Source.From != values.SourceItems {
-		return true
-	}
-	if spec.InnerTabs && spec.ScopeKind != "" {
-		return true
-	}
-	return false
+func shellRegionNeedsIO(rc values.RegionConfig, spec values.RegionSpec, route values.Route) bool {
+	readsSource := rc.Source.From != values.SourceNone &&
+		(rc.Source.From != values.SourceItems || hasPrioritizedItemsQuery(route.Params["items"]))
+	return (rc.Follows == "" && readsSource) || (spec.InnerTabs && spec.ScopeKind != "")
 }
 
 func (a *PageAssembler) buildShellRegion(item resolvedShellRegion, pageLoads bool) (values.Region, error) {

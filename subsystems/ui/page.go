@@ -83,16 +83,19 @@ func (l *Loader) DefaultRoute(record values.Record) (values.Route, error) {
 }
 
 func (l *Loader) pageConfig(route values.Route) (values.PageConfig, error) {
-	cfg, ok, err := l.pages.PageConfig(route.View)
-	if err != nil || ok {
+	cfg, found, err := l.findPageConfig(route)
+	if err != nil || found {
 		return cfg, err
 	}
-	if route.Ref != nil {
-		if cfg, ok, err = l.pages.PageConfig(recordPage); err != nil || ok {
-			return cfg, err
-		}
-	}
 	return values.PageConfig{}, fmt.Errorf("ui: no page for view %q", route.View)
+}
+
+func (l *Loader) findPageConfig(route values.Route) (values.PageConfig, bool, error) {
+	cfg, found, err := l.pages.PageConfig(route.View)
+	if err == nil && !found && route.Ref != nil {
+		return l.pages.PageConfig(recordPage)
+	}
+	return cfg, found, err
 }
 
 // Mount puts base on a fresh Screen at Z=0 with the configured theme and size.

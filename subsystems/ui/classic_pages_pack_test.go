@@ -38,7 +38,7 @@ var classicPackIDs = []string{
 // adds beside them and replaces none.
 var builtinPageIDs = []string{
 	"about", "act_picker", "ai_tools", "approvals", "arguments", "artifact_handlers", "canvas", "checklists",
-	"code", "configs", "confirm_quit", "context_item", "crossref_picker", "crossref", "details_modal", "document",
+	"code", "configs", "confirm_quit", "context_item", "contextual_settings", "crossref_picker", "crossref", "details_modal", "document",
 	"edit", "explorer", "file_code", "file_record", "file_text", "files", "focus_preview", "help", "inbox", "index",
 	"inspect", "lane", "markdown", "modal.picker", "multi_picker", "note", "outline_edit_modal", "outline",
 	"page_picker", "paint", "palette", "pane-home", "portal_panes", "portal-nav-settings", "portal", "query_modal",
