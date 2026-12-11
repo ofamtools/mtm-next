@@ -118,9 +118,12 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	for _, apply := range options {
 		apply(&opts)
 	}
-	rec := records.New(store)
 	cat := catalog.New()
 	live := layeredSettings{first: settings, then: cfg.Settings()}
+	baseRecords := records.New(store)
+	rec := baseRecords.WithAmbientScope(func() values.Scope {
+		return activeProjectScope(live, baseRecords.Reader())
+	})
 	files, _ := filesystem.Get(filesystem.DefaultKey)
 	lifecycle := &values.PaneLifecycle{}
 	reader := paneLifecycleReader{newPeerReader(cfg.Over(rec.Reader())), lifecycle}
@@ -378,6 +381,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	if err := t.settleExitedTerminals(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
+	t.screen = t.screen.WithActiveProject(t.proto.activeProjectLabel())
 	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
@@ -454,6 +458,8 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"route.push":              p.stepRoutePush,
 		"screen.selectTab":        p.stepSelectTab,
 		"terminal.spawn":          p.stepTerminalSpawn,
+		"app.pinProject":          p.stepPinProject,
+		"app.unpinProject":        p.stepUnpinProject,
 		"navigation.jumpBack":     p.stepJumpBack,
 		"navigation.jumpForward":  p.stepJumpForward,
 		"aitools.prepare":         p.stepAIPrepare,
@@ -712,13 +718,16 @@ func (p *Prototype) stepSelectTab(rs values.RunState, a values.Args) values.RunS
 }
 
 func (p *Prototype) stepTerminalSpawn(rs values.RunState, a values.Args) values.RunState {
+	project, task, cwd := p.terminalProjectArgs(a)
 	return rs.WithEffect(values.Effect{Kind: "pty.spawn", Payload: values.Map{
 		"harness":   a.String("harness", ""),
-		"cwd":       a.String("cwd", ""),
+		"cwd":       cwd,
 		"prompt":    a.String("prompt", ""),
 		"title":     a.String("title", ""),
 		"command":   a.Strings("command"),
 		"tabTarget": a.String("tabTarget", ""),
+		"project":   project.String(),
+		"task":      task.String(),
 	}})
 }
 

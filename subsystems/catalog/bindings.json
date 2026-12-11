@@ -450,6 +450,8 @@
   {"nounKind": "noun", "keys": ["g", "c"], "verb": "records.create", "args": {"kind": "$subject.id"}, "hint": "create record"},
   {"nounKind": "noun", "keys": ["C"], "verb": "crossref.pick", "args": {"schemas": true, "picker": "modal.picker", "onPick": "crossref.open", "view": "crossref"}, "hint": "compare noun schemas"},
   {"nounKind": "app", "keys": ["g", "n"], "verb": "terminal.spawn", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "new terminal"},
+  {"nounKind": "app", "keys": ["g", "m"], "verb": "app.pinProject", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "pin active project"},
+  {"nounKind": "app", "keys": ["g", "M"], "verb": "app.unpinProject", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "unpin active project"},
   {"nounKind": "app", "keys": ["g", "C"], "verb": "app.openThemePicker", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "themes and colors"},
   {"nounKind": "app", "keys": ["g", "U"], "verb": "app.upgrade", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "upgrade & restart"},
   {"nounKind": "app", "keys": ["g", "B"], "verb": "binding.reload", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "reload bindings"},

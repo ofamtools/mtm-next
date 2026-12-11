@@ -282,6 +282,16 @@ type Screen struct {
 	terminals     map[string]TerminalBuffer
 	paneExpiry    time.Time
 	systemStats   SystemStats
+	activeProject string
+}
+
+// ActiveProject is the display label of the pinned project or root task.
+func (s Screen) ActiveProject() string { return s.activeProject }
+
+// WithActiveProject carries the resolved label into the next projection.
+func (s Screen) WithActiveProject(label string) Screen {
+	s.activeProject = label
+	return s
 }
 
 // NewScreen mounts a base Page at Z=0.

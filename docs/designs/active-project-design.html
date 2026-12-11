@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Active Project Scope</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 62rem; margin: 2rem auto; padding: 0 1rem; color: #24314b; background: #f5f7fb }
+nav, article { background: white; border: 1px solid #d6dfeb; padding: 1rem; margin: 1rem 0 }
+a { color: #215783 } code { color: #673999 } b { color: #246553 }
+td, th { padding: .3rem .7rem; text-align: left }
+article[data-highlight] { outline: 2px solid #a76b12 }
+</style>
+<h1>Active Project Scope</h1>
+<nav aria-label="Symbol Index">
+  <h2>Symbol Index</h2>
+  <button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+  <label>Filter <input id="filter" type="search"></label>
+  <label>Highlight <input id="highlight" type="search"></label>
+  <label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+  <details open><summary><code>subsystems/active_project.go</code></summary>
+    <details open><summary><code>Prototype</code></summary>
+      <ul><li><a href="#pin">Pin and unpin</a></li><li><a href="#scope">Resolve the scope</a></li><li><a href="#spawn">Default spawn arguments</a></li></ul>
+    </details>
+  </details>
+  <details open><summary><code>subsystems/records</code></summary>
+    <details open><summary><code>Records</code></summary><ul><li><a href="#create">Create in scope</a></li></ul></details>
+  </details>
+  <details open><summary><code>cmd/mtm-next/terminal.go</code></summary>
+    <details open><summary><code>terminalSpawner</code></summary><ul><li><a href="#launch">Create and launch the pane</a></li></ul></details>
+  </details>
+  <details open><summary><code>subsystems/ui/chrome_project.go</code></summary>
+    <details open><summary><code>Projector</code></summary><ul><li><a href="#chrome">Project the badge</a></li></ul></details>
+  </details>
+</nav>
+<article id="pin" data-boundary>
+  <h2>Pin and unpin <b>CROSS-SUBSYSTEM</b></h2>
+  <p><b>CROSS-SUBSYSTEM</b> Query projects and tasks without parents through the shared picker query. Open the existing picker with <code>ui.pick</code>. Selection writes the reference via <code>record.set</code>. Unpin writes an empty string through the same property pipeline.</p>
+</article>
+<article id="scope" data-boundary>
+  <h2>Resolve the scope <b>CROSS-SUBSYSTEM</b></h2>
+  <p><b>CROSS-SUBSYSTEM</b> Read the current setting and resolve its record for display and inheritance. Read inheritance independently of badge visibility. Supply the resolved ref to <code>Records.In</code> as the ambient default.</p>
+</article>
+<article id="create" data-boundary>
+  <h2>Create in scope <b>CROSS-TYPE</b></h2>
+  <p><b>INTERNAL</b> Resolve the ambient default at creation time. Preserve explicit fields and scopes. <b>CROSS-TYPE</b> Use declared parent and reference links where applicable and a visible <code>belongsTo</code> edge for the remaining default association.</p>
+</article>
+<article id="spawn" data-boundary>
+  <h2>Default spawn arguments <b>CROSS-SUBSYSTEM</b></h2>
+  <p><b>INTERNAL</b> Fill a missing project or task from the active scope when no explicit association was supplied. <b>CROSS-SUBSYSTEM</b> Resolve the selected record and read its path for a missing working directory. Emit the existing <code>pty.spawn</code> effect.</p>
+</article>
+<article id="launch" data-boundary>
+  <h2>Create and launch the pane <b>CROSS-SUBSYSTEM</b></h2>
+  <p><b>CROSS-SUBSYSTEM</b> Write project and task alongside the pane's other properties through the record creator. Forward the task ID to the process environment and launch in the chosen directory.</p>
+</article>
+<article id="chrome" data-boundary>
+  <h2>Project the badge <b>PURE</b></h2>
+  <p><b>CROSS-SUBSYSTEM</b> Read the screen's active project label and display setting. <b>INTERNAL</b> Add a compact themed badge in the breadcrumb row when enabled.</p>
+</article>
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<thead><tr><th>From</th><th>To</th><th>Data</th></tr></thead>
+<tbody>
+<tr><td>Picker</td><td>Config</td><td>Selected ref</td></tr>
+<tr><td>Config</td><td>Records</td><td>Ambient ref</td></tr>
+<tr><td>Spawn verb</td><td>Terminal host</td><td>Refs, cwd</td></tr>
+<tr><td>Screen</td><td>Chrome</td><td>Project title</td></tr>
+</tbody>
+</table>
+<h2>Configuration</h2>
+<ul>
+<li><code>app.activeProject</code> stores a <code>project:id</code> or <code>task:id</code> string. The default is empty.</li>
+<li><code>app.inheritActiveProject</code> defaults to true and controls new records and terminals.</li>
+<li><code>chrome.showActiveProject</code> defaults to true and controls the badge.</li>
+<li><kbd>g</kbd> <kbd>m</kbd> opens the picker. <kbd>g</kbd> <kbd>M</kbd> clears the pin.</li>
+</ul>
+<script>
+const index = document.querySelector('nav');
+const cards = [...document.querySelectorAll('article')];
+const filter = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const boundary = document.querySelector('#boundary');
+function refresh() {
+  for (const card of cards) {
+    const content = card.textContent.toLowerCase();
+    card.hidden = !content.includes(filter.value.toLowerCase()) ||
+      (boundary.checked && !card.hasAttribute('data-boundary'));
+    card.toggleAttribute('data-highlight', highlight.value !== '' &&
+      content.includes(highlight.value.toLowerCase()));
+    index.querySelector('a[href="#' + card.id + '"]').parentElement.hidden = card.hidden;
+  }
+}
+for (const control of [filter, highlight, boundary]) control.addEventListener('input', refresh);
+for (const id of ['expand', 'collapse']) {
+  document.getElementById(id).addEventListener('click', () => {
+    for (const group of index.querySelectorAll('details')) group.open = id === 'expand';
+  });
+}
+</script>
+</html>

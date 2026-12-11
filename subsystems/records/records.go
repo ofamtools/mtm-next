@@ -57,7 +57,13 @@ func (r *Records) DB() string { return r.engine.DB() }
 // to the scope's active records.
 func (r *Records) In(scope values.Scope) *Records { return &Records{engine: r.engine.In(scope)} }
 
-// Scope returns the ambient scope the instance works in.
+// WithAmbientScope supplies live defaults for creation in this instance.
+// Explicit scope references take precedence over defaults of the same kind.
+func (r *Records) WithAmbientScope(scope func() values.Scope) *Records {
+	return &Records{engine: r.engine.withAmbientScope(scope)}
+}
+
+// Scope returns the explicit scope supplied to In.
 func (r *Records) Scope() values.Scope { return r.engine.Scope() }
 
 // Hierarchy returns every noun's place in the graph, by kind.

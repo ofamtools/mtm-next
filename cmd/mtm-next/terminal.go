@@ -376,8 +376,10 @@ func (m model) receiveTerminalFrames(msg terminalFrameMsg) (tea.Model, tea.Cmd) 
 
 type terminalSpawner struct {
 	db       string
-	launcher *terminal.PaneLauncher
-	creator  values.RecordCreator
+	launcher interface {
+		Launch(terminal.PaneLaunch) error
+	}
+	creator values.RecordCreator
 }
 
 func (s terminalSpawner) Spawn(args values.Args) (values.Ref, error) {
@@ -404,13 +406,22 @@ func (s terminalSpawner) Spawn(args values.Args) (values.Ref, error) {
 			}
 		}
 	}
-	pane, err := s.creator.Create("pane", values.Map{"title": title, "harness": harness, "cwd": cwd})
+	fields := values.Map{"title": title, "harness": harness, "cwd": cwd}
+	env := map[string]string{"MTM_DB": s.db}
+	if project, ok := args.Ref("project"); ok {
+		fields["project"] = project
+	}
+	if task, ok := args.Ref("task"); ok {
+		fields["task"] = task
+		env["MTM_TASK_ID"] = task.ID
+	}
+	pane, err := s.creator.Create("pane", fields)
 	if err != nil {
 		return values.Ref{}, err
 	}
 	spec := (terminal.PaneLaunch{
 		ID: pane.Ref().ID, Harness: harness, Cwd: cwd, Prompt: args.String("prompt", ""),
-		Env: map[string]string{"MTM_DB": s.db},
+		Env: env,
 	}).WithCommand(argv)
 	if err := s.launcher.Launch(spec); err != nil {
 		_, patchErr := pane.Patch(values.Map{"runStatus": "dead", "error": err.Error()})

@@ -162,7 +162,7 @@ func trailNode(screen values.Screen, layer values.Layer) ochazukeui.ViewNode {
 	}
 	n := textNode("trail", strings.Join(labels, " › "), "muted")
 	n.Box = layout.Constraints{FixedH: 1}
-	return n
+	return withActiveProjectBadge(n, screen.ActiveProject())
 }
 
 func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, acc *projection) ochazukeui.ViewNode {
