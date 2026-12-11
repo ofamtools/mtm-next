@@ -40,6 +40,7 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	p.registerQueueSteps(steps)
 	p.registerPageTemplateSteps(steps)
 	p.registerLifecycleSteps(steps)
+	p.registerRelationSteps(steps)
 	return steps
 }
 
