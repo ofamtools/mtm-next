@@ -1,18 +1,19 @@
 {
   "id": "help",
   "title": "Binding Help",
-  "description": "Active bindings in focused responder order.",
+  "description": "Available actions and their keys, grouped by verb prefix.",
   "regions": [
     {
       "id": "bindings",
-      "title": "Active Bindings",
+      "title": "Available Actions",
       "kind": "list",
-      "mode": "picker",
+      "mode": "help",
       "baseMode": "browse",
-      "viewKey": "table",
+      "viewKey": "picker",
       "itemMode": "choose-command",
-      "columns": ["scope", "key", "verb", "owner", "hint"],
-      "source": {"from": "items", "kind": "binding"}
+      "columns": ["keys", "verb", "label", "description"],
+      "viewParams": {"columnLabels": {"keys": "key", "description": "desc"}},
+      "source": {"from": "items", "kind": "verb", "groupBy": "group"}
     }
   ]
 }

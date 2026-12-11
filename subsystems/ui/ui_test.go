@@ -333,12 +333,12 @@ func TestChipsPickerAndDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cols, _ := keyPicker.Props["columns"].([]string); !slices.Equal(cols, []string{"label", "desc", "badge"}) {
+	if cols, _ := keyPicker.Props["columns"].([]string); !slices.Equal(cols, []string{"label", "desc", "key"}) {
 		t.Errorf("keyPicker columns = %v", cols)
 	}
 	keyRows, _ := keyPicker.Props["rows"].([]ochazukeui.TableRowSpec)
 	if keyRows[0].Cells[2] != "g f" || keyRows[1].Cells[2] != "" {
-		t.Errorf("keyPicker badges = %v, %v", keyRows[0].Cells[2], keyRows[1].Cells[2])
+		t.Errorf("keyPicker keys = %v, %v", keyRows[0].Cells[2], keyRows[1].Cells[2])
 	}
 
 	g.raw[values.Ref{Kind: "task", ID: "t1"}]["keys"] = nil

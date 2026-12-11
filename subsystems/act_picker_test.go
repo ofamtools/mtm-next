@@ -76,6 +76,7 @@ func assertActPickerBadges(t *testing.T, region values.Region) {
 func TestActPickerOverlayAndInstantAction(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	record := actPickerTask(t, p)
 	origin := actPickerOrigin(p, record)
 	screen := vimStep(t, p, origin, ";")
@@ -106,11 +107,11 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 			split = node.Kind == "split" && node.Ratio == .2 && len(node.Children) == 2
 		}
 		if node.ID == "z1/act_picker/actions/view" {
-			chips = actPickerLeadingBadge(t, node.Props["rows"])
+			chips = actPickerLeadingHint(t, node.Props["rows"])
 		}
 	}
 	if !split || !chips {
-		t.Fatalf("expected 20/80 split and padded leading badge, split=%t badge=%t", split, chips)
+		t.Fatalf("expected 20/80 split and a leading hint, split=%t hint=%t", split, chips)
 	}
 	assertActPickerBadges(t, actions)
 	star := actPickerAction(t, actions, "record.star")
@@ -121,7 +122,7 @@ func TestActPickerOverlayAndInstantAction(t *testing.T) {
 	}
 }
 
-func actPickerLeadingBadge(t *testing.T, props any) bool {
+func actPickerLeadingHint(t *testing.T, props any) bool {
 	t.Helper()
 	data, err := json.Marshal(props)
 	if err != nil {
@@ -138,8 +139,8 @@ func actPickerLeadingBadge(t *testing.T, props any) bool {
 		t.Fatalf("first picker row is not a group header: %+v", rows[0])
 	}
 	var runs []struct{ Kind, Text string }
-	return json.Unmarshal(rows[1].Cells[0], &runs) == nil && len(runs) == 1 && runs[0].Kind == "badge" &&
-		runs[0].Text == " "+strings.TrimSpace(runs[0].Text)+" " && !strings.ContainsAny(runs[0].Text, "[]")
+	return json.Unmarshal(rows[1].Cells[0], &runs) == nil && len(runs) == 1 &&
+		strings.HasPrefix(runs[0].Text, "[") && strings.HasSuffix(runs[0].Text, "]")
 }
 
 func TestActPickerScopeAndReadOnlyAvailability(t *testing.T) {
@@ -195,6 +196,7 @@ func TestActPickerScopeAndReadOnlyAvailability(t *testing.T) {
 func TestActPickerFilterAndArguments(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	record := actPickerTask(t, p)
 	screen := vimStep(t, p, actPickerOrigin(p, record), ";", "h", "/")
 	actions := actPickerRegion(t, screen, "actions")
@@ -234,6 +236,7 @@ func TestActPickerFilterAndArguments(t *testing.T) {
 func TestActPickerOverflowAndEnter(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	writer := p.Catalog().Writer()
 	for i := range 90 {
 		verb := fmt.Sprintf("task.action%d", i)
@@ -357,6 +360,7 @@ func actPickerProjectedRows(t *testing.T, p *subsystems.Prototype, screen values
 func TestActPickerNounKindActions(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	record := actPickerTask(t, p)
 	origin := actPickerOrigin(p, record)
 
@@ -439,6 +443,7 @@ func TestActPickerNounKindActions(t *testing.T) {
 func TestActPickerTerminalAndPaneLevels(t *testing.T) {
 	t.Parallel()
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	pane, err := p.Records().Create("pane", values.Map{"title": "Agent pane"})
 	if err != nil {
 		t.Fatal(err)
@@ -607,7 +612,9 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	}
 
 	// 6. Filtering with `/` preserves matching group headers, drops non-matching ones, and keeps cursor on action rows.
-	filtered := vimStep(t, p, screen, "/", "r", "e", "c", "o", "r", "d", ".", "enter")
+	filtered := vimStep(t, p, screen, "/")
+	filtered = prototypeKey(t, p, filtered, "paste", "group:record")
+	filtered = vimStep(t, p, filtered, "enter")
 	filteredActions := actPickerRegion(t, filtered, "actions")
 	if got := actPickerGroupLabels(filteredActions); !slices.Equal(got, []string{"record"}) {
 		t.Fatalf("filtered prefix groups = %v, want [record]", got)

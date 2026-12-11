@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
@@ -64,31 +65,33 @@ func assertMixedContext(t *testing.T, proto *subsystems.Prototype, screen values
 	}
 }
 
-func assertHelpOrder(t *testing.T, proto *subsystems.Prototype, screen values.Screen, noun string) {
+func assertHelpContext(t *testing.T, proto *subsystems.Prototype, screen values.Screen, noun string) {
 	t.Helper()
-	eval := proto.Actions().Evaluate(values.KeyEvent{Key: "?"}, screen)
+	eval := proto.Actions().Evaluate(values.KeyEvent{}, screen)
 	bindings := eval.Help()
 	if len(bindings) < 2 || bindings[0].Depth != 0 || bindings[0].Capability.Owner.Kind != noun ||
 		bindings[len(bindings)-1].Capability.Owner.Kind != "app" {
-		t.Fatalf("Help bindings do not run from %s to app: %+v", noun, bindings)
+		t.Fatalf("help discovery did not walk from %s to app", noun)
 	}
 
 	overlay := prototypeKey(t, proto, screen, "?", "")
 	page := overlay.Top().Page()
 	region, _ := page.FocusedRegion()
-	if page.Route().View != "help" || region.Kind() != values.RegionList || region.ViewKey() != "table" {
-		t.Fatalf("expected help table, got %s with %s/%s", page.Route().View, region.Kind(), region.ViewKey())
-	}
-	rows := region.Nav().VisibleItems().Items()
-	if len(rows) != len(bindings) {
-		t.Fatalf("help has %d rows for %d active bindings", len(rows), len(bindings))
+	if page.Route().View != "help" || region.Kind() != values.RegionList || region.ViewKey() != "picker" {
+		t.Fatalf("expected help picker, got %s with %s/%s", page.Route().View, region.Kind(), region.ViewKey())
 	}
 	path := eval.Chain().Path()
-	for i, binding := range bindings {
-		row := rows[i]
-		if row.Kind() != "binding" || row.Field("scope").DisplayText() != path[binding.Depth].NounKind() ||
-			row.Field("verb").DisplayText() != binding.Rule.Verb || row.Field("owner").DisplayText() != binding.Capability.Owner.String() {
-			t.Fatalf("help row %d = %s %v, want binding %+v", i, row.Kind(), row.Raw(), binding)
+	rows := region.Nav().VisibleItems().Items()
+	for _, binding := range bindings {
+		if len(binding.Keys) == 0 {
+			continue
+		}
+		if !slices.ContainsFunc(rows, func(row values.Record) bool {
+			return row.Field("nounKind").DisplayText() == path[binding.Depth].NounKind() &&
+				row.Field("verb").DisplayText() == binding.Rule.Verb &&
+				slices.Contains(strings.Split(row.Field("keys").DisplayText(), ", "), strings.Join(binding.Keys, " "))
+		}) {
+			t.Errorf("help is missing %v for %s", binding.Keys, binding.Rule.Verb)
 		}
 	}
 }
@@ -103,7 +106,7 @@ func TestMixedNounContextAndHelpFollowFocus(t *testing.T) {
 			for i, noun := range mixedKinds {
 				assertMixedContext(t, proto, screen, noun)
 				if i < 2 {
-					assertHelpOrder(t, proto, screen, noun)
+					assertHelpContext(t, proto, screen, noun)
 				}
 				if i < len(mixedKinds)-1 {
 					screen = prototypeKey(t, proto, screen, "j", "")
@@ -247,7 +250,7 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 		t.Errorf("unbound verb app.quit keys = %q (present=%t), want empty string", got, ok)
 	}
 
-	// Also verify the projected picker table renders real keys in the badge column (and "" for unbound).
+	// Also verify the projected picker table renders real keys in the leading key column (and "" for unbound).
 	for verb, want := range map[string]string{
 		"app.help":     "?",
 		"query.filter": "/, g f",
@@ -258,19 +261,19 @@ func TestCommandPaletteShowsRealBoundKeysAndEmptyForUnbound(t *testing.T) {
 		fRegion := paletteRegion(t, filtered)
 		table := tableNode(t, proto, filtered, fRegion.ID())
 		cols, _ := table.props["columns"].([]string)
-		if !slices.Equal(cols, []string{"label", "desc", "badge"}) {
-			t.Fatalf("palette columns = %v, want [label desc badge]", cols)
+		if !slices.Equal(cols, []string{"key", "verb", "label", "desc"}) {
+			t.Fatalf("palette columns = %v, want [key verb label desc]", cols)
 		}
-		var badge string
+		var key string
 		var found bool
 		for _, row := range collectionTableRows(t, table) {
-			if len(row.Cells) == 3 && row.Cells[0] == verb {
-				badge, found = row.Cells[2], true
+			if len(row.Cells) == 4 && row.Cells[1] == verb {
+				key, found = row.Cells[0], true
 				break
 			}
 		}
-		if !found || badge != want {
-			t.Errorf("rendered palette badge for %s = %q (found=%t), want %q", verb, badge, found, want)
+		if !found || key != want {
+			t.Errorf("rendered palette key for %s = %q (found=%t), want %q", verb, key, found, want)
 		}
 	}
 }

@@ -362,6 +362,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"boolStyle":                p.projector.settings.String("form.boolStyle", "badge"),
 		"enumStyle":                p.projector.settings.String("form.enumStyle", "value"),
 		"scopeRef":                 p.page.ScopeForRegion(r),
+		"hintKeys":                 !hasInput && p.page.Settings() != nil && p.page.Settings().Bool("picker.hintKeys", false),
 	}
 	if objects, ok := p.projector.settings.(interface{ Map(string) values.Map }); ok {
 		params["statusGlyphs"] = objects.Map("status.glyphs")

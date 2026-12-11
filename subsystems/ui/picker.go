@@ -26,23 +26,38 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 
-	hintKeys := hasPickerHints(set)
-	includeBadge := badgeField != "" || showHints || hintKeys || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields)
-	separateHint := hintKeys && (badgeField != "" && badgeField != "badge" && badgeField != "badgeKeys" || distinctPickerBadges(set, badgeField))
+	hintKeys := params.Bool("hintKeys", false) && hasPickerHints(set)
+	fields := params.Strings("columns")
+	labels, _ := params["columnLabels"].(values.Map)
+	columnLabels := values.Args(labels)
+	includeBadge := len(fields) == 0 && (badgeField != "" || showHints || hintKeys || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields))
+	separateHint := hintKeys && (len(fields) > 0 || badgeField != "" && badgeField != "badge" && badgeField != "badgeKeys" || distinctPickerBadges(set, badgeField))
 	configuredLeadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
 	leadingBadge := configuredLeadingBadge || includeBadge && hintKeys && !separateHint
 	columns := []string{"label", "desc"}
+	if len(fields) > 0 {
+		columns = make([]string, len(fields))
+		for i, field := range fields {
+			columns[i] = columnLabels.String(field, field)
+		}
+	}
 	if checkField != "" {
 		columns = append([]string{"selected"}, columns...)
 	}
-	if leadingBadge {
-		columns = append([]string{"key"}, columns...)
-	} else if includeBadge {
-		columns = append(columns, "badge")
+	badgeLabel := "badge"
+	if badgeField == "keys" || badgeField == "key" {
+		badgeLabel = "key"
 	}
-
+	if leadingBadge {
+		if hintKeys && !separateHint {
+			badgeLabel = "hint"
+		}
+		columns = append([]string{badgeLabel}, columns...)
+	} else if includeBadge {
+		columns = append(columns, badgeLabel)
+	}
 	if separateHint {
-		columns = append([]string{"key"}, columns...)
+		columns = append([]string{"hint"}, columns...)
 	}
 	selection := selected
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
@@ -62,6 +77,12 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			description = rec.Ref().String()
 		}
 		cells := []any{pickerTitleCell(rec), description}
+		if len(fields) > 0 {
+			cells = make([]any, len(fields))
+			for fieldIndex, field := range fields {
+				cells[fieldIndex] = rec.Field(field).DisplayText()
+			}
+		}
 		if checkField != "" {
 			var mark any = []ochazukeui.InlineRun{{Text: " ○ ", Tone: "muted"}}
 			if checked, _ := rec.Field(checkField).AsBool(); checked {
@@ -71,12 +92,11 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		if includeBadge {
 			badge := pickerBadgeValue(rec, badgeField, hints)
-			if hint := pickerRowHint(rec); hint != "" {
-				if !separateHint {
-					badge = hint
-				} else if badge == hint {
-					badge = ""
-				}
+			hint := pickerRowHint(rec)
+			if hintKeys && !separateHint && hint != "" {
+				badge = hint
+			} else if badgeField != "keys" && badgeField != "key" && badge == hint {
+				badge = ""
 			}
 			if leadingBadge {
 				var chip any = ""

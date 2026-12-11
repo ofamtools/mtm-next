@@ -300,8 +300,8 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 	region := collectionRegion(t, picker)
 	table := tableNode(t, proto, picker, region.ID())
 	cols, _ := table.props["columns"].([]string)
-	if !slices.Equal(cols, []string{"key", "label", "desc", "badge"}) {
-		t.Fatalf("page picker columns = %v, want [key label desc badge]", cols)
+	if !slices.Equal(cols, []string{"label", "desc", "key"}) {
+		t.Fatalf("page picker columns = %v, want [label desc key]", cols)
 	}
 	byRef := map[string]string{}
 	collectViewport := func(s values.Screen) {
@@ -312,8 +312,8 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 			t.Fatalf("rows=%d refs=%d", len(rws), len(rfs))
 		}
 		for i, ref := range rfs {
-			if len(rws[i].Cells) == 4 {
-				byRef[ref] = rws[i].Cells[3]
+			if len(rws[i].Cells) == 3 {
+				byRef[ref] = rws[i].Cells[2]
 			}
 		}
 	}
@@ -340,7 +340,7 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		"page:checklists":   "",
 	} {
 		if got, ok := byRef[ref]; !ok || got != want {
-			t.Errorf("page_picker badge for %s = %q (present=%t), want %q", ref, got, ok, want)
+			t.Errorf("page_picker key for %s = %q (present=%t), want %q", ref, got, ok, want)
 		}
 	}
 	filtered := listKeys(t, proto, picker, "/", "c", "u", "s", "t", "o", "m", "_", "b", "o", "a", "r", "d")
@@ -352,7 +352,7 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		if ref == "page:custom_board" {
 			foundCustom = true
 			if len(frows[i].Cells) != 3 || frows[i].Cells[2] != "" {
-				t.Errorf("filtered page_picker badge for %s = %v, want empty badge", ref, frows[i].Cells)
+				t.Errorf("filtered page_picker key for %s = %v, want empty key", ref, frows[i].Cells)
 			}
 		}
 	}

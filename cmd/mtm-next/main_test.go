@@ -61,24 +61,27 @@ func TestSmokeWalksAllPagesAndPalette(t *testing.T) {
 	}
 	send('?')
 	region, _ := m.screen.Top().Page().FocusedRegion()
-	if m.screen.ActiveRoute().View != "help" || region.Kind() != values.RegionList || region.ViewKey() != "table" {
+	if m.screen.ActiveRoute().View != "help" || region.Kind() != values.RegionList || region.ViewKey() != "picker" {
 		t.Fatalf("? did not open the help collection: %s", m.screen.FormatSummary())
 	}
-	if want := []string{"scope", "key", "verb", "owner", "hint"}; !slices.Equal(region.Columns(), want) {
+	if want := []string{"keys", "verb", "label", "description"}; !slices.Equal(region.Columns(), want) {
 		t.Fatalf("help columns %v, want %v", region.Columns(), want)
 	}
-	send('j')
+	next, _ := m.step(values.KeyEvent{Key: "down"}, "down")
+	m = next.(model)
 	region, _ = m.screen.Top().Page().FocusedRegion()
 	if region.Nav().Window().Cursor != 1 {
-		t.Fatalf("help cursor = %d after j", region.Nav().Window().Cursor)
+		t.Fatalf("help cursor = %d after Down", region.Nav().Window().Cursor)
 	}
 	send('/')
 	for _, ch := range "app.help" {
 		send(ch)
 	}
 	region, _ = m.screen.Top().Page().FocusedRegion()
-	if n := region.Nav().VisibleItems().Len(); n != 1 {
-		t.Fatalf("help filter returned %d rows, want 1", n)
+	row, ok := region.Selected()
+	if !ok || row.Field("verb").DisplayText() != "app.help" || row.Field("keys").DisplayText() != "?" ||
+		row.Field("group").DisplayText() != "app" {
+		t.Fatal("help filter did not find the app.help binding in the app group")
 	}
 }
 

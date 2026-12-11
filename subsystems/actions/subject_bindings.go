@@ -15,10 +15,44 @@ func (t BindingTable) subjectBindings(chain values.ResponderChain, depth int) []
 		return nil
 	}
 	subject := path[depth]
-	available := capabilities.Mapping(path)
-	owned := capabilities.Mapping([]values.Capable{subject})
+	available, owned, global := t.subjectAvailability(path, subject)
+	var bindings []values.LiveBinding
+	for _, binding := range slices.Concat(chain.Bindings(), chain.Shadowed()) {
+		if binding.Depth != depth {
+			continue
+		}
+		verb, args := binding.Rule.Verb, binding.Rule.Args
+		if _, ok := owned[verb]; ok || global(verb, args) {
+			bindings = append(bindings, copySubjectBinding(binding))
+		} else if spec, ok := t.catalog.Verb(verb); ok && spec.IsComposed() &&
+			t.composedAvailable(spec, args, available, global, map[string]bool{}) {
+			bindings = append(bindings, copySubjectBinding(binding))
+		}
+	}
+	return bindings
+}
+
+func (t BindingTable) subjectVerbs(chain values.ResponderChain, depth int) []values.Capability {
+	path := chain.Path()
+	if depth < 0 || depth >= len(path) {
+		return nil
+	}
+	subject := path[depth]
+	available, _, global := t.subjectAvailability(path, subject)
+	var verbs []values.Capability
+	for _, spec := range t.catalog.Noun(subject.NounKind()).Verbs() {
+		if spec.IsComposed() && t.composedAvailable(spec, nil, available, global, map[string]bool{}) {
+			verbs = append(verbs, values.Capability{Name: spec.ID, Owner: subject.Ref()})
+		}
+	}
+	return verbs
+}
+
+func (t BindingTable) subjectAvailability(path []values.Capable, subject values.Capable) (available, owned map[string]values.Capability, global func(string, values.Args) bool) {
+	available = capabilities.Mapping(path)
+	owned = capabilities.Mapping([]values.Capable{subject})
 	maps.Copy(available, owned)
-	global := func(verb string, args values.Args) bool {
+	global = func(verb string, args values.Args) bool {
 		if t.globals[verb] == nil {
 			return false
 		}
@@ -47,20 +81,7 @@ func (t BindingTable) subjectBindings(chain values.ResponderChain, depth int) []
 			}
 		}
 	}
-	var bindings []values.LiveBinding
-	for _, binding := range slices.Concat(chain.Bindings(), chain.Shadowed()) {
-		if binding.Depth != depth {
-			continue
-		}
-		verb, args := binding.Rule.Verb, binding.Rule.Args
-		if _, ok := owned[verb]; ok || global(verb, args) {
-			bindings = append(bindings, copySubjectBinding(binding))
-		} else if spec, ok := t.catalog.Verb(verb); ok && spec.IsComposed() &&
-			t.composedAvailable(spec, args, available, global, map[string]bool{}) {
-			bindings = append(bindings, copySubjectBinding(binding))
-		}
-	}
-	return bindings
+	return available, owned, global
 }
 
 func copySubjectBinding(binding values.LiveBinding) values.LiveBinding {

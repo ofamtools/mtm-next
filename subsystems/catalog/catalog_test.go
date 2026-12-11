@@ -289,7 +289,7 @@ func TestDefaultBindings(t *testing.T) {
 		"t->list.findChar",
 		"T->list.findChar",
 	)
-	wantBound(t, e.ForNoun("list").Bindings("picker"), "/->list.filter")
+	wantBound(t, e.ForNoun("list").Bindings("picker"), "class:graphic->picker.search", "/->list.filter")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
 		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close")
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
@@ -377,12 +377,18 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
-		"from:badgeKeys->picker.chooseHint", "class:graphic->picker.search",
-		"from:badgeKeys->picker.chooseHint", "class:graphic->picker.search",
+		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
+		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
+		"ctrl+h->picker.toggleHintKeys",
+		"ctrl+k->binding.promptSet", "ctrl+k->binding.promptSet", "ctrl+k->binding.promptSet",
+		"from:badgeKeys->picker.chooseHint",
+		"from:badgeKeys->picker.chooseHint",
 		"enter->region.openTab",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
 		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust",
-		"from:badgeKeys->picker.chooseHint", "class:graphic->picker.search",
+		"from:badgeKeys->picker.chooseHint",
+		"from:badgeKeys->picker.chooseHint",
+		"from:badgeKeys->picker.chooseHint",
 		"enter->region.openTab", "t->portal.toggleLive",
 		"tab->outline.demote", "shift+tab->outline.promote",
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",

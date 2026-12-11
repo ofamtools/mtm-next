@@ -1,6 +1,7 @@
 package values
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -46,7 +47,11 @@ func NewTextInput(id, label, value, mode string, onSubmit func(RunState, string)
 }
 
 func newCommandTextInput(id string, args Args, close func(RunState) RunState) TextInput {
-	return NewTextInput(id, args.String("label", "Text"), args.String("initial", ""), "insert", nil, close).withCommand(args)
+	label := args.String("label", "Text")
+	if formatArgs, ok := args["labelArgs"].([]any); ok && len(formatArgs) > 0 {
+		label = fmt.Sprintf(label, formatArgs...)
+	}
+	return NewTextInput(id, label, args.String("initial", ""), "insert", nil, close).withCommand(args)
 }
 
 func (t TextInput) withCommand(args Args) TextInput {
@@ -54,7 +59,7 @@ func (t TextInput) withCommand(args Args) TextInput {
 	skipBlank := args.Bool("skipBlank", false)
 	continueSetting := args.String("continueSetting", "")
 	submitArgs := maps.Clone(args)
-	for _, option := range []string{"submitVerb", "submitField", "label", "initial", "inline"} {
+	for _, option := range []string{"submitVerb", "submitField", "label", "labelArgs", "initial", "inline"} {
 		delete(submitArgs, option)
 	}
 	submitArgs[field] = "$step.input"

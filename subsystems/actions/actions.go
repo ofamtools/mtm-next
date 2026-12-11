@@ -30,6 +30,11 @@ func (a *Actions) SubjectBindings(chain values.ResponderChain, depth int) []valu
 	return newBindingTable(a.engine.open(), a.engine.globals).subjectBindings(chain, depth)
 }
 
+// SubjectVerbs returns composed verbs available to the selected responder.
+func (a *Actions) SubjectVerbs(chain values.ResponderChain, depth int) []values.Capability {
+	return newBindingTable(a.engine.open(), a.engine.globals).subjectVerbs(chain, depth)
+}
+
 // Execute runs a ready evaluation's command steps.
 func (a *Actions) Execute(eval values.Evaluation) values.ActionRun {
 	return a.engine.Execute(eval)

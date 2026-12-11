@@ -12,102 +12,89 @@ import (
 )
 
 func (p *Prototype) stepCommandsOpen(rs values.RunState, args values.Args) values.RunState {
-	screen := rs.Screen()
-	chain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
-	specs := p.catalog.Open()
-	rows := commandChoices(chain, specs)
-	page, err := p.ui.Open(values.Route{View: args.String("page", "palette"), Params: values.Map{"items": rows}})
+	return p.openCommandPicker(rs, args.String("page", "palette"), args, false)
+}
+
+func (p *Prototype) openCommandPicker(rs values.RunState, view string, args values.Args, byContext bool) values.RunState {
+	source := maps.Clone(values.Map(args))
+	if source == nil {
+		source = values.Map{}
+	}
+	source["byContext"] = byContext
+	rows, err := p.commandPickerItems(rs.Screen(), values.Args(source))
 	if err != nil {
 		return rs.Fail(err)
 	}
-	return rs.WithScreen(screen.Push(page))
+	page, err := p.ui.Open(values.Route{View: view, Params: values.Map{"items": rows, "commandSource": source}})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithScreen(rs.Screen().Push(page))
 }
 
-func commandChoices(chain values.ResponderChain, catalog values.Catalog) []values.Record {
+func (p *Prototype) commandPickerItems(screen values.Screen, args values.Args) (any, error) {
+	if args.Bool("byContext", false) {
+		return p.contextCommandItems(screen, args)
+	}
+	chain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
+	return p.commandChoices(chain, args.Bool("liveOnly", false)), nil
+}
+
+func (p *Prototype) commandChoices(chain values.ResponderChain, liveOnly bool) []values.Record {
+	catalog := p.catalog.Open()
 	var rows []values.Record
 	seen := map[string]bool{}
 	bindings := chain.Help()
-	for depth, responder := range chain.Path() {
+	path := chain.Path()
+	for depth, responder := range path {
 		end := 0
 		for end < len(bindings) && bindings[end].Depth == depth {
 			end++
 		}
-		rows = append(rows, responderChoices(catalog, depth, responder, bindings[:end], seen)...)
+		for _, fields := range scopedCommandChoices(responder, p.actions.SubjectVerbs(chain, depth), bindings[:end], bindings[:end], catalog, false) {
+			verb := values.Args(fields).String("verb", "")
+			id := fmt.Sprintf("%d/%s", depth, values.Args(fields).String("id", verb))
+			fields["title"] = verb
+			fields["description"] = responder.Ref().String() + " · " + values.Args(fields).String("description", "")
+			rows = append(rows, values.NewRecord(values.Ref{Kind: "verb", ID: id}, values.Schema{Kind: "verb"}, fields, nil, nil))
+			seen[verb] = true
+		}
 		bindings = bindings[end:]
+	}
+	if liveOnly || len(path) == 0 {
+		return rows
 	}
 	verbs := catalog.AllVerbs()
 	slices.SortFunc(verbs, func(a, b values.VerbSpec) int { return cmp.Compare(a.ID, b.ID) })
 	for _, verb := range verbs {
 		if !seen[verb.ID] {
-			rows = append(rows, commandChoice(verb.ID, values.Command{Verb: verb.ID}, verb, "", ""))
+			fields := commandProperties(verb.ID, values.Command{Verb: verb.ID}, verb, "", path[0], nil)
+			rows = append(rows, values.NewRecord(values.Ref{Kind: "verb", ID: verb.ID}, values.Schema{Kind: "verb"}, fields, nil, nil))
 		}
 	}
 	return rows
 }
 
-func responderChoices(catalog values.Catalog, depth int, responder values.Capable, bindings []values.LiveBinding, seen map[string]bool) []values.Record {
-	var rows []values.Record
-	atDepth := map[string]bool{}
-	keysByVerb := bindingKeysByVerb(bindings)
-	add := func(cap values.Capability, args values.Args) {
-		if atDepth[cap.Name] {
-			return
+func commandProperties(id string, cmd values.Command, spec values.VerbSpec, label string, scope values.Capable, bindingArgs values.Args) values.Map {
+	if label == "" {
+		method := cmd.Verb
+		if _, name, ok := strings.Cut(method, "."); ok {
+			method = name
 		}
-		atDepth[cap.Name], seen[cap.Name] = true, true
-		verb, _ := catalog.Verb(cap.Name)
-		if verb.Description == "" {
-			verb.Description = cap.Hint
-		}
-		command := values.Command{Verb: cap.Name, Owner: cap.Owner, Args: args}
-		rows = append(rows, commandChoice(fmt.Sprintf("%d/%s", depth, cap.Name), command, verb, keysByVerb[cap.Name], cap.Hint))
+		label = values.HumanizeLabel(method)
 	}
-	for _, cap := range responder.Capabilities() {
-		i := slices.IndexFunc(bindings, func(binding values.LiveBinding) bool { return binding.Capability.Name == cap.Name })
-		var args values.Args
-		if i >= 0 {
-			args = maps.Clone(bindings[i].Rule.Args)
-		}
-		add(cap, args)
+	description := spec.Description
+	if description == "" {
+		description = label
 	}
-	for _, binding := range bindings {
-		add(binding.Capability, maps.Clone(binding.Rule.Args))
+	// Store the rule template before an inline command resolves references
+	// against its own subject instead of the future key's subject.
+	encodedArgs, _ := json.Marshal(bindingArgs)
+	return values.Map{
+		"id": id, "title": cmd.Verb, "keys": "", "verb": cmd.Verb, "label": label, "description": description,
+		"group": verbPrefix(cmd.Verb), "command": cmd, "params": spec.Params,
+		"nounKind": scope.NounKind(), "mode": scope.LocalMode(), "bindingArgs": string(encodedArgs),
 	}
-	return rows
-}
-
-func bindingKeysByVerb(bindings []values.LiveBinding) map[string]string {
-	grouped := make(map[string][]string)
-	for _, binding := range bindings {
-		if len(binding.Keys) == 0 {
-			continue
-		}
-		key := strings.Join(binding.Keys, " ")
-		for _, name := range []string{binding.Capability.Name, binding.Rule.Verb} {
-			if name == "" || slices.Contains(grouped[name], key) {
-				continue
-			}
-			grouped[name] = append(grouped[name], key)
-		}
-	}
-	out := make(map[string]string, len(grouped))
-	for name, keys := range grouped {
-		out[name] = strings.Join(keys, ", ")
-	}
-	return out
-}
-
-func commandChoice(id string, command values.Command, verb values.VerbSpec, keys, label string) values.Record {
-	description := verb.Description
-	if !command.Owner.IsZero() {
-		description = command.Owner.String() + " · " + description
-	}
-	props := values.Map{
-		"title": command.Verb, "description": description, "keys": keys, "command": command, "params": verb.Params,
-	}
-	if label != "" {
-		props["label"] = label
-	}
-	return values.NewRecord(values.Ref{Kind: "verb", ID: id}, values.Schema{Kind: "verb"}, props, nil, nil)
 }
 
 func (p *Prototype) stepCommandsChoose(rs values.RunState, args values.Args) values.RunState {
