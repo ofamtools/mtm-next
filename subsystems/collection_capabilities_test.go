@@ -310,7 +310,7 @@ func TestCollectionControlsFollowListPages(t *testing.T) {
 	screen = commandCollection(t, proto, screen, "list.groupBy", values.Args{"field": "status"})
 	screen = commandCollection(t, proto, screen, "list.sortBy", values.Args{"field": "title"})
 	screen = commandCollection(t, proto, screen, "list.search", values.Args{"query": "fruit"})
-	screen = listKeys(t, proto, screen, "pgdown")
+	screen = listKeys(t, proto, screen, ">")
 	nav := collectionRegion(t, screen).Nav()
 	assertTitles(t, nav, "Apple", "Beet")
 	if nav.Items().PageNumber() != 2 || nav.GroupField() != "status" || nav.SortField() != "title" ||
@@ -318,10 +318,10 @@ func TestCollectionControlsFollowListPages(t *testing.T) {
 		t.Fatalf("collection controls did not follow page 2: page %d, group %q, sort %q, search %q, matches %v",
 			nav.Items().PageNumber(), nav.GroupField(), nav.SortField(), nav.SearchQuery(), nav.MatchIndices())
 	}
-	screen = listKeys(t, proto, screen, "pgup")
+	screen = listKeys(t, proto, screen, "<")
 	nav = collectionRegion(t, screen).Nav()
 	assertTitles(t, nav, "Pear", "Yam")
 	if nav.Items().PageNumber() != 1 {
-		t.Fatalf("PgUp returned page %d, want page 1", nav.Items().PageNumber())
+		t.Fatalf("< returned page %d, want page 1", nav.Items().PageNumber())
 	}
 }

@@ -308,7 +308,7 @@ func TestScopedContextCollectionPagingFilterAndPins(t *testing.T) {
 		t.Fatalf("Context Items Ctrl+D selected row %d from %+v", got, window)
 	}
 	h.key("ctrl+u")
-	h.key("pgdown")
+	h.key(">")
 	last := h.wantContextPage(2, total-50, total)
 	for _, rs := range []values.RecordSet{first, last} {
 		for _, item := range rs.Items() {
@@ -322,7 +322,7 @@ func TestScopedContextCollectionPagingFilterAndPins(t *testing.T) {
 		t.Fatalf("context items missing from both pages: %v", want)
 	}
 
-	h.key("pgup")
+	h.key("<")
 	h.wantContextPage(1, 50, total)
 	late, _ := last.First()
 	h.filterContext(late.Title())

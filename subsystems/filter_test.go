@@ -181,7 +181,7 @@ func TestQueryFilterModesApplyAcrossPages(t *testing.T) {
 	if nav.Items().TotalItems() != 2 || !nav.HasNextPage() {
 		t.Fatalf("first page has %d of %d rows, next page %v", nav.Items().Len(), nav.Items().TotalItems(), nav.HasNextPage())
 	}
-	screen = listKeys(t, proto, screen, "pgdown")
+	screen = listKeys(t, proto, screen, ">")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Beta Runner")
 
 	screen = listKeys(t, proto, screen, "/", "ctrl+u", "backspace")

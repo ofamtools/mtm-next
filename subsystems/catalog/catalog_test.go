@@ -224,8 +224,6 @@ func TestDefaultBindings(t *testing.T) {
 		"g s->query.sort",
 		">->list.nextPage",
 		"<->list.prevPage",
-		"pgdown->list.nextPage",
-		"pgup->list.prevPage",
 		"g v->query.visibility",
 		"enter->list.accept",
 		"ctrl+d->list.halfDown",

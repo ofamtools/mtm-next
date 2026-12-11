@@ -135,7 +135,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	if nav = collectionRegion(t, screen).Nav(); nav.Items().TotalItems() != 60 || !nav.HasNextPage() {
 		t.Fatal("nonempty predicate lost pages")
 	}
-	screen = listKeys(t, proto, screen, "pgdown")
+	screen = listKeys(t, proto, screen, ">")
 	if nav = collectionRegion(t, screen).Nav(); nav.Items().Len() != 10 || nav.Items().TotalItems() != 60 {
 		t.Fatal("predicate lost on next page")
 	}
