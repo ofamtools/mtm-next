@@ -1,0 +1,64 @@
+{
+  "id": "classic_noun_index",
+  "title": "Classic · Records",
+  "description": "Classic noun index (defaults/pages/noun_index.json, route index:{kind}): a noun's records beside the selected record.",
+  "origin": "classic",
+  "legacyKind": "json",
+  "defaultContainer": "tab",
+  "titleFrom": "region",
+  "routeDefaults": {
+    "kind": "task"
+  },
+  "splitRatioMax": 55,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "noun.index",
+      "label": "Noun Records",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "region": "noun.detail",
+      "label": "Detail",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "noun.index",
+      "kind": "list",
+      "viewKey": "table",
+      "titleFrom": "plural",
+      "viewKeySetting": "index.view",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "noun.detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "noun.index",
+      "followModeSetting": "index.preview"
+    }
+  ]
+}

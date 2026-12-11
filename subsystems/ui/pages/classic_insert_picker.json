@@ -1,0 +1,47 @@
+{
+  "id": "classic_insert_picker",
+  "title": "Classic · Insert",
+  "description": "Classic insert picker: toggle context, records or files to insert into the active input.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "insert.picker",
+      "label": "Insert Items",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "items"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "insert.picker",
+      "title": "Insert",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "mode": "multi-select",
+      "viewParams": {
+        "checkField": "selected",
+        "autoFilter": true
+      },
+      "viewParamSettings": {
+        "autoFilter": "picker.multiAutocomplete"
+      },
+      "baseMode": "browse",
+      "source": {
+        "from": "items"
+      }
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "id": "classic_ref_picker",
+  "title": "Classic · Pick a Record",
+  "description": "Classic ref picker: choose the record a reference field or relation points at.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "routeDefaults": {
+    "kind": "task"
+  },
+  "slots": [
+    {
+      "id": "primary",
+      "region": "ref",
+      "label": "Candidates",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "ref",
+      "kind": "list",
+      "viewKey": "table",
+      "titleFrom": "plural",
+      "mode": "picker",
+      "baseMode": "browse",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "queryFilter": true
+      }
+    }
+  ]
+}

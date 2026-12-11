@@ -1,0 +1,56 @@
+{
+  "id": "classic_sessions",
+  "title": "Classic · AI Sessions",
+  "description": "Classic AI Sessions desk: every live agent pane with its status, project, lane and progress.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "sessions.desk.table",
+      "label": "Session Table",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "sessions.desk.table",
+      "title": "AI Sessions",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": [
+        "flag_gutter",
+        "needs_me_strip",
+        "lane_strip"
+      ],
+      "columns": [
+        "runStatus",
+        "title",
+        "harness",
+        "task",
+        "paneState",
+        "updatedAt"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "id": "classic_panes",
+  "title": "Classic · Panes",
+  "description": "Classic Panes space: the pane rail on the left and the focused pane's site on the right.",
+  "origin": "classic",
+  "legacyKind": "space",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioMax": 23,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "rail",
+      "label": "Pane Rail",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "region": "site",
+      "label": "Pane Site",
+      "accepts": [
+        "record",
+        "related"
+      ]
+    }
+  ],
+  "regions": [
+    {
+      "id": "rail",
+      "title": "Panes",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": [
+        "flag_gutter",
+        "lane_strip"
+      ],
+      "columns": [
+        "title",
+        "runStatus",
+        "harness",
+        "task"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "site",
+      "title": "Pane",
+      "kind": "detail",
+      "follows": "rail",
+      "followMode": "route"
+    }
+  ]
+}

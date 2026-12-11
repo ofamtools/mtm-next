@@ -1,0 +1,46 @@
+{
+  "id": "classic_zero_field",
+  "title": "Classic · Zero-Field Query",
+  "description": "Classic zero-field query: filter, sort, group and show or hide a collection's properties by badge.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "zero.field",
+      "label": "Query Editor",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "query-editor"
+    }
+  ],
+  "regions": [
+    {
+      "id": "zero.field",
+      "title": "Zero-Field Query",
+      "kind": "detail",
+      "viewKey": "query-editor",
+      "mode": "query",
+      "viewParams": {
+        "badgeColumns": 4,
+        "modes": {
+          "f": "Filter",
+          "s": "Sort",
+          "g": "Group",
+          "v": "Show/Hide"
+        },
+        "groups": {
+          "toggle": "TOGGLES",
+          "choice": "CHOICES",
+          "text": "TEXT / DATES"
+        }
+      },
+      "viewParamSettings": {
+        "badgeColumns": "collection.queryBadgeColumns"
+      }
+    }
+  ]
+}

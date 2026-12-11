@@ -1,0 +1,47 @@
+{
+  "id": "classic_context_index",
+  "title": "Classic · Context Items",
+  "description": "Classic context index: official and collected context items with their kind and origin.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "context",
+      "label": "Context Items",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "context",
+        "queryFilter": true,
+        "sortBy": "title"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "context",
+      "title": "Context Items",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "contextKind"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "context",
+        "queryFilter": true,
+        "sortBy": "title"
+      }
+    }
+  ]
+}

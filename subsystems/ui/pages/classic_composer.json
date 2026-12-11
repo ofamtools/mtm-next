@@ -1,0 +1,64 @@
+{
+  "id": "classic_composer",
+  "title": "Classic · Compose",
+  "description": "Classic rich composer: the draft with its delivery mode and attachments.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "layout": "rows",
+  "focus": "composer.input",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "composer.input",
+      "label": "Draft",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "edit",
+      "defaultSource": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "composer.attachments",
+      "region": "composer.attachments",
+      "label": "Attachments",
+      "accepts": [
+        "property",
+        "items"
+      ],
+      "defaultViewKey": "chips",
+      "defaultSource": {
+        "from": "property",
+        "kind": "action",
+        "property": "attachments"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "composer.input",
+      "kind": "form",
+      "viewKey": "edit",
+      "titleFrom": "record",
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "composer.attachments",
+      "title": "Attachments",
+      "kind": "list",
+      "viewKey": "chips",
+      "follows": "composer.input",
+      "source": {
+        "from": "property",
+        "kind": "action",
+        "property": "attachments"
+      }
+    }
+  ]
+}

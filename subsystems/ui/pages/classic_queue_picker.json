@@ -1,0 +1,46 @@
+{
+  "id": "classic_queue_picker",
+  "title": "Classic · Add to named queue",
+  "description": "Classic queue picker: add the task to one of the named queues.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "queue.name.pick",
+      "label": "Named Queues",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "queue",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "queue.name.pick",
+      "title": "Add to named queue",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "viewParams": {
+        "badgeField": "status"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "queue",
+        "queryFilter": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+{
+  "id": "classic_project_section_picker",
+  "title": "Classic · Go to",
+  "description": "Classic project section picker: jump to a section of the project, or to one of its records.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "project.sections",
+      "label": "Project Sections",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Questions",
+            "related": [
+              "question"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Commands",
+            "related": [
+              "command"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Context",
+            "related": [
+              "context"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "project.sections",
+      "title": "Go to",
+      "kind": "list",
+      "viewKey": "picker",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Questions",
+            "related": [
+              "question"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Commands",
+            "related": [
+              "command"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Context",
+            "related": [
+              "context"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ]
+}

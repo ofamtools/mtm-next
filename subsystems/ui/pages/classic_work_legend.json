@@ -1,0 +1,134 @@
+{
+  "id": "classic_work_legend",
+  "title": "Classic · Work legend",
+  "description": "Classic Work legend: what each gutter cell, status icon and badge of the Work tree means.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "work.legend",
+      "label": "Legend Entries",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "items",
+        "kind": "text",
+        "items": [
+          {
+            "id": "gutter.star",
+            "title": "Gutter · ★ — Starred",
+            "description": "starStatus is starred"
+          },
+          {
+            "id": "gutter.pin",
+            "title": "Gutter · ▲ — Pinned",
+            "description": "pinStatus is pinned"
+          },
+          {
+            "id": "gutter.mark",
+            "title": "Gutter · ● — Marked",
+            "description": "markStatus is marked"
+          },
+          {
+            "id": "status.todo",
+            "title": "Status · ○ — To do",
+            "description": "workStatus todo"
+          },
+          {
+            "id": "status.active",
+            "title": "Status · ▶ — Active",
+            "description": "workStatus active"
+          },
+          {
+            "id": "status.blocked",
+            "title": "Status · ✕ — Blocked",
+            "description": "workStatus blocked"
+          },
+          {
+            "id": "status.done",
+            "title": "Status · ✓ — Done",
+            "description": "workStatus done"
+          },
+          {
+            "id": "badge.unread",
+            "title": "Badge · unread — New since last read",
+            "description": "readAt is empty"
+          },
+          {
+            "id": "badge.agent",
+            "title": "Badge · agent — Dispatched to an agent",
+            "description": "agentStatus is set"
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "work.legend",
+      "title": "Work legend",
+      "kind": "list",
+      "viewKey": "picker",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "items",
+        "kind": "text",
+        "items": [
+          {
+            "id": "gutter.star",
+            "title": "Gutter · ★ — Starred",
+            "description": "starStatus is starred"
+          },
+          {
+            "id": "gutter.pin",
+            "title": "Gutter · ▲ — Pinned",
+            "description": "pinStatus is pinned"
+          },
+          {
+            "id": "gutter.mark",
+            "title": "Gutter · ● — Marked",
+            "description": "markStatus is marked"
+          },
+          {
+            "id": "status.todo",
+            "title": "Status · ○ — To do",
+            "description": "workStatus todo"
+          },
+          {
+            "id": "status.active",
+            "title": "Status · ▶ — Active",
+            "description": "workStatus active"
+          },
+          {
+            "id": "status.blocked",
+            "title": "Status · ✕ — Blocked",
+            "description": "workStatus blocked"
+          },
+          {
+            "id": "status.done",
+            "title": "Status · ✓ — Done",
+            "description": "workStatus done"
+          },
+          {
+            "id": "badge.unread",
+            "title": "Badge · unread — New since last read",
+            "description": "readAt is empty"
+          },
+          {
+            "id": "badge.agent",
+            "title": "Badge · agent — Dispatched to an agent",
+            "description": "agentStatus is set"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "id": "classic_field_edit",
+  "title": "Classic · Edit",
+  "description": "Classic record form: every property of the record as an editable field.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "form.form",
+      "label": "Record Form",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "edit",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "form.form",
+      "kind": "form",
+      "viewKey": "edit",
+      "titleFrom": "record",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

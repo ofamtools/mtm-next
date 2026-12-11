@@ -1,0 +1,43 @@
+{
+  "id": "classic_queue_agent_editor",
+  "title": "Classic · Queue agent",
+  "description": "Classic queue agent editor: the queue's agent profile, prompt segment, prompt override and approval mode.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "queue.agent.edit",
+      "label": "Queue Agent Form",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "edit",
+      "defaultSource": {
+        "from": "record",
+        "kind": "queue"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "queue.agent.edit",
+      "kind": "form",
+      "viewKey": "edit",
+      "titleFrom": "record",
+      "columns": [
+        "agentProfile",
+        "promptSegment",
+        "promptOverride",
+        "approvalMode"
+      ],
+      "source": {
+        "from": "record",
+        "kind": "queue"
+      }
+    }
+  ]
+}

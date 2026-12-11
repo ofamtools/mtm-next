@@ -1,0 +1,46 @@
+{
+  "id": "classic_queue_preset_picker",
+  "title": "Classic · Harness preset",
+  "description": "Classic queue preset picker: choose the worker or orchestrator harness preset for the queue.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "queue.preset.pick",
+      "label": "Harness Presets",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "harness",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "queue.preset.pick",
+      "title": "Harness preset",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "viewParams": {
+        "badgeField": "label"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "harness",
+        "queryFilter": true
+      }
+    }
+  ]
+}

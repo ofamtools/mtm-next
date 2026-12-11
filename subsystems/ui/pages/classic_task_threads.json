@@ -1,0 +1,53 @@
+{
+  "id": "classic_task_threads",
+  "title": "Classic · Thread",
+  "description": "Classic thread chat: the thread's messages as a transcript of cards.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "threads.transcript",
+      "label": "Transcript",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "cards",
+      "defaultSource": {
+        "from": "related",
+        "kind": "note",
+        "sortBy": "createdAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "threads.transcript",
+      "kind": "list",
+      "viewKey": "cards",
+      "titleFrom": "record",
+      "mode": "browse",
+      "columns": [
+        "body",
+        "authorLabel",
+        "authorKind"
+      ],
+      "viewParams": {
+        "cardGap": 1,
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false
+      },
+      "source": {
+        "from": "related",
+        "kind": "note",
+        "sortBy": "createdAt"
+      }
+    }
+  ]
+}

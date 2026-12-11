@@ -1,0 +1,48 @@
+{
+  "id": "classic_dispatch_target",
+  "title": "Classic · Dispatch to",
+  "description": "Classic dispatch target picker: send the task to a new agent or to one of the live panes.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "dispatch.target",
+      "label": "Target Panes",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "dispatch.target",
+      "title": "Dispatch to",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "viewParams": {
+        "badgeField": "runStatus"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "pane",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ]
+}

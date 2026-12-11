@@ -1,0 +1,43 @@
+{
+  "id": "classic_ux_notes",
+  "title": "Classic · Session UX Notes",
+  "description": "Classic session UX notes: notes taken this session with the page, mode and focus they were written on.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "ux.notes",
+      "label": "UX Notes",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "note",
+        "queryFilter": true,
+        "sortBy": "createdAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "ux.notes",
+      "title": "Session UX Notes",
+      "kind": "list",
+      "viewKey": "picker",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "note",
+        "queryFilter": true,
+        "sortBy": "createdAt"
+      }
+    }
+  ]
+}

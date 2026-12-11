@@ -1,0 +1,51 @@
+{
+  "id": "classic_outline",
+  "title": "Classic · Outline",
+  "description": "Classic Outline, hoisted to a page: fold, focus, rearrange and edit the task hierarchy.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "outline.tree",
+      "label": "Outline Tree",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "tree",
+      "defaultSource": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "outline.tree",
+      "title": "Outline",
+      "kind": "list",
+      "viewKey": "tree",
+      "mode": "outline",
+      "baseMode": "browse",
+      "viewKeySetting": "outline.view",
+      "outline": {
+        "parent": "parent",
+        "order": "order",
+        "status": "workStatus"
+      },
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ]
+}

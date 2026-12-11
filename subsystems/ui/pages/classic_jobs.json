@@ -1,0 +1,138 @@
+{
+  "id": "classic_jobs",
+  "title": "Classic · Jobs",
+  "description": "Classic Jobs space: running and finished runs, schedules and the action log in one grouped table.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "jobs",
+      "label": "Job Groups",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "run",
+        "queryFilter": true,
+        "groups": [
+          {
+            "label": "1. Actively Running",
+            "tone": "accent",
+            "query": {
+              "kind": "run"
+            },
+            "where": {
+              "runStatus": "running"
+            }
+          },
+          {
+            "label": "2. History",
+            "tone": "muted",
+            "query": {
+              "kind": "run",
+              "sortBy": "updatedAt",
+              "desc": true
+            }
+          },
+          {
+            "label": "Schedules",
+            "query": {
+              "kind": "schedule"
+            }
+          },
+          {
+            "label": "Action Log",
+            "tone": "muted",
+            "query": {
+              "kind": "action",
+              "sortBy": "createdAt",
+              "desc": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Job",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "jobs",
+      "title": "Jobs",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "kind",
+        "runStatus",
+        "task",
+        "durationMs",
+        "command"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "run",
+        "queryFilter": true,
+        "groups": [
+          {
+            "label": "1. Actively Running",
+            "tone": "accent",
+            "query": {
+              "kind": "run"
+            },
+            "where": {
+              "runStatus": "running"
+            }
+          },
+          {
+            "label": "2. History",
+            "tone": "muted",
+            "query": {
+              "kind": "run",
+              "sortBy": "updatedAt",
+              "desc": true
+            }
+          },
+          {
+            "label": "Schedules",
+            "query": {
+              "kind": "schedule"
+            }
+          },
+          {
+            "label": "Action Log",
+            "tone": "muted",
+            "query": {
+              "kind": "action",
+              "sortBy": "createdAt",
+              "desc": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Job",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "jobs"
+    }
+  ]
+}

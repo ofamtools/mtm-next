@@ -1,0 +1,48 @@
+{
+  "id": "classic_registers",
+  "title": "Classic · Yank",
+  "description": "Classic yank picker: the registers and yankable values of the focused record.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "yank",
+      "label": "Registers",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "register",
+        "queryFilter": true,
+        "sortBy": "name"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "yank",
+      "title": "Yank",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "viewParams": {
+        "badgeField": "name"
+      },
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "register",
+        "queryFilter": true,
+        "sortBy": "name"
+      }
+    }
+  ]
+}

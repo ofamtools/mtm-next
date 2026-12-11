@@ -1,0 +1,98 @@
+{
+  "id": "classic_git_hub",
+  "title": "Classic · Git and GitHub actions",
+  "description": "Classic Git and GitHub actions: branches and pull requests with the selected record's detail.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "git.actions",
+      "label": "Branches & PRs",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "branch",
+        "queryFilter": true,
+        "groups": [
+          {
+            "label": "Branches",
+            "query": {
+              "kind": "branch"
+            }
+          },
+          {
+            "label": "Pull Requests",
+            "tone": "accent",
+            "query": {
+              "kind": "pr"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Selection",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "git.actions",
+      "title": "Git and GitHub actions",
+      "kind": "list",
+      "viewKey": "table",
+      "mode": "picker",
+      "baseMode": "browse",
+      "columns": [
+        "name",
+        "title",
+        "state",
+        "head",
+        "ahead",
+        "behind"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "branch",
+        "queryFilter": true,
+        "groups": [
+          {
+            "label": "Branches",
+            "query": {
+              "kind": "branch"
+            }
+          },
+          {
+            "label": "Pull Requests",
+            "tone": "accent",
+            "query": {
+              "kind": "pr"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Selection",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "git.actions"
+    }
+  ]
+}

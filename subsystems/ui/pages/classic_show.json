@@ -1,0 +1,147 @@
+{
+  "id": "classic_show",
+  "title": "Classic · Record",
+  "description": "Classic Show page: one record's header, properties, content and connections.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "titleFrom": "record",
+  "splitRatioMax": 42,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "show",
+      "label": "Record",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show",
+      "defaultSource": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "connections",
+      "region": "connections",
+      "label": "Connections",
+      "accepts": [
+        "related",
+        "query",
+        "items"
+      ],
+      "defaultViewKey": "grouped",
+      "defaultSource": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Questions",
+            "related": [
+              "question"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "show",
+      "kind": "detail",
+      "viewKey": "show",
+      "titleFrom": "record",
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "connections",
+      "title": "Connections",
+      "kind": "nav",
+      "viewKey": "grouped",
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Questions",
+            "related": [
+              "question"
+            ],
+            "subjectOnly": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "id": "classic_queue",
+  "title": "Classic · Queues & Dispatch",
+  "description": "Classic Queues & Dispatch: named queues with their dispatch state, and the selected queue's detail.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "queues",
+      "label": "Primary Queue List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "queue",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Selection",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "queues",
+      "title": "Queues & Dispatch",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "status",
+        "priority",
+        "paused",
+        "task",
+        "lane"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "queue",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Selection",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "queues"
+    }
+  ]
+}

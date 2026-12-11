@@ -1,0 +1,56 @@
+{
+  "id": "classic_code_viewer",
+  "title": "Classic · Code",
+  "description": "Classic code viewer: a file's code with its highlights and annotations.",
+  "origin": "classic",
+  "legacyKind": "page",
+  "defaultContainer": "tab",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "code.viewer.lines",
+      "label": "Code",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "stored_page",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "code.viewer.lines",
+      "kind": "markdown",
+      "viewKey": "stored_page",
+      "titleFrom": "record",
+      "mode": "stored-page",
+      "baseMode": "browse",
+      "viewParams": {
+        "fileFields": [
+          "path",
+          "filePath",
+          "value"
+        ],
+        "baseDirFields": [
+          "baseDir",
+          "cwd"
+        ],
+        "codeFields": [
+          "code"
+        ],
+        "contentFields": [
+          "body",
+          "content"
+        ],
+        "emptyText": "No code to show."
+      },
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

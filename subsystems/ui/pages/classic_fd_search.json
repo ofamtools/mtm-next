@@ -1,0 +1,41 @@
+{
+  "id": "classic_fd_search",
+  "title": "Classic · Search Results",
+  "description": "Classic fd search results: matching files and directories with their full path.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "fd.results",
+      "label": "Search Results",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "file",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "fd.results",
+      "title": "Search Results",
+      "kind": "list",
+      "viewKey": "picker",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "file",
+        "queryFilter": true
+      }
+    }
+  ]
+}

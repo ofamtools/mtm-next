@@ -1,0 +1,49 @@
+{
+  "id": "classic_thread_target_picker",
+  "title": "Classic · Switch Thread",
+  "description": "Classic thread switcher: every thread with its last snippet, unread count and agent.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "threads.picker",
+      "label": "Threads",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "threads.picker",
+      "title": "Switch Thread",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "agentStatus"
+      },
+      "decorators": [
+        "flag_gutter"
+      ],
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true,
+        "sortBy": "updatedAt"
+      }
+    }
+  ]
+}

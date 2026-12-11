@@ -1,0 +1,69 @@
+{
+  "id": "classic_confirm_quit",
+  "title": "Classic · Quit Matomeru?",
+  "description": "Classic quit confirmation: your daemon panes keep running in the background.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "confirm.actions",
+      "label": "Confirm Choices",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "items",
+        "kind": "verb",
+        "items": [
+          {
+            "id": "cancel",
+            "title": "Cancel",
+            "description": "Return to Matomeru",
+            "command": "page.close"
+          },
+          {
+            "id": "quit",
+            "title": "Quit",
+            "description": "Exit Matomeru; daemon panes keep running",
+            "command": "app.quit"
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "confirm.actions",
+      "title": "Quit Matomeru?",
+      "kind": "list",
+      "viewKey": "picker",
+      "itemMode": "invoke-command",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "items",
+        "kind": "verb",
+        "items": [
+          {
+            "id": "cancel",
+            "title": "Cancel",
+            "description": "Return to Matomeru",
+            "command": "page.close"
+          },
+          {
+            "id": "quit",
+            "title": "Quit",
+            "description": "Exit Matomeru; daemon panes keep running",
+            "command": "app.quit"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "id": "classic_hint_action_picker",
+  "title": "Classic · Hint Action",
+  "description": "Classic hint action picker: what to do with the hinted value.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "titleFrom": "region",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "hints.action.picker",
+      "label": "Hint Actions",
+      "accepts": [
+        "items",
+        "query",
+        "related",
+        "property"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "items",
+        "kind": "text",
+        "items": [
+          {
+            "id": "copy",
+            "title": "Copy",
+            "description": "Yank the value so it can be pasted"
+          },
+          {
+            "id": "paste",
+            "title": "Paste in input",
+            "description": "Insert into active input or terminal"
+          },
+          {
+            "id": "open",
+            "title": "Open",
+            "description": "Open the resolved path or URL"
+          },
+          {
+            "id": "reveal",
+            "title": "Reveal",
+            "description": "Reveal the path in its directory"
+          }
+        ]
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "hints.action.picker",
+      "title": "Hint Action",
+      "kind": "list",
+      "viewKey": "picker",
+      "titleFrom": "param.title",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "items",
+        "kind": "text",
+        "items": [
+          {
+            "id": "copy",
+            "title": "Copy",
+            "description": "Yank the value so it can be pasted"
+          },
+          {
+            "id": "paste",
+            "title": "Paste in input",
+            "description": "Insert into active input or terminal"
+          },
+          {
+            "id": "open",
+            "title": "Open",
+            "description": "Open the resolved path or URL"
+          },
+          {
+            "id": "reveal",
+            "title": "Reveal",
+            "description": "Reveal the path in its directory"
+          }
+        ]
+      }
+    }
+  ]
+}

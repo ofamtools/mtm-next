@@ -1,0 +1,49 @@
+{
+  "id": "classic_focus",
+  "title": "Classic · Focus & Pomodoro",
+  "description": "Classic Focus & Pomodoro: projects with today's priority, lock and time budget.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "focus.projects",
+      "label": "Focus Projects",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "project",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "focus.projects",
+      "title": "Focus",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "columns": [
+        "priority",
+        "workStatus",
+        "title"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "project",
+        "queryFilter": true
+      }
+    }
+  ]
+}

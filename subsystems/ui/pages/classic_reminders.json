@@ -1,0 +1,68 @@
+{
+  "id": "classic_reminders",
+  "title": "Classic · Reminders",
+  "description": "Classic Reminders: daily and scheduled reminders, pending alerts and history beside the selected reminder.",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "reminders.list",
+      "label": "Reminder List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "schedule",
+        "queryFilter": true,
+        "groupBy": "scheduleKind"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Reminder",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "reminders.list",
+      "title": "Reminders",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "paused",
+        "title",
+        "cron",
+        "nextDueAt",
+        "notifyChannel",
+        "notifyPersistence"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "schedule",
+        "queryFilter": true,
+        "groupBy": "scheduleKind"
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Reminder",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "reminders.list"
+    }
+  ]
+}

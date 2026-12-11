@@ -1,0 +1,41 @@
+{
+  "id": "classic_page_picker",
+  "title": "Classic · Pages",
+  "description": "Classic pages picker: find and open any page in a tab.",
+  "origin": "classic",
+  "legacyKind": "picker",
+  "defaultContainer": "overlay",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "pages",
+      "label": "Pages",
+      "accepts": [
+        "pages",
+        "items",
+        "query"
+      ],
+      "defaultViewKey": "picker",
+      "defaultSource": {
+        "from": "pages"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "pages",
+      "title": "Pages",
+      "kind": "list",
+      "viewKey": "picker",
+      "viewParams": {
+        "badgeField": "keys"
+      },
+      "itemMode": "open-page",
+      "mode": "picker",
+      "baseMode": "browse",
+      "source": {
+        "from": "pages"
+      }
+    }
+  ]
+}

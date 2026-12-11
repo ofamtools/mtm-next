@@ -1,0 +1,65 @@
+{
+  "id": "classic_extensions",
+  "title": "Classic · Extensions",
+  "description": "Classic Extensions space: installed extensions with health, and the focused extension's detail.",
+  "origin": "classic",
+  "legacyKind": "space",
+  "defaultContainer": "tab",
+  "live": true,
+  "splitRatioMax": 50,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "extensions",
+      "label": "Extension List",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "extension",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Extension",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "extensions",
+      "title": "Extensions",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "name",
+        "runStatus",
+        "binary",
+        "version"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "extension",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Extension",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "extensions"
+    }
+  ]
+}

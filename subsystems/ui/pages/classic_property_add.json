@@ -1,0 +1,35 @@
+{
+  "id": "classic_property_add",
+  "title": "Classic · Add property",
+  "description": "Classic add-property form: name a new property and give its value on the record.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "titleFrom": "record",
+  "slots": [
+    {
+      "id": "primary",
+      "region": "launch",
+      "label": "Property Form",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "edit",
+      "defaultSource": {
+        "from": "record"
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "launch",
+      "kind": "form",
+      "viewKey": "edit",
+      "titleFrom": "record",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

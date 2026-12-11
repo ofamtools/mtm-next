@@ -1,0 +1,66 @@
+{
+  "id": "classic_refiner_review",
+  "title": "Classic · Refinement review",
+  "description": "Classic refinement review: checked proposals with their source and change beside the selected proposal.",
+  "origin": "classic",
+  "legacyKind": "modal",
+  "defaultContainer": "overlay",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "refiner.review.proposals",
+      "label": "Proposals",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "refinement",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "region": "refiner.review.selection",
+      "label": "Proposal",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "refiner.review.proposals",
+      "title": "Proposals",
+      "kind": "list",
+      "viewKey": "table",
+      "viewParams": {
+        "multiSelect": true
+      },
+      "columns": [
+        "title",
+        "refinementStatus",
+        "snapshot"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "refinement",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "refiner.review.selection",
+      "title": "Proposal",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "refiner.review.proposals"
+    }
+  ]
+}

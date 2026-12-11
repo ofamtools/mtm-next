@@ -1,0 +1,68 @@
+{
+  "id": "classic_action_log",
+  "title": "Classic · Action Log",
+  "description": "Classic Action Log (defaults/pages/verb-log.json): every dispatched action, newest first, with its details.",
+  "origin": "classic",
+  "legacyKind": "json",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "actions",
+      "label": "Action Rows",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "table",
+      "defaultSource": {
+        "from": "query",
+        "kind": "action",
+        "queryFilter": true,
+        "sortBy": "createdAt"
+      }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Action",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
+    }
+  ],
+  "regions": [
+    {
+      "id": "actions",
+      "title": "Action Log",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "source",
+        "command",
+        "target",
+        "outcome",
+        "spaceLabel",
+        "createdAt"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "action",
+        "queryFilter": true,
+        "sortBy": "createdAt"
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Action",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "actions"
+    }
+  ]
+}

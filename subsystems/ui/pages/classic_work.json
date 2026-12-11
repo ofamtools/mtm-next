@@ -1,0 +1,64 @@
+{
+  "id": "classic_work",
+  "title": "Classic · Work",
+  "description": "Classic Work space: every task as a project-rooted tree (or table), full width.",
+  "origin": "classic",
+  "legacyKind": "space",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {
+      "id": "primary",
+      "region": "tasks",
+      "label": "Task Tree",
+      "accepts": [
+        "query",
+        "related",
+        "items"
+      ],
+      "defaultViewKey": "tree",
+      "defaultSource": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ],
+  "regions": [
+    {
+      "id": "tasks",
+      "title": "Tasks",
+      "kind": "list",
+      "viewKey": "tree",
+      "mode": "work",
+      "baseMode": "browse",
+      "viewKeySetting": "work.view",
+      "viewKeys": [
+        "tree",
+        "table",
+        "cards",
+        "rich"
+      ],
+      "outline": {
+        "parent": "parent",
+        "order": "order",
+        "status": "workStatus"
+      },
+      "decorators": [
+        "flag_gutter",
+        "lane_bars"
+      ],
+      "columns": [
+        "title",
+        "workStatus",
+        "priority",
+        "parent"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "queryFilter": true
+      }
+    }
+  ]
+}
