@@ -166,7 +166,8 @@ func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) value
 	if len(spec.RefKinds) > 0 && (spec.Type == core.ParamRef || spec.Type == core.ParamList) {
 		def.RefKind = spec.RefKinds[0]
 	}
-	meta := values.Map{"section": spec.Section}
+	_, status := schema.StatusColumn(spec.Name)
+	meta := values.Map{"section": spec.Section, "status": status || spec.ShowFormat == "status"}
 	if spec.Style != nil {
 		meta["display"], meta["on"], meta["off"] = spec.Style.Display, spec.Style.On, spec.Style.Off
 		meta["onLabel"], meta["offLabel"] = spec.Style.OnLabel, spec.Style.OffLabel
@@ -219,4 +220,13 @@ func choices(schema data.Schema, spec data.FieldSpec) []values.ChoiceOption {
 		}
 	}
 	return out
+}
+
+// UniversalProperties projects the shared property schema for any record backend.
+func UniversalProperties() []values.Field {
+	var fields []values.Field
+	for _, spec := range data.UniversalFields() {
+		fields = append(fields, fieldDef(data.Schema{}, spec, spec.Name, data.UniversalFieldTitle(spec.Name)))
+	}
+	return fields
 }

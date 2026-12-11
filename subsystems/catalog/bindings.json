@@ -455,6 +455,7 @@
   {"nounKind": "app", "keys": ["g", "C"], "verb": "app.openThemePicker", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "themes and colors"},
   {"nounKind": "app", "keys": ["g", "U"], "verb": "app.upgrade", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "upgrade & restart"},
   {"nounKind": "app", "keys": ["g", "B"], "verb": "binding.reload", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "reload bindings"},
+  {"nounKind": "theme", "mode": "theme-picker", "keys": ["ctrl+g"], "verb": "theme.apply", "hint": "apply theme globally"},
   {"nounKind": "theme", "mode": "theme-picker", "keys": ["enter"], "verb": "theme.apply", "hint": "apply theme"},
   {"nounKind": "theme", "mode": "theme-picker", "keys": ["f"], "verb": "theme.cycleFocus", "hint": "cycle focus color"},
   {"nounKind": "action", "mode": "question-choices", "keys": ["enter"], "verb": "question.answer", "hint": "answer question"},

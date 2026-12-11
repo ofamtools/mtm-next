@@ -1,4 +1,10 @@
 [
+  {"key":"status.glyphs","value":{"running":"▶","in_progress":"▶","active":"●","needs_you":"◉","review":"◈","blocked":"⊘","waiting":"◷","pending":"◷","queued":"◷","planned":"○","idle":"○","paused":"‖","parked":"‖","done":"✓","completed":"✓","answered":"✓","merged":"✔","failed":"✕","error":"✕","dead":"×","exited":"×","cancelled":"–","archived":"▫","unread":"●","pinned":"⚑","starred":"★","snoozed":"◔","unstarred":"☆","unpinned":"⚐"},"description":"Status and signal glyphs drawn directly left of their text; each default occupies one terminal cell."},
+  {"key":"ui.statusIcons","value":true,"description":"Show configurable status glyphs, independently of status colors."},
+  {"key":"panes.showStatus","value":true,"description":"Show the Live Panes status summary, independently of status colors and icons."},
+  {"key":"status.colors.enabled","value":true,"description":"Use globally configured status colors; disable for ordinary text color."},
+  {"key":"status.colors","value":{},"description":"Global status color overrides: status name to theme role, named color, hex or ANSI index."},
+  {"key":"theme.recordOverrides","value":true,"description":"Apply the ordinary theme property of each record; disable to use the global theme everywhere."},
   {"key": "actPicker.enabled", "value": true, "description": "Enable the semicolon shortcut for the Act Picker."},
   {"key": "actPicker.navWidth", "value": 20, "description": "Width, in percent, of the Act Picker Context Chain."},
   {"key": "portal.navStyle", "value": "turns", "options": ["turns", "sections"], "description": "Portal navigation layout: chronological turn artifacts or legacy sections."},

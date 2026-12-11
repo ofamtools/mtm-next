@@ -34,7 +34,11 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		badges := r.decorators.Decorate(in.Decorators, rec)
 		for _, field := range values.Args(in.Params).Strings("badgeFields") {
 			if text := rec.Field(field).DisplayText(); text != "" {
-				badges = append(badges, ochazukeui.Badge{Text: text, Tone: values.Args(in.Params).String("badgeTone", "accent")})
+				tone := rec.Field(field).Tone
+				if tone == "" {
+					tone = values.Args(in.Params).String("badgeTone", "accent")
+				}
+				badges = append(badges, ochazukeui.Badge{Text: text, Tone: tone})
 			}
 		}
 		var relCounts []values.ChoiceOption

@@ -16,7 +16,7 @@ func (p *Prototype) stepRecordsQuery(rs values.RunState, args values.Args) value
 	if err := json.Unmarshal(payload, &spec); err != nil {
 		return rs.Fail(err)
 	}
-	set, err := p.records.Query(spec)
+	set, err := p.reader.Query(spec)
 	return withActionResult(rs, set, err)
 }
 

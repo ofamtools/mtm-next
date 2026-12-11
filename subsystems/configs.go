@@ -42,6 +42,18 @@ func (s layeredSettings) Int(key string, fallback int) int {
 	return s.first.Int(key, fallback)
 }
 
+// Map applies the same precedence to object settings as scalar settings.
+func (s layeredSettings) Map(key string) values.Map {
+	for _, reader := range []values.SettingsReader{s.first, s.then} {
+		if objects, ok := reader.(interface{ Map(string) values.Map }); ok {
+			if value := objects.Map(key); value != nil {
+				return value
+			}
+		}
+	}
+	return nil
+}
+
 // registerConfigs registers every config kind in the registry (a builder
 // that creates a config record, a source that pages them) and keeps the
 // running catalog in step with the verb and binding records, and the

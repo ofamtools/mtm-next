@@ -361,6 +361,9 @@ func (r Record) Field(name string) Field {
 
 func (r Record) populateField(def Field) Field {
 	def.Value = r.raw[def.Name]
+	if Args(def.presentation).Bool("status", false) && def.DisplayText() != "" {
+		def.Tone = "status." + strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(def.DisplayText(), "-", "_"), " ", "_"))
+	}
 	if def.Kind == "" {
 		def.Kind = inferFieldKind(def.Value)
 	}

@@ -203,6 +203,9 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 			if item.prop.Active() {
 				tone = "badge.on"
 			}
+			if item.prop.Field().IsStatus() {
+				tone = item.prop.Tone()
+			}
 			if item.selected {
 				tone = "focus"
 			}
@@ -245,6 +248,9 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 			tone = "badge.on"
 		}
 		padded := " " + label + " "
+		if f.IsStatus() {
+			tone = p.Tone()
+		}
 		n := textNode(id, padded, tone)
 		n.Focusable = true
 		n.Facts = facts

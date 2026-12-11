@@ -11,7 +11,7 @@ import (
 // The universal properties are one list, merged into every noun's schema.
 func TestUniversalFieldsAreOneSchema(t *testing.T) {
 	want := []string{ColID, ColRecordKind, ColStarStatus, ColArchiveStatus, ColArchivedAt, ColSnoozedUntil,
-		ColPinStatus, ColMarkStatus, ColCreatedAt, ColUpdatedAt, ColChangeSetNumber}
+		ColPinStatus, ColMarkStatus, ColCreatedAt, ColUpdatedAt, ColChangeSetNumber, "theme"}
 	if got := UniversalFieldNames(); !slices.Equal(got, want) {
 		t.Fatalf("universal fields = %v, want %v", got, want)
 	}

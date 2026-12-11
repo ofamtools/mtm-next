@@ -20,6 +20,10 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 	summary, activity := nav.ActivitySummary()
 	width := values.Args(in.Params).Int("width", 0)
 	spacing := values.Args(in.Params).Bool("sectionGap", true)
+	summaryFields := values.Args(in.Params).Strings("summaryFields")
+	if !values.Args(in.Params).Bool("summaryFieldsEnabled", true) {
+		summaryFields = nil
+	}
 	rows := sectionRows{id: id, cursor: nav.Window().Cursor, focused: values.Args(in.Params).Bool("focused", false)}
 	for _, record := range nav.LeadingItems().Items() {
 		if gap, _ := record.Field("gapBefore").AsBool(); gap && spacing {
@@ -77,6 +81,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			}
 			for _, record := range group.Items.Items() {
 				rows.addGutter(record.Title(), nav.ActivityGutter(record))
+				rows.record(record, summaryFields)
 			}
 			continue
 		}
@@ -128,6 +133,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 				} else {
 					rows.add(record.Title(), tone, true)
 				}
+				rows.record(record, summaryFields)
 			}
 		}
 	}

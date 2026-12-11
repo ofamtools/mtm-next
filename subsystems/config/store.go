@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	"ofam.dev/mtm-next/subsystems/events"
+	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/search"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -171,6 +172,17 @@ func readKindSpecs() ([]kindSpec, error) {
 	var specs []kindSpec
 	if err := json.Unmarshal(body, &specs); err != nil {
 		return nil, fmt.Errorf("config: kinds.json: %w", err)
+	}
+	// Project the universal property schema when the declarations are loaded.
+	// Reads then use the table snapshot; reloading declarations rebuilds it.
+	universal := records.UniversalProperties()
+	for i := range specs {
+		schema := &specs[i].Schema
+		for _, field := range universal {
+			if !slices.ContainsFunc(schema.Fields, func(have values.Field) bool { return have.Name == field.Name }) {
+				schema.Fields = append(schema.Fields, field)
+			}
+		}
 	}
 	return specs, nil
 }

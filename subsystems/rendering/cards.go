@@ -152,6 +152,10 @@ func renderSingleStyledCard(
 	focusBgEnabled bool,
 	cache *tonePaintCache,
 ) ([]string, string) {
+	if palette, ok := card.Props["recordPalette"].(ui.Theme); ok {
+		theme = palette
+		cache = &tonePaintCache{theme: palette, entries: map[string][2]string{}}
+	}
 	accentSpec, _ := card.Props["cardAccent"].(string)
 	bgSpec, _ := card.Props["cardBg"].(string)
 

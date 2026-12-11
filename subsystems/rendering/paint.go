@@ -95,9 +95,12 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 		theme.Version++
 	}
 	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
+	globalTheme := e.withFocusColor(e.resolveTheme(target.Theme), choice)
+	root, theme = e.scopeRecordThemes(root, theme, globalTheme)
+	styledTree := viewtree.New(root, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
 	root = e.renderCardLists(root, theme, tree.FocusID(), size, focusBg)
 	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)
-	painted := Painted{Tree: tree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
+	painted := Painted{Tree: styledTree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
 	out, err := adapter(painted)
 	if err != nil {
 		return values.Frame{}, fmt.Errorf("rendering: %s surface: %w", target.Surface, err)

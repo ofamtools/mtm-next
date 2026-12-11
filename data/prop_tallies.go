@@ -79,7 +79,7 @@ func heldSQL(r string) string {
 		AND NOT EXISTS (SELECT 1 FROM json_each(%[1]s.fields) j2 WHERE j2.key = o.field AND %[3]s)`,
 		r, nonEmptyValue, nonEmptyJ2)
 	for _, c := range universalFields() {
-		if c.Relation != "" {
+		if c.Column == "" {
 			continue
 		}
 		cond := fmt.Sprintf("%s.%s IS NOT NULL", r, c.Column)

@@ -271,7 +271,7 @@ func TestDefaultBindings(t *testing.T) {
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
 		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open", "g W->app.openWork")
-	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
+	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "ctrl+g->theme.apply", "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
 

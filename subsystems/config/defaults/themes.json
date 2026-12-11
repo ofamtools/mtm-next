@@ -21,6 +21,74 @@
       "error": {
         "fg": "error",
         "bold": true
+      },
+      "status.pending": {"fg": "warning"},
+      "status.queued": {"fg": "warning"},
+      "status.completed": {"fg": "success"},
+      "status.answered": {"fg": "success"},
+      "status.error": {"fg": "error"},
+      "status.unread": {"fg": "accent"},
+      "status.pinned": {"fg": "accent"},
+      "status.unpinned": {"fg": "muted"},
+      "status.snoozed": {"fg": "muted"},
+      "status": {
+        "fg": "muted"
+      },
+      "status.starred": {"fg": "warning"},
+      "status.unstarred": {"fg": "muted"},
+      "status.running": {
+        "fg": "info"
+      },
+      "status.needs_you": {
+        "fg": "warning"
+      },
+      "status.idle": {
+        "fg": "muted"
+      },
+      "status.waiting": {
+        "fg": "warning"
+      },
+      "status.active": {
+        "fg": "info"
+      },
+      "status.in_progress": {
+        "fg": "info"
+      },
+      "status.planned": {
+        "fg": "muted"
+      },
+      "status.review": {
+        "fg": "accent"
+      },
+      "status.blocked": {
+        "fg": "error"
+      },
+      "status.done": {
+        "fg": "success"
+      },
+      "status.merged": {
+        "fg": "success"
+      },
+      "status.dead": {
+        "fg": "muted"
+      },
+      "status.exited": {
+        "fg": "muted"
+      },
+      "status.failed": {
+        "fg": "error"
+      },
+      "status.cancelled": {
+        "fg": "muted"
+      },
+      "status.archived": {
+        "fg": "muted"
+      },
+      "status.paused": {
+        "fg": "warning"
+      },
+      "status.parked": {
+        "fg": "muted"
       }
     },
     "mode": "dark",

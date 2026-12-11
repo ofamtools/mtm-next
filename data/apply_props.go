@@ -121,7 +121,7 @@ func (t *txn) setProp(ref core.Ref, local bool, name string, value any) error {
 		return nil
 	case universal && f.Relation != "":
 		return t.setWorkspaceStatus(ref, f, nv)
-	case universal:
+	case universal && f.Column != "":
 		ch.Op = OpStatus
 	case local:
 		ch.Op = OpLocal

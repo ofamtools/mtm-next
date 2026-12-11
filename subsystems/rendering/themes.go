@@ -143,7 +143,7 @@ func (e *engine) resolveTheme(name string) ui.Theme {
 	base := ResolveTheme(name)
 	definition, found := e.themes[name]
 	if !found {
-		return base
+		return e.withStatusColors(base)
 	}
 	signalName := "default"
 	if e.settings != nil {
@@ -152,6 +152,13 @@ func (e *engine) resolveTheme(name string) ui.Theme {
 	global := e.themes[signalName]
 	signals := mergeTheme(ResolveTheme(signalName), global.theme)
 	theme := mergeTheme(base, definition.theme)
+	for token := range e.themes["default"].theme.Tones {
+		if token == "status" || strings.HasPrefix(token, "status.") {
+			if _, exists := theme.Tones[token]; !exists {
+				theme.Tones[token] = signals.Tone(token)
+			}
+		}
+	}
 	// Slot-to-role correspondence is data too. New palettes use the same
 	// semantic slots as the global source, without encoding instances in Go.
 	resolved := make(map[string]string, len(global.palette))
@@ -172,7 +179,7 @@ func (e *engine) resolveTheme(name string) ui.Theme {
 	inheritPaletteRoles(&theme, e.paletteFallback(theme.Dark, global.theme))
 	synthesizeSemanticTones(&theme)
 	theme.Version += signals.Version
-	return theme
+	return e.withStatusColors(theme)
 }
 
 func (e *engine) paletteFallback(dark bool, global ui.Theme) ui.Theme {
@@ -343,5 +350,24 @@ func (e *engine) scopedTheme(tree viewtree.ViewTree, explicit string) string {
 	}
 	choose("page:" + tree.Screen().Top().Page().ID())
 	choose("view:" + route.View)
+	if route.Ref != nil && (e.settings == nil || e.settings.Bool("theme.recordOverrides", true)) {
+		record := tree.Screen().Top().Page().Record()
+		assigned := themeProperty(record.Field("theme").Value)
+		if record.Ref() == *route.Ref {
+			if _, exists := e.themes[assigned]; assigned != "" && exists {
+				return assigned
+			}
+		}
+
+		for _, node := range tree.Nodes() {
+			if node.Ref == nil || node.Ref.Kind != route.Ref.Kind || node.Ref.ID != route.Ref.ID {
+				continue
+			}
+			assigned, _ := node.Props["recordTheme"].(string)
+			if _, exists := e.themes[assigned]; assigned != "" && exists {
+				return assigned
+			}
+		}
+	}
 	return name
 }
