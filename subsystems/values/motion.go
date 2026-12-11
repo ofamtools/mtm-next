@@ -2,6 +2,8 @@ package values
 
 import (
 	"maps"
+	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -309,10 +311,30 @@ func (r Route) Key() string {
 	if r.SetSpec != nil && r.SetSpec.Kind != "" {
 		return r.View + ":" + r.SetSpec.Kind
 	}
+	key := r.View
 	if kind, ok := r.Params["kind"].(string); ok && kind != "" {
-		return r.View + ":" + kind
+		key += ":" + kind
 	}
-	return r.View
+	params := url.Values{}
+	for name, value := range r.Params {
+		if name == "kind" {
+			continue
+		}
+		switch value := value.(type) {
+		case string:
+			params.Set(name, value)
+		case bool:
+			params.Set(name, strconv.FormatBool(value))
+		case int:
+			params.Set(name, strconv.Itoa(value))
+		case float64:
+			params.Set(name, strconv.FormatFloat(value, 'g', -1, 64))
+		}
+	}
+	if len(params) > 0 {
+		key += "?" + params.Encode()
+	}
+	return key
 }
 
 // ResourceMount represents one mounted live runtime resource (e.g. a PTY pane viewport).

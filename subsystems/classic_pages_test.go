@@ -91,7 +91,7 @@ func TestClassicPagesMountInEitherContainer(t *testing.T) {
 			}
 			args := values.Args{"page": id, "params": params}
 			overlay := commandCollection(t, proto, origin, "page.openAsOverlay", args)
-			assertRouteLayer(t, overlay, id, 1)
+			assertRouteLayer(t, overlay, (values.Route{View: id, Params: wantParams}).Key(), 1)
 			if got := overlay.ActiveRoute().Params; !maps.Equal(got, wantParams) {
 				t.Errorf("overlay route params = %#v, want %#v", got, wantParams)
 			}
@@ -102,7 +102,7 @@ func TestClassicPagesMountInEitherContainer(t *testing.T) {
 			assertRouteLayer(t, listKeys(t, proto, overlay, "esc"), origin.ActiveRoute().Key(), 0)
 
 			tab := commandCollection(t, proto, overlay, "page.openAsTab", args)
-			assertRouteLayer(t, tab, id, 0)
+			assertRouteLayer(t, tab, (values.Route{View: id, Params: wantParams}).Key(), 0)
 			if got := tab.ActiveRoute().Params; !maps.Equal(got, wantParams) {
 				t.Errorf("tab route params = %#v, want %#v", got, wantParams)
 			}
@@ -188,8 +188,8 @@ func TestClassicPagesExplorerActions(t *testing.T) {
 		t.Fatalf("JSON action did not show selected definition: %s", jsonView.FormatSummary())
 	}
 	explorer = listKeys(t, proto, jsonView, "esc")
-	assertRouteLayer(t, listKeys(t, proto, explorer, "t"), "classic_test_board", 0)
-	assertRouteLayer(t, listKeys(t, proto, explorer, "o"), "classic_test_board", 1)
+	assertRouteLayer(t, listKeys(t, proto, explorer, "t"), (values.Route{View: "classic_test_board", Params: values.Map{"custom": "preserved"}}).Key(), 0)
+	assertRouteLayer(t, listKeys(t, proto, explorer, "o"), (values.Route{View: "classic_test_board", Params: values.Map{"custom": "preserved"}}).Key(), 1)
 
 	binder := listKeys(t, proto, explorer, "b")
 	if binder.Top().Z() != 1 || binder.ActiveRoute().View != "page_slot_binder" {
@@ -275,7 +275,7 @@ func TestClassicPageInstallRebindsLivePage(t *testing.T) {
 		t.Errorf("changed-kind source = %+v, want an unfiltered document query", fallback)
 	}
 	installed := commandCollection(t, proto, origin, "page.openAsOverlay", values.Args{"page": installedID})
-	assertRouteLayer(t, installed, installedID, 1)
+	assertRouteLayer(t, installed, (values.Route{View: installedID, Params: values.Map{"custom": "preserved"}}).Key(), 1)
 	page := installed.Top().Page()
 	if page.Title() != "Bound Notes" || !page.Live() {
 		t.Fatalf("mounted page title = %q, live = %t", page.Title(), page.Live())

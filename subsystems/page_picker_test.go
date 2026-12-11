@@ -40,6 +40,13 @@ func assertRouteLayer(t *testing.T, screen values.Screen, key string, z int) {
 	}
 }
 
+func assertViewLayer(t *testing.T, screen values.Screen, view string, z int) {
+	t.Helper()
+	if screen.Top().Z() != z || screen.ActiveRoute().View != view {
+		t.Fatalf("got route %s at Z=%d, want view %s at Z=%d", screen.ActiveRoute().Key(), screen.Top().Z(), view, z)
+	}
+}
+
 func TestPagePickerShortcutsListRegisteredPages(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

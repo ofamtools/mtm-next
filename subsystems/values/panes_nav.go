@@ -308,19 +308,15 @@ func PaneDeadGrace(settings SettingsReader) time.Duration {
 	return time.Duration(max(0, seconds)) * time.Second
 }
 
-// IsLive reports whether pane still runs: its record must satisfy a liveWhen
-// predicate, and a reader that knows the terminal host's panes must not
-// report it gone.
+// IsLive uses the terminal host's process state when known, falling back to
+// the record's liveWhen predicates when the host cannot answer.
 func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
-	if !c.recordIsLive(pane) {
-		return false
-	}
 	if host, ok := reader.(PaneLiveness); ok {
-		if live, known := host.PaneLive(pane.Ref().ID); known && !live {
-			return false
+		if live, known := host.PaneLive(pane.Ref().ID); known {
+			return live
 		}
 	}
-	return true
+	return c.recordIsLive(pane)
 }
 
 func (c PanesNavConfig) recordIsLive(pane Record) bool {

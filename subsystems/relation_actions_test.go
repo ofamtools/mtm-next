@@ -84,7 +84,7 @@ func TestPressRRelatesThroughRecordAndKindPickers(t *testing.T) {
 	screen := taskIndexScreen(t, p)
 
 	picker := listKeys(t, p, screen, "R")
-	assertRouteLayer(t, picker, "crossref_picker", 1)
+	assertViewLayer(t, picker, "crossref_picker", 1)
 
 	// Switch the noun list to noun and pick the noun:pane record.
 	picker = listKeys(t, p, picker, "shift+tab", "/")
@@ -98,7 +98,7 @@ func TestPressRRelatesThroughRecordAndKindPickers(t *testing.T) {
 	}
 
 	kinds := listKeys(t, p, picker, "enter")
-	assertRouteLayer(t, kinds, "modal.picker", 1)
+	assertViewLayer(t, kinds, "modal.picker", 1)
 	if title := kinds.Top().Page().Title(); !strings.Contains(title, "Relation kind: "+task.Ref().String()+" → noun:pane") {
 		t.Fatalf("kind picker title = %q", title)
 	}
@@ -154,7 +154,7 @@ func TestRelationGraphRRelatesFocusedNode(t *testing.T) {
 	screen := listKeys(t, p, p.UI().Mount(page), "l")
 
 	picker := listKeys(t, p, screen, "R")
-	assertRouteLayer(t, picker, "crossref_picker", 1)
+	assertViewLayer(t, picker, "crossref_picker", 1)
 	picker = listKeys(t, p, picker, "shift+tab", "/")
 	picker = prototypeKey(t, p, picker, "paste", "noun:note")
 	picker = listKeys(t, p, picker, "enter", "tab", "/")

@@ -55,7 +55,7 @@ func TestOutlineModalTitleAndParent(t *testing.T) {
 
 func assertOutlineModal(t *testing.T, proto *subsystems.Prototype, screen values.Screen, heading, parent, title, mode string) {
 	t.Helper()
-	assertRouteLayer(t, screen, "outline_edit_modal", 1)
+	assertViewLayer(t, screen, "outline_edit_modal", 1)
 	region := collectionRegion(t, screen)
 	input, ok := region.Input()
 	if !ok || input.Mode() != mode || input.Value() != title {

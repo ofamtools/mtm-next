@@ -33,7 +33,8 @@
             {"field": "runStatus", "op": "eq", "value": "needs_you"},
             {"field": "runStatus", "op": "eq", "value": "running"},
             {"field": "runStatus", "op": "eq", "value": "waiting"},
-            {"field": "runStatus", "op": "eq", "value": "idle"}
+            {"field": "runStatus", "op": "eq", "value": "idle"},
+            {"field": "runStatus", "op": "eq", "value": "done"}
           ],
           "showDefunctSetting": "panes.showDefunct",
           "childFields": ["parentPane", "parent"],
@@ -68,6 +69,7 @@
               {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
               {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
               {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},
+              {"id": "panes", "kind": "route", "title": "Panes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Panes"}}},
               {"id": "subpanes", "kind": "route", "title": "Subpanes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Subpanes", "children": true}}}
             ]
           },

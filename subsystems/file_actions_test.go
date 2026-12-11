@@ -328,7 +328,7 @@ func TestFilesAbspathTrailAndEmptyDirBookmarks(t *testing.T) {
 	screen = screen.ClearToasts()
 
 	step("b")
-	if screen.Top().Z() != 1 || screen.Top().Page().ID() != "modal.picker" {
+	if screen.Top().Z() != 1 || screen.Top().Page().Route().View != "modal.picker" {
 		t.Fatalf("b after bookmark in empty dir = Z:%d page:%s", screen.Top().Z(), screen.Top().Page().ID())
 	}
 }

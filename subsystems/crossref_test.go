@@ -38,11 +38,11 @@ func TestExplorerCrossReference(t *testing.T) {
 	}
 	origin := proto.UI().Mount(page)
 	nounPicker := listKeys(t, proto, origin, "C")
-	assertRouteLayer(t, nounPicker, "modal.picker", 1)
+	assertViewLayer(t, nounPicker, "modal.picker", 1)
 	cancelled := listKeys(t, proto, nounPicker, "esc")
 	assertRouteLayer(t, cancelled, "explorer", 0)
 	schemaDiff := listKeys(t, proto, nounPicker, "j", "enter")
-	assertRouteLayer(t, schemaDiff, "crossref", 1)
+	assertViewLayer(t, schemaDiff, "crossref", 1)
 	if got := schemaDiff.Top().Page().Title(); !strings.Contains(got, "A noun:task") || !strings.Contains(got, "B noun:lane") {
 		t.Fatalf("wrong schema pair: %s", got)
 	}
@@ -58,7 +58,7 @@ func TestExplorerCrossReference(t *testing.T) {
 		}
 	}
 	picker := listKeys(t, proto, explorer, "tab", "C")
-	assertRouteLayer(t, picker, "crossref_picker", 1)
+	assertViewLayer(t, picker, "crossref_picker", 1)
 	if selected, ok := collectionRegion(t, picker).Selected(); !ok || selected.Ref() != left.Ref() {
 		t.Fatal("record picker did not start on the selected kind")
 	}
@@ -69,7 +69,7 @@ func TestExplorerCrossReference(t *testing.T) {
 		t.Fatal("record picker did not expose the archived lane")
 	}
 	diff := listKeys(t, proto, picker, "enter")
-	assertRouteLayer(t, diff, "crossref", 1)
+	assertViewLayer(t, diff, "crossref", 1)
 	if layout := diff.Top().Page().Layout(); layout != "rows" {
 		t.Fatalf("default comparison layout = %q", layout)
 	}
@@ -110,7 +110,7 @@ func TestExplorerCrossReference(t *testing.T) {
 		t.Errorf("A and B values did not render on the same row:\n%s", frame.String())
 	}
 	inspected := listKeys(t, proto, diff, "enter")
-	if focus := inspected.Top().Page().FocusID(); focus != "crossref/detail" {
+	if focus := inspected.Top().Page().FocusID(); focus != diff.ActiveRoute().Key()+"/detail" {
 		t.Errorf("Enter focused %s, want selected row detail", focus)
 	}
 

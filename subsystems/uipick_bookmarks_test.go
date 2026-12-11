@@ -62,7 +62,7 @@ func TestUIPickOnPickAndOnPickArgs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ui.pick push: %v", err)
 	}
-	if s1.Top().Z() != 1 || s1.Top().Page().ID() != "modal.picker" {
+	if s1.Top().Z() != 1 || s1.Top().Page().Route().View != "modal.picker" {
 		t.Fatalf("expected Z=1 modal.picker, got Z=%d id=%s", s1.Top().Z(), s1.Top().Page().ID())
 	}
 
@@ -203,7 +203,7 @@ func TestFilesBookmarkDirAndPickBookmarkDir(t *testing.T) {
 	screen = stepKey(screen, "B")
 	screen = screen.ClearToasts()
 	screen = stepKey(screen, "b")
-	if screen.Top().Z() != 1 || screen.Top().Page().ID() != "modal.picker" {
+	if screen.Top().Z() != 1 || screen.Top().Page().Route().View != "modal.picker" {
 		t.Fatalf("expected modal.picker at Z=1, got Z=%d id=%s", screen.Top().Z(), screen.Top().Page().ID())
 	}
 	if got := screen.Top().Page().Title(); got != "Bookmarked Directories" {
