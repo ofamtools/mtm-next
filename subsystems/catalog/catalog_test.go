@@ -266,7 +266,7 @@ func TestDefaultBindings(t *testing.T) {
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open")
+		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
@@ -355,7 +355,7 @@ func TestCaptureBindings(t *testing.T) {
 		"j->graph.moveDown", "down->graph.moveDown", "k->graph.moveUp", "up->graph.moveUp",
 		"+->graph.depthInc", "=->graph.depthInc", "-->graph.depthDec", "_->graph.depthDec",
 		"enter->graph.activate", "backspace->graph.back", "u->graph.unpin", "x->graph.unpin",
-		"0->graph.resetFocus", "o->graph.openFocused", "S->graph.openFocused", "e->graph.openFocused",
+		"0->graph.resetFocus", "o->graph.openFocused", "S->graph.openFocused", "R->graph.relate", "e->graph.openFocused",
 		"y->approval.allowOnce", "a->approval.allowAlways", "d->approval.deny", "n->approval.deny",
 		"f->approval.feedback", "c->approval.feedback",
 		"1->approval.chooseOption", "2->approval.chooseOption", "3->approval.chooseOption", "4->approval.chooseOption",

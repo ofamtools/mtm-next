@@ -76,6 +76,7 @@
   {"key": "work.dispatchIncludeChildren", "value": true, "description": "Dispatching a parent task from Work also enqueues every descendant task, in outline order."},
   {"key": "canvas.view", "value": "cards", "description": "Template for the review card collection."},
   {"key": "canvas.layout", "value": "", "description": "Canvas region layout: split by default, columns, or rows."},
+  {"key": "relate.defaultKind", "value": "", "description": "Default relation kind for R (record.pickRelate). Empty asks with \"related\" first; set e.g. \"related\" to skip the kind picker."},
   {"key": "explorer.crossref.layout", "value": "rows", "options": ["rows", "columns"], "description": "Arrange the cross-reference table and detail pane in columns or rows."},
   {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},
   {"key": "terminal.badges", "value": true, "description": "Show live status, input and scrollback badges on terminal panels."},

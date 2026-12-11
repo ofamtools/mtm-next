@@ -216,6 +216,16 @@ func (r Region) graphFocusedNode(graph RelationGraph) (RelationGraphNode, bool) 
 	return RelationGraphNode{}, false
 }
 
+// graphFocusedRef is the focused concrete node's record, else the origin.
+func (r Region) graphFocusedRef(origin Record) Ref {
+	if graph, ok := r.BuildRegionRelationGraph(); ok {
+		if node, ok := r.graphFocusedNode(graph); ok && !node.Ref.IsZero() {
+			return node.Ref
+		}
+	}
+	return origin.Ref()
+}
+
 func (r Region) graphCapabilities() []Capability {
 	origin, ok := r.nav.Selected()
 	if !ok {
@@ -259,14 +269,11 @@ func (r Region) graphCapabilities() []Capability {
 				return cur
 			}))
 		}},
+		{Name: "graph.relate", Hint: "relate focused record", Owner: r.Ref(), Apply: func(rs RunState, _ Args) RunState {
+			return rs.Invoke(Command{Verb: "record.pickRelate", Args: Args{"from": r.graphFocusedRef(origin)}})
+		}},
 		{Name: "graph.openFocused", Hint: "open focused record", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState {
-			target := origin.Ref()
-			if graph, ok := r.BuildRegionRelationGraph(); ok {
-				if node, ok := r.graphFocusedNode(graph); ok && !node.Ref.IsZero() {
-					target = node.Ref
-				}
-			}
-			openArgs := Args{"ref": target}
+			openArgs := Args{"ref": r.graphFocusedRef(origin)}
 			if view := args.String("view", ""); view != "" {
 				openArgs["view"] = view
 			}
