@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Classic pages design</title>
+<style>
+:root{--bg:#12161e;--panel:#1a2030;--line:#33405a;--fg:#e6ebf3;--mute:#9aa7bb;--acc:#8bd9ef;--kw:#f3c98d;--ty:#c7a6ff;--fn:#9be29b;--int:#4f8f5f;--ct:#3d6fb0;--cs:#b0583d;--hl:#ffe36e}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f8fb;--panel:#fff;--line:#d3dae6;--fg:#1b2230;--mute:#56627a;--acc:#0a6f93;--kw:#9a5b00;--ty:#6b3fc2;--fn:#22772f;--hl:#ffe36e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+h1{margin:.2em 0}h2{margin:1.6em 0 .4em;border-bottom:1px solid var(--line);padding-bottom:.2em}h3{margin:.2em 0}
+a{color:var(--acc)}code{font:13px ui-monospace,Menlo,monospace;color:var(--kw)}
+.kw{color:var(--kw);font-family:ui-monospace,Menlo,monospace}.ty{color:var(--ty);font-family:ui-monospace,Menlo,monospace;font-weight:600}.fn{color:var(--fn);font-family:ui-monospace,Menlo,monospace}
+.b{display:inline-block;font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:4px;margin-left:6px;vertical-align:middle;color:#fff;background:#556}
+.b.pure{background:#2f7d55}.b.argless{background:#6b5ea8}.b.ct{background:var(--ct)}.b.cs{background:var(--cs)}.b.int{background:var(--int)}.b.zef{background:#7a6a2a}.b.add{background:#2b7a8a}.b.json{background:#875a9b}.b.lane{background:#444c60}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:10px 0}
+.card h3 .path{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
+.calls{margin:.4em 0 0;padding-left:1.2em}.calls li{margin:2px 0}
+.tag{font:600 10px ui-monospace,Menlo,monospace;padding:2px 5px;border-radius:3px;color:#fff;margin-right:6px}
+.tag.INTERNAL{background:var(--int)}.tag.CROSS-TYPE{background:var(--ct)}.tag.CROSS-SUBSYSTEM{background:var(--cs)}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.toolbar input[type=search]{padding:6px 8px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:200px}
+.toolbar label{font-size:13px;color:var(--mute)}
+nav.index ul{list-style:none;padding-left:1.1em;margin:.1em 0}nav.index>ul{padding-left:0}
+nav.index li{margin:1px 0}
+mark{background:var(--hl);color:#000;border-radius:2px}
+.hidden-by-filter{display:none!important}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}th{position:sticky;top:0;background:var(--panel)}
+td code{white-space:nowrap}
+.matrix td{text-align:center}.matrix td:first-child{text-align:left}
+.legend{color:var(--mute);font-size:13px}
+.law{border-left:4px solid var(--kw);padding-left:10px}
+.mermaid{background:#fff;border-radius:6px;padding:8px;overflow-x:auto}
+pre{background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:6px;overflow-x:auto;font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+<h1>Classic Pages on mtm-next <span class="b add">ADDITIVE</span><span class="b json">DATA-ONLY INSTANCES</span><span class="b cs">CROSS-SUBSYSTEM</span></h1>
+<p class="legend">Lane 1 (651b92100341) · task <code>task:4143355ab80f</code> · base <code>origin/main@e76fae3</code> (v0.3.5) · dossier <code>~/hub/docs/2026-12-10-classic-pages-mtm-next-dossier.md</code></p>
+<div class="card law">
+<b>Verdict.</b> Every old matomeru page and modal becomes one <code>subsystems/ui/pages/classic_*.json</code> <span class="ty">PageConfig</span>, rendered by the existing <span class="fn">Loader.OpenShell</span> + <span class="ty">ViewRegistry</span>. There is no page/modal split: a modal is the same page opened at <code>Z&gt;0</code> (<code>route.push</code>, <code>KindOverlay</code>); a tab is <code>Z=0</code> (<code>route.open</code>). Four additive fields (<code>origin</code>, <code>legacyKind</code>, <code>defaultContainer</code>, <code>slots[]</code>) group and rebind them. Nothing existing is replaced; preferring classic pages is opt-in (default <code>false</code>).
+</div>
+
+<div class="toolbar">
+<input type="search" id="filter" placeholder="Filter cards &amp; rows…">
+<input type="search" id="highlight" placeholder="Highlight (non-filtering)…">
+<label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+<label>legacyKind <select id="kindSel"><option value="">all</option><option>space</option><option>standalone</option><option>page</option><option>json</option><option>modal</option><option>picker</option></select></label>
+<span class="legend" id="count"></span>
+</div>
+
+<h2 id="index">Symbol Index</h2>
+<nav class="index" id="symindex"></nav>
+
+<h2 id="diagram">Pipeline</h2>
+<pre class="mermaid">
+flowchart LR
+  subgraph JSON["subsystems/ui/pages (data)"]
+    CJ["classic_*.json<br/>origin=classic · legacyKind · slots[]"]
+    EJ["existing *.json<br/>(untouched)"]
+    CP["classic_pages.json<br/>Explorer"]
+    SB["page_slot_binder.json"]
+  end
+  subgraph VALUES["subsystems/values"]
+    PC["PageConfig<br/>+Origin +LegacyKind<br/>+DefaultContainer +Slots"]
+    PS["PageSlotConfig"]
+    SC["SourceConfig"]
+  end
+  subgraph UI["subsystems/ui"]
+    L["Loader.OpenShell"]
+    VR["ViewRegistry.Build"]
+    PR["Projector.layerNode"]
+  end
+  subgraph CAT["subsystems/catalog"]
+    V1["page.openAsTab → route.open (Z=0)"]
+    V2["page.openAsOverlay → route.push (Z&gt;0)"]
+    V3["page.bindSlot / page.clone"]
+  end
+  CJ --> PC
+  EJ --> PC
+  PC --> PS --> SC
+  CP --> L
+  SB --> V3
+  V1 --> L
+  V2 --> L
+  V3 --> PC
+  L --> VR --> PR
+  PR -->|"Z=0 tab strip"| TAB["Tab"]
+  PR -->|"Z&gt;0 KindOverlay isolate"| MOD["Modal"]
+</pre>
+
+<h2 id="laws">Constitutional checks <span class="b pure">PURE</span></h2>
+<div class="card">
+<table>
+<tr><th>Law</th><th>How this design holds it</th></tr>
+<tr><td>Transparency</td><td>Each classic page is a <code>page</code> record; <code>slots</code> visible in Show/Edit</td></tr>
+<tr><td>Enabling</td><td>Any page opens as tab or modal; <code>defaultContainer</code> is a hint</td></tr>
+<tr><td>No exceptions</td><td>Zero Go per page; classic pages use the built-in schema</td></tr>
+<tr><td>Stop &amp; document</td><td>Gaps listed in <a href="#gaps">Open gaps</a>, not coded around</td></tr>
+<tr><td>One renderer</td><td>Same <code>ViewRegistry</code> adapters; no classic renderer</td></tr>
+<tr><td>One modal</td><td>Overlay = <code>Projector.layerNode</code> at Z&gt;0; no <code>*_modal.go</code></td></tr>
+</table>
+</div>
+
+<h2 id="cards">Symbol Cards</h2>
+<div id="symcards"></div>
+
+<h2 id="matrix">Boundary Crossings Matrix</h2>
+<div class="card tablewrap"><table class="matrix" id="matrixTable"></table>
+<p class="legend">Rows call into columns. Counts are outgoing calls listed on the cards above.</p></div>
+
+<h2 id="contract">Pinned JSON contract</h2>
+<div class="card">
+<pre>{
+  "id": "classic_queue",
+  "title": "Classic · Queues &amp; Dispatch",
+  "origin": "classic",
+  "legacyKind": "standalone",
+  "defaultContainer": "tab",
+  "live": true,
+  "slots": [
+    {"id": "primary", "region": "queues", "label": "Primary Queue List",
+     "accepts": ["query", "related"], "defaultViewKey": "table",
+     "defaultSource": {"from": "query", "kind": "queue", "queryFilter": true}},
+    {"id": "detail", "region": "detail", "label": "Selection Detail",
+     "accepts": ["record", "related"], "defaultViewKey": "show"}
+  ],
+  "regions": [
+    {"id": "queues", "kind": "list", "viewKey": "table", "viewKeySetting": "index.view",
+     "source": {"from": "query", "kind": "queue", "queryFilter": true},
+     "columns": ["title", "status", "priority", "paused", "task", "lane"]},
+    {"id": "detail", "kind": "detail", "viewKey": "show", "follows": "queues"}
+  ]
+}</pre>
+<p><b>Slot rule.</b> Each <code>slot.region</code> names a region id in the same page. Binding a slot rewrites that region's <code>source</code> / <code>viewKey</code> in a cloned page record; the original stays untouched.</p>
+<p><b>Container rule.</b> <code>defaultContainer</code> is <code>""</code>/<code>"tab"</code> or <code>"overlay"</code>. <code>page.openAsTab</code> and <code>page.openAsOverlay</code> always win over it.</p>
+<p><b>Overlay pages.</b> Classic modals set <code>defaultContainer:"overlay"</code> and must <i>not</i> set <code>presentation:"overlay"</code>, because <span class="fn">CanOpenStandalone</span> returns false for those and would block opening them as a tab.</p>
+</div>
+
+<h2 id="inventory">Complete legacy inventory <span class="b lane">LANE 2 TARGET LIST</span></h2>
+<p class="legend">Source: <code>~/proj/matomeru</code> — <code>app/app.go</code> (<code>legacySpaces</code>, <code>standalonePages</code>), <code>app/project_tabs.go</code>, <code>defaults/pages/*.json</code>, <code>app/*_page.go</code>, <code>views/*_page.go</code>, <code>app/*modal*.go</code>, <code>app/*picker*.go</code> and every <code>pushModal</code> caller. "Analogue" is the existing mtm-next page a classic page may reuse regions from (never edited).</p>
+<div class="card tablewrap"><table id="invTable"><thead><tr><th>#</th><th>Legacy id</th><th>legacyKind</th><th>Matomeru source</th><th>classic JSON</th><th>Container</th><th>Analogue</th><th>slots[]</th></tr></thead><tbody></tbody></table></div>
+
+<h2 id="gaps">Open gaps (stop-and-document) <span class="b cs">OWNER</span></h2>
+<div class="card">
+<ol>
+<li><b>Composer / form-only modals.</b> <code>richComposerModal</code>, <code>field_edit</code>, <code>zero_field</code>, <code>property_add</code> are forms over one record. Map to a <code>detail</code> region with <code>viewKey:"edit"</code>; no new form renderer. Confirm this is acceptable before Lane 2 writes them.</li>
+<li><b>Picker sources computed in Go.</b> Hint actions, dispatch targets and preset lists were built by Go helpers. Map them to <code>source.from:"items"</code> (caller hands items) or <code>"query"</code>. No per-picker code.</li>
+<li><b>Terminal-backed spaces.</b> <code>panes</code> rail uses live PTY previews; mtm-next has <code>terminal</code> and <code>portal_panes</code> view keys. Classic panes reuses those keys.</li>
+<li><b>Features space</b> is gated by <code>featuresPageActive</code> in matomeru. Classic version is just a page; gating (if any) is an opt-in setting, never hidden.</li>
+</ol>
+<p class="legend">None of these is a limitation claim; each maps onto an existing source/viewKey. Flagged so Neon can confirm the mapping.</p>
+</div>
+
+<h2 id="checks">Checks per lane</h2>
+<div class="card"><table>
+<tr><th>Lane</th><th>Check</th></tr>
+<tr><td>1 · this doc</td><td>HTML only; no gate needed</td></tr>
+<tr><td>2 · JSON pack</td><td>every <code>classic_*.json</code> loads, regions resolve, slots name real regions, opens as tab and overlay</td></tr>
+<tr><td>3 · Explorer</td><td>decode of new fields; verbs open Z=0 and Z&gt;0; opt-in setting on/off</td></tr>
+</table></div>
+</main>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,theme:"default",securityLevel:"strict"});
+</script>
+<script>
+// ---------- Symbols (file -> type -> members) ----------
+const SYMBOLS = [
+ {file:"subsystems/values/pageconfig.go", lane:"3", types:[
+  {name:"PageConfig", kind:"struct", badges:["ADDITIVE"], desc:"One page definition as data. Four new optional fields; existing fields unchanged.",
+   fields:["ID","Title","Description","Presentation","RouteDefaults","OpenWith","Focus","Layout","Live","Regions []RegionConfig","Origin string (new)","LegacyKind string (new)","DefaultContainer string (new)","Slots []PageSlotConfig (new)"],
+   members:[
+    {name:"DecodePageConfig(rec)", badges:["PURE"], desc:"Decodes a page record; new fields decode for free via JSON tags.", calls:[["json.Unmarshal","INTERNAL"],["Record.Raw","CROSS-TYPE"]]},
+    {name:"ApplyRouteDefaults(route)", badges:["PURE"], desc:"Unchanged.", calls:[["maps.Clone","INTERNAL"]]},
+    {name:"CanOpenStandalone()", badges:["PURE","ARGLESS"], desc:"Unchanged. Classic modals avoid presentation=overlay so they stay tab-openable.", calls:[["SourceConfig.ForRoute","CROSS-TYPE"],["Args.String","CROSS-TYPE"]]},
+    {name:"SlotByID(id) (proposed)", badges:["PURE"], desc:"Finds a slot; used by the binder.", calls:[]},
+    {name:"WithSlotBound(id, src, viewKey) (proposed)", badges:["PURE"], desc:"Returns a copy with the slot's region source/viewKey rewritten.", calls:[["RegionConfig","CROSS-TYPE"]]}
+   ]},
+  {name:"PageSlotConfig", kind:"struct", badges:["ADDITIVE","PURE"], desc:"A rebindable data slot pointing at one region.",
+   fields:["ID","Region","Label","Description","Accepts []string","DefaultViewKey","DefaultSource SourceConfig"], members:[
+    {name:"Accepts(from) (proposed)", badges:["PURE"], desc:"Whether a source kind may bind here.", calls:[["slices.Contains","INTERNAL"]]}
+   ]},
+  {name:"SourceConfig", kind:"struct", badges:["REUSED"], desc:"Unchanged: from = related|query|record|nouns|kinds|items|property|pages.", fields:["From","Kind","QueryFilter","Items","…"], members:[]}
+ ]},
+ {file:"subsystems/ui/page.go", lane:"—", types:[
+  {name:"Loader", kind:"struct", badges:["REUSED","ZERO EXPORTED FIELDS"], desc:"Builds page shells from PageConfig without I/O.", fields:[], members:[
+   {name:"OpenShell(route)", badges:[], desc:"Resolves route.View (e.g. classic_queue) to its PageConfig and builds a loading shell.", calls:[["Loader.pageConfig","INTERNAL"],["Loader.buildShell","INTERNAL"],["PageConfig.ApplyRouteDefaults","CROSS-TYPE"]]},
+   {name:"Mount(base)", badges:[], desc:"Places a page on a fresh Screen at Z=0.", calls:[["values.NewScreen","CROSS-SUBSYSTEM"]]}
+  ]}
+ ]},
+ {file:"subsystems/ui/registry.go", lane:"—", types:[
+  {name:"ViewRegistry", kind:"struct", badges:["REUSED","ZERO EXPORTED FIELDS"], desc:"One adapter per viewKey (table, tree, show, cards, markdown, terminal…). Classic pages add no keys.", fields:[], members:[
+   {name:"Build(key, in)", badges:[], desc:"Builds a region's ViewNode.", calls:[["ViewAdapter.Build","CROSS-TYPE"],["DecoratorRegistry","CROSS-TYPE"]]}
+  ]}
+ ]},
+ {file:"subsystems/ui/project.go", lane:"—", types:[
+  {name:"Projector", kind:"struct", badges:["REUSED"], desc:"Projects Screen layers. Z=0 gets the tab strip; Z>0 is wrapped in KindOverlay with isolate=true.", fields:[], members:[
+   {name:"layerNode(screen, layer)", badges:[], desc:"The single modal container. No page-specific modal code.", calls:[["Projector.pageNode","INTERNAL"],["tabStrip","INTERNAL"],["ochazuke ui.KindOverlay","CROSS-SUBSYSTEM"]]}
+  ]}
+ ]},
+ {file:"subsystems/classic_pages.go", lane:"3", types:[
+  {name:"classic verbs (handlers)", kind:"funcs", badges:["CROSS-SUBSYSTEM"], desc:"Generic handlers; any page id works, not only classic_*.", fields:[], members:[
+   {name:"page.openAsTab {page}", badges:[], desc:"Runs route.open for the page (Z=0).", calls:[["route.open","CROSS-SUBSYSTEM"]]},
+   {name:"page.openAsOverlay {page}", badges:[], desc:"Runs route.push for the page (Z>0).", calls:[["route.push","CROSS-SUBSYSTEM"]]},
+   {name:"page.openDefault {page}", badges:[], desc:"Picks tab or overlay from defaultContainer.", calls:[["PageConfig.DefaultContainer","CROSS-TYPE"],["page.openAsTab","INTERNAL"],["page.openAsOverlay","INTERNAL"]]},
+   {name:"page.bindSlot {page, slot, source, viewKey}", badges:[], desc:"Clones the page record and rewrites one slot's region.", calls:[["PageConfig.WithSlotBound","CROSS-TYPE"],["records.Create","CROSS-SUBSYSTEM"]]}
+  ]}
+ ]},
+ {file:"subsystems/ui/pages/classic_pages.json", lane:"3", types:[
+  {name:"Classic Pages Explorer", kind:"page", badges:["JSON"], desc:"List of pages (source.from=pages, filter origin=classic) grouped by legacyKind, detail region shows slots.", fields:["regions: pages(list, tree by legacyKind)","detail(show, follows pages)"], members:[
+   {name:"Enter / t / o bindings", badges:[], desc:"Rows in bindings.json: open default, open as tab, open as overlay.", calls:[["page.openDefault","CROSS-SUBSYSTEM"],["page.openAsTab","CROSS-SUBSYSTEM"],["page.openAsOverlay","CROSS-SUBSYSTEM"]]}
+  ]}
+ ]},
+ {file:"subsystems/ui/pages/page_slot_binder.json", lane:"3", types:[
+  {name:"Slot Binder", kind:"page", badges:["JSON"], desc:"Overlay page: slots of the route's page (source.from=property, field slots) plus a picker of sources.", fields:["slots(list)","source picker(items)"], members:[
+   {name:"bind", badges:[], desc:"Runs page.bindSlot.", calls:[["page.bindSlot","CROSS-SUBSYSTEM"]]}
+  ]}
+ ]},
+ {file:"subsystems/ui/pages/classic_*.json", lane:"2", types:[
+  {name:"Classic page pack", kind:"page set", badges:["JSON","ADDITIVE"], desc:"One file per inventory row below. Only existing viewKeys and sources.", fields:["origin=classic","legacyKind","defaultContainer","slots[]","regions[]"], members:[]}
+ ]},
+ {file:"subsystems/config/defaults/settings.json", lane:"3", types:[
+  {name:"classicPages.preferAsDefault", kind:"setting", badges:["OPT-IN"], desc:"bool, default false. When true, start/space routes resolve to classic_* equivalents.", fields:[], members:[]}
+ ]}
+];
+
+// ---------- Inventory ----------
+// [legacyId, legacyKind, source, classicJson, container, analogue, slots]
+const INV = [
+ ["panes","space","app/app.go legacySpaces · app/panes_page.go","classic_panes","tab","portal_panes","rail(query pane) · preview(record terminal)"],
+ ["work","space","app/app.go legacySpaces · views/work_section.go","classic_work","tab","work","tasks(query task, tree) · detail(show)"],
+ ["runs","json","defaults/pages/runs.json","classic_runs","tab","—","runs(query run) · detail(show)"],
+ ["extensions","space","app/app.go legacySpaces","classic_extensions","tab","index","extensions(query extension) · detail(show)"],
+ ["projects","space","app/project_tabs.go · views/projects_space.go","classic_projects","tab","portal","projects(query project) · home(record)"],
+ ["project.home","page","app/project_home.go · views/project_home.go","classic_project_home","tab","portal","sections(related) · strip(related lane)"],
+ ["jobs","space","app/project_tabs.go · views/jobs.go","classic_jobs","tab","index","jobs(query job) · detail(show)"],
+ ["features","space","app/features_page.go · views/features_page.go","classic_features","tab","outline","nav(tree feature) · body(markdown)"],
+ ["files","standalone","app/files.go · views/files.go","classic_files","tab","files","dirs(query file) · preview(file_text)"],
+ ["queue","standalone","app/queue_page.go · views/queue_page.go","classic_queue","tab","queue","primary(query queue) · detail(show)"],
+ ["threads","standalone","app/threads_page.go · views/threads_page.go","classic_threads","tab","inbox","threads(query thread) · chat(related message)"],
+ ["sessions","standalone","app/sessions_desk.go · views/sessions_desk.go","classic_sessions","tab","ai_tools","sessions(query session) · detail(show)"],
+ ["focus","standalone","app/focus_page.go · views/focus_page.go","classic_focus","tab","work","projects(query project) · timer(record)"],
+ ["captures","standalone","app/capture_page.go · views/capture_page.go","classic_captures","tab","inbox","captures(query capture) · detail(show)"],
+ ["reminders","standalone","app/reminders.go · views/reminders_page.go","classic_reminders","tab","reminders","reminders(query reminder) · detail(show)"],
+ ["ideas","standalone","app/ideas.go · views/ideas.go","classic_ideas","tab","index","ideas(query idea) · detail(show)"],
+ ["explorer","json","defaults/pages/explorer.json","classic_explorer","tab","explorer","nouns(nouns) · records(query) · detail(show)"],
+ ["noun.index","json","defaults/pages/noun_index.json (index:{kind})","classic_noun_index","tab","index","records(query route.kind)"],
+ ["noun.archived","json","defaults/pages/noun_index.json (archived:{kind})","classic_noun_archived","tab","index","records(query archiveStatus=archived)"],
+ ["rich.view","json","defaults/pages/rich_view.json","classic_rich_view","tab","rich","groups(kinds) · cards"],
+ ["actions","json","defaults/pages/verb-log.json","classic_action_log","tab","—","log(query verbRun, tree)"],
+ ["show","page","app/show_page.go · views/show*.go","classic_show","tab","show","record(record) · relations(related)"],
+ ["record.modal","modal","app/record_page_modal.go","classic_record_modal","overlay","details_modal","record(record)"],
+ ["outline","page","app/daily_outline.go · views/outline.go","classic_outline","tab","outline","outline(query, outline tree)"],
+ ["outline.modal","modal","app/outline_modal.go","classic_outline_modal","overlay","outline_edit_modal","outline(related)"],
+ ["site/help","page","views/site.go · app/bindings_help.go","classic_help","overlay","help","bindings(items)"],
+ ["inspect","page","app/inspect.go","classic_inspect","tab","inspect","record(record)"],
+ ["reader","page","app/open.go (reader.md)","classic_reader","tab","markdown","doc(record markdown)"],
+ ["scratch","page","app/scratch.go","classic_scratch","tab","text","buffer(record text)"],
+ ["code.viewer","page","app/code_viewer.go · views/code_viewer.go","classic_code_viewer","tab","file_code","file(record file_code)"],
+ ["about","page","app/about.go","classic_about","overlay","about","info(record)"],
+ ["settings","page","app/settings.go","classic_settings","tab","configs","settings(query setting) · edit(show)"],
+ ["answer.modal","modal","app/answer_modal.go · app/panes_questions.go","classic_answer_modal","overlay","question","question(record) · answer(edit)"],
+ ["confirm.quit","modal","app/modals.go (Quit Matomeru)","classic_confirm_quit","overlay","confirm_quit","choices(items)"],
+ ["undo","picker","app/undo_picker.go (Undo a change)","classic_undo_picker","overlay","—","changes(query changeSet)"],
+ ["presets","picker","app/picker_picker.go","classic_preset_picker","overlay","modal.picker","presets(items)"],
+ ["pages","picker","app/pages_picker.go","classic_page_picker","overlay","page_picker","pages(pages)"],
+ ["ref","picker","app/ref_picker.go · app/ref_picker_origin.go","classic_ref_picker","overlay","ref_picker","candidates(query route.kind)"],
+ ["insert","picker","app/insert_picker.go (Insert · …)","classic_insert_picker","overlay","multi_picker","items(items)"],
+ ["context.actions","picker","app/context_actions_picker.go","classic_context_actions","overlay","act_picker","verbs(items)"],
+ ["project.section","picker","app/project_section_picker.go","classic_project_section_picker","overlay","modal.picker","sections(items, nested)"],
+ ["outline.cleanSlate","picker","app/outline_clean_slate_picker.go","classic_clean_slate_picker","overlay","modal.picker","items(related)"],
+ ["fd.search","modal","app/fd_search.go","classic_fd_search","overlay","files","results(query file)"],
+ ["global.search","modal","app/global_search.go","classic_global_search","overlay","query_modal","results(query)"],
+ ["cmdline","modal","app/cmdline.go (NewCommandLineModal)","classic_cmdline","overlay","palette","verbs(items)"],
+ ["dispatch.target","picker","app/dispatch_target.go","classic_dispatch_target","overlay","modal.picker","targets(items)"],
+ ["capture.agent","picker","app/capture.go openCaptureAgentPicker","classic_capture_agent_picker","overlay","modal.picker","agents(query pane)"],
+ ["queue.rich","picker","app/queue_actions.go openRichQueuePicker","classic_queue_picker","overlay","modal.picker","queues(query queue)"],
+ ["queue.preset","picker","app/queue_actions.go openQueuePresetPicker","classic_queue_preset_picker","overlay","modal.picker","presets(items)"],
+ ["queue.agentEditor","modal","app/queue_agent_editor.go","classic_queue_agent_editor","overlay","edit","queue(record edit)"],
+ ["field.edit","modal","app/field_edit.go (NewFormModal)","classic_field_edit","overlay","edit","record(record edit)"],
+ ["zero.field","modal","app/zero_field.go","classic_zero_field","overlay","edit","record(record edit)"],
+ ["property.add","modal","app/property_add.go","classic_property_add","overlay","edit","property(items)"],
+ ["tags","picker","app/tags.go","classic_tag_picker","overlay","multi_picker","tags(query tag)"],
+ ["route.menu","picker","app/route_menu.go","classic_route_menu","overlay","page_picker","routes(pages)"],
+ ["table.columns","picker","app/table_columns.go","classic_column_picker","overlay","multi_picker","columns(property)"],
+ ["table.presets","picker","app/table_presets.go","classic_table_presets","overlay","modal.picker","presets(items)"],
+ ["missing.args","modal","app/missing_args.go (Arguments · …)","classic_arguments","overlay","arguments","params(items)"],
+ ["project.pin","picker","app/scope_mode.go openProjectPinPicker","classic_project_pin_picker","overlay","modal.picker","projects(query project)"],
+ ["hint.action","picker","app/panes_hints.go openHintActionPicker","classic_hint_action_picker","overlay","act_picker","actions(items)"],
+ ["thread.target","picker","app/threads_page.go openThreadTargetPicker","classic_thread_target_picker","overlay","modal.picker","targets(query pane)"],
+ ["composer","modal","app/panes_composer.go · app/insert_picker.go richComposerModal","classic_composer","overlay","edit","draft(record edit) · attach(items)"],
+ ["registers","picker","app/registers.go","classic_registers","overlay","modal.picker","registers(items)"],
+ ["recents","picker","app/recents.go","classic_recents","overlay","modal.picker","recent(query)"],
+ ["upgrade.preview","modal","app/upgrade_preview.go","classic_upgrade_preview","overlay","markdown","notes(record markdown)"],
+ ["ux.notes","modal","app/ux_notes.go","classic_ux_notes","overlay","note","notes(query note)"],
+ ["refiner.review","modal","app/refiner_review.go · views/refiner_review.go","classic_refiner_review","overlay","refiner","items(query) · detail(show)"],
+ ["note.deck","modal","app/note_deck.go","classic_note_deck","overlay","review_deck","notes(related note, cards)"],
+ ["task.threads","modal","app/task_threads.go","classic_task_threads","overlay","inbox","threads(related thread)"],
+ ["task.lineage","modal","app/task_lineage.go","classic_task_lineage","overlay","relation_graph","graph(related task)"],
+ ["context.index","modal","app/context_index.go (Official Context)","classic_context_index","overlay","context_item","context(query context)"],
+ ["git.hub","modal","app/git_hub.go","classic_git_hub","overlay","index","branches(query branch) · prs(query pr)"],
+ ["work.legend","modal","app/work_legend.go","classic_work_legend","overlay","help","legend(items)"]
+];
+
+// ---------- Render ----------
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const badge=b=>{const m={"PURE":"pure","ARGLESS":"argless","CROSS-TYPE":"ct","CROSS-SUBSYSTEM":"cs","ZERO EXPORTED FIELDS":"zef","ADDITIVE":"add","JSON":"json"};return `<span class="b ${m[b]||""}">${esc(b)}</span>`};
+const slug=s=>s.replace(/[^a-z0-9]+/gi,"-").toLowerCase();
+let idx="<ul>", cards="";
+const matrix={};
+for(const f of SYMBOLS){
+ const fid="f-"+slug(f.file);
+ idx+=`<li><a href="#${fid}"><code>${esc(f.file)}</code></a> <span class="legend">lane ${f.lane}</span><ul>`;
+ cards+=`<h3 id="${fid}" style="margin-top:1.2em"><code>${esc(f.file)}</code> <span class="b lane">LANE ${f.lane}</span></h3>`;
+ for(const t of f.types){
+  const tid=fid+"-"+slug(t.name);
+  idx+=`<li><a href="#${tid}"><span class="ty">${esc(t.name)}</span></a> <span class="legend">${t.kind}</span><ul>`;
+  for(const fl of t.fields) idx+=`<li class="legend">· <span class="kw">${esc(fl)}</span></li>`;
+  const memberCalls=t.members.flatMap(m=>m.calls);
+  const cross=memberCalls.some(c=>c[1]!=="INTERNAL")||t.badges.includes("CROSS-SUBSYSTEM");
+  cards+=`<div class="card sym" id="${tid}" data-cross="${cross}"><h3><span class="ty">${esc(t.name)}</span>${t.badges.map(badge).join("")}<span class="path">${t.kind}</span></h3><p>${esc(t.desc)}</p>`;
+  if(t.fields.length) cards+=`<p><b>Fields:</b> ${t.fields.map(x=>`<span class="kw">${esc(x)}</span>`).join(" · ")}</p>`;
+  for(const m of t.members){
+   const mid=tid+"-"+slug(m.name);
+   idx+=`<li><a href="#${mid}"><span class="fn">${esc(m.name)}</span></a></li>`;
+   cards+=`<div id="${mid}" style="margin-top:8px"><b><span class="fn">${esc(m.name)}</span></b>${m.badges.map(badge).join("")}<div>${esc(m.desc)}</div>`;
+   if(m.calls.length) cards+=`<ul class="calls">${m.calls.map(c=>`<li><span class="tag ${c[1]}">${c[1]}</span><code>${esc(c[0])}</code></li>`).join("")}</ul>`;
+   cards+=`</div>`;
+   for(const c of m.calls){const row=f.file.split("/").slice(0,2).join("/");const k=row+"|"+c[1];matrix[k]=(matrix[k]||0)+1;}
+  }
+  cards+=`</div>`; idx+="</ul></li>";
+ }
+ idx+="</ul></li>";
+}
+idx+=`<li><a href="#inventory">Legacy inventory (${INV.length} pages &amp; modals)</a></li><li><a href="#matrix">Boundary matrix</a></li><li><a href="#gaps">Open gaps</a></li></ul>`;
+document.getElementById("symindex").innerHTML=idx;
+document.getElementById("symcards").innerHTML=cards;
+
+// matrix: rows = packages, columns = tag
+const tags=["INTERNAL","CROSS-TYPE","CROSS-SUBSYSTEM"];
+const rows=[...new Set(Object.keys(matrix).map(k=>k.split("|")[0]))];
+let mt=`<tr><th>Caller package</th>${tags.map(t=>`<th><span class="tag ${t}">${t}</span></th>`).join("")}</tr>`;
+for(const r of rows) mt+=`<tr><td><code>${esc(r)}</code></td>${tags.map(t=>`<td>${matrix[r+"|"+t]||"·"}</td>`).join("")}</tr>`;
+mt+=`<tr><td><b>Cross-subsystem edges</b></td><td colspan="3" style="text-align:left">catalog verbs → <code>route.open</code>/<code>route.push</code> · Projector → ochazuke <code>KindOverlay</code> · Loader → <code>values.NewScreen</code> · bindSlot → records store</td></tr>`;
+document.getElementById("matrixTable").innerHTML=mt;
+
+const tb=document.querySelector("#invTable tbody");
+tb.innerHTML=INV.map((r,i)=>`<tr data-kind="${r[1]}" data-cross="${r[4]==="overlay"}"><td>${i+1}</td><td><code>${esc(r[0])}</code></td><td>${r[1]}</td><td>${esc(r[2])}</td><td><code>${esc(r[3])}.json</code></td><td>${r[4]}</td><td><code>${esc(r[5])}</code></td><td>${esc(r[6])}</td></tr>`).join("");
+
+// ---------- Filter / highlight ----------
+const F=document.getElementById("filter"),H=document.getElementById("highlight"),B=document.getElementById("boundary"),K=document.getElementById("kindSel");
+const originals=new Map();
+function apply(){
+ const q=F.value.toLowerCase(),only=B.checked,k=K.value;let shown=0;
+ document.querySelectorAll(".sym").forEach(el=>{const ok=(!q||el.textContent.toLowerCase().includes(q))&&(!only||el.dataset.cross==="true");el.classList.toggle("hidden-by-filter",!ok)});
+ tb.querySelectorAll("tr").forEach(tr=>{const ok=(!q||tr.textContent.toLowerCase().includes(q))&&(!k||tr.dataset.kind===k);tr.classList.toggle("hidden-by-filter",!ok);if(ok)shown++});
+ document.getElementById("count").textContent=`${shown}/${INV.length} inventory rows`;
+ highlight();
+}
+function highlight(){
+ const h=H.value.trim();
+ document.querySelectorAll(".sym, #invTable tbody td").forEach(el=>{
+  if(!originals.has(el))originals.set(el,el.innerHTML);
+  let html=originals.get(el);
+  if(h){const re=new RegExp("("+h.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![^<]*>)","gi");html=html.replace(re,"<mark>$1</mark>")}
+  el.innerHTML=html;
+ });
+}
+[F,H].forEach(x=>x.addEventListener("input",apply));[B,K].forEach(x=>x.addEventListener("change",apply));
+apply();
+</script>
+</body>
+</html>
