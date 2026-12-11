@@ -32,7 +32,7 @@ func (p *Prototype) stepOpenPageAs(verb string) func(values.RunState, values.Arg
 			return rs.Fail(fmt.Errorf("invalid route record %v", args["ref"]))
 		}
 		if args["params"] != nil {
-			params, ok := pageArgumentMap(args["params"])
+			params, ok := argumentMap(args["params"])
 			if !ok {
 				return rs.Fail(fmt.Errorf("route params must be an object"))
 			}
@@ -142,7 +142,7 @@ func bindPageTemplate(template values.Record, rawBindings any) (values.Map, erro
 		}
 		slots[slot.ID] = slot
 	}
-	bindings, ok := pageArgumentMap(rawBindings)
+	bindings, ok := argumentMap(rawBindings)
 	if rawBindings != nil && !ok {
 		return nil, fmt.Errorf("slots must be an object keyed by slot id")
 	}
@@ -151,7 +151,7 @@ func bindPageTemplate(template values.Record, rawBindings any) (values.Map, erro
 		if !exists {
 			return nil, fmt.Errorf("page %s has no slot %q", cfg.ID, id)
 		}
-		changes, ok := pageArgumentMap(bindings[id])
+		changes, ok := argumentMap(bindings[id])
 		if !ok {
 			return nil, fmt.Errorf("slot %q binding must be an object", id)
 		}
@@ -165,26 +165,28 @@ func bindPageTemplate(template values.Record, rawBindings any) (values.Map, erro
 	return fields, nil
 }
 
-func pageArgumentMap(raw any) (values.Map, bool) {
-	switch obj := raw.(type) {
-	case values.Map:
-		return obj, true
-	case values.Args:
-		return values.Map(obj), true
-	default:
-		return nil, false
-	}
-}
-
 func bindPageRegion(regions map[string]values.Map, slot values.PageSlotConfig, changes values.Map) error {
 	region := regions[slot.Region]
 	source, _ := region["source"].(values.Map)
+	if from, ok := changes["from"].(string); ok {
+		if err := validateSlotSource(slot, from); err != nil {
+			return err
+		}
+		if from != values.Args(source).String("from", "") {
+			source = nil
+		}
+	}
+	if kind, ok := changes["kind"].(string); ok && kind != values.Args(source).String("kind", "") {
+		if _, supplied := changes["where"]; !supplied {
+			delete(source, "where")
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(changes)) {
 		value := changes[key]
 		switch key {
 		case "where":
 			if value != nil {
-				where, ok := pageArgumentMap(value)
+				where, ok := argumentMap(value)
 				if !ok {
 					return fmt.Errorf("where must be an object")
 				}
@@ -210,11 +212,6 @@ func bindPageRegion(regions map[string]values.Map, slot values.PageSlotConfig, c
 				region["source"] = source
 			}
 			source[key] = value
-		}
-	}
-	if from, ok := changes["from"].(string); ok {
-		if err := validateSlotSource(slot, from); err != nil {
-			return err
 		}
 	}
 	return nil

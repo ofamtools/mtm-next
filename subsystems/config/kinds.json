@@ -133,10 +133,11 @@
     "kind": "route", "file": "routes.json", "idField": "path", "bases": ["defaults.routes", "config.routes"],
     "schema": {
       "kind": "route", "title": "Route", "plural": "Routes", "icon": "↗", "summaryField": "path",
-      "defaultColumns": ["path", "subjectKind", "label", "pageTemplate"],
+      "defaultColumns": ["path", "subjectKind", "scope", "label", "pageTemplate"],
       "fields": [
         {"name": "path", "label": "Path", "kind": "text"},
         {"name": "subjectKind", "label": "Subject", "kind": "ref", "refKind": "noun"},
+        {"name": "scope", "label": "Scope", "kind": "choice", "choices": [{"value": "", "label": "Default (Record)"}, {"value": "record", "label": "Record"}, {"value": "page-view", "label": "Page View"}]},
         {"name": "name", "label": "Name", "kind": "text"},
         {"name": "label", "label": "Label", "kind": "text"},
         {"name": "pageTemplate", "label": "Page template", "kind": "text"},

@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,6 +33,12 @@ const classicPagesTemplate = `{
 				"from": "items", "kind": "task",
 				"items": [{"id": "example", "title": "Original row"}]
 			}
+		},
+		{
+			"id": "fallback",
+			"region": "fallback",
+			"label": "Fallback rows",
+			"accepts": ["query"]
 		},
 		{
 			"id": "selection",
@@ -70,18 +77,23 @@ func TestClassicPagesMountInEitherContainer(t *testing.T) {
 	dir := t.TempDir()
 	writePickerPage(t, dir, "classic_test_board", classicPagesTemplate)
 	writePickerPage(t, dir, "classic_test_picker", classicPagesPicker)
-	proto, _ := openConfiguredPrototype(t, dir)
+	proto, tasks := openConfiguredPrototype(t, dir)
 	origin := mountPickerOrigin(t, proto)
 
 	// Explicit container selection takes precedence over both the new hint and
 	// the existing presentation metadata on registered page definitions.
 	for _, id := range []string{"classic_test_board", "classic_test_picker", "confirm_quit", "explorer"} {
 		t.Run(id, func(t *testing.T) {
-			args := values.Args{"page": id, "params": values.Map{"origin": "caller"}}
+			params := values.Map{"origin": "caller"}
+			wantParams := maps.Clone(params)
+			if id == "classic_test_board" {
+				wantParams["custom"] = "preserved"
+			}
+			args := values.Args{"page": id, "params": params}
 			overlay := commandCollection(t, proto, origin, "page.openAsOverlay", args)
 			assertRouteLayer(t, overlay, id, 1)
-			if got := overlay.ActiveRoute().Params["origin"]; got != "caller" {
-				t.Fatalf("overlay route parameter = %v, want caller", got)
+			if got := overlay.ActiveRoute().Params; !maps.Equal(got, wantParams) {
+				t.Errorf("overlay route params = %#v, want %#v", got, wantParams)
 			}
 			if overlay.Layers()[0].Page().Route().Key() != origin.ActiveRoute().Key() {
 				t.Fatal("overlay displaced its underlying tab")
@@ -91,8 +103,8 @@ func TestClassicPagesMountInEitherContainer(t *testing.T) {
 
 			tab := commandCollection(t, proto, overlay, "page.openAsTab", args)
 			assertRouteLayer(t, tab, id, 0)
-			if got := tab.ActiveRoute().Params["origin"]; got != "caller" {
-				t.Fatalf("tab route parameter = %v, want caller", got)
+			if got := tab.ActiveRoute().Params; !maps.Equal(got, wantParams) {
+				t.Errorf("tab route params = %#v, want %#v", got, wantParams)
 			}
 			if got := tab.Tabs().Len(); got != 2 {
 				t.Fatalf("open as tab left %d tabs, want 2", got)
@@ -104,6 +116,21 @@ func TestClassicPagesMountInEitherContainer(t *testing.T) {
 			}
 		})
 	}
+	t.Run("with a record ref", func(t *testing.T) {
+		ref := tasks[0].Ref()
+		params := values.Map{"origin": "caller"}
+		args := values.Args{"page": "show", "ref": ref, "params": params}
+		overlay := commandCollection(t, proto, origin, "page.openAsOverlay", args)
+		assertRouteLayer(t, overlay, "show:"+ref.String(), 1)
+		if got := overlay.ActiveRoute().Params; !maps.Equal(got, params) {
+			t.Errorf("overlay route params = %#v, want %#v", got, params)
+		}
+		tab := commandCollection(t, proto, overlay, "page.openAsTab", args)
+		assertRouteLayer(t, tab, "show:"+ref.String(), 0)
+		if got := tab.ActiveRoute().Params; !maps.Equal(got, params) {
+			t.Errorf("tab route params = %#v, want %#v", got, params)
+		}
+	})
 }
 
 func TestClassicPagesExplorerActions(t *testing.T) {
@@ -201,6 +228,7 @@ func TestClassicPageInstallRebindsLivePage(t *testing.T) {
 	mustCreate(t, proto.Records(), "note", values.Map{"title": "Zebra", "authorKind": "owner"})
 	mustCreate(t, proto.Records(), "note", values.Map{"title": "Original fallback", "authorKind": "system"})
 	mustCreate(t, proto.Records(), "note", values.Map{"title": "Ant", "authorKind": "owner"})
+	mustCreate(t, proto.Records(), "document", values.Map{"title": "Document without the old filter"})
 
 	origin := mountPickerOrigin(t, proto)
 	bindings := values.Map{
@@ -208,6 +236,7 @@ func TestClassicPageInstallRebindsLivePage(t *testing.T) {
 			"from": "query", "kind": "note", "where": values.Map{"authorKind": "owner"},
 			"sortBy": "title", "groupBy": "authorKind", "viewKey": "tree",
 		},
+		"fallback":  values.Map{"kind": "document"},
 		"selection": values.Map{"follows": "primary"},
 	}
 	args := values.Args{
@@ -238,6 +267,13 @@ func TestClassicPageInstallRebindsLivePage(t *testing.T) {
 		primary.Source.GroupBy != "authorKind" || primary.ViewKey != "tree" {
 		t.Fatalf("reloaded slot = %+v", primary)
 	}
+	if len(primary.Source.Items) > 0 {
+		t.Errorf("converted query source retained template items: %v", primary.Source.Items)
+	}
+	fallback := cfg.Regions[1].Source
+	if fallback.From != "query" || fallback.Kind != "document" || len(fallback.Where) > 0 {
+		t.Errorf("changed-kind source = %+v, want an unfiltered document query", fallback)
+	}
 	installed := commandCollection(t, proto, origin, "page.openAsOverlay", values.Args{"page": installedID})
 	assertRouteLayer(t, installed, installedID, 1)
 	page := installed.Top().Page()
@@ -249,6 +285,7 @@ func TestClassicPageInstallRebindsLivePage(t *testing.T) {
 		t.Fatalf("live slot view = %q, grouped by %q", region.ViewKey(), region.Nav().GroupField())
 	}
 	assertTitles(t, region.Nav(), "Ant", "Zebra")
+	assertTitles(t, classicPageRegion(t, installed, "fallback").Nav(), "Document without the old filter")
 	rec, ok := page.FollowedRecord(classicPageRegion(t, installed, "detail"))
 	if !ok || rec.Title() != "Ant" {
 		t.Fatalf("live detail follows %q, want Ant", rec.Title())
@@ -305,6 +342,15 @@ func TestClassicPagePreferenceIsOptIn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if setting.Field("value").Value != tc.on {
 				setting = mustSet(t, setting, "value", tc.on)
+			}
+			outline := mustLoad(t, proto.Config(), values.Ref{Kind: "page", ID: "outline"})
+			recordRoute, err := proto.Config().DefaultRoute(outline, nil)
+			if err != nil || recordRoute.Key() != "show:"+outline.Ref().String() {
+				t.Errorf("page record route with pages.preferClassic=%t = %s (%v), want show:page:outline", tc.on, recordRoute.Key(), err)
+			}
+			pageRoute, err := proto.Config().DefaultPageRoute(values.Route{View: "outline", Params: values.Map{"kind": "task"}}, nil)
+			if err != nil || pageRoute.Key() != tc.view+":task" {
+				t.Errorf("default page route with pages.preferClassic=%t = %s (%v), want %s:task", tc.on, pageRoute.Key(), err, tc.view)
 			}
 			if route := proto.TasksRoute(); route.View != tc.view {
 				t.Fatalf("startup route with pages.preferClassic=%t = %s, want %s", tc.on, route.Key(), tc.view)
