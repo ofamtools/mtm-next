@@ -214,7 +214,7 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 
 	// Filter to children (60 rows -> 2 pages), go to Page 2, move cursor down twice.
 	screen = applyTextFieldQuery(t, proto, screen, []string{"/"}, "parent", "nonempty", "")
-	screen = listKeys(t, proto, screen, "pgdown", "j", "j")
+	screen = listKeys(t, proto, screen, ">", "j", "j")
 	nav := collectionRegion(t, screen).Nav()
 	if !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 || nav.Window().Cursor != 2 {
 		t.Fatalf("setup mismatch: filter=%+v total=%d page=%d cursor=%d", nav.Filter(), nav.Items().TotalItems(), nav.Items().PageNumber(), nav.Window().Cursor)

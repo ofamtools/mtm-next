@@ -546,6 +546,9 @@ func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.
 	if exact.Kind != trie.None {
 		return stepResult(ev, screen, chain, exact)
 	}
+	if aliased, as := dispatch.StepAlias(chord, ev, pathKeyAliases(chain.Path())); aliased.Kind != trie.None {
+		return stepResult(as, screen, chain, aliased)
+	}
 	if byClass != nil {
 		cmd := commandFor(*byClass, ev, true)
 		if byClass.Rule.AwaitChar {
