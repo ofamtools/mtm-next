@@ -122,9 +122,20 @@ func (e *engine) QueryProvenance(spec values.QuerySpec) (values.QueryResult, err
 	return values.ExecuteQuery(e, e.dbKey, spec)
 }
 
-// depthMeta is the key of a belongsTo edge's meta that holds the depth the
-// reference was inherited at.
-const depthMeta = "depth"
+// The keys of a belongsTo edge's meta: the full provenance of an inherited
+// link, readable on the relation like any other value.
+const (
+	// inheritedMeta is true on every edge a record inherited.
+	inheritedMeta = "inherited"
+	// inheritedFromMeta is the "kind:id" of the closest parent or source
+	// that handed the reference down.
+	inheritedFromMeta = "inheritedFrom"
+	// viaMeta lists the "kind:id" of every parent or source that handed the
+	// reference down, the closest first.
+	viaMeta = "via"
+	// depthMeta is the depth the reference was inherited at.
+	depthMeta = "depth"
+)
 
 // directLink is one link a new record sets itself: the edge and its end.
 type directLink struct {
@@ -135,7 +146,7 @@ type directLink struct {
 // linkCreated links a record just created into the graph. First the links
 // it sets itself (directLinks), each a direct edge. Then the ones it
 // inherits from its parent and from sources, the other value objects it was
-// made from (inheritSingularLinks).
+// made from (inheritLinks).
 func (e *engine) linkCreated(child values.Ref, fields values.Map, sources []values.Record) error {
 	spec := e.graph.spec(child.Kind)
 	var direct []values.Ref
@@ -148,7 +159,7 @@ func (e *engine) linkCreated(child values.Ref, fields values.Map, sources []valu
 	if parent, ok := e.suppliedParent(spec, fields); ok {
 		sources = append([]values.Record{e.source(parent)}, sources...)
 	}
-	return e.inheritSingularLinks(child, direct, sources)
+	return e.inheritLinks(child, direct, sources)
 }
 
 // directLinks lists the links a new record of spec's kind sets itself: a
@@ -253,28 +264,43 @@ func (e *engine) declaresNonRef(kind, field string) bool {
 	return false
 }
 
-// inheritSingularLinks stamps on child a direct belongsTo edge to every
-// reference it inherits from sources, by values.MergeLineage's one rule:
-// per kind the closest depth wins, and distinct references tied at that
-// depth (a turn touching 2 tasks) are skipped, never guessed. direct, the
-// links child set itself, are the closest there is. Each edge records the
-// depth it was inherited at, so the child's own children weigh it the same
-// way. Nothing is ever rewritten afterwards: what a record was created
-// under is what it stays linked to.
-func (e *engine) inheritSingularLinks(child values.Ref, direct []values.Ref, sources []values.Record) error {
+// inheritLinks stamps on child a direct belongsTo edge to every reference
+// it inherits from sources, by values.MergeLineage's one rule: per kind the
+// closest depth wins, and every distinct reference at that depth is kept (a
+// tool call of a turn touching 2 tasks belongs to both). direct, the links
+// child set itself, are the closest there is and stay plain direct edges.
+// Each inherited edge carries its provenance (inheritedMeta), so the
+// child's own children weigh it the same way and anyone can read where it
+// came from. Nothing is ever rewritten afterwards: what a record was
+// created under is what it stays linked to.
+func (e *engine) inheritLinks(child values.Ref, direct []values.Ref, sources []values.Record) error {
 	lineages := make([][]values.LineageItem, len(sources))
 	for i, source := range sources {
-		lineages[i] = source.TrackedLineage()
+		lineages[i] = source.InheritableLineage()
 	}
 	for _, item := range values.MergeLineage(child.Kind, direct, lineages...) {
-		if item.Depth() == 0 {
+		if !item.Inherited() {
 			continue // a direct link: already written
 		}
-		if err := e.insertEdge(child, values.EdgeBelongsTo, item.Ref(), map[string]any{depthMeta: item.Depth()}); err != nil {
+		if err := e.insertEdge(child, values.EdgeBelongsTo, item.Ref(), provenanceMeta(item)); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// provenanceMeta is the meta of the belongsTo edge that stamps item: that
+// it is inherited, who handed it down and at what depth.
+func provenanceMeta(item values.LineageItem) map[string]any {
+	via := make([]string, len(item.Via()))
+	for i, source := range item.Via() {
+		via[i] = source.String()
+	}
+	meta := map[string]any{inheritedMeta: true, depthMeta: item.Depth(), viaMeta: via}
+	if from, ok := item.InheritedFrom(); ok {
+		meta[inheritedFromMeta] = from.String()
+	}
+	return meta
 }
 
 // insertEdge writes the relation from -kind-> to.
