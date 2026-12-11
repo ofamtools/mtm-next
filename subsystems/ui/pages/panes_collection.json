@@ -4,7 +4,7 @@
   "title": "Tasks",
   "titleFrom": "param.title",
   "routeDefaults": {"kind": "task", "title": "Tasks"},
-  "description": "One app-wide collection in Live Panes order: newest unread, then pinned, then newest to oldest.",
+  "description": "One app-wide collection in Live Panes order: newest unread, then pinned, then newest to oldest. Its route names the view and the parent-child outline it opens with.",
   "live": true,
   "regions": [
     {
@@ -13,7 +13,15 @@
       "titleFrom": "param.title",
       "kind": "list",
       "viewKey": "table",
-      "viewKeySetting": "panes.collectionView",
+      "viewKeyFrom": "param.viewKey",
+      "outlineFrom": "param.outline",
+      "viewParams": {"guides": true, "gapTopLevel": true},
+      "viewParamSettings": {"guides": "panes.collectionTreeGuides", "gapTopLevel": "panes.collectionTreeGap"},
+      "variants": [
+        {"setting": "panes.collectionView", "value": "table", "config": {"viewKey": "table", "viewKeyFrom": "", "outlineFrom": ""}},
+        {"setting": "panes.collectionView", "value": "cards", "config": {"viewKey": "cards", "viewKeyFrom": "", "outlineFrom": ""}},
+        {"setting": "panes.collectionView", "value": "tree", "config": {"viewKey": "tree", "viewKeyFrom": ""}}
+      ],
       "decorators": ["flag_gutter"],
       "source": {"from": "panes.collection", "panesFrom": "panes/nav"}
     }

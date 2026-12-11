@@ -618,14 +618,24 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 
 func (r *ViewRegistry) treeView(in values.ViewInput, key string, nodes []ochazukeui.TreeNode, rows int) ochazukeui.ViewNode {
 	id := nodeID(in, key)
+	props := map[string]any{"nodes": nodes, "active": cursor(in), "selected": cursor(in)}
+	for _, look := range treeLookParams {
+		if value, ok := in.Params[look]; ok {
+			props[look] = value
+		}
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTree, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},
 		Filter: &ochazukeui.FilterSpec{ID: id},
 		Facts:  map[string]any{"empty": rows == 0, "rows": rows},
-		Props:  map[string]any{"nodes": nodes, "active": cursor(in), "selected": cursor(in)},
+		Props:  props,
 	}
 }
+
+// treeLookParams are the view params a tree hands to its node as the
+// outline look: guides, their style, branch tones and glyphs, and blank rows.
+var treeLookParams = []string{"guides", "guideStyle", "branchTones", "branchGlyphs", "gapTopLevel", "gapBranches"}
 
 func (r *ViewRegistry) buildTree(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if in.Nav != nil && in.Nav.GroupField() == "" {

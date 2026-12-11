@@ -13,6 +13,7 @@ type Outline struct {
 	parentField   string
 	orderField    string
 	preserveOrder bool
+	sourceOrder   bool
 	statusField   string
 	source        RecordSet
 	items         map[Ref]Record
@@ -106,7 +107,7 @@ func (o Outline) treeParents(refs []Ref) map[Ref]Ref {
 }
 
 func (o Outline) sortSiblings(groups map[Ref][]Ref) {
-	if o.preserveOrder {
+	if o.preserveOrder || o.sourceOrder {
 		return
 	}
 	for _, group := range groups {

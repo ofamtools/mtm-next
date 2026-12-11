@@ -755,3 +755,141 @@ func TestPanesPageGroupsPanesUnderTheirRootTask(t *testing.T) {
 		t.Fatalf("frame has no v3 group:\n%s", h.frame.String())
 	}
 }
+
+// collectionList opens the Everywhere entry and returns its list region.
+func (h *panesHarness) collectionList(entry string) values.Region {
+	h.t.Helper()
+	h.selectRow(entry)
+	page := h.focusPage()
+	list, ok := page.RegionByID(page.Route().Key() + "/list")
+	if !ok {
+		h.t.Fatalf("%s page has no list region", entry)
+	}
+	return list
+}
+
+func visibleTitles(region values.Region) []string {
+	var titles []string
+	for _, rec := range region.Nav().VisibleItems().Items() {
+		titles = append(titles, rec.Title())
+	}
+	return titles
+}
+
+// frameRow is the frame row that draws text, or -1.
+func (h *panesHarness) frameRow(text string) int {
+	return slices.IndexFunc(strings.Split(h.frame.String(), "\n"), func(line string) bool {
+		return strings.Contains(line, text)
+	})
+}
+
+func TestPanesPageEverywhereTasksAndLanesDrawParentChildTrees(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	read := "2026-12-01T00:00:00Z"
+	// Created oldest first; a new child also touches its parent. The children's
+	// order property runs against their rank.
+	oldRoot := createPortalRecord(t, proto, "task", values.Map{"title": "Old root"})
+	readChild := createPortalRecord(t, proto, "task", values.Map{"title": "Read child", "parent": oldRoot.Ref(), "order": 1})
+	unreadChild := createPortalRecord(t, proto, "task", values.Map{"title": "Unread child", "parent": oldRoot.Ref(), "order": 2})
+	newRoot := createPortalRecord(t, proto, "task", values.Map{"title": "New root"})
+	for _, rec := range []values.Record{oldRoot, readChild, newRoot} {
+		mustSet(t, rec, "readAt", read)
+	}
+
+	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane"})
+	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref()})
+	createPortalRecord(t, proto, "question", values.Map{"title": "Which way?", "prompt": "Which way?"})
+
+	h := mountPanes(t, proto)
+
+	// Tasks nest under their parent; each level keeps the rank order, so the
+	// unread child leads its siblings without lifting above its parent's row.
+	tasks := h.collectionList("Tasks")
+	if tasks.ViewKey() != "tree" {
+		t.Fatalf("Tasks view = %q, want tree", tasks.ViewKey())
+	}
+	if got, want := visibleTitles(tasks), []string{"New root", "Old root", "Unread child", "Read child"}; !slices.Equal(got, want) {
+		t.Fatalf("Tasks tree = %v, want %v", got, want)
+	}
+	outline, ok := tasks.Nav().Outline()
+	if !ok {
+		t.Fatal("Tasks has no outline")
+	}
+	for _, root := range []values.Record{oldRoot, newRoot} {
+		if outline.Depth(root.Ref()) != 0 {
+			t.Fatalf("%s is at depth %d, want a top-level row", root.Title(), outline.Depth(root.Ref()))
+		}
+	}
+	for _, child := range []values.Record{readChild, unreadChild} {
+		if outline.Depth(child.Ref()) != 1 || outline.Parent(child.Ref()) != oldRoot.Ref() {
+			t.Fatalf("%s is at depth %d under %v, want depth 1 under Old root", child.Title(), outline.Depth(child.Ref()), outline.Parent(child.Ref()))
+		}
+	}
+	// Branch guides, and a blank line between top-level rows.
+	if text := h.frame.String(); !strings.Contains(text, "├─") || !strings.Contains(text, "└─") {
+		t.Fatalf("Tasks tree draws no branch guides:\n%s", text)
+	}
+	if top, next := h.frameRow("New root"), h.frameRow("Old root"); top < 0 || next != top+2 {
+		t.Fatalf("top-level rows at %d and %d, want one blank line between:\n%s", top, next, h.frame.String())
+	}
+
+	lanes := h.collectionList("Lanes")
+	if lanes.ViewKey() != "tree" {
+		t.Fatalf("Lanes view = %q, want tree", lanes.ViewKey())
+	}
+	if got, want := visibleTitles(lanes), []string{"Root lane", "Child lane"}; !slices.Equal(got, want) {
+		t.Fatalf("Lanes tree = %v, want %v", got, want)
+	}
+	if outline, ok := lanes.Nav().Outline(); !ok || outline.Depth(lanes.Nav().VisibleItems().Items()[1].Ref()) != 1 {
+		t.Fatal("Child lane is not nested under Root lane")
+	}
+
+	// The other collections stay flat tables.
+	questions := h.collectionList("Questions")
+	if _, nested := questions.Nav().Outline(); questions.ViewKey() != "table" || nested {
+		t.Fatalf("Questions view = %q (outline %v), want a flat table", questions.ViewKey(), nested)
+	}
+}
+
+func TestPanesPageCollectionViewSettingFlattensTrees(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	parent := createPortalRecord(t, proto, "task", values.Map{"title": "Parent"})
+	createPortalRecord(t, proto, "task", values.Map{"title": "Child", "parent": parent.Ref()})
+	createPortalRecord(t, proto, "task", values.Map{"title": "Newest"})
+	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane"})
+	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref()})
+	// A read parent ranks below its unread child, so the flat order differs from the tree's.
+	mustSet(t, parent, "readAt", "2026-12-01T00:00:00Z")
+	mustSet(t, rootLane, "readAt", "2026-12-01T00:00:00Z")
+	setSetting(t, proto, "panes.collectionView", "table")
+
+	h := mountPanes(t, proto)
+	for entry, want := range map[string][]string{
+		"Tasks": {"Newest", "Child", "Parent"},
+		"Lanes": {"Child lane", "Root lane"},
+	} {
+		list := h.collectionList(entry)
+		if _, nested := list.Nav().Outline(); list.ViewKey() != "table" || nested {
+			t.Fatalf("%s view = %q (outline %v), want a flat table", entry, list.ViewKey(), nested)
+		}
+		if got := visibleTitles(list); !slices.Equal(got, want) {
+			t.Fatalf("%s table = %v, want rank order %v", entry, got, want)
+		}
+	}
+}
+
+func TestPanesPageCollectionTreeGapSetting(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	createPortalRecord(t, proto, "task", values.Map{"title": "First root"})
+	createPortalRecord(t, proto, "task", values.Map{"title": "Second root"})
+	setSetting(t, proto, "panes.collectionTreeGap", false)
+
+	h := mountPanes(t, proto)
+	h.collectionList("Tasks")
+	if top, next := h.frameRow("Second root"), h.frameRow("First root"); top < 0 || next != top+1 {
+		t.Fatalf("top-level rows at %d and %d, want adjacent rows:\n%s", top, next, h.frame.String())
+	}
+}
