@@ -17,11 +17,13 @@ func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	if loader == nil {
 		return rs.Fail(fmt.Errorf("collection query requires a page loader"))
 	}
-	draft, err := r.nav.QueryDraft(QueryMode(args.String("mode", "")), r.DefaultColumns())
+	page, err := loader.Open(Route{View: args.String("page", "")})
 	if err != nil {
 		return rs.Fail(err)
 	}
-	page, err := loader.Open(Route{View: args.String("page", "")})
+	settings := page.Settings()
+	queryShowInputBar := settings != nil && settings.Bool("query.showInputBar", false)
+	draft, err := r.nav.QueryDraft(QueryMode(args.String("mode", "")), r.DefaultColumns(), queryShowInputBar)
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -130,10 +132,16 @@ func (n Nav) VisibleColumns(defaults []string) []string {
 }
 
 func (r Region) queryCapabilities() []Capability {
-	return []Capability{
+	caps := []Capability{
 		r.collectionCapability("query.edit", "edit query", Region.editCollectionQuery),
 		{Name: "query.apply", Hint: "apply query", Owner: r.Ref(), Apply: r.applyCollectionQuery},
 	}
+	if r.query.Filtering() {
+		caps = append(caps, r.collectionCapability("query.clearFilter", "clear badge filter", func(r Region, _ Args) Region {
+			return r.editCollectionQuery(Args{"action": "clearFilter"})
+		}))
+	}
+	return caps
 }
 
 func (r Region) editCollectionQuery(args Args) Region {
@@ -149,8 +157,14 @@ func (r Region) editCollectionQuery(args Args) Region {
 		draft = draft.editText("", true)
 	case "focus":
 		draft = draft.moveZone(delta)
+	case "mode":
+		draft = draft.switchMode(QueryMode(args.String("text", "")))
+	case "enterFilter":
+		draft = draft.enterFilter()
 	case "exitInput":
 		draft = draft.exitInput()
+	case "clearFilter":
+		draft = draft.clearFilter()
 	case "move":
 		draft = draft.move(delta, args.String("axis", ""))
 	case "toggle":

@@ -458,7 +458,7 @@ func TestPanesPageEverywherePanesIncludesNonLivePanes(t *testing.T) {
 	}
 }
 
-func TestPanesPageRanksUnreadThenPinnedThenNewest(t *testing.T) {
+func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	project := createPortalRecord(t, proto, "project", values.Map{"title": "Ranked"})
@@ -489,15 +489,15 @@ func TestPanesPageRanksUnreadThenPinnedThenNewest(t *testing.T) {
 	mustSet(t, qNew, "readAt", read)
 
 	h := mountPanes(t, proto)
-	h.wantGroup("Ranked", "Asking new", "Asking old", "Pinned", "Newest", "Middle", "Oldest")
+	h.wantGroup("Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest")
 
-	// The same order ranks a pane's extras.
+	// Extras retain their configured ranking.
 	h.selectRow("Oldest")
 	h.key("x")
-	h.wantGroup("Ranked", "Asking new", "Asking old", "Pinned", "Newest", "Middle", "Oldest",
+	h.wantGroup("Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest",
 		"Q unread new", "Q unread old", "Q pinned", "Q read new", "Q read old")
 
-	// And every app-wide collection.
+	// App-wide Questions also sorts by updatedAt.
 	h.selectRow("Questions")
 	page := h.focusPage()
 	list, _ := page.RegionByID(page.Route().Key() + "/list")
@@ -505,7 +505,7 @@ func TestPanesPageRanksUnreadThenPinnedThenNewest(t *testing.T) {
 	for _, rec := range list.Nav().VisibleItems().Items() {
 		got = append(got, rec.Title())
 	}
-	want := []string{"Q unread new", "Q unread old", "Q pinned", "Q read new", "Q read old"}
+	want := []string{"Q unread new", "Q read new", "Q unread old", "Q pinned", "Q read old"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("app-wide Questions = %v, want %v", got, want)
 	}
@@ -935,22 +935,22 @@ func TestPanesPageCollectionViewSettingFlattensTrees(t *testing.T) {
 	createPortalRecord(t, proto, "task", values.Map{"title": "Newest"})
 	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane"})
 	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref()})
-	// A read parent ranks below its unread child, so the flat order differs from the tree's.
+	// Updating a parent after creating the child moves it ahead in the flat sort.
 	mustSet(t, parent, "readAt", "2026-12-01T00:00:00Z")
 	mustSet(t, rootLane, "readAt", "2026-12-01T00:00:00Z")
 	setSetting(t, proto, "panes.collectionView", "table")
 
 	h := mountPanes(t, proto)
 	for entry, want := range map[string][]string{
-		"Tasks": {"Newest", "Child", "Parent"},
-		"Lanes": {"Child lane", "Root lane"},
+		"Tasks": {"Newest", "Parent", "Child"},
+		"Lanes": {"Root lane", "Child lane"},
 	} {
 		list := h.collectionList(entry)
 		if _, nested := list.Nav().Outline(); list.ViewKey() != "table" || nested {
 			t.Fatalf("%s view = %q (outline %v), want a flat table", entry, list.ViewKey(), nested)
 		}
 		if got := visibleTitles(list); !slices.Equal(got, want) {
-			t.Fatalf("%s table = %v, want rank order %v", entry, got, want)
+			t.Fatalf("%s table = %v, want updatedAt order %v", entry, got, want)
 		}
 	}
 }

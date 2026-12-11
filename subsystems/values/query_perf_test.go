@@ -79,7 +79,7 @@ func TestQueryDraftZeroScanAndCachedOptions(t *testing.T) {
 		t.Fatalf("QueryColumns() triggered %d queries, cols=%v", len(spy.queries), cols)
 	}
 
-	draft, err := nav.QueryDraft(QueryFilter, cols)
+	draft, err := nav.QueryDraft(QueryFilter, cols, false)
 	if err != nil {
 		t.Fatalf("QueryDraft failed: %v", err)
 	}
@@ -88,8 +88,7 @@ func TestQueryDraftZeroScanAndCachedOptions(t *testing.T) {
 	}
 
 	// Toggle badges for "pinned" (toggle, badge 0) and "contextKind" (choice, badge 1) and "title" (text, badge 2).
-	draft = draft.moveZone(1) // -> QueryBadges
-	draft = draft.toggle()    // enable pinned rule
+	draft = draft.toggle() // enable pinned rule
 	draft = draft.move(1, "slot").toggle()
 	draft = draft.move(1, "row").toggle() // enable title rule
 
@@ -121,8 +120,8 @@ func TestQueryDraftZeroScanAndCachedOptions(t *testing.T) {
 		draft = draft.move(1, "row").move(1, "slot").move(-1, "slot").move(-1, "row")
 		_ = draft.Configuration()
 	}
-	draft = draft.commitMode() // -> QueryInput
-	draft = draft.editText("#s", false).editText("#g", false).editText("#v", false).editText("#f:con", false)
+	draft = draft.commitMode().switchMode(QuerySort).switchMode(QueryGroup).switchMode(QueryShow).switchMode(QueryFilter)
+	draft = draft.enterFilter().editText("contextKind", false).exitInput()
 	_ = draft.Configuration()
 
 	if len(spy.queries) != 0 {
@@ -133,8 +132,7 @@ func TestQueryDraftZeroScanAndCachedOptions(t *testing.T) {
 	}
 
 	// Toggle a choice option in QueryConfig and verify counts & Checked update and zero queries occur.
-	draft = draft.editText("#f", false).moveZone(1).moveZone(1) // -> QueryConfig row 0
-	draft = draft.move(1, "row").toggle()                       // select first choice value on contextKind
+	draft = draft.moveZone(1).toggle() // select first choice value on contextKind
 	if !draft.Configuration()[1].Options[0].Checked {
 		t.Fatalf("choice toggle did not mark option checked: %+v", draft.Configuration()[1].Options)
 	}
@@ -146,7 +144,7 @@ func TestQueryDraftZeroScanAndCachedOptions(t *testing.T) {
 	emptyPage := NewPagedRecordSet(nil, spy, spec, *NewPagination(1, 50), 0).WithFields(schema.Fields)
 	filteredNav := nav
 	filteredNav.items = emptyPage
-	emptyDraft, err := filteredNav.QueryDraft(QueryFilter, nil)
+	emptyDraft, err := filteredNav.QueryDraft(QueryFilter, nil, false)
 	if err != nil {
 		t.Fatalf("QueryDraft on empty filtered page failed: %v", err)
 	}

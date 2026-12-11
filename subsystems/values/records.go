@@ -355,12 +355,21 @@ func (r Record) Field(name string) Field {
 	def, ok := r.schema.FieldDef(name)
 	if !ok {
 		def = Field{Name: name, Label: name}
+		if name == "archiveStatus" {
+			def.Kind = FieldChoice
+			def.Choices = []ChoiceOption{{Value: "active", Label: "Active"}, {Value: "archived", Label: "Archived", Tone: "muted"}}
+		}
 	}
 	return r.populateField(def)
 }
 
 func (r Record) populateField(def Field) Field {
 	def.Value = r.raw[def.Name]
+	// Records from live sources can omit archiveStatus until it is set.
+	// Their active status matches the collection's archive predicate.
+	if def.Name == "archiveStatus" && (def.Value == nil || def.Value == "") {
+		def.Value = "active"
+	}
 	if Args(def.presentation).Bool("status", false) && def.DisplayText() != "" {
 		def.Tone = "status." + strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(def.DisplayText(), "-", "_"), " ", "_"))
 	}

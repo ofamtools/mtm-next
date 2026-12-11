@@ -77,6 +77,11 @@ func (f FilterSpec) Rules() []FilterRule {
 	return rules
 }
 
+func (f FilterSpec) withoutEmptyRules() FilterSpec {
+	f.rules = slices.DeleteFunc(slices.Clone(f.rules), func(rule FilterRule) bool { return len(rule.Alternatives) == 0 })
+	return f
+}
+
 func (f FilterSpec) WithRules(rules []FilterRule) FilterSpec {
 	f.rules = rules
 	f.rules = f.Rules()
@@ -183,9 +188,11 @@ func (f FilterSpec) Active() bool {
 }
 
 func (f FilterSpec) equivalent(other FilterSpec) bool {
-	return (f.Query == other.Query && f.Mode == other.Mode && f.Field == other.Field && slices.Equal(f.predicates, other.predicates) && slices.EqualFunc(f.rules, other.rules, func(a, b FilterRule) bool {
-		return a.Field == b.Field && a.Or == b.Or && slices.Equal(a.Alternatives, b.Alternatives)
-	}) && slices.EqualFunc(f.all, other.all, FilterSpec.equivalent)) || (!f.Active() && !other.Active())
+	return (f.Query == other.Query && f.Mode == other.Mode && f.Field == other.Field && slices.Equal(f.predicates, other.predicates) && slices.EqualFunc(f.rules, other.rules, sameFilterRule) && slices.EqualFunc(f.all, other.all, FilterSpec.equivalent)) || (!f.Active() && !other.Active())
+}
+
+func sameFilterRule(a, b FilterRule) bool {
+	return a.Field == b.Field && a.Or == b.Or && slices.Equal(a.Alternatives, b.Alternatives)
 }
 
 // PropertyPredicates includes recognized inline comparisons alongside structured ones.

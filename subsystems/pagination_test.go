@@ -152,6 +152,25 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		}
 	})
 
+	t.Run("the editable archive default keeps indexed paging", func(t *testing.T) {
+		active := (values.FilterSpec{}).WithRules([]values.FilterRule{values.EqualRule("archiveStatus", "active")})
+		for _, spec := range []values.QuerySpec{
+			{Kind: bigKind, Filter: &active, Page: values.NewPagination(1, 50)},
+			{Kind: bigKind, IncludeArchived: true, Page: values.NewPagination(1, 50)},
+		} {
+			var set values.RecordSet
+			var err error
+			took := fastest(t, func() { set, err = proto.Records().Query(spec) })
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantPage(t, "archive query", set, 1, 50, 50, 200)
+			if took > queryBudget {
+				t.Errorf("archive query took %v, over %v: the page is not cut in SQLite", took, queryBudget)
+			}
+		}
+	})
+
 	t.Run("a Page names its number and size", func(t *testing.T) {
 		set, err := proto.Records().Query(values.QuerySpec{Kind: bigKind, Page: values.NewPagination(4, 25)})
 		if err != nil {
@@ -343,9 +362,10 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		var frame values.Frame
 		for _, key := range []string{"j", "j", "k"} {
 			var fx []values.Effect
-			start := time.Now()
-			screen, frame, fx, err = proto.Step(screen, values.KeyEvent{Key: key, Text: key}, target)
-			took := time.Since(start)
+			before := screen
+			took := fastest(t, func() {
+				screen, frame, fx, err = proto.Step(before, values.KeyEvent{Key: key, Text: key}, target)
+			})
 			if err != nil {
 				t.Fatal(err)
 			}

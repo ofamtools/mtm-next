@@ -205,7 +205,7 @@ func (s PreviewSlot) request(kind string, count int) (PreviewSlot, Nav) {
 func (s PreviewSlot) show(kind string, set RecordSet) (PreviewSlot, Nav) {
 	s.gate = s.gate.Disarm()
 	s.shownKind = kind
-	fresh := NewNav(kind, set)
+	fresh := NewNav(kind, set).withQueryResultDefaults()
 	prior, ok := s.navs[kind]
 	if !ok {
 		return s, fresh

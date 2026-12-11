@@ -339,37 +339,39 @@ func (c PanesNavConfig) ParentPane(pane Record) (Ref, bool) {
 	return Ref{}, child
 }
 
-// shownPanes reads every pane the page may show, split into top-level panes
-// and the children of each parent, both in rank order.
-func (c PanesNavConfig) shownPanes(reader GraphReader, settings SettingsReader, exits PaneExitSnapshot) (top []Record, children map[Ref][]Record, orphans []Record, fields []Field, err error) {
-	showDefunct := settingBool(settings, c.ShowDefunctSetting)
-	set, err := reader.Query(QuerySpec{Kind: c.paneKind(), IncludeArchived: showDefunct})
-	if err != nil {
-		return nil, nil, nil, nil, err
-	}
-	children = map[Ref][]Record{}
-	for _, pane := range c.Rank.Rank(set.Items()) {
-		if !showDefunct && !c.showPane(pane, reader, settings, exits) {
-			continue
-		}
-		parent, child := c.ParentPane(pane)
-		switch {
-		case !child:
-			top = append(top, pane)
-		case parent.IsZero():
-			orphans = append(orphans, pane)
-		default:
-			children[parent] = append(children[parent], pane)
-		}
-	}
-	return top, children, orphans, set.AllFields(), nil
+var paneQueryFields = []Field{
+	{Name: "live", Label: "Live", Kind: FieldBool},
+	{Name: "subpane", Label: "Subpane", Kind: FieldBool},
 }
 
-func (c PanesNavConfig) showPane(pane Record, reader GraphReader, settings SettingsReader, exits PaneExitSnapshot) bool {
-	if diedAt, exited := exits.DiedAt[pane.Ref().ID]; exited {
-		return exits.At.Before(diedAt.Add(PaneDeadGrace(settings)))
+func (c PanesNavConfig) projectPane(pane Record, reader GraphReader, exits PaneExitSnapshot) Record {
+	_, child := c.ParentPane(pane)
+	_, exited := exits.DiedAt[pane.Ref().ID]
+	pane.raw = pane.Raw()
+	pane.raw["live"], pane.raw["subpane"] = !exited && c.IsLive(pane, reader), child
+	pane.schema.Fields = slices.Clone(pane.schema.Fields)
+	for _, field := range paneQueryFields {
+		index := slices.IndexFunc(pane.schema.Fields, func(current Field) bool { return current.Name == field.Name })
+		if index < 0 {
+			pane.schema.Fields = append(pane.schema.Fields, field)
+		} else {
+			pane.schema.Fields[index] = field
+		}
 	}
-	return c.IsLive(pane, reader)
+	return pane
+}
+
+func (c PanesNavConfig) paneSource(reader GraphReader, exits PaneExitSnapshot) (RecordSet, error) {
+	set, err := reader.Query(QuerySpec{Kind: c.paneKind(), IncludeArchived: true})
+	if err != nil {
+		return RecordSet{}, err
+	}
+	rows := set.Items()
+	for i, pane := range rows {
+		rows[i] = c.projectPane(pane, reader, exits)
+	}
+	fields := append(slices.Clone(paneQueryFields), set.AllFields()...)
+	return NewRecordSet(rows, reader).WithFields(fields), nil
 }
 
 // panesProject is one project group of the rail.
@@ -397,6 +399,8 @@ type panesExtra struct {
 // panesNavState is the Live Panes projection a Nav carries between rebuilds.
 type panesNavState struct {
 	config          PanesNavConfig
+	source          RecordSet
+	grace           time.Duration
 	reader          GraphReader
 	projects        []panesProject
 	children        map[Ref][]Record
@@ -410,30 +414,32 @@ type panesNavState struct {
 	exits           PaneExitSnapshot
 }
 
-// PanesNav builds the Live Panes rail: one group of live top-level panes per
-// project in rank order, then the app-wide entries. With no live pane it
-// holds only the app-wide entries; it never shows a defunct pane in place of
-// a live one.
+// PanesNav builds the Live Panes rail and keeps the full pane collection
+// available for query edits.
 func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, settings SettingsReader) (Nav, error) {
 	if reader == nil {
 		return Nav{}, fmt.Errorf("panes source needs a graph reader")
 	}
 	exits := paneExits(reader)
-	top, children, _, _, err := c.shownPanes(reader, settings, exits)
+	source, err := c.paneSource(reader, exits)
 	if err != nil {
 		return Nav{}, err
 	}
-	view := c.resolvedPaneView(settings)
 	state := &panesNavState{
-		config: c, reader: reader, children: children, paneView: view,
+		config: c, reader: reader, source: source, paneView: c.resolvedPaneView(settings),
+		grace:           PaneDeadGrace(settings),
 		extras:          map[Ref][]panesExtra{},
 		extrasByDefault: settingBool(settings, c.ShowExtrasSetting),
 		global:          (GroupConfig{Label: c.Global.Label, Items: c.Global.Items}).routeItems(route),
 		exits:           exits,
 	}
-	state.projects = c.projectGroups(top, view, reader)
+	var rules []FilterRule
+	if !settingBool(settings, c.ShowDefunctSetting) {
+		rules = append(rules, EqualRule("archiveStatus", "active"), EqualRule("live", "true"))
+	}
+	rules = append(rules, EqualRule("subpane", "false"))
 	nav := Nav{title: title, panes: state, sections: true, window: Window{Height: 20}}
-	return nav.projectPanes(), nil
+	return nav.WithQueryDefaults(rules, []SortRule{{Field: "updatedAt", Desc: true}}, []string{"project"}), nil
 }
 
 func (c PanesNavConfig) resolvedPaneView(settings SettingsReader) string {
@@ -639,13 +645,66 @@ func (s *panesNavState) clone() *panesNavState {
 	return &next
 }
 
-// projectPanes rebuilds the Nav's groups from its panes state.
-func (n Nav) projectPanes() Nav {
-	state := n.panes
-	if state == nil {
-		return n
+// paneMatches keeps recently exited rows in the rail during its exit
+// animation. The displayed record retains its observed live value.
+func (s *panesNavState) paneMatches(pane Record, matches func(Record) bool) bool {
+	if matches(pane) {
+		return true
 	}
+	diedAt, exited := s.exits.DiedAt[pane.Ref().ID]
+	if !exited || !s.exits.At.Before(diedAt.Add(s.grace)) {
+		return false
+	}
+	pane.raw = pane.Raw()
+	pane.raw["live"] = true
+	return matches(pane)
+}
+
+func (s *panesNavState) updateChildren(filter FilterSpec) {
+	s.children = map[Ref][]Record{}
+	matches := filter.withoutField("subpane").matcher(s.source.AllFields()...)
+	for _, pane := range s.source.items {
+		if parent, child := s.config.ParentPane(pane); child && !parent.IsZero() && s.paneMatches(pane, matches) {
+			s.children[parent] = append(s.children[parent], pane)
+		}
+	}
+}
+
+// projectPanes rebuilds the rail with the current query, then appends Everywhere.
+func (n Nav) projectPanes() Nav {
+	state := n.panes.clone()
 	state.rows = map[Ref]panesRow{}
+	state.extras = map[Ref][]panesExtra{}
+	state.updateChildren(n.filter)
+	rows := state.source.OrderBy(n.sortRules)
+	var panes []Record
+	matches := n.filter.matcher(state.source.AllFields()...)
+	for _, pane := range rows.items {
+		if state.paneMatches(pane, matches) {
+			if state.paneView != "" {
+				pane = pane.WithDefaultRoute(pane.Route(state.paneView))
+			}
+			panes = append(panes, pane)
+		}
+	}
+	state.projects = nil
+	groupFields := n.groupFields
+	if len(groupFields) > 0 && groupFields[0] == "project" {
+		state.projects = state.config.projectGroups(panes, state.paneView, state.reader)
+		groupFields = groupFields[1:]
+	} else if len(panes) > 0 {
+		state.projects = []panesProject{{panes: panes}}
+	}
+	if len(groupFields) > 0 {
+		var groups []panesProject
+		for _, project := range state.projects {
+			for _, group := range n.groupItems(NewRecordSet(project.panes, state.reader), project.label, groupFields) {
+				groups = append(groups, panesProject{label: group.Label, panes: group.Items.items})
+			}
+		}
+		state.projects = groups
+	}
+	n.panes = state
 	top := map[Ref]bool{}
 	for _, pane := range state.topPanes() {
 		top[pane.Ref()] = true
@@ -677,7 +736,7 @@ func (n Nav) projectPanes() Nav {
 		groups = append(groups, group)
 	}
 	n.groups, n.groupSources = groups, slices.Clone(groups)
-	n.items = flattenGroups(groups)
+	n.items = flattenGroups(groups).WithFields(state.source.AllFields())
 	return n.rebuild()
 }
 
@@ -696,33 +755,18 @@ func (n Nav) adoptPanes(fresh Nav) Nav {
 	return fresh.projectPanes()
 }
 
-// refreshPanesRecord replaces one saved record in the panes state in place.
+// refreshPanesRecord updates the full source before the rail is projected again.
 func (n Nav) refreshPanesRecord(prior Ref, fresh Record) Nav {
 	if n.panes == nil {
 		return n
 	}
 	state := n.panes.clone()
-	state.projects = slices.Clone(state.projects)
-	for i, project := range state.projects {
-		panes := slices.Clone(project.panes)
-		for at, pane := range panes {
-			if pane.Ref() == prior {
-				panes[at] = fresh.WithDefaultRoute(pane.DefaultRoute())
-			}
-		}
-		state.projects[i].panes = panes
-	}
-	for ref, rows := range state.extras {
-		rows = slices.Clone(rows)
-		for at, extra := range rows {
-			if extra.record.Ref() == prior {
-				rows[at].record = fresh.WithDefaultRoute(extra.record.DefaultRoute())
-			}
-		}
-		state.extras[ref] = rows
+	if fresh.Kind() == state.config.paneKind() {
+		fresh = state.config.projectPane(fresh, state.reader, state.exits)
+		state.source = state.source.refreshRecord(prior, fresh)
 	}
 	n.panes = state
-	return n
+	return n.projectPanes()
 }
 
 // paneAtCursor returns the top-level pane the selected row is, or belongs to.
@@ -846,31 +890,35 @@ func (r Region) panesCapabilities() []Capability {
 	return caps
 }
 
-// CollectionNav lists one app-wide collection in rank order: the route's
-// "kind", or every live child pane when its "children" param is set.
+// CollectionNav lists an app-wide collection with editable default rules.
 func (c PanesNavConfig) CollectionNav(title string, route Route, reader GraphReader, settings SettingsReader) (Nav, error) {
 	if reader == nil {
 		return Nav{}, fmt.Errorf("panes collection needs a graph reader")
 	}
 	params := Args(route.Params)
-	if params.Bool("children", false) {
-		_, children, orphans, fields, err := c.shownPanes(reader, settings, paneExits(reader))
-		if err != nil {
-			return Nav{}, err
-		}
-		rows := orphans
-		for _, group := range children {
-			rows = append(rows, group...)
-		}
-		return NewNav(title, NewRecordSet(c.Rank.Rank(rows), reader).WithFields(fields)), nil
-	}
+	children := params.Bool("children", false)
 	kind := params.String("kind", "")
+	if children {
+		kind = c.paneKind()
+	}
 	if kind == "" {
 		return Nav{}, fmt.Errorf("panes collection needs a kind")
 	}
-	set, err := reader.Query(QuerySpec{Kind: kind})
+	rules := []FilterRule{EqualRule("archiveStatus", "active")}
+	order := []SortRule{{Field: "updatedAt", Desc: true}}
+	if kind != c.paneKind() {
+		spec := QuerySpec{Kind: kind, SortBy: order[0].Field, Desc: order[0].Desc}
+		return (SourceConfig{}).NewQueryNav(title, spec, route, reader, reader.Query)
+	}
+	set, err := c.paneSource(reader, paneExits(reader))
 	if err != nil {
 		return Nav{}, err
 	}
-	return NewNav(title, NewRecordSet(c.Rank.Rank(set.Items()), reader).WithFields(set.AllFields())), nil
+	if children {
+		if !settingBool(settings, c.ShowDefunctSetting) {
+			rules = append(rules, EqualRule("live", "true"))
+		}
+		rules = append(rules, EqualRule("subpane", "true"))
+	}
+	return NewNav(title, set).WithQueryDefaults(rules, order, nil), nil
 }

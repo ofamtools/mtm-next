@@ -120,10 +120,16 @@ func (n Nav) sectionGroups(group Group) []Group {
 	if n.sections && slices.Contains(n.hiddenSections, group.Label) {
 		return nil
 	}
+	if n.panes != nil {
+		group.section, group.total = group.Label, group.Items.Len()
+		return []Group{group}
+	}
 	items := group.Items.WithFields(n.items.AllFields())
 	total, page := 0, 0
 	if n.sections {
-		items = items.Filter(n.filter)
+		if n.collectionQuery == nil {
+			items = items.Filter(n.filter)
+		}
 		total = items.Len()
 		if n.sectionLimit > 0 {
 			if n.sectionDepth > 0 && total > 0 {
@@ -152,13 +158,17 @@ func (n Nav) sectionGroups(group Group) []Group {
 }
 
 func (n Nav) WithQuery(d QueryDraft) Nav {
-	return n.withQuery(d, n.filter)
+	base := n.filter
+	if d.resetFilter {
+		base = FilterSpec{}
+	}
+	return n.withQuery(d, base)
 }
 
 func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	sameOrder := slices.Equal(n.groupFields, d.groups) && slices.Equal(n.sortRules, d.sort)
 	ordered := len(d.groups) > 0 || len(d.sort) > 0
-	filter := base.WithRules(d.rules)
+	filter := base.WithRules(d.rules).withoutEmptyRules()
 	var sameVisibility bool
 	var nextHidden, nextShown []string
 	if d.sections {
@@ -192,7 +202,12 @@ func (n Nav) pageOrder() []SortRule {
 			order = append(order, SortRule{Field: field})
 		}
 	}
-	return append(order, n.sortRules...)
+	for _, rule := range n.sortRules {
+		if !slices.Contains(n.groupFields, rule.Field) {
+			order = append(order, rule)
+		}
+	}
+	return order
 }
 
 func (n Nav) GroupField() string {
@@ -222,15 +237,9 @@ func (n Nav) SortBy(field string, desc bool) Nav {
 }
 
 func (n Nav) rebuildOrder() Nav {
-	if n.queryOrder {
+	if n.panes != nil || n.collectionQuery != nil || n.queryOrder {
 		n.queryOrder = len(n.groupFields) > 0 || len(n.sortRules) > 0
 		return n.withFilter(n.filter, true)
 	}
 	return n.rebuild()
-}
-
-// ClearQuery resets filters, sort rules, grouping, and hidden/shown columns or sections.
-func (n Nav) ClearQuery() Nav {
-	n = n.WithQuery(QueryDraft{sections: n.HasSections()})
-	return n.ClearFilter()
 }

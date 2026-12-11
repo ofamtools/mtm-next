@@ -263,7 +263,14 @@ func TestConfigEditorCreateFromKindPicker(t *testing.T) {
 	}
 	h.key("esc")
 	h.assertView("configs", 0)
+	for range slices.Index(wantKinds, "setting") {
+		h.key("j")
+	}
+	h.key("l")
 	h.filter("no-matching-config")
+	if region := h.region(); region.ID() != "configs/catalog" || !region.Nav().VisibleItems().Empty() {
+		t.Fatalf("expected an empty settings catalog, got %s with %d rows", region.ID(), region.Nav().VisibleItems().Len())
+	}
 	for _, kind := range wantKinds {
 		h.key("n")
 		h.assertView("modal.picker", 1)
@@ -409,8 +416,8 @@ func (h *configEditorHarness) filter(query string) {
 	}
 	if h.region().LocalMode() == "config-edit" {
 		h.key("/")
-		h.step(values.KeyEvent{Key: "paste", Text: "#f:key"})
-		for _, k := range []string{"ctrl+n", "space", "ctrl+n", "l", "l", "space"} {
+		h.screen = selectQueryBadge(h.t, h.proto, h.screen, "f", "key")
+		for _, k := range []string{"space", "ctrl+n", "l", "l", "space"} {
 			h.key(k)
 		}
 		h.step(values.KeyEvent{Key: "paste", Text: query})

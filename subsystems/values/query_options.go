@@ -88,7 +88,7 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 		if label == "" {
 			label = "Pattern"
 		}
-		patternActive := (p.Op == "pattern" || p.Op == "contains" || p.Op == "") && p.Value != ""
+		patternActive := (p.Op == "pattern" || p.Op == "contains" || p.Op == "eq" || p.Op == "") && p.Value != ""
 		return []QueryOption{
 			{Label: "(empty)", action: "empty", Checked: p.Op == "empty"},
 			{Label: "(any)", action: "nonempty", Checked: p.Op == "nonempty"},
@@ -97,7 +97,8 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 			{Label: logic, action: "logic"},
 		}
 	}
-	set := d.source.Filter(d.base.WithRules(d.rules).withoutField(rule.Field))
+	context := d.base.WithRules(d.rules).withoutField(rule.Field)
+	set := d.source.Filter(context)
 	options := d.source.PossibleValuesWithEmpty(rule.Field)
 	counts := make(map[string]int)
 	for _, option := range set.PossibleValuesWithEmpty(rule.Field) {
@@ -105,6 +106,9 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 	}
 	for i := range options {
 		options[i].Count = counts[options[i].Value]
+		if rule.Field == "archiveStatus" && !context.Active() && d.archiveCounts != nil {
+			options[i].Count = d.archiveCounts[options[i].Value]
+		}
 	}
 	if !slices.ContainsFunc(options, func(o ChoiceOption) bool { return o.Value == "" }) {
 		options = append(options, ChoiceOption{Label: "(empty)"})

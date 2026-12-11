@@ -91,7 +91,7 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 
 	// Browse controls (/, g f, g s, g b, g v, enter) work smoothly on Outline.
 	screen = listKeys(t, proto, screen, "/")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "Outline Child")
 	screen = listKeys(t, proto, screen, "enter", "enter")
@@ -99,7 +99,7 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	screen = listKeys(t, proto, screen, "g", "F")
 
 	screen = listKeys(t, proto, screen, "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "Outline")
 	screen = listKeys(t, proto, screen, "enter", "enter")
@@ -107,21 +107,21 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	screen = listKeys(t, proto, screen, "g", "F")
 
 	screen = listKeys(t, proto, screen, "g", "s")
-	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "d", "enter")
 	if !collectionRegion(t, screen).Nav().SortDesc() {
 		t.Fatal("g s did not apply descending sort on outline")
 	}
 
 	screen = listKeys(t, proto, screen, "g", "b")
-	screen = prototypeKey(t, proto, screen, "paste", "#g:workStatus")
+	screen = typeQueryBadgeFilter(t, proto, screen, "workStatus")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	if got := collectionRegion(t, screen).Nav().GroupField(); got != "workStatus" {
 		t.Fatalf("g b GroupField = %q, want workStatus", got)
 	}
 
 	screen = listKeys(t, proto, screen, "g", "v")
-	screen = prototypeKey(t, proto, screen, "paste", "#v:priority")
+	screen = typeQueryBadgeFilter(t, proto, screen, "priority")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	if got := collectionRegion(t, screen).Nav().HiddenColumns(); !slices.Equal(got, []string{"priority"}) {
 		t.Fatalf("g v HiddenColumns = %v, want [priority]", got)

@@ -129,7 +129,8 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 		t.Fatal("fixture should require filtering beyond page one")
 	}
 	key("/")
-	typeText("#f:name")
+	key("/")
+	typeText("name")
 	key("ctrl+n")
 	key("space")
 	key("ctrl+n")

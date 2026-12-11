@@ -25,6 +25,7 @@
   {"id": "list.clearSearch", "description": "Clear the list's search matches"},
   {"id": "collection.toggleFilterSetting", "description": "Toggle a boolean setting-backed count filter on the focused collection", "params": [{"name": "setting", "type": "string", "required": true}, {"name": "field", "type": "string", "required": true}, {"name": "title", "type": "string"}]},
   {"id": "collection.openQuery", "description": "Open a query editor for this collection", "params": [{"name": "page", "type": "string"}, {"name": "mode", "type": "string"}]},
+  {"id": "query.clearFilter", "description": "Clear the collection query badge filter"},
   {"id": "query.edit", "description": "Edit the collection query draft", "params": [{"name": "action", "type": "string"}, {"name": "text", "type": "string"}, {"name": "by", "type": "int"}, {"name": "axis", "type": "string"}]},
   {"id": "query.apply", "description": "Apply the collection query and close the editor"},
   {"id": "query.filter", "description": "Open collection filter controls", "composedOf": [{"verb": "collection.openQuery", "args": {"page": "query_modal", "mode": "f"}}]},

@@ -305,20 +305,12 @@ func (s SourceConfig) followQuery(title string, noun Record, reader GraphReader)
 	if noun.Ref().IsZero() {
 		return NewNav(title, NewRecordSet(nil, reader)), nil
 	}
-	spec := QuerySpec{Kind: noun.NamedKind(), Where: s.Where, SortBy: s.SortBy, IncludeArchived: s.IncludeArchived}
+	spec := QuerySpec{Kind: noun.NamedKind(), Where: s.Where, SortBy: s.SortBy, Sort: s.Sort, IncludeArchived: s.IncludeArchived}
 	if s.Kind != "" {
 		spec.Kind = s.Kind
 	}
 	if !s.Unpaged {
 		spec.Page = NewPagination(1, s.PageSize)
 	}
-	set, err := reader.Query(spec)
-	if err != nil {
-		return Nav{}, err
-	}
-	nav := NewNav(title, set)
-	if s.QueryFilter {
-		nav = nav.WithQueryFilter()
-	}
-	return nav, nil
+	return s.NewQueryNav(title, spec, Route{}, reader, reader.Query)
 }

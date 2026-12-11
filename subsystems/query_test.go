@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/rendering"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -19,14 +20,103 @@ func queryDraftAt(t *testing.T, screen values.Screen) values.QueryDraft {
 	return draft
 }
 
+func typeQueryBadgeFilter(t *testing.T, proto *subsystems.Prototype, screen values.Screen, terms string) values.Screen {
+	t.Helper()
+	screen = listKeys(t, proto, screen, "/")
+	return prototypeKey(t, proto, screen, "paste", terms)
+}
+
+func assertQueryInputBar(t *testing.T, proto *subsystems.Prototype, screen values.Screen, prefix string) {
+	t.Helper()
+	tree := proto.UI().Project(screen)
+	for _, node := range tree.Nodes() {
+		if !strings.HasPrefix(node.ID, "z1/") || !strings.HasSuffix(node.ID, "/view/input") {
+			continue
+		}
+		if prefix == "" || node.Props["prefix"] != prefix {
+			t.Fatalf("query input prefix = %q, want %q (empty means no input)", node.Props["prefix"], prefix)
+		}
+		return
+	}
+	if prefix != "" {
+		t.Fatalf("query input with prefix %q is missing", prefix)
+	}
+}
+
+func TestQueryOverlayBadgeFirstAndDirectModeKeys(t *testing.T) {
+	t.Parallel()
+	proto, _ := openConfiguredPrototype(t, t.TempDir())
+	origin := collectionFixture(t, proto)
+	screen := listKeys(t, proto, origin, "/")
+	draft := queryDraftAt(t, screen)
+	if draft.Zone() != values.QueryBadges || collectionRegion(t, screen).LocalMode() != "query-badges" {
+		t.Fatalf("query opened in zone=%v mode=%q", draft.Zone(), collectionRegion(t, screen).LocalMode())
+	}
+	if focus := proto.UI().Project(screen).FocusID(); !strings.HasSuffix(focus, "/badge/0") {
+		t.Fatalf("query opened with focus %q, want first badge", focus)
+	}
+	assertQueryInputBar(t, proto, screen, "")
+
+	// Both focus directions stay inside the two browse zones.
+	for _, pair := range [][2]string{{"tab", "tab"}, {"shift+tab", "shift+tab"}, {"ctrl+n", "ctrl+p"}, {"ctrl+p", "ctrl+n"}} {
+		config := listKeys(t, proto, screen, pair[0])
+		if zone := queryDraftAt(t, config).Zone(); zone != values.QueryConfig {
+			t.Fatalf("%s in badges reached zone %v", pair[0], zone)
+		}
+		if zone := queryDraftAt(t, listKeys(t, proto, config, pair[1])).Zone(); zone != values.QueryBadges {
+			t.Fatalf("%s in config reached zone %v", pair[1], zone)
+		}
+	}
+
+	badges := listKeys(t, proto, screen, "space")
+	config := listKeys(t, proto, badges, "tab")
+	for _, mode := range []values.QueryMode{values.QueryFilter, values.QuerySort, values.QueryGroup, values.QueryShow} {
+		for _, from := range []values.Screen{badges, config} {
+			if mode == queryDraftAt(t, from).Mode() {
+				from = listKeys(t, proto, from, "v")
+			}
+			next := listKeys(t, proto, from, string(mode))
+			if got := queryDraftAt(t, next).Mode(); got != mode {
+				t.Fatalf("%s from %s switched to %s", mode, collectionRegion(t, from).LocalMode(), got)
+			}
+			assertQueryInputBar(t, proto, next, "")
+		}
+	}
+}
+
+func TestQueryOverlayAlwaysOnInputBarSetting(t *testing.T) {
+	t.Parallel()
+	proto, _ := openConfiguredPrototype(t, t.TempDir())
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "query.showInputBar"}), "value", true)
+	if err := proto.Config().Reload(); err != nil {
+		t.Fatal(err)
+	}
+	screen := listKeys(t, proto, collectionFixture(t, proto), "/")
+	if mode := collectionRegion(t, screen).LocalMode(); mode != "query-input" {
+		t.Fatalf("query.showInputBar=true opened in %q, want query-input", mode)
+	}
+	assertQueryInputBar(t, proto, screen, "#f:")
+	screen = listKeys(t, proto, screen, "enter")
+	if zone := queryDraftAt(t, screen).Zone(); zone != values.QueryBadges {
+		t.Fatalf("Enter reached zone %v, want badges", zone)
+	}
+	assertQueryInputBar(t, proto, screen, "#f:")
+	screen = listKeys(t, proto, screen, "up")
+	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput || d.Mode() != values.QuerySort || d.Terms() != "title" {
+		t.Fatalf("legacy input navigation or mode command failed: zone=%v mode=%s terms=%q", d.Zone(), d.Mode(), d.Terms())
+	}
+	assertQueryInputBar(t, proto, screen, "#s:")
+}
+
 func TestQueryOverlaySwitchesModesAndAppliesTogether(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := listKeys(t, proto, collectionFixture(t, proto), "g", "f")
-	if draft := queryDraftAt(t, screen); draft.Mode() != values.QueryFilter || draft.Zone() != values.QueryInput {
-		t.Fatal("g f did not focus the filter input")
+	if draft := queryDraftAt(t, screen); draft.Mode() != values.QueryFilter || draft.Zone() != values.QueryBadges {
+		t.Fatal("g f did not open filter badges")
 	}
-	screen = prototypeKey(t, proto, screen, "paste", "#f:ttl,gr")
+	screen = typeQueryBadgeFilter(t, proto, screen, "ttl,gr")
 	if draft := queryDraftAt(t, screen); draft.Terms() != "ttl,gr" || len(draft.Badges()) != 2 {
 		t.Fatalf("draft did not resolve fuzzy terms: %s, %+v", draft.Terms(), draft.Badges())
 	}
@@ -34,8 +124,9 @@ func TestQueryOverlaySwitchesModesAndAppliesTogether(t *testing.T) {
 	if !strings.HasPrefix(tree.FocusID(), "z1/") || !strings.HasSuffix(tree.FocusID(), "/input") {
 		t.Fatalf("query focus escaped overlay: %s", tree.FocusID())
 	}
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
-	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n")
+	screen = listKeys(t, proto, screen, "esc")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
+	screen = listKeys(t, proto, screen, "enter", "space", "ctrl+n")
 	if draft := queryDraftAt(t, screen); draft.Zone() != values.QueryConfig || draft.EditingPattern() {
 		t.Fatalf("Ctrl+N did not land in query-config without pattern insert: zone=%v editing=%v", draft.Zone(), draft.EditingPattern())
 	}
@@ -45,14 +136,17 @@ func TestQueryOverlaySwitchesModesAndAppliesTogether(t *testing.T) {
 	}
 	screen = prototypeKey(t, proto, screen, "paste", "a")
 	screen = listKeys(t, proto, screen, "ctrl+k")
-	if draft := queryDraftAt(t, screen); draft.Zone() != values.QueryInput || draft.Terms() != "" {
-		t.Fatal("Ctrl+K did not commit the mode and refocus the input")
+	if draft := queryDraftAt(t, screen); draft.Zone() != values.QueryBadges || draft.Terms() != "" {
+		t.Fatal("Ctrl+K did not clear terms and return to badges")
 	}
-	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = listKeys(t, proto, screen, "s")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "d", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#g:group")
+	screen = listKeys(t, proto, screen, "g")
+	screen = typeQueryBadgeFilter(t, proto, screen, "group")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#v:status")
+	screen = listKeys(t, proto, screen, "v")
+	screen = typeQueryBadgeFilter(t, proto, screen, "status")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	nav := collectionRegion(t, screen).Nav()
 	if screen.Top().Z() != 0 || nav.GroupField() != "group" || !nav.SortDesc() ||
@@ -60,7 +154,7 @@ func TestQueryOverlaySwitchesModesAndAppliesTogether(t *testing.T) {
 		t.Fatalf("query was not applied together: %+v", nav)
 	}
 	assertTitles(t, nav, "Yam", "Pear", "Apple")
-	screen = listKeys(t, proto, screen, "g", "v", "ctrl+n", "space", "esc")
+	screen = listKeys(t, proto, screen, "g", "v", "space", "esc")
 	if got := collectionRegion(t, screen).Nav().HiddenColumns(); !slices.Equal(got, []string{"status"}) {
 		t.Fatalf("Escape committed visibility: %v", got)
 	}
@@ -95,15 +189,18 @@ func TestMainTableRendersLiveInlineQueryHeaderAndHonorsSetting(t *testing.T) {
 	}
 
 	screen = listKeys(t, proto, screen, "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "a")
 	screen = listKeys(t, proto, screen, "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = listKeys(t, proto, screen, "s")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "d", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#g:group")
+	screen = listKeys(t, proto, screen, "g")
+	screen = typeQueryBadgeFilter(t, proto, screen, "group")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#v:status")
+	screen = listKeys(t, proto, screen, "v")
+	screen = typeQueryBadgeFilter(t, proto, screen, "status")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 
 	active := renderPlain(screen)
@@ -144,20 +241,21 @@ func TestQueryOverlayParentEmptyAndAnyPills(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := listKeys(t, proto, commandCollection(t, proto, proto.UI().Mount(page), "app.openTasks", nil), "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:parent")
+	screen = typeQueryBadgeFilter(t, proto, screen, "parent")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n")
 
 	draft := queryDraftAt(t, screen)
 	if region := collectionRegion(t, screen); region.LocalMode() != "query-config" || draft.EditingPattern() {
 		t.Fatalf("expected query-config on parent, got mode=%q editing=%v", region.LocalMode(), draft.EditingPattern())
 	}
-	opts := draft.Configuration()[0].Options
+	row, _ := draft.ConfigIndex()
+	opts := draft.Configuration()[row].Options
 	if len(opts) != 5 || opts[0].Label != "(empty)" || opts[1].Label != "(any)" || opts[2].Label != "Pattern" || opts[3].Label != "substring" || opts[4].Label != "AND" {
 		t.Fatalf("unexpected parent options order: %+v", opts)
 	}
 
 	screen = listKeys(t, proto, screen, "space")
-	if !queryDraftAt(t, screen).Configuration()[0].Options[0].Checked {
+	if !queryDraftAt(t, screen).Configuration()[row].Options[0].Checked {
 		t.Fatal("Space did not select (empty)")
 	}
 	screen = listKeys(t, proto, screen, "enter")
@@ -174,7 +272,7 @@ func TestQueryOverlayParentEmptyAndAnyPills(t *testing.T) {
 
 	// Now switch parent rule to (any).
 	screen = listKeys(t, proto, screen, "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:parent")
+	screen = typeQueryBadgeFilter(t, proto, screen, "parent")
 	screen = listKeys(t, proto, screen, "ctrl+n", "ctrl+n", "l", "space", "enter")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Child One", "Child Two")
 }
@@ -192,7 +290,7 @@ func TestQueryOverlayPatternInsertEscExitsWithoutClosingModal(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := listKeys(t, proto, commandCollection(t, proto, proto.UI().Mount(page), "app.openTasks", nil), "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 
 	draft := queryDraftAt(t, screen)
@@ -230,8 +328,8 @@ func TestQueryOverlayPatternInsertEscExitsWithoutClosingModal(t *testing.T) {
 
 	// Also verify entering with `i`, exiting with `esc` (modal stays open), and second `esc` closes modal.
 	screen = listKeys(t, proto, screen, "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
-	screen = listKeys(t, proto, screen, "ctrl+n", "ctrl+n", "i")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
+	screen = listKeys(t, proto, screen, "enter", "ctrl+n", "esc", "i")
 	if region := collectionRegion(t, screen); region.LocalMode() != "query-pattern" || !queryDraftAt(t, screen).EditingPattern() {
 		t.Fatalf("i did not enter query-pattern: mode=%q", region.LocalMode())
 	}
@@ -287,31 +385,18 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	page := values.NewPage(values.PageSpec{ID: "items", Title: "Items", Regions: []values.Region{region}, Loader: proto.UI()})
 	screen := proto.UI().Mount(page)
 
-	// Open query modal -> QueryInput.
-	screen = listKeys(t, proto, screen, "g", "f")
-	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput {
-		t.Fatalf("expected QueryInput on open, got %v", d.Zone())
-	}
-
-	// Pressing down from query-input enters QueryBadges at index 0.
-	screen = listKeys(t, proto, screen, "down")
+	screen = listKeys(t, proto, screen, "g", "f", "up", "k")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 0 {
-		t.Fatalf("down from query-input = (zone=%v, badge=%d), want (QueryBadges, 0)", d.Zone(), d.BadgeIndex())
-	}
-	// Pressing up from QueryBadges row 0 returns to QueryInput.
-	screen = listKeys(t, proto, screen, "up")
-	if d := queryDraftAt(t, screen); d.Zone() != values.QueryInput {
-		t.Fatalf("up from QueryBadges row 0 = %v, want QueryInput", d.Zone())
+		t.Fatalf("up from top badge = (zone=%v, badge=%d), want (QueryBadges, 0)", d.Zone(), d.BadgeIndex())
 	}
 
-	// Badges order: stage (0, choice row 0), title..b7 (1..8, text row 1: 1,2,3,4; text row 2: 5,6,7,8).
-	// Toggle stage (0) and title (1) as filter rules.
-	screen = listKeys(t, proto, screen, "down", "space", "j", "space")
+	// Toggle Stage (choice row 0) and B1 (text row 1) as filter rules.
+	screen = listKeys(t, proto, screen, "space", "j", "space")
 	if d := queryDraftAt(t, screen); d.BadgeIndex() != 1 || d.Count(values.QueryFilter) != 2 {
 		t.Fatalf("toggled rules failed: badge=%d count=%d", d.BadgeIndex(), d.Count(values.QueryFilter))
 	}
 
-	// Move right twice to col 2 (b2 = badge 3), then j -> text row 2 col 2 (b6 = badge 7).
+	// Move right twice to col 2 (B3 = badge 3), then j to text row 2 col 2 (B7 = badge 7).
 	screen = listKeys(t, proto, screen, "l", "l", "j")
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 7 {
 		t.Fatalf("j from badge 3 = (zone=%v, badge=%d), want (QueryBadges, 7)", d.Zone(), d.BadgeIndex())
@@ -330,7 +415,7 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	}
 
 	// Drop back into QueryConfig row 0 slot 2 (stage choice7: 7 options wrapped 4+3).
-	// j steps into visual sub-row 1 slot 6 (still rule 0!), then j crosses to rule 1 (title) slot 2.
+	// j steps into visual sub-row 1 slot 6 (still rule 0!), then j crosses to rule 1 (B1) slot 2.
 	screen = listKeys(t, proto, screen, "j", "j")
 	if row, slot := queryDraftAt(t, screen).ConfigIndex(); row != 0 || slot != 6 {
 		t.Fatalf("j inside 7-option choice rule = (%d, %d), want (0, 6)", row, slot)
@@ -339,7 +424,7 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	if row, slot := queryDraftAt(t, screen).ConfigIndex(); row != 1 || slot != 2 {
 		t.Fatalf("j from wrapped sub-row 1 to next rule = (%d, %d), want (1, 2)", row, slot)
 	}
-	// Enter pattern mode on title (slot 2), type "al", then press up -> exits pattern and returns to (0, 6).
+	// Enter pattern mode on B1 (slot 2), type "al", then press up -> exits pattern and returns to (0, 6).
 	screen = listKeys(t, proto, screen, "space")
 	screen = prototypeKey(t, proto, screen, "paste", "al")
 	if !queryDraftAt(t, screen).EditingPattern() {
@@ -358,9 +443,9 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	if err := proto.Config().Reload(); err != nil {
 		t.Fatal(err)
 	}
-	screen = listKeys(t, proto, screen, "esc", "g", "f", "down", "j", "l", "j")
+	screen = listKeys(t, proto, screen, "esc", "g", "f", "j", "l", "j")
 	// With badgeColumns=2: row 0 = [0], row 1 = [1, 2], row 2 = [3, 4].
-	// down -> 0; j -> 1; l -> 2; j -> 4.
+	// From badge 0, j enters badge 1, l moves to 2, then j moves to 4.
 	if d := queryDraftAt(t, screen); d.Zone() != values.QueryBadges || d.BadgeIndex() != 4 {
 		t.Fatalf("with badgeColumns=2, expected badge 4, got zone=%v badge=%d", d.Zone(), d.BadgeIndex())
 	}
@@ -368,13 +453,16 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	// Verify reset (ctrl+r) clears only the active mode, resetAll (ctrl+x) clears all four,
 	// and list.clearQuery (g R) clears filters, sort, group, and hidden columns together.
 	screen = listKeys(t, proto, screen, "esc", "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = listKeys(t, proto, screen, "s")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#g:b1")
+	screen = listKeys(t, proto, screen, "g")
+	screen = typeQueryBadgeFilter(t, proto, screen, "b1")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#v:b2")
+	screen = listKeys(t, proto, screen, "v")
+	screen = typeQueryBadgeFilter(t, proto, screen, "b2")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space")
 	// ctrl+r in #v resets only Show/Hide hidden columns; filter/sort/group remain.
 	screen = listKeys(t, proto, screen, "ctrl+r")
@@ -388,13 +476,16 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	}
 	// Re-apply all four and verify g R clears all four on the list.
 	screen = listKeys(t, proto, screen, "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#s:title")
+	screen = listKeys(t, proto, screen, "s")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#g:b1")
+	screen = listKeys(t, proto, screen, "g")
+	screen = typeQueryBadgeFilter(t, proto, screen, "b1")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#v:b2")
+	screen = listKeys(t, proto, screen, "v")
+	screen = typeQueryBadgeFilter(t, proto, screen, "b2")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 	screen = listKeys(t, proto, screen, "g", "R")
 	nav := collectionRegion(t, screen).Nav()

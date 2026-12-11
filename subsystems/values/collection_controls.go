@@ -169,6 +169,12 @@ func (n Nav) exceedsFacetScanCap() bool {
 }
 
 func (n Nav) querySourceCapped() (RecordSet, error) {
+	if n.panes != nil {
+		return n.panes.source.Limit(queryFacetScanCap), nil
+	}
+	if n.collectionQuery != nil && n.collectionQuery.base.Page != nil {
+		return n.collectionQuery.load(FilterSpec{}, nil, NewPagination(1, queryFacetScanCap))
+	}
 	if n.exceedsFacetScanCap() {
 		if n.querySource != nil {
 			return n.querySource.Limit(queryFacetScanCap).WithFields(n.querySource.fields), nil
@@ -190,6 +196,12 @@ func (n Nav) querySourceCapped() (RecordSet, error) {
 
 // FilterSource supplies all source rows for property discovery and value counts.
 func (n Nav) FilterSource() (RecordSet, error) {
+	if n.panes != nil {
+		return n.panes.source, nil
+	}
+	if n.collectionQuery != nil {
+		return n.collectionQuery.readFilterSource(FilterSpec{})
+	}
 	if len(n.groupSources) > 0 {
 		groups := slices.Clone(n.groupSources)
 		for i, group := range groups {
@@ -210,6 +222,12 @@ func (n Nav) FilterSource() (RecordSet, error) {
 // FilterValues reads complementary predicates through the collection's query,
 // so option counts use exactly the same candidate scope as selecting the field.
 func (n Nav) FilterValues(field string) (RecordSet, error) {
+	if n.collectionQuery != nil {
+		return n.collectionQuery.readFilterSource(n.filter.resolved(n.items.AllFields()).withoutField(field))
+	}
+	if n.panes != nil {
+		return n.panes.source.Filter(n.filter.withoutField(field)), nil
+	}
 	sources := []RecordSet{n.items}
 	if n.querySource != nil {
 		sources = []RecordSet{*n.querySource}
@@ -258,9 +276,6 @@ func (n Nav) FilterPredicates() []PropertyPredicate {
 	}
 	return n.filter.PropertyPredicates(fields)
 }
-
-// ClearFilter clears text and property comparisons together.
-func (n Nav) ClearFilter() Nav { return n.WithFilter(FilterSpec{}) }
 
 func (r Region) pickCollectionValueWith(rs RunState, view string, params Map, customize func(Page) Page, choose func(RunState, Record) RunState) RunState {
 	loader := rs.Screen().Top().Page().Loader()

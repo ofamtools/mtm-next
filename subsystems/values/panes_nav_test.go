@@ -23,7 +23,7 @@ func newPanesTestReader() *panesTestReader {
 
 func (r *panesTestReader) add(kind, id string, raw Map) Record {
 	ref := Ref{Kind: kind, ID: id}
-	fields := Map{"title": id}
+	fields := Map{"title": id, "archiveStatus": "active"}
 	for name, value := range raw {
 		fields[name] = value
 	}
@@ -61,7 +61,14 @@ func (r *panesTestReader) Query(spec QuerySpec) (RecordSet, error) {
 		}
 		out = append(out, rec)
 	}
-	return NewRecordSet(out, r), nil
+	return NewRecordSet(out, r).Filter(testPaneFilter(spec.Filter)).SortBy(spec.SortBy, spec.Desc), nil
+}
+
+func testPaneFilter(filter *FilterSpec) FilterSpec {
+	if filter == nil {
+		return FilterSpec{}
+	}
+	return *filter
 }
 
 func (r *panesTestReader) Related(from Ref, kind string) ([]Record, error) {
@@ -367,7 +374,7 @@ func TestPanesNavTerminalHostLiveness(t *testing.T) {
 	wantIDs(t, "record-only rail", railRows(panesNav(t, base, nil))["No project"], "running", "stale", "done", "done-gone")
 }
 
-func TestPanesNavGroupsByProjectInRankOrder(t *testing.T) {
+func TestPanesNavRanksProjectsAndSortsPanesByUpdatedAt(t *testing.T) {
 	t.Parallel()
 	reader := newPanesTestReader()
 	read := "2026-12-01T00:00:00Z"
@@ -389,7 +396,7 @@ func TestPanesNavGroupsByProjectInRankOrder(t *testing.T) {
 	nav := panesNav(t, reader, nil)
 	wantIDs(t, "group order", groupLabels(nav), "Pinned", "Newer", "Older", "No project", "Everywhere")
 	rows := railRows(nav)
-	wantIDs(t, "panes in Older", rows["Older"], "old-asking", "old-pinned", "old-2", "old-1")
+	wantIDs(t, "panes in Older", rows["Older"], "old-2", "old-1", "old-pinned", "old-asking")
 	wantIDs(t, "pane found through its task", rows["Newer"], "via-task")
 	wantIDs(t, "pane found through its lane", rows["Pinned"], "via-lane")
 	wantIDs(t, "panes with no project", rows["No project"], "loose-new", "loose-old")
@@ -716,7 +723,7 @@ func TestPanesNavRowGutter(t *testing.T) {
 	}
 }
 
-func TestPaneCollectionNavRanksAnAppWideKind(t *testing.T) {
+func TestPaneCollectionNavSortsAnAppWideKind(t *testing.T) {
 	t.Parallel()
 	reader := newPanesTestReader()
 	read := "2026-12-01T00:00:00Z"
@@ -732,7 +739,7 @@ func TestPaneCollectionNavRanksAnAppWideKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantIDs(t, "app-wide lanes", recordIDs(nav.VisibleItems().Items()), "unread-new", "unread-old", "pinned", "read-new", "read-old")
+	wantIDs(t, "app-wide lanes", recordIDs(nav.VisibleItems().Items()), "read-new", "unread-new", "pinned", "unread-old", "read-old")
 	if nav.Title() != "Lanes" {
 		t.Fatalf("title = %q, want Lanes", nav.Title())
 	}

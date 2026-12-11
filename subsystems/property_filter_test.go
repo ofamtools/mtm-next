@@ -49,13 +49,13 @@ func propertyFilterFixture(t *testing.T) (*subsystems.Prototype, values.Screen, 
 
 func selectQueryBadge(t *testing.T, proto *subsystems.Prototype, screen values.Screen, mode, field string) values.Screen {
 	t.Helper()
-	screen = listKeys(t, proto, screen, "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#"+mode+":"+field)
-	screen = listKeys(t, proto, screen, "ctrl+n")
+	screen = listKeys(t, proto, screen, "ctrl+k", mode)
+	screen = typeQueryBadgeFilter(t, proto, screen, field)
+	screen = listKeys(t, proto, screen, "enter")
 	badges := queryDraftAt(t, screen).Badges()
 	index := slices.IndexFunc(badges, func(b values.ChoiceOption) bool { return b.Value == field })
 	if index < 0 {
-		t.Fatalf("query #%s missing badge %q among %+v", mode, field, badges)
+		t.Fatalf("query mode %s missing badge %q among %+v", mode, field, badges)
 	}
 	for range index {
 		screen = listKeys(t, proto, screen, "l")
@@ -141,7 +141,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	}
 
 	// Canceling an edit in query_modal preserves the active rule and page 2.
-	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc", "esc")
+	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc")
 	if nav = collectionRegion(t, screen).Nav(); !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 {
 		t.Fatalf("cancel lost predicate or page: filter=%+v total=%d page=%d", nav.Filter(), nav.Items().TotalItems(), nav.Items().PageNumber())
 	}
@@ -166,7 +166,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 		t.Fatal("reference pattern matched unrelated rows")
 	}
 	screen = listKeys(t, proto, screen, "g", "F")
-	if nav = collectionRegion(t, screen).Nav(); nav.Filter().Active() || nav.Items().TotalItems() != 62 {
+	if nav = collectionRegion(t, screen).Nav(); !hasOnlyArchiveDefault(nav, "active") || nav.Items().TotalItems() != 62 {
 		t.Fatalf("clear failed: filter=%v count=%d", nav.Filter(), nav.Items().TotalItems())
 	}
 }
@@ -184,15 +184,15 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 			t.Errorf("property omitted from g f: %s", name)
 		}
 	}
-	cancelled := listKeys(t, proto, screen, "esc", "esc")
-	if cancelled.Top().Z() != 0 || collectionRegion(t, cancelled).Nav().Filter().Active() {
+	cancelled := listKeys(t, proto, screen, "esc")
+	if cancelled.Top().Z() != 0 || !hasOnlyArchiveDefault(collectionRegion(t, cancelled).Nav(), "active") {
 		t.Fatal("cancel changed origin")
 	}
 
 	// Choice counts span all SQLite pages (61 active, 1 open).
 	screen = selectQueryBadge(t, proto, screen, "f", "workStatus")
 	screen = listKeys(t, proto, screen, "space")
-	opts := queryDraftAt(t, screen).Configuration()[0].Options
+	opts := queryDraftAt(t, screen).Configuration()[1].Options
 	if !slices.ContainsFunc(opts, func(o values.QueryOption) bool { return strings.EqualFold(o.Label, "active 61") }) ||
 		!slices.ContainsFunc(opts, func(o values.QueryOption) bool { return strings.EqualFold(o.Label, "open 1") }) {
 		t.Fatalf("workStatus counts must span pages: %+v", opts)
@@ -203,7 +203,7 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 	screen = selectQueryBadge(t, proto, screen, "f", "parent")
 	screen = listKeys(t, proto, screen, "space", "ctrl+n", "space", "enter")
 	nav := collectionRegion(t, screen).Nav()
-	if screen.Top().Z() != 0 || nav.Items().TotalItems() != 2 || len(nav.Filter().Rules()) != 1 {
+	if screen.Top().Z() != 0 || nav.Items().TotalItems() != 2 || len(nav.Filter().Rules()) != 2 {
 		t.Fatalf("query modal did not apply empty predicate: total=%d rules=%+v", nav.Items().TotalItems(), nav.Filter().Rules())
 	}
 	target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 140, Height: 40}}
@@ -212,7 +212,7 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := rendering.StripEscapes(frame.String())
-	if !strings.Contains(plain, "[parent=empty]") || !strings.Contains(plain, "#f: Filter (parent)") {
+	if !strings.Contains(plain, "[parent=empty]") || !strings.Contains(plain, "#f: Filter (archiveStatus, parent)") {
 		t.Fatalf("missing filter chip or inline header:\n%s", plain)
 	}
 
@@ -220,8 +220,8 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 	screen = listKeys(t, proto, screen, "g", "f")
 	screen = selectQueryBadge(t, proto, screen, "f", "parent")
 	screen = listKeys(t, proto, screen, "space", "enter")
-	if collectionRegion(t, screen).Nav().Filter().Active() {
-		t.Fatal("toggling active rule off did not clear filter")
+	if !hasOnlyArchiveDefault(collectionRegion(t, screen).Nav(), "active") {
+		t.Fatal("toggling parent off should leave the archive default")
 	}
 
 	// Combine workStatus=active with hidden extra property extraLate=yes.
@@ -233,13 +233,13 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 	screen = listKeys(t, proto, screen, "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "yes")
 	screen = listKeys(t, proto, screen, "enter", "enter")
-	if nav = collectionRegion(t, screen).Nav(); nav.Items().TotalItems() != 1 || len(nav.Filter().Rules()) != 2 {
+	if nav = collectionRegion(t, screen).Nav(); nav.Items().TotalItems() != 1 || len(nav.Filter().Rules()) != 3 {
 		t.Fatalf("combined rules did not match Daily: total=%d rules=%+v", nav.Items().TotalItems(), nav.Filter().Rules())
 	}
 	assertTitles(t, nav, "Daily")
 
 	screen = listKeys(t, proto, screen, "g", "F")
-	if nav = collectionRegion(t, screen).Nav(); nav.Filter().Active() || nav.Items().TotalItems() != 62 {
+	if nav = collectionRegion(t, screen).Nav(); !hasOnlyArchiveDefault(nav, "active") || nav.Items().TotalItems() != 62 {
 		t.Fatal("g F did not clear combined query rules")
 	}
 }
@@ -305,7 +305,6 @@ func TestPropertyFilterQueryModalArchivedAndEmptyVocabulary(t *testing.T) {
 	// Filter to archiveStatus=archived via g f.
 	screen = listKeys(t, proto, screen, "g", "f")
 	screen = selectQueryBadge(t, proto, screen, "f", "archiveStatus")
-	screen = listKeys(t, proto, screen, "space")
 	screen = toggleQueryChoiceOption(t, proto, screen, "archiveStatus", "archived")
 	screen = listKeys(t, proto, screen, "enter")
 	if row, ok := collectionRegion(t, screen).Selected(); !ok || row.Ref() != archived.Ref() {

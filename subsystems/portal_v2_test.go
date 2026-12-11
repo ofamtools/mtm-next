@@ -87,7 +87,7 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 8 || !draft.Selected("Docs") {
 		t.Fatalf("Filter did not open with eight visible sections: %+v", draft)
 	}
-	h.keys("ctrl+n", "l", "l", "l", "space", "ctrl+k", "enter", "enter")
+	h.keys("l", "l", "l", "space", "enter")
 	if slices.ContainsFunc(h.region("nav").Nav().Groups(), func(group values.Group) bool { return group.Label == "Docs" }) {
 		t.Fatal("Docs still visible after applying query")
 	}
@@ -96,8 +96,8 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 7 || draft.Selected("Docs") {
 		t.Fatal("reopening the query did not preserve a hidden section")
 	}
-	h.keys("esc", "esc")
-	h.keys("g", "s")
+	h.key("esc")
+	h.keys("g", "s", "/")
 	h.step(values.KeyEvent{Key: "paste", Text: "title"})
 	h.keys("ctrl+n", "space", "enter")
 	home, _ := h.region("focus").InnerTabs().ActivePage()
@@ -613,7 +613,8 @@ func (h *portalV2Harness) filterContext(text string) {
 		return
 	}
 	h.key("/")
-	h.step(values.KeyEvent{Key: "paste", Text: "#f:title"})
+	h.key("/")
+	h.step(values.KeyEvent{Key: "paste", Text: "title"})
 	h.keys("ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	h.step(values.KeyEvent{Key: "paste", Text: text})
 	h.keys("enter", "enter")

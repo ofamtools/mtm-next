@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transparent Active Query Defaults (#f / #s / #g / #v)</title>
+<style>
+  :root {
+    --bg: #0f141d; --surface: #161d29; --border: #2c384d;
+    --text: #e6edf6; --muted: #93a4bc; --accent: #67e8f9;
+    --green: #6ee7b7; --amber: #fcd34d; --magenta: #f0abfc;
+  }
+  * { box-sizing: border-box; }
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; max-width: 1120px; margin: 32px auto; padding: 0 20px 64px; background: var(--bg); color: var(--text); }
+  h1, h2, h3 { margin: 0 0 10px; font-weight: 650; }
+  h1 { font-size: 25px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  h2 { font-size: 18px; margin-top: 28px; color: var(--accent); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .badge { display: inline-block; font: 600 11px/1.2 ui-monospace, Menlo, monospace; padding: 2px 7px; border-radius: 4px; margin-left: 6px; border: 1px solid transparent; }
+  .b-pure { background: #132a23; color: var(--green); border-color: #214d3f; }
+  .b-cross { background: #2c1e36; color: var(--magenta); border-color: #4f3161; }
+  .b-internal { background: #192436; color: var(--accent); border-color: #2b3f5e; }
+  .b-data { background: #1c2430; color: #cbd5e1; border-color: #364357; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin: 16px 0; }
+  .toolbar input[type="text"] { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; font-size: 14px; min-width: 210px; }
+  .toolbar label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; margin: 12px 0 24px; }
+  .index-box, .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .card { margin: 12px 0; }
+  .kw-file { color: var(--accent); font-family: ui-monospace, monospace; font-weight: 600; }
+  .kw-func { color: var(--green); font-family: ui-monospace, monospace; }
+  .kw-field { color: var(--magenta); font-family: ui-monospace, monospace; }
+  ul.sym { margin: 6px 0 0 18px; padding: 0; }
+  pre { background: #0b0f17; border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; font: 13px/1.45 ui-monospace, Menlo, monospace; }
+  code { font-family: ui-monospace, Menlo, monospace; color: var(--green); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #141c28; color: var(--accent); }
+  .hl-hit { outline: 2px solid var(--amber); background: #221f14 !important; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>
+  Transparent Active Query Defaults (#f / #s / #g / #v)
+  <span class="badge b-pure">CONSTITUTIONAL LAW 1</span>
+  <span class="badge b-cross">MTM-NEXT v0.3.17</span>
+</h1>
+<p class="muted">
+  Every active limitation on a collection (archived exclusion, live-pane liveness, top-level/subpane scope,
+  <code>source.Where</code> predicates, default sort, default grouping, and hidden columns/sections) is exposed
+  as an active rule when <code>/</code> (<code>query_modal</code>) opens so the user can toggle any of them off.
+  Clearing (<code>Ctrl+R</code>, <code>Ctrl+X</code>, <code>g F</code>, <code>g R</code>) restores the collection's defaults
+  rather than unsetting default filters.
+</p>
+
+<div class="toolbar">
+  <input id="filter" type="text" placeholder="Filter cards...">
+  <input id="highlight" type="text" placeholder="Highlight without filtering...">
+  <label><input id="crossOnly" type="checkbox"> Cross-subsystem only</label>
+</div>
+
+<h2>Nested Symbol Index</h2>
+<div class="index-grid">
+  <div class="index-box">
+    <a class="kw-file" href="#values-defaults">subsystems/values/query_defaults.go</a>
+    <span class="badge b-pure">VALUES</span>
+    <ul class="sym">
+      <li><a class="kw-field" href="#values-defaults">Nav.defaultRules / defaultSort / defaultGroups</a></li>
+      <li><a class="kw-func" href="#values-defaults">Nav.WithQueryDefaults</a></li>
+      <li><a class="kw-func" href="#values-defaults">Nav.ClearFilter / ClearQuery</a></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#values-draft">subsystems/values/query.go + collection_query.go</a>
+    <span class="badge b-pure">VALUES</span>
+    <ul class="sym">
+      <li><a class="kw-func" href="#values-draft">Nav.QueryDraft</a></li>
+      <li><a class="kw-func" href="#values-draft">QueryDraft.resetMode / resetAll</a></li>
+      <li><a class="kw-func" href="#values-draft">Nav.WithQuery</a></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#values-panes">subsystems/values/panes_nav.go</a>
+    <span class="badge b-cross">PANES</span>
+    <ul class="sym">
+      <li><a class="kw-func" href="#values-panes">PanesNavConfig.Nav</a></li>
+      <li><a class="kw-func" href="#values-panes">PanesNavConfig.CollectionNav</a></li>
+      <li><a class="kw-func" href="#values-panes">Nav.projectPanes</a></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#search-plan">subsystems/search/plan.go + ui/config_loader.go</a>
+    <span class="badge b-cross">PERF + LOADER</span>
+    <ul class="sym">
+      <li><a class="kw-func" href="#search-plan">QueryPlan.CanStorePage / IncludesArchived</a></li>
+      <li><a class="kw-func" href="#search-plan">PageAssembler.querySource / queryNav</a></li>
+    </ul>
+  </div>
+</div>
+
+<h2>Flow Diagram</h2>
+<pre class="mermaid">
+flowchart LR
+  Source["Collection Source\n(QuerySpec / Where / PanesNav / Sort / Group)"] --> Defaults["Nav.WithQueryDefaults\n(defaultRules, defaultSort, defaultGroups, unfilteredSource)"]
+  Defaults --> Modal["Open / (query_modal)\n#f #s #g #v pre-populated"]
+  Modal -->|"Space (explicit toggle off)"| Widen["Nav.WithQuery\nwidens source (e.g. IncludeArchived, defunct, subpanes, flat)"]
+  Modal -->|"Ctrl+R / Ctrl+X / g F / g R"| Reset["Restore defaults\n(keeps defaultRules/Sort/Group/Hidden active)"]
+  Defaults --> Plan["search.QueryPlan\nfast SQLite index when only archiveStatus=active"]
+</pre>
+
+<h2>Component Details</h2>
+
+<article class="card" id="values-defaults" data-cross="false">
+  <h3><span class="kw-file">subsystems/values/query_defaults.go</span> <span class="badge b-pure">PURE</span></h3>
+  <p>
+    Stores immutable default query baselines on <code>Nav</code>: <code>defaultRules []FilterRule</code>,
+    <code>defaultSort []SortRule</code>, and <code>defaultGroups []string</code> (matching existing <code>defaultCols</code>
+    symmetry in <code>#v</code>).
+  </p>
+  <ul>
+    <li><b>Initial state:</b> Active <code>n.filter</code> rules start with <code>defaultRules</code>, <code>n.sortRules</code> starts with <code>defaultSort</code>, and <code>n.groupFields</code> starts with <code>defaultGroups</code>.</li>
+    <li><b>Clear / Reset:</b> <code>ClearFilter()</code> resets <code>n.filter</code> to <code>FilterSpec{}.WithRules(n.defaultRules)</code>; <code>ClearQuery()</code> restores all 4 dimensions to their defaults. Clearing removes user edits and restores turned-off defaults — never silently unsetting default filters.</li>
+    <li><b>Widening when toggled off:</b> Stores the collection's base unfiltered <code>QuerySpec</code> (with <code>IncludeArchived: true</code> and without default scalar <code>Where</code> restrictions) on <code>querySource</code> so explicitly unchecking a default rule in <code>/</code> immediately reloads the wider result set.</li>
+  </ul>
+</article>
+
+<article class="card" id="values-draft" data-cross="false">
+  <h3><span class="kw-file">subsystems/values/query.go + collection_query.go</span> <span class="badge b-pure">PURE</span></h3>
+  <p>
+    <code>QueryDraft</code> copies <code>defaultRules</code>, <code>defaultSort</code>, <code>defaultGroups</code> from <code>Nav</code>.
+    <code>resetMode()</code> (<code>Ctrl+R</code>) and <code>resetAll()</code> (<code>Ctrl+X</code>) restore the mode's defaults
+    identically to how <code>QueryShow</code> already calls <code>d.defaultHidden()</code>.
+  </p>
+  <p>
+    <code>Nav.WithQuery</code> checks whether a default rule (such as <code>archiveStatus=active</code>) was explicitly removed,
+    adjusting <code>IncludeArchived</code> and base query reloading accordingly.
+  </p>
+</article>
+
+<article class="card" id="values-panes" data-cross="true">
+  <h3><span class="kw-file">subsystems/values/panes_nav.go</span> <span class="badge b-cross">CROSS-SUBSYSTEM</span></h3>
+  <p>
+    Projects truthful boolean fields <code>live</code> (daemon process liveness first, <code>liveWhen</code> fallback) and
+    <code>subpane</code> (<code>ParentPane</code> match) onto pane rows, using standard <code>FilterRule</code> defaults:
+  </p>
+  <table>
+    <thead><tr><th>Surface</th><th>Default #f Rules</th><th>Default #s</th><th>Default #g</th></tr></thead>
+    <tbody>
+      <tr><td><b>Live Panes rail</b> (<code>panes/nav</code>)</td><td><code>archiveStatus=active</code>, <code>live=true</code>, <code>subpane=false</code> (omits <code>archiveStatus</code> &amp; <code>live</code> if <code>panes.showDefunct</code>)</td><td><code>updatedAt ↓</code></td><td><code>project</code></td></tr>
+      <tr><td><b>Everywhere / Panes</b></td><td><code>archiveStatus=active</code></td><td><code>updatedAt ↓</code></td><td>none</td></tr>
+      <tr><td><b>Everywhere / Subpanes</b></td><td><code>archiveStatus=active</code>, <code>live=true</code> (if <code>!showDefunct</code>), <code>subpane=true</code></td><td><code>updatedAt ↓</code></td><td>none</td></tr>
+      <tr><td><b>Everywhere / Tasks, Lanes, ...</b></td><td><code>archiveStatus=active</code></td><td><code>updatedAt ↓</code></td><td>none</td></tr>
+    </tbody>
+  </table>
+  <p>
+    When the user toggles <code>live</code>, <code>subpane</code>, or <code>archiveStatus</code> off in <code>/</code> on Live Panes
+    or Subpanes, <code>Nav.WithQuery</code> rebuilds from the full pane set filtered by the edited rules so defunct, child, and
+    archived panes appear live on screen.
+  </p>
+</article>
+
+<article class="card" id="search-plan" data-cross="true">
+  <h3><span class="kw-file">subsystems/search/plan.go + subsystems/ui/config_loader.go</span> <span class="badge b-cross">PERF + LOADER</span></h3>
+  <p>
+    <b>Fast SQLite paging preserved:</b> <code>QueryPlan.IncludesArchived()</code> and <code>CanStorePage()</code> recognize
+    a filter whose only active rule is <code>archiveStatus == "active"</code> (with no text query or other predicates) as
+    equivalent to SQLite's indexed <code>IncludeArchived: false</code> query — keeping <code>TestNoUnboundedUIQueries</code>
+    fast across 40k+ row tables.
+  </p>
+  <p>
+    <b>Universal page loader wiring:</b> <code>PageAssembler.querySource</code> and <code>queryNav</code> attach active
+    <code>archiveStatus</code>, scalar <code>source.Where</code>, <code>SortBy</code>/<code>Sort</code>, and <code>GroupBy</code>/<code>GroupByParam</code>
+    as explicit defaults on <code>Nav</code> for every query-backed page.
+  </p>
+</article>
+
+<h2>Boundary Crossings Matrix</h2>
+<table>
+  <thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead>
+  <tbody>
+    <tr><td><code>subsystems/ui</code></td><td><code>subsystems/values</code></td><td><code>Nav.WithQueryDefaults</code> populated from <code>SourceConfig</code> &amp; <code>Route</code></td></tr>
+    <tr><td><code>subsystems/values</code></td><td><code>subsystems/search</code></td><td><code>QuerySpec</code> + <code>FilterSpec</code> with single-rule <code>archiveStatus=active</code> SQLite fast path</td></tr>
+    <tr><td><code>subsystems/ui</code></td><td><code>subsystems/values</code></td><td><code>QueryDraft</code> renders active defaults across <code>#f/#s/#g/#v</code></td></tr>
+  </tbody>
+</table>
+
+<script>
+  const f = document.getElementById('filter'), h = document.getElementById('highlight'), c = document.getElementById('crossOnly');
+  const cards = Array.from(document.querySelectorAll('article.card'));
+  function runF() { const q = f.value.trim().toLowerCase(); cards.forEach(x => x.hidden = !((!q || x.textContent.toLowerCase().includes(q)) && (!c.checked || x.dataset.cross === 'true'))); }
+  f.oninput = runF; c.onchange = runF;
+  h.oninput = () => { const q = h.value.trim().toLowerCase(); cards.forEach(x => x.classList.toggle('hl-hit', !!q && x.textContent.toLowerCase().includes(q))); };
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>
+</body>
+</html>

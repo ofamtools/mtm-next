@@ -59,19 +59,22 @@ func selectExplorerNoun(t *testing.T, proto *subsystems.Prototype, screen values
 func applyModalQueryControls(t *testing.T, proto *subsystems.Prototype, screen values.Screen, filterQuery, sortField string, sortDesc bool, groupField, hideCol string) values.Screen {
 	t.Helper()
 	screen = listKeys(t, proto, screen, "g", "f")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", filterQuery)
 	screen = listKeys(t, proto, screen, "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#s:"+sortField)
+	screen = listKeys(t, proto, screen, "s")
+	screen = typeQueryBadgeFilter(t, proto, screen, sortField)
 	screen = listKeys(t, proto, screen, "ctrl+n", "space")
 	if sortDesc {
 		screen = listKeys(t, proto, screen, "ctrl+n", "d")
 	}
 	screen = listKeys(t, proto, screen, "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#g:"+groupField)
+	screen = listKeys(t, proto, screen, "g")
+	screen = typeQueryBadgeFilter(t, proto, screen, groupField)
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#v:"+hideCol)
+	screen = listKeys(t, proto, screen, "v")
+	screen = typeQueryBadgeFilter(t, proto, screen, hideCol)
 	return listKeys(t, proto, screen, "ctrl+n", "space", "enter")
 }
 
@@ -92,8 +95,8 @@ func assertPreviewQueryIntact(t *testing.T, screen values.Screen, wantKind, want
 	}
 	nav := preview.Nav()
 	filterRules := nav.Filter().Rules()
-	if !nav.Filter().Active() || len(filterRules) != 1 || filterRules[0].Field != "title" ||
-		len(filterRules[0].Alternatives) != 1 || filterRules[0].Alternatives[0].Value != wantQuery {
+	if !nav.Filter().Active() || len(filterRules) != 2 || filterRules[0].Field != "archiveStatus" || filterRules[1].Field != "title" ||
+		len(filterRules[1].Alternatives) != 1 || filterRules[1].Alternatives[0].Value != wantQuery {
 		t.Fatalf("preview filter = %+v, want title rule %q", nav.Filter(), wantQuery)
 	}
 	rules := nav.SortRules()

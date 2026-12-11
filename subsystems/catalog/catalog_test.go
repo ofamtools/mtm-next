@@ -165,6 +165,23 @@ func TestBundledRoutesLoad(t *testing.T) {
 	}
 }
 
+func TestQueryBrowseBindingPrefixes(t *testing.T) {
+	rules, err := seedBindings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rule := range rules {
+		if len(rule.Keys) < 2 || rule.Keys[0] != "g" {
+			continue
+		}
+		for _, mode := range []string{"query-badges", "query-config"} {
+			if !slices.Contains(rule.ExceptModes, mode) {
+				t.Errorf("%v for %s can share the g prefix in %s", rule.Keys, rule.Verb, mode)
+			}
+		}
+	}
+}
+
 func TestDefaultBindings(t *testing.T) {
 	e := newEngine(t)
 	wantBound(t, e.ForNoun("text").Bindings("insert"),

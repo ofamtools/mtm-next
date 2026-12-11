@@ -199,7 +199,7 @@ func TestIndexTableShowAllHideAllOnlySelectedAndHiddenProperties(t *testing.T) {
 	defaultCols, _ := tableNode(t, proto, screen, region.ID()).props["columns"].([]string)
 
 	// Show All makes every universal, declared, and extra property visible in buildTable.
-	screen = listKeys(t, proto, screen, "g", "v", "ctrl+n", "ctrl+n", "space", "enter")
+	screen = listKeys(t, proto, screen, "g", "v", "ctrl+n", "space", "enter")
 	allCols, _ := tableNode(t, proto, screen, region.ID()).props["columns"].([]string)
 	for _, want := range []string{"id", "recordKind", "createdAt", "updatedAt", "starStatus", "pinStatus", "markStatus", "archiveStatus", "snoozedUntil", "parent", "extraTag"} {
 		if !slices.Contains(allCols, want) {
@@ -208,14 +208,14 @@ func TestIndexTableShowAllHideAllOnlySelectedAndHiddenProperties(t *testing.T) {
 	}
 
 	// Hide All hides all data columns (only decorator column remains if present).
-	screen = listKeys(t, proto, screen, "g", "v", "ctrl+n", "ctrl+n", "l", "space", "enter")
+	screen = listKeys(t, proto, screen, "g", "v", "ctrl+n", "l", "space", "enter")
 	if visible := collectionRegion(t, screen).Nav().VisibleColumns(collectionRegion(t, screen).DefaultColumns()); len(visible) != 0 {
 		t.Fatalf("Hide All left visible columns: %v", visible)
 	}
 
 	// Only Selected keeps only matching hidden extra property extraTag.
 	screen = listKeys(t, proto, screen, "g", "v")
-	screen = prototypeKey(t, proto, screen, "paste", "extraTag")
+	screen = typeQueryBadgeFilter(t, proto, screen, "extraTag")
 	screen = listKeys(t, proto, screen, "ctrl+n", "ctrl+n", "l", "l", "space", "enter")
 	if visible := collectionRegion(t, screen).Nav().VisibleColumns(collectionRegion(t, screen).DefaultColumns()); !slices.Equal(visible, []string{"extraTag"}) {
 		t.Fatalf("Only Selected visible columns = %v, want [extraTag]", visible)
@@ -230,6 +230,8 @@ func TestIndexTableShowAllHideAllOnlySelectedAndHiddenProperties(t *testing.T) {
 
 	// Sort and group by hidden extraTag across paged store query.
 	screen = listKeys(t, proto, screen, "g", "s")
+	screen = selectQueryBadge(t, proto, screen, "s", "title")
+	screen = listKeys(t, proto, screen, "space")
 	screen = selectQueryBadge(t, proto, screen, "s", "extraTag")
 	screen = listKeys(t, proto, screen, "space")
 	screen = selectQueryBadge(t, proto, screen, "g", "parent")

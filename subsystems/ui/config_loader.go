@@ -611,7 +611,7 @@ func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (value
 	}
 	spec := pagedQuerySpec(a.route, rc.Source.Kind)
 	if spec.SortBy == "" && len(spec.Sort) == 0 {
-		spec.SortBy = rc.Source.SortBy
+		spec.SortBy, spec.Sort = rc.Source.SortBy, rc.Source.Sort
 	}
 	spec.IncludeArchived = spec.IncludeArchived || rc.Source.IncludeArchived
 	if rc.Source.PageSize > 0 {
@@ -626,32 +626,32 @@ func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (value
 		maps.Copy(where, spec.Where)
 		spec.Where = where
 	}
-	set, err := a.queryKinds(spec, rc.Source)
-	if err != nil {
-		return values.Nav{}, err
-	}
-	set = rc.Source.RollUpRoots(a.routeWhere(rc.Source, set), a.reader, a.settings)
-	return queryNav(set, a.route, rc.Source, title, a.reader)
+	return rc.Source.NewQueryNav(title, spec, a.route, a.reader, func(spec values.QuerySpec) (values.RecordSet, error) {
+		set, err := a.queryKinds(spec, rc.Source)
+		if err != nil {
+			return values.RecordSet{}, err
+		}
+		return rc.Source.RollUpRoots(a.routeWhere(rc.Source, set), a.reader, a.settings), nil
+	})
 }
 
 func queryNav(set values.RecordSet, route values.Route, src values.SourceConfig, title string, reader values.GraphReader) (values.Nav, error) {
-	switch {
-	case len(src.Groups) > 0:
-		groups, err := src.ConfiguredGroups(set, route, reader)
-		return values.NewGroupedNav(title, groups...), err
-	case src.GroupByParam != "":
-		if field := values.Args(route.Params).String(src.GroupByParam, ""); field != "" {
-			return values.NewGroupedNav(title, set.GroupBy(field)...), nil
-		}
-	}
 	nav := values.NewNav(title, set)
-	if src.GroupBy != "" {
-		nav = nav.GroupBy(src.GroupBy)
+	if len(src.Groups) > 0 {
+		groups, err := src.ConfiguredGroups(set, route, reader)
+		if err != nil {
+			return values.Nav{}, err
+		}
+		nav = values.NewGroupedNav(title, groups...)
 	}
 	if src.QueryFilter {
-		return nav.WithQueryFilter(), nil
+		nav = nav.WithQueryFilter()
 	}
-	return nav, nil
+	order := src.Sort
+	if len(order) == 0 && src.SortBy != "" {
+		order = []values.SortRule{{Field: src.SortBy}}
+	}
+	return nav.WithQueryDefaults(nil, order, src.QueryGroupFields(route)), nil
 }
 
 func (a *PageAssembler) emptySource(_ values.RegionConfig, title string) (values.Nav, error) {

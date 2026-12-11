@@ -13,7 +13,7 @@ func TestQueryDraftModesFuzzyTermsAndFocus(t *testing.T) {
 		{Name: "title", Label: "Title", Kind: FieldText},
 	}}
 	rows := NewRecordSet(nil, nil).WithFields(schema.Fields)
-	draft, err := NewNav("Items", rows).QueryDraft(QueryFilter, []string{"title", "runStatus"})
+	draft, err := NewNav("Items", rows).QueryDraft(QueryFilter, []string{"title", "runStatus"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,6 +39,40 @@ func TestQueryDraftModesFuzzyTermsAndFocus(t *testing.T) {
 	draft = draft.moveZone(1).toggle()
 	if draft.Selected("title") || draft.VisibleCount() != 1 {
 		t.Fatalf("visibility toggle = %+v", draft)
+	}
+}
+
+func TestQueryDraftBadgesSortAlphabeticallyWithinSections(t *testing.T) {
+	fields := []Field{
+		{Name: "toggleZulu", Label: "Zulu", Kind: FieldBool},
+		{Name: "choiceZulu", Label: "Zulu", Kind: FieldChoice},
+		{Name: "textZulu", Label: "Zulu", Kind: FieldText},
+		{Name: "toggleZ", Label: "ALPHA", Kind: FieldBool},
+		{Name: "choiceZ", Label: "ALPHA", Kind: FieldChoice},
+		{Name: "textZ", Label: "ALPHA", Kind: FieldText},
+		{Name: "toggleMiddle", Label: "Beta", Kind: FieldBool},
+		{Name: "choiceMiddle", Label: "Beta", Kind: FieldChoice},
+		{Name: "textMiddle", Label: "Beta", Kind: FieldText},
+		{Name: "toggleA", Label: "alpha", Kind: FieldBool},
+		{Name: "choiceA", Label: "alpha", Kind: FieldChoice},
+		{Name: "textA", Label: "alpha", Kind: FieldText},
+	}
+	rows := NewRecordSet(nil, nil).WithFields(fields)
+	draft, err := NewNav("Items", rows).QueryDraft(QueryFilter, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, badge := range draft.Badges() {
+		got = append(got, badge.Value)
+	}
+	want := []string{
+		"toggleA", "toggleZ", "toggleMiddle", "toggleZulu",
+		"choiceA", "choiceZ", "choiceMiddle", "choiceZulu",
+		"textA", "textZ", "textMiddle", "textZulu",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("badge order = %v, want %v", got, want)
 	}
 }
 
@@ -111,7 +145,7 @@ func TestQueryDraftTextAndRefFilterOptionsAndPatternMode(t *testing.T) {
 	root := NewRecord(Ref{Kind: "task", ID: "r1"}, schema, Map{"title": "Portal Root"}, nil, nil)
 	child := NewRecord(Ref{Kind: "task", ID: "c1"}, schema, Map{"title": "Child Task", "parent": root.Ref()}, nil, nil)
 	rows := NewRecordSet([]Record{root, child}, nil).WithFields(schema.Fields)
-	draft, err := NewNav("Tasks", rows).QueryDraft(QueryFilter, []string{"title", "parent"})
+	draft, err := NewNav("Tasks", rows).QueryDraft(QueryFilter, []string{"title", "parent"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +225,7 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 	// Badges order: choice7 (0), f1..f8 (1..8).
 	// Wait: choice7 is group "choice" (row 0: [0]), f1..f8 are group "text" (row 1: [1,2,3,4], row 2: [5,6,7,8]).
 	// First test pure single-group 4-column grid in QueryShow mode (9 columns -> 4 + 4 + 1).
-	showDraft, err := NewNav("Items", NewRecordSet(nil, nil)).QueryDraft(QueryShow, []string{"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"})
+	showDraft, err := NewNav("Items", NewRecordSet(nil, nil)).QueryDraft(QueryShow, []string{"c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +271,7 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 		{Name: "t8", Label: "T8", Kind: FieldText},
 	}
 	textRows := NewRecordSet(nil, nil).WithFields(textFields)
-	fd, err := NewNav("Items", textRows).QueryDraft(QueryFilter, nil)
+	fd, err := NewNav("Items", textRows).QueryDraft(QueryFilter, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +290,7 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 	}
 	// Check 8 badges (2 full rows of 4) so col 2 crosses cleanly into QueryConfig slot 2 and back!
 	eightFields := textFields[:8]
-	fd8, err := NewNav("Items", NewRecordSet(nil, nil).WithFields(eightFields)).QueryDraft(QueryFilter, nil)
+	fd8, err := NewNav("Items", NewRecordSet(nil, nil).WithFields(eightFields)).QueryDraft(QueryFilter, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +315,7 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 		{Name: "note", Label: "Note", Kind: FieldText}, // 5 options (5)
 	}
 	mixedRows := NewRecordSet(nil, nil).WithFields(mixedFields)
-	md, err := NewNav("Items", mixedRows).QueryDraft(QueryFilter, nil)
+	md, err := NewNav("Items", mixedRows).QueryDraft(QueryFilter, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +357,7 @@ func TestQueryDraftVerticalNavigationAcrossZonesAndWrappedRows(t *testing.T) {
 		{Name: "note", Label: "Note", Kind: FieldText},
 		fields[0],
 	})
-	tcDraft, err := NewNav("Items", textThenChoice).QueryDraft(QueryFilter, nil)
+	tcDraft, err := NewNav("Items", textThenChoice).QueryDraft(QueryFilter, nil, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +411,7 @@ func TestQueryDraftFullColumnUniverseAndVisibilityDeltas(t *testing.T) {
 		t.Fatalf("initial VisibleColumns = %v, want [title workStatus]", got)
 	}
 
-	draft, err := nav.QueryDraft(QueryShow, region.DefaultColumns())
+	draft, err := nav.QueryDraft(QueryShow, region.DefaultColumns(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,7 +439,7 @@ func TestQueryDraftFullColumnUniverseAndVisibilityDeltas(t *testing.T) {
 	}
 
 	// Show All makes every property visible.
-	allDraft, err := updated.QueryDraft(QueryShow, region.DefaultColumns())
+	allDraft, err := updated.QueryDraft(QueryShow, region.DefaultColumns(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +455,7 @@ func TestQueryDraftFullColumnUniverseAndVisibilityDeltas(t *testing.T) {
 	}
 
 	// Only Selected keeps only matching columns (even a hidden non-default column).
-	onlyDraft := allDraft.editText("extraNote", false).configure("only-selected", "")
+	onlyDraft := allDraft.enterFilter().editText("extraNote", false).configure("only-selected", "")
 	onlyNav := allNav.WithQuery(onlyDraft)
 	if got := onlyNav.VisibleColumns(region.DefaultColumns()); !slices.Equal(got, []string{"extraNote"}) {
 		t.Fatalf("Only Selected VisibleColumns = %v, want [extraNote]", got)
@@ -447,7 +481,7 @@ func TestQueryDraftFullColumnUniverseAndVisibilityDeltas(t *testing.T) {
 	if grouped.HasSections() {
 		t.Fatal("ordinary grouped nav must not report HasSections")
 	}
-	gDraft, err := grouped.QueryDraft(QueryShow, []string{"title"})
+	gDraft, err := grouped.QueryDraft(QueryShow, []string{"title"}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -133,7 +133,7 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 	if screen.Top().Z() != 1 || screen.ActiveRoute().View != "query_modal" {
 		t.Fatalf("expected / to open query_modal at Z=1, got %s", screen.FormatSummary())
 	}
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "au")
 	screen = listKeys(t, proto, screen, "enter", "enter")
