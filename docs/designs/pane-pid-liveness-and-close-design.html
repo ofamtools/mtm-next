@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Pane process liveness and close</title>
+<style>
+  body{font:16px system-ui;max-width:960px;margin:3rem auto;padding:0 1rem;background:#111827;color:#e5e7eb;line-height:1.55}
+  a{color:#93c5fd}code{color:#fbbf24}summary{cursor:pointer}details{margin:.7rem 0}article{border:1px solid #475569;border-radius:8px;padding:1rem;margin:1rem 0}
+  button,input{padding:.5rem;margin:.3rem}table{border-collapse:collapse}th,td{border:1px solid #475569;padding:.5rem;text-align:left}
+  .tag{font-size:.75em;color:#6ee7b7}.match{outline:2px solid #facc15}
+</style>
+
+<h1>Pane process liveness and close</h1>
+<nav aria-label="Symbol index">
+  <h2>Symbol index</h2>
+  <ul>
+    <li><a href="#persistence">terminal/launch.go · terminal/engine.go</a><ul><li>PaneLauncher.Launch · engine.Attach · recordPanePID</li></ul></li>
+    <li><a href="#probe">ext/daemon/process_probe.go · values/panes_nav.go</a><ul><li>ProbeProcess · ProcessMatchesCommand · PanesNavConfig.IsLive</li></ul></li>
+    <li><a href="#poll">cmd/mtm-next/terminal.go · subsystems/peers.go</a><ul><li>readRailLiveness · readMountedFrames · peerReader</li></ul></li>
+    <li><a href="#bindings">actions/evaluate.go · catalog/bindings.json</a><ul><li>BindingTable · BindingRule.when · liveProcess</li></ul></li>
+    <li><a href="#close">subsystems/loop.go · terminal/engine.go · daemon/pane_state.go</a><ul><li>Prototype.stepTerminalClose · engine.Close · Server.reconcilePaneStates</li></ul></li>
+    <li><a href="#choices">catalog/verbs.json</a><ul><li>pane.confirmArchiveLive · pane.archiveAndClose</li></ul></li>
+  </ul>
+</nav>
+
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-subsystem calls only</label>
+
+<article id="persistence" data-cross>
+  <h2>Persist the daemon PID <span class="tag">CROSS-SUBSYSTEM</span></h2>
+  <p>Successful launches and attaches use the daemon's positive <code>PaneStatus.PID</code>.
+    The app supplies its record reader and writes only when the normal integer <code>pid</code> property differs.
+    Launching from a configured harness, a deck, or an explicit command shares this path.
+    The daemon's open handler also tracks its own direct clients.</p>
+  <details><summary>Outgoing calls</summary>
+    <ul><li>Launch → daemon launch and status <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>Attach → Status and recordPanePID <span class="tag">INTERNAL</span></li>
+    <li>recordPanePID → GraphReader.Load and Record.Set <span class="tag">CROSS-SUBSYSTEM</span></li></ul>
+  </details>
+</article>
+
+<article id="probe" data-cross>
+  <h2>Verify the process <span class="tag">CROSS-SUBSYSTEM</span></h2>
+  <p>The daemon's running or exited status is authoritative. For an absent or unreachable daemon pane,
+    probe a positive PID, then compare executable basenames. Normalize login shells and resolve the
+    executable in shell or interpreter wrappers. Records without a PID fall back to the configured
+    live predicates when the daemon has no answer.</p>
+  <details><summary>Outgoing calls</summary>
+    <ul><li>IsLive → process observation and configured record predicate <span class="tag">INTERNAL</span></li>
+    <li>Process observation → daemon-state and process-probe interfaces <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>ProbeProcess → signal 0 and <code>ps</code> through the OS adapter <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>ProcessMatchesCommand → executable normalization and token parsing <span class="tag">INTERNAL</span></li></ul>
+  </details>
+</article>
+
+<article id="poll" data-cross>
+  <h2>Share the observation <span class="tag">CROSS-SUBSYSTEM</span></h2>
+  <p>Rail polls, failed frame reads, and the focused subject use the same daemon-first observation.
+    A missed lookup for one pane allows polling to continue for the remaining panes.
+    The process-probe function is injectable for deterministic tests.</p>
+  <details><summary>Outgoing calls</summary>
+    <ul><li>Poll → prototype liveness reader <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>Prototype → GraphReader.Load and shared observation <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>peerReader → the configured terminal host <span class="tag">CROSS-SUBSYSTEM</span></li></ul>
+  </details>
+</article>
+
+<article id="bindings" data-cross>
+  <h2>Evaluate binding facts <span class="tag">CROSS-SUBSYSTEM</span></h2>
+  <p>Binding records expose a normal <code>when</code> property. The binding engine evaluates guards
+    against responder facts before deciding precedence. The pane subject supplies <code>liveProcess</code>
+    through the same liveness check. A true guard lets the pane's <code>a</code> override the wildcard
+    confirmation. The existing setting controls both confirmation bindings.</p>
+  <details><summary>Outgoing calls</summary>
+    <ul><li>BindingTable → shared expression evaluator and responder fact provider <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>Responder fact provider → PanesNavConfig.IsLive <span class="tag">CROSS-SUBSYSTEM</span></li></ul>
+  </details>
+</article>
+
+<article id="close" data-cross>
+  <h2>Close the daemon-owned PTY <span class="tag">CROSS-SUBSYSTEM</span></h2>
+  <p><code>terminal.close</code> resolves the captured pane reference and calls the daemon close RPC.
+    On success the record becomes dead, any PID is cleared, and the screen reloads with
+    <code>Closed pane &lt;title&gt;</code>. Failure stops the composed action. Reconciliation tracks
+    exits independently of archive status, so archiving alone leaves a hosted process running.</p>
+  <details><summary>Outgoing calls</summary>
+    <ul><li>stepTerminalClose → pane reference resolution and close helper <span class="tag">INTERNAL</span></li>
+    <li>Close helper → terminal.Close, Record.Patch, Screen.ReloadTop and Screen.Notify <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>engine.Close → daemon close request and local attachment cleanup <span class="tag">CROSS-SUBSYSTEM</span></li>
+    <li>reconcilePaneStates → observe natural exit and refresh telemetry <span class="tag">INTERNAL</span></li></ul>
+  </details>
+</article>
+
+<article id="choices">
+  <h2>Compose the picker choices <span class="tag">PURE</span></h2>
+  <p><code>pane.confirmArchiveLive</code> opens <code>ui.pick</code> with the pane title. The picker
+    forwards its captured subject to the selected command.</p>
+  <ul>
+    <li><strong>Cancel</strong> · Keep pane active and running</li>
+    <li><strong>Archive &amp; kill process</strong> · Stop the live process and archive pane</li>
+    <li><strong>Archive (keep running)</strong> · Archive pane; process keeps running in daemon</li>
+  </ul>
+  <p><code>pane.archiveAndClose</code> calls <code>terminal.close</code> then <code>record.archive</code>
+    on that subject. The keep-running choice calls <code>record.archive</code> directly.
+    Store undo restores the archived record.</p>
+</article>
+
+<h2>Boundary crossings matrix</h2>
+<table>
+  <thead><tr><th>Caller</th><th>Boundary</th><th>Value or operation</th></tr></thead>
+  <tbody>
+    <tr><td>Terminal</td><td>Daemon</td><td>Launch, status, close</td></tr>
+    <tr><td>Terminal</td><td>Records</td><td>PID observation</td></tr>
+    <tr><td>Process adapter</td><td>OS</td><td>Existence and identity</td></tr>
+    <tr><td>Binding engine</td><td>Responder</td><td>Boolean liveProcess</td></tr>
+    <tr><td>Close action</td><td>Records and screen</td><td>Process state and refresh</td></tr>
+  </tbody>
+</table>
+
+<h2>Behavior checks</h2>
+<p>Cover launch and attach persistence, no-op writes, daemon precedence, offline and unknown-pane probes,
+  login-shell and wrapped names, PID reuse, and death. Exercise each picker choice, undo after keep-running,
+  close failure, and the usual archive confirmation on other records.</p>
+
+<script>
+  const cards = [...document.querySelectorAll("article")];
+  const details = [...document.querySelectorAll("details")];
+  const byID = id => document.getElementById(id);
+  const text = element => element.textContent.toLowerCase();
+  function update() {
+    const filter = byID("filter").value.toLowerCase();
+    const highlight = byID("highlight").value.toLowerCase();
+    cards.forEach(card => {
+      card.hidden = !text(card).includes(filter) || (byID("boundary").checked && !card.hasAttribute("data-cross"));
+      card.classList.toggle("match", Boolean(highlight) && text(card).includes(highlight));
+    });
+  }
+  ["filter", "highlight", "boundary"].forEach(id => byID(id).addEventListener("input", update));
+  ["expand", "collapse"].forEach(id => byID(id).addEventListener("click", () => details.forEach(item => item.open = id === "expand")));
+</script>
+</html>

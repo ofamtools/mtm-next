@@ -126,6 +126,7 @@
   {"id": "terminal.send", "description": "Send input to the focused terminal", "params": [{"name": "key", "type": "string"}, {"name": "text", "type": "string"}]},
   {"id": "terminal.sendLiteral", "description": "Send the terminal leader literally and resume typing", "composedOf": [{"verb": "terminal.send", "args": {"key": "ctrl+a"}}, {"verb": "terminal.enterInput"}]},
   {"id": "terminal.scroll", "description": "Scroll terminal history", "params": [{"name": "lines", "type": "int"}, {"name": "bottom", "type": "bool"}]},
+  {"id": "terminal.close", "description": "Stop the focused pane process and close its daemon PTY", "subjectParam": "ref", "params": [{"name": "ref", "type": "ref"}]},
   {"id": "terminal.open", "description": "Open a pane terminal in a page tab or inner tab", "params": [{"name": "ref", "type": "ref"}, {"name": "tabTarget", "type": "string"}, {"name": "params", "type": "object"}], "composedOf": [{"verb": "route.open", "args": {"view": "terminal", "fallbackRef": "$subject"}}]},
   {"id": "terminal.zoom", "description": "Toggle full-screen terminal", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "route.open", "args": {"view": "terminal", "ref": "$subject", "toggle": true, "topTab": true}}]},
   {"id": "terminal.focusPrevious", "description": "Exit typing and focus the previous region", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusPrev"}]},
@@ -375,6 +376,22 @@
   {"id": "files.bookmarkDir", "description": "Bookmark the current or given directory into list:file-bookmarks", "params": [{"name": "path", "type": "string", "description": "Directory path to bookmark; defaults to the current directory"}]},
   {"id": "files.pickBookmarkDir", "description": "Pick a bookmarked directory and switch the Files root to it", "composedOf": [{"verb": "records.related", "args": {"from": "list:file-bookmarks", "hops": ["directory"]}, "as": "dirs"}, {"verb": "ui.pick", "when": "$step.dirs.len > 0", "args": {"items": "$step.dirs", "title": "Bookmarked Directories", "onPick": "files.setRoot", "onPickArgs": {"path": "$picked.path"}}}, {"verb": "ui.notify", "when": "$step.dirs.len == 0", "args": {"text": "No bookmarked directories yet (press B to bookmark current dir)", "tone": "info"}}]},
   {"id": "app.openThemePicker", "description": "Choose a theme and focus color", "composedOf": [{"verb": "route.open", "args": {"view": "theme_picker"}}]},
+  {"id": "pane.archiveAndClose", "description": "Close and archive the same pane", "composedOf": [
+    {"verb": "terminal.close", "args": {"ref": "$subject"}},
+    {"verb": "record.archive"}
+  ]},
+  {"id": "pane.confirmArchiveLive", "description": "Ask how to archive the pane with a live process", "composedOf": [
+    {"verb": "ui.pick", "when": "$subject", "args": {
+      "title": "$subject.title",
+      "prependItems": [
+        {"kind": "choice", "id": "cancel", "title": "Cancel", "command": "", "description": "Keep pane active and running"},
+        {"kind": "choice", "id": "archive-close", "title": "Archive & kill process", "command": "pane.archiveAndClose", "description": "Stop the live process and archive pane"},
+        {"kind": "choice", "id": "archive-only", "title": "Archive (keep running)", "command": "record.archive", "description": "Archive pane; process keeps running in daemon"}
+      ],
+      "onPick": "$picked.command",
+      "onPickArgs": {"subject": "$subject"}
+    }}
+  ]},
   {"id": "record.confirmArchive", "description": "Ask before archiving the focused record", "composedOf": [{"verb": "ui.pick", "when": "$subject", "args": {"title": "$subject.title", "prependItems": [{"kind": "choice", "id": "cancel", "title": "Cancel", "description": "Keep this record active", "command": ""}, {"kind": "choice", "id": "archive", "title": "Archive", "description": "$subject.recordKind", "command": "record.archive"}], "onPick": "$picked.command", "onPickArgs": {"subject": "$subject"}}}]},
   {"id": "records.undo", "description": "Undo the last record change by this actor"},
   {"id": "record.setTheme", "description": "Assign a theme to the focused record, or inherit the global theme", "composedOf": [{"verb": "records.query", "args": {"kind": "theme"}, "as": "themes"}, {"verb": "ui.pick", "args": {"page": "theme_picker", "items": "$step.themes", "title": "Record theme \u00b7 empty inherits global", "prependItems": [{"kind": "theme", "id": "inherit", "name": "", "title": "Inherit global theme", "description": "Clear this record theme"}], "onPick": "record.set", "onPickArgs": {"record": "$subject", "field": "theme", "value": "$picked.name"}}}]},

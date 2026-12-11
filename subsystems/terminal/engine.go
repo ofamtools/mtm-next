@@ -33,10 +33,12 @@ type engine struct {
 	client   Client
 	mu       sync.RWMutex
 	attached map[string]values.Size
+	records  values.GraphReader
+	probe    ProcessProbe
 }
 
 func newEngine(client Client) *engine {
-	return &engine{client: client, attached: map[string]values.Size{}}
+	return &engine{client: client, attached: map[string]values.Size{}, probe: defaultProcessProbe}
 }
 
 // pane is paneID trimmed, or an error when it is empty.
@@ -49,6 +51,8 @@ func pane(paneID string) (string, error) {
 }
 
 func (e *engine) Attach(paneID string, size values.Size) (Session, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	status, err := e.Status(paneID)
 	if err != nil {
 		return Session{}, err
@@ -58,14 +62,29 @@ func (e *engine) Attach(paneID string, size values.Size) (Session, error) {
 	} else if err := e.client.Resize(status.PaneID, size); err != nil {
 		return Session{}, fmt.Errorf("terminal: attach %s: %w", status.PaneID, err)
 	}
-	e.remember(status.PaneID, size)
+	if err := recordPanePID(e.records, status); err != nil {
+		return Session{}, err
+	}
+	e.attached[status.PaneID] = size
 	return Session{paneID: status.PaneID, size: size, engine: e}, nil
 }
 
-func (e *engine) remember(paneID string, size values.Size) {
+func (e *engine) Close(paneID string) error {
+	id, err := pane(paneID)
+	if err != nil {
+		return err
+	}
+	closer, ok := e.client.(interface{ Close(string) error })
+	if !ok {
+		return errors.New("terminal: host cannot close panes")
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.attached[paneID] = size
+	if err := closer.Close(id); err != nil {
+		return fmt.Errorf("terminal: close %s: %w", id, err)
+	}
+	delete(e.attached, id)
+	return nil
 }
 
 func (e *engine) Snapshot(paneID string, lines int) (ScreenBuffer, error) {
@@ -144,9 +163,6 @@ func (e *engine) Status(paneID string) (PaneStatus, error) {
 
 func (e *engine) PaneLive(paneID string) (live, known bool) {
 	status, err := e.Status(paneID)
-	if errors.Is(err, ErrNoPane) {
-		return false, true
-	}
 	if err != nil {
 		return false, false
 	}

@@ -264,12 +264,14 @@ func fileRecordID(spec kindSpec, row values.Map) string {
 	}
 	a := values.Args(row)
 	rule := values.BindingRule{
-		NounKind: a.String("nounKind", ""),
-		Mode:     a.String("mode", ""),
-		Keys:     a.Strings("keys"),
-		KeysFrom: a.String("keysFrom", ""),
-		Class:    a.String("class", ""),
-		Capture:  a.Bool("capture", false),
+		NounKind:  a.String("nounKind", ""),
+		Mode:      a.String("mode", ""),
+		Keys:      a.Strings("keys"),
+		KeysFrom:  a.String("keysFrom", ""),
+		Class:     a.String("class", ""),
+		Capture:   a.Bool("capture", false),
+		IfSetting: a.String("ifSetting", ""),
+		When:      a.String("when", ""),
 	}
 	if rule.NounKind == "" || (len(rule.Keys) == 0 && rule.Class == "" && rule.KeysFrom == "") {
 		return ""

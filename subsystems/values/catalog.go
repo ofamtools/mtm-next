@@ -80,6 +80,7 @@ type BindingRule struct {
 	Capture     bool     `json:"capture,omitempty"`
 	ExceptModes []string `json:"exceptModes,omitempty"` // focused modes in which the rule does not dispatch
 	IfSetting   string   `json:"ifSetting,omitempty"`   // boolean setting that enables the rule
+	When        string   `json:"when,omitempty"`        // guard over responder facts
 	Unbind      bool     `json:"unbind,omitempty"`
 	Hint        string   `json:"hint,omitempty"`
 }

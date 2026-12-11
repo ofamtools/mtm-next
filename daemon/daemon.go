@@ -718,7 +718,9 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 			StartedAt: s.clock(),
 		}
 		s.mu.Unlock()
-		s.markPaneReopened(id)
+		if frame, ok := s.host.Snapshot(id); ok {
+			s.markPaneStarted(id, frame)
+		}
 		s.notifyPaneChanged(id)
 		return Response{OK: true}, false
 

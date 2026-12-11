@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,11 +17,15 @@ const (
 	SourcePaneCollection = "panes.collection" // one app-wide collection in rank order
 )
 
-// PaneLiveness is implemented by a GraphReader that also knows which panes a
-// terminal host still runs. known is false when the host has no answer for
-// the pane, and the pane's own record then decides.
+// PaneLiveness reports whether a host's owned pane is running.
+// An unheld pane or unavailable host returns known=false.
 type PaneLiveness interface {
 	PaneLive(paneID string) (live, known bool)
+}
+
+// PaneProcessLiveness verifies an observed PID against its launch identity.
+type PaneProcessLiveness interface {
+	PaneProcessLive(pid int, command, harness string) bool
 }
 
 // RankSignal is one property comparison that marks a record unread or pinned.
@@ -308,15 +313,32 @@ func PaneDeadGrace(settings SettingsReader) time.Duration {
 	return time.Duration(max(0, seconds)) * time.Second
 }
 
-// IsLive uses the terminal host's process state when known, falling back to
-// the record's liveWhen predicates when the host cannot answer.
+// IsLive uses observed process state when available and the record's
+// liveWhen predicates otherwise.
 func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
-	if host, ok := reader.(PaneLiveness); ok {
-		if live, known := host.PaneLive(pane.Ref().ID); known {
-			return live
-		}
+	if live, known := ObservePaneProcess(pane.Ref().ID, reader, func() Record { return pane }); known {
+		return live
 	}
 	return c.recordIsLive(pane)
+}
+
+// ObservePaneProcess checks the daemon's owned session first, then an
+// observed PID. Neither source can make a claim for a legacy PID-less pane
+// that the daemon does not hold.
+func ObservePaneProcess(paneID string, reader GraphReader, load func() Record) (live, known bool) {
+	if host, ok := reader.(PaneLiveness); ok {
+		if live, known := host.PaneLive(paneID); known {
+			return live, true
+		}
+	}
+	pane := load()
+	pid, _ := strconv.Atoi(pane.Field("pid").DisplayText())
+	if pid > 0 {
+		if host, ok := reader.(PaneProcessLiveness); ok {
+			return host.PaneProcessLive(pid, pane.Field("command").DisplayText(), pane.Field("harness").DisplayText()), true
+		}
+	}
+	return false, false
 }
 
 func (c PanesNavConfig) recordIsLive(pane Record) bool {

@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -140,6 +141,13 @@ func TestPaneCloseMarksDead(t *testing.T) {
 	f := newPaneStateFixture(t)
 	f.pane("p1", map[string]any{"runStatus": "running"})
 	f.open("p1", "exec cat")
+	panes, err := f.client.List(context.Background())
+	if err != nil || len(panes) != 1 || panes[0].PID <= 0 {
+		t.Fatalf("launched pane metadata = %+v, %v", panes, err)
+	}
+	if got, want := f.rec("p1").Text("pid"), strconv.Itoa(panes[0].PID); got != want {
+		t.Fatalf("launched pane PID = %q, want %q", got, want)
+	}
 	f.hook("p1", StateIdle)
 	if err := f.client.Close(context.Background(), "p1"); err != nil {
 		t.Fatal(err)
@@ -147,8 +155,18 @@ func TestPaneCloseMarksDead(t *testing.T) {
 	if got := f.rec("p1").Text("runStatus"); got != "dead" {
 		t.Fatalf("closed pane runStatus = %q, want dead", got)
 	}
+	if got := f.rec("p1").Text("pid"); got != "0" {
+		t.Fatalf("closed pane pid = %q, want 0", got)
+	}
 	if st := f.srv.telemetry.effectiveState("p1"); st != "" {
 		t.Fatalf("closed pane kept telemetry state %q", st)
+	}
+	f.pane("not-held", map[string]any{"runStatus": "running", "pid": 42})
+	if err := f.client.Close(context.Background(), "not-held"); err == nil {
+		t.Fatal("closing a daemon-unheld pane succeeded")
+	}
+	if rec := f.rec("not-held"); rec.Text("runStatus") != "running" || rec.Text("pid") != "42" {
+		t.Fatalf("failed close mutated pane: %+v", rec.Fields)
 	}
 }
 
@@ -175,10 +193,9 @@ func TestPaneProcessExitMarksDeadAndReopenTracksAgain(t *testing.T) {
 	}
 }
 
-// Reconcile: an archived pane with a live session is closed and marked dead,
-// an archived pane without one is marked dead, and a live pane's drifted
-// state is written.
-func TestReconcilePaneStatesFollowsArchiveAndDrift(t *testing.T) {
+// Archiving a record leaves its process alone. Reconciliation still
+// corrects drift in the running state of an active pane.
+func TestReconcilePaneStatesPreservesArchivedProcess(t *testing.T) {
 	f := newPaneStateFixture(t)
 	liveArch := f.pane("live-arch", map[string]any{"runStatus": "running"})
 	f.open("live-arch", "exec cat")
@@ -200,13 +217,10 @@ func TestReconcilePaneStatesFollowsArchiveAndDrift(t *testing.T) {
 
 	f.srv.afterSchedulerTick(context.Background(), time.Now())
 
-	if f.isLive("live-arch") {
-		t.Fatal("archived pane still has a live session")
+	if frame, ok := f.srv.host.Snapshot("live-arch"); !f.isLive("live-arch") || !ok || frame.Exited {
+		t.Fatal("reconcile stopped the archived pane's live process")
 	}
-	if _, ok := f.srv.host.Snapshot("live-arch"); ok {
-		t.Fatal("archived pane's PTY was not closed")
-	}
-	for id, want := range map[string]string{"live-arch": "dead", "ghost": "dead", "drift": StateDone, "shell": "unknown"} {
+	for id, want := range map[string]string{"live-arch": "running", "ghost": "running", "drift": StateDone, "shell": "unknown"} {
 		if got := f.rec(id).Text("runStatus"); got != want {
 			t.Errorf("pane %s runStatus = %q, want %q", id, got, want)
 		}

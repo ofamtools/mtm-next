@@ -393,14 +393,16 @@ func (h *LocalHost) CloseAll() {
 // stop kills the process group (the PTY's session leader is its own group),
 // reaps it, closes the PTY and waits for the reader.
 func (s *session) stop() {
-	pid := s.pid
-	if pid <= 0 && s.cmd != nil && s.cmd.Process != nil {
-		pid = s.cmd.Process.Pid
+	s.mu.Lock()
+	if !s.exited && s.pid > 0 {
+		_ = syscall.Kill(-s.pid, syscall.SIGKILL)
+		if s.cmd != nil && s.cmd.Process != nil {
+			_ = s.cmd.Process.Kill()
+		} else {
+			_ = syscall.Kill(s.pid, syscall.SIGKILL)
+		}
 	}
-	if pid > 0 {
-		_ = syscall.Kill(-pid, syscall.SIGKILL)
-		_ = syscall.Kill(pid, syscall.SIGKILL)
-	}
+	s.mu.Unlock()
 	<-s.waitDone
 	_ = s.ptmx.Close()
 	<-s.readDone

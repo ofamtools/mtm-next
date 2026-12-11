@@ -57,6 +57,11 @@ func (c *Client) Send(ctx context.Context, paneID string, data []byte) error {
 	return c.client.Write(ctx, paneID, data)
 }
 
+// Close stops the hosted PTY.
+func (c *Client) Close(ctx context.Context, paneID string) error {
+	return c.client.Close(ctx, paneID)
+}
+
 // Resize changes the hosted terminal's size.
 func (c *Client) Resize(ctx context.Context, paneID string, cols, rows int) error {
 	return c.client.Resize(ctx, paneID, cols, rows)

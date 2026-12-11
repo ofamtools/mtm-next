@@ -55,6 +55,7 @@ type Prototype struct {
 	settings  values.SettingsReader
 	reader    values.GraphReader
 	asyncHost bool
+	terminal  interface{ Close(string) error }
 	paneLife  *values.PaneLifecycle
 }
 
@@ -129,7 +130,8 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	files, _ := filesystem.Get(filesystem.DefaultKey)
 	lifecycle := &values.PaneLifecycle{}
 	reader := paneLifecycleReader{newPeerReader(cfg.Over(rec.Reader())), lifecycle}
-	reader.panes = opts.panes
+	reader.panes, reader.pages = opts.panes, cfg.Pages()
+	closer, _ := opts.panes.(interface{ Close(string) error })
 	reader.add(files.Reader(), filesystem.Kind)
 	reader.add(tools.Reader(), aitools.Kinds()...)
 	p := &Prototype{
@@ -142,6 +144,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		settings:  live,
 		reader:    reader,
 		asyncHost: opts.asyncHost,
+		terminal:  closer,
 		paneLife:  lifecycle,
 
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
@@ -464,6 +467,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"route.push":              p.stepRoutePush,
 		"screen.selectTab":        p.stepSelectTab,
 		"terminal.spawn":          p.stepTerminalSpawn,
+		"terminal.close":          p.stepTerminalClose,
 		"app.pinProject":          p.stepPinProject,
 		"app.unpinProject":        p.stepUnpinProject,
 		"navigation.jumpBack":     p.stepJumpBack,
@@ -729,6 +733,19 @@ func (p *Prototype) resolveRouteTarget(rs values.RunState, a values.Args) (value
 
 func (p *Prototype) stepSelectTab(rs values.RunState, a values.Args) values.RunState {
 	return rs.WithScreen(rs.Screen().SelectTab(a.Int("number", 0)))
+}
+
+func (p *Prototype) stepTerminalClose(rs values.RunState, args values.Args) values.RunState {
+	ref, found := args.Ref("ref")
+	if !found {
+		subject, _ := rs.Value("$subject")
+		ref, _ = (values.Args{"subject": subject}).Ref("subject")
+	}
+	screen, err := p.closePane(rs.Screen(), ref)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithScreen(screen)
 }
 
 func (p *Prototype) stepTerminalSpawn(rs values.RunState, a values.Args) values.RunState {
