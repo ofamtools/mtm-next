@@ -202,6 +202,7 @@ func (r Region) LoadToken() uint64 { return r.loadToken }
 func (r Region) AcceptsLoad(token uint64) bool { return token != 0 && r.loadToken == token }
 
 func (r Region) hydrateFromShell(fresh Region) Region {
+	fresh = r.keepShellTabs(fresh)
 	fresh.properties = CopyJSONMap(r.properties)
 	fresh.onSelect = r.onSelect
 	fresh.onCommit = r.onCommit
@@ -608,6 +609,10 @@ func (s Screen) syncHostPreviewAsync(page Page, host Region, rev int64, effects 
 		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
 			return cur.clearPendingLoad().withoutPreviewTab().followed("")
 		})
+		return s, page, effects, nil
+	}
+	if host.adoptsSelection() {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region { return cur.clearPendingLoad().followed(key) })
 		return s, page, effects, nil
 	}
 	if tabs, open := host.InnerTabs().activate(key); open {

@@ -83,6 +83,9 @@ func (p Page) syncHostPreview(host Region) (Page, error) {
 	if !ok {
 		return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.withoutPreviewTab().followed("") }), nil
 	}
+	if host.adoptsSelection() {
+		return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.followed(key) }), nil
+	}
 	if tabs, open := host.InnerTabs().activate(key); open {
 		return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.activateInnerTab(tabs).followed(key) }), nil
 	}
@@ -95,6 +98,29 @@ func (p Page) syncHostPreview(host Region) (Page, error) {
 	}
 	child.tabSubject = record.Ref()
 	return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.withPreviewTab(child).followed(key) }), nil
+}
+
+// adoptsSelection reports a host that holds only opened tabs and has followed
+// nothing yet. Its first selection is recorded without a preview, so a rail
+// that loads after a tab was opened does not take the active tab away.
+func (r Region) adoptsSelection() bool {
+	return r.followedRoute == "" && r.innerTabs.Len() > 0 && r.previewTabIndex() < 0
+}
+
+// keepShellTabs carries the tabs opened on a still-loading host onto its
+// loaded region: they join the loaded tabs and the active one stays active.
+func (r Region) keepShellTabs(fresh Region) Region {
+	opened, ok := r.innerTabs.ActivePage()
+	if !ok || !r.IsInnerTabHost() || !fresh.IsInnerTabHost() {
+		return fresh
+	}
+	tabs := fresh.innerTabs
+	for _, page := range r.innerTabs.pages {
+		fresh = fresh.keepTab(page.Route().Key())
+		tabs = tabs.open(page)
+	}
+	tabs, _ = tabs.activate(opened.Route().Key())
+	return fresh.activateInnerTab(tabs)
 }
 
 func (r Region) followed(key string) Region {

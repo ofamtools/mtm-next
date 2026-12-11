@@ -238,36 +238,68 @@ func TestLivePanesPreviewKeepsOpenedSubTabs(t *testing.T) {
 	}
 }
 
+// settleAsync steps ev and then every page and region load it starts.
+func settleAsync(t *testing.T, proto *subsystems.Prototype, screen values.Screen, ev values.InputEvent) values.Screen {
+	t.Helper()
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 150, Height: 50}}
+	queue := []values.InputEvent{ev}
+	for i := 0; len(queue) > 0; i++ {
+		if i > 40 {
+			t.Fatal("async loads did not settle")
+		}
+		next, _, effects, err := proto.Step(screen, queue[0], target)
+		if err != nil {
+			t.Fatalf("step %v: %v", queue[0], err)
+		}
+		screen, queue = next, queue[1:]
+		for _, fx := range findEffects(effects, values.EffectPageLoad) {
+			queue = append(queue, execPageLoad(t, proto, fx))
+		}
+		for _, fx := range findEffects(effects, values.EffectRegionLoad) {
+			queue = append(queue, execRegionLoad(t, proto, fx))
+		}
+	}
+	return screen
+}
+
+// A terminal opened before its domain host exists stays the active inner tab
+// once the host's rail loads and selects another pane.
+func TestAsyncColdDomainHostKeepsTheOpenedTerminalActive(t *testing.T) {
+	t.Parallel()
+	proto, _ := openAsyncPrototype(t)
+	f := seedPanes(t, proto)
+	shell, err := proto.UI().OpenShell(values.Route{View: "outline", Params: values.Map{"kind": "task"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := settleAsync(t, proto, proto.UI().Mount(shell), values.LayoutEvent{})
+	for _, pane := range []values.Record{f.loose, f.build} {
+		open := values.CommandEvent{Command: values.Command{Verb: "terminal.open", Args: values.Args{"ref": pane.Ref()}}}
+		screen = settleAsync(t, proto, screen, open)
+		screen = settleAsync(t, proto, screen, values.LayoutEvent{})
+		nav, _ := screen.Top().Page().RegionByID("panes/nav")
+		if nav.IsLoading() || nav.Nav().Items().Len() == 0 {
+			t.Fatalf("the panes rail did not load: loading %t, %d rows", nav.IsLoading(), nav.Nav().Items().Len())
+		}
+		wantInnerTerminal(t, screen, "panes", 2, pane)
+	}
+	if keys := innerRouteKeys(domainHost(t, screen)); !slices.Contains(keys, terminalKey(f.loose)) {
+		t.Fatalf("cold host inner tabs %v lost the first opened terminal", keys)
+	}
+}
+
 func TestLivePanesAsyncPreviewKeepsOpenedSubTabs(t *testing.T) {
 	t.Parallel()
 	proto, _ := openAsyncPrototype(t)
 	f := seedPanes(t, proto)
-	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 150, Height: 50}}
 	shell, err := proto.UI().OpenShell(values.Route{View: "panes"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	screen := proto.UI().Mount(shell)
-	// settle steps ev and then every page and region load it starts.
 	settle := func(ev values.InputEvent) {
 		t.Helper()
-		queue := []values.InputEvent{ev}
-		for i := 0; len(queue) > 0; i++ {
-			if i > 40 {
-				t.Fatal("async loads did not settle")
-			}
-			next, _, effects, err := proto.Step(screen, queue[0], target)
-			if err != nil {
-				t.Fatalf("step %v: %v", queue[0], err)
-			}
-			screen, queue = next, queue[1:]
-			for _, fx := range findEffects(effects, values.EffectPageLoad) {
-				queue = append(queue, execPageLoad(t, proto, fx))
-			}
-			for _, fx := range findEffects(effects, values.EffectRegionLoad) {
-				queue = append(queue, execRegionLoad(t, proto, fx))
-			}
-		}
+		screen = settleAsync(t, proto, screen, ev)
 	}
 	focus := func() values.Region {
 		t.Helper()
