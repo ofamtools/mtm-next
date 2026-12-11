@@ -27,6 +27,11 @@ func NewConfigured(reader values.GraphReader, settings values.SettingsReader, pa
 // Open loads route into a Page aggregate.
 func (u *UI) Open(route values.Route) (values.Page, error) { return u.loader.Open(route) }
 
+// PageConfig finds the same registered definition Open uses for the route.
+func (u *UI) PageConfig(route values.Route) (values.PageConfig, bool, error) {
+	return u.loader.findPageConfig(route)
+}
+
 // OpenShell constructs route's Page layout and regions immediately from config
 // with zero SQLite or disk I/O; data-backed regions carry loading placeholders.
 func (u *UI) OpenShell(route values.Route) (values.Page, error) { return u.loader.OpenShell(route) }

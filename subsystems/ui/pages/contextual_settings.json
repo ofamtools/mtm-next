@@ -1,0 +1,14 @@
+{
+  "id": "contextual_settings",
+  "title": "Contextual Settings",
+  "description": "Settings for the active context, followed by every remaining setting.",
+  "presentation": "overlay",
+  "openWith": "app.openContextualSettings",
+  "focus": "settings",
+  "splitRatioSetting": "details.listWidth",
+  "live": true,
+  "regions": [
+    {"id": "settings", "title": "Contextual Settings", "kind": "list", "mode": "picker", "baseMode": "browse", "viewKey": "table", "columns": ["key", "value", "description"], "source": {"from": "items"}},
+    {"id": "details", "title": "Setting", "kind": "detail", "viewKey": "show", "follows": "settings", "source": {"from": "record"}}
+  ]
+}

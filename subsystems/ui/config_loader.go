@@ -545,6 +545,21 @@ func (a *PageAssembler) recordContent(rc values.RegionConfig, spec *values.Regio
 func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (values.Nav, error) {
 	provided := rc.Source.Items
 	switch items := a.route.Params["items"].(type) {
+	case values.PrioritizedItems:
+		return a.prioritizedItemsSource(items, title)
+	case values.Map:
+		if !hasPrioritizedItemsQuery(items) {
+			break
+		}
+		raw, err := json.Marshal(items)
+		if err != nil {
+			return values.Nav{}, err
+		}
+		var recipe values.PrioritizedItems
+		if err := json.Unmarshal(raw, &recipe); err != nil {
+			return values.Nav{}, err
+		}
+		return a.prioritizedItemsSource(recipe, title)
 	case values.RecordSet:
 		return queryNav(items, a.route, rc.Source, title, a.reader)
 	case []values.Record:
@@ -559,6 +574,26 @@ func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (value
 		rows = append(rows, values.NewRecord(ref, values.Schema{}, item, nil, nil))
 	}
 	return queryNav(values.NewRecordSet(rows, nil), a.route, rc.Source, title, a.reader)
+}
+
+func hasPrioritizedItemsQuery(items any) bool {
+	if _, ok := items.(values.PrioritizedItems); ok {
+		return true
+	}
+	obj, _ := items.(values.Map)
+	_, ok := obj["query"]
+	return ok
+}
+
+func (a *PageAssembler) prioritizedItemsSource(recipe values.PrioritizedItems, title string) (values.Nav, error) {
+	if recipe.Query.Kind == "" || recipe.Field == "" {
+		return values.Nav{}, fmt.Errorf("ui: prioritized items require a query kind and match field")
+	}
+	groups, err := recipe.Groups(a.reader, a.settings)
+	if err != nil {
+		return values.Nav{}, err
+	}
+	return values.NewGroupedNav(title, groups...), nil
 }
 
 func (a *PageAssembler) recordSource(rc values.RegionConfig, title string) (values.Nav, error) {

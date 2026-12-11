@@ -427,10 +427,7 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 	if err != nil {
 		return Nav{}, err
 	}
-	view := c.PaneView
-	if c.PaneViewSetting != "" && settings != nil {
-		view = settings.String(c.PaneViewSetting, view)
-	}
+	view := c.resolvedPaneView(settings)
 	state := &panesNavState{
 		config: c, reader: reader, children: children, paneView: view,
 		extras:          map[Ref][]panesExtra{},
@@ -441,6 +438,25 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 	state.projects = c.projectGroups(top, view, reader)
 	nav := Nav{title: title, panes: state, sections: true, window: Window{Height: 20}}
 	return nav.projectPanes(), nil
+}
+
+func (c PanesNavConfig) resolvedPaneView(settings SettingsReader) string {
+	if c.PaneViewSetting != "" && settings != nil {
+		return settings.String(c.PaneViewSetting, c.PaneView)
+	}
+	return c.PaneView
+}
+
+// PaneView is the configured view of a region's pane rows, including while
+// its initial collection is loading.
+func (r Region) PaneView(settings SettingsReader) string {
+	if r.nav.panes != nil {
+		return r.nav.panes.paneView
+	}
+	if r.source.Panes != nil {
+		return r.source.Panes.resolvedPaneView(settings)
+	}
+	return ""
 }
 
 // projectGroups files each pane under its project and ranks the groups by
