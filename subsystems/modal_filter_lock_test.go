@@ -64,71 +64,75 @@ func openEditField(t *testing.T, proto *subsystems.Prototype, rec values.Record,
 	return listKeys(t, proto, screen, "enter")
 }
 
-func TestModalFilterLockQueryModalInputAndPattern(t *testing.T) {
+func TestQueryModalTransientBadgeFilter(t *testing.T) {
+	t.Parallel()
+	proto, origin, _, _ := modalLockTasksFixture(t)
+	open := listKeys(t, proto, origin, "g", "f")
+	all := queryDraftAt(t, open).Badges()
+
+	// The slash bar opens before any terms are typed, even from configuration.
+	config := listKeys(t, proto, open, "tab")
+	for _, from := range []values.Screen{open, config} {
+		filtering := listKeys(t, proto, from, "/")
+		assertQueryInputBar(t, proto, filtering, "/ ")
+		if region := collectionRegion(t, filtering); region.LocalMode() != "query-input" {
+			t.Fatalf("/ from %s reached %s", collectionRegion(t, from).LocalMode(), region.LocalMode())
+		}
+		// A mode key is ordinary input text while the slash bar has focus.
+		filtering = listKeys(t, proto, filtering, "s")
+		if d := queryDraftAt(t, filtering); d.Mode() != values.QueryFilter || d.Terms() != "s" || len(d.Badges()) >= len(all) {
+			t.Fatalf("filter did not narrow live: mode=%s terms=%q badges=%+v", d.Mode(), d.Terms(), d.Badges())
+		}
+		cleared := listKeys(t, proto, filtering, "esc")
+		if d := queryDraftAt(t, cleared); d.Zone() != values.QueryBadges || d.Filtering() || len(d.Badges()) != len(all) {
+			t.Fatalf("Escape from input failed to clear filter: zone=%v terms=%q badges=%+v", d.Zone(), d.Terms(), d.Badges())
+		}
+		assertQueryInputBar(t, proto, cleared, "")
+		assertRouteLayer(t, listKeys(t, proto, cleared, "esc"), origin.ActiveRoute().Key(), 0)
+	}
+
+	locked := listKeys(t, proto, typeQueryBadgeFilter(t, proto, open, "title"), "enter")
+	if d := queryDraftAt(t, locked); d.Zone() != values.QueryBadges || d.Terms() != "title" ||
+		len(d.Badges()) != 1 || d.Badges()[0].Value != "title" {
+		t.Fatalf("Enter did not lock badge filter: zone=%v terms=%q badges=%+v", d.Zone(), d.Terms(), d.Badges())
+	}
+	assertQueryInputBar(t, proto, locked, "/ ")
+	for _, filtered := range []values.Screen{locked, listKeys(t, proto, locked, "tab")} {
+		cleared := listKeys(t, proto, filtered, "esc")
+		if d := queryDraftAt(t, cleared); d.Zone() != queryDraftAt(t, filtered).Zone() || d.Filtering() || len(d.Badges()) != len(all) {
+			t.Fatalf("Escape did not clear the locked badge filter: zone=%v terms=%q badges=%+v", d.Zone(), d.Terms(), d.Badges())
+		}
+		assertQueryInputBar(t, proto, cleared, "")
+		closed := listKeys(t, proto, cleared, "esc")
+		assertRouteLayer(t, closed, origin.ActiveRoute().Key(), 0)
+		if !hasOnlyArchiveDefault(collectionRegion(t, closed).Nav(), "active") {
+			t.Fatal("Escape committed unapplied query changes")
+		}
+	}
+	applied := listKeys(t, proto, locked, "space", "enter")
+	assertRouteLayer(t, applied, origin.ActiveRoute().Key(), 0)
+	if rules := collectionRegion(t, applied).Nav().Filter().Rules(); len(rules) != 2 || rules[1].Field != "title" {
+		t.Fatalf("could not toggle and apply a matching badge: %+v", rules)
+	}
+
+	withoutMatches := listKeys(t, proto, typeQueryBadgeFilter(t, proto, open, "zzzznonexistent"), "enter")
+	if d := queryDraftAt(t, withoutMatches); d.Zone() != values.QueryBadges || len(d.Badges()) != 0 || !d.Filtering() {
+		t.Fatalf("Enter with zero matches: zone=%v terms=%q badges=%+v", d.Zone(), d.Terms(), d.Badges())
+	}
+	cleared := listKeys(t, proto, withoutMatches, "esc")
+	assertQueryInputBar(t, proto, cleared, "")
+	assertRouteLayer(t, listKeys(t, proto, cleared, "esc"), origin.ActiveRoute().Key(), 0)
+}
+
+func TestModalFilterLockQueryModalPattern(t *testing.T) {
 	t.Parallel()
 	proto, origin, _, _ := modalLockTasksFixture(t)
 
 	for _, lockKey := range []string{"enter", "esc"} {
-		t.Run("query-input/"+lockKey, func(t *testing.T) {
-			screen := listKeys(t, proto, origin, "g", "f")
-			screen = prototypeKey(t, proto, screen, "paste", "title")
-			if region := collectionRegion(t, screen); region.LocalMode() != "query-input" {
-				t.Fatalf("expected query-input, got %q", region.LocalMode())
-			}
-
-			// Phase 1: Enter or Esc locks filter terms and enters browse mode at Z=1.
-			locked := listKeys(t, proto, screen, lockKey)
-			if locked.Top().Z() != 1 || locked.ActiveRoute().View != "query_modal" {
-				t.Fatalf("%s from query-input closed modal: Z=%d view=%q", lockKey, locked.Top().Z(), locked.ActiveRoute().View)
-			}
-			draft := queryDraftAt(t, locked)
-			if region := collectionRegion(t, locked); region.LocalMode() != "query-badges" || draft.Zone() != values.QueryBadges || draft.Terms() != "title" {
-				t.Fatalf("%s from query-input got mode=%q zone=%v terms=%q, want query-badges/QueryBadges/title",
-					lockKey, region.LocalMode(), draft.Zone(), draft.Terms())
-			}
-			if len(draft.Badges()) == 0 || draft.Badges()[0].Value != "title" {
-				t.Fatalf("query-input filter terms lost: badges=%+v", draft.Badges())
-			}
-
-			// Phase 2a: Esc in browse mode closes the modal without applying.
-			closed := listKeys(t, proto, locked, "esc")
-			if closed.Top().Z() != 0 {
-				t.Fatalf("Esc in query-badges did not close modal: Z=%d", closed.Top().Z())
-			}
-			if !hasOnlyArchiveDefault(collectionRegion(t, closed).Nav(), "active") {
-				t.Fatal("Esc in query-badges applied filter unexpectedly")
-			}
-
-			// Phase 2b: Enter in browse mode applies and closes the modal.
-			applied := listKeys(t, proto, locked, "space", "enter")
-			if applied.Top().Z() != 0 {
-				t.Fatalf("Enter in query-badges did not apply and close modal: Z=%d", applied.Top().Z())
-			}
-			if rules := collectionRegion(t, applied).Nav().Filter().Rules(); len(rules) != 2 || rules[0].Field != "archiveStatus" || rules[1].Field != "title" {
-				t.Fatalf("Enter in query-badges did not apply title rule: %+v", rules)
-			}
-		})
-
-		t.Run("query-input-zero-badges/"+lockKey, func(t *testing.T) {
-			screen := listKeys(t, proto, origin, "g", "f")
-			screen = prototypeKey(t, proto, screen, "paste", "zzzznonexistent")
-			locked := listKeys(t, proto, screen, lockKey)
-			if locked.Top().Z() != 1 || collectionRegion(t, locked).LocalMode() != "query-config" {
-				t.Fatalf("%s with 0 badges: Z=%d mode=%q", lockKey, locked.Top().Z(), collectionRegion(t, locked).LocalMode())
-			}
-			if got := queryDraftAt(t, locked).Terms(); got != "zzzznonexistent" {
-				t.Fatalf("terms lost: %q", got)
-			}
-			closed := listKeys(t, proto, locked, "esc")
-			if closed.Top().Z() != 0 {
-				t.Fatalf("second Esc with 0 badges did not close modal: Z=%d", closed.Top().Z())
-			}
-		})
-
 		t.Run("query-pattern/"+lockKey, func(t *testing.T) {
 			screen := listKeys(t, proto, origin, "g", "f")
-			screen = prototypeKey(t, proto, screen, "paste", "#f:title")
-			screen = listKeys(t, proto, screen, "enter", "space", "ctrl+n", "i")
+			screen = selectQueryBadge(t, proto, screen, "f", "title")
+			screen = listKeys(t, proto, screen, "space", "ctrl+n", "esc", "i")
 			screen = prototypeKey(t, proto, screen, "paste", "Alpha")
 			if region := collectionRegion(t, screen); region.LocalMode() != "query-pattern" {
 				t.Fatalf("expected query-pattern, got %q", region.LocalMode())

@@ -20,7 +20,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 	// 1. Typing modes: pressing 'g' (and every other printable char) must be
 	// consumed directly by the input/filter — never starting a chord or escaping.
 	qmPattern := listKeys(t, proto, origin, "/")
-	qmPattern = prototypeKey(t, proto, qmPattern, "paste", "#f:title")
+	qmPattern = typeQueryBadgeFilter(t, proto, qmPattern, "title")
 	qmPattern = listKeys(t, proto, qmPattern, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 
 	paintScreen := commandCollection(t, proto, origin, "paint.open", nil)
@@ -31,7 +31,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 		screen values.Screen
 		verb   string
 	}{
-		{"query_modal/query-input", listKeys(t, proto, origin, "g", "f"), "query.edit"},
+		{"query_modal/query-input", listKeys(t, proto, origin, "g", "f", "/"), "query.edit"},
 		{"query_modal/query-pattern", qmPattern, "query.edit"},
 		{"page_picker/filter", listKeys(t, proto, origin, "g", "p", "/"), "text.insert"},
 		{"palette/filter", listKeys(t, proto, origin, ":", "/"), "text.insert"},
@@ -93,6 +93,32 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestModalKeyIsolation(t *testing.T) {
+	t.Parallel()
+	proto, origin, _, _ := modalLockTasksFixture(t)
+	badges := listKeys(t, proto, origin, "/", "f")
+	config := listKeys(t, proto, badges, "tab")
+	for _, tc := range []struct {
+		screen values.Screen
+		mode   string
+	}{{badges, "query-badges"}, {config, "query-config"}} {
+		if mode := collectionRegion(t, tc.screen).LocalMode(); mode != tc.mode {
+			t.Fatalf("test setup opened in %q, want %q", mode, tc.mode)
+		}
+		ev := proto.Actions().Evaluate(values.KeyEvent{Key: "g", Text: "g"}, tc.screen)
+		cmd, ok := ev.Command()
+		if ev.Outcome() != values.OutcomeMatched || !ok || cmd.Verb != "query.edit" ||
+			cmd.Args.String("action", "") != "mode" || cmd.Args.String("text", "") != "g" || !ev.Screen().Chord().Idle() {
+			t.Fatalf("bare g in %s: outcome=%v command=%+v chord=%v", tc.mode, ev.Outcome(), cmd, ev.Screen().Chord().Keys())
+		}
+		for _, binding := range ev.Chain().Bindings() {
+			if len(binding.Keys) > 1 && binding.Keys[0] == "g" {
+				t.Errorf("%s still has live g prefix %v for %s", tc.mode, binding.Keys, binding.Rule.Verb)
+			}
+		}
 	}
 }
 

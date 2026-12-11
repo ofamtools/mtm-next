@@ -49,13 +49,13 @@ func propertyFilterFixture(t *testing.T) (*subsystems.Prototype, values.Screen, 
 
 func selectQueryBadge(t *testing.T, proto *subsystems.Prototype, screen values.Screen, mode, field string) values.Screen {
 	t.Helper()
-	screen = listKeys(t, proto, screen, "ctrl+k")
-	screen = prototypeKey(t, proto, screen, "paste", "#"+mode+":"+field)
-	screen = listKeys(t, proto, screen, "ctrl+n")
+	screen = listKeys(t, proto, screen, "ctrl+k", mode)
+	screen = typeQueryBadgeFilter(t, proto, screen, field)
+	screen = listKeys(t, proto, screen, "enter")
 	badges := queryDraftAt(t, screen).Badges()
 	index := slices.IndexFunc(badges, func(b values.ChoiceOption) bool { return b.Value == field })
 	if index < 0 {
-		t.Fatalf("query #%s missing badge %q among %+v", mode, field, badges)
+		t.Fatalf("query mode %s missing badge %q among %+v", mode, field, badges)
 	}
 	for range index {
 		screen = listKeys(t, proto, screen, "l")
@@ -141,7 +141,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	}
 
 	// Canceling an edit in query_modal preserves the active rule and page 2.
-	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc", "esc")
+	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc")
 	if nav = collectionRegion(t, screen).Nav(); !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 {
 		t.Fatalf("cancel lost predicate or page: filter=%+v total=%d page=%d", nav.Filter(), nav.Items().TotalItems(), nav.Items().PageNumber())
 	}
@@ -184,7 +184,7 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 			t.Errorf("property omitted from g f: %s", name)
 		}
 	}
-	cancelled := listKeys(t, proto, screen, "esc", "esc")
+	cancelled := listKeys(t, proto, screen, "esc")
 	if cancelled.Top().Z() != 0 || !hasOnlyArchiveDefault(collectionRegion(t, cancelled).Nav(), "active") {
 		t.Fatal("cancel changed origin")
 	}

@@ -85,7 +85,7 @@ func TestExplorerCrossReference(t *testing.T) {
 	}
 
 	diff = listKeys(t, proto, diff, "/")
-	diff = prototypeKey(t, proto, diff, "paste", "#f:A")
+	diff = typeQueryBadgeFilter(t, proto, diff, "A")
 	diff = listKeys(t, proto, diff, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	diff = prototypeKey(t, proto, diff, "paste", "Alpha task")
 	diff = listKeys(t, proto, diff, "enter", "enter")

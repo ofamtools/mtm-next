@@ -195,7 +195,7 @@ func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
 	}
 
 	screen = listKeys(t, proto, screen, "/")
-	screen = prototypeKey(t, proto, screen, "paste", "#f:title")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "apple")
 	screen = listKeys(t, proto, screen, "enter", "enter")
@@ -257,8 +257,8 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	screen := listKeys(t, proto, collectionFixture(t, proto), "j", "g", "b")
-	screen = prototypeKey(t, proto, screen, "paste", "group")
-	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
+	screen = typeQueryBadgeFilter(t, proto, screen, "group")
+	screen = listKeys(t, proto, screen, "enter", "space", "enter")
 	nav := collectionRegion(t, screen).Nav()
 	if nav.GroupField() != "group" {
 		t.Fatalf("g b grouped by %q, want group", nav.GroupField())
@@ -272,15 +272,15 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 	}
 
 	screen = listKeys(t, proto, screen, "g", "s")
-	screen = prototypeKey(t, proto, screen, "paste", "title")
-	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
+	screen = listKeys(t, proto, screen, "enter", "space", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	if nav.SortField() != "title" || nav.SortDesc() {
 		t.Fatalf("sorting configured %q descending=%v", nav.SortField(), nav.SortDesc())
 	}
 	assertTitles(t, nav, "Apple", "Pear", "Beet", "Yam")
 	assertSelection(t, nav, "Yam")
-	screen = listKeys(t, proto, screen, "g", "s", "ctrl+n", "ctrl+n", "d", "enter")
+	screen = listKeys(t, proto, screen, "g", "s", "ctrl+n", "d", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	if !nav.SortDesc() {
 		t.Fatal("sort config did not reverse sorting")
@@ -295,8 +295,8 @@ func TestCollectionGroupsAndSortsThroughListBindings(t *testing.T) {
 	assertTitles(t, nav, "Yam", "Pear", "Beet", "Apple")
 	screen = commandCollection(t, proto, screen, "list.groupBy", values.Args{"field": "title"})
 	screen = listKeys(t, proto, screen, "g", "b")
-	screen = prototypeKey(t, proto, screen, "paste", "title")
-	screen = listKeys(t, proto, screen, "ctrl+n", "space", "enter")
+	screen = typeQueryBadgeFilter(t, proto, screen, "title")
+	screen = listKeys(t, proto, screen, "enter", "space", "enter")
 	if field := collectionRegion(t, screen).Nav().GroupField(); field != "" {
 		t.Fatalf("toggling the active group did not clear it: %q", field)
 	}

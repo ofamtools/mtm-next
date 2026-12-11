@@ -15,14 +15,22 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 		return textNode(id, "", "muted"), nil
 	}
 	d := *in.Query
-	prefix := "#" + string(d.Mode()) + ":"
-	input := ui.ViewNode{
-		ID: id + "/input", Kind: ui.KindInput, Focusable: true, Tone: "text",
-		Box:   layout.Constraints{FixedH: 1, Flex: 1},
-		Props: map[string]any{"prefix": prefix, "value": d.Terms(), "cursor": len([]rune(d.Terms()))},
+	var focus string
+	var children []ui.ViewNode
+	if d.ShowInputBar() || d.Zone() == values.QueryInput || d.Filtering() {
+		prefix := "/ "
+		if d.ShowInputBar() {
+			prefix = "#" + string(d.Mode()) + ":"
+		}
+		input := ui.ViewNode{
+			ID: id + "/input", Kind: ui.KindInput, Focusable: true, Tone: "text",
+			Box:   layout.Constraints{FixedH: 1, Flex: 1},
+			Props: map[string]any{"prefix": prefix, "value": d.Terms(), "cursor": len([]rune(d.Terms()))},
+		}
+		focus = input.ID
+		children = append(children, queryRow(id+"/input-row", d.Zone() == values.QueryInput, input))
 	}
-	focus := input.ID
-	children := []ui.ViewNode{queryRow(id+"/input-row", d.Zone() == values.QueryInput, input), querySummary(id, d, in.Params)}
+	children = append(children, querySummary(id, d, in.Params))
 	badges, badgeFocus := queryBadgeRows(id, d, in.Params)
 
 	config, configFocus := queryConfigRows(id, d)
@@ -50,7 +58,7 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 		ID: id, Kind: ui.KindVStack,
 		Box: layout.Constraints{Flex: 1}, Children: children,
 		Props: map[string]any{"focusTarget": focus},
-		Facts: map[string]any{"queryMode": string(d.Mode()), "queryZone": int(d.Zone())},
+		Facts: map[string]any{"queryMode": string(d.Mode()), "queryZone": int(d.Zone()), "queryFiltering": d.Filtering()},
 	}, nil
 }
 
@@ -69,7 +77,10 @@ func querySummary(id string, d values.QueryDraft, params values.Map) ui.ViewNode
 		}
 		label, _ := modes[key].(string)
 		colID := id + "/summary/" + key
-		title := textNode(colID+"/mode", fmt.Sprintf("#%s: %s · %s", key, label, count), tone)
+		if d.ShowInputBar() {
+			key = "#" + key + ":"
+		}
+		title := textNode(colID+"/mode", fmt.Sprintf("%s %s · %s", key, label, count), tone)
 		title.Box.FixedH = 1
 		rules := textNode(colID+"/rules", d.Summary(mode), "muted")
 		rules.Box.FixedH = 1
@@ -196,17 +207,28 @@ func queryPatternPill(id, text string) ui.ViewNode {
 }
 
 func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
-	text := "Type filter (#f #s #g #v) · Tab: badges · Ctrl+R: reset · Ctrl+X: reset all · Enter/Esc: browse"
+	text := "f/s/g/v: mode · /: filter · Tab: focus · Space: toggle · Enter: apply"
 	tone := "muted"
 	switch {
 	case d.EditingPattern():
 		text = "Esc: exit pattern · Enter: done · Ctrl+T: match · Ctrl+O: logic"
 		tone = "accent"
-	case d.Zone() == values.QueryConfig:
-		text = "h/l/j/k: move · Space: toggle · i: pattern · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
-	case d.Zone() == values.QueryBadges:
-		text = "h/l/j/k: move · Space: toggle · Tab: config · Ctrl+R: reset · Ctrl+X: reset all · Enter: apply · Esc: close"
+	case d.Zone() == values.QueryInput:
+		text = "Type to filter badges · Enter: browse · Esc: clear filter"
+		if d.ShowInputBar() {
+			text = "Type to filter badges (#f #s #g #v) · Enter: browse · Esc: clear filter"
+		}
+	default:
+		if d.Zone() == values.QueryConfig && d.PatternFocused() {
+			text += " · i: pattern"
+		}
+		if d.Filtering() {
+			text += " · Esc: clear filter"
+		} else {
+			text += " · Esc: close"
+		}
 	}
+	text += " · Ctrl+R: reset · Ctrl+X: reset all"
 	n := textNode(id+"/hint", text, tone)
 	n.Box = layout.Constraints{FixedH: 1}
 	return n

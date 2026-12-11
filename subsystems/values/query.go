@@ -27,6 +27,7 @@ const (
 // QueryDraft holds a detached, editable collection query and its focus.
 type QueryDraft struct {
 	mode           QueryMode
+	showInputBar   bool
 	zone           QueryZone
 	terms          string
 	skipColon      bool
@@ -54,13 +55,13 @@ type QueryDraft struct {
 	archiveCounts  map[string]int
 }
 
-func (n Nav) QueryDraft(mode QueryMode, defaults []string) (QueryDraft, error) {
+func (n Nav) QueryDraft(mode QueryMode, defaults []string, showInputBar bool) (QueryDraft, error) {
 	source, err := n.querySourceCapped()
 	if err != nil {
 		return QueryDraft{}, err
 	}
 	source = source.WithFields(n.queryDraftFields(source))
-	d := QueryDraft{mode: mode, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
+	d := QueryDraft{mode: mode, showInputBar: showInputBar, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
 		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields(),
 		defaultRules: n.defaultRules, defaultSort: n.defaultSort, defaultGroups: n.defaultGroups}
 	if n.collectionQuery != nil && source.TotalItems() > source.Len() {
@@ -92,7 +93,7 @@ func (n Nav) QueryDraft(mode QueryMode, defaults []string) (QueryDraft, error) {
 			}
 		}
 	}
-	return d.refreshOptionCache(), nil
+	return d.commitMode().refreshOptionCache(), nil
 }
 
 func validQueryMode(mode QueryMode) bool {
@@ -101,6 +102,8 @@ func validQueryMode(mode QueryMode) bool {
 
 func (d QueryDraft) Mode() QueryMode         { return d.mode }
 func (d QueryDraft) Zone() QueryZone         { return d.zone }
+func (d QueryDraft) ShowInputBar() bool      { return d.showInputBar }
+func (d QueryDraft) Filtering() bool         { return d.terms != "" }
 func (d QueryDraft) Terms() string           { return d.terms }
 func (d QueryDraft) BadgeIndex() int         { return d.badge }
 func (d QueryDraft) ConfigIndex() (int, int) { return d.row, d.slot }
@@ -167,17 +170,21 @@ func (d QueryDraft) Type(name string) string { return d.fieldType(name) }
 func (d QueryDraft) fieldType(name string) string {
 	for _, field := range d.fields {
 		if field.Name == name {
-			switch {
-			case field.Kind == FieldBool || len(field.Choices) == 2:
-				return "toggle"
-			case field.IsChoice():
-				return "choice"
-			default:
-				return "text"
-			}
+			return queryFieldType(field)
 		}
 	}
 	return ""
+}
+
+func queryFieldType(field Field) string {
+	switch {
+	case field.Kind == FieldBool || len(field.Choices) == 2:
+		return "toggle"
+	case field.IsChoice():
+		return "choice"
+	default:
+		return "text"
+	}
 }
 
 func queryTermsMatch(terms, name, label string) bool {
@@ -206,8 +213,9 @@ func (d QueryDraft) Badges() []ChoiceOption {
 		return out
 	}
 	for _, kind := range []string{"toggle", "choice", "text"} {
+		start := len(out)
 		for _, field := range d.fields {
-			if d.fieldType(field.Name) == kind && queryTermsMatch(d.terms, field.Name, field.Label) {
+			if queryFieldType(field) == kind && queryTermsMatch(d.terms, field.Name, field.Label) {
 				label := field.Label
 				if label == "" {
 					label = field.Name
@@ -215,6 +223,12 @@ func (d QueryDraft) Badges() []ChoiceOption {
 				out = append(out, ChoiceOption{Value: field.Name, Label: label, Tone: field.Tone})
 			}
 		}
+		slices.SortFunc(out[start:], func(a, b ChoiceOption) int {
+			if order := strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label)); order != 0 {
+				return order
+			}
+			return strings.Compare(a.Value, b.Value)
+		})
 	}
 	return out
 }
@@ -302,10 +316,9 @@ func (d QueryDraft) clamp() QueryDraft {
 	d.badge = max(0, min(d.badge, len(d.Badges())-1))
 	d.row = max(0, min(d.row, d.configCount()-1))
 	d.slot = max(0, d.slot)
-	if d.zone == QueryConfig && d.configCount() == 0 {
-		if len(d.Badges()) > 0 {
-			d.zone = QueryBadges
-		} else {
+	if d.showInputBar && d.zone == QueryConfig && d.configCount() == 0 {
+		d.zone = QueryBadges
+		if len(d.Badges()) == 0 {
 			d.zone = QueryInput
 		}
 	}
@@ -331,6 +344,10 @@ func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
 	}
 	for _, ch := range text {
 		if unicode.IsSpace(ch) {
+			continue
+		}
+		if !d.showInputBar {
+			d.terms += string(ch)
 			continue
 		}
 		if d.skipColon {
@@ -362,34 +379,56 @@ func editQueryText(text, addition string, backspace bool) string {
 	return text + addition
 }
 
+func (d QueryDraft) switchMode(mode QueryMode) QueryDraft {
+	if !validQueryMode(mode) || mode == d.mode {
+		return d
+	}
+	d.mode, d.badge, d.row, d.slot, d.editingPattern = mode, 0, 0, 0, false
+	return d.clamp()
+}
+
+func (d QueryDraft) enterFilter() QueryDraft {
+	d.zone, d.skipColon, d.editingPattern = QueryInput, false, false
+	return d
+}
+
+func (d QueryDraft) clearFilter() QueryDraft {
+	d.terms, d.skipColon = "", false
+	return d.exitInput()
+}
+
 func (d QueryDraft) exitInput() QueryDraft {
-	d.editingPattern = false
 	if d.zone != QueryInput {
 		return d
 	}
-	if len(d.Badges()) > 0 {
-		d.zone = QueryBadges
-	} else if d.configCount() > 0 {
+	d.zone, d.skipColon, d.editingPattern = QueryBadges, false, false
+	if d.showInputBar && len(d.Badges()) == 0 && d.configCount() > 0 {
 		d.zone = QueryConfig
-	} else {
-		d.zone = QueryBadges
 	}
 	return d.clamp()
 }
 
 func (d QueryDraft) moveZone(delta int) QueryDraft {
+	if delta == 0 {
+		return d
+	}
 	d.editingPattern = false
 	switch {
+	case !d.showInputBar && d.zone == QueryInput:
+		return d.exitInput()
+	case !d.showInputBar && d.zone == QueryConfig:
+		d.zone = QueryBadges
 	case delta > 0 && d.zone == QueryInput:
 		if len(d.Badges()) > 0 {
 			d.zone = QueryBadges
 		} else if d.configCount() > 0 {
 			d.zone = QueryConfig
 		}
-	case delta > 0 && d.zone == QueryBadges && d.configCount() > 0:
+	case d.zone == QueryBadges && (!d.showInputBar || delta > 0 && d.configCount() > 0):
 		d.zone, d.slot = QueryConfig, 0
-		if d.mode != QueryShow && d.badge < len(d.Badges()) {
-			selected := d.Badges()[d.badge].Value
+		badges := d.Badges()
+		if d.mode != QueryShow && d.badge < len(badges) {
+			selected := badges[d.badge].Value
 			for row := 0; row < d.configCount(); row++ {
 				test := d
 				test.row = row
@@ -401,10 +440,9 @@ func (d QueryDraft) moveZone(delta int) QueryDraft {
 		}
 	case delta < 0 && d.zone == QueryConfig && len(d.Badges()) > 0:
 		d.zone = QueryBadges
-	case delta < 0:
+	case delta < 0 && d.showInputBar:
 		d.zone = QueryInput
 	}
-	d.editingPattern = false
 	return d.clamp()
 }
 
@@ -509,7 +547,7 @@ func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
 	if len(rows) == 0 {
 		if delta > 0 && d.configCount() > 0 {
 			d.zone, d.row, d.slot = QueryConfig, 0, 0
-		} else if delta < 0 {
+		} else if delta < 0 && d.showInputBar {
 			d.zone = QueryInput
 		}
 		return d
@@ -531,7 +569,7 @@ func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
 		if rowIdx > 0 {
 			prev := rows[rowIdx-1].Indices
 			d.badge = prev[min(col, len(prev)-1)]
-		} else {
+		} else if d.showInputBar {
 			d.zone = QueryInput
 		}
 	}
@@ -609,12 +647,14 @@ func (d QueryDraft) moveConfig(delta int, axis string) QueryDraft {
 
 func (d QueryDraft) enterBadgesFromBottom(col int) QueryDraft {
 	rows := d.BadgeRows(d.badgeColumns())
+	d.zone = QueryBadges
 	if len(rows) == 0 {
-		d.zone = QueryInput
+		if d.showInputBar {
+			d.zone = QueryInput
+		}
 		return d
 	}
 	lastRow := rows[len(rows)-1].Indices
-	d.zone = QueryBadges
 	d.badge = lastRow[min(max(0, col), len(lastRow)-1)]
 	return d
 }
@@ -633,7 +673,10 @@ func (d QueryDraft) toggle() QueryDraft {
 }
 
 func (d QueryDraft) commitMode() QueryDraft {
-	d.zone, d.terms, d.badge, d.skipColon, d.editingPattern = QueryInput, "", 0, false, false
+	d.zone, d.terms, d.badge, d.skipColon, d.editingPattern = QueryBadges, "", 0, false, false
+	if d.showInputBar {
+		d.zone = QueryInput
+	}
 	return d
 }
 

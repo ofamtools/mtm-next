@@ -241,11 +241,11 @@ func TestTransparentQueryDefaultsConfiguredWhereSortAndGroup(t *testing.T) {
 	}
 	screen = listKeys(t, proto, screen, "g", "s")
 	if d := queryDraftAt(t, screen); !d.Selected("title") || d.Summary(values.QuerySort) != "↓ title" {
-		t.Fatalf("default sort missing from #s: %+v", d.Configuration())
+		t.Fatalf("default sort missing from sort mode: %+v", d.Configuration())
 	}
 	screen = removeQueryBadge(t, proto, screen, "s", "title")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Active task", "Open task")
-	screen = listKeys(t, proto, screen, "g", "s", "ctrl+x", "ctrl+n", "enter")
+	screen = listKeys(t, proto, screen, "g", "s", "ctrl+x", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	assertTitles(t, nav, "Active task")
 	if nav.GroupField() != "workStatus" || nav.SortField() != "title" || !nav.SortDesc() {

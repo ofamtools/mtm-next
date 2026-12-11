@@ -62,6 +62,7 @@
   {"key": "cards.showZeroBadges", "value": false, "description": "Show relation-count badges on cards even when their count is 0."},
   {"key": "cards.focusBg", "value": false, "description": "Tint the interior background of focused cards with focus.bg."},
   {"key": "collection.queryBadgeColumns", "value": 4, "description": "Maximum number of field badges per query editor row."},
+  {"key": "query.showInputBar", "value": false, "description": "Show the always-on query input bar at the top of the Collection Query modal instead of starting in badges with f/s/g/v mode keys and / filtering."},
   {"key": "table.queryHeader", "value": "inline", "options": ["inline", "modal", "hidden"], "description": "Collection query header above main tables: inline, modal, or hidden."},
   {"key": "picker.multiAutocomplete", "value": true, "description": "Filter multi-select picker options as you type and show the selected count."},
   {"key": "form.compactCollections", "value": true, "description": "Show collection values as compact text in forms."},

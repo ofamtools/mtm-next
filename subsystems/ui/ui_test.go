@@ -166,7 +166,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))
 	}
-	draft, err := nav.QueryDraft(values.QueryFilter, []string{"title", "status"})
+	draft, err := nav.QueryDraft(values.QueryFilter, []string{"title", "status"}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
