@@ -84,24 +84,63 @@ func (n Nav) QuerySummary(mode QueryMode) string {
 	var parts []string
 	if summary != "" {
 		parts = append(parts, summary)
-		if q := strings.TrimSpace(n.filter.Query); q != "" {
+		fields := n.filterFields()
+		predicates, terms := n.filter.parse(fields)
+		var inline []string
+		hasRichInline := false
+		for i, p := range predicates {
+			p = p.normalizedOperator()
+			if i < len(n.filter.predicates) {
+				if p.richOperator() {
+					parts = append(parts, FormatFilterPredicate(p))
+				}
+				continue
+			}
+			hasRichInline = hasRichInline || p.richOperator()
+			inline = append(inline, FormatFilterPredicate(p))
+		}
+		if hasRichInline {
+			parts = append(parts, inline...)
+			parts = append(parts, terms...)
+		} else if q := strings.TrimSpace(n.filter.Query); q != "" {
 			parts = append(parts, q)
+		}
+		for _, filter := range n.filter.all {
+			for _, p := range filter.PropertyPredicates(fields) {
+				if p.richOperator() {
+					parts = append(parts, FormatFilterPredicate(p))
+				}
+			}
 		}
 		return strings.Join(parts, ", ")
 	}
 	if preds := n.FilterPredicates(); len(preds) > 0 {
 		for _, p := range preds {
-			parts = append(parts, formatFilterPredicate(p))
+			parts = append(parts, FormatFilterPredicate(p))
 		}
 		return strings.Join(parts, ", ")
 	}
 	return strings.TrimSpace(n.filter.Query)
 }
 
-func formatFilterPredicate(p PropertyPredicate) string {
+// FormatFilterPredicate gives collection headers and chips a common label.
+func FormatFilterPredicate(p PropertyPredicate) string {
+	p = p.normalizedOperator()
 	switch p.Op {
-	case "neq":
-		return p.Field + "!=" + p.Value
+	case "neq", "gt", "gte", "lt", "lte":
+		return p.Field + p.operator().label + p.Value
+	case "between":
+		return p.Field + " " + p.Value
+	case "not_between", "like", "not_like":
+		return p.Field + " " + p.operator().label + " " + p.Value
+	case "in", "not_in":
+		members := filterSet(p.Value)
+		for i, member := range members {
+			if member == "" {
+				members[i] = `""`
+			}
+		}
+		return p.Field + " " + p.operator().label + " (" + strings.Join(members, ",") + ")"
 	case "empty":
 		return p.Field + "=empty"
 	case "nonempty":

@@ -119,6 +119,16 @@ func (d QueryDraft) PatternText() string {
 	return d.textPredicate().Value
 }
 
+// PatternPlaceholder returns the active operator's operand hint.
+func (d QueryDraft) PatternPlaceholder() string {
+	return d.textPredicate().operator().hint
+}
+
+func (d QueryDraft) startPattern() QueryDraft {
+	d.slot, d.editingPattern = 2, true
+	return d.withAlternatives([]PropertyPredicate{d.textPredicate().withOperand()})
+}
+
 func (d QueryDraft) Count(mode QueryMode) int {
 	switch mode {
 	case QuerySort:
@@ -137,7 +147,19 @@ func (d QueryDraft) Summary(mode QueryMode) string {
 	switch mode {
 	case QueryFilter:
 		for _, rule := range d.rules {
-			labels = append(labels, rule.Field)
+			var comparisons []string
+			for _, p := range rule.Alternatives {
+				p = p.normalizedOperator()
+				if p.richOperator() {
+					p.Field = rule.Field
+					comparisons = append(comparisons, FormatFilterPredicate(p))
+				}
+			}
+			if len(comparisons) == 0 {
+				labels = append(labels, rule.Field)
+			} else {
+				labels = append(labels, strings.Join(comparisons, " OR "))
+			}
 		}
 	case QuerySort:
 		for _, rule := range d.sort {
@@ -330,8 +352,7 @@ func (d QueryDraft) clamp() QueryDraft {
 
 func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
 	if d.EditingPattern() {
-		p := d.textPredicate()
-		p.Op = "pattern"
+		p := d.textPredicate().withOperand()
 		p.Value = editQueryText(p.Value, text, backspace)
 		return d.withAlternatives([]PropertyPredicate{p})
 	}

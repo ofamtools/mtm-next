@@ -86,14 +86,14 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 		}
 		label := p.Value
 		if label == "" {
-			label = "Pattern"
+			label = p.operator().hint
 		}
-		patternActive := (p.Op == "pattern" || p.Op == "contains" || p.Op == "eq" || p.Op == "") && p.Value != ""
+		patternActive := p.hasOperand() && p.Value != ""
 		return []QueryOption{
 			{Label: "(empty)", action: "empty", Checked: p.Op == "empty"},
 			{Label: "(any)", action: "nonempty", Checked: p.Op == "nonempty"},
 			{Label: label, action: "pattern", Checked: patternActive},
-			{Label: string(p.Mode.resolved()), action: "match"},
+			{Label: p.operator().label, action: "match"},
 			{Label: logic, action: "logic"},
 		}
 	}
@@ -203,19 +203,12 @@ func (d QueryDraft) configure(action, value string) QueryDraft {
 		if d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
 			return d
 		}
-		p := d.textPredicate()
-		p.Op = "pattern"
-		d.editingPattern = true
-		return d.withAlternatives([]PropertyPredicate{p})
+		return d.startPattern()
 	case "enterPattern":
 		if d.zone != QueryConfig || d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
 			return d
 		}
-		p := d.textPredicate()
-		p.Op = "pattern"
-		d.slot = 2
-		d.editingPattern = true
-		return d.withAlternatives([]PropertyPredicate{p})
+		return d.startPattern()
 	case "exitPattern":
 		d.editingPattern = false
 		return d
@@ -225,7 +218,7 @@ func (d QueryDraft) configure(action, value string) QueryDraft {
 		}
 		p := d.textPredicate()
 		if action == "match" {
-			p.Mode = p.Mode.next()
+			p = p.nextOperator()
 		} else {
 			switch p.Op {
 			case "empty":
