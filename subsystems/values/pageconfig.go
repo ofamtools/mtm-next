@@ -11,20 +11,35 @@ import (
 // page, built in or added later, opens through the same loader from one of
 // these; no page has Go code of its own.
 type PageConfig struct {
-	ID                string         `json:"id"`
-	Title             string         `json:"title,omitempty"`
-	TitleFrom         string         `json:"titleFrom,omitempty"` // "" | "region" (the first region's title) | "record"
-	Description       string         `json:"description,omitempty"`
-	Presentation      string         `json:"presentation,omitempty"` // "overlay" for pages entered with overlay context
-	RouteDefaults     Map            `json:"routeDefaults,omitempty"`
-	OpenWith          string         `json:"openWith,omitempty"` // verb that prepares and opens a standalone route
-	Focus             string         `json:"focus,omitempty"`    // region id; the first region when empty
-	Layout            string         `json:"layout,omitempty"`
-	LayoutSetting     string         `json:"layoutSetting,omitempty"`
-	SplitRatioMax     int            `json:"splitRatioMax,omitempty"`
-	SplitRatioSetting string         `json:"splitRatioSetting,omitempty"`
-	Live              bool           `json:"live,omitempty"`
-	Regions           []RegionConfig `json:"regions"`
+	ID                string           `json:"id"`
+	Title             string           `json:"title,omitempty"`
+	TitleFrom         string           `json:"titleFrom,omitempty"` // "" | "region" (the first region's title) | "record"
+	Description       string           `json:"description,omitempty"`
+	Origin            string           `json:"origin,omitempty"`
+	LegacyKind        string           `json:"legacyKind,omitempty"`
+	DefaultContainer  string           `json:"defaultContainer,omitempty"`
+	Slots             []PageSlotConfig `json:"slots,omitempty"`
+	Presentation      string           `json:"presentation,omitempty"` // "overlay" for pages entered with overlay context
+	RouteDefaults     Map              `json:"routeDefaults,omitempty"`
+	OpenWith          string           `json:"openWith,omitempty"` // verb that prepares and opens a standalone route
+	Focus             string           `json:"focus,omitempty"`    // region id; the first region when empty
+	Layout            string           `json:"layout,omitempty"`
+	LayoutSetting     string           `json:"layoutSetting,omitempty"`
+	SplitRatioMax     int              `json:"splitRatioMax,omitempty"`
+	SplitRatioSetting string           `json:"splitRatioSetting,omitempty"`
+	Live              bool             `json:"live,omitempty"`
+	Regions           []RegionConfig   `json:"regions"`
+}
+
+// PageSlotConfig identifies a region that can be rebound when installing a template.
+type PageSlotConfig struct {
+	ID             string       `json:"id"`
+	Region         string       `json:"region"`
+	Label          string       `json:"label"`
+	Description    string       `json:"description,omitempty"`
+	Accepts        []string     `json:"accepts,omitempty"`
+	DefaultViewKey string       `json:"defaultViewKey,omitempty"`
+	DefaultSource  SourceConfig `json:"defaultSource,omitzero"`
 }
 
 // DecodePageConfig reads a registered page record through the page schema.
@@ -51,7 +66,7 @@ func (p PageConfig) ApplyRouteDefaults(route Route) Route {
 // CanOpenStandalone reports whether the page can be entered without context
 // from a caller. Its record remains inspectable in either case.
 func (p PageConfig) CanOpenStandalone() bool {
-	if p.Presentation == "overlay" {
+	if p.Presentation == "overlay" && p.DefaultContainer == "" {
 		return false
 	}
 	if p.OpenWith != "" {

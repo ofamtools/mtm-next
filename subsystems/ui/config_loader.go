@@ -564,6 +564,9 @@ func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (value
 		return a.emptySource(rc, title)
 	}
 	spec := pagedQuerySpec(a.route, rc.Source.Kind)
+	if spec.SortBy == "" && len(spec.Sort) == 0 {
+		spec.SortBy = rc.Source.SortBy
+	}
 	spec.IncludeArchived = spec.IncludeArchived || rc.Source.IncludeArchived
 	if rc.Source.PageSize > 0 {
 		spec.Page = values.NewPagination(spec.Page.PageNumber(), rc.Source.PageSize)

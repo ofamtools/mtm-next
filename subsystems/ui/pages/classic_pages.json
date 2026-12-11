@@ -1,0 +1,38 @@
+{
+  "id": "classic_pages",
+  "title": "Classic Pages Explorer",
+  "description": "Browse, inspect, open, and install classic Matomeru layouts.",
+  "openWith": "app.openClassicPages",
+  "live": true,
+  "layout": "columns",
+  "focus": "pages",
+  "regions": [
+    {
+      "id": "pages",
+      "title": "Classic Pages",
+      "kind": "list",
+      "mode": "browse",
+      "itemMode": "classic-page",
+      "viewKey": "table",
+      "columns": ["title", "defaultContainer"],
+      "source": {"from": "query", "kind": "page", "where": {"origin": "classic"}, "groupBy": "legacyKind", "sortBy": "title", "queryFilter": true}
+    },
+    {
+      "id": "detail",
+      "title": "Page Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "pages",
+      "source": {"from": "record"}
+    },
+    {
+      "id": "slots",
+      "title": "Slots",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": ["label", "region", "accepts"],
+      "follows": "pages",
+      "source": {"from": "property", "kind": "field", "property": "slots"}
+    }
+  ]
+}

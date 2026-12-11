@@ -1,0 +1,28 @@
+{
+  "id": "page_slot_binder",
+  "title": "Bind Slots and Install",
+  "description": "Install a page template with a new ID, title, container, and optional slot bindings.",
+  "presentation": "overlay",
+  "layout": "rows",
+  "focus": "arguments",
+  "regions": [
+    {
+      "id": "slots",
+      "title": "Template Slots",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "table",
+      "columns": ["id", "label", "region", "accepts", "defaultViewKey"],
+      "source": {"from": "property", "kind": "field", "property": "slots"}
+    },
+    {
+      "id": "arguments",
+      "title": "Installation",
+      "kind": "markdown",
+      "viewKey": "markdown",
+      "viewParams": {
+        "markdown": "Enter a new page ID, title, and container (`tab` or `overlay`). Inside `slots`, edit an entry by its slot ID. Each entry accepts `kind`, `from`, `where`, `sortBy`, `groupBy`, `follows`, and `viewKey`. An empty entry keeps the template region.\n\n**Enter** installs · **Ctrl+C** cancels"
+      }
+    }
+  ]
+}

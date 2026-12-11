@@ -6,6 +6,7 @@
   {"key": "portal.feedTypes", "value": {}, "description": "Independently selected feed type IDs per Portal scope ref."},
   {"key": "details.listWidth", "value": 20, "description": "Context Chain width as a percentage of the Details modal."},
   {"key": "show.layout", "value": "dossier", "options": ["dossier", "details", "classic", "ledger", "stacked"], "description": "Show page layout: dossier, details, classic, ledger or stacked."},
+  {"key": "pages.preferClassic", "value": false, "description": "Prefer a classic page where a default route declares one."},
   {"key": "tasks.defaultView", "value": "outline", "options": ["outline", "table"], "description": "Default Tasks page view: outline or table."},
   {"key": "index.view", "value": "table", "description": "View adapter an index list draws with (table, tree, cards)."},
   {"key": "index.listWidth", "value": 55, "description": "Width, in percent, of an index page's list region."},
