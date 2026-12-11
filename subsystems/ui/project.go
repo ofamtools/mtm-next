@@ -94,7 +94,7 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	inOverlay := z > 0 && len(lp.Regions()) == 1
 	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, acc)
 	if z == 0 {
-		page.Children = append([]ochazukeui.ViewNode{tabStrip(screen.Tabs(), "tabs", false), trailNode(screen, layer)}, page.Children...)
+		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false)), trailNode(screen, layer)}, page.Children...)
 		return page
 	}
 	return ochazukeui.ViewNode{

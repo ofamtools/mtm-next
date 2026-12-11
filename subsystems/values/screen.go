@@ -281,6 +281,7 @@ type Screen struct {
 	loadSeq       uint64
 	terminals     map[string]TerminalBuffer
 	paneExpiry    time.Time
+	systemStats   SystemStats
 }
 
 // NewScreen mounts a base Page at Z=0.
