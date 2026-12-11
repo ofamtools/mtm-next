@@ -454,6 +454,8 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"records.patchMany":       p.stepRecordsPatchMany,
 		"record.set":              p.stepRecordSet,
 		"record.prop.cycle":       p.stepRecordPropCycle,
+		"record.prop.toggle":      p.stepRecordPropToggle,
+		"binding.set":             p.stepBindingSet,
 		"question.submit":         p.stepQuestionSubmit,
 		"approval.allowOnce":      p.stepApprovalAllowOnce,
 		"approval.allowAlways":    p.stepApprovalAllowAlways,
@@ -498,6 +500,10 @@ func (p *Prototype) stepRecordSet(rs values.RunState, args values.Args) values.R
 
 func (p *Prototype) stepRecordPropCycle(rs values.RunState, args values.Args) values.RunState {
 	return p.stepRecordCapability(rs, args, "record.prop.cycle")
+}
+
+func (p *Prototype) stepRecordPropToggle(rs values.RunState, args values.Args) values.RunState {
+	return p.stepRecordCapability(rs, args, "record.prop.toggle")
 }
 
 func (p *Prototype) stepRecordCapability(rs values.RunState, args values.Args, verb string) values.RunState {

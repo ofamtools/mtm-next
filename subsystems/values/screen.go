@@ -633,11 +633,16 @@ func (s Screen) RefreshTop() (Screen, error) {
 // ReloadTop reads the active page again, preserving its focus and view state.
 // Explicit mutations can refresh a snapshot page as well as a live page.
 func (s Screen) ReloadTop() (Screen, error) {
+	return s.ReloadTopRoute(s.Top().Page().Route())
+}
+
+// ReloadTopRoute refreshes the active page with new source arguments.
+func (s Screen) ReloadTopRoute(route Route) (Screen, error) {
 	page := s.Top().Page()
 	if page.Loader() == nil {
 		return s, nil
 	}
-	fresh, err := page.reload()
+	fresh, err := page.reloadRoute(route)
 	if err != nil {
 		return s, err
 	}

@@ -9,7 +9,7 @@ import (
 // WithPickerHints projects jump labels onto visible rows without changing the
 // source records. Rendering and badgeKeys bindings consume this same projection.
 func (r Region) WithPickerHints(settings SettingsReader) Region {
-	if settings == nil || !settings.Bool("picker.hintKeys", true) || r.input != nil || r.LocalMode() == "insert" || r.LocalMode() == "normal" {
+	if settings == nil || !settings.Bool("picker.hintKeys", false) || r.input != nil || r.LocalMode() == "insert" || r.LocalMode() == "normal" {
 		return r
 	}
 	modes := strings.Fields(settings.String("picker.hintModes", ""))
@@ -31,7 +31,7 @@ func (r Region) WithPickerHints(settings SettingsReader) Region {
 		return r
 	}
 	rows := r.nav.visible.Items()
-	var reserved []string
+	reserved := Args(r.viewParams).Strings("hintReservedKeys")
 	missing := 0
 	for _, row := range rows {
 		keys := Args(row.Raw()).Strings("badgeKeys")

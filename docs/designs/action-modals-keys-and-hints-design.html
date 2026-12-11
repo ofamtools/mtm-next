@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Action Modal Keys and Hints</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:#fff;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+nav details details{margin-left:1.25rem}
+a{color:#215783}code{color:#673999}b{color:#246553}kbd{font-size:.95em}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Action Modal Keys and Hints</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>subsystems/act_picker.go</code> · <code>subsystems/palette.go</code></summary>
+<details open><summary><code>Prototype</code> and action choice projection</summary>
+<ul><li><a href="#context">Capture the action context</a></li><li><a href="#choices">Project action choices</a></li></ul>
+</details></details>
+<details open><summary><code>subsystems/ui/picker.go</code></summary>
+<details open><summary>Picker component</summary>
+<ul><li><a href="#columns">Render action columns</a></li></ul>
+</details></details>
+<details open><summary><code>subsystems/catalog</code> · <code>subsystems/config</code></summary>
+<details open><summary>Setting, bindings, and verbs</summary>
+<ul><li><a href="#toggle">Toggle jump hints</a></li><li><a href="#bind">Bind the selected action</a></li></ul>
+</details></details>
+</nav>
+<article id="context" data-boundary><h2>Capture the action context <b>CROSS-SUBSYSTEM</b></h2>
+<p>Discover actions and effective bindings on the responder path that opened the overlay. Act Picker retains its subject selector. Palette and Binding Help use the active path, including runnable composed verbs whose key is blank. Palette also includes the remaining catalog verbs. An expanded subject list uses the original responder chain to display the keys active when the modal opened.</p>
+<p><b>INTERNAL</b> Project rows against their source responder. <b>CROSS-SUBSYSTEM</b> Read action capabilities and binding rules, then assemble the configured overlay.</p></article>
+<article id="choices"><h2>Project action choices <b>PURE</b></h2>
+<p>Keep the exact verb primary key and invocation context on each choice. The fields are <code>keys</code>, <code>verb</code>, <code>label</code>, <code>description</code>, and <code>group</code>. Derive <code>group</code> from the verb prefix and <code>keys</code> from the matching live bindings.</p>
+<p><b>INTERNAL</b> Resolve choice identity, join key sequences, sort by verb prefix, and allocate jump hints independently.</p></article>
+<article id="columns" data-boundary><h2>Render action columns <b>CROSS-SUBSYSTEM</b></h2>
+<p>Each page declares <code>key | verb | label | desc</code> in the shared picker. The leading <code>hint</code> column appears when <code>picker.hintKeys</code> is true. With hints off, letter input never dispatches a jump choice.</p>
+<p><b>INTERNAL</b> Read the configured row properties and optional hint values. <b>CROSS-SUBSYSTEM</b> Render through the existing table component.</p></article>
+<article id="toggle" data-boundary><h2>Toggle jump hints <b>CROSS-SUBSYSTEM</b></h2>
+<p><code>picker.hintKeys</code> defaults to false. The seven selection modes bind <kbd>Ctrl+H</kbd> to <code>picker.toggleHintKeys</code>. The setting controls both the dynamic jump bindings and the hint projection.</p>
+<p><b>CROSS-SUBSYSTEM</b> Toggle the setting record through <code>record.prop.toggle</code>. Both the renderer and resolver read the current value on each pass.</p></article>
+<article id="bind" data-boundary><h2>Bind the selected action <b>CROSS-SUBSYSTEM</b></h2>
+<p><kbd>Ctrl+K</kbd> opens the inline <code>binding.promptSet</code> on the action row in any of the three modals. The prompt supplies the original noun and mode, so the new key applies where the user opened the modal.</p>
+<p><b>INTERNAL</b> Compose the prompt through <code>input.open</code> and submit to <code>binding.set</code>. <b>CROSS-SUBSYSTEM</b> Write the binding through Config so <code>Catalog.Bind</code> updates the resolver. Reload the current action rows from the opening context and retain focus and filter.</p></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Responder path</td><td>Action choice</td><td>Verb, bound keys, and scope</td></tr>
+<tr><td>Action choice</td><td>Picker</td><td>Declared columns, groups, and hints</td></tr>
+<tr><td>Picker input</td><td>Catalog</td><td>Selected verb and entered key sequence</td></tr>
+<tr><td>Config</td><td>Open overlay</td><td>Effective settings and updated keys</td></tr>
+</tbody></table>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

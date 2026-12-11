@@ -32,6 +32,7 @@ func TestPickerHintSelectionAndFiltering(t *testing.T) {
 	for _, view := range []string{"modal.picker", "page_picker", "theme_picker", "work_scope_picker", "crossref_picker", "ref_picker"} {
 		t.Run(view, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
+			pickerHintsSetting(t, p, true)
 			for i := 0; i < 4; i++ {
 				if _, err := p.Records().Create("task", values.Map{"title": fmt.Sprintf("Option %d", i)}); err != nil {
 					t.Fatal(err)
@@ -128,6 +129,7 @@ func TestPickerHintSelectionAndFiltering(t *testing.T) {
 
 func TestPickerHintPrefixFreeAndCustomRegion(t *testing.T) {
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	var titles []string
 	for i := 0; i < 90; i++ {
 		titles = append(titles, fmt.Sprintf("Choice %02d", i))
@@ -196,6 +198,7 @@ func TestPickerHintPrefixFreeAndCustomRegion(t *testing.T) {
 
 func TestPickerHintAcceptsPageThemeAndWorkScope(t *testing.T) {
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	origin := mountPickerOrigin(t, p)
 	pages := listKeys(t, p, origin, "g", "p")
 	var pageChoice values.Record
@@ -243,6 +246,7 @@ func TestPickerHintAcceptsPageThemeAndWorkScope(t *testing.T) {
 
 func TestPickerHintsPreserveExplicitBadges(t *testing.T) {
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	page, err := p.UI().Open(values.Route{View: "modal.picker", Params: values.Map{"items": []values.Map{
 		{"title": "Explicit", "badge": "special", "badgeKeys": []string{"a", "a"}},
 		{"title": "Label only", "badge": "f"},
@@ -298,6 +302,7 @@ func (s pickerHintOverride) Bool(key string, fallback bool) bool {
 
 func TestPickerHintDirectModesAndPageSettings(t *testing.T) {
 	_, p := openPrototypeStore(t)
+	pickerHintsSetting(t, p, true)
 	for _, mode := range []string{"picker", "open-page", "theme-picker"} {
 		t.Run(mode, func(t *testing.T) {
 			picked := values.Ref{}
@@ -329,6 +334,7 @@ func TestPickerHintDirectModesAndPageSettings(t *testing.T) {
 
 func TestPickerHintWorkScopeFocusRow(t *testing.T) {
 	h := mountModalHarness(t, nil, values.Size{Width: 100, Height: 30})
+	pickerHintsSetting(t, h.proto, true)
 	seedWork(t, h.proto)
 	h.step(values.CommandEvent{Command: values.Command{Verb: "work.pickScope"}})
 	bounds, rect := h.overlay(), h.listRect()

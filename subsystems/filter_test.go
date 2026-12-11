@@ -73,7 +73,7 @@ func TestPaletteQueryBar(t *testing.T) {
 	table := tableNode(t, proto, screen, collectionRegion(t, screen).ID())
 	rows := collectionTableRows(t, table)
 	if !slices.ContainsFunc(rows, func(row collectionTableRow) bool {
-		return row.Tone == "match" && len(row.Cells) > 0 && row.Cells[0] == "app.quit"
+		return row.Tone == "match" && len(row.Cells) > 1 && row.Cells[1] == "app.quit"
 	}) {
 		t.Fatal("search match lacks its highlight in the projected picker")
 	}

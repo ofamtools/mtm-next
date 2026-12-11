@@ -617,45 +617,6 @@ func (r Record) Capabilities() []Capability {
 	return caps
 }
 
-func (r Record) setProperty(rs RunState, args Args) RunState {
-	target, valid := args.Ref("record")
-	if args["record"] != nil && !valid {
-		return rs.Fail(fmt.Errorf("record.set: expected a target record ref"))
-	}
-	if valid && target != r.ref {
-		if r.reader == nil {
-			return rs.Fail(fmt.Errorf("record.set: cannot resolve %s without a reader", target))
-		}
-		var err error
-		r, err = r.reader.Load(target)
-		if err != nil {
-			return rs.Fail(err)
-		}
-	}
-	return r.writeProperty(rs, args)
-}
-
-func (r Record) writeProperty(rs RunState, args Args) RunState {
-	saved, err := r.Set(args.String("prop", args.String("field", "")), args["value"])
-	return r.applyRecordChange(rs, saved, err)
-}
-
-func (r Record) toggleProperty(rs RunState, args Args) RunState {
-	field := args.String("prop", args.String("field", ""))
-	next := args["on"]
-	if r.Field(field).DisplayText() == fmt.Sprint(next) {
-		next = args["off"]
-	}
-	return r.setProperty(rs, Args{"field": field, "value": next})
-}
-
-func (r Record) applyRecordChange(rs RunState, saved SaveResult, err error) RunState {
-	if err != nil {
-		return rs.Fail(err)
-	}
-	return rs.WithValue("record", saved.Record()).WithScreen(saved.ApplyScreen(rs.Screen()).refreshRecord(r.ref, saved))
-}
-
 // Group pairs one label with a flat RecordSet.
 type Group struct {
 	tone    string

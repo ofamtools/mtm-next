@@ -44,7 +44,9 @@ func aliasListScreen(p *subsystems.Prototype, mode string) values.Screen {
 
 func TestKeyAliasesMatchVimKeysEverywhere(t *testing.T) {
 	p, _, _, show := detailsFixture(t)
-	_, modal := detailsFocusModal(t)
+	modalProto, modal := detailsFocusModal(t)
+	pickerHintsSetting(t, p, true)
+	pickerHintsSetting(t, modalProto, true)
 	screens := map[string]values.Screen{
 		"browse list":  aliasListScreen(p, ""),
 		"picker":       aliasListScreen(p, "picker"),
@@ -61,7 +63,7 @@ func TestKeyAliasesMatchVimKeysEverywhere(t *testing.T) {
 		}
 	}
 	for _, pair := range defaultKeyAliases {
-		sameAsTarget(t, p, modal, "details modal", pair[0], pair[1])
+		sameAsTarget(t, modalProto, modal, "details modal", pair[0], pair[1])
 	}
 	list := screens["browse list"]
 	for key, verb := range map[string]string{"left": "page.focusLeft", "down": "list.down", "right": "page.focusRight", "pgdown": "list.pageDown", "pgup": "list.pageUp"} {

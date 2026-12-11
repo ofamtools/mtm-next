@@ -421,7 +421,11 @@ func (p Page) Refresh() (Page, error) {
 }
 
 func (p Page) reload() (Page, error) {
-	next, err := p.loader.Open(p.route)
+	return p.reloadRoute(p.route)
+}
+
+func (p Page) reloadRoute(route Route) (Page, error) {
+	next, err := p.loader.Open(route)
 	if err != nil {
 		return p, err
 	}

@@ -102,7 +102,7 @@ func TestApprovalsPageInPagePickerAndShortcut(t *testing.T) {
 	}
 	origin := p.UI().Mount(portal)
 
-	// Verify approvals is listed in g p Page Picker with "g A" shortcut badge.
+	// Verify approvals is listed in g p Page Picker with "g A" shortcut in the key column.
 	picker := listKeys(t, p, origin, "g", "p")
 	rows := collectionRegion(t, picker).Nav().VisibleItems().Items()
 	if !slices.ContainsFunc(rows, func(rec values.Record) bool {
@@ -114,8 +114,8 @@ func TestApprovalsPageInPagePickerAndShortcut(t *testing.T) {
 	trows := collectionTableRows(t, table)
 	refs, _ := table.props["rowRefs"].([]string)
 	idx := slices.Index(refs, "page:approvals")
-	if idx < 0 || len(trows[idx].Cells) != 4 || trows[idx].Cells[3] != "g A" {
-		t.Fatalf("page:approvals picker badge = %v, want g A", trows[idx].Cells)
+	if idx < 0 || len(trows[idx].Cells) != 3 || trows[idx].Cells[2] != "g A" {
+		t.Fatalf("page:approvals picker keys missing g A")
 	}
 
 	// Pressing g A opens approvals directly.

@@ -66,9 +66,9 @@
       "follows": "record.actions",
       "mode": "act-actions",
       "itemMode": "act-actions",
+      "columns": ["keys", "verb", "label", "description"],
       "viewParams": {
-        "badgeField": "badge",
-        "badgePlacement": "leading"
+        "columnLabels": {"keys": "key", "description": "desc"}
       },
       "source": {
         "from": "property",

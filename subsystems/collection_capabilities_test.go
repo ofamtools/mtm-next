@@ -52,7 +52,7 @@ func TestHelpCollectionScrollAndLiveFilter(t *testing.T) {
 	help = listKeys(t, proto, help, "/")
 	help = prototypeKey(t, proto, help, "paste", "app.help")
 	rows := collectionRegion(t, help).Nav().VisibleItems()
-	if row, ok := rows.First(); !ok || rows.Len() != 1 || row.Field("key").DisplayText() != "?" {
+	if row, ok := rows.First(); !ok || rows.Len() != 1 || row.Field("keys").DisplayText() != "?" {
 		t.Fatalf("live help filter returned %d rows: %v", rows.Len(), row.Raw())
 	}
 	help = listKeys(t, proto, help, "esc")

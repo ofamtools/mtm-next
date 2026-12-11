@@ -18,6 +18,7 @@
         "withoutItems": {"from": "query", "kind": "theme"}
       },
       "viewParams": {
+        "hintReservedKeys": ["f"],
         "labelWidth": 0,
         "selectorWidth": 55,
         "selectorView": "table",

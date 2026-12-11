@@ -25,17 +25,25 @@ var (
 )
 
 func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args) values.RunState {
-	screen := rs.Screen()
-	basePath := p.actions.Evaluate(values.KeyEvent{}, screen).Chain().Path()
-	baseRefs := make(map[values.Ref]bool, len(basePath))
+	return p.openCommandPicker(rs, args.String("page", ""), args, true)
+}
+
+func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) (any, error) {
+	baseChain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
+	basePath := baseChain.Path()
+	active := make(map[values.Ref][]values.LiveBinding, len(basePath))
 	for _, responder := range basePath {
-		baseRefs[responder.Ref()] = true
+		active[responder.Ref()] = nil
+	}
+	for _, binding := range baseChain.Bindings() {
+		ref := basePath[binding.Depth].Ref()
+		active[ref] = append(active[ref], binding)
 	}
 	chain := p.actions.ChainForPath(p.actContextPath(basePath))
 	catalog := p.catalog.Open()
 	alphabet := badgeAlphabet(args.String("badgeAlphabet", ""), args.Strings("reservedKeys"))
 	if len(alphabet) < 2 {
-		return rs.Fail(fmt.Errorf("context picker needs at least two distinct badge keys"))
+		return nil, fmt.Errorf("context picker needs at least two distinct badge keys")
 	}
 	var rows []values.Map
 	var subjectRef values.Ref
@@ -44,7 +52,15 @@ func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args
 			subjectRef = record.Ref()
 		}
 		bindings := p.actions.SubjectBindings(chain, depth)
-		choices := scopedCommandChoices(responder, bindings, catalog, alphabet, !baseRefs[responder.Ref()])
+		live, isLive := active[responder.Ref()]
+		if !isLive {
+			// An added noun row names its own scope, without lending its keys
+			// to the dispatch path that brought the user here.
+			live = bindings
+		}
+		choices := scopedCommandChoices(responder, p.actions.SubjectVerbs(chain, depth), bindings, live, catalog, !isLive)
+		sortScopedChoices(choices, responder.NounKind())
+		assignCommandBadges(choices, alphabet)
 		title, label, icon := p.contextLabel(responder, subjectRef)
 		display := title
 		if title != label {
@@ -55,11 +71,7 @@ func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args
 			"noun": label, "icon": icon, "ref": responder.Ref(), "actions": choices,
 		})
 	}
-	page, err := p.ui.Open(values.Route{View: args.String("page", ""), Params: values.Map{"items": rows}})
-	if err != nil {
-		return rs.Fail(err)
-	}
-	return rs.WithScreen(screen.Push(page))
+	return rows, nil
 }
 
 func (p *Prototype) actContextPath(base []values.Capable) []values.Capable {
@@ -150,7 +162,7 @@ func capitalizeFirst(kind string) string {
 	return string(name)
 }
 
-func scopedCommandChoices(responder values.Capable, bindings []values.LiveBinding, catalog values.Catalog, alphabet []string, attachSubject bool) []values.Map {
+func scopedCommandChoices(responder values.Capable, verbs []values.Capability, bindings, live []values.LiveBinding, catalog values.Catalog, attachSubject bool) []values.Map {
 	type entry struct {
 		row  values.Map
 		keys []string
@@ -169,25 +181,9 @@ func scopedCommandChoices(responder values.Capable, bindings []values.LiveBindin
 		}
 		cmd := values.Command{Verb: verb, Owner: owner, Args: cmdArgs}
 		spec, _ := catalog.Verb(verb)
-		description := spec.Description
-		if description == "" {
-			description = hint
-		}
-		if description == "" {
-			description = verb
-		}
-		title := hint
-		if title == "" {
-			title = description
-		}
-		return values.Map{
-			"title":       title,
-			"description": description,
-			"verb":        verb,
-			"group":       verbPrefix(verb),
-			"command":     cmd,
-			"params":      spec.Params,
-		}
+		row := commandProperties(commandChoiceKey(verb, args), cmd, spec, hint, responder, args)
+		row["title"] = row["label"]
+		return row
 	}
 
 	for _, binding := range bindings {
@@ -207,15 +203,20 @@ func scopedCommandChoices(responder values.Capable, bindings []values.LiveBindin
 			byKey[key] = item
 			entries = append(entries, item)
 		}
-		if len(binding.Keys) > 0 {
-			chord := strings.Join(binding.Keys, " ")
-			if !slices.Contains(item.keys, chord) {
-				item.keys = append(item.keys, chord)
-			}
+	}
+
+	for _, binding := range live {
+		item := byKey[commandChoiceKey(binding.Rule.Verb, binding.Rule.Args)]
+		if item == nil || len(binding.Keys) == 0 {
+			continue
+		}
+		chord := strings.Join(binding.Keys, " ")
+		if !slices.Contains(item.keys, chord) {
+			item.keys = append(item.keys, chord)
 		}
 	}
 
-	for _, cap := range responder.Capabilities() {
+	for _, cap := range slices.Concat(responder.Capabilities(), verbs) {
 		if coveredVerbs[cap.Name] {
 			continue
 		}
@@ -229,8 +230,6 @@ func scopedCommandChoices(responder values.Capable, bindings []values.LiveBindin
 		rows = append(rows, item.row)
 	}
 
-	sortScopedChoices(rows, responder.NounKind())
-	assignCommandBadges(rows, alphabet)
 	return rows
 }
 

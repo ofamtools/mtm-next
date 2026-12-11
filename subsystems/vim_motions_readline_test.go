@@ -404,6 +404,11 @@ func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
 		picker = vimStep(t, p, picker, keys...)
 		assertRouteLayer(t, picker, "page_picker", 1)
 	}
+	if input, ok := collectionRegion(t, picker).Input(); !ok || !strings.Contains(input.Value(), ":") {
+		t.Fatal("the colon should stay in the page picker's filter")
+	}
+	picker = vimStep(t, p, picker, "esc")
+	assertRouteLayer(t, picker, "page_picker", 1)
 	picker = commandCollection(t, p, picker, "app.openPagePicker", nil)
 	assertRouteLayer(t, picker, "page_picker", 1)
 	closed := vimStep(t, p, picker, "esc")

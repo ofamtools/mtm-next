@@ -27,6 +27,7 @@ func TestCommandPaletteDoesNotBindOrRunRecordMutations(t *testing.T) {
 		}
 	}
 
+	pickerHintsSetting(t, proto, true)
 	// With hints enabled these keys may select command rows or start a
 	// multi-key hint. They must never dispatch a record mutation binding.
 	for _, k := range []string{"a", "p", "s"} {

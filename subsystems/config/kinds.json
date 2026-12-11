@@ -97,11 +97,11 @@
         {"name": "mode", "label": "Mode", "kind": "text", "choices": [
           {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
-          {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
+          {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
           {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "portal-panes"},
-          {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
+          {"value": "picker"}, {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
           {"value": "query-config"}, {"value": "query-input"}, {"value": "query-pattern"},
           {"value": "relation-graph"}, {"value": "setting-options"}, {"value": "terminal"}, {"value": "terminal-browse"},
           {"value": "terminal-leader"}, {"value": "theme-picker"}, {"value": "work"}
@@ -118,7 +118,7 @@
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "choices": [
           {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
-          {"value": "crossref-rows"}, {"value": "files"}, {"value": "inner-tabs"},
+          {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
           {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "query"},
