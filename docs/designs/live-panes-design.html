@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live Panes page design</title>
+<style>
+:root{--bg:#12161e;--panel:#1a2030;--line:#33405a;--fg:#e6ebf3;--mute:#9aa7bb;--acc:#8bd9ef;--kw:#f3c98d;--ty:#c7a6ff;--fn:#9be29b;--int:#4f8f5f;--ct:#3d6fb0;--cs:#b0583d;--hl:#ffe36e}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f8fb;--panel:#fff;--line:#d3dae6;--fg:#1b2230;--mute:#56627a;--acc:#0a6f93;--kw:#9a5b00;--ty:#6b3fc2;--fn:#22772f;--hl:#ffe36e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+h1{margin:.2em 0}h2{margin:1.6em 0 .4em;border-bottom:1px solid var(--line);padding-bottom:.2em}h3{margin:.2em 0}
+a{color:var(--acc)}code{font:13px ui-monospace,Menlo,monospace;color:var(--kw)}
+.kw{color:var(--kw);font-family:ui-monospace,Menlo,monospace}.ty{color:var(--ty);font-family:ui-monospace,Menlo,monospace;font-weight:600}.fn{color:var(--fn);font-family:ui-monospace,Menlo,monospace}
+.b{display:inline-block;font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:4px;margin-left:6px;vertical-align:middle;color:#fff;background:#556}
+.b.pure{background:#2f7d55}.b.argless{background:#6b5ea8}.b.ct{background:var(--ct)}.b.cs{background:var(--cs)}.b.int{background:var(--int)}.b.zef{background:#7a6a2a}.b.add{background:#2b7a8a}.b.json{background:#875a9b}.b.lane{background:#444c60}.b.reuse{background:#5a6b3a}.b.new{background:#8a2b5a}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:10px 0}
+.card h3 .path{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
+.calls{margin:.4em 0 0;padding-left:1.2em}.calls li{margin:2px 0}
+.tag{font:600 10px ui-monospace,Menlo,monospace;padding:2px 5px;border-radius:3px;color:#fff;margin-right:6px}
+.tag.INTERNAL{background:var(--int)}.tag.CROSS-TYPE{background:var(--ct)}.tag.CROSS-SUBSYSTEM{background:var(--cs)}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.toolbar input[type=search]{padding:6px 8px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:200px}
+.toolbar label{font-size:13px;color:var(--mute)}
+nav.index ul{list-style:none;padding-left:1.1em;margin:.1em 0}nav.index>ul{padding-left:0}
+nav.index li{margin:1px 0}
+mark{background:var(--hl);color:#000;border-radius:2px}
+.hidden-by-filter{display:none!important}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.matrix td{text-align:center}.matrix td:first-child{text-align:left}
+.legend{color:var(--mute);font-size:13px}
+.law{border-left:4px solid var(--kw);padding-left:10px}
+.mermaid{background:#fff;border-radius:6px;padding:8px;overflow-x:auto}
+pre{background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:6px;overflow-x:auto;font-size:12.5px}
+ol.strict li{margin:3px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Live Panes page <span class="b add">ADDITIVE</span><span class="b json">DATA-FIRST</span><span class="b cs">CROSS-SUBSYSTEM</span></h1>
+<p class="legend">Lane 1 (da622e6b1af8) · task <code>task:4143355ab80f</code> · base <code>origin/main@914d9f3</code> (v0.3.6) · dossier <code>~/hub/docs/2026-12-10-live-panes-page-dossier.md</code> · implementer: Lane 2 <code>feat/live-panes-page</code></p>
+<div class="card law">
+<b>Verdict.</b> One new page, <code>subsystems/ui/pages/panes.json</code>, opened by <code>app.openPanes</code> (<code>g l</code>). Its nav region reuses the <code>sections</code> view and <span class="ty">Nav</span>; a new pure projection <span class="ty">PanesNav</span> (<code>values/panes_nav.go</code>) builds the groups: <b>live</b> top-level panes per project, optional per-pane <b>extras</b>, then one <b>App-wide</b> group (Tasks, Lanes, Pages, Questions, Commands, Subpanes). Its focus region reuses <code>terminal</code> / <code>pane-home</code> / <code>show</code> / <code>question</code> / <code>ui_page</code> / <code>index</code>. Every list on the page uses one comparator: <b>unread → pinned → newest</b>. No existing page, key or renderer changes.
+</div>
+
+<div class="toolbar">
+<input type="search" id="filter" placeholder="Filter cards…">
+<input type="search" id="highlight" placeholder="Highlight (non-filtering)…">
+<label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+<span class="legend" id="count"></span>
+</div>
+
+<h2 id="index">Symbol Index</h2>
+<nav class="index" id="symindex"></nav>
+
+<h2 id="diagram">Pipeline</h2>
+<pre class="mermaid">
+flowchart LR
+  subgraph DATA["data (JSON)"]
+    PJ["ui/pages/panes.json<br/>nav: panes-nav · focus: detail"]
+    VJ["catalog/verbs.json<br/>app.openPanes · panes.*"]
+    BJ["catalog/bindings.json<br/>g l · x · X · D"]
+    SJ["config/defaults/settings.json<br/>panes.*"]
+  end
+  subgraph STORE["records + daemon"]
+    RS["pane / project / task<br/>lane / ui.page / question<br/>command / document"]
+    DM["terminal.Client.Status<br/>Running · found"]
+  end
+  subgraph VALUES["subsystems/values"]
+    LV["PaneLiveness<br/>IsLive(rec)"]
+    SO["NavOrder<br/>Compare(a,b)"]
+    PN["PanesNav.Build<br/>project groups · extras · app group"]
+    NV["Nav (reused)<br/>CardExpanded state"]
+  end
+  subgraph UI["subsystems/ui"]
+    SEC["buildSections (reused)"]
+    DET["detail region (reused)<br/>terminal · pane-home · show · index"]
+  end
+  PJ --> PN
+  SJ --> PN
+  RS --> PN
+  DM --> LV
+  LV --> PN
+  SO --> PN
+  PN --> NV --> SEC
+  NV -->|"focused row → route"| DET
+  BJ --> VJ -->|"route.open view=panes"| PJ
+  VJ -->|"toggleExtras / toggleAllExtras"| NV
+</pre>
+
+<h2 id="laws">Constitutional checks <span class="b pure">PURE</span></h2>
+<div class="card">
+<table>
+<tr><th>Law</th><th>How this design holds it</th></tr>
+<tr><td>Transparency</td><td>Defunct panes and subpanes are <i>reachable</i>: setting, key, Subpanes entry</td></tr>
+<tr><td>Enabling</td><td>Each filter and sort tier has an opt-out setting</td></tr>
+<tr><td>No exceptions</td><td>Fallback group sorts like any group; app entries are data</td></tr>
+<tr><td>Stop &amp; document</td><td>Open questions in <a href="#gaps">Neon decisions</a></td></tr>
+<tr><td>One renderer</td><td>Reuses <code>sections</code> + existing detail views</td></tr>
+<tr><td>Additive</td><td><code>portal.json</code>, <code>classic_panes.json</code>, <code>[</code> <code>]</code> untouched</td></tr>
+</table>
+</div>
+
+<h2 id="liveness">Liveness filtering contract <span class="b pure">PURE</span><span class="b cs">CROSS-SUBSYSTEM</span></h2>
+<div class="card">
+<p>A pane record <code>p</code> is <b>live</b> iff <b>all</b> hold:</p>
+<ol class="strict">
+<li><code>p.archiveStatus</code> trimmed/lowercased is <code>""</code> or <code>"active"</code>.</li>
+<li><code>p.runStatus</code> trimmed/lowercased is one of <code>needs_you</code>, <code>running</code>, <code>waiting</code>, <code>idle</code> (same set as <span class="fn">isLiveTargetPane</span>). Anything else — <code>exited</code>, <code>dead</code>, <code>stopped</code>, <code>done</code>, <code>failed</code>, empty — is defunct.</li>
+<li><b>When daemon liveness is available</b> (<code>panes.daemonLiveness=true</code> and the socket answers): <span class="fn">Client.Status(p.id)</span> must return <code>found=true</code> and <code>Running=true</code>. <code>found=false</code> (not in the PTY set) or <code>Running=false</code> (process exited) ⇒ defunct, whatever <code>runStatus</code> says.</li>
+<li>When the daemon is unavailable (no socket, error), rule 3 is skipped; rules 1–2 decide. One daemon error never marks every pane dead.</li>
+</ol>
+<p>Applies the same to every harness (zsh, Claude, Codex, Antigravity, any CLI): no harness-specific branch.</p>
+<table>
+<tr><th>Case</th><th>Result</th></tr>
+<tr><td><code>showDefunct=false</code> (default)</td><td>only live panes</td></tr>
+<tr><td>0 live panes</td><td>one muted row <code>No live panes</code>; <b>never</b> fall back to dead ones</td></tr>
+<tr><td><code>showDefunct=true</code></td><td>all panes; defunct rows tone <code>muted</code>, prefix <code>○</code></td></tr>
+<tr><td>Subpanes</td><td>same rule; Subpanes entry and extras list live only</td></tr>
+</table>
+<p><b>Daemon snapshot.</b> Liveness is resolved once per build into a <code>map[Ref]bool</code> by the I/O side (<code>panes_page.go</code>), then passed into the pure projection. <span class="ty">PanesNav</span> never calls the daemon.</p>
+</div>
+
+<h2 id="subpanes">Top-level vs subpane <span class="b pure">PURE</span></h2>
+<div class="card">
+<p>A pane is a <b>subpane</b> iff any holds: <code>parentPane</code> is a non-empty <code>pane:</code> ref; <code>parent</code> is a non-empty <code>pane:</code> ref; <code>paneKind == "subagent"</code>. Subpanes are not top-level rows (opt-out <code>panes.showSubpanesTopLevel</code>). They appear under their parent's extras and in the global <b>Subpanes</b> entry. A subpane whose parent is not live still appears in global Subpanes if it is live itself.</p>
+<p><b>Project of a pane</b>, first hit wins: <code>p.project</code> → <code>p.task</code>'s <code>project</code> → first <code>reader.Related(p, "project")</code> → fallback group <code>No project</code> (label from <code>panes.json</code> <code>fallbackGroup.label</code>).</p>
+</div>
+
+<h2 id="sort">Universal sort comparator <span class="b pure">PURE</span></h2>
+<div class="card">
+<p>One <span class="fn">NavOrder.Compare(a, b)</span> for: panes in a group, project groups, per-pane extras, and all six app-wide lists. Ties fall to the next step.</p>
+<ol class="strict">
+<li><b>Tier</b>: unread = 0, pinned = 1, rest = 2. Lower first. Unread wins over pinned.</li>
+<li><b>Time</b>: <code>updatedAt</code> desc; empty <code>updatedAt</code> uses <code>createdAt</code>. Compare RFC 3339 strings; empty sorts last.</li>
+<li><b>Stable</b>: <code>Ref</code> string asc, so equal rows never jitter between frames.</li>
+</ol>
+<table>
+<tr><th>Predicate</th><th>Exact rule</th></tr>
+<tr><td>unread</td><td>kind's schema declares the read field (default <code>readAt</code>; also <code>viewedAt</code>) and it is empty, <b>or</b> <code>unread == true</code></td></tr>
+<tr><td>pinned</td><td><code>pinStatus == "pinned"</code> or <code>pinned == true</code></td></tr>
+<tr><td>group key</td><td>a project group sorts by its first (best) row's (tier, time, ref)</td></tr>
+</table>
+<p>A kind without a read field is never unread (otherwise every task would float to the top). The read fields and pin fields are data in <code>panes.json</code> <code>order</code>, not Go constants.</p>
+<pre>func (o NavOrder) Compare(a, b Record) int {
+  if d := o.tier(a) - o.tier(b); d != 0 { return d }
+  if c := strings.Compare(o.stamp(b), o.stamp(a)); c != 0 { return c } // desc
+  return strings.Compare(a.Ref().String(), b.Ref().String())
+}</pre>
+</div>
+
+<h2 id="nav">Nav layout and global ordering</h2>
+<div class="card">
+<pre>PROJECT mtm-next                 ← group, sorted by NavOrder
+  ● Orchestrator (claude)        ← live top-level pane
+      ↳ Subpanes · Lane 2 worker  ← extras (x), only when expanded
+      ↳ Task · v3
+      ↳ Page · Live panes plan
+  ● Sol worker
+PROJECT No project               ← fallback group, same sort
+  ● zsh
+APP-WIDE                         ← fixed order, data
+  Tasks
+  Lanes
+  Pages
+  Questions
+  Commands
+  Subpanes                       ← VERY LAST</pre>
+<p><b>Global entries.</b> The six entries are one trailing group whose items are <code>route</code> records in <code>panes.json</code> <code>appWide[]</code>, in this exact order. Their order is fixed nav order; <span class="fn">NavOrder</span> sorts the <i>lists they open</i>, not the entries. Putting them in a trailing group (not <code>leading</code>) keeps them below projects with zero change to <span class="fn">buildSections</span>.</p>
+<p><b>Extras order</b> under a pane: Tasks, Lanes, Pages, Questions, Commands, Docs, Subpanes last — each kind's rows sorted by <span class="fn">NavOrder</span>, then concatenated. Each row is prefixed by <code>extrasPrefix</code> from data (default <code>"  ↳ "</code>) plus the kind label.</p>
+</div>
+
+<h2 id="extras">Extras toggles <span class="b reuse">REUSES Nav.CardExpanded</span></h2>
+<div class="card">
+<table>
+<tr><th>Verb · key</th><th>Effect</th></tr>
+<tr><td><code>panes.toggleExtras</code> · <code>x</code></td><td>flip focused pane: <span class="fn">Nav.ToggleCardExpanded(ref)</span></td></tr>
+<tr><td><code>panes.toggleAllExtras</code> · <code>X</code></td><td>any top-level pane collapsed ⇒ expand all; else collapse all</td></tr>
+<tr><td><code>portal.toggleDeadPanes</code> · <code>D</code></td><td>flip <code>panes.showDefunct</code> (arg <code>setting</code>)</td></tr>
+</table>
+<p><b>Effective state</b> for pane <code>r</code>: <code>showExtrasByDefault XOR CardExpanded(r)</code>. So the default flips meaning without a second map. <code>toggleAllExtras</code> sets every visible top-level pane's state explicitly. On focus of an extras row, <code>x</code> acts on its owning pane (cursor stays on the pane row after collapse).</p>
+<p><b>Persistence.</b> In-session on <span class="ty">Nav</span>; optional persistence through setting <code>panes.extrasExpanded</code> (map ref→bool), the same way <code>portal.targetPanes</code> persists.</p>
+</div>
+
+<h2 id="bindings">Bindings and verbs <span class="b json">JSON</span></h2>
+<div class="card">
+<table>
+<tr><th>Key</th><th>Mode</th><th>Verb</th></tr>
+<tr><td><code>g l</code></td><td>(global)</td><td><code>app.openPanes</code></td></tr>
+<tr><td><code>x</code></td><td><code>panes-nav</code></td><td><code>panes.toggleExtras</code></td></tr>
+<tr><td><code>X</code></td><td><code>panes-nav</code></td><td><code>panes.toggleAllExtras</code></td></tr>
+<tr><td><code>D</code></td><td><code>panes-nav</code></td><td><code>portal.toggleDeadPanes</code></td></tr>
+<tr><td><code>enter</code></td><td><code>panes-nav</code></td><td><code>region.openTab</code></td></tr>
+</table>
+<p class="legend">Checked against <code>bindings.json</code> @914d9f3: <code>g l</code> unbound (<code>g L</code> is browse <code>list.viewBottom</code>, distinct key). <code>x</code>/<code>X</code>/<code>D</code> unbound in <code>browse</code> (the base mode). <code>panes-nav</code> is new. <code>[</code> and <code>]</code> are not used.</p>
+<pre>{"id": "app.openPanes", "description": "Open live panes grouped by project",
+ "composedOf": [{"verb": "route.open", "args": {"view": "panes"}}]}
+{"id": "panes.toggleExtras", "description": "Show or hide the focused pane's extras"}
+{"id": "panes.toggleAllExtras", "description": "Show or hide extras for all panes"}</pre>
+</div>
+
+<h2 id="settings">Opt-out settings <span class="b json">JSON</span></h2>
+<div class="card">
+<table>
+<tr><th>Key</th><th>Default</th><th>Turns off / changes</th></tr>
+<tr><td><code>panes.showDefunct</code></td><td><code>false</code></td><td>liveness filter</td></tr>
+<tr><td><code>panes.daemonLiveness</code></td><td><code>true</code></td><td>rule 3 (PTY set)</td></tr>
+<tr><td><code>panes.showExtrasByDefault</code></td><td><code>false</code></td><td>extras start shown</td></tr>
+<tr><td><code>panes.extrasExpanded</code></td><td><code>{}</code></td><td>saved per-pane state</td></tr>
+<tr><td><code>panes.showSubpanesTopLevel</code></td><td><code>false</code></td><td>subpane demotion</td></tr>
+<tr><td><code>panes.unreadFirst</code></td><td><code>true</code></td><td>sort tier 0</td></tr>
+<tr><td><code>panes.pinnedNext</code></td><td><code>true</code></td><td>sort tier 1</td></tr>
+<tr><td><code>panes.paneView</code></td><td><code>terminal</code></td><td><code>terminal</code> | <code>pane-home</code></td></tr>
+<tr><td><code>panes.navWidth</code></td><td><code>20</code></td><td>nav split %</td></tr>
+<tr><td><code>panes.navSpacing</code></td><td><code>true</code></td><td>blank lines</td></tr>
+</table>
+<p class="legend">One test per value (on/off) per the checks-scale rule.</p>
+</div>
+
+<h2 id="contract">Pinned JSON contract: <code>panes.json</code> <span class="b json">JSON</span></h2>
+<div class="card">
+<pre>{
+  "id": "panes",
+  "title": "Live Panes",
+  "openWith": "app.openPanes",
+  "description": "Live panes grouped by project, with app-wide collections below.",
+  "splitRatioSetting": "panes.navWidth",
+  "splitRatioMax": 40,
+  "live": true,
+  "regions": [
+    {
+      "id": "nav", "title": "Panes", "kind": "nav",
+      "mode": "panes-nav", "baseMode": "browse", "tabTarget": "focus",
+      "viewKey": "sections",
+      "viewParamSettings": {"sectionGap": "panes.navSpacing"},
+      "source": {"from": "query", "kind": "pane", "includeArchived": true},
+      "panesNav": {
+        "liveness": {
+          "archiveField": "archiveStatus", "archiveLive": ["", "active"],
+          "statusField": "runStatus", "statusLive": ["needs_you", "running", "waiting", "idle"],
+          "daemonSetting": "panes.daemonLiveness",
+          "showDefunctSetting": "panes.showDefunct",
+          "defunctGlyph": "○", "liveGlyph": "●"
+        },
+        "subpane": {"refFields": ["parentPane", "parent"], "kindField": "paneKind", "kindValues": ["subagent"],
+                    "topLevelSetting": "panes.showSubpanesTopLevel"},
+        "project": {"fields": ["project"], "via": [{"field": "task", "then": "project"}], "related": "project"},
+        "fallbackGroup": {"label": "No project", "tone": "muted"},
+        "emptyLabel": "No live panes",
+        "order": {
+          "readFields": ["readAt", "viewedAt"], "unreadFlag": "unread",
+          "pinFields": [{"field": "pinStatus", "eq": "pinned"}, {"field": "pinned", "eq": true}],
+          "timeFields": ["updatedAt", "createdAt"],
+          "unreadSetting": "panes.unreadFirst", "pinnedSetting": "panes.pinnedNext"
+        },
+        "extras": {
+          "defaultSetting": "panes.showExtrasByDefault",
+          "persistSetting": "panes.extrasExpanded",
+          "prefix": "  ↳ ",
+          "kinds": [
+            {"label": "Task", "related": "task"},
+            {"label": "Lane", "related": "lane"},
+            {"label": "Page", "related": "ui.page"},
+            {"label": "Question", "related": "question"},
+            {"label": "Command", "related": "command"},
+            {"label": "Doc", "related": "document"},
+            {"label": "Subpane", "subpanes": true}
+          ]
+        },
+        "appWide": {
+          "label": "App-wide", "tone": "accent",
+          "items": [
+            {"id": "tasks",     "title": "Tasks",     "route": {"view": "index", "params": {"kind": "task"}}},
+            {"id": "lanes",     "title": "Lanes",     "route": {"view": "index", "params": {"kind": "lane"}}},
+            {"id": "pages",     "title": "Pages",     "route": {"view": "index", "params": {"kind": "ui.page"}}},
+            {"id": "questions", "title": "Questions", "route": {"view": "index", "params": {"kind": "question"}}},
+            {"id": "commands",  "title": "Commands",  "route": {"view": "index", "params": {"kind": "command"}}},
+            {"id": "subpanes",  "title": "Subpanes",  "route": {"view": "index", "params": {"kind": "pane", "panesFilter": "subpanes"}}}
+          ]
+        }
+      }
+    },
+    {
+      "id": "focus", "kind": "detail", "follows": "nav",
+      "viewKey": "show",
+      "routeViews": {"pane": "terminal", "question": "question", "ui.page": "ui_page", "route": "$route"},
+      "routeViewSettings": {"pane": "panes.paneView"}
+    }
+  ]
+}</pre>
+<p><b>Global lists sort.</b> Each app-wide <code>index</code> route sorts its rows with <span class="fn">NavOrder</span> (passed as <code>sortBy: "navOrder"</code> or applied by <span class="fn">PanesNav.AppList</span>; see <a href="#gaps">decision 2</a>). Questions includes Q&amp;A records (<code>questionKind="qa"</code>); no filter drops them.</p>
+</div>
+
+<h2 id="cards">Symbol Cards</h2>
+<div id="symcards"></div>
+
+<h2 id="matrix">Boundary Crossings Matrix</h2>
+<div class="card"><table class="matrix" id="matrixTable"></table>
+<p class="legend">Rows call into columns. Counts are outgoing calls listed on the cards above.</p></div>
+
+<h2 id="gaps">Neon decisions (stop-and-document) <span class="b cs">REVIEW</span></h2>
+<div class="card">
+<ol>
+<li><b>Capability attach point.</b> Region caps are added in <code>values/nav_select.go</code> behind <code>r.mode == "portal-panes"</code>. Proposal: attach <code>panes.*</code> caps when the region config carries <code>panesNav</code> (data presence), and make <code>portal.toggleDeadPanes</code> available wherever a region names a <code>showDefunctSetting</code>. Avoids a second mode-name branch. Lane 2 does not own <code>nav_select.go</code>: Neon to allow a one-line hook there or route through <code>panes_page.go</code>.</li>
+<li><b>App-wide list sort.</b> <code>index</code> sorts by one field. Option A: add <code>sortBy:"navOrder"</code> recognised by <span class="fn">RecordSet</span> sort. Option B: app entries open a <code>panes</code>-owned region whose rows <span class="ty">PanesNav</span> sorts. A is smaller and reusable; recommended.</li>
+<li><b>Extras indent.</b> Data prefix (<code>"  ↳ "</code>) needs zero renderer change. Alternative: <span class="fn">buildSections</span> honours a generic <code>navIndent</code> field. Recommend the prefix now.</li>
+<li><b>Section paging.</b> <span class="fn">buildSections</span> pages groups by <code>SectionDepth</code>. Live panes should not page; Lane 2 sets depth so every live pane shows (verify depth 0 = unlimited, else use <code>maxDepth</code>).</li>
+<li><b>Daemon snapshot cost.</b> Status per pane is one socket call. Lane 2 batches via daemon list if one exists, else bounds per-build calls to the pane count and caches per frame.</li>
+</ol>
+<p class="legend">None is a limitation claim; each maps onto existing parts. Listed so Neon decides before Lane 2 codes them.</p>
+</div>
+
+<h2 id="tests">Tests (Lane 2) — one per behaviour</h2>
+<div class="card"><table>
+<tr><th>Layer</th><th>Test</th></tr>
+<tr><td>values</td><td>liveness: each rule; 0 live ⇒ empty row, no fallback</td></tr>
+<tr><td>values</td><td>subpane detection: 3 ways; not top-level</td></tr>
+<tr><td>values</td><td>NavOrder: unread &gt; pinned &gt; newest; no-read-field kind</td></tr>
+<tr><td>values</td><td>app-wide order exact, Subpanes last</td></tr>
+<tr><td>values</td><td>toggleExtras one pane; toggleAllExtras any-hidden rule</td></tr>
+<tr><td>subsystems</td><td>g l opens page; focus pane ⇒ terminal view</td></tr>
+<tr><td>config</td><td>each setting on/off</td></tr>
+</table></div>
+</main>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,theme:"default",securityLevel:"strict"});
+</script>
+<script>
+const SYMBOLS = [
+ {file:"subsystems/ui/pages/panes.json", lane:"2", types:[
+  {name:"panes", kind:"PageConfig (data)", badges:["ADDITIVE","JSON"], desc:"The page. Two regions: nav (panes-nav, sections view) and focus (detail, follows nav). See pinned contract.",
+   fields:["id","openWith","splitRatioSetting","live","regions[nav]","regions[focus]","regions[nav].panesNav"], members:[]}
+ ]},
+ {file:"subsystems/values/panes_nav.go", lane:"2", types:[
+  {name:"PanesNavConfig", kind:"struct", badges:["ADDITIVE","PURE"], desc:"Decoded from region.panesNav. All field names, live sets, labels and order fields are data.",
+   fields:["Liveness LivenessConfig","Subpane SubpaneConfig","Project ProjectConfig","FallbackGroup","EmptyLabel","Order OrderConfig","Extras ExtrasConfig","AppWide AppWideConfig"],
+   members:[
+    {name:"DecodePanesNavConfig(m Map)", badges:["PURE"], desc:"Decodes the region block; missing block ⇒ zero config, page not a panes page.", calls:[["json.Unmarshal","INTERNAL"]]}
+   ]},
+  {name:"PaneLiveness", kind:"struct", badges:["PURE","ZERO EXPORTED FIELDS"], desc:"Rules 1–4 of the liveness contract over a record plus an optional daemon snapshot.",
+   fields:[], members:[
+    {name:"NewPaneLiveness(cfg, daemon map[Ref]DaemonState, daemonOK bool)", badges:["PURE"], desc:"daemonOK=false skips rule 3.", calls:[]},
+    {name:"IsLive(rec Record) bool", badges:["PURE"], desc:"archive rule, status rule, daemon rule.", calls:[["Record.Field","CROSS-TYPE"],["Field.DisplayText","CROSS-TYPE"],["PaneLiveness.daemonLive","INTERNAL"]]},
+    {name:"daemonLive(ref) bool", badges:["PURE"], desc:"found && running, or true when daemon not available.", calls:[]}
+   ]},
+  {name:"NavOrder", kind:"struct", badges:["PURE","ZERO EXPORTED FIELDS"], desc:"The single unread → pinned → newest comparator.",
+   fields:[], members:[
+    {name:"NewNavOrder(cfg OrderConfig, schemas SchemaReader, settings SettingsReader)", badges:["PURE"], desc:"Applies unreadFirst / pinnedNext settings.", calls:[["SettingsReader.Bool","CROSS-TYPE"]]},
+    {name:"Compare(a, b Record) int", badges:["PURE"], desc:"tier, then time desc, then ref asc.", calls:[["NavOrder.tier","INTERNAL"],["NavOrder.stamp","INTERNAL"],["Ref.String","CROSS-TYPE"]]},
+    {name:"Sort(set RecordSet) RecordSet", badges:["PURE"], desc:"Stable sort with Compare.", calls:[["RecordSet.Items","CROSS-TYPE"],["NewRecordSet","CROSS-TYPE"]]},
+    {name:"tier(rec) int", badges:["PURE"], desc:"0 unread (schema has read field and it is empty, or unread flag), 1 pinned, 2 rest.", calls:[["SchemaReader.HasField","CROSS-TYPE"],["Record.Field","CROSS-TYPE"]]},
+    {name:"stamp(rec) string", badges:["PURE"], desc:"First non-empty time field.", calls:[["Record.Field","CROSS-TYPE"]]}
+   ]},
+  {name:"PanesNav", kind:"struct", badges:["PURE","ZERO EXPORTED FIELDS"], desc:"Projects the nav groups. No I/O: reader, liveness and order are passed in.",
+   fields:[], members:[
+    {name:"NewPanesNav(cfg, reader GraphReader, live PaneLiveness, order NavOrder, settings SettingsReader)", badges:["PURE"], desc:"", calls:[]},
+    {name:"Build(panes RecordSet, expanded func(Ref) bool) []Group", badges:["PURE"], desc:"Filters live, splits top-level/subpanes, groups by project, sorts groups and rows, inserts extras for expanded panes, appends the App-wide group. Empty ⇒ one emptyLabel row.", calls:[["PaneLiveness.IsLive","CROSS-TYPE"],["PanesNav.isSubpane","INTERNAL"],["PanesNav.projectOf","INTERNAL"],["PanesNav.extras","INTERNAL"],["PanesNav.appWide","INTERNAL"],["NavOrder.Sort","CROSS-TYPE"],["NewGroup","CROSS-TYPE"]]},
+    {name:"isSubpane(rec) bool", badges:["PURE"], desc:"parentPane/parent pane ref, or paneKind in kindValues.", calls:[["Field.AsRef","CROSS-TYPE"]]},
+    {name:"projectOf(rec) (Record, bool)", badges:["PURE"], desc:"project field → task.project → related project.", calls:[["GraphReader.Get","CROSS-TYPE"],["GraphReader.Related","CROSS-TYPE"]]},
+    {name:"extras(pane) []Record", badges:["PURE"], desc:"Related rows per extras kind in data order, each sorted; Subpanes last; live subpanes only.", calls:[["GraphReader.Related","CROSS-TYPE"],["NavOrder.Sort","CROSS-TYPE"],["PaneLiveness.IsLive","CROSS-TYPE"]]},
+    {name:"appWide() Group", badges:["PURE","ARGLESS"], desc:"Route records for the six entries, exact data order.", calls:[["NewGroup","CROSS-TYPE"]]},
+    {name:"Subpanes(all RecordSet) RecordSet", badges:["PURE"], desc:"App-wide Subpanes list: live subpanes sorted by NavOrder.", calls:[["PaneLiveness.IsLive","CROSS-TYPE"],["NavOrder.Sort","CROSS-TYPE"]]}
+   ]},
+  {name:"Region (panes caps)", kind:"capabilities", badges:["ADDITIVE"], desc:"panes.toggleExtras and panes.toggleAllExtras as region Capabilities, like collection.toggleSelect.",
+   fields:[], members:[
+    {name:"toggleExtras(rs, args) RunState", badges:[], desc:"Owning pane of the focused row; Nav.ToggleCardExpanded.", calls:[["Nav.Selected","CROSS-TYPE"],["Nav.ToggleCardExpanded","CROSS-TYPE"]]},
+    {name:"toggleAllExtras(rs, args) RunState", badges:[], desc:"Any collapsed ⇒ expand all, else collapse all.", calls:[["Nav.CardExpanded","CROSS-TYPE"],["Nav.WithCardExpanded","CROSS-TYPE"]]}
+   ]}
+ ]},
+ {file:"subsystems/panes_page.go", lane:"2", types:[
+  {name:"panesPage", kind:"I/O adapter", badges:["ADDITIVE","CROSS-SUBSYSTEM"], desc:"Reads the daemon once per build and hands a snapshot to the pure projection.",
+   fields:[], members:[
+    {name:"daemonSnapshot(panes []Record) (map[Ref]DaemonState, bool)", badges:[], desc:"terminal Client.Status per pane; any transport error ⇒ ok=false (rule 3 skipped).", calls:[["terminal.Client.Status","CROSS-SUBSYSTEM"],["SettingsReader.Bool","CROSS-TYPE"]]},
+    {name:"buildNav(region, reader, settings) Nav", badges:[], desc:"Query panes, build PanesNav, wrap with NewGroupedNav.", calls:[["values.PanesNav.Build","CROSS-SUBSYSTEM"],["values.NewGroupedNav","CROSS-SUBSYSTEM"],["GraphReader.Query","CROSS-SUBSYSTEM"]]}
+   ]}
+ ]},
+ {file:"subsystems/ui/sections.go", lane:"—", types:[
+  {name:"buildSections", kind:"func", badges:["REUSED"], desc:"Unchanged. Renders groups (header + rows); App-wide is just the last group.",
+   fields:[], members:[
+    {name:"buildSections(in ViewInput)", badges:[], desc:"Reads Nav.Groups, LeadingItems, GroupExpanded.", calls:[["Nav.Groups","CROSS-TYPE"],["Nav.LeadingItems","CROSS-TYPE"],["sectionRows.add","INTERNAL"]]}
+   ]}
+ ]},
+ {file:"subsystems/terminal/daemon.go", lane:"—", types:[
+  {name:"daemonClient", kind:"struct", badges:["REUSED"], desc:"Status(paneID) → PaneStatus{Running: !Exited}, found.",
+   fields:[], members:[
+    {name:"Status(paneID) (PaneStatus, bool, error)", badges:[], desc:"found=false means not in the PTY set.", calls:[["daemon.Client.Status","CROSS-SUBSYSTEM"]]}
+   ]}
+ ]},
+ {file:"subsystems/catalog", lane:"2", types:[
+  {name:"verbs.json + bindings.json", kind:"data", badges:["ADDITIVE","JSON"], desc:"app.openPanes composed of route.open; panes.toggleExtras, panes.toggleAllExtras; keys g l, x, X, D, enter.",
+   fields:[], members:[
+    {name:"app.openPanes", badges:["ARGLESS"], desc:"route.open view=panes.", calls:[["route.open","CROSS-SUBSYSTEM"]]}
+   ]}
+ ]}
+];
+
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const badge=b=>{const m={"PURE":"pure","ARGLESS":"argless","CROSS-TYPE":"ct","CROSS-SUBSYSTEM":"cs","ZERO EXPORTED FIELDS":"zef","ADDITIVE":"add","JSON":"json","REUSED":"reuse"};return `<span class="b ${m[b]||""}">${esc(b)}</span>`};
+const slug=s=>s.replace(/[^a-z0-9]+/gi,"-").toLowerCase();
+let idx="<ul>",cards="";const matrix={};
+for(const f of SYMBOLS){
+ const fid="f-"+slug(f.file);
+ idx+=`<li><a href="#${fid}"><code>${esc(f.file)}</code></a> <span class="legend">lane ${f.lane}</span><ul>`;
+ cards+=`<h3 id="${fid}" style="margin-top:1.2em"><code>${esc(f.file)}</code> <span class="b lane">LANE ${f.lane}</span></h3>`;
+ for(const t of f.types){
+  const tid=fid+"-"+slug(t.name);
+  idx+=`<li><a href="#${tid}"><span class="ty">${esc(t.name)}</span></a> <span class="legend">${esc(t.kind)}</span><ul>`;
+  for(const fl of t.fields) idx+=`<li class="legend">· <span class="kw">${esc(fl)}</span></li>`;
+  const cross=t.members.flatMap(m=>m.calls).some(c=>c[1]!=="INTERNAL")||t.badges.includes("CROSS-SUBSYSTEM");
+  cards+=`<div class="card sym" id="${tid}" data-cross="${cross}"><h3><span class="ty">${esc(t.name)}</span>${t.badges.map(badge).join("")}<span class="path">${esc(t.kind)}</span></h3><p>${esc(t.desc)}</p>`;
+  if(t.fields.length) cards+=`<p><b>Fields:</b> ${t.fields.map(x=>`<span class="kw">${esc(x)}</span>`).join(" · ")}</p>`;
+  for(const m of t.members){
+   const mid=tid+"-"+slug(m.name);
+   idx+=`<li><a href="#${mid}"><span class="fn">${esc(m.name)}</span></a></li>`;
+   cards+=`<div id="${mid}" style="margin-top:8px"><b><span class="fn">${esc(m.name)}</span></b>${m.badges.map(badge).join("")}<div>${esc(m.desc)}</div>`;
+   if(m.calls.length) cards+=`<ul class="calls">${m.calls.map(c=>`<li><span class="tag ${c[1]}">${c[1]}</span><code>${esc(c[0])}</code></li>`).join("")}</ul>`;
+   cards+=`</div>`;
+   for(const c of m.calls){const k=f.file+"|"+c[1];matrix[k]=(matrix[k]||0)+1;}
+  }
+  cards+=`</div>`;idx+="</ul></li>";
+ }
+ idx+="</ul></li>";
+}
+idx+=`<li><a href="#liveness">Liveness contract</a></li><li><a href="#sort">Sort comparator</a></li><li><a href="#nav">Nav ordering</a></li><li><a href="#extras">Extras toggles</a></li><li><a href="#settings">Opt-out settings</a></li><li><a href="#matrix">Boundary matrix</a></li><li><a href="#gaps">Neon decisions</a></li></ul>`;
+document.getElementById("symindex").innerHTML=idx;
+document.getElementById("symcards").innerHTML=cards;
+const tags=["INTERNAL","CROSS-TYPE","CROSS-SUBSYSTEM"];
+const rows=[...new Set(Object.keys(matrix).map(k=>k.split("|")[0]))];
+let mt=`<tr><th>Caller file</th>${tags.map(t=>`<th><span class="tag ${t}">${t}</span></th>`).join("")}</tr>`;
+for(const r of rows) mt+=`<tr><td><code>${esc(r)}</code></td>${tags.map(t=>`<td>${matrix[r+"|"+t]||"·"}</td>`).join("")}</tr>`;
+mt+=`<tr><td><b>Cross-subsystem edges</b></td><td colspan="3" style="text-align:left">panes_page → terminal daemon (Status) · panes_page → values (PanesNav, NewGroupedNav) · catalog → route.open · sections → values.Nav</td></tr>`;
+document.getElementById("matrixTable").innerHTML=mt;
+
+const F=document.getElementById("filter"),H=document.getElementById("highlight"),B=document.getElementById("boundary");
+const originals=new Map();
+function apply(){
+ const q=F.value.toLowerCase(),only=B.checked;let shown=0,all=0;
+ document.querySelectorAll(".sym").forEach(el=>{all++;const ok=(!q||el.textContent.toLowerCase().includes(q))&&(!only||el.dataset.cross==="true");el.classList.toggle("hidden-by-filter",!ok);if(ok)shown++});
+ document.getElementById("count").textContent=`${shown}/${all} cards`;
+ highlight();
+}
+function highlight(){
+ const h=H.value.trim();
+ document.querySelectorAll(".sym, .card table td, .card p, .card li").forEach(el=>{
+  if(el.closest(".sym")&&!el.classList.contains("sym"))return;
+  if(!originals.has(el))originals.set(el,el.innerHTML);
+  let html=originals.get(el);
+  if(h){const re=new RegExp("("+h.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![^<]*>)","gi");html=html.replace(re,"<mark>$1</mark>")}
+  el.innerHTML=html;
+ });
+}
+[F,H].forEach(x=>x.addEventListener("input",apply));B.addEventListener("change",apply);
+apply();
+</script>
+</body>
+</html>
