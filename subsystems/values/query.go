@@ -53,6 +53,8 @@ type QueryDraft struct {
 	shown          []string
 	optionCache    map[string][]QueryOption
 	archiveCounts  map[string]int
+
+	groupConfigAfterBadges bool
 }
 
 func (n Nav) QueryDraft(mode QueryMode, defaults []string, showInputBar bool) (QueryDraft, error) {
@@ -108,25 +110,54 @@ func (d QueryDraft) Terms() string           { return d.terms }
 func (d QueryDraft) BadgeIndex() int         { return d.badge }
 func (d QueryDraft) ConfigIndex() (int, int) { return d.row, d.slot }
 func (d QueryDraft) EditingPattern() bool    { return d.editingPattern && d.PatternFocused() }
-func (d QueryDraft) PatternFocused() bool {
-	return d.zone == QueryConfig && d.slot == 2 && d.mode == QueryFilter &&
-		d.fieldType(d.configField()) == "text"
+
+// ConfigBeforeBadges reports the visual order of the editor's two browse zones.
+func (d QueryDraft) ConfigBeforeBadges() bool {
+	return d.mode == QueryGroup && !d.groupConfigAfterBadges && d.configCount() > 0
 }
+
+func (d QueryDraft) PatternFocused() bool {
+	return d.zone == QueryConfig && d.slot == queryTextSlot && d.canEditText()
+}
+
+func (d QueryDraft) canEditText() bool {
+	switch d.mode {
+	case QueryFilter:
+		return d.fieldType(d.configField()) == "text"
+	case QueryGroup:
+		return d.row < len(d.groups)
+	default:
+		return false
+	}
+}
+
 func (d QueryDraft) PatternText() string {
 	if !d.PatternFocused() {
 		return ""
 	}
+	if d.mode == QueryGroup {
+		return d.groups[d.row]
+	}
 	return d.textPredicate().Value
 }
 
-// PatternPlaceholder returns the active operator's operand hint.
+// PatternPlaceholder returns the inline text control's operand hint.
 func (d QueryDraft) PatternPlaceholder() string {
+	if d.mode == QueryGroup {
+		return "field or function(field)"
+	}
 	return d.textPredicate().operator().hint
 }
 
 func (d QueryDraft) startPattern() QueryDraft {
-	d.slot, d.editingPattern = 2, true
-	return d.withAlternatives([]PropertyPredicate{d.textPredicate().withOperand()})
+	if d.zone != QueryConfig || !d.canEditText() {
+		return d
+	}
+	d.slot, d.editingPattern = queryTextSlot, true
+	if d.mode == QueryFilter {
+		return d.withAlternatives([]PropertyPredicate{d.textPredicate().withOperand()})
+	}
+	return d
 }
 
 func (d QueryDraft) Count(mode QueryMode) int {
@@ -260,7 +291,7 @@ func (d QueryDraft) Selected(name string) bool {
 	case QuerySort:
 		return slices.ContainsFunc(d.sort, func(rule SortRule) bool { return rule.Field == name })
 	case QueryGroup:
-		return slices.Contains(d.groups, name)
+		return slices.ContainsFunc(d.groups, func(expr string) bool { return groupExprUsesField(expr, name) })
 	case QueryShow:
 		return !slices.Contains(d.hidden, name)
 	default:
@@ -284,7 +315,16 @@ func (d QueryDraft) toggleBadge(name string) QueryDraft {
 			d.sort = slices.Delete(slices.Clone(d.sort), index, index+1)
 		}
 	case QueryGroup:
-		d.groups = toggleQueryItem(d.groups, name)
+		d.groups = slices.Clone(d.groups)
+		if d.Selected(name) {
+			d.groups = slices.DeleteFunc(d.groups, func(expr string) bool { return groupExprUsesField(expr, name) })
+		} else {
+			fn := ""
+			if d.isDateField(name) {
+				fn = groupTransforms[0]
+			}
+			d.groups = append(d.groups, FormatGroupExpr(fn, name))
+		}
 	default:
 		if index := d.ruleIndex(name); index >= 0 {
 			d.rules = slices.Delete(slices.Clone(d.rules), index, index+1)
@@ -321,7 +361,8 @@ func (d QueryDraft) configField() string {
 		}
 	case QueryGroup:
 		if d.row < len(d.groups) {
-			return d.groups[d.row]
+			_, field := ParseGroupExpr(d.groups[d.row])
+			return field
 		}
 	}
 	return ""
@@ -352,6 +393,9 @@ func (d QueryDraft) clamp() QueryDraft {
 
 func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
 	if d.EditingPattern() {
+		if d.mode == QueryGroup {
+			return d.withGroupExpr(editQueryText(d.groups[d.row], text, backspace))
+		}
 		p := d.textPredicate().withOperand()
 		p.Value = editQueryText(p.Value, text, backspace)
 		return d.withAlternatives([]PropertyPredicate{p})
@@ -487,10 +531,13 @@ func (d QueryDraft) move(delta int, axis string) QueryDraft {
 	switch d.zone {
 	case QueryInput:
 		if axis == "row" && delta > 0 {
-			if len(d.Badges()) > 0 {
+			switch {
+			case d.ConfigBeforeBadges():
+				d = d.enterConfig(0, false)
+			case len(d.Badges()) > 0:
 				d.zone, d.badge = QueryBadges, 0
-			} else if d.configCount() > 0 {
-				d.zone, d.row, d.slot = QueryConfig, 0, 0
+			case d.configCount() > 0:
+				d = d.enterConfig(0, false)
 			}
 		}
 	case QueryBadges:
@@ -566,9 +613,13 @@ func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
 	}
 	rows := d.BadgeRows(d.badgeColumns())
 	if len(rows) == 0 {
-		if delta > 0 && d.configCount() > 0 {
-			d.zone, d.row, d.slot = QueryConfig, 0, 0
-		} else if delta < 0 && d.showInputBar {
+		if delta > 0 && d.configCount() > 0 && !d.ConfigBeforeBadges() {
+			return d.enterConfig(0, false)
+		}
+		if delta < 0 && d.ConfigBeforeBadges() {
+			return d.enterConfig(0, true)
+		}
+		if delta < 0 && d.showInputBar {
 			d.zone = QueryInput
 		}
 		return d
@@ -581,8 +632,8 @@ func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
 		if rowIdx+1 < len(rows) {
 			next := rows[rowIdx+1].Indices
 			d.badge = next[min(col, len(next)-1)]
-		} else if d.configCount() > 0 {
-			return d.enterConfigFromTop(col)
+		} else if d.configCount() > 0 && !d.ConfigBeforeBadges() {
+			return d.enterConfig(col, false)
 		}
 		return d
 	}
@@ -590,6 +641,8 @@ func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
 		if rowIdx > 0 {
 			prev := rows[rowIdx-1].Indices
 			d.badge = prev[min(col, len(prev)-1)]
+		} else if d.ConfigBeforeBadges() {
+			return d.enterConfig(col, true)
 		} else if d.showInputBar {
 			d.zone = QueryInput
 		}
@@ -597,14 +650,25 @@ func (d QueryDraft) moveBadges(delta int, axis string) QueryDraft {
 	return d
 }
 
-func (d QueryDraft) enterConfigFromTop(col int) QueryDraft {
-	d.zone, d.row, d.slot = QueryConfig, 0, 0
+func (d QueryDraft) enterConfig(col int, bottom bool) QueryDraft {
 	configs := d.Configuration()
-	if len(configs) == 0 || len(configs[0].Options) == 0 {
+	d.zone, d.row, d.slot = QueryConfig, 0, 0
+	if len(configs) == 0 {
 		return d
 	}
-	firstRowLen := min(configs[0].PerRow(), len(configs[0].Options))
-	d.slot = max(0, min(col, firstRowLen-1))
+	if bottom {
+		d.row = len(configs) - 1
+	}
+	config := configs[d.row]
+	last := len(config.Options) - 1
+	if last < 0 {
+		return d
+	}
+	start := 0
+	if bottom {
+		start = (last / config.PerRow()) * config.PerRow()
+	}
+	d.slot = start + min(col, min(config.PerRow()-1, last-start))
 	return d
 }
 
@@ -612,7 +676,7 @@ func (d QueryDraft) moveConfig(delta int, axis string) QueryDraft {
 	configs := d.Configuration()
 	if len(configs) == 0 {
 		if axis == "row" && delta < 0 {
-			return d.enterBadgesFromBottom(0)
+			return d.enterBadges(0, true)
 		}
 		return d
 	}
@@ -643,6 +707,8 @@ func (d QueryDraft) moveConfig(delta int, axis string) QueryDraft {
 				firstRowLen := min(next.PerRow(), len(next.Options))
 				d.slot = max(0, min(col, firstRowLen-1))
 			}
+		} else if d.ConfigBeforeBadges() && len(d.Badges()) > 0 {
+			return d.enterBadges(col, false)
 		}
 		return d
 	}
@@ -659,14 +725,16 @@ func (d QueryDraft) moveConfig(delta int, axis string) QueryDraft {
 				prevLastRowStart := ((len(prev.Options) - 1) / prevPerRow) * prevPerRow
 				d.slot = min(prevLastRowStart+col, len(prev.Options)-1)
 			}
-		} else {
-			return d.enterBadgesFromBottom(col)
+		} else if !d.ConfigBeforeBadges() {
+			return d.enterBadges(col, true)
+		} else if d.showInputBar || d.Filtering() {
+			d.zone = QueryInput
 		}
 	}
 	return d
 }
 
-func (d QueryDraft) enterBadgesFromBottom(col int) QueryDraft {
+func (d QueryDraft) enterBadges(col int, bottom bool) QueryDraft {
 	rows := d.BadgeRows(d.badgeColumns())
 	d.zone = QueryBadges
 	if len(rows) == 0 {
@@ -675,8 +743,11 @@ func (d QueryDraft) enterBadgesFromBottom(col int) QueryDraft {
 		}
 		return d
 	}
-	lastRow := rows[len(rows)-1].Indices
-	d.badge = lastRow[min(max(0, col), len(lastRow)-1)]
+	row := rows[0].Indices
+	if bottom {
+		row = rows[len(rows)-1].Indices
+	}
+	d.badge = row[min(max(0, col), len(row)-1)]
 	return d
 }
 

@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 )
 
 // SortRule describes one level of stable sort priority.
@@ -19,16 +20,20 @@ func (n Nav) ShownColumns() []string   { return slices.Clone(n.shownColumns) }
 func (n Nav) HiddenSections() []string { return slices.Clone(n.hiddenSections) }
 
 func (n Nav) groupItems(items RecordSet, label string, fields []string) []Group {
+	return groupItems(items, label, fields, time.Now())
+}
+
+func groupItems(items RecordSet, label string, fields []string, now time.Time) []Group {
 	if len(fields) == 0 {
 		return []Group{NewGroup(label, items)}
 	}
 	var out []Group
-	for _, group := range items.GroupBy(fields[0]) {
+	for _, group := range items.groupBy(fields[0], now) {
 		name := group.Label
 		if label != "" {
 			name = label + " / " + name
 		}
-		out = append(out, n.groupItems(group.Items, name, fields[1:])...)
+		out = append(out, groupItems(group.Items, name, fields[1:], now)...)
 	}
 	return out
 }
@@ -166,8 +171,9 @@ func (n Nav) WithQuery(d QueryDraft) Nav {
 }
 
 func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
-	sameOrder := slices.Equal(n.groupFields, d.groups) && slices.Equal(n.sortRules, d.sort)
-	ordered := len(d.groups) > 0 || len(d.sort) > 0
+	groups := slices.DeleteFunc(slices.Clone(d.groups), func(expr string) bool { return strings.TrimSpace(expr) == "" })
+	sameOrder := slices.Equal(n.groupFields, groups) && slices.Equal(n.sortRules, d.sort)
+	ordered := len(groups) > 0 || len(d.sort) > 0
 	filter := base.WithRules(d.rules).withoutEmptyRules()
 	var sameVisibility bool
 	var nextHidden, nextShown []string
@@ -180,7 +186,7 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	if sameOrder && n.queryOrder == ordered && filter.equivalent(n.filter) && sameVisibility {
 		return n
 	}
-	n.groupFields = slices.Clone(d.groups)
+	n.groupFields = groups
 	n.sortRules = slices.Clone(d.sort)
 	reload := !sameOrder || ordered != n.queryOrder
 	n.queryOrder = ordered
@@ -195,7 +201,13 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 
 func (n Nav) pageOrder() []SortRule {
 	order := make([]SortRule, 0, len(n.groupFields)+len(n.sortRules))
-	for _, field := range n.groupFields {
+	grouped := make(map[string]bool, len(n.groupFields))
+	for _, expr := range n.groupFields {
+		_, field := ParseGroupExpr(expr)
+		if grouped[field] {
+			continue
+		}
+		grouped[field] = true
 		if index := slices.IndexFunc(n.sortRules, func(rule SortRule) bool { return rule.Field == field }); index >= 0 {
 			order = append(order, n.sortRules[index])
 		} else {
@@ -203,7 +215,7 @@ func (n Nav) pageOrder() []SortRule {
 		}
 	}
 	for _, rule := range n.sortRules {
-		if !slices.Contains(n.groupFields, rule.Field) {
+		if !grouped[rule.Field] {
 			order = append(order, rule)
 		}
 	}

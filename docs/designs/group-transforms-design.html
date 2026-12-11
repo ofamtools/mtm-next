@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group transforms and inline expressions</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f141d; --surface: #161d29; --border: #2c384d; --fg: #e6edf6; --muted: #a8b6c9; --cyan: #67e8f9; --green: #6ee7b7; --pink: #f0abfc; }
+  * { box-sizing: border-box; }
+  body { max-width: 1080px; margin: 32px auto; padding: 0 20px 48px; background: var(--bg); color: var(--fg); font: 15px/1.55 system-ui, sans-serif; }
+  h1 { font-size: 26px; } h2 { color: var(--cyan); font-size: 19px; } h3 { font-size: 16px; margin: 0; }
+  a, .file { color: var(--cyan); }
+  code, .method { color: var(--green); font-family: ui-monospace, monospace; }
+  .type { color: var(--pink); }
+  .card, .toolbar, .index { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-block: 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  details { margin: 5px 0 5px 14px; } summary { cursor: pointer; }
+  p { margin-block: 8px; } ul { margin-block: 5px; } .muted { color: var(--muted); }
+  .tag { display: inline-block; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); padding: 1px 6px; font: 11px ui-monospace, monospace; vertical-align: middle; }
+  .cross { color: var(--pink); } .internal { color: var(--green); } .highlight { outline: 2px solid #fcd34d; }
+  pre { overflow-x: auto; } table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<h1>Group transforms and inline expressions</h1>
+<p>Select a timestamp in <code>#g</code> to group by day. Use the checked item's transform pill to change the bucket or edit its expression inline.</p>
+
+<h2>Symbol Index</h2>
+<div class="toolbar" role="search">
+  <label>Filter <input id="filter" type="search"></label>
+  <label>Highlight <input id="highlight" type="search"></label>
+  <label><input id="cross" type="checkbox"> Cross-subsystem only</label>
+  <button id="expand">Expand all</button>
+  <button id="collapse">Collapse all</button>
+</div>
+<nav class="index" aria-label="Symbols">
+  <details open><summary class="file">values/group_transforms.go · values/filter_operators.go</summary>
+    <details open><summary class="type">Group expression functions</summary>
+      <ul><li><a class="method" href="#expressions">ParseGroupExpr · FormatGroupExpr · IsDateField</a></li>
+      <li><a class="method" href="#expressions">groupLabel · relativeGroupLabel · parseAbsoluteDate</a></li></ul>
+    </details>
+  </details>
+  <details open><summary class="file">values/records.go · values/collection_query.go · values/query_defaults.go</summary>
+    <details open><summary class="type">RecordSet · Nav · NavSpec</summary>
+      <ul><li><a class="method" href="#projection">RecordSet.GroupBy · RecordSet.groupBy · Nav.groupItems · Nav.pageOrder</a></li>
+      <li><a class="method" href="#projection">Nav.QuerySummary · Nav.queryDraftFields</a></li></ul>
+    </details>
+  </details>
+  <details open><summary class="file">values/query.go · values/query_options.go · values/query_actions.go</summary>
+    <details open><summary class="type">QueryDraft · QueryOption · Region</summary>
+      <ul><li><a class="method" href="#draft">QueryDraft.Selected · toggleBadge · configField</a></li>
+      <li><a class="method" href="#draft">QueryDraft.Configuration · configure · editText</a></li>
+      <li><a class="method" href="#controls">Region.BindingFacts</a></li></ul>
+    </details>
+  </details>
+  <details open><summary class="file">ui/query.go · catalog/bindings.json</summary>
+    <details open><summary class="type">Query controls</summary>
+      <ul><li><a class="method" href="#controls">queryConfigRows · inline editor · queryFooterHint</a></li>
+      <li><a class="method" href="#controls">query.edit · query.apply</a></li></ul>
+    </details>
+  </details>
+</nav>
+
+<article class="card" id="expressions">
+  <h3><span class="file">Group expressions</span> <span class="tag internal">PURE</span></h3>
+  <p>Plain fields and <code>exact(field)</code> yield the existing display value. <code>FormatGroupExpr</code> emits a plain field for exact. Parsing can trim whitespace for evaluation while the draft retains the expression as entered. Malformed syntax resolves as a plain field. An unknown transform or invalid timestamp yields <code>(none)</code>.</p>
+  <p><code>groupLabel</code> calls <code>parseAbsoluteDate</code> and <code>relativeGroupLabel</code> <span class="tag internal">INTERNAL</span>. Filters and transforms share RFC3339Nano, date-only and date-time parsing. Buckets use UTC. ISO weeks start Monday. Relative groups check future instants first, then UTC today, yesterday, the current ISO week, the current month and earlier.</p>
+</article>
+
+<article class="card" id="projection">
+  <h3><span class="file">Collection projection</span> <span class="tag internal">PURE</span></h3>
+  <p><code>Nav.groupItems</code> starts recursive <code>groupItems</code> with one time reference. Each level calls <code>RecordSet.groupBy</code> <span class="tag">CROSS-TYPE</span>, shared with <code>RecordSet.GroupBy</code>. <code>groupBy</code> calls <code>ParseGroupExpr</code> and <code>groupLabel</code> <span class="tag internal">INTERNAL</span>. Buckets and records keep their first appearance and source order. The page order resolves expressions to real property names before asking the source to sort.</p>
+  <p><code>Nav.queryDraftFields</code> discovers the underlying field, including on empty pages. <code>Nav.QuerySummary</code> uses <code>QueryDraft.Summary</code> <span class="tag">CROSS-TYPE</span> to keep the full expression in the headers and chips. The same expression travels through all entry points.</p>
+  <pre><code>{ "source": { "groupBy": "date(promptedAt)" } }
+{ "groupBy": [{ "field": "project" }, { "field": "month(createdAt)" }] }</code></pre>
+</article>
+
+<article class="card" id="draft">
+  <h3><span class="file">Checked group items</span> <span class="tag internal">PURE</span></h3>
+  <p><code>Selected</code>, <code>toggleBadge</code> and <code>configField</code> use the field parsed from each expression <span class="tag internal">INTERNAL</span>. Checking a property with kind <code>date</code> or <code>time</code>, name <code>snoozedUntil</code> or suffix <code>At</code> adds <code>date(field)</code>. Checking another field adds its name. Reset restores the complete configured expressions.</p>
+  <p><code>Configuration</code> projects a transform option for a timestamp and an expression option for every checked item. <code>configure</code> cycles <code>date → week → month → year → hour → relative → exact</code>. <code>editText</code> uses the same inline editing and text operations as Filter Pattern. Each mutation addresses only the focused row and keeps its place in the group order. Applying an erased expression removes that row from the group order.</p>
+</article>
+
+<article class="card" id="controls" data-cross>
+  <h3><span class="file">Modal controls</span> <span class="tag cross">CROSS-SUBSYSTEM</span></h3>
+  <p><code>queryConfigRows</code> consumes <code>QueryDraft.Configuration</code> <span class="tag cross">CROSS-SUBSYSTEM</span> and renders existing pills and inline text. The badge grid remains a field checklist. Group config rows appear above it when <code>query.groupConfigBeforeBadges</code> is on.</p>
+  <p><code>Region.BindingFacts</code> projects whether the transform option is available or focused <span class="tag">CROSS-TYPE</span>. Bindings use the existing <code>query.edit</code> dispatch. Space or Enter cycles the focused transform and Ctrl+T cycles the focused configured timestamp. Space or <code>i</code> edits the expression. Enter or Esc ends the inline edit, and Enter elsewhere applies. The existing reset and close bindings remain available.</p>
+</article>
+
+<h2>Boundary Crossings Matrix</h2>
+<table>
+  <thead><tr><th>Caller</th><th>Target</th><th>Boundary</th></tr></thead>
+  <tbody>
+    <tr><td>RecordSet grouping</td><td>Expression functions</td><td>Internal</td></tr>
+    <tr><td>Nav projection</td><td>RecordSet and QueryDraft</td><td>Cross-type</td></tr>
+    <tr><td>Query UI</td><td>QueryDraft control state</td><td>Cross-subsystem</td></tr>
+    <tr><td>Binding dispatch</td><td>Region facts and query actions</td><td>Cross-subsystem</td></tr>
+  </tbody>
+</table>
+<p class="muted">Verification covers timestamp formats and ISO year boundaries, nested projection, page configuration, per-item editing, applying, and reset.</p>
+<script>
+  const cards = [...document.querySelectorAll('.card')];
+  const filter = document.getElementById('filter');
+  const highlight = document.getElementById('highlight');
+  const cross = document.getElementById('cross');
+  function refresh() {
+    for (const card of cards) {
+      const text = card.textContent.toLowerCase();
+      card.hidden = (cross.checked && !card.hasAttribute('data-cross')) || !text.includes(filter.value.toLowerCase());
+      card.classList.toggle('highlight', highlight.value !== '' && text.includes(highlight.value.toLowerCase()));
+    }
+  }
+  for (const control of [filter, highlight, cross]) control.addEventListener('input', refresh);
+  for (const id of ['expand', 'collapse']) {
+    document.getElementById(id).addEventListener('click', () => {
+      for (const node of document.querySelectorAll('.index details')) node.open = id === 'expand';
+    });
+  }
+</script>
+</body>
+</html>

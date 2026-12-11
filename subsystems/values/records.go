@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Map is a convenience alias for untyped field maps.
@@ -128,6 +129,7 @@ const (
 	FieldRef    FieldKind = "ref"
 	FieldNumber FieldKind = "number"
 	FieldTime   FieldKind = "time"
+	FieldDate   FieldKind = "date"
 	FieldList   FieldKind = "list"
 	FieldMulti  FieldKind = "multi"
 	FieldObject FieldKind = "object"
@@ -973,15 +975,17 @@ func (s RecordSet) PossibleValuesWithEmpty(field string) []ChoiceOption {
 	return options
 }
 
-// GroupBy partitions the set into labeled Groups by field value.
-func (s RecordSet) GroupBy(field string) []Group {
+// GroupBy partitions the set by a field or transformed field value in source order.
+func (s RecordSet) GroupBy(expr string) []Group {
+	return s.groupBy(expr, time.Now())
+}
+
+func (s RecordSet) groupBy(expr string, now time.Time) []Group {
+	fn, field := ParseGroupExpr(expr)
 	buckets := map[string][]Record{}
 	var order []string
 	for _, rec := range s.items {
-		label := rec.Field(field).DisplayText()
-		if label == "" {
-			label = "(none)"
-		}
+		label := groupLabel(fn, rec.Field(field), now)
 		if _, ok := buckets[label]; !ok {
 			order = append(order, label)
 		}
