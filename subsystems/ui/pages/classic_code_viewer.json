@@ -1,5 +1,6 @@
 {
   "id": "classic_code_viewer",
+  "domain": "files",
   "title": "Classic · Code",
   "description": "Classic code viewer: a file's code with its highlights and annotations.",
   "origin": "classic",

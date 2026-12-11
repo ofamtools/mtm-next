@@ -7,6 +7,8 @@
   {"key": "details.listWidth", "value": 20, "description": "Context Chain width as a percentage of the Details modal."},
   {"key": "show.layout", "value": "dossier", "options": ["dossier", "details", "classic", "ledger", "stacked"], "description": "Show page layout: dossier, details, classic, ledger or stacked."},
   {"key": "pages.preferClassic", "value": false, "description": "Prefer a classic page where a default route declares one."},
+  {"key": "tabs.domainSubTabs", "value": true, "description": "Open a domain's pages (terminals, files) as inner tabs of the domain's host page instead of top-level tabs."},
+  {"key": "tabs.domainHosts", "value": {"panes": "panes", "files": "files", "work": "work"}, "description": "Default host page per domain: the page opened once to hold that domain's inner tabs."},
   {"key": "tasks.defaultView", "value": "outline", "options": ["outline", "table"], "description": "Default Tasks page view: outline or table."},
   {"key": "index.view", "value": "table", "description": "View adapter an index list draws with (table, tree, cards)."},
   {"key": "index.listWidth", "value": 55, "description": "Width, in percent, of an index page's list region."},

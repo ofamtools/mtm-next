@@ -1,5 +1,6 @@
 {
   "id": "portal",
+  "domain": "panes",
   "title": "Portal",
   "openWith": "app.openPortal",
   "description": "A pane workspace with scoped records and inner tabs.",

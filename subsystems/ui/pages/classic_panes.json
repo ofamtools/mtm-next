@@ -1,5 +1,6 @@
 {
   "id": "classic_panes",
+  "domain": "panes",
   "title": "Classic · Panes",
   "description": "Classic Panes space: the pane rail on the left and the focused pane's site on the right.",
   "origin": "classic",
@@ -39,6 +40,7 @@
       "id": "rail",
       "title": "Panes",
       "kind": "list",
+      "tabTarget": "site",
       "viewKey": "table",
       "decorators": [
         "flag_gutter",
@@ -62,7 +64,10 @@
       "title": "Pane",
       "kind": "detail",
       "follows": "rail",
-      "followMode": "route"
+      "followMode": "route",
+      "innerTabs": true,
+      "mode": "inner-tabs",
+      "tabReturn": "rail"
     }
   ]
 }

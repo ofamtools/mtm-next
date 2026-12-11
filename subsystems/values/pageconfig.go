@@ -28,6 +28,7 @@ type PageConfig struct {
 	SplitRatioMax     int              `json:"splitRatioMax,omitempty"`
 	SplitRatioSetting string           `json:"splitRatioSetting,omitempty"`
 	Live              bool             `json:"live,omitempty"`
+	Domain            string           `json:"domain,omitempty"` // app domain whose host page keeps this page in its inner tabs
 	Regions           []RegionConfig   `json:"regions"`
 }
 

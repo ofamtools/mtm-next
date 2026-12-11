@@ -1,5 +1,6 @@
 {
   "id": "portal_panes",
+  "domain": "panes",
   "title": "Target Panes",
   "titleFrom": "region",
   "description": "Select panes to target in the Portal navigation and open as inner tabs.",

@@ -1,5 +1,6 @@
 {
   "id": "screen",
+  "domain": "panes",
   "titleFrom": "region",
   "description": "A pane record's live terminal.",
   "regions": [

@@ -1,5 +1,6 @@
 {
   "id": "classic_work",
+  "domain": "work",
   "title": "Classic · Work",
   "description": "Classic Work space: every task as a project-rooted tree (or table), full width.",
   "origin": "classic",

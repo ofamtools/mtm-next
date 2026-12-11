@@ -1,5 +1,6 @@
 {
   "id": "file_code",
+  "domain": "files",
   "title": "File code",
   "titleFrom": "record",
   "regions": [

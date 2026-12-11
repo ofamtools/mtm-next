@@ -11,21 +11,24 @@ import (
 )
 
 func (p *Prototype) registerPageTemplateSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
-	steps["page.openAsTab"] = p.stepOpenPageAs("route.open")
-	steps["page.openAsOverlay"] = p.stepOpenPageAs("route.push")
+	steps["page.openAsTab"] = p.stepOpenPageAs("route.open", values.Args{"exactPage": true, "topTab": true})
+	steps["page.openAsOverlay"] = p.stepOpenPageAs("route.push", values.Args{"exactPage": true})
 	steps["page.entryContainer"] = p.stepPageEntryContainer
 	steps["page.installFromTemplate"] = p.stepInstallPageTemplate
 	steps["page.editTemplateArguments"] = p.stepEditTemplateArguments
 	steps["record.jsonMarkdown"] = p.stepRecordJSONMarkdown
 }
 
-func (p *Prototype) stepOpenPageAs(verb string) func(values.RunState, values.Args) values.RunState {
+// stepOpenPageAs opens the one page definition the caller named, in verb's
+// container; container fixes the route arguments that keep it exactly there.
+func (p *Prototype) stepOpenPageAs(verb string, container values.Args) func(values.RunState, values.Args) values.RunState {
 	return func(rs values.RunState, args values.Args) values.RunState {
 		page, err := p.pageDefinition(args, "page")
 		if err != nil {
 			return rs.Fail(err)
 		}
-		routeArgs := values.Args{"view": page.Ref().ID}
+		routeArgs := maps.Clone(container)
+		routeArgs["view"] = page.Ref().ID
 		if ref, ok := args.Ref("ref"); ok {
 			routeArgs["ref"] = ref
 		} else if args["ref"] != nil {

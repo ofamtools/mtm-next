@@ -1,5 +1,6 @@
 {
   "id": "classic_files",
+  "domain": "files",
   "title": "Classic · Files & Directories",
   "description": "Classic Files & Directories: browse paths, base dirs and repos, and preview the selected file.",
   "origin": "classic",

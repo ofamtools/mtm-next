@@ -121,7 +121,7 @@
   {"id": "terminal.sendLiteral", "description": "Send the terminal leader literally and resume typing", "composedOf": [{"verb": "terminal.send", "args": {"key": "ctrl+a"}}, {"verb": "terminal.enterInput"}]},
   {"id": "terminal.scroll", "description": "Scroll terminal history", "params": [{"name": "lines", "type": "int"}, {"name": "bottom", "type": "bool"}]},
   {"id": "terminal.open", "description": "Open a pane terminal in a page tab or inner tab", "params": [{"name": "ref", "type": "ref"}, {"name": "tabTarget", "type": "string"}, {"name": "params", "type": "object"}], "composedOf": [{"verb": "route.open", "args": {"view": "terminal", "fallbackRef": "$subject"}}]},
-  {"id": "terminal.zoom", "description": "Toggle full-screen terminal", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "route.open", "args": {"view": "terminal", "ref": "$subject", "toggle": true}}]},
+  {"id": "terminal.zoom", "description": "Toggle full-screen terminal", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "route.open", "args": {"view": "terminal", "ref": "$subject", "toggle": true, "topTab": true}}]},
   {"id": "terminal.focusPrevious", "description": "Exit typing and focus the previous region", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusPrev"}]},
   {"id": "terminal.focusNext", "description": "Exit typing and focus the next region", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusNext"}]},
   {"id": "terminal.focusLeft", "description": "Exit typing and focus left", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusLeft"}]},

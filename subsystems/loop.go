@@ -454,6 +454,7 @@ func (p *Prototype) stepRecordsRelated(rs values.RunState, a values.Args) values
 }
 
 func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunState {
+	named := a
 	if a["page"] != nil {
 		entry, err := p.readStepRecord(a, "page")
 		if err != nil {
@@ -474,6 +475,9 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 		a["view"] = entry.Ref().ID
 	}
 	route, err := p.resolveRouteArg(rs, a)
+	if err == nil {
+		route, err = p.defaultPageRoute(route, named)
+	}
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -490,6 +494,11 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 	if err != nil {
 		return rs.Fail(err)
 	}
+	if tabTarget == "" {
+		if rs, tabTarget = p.domainTabTarget(rs, page, named); rs.Err() != nil {
+			return rs
+		}
+	}
 	return rs.WithScreen(rs.Screen().OpenTargetTab(tabTarget, page))
 }
 
@@ -499,6 +508,9 @@ func (p *Prototype) stepReturnToPreviousRoute(rs values.RunState) values.RunStat
 
 func (p *Prototype) stepRoutePush(rs values.RunState, a values.Args) values.RunState {
 	route, err := p.resolveRouteArg(rs, a)
+	if err == nil {
+		route, err = p.defaultPageRoute(route, a)
+	}
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -565,7 +577,7 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 func routeWithParams(route values.Route, args values.Args) values.Route {
 	payload := maps.Clone(values.Map(args))
 	nested, _ := argumentMap(payload["params"])
-	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "params"} {
+	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "topTab", "exactPage", "params"} {
 		delete(payload, name)
 	}
 	if len(payload) == 0 && len(nested) == 0 {

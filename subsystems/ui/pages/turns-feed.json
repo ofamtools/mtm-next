@@ -1,5 +1,6 @@
 {
   "id": "turns-feed",
+  "domain": "panes",
   "title": "Turns",
   "titleFrom": "record",
   "live": true,

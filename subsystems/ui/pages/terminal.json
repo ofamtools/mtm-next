@@ -1,5 +1,6 @@
 {
   "id": "terminal",
+  "domain": "panes",
   "title": "Terminal",
   "titleFrom": "record",
   "description": "Open a live pane or start a shell.",

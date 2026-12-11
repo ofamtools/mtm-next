@@ -89,6 +89,9 @@ type Region struct {
 	preview        PreviewSlot // the debounced preview this Region shows (see preview.go)
 
 	hasInnerTabs       bool
+	tabHost            bool   // declared innerTabs: opened tabs outlive the followed preview
+	followedRoute      string // route key of the selection last previewed in a declared host
+	previewRoute       string // route key of the host tab that follows the selection
 	innerTabs          TabBar
 	innerScope         Ref
 	projectRef         Ref
@@ -151,6 +154,7 @@ func NewRegion(spec RegionSpec) Region {
 		markdownWindow: Window{Height: 20},
 		paneID:         spec.PaneID,
 		hasInnerTabs:   spec.InnerTabs,
+		tabHost:        spec.InnerTabs,
 		scopeKind:      spec.ScopeKind,
 		scopeKinds:     slices.Clone(spec.ScopeKinds),
 		scopeView:      spec.ScopeView,
@@ -262,6 +266,7 @@ func (r Region) refresh(fresh Region) Region {
 	}
 	if r.HasInnerTabs() && fresh.HasInnerTabs() {
 		fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
+		fresh.followedRoute, fresh.previewRoute = r.followedRoute, r.previewRoute
 		fresh.projectRef = r.projectRef
 		fresh.targetPanes = slices.Clone(r.targetPanes)
 		fresh.projectTargetPanes = maps.Clone(r.projectTargetPanes)

@@ -40,6 +40,7 @@ type PageSpec struct {
 	SplitRatioSetting string
 	SplitRatioMax     int
 	Live              bool
+	Domain            string
 	Loading           bool
 	Record            Record
 	Route             Route
@@ -63,6 +64,7 @@ type Page struct {
 	tabSubject        Ref
 	tabTitle          string
 	live              bool
+	domain            string
 	revision          int64
 	loading           bool
 	loadToken         uint64
@@ -91,6 +93,7 @@ func NewPage(spec PageSpec) Page {
 		splitRatioSetting: spec.SplitRatioSetting,
 		splitRatioMax:     spec.SplitRatioMax,
 		live:              spec.Live,
+		domain:            spec.Domain,
 		revision:          rev,
 		loading:           spec.Loading,
 		record:            spec.Record,
@@ -123,6 +126,19 @@ func (p Page) Warnings() []string { return slices.Clone(p.warnings) }
 
 // Live reports whether the page refreshes when the graph changes.
 func (p Page) Live() bool { return p.live }
+
+// Domain names the app domain whose host page keeps this page in its inner tabs.
+func (p Page) Domain() string { return p.domain }
+
+// InnerTabHostID returns the first region declared as an inner-tab host, if any.
+func (p Page) InnerTabHostID() string {
+	for _, region := range p.regions {
+		if region.IsInnerTabHost() {
+			return region.ID()
+		}
+	}
+	return ""
+}
 
 // Revision reports the graph revision read to build the page.
 func (p Page) Revision() int64 { return p.revision }
