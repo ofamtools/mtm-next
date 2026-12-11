@@ -189,6 +189,11 @@ func (p *Prototype) AsyncLoadEnabled() bool {
 
 // TasksRoute returns the configured route for Tasks based on tasks.defaultView.
 func (p *Prototype) TasksRoute() values.Route {
+	route, _ := p.config.DefaultPageRoute(p.tasksRoute(), p.settings)
+	return route
+}
+
+func (p *Prototype) tasksRoute() values.Route {
 	if p.settings.String("tasks.defaultView", "outline") == "table" {
 		return values.Route{View: "index", Params: values.Map{"kind": "task"}}
 	}
@@ -468,12 +473,6 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 	if a.Bool("toggle", false) && rs.Screen().ActiveRoute().Key() == route.Key() {
 		return p.stepReturnToPreviousRoute(rs)
 	}
-	if params, ok := a["params"].(values.Map); ok {
-		merged := make(values.Map, len(route.Params)+len(params))
-		maps.Copy(merged, route.Params)
-		maps.Copy(merged, params)
-		route.Params = merged
-	}
 	tabTarget := a.String("tabTarget", "")
 	if tabTarget == "" {
 		if tab, exists := rs.Screen().TabForRoute(route); exists {
@@ -547,6 +546,44 @@ func (p *Prototype) activateLiveTab(rs values.RunState, screen values.Screen, ta
 }
 
 func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.Route, error) {
+	route, err := p.resolveRouteTarget(rs, a)
+	if err != nil {
+		return values.Route{}, err
+	}
+	return routeWithParams(route, a), nil
+}
+
+// routeWithParams keeps top-level route payload and lets nested caller params
+// override it. Route action arguments are consumed before applying that merge.
+func routeWithParams(route values.Route, args values.Args) values.Route {
+	payload := maps.Clone(values.Map(args))
+	nested, _ := argumentMap(payload["params"])
+	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "params"} {
+		delete(payload, name)
+	}
+	if len(payload) == 0 && len(nested) == 0 {
+		return route
+	}
+	params := make(values.Map, len(route.Params)+len(payload)+len(nested))
+	maps.Copy(params, route.Params)
+	maps.Copy(params, payload)
+	maps.Copy(params, nested)
+	route.Params = params
+	return route
+}
+
+func argumentMap(raw any) (values.Map, bool) {
+	switch obj := raw.(type) {
+	case values.Map:
+		return obj, true
+	case values.Args:
+		return values.Map(obj), true
+	default:
+		return nil, false
+	}
+}
+
+func (p *Prototype) resolveRouteTarget(rs values.RunState, a values.Args) (values.Route, error) {
 	ref, ok := a.Ref("ref")
 	if !ok {
 		ref, ok = a.Ref("fallbackRef")
@@ -573,7 +610,7 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 		return p.config.DefaultRoute(rec, p.settings)
 	}
 	if view := a.String("view", ""); view != "" {
-		return values.Route{View: view, Params: values.Map(a)}, nil
+		return values.Route{View: view}, nil
 	}
 	if subject, ok := rs.Value("$subject"); ok {
 		if rec, ok := subject.(values.Record); ok && !rec.Ref().IsZero() {
@@ -780,7 +817,7 @@ func (a prototypeAppRoot) Ref() values.Ref   { return values.Ref{Kind: "app", ID
 func (a prototypeAppRoot) Capabilities() []values.Capability {
 	return []values.Capability{
 		a.screenCap("app.cancel", "cancel", navigation.CancelOverlay),
-		a.openTabCap("app.openTasks", "tasks", a.proto.TasksRoute),
+		a.openTabCap("app.openTasks", "tasks", a.proto.tasksRoute),
 		a.openTabCap("app.openPortal", "project portal", routeFor("portal", "")),
 		a.openTabCap("app.openRich", "rich view", routeFor("rich", "task")),
 		a.openTabCap("app.openExplorer", "noun explorer", a.explorerRoute),
@@ -799,7 +836,10 @@ func (a prototypeAppRoot) screenCap(name, hint string, change func(values.Screen
 
 func (a prototypeAppRoot) openTabCap(name, hint string, route func() values.Route) values.Capability {
 	return a.capability(name, hint, func(rs values.RunState, _ values.Args) values.RunState {
-		target := route()
+		target, err := a.proto.config.DefaultPageRoute(route(), a.proto.settings)
+		if err != nil {
+			return rs.Fail(err)
+		}
 		screen := rs.Screen()
 		if tab, exists := screen.TabForRoute(target); exists {
 			return a.proto.activateLiveTab(rs, screen, tab, true)

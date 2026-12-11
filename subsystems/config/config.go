@@ -69,3 +69,8 @@ func (c *Config) Over(primary values.GraphReader) values.GraphReader {
 func (c *Config) DefaultRoute(rec values.Record, live values.SettingsReader) (values.Route, error) {
 	return c.engine.defaultRecordRoute(rec, live)
 }
+
+// DefaultPageRoute resolves a configured default alternate for route's page.
+func (c *Config) DefaultPageRoute(route values.Route, live values.SettingsReader) (values.Route, error) {
+	return c.engine.defaultPageRoute(route, live)
+}

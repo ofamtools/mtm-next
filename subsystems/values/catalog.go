@@ -88,6 +88,7 @@ type BindingRule struct {
 type RouteSpec struct {
 	Path         string   `json:"path"`
 	SubjectKind  string   `json:"subjectKind"`
+	Scope        string   `json:"scope,omitempty"`
 	Name         string   `json:"name"`
 	Label        string   `json:"label"`
 	PageTemplate string   `json:"pageTemplate"`

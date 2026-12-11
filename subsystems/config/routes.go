@@ -10,19 +10,49 @@ import (
 	"ofam.dev/ochazuke/expr"
 )
 
+const (
+	recordRouteScope   = "record"
+	pageViewRouteScope = "page-view"
+)
+
 func (p *engine) DefaultRoute(rec values.Record, live values.SettingsReader) (values.Route, error) {
 	return p.defaultRecordRoute(rec, live)
 }
 
 // defaultRecordRoute applies the noun's configured defaults before its fallback.
 func (p *engine) defaultRecordRoute(rec values.Record, live values.SettingsReader) (values.Route, error) {
+	route, found, err := p.declaredDefaultRoute(rec, live, recordRouteScope)
+	if err != nil || found {
+		return route, err
+	}
+	return rec.DefaultRoute(), nil
+}
+
+// defaultPageRoute resolves an alternate view for a default page request.
+func (p *engine) defaultPageRoute(route values.Route, live values.SettingsReader) (values.Route, error) {
+	page, err := p.Load(values.Ref{Kind: "page", ID: route.View})
+	if err != nil {
+		return route, nil
+	}
+	if alternate, found, err := p.declaredDefaultRoute(page, live, pageViewRouteScope); err != nil {
+		return route, err
+	} else if found {
+		route.View = alternate.View
+	}
+	return route, nil
+}
+
+// declaredDefaultRoute finds the first matching route in scope whose target page exists.
+func (p *engine) declaredDefaultRoute(rec values.Record, live values.SettingsReader, scope string) (values.Route, bool, error) {
 	set, err := p.Query(values.QuerySpec{Kind: "route", Where: values.Map{"subjectKind": rec.Kind(), "isDefault": true}})
 	if err != nil {
-		return values.Route{}, err
+		return values.Route{}, false, err
 	}
-	routes := set.Items()
+	routes := slices.DeleteFunc(set.Items(), func(entry values.Record) bool {
+		return cmp.Or(entry.Field("scope").DisplayText(), recordRouteScope) != scope
+	})
 	if len(routes) == 0 {
-		return rec.DefaultRoute(), nil
+		return values.Route{}, false, nil
 	}
 	slices.SortFunc(routes, func(a, b values.Record) int {
 		if order := cmp.Compare(values.Args(a.Raw()).Int("priority", 0), values.Args(b.Raw()).Int("priority", 0)); order != 0 {
@@ -32,13 +62,13 @@ func (p *engine) defaultRecordRoute(rec values.Record, live values.SettingsReade
 	})
 	env, err := p.routeEnvironment(rec, live)
 	if err != nil {
-		return values.Route{}, err
+		return values.Route{}, false, err
 	}
 	for _, entry := range routes {
 		fields := values.Args(entry.Raw())
 		guard, err := expr.Parse(fields.String("when", ""))
 		if err != nil {
-			return values.Route{}, fmt.Errorf("route %s: %w", entry.Ref().ID, err)
+			return values.Route{}, false, fmt.Errorf("route %s: %w", entry.Ref().ID, err)
 		}
 		if !guard.Eval(env) {
 			continue
@@ -46,18 +76,18 @@ func (p *engine) defaultRecordRoute(rec values.Record, live values.SettingsReade
 		template := strings.NewReplacer("{{ref}}", rec.Ref().String(), "{{id}}", rec.Ref().ID, "{{kind}}", rec.Kind()).Replace(fields.String("pageTemplate", ""))
 		view, target, hasTarget := strings.Cut(template, ":")
 		if _, exists, err := p.PageConfig(view); err != nil {
-			return values.Route{}, err
+			return values.Route{}, false, err
 		} else if exists {
 			if !hasTarget {
-				return rec.Route(view), nil
+				return rec.Route(view), true, nil
 			}
 			if ref, ok := values.ParseRef(target); ok {
-				return values.Route{View: view, Ref: &ref}, nil
+				return values.Route{View: view, Ref: &ref}, true, nil
 			}
-			return values.Route{View: view, SetSpec: &values.QuerySpec{Kind: target}}, nil
+			return values.Route{View: view, SetSpec: &values.QuerySpec{Kind: target}}, true, nil
 		}
 	}
-	return rec.DefaultRoute(), nil
+	return values.Route{}, false, nil
 }
 
 func (p *engine) routeEnvironment(rec values.Record, live values.SettingsReader) (values.Map, error) {

@@ -74,7 +74,44 @@
   {"id": "bindings.active", "description": "Read the current bindings in focused responder order"},
   {"id": "app.confirmQuit", "description": "Ask before exiting", "composedOf": [{"verb": "route.push", "args": {"view": "confirm_quit"}}]},
   {"id": "app.openPagePicker", "description": "Choose a page to open", "composedOf": [{"verb": "route.push", "args": {"view": "page_picker"}}]},
-  {"id": "page.openEntry", "description": "Open the selected page in a tab", "composedOf": [{"verb": "route.open", "when": "$subject", "args": {"page": "$subject"}}]},
+  {"id": "app.openClassicPages", "description": "Browse classic pages and modals", "composedOf": [{"verb": "route.open", "args": {"view": "classic_pages"}}]},
+  {"id": "page.openEntry", "description": "Open the selected page in its default container", "composedOf": [
+    {"verb": "page.entryContainer", "when": "$subject", "args": {"page": "$subject"}, "as": "container"},
+    {"verb": "page.openAsOverlay", "when": "$step.container == overlay", "args": {"page": "$subject"}},
+    {"verb": "page.openAsTab", "when": "$step.container == tab", "args": {"page": "$subject"}},
+    {"verb": "route.open", "when": "$step.container == entry", "args": {"page": "$subject"}}
+  ]},
+  {"id": "page.entryContainer", "description": "Read the page entry container hint", "params": [{"name": "page", "type": "string", "required": true}]},
+  {"id": "page.openAsTab", "description": "Open any page definition as a tab", "params": [
+    {"name": "page", "type": "string", "required": true, "description": "Page ID or page ref"},
+    {"name": "ref", "type": "ref", "description": "Record the page should display"},
+    {"name": "params", "type": "object", "description": "Additional route parameters"}
+  ]},
+  {"id": "page.openAsOverlay", "description": "Open any page definition in an overlay", "params": [
+    {"name": "page", "type": "string", "required": true, "description": "Page ID or page ref"},
+    {"name": "ref", "type": "ref", "description": "Record the page should display"},
+    {"name": "params", "type": "object", "description": "Additional route parameters"}
+  ]},
+  {"id": "page.installFromTemplate", "description": "Install a live page with optional slot bindings", "params": [
+    {"name": "template", "type": "string", "required": true, "description": "Template page ID or page ref"},
+    {"name": "id", "type": "string", "required": true, "description": "New page ID"},
+    {"name": "title", "type": "string", "required": true, "description": "New page title"},
+    {"name": "container", "type": "string", "required": true, "enum": ["tab", "overlay"], "description": "Preferred container"},
+    {"name": "slots", "type": "object", "description": "Slot IDs mapped to kind, from, where, sortBy, groupBy, follows, or viewKey overrides"}
+  ]},
+  {"id": "page.editTemplateArguments", "description": "Edit installation arguments for a page definition", "params": [
+    {"name": "template", "type": "string", "required": true, "description": "Template page ID or page ref"},
+    {"name": "view", "type": "string", "required": true, "description": "Page definition for the template arguments editor"},
+    {"name": "label", "type": "string", "description": "Install input label"}
+  ]},
+  {"id": "page.bindSlots", "description": "Bind slots and install the selected page", "composedOf": [
+    {"verb": "page.editTemplateArguments", "when": "$subject", "args": {"template": "$subject", "view": "page_slot_binder", "label": "Install page"}}
+  ]},
+  {"id": "record.jsonMarkdown", "description": "Format all record properties as a JSON code block", "params": [{"name": "record", "type": "ref", "required": true}]},
+  {"id": "record.openJSON", "description": "Open a JSON view of the selected record", "composedOf": [
+    {"verb": "record.jsonMarkdown", "when": "$subject", "args": {"record": "$subject"}, "as": "json"},
+    {"verb": "route.push", "when": "$step.json", "args": {"view": "code", "markdown": "$step.json"}}
+  ]},
   {"id": "app.quit", "description": "Quit the app"},
   {"id": "app.cancel", "description": "Cancel the running action"},
   {"id": "terminal.enterInput", "description": "Type into the focused terminal"},
