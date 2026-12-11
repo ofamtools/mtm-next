@@ -8,7 +8,7 @@ import (
 
 // GroupRule configures one level of dynamic grouping in NavSpec.
 type GroupRule struct {
-	Field   string            `json:"field"`
+	Field   string            `json:"field"` // Plain property name or group expression.
 	Label   string            `json:"label,omitempty"`
 	Renames map[string]string `json:"renames,omitempty"`
 }
@@ -328,13 +328,13 @@ func (n Nav) moveToMatch(direction int) Nav {
 	return n.normalizeWindow()
 }
 
-// GroupBy partitions the visible rows by field while keeping the selected record.
-func (n Nav) GroupBy(field string) Nav {
+// GroupBy partitions the visible rows by an expression while keeping the selected record.
+func (n Nav) GroupBy(expr string) Nav {
 	n.viewportIntent = nil
 	selected, _ := n.Selected()
 	n.groupFields = nil
-	if field = strings.TrimSpace(field); field != "" {
-		n.groupFields = []string{field}
+	if strings.TrimSpace(expr) != "" {
+		n.groupFields = []string{expr}
 	}
 	return n.rebuildOrder().restoreSelection(selected.Ref())
 }
@@ -348,8 +348,9 @@ func (n Nav) cycleGroup() Nav {
 		names = append(names, field.Name)
 	}
 	slices.Sort(names)
+	_, field := ParseGroupExpr(n.GroupField())
 	for _, name := range names {
-		if name > n.GroupField() {
+		if name > field {
 			return n.GroupBy(name)
 		}
 	}

@@ -212,7 +212,8 @@ func (n Nav) queryDraftFields(source RecordSet) []Field {
 	}
 	for _, groups := range [][]string{n.defaultGroups, n.groupFields} {
 		for _, group := range groups {
-			addField(group)
+			_, field := ParseGroupExpr(group)
+			addField(field)
 		}
 	}
 	return fields

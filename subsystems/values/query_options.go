@@ -7,12 +7,18 @@ import (
 
 // QueryOption is an immutable projection of a configuration control.
 type QueryOption struct {
-	Label   string
-	Tone    string
-	Checked bool
-	action  string
-	value   string
+	Label      string
+	Tone       string
+	Checked    bool
+	InputLabel string
+	action     string
+	value      string
 }
+
+const (
+	queryTextSlot      = 2
+	queryTransformSlot = 3
+)
 
 type QueryConfigRow struct {
 	Field   string
@@ -44,7 +50,8 @@ func (d QueryDraft) Configuration() []QueryConfigRow {
 			}
 			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, rule.Field), Options: []QueryOption{{Label: direction, action: "direction"}, {Label: "↑", action: "raise"}, {Label: "↓", action: "lower"}}}
 		case QueryGroup:
-			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, d.groups[i]), Options: []QueryOption{{Label: "↑", action: "raise"}, {Label: "↓", action: "lower"}}}
+			_, field := ParseGroupExpr(d.groups[i])
+			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, field), Options: d.groupOptions(i)}
 		default:
 			out[i] = QueryConfigRow{Field: d.rules[i].Field, Options: d.filterOptions(i)}
 		}
@@ -92,7 +99,7 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 		return []QueryOption{
 			{Label: "(empty)", action: "empty", Checked: p.Op == "empty"},
 			{Label: "(any)", action: "nonempty", Checked: p.Op == "nonempty"},
-			{Label: label, action: "pattern", Checked: patternActive},
+			{Label: label, InputLabel: "Pattern", action: "pattern", Checked: patternActive},
 			{Label: p.operator().label, action: "match"},
 			{Label: logic, action: "logic"},
 		}
@@ -199,16 +206,10 @@ func (d QueryDraft) configure(action, value string) QueryDraft {
 		}
 		d.editingPattern = false
 		return d.withAlternatives([]PropertyPredicate{p})
-	case "pattern":
-		if d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
-			return d
-		}
+	case "pattern", "enterPattern":
 		return d.startPattern()
-	case "enterPattern":
-		if d.zone != QueryConfig || d.mode != QueryFilter || d.fieldType(d.configField()) != "text" {
-			return d
-		}
-		return d.startPattern()
+	case "groupTransform":
+		return d.cycleGroupTransform()
 	case "exitPattern":
 		d.editingPattern = false
 		return d
@@ -273,5 +274,67 @@ func (d QueryDraft) reorder(delta int) QueryDraft {
 		return d
 	}
 	d.row = next
+	return d
+}
+
+func groupExprUsesField(expr, name string) bool {
+	_, field := ParseGroupExpr(expr)
+	return field == name
+}
+
+func (d QueryDraft) isDateField(name string) bool {
+	field, found := d.sourceField(name)
+	if !found {
+		field.Name = name
+	}
+	return IsDateField(field)
+}
+
+func (d QueryDraft) groupOptions(row int) []QueryOption {
+	expr := d.groups[row]
+	fn, field := ParseGroupExpr(expr)
+	label := expr
+	if label == "" {
+		label = "Expression"
+	}
+	out := []QueryOption{
+		{Label: "↑", action: "raise"},
+		{Label: "↓", action: "lower"},
+		{Label: label, InputLabel: "Expression", action: "pattern"},
+	}
+	if d.isDateField(field) {
+		if fn == "" {
+			fn = "exact"
+		}
+		out = append(out, QueryOption{Label: fn, action: "groupTransform"})
+	}
+	return out
+}
+
+// GroupTransformAvailable reports whether the focused config row can cycle a transform.
+func (d QueryDraft) GroupTransformAvailable() bool {
+	return d.mode == QueryGroup && d.zone == QueryConfig && d.isDateField(d.configField())
+}
+
+// GroupTransformFocused reports whether the transform pill is focused.
+func (d QueryDraft) GroupTransformFocused() bool {
+	return d.slot == queryTransformSlot && d.GroupTransformAvailable()
+}
+
+func (d QueryDraft) cycleGroupTransform() QueryDraft {
+	if !d.GroupTransformAvailable() {
+		return d
+	}
+	fn, field := ParseGroupExpr(d.groups[d.row])
+	if fn == "" {
+		fn = "exact"
+	}
+	next := (slices.Index(groupTransforms[:], fn) + 1) % len(groupTransforms)
+	return d.withGroupExpr(FormatGroupExpr(groupTransforms[next], field))
+}
+
+func (d QueryDraft) withGroupExpr(expr string) QueryDraft {
+	d.groups = slices.Clone(d.groups)
+	d.groups[d.row] = expr
 	return d
 }

@@ -34,8 +34,12 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 	badges, badgeFocus := queryBadgeRows(id, d, in.Params)
 
 	config, configFocus := queryConfigRows(id, d)
+	rows := append(badges, config...)
+	if d.ConfigBeforeBadges() {
+		rows = append(config, badges...)
+	}
 	body := ui.ViewNode{ID: id + "/body", Kind: ui.KindScroll, Traits: []string{"scroll"},
-		Box: layout.Constraints{Flex: 1}, Children: append(badges, config...)}
+		Box: layout.Constraints{Flex: 1}, Children: rows}
 	if d.Zone() == values.QueryInput {
 		body.Props = map[string]any{"offset": 0}
 	}
@@ -130,6 +134,10 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 		rowID := fmt.Sprintf("%s/config/%d", id, i)
 		active := d.Zone() == values.QueryConfig && i == row
 		perRow := config.PerRow()
+		compact := perRow == 5
+		for _, option := range config.Options {
+			compact = compact || option.InputLabel != ""
+		}
 		for start := 0; start < len(config.Options); start += perRow {
 			end := min(start+perRow, len(config.Options))
 			title := ""
@@ -137,7 +145,7 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 				title = config.Field
 			}
 			label := textNode(fmt.Sprintf("%s/label/%d", rowID, start), title, "accent")
-			if perRow == 5 {
+			if compact {
 				label.Box = layout.Constraints{FixedW: min(max(len([]rune(title)), 8), 12)}
 			} else {
 				label.Box = layout.Constraints{Flex: 1, MinW: 12}
@@ -148,13 +156,13 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 				picked := active && j == slot
 				var n ui.ViewNode
 				if picked && d.EditingPattern() {
-					n = queryPatternPill(fmt.Sprintf("%s/%d", rowID, j), d.PatternText(), d.PatternPlaceholder())
+					n = queryInlinePill(fmt.Sprintf("%s/%d", rowID, j), choice.InputLabel, d.PatternText(), d.PatternPlaceholder())
 				} else {
 					n = queryPill(fmt.Sprintf("%s/%d", rowID, j), choice.Label, choice.Tone, choice.Checked, picked, false)
-					if perRow == 5 {
+					if compact {
 						pillText, _ := n.Props["text"].(string)
 						w := len([]rune(pillText))
-						if j == 2 {
+						if choice.InputLabel != "" || perRow == 5 && j == 2 {
 							n.Box = layout.Constraints{Flex: 1, MinW: w}
 						} else {
 							n.Box = layout.Constraints{FixedW: w}
@@ -197,13 +205,14 @@ func queryPill(id, label, tone string, checked, focused, checkbox bool) ui.ViewN
 	return n
 }
 
-func queryPatternPill(id, text, hint string) ui.ViewNode {
-	label := "[ Pattern: " + text + "▏ ]"
-	if text == "" && hint != "Pattern" {
-		label = "[ Pattern: " + hint + "▏ ]"
+func queryInlinePill(id, label, text, hint string) ui.ViewNode {
+	value := text
+	if value == "" && hint != label {
+		value = hint
 	}
-	n := textNode(id, label, "focus")
-	n.Box = layout.Constraints{Flex: 1, MinW: len([]rune(label))}
+	pill := "[ " + label + ": " + value + "▏ ]"
+	n := textNode(id, pill, "focus")
+	n.Box = layout.Constraints{Flex: 1, MinW: len([]rune(pill))}
 	n.Focusable = true
 	n.Facts = map[string]any{"checked": text != "", "editing": true}
 	return n
@@ -213,6 +222,9 @@ func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
 	text := "f/s/g/v: mode · /: filter · Tab: focus · Space: toggle · Enter: apply"
 	tone := "muted"
 	switch {
+	case d.EditingPattern() && d.Mode() == values.QueryGroup:
+		text = "Esc/Enter: done editing expression"
+		tone = "accent"
 	case d.EditingPattern():
 		text = "Esc: exit pattern · Enter: done · Ctrl+T: match · Ctrl+O: logic"
 		tone = "accent"
@@ -222,7 +234,14 @@ func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
 			text = "Type to filter badges (#f #s #g #v) · Enter: browse · Esc: clear filter"
 		}
 	default:
-		if d.Zone() == values.QueryConfig && d.PatternFocused() {
+		switch {
+		case d.GroupTransformFocused():
+			text = "Space/Enter/Ctrl+T: transform · i: expression · Tab: badges"
+		case d.GroupTransformAvailable():
+			text = "Ctrl+T: transform · i: expression · Tab: badges · Enter: apply"
+		case d.Mode() == values.QueryGroup && d.Zone() == values.QueryConfig:
+			text = "i: expression · Tab: badges · Enter: apply"
+		case d.PatternFocused():
 			text += " · i: pattern"
 		}
 		if d.Filtering() {

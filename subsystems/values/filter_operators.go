@@ -345,11 +345,18 @@ func filterNumber(text string) *big.Rat {
 	return rational
 }
 
-func filterDate(text string, now time.Time) (date time.Time, day, valid bool) {
+func parseAbsoluteDate(text string) (date time.Time, day, valid bool) {
 	for _, layout := range []string{time.RFC3339Nano, time.DateOnly, "2006-01-02 15:04"} {
 		if date, err := time.Parse(layout, text); err == nil {
 			return date, layout == time.DateOnly, true
 		}
+	}
+	return time.Time{}, false, false
+}
+
+func filterDate(text string, now time.Time) (date time.Time, day, valid bool) {
+	if date, day, ok := parseAbsoluteDate(text); ok {
+		return date, day, true
 	}
 	if strings.EqualFold(text, "today") {
 		return now.UTC().Truncate(24 * time.Hour), true, true

@@ -29,6 +29,7 @@ func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	}
 	page = page.UpdateRegion(page.FocusID(), func(editor Region) Region {
 		draft.badgeCols = max(1, Args(editor.viewParams).Int("badgeColumns", 4))
+		draft.groupConfigAfterBadges = settings != nil && !settings.Bool("query.groupConfigBeforeBadges", true)
 		editor.query = &draft
 		editor.queryTarget = r.ID()
 		return editor
@@ -196,5 +197,16 @@ func (d QueryDraft) modeSuffix() string {
 		return "-badges"
 	default:
 		return "-config"
+	}
+}
+
+// BindingFacts describes the query controls at the region's active focus.
+func (r Region) BindingFacts() Map {
+	if r.query == nil {
+		return nil
+	}
+	return Map{
+		"queryTransformAvailable": r.query.GroupTransformAvailable(),
+		"queryTransformFocused":   r.query.GroupTransformFocused(),
 	}
 }

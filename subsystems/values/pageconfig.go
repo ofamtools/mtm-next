@@ -228,7 +228,7 @@ type SourceConfig struct {
 	Property        string                `json:"property,omitempty"`
 	Fallback        string                `json:"fallbackProperty,omitempty"`
 	QueryFilter     bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
-	GroupBy         string                `json:"groupBy,omitempty"`      // static property name to group collection rows by
+	GroupBy         string                `json:"groupBy,omitempty"`      // static property name or expression to group collection rows by
 	GroupByParam    string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
 	Items           []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
 	WithoutItems    *SourceConfig         `json:"withoutItems,omitempty"` // alternative when no route or static items are supplied
