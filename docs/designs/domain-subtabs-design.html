@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Domain sub-tabs design</title>
+<style>
+:root{--bg:#12161e;--panel:#1a2030;--line:#33405a;--fg:#e6ebf3;--mute:#9aa7bb;--acc:#8bd9ef;--kw:#f3c98d;--ty:#c7a6ff;--fn:#9be29b;--int:#4f8f5f;--ct:#3d6fb0;--cs:#b0583d;--hl:#ffe36e;--warn:#e0a03a}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f8fb;--panel:#fff;--line:#d3dae6;--fg:#1b2230;--mute:#56627a;--acc:#0a6f93;--kw:#9a5b00;--ty:#6b3fc2;--fn:#22772f;--hl:#ffe36e;--warn:#a96a00}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+h1{margin:.2em 0}h2{margin:1.6em 0 .4em;border-bottom:1px solid var(--line);padding-bottom:.2em}h3{margin:.2em 0}
+a{color:var(--acc)}code{font:13px ui-monospace,Menlo,monospace;color:var(--kw)}
+.kw{color:var(--kw);font-family:ui-monospace,Menlo,monospace}.ty{color:var(--ty);font-family:ui-monospace,Menlo,monospace;font-weight:600}.fn{color:var(--fn);font-family:ui-monospace,Menlo,monospace}
+.b{display:inline-block;font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:4px;margin-left:6px;vertical-align:middle;color:#fff;background:#556}
+.b.pure{background:#2f7d55}.b.argless{background:#6b5ea8}.b.ct{background:var(--ct)}.b.cs{background:var(--cs)}.b.int{background:var(--int)}.b.zef{background:#7a6a2a}.b.add{background:#2b7a8a}.b.json{background:#875a9b}.b.lane{background:#444c60}.b.reuse{background:#5a6b3a}.b.new{background:#8a2b5a}.b.chg{background:#9a6a1a}.b.risk{background:#a33}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:10px 0}
+.card h3 .path{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
+.calls{margin:.4em 0 0;padding-left:1.2em}.calls li{margin:2px 0}
+.tag{font:600 10px ui-monospace,Menlo,monospace;padding:2px 5px;border-radius:3px;color:#fff;margin-right:6px}
+.tag.INTERNAL{background:var(--int)}.tag.CROSS-TYPE{background:var(--ct)}.tag.CROSS-SUBSYSTEM{background:var(--cs)}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.toolbar input[type=search]{padding:6px 8px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:200px;max-width:100%}
+.toolbar label{font-size:13px;color:var(--mute)}
+nav.index ul{list-style:none;padding-left:1.1em;margin:.1em 0}nav.index>ul{padding-left:0}
+nav.index li{margin:1px 0}
+mark{background:var(--hl);color:#000;border-radius:2px}
+.hidden-by-filter{display:none!important}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.matrix td{text-align:center}.matrix td:first-child{text-align:left}
+.legend{color:var(--mute);font-size:13px}
+.law{border-left:4px solid var(--kw);padding-left:10px}
+.warn{border-left:4px solid var(--warn)}
+.mermaid{background:#fff;border-radius:6px;padding:8px;overflow-x:auto}
+pre{background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:6px;overflow-x:auto;font-size:12.5px}
+ol.strict li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Domain sub-tabs &amp; universal classic routing <span class="b add">ADDITIVE</span><span class="b json">DATA-FIRST</span><span class="b cs">CROSS-SUBSYSTEM</span></h1>
+<p class="legend">Lane 1 (e5b74d0d2bb6) · task <code>task:4143355ab80f</code> · base <code>origin/main@acce218</code> (v0.3.8) · dossier <code>~/hub/docs/2026-12-10-domain-subtabs-and-classic-routing-dossier.md</code> · implementer: Lane 2 <code>feat/domain-subtabs-and-classic-routing</code></p>
+
+<div class="card law">
+<b>Verdict.</b> One resolver inside <span class="fn">stepRouteOpen</span> does two things in a fixed order: <b>(1)</b> rewrite the view through <span class="fn">Config.DefaultPageRoute</span> (so <code>pages.preferClassic</code> covers every <code>route.open</code>/<code>route.push</code>, not only the five <span class="fn">openTabCap</span> verbs), then <b>(2)</b> route a page that carries <code>"domain"</code> into the inner sub-tabs of that domain's single host tab instead of a new top-level tab. Domains, hosts and classic counterparts are all JSON (<code>pages/*.json</code>, <code>routes.json</code>, <code>settings.json</code>); Go never names a view or a domain. Live Panes keeps its instant preview: the follower owns <b>one preview slot</b> and never wipes explicitly opened sub-tabs.
+</div>
+
+<div class="card warn">
+<b>Three gaps found while reading the code</b> (details in <a href="#gaps">Neon decisions</a>):
+<ul>
+<li><span class="fn">page.openAsTab</span> reaches <span class="fn">route.open</span> as <code>view</code>, not <code>page</code> (<code>classic_pages.go:28</code>). The dossier's "skip when <code>a["page"] != nil</code>" rule would rewrite an explicit open of <code>work</code> to <code>classic_work</code>. Needs an <code>exact</code> arg.</li>
+<li><span class="ty">SettingsReader</span> has only <code>String/Bool/Int</code> (<code>values/page.go:6</code>); an object setting <code>tabs.domainHosts</code> cannot be read. Proposal: one string setting per domain, <code>tabs.domainHost.&lt;domain&gt;</code>.</li>
+<li>New args <code>topTab</code> and <code>exact</code> must join the strip list in <span class="fn">routeWithParams</span> (<code>loop.go:568</code>), or they leak into <code>Route.Params</code>, change <code>Route.Key()</code> and break <span class="fn">TabForRoute</span> reuse.</li>
+</ul>
+</div>
+
+<div class="toolbar">
+<input type="search" id="filter" placeholder="Filter cards…">
+<input type="search" id="highlight" placeholder="Highlight (non-filtering)…">
+<label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+<span class="legend" id="count"></span>
+</div>
+
+<h2 id="index">Symbol Index</h2>
+<nav class="index" id="symindex"></nav>
+
+<h2 id="diagram">Resolution pipeline</h2>
+<pre class="mermaid">
+flowchart TD
+  IN["route.open args<br/>view · ref · page · tabTarget · topTab · exact"] --> PG{"page arg?"}
+  PG -->|"yes: OpenWith / view=page id, exact=true"| RV
+  PG -->|"no"| RV["resolveRouteArg"]
+  RV --> DPR{"exact?"}
+  DPR -->|"no"| CL["Config.DefaultPageRoute<br/>routes.json page-view scope<br/>pages.preferClassic"]
+  DPR -->|"yes"| TG
+  CL --> TG{"toggle and active == route?"}
+  TG -->|"yes"| BACK["stepReturnToPreviousRoute"]
+  TG -->|"no"| TT{"tabTarget set?"}
+  TT -->|"yes"| OTT["Screen.OpenTargetTab(tabTarget)"]
+  TT -->|"no"| LIVE{"TabForRoute hit?"}
+  LIVE -->|"yes"| ACT["activateLiveTab"]
+  LIVE -->|"no"| DS{"tabs.domainSubTabs and not topTab?"}
+  DS -->|"no"| TOP["Screen.OpenTab (top-level)"]
+  DS -->|"yes"| CFG["PageConfig(route.View)"]
+  CFG --> HOST{"target is a host?<br/>any region innerTabs"}
+  HOST -->|"yes"| TOP
+  HOST -->|"no"| DOM{"cfg.Domain set?"}
+  DOM -->|"no"| FOC{"route.Ref set and<br/>FocusedTabTarget != empty?"}
+  FOC -->|"yes"| OTT
+  FOC -->|"no"| TOP
+  DOM -->|"yes"| A{"(a) active tab Domain == d<br/>and InnerTabHostID != empty"}
+  A -->|"yes"| OTT
+  A -->|"no"| B{"(b) any open tab Domain == d<br/>with InnerTabHostID"}
+  B -->|"yes"| ACTB["activate that tab, then OpenTargetTab"]
+  B -->|"no"| C["(c) host view = tabs.domainHost.d<br/>DefaultPageRoute(host) · OpenTab(host)"]
+  C --> CH{"host InnerTabHostID != empty?"}
+  CH -->|"yes"| OTT
+  CH -->|"no"| TOP
+</pre>
+
+<h2 id="laws">Constitutional checks <span class="b pure">PURE</span></h2>
+<div class="card scroll">
+<table>
+<tr><th>Law</th><th>How this design holds it</th></tr>
+<tr><td>Transparency</td><td><code>domain</code> is a plain page property; hosts are settings</td></tr>
+<tr><td>Enabling</td><td>3 opt-outs; <code>t</code>/<code>z</code> still open top tabs</td></tr>
+<tr><td>No exceptions</td><td>No view/domain literal in Go; one resolver for all</td></tr>
+<tr><td>Stop &amp; document</td><td>Gaps posed in <a href="#gaps">Neon decisions</a></td></tr>
+<tr><td>One renderer</td><td>Reuses inner-tab host + <span class="fn">OpenTargetTab</span></td></tr>
+<tr><td>Additive</td><td>No page/verb deleted; <code>[</code> <code>]</code> stay <code>page.prev/next</code></td></tr>
+</table>
+</div>
+
+<h2 id="algorithm">Domain sub-tab resolution algorithm <span class="b pure">PURE</span><span class="b ct">CROSS-TYPE</span></h2>
+<div class="card">
+<p>Exact order inside <span class="fn">stepRouteOpen(rs, a)</span>. Every step reads only data: page configs, settings, screen state.</p>
+<ol class="strict">
+<li><b>Page arg.</b> If <code>a["page"] != nil</code>: decode as today; if <code>OpenWith</code> and no <code>ref</code>, invoke it. Else set <code>a["view"] = page id</code> <b>and <code>a["exact"] = true</code></b>.</li>
+<li><b>Resolve.</b> <code>route = resolveRouteArg(rs, a)</code>. <span class="fn">routeWithParams</span> strips <code>view page ref fallbackRef toggle tabTarget params <b>topTab exact</b></code>.</li>
+<li><b>Classic rewrite.</b> If <code>!a.Bool("exact", false)</code>: <code>route = p.config.DefaultPageRoute(route, p.settings)</code>. Only <code>route.View</code> changes; <code>Ref</code>, <code>SetSpec</code>, <code>Params</code> are kept.</li>
+<li><b>Toggle.</b> If <code>toggle</code> and <code>ActiveRoute().Key() == route.Key()</code>: jump back (unchanged).</li>
+<li><b>Explicit target.</b> <code>tabTarget = a.String("tabTarget","")</code>. If set, go to step 10 with it.</li>
+<li><b>Reuse.</b> If <code>TabForRoute(route)</code> hits: <span class="fn">activateLiveTab</span> (unchanged). An already-open exact page always wins over domain capture.</li>
+<li><b>Gate.</b> If <code>!settings.Bool("tabs.domainSubTabs", true)</code> or <code>a.Bool("topTab", false)</code>: step 11.</li>
+<li><b>Classify.</b> <code>cfg, ok = p.config.PageConfig(route.View)</code>. <code>isHost = any region in cfg has innerTabs:true</code>. If <code>!ok</code> or <code>isHost</code>: step 11 (a host is the domain's one place, it is a top tab).</li>
+<li><b>Pick host</b> (<code>d = cfg.Domain</code>):
+  <ul>
+  <li><b>d == ""</b>: if <code>route.Ref != nil</code> and <code>h = Screen.FocusedTabTarget() != ""</code>, <code>tabTarget = h</code>; else step 11.</li>
+  <li><b>(a) active</b>: <code>act = Screen.Top().Page()</code>; if <code>act.Domain() == d</code> and <code>h = act.InnerTabHostID() != ""</code>, <code>tabTarget = h</code>.</li>
+  <li><b>(b) open</b>: first <code>tab</code> in <code>Screen.Tabs().Pages()</code> (left to right) with <code>tab.Domain() == d</code> and <code>h = tab.InnerTabHostID() != ""</code>: <code>screen = screen.ActivateRoutePage(tab)</code>, <code>tabTarget = h</code>.</li>
+  <li><b>(c) none open</b>: <code>hv = settings.String("tabs.domainHost."+d, "")</code>; empty ⇒ step 11. <code>hr = DefaultPageRoute(Route{View: hv})</code> (so <code>preferClassic</code> picks <code>classic_panes</code> if mapped). <code>host = openPageForScreen(hr)</code>; <code>screen = screen.OpenTab(host)</code>; <code>h = host.InnerTabHostID()</code>; empty ⇒ step 11 on the new screen.</li>
+  </ul></li>
+<li><b>Open inside.</b> <code>page = openPageForScreen(route)</code>; <code>screen.OpenTargetTab(tabTarget, page)</code>. Before opening, if the host already holds an inner tab with the same <code>Route().Key()</code>, activate it instead (no duplicate sub-tabs).</li>
+<li><b>Fallback.</b> <code>screen.OpenTab(openPageForScreen(route))</code> — today's behaviour.</li>
+</ol>
+<table>
+<tr><th>Rule</th><th>Value</th></tr>
+<tr><td><span class="fn">Page.Domain()</span></td><td>copied from <code>PageConfig.Domain</code> at load</td></tr>
+<tr><td><span class="fn">Page.InnerTabHostID()</span></td><td>first region whose <b>config</b> has <code>innerTabs:true</code></td></tr>
+<tr><td>Host vs follower</td><td>config flag, not runtime <code>hasInnerTabs</code></td></tr>
+<tr><td>Classic host</td><td><code>classic_panes</code> carries <code>"domain":"panes"</code> too</td></tr>
+<tr><td>Ties in (b)</td><td>leftmost tab wins</td></tr>
+<tr><td><span class="fn">route.push</span></td><td>step 3 only; overlays never domain-route</td></tr>
+<tr><td>History jumps</td><td>no rewrite: history holds resolved routes</td></tr>
+</table>
+<p><b>Why step 9 needs <code>route.Ref</code> for <code>d == ""</code>:</b> without it, opening <code>help</code> or <code>settings</code> while focus sits in Files' list would land inside the file viewer. The dossier's rule exists for "enter on a record inside a host"; a record route always has a <code>Ref</code>.</p>
+</div>
+
+<h2 id="callers">Callers and their args <span class="b json">JSON</span></h2>
+<div class="card scroll">
+<table>
+<tr><th>Caller</th><th>Args added</th><th>Result</th></tr>
+<tr><td><code>page.openAsTab</code> (<code>t</code>)</td><td><code>topTab, exact</code></td><td>top tab, view as named</td></tr>
+<tr><td><code>page.openAsOverlay</code></td><td><code>exact</code></td><td>overlay, view as named</td></tr>
+<tr><td><code>terminal.zoom</code> (<code>z</code>)</td><td><code>topTab</code> in verbs.json</td><td>toggles full tab</td></tr>
+<tr><td><code>terminal.open</code></td><td>none</td><td>domain resolver</td></tr>
+<tr><td><code>TerminalSpawnEvent</code> (<code>g n</code>)</td><td>see below</td><td>domain resolver</td></tr>
+<tr><td><code>app.open*</code> (openTabCap)</td><td>none</td><td>unchanged (already DPR)</td></tr>
+<tr><td>route rows w/ explicit <code>page</code></td><td><code>exact</code> (step 1)</td><td>no classic rewrite</td></tr>
+</table>
+<p><b>Spawn.</b> <span class="fn">stepTerminalSpawn</span> keeps passing the caller's <code>tabTarget</code> unchanged and adds nothing. With it empty, the spawn event invokes <code>terminal.open</code> ⇒ <code>route.open view=terminal</code> ⇒ step 9(a/b/c) finds the <code>panes</code> host by the <i>terminal page's</i> domain. The dossier's "pass <code>FocusedTabTarget()</code> when the active page's domain is <code>panes</code>" is not needed: step 9(a) already does it, and it would put the literal <code>"panes"</code> in Go.</p>
+<p><b>Input mode.</b> <code>loop.go:307</code> sets <code>params.mode = terminal-input</code> only when the event has a host. Domain-routed spawns must keep that: the event handler always passes <code>params.mode</code> for spawned panes (the spawn is a request to type). Neon decision <a href="#gaps">G4</a>.</p>
+</div>
+
+<h2 id="coexist">Preview + sub-tabs coexistence (Live Panes) <span class="b chg">CHANGE</span><span class="b ct">CROSS-TYPE</span></h2>
+<div class="card">
+<p><code>panes.json</code> focus region becomes <code>follows:"nav"</code>, <code>followMode:"route"</code> <b>and</b> <code>innerTabs:true</code>, <code>mode:"inner-tabs"</code>, <code>tabReturn:"nav"</code>; nav gets <code>tabTarget:"focus"</code>. Today <span class="fn">syncPageFollower</span> (<code>page_follow.go:39</code>) and <span class="fn">syncPageFollowerAsync</span> (<code>async_load.go:505,540</code>) replace the whole bar with <code>NewTabBar([]Page{child},0)</code>, which would wipe spawned terminals on every cursor move. Contract:</p>
+<ol class="strict">
+<li><b>Preview slot.</b> A host region with both <code>follows</code> and config <code>innerTabs</code> owns at most one tab marked <code>preview</code> (a <span class="ty">Page</span> flag set by the follower). Explicit opens (<span class="fn">OpenTargetTab</span>, <span class="fn">openTabRoute</span>, <span class="fn">openTabRecord</span>) are never <code>preview</code>.</li>
+<li><b>Followed key.</b> The host stores <code>followedKey</code> = <code>record.Ref()</code> + resolved <code>route.Key()</code>. The follower acts only when the new key differs. Re-render, refresh or focus move with the same selection is a no-op, so an explicitly activated sub-tab stays active.</li>
+<li><b>On change</b>: if some tab (preview or explicit) already has <code>Route().Key() == route.Key()</code>, activate it. Else replace the preview tab in place (append one if none) and activate it. Other tabs keep order, focus, scroll and terminal state.</li>
+<li><b>No selection</b>: drop the preview tab only; keep <code>hasInnerTabs</code> true when explicit tabs remain.</li>
+<li><b><code>route.View == host.ViewKey()</code></b>: same as no selection for an explicit host. The <code>hasInnerTabs=false</code> path stays only for follower-only regions (no config <code>innerTabs</code>).</li>
+<li><b>Async</b>: the loading placeholder and the <code>followedPages</code> cache fill the preview slot only. <span class="fn">applyRegionLoad</span> swaps the preview tab, never the bar.</li>
+<li><b>Close</b>: closing the preview tab clears <code>followedKey</code>, so the next cursor move previews again.</li>
+<li><b>Follower-only regions</b> (Work <code>extras</code>, every region without config <code>innerTabs</code>) keep today's single-child behaviour byte-for-byte.</li>
+</ol>
+<table>
+<tr><th>Event</th><th>Preview</th><th>Explicit tabs</th></tr>
+<tr><td>cursor j/k</td><td>replaced</td><td>kept</td></tr>
+<tr><td>g n spawn</td><td>kept</td><td>+1, active</td></tr>
+<tr><td>refresh / rev bump</td><td>reloaded</td><td>kept</td></tr>
+<tr><td>enter on row</td><td>promoted? see G5</td><td>kept</td></tr>
+</table>
+</div>
+
+<h2 id="classic">Universal DefaultPageRoute contract <span class="b json">JSON</span><span class="b reuse">REUSED</span></h2>
+<div class="card scroll">
+<p><span class="fn">Config.DefaultPageRoute</span> (<code>config/config.go:74</code> ⇒ <span class="fn">defaultPageRoute</span> ⇒ <span class="fn">declaredDefaultRoute</span>, scope <code>page-view</code>) is unchanged. Only callers and data grow. Each row: <code>subjectKind:"page"</code>, <code>scope:"page-view"</code>, <code>isDefault:true</code>, <code>when: settings.pages.preferClassic &amp;&amp; record.id == "&lt;modern&gt;"</code>. All 18 target files exist in <code>subsystems/ui/pages/</code> (checked).</p>
+<table id="classicTable">
+<tr><th>#</th><th>Modern view</th><th>Classic counterpart</th><th>State</th></tr>
+</table>
+<p><b>Kept identity:</b> <code>panes → panes</code> (no row). <code>classic_panes</code> stays reachable via <code>g O</code> and <code>tabs.domainHost.panes</code>.</p>
+<p><b>Guarantees:</b> idempotent (no classic page has a row, so a second pass is a no-op); <code>Ref</code>/<code>Params</code> kept; a missing target page makes the row skip (<code>declaredDefaultRoute</code> checks <code>PageConfig</code> exists); <code>preferClassic=false</code> ⇒ every guard false ⇒ route unchanged.</p>
+<p><b>Callers after this change:</b> <span class="fn">TasksRoute</span>, <span class="fn">openTabCap</span> (both today), <span class="fn">stepRouteOpen</span>, <span class="fn">stepRoutePush</span>, domain step 9(c). Not: <span class="fn">stepJump</span>, any call with <code>exact</code>.</p>
+</div>
+
+<h2 id="domains">Domain tags <span class="b json">JSON</span></h2>
+<div class="card scroll">
+<table>
+<tr><th>Page</th><th>domain</th><th>Role</th></tr>
+<tr><td><code>panes</code></td><td>panes</td><td>host · <code>focus</code></td></tr>
+<tr><td><code>portal</code></td><td>panes</td><td>host · <code>focus</code></td></tr>
+<tr><td><code>classic_panes</code></td><td>panes</td><td>host · <code>site</code></td></tr>
+<tr><td><code>terminal</code>, <code>pane-home</code>, <code>screen</code></td><td>panes</td><td>child</td></tr>
+<tr><td><code>portal_panes</code>, <code>turns-feed</code>, <code>panes_collection</code></td><td>panes</td><td>child</td></tr>
+<tr><td><code>files</code>, <code>classic_files</code></td><td>files</td><td>host · <code>file</code></td></tr>
+<tr><td><code>code</code>, <code>file_code</code>, <code>file_record</code></td><td>files</td><td>child</td></tr>
+<tr><td><code>file_text</code>, <code>classic_code_viewer</code></td><td>files</td><td>child</td></tr>
+<tr><td><code>work</code>, <code>classic_work</code></td><td>work</td><td>tag only (no host region)</td></tr>
+</table>
+<p><code>work</code>/<code>classic_work</code> have no <code>innerTabs</code> region, so <span class="fn">InnerTabHostID</span> is empty and 9(c) falls back to a top tab. The tag is still useful: it makes the domain inspectable and lets a user add a host region later with no Go change.</p>
+</div>
+
+<h2 id="settings">Opt-out settings <span class="b json">JSON</span></h2>
+<div class="card scroll">
+<table>
+<tr><th>Key</th><th>Default</th><th>Off / change</th></tr>
+<tr><td><code>tabs.domainSubTabs</code></td><td><code>true</code></td><td>flat top tabs (today)</td></tr>
+<tr><td><code>tabs.domainHost.panes</code></td><td><code>"panes"</code></td><td><code>portal</code>, <code>classic_panes</code>, <code>""</code></td></tr>
+<tr><td><code>tabs.domainHost.files</code></td><td><code>"files"</code></td><td><code>classic_files</code>, <code>""</code></td></tr>
+<tr><td><code>tabs.domainHost.work</code></td><td><code>"work"</code></td><td>any page id, <code>""</code></td></tr>
+<tr><td><code>pages.preferClassic</code></td><td><code>false</code></td><td>exists; now universal</td></tr>
+</table>
+<p>An empty host value disables domain capture for that one domain. Per-domain keys follow the existing dotted style and appear in the route <code>when</code> environment as <code>settings.tabs.domainHost.panes</code>. If Neon prefers one object key, <span class="ty">SettingsReader</span> needs a <code>Map</code> getter first (G2).</p>
+<p>Tests (scaled): one per setting value — <code>domainSubTabs</code> on/off, <code>preferClassic</code> on/off over all 18 rows (table test), one host-override case.</p>
+</div>
+
+<h2 id="symbols">Symbol cards</h2>
+<div id="symcards"></div>
+
+<h2 id="matrix">Boundary Crossings Matrix</h2>
+<div class="card scroll"><table class="matrix" id="matrixTable"></table></div>
+
+<h2 id="gaps">Neon decisions (stop-and-document)</h2>
+<div class="card">
+<ol class="strict">
+<li><b>G1 · <code>exact</code> arg.</b> <span class="fn">stepOpenPageAs</span> passes <code>view</code>, so "skip when <code>page</code> set" does not protect <code>t</code>. <i>Pick:</i> add <code>exact:true</code> in <span class="fn">stepOpenPageAs</span> and in step 1.</li>
+<li><b>G2 · host setting shape.</b> No map getter on <span class="ty">SettingsReader</span>. <i>Pick:</i> per-domain string keys <code>tabs.domainHost.&lt;d&gt;</code> over adding <code>Map()</code> to a shared interface.</li>
+<li><b>G3 · param leak.</b> <code>topTab</code>/<code>exact</code> must be stripped in <span class="fn">routeWithParams</span>. <i>Pick:</i> extend the strip list; one test that <code>Route.Key()</code> is unchanged.</li>
+<li><b>G4 · spawn input mode.</b> Domain-routed <code>g n</code> would open in browse mode. <i>Pick:</i> <span class="ty">TerminalSpawnEvent</span> always sets <code>params.mode</code>; host stays optional.</li>
+<li><b>G5 · enter on a Live Panes row.</b> Preview already shows it. <i>Pick:</i> enter <b>pins</b> the preview (clears its <code>preview</code> flag) so it survives cursor moves; no duplicate.</li>
+<li><b>G6 · empty-domain capture scope.</b> <i>Pick:</i> only record routes (<code>route.Ref != nil</code>), see step 9.</li>
+<li><b>G7 · no Go literal for <code>"panes"</code>.</b> Dossier's spawn rule names the domain in Go. <i>Pick:</i> drop it; 9(a) covers it.</li>
+</ol>
+</div>
+</main>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,theme:"default",securityLevel:"strict"});
+</script>
+<script>
+const CLASSIC = [
+ ["outline","classic_outline","existing"],["index","classic_noun_index","existing"],["portal","classic_projects","existing"],
+ ["rich","classic_rich_view","existing"],["explorer","classic_explorer","existing"],
+ ["work","classic_work","new"],["files","classic_files","new"],["queue","classic_queue","new"],["reminders","classic_reminders","new"],
+ ["refiner","classic_refiner_review","new"],["about","classic_about","new"],["arguments","classic_arguments","new"],["help","classic_help","new"],
+ ["inspect","classic_inspect","new"],["show","classic_show","new"],["confirm_quit","classic_confirm_quit","new"],
+ ["page_picker","classic_page_picker","new"],["ref_picker","classic_ref_picker","new"]
+];
+document.getElementById("classicTable").innerHTML+=CLASSIC.map((r,i)=>`<tr><td>${i+1}</td><td><code>${r[0]}</code></td><td><code>${r[1]}</code></td><td>${r[2]==="new"?'<span class="b add">ADD</span>':'<span class="b reuse">KEEP</span>'}</td></tr>`).join("");
+
+const SYMBOLS = [
+ {file:"subsystems/loop.go", lane:"2", types:[
+  {name:"Prototype", kind:"struct", badges:["CHANGE"], desc:"Owns the route steps. Gains one private resolver; no view or domain names.",
+   fields:["config *config.Config","settings SettingsReader","reader"], members:[
+    {name:"stepRouteOpen(rs, a)", badges:["CHANGE"], desc:"Steps 1–11 of the algorithm. Sets exact on page arg; DefaultPageRoute unless exact; delegates host pick to domainTarget.", calls:[["resolveRouteArg","INTERNAL"],["Config.DefaultPageRoute","CROSS-SUBSYSTEM"],["Screen.TabForRoute","CROSS-TYPE"],["activateLiveTab","INTERNAL"],["domainTarget","INTERNAL"],["openPageForScreen","INTERNAL"],["Screen.OpenTargetTab","CROSS-TYPE"],["Screen.OpenTab","CROSS-TYPE"]]},
+    {name:"domainTarget(rs, route) (Screen, string)", badges:["NEW","PURE"], desc:"Step 7–9. Returns the screen (maybe with a host tab opened/activated) and the host region id, or \"\" for a top tab.", calls:[["SettingsReader.Bool","CROSS-TYPE"],["SettingsReader.String","CROSS-TYPE"],["Config.PageConfig","CROSS-SUBSYSTEM"],["PageConfig.IsTabHost","CROSS-TYPE"],["Page.Domain","CROSS-TYPE"],["Page.InnerTabHostID","CROSS-TYPE"],["Screen.FocusedTabTarget","CROSS-TYPE"],["Screen.ActivateRoutePage","CROSS-TYPE"],["Config.DefaultPageRoute","CROSS-SUBSYSTEM"],["openPageForScreen","INTERNAL"]]},
+    {name:"stepRoutePush(rs, a)", badges:["CHANGE"], desc:"Applies DefaultPageRoute unless exact. No domain routing (overlays).", calls:[["resolveRouteArg","INTERNAL"],["Config.DefaultPageRoute","CROSS-SUBSYSTEM"],["Screen.Push","CROSS-TYPE"]]},
+    {name:"routeWithParams(route, args)", badges:["CHANGE","PURE"], desc:"Strip list gains topTab and exact (G3).", calls:[["argumentMap","INTERNAL"]]},
+    {name:"stepTerminalSpawn(rs, a)", badges:["REUSED"], desc:"Unchanged: forwards caller tabTarget; empty lets the resolver choose (G7).", calls:[["RunState.WithEffect","CROSS-TYPE"]]},
+    {name:"TurnCoordinator.Run · TerminalSpawnEvent", badges:["CHANGE"], desc:"Always passes params.mode=terminal-input; tabTarget only when the event has one (G4).", calls:[["TerminalSpawnEvent.TabTarget","CROSS-TYPE"],["terminal.open","CROSS-SUBSYSTEM"]]},
+    {name:"prototypeAppRoot.openTabCap", badges:["REUSED"], desc:"Already calls DefaultPageRoute; unchanged.", calls:[["Config.DefaultPageRoute","CROSS-SUBSYSTEM"],["Screen.OpenTab","CROSS-TYPE"]]}
+   ]}
+ ]},
+ {file:"subsystems/classic_pages.go", lane:"2", types:[
+  {name:"stepOpenPageAs", kind:"func", badges:["CHANGE"], desc:"Builds route args from a page record. Adds exact:true always and topTab:true for page.openAsTab (G1).",
+   fields:[], members:[
+    {name:"stepOpenPageAs(verb)", badges:["CHANGE"], desc:"routeArgs gains exact (and topTab when verb is route.open from openAsTab).", calls:[["pageDefinition","INTERNAL"],["RunState.Invoke","CROSS-TYPE"]]}
+   ]}
+ ]},
+ {file:"subsystems/values/pageconfig.go", lane:"2", types:[
+  {name:"PageConfig", kind:"struct", badges:["ADDITIVE","JSON"], desc:"Gains Domain string `json:\"domain,omitempty\"`. Visible on Show/Edit like every property.",
+   fields:["Domain string","Regions []RegionConfig"], members:[
+    {name:"IsTabHost() bool", badges:["NEW","PURE","ARGLESS"], desc:"Any region with InnerTabs true.", calls:[]}
+   ]},
+  {name:"RegionConfig", kind:"struct", badges:["REUSED"], desc:"InnerTabs, TabTarget, TabReturn, Follows, FollowMode already exist.",
+   fields:["InnerTabs bool","TabTarget string","TabReturn string","Follows string","FollowMode string"], members:[]}
+ ]},
+ {file:"subsystems/values/page.go", lane:"2", types:[
+  {name:"Page", kind:"struct", badges:["ADDITIVE"], desc:"Carries domain from config; preview flag on child pages.",
+   fields:["domain string","preview bool"], members:[
+    {name:"Domain() string", badges:["NEW","PURE","ARGLESS"], desc:"Domain from PageConfig.", calls:[]},
+    {name:"Preview() bool", badges:["NEW","PURE","ARGLESS"], desc:"True only for the follower's slot.", calls:[]}
+   ]}
+ ]},
+ {file:"subsystems/values/inner_tabs.go", lane:"2", types:[
+  {name:"Region", kind:"struct", badges:["ADDITIVE"], desc:"Distinguishes config host (innerTabHost) from runtime hasInnerTabs; remembers followedKey.",
+   fields:["innerTabHost bool","followedKey string","hasInnerTabs bool","innerTabs TabBar"], members:[
+    {name:"IsInnerTabHost() bool", badges:["NEW","PURE","ARGLESS"], desc:"From RegionConfig.InnerTabs.", calls:[]},
+    {name:"replacePreview(child) Region", badges:["NEW","PURE"], desc:"Activate same-key tab, else swap preview slot in place, else append.", calls:[["TabBar.activate","CROSS-TYPE"],["TabBar.replacePreview","CROSS-TYPE"],["activateInnerTab","INTERNAL"]]},
+    {name:"openTabRoute / openTabRecord*", badges:["REUSED"], desc:"Explicit opens; children never get preview.", calls:[["Page.openScopedTab","CROSS-TYPE"],["Page.openInnerTabWithOptions","CROSS-TYPE"]]}
+   ]},
+  {name:"Page (host lookup)", kind:"methods", badges:["ADDITIVE"], desc:"",
+   fields:[], members:[
+    {name:"InnerTabHostID() string", badges:["NEW","PURE","ARGLESS"], desc:"First region with IsInnerTabHost.", calls:[["Region.IsInnerTabHost","CROSS-TYPE"]]}
+   ]},
+  {name:"Screen", kind:"struct", badges:["REUSED"], desc:"",
+   fields:[], members:[
+    {name:"FocusedTabTarget() string", badges:["REUSED"], desc:"Used by step 9 for domain-less record routes.", calls:[["Page.FocusedLeaf","CROSS-TYPE"],["Page.RegionByID","CROSS-TYPE"]]},
+    {name:"OpenTargetTab(target, child)", badges:["CHANGE"], desc:"Activates an existing same-key inner tab before opening a new one.", calls:[["Page.updateContainingPage","CROSS-TYPE"],["TabBar.open","CROSS-TYPE"],["TabBar.activate","CROSS-TYPE"]]}
+   ]},
+  {name:"TabBar", kind:"struct", badges:["ADDITIVE"], desc:"",
+   fields:[], members:[
+    {name:"replacePreview(child) TabBar", badges:["NEW","PURE"], desc:"Index of Preview() tab replaced; else appended. Active moves to it.", calls:[]},
+    {name:"dropPreview() TabBar", badges:["NEW","PURE","ARGLESS"], desc:"Used on empty selection.", calls:[]}
+   ]}
+ ]},
+ {file:"subsystems/values/page_follow.go", lane:"2", types:[
+  {name:"syncPageFollower", kind:"method", badges:["CHANGE"], desc:"Coexistence contract rules 1–5, 8.",
+   fields:[], members:[
+    {name:"Page.syncPageFollower(host)", badges:["CHANGE"], desc:"Early-out on unchanged followedKey; host regions call replacePreview/dropPreview; follower-only regions unchanged.", calls:[["Page.FollowedRecord","INTERNAL"],["Page.DefaultRoute","INTERNAL"],["PageLoader.Open","CROSS-TYPE"],["Region.replacePreview","CROSS-TYPE"],["TabBar.dropPreview","CROSS-TYPE"]]}
+   ]}
+ ]},
+ {file:"subsystems/values/async_load.go", lane:"2", types:[
+  {name:"syncPageFollowerAsync", kind:"method", badges:["CHANGE"], desc:"Rule 6: loading placeholder and cache fill only the preview slot.",
+   fields:[], members:[
+    {name:"Screen.syncPageFollowerAsync(page, host, rev, effects)", badges:["CHANGE"], desc:"Replace NewTabBar([]Page{x},0) with replacePreview(x) when host.IsInnerTabHost().", calls:[["Region.cachedFollowedPage","CROSS-TYPE"],["Region.replacePreview","CROSS-TYPE"],["Screen.nextLoadToken","INTERNAL"]]}
+   ]}
+ ]},
+ {file:"subsystems/config/routes.go", lane:"—", types:[
+  {name:"engine", kind:"struct", badges:["REUSED"], desc:"defaultPageRoute + declaredDefaultRoute unchanged.",
+   fields:[], members:[
+    {name:"defaultPageRoute(route, live)", badges:["REUSED"], desc:"Loads page:<view>, evaluates page-view rows, swaps View only.", calls:[["engine.Load","INTERNAL"],["declaredDefaultRoute","INTERNAL"]]},
+    {name:"declaredDefaultRoute(rec, live, scope)", badges:["REUSED"], desc:"Sorted by priority; skips rows whose target page is missing.", calls:[["engine.Query","INTERNAL"],["expr.Parse","CROSS-SUBSYSTEM"],["engine.PageConfig","INTERNAL"],["routeEnvironment","INTERNAL"]]}
+   ]}
+ ]},
+ {file:"subsystems/config/defaults", lane:"2", types:[
+  {name:"routes.json", kind:"data", badges:["ADDITIVE","JSON"], desc:"13 page-view rows added; 5 kept. panes has none.", fields:[], members:[]},
+  {name:"settings.json", kind:"data", badges:["ADDITIVE","JSON"], desc:"tabs.domainSubTabs, tabs.domainHost.panes|files|work.", fields:[], members:[]}
+ ]},
+ {file:"subsystems/ui/pages", lane:"2", types:[
+  {name:"panes.json", kind:"data", badges:["CHANGE","JSON"], desc:"domain panes; nav.tabTarget focus; focus innerTabs + inner-tabs mode + tabReturn nav; follows kept.", fields:[], members:[]},
+  {name:"portal.json · classic_panes.json", kind:"data", badges:["ADDITIVE","JSON"], desc:"domain panes; classic_panes rail.tabTarget site, site innerTabs.", fields:[], members:[]},
+  {name:"terminal · pane-home · screen · portal_panes · turns-feed · panes_collection", kind:"data", badges:["ADDITIVE","JSON"], desc:"domain panes (children).", fields:[], members:[]},
+  {name:"files · classic_files · code · file_* · classic_code_viewer", kind:"data", badges:["ADDITIVE","JSON"], desc:"domain files.", fields:[], members:[]},
+  {name:"work · classic_work", kind:"data", badges:["ADDITIVE","JSON"], desc:"domain work (tag only).", fields:[], members:[]}
+ ]},
+ {file:"subsystems/catalog/verbs.json", lane:"2", types:[
+  {name:"terminal.zoom", kind:"data", badges:["CHANGE","JSON"], desc:"route.open args gain topTab:true.",
+   fields:[], members:[
+    {name:"terminal.zoom", badges:["ARGLESS"], desc:"exitInput then route.open view=terminal toggle topTab.", calls:[["route.open","CROSS-SUBSYSTEM"]]}
+   ]}
+ ]}
+];
+
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const badge=b=>{const m={"PURE":"pure","ARGLESS":"argless","CROSS-TYPE":"ct","CROSS-SUBSYSTEM":"cs","ZERO EXPORTED FIELDS":"zef","ADDITIVE":"add","JSON":"json","REUSED":"reuse","NEW":"new","CHANGE":"chg"};return `<span class="b ${m[b]||""}">${esc(b)}</span>`};
+const slug=s=>s.replace(/[^a-z0-9]+/gi,"-").toLowerCase();
+let idx="<ul>",cards="";const matrix={};
+for(const f of SYMBOLS){
+ const fid="f-"+slug(f.file);
+ idx+=`<li><a href="#${fid}"><code>${esc(f.file)}</code></a> <span class="legend">lane ${f.lane}</span><ul>`;
+ cards+=`<h3 id="${fid}" style="margin-top:1.2em"><code>${esc(f.file)}</code> <span class="b lane">LANE ${f.lane}</span></h3>`;
+ for(const t of f.types){
+  const tid=fid+"-"+slug(t.name);
+  idx+=`<li><a href="#${tid}"><span class="ty">${esc(t.name)}</span></a> <span class="legend">${esc(t.kind)}</span><ul>`;
+  for(const fl of t.fields) idx+=`<li class="legend">· <span class="kw">${esc(fl)}</span></li>`;
+  const cross=t.members.flatMap(m=>m.calls).some(c=>c[1]!=="INTERNAL");
+  cards+=`<div class="card sym" id="${tid}" data-cross="${cross}"><h3><span class="ty">${esc(t.name)}</span>${t.badges.map(badge).join("")}<span class="path">${esc(t.kind)}</span></h3>${t.desc?`<p>${esc(t.desc)}</p>`:""}`;
+  if(t.fields.length) cards+=`<p><b>Fields:</b> ${t.fields.map(x=>`<span class="kw">${esc(x)}</span>`).join(" · ")}</p>`;
+  for(const m of t.members){
+   const mid=tid+"-"+slug(m.name);
+   idx+=`<li><a href="#${mid}"><span class="fn">${esc(m.name)}</span></a></li>`;
+   cards+=`<div id="${mid}" style="margin-top:8px"><b><span class="fn">${esc(m.name)}</span></b>${m.badges.map(badge).join("")}<div>${esc(m.desc)}</div>`;
+   if(m.calls.length) cards+=`<ul class="calls">${m.calls.map(c=>`<li><span class="tag ${c[1]}">${c[1]}</span><code>${esc(c[0])}</code></li>`).join("")}</ul>`;
+   cards+=`</div>`;
+   for(const c of m.calls){const k=f.file+"|"+c[1];matrix[k]=(matrix[k]||0)+1;}
+  }
+  cards+=`</div>`;idx+="</ul></li>";
+ }
+ idx+="</ul></li>";
+}
+idx+=`<li><a href="#diagram">Pipeline</a></li><li><a href="#algorithm">Resolution algorithm</a></li><li><a href="#callers">Callers</a></li><li><a href="#coexist">Preview + sub-tabs</a></li><li><a href="#classic">DefaultPageRoute (18)</a></li><li><a href="#domains">Domain tags</a></li><li><a href="#settings">Opt-out settings</a></li><li><a href="#matrix">Boundary matrix</a></li><li><a href="#gaps">Neon decisions</a></li></ul>`;
+document.getElementById("symindex").innerHTML=idx;
+document.getElementById("symcards").innerHTML=cards;
+const tags=["INTERNAL","CROSS-TYPE","CROSS-SUBSYSTEM"];
+const rows=[...new Set(Object.keys(matrix).map(k=>k.split("|")[0]))];
+let mt=`<tr><th>Caller file</th>${tags.map(t=>`<th><span class="tag ${t}">${t}</span></th>`).join("")}</tr>`;
+for(const r of rows) mt+=`<tr><td><code>${esc(r)}</code></td>${tags.map(t=>`<td>${matrix[r+"|"+t]||"·"}</td>`).join("")}</tr>`;
+mt+=`<tr><td><b>Cross-subsystem edges</b></td><td colspan="3" style="text-align:left">loop → config (DefaultPageRoute, PageConfig) · loop/catalog → route.open / terminal.open · config → ochazuke/expr</td></tr>`;
+document.getElementById("matrixTable").innerHTML=mt;
+
+const F=document.getElementById("filter"),H=document.getElementById("highlight"),B=document.getElementById("boundary");
+const originals=new Map();
+function apply(){
+ const q=F.value.toLowerCase(),only=B.checked;let shown=0,all=0;
+ document.querySelectorAll(".sym").forEach(el=>{all++;const ok=(!q||el.textContent.toLowerCase().includes(q))&&(!only||el.dataset.cross==="true");el.classList.toggle("hidden-by-filter",!ok);if(ok)shown++});
+ document.getElementById("count").textContent=`${shown}/${all} cards`;
+ highlight();
+}
+function highlight(){
+ const h=H.value.trim();
+ document.querySelectorAll(".sym, .card table td, .card p, .card li").forEach(el=>{
+  if(el.closest(".sym")&&!el.classList.contains("sym"))return;
+  if(!originals.has(el))originals.set(el,el.innerHTML);
+  let html=originals.get(el);
+  if(h){const re=new RegExp("("+h.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![^<]*>)","gi");html=html.replace(re,"<mark>$1</mark>")}
+  el.innerHTML=html;
+ });
+}
+[F,H].forEach(x=>x.addEventListener("input",apply));B.addEventListener("change",apply);
+apply();
+</script>
+</body>
+</html>
