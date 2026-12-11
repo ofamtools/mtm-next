@@ -86,6 +86,9 @@ func TestFocusedTurnCardNoFocusBgAndReadableBadgeFields(t *testing.T) {
 	t.Parallel()
 	configDir := t.TempDir()
 	proto, _ := openConfiguredPrototype(t, configDir)
+	// The workbench panel wash shares the raised surface with focus.bg, so
+	// the card tint is measured on the flat classic chrome.
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "ui.style"}), "value", "classic")
 	pane := createPortalRecord(t, proto, "pane", values.Map{"title": "alpha shell", "runStatus": "running"})
 	createPortalRecord(t, proto, "turn", values.Map{
 		"title":      "Readable turn card",
