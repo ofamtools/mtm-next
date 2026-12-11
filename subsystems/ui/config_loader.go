@@ -204,7 +204,7 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 		return values.Region{}, err
 	}
 	if rc.Outline != nil {
-		nav = nav.WithOutline(*rc.Outline)
+		nav = a.routeFocus(rc, nav.WithOutline(*rc.Outline))
 	}
 	if nav.Title() != "" {
 		spec.Title = nav.Title()
@@ -306,7 +306,7 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
 		ViewKey: a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
-		Mode: rc.Mode, BaseMode: rc.BaseMode, ViewKeys: rc.ViewKeys, Source: rc.Source,
+		Mode: rc.Mode, BaseMode: rc.BaseMode, BaseModes: rc.BaseModes, HeightPct: a.heightPct(rc), ViewKeys: rc.ViewKeys, Source: rc.Source,
 		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: scopeViews, QueryScope: rc.QueryScope,
 		TrailField: rc.TrailField, ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},
 	}
@@ -591,10 +591,11 @@ func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (value
 		maps.Copy(where, spec.Where)
 		spec.Where = where
 	}
-	set, err := a.querySet(spec)
+	set, err := a.queryKinds(spec, rc.Source)
 	if err != nil {
 		return values.Nav{}, err
 	}
+	set = rc.Source.RollUpRoots(a.routeWhere(rc.Source, set), a.reader, a.settings)
 	return queryNav(set, a.route, rc.Source, title, a.reader)
 }
 
@@ -639,6 +640,7 @@ func (a *PageAssembler) relatedSource(rc values.RegionConfig, title string) (val
 		if err != nil {
 			return values.Nav{}, err
 		}
+		record = rc.Source.ScopeSubject(record, a.reader)
 	}
 	return rc.Source.RelatedNavWithSettings(title, record, a.route, a.reader, nil, a.settings)
 }

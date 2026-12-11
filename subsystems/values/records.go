@@ -771,11 +771,24 @@ func (s RecordSet) Filter(spec FilterSpec) RecordSet {
 }
 
 // Where filters records where field equals value (by DisplayText).
+// A list value keeps the records matching any of its entries.
 func (s RecordSet) Where(field string, value any) RecordSet {
-	want := fmt.Sprint(value)
+	wants := map[string]bool{}
+	switch list := value.(type) {
+	case []any:
+		for _, v := range list {
+			wants[fmt.Sprint(v)] = true
+		}
+	case []string:
+		for _, v := range list {
+			wants[v] = true
+		}
+	default:
+		wants[fmt.Sprint(value)] = true
+	}
 	out := make([]Record, 0, len(s.items))
 	for _, rec := range s.items {
-		if rec.Field(field).DisplayText() == want {
+		if wants[rec.Field(field).DisplayText()] {
 			out = append(out, rec)
 		}
 	}

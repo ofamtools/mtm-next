@@ -139,7 +139,7 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 		}
 		if ok {
 			depth := captureDepth(path, c.Owner, rule.NounKind)
-			if rule.Mode != "" && (depth < 0 || path[depth].NounKind() != rule.NounKind || path[depth].LocalMode() != rule.Mode) {
+			if rule.Mode != "" && (depth < 0 || path[depth].NounKind() != rule.NounKind || !inMode(path[depth], rule.Mode)) {
 				continue
 			}
 			if rule.KeysFrom != "" && depth >= 0 {
@@ -157,7 +157,7 @@ func captureInPath(rule values.BindingRule, path []values.Capable) bool {
 		return true
 	}
 	for _, responder := range path {
-		if responder.NounKind() == rule.NounKind && (rule.Mode == "" || rule.Mode == responder.LocalMode()) {
+		if responder.NounKind() == rule.NounKind && (rule.Mode == "" || inMode(responder, rule.Mode)) {
 			return true
 		}
 	}
@@ -183,13 +183,10 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 	for _, c := range obj.Capabilities() {
 		live[c.Name] = c
 	}
-	base := ""
-	if scoped, ok := obj.(interface{ BaseMode() string }); ok {
-		base = scoped.BaseMode()
-	}
-	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), base, enabled)
+	bases := baseModes(obj)
+	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), bases, enabled)
 	if _, isRecord := obj.(values.Record); isRecord {
-		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), base, enabled)...)
+		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), bases, enabled)...)
 	}
 	unbound := map[string]bool{}
 	for _, r := range rules {
@@ -217,12 +214,28 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 	return out
 }
 
-// modeBindings resolves a declared base after the region's own rules.
-func modeBindings(profile values.NounProfile, mode, base string, enabled func(values.BindingRule) bool) []values.BindingRule {
-	rules := slices.DeleteFunc(profile.Bindings(mode), func(rule values.BindingRule) bool { return !enabled(rule) })
-	if base == "" || base == mode {
-		return rules
+// baseModes are the modes obj inherits bindings from, nearest first.
+func baseModes(obj values.Capable) []string {
+	if chained, ok := obj.(interface{ BaseModes() []string }); ok {
+		return chained.BaseModes()
 	}
+	if scoped, ok := obj.(interface{ BaseMode() string }); ok && scoped.BaseMode() != "" {
+		return []string{scoped.BaseMode()}
+	}
+	return nil
+}
+
+// inMode reports whether obj is in mode, directly or through a base mode.
+func inMode(obj values.Capable, mode string) bool {
+	return obj.LocalMode() == mode || slices.Contains(baseModes(obj), mode)
+}
+
+// modeBindings orders the mode's own rules, then the declared bases nearest
+// first, then the rules shared by every mode: a nearer mode's keys override
+// a farther one's, and any mode's keys override the shared ones.
+func modeBindings(profile values.NounProfile, mode string, bases []string, enabled func(values.BindingRule) bool) []values.BindingRule {
+	rules := slices.DeleteFunc(profile.Bindings(mode), func(rule values.BindingRule) bool { return !enabled(rule) })
+	bases = slices.DeleteFunc(slices.Clone(bases), func(base string) bool { return base == "" || base == mode })
 	var specific, shared []values.BindingRule
 	overrides := make(map[string]bool)
 	for _, rule := range rules {
@@ -233,10 +246,17 @@ func modeBindings(profile values.NounProfile, mode, base string, enabled func(va
 			overrides[ruleSig(rule)] = true
 		}
 	}
-	for _, rule := range profile.Bindings(base) {
-		if rule.Mode == base && !overrides[ruleSig(rule)] && enabled(rule) {
-			specific = append(specific, rule)
+	for _, base := range bases {
+		var inherited []values.BindingRule
+		for _, rule := range profile.Bindings(base) {
+			if rule.Mode == base && !overrides[ruleSig(rule)] && enabled(rule) {
+				inherited = append(inherited, rule)
+			}
 		}
+		for _, rule := range inherited {
+			overrides[ruleSig(rule)] = true
+		}
+		specific = append(specific, inherited...)
 	}
 	return append(specific, shared...)
 }

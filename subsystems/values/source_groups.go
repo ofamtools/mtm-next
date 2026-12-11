@@ -242,6 +242,8 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 			title = targetPanesTitle(title, showDead)
 		}
 		rows = NewRecordSet(sorted, reader)
+	} else if s.ClosestScope && !subject.Ref().IsZero() && reader != nil {
+		rows = NewRecordSet(s.closestRelated(subject, reader), reader)
 	} else if !subject.Ref().IsZero() && len(s.ScopeFields) == 0 {
 		related, err := reader.Related(subject.Ref(), s.Kind)
 		if err != nil {
@@ -259,7 +261,7 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 		}
 	}
 	if !paneTargetHandled {
-		rows = s.Refine(rows)
+		rows = s.Refine(s.RollUpRoots(rows, reader, settings))
 	}
 	if s.PageSize > 0 {
 		var err error
@@ -533,6 +535,20 @@ func containsAllRefs(selected []Ref, all []Record) bool {
 		}
 	}
 	return true
+}
+
+// ScopeSubject walks subject up the scope fields to the first record of the
+// declared scopeAncestor kind; with none declared or found it is subject.
+func (s SourceConfig) ScopeSubject(subject Record, reader GraphReader) Record {
+	if s.ScopeAncestor == "" || subject.Kind() == s.ScopeAncestor {
+		return subject
+	}
+	for _, rec := range s.scopeRecords(subject, reader) {
+		if rec.Kind() == s.ScopeAncestor {
+			return rec
+		}
+	}
+	return subject
 }
 
 func (s SourceConfig) scopeRecords(subject Record, reader GraphReader) []Record {

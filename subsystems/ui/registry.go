@@ -610,6 +610,9 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 	if scope, ok := in.Params["scopeRef"].(values.Ref); ok && rec.Ref() == scope {
 		node.Badge = "current"
 	}
+	if in.Nav != nil && values.Args(in.Params).Bool("multiSelect", false) && in.Nav.IsChecked(rec.Ref()) {
+		node.Label = "● " + node.Label
+	}
 	if searchMatch(in, index) {
 		node.Tone = "match"
 	}

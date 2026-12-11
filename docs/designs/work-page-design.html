@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Work page design</title>
+<style>
+:root{--bg:#12161e;--panel:#1a2030;--line:#33405a;--fg:#e6ebf3;--mute:#9aa7bb;--acc:#8bd9ef;--kw:#f3c98d;--ty:#c7a6ff;--fn:#9be29b;--int:#4f8f5f;--ct:#3d6fb0;--cs:#b0583d;--hl:#ffe36e;--warn:#e0a03a}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--bg:#f7f8fb;--panel:#fff;--line:#d3dae6;--fg:#1b2230;--mute:#56627a;--acc:#0a6f93;--kw:#9a5b00;--ty:#6b3fc2;--fn:#22772f;--hl:#ffe36e;--warn:#a96a00}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 80px}
+h1{margin:.2em 0}h2{margin:1.6em 0 .4em;border-bottom:1px solid var(--line);padding-bottom:.2em}h3{margin:.2em 0}
+a{color:var(--acc)}code{font:13px ui-monospace,Menlo,monospace;color:var(--kw)}
+.kw{color:var(--kw);font-family:ui-monospace,Menlo,monospace}.ty{color:var(--ty);font-family:ui-monospace,Menlo,monospace;font-weight:600}.fn{color:var(--fn);font-family:ui-monospace,Menlo,monospace}
+.b{display:inline-block;font:600 11px/1 ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:4px;margin-left:6px;vertical-align:middle;color:#fff;background:#556}
+.b.pure{background:#2f7d55}.b.argless{background:#6b5ea8}.b.ct{background:var(--ct)}.b.cs{background:var(--cs)}.b.int{background:var(--int)}.b.zef{background:#7a6a2a}.b.add{background:#2b7a8a}.b.json{background:#875a9b}.b.lane{background:#444c60}.b.reuse{background:#5a6b3a}.b.new{background:#8a2b5a}.b.chg{background:#9a6a1a}.b.risk{background:#a33}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;margin:10px 0}
+.card h3 .path{color:var(--mute);font-weight:400;font-size:13px;margin-left:8px}
+.calls{margin:.4em 0 0;padding-left:1.2em}.calls li{margin:2px 0}
+.tag{font:600 10px ui-monospace,Menlo,monospace;padding:2px 5px;border-radius:3px;color:#fff;margin-right:6px}
+.tag.INTERNAL{background:var(--int)}.tag.CROSS-TYPE{background:var(--ct)}.tag.CROSS-SUBSYSTEM{background:var(--cs)}
+.toolbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.toolbar input[type=search]{padding:6px 8px;border-radius:4px;border:1px solid var(--line);background:var(--panel);color:var(--fg);min-width:200px;max-width:100%}
+.toolbar label{font-size:13px;color:var(--mute)}
+nav.index ul{list-style:none;padding-left:1.1em;margin:.1em 0}nav.index>ul{padding-left:0}
+nav.index li{margin:1px 0}
+mark{background:var(--hl);color:#000;border-radius:2px}
+.hidden-by-filter{display:none!important}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left;vertical-align:top}th{background:var(--panel)}
+.matrix td{text-align:center}.matrix td:first-child{text-align:left}
+.legend{color:var(--mute);font-size:13px}
+.law{border-left:4px solid var(--kw);padding-left:10px}
+.warn{border-left:4px solid var(--warn)}
+.mermaid{background:#fff;border-radius:6px;padding:8px;overflow-x:auto}
+pre{background:var(--panel);border:1px solid var(--line);padding:10px;border-radius:6px;overflow-x:auto;font-size:12.5px}
+ol.strict li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Work page: nav-stack layout &amp; tree scope picker <span class="b json">DATA-FIRST</span><span class="b add">ADDITIVE</span></h1>
+<p class="legend">Lane G (<code>8a404bdf6470</code>) · branch <code>feat/work-page-and-scope-picker</code> · dossier <code>~/hub/docs/2026-12-11-work-page-redesign-dossier.md</code></p>
+<p class="law">Every Work-specific behaviour lives in JSON (<code>work.json</code>, <code>work_scope_picker.json</code>, settings, verbs, bindings). Go gains only generic mechanisms any page can declare. Zero <code>page.ID()=="work"</code> checks. <code>classic_work.json</code> and <code>outline.json</code> are untouched; <code>[</code> and <code>]</code> stay unbound.</p>
+
+<div class="toolbar">
+<input type="search" id="filter" placeholder="Filter cards…">
+<input type="search" id="highlight" placeholder="Highlight (non-filtering)…">
+<label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+<span class="legend" id="count"></span>
+</div>
+
+<h2 id="index">Symbol index</h2>
+<nav class="index" id="symindex"></nav>
+
+<h2 id="diagram">Layout and scope flow</h2>
+<div class="mermaid">
+flowchart LR
+  subgraph Work["work.json · layout nav-stack"]
+    N["nav (regions[0])<br/>work.navWidth 22%"]
+    subgraph Col["right column · VStack"]
+      L["lanes 35% (work.lanesHeightPct)<br/>closest scope · root lanes only"]
+      T["tasks · rest (65%)<br/>mode work-outline → outline → work → browse<br/>multiSelect · m / V · Q work.dispatch"]
+    end
+  end
+  P["work_scope_picker overlay<br/>collapsed mixed tree"] -- "Enter · work.applyScope<br/>route.open replaceTab" --> Work
+  Work -- "P · work.pickScope" --> P
+  Work -- "g P · work.toggleLanesScope" --> S["setting work.lanesScope<br/>scope | project (region variant)"]
+  T -- "Q · collection.marked → queue.enqueue" --> Q["subsystems/queue<br/>project work queue"]
+</div>
+
+<h2 id="cards">Symbols</h2>
+<div id="symcards"></div>
+
+<h2 id="json">JSON instances</h2>
+<div class="card"><h3><span class="ty">work.json</span><span class="b json">JSON</span><span class="b chg">CHANGE</span></h3>
+<table><tr><th>Region</th><th>Mode chain</th><th>Height</th><th>Source</th></tr>
+<tr><td><code>nav</code></td><td>work-nav → browse</td><td>work.navWidth</td><td>related lanes/panes/documents of the selected task</td></tr>
+<tr><td><code>lanes</code></td><td>work-lanes → browse</td><td>work.lanesHeightPct</td><td>related lanes, closestScope, rootField parent</td></tr>
+<tr><td><code>tasks</code></td><td>work-outline → outline → work → browse</td><td>remainder</td><td>task query, routeScope, multiSelect</td></tr></table>
+<p><code>lanes</code> declares a <code>variants</code> row on <code>work.lanesScope=project</code> that swaps <code>closestScope</code> for <code>scopeAncestor: "project"</code>. <code>rootSetting: work.rootLanesOnly</code> turns the root rollup off.</p></div>
+<div class="card"><h3><span class="ty">work_scope_picker.json</span><span class="b json">JSON</span><span class="b new">NEW</span></h3>
+<p>Overlay page (inherits <code>modal.fixedSize</code> 70%×70%). One tree region over <code>kinds: [project, task, pane]</code>, <code>outline.parents: [task, project]</code>, <code>initialCollapsed: true</code>, <code>itemMode: work-scope</code>. Browse <code>h</code>/<code>l</code> (list.left/right) close or open a fold and step in or out.</p></div>
+
+<h2 id="settings">Settings and keys</h2>
+<div class="scroll"><table>
+<tr><th>Setting</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>work.layout</code></td><td>nav-stack</td><td>opt out with columns/rows/""</td></tr>
+<tr><td><code>work.navWidth</code></td><td>22</td><td>left nav %</td></tr>
+<tr><td><code>work.lanesHeightPct</code></td><td>35</td><td>lanes; tasks get the rest</td></tr>
+<tr><td><code>work.lanesScope</code></td><td>scope</td><td>scope | project</td></tr>
+<tr><td><code>work.rootLanesOnly</code></td><td>true</td><td>child lanes roll up to roots</td></tr>
+<tr><td><code>work.dispatchIncludeChildren</code></td><td>true</td><td>Q brings descendants</td></tr>
+</table></div>
+<div class="scroll"><table>
+<tr><th>Keys</th><th>Modes</th><th>Verb</th></tr>
+<tr><td><code>P</code></td><td>work-nav/lanes/outline</td><td>work.pickScope</td></tr>
+<tr><td><code>g P</code></td><td>work-nav/lanes/outline</td><td>work.toggleLanesScope</td></tr>
+<tr><td><code>enter</code></td><td>work-outline</td><td>outline.createInline below</td></tr>
+<tr><td><code>enter</code></td><td>work-scope (rows)</td><td>work.applyScope</td></tr>
+<tr><td><code>ctrl+h/j/k/l</code></td><td>work-nav/lanes/outline</td><td>region.focusLeft/Down/Up/Right</td></tr>
+<tr><td><code>g W</code></td><td>app</td><td>app.openWork (refKinds project/task/pane)</td></tr>
+<tr><td><code>m</code> / <code>V</code></td><td>work-outline</td><td>collection.toggleSelect / All</td></tr>
+<tr><td><code>Q</code></td><td>work-outline</td><td>work.dispatch</td></tr>
+</table></div>
+<p class="legend"><code>D</code> is outline.archive, so dispatch takes <code>Q</code> (queue). <code>S</code> was the dossier's example key, but lane rows already bind <code>S</code> (show properties), so the picker takes <code>P</code>, matching Portal's pick-project key.</p>
+
+<h2 id="matrix">Boundary crossings matrix</h2>
+<div class="scroll"><table class="matrix" id="matrixTable"></table></div>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs";
+mermaid.initialize({startOnLoad:true,theme:"default",securityLevel:"strict"});
+</script>
+<script>
+const esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const badge=b=>{const m={"PURE":"pure","ARGLESS":"argless","CROSS-TYPE":"ct","CROSS-SUBSYSTEM":"cs","ZERO EXPORTED FIELDS":"zef","ADDITIVE":"add","JSON":"json","REUSED":"reuse","NEW":"new","CHANGE":"chg"};return `<span class="b ${m[b]||""}">${esc(b)}</span>`};
+const slug=s=>s.replace(/[^a-z0-9]+/gi,"-").toLowerCase();
+const SYMBOLS=[
+ {file:"subsystems/ui/nav_stack.go",types:[{name:"Projector",kind:"struct",badges:["ADDITIVE"],desc:"Draws layout nav-stack for any page.",fields:[],members:[
+  {name:"navStack(page, regions, projected, prefix)",badges:["NEW"],desc:"regions[0] at the split ratio; regions[1:] in one VStack weighted by stackWeights.",calls:[["Projector.splitRatio","INTERNAL"],["stackWeights","INTERNAL"],["Region.HeightPct","CROSS-TYPE"]]},
+  {name:"stackWeights(regions)",badges:["NEW","PURE"],desc:"Declared shares; undeclared regions split the remainder of 100.",calls:[["Region.HeightPct","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/ui/project.go",types:[{name:"Projector",kind:"struct",badges:["CHANGE"],desc:"pageNode gains one layout case.",fields:[],members:[
+  {name:"pageNode",badges:["CHANGE"],desc:"case nav-stack delegates to navStack.",calls:[["Projector.navStack","INTERNAL"]]}]}]},
+ {file:"subsystems/ui/route_scope.go",types:[{name:"PageAssembler",kind:"struct",badges:["ADDITIVE"],desc:"Region metadata and route-scoped collections.",fields:[],members:[
+  {name:"heightPct(rc)",badges:["NEW","PURE"],desc:"heightPctSetting, else heightPct.",calls:[["SettingsReader.Int","CROSS-TYPE"]]},
+  {name:"queryKinds(spec, src)",badges:["NEW"],desc:"A query source naming kinds reads each into one mixed collection.",calls:[["PageAssembler.querySet","INTERNAL"]]},
+  {name:"routeWhere(src, set)",badges:["NEW"],desc:"routeScope.where keeps rows referring to the route record.",calls:[["Record.Field","CROSS-TYPE"]]},
+  {name:"routeFocus(rc, nav)",badges:["NEW"],desc:"routeScope.focus zooms the outline on the route record or a property of it.",calls:[["GraphReader.Load","CROSS-TYPE"],["Nav.FocusOutline","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/ui/config_loader.go",types:[{name:"PageAssembler",kind:"struct",badges:["CHANGE"],desc:"Wires the new region fields.",fields:[],members:[
+  {name:"relatedSource",badges:["CHANGE"],desc:"Applies scopeAncestor via SourceConfig.ScopeSubject.",calls:[["SourceConfig.ScopeSubject","CROSS-TYPE"]]},
+  {name:"querySource",badges:["CHANGE"],desc:"Rolls query rows up to roots.",calls:[["SourceConfig.RollUpRoots","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/values/source_scope.go",types:[{name:"SourceConfig",kind:"struct",badges:["NEW"],desc:"Closest-scope lookup and root rollup.",fields:[],members:[
+  {name:"scopeChain(subject, reader)",badges:["NEW"],desc:"Subject, then each record its first set scopeFields property names.",calls:[["GraphReader.Load","CROSS-TYPE"]]},
+  {name:"closestRelated(subject, reader)",badges:["NEW"],desc:"Related rows of the nearest chain record that has any.",calls:[["SourceConfig.scopeChain","INTERNAL"],["GraphReader.Related","CROSS-TYPE"]]},
+  {name:"RollUpRoots(rows, reader, settings)",badges:["NEW"],desc:"Each row replaced by its rootField root, deduplicated; rootSetting opts out.",calls:[["GraphReader.Load","CROSS-TYPE"],["SettingsReader.Bool","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/values/collection_marked.go",types:[{name:"Region",kind:"struct",badges:["NEW"],desc:"collection.marked capability on every collection.",fields:[],members:[
+  {name:"marked(rs, args)",badges:["NEW"],desc:"Marked rows or the focused row; descendants / descendantsSetting add subtrees.",calls:[["Nav.CheckedRefs","CROSS-TYPE"],["Nav.outlineOrder","CROSS-TYPE"]]},
+  {name:"Nav.outlineOrder(refs, descendants)",badges:["NEW","PURE"],desc:"Full outline order, each ref once.",calls:[]}]}]},
+ {file:"subsystems/queue_steps.go",types:[{name:"Prototype",kind:"struct",badges:["NEW"],desc:"queue.enqueue step over subsystems/queue.",fields:[],members:[
+  {name:"stepQueueEnqueue",badges:["NEW"],desc:"One pending item per record; queue arg, else the project's work queue (created once).",calls:[["queue.Queue.Enqueue","CROSS-SUBSYSTEM"],["queue.Queue.Create","CROSS-SUBSYSTEM"],["queue.Queue.Open","CROSS-SUBSYSTEM"]]}]}]},
+ {file:"subsystems/values/pageconfig.go",types:[
+  {name:"RegionConfig",kind:"struct",badges:["ADDITIVE","JSON"],desc:"New declarative fields.",fields:["BaseModes []string","HeightPct int","HeightPctSetting string"],members:[]},
+  {name:"OutlineConfig",kind:"struct",badges:["ADDITIVE","JSON"],desc:"Mixed-kind and collapsed trees.",fields:["Parents []string","InitialCollapsed bool"],members:[]},
+  {name:"SourceConfig",kind:"struct",badges:["ADDITIVE","JSON"],desc:"Scope walking and route scoping.",fields:["ScopeAncestor string","RouteScope map[string]RouteScopeRule","ClosestScope bool","RootField string","RootSetting string"],members:[]},
+  {name:"RouteScopeRule",kind:"struct",badges:["NEW","JSON"],desc:"Where or Focus per route kind.",fields:["Where string","Focus string"],members:[]}]},
+ {file:"subsystems/values/region_stack.go",types:[{name:"Region",kind:"struct",badges:["ADDITIVE"],desc:"Mode chain and stacked share.",fields:["baseModes []string","heightPct int"],members:[
+  {name:"BaseModes()",badges:["NEW","PURE","ARGLESS"],desc:"baseMode then baseModes, nearest first.",calls:[["Region.BaseMode","INTERNAL"]]},
+  {name:"HeightPct()",badges:["NEW","PURE","ARGLESS"],desc:"Declared share or 0.",calls:[]}]}]},
+ {file:"subsystems/actions/evaluate.go",types:[{name:"BindingTable",kind:"struct",badges:["CHANGE"],desc:"Inherits every base mode; a mode's own rows outrank shared rows.",fields:[],members:[
+  {name:"modeBindings(profile, mode, bases, enabled)",badges:["CHANGE","PURE"],desc:"Own rules, then bases nearest first, then shared.",calls:[["NounProfile.Bindings","CROSS-TYPE"]]},
+  {name:"inMode(obj, mode)",badges:["NEW","PURE"],desc:"Capture rows match a region through its base modes.",calls:[["baseModes","INTERNAL"]]}]}]},
+ {file:"subsystems/values/outline.go",types:[{name:"Outline",kind:"struct",badges:["CHANGE"],desc:"Fallback parent properties.",fields:["parentFields []string"],members:[
+  {name:"parentOf(rec)",badges:["NEW","PURE"],desc:"parent, then each fallback property.",calls:[["Record.Field","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/values/collection_controls.go",types:[{name:"Nav",kind:"struct",badges:["CHANGE"],desc:"WithOutline honours parents/initialCollapsed.",fields:[],members:[
+  {name:"FocusOutline(ref)",badges:["NEW"],desc:"Zoom and select ref when it is in the outline.",calls:[["Outline.Focus","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/values/outline_edit.go",types:[{name:"insertionDefaults",kind:"func",badges:["CHANGE","PURE"],desc:"A row created in a routeScope.where collection joins the scope.",fields:[],members:[]}]},
+ {file:"subsystems/values/records.go",types:[{name:"RecordSet",kind:"struct",badges:["CHANGE"],desc:"Where accepts a list (any-of).",fields:[],members:[]}]},
+ {file:"subsystems/values/source_groups.go",types:[{name:"SourceConfig",kind:"struct",badges:["ADDITIVE"],desc:"",fields:[],members:[
+  {name:"ScopeSubject(subject, reader)",badges:["NEW"],desc:"Walk scopeFields to the first scopeAncestor record.",calls:[["SourceConfig.scopeRecords","INTERNAL"]]}]}]},
+ {file:"subsystems/values/screen_replace.go",types:[{name:"Screen",kind:"struct",badges:["ADDITIVE"],desc:"",fields:[],members:[
+  {name:"ReplaceActiveTab(page)",badges:["NEW"],desc:"Mount page in place of the active tab; overlays close.",calls:[["LayerStack.OpenTab","CROSS-TYPE"],["TabBar.withActivePage","CROSS-TYPE"]]}]}]},
+ {file:"subsystems/route_replace.go",types:[{name:"Prototype",kind:"struct",badges:["ADDITIVE"],desc:"route.open args refKinds and replaceTab.",fields:[],members:[
+  {name:"withRefKinds(route, a)",badges:["NEW","PURE"],desc:"Drop a ref of a kind route.open does not accept.",calls:[]},
+  {name:"replaceActiveTab(rs, route)",badges:["NEW"],desc:"Open the route in place of the active tab.",calls:[["Prototype.openPageForScreen","INTERNAL"],["Screen.ReplaceActiveTab","CROSS-TYPE"]]}]}]}
+];
+let idx="<ul>",cards="";const matrix={};
+for(const f of SYMBOLS){
+ const fid="f-"+slug(f.file);
+ idx+=`<li><a href="#${fid}"><code>${esc(f.file)}</code></a><ul>`;
+ cards+=`<h3 id="${fid}" style="margin-top:1.2em"><code>${esc(f.file)}</code></h3>`;
+ for(const t of f.types){
+  const tid=fid+"-"+slug(t.name);
+  idx+=`<li><a href="#${tid}"><span class="ty">${esc(t.name)}</span></a> <span class="legend">${esc(t.kind)}</span><ul>`;
+  for(const fl of t.fields) idx+=`<li class="legend">· <span class="kw">${esc(fl)}</span></li>`;
+  const cross=t.members.flatMap(m=>m.calls).some(c=>c[1]!=="INTERNAL");
+  cards+=`<div class="card sym" id="${tid}" data-cross="${cross}"><h3><span class="ty">${esc(t.name)}</span>${t.badges.map(badge).join("")}<span class="path">${esc(t.kind)}</span></h3>${t.desc?`<p>${esc(t.desc)}</p>`:""}`;
+  if(t.fields.length) cards+=`<p><b>Fields:</b> ${t.fields.map(x=>`<span class="kw">${esc(x)}</span>`).join(" · ")}</p>`;
+  for(const m of t.members){
+   const mid=tid+"-"+slug(m.name);
+   idx+=`<li><a href="#${mid}"><span class="fn">${esc(m.name)}</span></a></li>`;
+   cards+=`<div id="${mid}" style="margin-top:8px"><b><span class="fn">${esc(m.name)}</span></b>${m.badges.map(badge).join("")}<div>${esc(m.desc)}</div>`;
+   if(m.calls.length) cards+=`<ul class="calls">${m.calls.map(c=>`<li><span class="tag ${c[1]}">${c[1]}</span><code>${esc(c[0])}</code></li>`).join("")}</ul>`;
+   cards+=`</div>`;
+   for(const c of m.calls){const k=f.file+"|"+c[1];matrix[k]=(matrix[k]||0)+1;}
+  }
+  cards+=`</div>`;idx+="</ul></li>";
+ }
+ idx+="</ul></li>";
+}
+idx+=`<li><a href="#diagram">Layout and scope flow</a></li><li><a href="#json">JSON instances</a></li><li><a href="#settings">Settings and keys</a></li><li><a href="#matrix">Boundary matrix</a></li></ul>`;
+document.getElementById("symindex").innerHTML=idx;
+document.getElementById("symcards").innerHTML=cards;
+const tags=["INTERNAL","CROSS-TYPE","CROSS-SUBSYSTEM"];
+const rows=[...new Set(Object.keys(matrix).map(k=>k.split("|")[0]))];
+let mt=`<tr><th>Caller file</th>${tags.map(t=>`<th><span class="tag ${t}">${t}</span></th>`).join("")}</tr>`;
+for(const r of rows) mt+=`<tr><td><code>${esc(r)}</code></td>${tags.map(t=>`<td>${matrix[r+"|"+t]||"·"}</td>`).join("")}</tr>`;
+mt+=`<tr><td><b>Cross-subsystem edges</b></td><td colspan="3" style="text-align:left">none new: every change stays inside ui, values, actions and the root prototype</td></tr>`;
+document.getElementById("matrixTable").innerHTML=mt;
+const F=document.getElementById("filter"),H=document.getElementById("highlight"),B=document.getElementById("boundary");
+const originals=new Map();
+function apply(){
+ const q=F.value.toLowerCase(),only=B.checked;let shown=0,all=0;
+ document.querySelectorAll(".sym").forEach(el=>{all++;const ok=(!q||el.textContent.toLowerCase().includes(q))&&(!only||el.dataset.cross==="true");el.classList.toggle("hidden-by-filter",!ok);if(ok)shown++});
+ document.getElementById("count").textContent=`${shown}/${all} cards`;
+ highlight();
+}
+function highlight(){
+ const h=H.value.trim();
+ document.querySelectorAll(".sym").forEach(el=>{
+  if(!originals.has(el))originals.set(el,el.innerHTML);
+  let html=originals.get(el);
+  if(h){const re=new RegExp("("+h.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")(?![^<]*>)","gi");html=html.replace(re,"<mark>$1</mark>")}
+  el.innerHTML=html;
+ });
+}
+[F,H].forEach(x=>x.addEventListener("input",apply));B.addEventListener("change",apply);
+apply();
+</script>
+</main>
+</body>
+</html>

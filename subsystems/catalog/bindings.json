@@ -588,5 +588,17 @@
   {"nounKind": "region", "mode": "paint-text", "keys": ["backspace"], "verb": "paint.textBackspace", "hint": "erase previous cell"},
   {"nounKind": "region", "mode": "paint-text", "keys": ["space"], "verb": "paint.typeChar", "args": {"text": " "}, "hint": "type space"},
   {"nounKind": "region", "mode": "paint-text", "class": "printable", "verb": "paint.typeChar", "hint": "type on canvas"},
-  {"nounKind": "region", "mode": "paint-text", "class": "paste", "verb": "paint.typeChar", "hint": "paste on canvas"}
+  {"nounKind": "region", "mode": "paint-text", "class": "paste", "verb": "paint.typeChar", "hint": "paste on canvas"},
+  {"nounKind": "list", "mode": "work", "keys": ["P"], "verb": "work.pickScope", "capture": true, "exceptModes": ["insert", "normal"], "hint": "pick work scope"},
+  {"nounKind": "list", "mode": "work", "keys": ["g", "P"], "verb": "work.toggleLanesScope", "capture": true, "exceptModes": ["insert", "normal"], "hint": "lanes: scope or project"},
+  {"nounKind": "list", "mode": "work-outline", "keys": ["enter"], "verb": "outline.createInline", "args": {"placement": "below"}, "capture": true, "exceptModes": ["insert", "normal"], "ifSetting": "outline.inlineEdit", "hint": "insert below"},
+  {"nounKind": "*", "mode": "work-scope", "keys": ["enter"], "verb": "work.applyScope", "hint": "scope Work here"},
+  {"nounKind": "app", "keys": ["g", "W"], "verb": "app.openWork", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "hint": "work"},
+  {"nounKind": "list", "mode": "work", "keys": ["ctrl+k"], "verb": "region.focusUp", "capture": true, "exceptModes": ["insert", "normal"], "hint": "focus above"},
+  {"nounKind": "list", "mode": "work", "keys": ["ctrl+j"], "verb": "region.focusDown", "capture": true, "exceptModes": ["insert", "normal"], "hint": "focus below"},
+  {"nounKind": "list", "mode": "work", "keys": ["ctrl+h"], "verb": "region.focusLeft", "capture": true, "exceptModes": ["insert", "normal"], "hint": "focus left"},
+  {"nounKind": "list", "mode": "work", "keys": ["ctrl+l"], "verb": "region.focusRight", "capture": true, "exceptModes": ["insert", "normal"], "hint": "focus right"},
+  {"nounKind": "list", "mode": "work-outline", "keys": ["m"], "verb": "collection.toggleSelect", "capture": true, "exceptModes": ["insert", "normal"], "hint": "mark task"},
+  {"nounKind": "list", "mode": "work-outline", "keys": ["V"], "verb": "collection.toggleSelectAll", "capture": true, "exceptModes": ["insert", "normal"], "hint": "mark all"},
+  {"nounKind": "list", "mode": "work-outline", "keys": ["Q"], "verb": "work.dispatch", "capture": true, "exceptModes": ["insert", "normal"], "hint": "queue for dispatch"}
 ]

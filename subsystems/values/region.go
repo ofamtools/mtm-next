@@ -25,6 +25,8 @@ type RegionSpec struct {
 	ViewKeys   []string
 	Mode       string
 	BaseMode   string
+	BaseModes  []string // further inherited modes after BaseMode
+	HeightPct  int      // share of a stacked column; 0 shares the rest
 	Source     SourceConfig
 	ViewParams Map
 	ViewKey    string // adapter key in ViewRegistry ("table", "tree", "grouped", "show", "edit", "screen", "rich", "cards", "markdown")
@@ -61,6 +63,8 @@ type Region struct {
 	viewKeys       []string
 	mode           string
 	baseMode       string
+	baseModes      []string
+	heightPct      int
 	modeOverride   string
 	source         SourceConfig
 	viewParams     Map
@@ -144,6 +148,8 @@ func NewRegion(spec RegionSpec) Region {
 		viewKeys:       slices.Clone(spec.ViewKeys),
 		mode:           spec.Mode,
 		baseMode:       spec.BaseMode,
+		baseModes:      slices.Clone(spec.BaseModes),
+		heightPct:      spec.HeightPct,
 		source:         spec.Source,
 		follows:        spec.Follows,
 		followMode:     spec.FollowMode,
@@ -684,6 +690,7 @@ func (r Region) Capabilities() []Capability {
 	if r.viewParams["multiSelect"] == true || r.mode == "portal-panes" {
 		caps = append(caps, r.multiSelectCapabilities()...)
 	}
+	caps = append(caps, r.markedCapability())
 	if !win.AtBottom() {
 		caps = append(caps, r.motionCapability("list.down", "down", DirDown, UnitItem))
 	}

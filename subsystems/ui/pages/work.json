@@ -2,38 +2,164 @@
   "id": "work",
   "domain": "work",
   "title": "Work",
-  "description": "Active tasks and their linked lanes, panes, and documents.",
+  "description": "A scope's root lanes above its editable task outline, beside a nav of the selected task's links.",
+  "layout": "nav-stack",
   "layoutSetting": "work.layout",
+  "splitRatioSetting": "work.navWidth",
+  "focus": "tasks",
   "live": true,
   "regions": [
     {
-      "id": "active",
-      "title": "Active Tasks",
-      "kind": "list",
-      "mode": "work",
-      "baseMode": "browse",
-      "viewKey": "tree",
-      "viewKeySetting": "work.view",
-      "viewKeys": ["tree", "table", "cards", "rich"],
-      "outline": {"parent": "parent", "order": "order"},
-      "decorators": ["flag_gutter"],
-      "columns": ["title", "workStatus", "priority", "description"],
-      "source": {"from": "query", "kind": "task", "where": {"workStatus": "active"}}
-    },
-    {
-      "id": "extras",
-      "title": "Extras",
+      "id": "nav",
+      "title": "Linked",
       "kind": "nav",
+      "mode": "work-nav",
+      "baseMode": "browse",
       "viewKey": "grouped",
-      "follows": "active",
+      "follows": "tasks",
       "source": {
         "from": "related",
-        "scopeFields": ["project", "parent"],
+        "scopeFields": [
+          "project",
+          "parent"
+        ],
         "groups": [
-          {"label": "Lanes", "related": ["lane"]},
-          {"label": "Panes", "related": ["pane"]},
-          {"label": "Documents", "related": ["document"]}
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ]
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ]
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ]
+          }
         ]
+      },
+      "baseModes": [
+        "work"
+      ]
+    },
+    {
+      "id": "lanes",
+      "title": "Lanes",
+      "kind": "list",
+      "mode": "work-lanes",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "laneStatus",
+        "updatedAt"
+      ],
+      "heightPctSetting": "work.lanesHeightPct",
+      "heightPct": 35,
+      "source": {
+        "from": "related",
+        "kind": "lane",
+        "scopeFields": [
+          "task",
+          "parent",
+          "project"
+        ],
+        "closestScope": true,
+        "rootField": "parent",
+        "rootSetting": "work.rootLanesOnly",
+        "withoutRef": {
+          "from": "query",
+          "kind": "lane",
+          "rootField": "parent",
+          "rootSetting": "work.rootLanesOnly"
+        }
+      },
+      "variants": [
+        {
+          "setting": "work.lanesScope",
+          "value": "project",
+          "config": {
+            "source": {
+              "from": "related",
+              "kind": "lane",
+              "scopeFields": [
+                "task",
+                "parent",
+                "project"
+              ],
+              "scopeAncestor": "project",
+              "rootField": "parent",
+              "rootSetting": "work.rootLanesOnly",
+              "withoutRef": {
+                "from": "query",
+                "kind": "lane",
+                "rootField": "parent",
+                "rootSetting": "work.rootLanesOnly"
+              }
+            }
+          }
+        }
+      ],
+      "baseModes": [
+        "work"
+      ]
+    },
+    {
+      "id": "tasks",
+      "title": "Tasks",
+      "kind": "list",
+      "mode": "work-outline",
+      "baseMode": "outline",
+      "baseModes": [
+        "work",
+        "browse"
+      ],
+      "viewKey": "tree",
+      "viewKeySetting": "work.view",
+      "viewKeys": [
+        "tree",
+        "table",
+        "cards",
+        "rich"
+      ],
+      "outline": {
+        "parent": "parent",
+        "order": "order",
+        "status": "workStatus"
+      },
+      "decorators": [
+        "flag_gutter",
+        "lane_bars"
+      ],
+      "columns": [
+        "title",
+        "workStatus",
+        "priority",
+        "parent"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "routeScope": {
+          "project": {
+            "where": "project"
+          },
+          "task": {
+            "focus": "ref"
+          },
+          "pane": {
+            "focus": "task"
+          }
+        }
+      },
+      "viewParams": {
+        "multiSelect": true
       }
     }
   ]

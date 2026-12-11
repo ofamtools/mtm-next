@@ -270,7 +270,7 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
-		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open")
+		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open", "g W->app.openWork")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
@@ -363,7 +363,10 @@ func TestCaptureBindings(t *testing.T) {
 		"y->approval.allowOnce", "a->approval.allowAlways", "d->approval.deny", "n->approval.deny",
 		"f->approval.feedback", "c->approval.feedback",
 		"1->approval.chooseOption", "2->approval.chooseOption", "3->approval.chooseOption", "4->approval.chooseOption",
-		"o->approval.jumpPane", "H->approval.cycleScope")
+		"o->approval.jumpPane", "H->approval.cycleScope",
+		"P->work.pickScope", "g P->work.toggleLanesScope", "enter->outline.createInline",
+		"ctrl+k->region.focusUp", "ctrl+j->region.focusDown", "ctrl+h->region.focusLeft", "ctrl+l->region.focusRight",
+		"m->collection.toggleSelect", "V->collection.toggleSelectAll", "Q->work.dispatch")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)
