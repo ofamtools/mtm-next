@@ -502,8 +502,8 @@ func TestPanesPageFocusRegionReusesExistingPages(t *testing.T) {
 		t.Fatalf("a task extra draws %q, want show", view)
 	}
 
-	// l moves into the page the rail selected; enter opens the selection in
-	// its own tab, as it does in every list.
+	// l moves into the page the rail selected; enter keeps the selection as
+	// an opened inner tab of the focus region, never a new top tab.
 	h.selectRow("Which branch?")
 	h.key("l")
 	if got := h.screen.Top().Page().FocusID(); got != h.region("focus").ID() {
@@ -513,9 +513,15 @@ func TestPanesPageFocusRegionReusesExistingPages(t *testing.T) {
 	if got := h.screen.Top().Page().FocusID(); got != h.region("nav").ID() {
 		t.Fatalf("tab focused %q, want the rail", got)
 	}
+	topTabs := h.screen.Tabs().Len()
 	h.key("enter")
-	if route := h.screen.Top().Page().Route(); route.View != "question" || route.Ref == nil || *route.Ref != f.question.Ref() {
-		t.Fatalf("enter opened %s %v, want the question page", route.View, route.Ref)
+	if route := h.focusPage().Route(); h.screen.Tabs().Len() != topTabs || route.View != "question" || route.Ref == nil || *route.Ref != f.question.Ref() {
+		t.Fatalf("enter opened %s %v in %d top tabs, want the question as an inner tab", route.View, route.Ref, h.screen.Tabs().Len())
+	}
+	h.key("tab")
+	h.selectRow("Build report")
+	if tabs := h.region("focus").InnerTabs(); tabs.Len() != 2 || h.focusPage().Route().View != "ui_page" {
+		t.Fatalf("moving the cursor left %d inner tabs on %s, want the opened question beside the preview", tabs.Len(), h.focusPage().Route().View)
 	}
 }
 

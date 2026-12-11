@@ -202,6 +202,7 @@ func (r Region) LoadToken() uint64 { return r.loadToken }
 func (r Region) AcceptsLoad(token uint64) bool { return token != 0 && r.loadToken == token }
 
 func (r Region) hydrateFromShell(fresh Region) Region {
+	fresh = r.keepShellTabs(fresh)
 	fresh.properties = CopyJSONMap(r.properties)
 	fresh.onSelect = r.onSelect
 	fresh.onCommit = r.onCommit
@@ -233,8 +234,12 @@ func (r Region) hydratePageFollow(child Page, ref Ref, rev int64) Region {
 		r.followedPagesOrder = touchScopedCacheOrder(slices.Clone(r.followedPagesOrder), routeKey, maxScopedNavs, cache)
 		r.followedPages = cache
 	}
-	r.hasInnerTabs = true
-	r = r.activateInnerTab(NewTabBar([]Page{child}, 0))
+	if r.IsInnerTabHost() {
+		r = r.withPreviewTab(child)
+	} else {
+		r.hasInnerTabs = true
+		r = r.activateInnerTab(NewTabBar([]Page{child}, 0))
+	}
 	r.loading = false
 	r.loadingLabel = ""
 	r.loadToken = 0
@@ -473,6 +478,9 @@ func (p Page) hasAsyncFollowers() bool {
 }
 
 func (s Screen) syncPageFollowerAsync(page Page, host Region, rev int64, effects []Effect) (Screen, Page, []Effect, error) {
+	if host.IsInnerTabHost() {
+		return s.syncHostPreviewAsync(page, host, rev, effects)
+	}
 	record, selected := page.FollowedRecord(host)
 	if !selected {
 		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
@@ -552,6 +560,10 @@ func (s Screen) syncPageFollowerAsync(page Page, host Region, rev int64, effects
 		}
 		return cur
 	})
+	return s, page, append(effects, pageFollowLoadEffect(page, host, record, route, tok, rev)), nil
+}
+
+func pageFollowLoadEffect(page Page, host Region, record Record, route Route, tok uint64, rev int64) Effect {
 	req := &RegionLoadRequest{
 		RouteKey:   page.Route().Key(),
 		RegionID:   host.ID(),
@@ -561,7 +573,7 @@ func (s Screen) syncPageFollowerAsync(page Page, host Region, rev int64, effects
 		TargetRef:  record.Ref(),
 		Rev:        rev,
 	}
-	effects = append(effects, Effect{
+	return Effect{
 		Kind:       EffectRegionLoad,
 		Token:      tok,
 		NodeID:     host.ID(),
@@ -573,8 +585,69 @@ func (s Screen) syncPageFollowerAsync(page Page, host Region, rev int64, effects
 			"regionID":   req.RegionID,
 			"followKind": "page",
 		},
+	}
+}
+
+// syncHostPreviewAsync is syncHostPreview without blocking: a cached page is
+// placed at once, a miss shows the loading state and emits one region load.
+// Opened tabs are never dropped; the preview slot alone follows the cursor.
+func (s Screen) syncHostPreviewAsync(page Page, host Region, rev int64, effects []Effect) (Screen, Page, []Effect, error) {
+	record, route, ok, err := page.followedPageRoute(host)
+	if err != nil {
+		return s, page, effects, err
+	}
+	key := ""
+	if ok {
+		key = route.Key()
+	}
+	pendingElsewhere := host.loadToken != 0 && host.pendingFollowRev != rev
+	failedEarlier := ok && host.failedFollowRoute == key && host.failedFollowRev != rev
+	if key == host.followedRoute && !pendingElsewhere && !failedEarlier {
+		return s, page, effects, nil
+	}
+	if !ok {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+			return cur.clearPendingLoad().withoutPreviewTab().followed("")
+		})
+		return s, page, effects, nil
+	}
+	if host.adoptsSelection() {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region { return cur.clearPendingLoad().followed(key) })
+		return s, page, effects, nil
+	}
+	if tabs, open := host.InnerTabs().activate(key); open {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+			return cur.clearPendingLoad().activateInnerTab(tabs).followed(key)
+		})
+		return s, page, effects, nil
+	}
+	if entry, exact := host.cachedFollowedPage(key, rev); exact {
+		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+			return cur.clearPendingLoad().withPreviewTab(entry.page).followed(key)
+		})
+		return s, page, effects, nil
+	}
+	var tok uint64
+	s, tok = s.nextLoadToken()
+	title := record.HumanTitle()
+	if title == "" {
+		title = host.Title()
+	}
+	label := fmt.Sprintf("Loading %s...", title)
+	staleEntry, hasStale := host.followedPages[key]
+	page = page.UpdateRegion(host.ID(), func(cur Region) Region {
+		cur.loadToken = tok
+		cur.pendingFollowRoute = key
+		cur.pendingFollowRef = record.Ref()
+		cur.pendingFollowRev = rev
+		cur.loading, cur.loadingLabel = !hasStale, label
+		if hasStale {
+			cur = cur.withPreviewTab(staleEntry.page)
+			cur.loadingLabel = ""
+		}
+		return cur.followed(key)
 	})
-	return s, page, effects, nil
+	return s, page, append(effects, pageFollowLoadEffect(page, host, record, route, tok, rev)), nil
 }
 
 func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int64, effects []Effect) (Screen, Page, []Effect) {

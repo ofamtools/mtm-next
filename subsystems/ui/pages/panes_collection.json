@@ -1,5 +1,6 @@
 {
   "id": "panes_collection",
+  "domain": "panes",
   "title": "Tasks",
   "titleFrom": "param.title",
   "routeDefaults": {"kind": "task", "title": "Tasks"},

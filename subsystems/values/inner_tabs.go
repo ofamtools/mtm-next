@@ -44,7 +44,7 @@ func (s Screen) OpenTargetTab(target string, child Page) Screen {
 	}
 	open := func(page Page) Page {
 		return page.UpdateRegion(target, func(host Region) Region {
-			return host.activateInnerTab(host.InnerTabs().open(child.withDefaultFocus()))
+			return host.keepTab(child.Route().Key()).activateInnerTab(host.InnerTabs().open(child.withDefaultFocus()))
 		}).Focus(target)
 	}
 	layers := s.Layers()
@@ -180,7 +180,7 @@ func (p Page) openInnerTabWithOptions(host Region, record Record, forceScope, re
 		child.tabSubject = record.Ref()
 		tabs = tabs.open(child)
 	}
-	return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.activateInnerTab(tabs) }), nil
+	return p.UpdateRegion(host.ID(), func(cur Region) Region { return cur.keepTab(route.Key()).activateInnerTab(tabs) }), nil
 }
 
 func (r Region) activateInnerTab(tabs TabBar) Region {

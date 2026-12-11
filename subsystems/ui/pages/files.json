@@ -1,5 +1,6 @@
 {
   "id": "files",
+  "domain": "files",
   "title": "Files",
   "description": "Browse the current directory and open files in the viewer tabs.",
   "live": true,

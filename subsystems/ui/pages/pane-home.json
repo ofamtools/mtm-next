@@ -1,5 +1,6 @@
 {
   "id": "pane-home",
+  "domain": "panes",
   "title": "Pane Home",
   "description": "Turn cards and related records for the current pane.",
   "titleFrom": "record",

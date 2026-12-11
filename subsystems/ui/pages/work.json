@@ -1,5 +1,6 @@
 {
   "id": "work",
+  "domain": "work",
   "title": "Work",
   "description": "Active tasks and their linked lanes, panes, and documents.",
   "layoutSetting": "work.layout",

@@ -1,5 +1,6 @@
 {
   "id": "panes",
+  "domain": "panes",
   "title": "Live Panes",
   "openWith": "app.openPanes",
   "description": "Live panes grouped by project, each pane's extras on demand, and the app-wide collections below.",
@@ -11,6 +12,7 @@
       "id": "nav",
       "title": "Live Panes",
       "kind": "nav",
+      "tabTarget": "focus",
       "mode": "panes-nav",
       "baseMode": "browse",
       "viewKey": "sections",
@@ -92,7 +94,10 @@
       "title": "Focus",
       "kind": "detail",
       "follows": "nav",
-      "followMode": "route"
+      "followMode": "route",
+      "innerTabs": true,
+      "mode": "inner-tabs",
+      "tabReturn": "nav"
     }
   ]
 }

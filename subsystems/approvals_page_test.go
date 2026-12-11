@@ -225,11 +225,14 @@ func TestApprovalsSplitQueuePreviewZeroRawIDsAndActions(t *testing.T) {
 		t.Fatalf("deny did not persist: %+v", savedDeny.Raw())
 	}
 
-	// 6. Jump to originating pane (o) opens terminal route on that pane.
+	// 6. Jump to originating pane (o) opens that pane's terminal as an inner
+	// tab of the panes domain host.
 	screen = selectApprovalRecord(t, p, screen, qDeny.Ref())
 	jumped := listKeys(t, p, screen, "o")
-	if jumped.ActiveRoute().View != "terminal" || jumped.ActiveRoute().Ref == nil || *jumped.ActiveRoute().Ref != pane.Ref() {
-		t.Fatalf("o did not jump to originating pane: %+v", jumped.ActiveRoute())
+	host, _ := jumped.Top().Page().RegionByID(jumped.Top().Page().InnerTabHostID())
+	terminal, _ := host.InnerTabs().ActivePage()
+	if jumped.Top().Page().Domain() != "panes" || terminal.Route().View != "terminal" || terminal.Route().Ref == nil || *terminal.Route().Ref != pane.Ref() {
+		t.Fatalf("o did not jump to originating pane: %+v inside %+v", terminal.Route(), jumped.ActiveRoute())
 	}
 
 	// 7. Cycle scope (H) between all -> pending -> history -> all.
