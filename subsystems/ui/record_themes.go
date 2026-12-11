@@ -74,7 +74,7 @@ func (r *sectionRows) record(record values.Record, fields []string) {
 	for _, name := range fields {
 		field := record.Field(name)
 		if !field.IsZero() {
-			runs = append(runs, ui.InlineRun{Label: " " + field.DisplayText(), Tone: field.Tone})
+			runs = append(runs, ui.InlineRun{Label: " " + r.time.field(field), Tone: field.Tone})
 		}
 	}
 	n.Props["runs"] = runs

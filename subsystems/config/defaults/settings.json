@@ -85,6 +85,8 @@
   {"key": "relate.defaultKind", "value": "", "description": "Default relation kind for R (record.pickRelate). Empty asks with \"related\" first; set e.g. \"related\" to skip the kind picker."},
   {"key": "explorer.crossref.layout", "value": "rows", "options": ["rows", "columns"], "description": "Arrange the cross-reference table and detail pane in columns or rows."},
   {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},
+  {"key": "time.relative", "value": true, "description": "Show relative timestamps like 4m ago or yesterday in headers, lists, and cards instead of raw ISO timestamps"},
+  {"key": "terminal.headerPromptedAt", "value": true, "description": "Show relative last-prompted time (promptedAt) in the live pane terminal header"},
   {"key": "terminal.badges", "value": true, "description": "Show live status, input and scrollback badges on terminal panels."},
   {"key": "terminal.themeBg", "value": false, "description": "Paint the active theme background behind terminal panes instead of using the host terminal's native background and colors."},
   {"key": "record.confirmArchive", "value": true, "description": "Ask for confirmation before archiving a record with a. Turn off to archive immediately."},

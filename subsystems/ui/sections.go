@@ -24,7 +24,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 	if !values.Args(in.Params).Bool("summaryFieldsEnabled", true) {
 		summaryFields = nil
 	}
-	rows := sectionRows{id: id, cursor: nav.Window().Cursor, focused: values.Args(in.Params).Bool("focused", false)}
+	rows := sectionRows{time: timestampDisplayFromParams(in.Params), id: id, cursor: nav.Window().Cursor, focused: values.Args(in.Params).Bool("focused", false)}
 	for _, record := range nav.LeadingItems().Items() {
 		if gap, _ := record.Field("gapBefore").AsBool(); gap && spacing {
 			rows.add("", "", false)
@@ -145,6 +145,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 }
 
 type sectionRows struct {
+	time    timestampDisplay
 	id      string
 	cursor  int
 	focused bool
@@ -168,6 +169,9 @@ func (r *sectionRows) add(label, tone string, selectable bool) {
 	n := textNode(id, label, tone)
 	n.Box = layout.Constraints{FixedH: 1}
 	n.Focusable = selectable
+	if selectable && id == r.focus {
+		n.Facts = map[string]any{"selected": true}
+	}
 	r.nodes = append(r.nodes, n)
 }
 
@@ -183,6 +187,6 @@ func (r *sectionRows) addGutter(label string, gutter []values.ChoiceOption) {
 		runs = append(runs, ui.InlineRun{Label: glyph + " ", Tone: part.Tone})
 	}
 	r.add(prefix.String()+label, "text", true)
-	runs = append(runs, ui.InlineRun{Label: label})
+	runs = append(runs, ui.InlineRun{Label: label, Tone: r.nodes[len(r.nodes)-1].Tone})
 	r.nodes[len(r.nodes)-1].Props["runs"] = runs
 }

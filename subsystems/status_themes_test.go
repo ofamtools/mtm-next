@@ -352,5 +352,16 @@ func TestRecordThemesOnComposedRecordPagesAndLivePanes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertTextColor(t, frame.String(), "Assigned pane", p.Rendering().Resolve("").Color("focus"))
+	// Leaving the navigation parks its selection and restores the assigned
+	// record text palette while retaining the selected background.
+	parked := page.FocusNextRegion()
+	if parked.FocusID() == page.FocusID() {
+		t.Fatal("focus did not leave Live Panes navigation")
+	}
+	frame, err = p.Rendering().Paint(p.UI().Project(p.UI().Mount(parked)), values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 150, Height: 55}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	assertTextColor(t, frame.String(), "Assigned pane", "#123456")
 }

@@ -8,23 +8,23 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func buildDossierShow(id string, rec values.Record, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput) []ochazukeui.ViewNode {
+func buildDossierShow(id string, rec values.Record, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput, display timestampDisplay) []ochazukeui.ViewNode {
 	plan := rec.PlanShowDossier()
 	var out []ochazukeui.ViewNode
 	out = append(out, buildShowHeroHeader(id+"/hero", rec))
 
 	if !plan.Tailored {
-		return append(out, buildFallbackDossierBody(id, properties, plan, active, width, inlineInput)...)
+		return append(out, buildFallbackDossierBody(id, properties, plan, active, width, inlineInput, display)...)
 	}
 
 	if plan.HeroTitle >= 0 && plan.HeroTitle < len(properties) {
-		out = append(out, dossierPropNode(id, properties, plan.HeroTitle, active, inlineInput))
+		out = append(out, dossierPropNode(id, properties, plan.HeroTitle, active, inlineInput, display))
 	}
 	for _, idx := range plan.HeroSubtitles {
-		out = append(out, dossierPropNode(id, properties, idx, active, inlineInput))
+		out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display))
 	}
 	for _, idx := range plan.HeroBadges {
-		out = append(out, dossierPropNode(id, properties, idx, active, inlineInput))
+		out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display))
 	}
 	if len(plan.HeroToggles) > 0 {
 		out = append(out, buildAlignedToggleGrid(id+"/chips", toggleItemsForIndices(id, properties, plan.HeroToggles, active), width)...)
@@ -35,25 +35,25 @@ func buildDossierShow(id string, rec values.Record, properties []values.Property
 		}
 		out = append(out, showSectionHeading(id+"/section/"+sec.ID, sec.Title))
 		for _, idx := range sec.FieldIndices {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput))
+			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display))
 		}
 	}
 	if len(plan.More) > 0 {
 		out = append(out, showSectionHeading(id+"/section/more", "Additional Properties"))
 		for _, idx := range plan.More {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput))
+			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display))
 		}
 	}
 	if len(plan.Unset) > 0 {
 		out = append(out, showSectionHeading(id+"/section/unset", "Unset Fields"))
 		for _, idx := range plan.Unset {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput))
+			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display))
 		}
 	}
 	return out
 }
 
-func buildFallbackDossierBody(id string, properties []values.PropertyPresentation, plan values.ShowDossierPlan, active, width int, inlineInput *values.TextInput) []ochazukeui.ViewNode {
+func buildFallbackDossierBody(id string, properties []values.PropertyPresentation, plan values.ShowDossierPlan, active, width int, inlineInput *values.TextInput, display timestampDisplay) []ochazukeui.ViewNode {
 	var out []ochazukeui.ViewNode
 	if len(plan.FallbackToggles) > 0 {
 		out = append(out, buildAlignedToggleGrid(id+"/chips", toggleItemsForIndices(id, properties, plan.FallbackToggles, active), width)...)
@@ -64,7 +64,7 @@ func buildFallbackDossierBody(id string, properties []values.PropertyPresentatio
 		}
 		out = append(out, showSectionHeading(id+"/section/"+secID, title))
 		for _, idx := range indices {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput))
+			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display))
 		}
 	}
 	appendBucket("core", "Core Fields", plan.FallbackCore)
@@ -111,13 +111,13 @@ func showSectionHeading(id, title string) ochazukeui.ViewNode {
 	return n
 }
 
-func dossierPropNode(id string, properties []values.PropertyPresentation, idx, active int, inlineInput *values.TextInput) ochazukeui.ViewNode {
+func dossierPropNode(id string, properties []values.PropertyPresentation, idx, active int, inlineInput *values.TextInput, display timestampDisplay) ochazukeui.ViewNode {
 	p := properties[idx]
 	var fieldInput *values.TextInput
 	if idx == active {
 		fieldInput = inlineInput
 	}
-	node := propertyNode(id+"/"+p.Field().Name, p, "dossier", fieldInput)
+	node := propertyNode(id+"/"+p.Field().Name, p, "dossier", fieldInput, display)
 	node.Facts["selected"] = idx == active
 	return node
 }

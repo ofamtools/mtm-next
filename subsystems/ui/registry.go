@@ -7,9 +7,11 @@ package ui
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/core"
@@ -78,6 +80,13 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 	a, ok := r.adapters[key]
 	if !ok {
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)
+	}
+	in.Params = maps.Clone(in.Params)
+	if in.Params == nil {
+		in.Params = values.Map{}
+	}
+	if _, ok := in.Params["now"].(time.Time); !ok {
+		in.Params["now"] = time.Now()
 	}
 	node, err := a.Build(in)
 	if err == nil && in.Input != nil && node.Kind == ochazukeui.KindTree {
@@ -524,6 +533,7 @@ func tableColumns(set values.RecordSet) []string {
 }
 
 func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	display := timestampDisplayFromParams(in.Params)
 	all := inputSet(in)
 	set, selected := viewportSet(in)
 	params := values.Args(in.Params)
@@ -572,7 +582,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				selection++
 			}
 		}
-		row := r.tableRow(rec, cols, in.Decorators)
+		row := r.tableRow(rec, cols, in.Decorators, display)
 		if column := params.String("titleColumn", ""); column != "" {
 			if index := slices.Index(cols, column); index >= 0 {
 				if len(in.Decorators) > 0 {
@@ -614,7 +624,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}, in), nil
 }
 
-func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string) ochazukeui.TableRowSpec {
+func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string, display timestampDisplay) ochazukeui.TableRowSpec {
 	var row ochazukeui.TableRowSpec
 	if len(decorators) > 0 {
 		badges := r.decorators.Decorate(decorators, rec)
@@ -631,7 +641,7 @@ func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string) oc
 	}
 	for _, c := range cols {
 		f := rec.Field(c)
-		row.Cells = append(row.Cells, f.DisplayText())
+		row.Cells = append(row.Cells, display.field(f))
 		row.CellTones = append(row.CellTones, f.Tone)
 	}
 	return row

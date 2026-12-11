@@ -134,6 +134,7 @@
     {
       "name": "readAt",
       "type": "string",
+      "showFormat": "time",
       "description": "when the owner read the task (RFC 3339)"
     },
     {
