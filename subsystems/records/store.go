@@ -260,3 +260,26 @@ func (e *engine) patchInputs(patches []values.PropertyPatch) []data.PatchInput {
 	}
 	return inputs
 }
+
+// Undo applies the store's actor-scoped compensation and projects its result.
+func (e *engine) Undo() (values.ChangeResult, error) {
+	change, err := e.store.UndoLast(e.actor)
+	if errors.Is(err, data.ErrNotFound) {
+		return values.ChangeResult{}, nil
+	}
+	if err != nil {
+		return values.ChangeResult{}, fmt.Errorf("records: undo: %w", err)
+	}
+	if change == nil {
+		return values.ChangeResult{}, nil
+	}
+	target, err := e.store.ChangeSet(change.UndoOf)
+	if err != nil {
+		return values.ChangeResult{}, fmt.Errorf("records: undone change: %w", err)
+	}
+	var refs []values.Ref
+	for _, affected := range target.Targets() {
+		refs = append(refs, valueRef(affected.Ref))
+	}
+	return values.NewChangeResult(target.Summary, refs, change.Number), nil
+}

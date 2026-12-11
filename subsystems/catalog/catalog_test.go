@@ -274,14 +274,14 @@ func TestDefaultBindings(t *testing.T) {
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
 		"g T->screen.prevTab", "g t->screen.nextTab",
 		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
-		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward")
+		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward", "u->records.undo")
 	wantBound(t, e.ForNoun("file").Bindings(""),
 		"enter->file.open", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
 		"~->filesystem.homeDir", "g r->filesystem.rootDir", ".->filesystem.toggleHidden",
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
+		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",

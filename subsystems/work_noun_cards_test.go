@@ -315,7 +315,7 @@ func TestAllCardStylesThroughConfiguredPrototype(t *testing.T) {
 		tree := proto.UI().Project(screen)
 		frame, err := proto.Rendering().Paint(tree, values.RenderTarget{
 			Surface: values.SurfaceTerminal,
-			Size:    values.Size{Width: 110, Height: 38},
+			Size:    values.Size{Width: 110, Height: 46},
 		})
 		if err != nil {
 			t.Fatalf("style %s: Paint error: %v", style, err)

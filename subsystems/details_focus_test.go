@@ -25,6 +25,26 @@ type focusCellStyle struct {
 	sgr   string
 }
 
+func (c focusCellStyle) bold() bool {
+	bold := false
+	parts := strings.Split(strings.TrimSuffix(c.sgr, ";"), ";")
+	for i := 0; i < len(parts); i++ {
+		switch parts[i] {
+		case "", "0", "22":
+			bold = false
+		case "1":
+			bold = true
+		case "38", "48", "58":
+			if i+4 < len(parts) && parts[i+1] == "2" {
+				i += 4
+			} else if i+2 < len(parts) && parts[i+1] == "5" {
+				i += 2
+			}
+		}
+	}
+	return bold
+}
+
 type focusNode struct {
 	tone  string
 	facts map[string]any
@@ -131,7 +151,7 @@ func (f focusFrame) styles(id string) string {
 // which is how a panel shows that it holds the focus.
 func (f focusFrame) borderBold(panel string) bool {
 	rect := f.rect(panel)
-	return strings.HasPrefix(f.cells[rect.Y+1][rect.X].sgr, "1;")
+	return f.cells[rect.Y+1][rect.X].bold()
 }
 
 func detailsFocusModal(t *testing.T) (*subsystems.Prototype, values.Screen) {
@@ -279,7 +299,7 @@ func TestDetailsFocusInlineEditKeepsInputCursor(t *testing.T) {
 		t.Errorf("label moved: %q", editing.text(label))
 	}
 	lit := editing.row(label)[0].sgr
-	if lit == idle.row(label)[0].sgr || !strings.HasPrefix(lit, "1;") {
+	if lit == idle.row(label)[0].sgr || !editing.row(label)[0].bold() {
 		t.Errorf("label not brightened while editing: %q, idle %q", lit, idle.row(label)[0].sgr)
 	}
 }

@@ -115,3 +115,6 @@ func (r *Records) Creator() values.RecordCreator { return r.engine }
 
 // Writer returns the mutation handle other subsystems use for records.
 func (r *Records) Writer() values.RecordWriter { return r.engine }
+
+// Undo takes back this actor's latest record change through the store history.
+func (r *Records) Undo() (values.ChangeResult, error) { return r.engine.Undo() }

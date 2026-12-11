@@ -346,6 +346,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"scroll":             r.ScrollOffset(routeKey),
 		"active":             r.FormField(),
 		"terminalBadges":     p.projector.settings.Bool("terminal.badges", true),
+		"terminalThemeBg":    p.projector.settings.Bool("terminal.themeBg", false),
 		"cardStyle":          p.projector.settings.String("cards.style", "bordered"),
 		"cardBorder":         p.projector.settings.String("cards.border", "rounded"),
 		"cardLines":          p.projector.settings.Int("cards.lines", 3),

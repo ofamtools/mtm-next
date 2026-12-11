@@ -85,6 +85,8 @@
   {"key": "explorer.crossref.layout", "value": "rows", "options": ["rows", "columns"], "description": "Arrange the cross-reference table and detail pane in columns or rows."},
   {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},
   {"key": "terminal.badges", "value": true, "description": "Show live status, input and scrollback badges on terminal panels."},
+  {"key": "terminal.themeBg", "value": false, "description": "Paint the active theme background behind terminal panes instead of using the host terminal's native background and colors."},
+  {"key": "record.confirmArchive", "value": true, "description": "Ask for confirmation before archiving a record with a. Turn off to archive immediately."},
   {"key": "terminal.autoEnterLiveOnSpawn", "value": true, "description": "Enter live keyboard input when focusing a newly spawned terminal."},
   {"key": "markdown.field", "value": "body", "description": "Field a markdown page renders."},
   {"key": "skillRunner.layout", "value": "columns", "description": "Skill Runner region layout: columns or rows."},

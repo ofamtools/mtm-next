@@ -630,6 +630,20 @@ func (s Screen) RefreshTop() (Screen, error) {
 	return s.withTop(fresh), nil
 }
 
+// ReloadTop reads the active page again, preserving its focus and view state.
+// Explicit mutations can refresh a snapshot page as well as a live page.
+func (s Screen) ReloadTop() (Screen, error) {
+	page := s.Top().Page()
+	if page.Loader() == nil {
+		return s, nil
+	}
+	fresh, err := page.reload()
+	if err != nil {
+		return s, err
+	}
+	return s.withTop(fresh), nil
+}
+
 // UpdateRegion applies fn to a region on the active page tree of the top layer.
 func (s Screen) UpdateRegion(id string, fn func(Region) Region) Screen {
 	return s.updateContainingPage(id, func(page Page) Page { return page.UpdateRegion(id, fn) })
