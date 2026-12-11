@@ -21,6 +21,56 @@ type terminalTestClient struct {
 	resizeErr error
 }
 
+type terminalLaunchProbe struct {
+	spec terminal.PaneLaunch
+}
+
+func (p *terminalLaunchProbe) Launch(spec terminal.PaneLaunch) error {
+	p.spec = spec
+	return nil
+}
+
+func TestTerminalSpawnerPersistsScopeOnThePane(t *testing.T) {
+	dir := t.TempDir()
+	db := filepath.Join(dir, "mtm.db")
+	store, err := records.OpenStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	recs := records.New(store)
+	project, err := recs.Create("project", values.Map{"title": "Project"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := recs.Create("task", values.Map{"title": "Task"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	launcher := &terminalLaunchProbe{}
+	spawner := terminalSpawner{db: db, launcher: launcher, creator: recs.Creator()}
+	ref, err := spawner.Spawn(values.Args{"project": project.Ref(), "task": task.Ref(), "cwd": dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pane, err := recs.Load(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []values.Ref{project.Ref(), task.Ref()} {
+		if got, ok := pane.Field(want.Kind).AsRef(); !ok || got != want {
+			t.Errorf("persisted pane %s = %s, want %s", want.Kind, got, want)
+		}
+		related := pane.Related(want.Kind).Items()
+		if len(related) != 1 || related[0].Ref() != want {
+			t.Errorf("pane related %s = %v, want %s", want.Kind, related, want)
+		}
+	}
+	if spec := launcher.spec; spec.ID != ref.ID || spec.Cwd != dir || spec.Env["MTM_TASK_ID"] != task.Ref().ID {
+		t.Errorf("spawn did not forward the pane ID, cwd and task ID: %+v", spec)
+	}
+}
+
 func (c *terminalTestClient) Snapshot(id string) (terminal.ScreenBuffer, bool, error) {
 	return terminal.NewScreenBuffer(terminal.ScreenSpec{
 		PaneID: id, Lines: []string{"shell> "}, Size: c.size,

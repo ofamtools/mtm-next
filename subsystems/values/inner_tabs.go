@@ -416,7 +416,7 @@ func (r Region) pickTab(rs RunState, args Args) RunState {
 			onlyRelated, _ = setting.Field("value").AsBool()
 		}
 	}
-	items, err := queryPickTabItems(reader, spec, kinds, emptyField, relatedKind)
+	items, err := QueryPickerItems(reader, spec, kinds, emptyField, relatedKind)
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -445,7 +445,8 @@ func (r Region) pickTab(rs RunState, args Args) RunState {
 	})
 }
 
-func queryPickTabItems(reader GraphReader, spec QuerySpec, kinds []string, emptyField, relatedKind string) ([]Record, error) {
+// QueryPickerItems reads each requested kind and prepares its rows for a shared picker.
+func QueryPickerItems(reader GraphReader, spec QuerySpec, kinds []string, emptyField, relatedKind string) ([]Record, error) {
 	if len(kinds) == 0 {
 		res, err := reader.Query(spec)
 		if err != nil {

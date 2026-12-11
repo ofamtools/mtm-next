@@ -112,6 +112,33 @@ func TestEveryDefaultBindingRunsAKnownVerb(t *testing.T) {
 	}
 }
 
+func TestActiveProjectBindingsHaveNoCollisions(t *testing.T) {
+	rules, err := seedBindings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, binding := range []struct {
+		key  string
+		verb string
+	}{
+		{"m", "app.pinProject"},
+		{"M", "app.unpinProject"},
+	} {
+		var owners []string
+		for _, rule := range rules {
+			if slices.Equal(rule.Keys, []string{"g", binding.key}) {
+				owners = append(owners, rule.Verb)
+			}
+			if rule.Verb == binding.verb && !slices.Equal(rule.Keys, []string{"g", binding.key}) {
+				t.Errorf("%s also uses %v", binding.verb, rule.Keys)
+			}
+		}
+		if !slices.Equal(owners, []string{binding.verb}) {
+			t.Errorf("g %s binds %v, want only %s", binding.key, owners, binding.verb)
+		}
+	}
+}
+
 func TestBundledRoutesLoad(t *testing.T) {
 	e := newEngine(t)
 	any := e.ForNoun("*").Routes()
@@ -242,7 +269,8 @@ func TestDefaultBindings(t *testing.T) {
 		"a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
-		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open")
+		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
+		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "enter->theme.apply", "f->theme.cycleFocus")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")

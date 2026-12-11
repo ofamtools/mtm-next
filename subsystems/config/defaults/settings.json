@@ -96,5 +96,8 @@
   {"key": "approvals.listWidth", "value": 42, "description": "Width, in percent, of the Approvals queue list pane."},
   {"key": "paint.view", "value": "paint", "options": ["paint", "show"], "description": "Open paint canvases in the live Paint Canvas or every property in Show."},
   {"key": "paint.showGrid", "value": true, "description": "Show subtle alignment dots on empty cells of the Paint Canvas."},
-  {"key": "app.upgradeTarget", "value": "auto", "options": ["auto", "mtm-next", "mtm"], "description": "Target binary for app.upgrade: auto (current binary, falling back between mtm-next and mtm), mtm-next, or mtm."}
+  {"key": "app.upgradeTarget", "value": "auto", "options": ["auto", "mtm-next", "mtm"], "description": "Target binary for app.upgrade: auto (current binary, falling back between mtm-next and mtm), mtm-next, or mtm."},
+  {"key": "app.activeProject", "value": "", "description": "Pinned project or root task reference (project:id or task:id)."},
+  {"key": "app.inheritActiveProject", "value": true, "description": "Use the pinned project or task as the default scope when creating records or spawning terminals."},
+  {"key": "chrome.showActiveProject", "value": true, "description": "Show the pinned project or task in the application chrome."}
 ]

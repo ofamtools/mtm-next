@@ -156,6 +156,10 @@ func (e *engine) linkCreated(child values.Ref, fields values.Map, sources []valu
 		}
 		direct = append(direct, link.to)
 	}
+	direct, err := e.linkAmbient(child, direct)
+	if err != nil {
+		return err
+	}
 	if parent, ok := e.suppliedParent(spec, fields); ok {
 		sources = append([]values.Record{e.source(parent)}, sources...)
 	}

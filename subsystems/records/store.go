@@ -26,6 +26,8 @@ type engine struct {
 	actor         core.Actor
 	dbKey         string
 	scope         values.Scope
+	ambient       values.Scope
+	ambientScope  func() values.Scope
 	graph         *hierarchy
 	presentations *presentations
 	queryCache    *refinedQueryCache
@@ -81,6 +83,8 @@ func (e *engine) CreateFrom(kind string, fields values.Map, sources ...values.Re
 }
 
 func (e *engine) createWithPatches(kind string, fields values.Map, patches []values.PropertyPatch, sources []values.Record) (values.Record, error) {
+	e = e.scopeForCreation(kind, fields)
+	fields = e.withAmbientFields(kind, fields)
 	rec, _, err := e.store.CreateWithPatches(data.CreateInput{Kind: kind, Fields: e.storedFields(kind, fields)}, e.patchInputs(patches), e.actor)
 	if err != nil {
 		return values.Record{}, fmt.Errorf("records: create %s: %w", kind, err)
