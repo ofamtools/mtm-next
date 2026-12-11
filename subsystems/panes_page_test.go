@@ -148,7 +148,7 @@ func seedPanes(t *testing.T, proto *subsystems.Prototype) panesFixture {
 	task := createPortalRecord(t, proto, "task", values.Map{"title": "Ship it", "project": f.alpha.Ref()})
 	f.build = createPortalRecord(t, proto, "pane", values.Map{"title": "Build", "project": f.alpha.Ref(), "task": task.Ref(), "runStatus": "running"})
 	createPortalRecord(t, proto, "pane", values.Map{"title": "Crashed", "project": f.alpha.Ref(), "runStatus": "dead"})
-	createPortalRecord(t, proto, "pane", values.Map{"title": "Finished", "project": f.alpha.Ref(), "runStatus": "done"})
+	createPortalRecord(t, proto, "pane", values.Map{"title": "Finished", "project": f.alpha.Ref(), "runStatus": "exited"})
 	createPortalRecord(t, proto, "pane", values.Map{"title": "Closed shell", "project": f.beta.Ref(), "runStatus": "exited"})
 	f.review = createPortalRecord(t, proto, "pane", values.Map{"title": "Review", "project": f.beta.Ref(), "runStatus": "idle"})
 	f.loose = createPortalRecord(t, proto, "pane", values.Map{"title": "Scratch", "runStatus": "waiting"})
@@ -207,7 +207,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	if labels := h.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
 		t.Fatalf("groups with no live pane = %v, want only Everywhere", labels)
 	}
-	if got := h.railTitles(); !slices.Equal(got, []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Subpanes"}) {
+	if got := h.railTitles(); !slices.Equal(got, []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes"}) {
 		t.Fatalf("rail with no live pane = %v, want only the app-wide entries", got)
 	}
 	for _, gone := range []string{"Dead one", "Exited one", "Unknown one", "GRAVEYARD"} {
@@ -218,7 +218,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	// Neither toggle brings an ended pane back.
 	h.key("x")
 	h.key("X")
-	if got := h.railTitles(); len(got) != 6 {
+	if got := h.railTitles(); len(got) != 7 {
 		t.Fatalf("rail after toggles with no live pane = %v", got)
 	}
 }
@@ -336,10 +336,10 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 	seedPanes(t, proto)
 	h := mountPanes(t, proto)
 
-	h.wantGroup("Everywhere", "Tasks", "Lanes", "Pages", "Questions", "Commands", "Subpanes")
+	h.wantGroup("Everywhere", "Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes")
 	titles := h.railTitles()
-	if got := titles[len(titles)-6:]; !slices.Equal(got, []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Subpanes"}) {
-		t.Fatalf("last six rail rows = %v", got)
+	if got := titles[len(titles)-7:]; !slices.Equal(got, []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes"}) {
+		t.Fatalf("last seven rail rows = %v", got)
 	}
 	// The order holds in the drawn frame, below every pane, with extras open.
 	h.key("X")
@@ -350,7 +350,7 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 			t.Fatalf("%q is not drawn above the app-wide entries:\n%s", pane, text)
 		}
 	}
-	for _, entry := range []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Subpanes"} {
+	for _, entry := range []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes"} {
 		next := strings.Index(text[at:], entry)
 		if next < 0 {
 			t.Fatalf("frame is missing %q after position %d:\n%s", entry, at, text)
@@ -392,6 +392,69 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 		if !slices.Equal(got, want.rows) {
 			t.Fatalf("%s lists %v, want %v", entry, got, want.rows)
 		}
+	}
+}
+
+func TestPanesPageEverywherePanesIncludesNonLivePanes(t *testing.T) {
+	t.Parallel()
+	host := &paneHost{panes: map[string]bool{}}
+	proto := subsystems.NewPrototype(openTestStore(t, "mtm.db"), nil, subsystems.WithPaneHost(host))
+	for _, pane := range []struct {
+		title    string
+		status   string
+		live     bool
+		archived bool
+	}{
+		{"Running", "running", true, false},
+		{"Turn finished", "done", true, false},
+		{"Finished but gone", "done", false, false},
+		{"Dead", "dead", false, false},
+		{"Exited", "exited", false, false},
+		{"Archived done", "done", true, true},
+	} {
+		rec := createPortalRecord(t, proto, "pane", values.Map{"title": pane.title, "runStatus": pane.status})
+		host.panes[rec.Ref().ID] = pane.live
+		if pane.archived {
+			if _, err := rec.Archive(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	h := mountPanes(t, proto)
+	h.wantGroup("No project", "Turn finished", "Running")
+	topTabs := h.screen.Tabs().Len()
+	list := h.collectionList("Panes")
+	route := h.focusPage().Route()
+	if route.View != "panes_collection" || values.Args(route.Params).String("kind", "") != "pane" || values.Args(route.Params).Bool("children", false) {
+		t.Fatalf("Panes opens %s %v, want the all-panes collection in the focus region", route.View, route.Params)
+	}
+	if h.screen.Top().Page().Route().View != "panes" || h.screen.Tabs().Len() != topTabs {
+		t.Fatal("Panes opened outside the Live Panes right content area")
+	}
+	got := visibleTitles(list)
+	slices.Sort(got)
+	want := []string{"Dead", "Exited", "Finished but gone", "Running", "Turn finished"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("Everywhere Panes = %v, want %v", got, want)
+	}
+	panesKey := route.Key()
+	list = h.collectionList("Subpanes")
+	subpanesRoute := h.focusPage().Route()
+	if h.focusPage().Title() != "Subpanes" || !values.Args(subpanesRoute.Params).Bool("children", false) || subpanesRoute.Key() == panesKey {
+		t.Fatalf("Subpanes reused Panes: title %q, route %v", h.focusPage().Title(), subpanesRoute)
+	}
+	if got := visibleTitles(list); len(got) != 0 {
+		t.Fatalf("Subpanes lists top-level panes: %v", got)
+	}
+	if h.screen.Top().Page().Route().View != "panes" || h.screen.Tabs().Len() != topTabs {
+		t.Fatal("Subpanes opened outside the Live Panes right content area")
+	}
+	list = h.collectionList("Panes")
+	got = visibleTitles(list)
+	slices.Sort(got)
+	if h.focusPage().Title() != "Panes" || h.focusPage().Route().Key() != panesKey || !slices.Equal(got, want) {
+		t.Fatalf("return to Panes: title %q, route %v, rows %v", h.focusPage().Title(), h.focusPage().Route(), got)
 	}
 }
 
@@ -702,19 +765,33 @@ func TestPanesPageDropsPanesTheTerminalHostReportsGone(t *testing.T) {
 	exited := pane("Exited in host", "running")
 	pane("Missing from host", "idle")
 	dead := pane("Dead in store", "dead")
+	done := pane("Done in store", "done")
+	exitedStatus := pane("Exited in store", "exited")
+	unknown := pane("Unknown in store", "unknown")
 	createPortalRecord(t, proto, "pane", values.Map{"title": "Gone helper", "parentPane": running.Ref(), "runStatus": "running"})
 	host.panes[running.Ref().ID] = true
 	host.panes[exited.Ref().ID] = false
-	// The host still runs a pane whose record says it ended: the record wins.
-	host.panes[dead.Ref().ID] = true
+	// A known running process wins over the stored status.
+	for _, live := range []values.Record{dead, done, exitedStatus, unknown} {
+		host.panes[live.Ref().ID] = true
+	}
 
+	wantLive := func(h *panesHarness, want ...string) {
+		t.Helper()
+		got := h.group("No project")
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Fatalf("live panes = %v, want %v", got, want)
+		}
+	}
 	h := mountPanes(t, proto)
-	h.wantGroup("No project", "Really running")
+	wantLive(h, "Unknown in store", "Exited in store", "Done in store", "Dead in store", "Really running")
 	h.key("X")
-	h.wantGroup("No project", "Really running")
+	wantLive(h, "Unknown in store", "Exited in store", "Done in store", "Dead in store", "Really running")
 
 	// The host loses its last pane: the rail lists no pane, not the stale records.
-	host.panes[running.Ref().ID] = false
+	host.panes = map[string]bool{}
 	gone := mountPanes(t, proto)
 	if labels := gone.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
 		t.Fatalf("groups with every pane gone from the host = %v, want only Everywhere", labels)
@@ -722,17 +799,15 @@ func TestPanesPageDropsPanesTheTerminalHostReportsGone(t *testing.T) {
 
 	// panes.showDefunct lists them all again.
 	setSetting(t, proto, "panes.showDefunct", true)
-	if got := mountPanes(t, proto).group("No project"); len(got) != 4 {
-		t.Fatalf("panes with panes.showDefunct=true = %v, want the 4 top-level panes", got)
+	if got := mountPanes(t, proto).group("No project"); len(got) != 7 {
+		t.Fatalf("panes with panes.showDefunct=true = %v, want the 7 top-level panes", got)
 	}
 	setSetting(t, proto, "panes.showDefunct", false)
 
 	// A host that cannot answer leaves the records to decide.
 	host.down = true
 	offline := mountPanes(t, proto)
-	if got := offline.group("No project"); len(got) != 3 || slices.Contains(got, "Dead in store") {
-		t.Fatalf("panes with the host down = %v, want the 3 panes whose records say live", got)
-	}
+	wantLive(offline, "Done in store", "Missing from host", "Exited in host", "Really running")
 }
 
 func TestPanesPageGroupsPanesUnderTheirRootTask(t *testing.T) {

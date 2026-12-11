@@ -275,7 +275,7 @@ func TestPortalPickerIncludesRootTasksAndWithPanesToggle(t *testing.T) {
 
 	// Open Pick project via 'P' -> shows project + both root tasks, excludes childTask, labels pane counts and OFF toggle.
 	h.key("P")
-	if h.screen.Top().Z() != 1 || h.screen.Top().Page().ID() != "modal.picker" {
+	if h.screen.Top().Z() != 1 || h.screen.Top().Page().Route().View != "modal.picker" {
 		t.Fatalf("P did not open modal.picker: z=%d id=%s", h.screen.Top().Z(), h.screen.Top().Page().ID())
 	}
 	if title := h.screen.Top().Page().Title(); !strings.Contains(title, "Pick project") || !strings.Contains(title, "[With panes: OFF · f:toggle]") {

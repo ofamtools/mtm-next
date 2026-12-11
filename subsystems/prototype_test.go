@@ -253,7 +253,7 @@ func TestPrototypeComposedStoreFetchWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("task.openLane (2 lanes): %v", err)
 	}
-	if s2.Top().Z() != 1 || s2.Top().Page().ID() != "modal.picker" {
+	if s2.Top().Z() != 1 || s2.Top().Page().Route().View != "modal.picker" {
 		t.Fatalf("expected 2-lane task to push picker modal at Z=1, got Z=%d id=%s", s2.Top().Z(), s2.Top().Page().ID())
 	}
 

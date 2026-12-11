@@ -235,7 +235,7 @@ func TestModalFilterLockModalPicker(t *testing.T) {
 			mustSet(t, alpha, "workStatus", "open")
 			reloaded := loadPrototypeRecord(t, proto, alpha.Ref())
 			picker := openEditField(t, proto, reloaded, "workStatus")
-			assertRouteLayer(t, picker, "modal.picker", 1)
+			assertViewLayer(t, picker, "modal.picker", 1)
 			before := collectionRegion(t, picker).Nav().VisibleItems().Len()
 
 			screen := listKeys(t, proto, picker, "/")
@@ -284,7 +284,7 @@ func TestModalFilterLockMultiPicker(t *testing.T) {
 			mustSet(t, bindingRec, "exceptModes", []any{})
 			reloaded := mustLoad(t, proto.Config(), bindingRec.Ref())
 			picker := openEditField(t, proto, reloaded, "exceptModes")
-			assertRouteLayer(t, picker, "multi_picker", 1)
+			assertViewLayer(t, picker, "multi_picker", 1)
 			if got := collectionRegion(t, picker).LocalMode(); got != "multi-select" {
 				t.Fatalf("multi_picker opened in mode %q, want multi-select", got)
 			}
@@ -487,7 +487,7 @@ func TestModalFilterLockNormalModeAndOtherOverlays(t *testing.T) {
 		closed := listKeys(t, proto, locked, "esc")
 		assertRouteLayer(t, closed, origin.ActiveRoute().Key(), 0)
 		compared := listKeys(t, proto, locked, "enter")
-		assertRouteLayer(t, compared, "crossref", 1)
+		assertViewLayer(t, compared, "crossref", 1)
 	}
 
 	// details_modal context list filter lock.

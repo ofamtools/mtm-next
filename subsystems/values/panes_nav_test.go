@@ -122,7 +122,8 @@ const panesTestConfig = `{
     {"field": "runStatus", "op": "eq", "value": "needs_you"},
     {"field": "runStatus", "op": "eq", "value": "running"},
     {"field": "runStatus", "op": "eq", "value": "waiting"},
-    {"field": "runStatus", "op": "eq", "value": "idle"}
+    {"field": "runStatus", "op": "eq", "value": "idle"},
+    {"field": "runStatus", "op": "eq", "value": "done"}
   ],
   "showDefunctSetting": "panes.showDefunct",
   "childFields": ["parentPane", "parent"],
@@ -153,6 +154,7 @@ const panesTestConfig = `{
       {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
       {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
       {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},
+      {"id": "panes", "kind": "route", "title": "Panes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Panes"}}},
       {"id": "subpanes", "kind": "route", "title": "Subpanes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Subpanes", "children": true}}}
     ]
   },
@@ -293,12 +295,12 @@ func TestPanesNavShowsOnlyLivePanes(t *testing.T) {
 		id := "pane-" + status
 		reader.add("pane", id, Map{"runStatus": status, "project": project.Ref()})
 	}
-	reader.add("pane", "archived", Map{"runStatus": "running", "archiveStatus": "archived", "project": project.Ref()})
+	reader.add("pane", "archived", Map{"runStatus": "done", "archiveStatus": "archived", "project": project.Ref()})
 
 	nav := panesNav(t, reader, nil)
 	got := railRows(nav)["alpha"]
 	slices.Sort(got)
-	wantIDs(t, "live panes", got, "pane-idle", "pane-needs_you", "pane-running", "pane-waiting")
+	wantIDs(t, "live panes", got, "pane-done", "pane-idle", "pane-needs_you", "pane-running", "pane-waiting")
 
 	// The opt-out setting brings every pane back, archived ones included.
 	shown := railRows(panesNav(t, reader, panesTestSettings{"panes.showDefunct": true}))["alpha"]
@@ -306,8 +308,8 @@ func TestPanesNavShowsOnlyLivePanes(t *testing.T) {
 		t.Fatalf("showDefunct rail = %v, want all 10 panes", shown)
 	}
 	off := railRows(panesNav(t, reader, panesTestSettings{"panes.showDefunct": false}))["alpha"]
-	if len(off) != 4 {
-		t.Fatalf("showDefunct=false rail = %v, want the 4 live panes", off)
+	if len(off) != 5 {
+		t.Fatalf("showDefunct=false rail = %v, want the 5 live panes", off)
 	}
 }
 
@@ -317,7 +319,7 @@ func TestPanesNavWithNoLivePaneShowsNoPane(t *testing.T) {
 	project := reader.add("project", "alpha", nil)
 	reader.add("pane", "dead", Map{"runStatus": "dead", "project": project.Ref()})
 	reader.add("pane", "exited", Map{"runStatus": "exited"})
-	reader.add("pane", "done", Map{"runStatus": "done", "project": project.Ref()})
+	reader.add("pane", "done", Map{"runStatus": "done", "archiveStatus": "archived", "project": project.Ref()})
 
 	nav := panesNav(t, reader, nil)
 	wantIDs(t, "groups with no live pane", groupLabels(nav), "Everywhere")
@@ -343,20 +345,26 @@ func TestPanesNavTerminalHostLiveness(t *testing.T) {
 	base.add("pane", "running", Map{"runStatus": "running"})
 	base.add("pane", "stale", Map{"runStatus": "running"})
 	base.add("pane", "dead", Map{"runStatus": "dead"})
+	base.add("pane", "exited", Map{"runStatus": "exited"})
+	base.add("pane", "unknown", Map{"runStatus": "unknown"})
+	base.add("pane", "archived", Map{"runStatus": "running", "archiveStatus": "archived"})
+	base.add("pane", "done", Map{"runStatus": "done"})
+	base.add("pane", "done-gone", Map{"runStatus": "done"})
+	base.gone["done-gone"] = true
 	base.gone["stale"] = true
 
 	// A host that knows its panes removes one whose record still says running.
 	base.known = true
-	wantIDs(t, "host-checked rail", railRows(panesNav(t, panesHostReader{base}, nil))["No project"], "running")
-	// A host never revives a pane whose record says it ended.
+	wantIDs(t, "host-checked rail", railRows(panesNav(t, panesHostReader{base}, nil))["No project"], "running", "dead", "exited", "unknown", "done")
+	// A running process stays visible regardless of the stored status.
 	base.gone = map[string]bool{}
-	wantIDs(t, "host says live, record says dead", railRows(panesNav(t, panesHostReader{base}, nil))["No project"], "running", "stale")
+	wantIDs(t, "host says live, record says ended", railRows(panesNav(t, panesHostReader{base}, nil))["No project"], "running", "stale", "dead", "exited", "unknown", "done", "done-gone")
 	// A host with no answer leaves the record to decide.
 	base.gone["stale"] = true
 	base.known = false
-	wantIDs(t, "host without an answer", railRows(panesNav(t, panesHostReader{base}, nil))["No project"], "running", "stale")
+	wantIDs(t, "host without an answer", railRows(panesNav(t, panesHostReader{base}, nil))["No project"], "running", "stale", "done", "done-gone")
 	// With no host wired, the record decides.
-	wantIDs(t, "record-only rail", railRows(panesNav(t, base, nil))["No project"], "running", "stale")
+	wantIDs(t, "record-only rail", railRows(panesNav(t, base, nil))["No project"], "running", "stale", "done", "done-gone")
 }
 
 func TestPanesNavGroupsByProjectInRankOrder(t *testing.T) {
@@ -485,9 +493,13 @@ func TestPanesNavGlobalEntriesInExactOrder(t *testing.T) {
 		}
 		kinds = append(kinds, Args(route.Params).String("kind", ""))
 	}
-	wantIDs(t, "app-wide entries", titles, "Tasks", "Lanes", "Pages", "Questions", "Commands", "Subpanes")
-	wantIDs(t, "app-wide kinds", kinds, "task", "lane", "ui.page", "question", "command", "pane")
-	subpanes, _ := last.Items.At(5)
+	wantIDs(t, "app-wide entries", titles, "Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes")
+	wantIDs(t, "app-wide kinds", kinds, "task", "lane", "ui.page", "question", "command", "pane", "pane")
+	panes, _ := last.Items.At(5)
+	if Args(panes.DefaultRoute().Params).Bool("children", false) {
+		t.Fatal("Panes only lists child panes")
+	}
+	subpanes, _ := last.Items.At(6)
 	if !Args(subpanes.DefaultRoute().Params).Bool("children", false) {
 		t.Fatal("Subpanes does not list child panes")
 	}

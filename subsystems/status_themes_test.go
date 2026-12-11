@@ -245,7 +245,7 @@ func TestRecordSetThemePickerPersistsAndClears(t *testing.T) {
 		}
 	}
 	step(values.CommandEvent{Command: values.Command{Verb: "record.setTheme"}})
-	if screen.Top().Page().ID() != "theme_picker" {
+	if screen.Top().Page().Route().View != "theme_picker" {
 		t.Fatalf("wrong picker %s", screen.Top().Page().ID())
 	}
 	region, _ := screen.Top().Page().FocusedRegion()
