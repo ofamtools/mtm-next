@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/actions"
@@ -52,6 +53,16 @@ type Prototype struct {
 	settings  values.SettingsReader
 	reader    values.GraphReader
 	asyncHost bool
+	paneLife  *values.PaneLifecycle
+}
+
+type paneLifecycleReader struct {
+	*peerReader
+	*values.PaneLifecycle
+}
+
+func (r paneLifecycleReader) Rev() int64 {
+	return r.peerReader.Rev() + r.PaneLifecycle.Revision()
 }
 
 // NewPrototype wires every subsystem together over store (and optional
@@ -111,7 +122,8 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	cat := catalog.New()
 	live := layeredSettings{first: settings, then: cfg.Settings()}
 	files, _ := filesystem.Get(filesystem.DefaultKey)
-	reader := newPeerReader(cfg.Over(rec.Reader()))
+	lifecycle := values.NewPaneLifecycle(opts.asyncHost)
+	reader := paneLifecycleReader{newPeerReader(cfg.Over(rec.Reader())), lifecycle}
 	reader.panes = opts.panes
 	reader.add(files.Reader(), filesystem.Kind)
 	reader.add(tools.Reader(), aitools.Kinds()...)
@@ -125,6 +137,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		settings:  live,
 		reader:    reader,
 		asyncHost: opts.asyncHost,
+		paneLife:  lifecycle,
 
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
 		filesystem: files,
@@ -223,15 +236,15 @@ func (p *Prototype) Step(prev values.Screen, ev values.InputEvent, target values
 
 // TurnCoordinator owns the current screen and ordered effects of an input turn.
 type TurnCoordinator struct {
-	proto    *Prototype
-	previous values.Screen
-	screen   values.Screen
-	effects  []values.Effect
+	proto   *Prototype
+	mounts  []values.ResourceMount
+	screen  values.Screen
+	effects []values.Effect
 }
 
 func (p *Prototype) newTurn(prev values.Screen) TurnCoordinator {
 	p.ui.Runtime().Sync(prev)
-	return TurnCoordinator{proto: p, previous: prev, screen: prev}
+	return TurnCoordinator{proto: p, mounts: prev.MountedResources(), screen: prev}
 }
 
 // ApplyEvaluation refreshes live data, applies input, and reports whether the
@@ -284,6 +297,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		t.scheduleAsyncLoads()
 		return t.Render(target)
 	case values.PageLoadedEvent:
+		input.Page = input.Page.RecheckPaneSnapshot()
 		if !t.applyPageLoaded(input) {
 			return t.Render(target)
 		}
@@ -304,7 +318,14 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		t.scheduleAsyncLoads()
 		return t.Render(target)
 	case values.TerminalFrameEvent:
-		t.screen = t.screen.WithTerminalBuffer(input.TerminalBuffer())
+		buffer := input.TerminalBuffer()
+		t.screen = t.screen.WithTerminalBuffer(buffer)
+		if buffer.Error() == "" || buffer.Running() {
+			t.proto.observePanes(values.PaneLivenessEvent{At: time.Now(), Running: map[string]bool{buffer.PaneID(): buffer.Running()}})
+		}
+		return t.Render(target)
+	case values.PaneLivenessEvent:
+		t.proto.observePanes(input)
 		return t.Render(target)
 	case values.TerminalSpawnEvent:
 		if input.Error() != "" {
@@ -314,6 +335,11 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		args := values.Args{"ref": input.Ref()}
 		if host := input.TabTarget(); host != "" {
 			args["tabTarget"] = host
+			if input.FocusHost() {
+				t.screen = t.screen.FocusTabHost(host)
+			}
+		}
+		if t.proto.settings.Bool("terminal.autoEnterLiveOnSpawn", true) {
 			args["params"] = values.Map{"mode": values.TerminalInputMode}
 		}
 		ev = values.CommandEvent{Command: values.Command{Verb: "terminal.open", Args: args}}
@@ -349,6 +375,9 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	if err := t.refreshTop(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
+	if err := t.settleExitedTerminals(); err != nil {
+		return t.result(values.Frame{}, err)
+	}
 	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
 	if err != nil {
@@ -365,8 +394,35 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 		}
 		t.screen = t.screen.WithLayout(frame.Layout())
 	}
-	t.effects = append(t.effects, t.previous.ResourceDiff(t.screen)...)
+	t.effects = append(t.effects, t.screen.ResourceDiffFrom(t.mounts)...)
 	return t.result(frame, nil)
+}
+
+func (p *Prototype) observePanes(event values.PaneLivenessEvent) {
+	p.paneLife.Observe(event, values.PaneDeadGrace(p.settings))
+}
+
+func (t *TurnCoordinator) settleExitedTerminals() error {
+	p := t.proto
+	t.screen = t.screen.WithPaneExpiry(p.paneLife.NextExpiry(values.PaneDeadGrace(p.settings)))
+	if len(p.paneLife.PaneExits().DiedAt) == 0 {
+		return nil
+	}
+	var fallback values.Page
+	if t.screen.NeedsTerminalFallback() {
+		route := p.TasksRoute()
+		if view := p.domainHostView(t.screen.Top().Page().Domain()); view != "" {
+			route = values.Route{View: view}
+		}
+		var err error
+		fallback, err = p.openPageForScreen(route)
+		if err != nil {
+			return err
+		}
+	}
+	t.screen = t.screen.CloseExitedTerminals(fallback)
+	t.scheduleAsyncLoads()
+	return nil
 }
 
 func (t *TurnCoordinator) result(frame values.Frame, err error) (values.Screen, values.Frame, []values.Effect, error) {

@@ -22,6 +22,9 @@ type terminalTickMsg struct{ id uint64 }
 type terminalFrameMsg struct {
 	generation uint64
 	buffers    []values.TerminalBuffer
+	liveness   map[string]bool
+	expiry     bool
+	navOnly    bool
 }
 
 type terminalEffectMsg struct {
@@ -47,10 +50,13 @@ type terminalHost struct {
 	generation uint64
 	retries    map[string]terminalGeometryRetry
 
-	polling   bool
-	tickDelay time.Duration
-	tickID    uint64
-	stopTick  context.CancelFunc
+	polling    bool
+	navPolling bool
+	tickDelay  time.Duration
+	tickExpiry time.Time
+	navPollAt  time.Time
+	tickID     uint64
+	stopTick   context.CancelFunc
 }
 
 func (h *terminalHost) enqueue(effect values.Effect) {
@@ -162,24 +168,39 @@ func (h *terminalHost) cancelTick() {
 // tickCmd maintains one lazy timer. A resize or remount invalidates any
 // in-flight read without serializing typing behind a daemon snapshot.
 func (h *terminalHost) tickCmd(screen values.Screen) tea.Cmd {
-	if h.polling || h.geometry > 0 || len(screen.MountedResources()) == 0 {
+	expiry := screen.PaneExpiry()
+	mounted := pollPanes(screen)
+	frames := !h.polling && h.geometry == 0 && len(mounted) != 0
+	nav := !h.navPolling && len(railOnlyPanes(screen, mounted)) != 0
+	if !frames && !nav && expiry.IsZero() {
 		h.cancelTick()
 		return nil
 	}
-	delay := 150 * time.Millisecond
-	if screen.TerminalInputPane() != "" {
-		delay = 40 * time.Millisecond
+	delay := 500 * time.Millisecond
+	if frames {
+		delay = 150 * time.Millisecond
+		if screen.TerminalInputPane() != "" {
+			delay = 40 * time.Millisecond
+		}
+	} else if !nav {
+		delay = 0
 	}
-	if h.stopTick != nil && delay == h.tickDelay {
+	if h.stopTick != nil && delay == h.tickDelay && expiry.Equal(h.tickExpiry) {
 		return nil
 	}
 	h.cancelTick()
 	ctx, stop := context.WithCancel(h.ctx)
-	h.stopTick, h.tickDelay = stop, delay
+	h.stopTick, h.tickDelay, h.tickExpiry = stop, delay, expiry
 	h.tickID++
 	id := h.tickID
 	return func() tea.Msg {
-		timer := time.NewTimer(delay)
+		wait := delay
+		if delay == 0 {
+			wait = time.Until(expiry)
+		} else if !expiry.IsZero() {
+			wait = min(delay, time.Until(expiry))
+		}
+		timer := time.NewTimer(wait)
 		defer timer.Stop()
 		select {
 		case <-ctx.Done():
@@ -195,9 +216,33 @@ func (h *terminalHost) readFrames(tick terminalTickMsg, screen values.Screen) te
 		return nil
 	}
 	h.cancelTick()
-	h.polling = true
-	panes := pollPanes(screen)
-	ctx, generation := h.ctx, h.generation
+	now := time.Now()
+	expiry := screen.PaneExpiry()
+	if !expiry.IsZero() && !now.Before(expiry) {
+		return func() tea.Msg { return terminalFrameMsg{expiry: true} }
+	}
+	mounted := pollPanes(screen)
+	var frames, nav tea.Cmd
+	if !h.polling && h.geometry == 0 && len(mounted) > 0 {
+		h.polling = true
+		frames = readMountedFrames(h.ctx, h.generation, mounted)
+	}
+	if !h.navPolling && !now.Before(h.navPollAt) {
+		ids := railOnlyPanes(screen, mounted)
+		h.navPollAt = now.Add(500 * time.Millisecond)
+		if len(ids) > 0 {
+			h.navPolling = true
+			nav = readRailLiveness(h.ctx, ids)
+		}
+	}
+	return tea.Batch(frames, nav, h.tickCmd(screen))
+}
+
+func railOnlyPanes(screen values.Screen, mounted []string) []string {
+	return slices.DeleteFunc(screen.LivePaneIDs(), func(id string) bool { return slices.Contains(mounted, id) })
+}
+
+func readMountedFrames(ctx context.Context, generation uint64, panes []string) tea.Cmd {
 	return func() tea.Msg {
 		result := terminalFrameMsg{generation: generation}
 		term, ok := terminal.Get("")
@@ -208,10 +253,49 @@ func (h *terminalHost) readFrames(tick terminalTickMsg, screen values.Screen) te
 			if ctx.Err() != nil {
 				break
 			}
-			result.buffers = append(result.buffers, term.Frame(pane))
+			buffer := term.Frame(pane)
+			result.buffers = append(result.buffers, buffer)
+			switch {
+			case buffer.Running(), buffer.Error() == "":
+				result.observe(pane, buffer.Running())
+			default:
+				// The frame combines snapshot and status errors. Confirm
+				// process state before deciding that an errored frame died.
+				if running, known := term.PaneLive(pane); known {
+					result.observe(pane, running)
+				}
+			}
 		}
 		return result
 	}
+}
+
+func readRailLiveness(ctx context.Context, panes []string) tea.Cmd {
+	return func() tea.Msg {
+		result := terminalFrameMsg{navOnly: true}
+		term, ok := terminal.Get("")
+		if !ok {
+			return result
+		}
+		for _, pane := range panes {
+			if ctx.Err() != nil {
+				break
+			}
+			if running, known := term.PaneLive(pane); known {
+				result.observe(pane, running)
+			} else {
+				break
+			}
+		}
+		return result
+	}
+}
+
+func (m *terminalFrameMsg) observe(pane string, running bool) {
+	if m.liveness == nil {
+		m.liveness = make(map[string]bool)
+	}
+	m.liveness[pane] = running
 }
 
 func pollPanes(screen values.Screen) []string {
@@ -237,8 +321,13 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 		if msg.err != nil {
 			detail = msg.err.Error()
 		}
-		event := values.NewTerminalSpawnEvent(msg.pane, detail).WithTabTarget(values.Args(msg.effect.Payload).String("tabTarget", ""))
+		event := values.NewTerminalSpawnEvent(msg.pane, detail).
+			WithTabTarget(values.Args(msg.effect.Payload).String("tabTarget", "")).
+			WithFocusedHost()
 		return m.step(event, msg.effect.Kind)
+	}
+	if errors.Is(msg.err, terminal.ErrNoPane) && msg.effect.PaneID != "" {
+		return m.step(values.PaneLivenessEvent{At: time.Now(), Running: map[string]bool{msg.effect.PaneID: false}}, "")
 	}
 	if msg.err != nil {
 		m.lastEvt = statusHelp(m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})
@@ -247,12 +336,29 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 }
 
 func (m model) receiveTerminalFrames(msg terminalFrameMsg) (tea.Model, tea.Cmd) {
-	m.terminal.polling = false
+	if msg.navOnly {
+		m.terminal.navPolling = false
+	} else if !msg.expiry {
+		m.terminal.polling = false
+	}
 	var cmds []tea.Cmd
+	now := time.Now()
+	for pane, running := range msg.liveness {
+		if running == !m.screen.PaneExited(pane) {
+			delete(msg.liveness, pane)
+		}
+	}
+	if len(msg.liveness) > 0 || msg.expiry || !m.screen.PaneExpiry().IsZero() && !now.Before(m.screen.PaneExpiry()) {
+		var quit bool
+		cmds, quit = m.applyEvent(values.PaneLivenessEvent{At: now, Running: msg.liveness}, "", cmds)
+		if quit {
+			m.terminal.cancelTick()
+			return m, tea.Quit
+		}
+	}
 	if msg.generation != m.terminal.generation {
 		return m.withCommands(cmds)
 	}
-	now := time.Now()
 	for _, buf := range msg.buffers {
 		m.terminal.retryGeometry(buf, now)
 		prior, ok := m.screen.TerminalBuffer(buf.PaneID())

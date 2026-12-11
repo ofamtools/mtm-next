@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 )
 
 const (
@@ -138,11 +139,21 @@ func NewTerminalFrameEvent(buffer TerminalBuffer) TerminalFrameEvent {
 func (e TerminalFrameEvent) TerminalBuffer() TerminalBuffer { return e.buffer }
 func (TerminalFrameEvent) isInputEvent()                    {}
 
+// PaneLivenessEvent carries confirmed process observations. An omitted pane
+// has no new observation. At also advances the clock when a grace timer fires.
+type PaneLivenessEvent struct {
+	At      time.Time
+	Running map[string]bool
+}
+
+func (PaneLivenessEvent) isInputEvent() {}
+
 // TerminalSpawnEvent delivers the daemon launch and record creation outcome.
 type TerminalSpawnEvent struct {
 	ref       Ref
 	errorText string
 	tabTarget string
+	focusHost bool
 }
 
 func NewTerminalSpawnEvent(ref Ref, errorText string) TerminalSpawnEvent {
@@ -154,9 +165,16 @@ func (e TerminalSpawnEvent) WithTabTarget(target string) TerminalSpawnEvent {
 	return e
 }
 
+// WithFocusedHost makes the originating tab host active on completion.
+func (e TerminalSpawnEvent) WithFocusedHost() TerminalSpawnEvent {
+	e.focusHost = true
+	return e
+}
+
 func (e TerminalSpawnEvent) Ref() Ref          { return e.ref }
 func (e TerminalSpawnEvent) Error() string     { return e.errorText }
 func (e TerminalSpawnEvent) TabTarget() string { return e.tabTarget }
+func (e TerminalSpawnEvent) FocusHost() bool   { return e.focusHost }
 func (TerminalSpawnEvent) isInputEvent()       {}
 
 // LayoutEvent requests a paint after mounting or changing the render target.
@@ -213,6 +231,14 @@ func (s Screen) TerminalInputPane() string {
 // TerminalRegion resolves a region displaying a pane directly or through its
 // sibling's selection. The same derived responder drives input and projection.
 func (p Page) TerminalRegion(r Region) (Region, bool) {
+	terminal, ok := p.terminalRegion(r)
+	if ok && p.paneExited(terminal.PaneID()) {
+		return Region{}, false
+	}
+	return terminal, ok
+}
+
+func (p Page) terminalRegion(r Region) (Region, bool) {
 	paneID := r.PaneID()
 	switch {
 	case r.Follows() != "" && r.FollowMode() != FollowDebounced && !r.IsCollectionFollower():
@@ -230,6 +256,8 @@ func (p Page) TerminalRegion(r Region) (Region, bool) {
 	case r.Kind() == RegionTerminal || r.ViewKey() == "screen":
 		if record, ok := r.Selected(); ok {
 			paneID = record.Ref().ID
+		} else if r.Kind() == RegionTerminal && r.IsLoading() && p.route.Ref != nil && p.route.Ref.Kind == "pane" {
+			paneID = p.route.Ref.ID
 		}
 	}
 
@@ -239,6 +267,76 @@ func (p Page) TerminalRegion(r Region) (Region, bool) {
 	r.paneID = paneID
 	r.kind = RegionTerminal
 	return r, true
+}
+
+func (p Page) paneExited(id string) bool {
+	lifecycle, ok := p.reader.(interface{ PaneExited(string) bool })
+	return ok && lifecycle.PaneExited(id)
+}
+
+func (p Page) exitedTerminal() bool {
+	if len(p.regions) != 1 {
+		return false
+	}
+	region := p.regions[0]
+	term, ok := p.terminalRegion(region)
+	if ok {
+		return p.paneExited(term.PaneID())
+	}
+	return region.kind == RegionTerminal && p.route.Ref != nil && p.paneExited(p.route.Ref.ID)
+}
+
+func (s Screen) releaseTerminalFocus() Screen {
+	page, focus := s.Top().Page().FocusedLeaf()
+	terminal, ok := page.terminalRegion(focus)
+	if !ok {
+		return s
+	}
+	s = s.UpdateFocusedRegion(func(r Region) Region {
+		r.terminalPane, r.terminalMode = terminal.PaneID(), TerminalBrowseMode
+		return r
+	})
+	top := s.Top()
+	if left, ok := top.Page().focusTabReturn(); ok {
+		return s.withTop(left)
+	}
+	left, _ := top.Page().focusNeighbor(s.layout, DirLeft, LayerNodePrefix(top.Z()))
+	return s.withTop(left)
+}
+
+func (p Page) closeExitedInnerTabs(layout Layout, prefix string) (Page, bool) {
+	changed := false
+	for _, region := range p.regions {
+		if child, ok := region.InnerTabs().ActivePage(); ok {
+			if child.exitedTerminal() {
+				if p.FocusID() == region.ID() {
+					if left, ok := p.RegionByID(region.tabReturn); ok {
+						p = p.Focus(left.ID())
+					} else {
+						p, _ = p.focusNeighbor(layout, DirLeft, prefix)
+					}
+				}
+				p = p.UpdateRegion(region.ID(), func(r Region) Region {
+					return r.clearPendingLoad().keepTab(child.Route().Key()).closeActiveInnerTab()
+				})
+				changed = true
+			} else if child, updated := child.closeExitedInnerTabs(layout, InnerRegionPrefix(prefix+region.ID())); updated {
+				p = p.withChildPage(region, child)
+				changed = true
+			}
+		}
+	}
+	if focus, ok := p.FocusedRegion(); ok {
+		if term, ok := p.terminalRegion(focus); ok && p.paneExited(term.PaneID()) && term.LocalMode() != TerminalBrowseMode {
+			p = p.UpdateRegion(focus.ID(), func(r Region) Region {
+				r.terminalPane, r.terminalMode = term.PaneID(), TerminalBrowseMode
+				return r
+			})
+			p, _ = p.focusNeighbor(layout, DirLeft, prefix)
+			changed = true
+		}
+	}
+	return p, changed
 }
 
 // terminalLocalMode respects a stored mode only for the same pane it was set on.
@@ -274,6 +372,9 @@ func (r Region) terminalModeCapability(name, hint, mode string) Capability {
 	return Capability{
 		Name: name, Hint: hint, Owner: r.Ref(),
 		Apply: func(rs RunState, args Args) RunState {
+			if p, _ := rs.Screen().Top().Page().FocusedLeaf(); p.paneExited(r.PaneID()) {
+				return rs
+			}
 			s := rs.Screen().UpdateRegion(r.ID(), func(current Region) Region {
 				current.terminalPane, current.terminalMode = r.PaneID(), mode
 				return current
