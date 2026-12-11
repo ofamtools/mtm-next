@@ -85,7 +85,9 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "picker")
 	table := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true, Title: param(in, "title", ""),
-		Traits: []string{"nav", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: columns},
+		// scroll marks the list as its region's viewport, so the region's
+		// window takes the solved height instead of keeping its default.
+		Traits: []string{"nav", "scroll", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: columns},
 		Props: map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection},
 	}
 	if !autocomplete {

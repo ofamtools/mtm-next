@@ -194,6 +194,14 @@ func (p *Prototype) AsyncLoadEnabled() bool {
 	return p.asyncHost && p.settings.Bool("ui.asyncLoad", true)
 }
 
+// StartupRoute returns the route of the page the app opens on, named by
+// startup.page as a page id ("panes") or id:kind ("index:task").
+func (p *Prototype) StartupRoute() values.Route {
+	view, kind, _ := strings.Cut(p.settings.String("startup.page", "panes"), ":")
+	route, _ := p.config.DefaultPageRoute(routeFor(view, kind)(), p.settings)
+	return route
+}
+
 // TasksRoute returns the configured route for Tasks based on tasks.defaultView.
 func (p *Prototype) TasksRoute() values.Route {
 	route, _ := p.config.DefaultPageRoute(p.tasksRoute(), p.settings)

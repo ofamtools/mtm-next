@@ -99,8 +99,22 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	}
 	return ochazukeui.ViewNode{
 		ID: fmt.Sprintf("z%d", z), Kind: ochazukeui.KindOverlay, Title: lp.Title(), Border: true,
+		Props:    p.overlayProps(),
 		Facts:    map[string]any{"isolate": true, "z": z},
 		Children: []ochazukeui.ViewNode{page}, Badges: page.Badges,
+	}
+}
+
+// overlayProps gives every modal one fixed share of the viewport, so its
+// outer size never follows its content. modal.fixedSize=false sizes the
+// modal from its content again.
+func (p *Projector) overlayProps() map[string]any {
+	if !p.settings.Bool("modal.fixedSize", true) {
+		return nil
+	}
+	return map[string]any{
+		"widthPct":  p.settings.Int("modal.widthPct", 70),
+		"heightPct": p.settings.Int("modal.heightPct", 70),
 	}
 }
 

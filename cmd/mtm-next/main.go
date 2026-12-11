@@ -42,9 +42,9 @@ func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) 
 	var page values.Page
 	var err error
 	if proto.AsyncLoadEnabled() {
-		page, err = proto.UI().OpenShell(proto.TasksRoute())
+		page, err = proto.UI().OpenShell(proto.StartupRoute())
 	} else {
-		page, err = proto.UI().Open(proto.TasksRoute())
+		page, err = proto.UI().Open(proto.StartupRoute())
 	}
 	if err != nil {
 		return model{}, err
