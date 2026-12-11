@@ -819,6 +819,7 @@ func (a prototypeAppRoot) Capabilities() []values.Capability {
 		a.screenCap("app.cancel", "cancel", navigation.CancelOverlay),
 		a.openTabCap("app.openTasks", "tasks", a.proto.tasksRoute),
 		a.openTabCap("app.openPortal", "project portal", routeFor("portal", "")),
+		a.openTabCap("app.openPanes", "live panes", routeFor("panes", "")),
 		a.openTabCap("app.openRich", "rich view", routeFor("rich", "task")),
 		a.openTabCap("app.openExplorer", "noun explorer", a.explorerRoute),
 		a.screenCap("app.clearToasts", "clear toasts", values.Screen.ClearToasts),

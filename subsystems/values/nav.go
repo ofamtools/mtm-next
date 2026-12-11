@@ -58,6 +58,7 @@ type Nav struct {
 	checked        map[Ref]bool
 	cardPages      map[Ref]int
 	expandedCards  map[Ref]bool
+	panes          *panesNavState
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -491,6 +492,7 @@ func (n Nav) restoreSelection(ref Ref) Nav {
 
 func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 	selected, _ := n.Selected()
+	n = n.refreshPanesRecord(prior, fresh)
 	n.items = n.items.refreshRecord(prior, fresh)
 	if n.querySource != nil {
 		source := n.querySource.refreshRecord(prior, fresh)
@@ -534,6 +536,7 @@ func (n Nav) hasViewState() bool {
 
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
+	fresh = n.adoptPanes(fresh)
 	fresh.sortRules, fresh.queryOrder, fresh.groupFields = n.sortRules, n.queryOrder, n.groupFields
 	fresh = fresh.withFilter(n.filter, n.queryOrder)
 	if page := min(n.items.PageNumber(), fresh.items.TotalPages()); page > 1 {

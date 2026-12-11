@@ -1,0 +1,96 @@
+{
+  "id": "panes",
+  "title": "Live Panes",
+  "openWith": "app.openPanes",
+  "description": "Live panes grouped by project, each pane's extras on demand, and the app-wide collections below.",
+  "splitRatioSetting": "panes.navWidth",
+  "splitRatioMax": 40,
+  "live": true,
+  "regions": [
+    {
+      "id": "nav",
+      "title": "Live Panes",
+      "kind": "nav",
+      "mode": "panes-nav",
+      "baseMode": "browse",
+      "viewKey": "sections",
+      "viewParams": {
+        "sectionGap": true
+      },
+      "viewParamSettings": {
+        "sectionGap": "panes.navSpacing"
+      },
+      "source": {
+        "from": "panes",
+        "panes": {
+          "kind": "pane",
+          "liveWhen": [
+            {"field": "runStatus", "op": "eq", "value": "needs_you"},
+            {"field": "runStatus", "op": "eq", "value": "running"},
+            {"field": "runStatus", "op": "eq", "value": "waiting"},
+            {"field": "runStatus", "op": "eq", "value": "idle"}
+          ],
+          "showDefunctSetting": "panes.showDefunct",
+          "childFields": ["parentPane", "parent"],
+          "childWhen": [
+            {"field": "paneKind", "op": "eq", "value": "subagent"}
+          ],
+          "projectKind": "project",
+          "projectFields": ["project"],
+          "projectVia": ["task", "lane"],
+          "projectTone": "accent",
+          "ungroupedLabel": "No project",
+          "paneView": "terminal",
+          "paneViewSetting": "panes.paneView",
+          "showExtrasSetting": "panes.showExtrasByDefault",
+          "extras": [
+            {"id": "subpanes", "label": "Subpanes", "children": true, "glyph": "▸", "tone": "accent"},
+            {"id": "pages", "label": "Pages", "kind": "ui.page", "glyph": "¶", "tone": "success"},
+            {"id": "questions", "label": "Questions", "kind": "question", "glyph": "?", "tone": "warning"},
+            {"id": "commands", "label": "Commands", "kind": "command", "glyph": "$", "tone": "info"},
+            {"id": "lanes", "label": "Lanes", "kind": "lane", "glyph": "≡", "tone": "accent"},
+            {"id": "tasks", "label": "Tasks", "kind": "task", "fields": ["task"], "glyph": "☐", "tone": "info"},
+            {"id": "documents", "label": "Documents", "kind": "document", "glyph": "▤", "tone": "info"}
+          ],
+          "global": {
+            "label": "Everywhere",
+            "tone": "info",
+            "items": [
+              {"id": "tasks", "kind": "route", "title": "Tasks", "route": {"view": "panes_collection", "params": {"kind": "task", "title": "Tasks"}}},
+              {"id": "lanes", "kind": "route", "title": "Lanes", "route": {"view": "panes_collection", "params": {"kind": "lane", "title": "Lanes"}}},
+              {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
+              {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
+              {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},
+              {"id": "subpanes", "kind": "route", "title": "Subpanes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Subpanes", "children": true}}}
+            ]
+          },
+          "rank": {
+            "unread": [
+              {"field": "unread", "op": "eq", "value": "true"},
+              {"kinds": ["ui.page"], "field": "viewedAt", "op": "empty"},
+              {"kinds": ["ui.page"], "field": "viewedAt", "op": "before", "value": "updatedAt"},
+              {"kinds": ["task", "lane", "question", "command", "document"], "field": "readAt", "op": "empty"},
+              {"kinds": ["pane"], "field": "runStatus", "op": "eq", "value": "needs_you"}
+            ],
+            "pinned": [
+              {"field": "pinStatus", "op": "eq", "value": "pinned"},
+              {"field": "pinned", "op": "eq", "value": "true"}
+            ],
+            "recent": ["updatedAt", "createdAt"]
+          },
+          "gutter": [
+            {"signal": "unread", "glyph": "●", "tone": "info"},
+            {"signal": "pinned", "glyph": "⚑", "tone": "accent"}
+          ]
+        }
+      }
+    },
+    {
+      "id": "focus",
+      "title": "Focus",
+      "kind": "detail",
+      "follows": "nav",
+      "followMode": "route"
+    }
+  ]
+}
