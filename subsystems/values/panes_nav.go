@@ -200,11 +200,10 @@ func settingBool(settings SettingsReader, key string) bool {
 	return key != "" && settings != nil && settings.Bool(key, false)
 }
 
-// PaneExitSnapshot is the daemon state shared by page loads and the live rail.
+// PaneExitSnapshot is the observed exit state shared by page loads and the live rail.
 type PaneExitSnapshot struct {
 	DiedAt map[string]time.Time
 	At     time.Time
-	Polled bool
 	rev    int64
 }
 
@@ -212,10 +211,6 @@ type PaneExitSnapshot struct {
 type PaneLifecycle struct {
 	mu       sync.RWMutex
 	snapshot PaneExitSnapshot
-}
-
-func NewPaneLifecycle(polled bool) *PaneLifecycle {
-	return &PaneLifecycle{snapshot: PaneExitSnapshot{Polled: polled}}
 }
 
 // PaneExits returns a snapshot whose map is immutable.
@@ -377,9 +372,6 @@ func (c PanesNavConfig) shownPanes(reader GraphReader, settings SettingsReader, 
 func (c PanesNavConfig) showPane(pane Record, reader GraphReader, settings SettingsReader, exits PaneExitSnapshot) bool {
 	if diedAt, exited := exits.DiedAt[pane.Ref().ID]; exited {
 		return exits.At.Before(diedAt.Add(PaneDeadGrace(settings)))
-	}
-	if exits.Polled {
-		return c.recordIsLive(pane)
 	}
 	return c.IsLive(pane, reader)
 }

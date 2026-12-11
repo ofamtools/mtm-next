@@ -122,7 +122,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	cat := catalog.New()
 	live := layeredSettings{first: settings, then: cfg.Settings()}
 	files, _ := filesystem.Get(filesystem.DefaultKey)
-	lifecycle := values.NewPaneLifecycle(opts.asyncHost)
+	lifecycle := &values.PaneLifecycle{}
 	reader := paneLifecycleReader{newPeerReader(cfg.Over(rec.Reader())), lifecycle}
 	reader.panes = opts.panes
 	reader.add(files.Reader(), filesystem.Kind)

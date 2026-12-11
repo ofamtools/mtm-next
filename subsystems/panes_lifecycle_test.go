@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -133,23 +134,50 @@ func TestExitedTerminalClosesAndReturnsFocus(t *testing.T) {
 
 func TestLivePanesAsyncRefreshAtGraceExpiry(t *testing.T) {
 	t.Parallel()
-	proto, _ := openAsyncPrototype(t)
+	host := &paneHost{panes: map[string]bool{}}
+	proto := subsystems.NewPrototype(openTestStore(t, "async-panes.db"), nil,
+		subsystems.WithAsyncHost(), subsystems.WithPaneHost(host))
 	pane := createPortalRecord(t, proto, "pane", values.Map{"title": "Shell", "runStatus": "running"})
+	stale := createPortalRecord(t, proto, "pane", values.Map{"title": "Stale shell", "runStatus": "running"})
+	child := createPortalRecord(t, proto, "pane", values.Map{"title": "Child", "parentPane": pane.Ref(), "runStatus": "running"})
+	deadChild := createPortalRecord(t, proto, "pane", values.Map{"title": "Dead child", "parentPane": pane.Ref(), "runStatus": "running"})
+	host.panes[pane.Ref().ID] = true
+	host.panes[child.Ref().ID] = true
 	shell, err := proto.UI().OpenShell(values.Route{View: "panes"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	screen := settleAsync(t, proto, proto.UI().Mount(shell), values.LayoutEvent{})
-	nav, _ := screen.Top().Page().RegionByID(screen.Top().Page().FocusID())
-	if !slices.ContainsFunc(nav.Nav().Items().Items(), func(row values.Record) bool { return row.Ref() == pane.Ref() }) {
-		t.Fatal("live pane missing after initial load")
+	rail := func() values.Nav {
+		nav, _ := screen.Top().Page().RegionByID("panes/nav")
+		return nav.Nav()
+	}
+	hasRow := func(pane values.Record) bool {
+		return slices.ContainsFunc(rail().Items().Items(), func(row values.Record) bool { return row.Ref() == pane.Ref() })
+	}
+	if !hasRow(pane) || hasRow(stale) || !screen.PaneExpiry().IsZero() {
+		t.Fatalf("initial rail live = %t, stale = %t, expiry = %v", hasRow(pane), hasRow(stale), screen.PaneExpiry())
+	}
+	screen = settleAsync(t, proto, screen, values.KeyEvent{Key: "X", Text: "X"})
+	if !hasRow(child) || hasRow(deadChild) {
+		t.Fatalf("expanded rail live child = %t, dead child = %t", hasRow(child), hasRow(deadChild))
 	}
 
 	at := time.Unix(100, 0)
+	delete(host.panes, pane.Ref().ID)
 	screen = settleAsync(t, proto, screen, values.PaneLivenessEvent{At: at, Running: map[string]bool{pane.Ref().ID: false}})
-	screen = settleAsync(t, proto, screen, values.PaneLivenessEvent{At: screen.PaneExpiry()})
-	nav, _ = screen.Top().Page().RegionByID(nav.ID())
-	if slices.ContainsFunc(nav.Nav().Items().Items(), func(row values.Record) bool { return row.Ref() == pane.Ref() }) {
+	expiry := at.Add(10 * time.Second)
+	if !screen.PaneExpiry().Equal(expiry) {
+		t.Fatalf("grace expiry = %v, want %v", screen.PaneExpiry(), expiry)
+	}
+	screen = settleAsync(t, proto, screen, values.PaneLivenessEvent{At: expiry.Add(-time.Millisecond)})
+	if !hasRow(pane) || !slices.ContainsFunc(rail().RowGutter(pane), func(mark values.ChoiceOption) bool {
+		return mark.Label == "exited" && mark.Tone == "muted"
+	}) {
+		t.Fatal("async rail lost the muted pane before grace expiry")
+	}
+	screen = settleAsync(t, proto, screen, values.PaneLivenessEvent{At: expiry})
+	if hasRow(pane) {
 		t.Fatal("async refresh did not remove the expired row")
 	}
 }
