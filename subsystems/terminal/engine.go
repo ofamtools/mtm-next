@@ -142,6 +142,17 @@ func (e *engine) Status(paneID string) (PaneStatus, error) {
 	return status, nil
 }
 
+func (e *engine) PaneLive(paneID string) (live, known bool) {
+	status, err := e.Status(paneID)
+	if errors.Is(err, ErrNoPane) {
+		return false, true
+	}
+	if err != nil {
+		return false, false
+	}
+	return status.Running, true
+}
+
 func (e *engine) Attached() []string {
 	e.mu.RLock()
 	defer e.mu.RUnlock()

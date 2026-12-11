@@ -403,3 +403,28 @@ func TestPaneLauncherReusesDaemonPane(t *testing.T) {
 	}
 	t.Fatal("launched pane did not receive the requested cwd and task environment")
 }
+
+// downClient is a host that cannot be reached.
+type downClient struct{ *memClient }
+
+func (downClient) Status(string) (terminal.PaneStatus, bool, error) {
+	return terminal.PaneStatus{}, false, errors.New("host is down")
+}
+
+func TestPaneLive(t *testing.T) {
+	client := newMemClient("running", "exited")
+	client.panes["exited"].running = false
+	term := terminal.New(client)
+	for id, want := range map[string][2]bool{
+		"running": {true, true},
+		"exited":  {false, true},
+		"absent":  {false, true},
+	} {
+		if live, known := term.PaneLive(id); live != want[0] || known != want[1] {
+			t.Errorf("PaneLive(%s) = %v, %v, want %v, %v", id, live, known, want[0], want[1])
+		}
+	}
+	if live, known := terminal.New(downClient{client}).PaneLive("running"); live || known {
+		t.Errorf("PaneLive on an unreachable host = %v, %v, want nothing known", live, known)
+	}
+}

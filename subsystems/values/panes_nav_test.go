@@ -129,7 +129,9 @@ const panesTestConfig = `{
   "childWhen": [{"field": "paneKind", "op": "eq", "value": "subagent"}],
   "projectKind": "project",
   "projectFields": ["project"],
-  "projectVia": ["task", "lane"],
+  "projectVia": ["task", "lane", "parent"],
+  "projectRootKinds": ["task"],
+  "projectRootEmpty": "parent",
   "ungroupedLabel": "No project",
   "paneView": "terminal",
   "paneViewSetting": "panes.paneView",
@@ -385,6 +387,84 @@ func TestPanesNavGroupsByProjectInRankOrder(t *testing.T) {
 	wantIDs(t, "panes with no project", rows["No project"], "loose-new", "loose-old")
 }
 
+func TestPanesNavRootTaskIsItsPanesProject(t *testing.T) {
+	t.Parallel()
+	reader := newPanesTestReader()
+	read := "2026-12-01T00:00:00Z"
+	root := reader.add("task", "Root task", Map{"readAt": read, "updatedAt": "2026-12-02T00:00:00Z"})
+	sub := reader.add("task", "sub", Map{"parent": root.Ref()})
+	deep := reader.add("task", "deep", Map{"parent": sub.Ref()})
+	project := reader.add("project", "Real project", Map{"readAt": read, "updatedAt": "2026-12-01T00:00:00Z"})
+	owned := reader.add("task", "owned-root", Map{"project": project.Ref()})
+	ownedSub := reader.add("task", "owned-sub", Map{"parent": owned.Ref()})
+	lane := reader.add("lane", "lane", Map{"task": deep.Ref()})
+	// Two tasks that name each other as parent never reach a root.
+	loopA := reader.add("task", "loop-a", Map{"parent": Ref{Kind: "task", ID: "loop-b"}})
+	reader.add("task", "loop-b", Map{"parent": loopA.Ref()})
+
+	reader.add("pane", "on-root", Map{"runStatus": "running", "task": root.Ref(), "updatedAt": "2026-12-05T00:00:00Z"})
+	reader.add("pane", "on-sub", Map{"runStatus": "running", "task": sub.Ref(), "updatedAt": "2026-12-04T00:00:00Z"})
+	reader.add("pane", "on-deep", Map{"runStatus": "running", "task": deep.Ref(), "updatedAt": "2026-12-03T00:00:00Z"})
+	reader.add("pane", "via-lane", Map{"runStatus": "running", "lane": lane.Ref(), "updatedAt": "2026-12-02T00:00:00Z"})
+	reader.add("pane", "on-owned-sub", Map{"runStatus": "running", "task": ownedSub.Ref()})
+	reader.add("pane", "in-loop", Map{"runStatus": "running", "task": loopA.Ref()})
+	reader.add("pane", "missing-task", Map{"runStatus": "running", "task": Ref{Kind: "task", ID: "nope"}})
+
+	nav := panesNav(t, reader, nil)
+	wantIDs(t, "groups", groupLabels(nav), "Root task", "Real project", "No project", "Everywhere")
+	rows := railRows(nav)
+	wantIDs(t, "panes of the root task", rows["Root task"], "on-root", "on-sub", "on-deep", "via-lane")
+	// A project named anywhere up the chain wins over the root task above it.
+	wantIDs(t, "panes of the project", rows["Real project"], "on-owned-sub")
+	wantIDs(t, "panes with no root", rows["No project"], "in-loop", "missing-task")
+
+	// With no root kinds configured, only project records group panes.
+	cfg := builtinPanesConfig(t)
+	cfg.ProjectRootKinds = nil
+	plain, err := cfg.PanesNav("Live Panes", Route{View: "panes"}, reader, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIDs(t, "groups without root kinds", groupLabels(plain), "Real project", "No project", "Everywhere")
+}
+
+func TestPanesNavSubpaneExtraKeepsItsRouteAcrossASave(t *testing.T) {
+	t.Parallel()
+	reader := newPanesTestReader()
+	seedExtras(reader)
+	// The pane kind is left to its default.
+	cfg := builtinPanesConfig(t)
+	cfg.Kind = ""
+	nav, err := cfg.PanesNav("Live Panes", Route{View: "panes"}, reader, panesTestSettings{"panes.paneView": "pane-home"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nav = selectRailRow(t, nav, "a").TogglePaneExtras()
+	view := func(nav Nav, id string) string {
+		t.Helper()
+		for _, rec := range nav.VisibleItems().Items() {
+			if rec.Ref().ID == id {
+				return rec.DefaultRoute().View
+			}
+		}
+		t.Fatalf("no rail row %s", id)
+		return ""
+	}
+	if got := view(nav, "a-side"); got != "pane-home" {
+		t.Fatalf("subpane extra opens %q, want pane-home", got)
+	}
+	saved := reader.add("pane", "a-side", Map{"runStatus": "running", "parentPane": Ref{Kind: "pane", ID: "a"}, "title": "renamed"})
+	nav = nav.refreshPanesRecord(saved.Ref(), saved).projectPanes()
+	if got := view(nav, "a-side"); got != "pane-home" {
+		t.Fatalf("subpane extra opens %q after a save, want pane-home", got)
+	}
+	top := reader.add("pane", "a", Map{"runStatus": "running", "title": "renamed"})
+	nav = nav.refreshPanesRecord(top.Ref(), top).projectPanes()
+	if got := view(nav, "a"); got != "pane-home" {
+		t.Fatalf("pane opens %q after a save, want pane-home", got)
+	}
+}
+
 func TestPanesNavGlobalEntriesInExactOrder(t *testing.T) {
 	t.Parallel()
 	reader := newPanesTestReader()
@@ -421,9 +501,10 @@ func TestPanesNavGlobalEntriesInExactOrder(t *testing.T) {
 // the first found three different ways.
 func seedExtras(reader *panesTestReader) {
 	read := "2026-12-01T00:00:00Z"
-	task := reader.add("task", "a-task", Map{"readAt": read})
+	work := reader.add("project", "Work", Map{"readAt": read})
+	task := reader.add("task", "a-task", Map{"readAt": read, "project": work.Ref()})
 	a := reader.add("pane", "a", Map{"runStatus": "running", "task": task.Ref(), "updatedAt": "2026-12-09T00:00:00Z"})
-	b := reader.add("pane", "b", Map{"runStatus": "running", "updatedAt": "2026-12-08T00:00:00Z"})
+	b := reader.add("pane", "b", Map{"runStatus": "running", "project": work.Ref(), "updatedAt": "2026-12-08T00:00:00Z"})
 	reader.add("pane", "a-side", Map{"runStatus": "running", "parentPane": a.Ref(), "updatedAt": "2026-12-02T00:00:00Z"})
 	reader.add("pane", "a-agent", Map{"runStatus": "idle", "parent": a.Ref(), "paneKind": "subagent", "updatedAt": "2026-12-03T00:00:00Z"})
 	reader.add("pane", "a-dead-side", Map{"runStatus": "exited", "parentPane": a.Ref()})
@@ -447,7 +528,7 @@ func TestPanesNavSubpanesAreExtrasNotTopLevel(t *testing.T) {
 	seedExtras(reader)
 	nav := panesNav(t, reader, nil)
 
-	wantIDs(t, "top-level panes", railRows(nav)["No project"], "a", "b")
+	wantIDs(t, "top-level panes", railRows(nav)["Work"], "a", "b")
 	cfg := builtinPanesConfig(t)
 	list, err := cfg.CollectionNav("Subpanes", Route{View: "panes_collection", Params: Map{"kind": "pane", "children": true}}, reader, nil)
 	if err != nil {
@@ -468,12 +549,12 @@ func TestPanesNavTogglesExtrasForTheFocusedPaneOnly(t *testing.T) {
 	reader := newPanesTestReader()
 	seedExtras(reader)
 	nav := panesNav(t, reader, nil)
-	wantIDs(t, "default rail", railRows(nav)["No project"], "a", "b")
+	wantIDs(t, "default rail", railRows(nav)["Work"], "a", "b")
 
 	// Extras come grouped by kind in the configured order, ranked in each kind.
 	aExtras := []string{"a-agent", "a-side", "a-page", "a-qa-unread", "a-q-pinned", "a-q-read", "a-cmd", "a-lane", "a-other-task", "a-task", "a-doc"}
 	onA := selectRailRow(t, nav, "a").TogglePaneExtras()
-	wantIDs(t, "rail after toggling a", railRows(onA)["No project"], append(append([]string{"a"}, aExtras...), "b")...)
+	wantIDs(t, "rail after toggling a", railRows(onA)["Work"], append(append([]string{"a"}, aExtras...), "b")...)
 	if selected, _ := onA.Selected(); selected.Ref().ID != "a" {
 		t.Fatalf("cursor after toggle = %s, want pane a", selected.Ref())
 	}
@@ -483,14 +564,14 @@ func TestPanesNavTogglesExtrasForTheFocusedPaneOnly(t *testing.T) {
 
 	// From one of its extras, the toggle still belongs to pane a.
 	fromExtra := selectRailRow(t, onA, "a-q-read").TogglePaneExtras()
-	wantIDs(t, "rail after toggling from an extra", railRows(fromExtra)["No project"], "a", "b")
+	wantIDs(t, "rail after toggling from an extra", railRows(fromExtra)["Work"], "a", "b")
 	if selected, _ := fromExtra.Selected(); selected.Ref().ID != "a" {
 		t.Fatalf("cursor after closing from an extra = %s, want pane a", selected.Ref())
 	}
 
 	// Pane b opens on its own; a record both panes relate to shows under each.
 	both := selectRailRow(t, onA, "b").TogglePaneExtras()
-	wantIDs(t, "rail with both open", railRows(both)["No project"], append(append([]string{"a"}, aExtras...), "b", "b-q", "a-lane")...)
+	wantIDs(t, "rail with both open", railRows(both)["Work"], append(append([]string{"a"}, aExtras...), "b", "b-q", "a-lane")...)
 
 	// An app-wide entry has no pane to toggle.
 	onGlobal := selectRailRow(t, nav, "panes/Everywhere/tasks")
@@ -517,7 +598,7 @@ func TestPanesNavTogglesExtrasForAllPanes(t *testing.T) {
 	if none.PaneExtrasShown(a) || none.PaneExtrasShown(b) {
 		t.Fatal("toggle-all from all open did not close every pane")
 	}
-	wantIDs(t, "rail after closing all", railRows(none)["No project"], "a", "b")
+	wantIDs(t, "rail after closing all", railRows(none)["Work"], "a", "b")
 
 	// With only some panes open, toggle-all opens the rest rather than closing.
 	some := selectRailRow(t, nav, "a").TogglePaneExtras().ToggleAllPaneExtras()
@@ -549,7 +630,7 @@ func TestPanesNavShowExtrasByDefaultSetting(t *testing.T) {
 	if !on.PaneExtrasShown(a) || !on.PaneExtrasShown(b) {
 		t.Fatal("extras stay closed with panes.showExtrasByDefault=true")
 	}
-	if rows := railRows(on)["No project"]; !slices.Contains(rows, "a-doc") || !slices.Contains(rows, "b-q") {
+	if rows := railRows(on)["Work"]; !slices.Contains(rows, "a-doc") || !slices.Contains(rows, "b-q") {
 		t.Fatalf("default-open rail = %v, want both panes' extras", rows)
 	}
 	// With everything open, toggle-all closes everything and the per-pane toggle closes one.
@@ -573,7 +654,7 @@ func TestPanesNavKeepsOpenExtrasAcrossRefresh(t *testing.T) {
 	reader.link(reader.records[a], reader.add("question", "a-q-new", Map{"updatedAt": "2026-12-10T00:00:00Z"}))
 	fresh := open.refresh(panesNav(t, reader, nil))
 
-	rows := railRows(fresh)["No project"]
+	rows := railRows(fresh)["Work"]
 	if !fresh.PaneExtrasShown(a) || !slices.Contains(rows, "a-q-new") {
 		t.Fatalf("refreshed rail = %v, want pane a still open with its new question", rows)
 	}

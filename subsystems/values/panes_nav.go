@@ -167,6 +167,8 @@ type PanesNavConfig struct {
 	ProjectKind        string              `json:"projectKind,omitempty"`
 	ProjectFields      []string            `json:"projectFields,omitempty"`
 	ProjectVia         []string            `json:"projectVia,omitempty"`
+	ProjectRootKinds   []string            `json:"projectRootKinds,omitempty"`
+	ProjectRootEmpty   string              `json:"projectRootEmpty,omitempty"`
 	ProjectTone        string              `json:"projectTone,omitempty"`
 	UngroupedLabel     string              `json:"ungroupedLabel,omitempty"`
 	PaneView           string              `json:"paneView,omitempty"`
@@ -200,14 +202,17 @@ func settingBool(settings SettingsReader, key string) bool {
 // predicate, and a reader that knows the terminal host's panes must not
 // report it gone.
 func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
+	if !slices.ContainsFunc(c.LiveWhen, func(p PropertyPredicate) bool {
+		return p.matches(pane.Field(p.Field))
+	}) {
+		return false
+	}
 	if host, ok := reader.(PaneLiveness); ok {
 		if live, known := host.PaneLive(pane.Ref().ID); known && !live {
 			return false
 		}
 	}
-	return slices.ContainsFunc(c.LiveWhen, func(p PropertyPredicate) bool {
-		return p.matches(pane.Field(p.Field))
-	})
+	return true
 }
 
 // ParentPane returns the pane a child pane belongs to. A pane that satisfies
@@ -385,21 +390,45 @@ func (c PanesNavConfig) projectOf(pane Record, reader GraphReader, loaded map[Re
 		}
 		return Record{}, false
 	}
-	if project, ok := projectIn(pane); ok {
-		return project, true
-	}
-	for _, field := range c.ProjectVia {
-		ref, ok := pane.Field(field).AsRef()
-		if !ok {
-			continue
+	// Walk upward from the pane through the via fields. A record that names a
+	// project ends the walk; so does a root record, which is its own project.
+	seen := map[Ref]bool{pane.Ref(): true}
+	var walk func(rec Record, start bool) (Record, bool)
+	walk = func(rec Record, start bool) (Record, bool) {
+		if project, ok := projectIn(rec); ok {
+			return project, true
 		}
-		if via, found := load(ref); found {
-			if project, ok := projectIn(via); ok {
-				return project, true
+		if !start && c.isProjectRoot(rec) {
+			return rec, true
+		}
+		for _, field := range c.ProjectVia {
+			ref, ok := rec.Field(field).AsRef()
+			if !ok || ref.IsZero() || seen[ref] {
+				continue
+			}
+			seen[ref] = true
+			if via, found := load(ref); found {
+				if project, ok := walk(via, false); ok {
+					return project, true
+				}
 			}
 		}
+		return Record{}, false
 	}
-	return Record{}, false
+	return walk(pane, true)
+}
+
+// isProjectRoot reports whether rec stands as a project itself: one of the
+// root kinds with its root field empty, as a task with no parent.
+func (c PanesNavConfig) isProjectRoot(rec Record) bool {
+	if !slices.Contains(c.ProjectRootKinds, rec.Kind()) {
+		return false
+	}
+	if c.ProjectRootEmpty == "" {
+		return true
+	}
+	ref, ok := rec.Field(c.ProjectRootEmpty).AsRef()
+	return !ok || ref.IsZero()
 }
 
 // extrasOf reads pane's extras, grouped by kind in configured order and
@@ -432,7 +461,7 @@ func (s *panesNavState) extrasOf(pane Record, top map[Ref]bool) []panesExtra {
 				continue
 			}
 			seen[rec.Ref()] = true
-			if rec.Kind() == s.config.Kind && s.paneView != "" {
+			if rec.Kind() == s.config.paneKind() && s.paneView != "" {
 				rec = rec.WithDefaultRoute(rec.Route(s.paneView))
 			}
 			out = append(out, panesExtra{record: rec, row: panesRow{depth: 1, glyph: extra.Glyph, tone: extra.Tone}})
@@ -551,7 +580,7 @@ func (n Nav) refreshPanesRecord(prior Ref, fresh Record) Nav {
 		rows = slices.Clone(rows)
 		for at, extra := range rows {
 			if extra.record.Ref() == prior {
-				rows[at].record = fresh
+				rows[at].record = fresh.WithDefaultRoute(extra.record.DefaultRoute())
 			}
 		}
 		state.extras[ref] = rows

@@ -670,3 +670,82 @@ func TestPanesBindingsCollideWithNothing(t *testing.T) {
 		}
 	}
 }
+
+// paneHost is a terminal host that holds the panes named in it; the value
+// says whether the pane's process still runs. A host that is down knows nothing.
+type paneHost struct {
+	panes map[string]bool
+	down  bool
+}
+
+func (h *paneHost) PaneLive(id string) (live, known bool) {
+	if h.down {
+		return false, false
+	}
+	return h.panes[id], true
+}
+
+func TestPanesPageDropsPanesTheTerminalHostReportsGone(t *testing.T) {
+	t.Parallel()
+	host := &paneHost{panes: map[string]bool{}}
+	proto := subsystems.NewPrototype(openTestStore(t, "mtm.db"), nil, subsystems.WithPaneHost(host))
+	pane := func(title, status string) values.Record {
+		return createPortalRecord(t, proto, "pane", values.Map{"title": title, "runStatus": status})
+	}
+	running := pane("Really running", "running")
+	exited := pane("Exited in host", "running")
+	pane("Missing from host", "idle")
+	dead := pane("Dead in store", "dead")
+	createPortalRecord(t, proto, "pane", values.Map{"title": "Gone helper", "parentPane": running.Ref(), "runStatus": "running"})
+	host.panes[running.Ref().ID] = true
+	host.panes[exited.Ref().ID] = false
+	// The host still runs a pane whose record says it ended: the record wins.
+	host.panes[dead.Ref().ID] = true
+
+	h := mountPanes(t, proto)
+	h.wantGroup("No project", "Really running")
+	h.key("X")
+	h.wantGroup("No project", "Really running")
+
+	// The host loses its last pane: the rail lists no pane, not the stale records.
+	host.panes[running.Ref().ID] = false
+	gone := mountPanes(t, proto)
+	if labels := gone.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
+		t.Fatalf("groups with every pane gone from the host = %v, want only Everywhere", labels)
+	}
+
+	// panes.showDefunct lists them all again.
+	setSetting(t, proto, "panes.showDefunct", true)
+	if got := mountPanes(t, proto).group("No project"); len(got) != 4 {
+		t.Fatalf("panes with panes.showDefunct=true = %v, want the 4 top-level panes", got)
+	}
+	setSetting(t, proto, "panes.showDefunct", false)
+
+	// A host that cannot answer leaves the records to decide.
+	host.down = true
+	offline := mountPanes(t, proto)
+	if got := offline.group("No project"); len(got) != 3 || slices.Contains(got, "Dead in store") {
+		t.Fatalf("panes with the host down = %v, want the 3 panes whose records say live", got)
+	}
+}
+
+func TestPanesPageGroupsPanesUnderTheirRootTask(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	root := createPortalRecord(t, proto, "task", values.Map{"title": "v3"})
+	sub := createPortalRecord(t, proto, "task", values.Map{"title": "Subtask", "parent": root.Ref()})
+	nested := createPortalRecord(t, proto, "task", values.Map{"title": "Nested", "parent": sub.Ref()})
+	project := createPortalRecord(t, proto, "project", values.Map{"title": "Alpha"})
+	createPortalRecord(t, proto, "pane", values.Map{"title": "On root", "task": root.Ref(), "runStatus": "running"})
+	createPortalRecord(t, proto, "pane", values.Map{"title": "On nested", "task": nested.Ref(), "runStatus": "idle"})
+	createPortalRecord(t, proto, "pane", values.Map{"title": "On project", "project": project.Ref(), "runStatus": "idle"})
+	createPortalRecord(t, proto, "pane", values.Map{"title": "Loose", "runStatus": "idle"})
+
+	h := mountPanes(t, proto)
+	h.wantGroup("v3", "On nested", "On root")
+	h.wantGroup("Alpha", "On project")
+	h.wantGroup("No project", "Loose")
+	if !strings.Contains(h.frame.String(), "V3 (showing 2 of 2)") {
+		t.Fatalf("frame has no v3 group:\n%s", h.frame.String())
+	}
+}
