@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -187,6 +188,10 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	case page.Layout() == "nav-stack" && len(projected) >= 2:
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 		body.Children = p.navStack(page, regions, projected, prefix)
+	case page.Layout() == "rows" && slices.ContainsFunc(regions, func(r values.Region) bool { return r.HeightPct() > 0 }):
+		for i, weight := range stackWeights(regions) {
+			projected[i].Box.Flex = weight
+		}
 	case page.Layout() == "columns":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 	case page.Layout() == "" && len(regions) == 2:
@@ -356,6 +361,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
+	params["markdownScrolled"] = r.MarkdownScrolled()
 	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok {
 		params["width"] = rect.W
 	}

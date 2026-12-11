@@ -21,18 +21,18 @@ func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if param(in, "view", "rendered") == "show" {
 		return buildShow(in)
 	}
+	if source := param(in, "sourceContent", ""); source != "" {
+		// The source already starts with its provenance. A heading made from the
+		// subject's title could contain the term ahead of the source passage.
+		return buildStoredMarkdown(in, source)
+	}
 	var root ochazukeui.ViewNode
-	raw := rec.Field("root").Value
-	if raw != nil {
-		payload, ok := raw.(string)
-		if !ok {
-			encoded, err := json.Marshal(raw)
-			if err != nil {
-				return ochazukeui.ViewNode{}, err
-			}
-			payload = string(encoded)
+	if raw := rec.Field("root").Value; raw != nil {
+		payload, err := recordJSONBytes(raw)
+		if err != nil {
+			return ochazukeui.ViewNode{}, err
 		}
-		if err := json.Unmarshal([]byte(payload), &root); err != nil {
+		if err := json.Unmarshal(payload, &root); err != nil {
 			root = ochazukeui.ViewNode{}
 		}
 	}
@@ -46,19 +46,25 @@ func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if root.Kind == "" && text == "" {
 		return buildShow(in)
 	}
+	heading := strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText()}, "\n\n")
+	if root.Kind == "" {
+		return buildStoredMarkdown(in, heading+"\n\n"+text)
+	}
+	node, err := buildStoredMarkdown(in, heading)
+	// Keep the authored node verbatim; the shared scroll owns its viewport.
+	node.Children = append(node.Children, root)
+	return node, err
+}
+
+func buildStoredMarkdown(in values.ViewInput, text string) (ochazukeui.ViewNode, error) {
 	in.Params = maps.Clone(in.Params)
 	if in.Params == nil {
 		in.Params = values.Map{}
 	}
-	in.Params["markdown"] = strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText(), text}, "\n\n")
+	in.Params["markdown"] = text
 	node, err := buildMarkdown(in)
 	node.Traits = append(node.Traits, "nav", "filter")
 	node.Filter = &ochazukeui.FilterSpec{ID: node.ID}
-	if root.Kind != "" {
-		// Keep the authored node verbatim; the shared scroll owns its viewport.
-		node.Children[0].Props["markdown"] = strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText()}, "\n\n")
-		node.Children = append(node.Children, root)
-	}
 	return node, err
 }
 

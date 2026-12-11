@@ -1,13 +1,14 @@
 {
   "id": "context_item",
   "titleFrom": "record",
-  "description": "Context value, local content preview, and linked records.",
+  "description": "Context value, source response or local content, and linked records.",
   "live": true,
   "layout": "rows",
   "regions": [
     {
       "id": "overview",
       "title": "Reference",
+      "heightPct": 15,
       "kind": "list",
       "viewKey": "cards",
       "mode": "browse",
@@ -31,10 +32,47 @@
     },
     {
       "id": "content",
-      "title": "Content",
+      "title": "Source / Content",
+      "heightPct": 65,
       "kind": "markdown",
       "viewKey": "stored_page",
       "viewParams": {
+        "highlightField": "value",
+        "highlightSetting": "context.highlightValue",
+        "highlightTone": "search.current",
+        "highlightToneSetting": "context.highlightTone",
+        "sourceLookup": {
+          "setting": "context.sourcePreview",
+          "matchFields": ["value", "url", "path", "filePath"],
+          "relations": [
+            {"relation": "spawnedBy", "targetKinds": ["turn", "document", "ui.page", "question", "message"]},
+            {"relation": "context", "targetKinds": ["document", "ui.page", "question", "message"]}
+          ],
+          "occurrences": {
+            "kind": "context.occurrence",
+            "recordField": "context",
+            "targetField": "of",
+            "sourceField": "source",
+            "limit": 20
+          },
+          "siblingFallback": {
+            "viaField": "pane",
+            "targetKind": "turn",
+            "targetViaField": "pane",
+            "timeFields": ["lastSeenAt", "firstSeenAt", "createdAt"],
+            "targetTimeFields": ["endedAt", "startedAt", "createdAt"],
+            "limit": 40
+          },
+          "extractors": {
+            "turn": {"fields": ["response", "prompt", "summary"], "headerLabel": "Turn", "headerFields": ["harness", "startedAt"]},
+            "ui.page": {"fields": ["markdown", "body"], "rootField": "root", "headerLabel": "Page", "headerFields": ["title"]},
+            "document": {"fields": ["markdown", "body"], "fileFields": ["path", "filePath"], "headerLabel": "Document", "headerFields": ["title"]},
+            "question": {"fields": ["answer", "details", "prompt"], "headerLabel": "Question", "headerFields": ["title"]},
+            "message": {"fields": ["body"], "headerLabel": "Message", "headerFields": ["subject", "createdAt"]},
+            "capture": {"fields": ["body"], "headerLabel": "Capture", "headerFields": ["title", "createdAt"]},
+            "prompt.segment": {"fields": ["instructions", "promptTemplate", "goal"], "headerLabel": "Prompt segment", "headerFields": ["name"]}
+          }
+        },
         "fileFields": [
           "value",
           "path",
@@ -71,6 +109,7 @@
     {
       "id": "links",
       "title": "Related",
+      "heightPct": 20,
       "kind": "list",
       "viewKey": "table",
       "mode": "browse",

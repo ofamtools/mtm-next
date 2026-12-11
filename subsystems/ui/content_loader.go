@@ -16,6 +16,23 @@ import (
 // Only page loading reads files; presenters consume the prepared content value.
 func (a *PageAssembler) loadRecordContent(spec *values.RegionSpec) {
 	params := values.Args(spec.ViewParams)
+	if field := params.String("highlightField", ""); field != "" {
+		spec.ViewParams = maps.Clone(spec.ViewParams)
+		highlight := ""
+		if setting := params.String("highlightSetting", ""); setting == "" || a.settings.Bool(setting, true) {
+			highlight = firstContent(*a.record, []string{field})
+		}
+		spec.ViewParams["highlight"] = highlight
+		if setting := params.String("highlightToneSetting", ""); setting != "" {
+			spec.ViewParams["highlightTone"] = a.settings.String(setting, params.String("highlightTone", ""))
+		}
+	}
+	if content := a.resolveSourceContent(params["sourceLookup"]); content != "" {
+		spec.ViewParams = maps.Clone(spec.ViewParams)
+		spec.ViewParams["sourceContent"] = content
+		spec.Markdown = content
+		return
+	}
 	fields := params.Strings("contentFields")
 	codeFields := params.Strings("codeFields")
 	fileFields := params.Strings("fileFields")
@@ -65,6 +82,9 @@ func (a *PageAssembler) loadRecordContent(spec *values.RegionSpec) {
 	}
 	spec.ViewParams = maps.Clone(spec.ViewParams)
 	spec.ViewParams["content"] = content
+	if spec.Kind == values.RegionMarkdown {
+		spec.Markdown = content
+	}
 }
 
 func firstContent(record values.Record, fields []string) string {

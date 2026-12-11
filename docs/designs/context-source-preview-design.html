@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Source-Response Preview &amp; Highlighted Value</title>
+<style>
+  :root {
+    --bg: #0f141d;
+    --surface: #161d29;
+    --border: #2c384d;
+    --text: #e6edf6;
+    --muted: #93a4bc;
+    --accent: #67e8f9;
+    --green: #6ee7b7;
+    --amber: #fcd34d;
+    --magenta: #f0abfc;
+    --red: #fca5a5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    max-width: 1120px;
+    margin: 32px auto;
+    padding: 0 20px 64px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  h1, h2, h3 { margin: 0 0 10px; font-weight: 650; }
+  h1 { font-size: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  h2 { font-size: 18px; margin-top: 28px; color: var(--accent); }
+  p { margin: 8px 0; color: var(--text); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .badge {
+    display: inline-block;
+    font: 600 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 2px 7px;
+    border-radius: 4px;
+    vertical-align: middle;
+    margin-left: 6px;
+    border: 1px solid transparent;
+  }
+  .b-pure { background: #132a23; color: var(--green); border-color: #214d3f; }
+  .b-cross { background: #2c1e36; color: var(--magenta); border-color: #4f3161; }
+  .b-internal { background: #192436; color: var(--accent); border-color: #2b3f5e; }
+  .b-type { background: #2d2515; color: var(--amber); border-color: #54431e; }
+  .b-data { background: #1c2430; color: #cbd5e1; border-color: #364357; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    padding: 12px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; margin: 16px 0;
+  }
+  .toolbar input[type="text"] {
+    background: var(--bg); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 6px; font-size: 14px; min-width: 210px;
+  }
+  .toolbar label { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .index-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px;
+    margin: 12px 0 24px;
+  }
+  .index-box, .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px;
+  }
+  .card { margin: 12px 0; }
+  .card h3 { font-size: 15px; display: flex; flex-wrap: wrap; align-items: center; }
+  .kw-file { color: var(--accent); font-family: ui-monospace, monospace; font-weight: 600; }
+  .kw-func { color: var(--green); font-family: ui-monospace, monospace; }
+  .kw-struct { color: var(--amber); font-family: ui-monospace, monospace; }
+  .kw-field { color: var(--magenta); font-family: ui-monospace, monospace; }
+  ul.sym { margin: 6px 0 0 18px; padding: 0; }
+  ul.sym li { margin: 3px 0; }
+  pre {
+    background: #0b0f17; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px; overflow-x: auto; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #d8e3f0;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--green); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #141c28; color: var(--accent); font-weight: 600; }
+  .hl-hit { outline: 2px solid var(--amber); background: #221f14 !important; }
+  .muted { color: var(--muted); }
+  .preview-mock {
+    background: #0b0f17; border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px 14px; font: 13px/1.55 ui-monospace, monospace;
+  }
+  .pill-hl {
+    background: var(--accent); color: #0f141d; font-weight: 700;
+    padding: 0 4px; border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<h1>
+  Source-Response Preview &amp; Highlighted Value
+  <span class="badge b-pure">ZERO SPECIAL CASES</span>
+  <span class="badge b-cross">OCHAZUKE v1.50.0 + MTM-NEXT v0.3.15</span>
+</h1>
+<p class="muted">
+  Generic Markdown term highlighting and auto-scroll in <code>ochazuke/ui</code> paired with declarative
+  <code>sourceLookup</code> + <code>highlightField</code> config in <code>mtm-next</code>. Browsing Context Items
+  (or any noun declaring <code>sourceLookup</code>) shows the full source message/response in the right pane with
+  the focused item's value visibly spotlighted and scrolled into view.
+</p>
+
+<div class="toolbar">
+  <input id="filter" type="text" placeholder="Filter cards by symbol or text...">
+  <input id="highlight" type="text" placeholder="Highlight without filtering...">
+  <label><input id="crossOnly" type="checkbox"> Cross-subsystem only</label>
+</div>
+
+<h2>Nested Symbol Index</h2>
+<div class="index-grid">
+  <div class="index-box">
+    <a class="kw-file" href="#och-highlight">ochazuke/ui/markdown_highlight.go</a>
+    <span class="badge b-pure">LIBRARY</span>
+    <ul class="sym">
+      <li><a class="kw-func" href="#och-highlight">MarkdownHighlightLine</a> <span class="badge b-pure">func</span></li>
+      <li><a class="kw-func" href="#och-highlight">overlayHighlightSpans</a> <span class="badge b-internal">func</span></li>
+      <li><a class="kw-func" href="#och-highlight">renderCodeHighlightLine</a> <span class="badge b-internal">func</span></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#och-scroll">ochazuke/ui/scroll_follow.go</a>
+    <span class="badge b-pure">LIBRARY</span>
+    <ul class="sym">
+      <li><a class="kw-func" href="#och-scroll">ctx.scrollOffset</a> <span class="badge b-type">method</span></li>
+      <li><a class="kw-func" href="#och-scroll">ctx.highlightScrollOffset</a> <span class="badge b-internal">method</span></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#mtm-source">mtm-next/subsystems/ui/source_content.go</a>
+    <span class="badge b-cross">APP</span>
+    <ul class="sym">
+      <li><a class="kw-struct" href="#mtm-source">sourceLookupConfig</a> <span class="badge b-data">struct</span></li>
+      <li><a class="kw-func" href="#mtm-source">PageAssembler.resolveSourceContent</a> <span class="badge b-cross">method</span></li>
+      <li><a class="kw-func" href="#mtm-source">extractRecordMarkdown</a> <span class="badge b-pure">func</span></li>
+      <li><a class="kw-func" href="#mtm-source">extractMatchingRootSection</a> <span class="badge b-pure">func</span></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#mtm-render">mtm-next/subsystems/ui/registry.go + project.go</a>
+    <span class="badge b-cross">APP</span>
+    <ul class="sym">
+      <li><a class="kw-func" href="#mtm-render">buildMarkdown</a> <span class="badge b-type">func</span></li>
+      <li><a class="kw-func" href="#mtm-render">buildStoredPage</a> <span class="badge b-type">func</span></li>
+      <li><a class="kw-func" href="#mtm-render">Projector.pageNode</a> <span class="badge b-type">method</span></li>
+    </ul>
+  </div>
+  <div class="index-box">
+    <a class="kw-file" href="#mtm-pages">mtm-next JSON Pages &amp; Settings</a>
+    <span class="badge b-data">DATA</span>
+    <ul class="sym">
+      <li><a class="kw-field" href="#mtm-pages">context_item.json</a> <span class="badge b-data">page</span></li>
+      <li><a class="kw-field" href="#mtm-pages">classic_context_index.json</a> <span class="badge b-data">page</span></li>
+      <li><a class="kw-field" href="#mtm-pages">settings.json</a> <span class="badge b-data">opt-outs</span></li>
+    </ul>
+  </div>
+</div>
+
+<h2>Visual Preview (Right Pane)</h2>
+<div class="preview-mock">
+&gt; Source: Turn · antigravity · 2026-12-11T08:42:31Z<br><br>
+### Resolution Rules<br>
+- Every surface computes <span class="pill-hl">ResolvedTheme(scope) = GlobalSignals(focus, success, warning, error, info) + Palette(scope.palette)</span> at render time.<br>
+- Focus remains an exclusive global slot across all 18 palettes.
+</div>
+
+<h2>Architecture Diagram</h2>
+<pre class="mermaid">
+flowchart LR
+  List["Index / Classic Context List\n(focused Context record)"] -->|"follows + followMode: route"| Route["DefaultRoute -> context_item"]
+  Route --> Loader["PageAssembler.loadRecordContent\n(source_content.go)"]
+  Loader -->|"1. relations (spawnedBy)"| Turn["turn.response / prompt"]
+  Loader -->|"2. occurrences (of)"| PageDoc["ui.page.root / document.body"]
+  Loader -->|"3. siblingFallback (pane + time)"| PaneTurn["nearest pane turn containing value"]
+  Loader -->|"4. local fallback"| Local["contentFields / codeFields / fileFields"]
+  Turn --> MD["KindScroll (scrollToHighlight)\n-> KindMarkdown (highlight, highlightTone)"]
+  PageDoc --> MD
+  PaneTurn --> MD
+  Local --> MD
+  MD --> Och["ochazuke/ui\nmdLinesWith + overlayHighlightSpans"]
+</pre>
+
+<h2>Component Details</h2>
+
+<article class="card" id="och-highlight" data-cross="false">
+  <h3>
+    <span class="kw-file">ochazuke/ui/markdown_highlight.go</span>
+    <span class="badge b-pure">PURE</span>
+    <span class="badge b-internal">LIBRARY ONLY</span>
+  </h3>
+  <p>
+    Adds two domain-free props on <code>KindMarkdown</code>: <code>highlight</code> (string substring or multi-line snippet)
+    and <code>highlightTone</code> (any token in <code>ui/tokens.json</code>, defaulting to <code>"search.current"</code>).
+  </p>
+  <p>
+    <b>Inline text, headings, quotes, lists, checkboxes, and GFM tables:</b> <code>parseMdInline</code> calls
+    <code>overlayHighlightSpans</code> after <code>scanMdInline</code> so matches inside <code>`code`</code>,
+    <code>**bold**</code>, or link labels override existing inline spans and remain unmistakably visible.
+  </p>
+  <p>
+    <b>Fenced code blocks:</b> <code>mdLinesWith</code> paints matching runs on code lines with <code>highlightTone</code>
+    while preserving <code>md.code</code> background fill for non-matching segments, including multi-line code snippet matches.
+  </p>
+  <p>
+    <b>Exported helper:</b> <code>MarkdownHighlightLine(text, term string, width int, outline bool) (int, bool)</code>
+    returns the 0-based wrapped line index of the first highlighted occurrence using the exact same renderer state.
+  </p>
+  <p class="muted">
+    Calls: <code>INTERNAL</code> <code>scanMdInline</code>, <code>mdLinesWith</code>, <code>styler.tone</code>. Zero colour literals; zero app words.
+  </p>
+</article>
+
+<article class="card" id="och-scroll" data-cross="false">
+  <h3>
+    <span class="kw-file">ochazuke/ui/scroll_follow.go</span>
+    <span class="badge b-pure">PURE</span>
+    <span class="badge b-internal">LIBRARY ONLY</span>
+  </h3>
+  <p>
+    Extends <code>KindScroll</code> with optional <code>scrollToHighlight</code> (bool) and
+    <code>highlightContextLines</code> (int, default <code>3</code>). When explicit <code>offset</code> is omitted
+    and <code>followTail</code> is false, <code>scrollOffset</code> checks descendants for the first
+    <code>KindMarkdown</code> with a non-empty <code>highlight</code>, computes its exact wrapped line at viewport width
+    <code>p.vw</code>, and anchors the viewport 3 lines above the match (clamped to <code>[0, p.maxOff]</code>).
+  </p>
+  <p class="muted">
+    Calls: <code>INTERNAL</code> <code>MarkdownHighlightLine</code>, <code>Renderer.recallMemo</code>;
+    <code>CROSS-TYPE</code> <code>layout.Solved.Rects</code>.
+  </p>
+</article>
+
+<article class="card" id="mtm-source" data-cross="true">
+  <h3>
+    <span class="kw-file">mtm-next/subsystems/ui/source_content.go</span>
+    <span class="badge b-cross">CROSS-SUBSYSTEM</span>
+    <span class="badge b-pure">DATA-DRIVEN</span>
+  </h3>
+  <p>
+    Called by <code>PageAssembler.loadRecordContent</code> whenever a region's <code>viewParams</code> declares
+    <code>sourceLookup</code> (and its opt-out setting is enabled). Zero hardcoded noun names in Go; every kind,
+    field, relation name, and extractor rule comes from JSON.
+  </p>
+  <p><b>Generic resolution pipeline (stops at first match containing <code>matchField</code>, else best provenance text):</b></p>
+  <ul>
+    <li><b>1. Direct relations:</b> walks configured relation kinds (e.g. <code>spawnedBy</code> -> <code>turn</code>, <code>document</code>, <code>ui.page</code>, <code>question</code>, <code>message</code>).</li>
+    <li><b>2. Occurrence records:</b> queries configured occurrence kind (e.g. <code>context.occurrence</code> filtered by <code>context == rec.Ref()</code>, newest first) and loads each non-empty target ref (<code>of</code>).</li>
+    <li><b>3. Sibling fallback:</b> when no direct/occurrence source yields text containing <code>matchField</code>, queries up to <code>limit</code> records of <code>targetKind</code> sharing <code>viaField</code> (e.g. <code>pane</code>) and selects the one containing <code>matchField</code> closest in time to <code>lastSeenAt</code>/<code>firstSeenAt</code>.</li>
+    <li><b>4. Multi-card <code>ui.page</code> isolation:</b> when a <code>ui.page</code> <code>root</code> JSON holds multiple top-level child cards (e.g. a Q&amp;A page), exports the specific child card containing <code>matchField</code> via <code>ochazuke/ui.ExportMarkdown</code> so the user sees the full response cleanly rather than 40 unrelated cards; falls back to full-page export when no single child isolates the match.</li>
+    <li><b>5. Local fallback:</b> if no source record resolves, <code>loadRecordContent</code> runs the existing <code>contentFields</code> / <code>codeFields</code> / <code>fileFields</code> / <code>emptyText</code> chain untouched.</li>
+  </ul>
+  <p class="muted">
+    Calls: <code>CROSS-SUBSYSTEM</code> <code>values.GraphReader.Related</code>, <code>Query</code>, <code>Load</code>;
+    <code>CROSS-SUBSYSTEM</code> <code>ochazuke/ui.ExportMarkdown</code>; <code>INTERNAL</code> <code>loadRecordContent</code>.
+  </p>
+</article>
+
+<article class="card" id="mtm-render" data-cross="true">
+  <h3>
+    <span class="kw-file">mtm-next/subsystems/ui/registry.go + stored_page.go + project.go + values/markdown_motions.go</span>
+    <span class="badge b-cross">CROSS-SUBSYSTEM</span>
+  </h3>
+  <p>
+    <b>Highlight forwarding:</b> <code>buildStoredPage</code> and <code>buildMarkdown</code> forward
+    <code>highlight</code>, <code>highlightTone</code>, and <code>scrollToHighlight</code> onto the rendered
+    <code>KindScroll</code> / <code>KindMarkdown</code> nodes whenever <code>highlight</code> is non-empty and its
+    opt-out setting is enabled.
+  </p>
+  <p>
+    <b>Smooth handoff to manual scroll:</b> <code>values.Region</code> tracks <code>markdownScrolled bool</code>.
+    Until the user scrolls that region, <code>buildMarkdown</code> omits explicit <code>offset</code> and sets
+    <code>scrollToHighlight: true</code> (with <code>scrollKey</code> keyed to the record ref) so <code>ochazuke</code>
+    lands directly on the highlighted term at the exact pane width. The first scroll motion seeds from
+    <code>markdownGeometry.Offset</code> and sets <code>markdownScrolled = true</code> so manual scrolling starts right
+    where the match is.
+  </p>
+  <p>
+    <b>Weighted vertical rows:</b> <code>Projector.pageNode</code> reuses existing <code>stackWeights(regions)</code>
+    when <code>page.Layout() == "rows"</code> and any region sets <code>heightPct</code>, giving
+    <code>context_item.json</code>'s response pane 65% height without squeezing it behind Overview/Related.
+  </p>
+  <p class="muted">
+    Calls: <code>CROSS-SUBSYSTEM</code> <code>ochazuke/ui.KindScroll</code>, <code>ochazuke/ui.KindMarkdown</code>;
+    <code>INTERNAL</code> <code>stackWeights</code>, <code>Region.MarkdownScrolled</code>.
+  </p>
+</article>
+
+<article class="card" id="mtm-pages" data-cross="true">
+  <h3>
+    <span class="kw-file">mtm-next JSON Pages &amp; Settings</span>
+    <span class="badge b-data">CONFIG / DATA</span>
+  </h3>
+  <ul>
+    <li><code>subsystems/ui/pages/context_item.json</code>: declares <code>sourceLookup</code>, <code>highlightField: "value"</code>, <code>highlightTone: "search.current"</code>, <code>highlightSetting: "context.highlightValue"</code>, and <code>heightPct</code> weights (<code>15 / 65 / 20</code>).</li>
+    <li><code>subsystems/ui/pages/classic_context_index.json</code>: adds right-side <code>detail</code> follower region (<code>follows: "context"</code>, <code>followMode: "route"</code>, <code>followModeSetting: "index.preview"</code>) so both <code>index?kind=context</code>, <code>classic_noun_index?kind=context</code>, and <code>classic_context_index</code> display the highlighted source response beside the list.</li>
+    <li><code>subsystems/config/defaults/settings.json</code>: adds opt-out settings <code>context.sourcePreview</code> (default <code>true</code>), <code>context.highlightValue</code> (default <code>true</code>), and <code>context.highlightTone</code> (default <code>"search.current"</code>, options <code>["search.current", "search.match", "match", "badge.warning", "badge.accent"]</code>).</li>
+  </ul>
+</article>
+
+<h2>Boundary Crossings Matrix</h2>
+<table>
+  <thead>
+    <tr><th>From</th><th>To</th><th>Contract</th><th>Direction</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><code>mtm-next/subsystems/ui</code></td>
+      <td><code>ochazuke/ui</code></td>
+      <td><code>KindMarkdown</code> props (<code>highlight</code>, <code>highlightTone</code>) + <code>KindScroll</code> prop (<code>scrollToHighlight</code>) + <code>ExportMarkdown</code></td>
+      <td>App -&gt; Library</td>
+    </tr>
+    <tr>
+      <td><code>mtm-next/subsystems/ui</code></td>
+      <td><code>mtm-next/subsystems/values</code></td>
+      <td><code>GraphReader</code> (<code>Load</code>, <code>Query</code>, <code>Related</code>) + <code>Region.MarkdownScrolled</code> + <code>Region.HeightPct</code></td>
+      <td>UI -&gt; Values</td>
+    </tr>
+    <tr>
+      <td><code>mtm-next JSON Pages</code></td>
+      <td><code>mtm-next/subsystems/ui</code></td>
+      <td>Declarative <code>viewParams.sourceLookup</code>, <code>highlightField</code>, <code>heightPct</code>, <code>follows</code></td>
+      <td>Data -&gt; Engine</td>
+    </tr>
+  </tbody>
+</table>
+
+<script>
+  const filterEl = document.getElementById('filter');
+  const hlEl = document.getElementById('highlight');
+  const crossEl = document.getElementById('crossOnly');
+  const cards = Array.from(document.querySelectorAll('article.card'));
+  function applyFilter() {
+    const q = filterEl.value.trim().toLowerCase();
+    const onlyCross = crossEl.checked;
+    cards.forEach(c => {
+      const hitQ = !q || c.textContent.toLowerCase().includes(q);
+      const hitC = !onlyCross || c.dataset.cross === 'true';
+      c.hidden = !(hitQ && hitC);
+    });
+  }
+  function applyHighlight() {
+    const q = hlEl.value.trim().toLowerCase();
+    cards.forEach(c => {
+      c.classList.toggle('hl-hit', !!q && c.textContent.toLowerCase().includes(q));
+    });
+  }
+  filterEl.addEventListener('input', applyFilter);
+  crossEl.addEventListener('change', applyFilter);
+  hlEl.addEventListener('input', applyHighlight);
+</script>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "dark" });
+</script>
+</body>
+</html>

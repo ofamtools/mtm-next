@@ -23,6 +23,16 @@
         "queryFilter": true,
         "sortBy": "title"
       }
+    },
+    {
+      "id": "detail",
+      "region": "detail",
+      "label": "Preview",
+      "accepts": [
+        "record",
+        "related"
+      ],
+      "defaultViewKey": "show"
     }
   ],
   "regions": [
@@ -42,6 +52,15 @@
         "queryFilter": true,
         "sortBy": "title"
       }
+    },
+    {
+      "id": "detail",
+      "title": "Preview",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "context",
+      "followMode": "route",
+      "followModeSetting": "index.preview"
     }
   ]
 }

@@ -140,6 +140,9 @@ type Query struct {
 	Parent      *core.Ref
 	ParentField string
 	Roots       bool
+	// MatchRefText compares Parent with the displayed reference, including
+	// legacy string values. It is used for a declared ref property in Where.
+	MatchRefText bool
 
 	// Query is matched against FilterField, or against every field when
 	// FilterField is empty. Matching ignores case.
@@ -294,10 +297,19 @@ func preferParentIndex(q Query, parentField string, pushParent bool) bool {
 }
 
 func buildQuerySQL(q Query, parentField string, pushParent bool) (string, []any) {
+	return buildCurrentQuerySQL(q, parentField, pushParent, nil)
+}
+
+func canPushRefText(q Query, field string) bool {
+	return q.MatchRefText && q.Parent != nil && q.Kind != "" && !q.Roots && safeJSONField(field)
+}
+
+func buildCurrentQuerySQL(q Query, parentField string, pushParent bool, local map[core.Ref]map[string]any) (string, []any) {
 	var conds []string
 	var args []any
 	preferParentIdx := preferParentIndex(q, parentField, pushParent)
-	if q.Kind != "" {
+	refText := pushParent && canPushRefText(q, parentField)
+	if q.Kind != "" && !refText {
 		conds, args = append(conds, "kind = ?"), append(args, q.Kind)
 	}
 	if !q.IncludeArchived {
@@ -315,7 +327,11 @@ func buildQuerySQL(q Query, parentField string, pushParent bool) (string, []any)
 		}
 	}
 	if pushParent && safeJSONField(parentField) {
-		if q.Parent != nil {
+		if refText {
+			predicate, values := refTextMatchesSQL(q.Kind, parentField, *q.Parent, local)
+			conds = append(conds, predicate)
+			args = append(args, values...)
+		} else if q.Parent != nil && !q.MatchRefText {
 			conds = append(conds,
 				"json_extract(fields, '$."+parentField+".id') = ?",
 				"json_extract(fields, '$."+parentField+".kind') = ?",
@@ -335,10 +351,10 @@ func buildQuerySQL(q Query, parentField string, pushParent bool) (string, []any)
 	return sqlText + queryOrderAsc, args
 }
 
-// canPushParent reports whether q's Parent/Roots filter can run in SQL: no
-// local override rewrites parentField, which only Go can see.
+// canPushParent reports whether q's reference filter can run in SQL.
+// Displayed-ref comparisons fold local edits into their candidate set.
 func canPushParent(q Query, parentField string, local map[core.Ref]map[string]any) bool {
-	if q.Parent == nil && !q.Roots {
+	if canPushRefText(q, parentField) || (q.Parent == nil && !q.Roots) {
 		return true
 	}
 	for _, fields := range local {
@@ -356,12 +372,12 @@ func (s *Store) Query(q Query) (QueryResult, error) {
 	if err != nil {
 		return res, err
 	}
-	if canPushLimit(q) {
-		return s.queryPushedLimit(q, local)
-	}
 	parentField := s.resolveParentField(q)
 	pushParent := canPushParent(q, parentField, local)
-	sqlText, args := buildQuerySQL(q, parentField, pushParent)
+	sqlText, args := buildCurrentQuerySQL(q, parentField, pushParent, local)
+	if canPushLimit(q) && (q.Parent == nil || pushParent && canPushRefText(q, parentField)) {
+		return s.queryPushedLimit(q, sqlText, args, local)
+	}
 	rows, err := s.db.Query(sqlText, args...)
 	if err != nil {
 		return res, err
@@ -390,7 +406,9 @@ func (s *Store) Query(q Query) (QueryResult, error) {
 func (s *Store) refine(q Query, parentField string, recs []Record) (QueryResult, error) {
 	var res QueryResult
 	keep := []func(Record) bool{}
-	if q.Parent != nil {
+	if q.Parent != nil && q.MatchRefText {
+		keep = append(keep, func(r Record) bool { return matchesRefText(r, parentField, *q.Parent) })
+	} else if q.Parent != nil {
 		keep = append(keep, func(r Record) bool { ref, ok := r.RefField(parentField); return ok && ref == *q.Parent })
 	}
 	if q.Roots {

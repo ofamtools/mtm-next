@@ -9,10 +9,10 @@ import (
 const queryOrderAsc = " ORDER BY created_at, seq"
 
 // canPushLimit reports whether q's Limit and Offset can run in SQL: nothing
-// that filters or sorts in Go (parent, roots, pins, marks, tags, search,
+// that filters or sorts in Go (roots, pins, marks, tags, search,
 // arbitrary field sort) is set, so the SQL row order and count are the final ones.
 func canPushLimit(q Query) bool {
-	return q.Limit > 0 && q.Parent == nil && !q.Roots && !q.PinnedOnly && !q.MarkedOnly &&
+	return q.Limit > 0 && (q.Parent == nil || q.MatchRefText) && !q.Roots && !q.PinnedOnly && !q.MarkedOnly &&
 		q.Tag == "" && q.Query == "" &&
 		(q.SortField == "" || q.SortField == "createdAt" || q.SortField == "updatedAt")
 }
@@ -36,9 +36,8 @@ func pushedLimitOrder(q Query) string {
 
 // queryPushedLimit runs a canPushLimit query with LIMIT/OFFSET in SQL and a
 // COUNT(*) for Total, decoding only the rows it returns.
-func (s *Store) queryPushedLimit(q Query, local map[core.Ref]map[string]any) (QueryResult, error) {
+func (s *Store) queryPushedLimit(q Query, sqlText string, args []any, local map[core.Ref]map[string]any) (QueryResult, error) {
 	var res QueryResult
-	sqlText, args := buildQuerySQL(q, "", false)
 	where := strings.TrimSuffix(strings.TrimPrefix(sqlText, "SELECT "+recordCols+" FROM records"), queryOrderAsc)
 	if err := s.db.QueryRow("SELECT COUNT(*) FROM records"+where, args...).Scan(&res.Total); err != nil {
 		return res, err
