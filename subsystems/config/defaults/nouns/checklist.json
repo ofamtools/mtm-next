@@ -3,7 +3,7 @@
   "parent": "task",
   "refs": ["project", "lane", "pane"],
   "bindings": [
-    {"keys": ["enter"], "verb": "route.open", "args": {"view": "checklist_items", "ref": "$subject"}, "hint": "open items"}
+    {"keys": ["enter"], "verb": "route.open", "args": {"view": "checklist_items", "ref": "$subject"}, "when": "!facts.overlay", "hint": "open items"}
   ],
   "pages": [
     {

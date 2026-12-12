@@ -145,7 +145,7 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 			c, ok = t.staticCapability(rule.Verb, values.Ref{}, byName)
 		}
 		if ok {
-			depth := captureDepth(path, c.Owner, rule.NounKind)
+			depth := captureDepth(path, c.Owner, rule)
 			if rule.Mode != "" && (depth < 0 || path[depth].NounKind() != rule.NounKind || !inMode(path[depth], rule.Mode)) {
 				continue
 			}
@@ -171,14 +171,17 @@ func captureInPath(rule values.BindingRule, path []values.Capable) bool {
 	return false
 }
 
-func captureDepth(path []values.Capable, owner values.Ref, noun string) int {
+// captureDepth finds the responder a capture rule runs at: the capability's
+// owner, else the first responder of the rule's noun that is in the rule's
+// mode. A selected record can share the region's noun kind without its mode.
+func captureDepth(path []values.Capable, owner values.Ref, rule values.BindingRule) int {
 	for depth, obj := range path {
 		if !owner.IsZero() && owner == obj.Ref() {
 			return depth
 		}
 	}
 	for depth, obj := range path {
-		if noun == obj.NounKind() {
+		if rule.NounKind == obj.NounKind() && (rule.Mode == "" || inMode(obj, rule.Mode)) {
 			return depth
 		}
 	}

@@ -37,31 +37,7 @@ func TestReservedBindingHygiene(t *testing.T) {
 		t.Fatalf("DefaultVerbs: %v", err)
 	}
 
-	// Include any bindings embedded in built-in noun bundles so violations cannot
-	// bypass subsystems/catalog/bindings.json.
-	nounFiles, err := filepath.Glob(filepath.Join("subsystems", "config", "defaults", "nouns", "*.json"))
-	if err != nil {
-		t.Fatalf("glob noun bundles: %v", err)
-	}
-	for _, path := range nounFiles {
-		raw, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatalf("read %s: %v", path, err)
-		}
-		var bundle struct {
-			Kind     string               `json:"kind"`
-			Bindings []values.BindingRule `json:"bindings"`
-		}
-		if err := json.Unmarshal(raw, &bundle); err != nil {
-			t.Fatalf("parse %s: %v", path, err)
-		}
-		for _, rule := range bundle.Bindings {
-			if rule.NounKind == "" {
-				rule.NounKind = bundle.Kind
-			}
-			rules = append(rules, rule)
-		}
-	}
+	rules = append(rules, nounBundleBindings(t)...)
 
 	seenLegacy := map[string]bool{}
 	checkDiagnostics := func(source string, diag map[string][]catalog.BindingConflict, trackLegacy bool) {
@@ -89,5 +65,59 @@ func TestReservedBindingHygiene(t *testing.T) {
 		if !seenLegacy[slot] {
 			t.Errorf("stale legacyAllow entry %q -> %q: the violating binding is gone, delete this allowlist entry", slot, verb)
 		}
+	}
+}
+
+// nounBundleBindings returns the bindings embedded in built-in noun bundles,
+// so a rule cannot bypass a gate by living outside catalog/bindings.json.
+func nounBundleBindings(t *testing.T) []values.BindingRule {
+	t.Helper()
+	var rules []values.BindingRule
+	nounFiles, err := filepath.Glob(filepath.Join("subsystems", "config", "defaults", "nouns", "*.json"))
+	if err != nil {
+		t.Fatalf("glob noun bundles: %v", err)
+	}
+	for _, path := range nounFiles {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		var bundle struct {
+			Kind     string               `json:"kind"`
+			Bindings []values.BindingRule `json:"bindings"`
+		}
+		if err := json.Unmarshal(raw, &bundle); err != nil {
+			t.Fatalf("parse %s: %v", path, err)
+		}
+		for _, rule := range bundle.Bindings {
+			if rule.NounKind == "" {
+				rule.NounKind = bundle.Kind
+			}
+			rules = append(rules, rule)
+		}
+	}
+	return rules
+}
+
+// TestEnterNeverRoutesOutOfOverlays is the static half of the overlay Enter
+// invariant: every default Enter row that runs route.open is guarded by
+// !facts.overlay, so Enter inside a modal or picker can never navigate away.
+func TestEnterNeverRoutesOutOfOverlays(t *testing.T) {
+	rules, err := catalog.DefaultBindings()
+	if err != nil {
+		t.Fatalf("DefaultBindings: %v", err)
+	}
+	checked := 0
+	for _, rule := range append(rules, nounBundleBindings(t)...) {
+		if rule.Unbind || rule.Verb != "route.open" || len(rule.Keys) != 1 || rule.Keys[0] != "enter" {
+			continue
+		}
+		checked++
+		if !strings.Contains(rule.When, "!facts.overlay") {
+			t.Errorf("%s enter -> route.open (mode %q) has when %q; it must include !facts.overlay", rule.NounKind, rule.Mode, rule.When)
+		}
+	}
+	if checked == 0 {
+		t.Fatal("found no enter -> route.open rows; the gate is checking nothing")
 	}
 }
