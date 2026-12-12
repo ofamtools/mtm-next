@@ -1,8 +1,6 @@
 package rendering
 
 import (
-	"encoding/json"
-	"hash/fnv"
 	"maps"
 	"strings"
 	"unicode"
@@ -54,10 +52,7 @@ func (e *engine) withStatusColors(theme ui.Theme) ui.Theme {
 
 // withToneVersion invalidates cached styles after compiling frame-local tokens.
 func withToneVersion(theme ui.Theme) ui.Theme {
-	encoded, _ := json.Marshal(theme.Tones)
-	hash := fnv.New64a()
-	_, _ = hash.Write(encoded)
-	theme.Version += hash.Sum64()
+	theme.Version += hashTones(theme.Tones)
 	return theme
 }
 

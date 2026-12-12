@@ -12,8 +12,18 @@ import (
 	"ofam.dev/ochazuke/ui"
 )
 
+type markdownGeometryKey struct {
+	fast         bool
+	nodeID       string
+	cacheKey     uint64
+	width        int
+	themeVersion uint64
+	themeName    string
+	fallbackHash [32]byte
+}
+
 type markdownGeometryEntry struct {
-	key    [32]byte
+	key    markdownGeometryKey
 	blocks []int
 }
 
@@ -64,19 +74,44 @@ func (e *engine) indexScrollGeometry(node ui.ViewNode, solved layout.Solved, the
 // A single latest entry per visible node avoids repeating prefix measurement on
 // cursor movement; resizing, content, node props, and theme all invalidate it.
 func (e *engine) markdownBlockOffsets(node ui.ViewNode, width int, theme ui.Theme, active map[string]markdownGeometryEntry) []int {
-	encoded, err := json.Marshal(struct {
-		Node  ui.ViewNode
-		Width int
-		Theme ui.Theme
-	}{node, width, theme})
-	key := sha256.Sum256(encoded)
-	if cached, ok := e.markdownGeometry[node.ID]; ok && err == nil && cached.key == key {
-		active[node.ID] = cached
-		return slices.Clone(cached.blocks)
+	var key markdownGeometryKey
+	valid := true
+	if node.CacheKey != 0 {
+		key = markdownGeometryKey{
+			fast:         true,
+			nodeID:       node.ID,
+			cacheKey:     node.CacheKey,
+			width:        width,
+			themeVersion: theme.Version,
+			themeName:    theme.Name,
+		}
+	} else {
+		encoded, err := json.Marshal(struct {
+			Node  ui.ViewNode
+			Width int
+			Theme ui.Theme
+		}{node, width, theme})
+		if err != nil {
+			valid = false
+		} else {
+			key = markdownGeometryKey{
+				nodeID:       node.ID,
+				width:        width,
+				fallbackHash: sha256.Sum256(encoded),
+			}
+		}
 	}
+	if valid {
+		if cached, ok := e.markdownGeometry[node.ID]; ok && cached.key == key {
+			e.markdownGeometryHits++
+			active[node.ID] = cached
+			return slices.Clone(cached.blocks)
+		}
+	}
+	e.markdownGeometryMisses++
 	source, _ := node.Props["markdown"].(string)
 	blocks := measureMarkdownBlocks(node, source, width, theme)
-	if err == nil {
+	if valid {
 		active[node.ID] = markdownGeometryEntry{key: key, blocks: slices.Clone(blocks)}
 	}
 	return blocks

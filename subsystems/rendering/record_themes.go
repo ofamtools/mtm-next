@@ -12,42 +12,54 @@ import (
 
 // recordPalette resolves only registered record assignments. Empty, unknown or
 // disabled assignments inherit the surrounding palette without changing it.
-func (e *engine) recordPalette(name string, parent ui.Theme) ui.Theme {
+func (e *engine) recordPalette(snap themeSnapshot, name string, parent ui.Theme) ui.Theme {
 	if e.settings != nil && !e.settings.Bool("theme.recordOverrides", true) {
 		return parent
 	}
-	if _, ok := e.themes[name]; name == "" || !ok {
+	if _, ok := snap.themes[name]; name == "" || !ok {
 		return parent
 	}
-	return e.withFocusColor(e.resolveTheme(name), "")
+	return e.resolveCachedTheme(snap, name, "", true, true)
 }
 
 // scopeRecordThemes compiles record-local tone names into one frame palette.
 // The same nodes, row data, focus targets and geometry reach the shared renderer.
 // The frame palette includes only tokens contributed by its mounted nodes.
-func (e *engine) scopeRecordThemes(root ui.ViewNode, theme ui.Theme, global ui.Theme) (ui.ViewNode, ui.Theme) {
-	return e.compileRecordThemes(root, theme, global, nil)
+func (e *engine) scopeRecordThemes(root ui.ViewNode, snap themeSnapshot, theme ui.Theme, global ui.Theme) (ui.ViewNode, ui.Theme) {
+	return e.compileRecordThemes(root, snap, theme, global, nil)
 }
 
-func (e *engine) compileRecordThemes(root ui.ViewNode, theme ui.Theme, global ui.Theme, cache *recordToneCache) (ui.ViewNode, ui.Theme) {
+func (e *engine) compileRecordThemes(root ui.ViewNode, snap themeSnapshot, theme ui.Theme, global ui.Theme, cache *recordToneCache) (ui.ViewNode, ui.Theme) {
 	glyphs, icons := statusGlyphSettings(e.settings)
 	if cache != nil {
-		cache.begin(e, theme, global, glyphs, icons)
-		defer cache.finish()
-		// Glyph changes can alter the cells even when their colors stay the same.
-		theme.Version += cache.version
+		cache.begin(snap, e.settings, theme, global, glyphs, icons)
 	}
-	theme.Tones = maps.Clone(theme.Tones)
-	if theme.Tones == nil {
-		theme.Tones = map[string]ui.ToneStyle{}
+	// Glyph changes can alter the cells even when their colors stay the same.
+	theme.Version = mixVersion(theme.Version, versionTagGlyphs, hashGlyphConfig(glyphs, icons))
+	baseParent := theme
+	frameTheme := theme
+	frameTheme.Tones = maps.Clone(theme.Tones)
+	if frameTheme.Tones == nil {
+		frameTheme.Tones = map[string]ui.ToneStyle{}
 	}
-	compiler := recordToneCompiler{engine: e, frame: &theme, scopes: map[string]ui.Theme{}, global: global, glyphs: glyphs, statusIcons: icons, widths: map[string]int{}, cache: cache}
-	root = compiler.node(root, theme, "")
-	return root, withToneVersion(theme)
+	compiler := recordToneCompiler{
+		engine:      e,
+		snap:        snap,
+		frame:       &frameTheme,
+		scopes:      map[string]ui.Theme{},
+		global:      global,
+		glyphs:      glyphs,
+		statusIcons: icons,
+		widths:      map[string]int{},
+		cache:       cache,
+	}
+	root = compiler.node(root, baseParent, "")
+	return root, withToneVersion(frameTheme)
 }
 
 type recordToneCompiler struct {
 	engine      *engine
+	snap        themeSnapshot
 	frame       *ui.Theme
 	global      ui.Theme
 	scopes      map[string]ui.Theme
@@ -64,7 +76,7 @@ func (c *recordToneCompiler) palette(name string, parent ui.Theme, scope string)
 		}
 		return c.global, ""
 	}
-	if _, ok := c.engine.themes[name]; !ok {
+	if _, ok := c.snap.themes[name]; !ok {
 		if scope != "" {
 			return c.global, "global"
 		}
@@ -73,7 +85,7 @@ func (c *recordToneCompiler) palette(name string, parent ui.Theme, scope string)
 	if cached, ok := c.scopes[name]; ok {
 		return cached, "theme:" + name
 	}
-	palette := c.engine.recordPalette(name, parent)
+	palette := c.engine.recordPalette(c.snap, name, parent)
 	c.scopes[name] = palette
 	return palette, "theme:" + name
 }
@@ -175,10 +187,10 @@ func (c *recordToneCompiler) rowTone(token string, palette ui.Theme, scope strin
 	return key
 }
 func (c *recordToneCompiler) node(node ui.ViewNode, parent ui.Theme, parentScope string) ui.ViewNode {
-	if c.cache == nil || node.CacheKey == 0 || len(node.Children) != 0 || node.Kind == ui.KindCard {
+	if c.cache == nil || node.CacheKey == 0 {
 		return c.compileNode(node, parent, parentScope)
 	}
-	return c.cachedLeaf(node, parent, parentScope)
+	return c.cachedNode(node, parent, parentScope)
 }
 
 func (c *recordToneCompiler) compileNode(node ui.ViewNode, parent ui.Theme, parentScope string) ui.ViewNode {
@@ -296,6 +308,10 @@ func (c *recordToneCompiler) compileNode(node ui.ViewNode, parent ui.Theme, pare
 		cardPalette.Tones = maps.Clone(c.frame.Tones)
 		for token, tone := range palette.Tones {
 			cardPalette.Tones[token] = tone
+		}
+		cardPalette.Version = mixVersion(palette.Version, versionTagCardTheme, hashTones(c.frame.Tones))
+		if cardPalette.Version == 0 {
+			cardPalette.Version = 1
 		}
 		node.Props["recordPalette"] = cardPalette
 	}

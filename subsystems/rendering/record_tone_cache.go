@@ -1,6 +1,7 @@
 package rendering
 
 import (
+	"container/list"
 	"maps"
 	"reflect"
 
@@ -8,82 +9,204 @@ import (
 	"ofam.dev/ochazuke/ui"
 )
 
+const maxRecordToneCacheEntries = 2048
+
 type recordToneInputs struct {
-	theme, global       ui.Theme
-	glyphs, colors      values.Map
-	icons, statusColors bool
-	overrides           bool
-	focusColor, signals string
-	themesRevision      uint64
+	themeName      string
+	themeVersion   uint64
+	themeDark      bool
+	themeFocus     string
+	globalName     string
+	globalVersion  uint64
+	globalDark     bool
+	globalFocus    string
+	glyphs, colors values.Map
+	icons          bool
+	statusColors   bool
+	overrides      bool
+	focusColor     string
+	signals        string
+	themesRevision uint64
 }
 
-type toneLeafKey struct {
-	id, parentScope string
-	parentTheme     string
-	parentVersion   uint64
-	key             uint64
-	width           int
+func (a recordToneInputs) equal(b recordToneInputs) bool {
+	return a.themeName == b.themeName &&
+		a.themeVersion == b.themeVersion &&
+		a.themeDark == b.themeDark &&
+		a.themeFocus == b.themeFocus &&
+		a.globalName == b.globalName &&
+		a.globalVersion == b.globalVersion &&
+		a.globalDark == b.globalDark &&
+		a.globalFocus == b.globalFocus &&
+		a.icons == b.icons &&
+		a.statusColors == b.statusColors &&
+		a.overrides == b.overrides &&
+		a.focusColor == b.focusColor &&
+		a.signals == b.signals &&
+		a.themesRevision == b.themesRevision &&
+		valuesMapEqual(a.glyphs, b.glyphs) &&
+		valuesMapEqual(a.colors, b.colors)
 }
 
-type toneLeaf struct {
+func valuesMapEqual(a, b values.Map) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, va := range a {
+		vb, ok := b[k]
+		if !ok {
+			return false
+		}
+		if sa, okA := va.(string); okA {
+			if sb, okB := vb.(string); okB {
+				if sa != sb {
+					return false
+				}
+				continue
+			}
+			return false
+		}
+		if !reflect.DeepEqual(va, vb) {
+			return false
+		}
+	}
+	return true
+}
+
+type toneNodeKey struct {
+	id, kind, parentScope string
+	parentTheme           string
+	parentVersion         uint64
+	parentFocus           string
+	key                   uint64
+	width                 int
+}
+
+type toneNodeEntry struct {
+	key   toneNodeKey
 	node  ui.ViewNode
 	tones map[string]ui.ToneStyle
 }
 
 type recordToneCache struct {
-	inputs            recordToneInputs
-	previous, current map[toneLeafKey]toneLeaf
-	version           uint64
+	inputs      recordToneInputs
+	initialized bool
+	lru         *list.List
+	entries     map[toneNodeKey]*list.Element
+	lastHits    int
+	lastMisses  int
 }
 
-func (c *recordToneCache) begin(e *engine, theme, global ui.Theme, glyphs values.Map, icons bool) {
+func (c *recordToneCache) begin(snap themeSnapshot, settings values.SettingsReader, theme, global ui.Theme, glyphs values.Map, icons bool) {
+	c.lastHits = 0
+	c.lastMisses = 0
 	in := recordToneInputs{
-		theme: theme, global: global, glyphs: glyphs, icons: icons,
-		statusColors: true, overrides: true, themesRevision: e.themesRevision,
+		themeName:      theme.Name,
+		themeVersion:   theme.Version,
+		themeDark:      theme.Dark,
+		themeFocus:     theme.Color("focus"),
+		globalName:     global.Name,
+		globalVersion:  global.Version,
+		globalDark:     global.Dark,
+		globalFocus:    global.Color("focus"),
+		glyphs:         glyphs,
+		icons:          icons,
+		statusColors:   true,
+		overrides:      true,
+		themesRevision: snap.revision,
 	}
-	if e.settings != nil {
-		in.statusColors = e.settings.Bool("status.colors.enabled", true)
-		in.overrides = e.settings.Bool("theme.recordOverrides", true)
-		in.focusColor = e.settings.String("focus.color", "theme")
-		in.signals = e.settings.String("theme.signals", "default")
+	if settings != nil {
+		in.statusColors = settings.Bool("status.colors.enabled", true)
+		in.overrides = settings.Bool("theme.recordOverrides", true)
+		in.focusColor = settings.String("focus.color", "theme")
+		in.signals = settings.String("theme.signals", "default")
 	}
-	if objects, ok := e.settings.(interface{ Map(string) values.Map }); ok {
+	if objects, ok := settings.(interface{ Map(string) values.Map }); ok {
 		in.colors = objects.Map("status.colors")
 	}
-	if c.current == nil {
-		c.current, c.previous = make(map[toneLeafKey]toneLeaf), make(map[toneLeafKey]toneLeaf)
+	if c.entries == nil {
+		c.lru = list.New()
+		c.entries = make(map[toneNodeKey]*list.Element)
 	}
-	if !reflect.DeepEqual(in, c.inputs) {
+	if !c.initialized || !in.equal(c.inputs) {
 		in.glyphs, in.colors = values.CopyJSONMap(in.glyphs), values.CopyJSONMap(in.colors)
 		c.inputs = in
-		c.version++
-		clear(c.previous)
+		c.initialized = true
+		c.clear()
 	}
 }
 
-func (c *recordToneCache) finish() {
-	c.previous, c.current = c.current, c.previous
-	clear(c.current)
+func (c *recordToneCache) clear() {
+	if c.lru != nil {
+		c.lru.Init()
+	}
+	clear(c.entries)
 }
 
-func (c *recordToneCompiler) cachedLeaf(node ui.ViewNode, parent ui.Theme, parentScope string) ui.ViewNode {
-	key := toneLeafKey{
-		id: node.ID, parentScope: parentScope, parentTheme: parent.Name, parentVersion: parent.Version,
-		key: node.CacheKey, width: node.Box.FixedW,
-	}
-	entry, ok := c.cache.previous[key]
+func (c *recordToneCache) get(key toneNodeKey) (toneNodeEntry, bool) {
+	elem, ok := c.entries[key]
 	if !ok {
-		// Replay the tokens on a hit so removed leaves leave no palette entries.
-		tones := c.frame.Tones
-		c.frame.Tones = map[string]ui.ToneStyle{}
-		entry.node = c.compileNode(node, parent, parentScope)
-		entry.tones = c.frame.Tones
-		c.frame.Tones = tones
+		return toneNodeEntry{}, false
 	}
-	maps.Copy(c.frame.Tones, entry.tones)
-	c.cache.current[key] = entry
-	// Placement and responder metadata come from the current tree.
-	node.Props, node.Tone, node.Badges = entry.node.Props, entry.node.Tone, entry.node.Badges
+	c.lru.MoveToFront(elem)
+	return elem.Value.(toneNodeEntry), true
+}
+
+func (c *recordToneCache) put(entry toneNodeEntry) {
+	if elem, ok := c.entries[entry.key]; ok {
+		elem.Value = entry
+		c.lru.MoveToFront(elem)
+		return
+	}
+	if c.lru.Len() >= maxRecordToneCacheEntries {
+		oldest := c.lru.Back()
+		if oldest != nil {
+			old := oldest.Value.(toneNodeEntry)
+			delete(c.entries, old.key)
+			c.lru.Remove(oldest)
+		}
+	}
+	c.entries[entry.key] = c.lru.PushFront(entry)
+}
+
+func (c *recordToneCompiler) cachedNode(node ui.ViewNode, parent ui.Theme, parentScope string) ui.ViewNode {
+	key := toneNodeKey{
+		id:            node.ID,
+		kind:          node.Kind,
+		parentScope:   parentScope,
+		parentTheme:   parent.Name,
+		parentVersion: parent.Version,
+		parentFocus:   parent.Color("focus"),
+		key:           node.CacheKey,
+		width:         node.Box.FixedW,
+	}
+	entry, ok := c.cache.get(key)
+	if ok {
+		c.cache.lastHits++
+	} else {
+		c.cache.lastMisses++
+		// Isolate tone writes so cached composite subtrees and cards replay
+		// the exact palette entries generated during their compilation.
+		saved := c.frame.Tones
+		c.frame.Tones = map[string]ui.ToneStyle{}
+		compiled := c.compileNode(node, parent, parentScope)
+		entry = toneNodeEntry{
+			key:   key,
+			node:  compiled,
+			tones: c.frame.Tones,
+		}
+		c.frame.Tones = saved
+		c.cache.put(entry)
+	}
+	if len(entry.tones) > 0 {
+		maps.Copy(c.frame.Tones, entry.tones)
+	}
+	// Placement and responder metadata come from the current tree without
+	// mutating the cached ViewNode entry.
+	node.Props = entry.node.Props
+	node.Tone = entry.node.Tone
+	node.Badges = entry.node.Badges
+	node.Children = entry.node.Children
 	node.Box.FixedW = entry.node.Box.FixedW
 	return node
 }

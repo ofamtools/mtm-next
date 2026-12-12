@@ -41,13 +41,18 @@ func cardBorderGlyphs(style string, focused bool) borderGlyphSet {
 // renderCardLists transforms any KindScroll carrying a declarative "cardStyle"
 // prop into pre-styled card units while preserving every card's exact ID, Ref,
 // Focusable flag, and Facts so layout rects, scrolling, and focus stay native.
-func (e *engine) renderCardLists(root ui.ViewNode, theme ui.Theme, focusID string, size values.Size, focusBgEnabled bool) ui.ViewNode {
+func (e *engine) renderCardLists(root ui.ViewNode, theme ui.Theme, focusID string, size values.Size, screen values.Screen, focusBgEnabled bool) ui.ViewNode {
+	e.cardCache.beginPass()
 	if !containsStyledCardList(root) {
 		return root
 	}
-	_, geometry := e.renderer.Render(root, theme, focusID, size.Width, size.Height)
-	cache := &tonePaintCache{theme: theme, entries: map[string][2]string{}}
-	return paintStyledCardLists(root, theme, focusID, geometry.InnerRects, focusBgEnabled, cache)
+	innerRects, ok := styledCardScrollRects(root, screen, size)
+	if !ok {
+		_, geometry := e.render(root, theme, focusID, size.Width, size.Height)
+		innerRects = geometry.InnerRects
+	}
+	cache := e.tonePaintCacheFor(theme)
+	return e.paintStyledCardLists(root, theme, focusID, innerRects, focusBgEnabled, cache)
 }
 
 func containsStyledCardList(node ui.ViewNode) bool {
@@ -59,10 +64,43 @@ func containsStyledCardList(node ui.ViewNode) bool {
 	return slices.ContainsFunc(node.Children, containsStyledCardList)
 }
 
-func paintStyledCardLists(node ui.ViewNode, theme ui.Theme, focusID string, innerRects map[string]layout.Rect, focusBgEnabled bool, cache *tonePaintCache) ui.ViewNode {
+func styledCardScrollRects(root ui.ViewNode, screen values.Screen, size values.Size) (map[string]layout.Rect, bool) {
+	if screen.Size() != size {
+		return nil, false
+	}
+	solved := screen.Layout()
+	if !solved.Solved() {
+		return nil, false
+	}
+	rects := map[string]layout.Rect{}
+	if !collectStyledCardScrollRects(root, solved, rects) || len(rects) == 0 {
+		return nil, false
+	}
+	return rects, true
+}
+
+func collectStyledCardScrollRects(node ui.ViewNode, solved values.Layout, out map[string]layout.Rect) bool {
 	if node.Kind == ui.KindScroll {
 		if style, _ := node.Props["cardStyle"].(string); style != "" {
-			return styleCardScroll(node, style, theme, focusID, innerRects[node.ID], focusBgEnabled, cache)
+			r, ok := solved.InnerRectOf(node.ID)
+			if !ok || r.W <= 0 {
+				return false
+			}
+			out[node.ID] = layout.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H}
+		}
+	}
+	for _, child := range node.Children {
+		if !collectStyledCardScrollRects(child, solved, out) {
+			return false
+		}
+	}
+	return true
+}
+
+func (e *engine) paintStyledCardLists(node ui.ViewNode, theme ui.Theme, focusID string, innerRects map[string]layout.Rect, focusBgEnabled bool, cache *tonePaintCache) ui.ViewNode {
+	if node.Kind == ui.KindScroll {
+		if style, _ := node.Props["cardStyle"].(string); style != "" {
+			return e.styleCardScroll(node, style, theme, focusID, innerRects[node.ID], focusBgEnabled, cache)
 		}
 	}
 	if len(node.Children) == 0 {
@@ -70,12 +108,12 @@ func paintStyledCardLists(node ui.ViewNode, theme ui.Theme, focusID string, inne
 	}
 	node.Children = slices.Clone(node.Children)
 	for i, child := range node.Children {
-		node.Children[i] = paintStyledCardLists(child, theme, focusID, innerRects, focusBgEnabled, cache)
+		node.Children[i] = e.paintStyledCardLists(child, theme, focusID, innerRects, focusBgEnabled, cache)
 	}
 	return node
 }
 
-func styleCardScroll(scroll ui.ViewNode, style string, theme ui.Theme, focusID string, rect layout.Rect, focusBgEnabled bool, cache *tonePaintCache) ui.ViewNode {
+func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Theme, focusID string, rect layout.Rect, focusBgEnabled bool, cache *tonePaintCache) ui.ViewNode {
 	borderStyle, _ := scroll.Props["cardBorder"].(string)
 	if borderStyle == "" {
 		borderStyle = "rounded"
@@ -94,6 +132,7 @@ func styleCardScroll(scroll ui.ViewNode, style string, theme ui.Theme, focusID s
 		}
 	}
 
+	themeFocus := theme.Color("focus")
 	renderPass := func(cardW int) ([]ui.ViewNode, int) {
 		out := make([]ui.ViewNode, len(scroll.Children))
 		totalH := 0
@@ -110,21 +149,68 @@ func styleCardScroll(scroll ui.ViewNode, style string, theme ui.Theme, focusID s
 			prevFocused := prevIsCard && scroll.Children[i-1].ID == focusID
 			isFocused := child.ID == focusID
 
-			lines, usedBg := renderSingleStyledCard(child, style, borderStyle, cardW, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
-			prevBg = usedBg
+			var ansi string
+			var height int
+			var rawKey uint64
+			if child.CacheKey != 0 {
+				var recordPaletteVersion uint64
+				if palette, ok := child.Props["recordPalette"].(ui.Theme); ok {
+					recordPaletteVersion = palette.Version
+					if recordPaletteVersion == 0 {
+						recordPaletteVersion = hashThemeIdentity(palette) | 1
+					}
+				}
+				idx, _ := child.Props["cardIndex"].(int)
+				key := cardCacheKey{
+					cardCacheKey:         child.CacheKey,
+					style:                style,
+					borderStyle:          borderStyle,
+					cardW:                cardW,
+					isFocused:            isFocused,
+					prevIsCard:           prevIsCard,
+					nextIsCard:           nextIsCard,
+					prevFocused:          prevFocused,
+					prevBg:               prevBg,
+					themeName:            theme.Name,
+					themeVersion:         theme.Version,
+					focusColor:           themeFocus,
+					focusBg:              focusBgEnabled,
+					recordPaletteVersion: recordPaletteVersion,
+					cardIndexOdd:         idx%2 == 1,
+				}
+				entry, hit := e.cardCache.get(key)
+				if !hit {
+					e.cardCache.lastMisses++
+					lines, usedBg := renderSingleStyledCard(child, style, borderStyle, cardW, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
+					entry = cardCacheEntry{
+						key:    key,
+						ansi:   strings.Join(lines, "\n"),
+						height: len(lines),
+						usedBg: usedBg,
+						rawKey: hashCardCacheKey(key),
+					}
+					e.cardCache.put(entry)
+				}
+				ansi, height, prevBg, rawKey = entry.ansi, entry.height, entry.usedBg, entry.rawKey
+			} else {
+				lines, usedBg := renderSingleStyledCard(child, style, borderStyle, cardW, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
+				ansi, height, prevBg = strings.Join(lines, "\n"), len(lines), usedBg
+			}
+
 			raw := ui.ViewNode{
 				ID:        child.ID,
 				Kind:      ui.KindRaw,
+				CacheKey:  rawKey,
 				Scope:     child.Scope,
 				Ref:       child.Ref,
 				Focusable: child.Focusable,
 				Title:     child.Title,
 				Facts:     child.Facts,
-				Box:       layout.Constraints{FixedH: len(lines)},
-				Props:     map[string]any{"ansi": strings.Join(lines, "\n")},
+				Box:       layout.Constraints{FixedH: height},
+				Props:     map[string]any{"ansi": ansi},
 			}
 			out[i] = raw
-			totalH += len(lines)
+			totalH += height
 		}
 		if len(out) > 1 && cardGap > 0 {
 			totalH += (len(out) - 1) * cardGap
@@ -132,10 +218,34 @@ func styleCardScroll(scroll ui.ViewNode, style string, theme ui.Theme, focusID s
 		return out, totalH
 	}
 
-	children, totalH := renderPass(width)
-	if rect.H > 0 && totalH > rect.H && width > 8 {
-		// Leave room for KindScroll's 1-column scrollbar so right borders never clip.
-		children, _ = renderPass(width - 1)
+	canShrink := rect.H > 0 && width > 8
+	prevOverflow, hasPrev := e.cardScrollOverflow[scroll.ID]
+	startNarrow := canShrink && hasPrev && prevOverflow.overflowing && prevOverflow.width == width && prevOverflow.height == rect.H
+
+	var children []ui.ViewNode
+	var totalH int
+	var overflowing bool
+	if startNarrow {
+		children, totalH = renderPass(width - 1)
+		if totalH <= rect.H {
+			children, _ = renderPass(width)
+			overflowing = false
+		} else {
+			overflowing = true
+		}
+	} else {
+		children, totalH = renderPass(width)
+		if canShrink && totalH > rect.H {
+			// Leave room for KindScroll's 1-column scrollbar so right borders never clip.
+			children, _ = renderPass(width - 1)
+			overflowing = true
+		}
+	}
+	if scroll.ID != "" && rect.H > 0 {
+		if e.cardScrollOverflow == nil || len(e.cardScrollOverflow) >= maxCardScrollOverflowKeys {
+			e.cardScrollOverflow = make(map[string]cardScrollOverflow, 8)
+		}
+		e.cardScrollOverflow[scroll.ID] = cardScrollOverflow{width: width, height: rect.H, overflowing: overflowing}
 	}
 	scroll.Gap = cardGap
 	scroll.Children = children
@@ -504,8 +614,28 @@ func paintBarWithBg(theme ui.Theme, fgSpec, bgSpec, glyph string) string {
 }
 
 type tonePaintCache struct {
-	theme   ui.Theme
-	entries map[string][2]string
+	themeName    string
+	themeVersion uint64
+	focusColor   string
+	theme        ui.Theme
+	entries      map[string][2]string
+}
+
+func (e *engine) tonePaintCacheFor(theme ui.Theme) *tonePaintCache {
+	focusColor := theme.Color("focus")
+	if e.tonePaint.entries == nil ||
+		e.tonePaint.themeName != theme.Name ||
+		e.tonePaint.themeVersion != theme.Version ||
+		e.tonePaint.focusColor != focusColor {
+		e.tonePaint = tonePaintCache{
+			themeName:    theme.Name,
+			themeVersion: theme.Version,
+			focusColor:   focusColor,
+			theme:        theme,
+			entries:      map[string][2]string{},
+		}
+	}
+	return &e.tonePaint
 }
 
 func (c *tonePaintCache) paint(toneSpec, text string) string {
