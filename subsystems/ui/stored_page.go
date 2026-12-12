@@ -10,7 +10,7 @@ import (
 )
 
 // buildStoredPage projects an authored tree through the ordinary ViewNode renderer.
-func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
+func (r *ViewRegistry) buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if in.Nav != nil && !in.Nav.Items().Empty() && in.Nav.VisibleItems().Empty() {
 		return textNode(nodeID(in, "stored_page"), "No matching content.", "muted"), nil
 	}
@@ -19,7 +19,7 @@ func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		return ochazukeui.ViewNode{}, err
 	}
 	if param(in, "view", "rendered") == "show" {
-		return buildShow(in)
+		return r.buildShow(in)
 	}
 	if source := param(in, "sourceContent", ""); source != "" {
 		// The source already starts with its provenance. A heading made from the
@@ -44,7 +44,7 @@ func buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		text = content
 	}
 	if root.Kind == "" && text == "" {
-		return buildShow(in)
+		return r.buildShow(in)
 	}
 	heading := strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText()}, "\n\n")
 	if root.Kind == "" {

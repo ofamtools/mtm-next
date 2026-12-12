@@ -93,8 +93,8 @@ func (r *ViewRegistry) registerBuiltins() {
 	// Composition presents its authored nodes and delegates adapter leaves to the registry.
 	composed := AdapterFunc{Name: "composition", Fn: r.buildComposition, prepare: r.prepareComposition, projectionState: r.compositionProjectionState}
 	r.register(composed, composed.Build)
-	r.Register(AdapterFunc{Name: "show", Fn: buildShow, prepare: prepareShow, Traits: values.DefaultViewTraits("show")})
-	register("stored_page", buildStoredPage)
+	r.Register(AdapterFunc{Name: "show", Fn: r.buildShow, prepare: prepareShow, Traits: values.DefaultViewTraits("show")})
+	register("stored_page", r.buildStoredPage)
 	register("record-markdown", buildRecordMarkdown)
 	register("edit", buildEdit)
 	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any { return tableInputs(in) }})
@@ -124,6 +124,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("studio-preview", buildStudioPreview)
 	register("layout-canvas", r.buildLayoutCanvas)
 	r.registerPrimitives()
+	r.registerFieldWidgets()
 }
 
 // ---- shared input helpers ---------------------------------------------------

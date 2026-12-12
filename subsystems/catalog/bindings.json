@@ -535,7 +535,7 @@
   {"nounKind": "document", "keys": ["S"], "verb": "route.open", "args": {"ref": "$subject", "view": "show"}, "hint": "show properties"},
   {"nounKind": "region", "mode": "stored-page", "keys": ["/"], "verb": "list.filter", "hint": "filter content"},
   {"nounKind": "region", "mode": "stored-page", "keys": ["g", "F"], "verb": "list.clearFilter", "exceptModes": ["query-badges", "query-config"], "hint": "clear content filter"},
-  {"nounKind":"*","keys":["g","i"],"verb":"ui.openDetails","exceptModes":["picker","open-page","choose-command","help","invoke-command","theme-picker","multi-select","multi-select-browse","act-context","act-actions","help","query-input","query-pattern","query-badges","query-config","insert","normal","paint-text"],"hint":"details"},
+  {"nounKind":"*","keys":["g","i"],"verb":"ui.openDetails","exceptModes":["picker","open-page","choose-command","help","invoke-command","theme-picker","multi-select","multi-select-browse","act-context","act-actions","help","query-input","query-pattern","query-badges","query-config","insert","normal","paint-text"],"hint":"inspect raw properties"},
   {"nounKind":"region","keys":["j"],"verb":"form.nextField"},
   {"nounKind":"region","keys":["down"],"verb":"form.nextField"},
   {"nounKind":"region","keys":["k"],"verb":"form.previousField"},

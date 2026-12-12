@@ -13,6 +13,8 @@ import (
 const (
 	recordRouteScope   = "record"
 	pageViewRouteScope = "page-view"
+	openViewSetting    = "record.openView"
+	openViewPrimary    = "primary"
 )
 
 func (p *engine) DefaultRoute(rec values.Record, live values.SettingsReader) (values.Route, error) {
@@ -21,6 +23,13 @@ func (p *engine) DefaultRoute(rec values.Record, live values.SettingsReader) (va
 
 // defaultRecordRoute applies the noun's configured defaults before its fallback.
 func (p *engine) defaultRecordRoute(rec values.Record, live values.SettingsReader) (values.Route, error) {
+	if live == nil {
+		live = settings{p}
+	}
+	// record.openView=show makes raw Show the primary page of every record.
+	if live.String(openViewSetting, openViewPrimary) == "show" {
+		return rec.Route("show"), nil
+	}
 	route, found, err := p.declaredDefaultRoute(rec, live, recordRouteScope)
 	if err != nil || found {
 		return route, err

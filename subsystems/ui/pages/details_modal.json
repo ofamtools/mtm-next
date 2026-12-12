@@ -1,7 +1,7 @@
 {
   "id": "details_modal",
   "title": "Details",
-  "description": "Every subject in the active context, with its editable properties.",
+  "description": "Raw inspector (g i): the focused record first, then every other subject in the active context, each on raw Show with every property editable.",
   "presentation": "overlay",
   "openWith": "ui.openDetails",
   "focus": "context",

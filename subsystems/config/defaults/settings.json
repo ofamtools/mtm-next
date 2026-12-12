@@ -24,6 +24,8 @@
   {"key": "portal.navLinks", "value": {}, "description": "Selected navigation link IDs per Portal scope ref."},
   {"key": "portal.feedTypes", "value": {}, "description": "Independently selected feed type IDs per Portal scope ref."},
   {"key": "details.listWidth", "value": 20, "description": "Context Chain width as a percentage of the Details modal."},
+  {"key": "show.fieldWidgets", "value": true, "description": "Draw structured property values with their widget templates (field.multi chips, field.choice pills, field.list items, field.object key/value grid) instead of a bare count badge or raw text. Off shows the plain value; every property stays visible and editable either way."},
+  {"key": "record.openView", "value": "primary", "options": ["primary", "show"], "description": "What opening a record shows first: primary uses the noun's own page when it declares one and falls back to raw Show; show always opens raw Show (every property). g i inspects raw properties either way."},
   {"key": "show.layout", "value": "dossier", "options": ["dossier", "details", "classic", "ledger", "stacked"], "description": "Show page layout: dossier, details, classic, ledger or stacked."},
   {"key": "startup.page", "value": "panes", "description": "Page mtm-next opens on at startup: a page id (panes, outline, portal) or id:kind (index:task)."},
   {"key": "modal.fixedSize", "value": true, "description": "Give every modal one fixed size (modal.widthPct by modal.heightPct of the screen) instead of sizing it from its content."},

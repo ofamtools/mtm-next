@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Show fallback and field widgets design</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #151922; color: #eef3fa; }
+  body { max-width: 980px; margin: 3rem auto; padding: 0 1.5rem; }
+  h1, h2, h3 { line-height: 1.15; }
+  a { color: #a2dcfa; }
+  code, pre { font: .94em ui-monospace, monospace; color: #f8ce91; }
+  pre { background: #0f131b; padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; line-height: 1.35; }
+  aside, article { padding: 1rem 1.25rem; border: 1px solid #536581; border-radius: .5rem; margin: 1rem 0; }
+  article.highlight { outline: 2px solid #f8ce91; }
+  .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+  button, input { font: inherit; }
+  details { margin: .5rem 0 .5rem .75rem; }
+  summary { cursor: pointer; }
+  small { font-size: .65em; padding: .1rem .4rem; border-radius: .3rem; margin-left: .35rem; vertical-align: middle; color: #151922; }
+  small.pure { background: #c2e7b5; } small.internal { background: #9fb1cc; }
+  small.type { background: #a2dcfa; } small.sub { background: #f8ce91; } small.data { background: #d9b8f5; }
+  table { border-collapse: collapse; }
+  th, td { padding: .4rem 1rem .4rem 0; text-align: left; border-bottom: 1px solid #536581; vertical-align: top; }
+  ul.calls { margin: .3rem 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin: 1rem 0; }
+  .flow span { border: 1px solid #536581; border-radius: .4rem; padding: .35rem .6rem; background: #1c2230; }
+  .flow b { color: #9fb1cc; font-weight: normal; }
+</style>
+</head>
+<body>
+<h1>Show as fallback and inspector; widgets for structured properties</h1>
+<p>Raw Show stops being the page a record opens on by accident. A noun's own page is its primary experience, raw Show is the fallback when it declares none, and <kbd>g</kbd> <kbd>i</kbd> inspects raw properties from anywhere. Inside Show, a structured value (multiselect, choice, list, object) is drawn by a widget template instead of <code>{31 keys} ▸</code> or <code>[0 items] ▸</code>.</p>
+
+<aside>
+<strong>Rules this design keeps</strong>
+<ul>
+  <li>Every property stays on Show and stays editable. A widget changes how one value cell is drawn and nothing else.</li>
+  <li>One presenter: <code>propertyNode</code> in <code>subsystems/ui/show.go</code>. Settings, Contextual Settings, the Details modal and record Show all go through it.</li>
+  <li>Widgets are instances: four template records in <code>templates.json</code>. Go holds only the four generic adapters.</li>
+  <li>No verb is removed. <code>S</code> / <code>g S</code> still open Show; <code>ui.openDetails</code> keeps its id.</li>
+  <li>Two opt-out settings: <code>show.fieldWidgets</code> and <code>record.openView</code>.</li>
+</ul>
+</aside>
+
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<ul>
+  <li><code>subsystems/values/field_widget.go</code>
+    <ul><li><code>Field</code><ul>
+      <li><a href="#widget-template"><code>WidgetTemplate</code></a></li>
+      <li><a href="#options"><code>Options</code></a></li>
+      <li><a href="#entries"><code>Entries</code></a></li></ul></li>
+    <li>Value types<ul><li><a href="#options"><code>FieldOption</code></a></li><li><a href="#entries"><code>FieldEntry</code></a></li></ul></li></ul></li>
+  <li><code>subsystems/ui/field_widgets.go</code>
+    <ul><li><code>ViewRegistry</code><ul><li><a href="#register"><code>registerFieldWidgets</code></a></li></ul></li>
+    <li><code>showWidgets</code><ul><li><a href="#widget-node"><code>node</code></a></li></ul></li>
+    <li>Functions<ul>
+      <li><a href="#resolve"><code>resolveFieldWidgets</code></a></li>
+      <li><a href="#build-options"><code>buildFieldOptions</code></a></li>
+      <li><a href="#build-items"><code>buildFieldItems</code></a></li>
+      <li><a href="#build-entries"><code>buildFieldEntries</code></a></li>
+      <li><a href="#wrap"><code>wrapWidgetCells</code>, <code>widgetLinesNode</code></a></li></ul></li></ul></li>
+  <li><code>subsystems/ui/show.go</code>
+    <ul><li><code>ViewRegistry</code><ul>
+      <li><a href="#show-widgets-for"><code>showWidgetsFor</code></a></li>
+      <li><a href="#build-show"><code>buildShow</code></a></li></ul></li>
+    <li>Functions<ul><li><a href="#property-node"><code>propertyNode</code></a></li></ul></li></ul></li>
+  <li><code>subsystems/config/routes.go</code>
+    <ul><li><code>engine</code><ul><li><a href="#default-route"><code>defaultRecordRoute</code></a></li></ul></li></ul></li>
+  <li>Data
+    <ul><li><a href="#templates">templates.json: <code>field.multi</code>, <code>field.choice</code>, <code>field.list</code>, <code>field.object</code></a></li>
+    <li><a href="#settings">settings.json: <code>show.fieldWidgets</code>, <code>record.openView</code></a></li>
+    <li><a href="#inspector">bindings.json / verbs.json / pages: <kbd>g</kbd> <kbd>i</kbd> inspector</a></li></ul></li>
+  <li><a href="#matrix">Boundary crossings matrix</a></li>
+  <li><a href="#audit">Audit: how each kind renders</a></li>
+</ul>
+</nav>
+
+<div class="controls">
+  <label>Filter <input id="filter" type="search"></label>
+  <label>Highlight <input id="highlight" type="search"></label>
+  <label><input id="boundary" type="checkbox"> Cross-boundary only</label>
+  <button id="expand" type="button">Expand all</button>
+  <button id="collapse" type="button">Collapse all</button>
+</div>
+
+<h2>Flow</h2>
+<div class="flow" aria-label="Widget flow">
+  <span>Field kind</span><b>→</b><span><code>Field.WidgetTemplate</code></span><b>→</b>
+  <span>template record</span><b>→</b><span>leaf <code>viewKey</code> + params</span><b>→</b>
+  <span><code>ViewRegistry.Build</code></span><b>→</b><span>value cell of <code>propertyNode</code></span>
+</div>
+<div class="flow" aria-label="Open flow">
+  <span>open record</span><b>→</b><span><code>record.openView</code> = show?</span><b>→</b>
+  <span>noun's default route</span><b>→</b><span>raw Show fallback</span>
+  <b>·</b><span><kbd>g</kbd> <kbd>i</kbd> always raw Show</span>
+</div>
+
+<h2>Before and after</h2>
+<pre>before                                after
+Value    {31 keys} ▸                  Value    active    ●   answered  ✓   archived ▫
+Options  [0 items] ▸                           available ○   blocked   ⊘   cancelled –
+                                               …
+                                                … +7 more  {31 keys} ▸
+                                      Options  ∅ empty list  [0 items] ▸
+
+Value    dossier                      Value     ● dossier   ○ details   ○ classic   ○ ledger   ○ stacked
+Media    code, file                   Media     ● code   ○ dir   ● file   ○ html   ○ image</pre>
+
+<article id="widget-template">
+<details open><summary><code>subsystems/values/field_widget.go</code></summary>
+<details open><summary><code>Field</code> <small class="pure">PURE</small></summary>
+<details open><summary><code>WidgetTemplate() string</code> <small class="pure">PURE</small> <small class="internal">ARGLESS</small></summary>
+<p>Names the template record that draws this property's value. A schema field's <code>presentation.widget</code> wins, so any field can name any template. Otherwise the kind picks its default. Toggles and scalars answer <code>""</code> and keep their badge or text.</p>
+<table>
+<tr><th>Property</th><th>Template</th></tr>
+<tr><td><code>multi</code>, or <code>list</code> with choices or a ref kind</td><td><code>field.multi</code></td></tr>
+<tr><td>list container</td><td><code>field.list</code></td></tr>
+<tr><td>object container</td><td><code>field.object</code></td></tr>
+<tr><td>more than two choices, not free text</td><td><code>field.choice</code></td></tr>
+<tr><td>bool / two choices</td><td>none: toggle badge grid</td></tr>
+</table>
+<ul class="calls"><li><small class="internal">INTERNAL</small> <code>Field.IsToggle</code>, <code>Field.ContainerKind</code></li></ul>
+</details>
+<details id="options" open><summary><code>Options() []FieldOption</code> <small class="pure">PURE</small> <small class="internal">ARGLESS</small></summary>
+<p>Every declared choice with its selected state, then every selected value no choice declares. A stored selection is never dropped from view.</p>
+<ul class="calls"><li><small class="internal">INTERNAL</small> <code>fieldSelection</code> (reused from <code>selection.go</code>, the multi picker's own reader)</li></ul>
+</details>
+<details id="entries" open><summary><code>Entries() []FieldEntry</code> <small class="pure">PURE</small> <small class="internal">ARGLESS</small></summary>
+<p>A list's items in order or an object's keys sorted. A nested container is summarised by its title-like key or its count; nothing is skipped.</p>
+<ul class="calls"><li><small class="internal">INTERNAL</small> <code>fieldEntry</code>, <code>entrySummary</code>, <code>Field.ContainerBadge</code></li></ul>
+</details>
+</details>
+</details>
+</article>
+
+<article id="register" data-cross="true">
+<details open><summary><code>subsystems/ui/field_widgets.go</code></summary>
+<details open><summary><code>ViewRegistry.registerFieldWidgets()</code> <small class="type">CROSS-TYPE</small></summary>
+<p>Registers four ordinary view adapters. Each draws one property from <code>(record, params.field)</code>, so the same adapter works as a Show value cell, a template leaf, or a page region.</p>
+<table>
+<tr><th>viewKey</th><th>Draws</th><th>Params</th></tr>
+<tr><td><code>field-chips</code></td><td>every option on or off</td><td><code>on off onTone offTone maxRows emptyText</code></td></tr>
+<tr><td><code>field-pills</code></td><td>the current option among the others</td><td><code>on off onTone offBadge maxRows</code></td></tr>
+<tr><td><code>field-items</code></td><td>one chip per list item</td><td><code>tone itemWidth maxRows emptyText</code></td></tr>
+<tr><td><code>field-entries</code></td><td>aligned key/value grid, color swatches</td><td><code>keyWidth valueWidth columns maxRows gap preview emptyText</code></td></tr>
+</table>
+<ul class="calls"><li><small class="type">CROSS-TYPE</small> <code>ViewRegistry.Register</code></li></ul>
+</details>
+<details id="resolve" open><summary><code>resolveFieldWidgets(reader, properties)</code> <small class="sub">CROSS-SUBSYSTEM</small></summary>
+<p>Loads the template record of each widget the properties name and keeps its leaf: a <code>viewKey</code> with params, or a text leaf. A missing record leaves that property on plain text.</p>
+<ul class="calls">
+  <li><small class="sub">CROSS-SUBSYSTEM</small> <code>values.GraphReader.Load</code> through <code>definition</code> (config peer, <code>template</code> kind)</li>
+  <li><small class="sub">CROSS-SUBSYSTEM</small> <code>values.Field.WidgetTemplate</code></li>
+</ul>
+</details>
+<details id="widget-node" open><summary><code>showWidgets.node(id, field)</code> <small class="type">CROSS-TYPE</small></summary>
+<p>Builds the property's widget through the registry. Any registered adapter can be a widget; an error or an unknown template reports false and the presenter draws plain text.</p>
+<ul class="calls"><li><small class="type">CROSS-TYPE</small> <code>ViewRegistry.Build</code></li></ul>
+</details>
+<details id="build-options" open><summary><code>buildFieldOptions(key)</code> <small class="pure">PURE</small></summary>
+<p>Chips and pills share one builder. When the options need more than <code>maxRows</code> lines, selected options lead and the tail reads <code>… +N more ▸</code>; the picker still lists them all.</p>
+<ul class="calls"><li><small class="sub">CROSS-SUBSYSTEM</small> <code>values.Field.Options</code></li><li><small class="internal">INTERNAL</small> <code>wrapWidgetCells</code>, <code>widgetLinesNode</code></li></ul>
+</details>
+<details id="build-items" open><summary><code>buildFieldItems(in)</code> <small class="pure">PURE</small></summary>
+<p>One chip per item. The line ends with the count and <code>▸</code>, so the drill-in is always visible. An empty list reads <code>∅ empty list</code>.</p>
+<ul class="calls"><li><small class="sub">CROSS-SUBSYSTEM</small> <code>values.Field.Entries</code>, <code>values.Field.ContainerBadge</code></li></ul>
+</details>
+<details id="build-entries" open><summary><code>buildFieldEntries(in)</code> <small class="pure">PURE</small></summary>
+<p>Keys and values in aligned columns that fill the width. A value naming a hex color or a theme role gets a two-cell swatch (<code>status.colors</code>); a glyph value is its own preview (<code>status.glyphs</code>).</p>
+<ul class="calls"><li><small class="sub">CROSS-SUBSYSTEM</small> <code>values.Field.Entries</code></li><li><small class="internal">INTERNAL</small> <code>entrySwatch</code>, <code>appendWidgetTail</code></li></ul>
+</details>
+<details id="wrap" open><summary><code>wrapWidgetCells</code>, <code>widgetLinesNode</code> <small class="pure">PURE</small></summary>
+<p>Flow cells into lines no wider than the value column and emit one text node per line. A one-line widget is a single text node; more lines make a <code>vstack</code> with a fixed height.</p>
+</details>
+</details>
+</article>
+
+<article id="show-widgets-for" data-cross="true">
+<details open><summary><code>subsystems/ui/show.go</code></summary>
+<details open><summary><code>ViewRegistry.showWidgetsFor(in, rec, properties, width)</code> <small class="sub">CROSS-SUBSYSTEM</small></summary>
+<p>Returns nil when <code>show.fieldWidgets</code> is false. Otherwise resolves the templates once per projection.</p>
+<ul class="calls"><li><small class="internal">INTERNAL</small> <code>resolveFieldWidgets</code>, <code>surfaceReaderFor</code></li></ul>
+</details>
+<details id="build-show" open><summary><code>ViewRegistry.buildShow(in)</code> <small class="type">CROSS-TYPE</small></summary>
+<p>Was a package function; now a registry method so a widget is built through the same registry as every other view. Geometry code is unchanged.</p>
+</details>
+<details id="property-node" open><summary><code>propertyNode(…, widgets)</code> <small class="pure">PURE</small></summary>
+<p>The one <code>(Property, value)</code> presenter. Order inside the value cell: inline text input when editing, else the widget, else plain text. The row is still the property's single focus stop; <kbd>enter</kbd>, <kbd>e</kbd> and <kbd>space</kbd> run the same <code>details.activate</code> / <code>form.editField</code> / <code>property.enter</code> as before. The row height follows the widget.</p>
+<ul class="calls"><li><small class="type">CROSS-TYPE</small> <code>showWidgets.node</code></li></ul>
+</details>
+</details>
+</article>
+
+<article id="default-route" data-cross="true">
+<details open><summary><code>subsystems/config/routes.go</code></summary>
+<details open><summary><code>engine.defaultRecordRoute(rec, live)</code> <small class="sub">CROSS-SUBSYSTEM</small></summary>
+<p>Primary open already resolved through declared default routes (<code>routes.json</code>, for example <code>lane.content</code>, <code>document.content</code>, <code>paint.canvas</code>) and fell back to <code>Record.DefaultRoute</code>, which is Show. That stays. The new first step: when <code>record.openView</code> is <code>show</code>, every record opens on raw Show.</p>
+<p>A wildcard route row was tried first and dropped: <code>defaults/routes/universal.json</code> already holds <code>*.show</code> at priority 100, and matching it here would have replaced the terminal page of panes and the index of nouns.</p>
+<ul class="calls"><li><small class="sub">CROSS-SUBSYSTEM</small> <code>values.SettingsReader.String</code></li><li><small class="internal">INTERNAL</small> <code>declaredDefaultRoute</code></li></ul>
+</details>
+</details>
+</article>
+
+<article id="templates">
+<h2>templates.json <small class="data">DATA</small></h2>
+<pre>{"id":"field.multi", "root":{"leaf":{"viewKey":"field-chips","on":"●","off":"○","onTone":"badge.on","offTone":"badge.off","maxRows":3}}}
+{"id":"field.choice","root":{"leaf":{"viewKey":"field-pills","on":"●","off":"○","onTone":"badge.on","offBadge":false,"maxRows":3}}}
+{"id":"field.list",  "root":{"leaf":{"viewKey":"field-items","tone":"badge.off","itemWidth":28,"maxRows":3}}}
+{"id":"field.object","root":{"leaf":{"viewKey":"field-entries","keyWidth":18,"valueWidth":24,"maxRows":8,"gap":3,"preview":"auto"}}}</pre>
+<p>These are ordinary <code>template</code> records. Editing one in the app restyles that kind everywhere on the next frame. A schema field picks another with <code>"presentation": {"widget": "my.template"}</code>.</p>
+</article>
+
+<article id="settings">
+<h2>settings.json <small class="data">DATA</small></h2>
+<table>
+<tr><th>Key</th><th>Default</th><th>Other value</th></tr>
+<tr><td><code>show.fieldWidgets</code></td><td><code>true</code></td><td><code>false</code>: plain value text and count badges</td></tr>
+<tr><td><code>record.openView</code></td><td><code>primary</code></td><td><code>show</code>: raw Show opens first for every record</td></tr>
+</table>
+<p>The per-noun settings (<code>lane.view</code>, <code>document.view</code>, …) keep working.</p>
+</article>
+
+<article id="inspector">
+<h2><kbd>g</kbd> <kbd>i</kbd> inspector <small class="data">DATA</small></h2>
+<p><kbd>g</kbd> <kbd>i</kbd> was already bound for every noun (<code>"nounKind":"*"</code>) to <code>ui.openDetails</code>, which pushes <code>details_modal</code>: the context chain on the left, raw Show on the right. From a list or outline row the focused record is the first, selected subject. So no second binding is added and nothing conflicts. The hint now reads "inspect raw properties", and the verb, page and Show descriptions say what the page is for.</p>
+<p>Not touched: <kbd>[</kbd> and <kbd>]</kbd>, the <code>S</code> / <code>g S</code> Show bindings, and every registered verb.</p>
+</article>
+
+<article id="matrix">
+<h2>Boundary crossings matrix</h2>
+<table>
+<tr><th>From</th><th>To</th><th>Through</th></tr>
+<tr><td><code>ui</code> show presenter</td><td><code>values</code></td><td><code>Field.WidgetTemplate</code>, <code>Options</code>, <code>Entries</code> (methods only)</td></tr>
+<tr><td><code>ui</code> show presenter</td><td><code>config</code> peer</td><td><code>GraphReader.Load(template:…)</code></td></tr>
+<tr><td><code>ui</code> show presenter</td><td><code>ui</code> registry</td><td><code>ViewRegistry.Build(viewKey, in)</code></td></tr>
+<tr><td><code>config</code> route engine</td><td>settings</td><td><code>SettingsReader.String("record.openView")</code></td></tr>
+</table>
+<p>No new I/O, no new package, no change under <code>ext/</code> or <code>subsystems/viewtree</code>.</p>
+</article>
+
+<article id="audit">
+<h2>Audit: how each kind renders</h2>
+<table>
+<tr><th>Kind</th><th>Show before</th><th>Show now</th><th>Edit</th></tr>
+<tr><td>bool, two choices</td><td>toggle badge</td><td>same</td><td>toggles in place</td></tr>
+<tr><td>ref</td><td><code>↗ title</code></td><td>same</td><td>ref picker</td></tr>
+<tr><td>choice (3+)</td><td>value text</td><td>pills</td><td><code>modal.picker</code></td></tr>
+<tr><td>multi</td><td>comma text</td><td>chips</td><td><code>multi_picker</code></td></tr>
+<tr><td>list</td><td><code>[N items] ▸</code></td><td>item chips + count</td><td>enter container, <kbd>E</kbd> raw</td></tr>
+<tr><td>object</td><td><code>{N keys} ▸</code></td><td>key/value grid + count</td><td>enter container, <kbd>E</kbd> raw</td></tr>
+</table>
+<p><strong>Known gap.</strong> The <code>edit</code> view is ochazuke's form node. With <code>form.compactCollections</code> it still shows a multi, list or object as one text value. Drawing widgets there needs a form change in ochazuke and is not part of this lane.</p>
+<p><strong>Tests.</strong> <code>subsystems/show_field_widgets_test.go</code>: structured settings, choice / color / multi widgets, template edit and opt-out, <code>record.openView</code>, <kbd>g</kbd> <kbd>i</kbd> from index and outline.</p>
+</article>
+
+<script>
+const articles = [...document.querySelectorAll('article')];
+const filter = document.getElementById('filter');
+const highlight = document.getElementById('highlight');
+const boundary = document.getElementById('boundary');
+function apply() {
+  const f = filter.value.trim().toLowerCase();
+  const h = highlight.value.trim().toLowerCase();
+  for (const a of articles) {
+    const text = a.textContent.toLowerCase();
+    a.hidden = (f && !text.includes(f)) || (boundary.checked && a.dataset.cross !== 'true');
+    a.classList.toggle('highlight', !!h && text.includes(h));
+  }
+}
+filter.addEventListener('input', apply);
+highlight.addEventListener('input', apply);
+boundary.addEventListener('change', apply);
+document.getElementById('expand').addEventListener('click', () => document.querySelectorAll('details').forEach(d => d.open = true));
+document.getElementById('collapse').addEventListener('click', () => document.querySelectorAll('details').forEach(d => d.open = false));
+</script>
+</body>
+</html>

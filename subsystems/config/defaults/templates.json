@@ -40,6 +40,18 @@
       }}
     ]
   }},
+  {"id":"field.multi","title":"Multiselect field · option chips","root":{"leaf":{
+    "viewKey":"field-chips","on":"●","off":"○","onTone":"badge.on","offTone":"badge.off","maxRows":3,"emptyText":"∅ no options"
+  }}},
+  {"id":"field.choice","title":"Choice field · option pills","root":{"leaf":{
+    "viewKey":"field-pills","on":"●","off":"○","onTone":"badge.on","offBadge":false,"maxRows":3
+  }}},
+  {"id":"field.list","title":"List field · item chips","root":{"leaf":{
+    "viewKey":"field-items","tone":"badge.off","itemWidth":28,"maxRows":3,"emptyText":"∅ empty list"
+  }}},
+  {"id":"field.object","title":"Object field · key/value grid","root":{"leaf":{
+    "viewKey":"field-entries","keyWidth":18,"valueWidth":24,"maxRows":8,"gap":3,"preview":"auto","emptyText":"∅ empty object"
+  }}},
   {"id":"record.chip.default","title":"Default record chip","root":{"leaf":"{{title}}","tone":"accent"}},
   {"id":"task.summary","title":"Task summary","root":{"stack":[
     {"templateRef":"record.title"},

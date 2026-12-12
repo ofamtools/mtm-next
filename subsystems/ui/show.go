@@ -38,8 +38,24 @@ func prepareShow(in values.ViewInput, mounted *values.Region, prep *viewPreparat
 	}
 }
 
+// showWidgetsFor resolves the widget templates of this projection's
+// properties. show.fieldWidgets=false keeps every value as plain text.
+func (r *ViewRegistry) showWidgetsFor(in values.ViewInput, rec values.Record, properties []values.PropertyPresentation, width int) *showWidgets {
+	if !values.Args(in.Params).Bool("fieldWidgets", true) {
+		return nil
+	}
+	specs, ok := in.Params[paramFieldWidgets].(map[string]fieldWidgetSpec)
+	if !ok {
+		specs = resolveFieldWidgets(surfaceReaderFor(in, rec), properties)
+	}
+	if len(specs) == 0 {
+		return nil
+	}
+	return &showWidgets{specs: specs, build: r.Build, rec: rec, width: width}
+}
+
 // buildShow uses one property presenter; layouts only change geometry.
-func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
+func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	rec, err := inputRecord(in)
 	if err != nil {
 		return ochazukeui.ViewNode{}, err
@@ -66,6 +82,7 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if width <= 0 {
 		width = 80
 	}
+	widgets := r.showWidgetsFor(in, rec, properties, width)
 	inContainer := args.Bool("inContainer", false)
 	containerKind := args.String("containerKind", "")
 	containerDepth := args.Int("containerDepth", 0)
@@ -116,7 +133,7 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		root.Props["focusTarget"] = target
 	}
 	if geometry == "dossier" {
-		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput, display)...)
+		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput, display, widgets)...)
 		if inContainer && len(properties) == 0 {
 			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 		}
@@ -136,7 +153,7 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		if i == active {
 			fieldInput = inlineInput
 		}
-		node := propertyNode(pid, property, geometry, fieldInput, display)
+		node := propertyNode(pid, property, geometry, fieldInput, display, widgets)
 		node.Facts["selected"] = i == active
 		if geometry == "details" && f.Section() != section {
 			section = f.Section()
@@ -315,7 +332,7 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 	return rows
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) ochazukeui.ViewNode {
 	f := p.Field()
 	isContainer := f.IsContainer()
 	containerKind := f.ContainerKind()
@@ -367,6 +384,15 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 			Props:     map[string]any{"value": inlineInput.Value(), "prefix": "", "cursor": inlineInput.Cursor()},
 			Facts:     map[string]any{"mode": inlineInput.Mode(), "empty": inlineInput.Value() == ""},
 		}
+	} else if widget, ok := widgets.node(id+"/value", f); ok {
+		// One presenter: the widget only replaces how the value cell is drawn.
+		// The row stays the property's single focus stop and edits as before.
+		facts["widget"] = widget.Facts["widget"]
+		value = widget
+		rows := max(1, widget.Box.FixedH)
+		n.Box.FixedH = rows
+		value.Box = layout.Constraints{Flex: 1, FixedH: rows}
+		name.Box.FixedH = 1
 	} else {
 		text := p.Text()
 		tone := p.Tone()
@@ -389,10 +415,11 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 		value.Box = layout.Constraints{Flex: 1}
 	}
 	if geometry == "stacked" {
+		rows := max(1, value.Box.FixedH)
 		n.Kind = ochazukeui.KindVStack
-		n.Box.FixedH = 2
+		n.Box.FixedH = 1 + rows
 		name.Box = layout.Constraints{FixedH: 1}
-		value.Box = layout.Constraints{FixedH: 1}
+		value.Box = layout.Constraints{FixedH: rows}
 	}
 	n.Children = []ochazukeui.ViewNode{name, value}
 	return n

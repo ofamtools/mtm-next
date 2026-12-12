@@ -1,7 +1,7 @@
 {
   "id": "show",
   "titleFrom": "region",
-  "description": "One record's every property as a detail ledger (show.layout picks details, classic, ledger or stacked).",
+  "description": "Raw Show: one record's every property, editable in place. It is the fallback page for a noun with no page of its own and the g i inspector everywhere (show.layout picks the geometry, show.fieldWidgets the structured value widgets, record.openView makes it primary).",
   "regions": [
     {"id": "show", "titleFrom": "record", "kind": "detail", "viewKey": "show", "source": {"from": "record"}}
   ]

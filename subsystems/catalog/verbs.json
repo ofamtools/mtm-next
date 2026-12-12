@@ -431,7 +431,7 @@
     {"verb": "context.settings", "as": "items", "args": {"query": {"kind": "setting", "sortBy": "key", "includeArchived": true}, "field": "key", "prefixes": ["focus.", "theme.", "status.", "modal.", "ui."], "label": "Context · ", "otherLabel": "All Settings", "groupBy": "group", "enabledSetting": "settings.contextualFirst"}},
     {"verb": "route.push", "args": {"view": "contextual_settings", "items": "$step.items"}}
   ]},
-  {"id":"ui.openDetails","description":"Inspect and edit the active context","composedOf":[{"verb":"context.subjects","as":"subjects"},{"verb":"route.push","args":{"view":"details_modal","items":"$step.subjects"}}]},
+  {"id":"ui.openDetails","description":"Inspect the focused record and the rest of the active context on raw Show: every property, editable in place (the last-resort inspector, g i)","composedOf":[{"verb":"context.subjects","as":"subjects"},{"verb":"route.push","args":{"view":"details_modal","items":"$step.subjects"}}]},
   {"id":"details.activate","description":"Follow the focused reference or edit its property"},
   {"id":"details.back","description":"Walk back to the preceding inspected reference"},
   {"id": "card.flip", "description": "Flip the focused card between its front and back faces"},

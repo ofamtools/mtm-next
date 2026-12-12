@@ -40,6 +40,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 	}
 	base := values.Map{
 		"layout":                   s.String("show.layout", "dossier"),
+		"fieldWidgets":             s.Bool("show.fieldWidgets", true),
 		"timeRelative":             s.Bool("time.relative", true),
 		"terminalHeaderPromptedAt": s.Bool("terminal.headerPromptedAt", true),
 		"statusIcons":              s.Bool("ui.statusIcons", true),
