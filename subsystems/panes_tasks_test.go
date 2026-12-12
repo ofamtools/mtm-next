@@ -1,6 +1,7 @@
 package subsystems_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -11,12 +12,19 @@ func TestPanesPageEverywhereTaskOutlineKeys(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	parent := createPortalRecord(t, proto, "task", values.Map{"title": "Parent"})
-	createPortalRecord(t, proto, "task", values.Map{"title": "Child", "parent": parent.Ref(), "order": 1})
+	// Start with unnumbered siblings. The parent occupies row 1.
+	for i := 1; i <= 11; i++ {
+		createPortalRecord(t, proto, "task", values.Map{"title": fmt.Sprintf("Child %d", i), "parent": parent.Ref()})
+	}
 	h := mountPanes(t, proto)
 	h.selectRow("Tasks")
 	h.key("l")
-	h.key("j")
-	assertSelection(t, h.collectionList("Tasks").Nav(), "Child")
+	for range 9 {
+		h.key("j")
+	}
+	want := visibleTitles(h.collectionList("Tasks"))
+	anchor := want[9]
+	assertSelection(t, h.collectionList("Tasks").Nav(), anchor)
 
 	help := proto.Actions().Evaluate(values.KeyEvent{}, h.screen).Help()
 	for key, hint := range map[string]string{
@@ -30,20 +38,38 @@ func TestPanesPageEverywhereTaskOutlineKeys(t *testing.T) {
 		}
 	}
 
-	h.key("o")
-	h.step(values.KeyEvent{Key: "paste", Text: "Sibling"})
-	h.key("esc")
-	list := h.collectionList("Tasks")
-	assertSelection(t, list.Nav(), "Sibling")
-	sibling, _ := list.Selected()
-	assertOutlinePlacement(t, proto, sibling.Ref(), parent.Ref(), "2")
+	// The outline cursor is zero-based. Below row 10 is row 11 at child order 10.
+	for _, tc := range []struct {
+		key, title string
+		index      int
+	}{
+		{"o", "Below", 10},
+		{"O", "Above", 9},
+	} {
+		h.key(tc.key)
+		rows := assertInlineOutlineTree(t, proto, h.screen, tc.index)
+		if len(rows) != 1 || len(rows[0].Children) < tc.index || rows[0].Children[tc.index-1].Label != "▌" {
+			t.Fatalf("%s draft at row %d should be a blank sibling, got %+v", tc.key, tc.index+1, rows)
+		}
+		h.step(values.KeyEvent{Key: "paste", Text: tc.title})
+		h.key("esc")
+		list := h.collectionList("Tasks")
+		want = slices.Insert(want, tc.index, tc.title)
+		assertTitles(t, list.Nav(), want...)
+		assertSelection(t, list.Nav(), tc.title)
+		sibling, _ := list.Selected()
+		assertOutlinePlacement(t, proto, sibling.Ref(), parent.Ref(), fmt.Sprint(tc.index))
+		if tc.key == "o" {
+			h.key("k")
+			assertSelection(t, h.collectionList("Tasks").Nav(), anchor)
+		}
+	}
 
 	h.key("i")
 	h.key("!")
 	h.key("esc")
-	if got := loadPrototypeRecord(t, proto, sibling.Ref()).Title(); got != "Sibling!" {
-		t.Fatalf("inline edit saved %q, want Sibling!", got)
-	}
+	want[9] = "Above!"
+	assertTitles(t, mountPanes(t, proto).collectionList("Tasks").Nav(), want...)
 }
 
 func TestPanesPageTaskOutlineKeysStayScoped(t *testing.T) {

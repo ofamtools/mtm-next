@@ -901,13 +901,12 @@ func TestPanesPageEverywhereTasksAndLanesDrawParentChildTrees(t *testing.T) {
 
 	h := mountPanes(t, proto)
 
-	// Tasks nest under their parent; each level keeps the rank order, so the
-	// unread child leads its siblings without lifting above its parent's row.
+	// Tasks follow saved sibling order, with creation order for unnumbered roots.
 	tasks := h.collectionList("Tasks")
 	if tasks.ViewKey() != "tree" {
 		t.Fatalf("Tasks view = %q, want tree", tasks.ViewKey())
 	}
-	if got, want := visibleTitles(tasks), []string{"New root", "Old root", "Unread child", "Read child"}; !slices.Equal(got, want) {
+	if got, want := visibleTitles(tasks), []string{"Old root", "Read child", "Unread child", "New root"}; !slices.Equal(got, want) {
 		t.Fatalf("Tasks tree = %v, want %v", got, want)
 	}
 	outline, ok := tasks.Nav().Outline()
@@ -928,8 +927,8 @@ func TestPanesPageEverywhereTasksAndLanesDrawParentChildTrees(t *testing.T) {
 	if text := h.frame.String(); !strings.Contains(text, "├─") || !strings.Contains(text, "└─") {
 		t.Fatalf("Tasks tree draws no branch guides:\n%s", text)
 	}
-	if top, next := h.frameRow("New root"), h.frameRow("Old root"); top < 0 || next != top+2 {
-		t.Fatalf("top-level rows at %d and %d, want one blank line between:\n%s", top, next, h.frame.String())
+	if top, next := h.frameRow("Unread child"), h.frameRow("New root"); top < 0 || next != top+2 {
+		t.Fatalf("last child at %d and next root at %d, want one blank line between:\n%s", top, next, h.frame.String())
 	}
 
 	lanes := h.collectionList("Lanes")
@@ -987,7 +986,7 @@ func TestPanesPageCollectionTreeGapSetting(t *testing.T) {
 
 	h := mountPanes(t, proto)
 	h.collectionList("Tasks")
-	if top, next := h.frameRow("Second root"), h.frameRow("First root"); top < 0 || next != top+1 {
+	if top, next := h.frameRow("First root"), h.frameRow("Second root"); top < 0 || next != top+1 {
 		t.Fatalf("top-level rows at %d and %d, want adjacent rows:\n%s", top, next, h.frame.String())
 	}
 }
