@@ -45,6 +45,7 @@ func callAs[T any](t *testing.T, box *Toolbox, tool string, args any) T {
 // lane.start reads the pane and the task from the environment, claims the
 // pane, and the other three tools build on the lane it made.
 func TestLaneTools(t *testing.T) {
+	t.Parallel()
 	store, box, env := laneStore(t)
 	env[EnvPaneID], env[EnvTaskID] = "w7", "t1"
 
@@ -125,6 +126,7 @@ func TestLaneTools(t *testing.T) {
 
 // A ui.* call that names no pane uses the pane (and task) of the environment.
 func TestEnvDefaultsForPages(t *testing.T) {
+	t.Parallel()
 	store, box, env := laneStore(t)
 	env[EnvPaneID], env[EnvTaskID] = "w7", "t1"
 	root := ui.ViewNode{Kind: ui.KindVStack}
@@ -166,6 +168,7 @@ func TestEnvDefaultsForPages(t *testing.T) {
 // triage.ingest records a signal and runs the rules on it; triage.evaluate
 // runs them again, on one signal or on all that are unreviewed.
 func TestTriageTools(t *testing.T) {
+	t.Parallel()
 	store, box, _ := laneStore(t)
 	if !box.HasTool(ToolTriageIngest) || !box.HasTool(ToolTriageEvaluate) {
 		t.Fatal("the toolbox does not list the triage tools")

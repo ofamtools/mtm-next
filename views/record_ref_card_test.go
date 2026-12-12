@@ -9,6 +9,7 @@ import (
 )
 
 func TestRecordRefCardExactThreeLinesUnderSpaciousTheme(t *testing.T) {
+	t.Parallel()
 	laneRef := core.Ref{Kind: "lane", ID: "4f8e01412677"}
 	taskRef := core.Ref{Kind: "task", ID: "99aabbcc1122"}
 	missingRef := core.Ref{Kind: "lane", ID: "deadbeef0000"}

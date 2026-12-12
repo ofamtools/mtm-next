@@ -86,6 +86,7 @@ func childIDs(n ui.ViewNode) []string {
 }
 
 func TestToolSpecsMatchRealParams(t *testing.T) {
+	t.Parallel()
 	specs := New(nil).ToolSpecs()
 	args := map[string]any{
 		ToolCreatePage: CreatePageArgs{}, ToolUpdatePage: UpdatePageArgs{}, ToolAsk: AskArgs{}, ToolListPages: ListPagesArgs{},
@@ -128,6 +129,7 @@ func TestToolSpecsMatchRealParams(t *testing.T) {
 }
 
 func TestCreateAndUpdatePage(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	var made PageResult
 	f.call(ToolCreatePage, map[string]any{
@@ -242,6 +244,7 @@ func TestCreateAndUpdatePage(t *testing.T) {
 }
 
 func TestAskUnreadLifecycle(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	var asked PageResult
 	f.call(ToolAsk, map[string]any{"pane": "w12", "title": "Keep or drop Saved Panes?", "details": "It has two users.",
@@ -353,6 +356,7 @@ func TestAskUnreadLifecycle(t *testing.T) {
 }
 
 func TestListPagesScopedAndGlobal(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	text := map[string]any{"kind": "text", "props": map[string]any{"text": "hello"}}
 	var screen, plan, other, loose PageResult
@@ -409,6 +413,7 @@ func TestListPagesScopedAndGlobal(t *testing.T) {
 }
 
 func TestAskAndQuestionBidirectionalSync(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 
 	// 1. Single ui.ask creates a synchronized KindQuestion record inheriting pane's task.
@@ -516,6 +521,7 @@ func TestAskAndQuestionBidirectionalSync(t *testing.T) {
 }
 
 func TestDailyDataTools(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	box := NewToolbox(f.store, f.r)
 	ctx := WithPaneID(context.Background(), "w12")

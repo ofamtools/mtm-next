@@ -209,8 +209,9 @@ func TestPaneTitleFallsBackWhenCommandFailsOrTimesOut(t *testing.T) {
 			command, runs := fakeSummarizer(t, body)
 			t.Setenv(EnvTitleSummarizerCmd, command)
 			// The hook must answer well inside the summarizer's timeout; the
-			// timeout is long enough that a loaded host does not blur the two.
-			t.Setenv(EnvTitleSummarizerTimeout, "4s")
+			// timeout is short enough to keep tests fast while still reliably
+			// expiring before the 30s sleep command completes.
+			t.Setenv(EnvTitleSummarizerTimeout, "500ms")
 			srv, client, store := titleServer(t)
 			paneID := newTitlePane(t, store, "", "codex")
 
@@ -264,6 +265,7 @@ func TestPaneTitleConcurrentPromptsRunOneSummarizer(t *testing.T) {
 }
 
 func TestPaneTitleSkipsWithoutSpendingTheOneShot(t *testing.T) {
+	t.Parallel()
 	srv, client, store := titleServer(t)
 	paneID := newTitlePane(t, store, "bash", "shell")
 
@@ -302,6 +304,7 @@ func TestPaneTitleOptOut(t *testing.T) {
 }
 
 func TestIsPlaceholderPaneTitle(t *testing.T) {
+	t.Parallel()
 	placeholders := []string{"", "  ", "claude", "Codex", "agy", "zsh", "bash", "pane", strings.Repeat("raw prompt text ", 5)}
 	for _, title := range placeholders {
 		if !isPlaceholderPaneTitle(title, "") {
@@ -319,6 +322,7 @@ func TestIsPlaceholderPaneTitle(t *testing.T) {
 }
 
 func TestSummarizePromptTitle(t *testing.T) {
+	t.Parallel()
 	cases := []struct{ raw, want string }{
 		{titlePrompt, "Fix the flaky queue dispatch test in the daemon"},
 		{"please   add\ta dark theme\n\nwith tokens from themes.json", "Add a dark theme"},
@@ -352,6 +356,7 @@ func TestSummarizePromptTitle(t *testing.T) {
 }
 
 func TestCleanSummarizerTitle(t *testing.T) {
+	t.Parallel()
 	cases := map[string]string{
 		"\n  \"Fix queue dispatch\"\nmore\n":                                "Fix queue dispatch",
 		"**Title:** tidy   the\tdaemon":                                     "Title:** tidy the daemon",

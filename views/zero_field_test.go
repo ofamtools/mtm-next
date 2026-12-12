@@ -48,6 +48,7 @@ func zeroFieldBodyText(t *testing.T, node ui.ViewNode) (string, []ui.InlineRun) 
 }
 
 func TestZeroFieldModalViewIsAFixedWidthContentFittedOverlay(t *testing.T) {
+	t.Parallel()
 	for _, screenW := range []int{80, 140} {
 		spec := zeroFieldTestSpec(12)
 		spec.ScreenWidth = screenW
@@ -90,6 +91,7 @@ func TestZeroFieldModalViewIsAFixedWidthContentFittedOverlay(t *testing.T) {
 }
 
 func TestZeroFieldModalViewDrawsOnlyTheChipsItIsGiven(t *testing.T) {
+	t.Parallel()
 	spec := zeroFieldTestSpec(0)
 	spec.Mode, spec.CombinatorChips, spec.ExprPills = "group", nil, nil
 	text, _ := zeroFieldBodyText(t, ZeroFieldModalView(spec))
@@ -109,6 +111,7 @@ func TestZeroFieldModalViewDrawsOnlyTheChipsItIsGiven(t *testing.T) {
 // field's count line and the action rows, gives up suggestion rows on a
 // short screen, and dims every hint key while it is typed in.
 func TestZeroFieldModalViewHostsTheValueSearch(t *testing.T) {
+	t.Parallel()
 	items := make([]any, 25)
 	for i := range items {
 		items[i] = map[string]any{"label": "[ ] value"}

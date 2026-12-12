@@ -12,6 +12,7 @@ import (
 // TestRelationMoveTool moves a relation through data.relation.move, with a
 // "kind:id" source and a {kind, id} target.
 func TestRelationMoveTool(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

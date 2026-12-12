@@ -12,6 +12,7 @@ import (
 // with "…" to the column, and a rule (a Markdown thematic break, drawn at
 // the column's width) between each two rows.
 func TestShowColumnNarrowWidth(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	if _, _, err := w.store.Create(data.CreateInput{Kind: data.KindTask, ID: "long", Fields: map[string]any{
 		"title": strings.Repeat("a very long subtask title ", 6), "parent": w.project.Ref()}}, owner); err != nil {

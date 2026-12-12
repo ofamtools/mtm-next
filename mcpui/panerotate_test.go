@@ -106,6 +106,7 @@ func (f *handoffFixture) call(t *testing.T, tool string, args map[string]any, in
 }
 
 func TestPaneDeprecateAndUndeprecate(t *testing.T) {
+	t.Parallel()
 	f := newHandoffFixture(t)
 
 	var res PaneStateResult
@@ -132,6 +133,7 @@ func TestPaneDeprecateAndUndeprecate(t *testing.T) {
 }
 
 func TestPaneRotateHandsOffToAFreshPane(t *testing.T) {
+	t.Parallel()
 	f := newHandoffFixture(t)
 	actor := core.Actor{Kind: "agent", ID: "coord"}
 	project, _, err := f.store.Create(data.CreateInput{Kind: data.KindTask, Fields: map[string]any{"title": "Matomeru"}}, actor)
@@ -234,6 +236,7 @@ func TestPaneRotateHandsOffToAFreshPane(t *testing.T) {
 }
 
 func TestHandoffCadenceSummarizesOnlyTheTranscriptDelta(t *testing.T) {
+	t.Parallel()
 	f := newHandoffFixture(t)
 	h := f.box.Panes.Handoffs
 	id := f.pane.ID
@@ -286,6 +289,7 @@ func TestHandoffCadenceSummarizesOnlyTheTranscriptDelta(t *testing.T) {
 }
 
 func TestAutoHandoffOffNeverSummarizesInTheBackground(t *testing.T) {
+	t.Parallel()
 	f := newHandoffFixture(t)
 	f.settings.Auto = false
 	h := f.box.Panes.Handoffs

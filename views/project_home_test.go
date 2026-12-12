@@ -21,6 +21,7 @@ func collectViewFocusables(n *ui.ViewNode, out *[]*ui.ViewNode) {
 }
 
 func TestProjectHomeViewInteractiveAndPreview(t *testing.T) {
+	t.Parallel()
 	qRef := core.Ref{Kind: "question", ID: "q1"}
 	pRef := core.Ref{Kind: "pane", ID: "p1"}
 
@@ -146,6 +147,7 @@ func TestProjectHomeViewInteractiveAndPreview(t *testing.T) {
 }
 
 func TestProjectHomeViewEmptyInteractiveFallback(t *testing.T) {
+	t.Parallel()
 	// Empty interactive Home must emit a single focusable projectHomeSummaryID row.
 	root := ProjectHomeView(ProjectHomeSpec{
 		Description: "Quiet project",

@@ -10,6 +10,7 @@ import (
 )
 
 func TestMarkdownBaseDirTools(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	paneDir := filepath.Join(t.TempDir(), "worktree")
 	explicitDir := filepath.Join(t.TempDir(), "explicit")
@@ -67,6 +68,7 @@ func TestMarkdownBaseDirTools(t *testing.T) {
 }
 
 func TestUpdatePageMarkdownBaseDir(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	var res PageResult
 	root := map[string]any{"kind": "markdown"}

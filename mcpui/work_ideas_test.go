@@ -9,6 +9,7 @@ import (
 )
 
 func TestWorkIdeasToolbox(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	box := NewToolbox(f.store, f.r)
 	call := func(name string) WorkIdeaResult {

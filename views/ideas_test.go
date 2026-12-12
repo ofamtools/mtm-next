@@ -9,6 +9,7 @@ import (
 )
 
 func TestIdeasViewBadgeAndFacts(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)
 	empty := IdeasView(IdeasViewSpec{SelectedIdx: -1, Now: now})
 	if empty.Facts["empty"] != true || empty.Facts["count"] != 0 || empty.Facts["ideaOnly"] != true || empty.Facts["hasSelection"] != false {

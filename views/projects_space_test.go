@@ -8,6 +8,7 @@ import (
 )
 
 func TestProjectsSpaceViewLayoutScopesAndDefaults(t *testing.T) {
+	t.Parallel()
 	listNode := ui.ViewNode{
 		ID:        "projects.dir.panel",
 		Kind:      ui.KindPanel,
@@ -87,6 +88,7 @@ func TestProjectsSpaceViewLayoutScopesAndDefaults(t *testing.T) {
 }
 
 func TestChildPaneBannerView(t *testing.T) {
+	t.Parallel()
 	banner := ChildPaneBannerView("claude: matomeru", "enter live · esc/h back to project")
 	if banner.ID != "project.child_pane.banner" {
 		t.Fatalf("banner.ID = %q, want project.child_pane.banner", banner.ID)
@@ -124,6 +126,7 @@ func TestChildPaneBannerView(t *testing.T) {
 }
 
 func TestProjectWorkspaceViewNavTitleAndHideHeader(t *testing.T) {
+	t.Parallel()
 	root := ProjectWorkspaceView(ProjectWorkspaceSpec{
 		ProjectID:  "proj-tab-1",
 		Title:      "Matomeru",

@@ -9,6 +9,7 @@ import (
 )
 
 func TestNeedsMeStrip(t *testing.T) {
+	t.Parallel()
 	entries := []data.NeedsMeEntry{{Reason: "open question"}, {Reason: "review ready"}, {Reason: "waiting for input"}, {Reason: "fourth omitted"}}
 	node := NeedsMeStripView(entries, 1)
 	text := node.Props["text"].(string)

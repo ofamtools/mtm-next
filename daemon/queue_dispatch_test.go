@@ -25,6 +25,7 @@ func shortQueueSocketPath(t *testing.T) string {
 }
 
 func TestSchedulerAgentQueueEmptySkips(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -102,6 +103,7 @@ func TestSchedulerAgentQueueEmptySkips(t *testing.T) {
 }
 
 func TestSchedulerAgentQueueDispatchesHydratedItems(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -243,6 +245,7 @@ func TestSchedulerAgentQueueDispatchesHydratedItems(t *testing.T) {
 }
 
 func TestSchedulerAgentQueueCommandAndNilDispatcherFallback(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -335,6 +338,7 @@ func TestSchedulerAgentQueueCommandAndNilDispatcherFallback(t *testing.T) {
 }
 
 func TestServerQueueDispatcherNoIdlePaneFallback(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -466,6 +470,7 @@ func TestServerQueueDispatcherNoIdlePaneFallback(t *testing.T) {
 }
 
 func TestServerQueueDispatcherDeliversToIdlePaneWithoutMovingPromptedAt(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -611,6 +616,7 @@ func TestServerQueueDispatcherDeliversToIdlePaneWithoutMovingPromptedAt(t *testi
 }
 
 func TestServerQueueDispatcherExplicitPaneBusyDoesNotClobber(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

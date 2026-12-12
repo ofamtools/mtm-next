@@ -59,6 +59,7 @@ func relationRowOpts(expanded ...string) ShowOptions {
 // folds; no separate relations region is drawn. RelationRows off keeps the
 // separate region and draws no relation rows.
 func TestShowRelationRowsInFieldList(t *testing.T) {
+	t.Parallel()
 	store, parent, key := relationRowsStore(t, 3)
 	kid, _, err := store.Create(data.CreateInput{Kind: data.KindTask, ID: "kidref", Fields: map[string]any{"title": "Has a parent", "parent": parent}}, owner)
 	if err != nil {
@@ -116,6 +117,7 @@ func TestShowRelationRowsInFieldList(t *testing.T) {
 // block: one frame, one rule line between two cards, no doubled border and
 // no blank padding line (CSS border-collapse), for N = 1, 2 and 3.
 func TestShowRelationCardsCollapsedBorders(t *testing.T) {
+	t.Parallel()
 	for _, n := range []int{1, 2, 3} {
 		t.Run(fmt.Sprintf("n=%d", n), func(t *testing.T) {
 			store, parent, key := relationRowsStore(t, n)
@@ -199,6 +201,7 @@ func TestShowRelationCardsCollapsedBorders(t *testing.T) {
 // RelationCards off draws an unfolded relation one line per record, no box;
 // every record line keeps its fold facts (h folds back to the row).
 func TestShowRelationLinesOptOut(t *testing.T) {
+	t.Parallel()
 	store, parent, key := relationRowsStore(t, 2)
 	opts := relationRowOpts(key)
 	opts.RelationCards = false

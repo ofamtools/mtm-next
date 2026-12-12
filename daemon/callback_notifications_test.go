@@ -10,10 +10,12 @@ import (
 )
 
 func TestOnDoneNotificationOnce(t *testing.T) {
+	t.Parallel()
 	testOnDoneNotifications(t, false, 1)
 }
 
 func TestOnDoneNotificationPersistent(t *testing.T) {
+	t.Parallel()
 	testOnDoneNotifications(t, true, 2)
 }
 

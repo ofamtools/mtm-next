@@ -10,6 +10,7 @@ import (
 // The handoff summarizer hears about a pane once per crossing from ok into
 // warn or over, not on every hook event while the pane stays over budget.
 func TestPaneBudgetWarnEdgeNotesHandoffOnce(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

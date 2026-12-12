@@ -4,6 +4,7 @@ import "testing"
 
 // A Project Nav row draws in the token its facts name.
 func TestProjectNavRowCarriesRowToken(t *testing.T) {
+	t.Parallel()
 	item := ProjectNavSection{Key: "pane.p1", Label: "neon: design", Facts: map[string]any{FactRowToken: "budget.over.nav", "overBudget": true}}
 	row := projectNavRow(item, "", true, ProjectNavOptions{})
 	if row.Props["rowToken"] != "budget.over.nav" || row.Tone != "budget.over.nav" || row.Facts["overBudget"] != true {

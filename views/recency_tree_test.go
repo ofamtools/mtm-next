@@ -10,6 +10,7 @@ import (
 )
 
 func TestColorByRecencyAndFlagsOnLeft(t *testing.T) {
+	t.Parallel()
 	// Pure bucket checks use a pinned mid-afternoon (local) reference so a run
 	// just after midnight never sees now-10m fall on yesterday.
 	refNow := time.Date(2026, 11, 27, 15, 0, 0, 0, time.Local)
@@ -68,6 +69,7 @@ func TestColorByRecencyAndFlagsOnLeft(t *testing.T) {
 }
 
 func TestStickyTreeBreadcrumbs(t *testing.T) {
+	t.Parallel()
 	tm := tree.New([]tree.Node{
 		{
 			ID:    "root",

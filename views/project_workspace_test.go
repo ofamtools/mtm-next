@@ -11,6 +11,7 @@ import (
 )
 
 func TestProjectWorkspaceViewRenderingAndFacts(t *testing.T) {
+	t.Parallel()
 	ref := core.Ref{Kind: "task", ID: "proj-1"}
 	spec := ProjectWorkspaceSpec{
 		ProjectID: "proj-1",
@@ -101,6 +102,7 @@ func TestProjectWorkspaceViewRenderingAndFacts(t *testing.T) {
 }
 
 func TestProjectWorkspaceViewDefaultsAndEmptyBody(t *testing.T) {
+	t.Parallel()
 	root := ProjectWorkspaceView(ProjectWorkspaceSpec{
 		ProjectID: "p2",
 		Title:     "Empty",
@@ -118,6 +120,7 @@ func TestProjectWorkspaceViewDefaultsAndEmptyBody(t *testing.T) {
 }
 
 func TestProjectWorkspaceNavTreeChevronsIndentAndFacts(t *testing.T) {
+	t.Parallel()
 	t1Ref := core.Ref{Kind: "task", ID: "t1"}
 	t1SubRef := core.Ref{Kind: "task", ID: "t1a"}
 	p1Ref := core.Ref{Kind: "page", ID: "pg1"}
@@ -221,6 +224,7 @@ func TestProjectWorkspaceNavTreeChevronsIndentAndFacts(t *testing.T) {
 }
 
 func TestProjectNavUnreadDotOnlyGreenDoneCheckAndLaneProgressBar(t *testing.T) {
+	t.Parallel()
 	spec := ProjectWorkspaceSpec{
 		ProjectID: "proj-1",
 		Title:     "Alpha",
@@ -309,6 +313,7 @@ func TestProjectNavUnreadDotOnlyGreenDoneCheckAndLaneProgressBar(t *testing.T) {
 }
 
 func TestProjectNavCompactAndDimmedCompletedNodeRendering(t *testing.T) {
+	t.Parallel()
 	spec := ProjectWorkspaceSpec{
 		ProjectID:  "proj-compact",
 		Title:      "Compact",
@@ -367,6 +372,7 @@ func TestProjectNavCompactAndDimmedCompletedNodeRendering(t *testing.T) {
 }
 
 func TestProjectWorkspacePriorityOrderDeclarative(t *testing.T) {
+	t.Parallel()
 	legacyItems := []ProjectNavSection{
 		{Key: "home", Label: "Home", Icon: "⌂", Group: "Core"},
 		{Key: "tasks", Label: "Tasks", Icon: "☐", Group: "Core"},
@@ -424,6 +430,7 @@ func TestProjectWorkspacePriorityOrderDeclarative(t *testing.T) {
 }
 
 func TestProjectWorkspaceNavModeFactsAndBadge(t *testing.T) {
+	t.Parallel()
 	secRoot := ProjectWorkspaceView(ProjectWorkspaceSpec{
 		ProjectID: "p-mode",
 		Title:     "ModeCheck",
@@ -452,6 +459,7 @@ func TestProjectWorkspaceNavModeFactsAndBadge(t *testing.T) {
 // A task row with a SubLine (its lane strip) draws it on a non-focusable
 // line directly below, at the label column, with the cells' tones as spans.
 func TestProjectNavTaskSubLineUnderRow(t *testing.T) {
+	t.Parallel()
 	strip := TaskLaneStripRuns([]data.WorkExtraLane{
 		{Status: "running", Children: []data.WorkExtraLane{{Status: "done"}, {Status: "review"}, {Status: "planned"}}},
 		{Status: "parked"},

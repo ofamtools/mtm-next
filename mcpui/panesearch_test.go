@@ -13,6 +13,7 @@ import (
 )
 
 func TestPaneSearchMCPTool(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	transcriptPath := filepath.Join(t.TempDir(), "mcp-pane.jsonl")
 	if err := os.WriteFile(transcriptPath, []byte(

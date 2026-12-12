@@ -14,6 +14,7 @@ import (
 )
 
 func TestResolveRecordStyleLanesAndOptOut(t *testing.T) {
+	t.Parallel()
 	reg := data.DefaultSchemas()
 	laneSchema, ok := reg.Get(data.KindLane)
 	if !ok {
@@ -81,6 +82,7 @@ func TestResolveRecordStyleLanesAndOptOut(t *testing.T) {
 }
 
 func TestStyleRulesBadgeRulesAndFactFields(t *testing.T) {
+	t.Parallel()
 	reg := data.DefaultSchemas()
 
 	// Task StyleRules: P0 -> error, P1 -> warning.
@@ -158,6 +160,7 @@ func TestStyleRulesBadgeRulesAndFactFields(t *testing.T) {
 // noun kinds and that no file in views/ introduces per-noun conditionals or
 // hardcoded extension kinds.
 func TestNoPerNounViewConditionals(t *testing.T) {
+	t.Parallel()
 	forbiddenIdents := map[string]bool{
 		"KindTask":     true,
 		"KindLane":     true,

@@ -14,6 +14,7 @@ import (
 )
 
 func TestIsAllowedRemoteIP(t *testing.T) {
+	t.Parallel()
 	for ip, want := range map[string]bool{
 		"127.0.0.1":           true,
 		"::1":                 true,
@@ -43,6 +44,7 @@ func TestIsAllowedRemoteIP(t *testing.T) {
 }
 
 func TestAccessMiddlewares(t *testing.T) {
+	t.Parallel()
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	status := func(h http.Handler, remote string, hdr map[string]string) int {
 		req := httptest.NewRequest(http.MethodGet, "/md/", nil)
@@ -89,6 +91,7 @@ func TestAccessMiddlewares(t *testing.T) {
 }
 
 func TestPickTailscaleIP(t *testing.T) {
+	t.Parallel()
 	ipnet := func(s string) net.Addr {
 		ip, n, err := net.ParseCIDR(s)
 		if err != nil {
@@ -142,6 +145,7 @@ func startTailscaleDaemon(t *testing.T, access bool) (*Server, string) {
 }
 
 func TestDaemonTailscaleWebListener(t *testing.T) {
+	t.Parallel()
 	srv, dir := startTailscaleDaemon(t, true)
 	tsURL := srv.TailscaleURL()
 	if tsURL == "" || tsURL == srv.MCPURL() {
@@ -191,6 +195,7 @@ func TestDaemonTailscaleWebListener(t *testing.T) {
 }
 
 func TestDaemonTailscaleAccessOff(t *testing.T) {
+	t.Parallel()
 	srv, _ := startTailscaleDaemon(t, false)
 	if got := srv.TailscaleURL(); got != "" {
 		t.Fatalf("TailscaleURL = %q with web.tailscaleAccess off", got)
@@ -200,6 +205,7 @@ func TestDaemonTailscaleAccessOff(t *testing.T) {
 // An in-place upgrade does not hand the Tailscale listener over, so it must
 // be closed before exec: the upgraded daemon binds the same port again.
 func TestExecUpgradeClosesTailscaleListener(t *testing.T) {
+	t.Parallel()
 	srv, _ := startTailscaleDaemon(t, true)
 	addr := strings.TrimPrefix(srv.TailscaleURL(), "http://")
 	conn, err := net.Dial("tcp", addr)

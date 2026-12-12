@@ -33,6 +33,7 @@ func noRawRefs(t *testing.T, what string, v any) {
 }
 
 func TestPresenters(t *testing.T) {
+	t.Parallel()
 	ref := core.Ref{Kind: data.KindTask, ID: "86218e2dfd81"}
 	p := data.ResolvedPresentation{Ref: ref, Form: data.FormCard, Icon: "▶", Label: "Ship zero-field", Subtitle: "the chips",
 		Tone: "state.working", Meta: []string{"P1"}, Badges: []data.PresentationBadge{{Text: "Active", Tone: "state.working"}}}
@@ -70,6 +71,7 @@ func TestPresenters(t *testing.T) {
 }
 
 func TestShowDeclarativePresentationsNameDeadRefs(t *testing.T) {
+	t.Parallel()
 	dead := core.Ref{Kind: data.KindTask, ID: "2b161fe055c9"}
 	pane, _ := data.DefaultSchemas().Get(data.KindPane)
 	snap := data.ShowSnapshot{

@@ -122,6 +122,7 @@ func waitGoroutines(t *testing.T, base int) {
 }
 
 func TestServeStdioSession(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	sub, _, err := f.store.Create(data.CreateInput{Kind: data.KindTask, Fields: map[string]any{"title": "MCP", "parent": f.task.Ref()}}, owner)
 	if err != nil {
@@ -274,6 +275,7 @@ func TestServeStdioSession(t *testing.T) {
 }
 
 func TestServeStdioCancel(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	base := runtime.NumGoroutine()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -295,6 +297,7 @@ func TestServeStdioCancel(t *testing.T) {
 }
 
 func TestDataToolSpecsMatchRealParams(t *testing.T) {
+	t.Parallel()
 	args := map[string]any{
 		ToolSchemas: SchemasArgs{}, ToolQuery: QueryArgs{}, ToolGet: GetArgs{}, ToolRelated: RelatedArgs{},
 		ToolTaskTree: TaskTreeArgs{}, ToolHistory: HistoryArgs{}, ToolCreateNote: CreateNoteArgs{}, ToolRecordAgentInput: RecordAgentInputArgs{},

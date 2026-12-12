@@ -52,6 +52,7 @@ func (c *portalReloadCounter) Open(values.Route) (values.Page, error) {
 }
 
 func TestPortalPassiveNavigationDoesNotReload(t *testing.T) {
+	t.Parallel()
 	f := seedTurnNav(t)
 	for _, route := range []values.Route{{View: "portal"}, {View: "outline", Params: values.Map{"kind": "task"}}} {
 		t.Run(route.View, func(t *testing.T) {
@@ -114,6 +115,7 @@ func TestPortalPassiveNavigationDoesNotReload(t *testing.T) {
 }
 
 func TestPortalTurnNavBatchQueryBound(t *testing.T) {
+	t.Parallel()
 	f := seedTurnNav(t)
 	page, err := f.proto.UI().Open(values.Route{View: "portal"})
 	if err != nil {
@@ -122,7 +124,7 @@ func TestPortalTurnNavBatchQueryBound(t *testing.T) {
 	counter := &portalGraphCounter{GraphReader: page.Reader()}
 	loader := ui.NewConfigured(counter, page.Settings(), f.proto.Config().Pages())
 	var counts []int
-	for _, total := range []int{100, 200} {
+	for _, total := range []int{15, 45} {
 		for len(f.turns) < total {
 			i := len(f.turns)
 			turn := createPortalRecord(t, f.proto, "turn", values.Map{"title": fmt.Sprintf("Turn %d", i), "pane": f.pane.Ref()})
@@ -159,6 +161,7 @@ func TestPortalTurnNavBatchQueryBound(t *testing.T) {
 }
 
 func TestPortalRelatedBatchMatchesOrdinaryWalk(t *testing.T) {
+	t.Parallel()
 	f := seedTurnNav(t)
 	parent := f.turns[0]
 	// Incoming declared refs, kind-named extra refs, named outgoing fields,

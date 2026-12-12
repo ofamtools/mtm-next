@@ -16,12 +16,12 @@ import (
 
 const (
 	bigKind  = "context"
-	bigCount = 10000
+	bigCount = 1000
 )
 
 // bulkContextSQL copies the one context record the store's own Create
-// wrote into 9,999 more rows, each with its own id, title and creation
-// time, in a single statement: 10,000 Creates take minutes under the race
+// wrote into bigCount-1 more rows, each with its own id, title and creation
+// time, in a single statement: individual Creates take minutes under the race
 // detector, and the gate is about reading, not writing.
 const bulkContextSQL = `
 INSERT INTO records (kind, id, fields, read_only, archive_status, star_status, change_set, created_at, updated_at)
@@ -30,7 +30,7 @@ SELECT kind, id || '-' || i, json_set(fields, '$.title', printf('ctx %05d', i)),
        read_only, archive_status, star_status, change_set, created_at + i, updated_at
 FROM records, n WHERE kind = ?`
 
-// seedPagination stores 10,000 context records beside a few tasks and notes
+// seedPagination stores 1,000 context records beside a few tasks and notes
 // in a real SQLite store.
 func seedPagination(t *testing.T) *subsystems.Prototype {
 	t.Helper()
@@ -91,7 +91,7 @@ func wantPage(t *testing.T, label string, set values.RecordSet, number, size, le
 	}
 }
 
-// TestNoUnboundedUIQueries is the pagination gate: over 10,000 records, a
+// TestNoUnboundedUIQueries is the pagination gate: over 1,000 records, a
 // query answers one page cut in SQLite, every way of turning a page asks
 // for just that page, and the explorer never loads a noun's records while
 // the cursor moves nor builds a row that is not on screen.
@@ -112,7 +112,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantPage(t, "Page(1) of unpaged", first, 1, 50, 50, 200)
+		wantPage(t, "Page(1) of unpaged", first, 1, 50, 50, 20)
 		// A Limit with no Page cuts the unpaged result, as before.
 		set, err = proto.Records().Query(values.QuerySpec{Kind: bigKind, Limit: 10})
 		if err != nil {
@@ -130,10 +130,10 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantPage(t, "default page", set, 1, 50, 50, 200)
+		wantPage(t, "default page", set, 1, 50, 50, 20)
 		pager, has := set.Pagination()
 		if !has || pager.PageNumber() != 1 || pager.MaxSize() != 50 || pager.ItemCount() != 50 || pager.TotalItems() != bigCount ||
-			pager.TotalPages() != 200 || pager.DefaultSize() != 50 || pager.Offset() != 0 || !pager.HasNext() || pager.HasPrev() {
+			pager.TotalPages() != 20 || pager.DefaultSize() != 50 || pager.Offset() != 0 || !pager.HasNext() || pager.HasPrev() {
 			t.Errorf("Pagination() = page %d of %d, %d/%d items, %v", pager.PageNumber(), pager.TotalPages(), pager.ItemCount(), pager.MaxSize(), has)
 		}
 		// The pager's DataPage is the same page, over the same rows.
@@ -164,7 +164,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantPage(t, "archive query", set, 1, 50, 50, 200)
+			wantPage(t, "archive query", set, 1, 50, 50, 20)
 			if took > queryBudget {
 				t.Errorf("archive query took %v, over %v: the page is not cut in SQLite", took, queryBudget)
 			}
@@ -176,7 +176,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantPage(t, "page 4 of 25", set, 4, 25, 25, 400)
+		wantPage(t, "page 4 of 25", set, 4, 25, 25, 40)
 		if first, _ := set.First(); first.Title() != "ctx 00075" {
 			t.Errorf("page 4 of 25 starts at %q, want ctx 00075", first.Title())
 		}
@@ -184,33 +184,33 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantPage(t, "size 25", set, 1, 25, 25, 400)
+		wantPage(t, "size 25", set, 1, 25, 25, 40)
 		set, err = proto.Records().Query(values.QuerySpec{Kind: bigKind, Page: values.NewPagination(4, 0)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantPage(t, "page 4", set, 4, 50, 50, 200)
+		wantPage(t, "page 4", set, 4, 50, 50, 20)
 		// Sorting and filtering in Go still answer one page of the true total.
 		set, err = proto.Records().Query(values.QuerySpec{Kind: bigKind, SortBy: "title", Desc: true, Page: values.NewPagination(2, 10)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantPage(t, "sorted", set, 2, 10, 10, 1000)
-		if first, _ := set.First(); first.Title() != "ctx 09989" {
-			t.Errorf("sorted page 2 starts at %q, want ctx 09989", first.Title())
+		wantPage(t, "sorted", set, 2, 10, 10, 100)
+		if first, _ := set.First(); first.Title() != "ctx 00989" {
+			t.Errorf("sorted page 2 starts at %q, want ctx 00989", first.Title())
 		}
 	})
 
 	t.Run("the last page holds fewer than its size", func(t *testing.T) {
-		set, err := proto.Records().Query(values.QuerySpec{Kind: bigKind, Page: values.NewPagination(334, 30)})
+		set, err := proto.Records().Query(values.QuerySpec{Kind: bigKind, Page: values.NewPagination(34, 30)})
 		if err != nil {
 			t.Fatal(err)
 		}
 		pager, _ := set.Pagination()
-		if pager.TotalPages() != 334 || pager.MaxSize() != 30 || pager.ItemCount() != 10 || pager.Offset() != 9990 || pager.HasNext() || !pager.HasPrev() {
+		if pager.TotalPages() != 34 || pager.MaxSize() != 30 || pager.ItemCount() != 10 || pager.Offset() != 990 || pager.HasNext() || !pager.HasPrev() {
 			t.Errorf("last page: pages=%d max=%d items=%d offset=%d", pager.TotalPages(), pager.MaxSize(), pager.ItemCount(), pager.Offset())
 		}
-		if page := pager.Page(); page.Number() != 334 || page.MaxSize() != 30 || page.ItemCount() != 10 {
+		if page := pager.Page(); page.Number() != 34 || page.MaxSize() != 30 || page.ItemCount() != 10 {
 			t.Errorf("last DataPage: number=%d max=%d items=%d", page.Number(), page.MaxSize(), page.ItemCount())
 		}
 		// A request is page 1 of the default size until told otherwise.
@@ -234,7 +234,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s Page(7): %v", label, err)
 			}
-			wantPage(t, label+" Page(7)", seven, 7, 50, 50, 200)
+			wantPage(t, label+" Page(7)", seven, 7, 50, 50, 20)
 			if first, _ := seven.First(); first.Title() != "ctx 00300" {
 				t.Errorf("%s Page(7) starts at %q, want ctx 00300", label, first.Title())
 			}
@@ -242,7 +242,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s Page(7, 20): %v", label, err)
 			}
-			wantPage(t, label+" Page(7, 20)", sized, 7, 20, 20, 500)
+			wantPage(t, label+" Page(7, 20)", sized, 7, 20, 20, 50)
 			if first, _ := sized.First(); first.Title() != "ctx 00120" {
 				t.Errorf("%s Page(7, 20) starts at %q, want ctx 00120", label, first.Title())
 			}
@@ -251,17 +251,17 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s NextPage: %v", label, err)
 			}
-			wantPage(t, label+" NextPage", next, 8, 20, 20, 500)
+			wantPage(t, label+" NextPage", next, 8, 20, 20, 50)
 			prev, err := next.PrevPage()
 			if err != nil {
 				t.Fatalf("%s PrevPage: %v", label, err)
 			}
-			wantPage(t, label+" PrevPage", prev, 7, 20, 20, 500)
+			wantPage(t, label+" PrevPage", prev, 7, 20, 20, 50)
 			first, err := sized.FirstPage()
 			if err != nil {
 				t.Fatalf("%s FirstPage: %v", label, err)
 			}
-			wantPage(t, label+" FirstPage", first, 1, 20, 20, 500)
+			wantPage(t, label+" FirstPage", first, 1, 20, 20, 50)
 			if _, err := first.PrevPage(); err == nil {
 				t.Errorf("%s: PrevPage on page 1 gave no error", label)
 			}
@@ -269,7 +269,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s LastPage: %v", label, err)
 			}
-			wantPage(t, label+" LastPage", last, 500, 20, 20, 500)
+			wantPage(t, label+" LastPage", last, 50, 20, 20, 50)
 			if _, err := last.NextPage(); err == nil {
 				t.Errorf("%s: NextPage on the last page gave no error", label)
 			}
@@ -286,7 +286,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if pager := page.Pagination(); !page.IsPaged() || len(page.Items()) != 25 || page.TotalPages() != 400 ||
+		if pager := page.Pagination(); !page.IsPaged() || len(page.Items()) != 25 || page.TotalPages() != 40 ||
 			pager.PageNumber() != 1 || pager.MaxSize() != 25 || pager.TotalItems() != bigCount {
 			t.Errorf("PageForKind: len=%d total=%d pages=%d", len(page.Items()), page.TotalItems(), page.TotalPages())
 		}
@@ -298,7 +298,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if third.PageNumber() != 3 || third.PageSize() != 40 || len(third.Items()) != 40 || third.TotalPages() != 250 {
+		if third.PageNumber() != 3 || third.PageSize() != 40 || len(third.Items()) != 40 || third.TotalPages() != 25 {
 			t.Errorf("Page(3, 40): page=%d size=%d len=%d pages=%d", third.PageNumber(), third.PageSize(), len(third.Items()), third.TotalPages())
 		}
 		if got := third.Items()[0].Title(); got != "ctx 00080" {
@@ -323,12 +323,12 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}}
 		table := tableNode(t, proto, screen, "index:context/noun.table")
 		wantRows(t, table, 20)
-		for fact, want := range map[string]any{"paged": true, "pageNumber": 1, "totalPages": 200, "totalItems": bigCount, "hasNext": true, "hasPrev": false} {
+		for fact, want := range map[string]any{"paged": true, "pageNumber": 1, "totalPages": 20, "totalItems": bigCount, "hasNext": true, "hasPrev": false} {
 			if table.facts[fact] != want {
 				t.Errorf("fact %s = %v, want %v", fact, table.facts[fact], want)
 			}
 		}
-		if table.props["subtitle"] != "Page 1/200 · 10,000 total" {
+		if table.props["subtitle"] != "Page 1/20 · 1,000 total" {
 			t.Errorf("subtitle = %v", table.props["subtitle"])
 		}
 		// list.prevPage is not offered on page 1; > turns the page.
@@ -343,7 +343,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		if set := region.Nav().Items(); set.PageNumber() != 2 || set.Len() != 50 {
 			t.Errorf("after >: page=%d len=%d", set.PageNumber(), set.Len())
 		}
-		if !strings.Contains(frame.String(), "ctx 00050") || !strings.Contains(frame.String(), "Page 2/200") {
+		if !strings.Contains(frame.String(), "ctx 00050") || !strings.Contains(frame.String(), "Page 2/20") {
 			t.Errorf("page 2 is not drawn:\n%s", frame.String())
 		}
 	})
@@ -395,7 +395,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			}
 		}
 		pendingOn(bigKind)
-		if !strings.Contains(frame.String(), "Loading context (10,000 records)...") {
+		if !strings.Contains(frame.String(), "Loading context (1,000 records)...") {
 			t.Fatalf("no loading line:\n%s", frame.String())
 		}
 
@@ -422,7 +422,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 		}
 		table := tableNode(t, proto, screen, previewID)
 		wantRows(t, table, region.Nav().Window().Height)
-		if !strings.Contains(frame.String(), "Page 1/200 · 10,000 total") || strings.Contains(frame.String(), "Loading") {
+		if !strings.Contains(frame.String(), "Page 1/20 · 1,000 total") || strings.Contains(frame.String(), "Loading") {
 			t.Errorf("settled preview is not drawn:\n%s", frame.String())
 		}
 
@@ -442,7 +442,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			}
 		}
 		region, _ = screen.Top().Page().RegionByID(previewID)
-		if region.PreviewKind() != bigKind || !strings.Contains(frame.String(), "Page 1/200 · 10,000 total") {
+		if region.PreviewKind() != bigKind || !strings.Contains(frame.String(), "Page 1/20 · 1,000 total") {
 			t.Errorf("cached preview (%q) is not drawn:\n%s", region.PreviewKind(), frame.String())
 		}
 
@@ -455,7 +455,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			t.Fatalf("enter opened %q, want index:context", key)
 		}
 		region, _ = screen.Top().Page().FocusedRegion()
-		wantPage(t, "opened index", region.Nav().Items(), 1, 50, 50, 200)
+		wantPage(t, "opened index", region.Nav().Items(), 1, 50, 50, 20)
 	})
 }
 

@@ -12,6 +12,7 @@ import (
 // data.update with over writes every member of the list, and the answer
 // names each member's result.
 func TestDataToolOverList(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

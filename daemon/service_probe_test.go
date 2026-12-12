@@ -13,6 +13,7 @@ import (
 )
 
 func TestServiceProbeFollowsAListenerAndStops(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(filepath.Join(t.TempDir(), "probe.db"))
 	if err != nil {
 		t.Fatal(err)

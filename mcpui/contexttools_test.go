@@ -13,6 +13,7 @@ import (
 )
 
 func TestContextToolSpecsMatchRealParams(t *testing.T) {
+	t.Parallel()
 	args := map[string]any{
 		ToolContextOfficial:    ContextOfficialArgs{},
 		ToolContextProject:     ContextProjectArgs{},
@@ -48,6 +49,7 @@ func TestContextToolSpecsMatchRealParams(t *testing.T) {
 }
 
 func TestContextToolsAndTaskDispatchIntegration(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	childTask, _, err := f.store.Create(data.CreateInput{
 		Kind: data.KindTask,

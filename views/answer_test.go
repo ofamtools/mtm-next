@@ -11,6 +11,7 @@ import (
 // descriptions in one scroll viewport above the form, so the form always gets
 // its own height; the offset reaches the viewport only when set.
 func TestAnswerBodyQuestionViewport(t *testing.T) {
+	t.Parallel()
 	form := ui.ViewNode{ID: "answer.form", Kind: ui.KindForm}
 	q := AnswerQuestion{
 		Prompt:  "First line\nSecond line",

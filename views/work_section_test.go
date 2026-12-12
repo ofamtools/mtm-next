@@ -8,6 +8,7 @@ import (
 )
 
 func TestWorkSectionViewTabsAndFacts(t *testing.T) {
+	t.Parallel()
 	tabs := []WorkViewTab{{ID: "outline", Label: "Outline"}, {ID: "queue", Label: "Queue"}, {ID: "lanes", Label: "Lanes", Extra: true}}
 	body := ui.ViewNode{ID: "body", Kind: ui.KindPanel, Facts: map[string]any{"isTree": true}}
 

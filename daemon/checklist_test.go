@@ -23,6 +23,7 @@ func checklistText(pt *PaneTelemetry) string {
 }
 
 func TestTelemetryIngestsClaudePlanHooks(t *testing.T) {
+	t.Parallel()
 	srv, err := New(Config{DisableMCP: true, SchedulerInterval: -1})
 	if err != nil {
 		t.Fatal(err)
@@ -79,6 +80,7 @@ func TestTelemetryIngestsClaudePlanHooks(t *testing.T) {
 }
 
 func TestTelemetryRefreshesChecklistFromTranscriptOnlyWhenItChanges(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "rollout.jsonl")
 	plan := func(step, status string) string {
 		return `{"type":"response_item","payload":{"type":"function_call","name":"update_plan","arguments":"{\"plan\":[{\"step\":\"` + step + `\",\"status\":\"` + status + `\"}]}"}}` + "\n"

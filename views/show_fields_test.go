@@ -12,6 +12,7 @@ import (
 // universal property is a row, in the noun's field order, and an object field is
 // one row per key; without, only what holds a value.
 func TestShowPropRowsEmptyColumnsOrderAndObjects(t *testing.T) {
+	t.Parallel()
 	schema := data.Schema{Kind: "runbook", SummaryField: "title", FieldOrder: []string{"id", "host"},
 		Fields: []data.FieldSpec{{Name: "title", Type: core.ParamString}, {Name: "notes", Type: core.ParamString}, {Name: "host", Type: core.ParamString}, {Name: "env", Type: core.ParamObject}}}
 	rec := data.Record{Kind: "runbook", ID: "rb1", Fields: map[string]any{"title": "Deploy", "host": "edge", "env": map[string]any{"FOO": "1", "BAR": map[string]any{"X": "2"}}}}
@@ -43,6 +44,7 @@ func TestShowPropRowsEmptyColumnsOrderAndObjects(t *testing.T) {
 // toggle, choice, value, text, long, ref; the noun's fieldOrder orders a group; nil
 // FieldGroups keeps the noun's field order alone.
 func TestFieldGroupsOrderRowsAndEditForm(t *testing.T) {
+	t.Parallel()
 	schema := data.Schema{Kind: "mixed", SummaryField: "title", FieldOrder: []string{"done", "size"},
 		Fields: []data.FieldSpec{
 			{Name: "title", Type: core.ParamString},

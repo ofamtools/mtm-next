@@ -7,6 +7,7 @@ import (
 )
 
 func TestResolveHarnessLaunchWithPromptAllHarnesses(t *testing.T) {
+	t.Parallel()
 	emptyDir := t.TempDir()
 
 	cases := []struct {

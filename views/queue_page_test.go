@@ -37,6 +37,7 @@ func queueFixture() []data.QueueProgress {
 }
 
 func TestQueueProgressStripSegmentsTheBar(t *testing.T) {
+	t.Parallel()
 	strip := QueueProgressStripView("home.queues", queueFixture())
 	if strip.ID != "home.queues" || len(strip.Children) != 2 || strip.Box.FixedH != 2 {
 		t.Fatalf("strip = %+v", strip)
@@ -85,6 +86,7 @@ func TestQueueProgressStripSegmentsTheBar(t *testing.T) {
 }
 
 func TestSplitCells(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		totals []int
 		width  int
@@ -104,6 +106,7 @@ func TestSplitCells(t *testing.T) {
 }
 
 func TestBarCellsNeverLieAboutCompletion(t *testing.T) {
+	t.Parallel()
 	bar := func(done, total, cells int) string {
 		var l spanLine
 		writeBarCells(&l, done, total, cells, "accent")
@@ -124,6 +127,7 @@ func TestBarCellsNeverLieAboutCompletion(t *testing.T) {
 }
 
 func TestQueuePageViewLayoutFactsAndFilter(t *testing.T) {
+	t.Parallel()
 	items := []QueueItemRow{
 		{ID: "t1", Title: "Ship it", Status: data.AgentStatusQueued, Priority: "P1", Project: "Alpha", Lane: "ship lane", Agent: "claude", Dispatched: true},
 		{ID: "t2", Title: "Review it", Status: data.AgentStatusWorking, Project: "Alpha"},
@@ -215,6 +219,7 @@ func TestQueuePageViewLayoutFactsAndFilter(t *testing.T) {
 }
 
 func TestQueueLaneDetailIsCapped(t *testing.T) {
+	t.Parallel()
 	q := data.QueueProgress{Name: "big"}
 	for i := range queueMaxLaneDetail + 5 {
 		q.Lanes = append(q.Lanes, data.LaneProgressSegment{LaneID: string(rune('a' + i)), Title: "lane", Total: 1})
@@ -226,6 +231,7 @@ func TestQueueLaneDetailIsCapped(t *testing.T) {
 }
 
 func TestGroupQueueItems(t *testing.T) {
+	t.Parallel()
 	items := []QueueItemRow{
 		{ID: "a", Status: data.AgentStatusQueued, Project: "Beta"},
 		{ID: "b", Status: data.AgentStatusDone, Project: "Alpha"},

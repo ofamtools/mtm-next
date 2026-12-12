@@ -10,6 +10,7 @@ import (
 )
 
 func TestRemindersPageViewRendersDailyScheduledPendingAndHistory(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 14, 30, 0, 0, time.UTC)
 
 	spec := RemindersPageSpec{

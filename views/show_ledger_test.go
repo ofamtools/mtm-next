@@ -12,6 +12,7 @@ import (
 )
 
 func TestShowLedgerLayoutFoldTalliesAndOptOut(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 
 	// 1. Full 58-line body renders inline in ledger mode without truncation.
@@ -108,6 +109,7 @@ func TestShowLedgerLayoutFoldTalliesAndOptOut(t *testing.T) {
 }
 
 func TestShowLedgerCatalogOnlyCustomNoun(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	custom := data.Schema{
 		Kind:         "runbook",
@@ -160,6 +162,7 @@ func TestShowLedgerCatalogOnlyCustomNoun(t *testing.T) {
 }
 
 func TestShowLedgerStarredRowAlignsTitlesOnOneLine(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	n1, _, err := w.store.Create(data.CreateInput{
 		Kind:   data.KindNote,
@@ -220,6 +223,7 @@ func propsFieldNames(root ui.ViewNode) []string {
 }
 
 func TestShowHeaderAndPropsShowEachFieldOnce(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	lane, _, err := w.store.Create(data.CreateInput{Kind: data.KindLane, ID: "lane1", Fields: map[string]any{
 		"title": "Polish the Show page", "laneStatus": "running", "summary": "dedupe props", "task": w.project.Ref()}}, owner)
@@ -272,6 +276,7 @@ func fieldName(schema data.Schema, title string) string {
 }
 
 func TestShowLongRelationTitlesStayOnOneRow(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	long := strings.Repeat("dictated owner voice note about lanes panes and relation rows ", 4) // 248 chars
 	multi := "first line of the note\nsecond line\twith a tab\n\n  third line"

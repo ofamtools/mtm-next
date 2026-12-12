@@ -120,6 +120,7 @@ func TestHookTurnLifecycleAndProvenance(t *testing.T) {
 
 // The active turn survives a daemon upgrade's telemetry handoff.
 func TestActiveTurnSurvivesUpgradeHandoff(t *testing.T) {
+	t.Parallel()
 	ts := newTelemetryStore()
 	ts.setActiveTurn("p1", "turn-1", "do it")
 	tel, _ := ts.snapshot("")

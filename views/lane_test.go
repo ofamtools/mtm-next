@@ -54,6 +54,7 @@ func activeLane(t *testing.T, w *world) data.LaneRollup {
 // The bar follows a claim to its root lane, rolls up the root's children and
 // names the running one. It is a line above the site, never a page.
 func TestLaneBar(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	pages := []data.Record{w.page, w.asks}
 	bare := PaneSiteViewWith(w.pane, pages, "", "", SiteOptions{LaneBars: laneBars(t, w), ShowLaneBar: true})
@@ -118,6 +119,7 @@ func TestLaneBar(t *testing.T) {
 // CompactTopArea renders the lane bar as a prominent ui.KindProgress node
 // without the "Lane: " prefix or verbose per-lane text dump.
 func TestLaneBarCompact(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	pages := []data.Record{w.page, w.asks}
 	root := laneOf(t, w, "wave", "Ochazuke v2 Wave 3", "running", nil)
@@ -204,6 +206,7 @@ func TestLaneBarCompact(t *testing.T) {
 // With no claim the bar walks up from the pane's task to the nearest task
 // that has an active lane; a finished tree shows nothing.
 func TestLaneBarFromTask(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	pane, _, err := w.store.Create(data.CreateInput{Kind: data.KindPane, ID: "w13", Fields: map[string]any{"title": "leaf pane", "task": w.leaf.Ref()}}, owner)
 	if err != nil {
@@ -234,6 +237,7 @@ func TestLaneBarFromTask(t *testing.T) {
 }
 
 func TestLaneReviewCountsAsActive(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		childStatus   string
 		done, planned int
@@ -278,6 +282,7 @@ func TestLaneReviewCountsAsActive(t *testing.T) {
 // A lane's Show page leads with a timeline: logged notes and change sets in
 // the order they happened. The options drop metadata and empty sections.
 func TestLaneShowTimelineAndOptions(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	lane := laneOf(t, w, "wave", "Wave 3", "planned", map[string]any{"task": w.project.Ref()})
 	base := time.Now().UTC()
@@ -351,6 +356,7 @@ func TestLaneShowTimelineAndOptions(t *testing.T) {
 // The Edit form offers every prop: the schema's visible fields and InForm
 // relations, the universal ones and whatever else the record holds.
 func TestFormForRecordAllProps(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	schema := w.schema(data.KindTask)
 	until := time.Now().Add(time.Hour).UTC().Truncate(time.Second)

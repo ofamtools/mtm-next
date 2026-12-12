@@ -10,6 +10,7 @@ import (
 )
 
 func TestDataInheritFrom(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

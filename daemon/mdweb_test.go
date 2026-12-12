@@ -15,6 +15,7 @@ import (
 )
 
 func TestDaemonServesInteractiveMarkdown(t *testing.T) {
+	t.Parallel()
 	dir, err := os.MkdirTemp("/tmp", "mtm-mdweb-*")
 	if err != nil {
 		t.Fatalf("mkdirtemp: %v", err)

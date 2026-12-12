@@ -10,6 +10,7 @@ import (
 )
 
 func TestFilesBrowseView(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	listing := data.BrowseListing{
 		Dir: "/home/me/docs", ParentDir: "/home/me",
@@ -63,6 +64,7 @@ func TestFilesBrowseView(t *testing.T) {
 }
 
 func TestHumanSize(t *testing.T) {
+	t.Parallel()
 	for n, want := range map[int64]string{0: "0B", 1023: "1023B", 1536: "1.5K", 50 << 20: "50M", 3 << 30: "3.0G"} {
 		if got := HumanSize(n); got != want {
 			t.Errorf("HumanSize(%d) = %q, want %q", n, got, want)

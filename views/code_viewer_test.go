@@ -32,6 +32,7 @@ func sampleGoFile() string {
 }
 
 func TestCodeViewerVimMotions(t *testing.T) {
+	t.Parallel()
 	st := NewCodeViewerState("/repo/sample.go", "sample.go", sampleGoFile(), nil)
 	st.ViewportH = 10
 
@@ -117,6 +118,7 @@ func TestCodeViewerVimMotions(t *testing.T) {
 }
 
 func TestCodeViewerSearchAndVisualSelection(t *testing.T) {
+	t.Parallel()
 	st := NewCodeViewerState("/repo/sample.go", "sample.go", sampleGoFile(), nil)
 
 	// Search forward and backward (/, n, N).
@@ -162,6 +164,7 @@ func TestCodeViewerSearchAndVisualSelection(t *testing.T) {
 }
 
 func TestCodeViewerDistinctHighlightColorsAndDumbView(t *testing.T) {
+	t.Parallel()
 	sourceH := CodeHighlight{
 		ID:        "src-1",
 		Kind:      CodeHighlightSource,

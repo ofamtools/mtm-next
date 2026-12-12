@@ -12,6 +12,7 @@ import (
 // Records the create tools make for a pane with an active turn link to that
 // turn; without an ActiveTurn lookup nothing is linked.
 func TestCreateToolsLinkToActiveTurn(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
