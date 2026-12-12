@@ -52,6 +52,10 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		if active {
 			focusTarget = cid
 		}
+		if custom, ok := r.renderSurfaceCard(cid, rec, offset+i, active, in, opts, badges); ok {
+			cards = append(cards, custom)
+			continue
+		}
 		if shouldUsePresentationCard(rec, fields, in.Params) {
 			usedPresentation = true
 			cards = append(cards, buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts))
