@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/core"
@@ -19,9 +20,12 @@ import (
 
 // ViewRegistry maps adapter keys ("show", "table", ...) to ViewAdapters.
 type ViewRegistry struct {
-	adapters   map[string]registeredView
-	decorators *DecoratorRegistry
-	revision   uint64
+	mu           sync.RWMutex
+	adapters     map[string]registeredView
+	decorators   *DecoratorRegistry
+	revision     uint64
+	compositions map[string]*composition
+	compOrder    []string
 }
 
 type registeredView struct {
@@ -36,33 +40,45 @@ func NewViewRegistry(decorators *DecoratorRegistry) *ViewRegistry {
 	if decorators == nil {
 		decorators = NewDecoratorRegistry()
 	}
-	r := &ViewRegistry{adapters: map[string]registeredView{}, decorators: decorators}
+	r := &ViewRegistry{adapters: map[string]registeredView{}, decorators: decorators, compositions: map[string]*composition{}}
 	r.registerBuiltins()
 	return r
 }
 
 // Register adds or replaces an adapter under its Key.
-func (r *ViewRegistry) Register(a ViewAdapter) {
-	r.register(a, finalizeView(a.Build))
-}
+func (r *ViewRegistry) Register(a ViewAdapter) { r.register(a, finalizeView(a.Build)) }
 
 func (r *ViewRegistry) register(a ViewAdapter, build viewBuilder) {
+	r.mu.Lock()
 	r.adapters[a.Key()] = registeredView{adapter: a, build: build}
 	r.revision++
+	r.mu.Unlock()
 }
 
 // Lookup returns the adapter registered under key.
 func (r *ViewRegistry) Lookup(key string) (ViewAdapter, bool) {
+	r.mu.RLock()
 	a, ok := r.adapters[key]
+	r.mu.RUnlock()
 	return a.adapter, ok
+}
+
+// Revision returns the current registry mutation counter.
+func (r *ViewRegistry) Revision() uint64 {
+	r.mu.RLock()
+	rev := r.revision
+	r.mu.RUnlock()
+	return rev
 }
 
 // Keys lists every registered adapter key, sorted.
 func (r *ViewRegistry) Keys() []string {
+	r.mu.RLock()
 	keys := make([]string, 0, len(r.adapters))
 	for k := range r.adapters {
 		keys = append(keys, k)
 	}
+	r.mu.RUnlock()
 	sort.Strings(keys)
 	return keys
 }
@@ -75,21 +91,19 @@ func (r *ViewRegistry) registerBuiltins() {
 		r.Register(AdapterFunc{Name: key, Fn: build})
 	}
 	// Composition presents its authored nodes and delegates adapter leaves to the registry.
-	composed := AdapterFunc{Name: "composition", Fn: buildComposition}
+	composed := AdapterFunc{Name: "composition", Fn: r.buildComposition, prepare: r.prepareComposition, projectionState: r.compositionProjectionState}
 	r.register(composed, composed.Build)
-	r.Register(AdapterFunc{Name: "show", Fn: buildShow, prepare: prepareShow})
+	r.Register(AdapterFunc{Name: "show", Fn: buildShow, prepare: prepareShow, Traits: values.DefaultViewTraits("show")})
 	register("stored_page", buildStoredPage)
 	register("record-markdown", buildRecordMarkdown)
 	register("edit", buildEdit)
-	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any {
-		return tableInputs(in)
-	}})
+	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any { return tableInputs(in) }})
 	register("tree", r.buildTree)
 	register("grouped", r.buildGrouped)
 	register("tabs", buildTabs)
 	register("chips", buildChips)
 	register("picker", buildPicker)
-	register("query-editor", buildQueryEditor)
+	r.Register(AdapterFunc{Name: "query-editor", Fn: buildQueryEditor, Traits: values.DefaultViewTraits("query-editor")})
 	register("sections", buildSections)
 	register("markdown", buildMarkdown)
 	register("screen", buildScreen)
@@ -101,10 +115,10 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("composer", buildComposer)
 	register("toast", buildToast)
 	register("theme-samples", r.buildThemeSamples)
-	r.Register(AdapterFunc{Name: "relation-graph", Fn: BuildRelationGraph, prepare: prepareRelationGraph, projectionState: regionRelationGraphState})
-	register("paint", buildPaint)
-	r.Register(AdapterFunc{Name: "rich", Fn: r.buildRich, ReadsGraph: true})
-	r.Register(AdapterFunc{Name: "cards", Fn: r.buildCards, ReadsGraph: true})
+	r.Register(AdapterFunc{Name: "relation-graph", Fn: BuildRelationGraph, prepare: prepareRelationGraph, projectionState: regionRelationGraphState, Traits: values.DefaultViewTraits("relation-graph")})
+	r.Register(AdapterFunc{Name: "paint", Fn: buildPaint, Traits: values.DefaultViewTraits("paint")})
+	r.Register(AdapterFunc{Name: "rich", Fn: r.buildRich, ReadsGraph: true, Traits: values.DefaultViewTraits("rich")})
+	r.Register(AdapterFunc{Name: "cards", Fn: r.buildCards, ReadsGraph: true, Traits: values.DefaultViewTraits("cards")})
 	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, prepare: prepareApprovalQueue})
 	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, prepare: prepareApprovalDetail})
 }
@@ -677,7 +691,7 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 		Badges: r.decorators.Decorate(in.Decorators, rec), Fields: fields,
 	}
 	if templateRef != "" {
-		node.Icon, node.Label = "", templateLabel(in, rec, templateRef)
+		node.Icon, node.Label = "", r.templateLabel(in, rec, templateRef)
 	}
 	if hint := pickerRowHint(rec); hint != "" {
 		node.Gutter, node.GutterTone = "["+hint+"]", "key"

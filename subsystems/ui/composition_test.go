@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -112,11 +115,14 @@ func TestCompositionNativeLeafKeepsRegionBehavior(t *testing.T) {
 		values.Map{"forKind": "task", "templateRef": "nested"},
 	}})
 	u := New(g, mapSettings{"style.setting": "setting"})
-	for _, tt := range []struct{ template, viewRef, want string }{
-		{"nested", "", "tree"},
-		{"mixed-root", "", "composition"},
-		{"", "variant", "composition"},
-		{"repeat-tree", "", "composition"},
+	for _, tt := range []struct {
+		template, viewRef string
+		wantViews         []string
+	}{
+		{"nested", "", []string{"tree"}},
+		{"mixed-root", "", []string{"tree"}},
+		{"", "variant", []string{"tree"}},
+		{"repeat-tree", "", nil},
 	} {
 		config := values.RegionConfig{ID: "tasks", Kind: values.RegionList, TemplateRef: tt.template, ViewRef: tt.viewRef,
 			Source: values.SourceConfig{From: "query", Kind: "task"}, ViewParams: values.Map{"guideStyle": "region"},
@@ -127,8 +133,11 @@ func TestCompositionNativeLeafKeepsRegionBehavior(t *testing.T) {
 			t.Fatal(err)
 		}
 		region := page.Regions()[0]
-		if region.ViewKey() != tt.want {
-			t.Fatalf("region view = %q, want %q", region.ViewKey(), tt.want)
+		if region.ViewKey() != "composition" {
+			t.Fatalf("region view = %q, want %q", region.ViewKey(), "composition")
+		}
+		if got := region.ActiveInteractiveViews(); !slices.Equal(got, tt.wantViews) {
+			t.Fatalf("%s/%s interactive views = %v, want %v", tt.template, tt.viewRef, got, tt.wantViews)
 		}
 		screen := applyProjectionCapability(t, u.Mount(page), region, "input.open",
 			values.Args{"submitVerb": "outline.create", "submitField": "title", "inline": "below"})
@@ -146,7 +155,7 @@ func TestCompositionNativeLeafKeepsRegionBehavior(t *testing.T) {
 		}
 		rows, _ := node.Props["nodes"].([]ochazukeui.TreeNode)
 		if node.Props["guideStyle"] != "leaf" || len(rows) != 3 || node.Facts["inlineInput"] != true {
-			t.Fatalf("%s style = %v, rows = %d, inline input = %v", tt.want, node.Props["guideStyle"], len(rows), node.Facts["inlineInput"])
+			t.Fatalf("%s/%s style = %v, rows = %d, inline input = %v", tt.template, tt.viewRef, node.Props["guideStyle"], len(rows), node.Facts["inlineInput"])
 		}
 	}
 }
@@ -158,15 +167,16 @@ func TestCompositionReferenceShorthandUsesGuardAndRepeat(t *testing.T) {
 		"templateRef": "label", "repeat": "items", "when": `status == "open"`,
 		"else": values.Map{"leaf": "Blocked"},
 	}})
+	views := NewViewRegistry(nil)
 	rc := values.RegionConfig{TemplateRef: "guarded-repeat"}
-	if err := (&PageAssembler{reader: g}).composeRegion(&rc); err != nil {
+	if err := (&PageAssembler{reader: g, loader: NewLoader(g, nil, views)}).composeRegion(&rc); err != nil {
 		t.Fatal(err)
 	}
 	open, done := load(t, g, "task", "t1"), load(t, g, "task", "t2")
 	set := values.NewRecordSet([]values.Record{open, done}, nil)
 	project := func(rec values.Record) ochazukeui.ViewNode {
 		t.Helper()
-		node, err := buildComposition(values.ViewInput{Record: &rec, Set: &set, Params: rc.ViewParams})
+		node, err := views.Build("composition", values.ViewInput{Record: &rec, Set: &set, Params: rc.ViewParams})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -194,9 +204,9 @@ func TestInlineCompositionRootTracksGraphRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	views := NewViewRegistry(nil)
-	c := &composition{views: views, root: &part{Leaf: values.Map{"viewKey": "show"}}}
+	views.storeComposition("inline-show", &composition{views: views, root: &part{Leaf: values.Map{"viewKey": "show"}}})
 	region := values.NewRegion(values.RegionSpec{ID: "task", Kind: values.RegionDetail, ViewKey: "composition",
-		ViewParams: values.Map{"composition": c}, Nav: values.NewNav("tasks", rec.AsSet())})
+		ViewParams: values.Map{paramCompositionKey: "inline-show"}, Nav: values.NewNav("tasks", rec.AsSet())})
 	page := values.NewPage(values.PageSpec{ID: "page", Reader: g, Regions: []values.Region{region}})
 	screen := values.NewScreen(page, "", values.Size{Width: 100, Height: 30})
 	projector := NewProjector(views, nil)
@@ -264,13 +274,14 @@ func TestCompositionRepeatUsesStableOccurrences(t *testing.T) {
 		values.Map{"templateRef": "template:label"}, values.Map{"when": "starStatus", "body": values.Map{"leaf": "★"}},
 	}}}})
 	g.add("template", "label", values.Map{"root": values.Map{"stack": []any{values.Map{"leaf": "{{id}} {{title}}"}}}})
+	views := NewViewRegistry(nil)
 	rc := values.RegionConfig{TemplateRef: "list"}
-	if err := (&PageAssembler{reader: g}).composeRegion(&rc); err != nil {
+	if err := (&PageAssembler{reader: g, loader: NewLoader(g, nil, views)}).composeRegion(&rc); err != nil {
 		t.Fatal(err)
 	}
 	refs := func(records ...values.Record) []string {
 		set := values.NewRecordSet(records, nil)
-		node, err := buildComposition(values.ViewInput{Set: &set, Params: rc.ViewParams})
+		node, err := views.Build("composition", values.ViewInput{Set: &set, Params: rc.ViewParams})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -304,4 +315,284 @@ func TestCompositionRejectsBrokenReferences(t *testing.T) {
 			t.Fatalf("got %v, want %q", err, test.want)
 		}
 	}
+}
+
+func TestComposedTemplatesPreserveCapabilitiesModesAndFocus(t *testing.T) {
+	g := newFakeGraph()
+	schema := g.schemas["task"]
+	schema.Fields = append(schema.Fields, values.Field{Name: "pane", Label: "Pane", Kind: values.FieldRef, RefKind: "pane"})
+	g.schemas["task"] = schema
+	task := values.Ref{Kind: "task", ID: "t1"}
+	pane := values.Ref{Kind: "pane", ID: "p1"}
+	g.raw[task]["pane"] = pane
+
+	g.add("template", "show-leaf", values.Map{"root": values.Map{"leaf": values.Map{"viewKey": "show"}}})
+	g.add("template", "cards-leaf", values.Map{"root": values.Map{"leaf": values.Map{"viewKey": "cards"}}})
+	g.add("template", "text-leaf", values.Map{"root": values.Map{"leaf": "{{title}}"}})
+	g.add("template", "stacked-show", values.Map{"root": values.Map{"stack": []any{
+		values.Map{"leaf": "Header {{title}}"},
+		values.Map{"templateRef": "show-leaf"},
+	}}})
+	g.add("template", "when-show", values.Map{"root": values.Map{
+		"when": `status == "open"`,
+		"body": values.Map{"templateRef": "show-leaf"},
+		"else": values.Map{"templateRef": "text-leaf"},
+	}})
+	g.add("view", "variant-show", values.Map{
+		"templateRef": "text-leaf",
+		"variants": []any{
+			values.Map{"forKind": "task", "templateRef": "stacked-show"},
+			values.Map{"forKind": "lane", "templateRef": "cards-leaf"},
+		},
+	})
+
+	u := New(g, nil)
+	hasCap := func(r values.Region, name string) bool {
+		return slices.ContainsFunc(r.Capabilities(), func(c values.Capability) bool { return c.Name == name })
+	}
+
+	for _, tc := range []struct {
+		name, tpl, viewRef string
+	}{
+		{"stack-wrapping-show", "stacked-show", ""},
+		{"when-wrapping-show", "when-show", ""},
+		{"variant-resolving-to-show", "", "variant-show"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := values.RegionConfig{
+				ID: "details", Kind: values.RegionDetail,
+				TemplateRef: tc.tpl, ViewRef: tc.viewRef,
+				Source: values.SourceConfig{From: "record"},
+			}
+			route := values.Route{View: "example", Ref: &task}
+			page, err := u.loader.OpenConfig(values.PageConfig{ID: route.View, Regions: []values.RegionConfig{cfg}}, route)
+			if err != nil {
+				t.Fatal(err)
+			}
+			region := page.Regions()[0]
+			if region.ViewKey() != "composition" {
+				t.Fatalf("ViewKey = %q, want composition", region.ViewKey())
+			}
+			if !region.OwnsLeafFocus() {
+				t.Fatal("composed show template lost OwnsLeafFocus")
+			}
+			if !region.HasViewTrait(values.ViewTraitDetails) {
+				t.Fatal("composed show template lost ViewTraitDetails")
+			}
+			if got := region.ActiveInteractiveViews(); !slices.Equal(got, []string{"show"}) {
+				t.Fatalf("ActiveInteractiveViews = %v, want [show]", got)
+			}
+			for _, capName := range []string{"form.editField", "form.nextField", "details.activate"} {
+				if !hasCap(region, capName) {
+					t.Fatalf("missing capability %q on %s", capName, tc.name)
+				}
+			}
+
+			// Navigate to the pane reference field and follow it to confirm details.back appears.
+			screen := u.Mount(page)
+			rec, _ := region.Selected()
+			paneIdx := slices.IndexFunc(rec.DetailFields(), func(f values.Field) bool { return f.Name == "pane" })
+			if paneIdx < 0 {
+				t.Fatal("pane field not found in DetailFields")
+			}
+			for range paneIdx {
+				cur, _ := screen.Top().Page().FocusedRegion()
+				screen = applyProjectionCapability(t, screen, cur, "form.nextField", nil)
+			}
+			cur, _ := screen.Top().Page().FocusedRegion()
+			screen = applyProjectionCapability(t, screen, cur, "details.activate", nil)
+			followed, _ := screen.Top().Page().FocusedRegion()
+			if !hasCap(followed, "details.back") {
+				t.Fatalf("%s missing details.back after following ref", tc.name)
+			}
+			if got, _ := followed.Selected(); got.Ref() != pane {
+				t.Fatalf("followed ref = %v, want %v", got.Ref(), pane)
+			}
+		})
+	}
+
+	// Verify variant switching to cards inherits cards mode, baseMode, and card paging.
+	laneRef := values.Ref{Kind: "lane", ID: "l1"}
+	laneCfg := values.RegionConfig{
+		ID: "lanes", Kind: values.RegionList, ViewRef: "variant-show",
+		Source: values.SourceConfig{From: "query", Kind: "lane"},
+	}
+	lanePage, err := u.loader.OpenConfig(values.PageConfig{ID: "lanes", Regions: []values.RegionConfig{laneCfg}}, values.Route{View: "lanes", Ref: &laneRef})
+	if err != nil {
+		t.Fatal(err)
+	}
+	laneRegion := lanePage.Regions()[0]
+	if laneRegion.LocalMode() != "cards" || laneRegion.BaseMode() != "browse" {
+		t.Fatalf("cards variant mode=%q baseMode=%q, want cards/browse", laneRegion.LocalMode(), laneRegion.BaseMode())
+	}
+	if !hasCap(laneRegion, "card.flip") {
+		t.Fatal("cards variant missing card.flip capability")
+	}
+}
+
+func TestComposedTreeRetainsOutlineTemplateLabel(t *testing.T) {
+	g := newFakeGraph()
+	g.add("template", "row-label", values.Map{"root": values.Map{"leaf": "OUTLINE {{title}}"}})
+	g.add("template", "wrapped-tree", values.Map{"root": values.Map{"stack": []any{
+		values.Map{"leaf": "Section Header"},
+		values.Map{"leaf": values.Map{"viewKey": "tree"}},
+	}}})
+	u := New(g, nil)
+	cfg := values.RegionConfig{
+		ID: "tasks", Kind: values.RegionList, TemplateRef: "wrapped-tree",
+		Source:  values.SourceConfig{From: "query", Kind: "task"},
+		Outline: &values.OutlineConfig{DefaultConfig: values.OutlineLevel{TemplateRef: "row-label"}},
+	}
+	page, err := u.loader.OpenConfig(values.PageConfig{ID: "wrapped-outline", Regions: []values.RegionConfig{cfg}}, values.Route{View: "wrapped-outline"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := u.Project(u.Mount(page))
+	out := jsonOf(t, tree.Root())
+	if !strings.Contains(out, "Section Header") {
+		t.Fatalf("missing stack header: %s", out)
+	}
+	if !strings.Contains(out, "OUTLINE Write ui") || !strings.Contains(out, "OUTLINE Test ui") {
+		t.Fatalf("nested tree lost outline templateLabel rendering: %s", out)
+	}
+}
+
+func TestCompositionRepeatRespectsViewportWindow(t *testing.T) {
+	g := newFakeGraph()
+	var recs []values.Record
+	for i := range 25 {
+		id := fmt.Sprintf("item-%02d", i)
+		rec := values.NewRecord(values.Ref{Kind: "task", ID: id}, g.schemas["task"], values.Map{"title": fmt.Sprintf("Task %02d", i)}, g, nil)
+		recs = append(recs, rec)
+	}
+	set := values.NewRecordSet(recs, g)
+	nav := values.NewNav("Tasks", set)
+	// Window height 5 starting at offset 10 -> items 10..14.
+	nav = nav.WithViewport(5, 0)
+	for range 14 {
+		nav, _ = nav.ApplyMotion(values.Motion{Direction: values.DirDown, Unit: values.UnitItem, Count: 1})
+	}
+	if win := nav.Window(); win.Height != 5 || win.Offset != 10 {
+		t.Fatalf("unexpected window setup: %+v", win)
+	}
+
+	g.add("template", "row", values.Map{"root": values.Map{"leaf": "Row {{title}}"}})
+	g.add("template", "repeat-windowed", values.Map{"root": values.Map{
+		"repeat": "items", "body": values.Map{"templateRef": "row"},
+	}})
+	g.add("template", "repeat-all", values.Map{"root": values.Map{
+		"repeat": "items", "all": true, "body": values.Map{"templateRef": "row"},
+	}})
+
+	views := NewViewRegistry(nil)
+	loader := NewLoader(g, nil, views)
+
+	rcWindowed := values.RegionConfig{TemplateRef: "repeat-windowed"}
+	if err := (&PageAssembler{reader: g, loader: loader}).composeRegion(&rcWindowed); err != nil {
+		t.Fatal(err)
+	}
+	windowedNode, err := views.Build("composition", values.ViewInput{Nav: &nav, Params: rcWindowed.ViewParams})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(windowedNode.Children) != 5 {
+		t.Fatalf("windowed repeat projected %d children, want 5", len(windowedNode.Children))
+	}
+	if got := windowedNode.Children[0].Props["text"]; got != "Row Task 10" {
+		t.Fatalf("first visible repeat row = %v, want Row Task 10", got)
+	}
+	if got := windowedNode.Children[4].Props["text"]; got != "Row Task 14" {
+		t.Fatalf("last visible repeat row = %v, want Row Task 14", got)
+	}
+
+	rcAll := values.RegionConfig{TemplateRef: "repeat-all"}
+	if err := (&PageAssembler{reader: g, loader: loader}).composeRegion(&rcAll); err != nil {
+		t.Fatal(err)
+	}
+	allNode, err := views.Build("composition", values.ViewInput{Nav: &nav, Params: rcAll.ViewParams})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(allNode.Children) != 25 {
+		t.Fatalf("repeat all=true projected %d children, want 25", len(allNode.Children))
+	}
+}
+
+func TestCompositionViewParamsArePureData(t *testing.T) {
+	g := newFakeGraph()
+	g.add("template", "show-tpl", values.Map{"root": values.Map{"stack": []any{
+		values.Map{"leaf": "{{title}}"},
+		values.Map{"leaf": values.Map{"viewKey": "show"}},
+	}}})
+	u := New(g, nil)
+	task := values.Ref{Kind: "task", ID: "t1"}
+	cfg := values.RegionConfig{
+		ID: "details", Kind: values.RegionDetail, TemplateRef: "show-tpl",
+		Source: values.SourceConfig{From: "record"},
+	}
+	page, err := u.loader.OpenConfig(values.PageConfig{ID: "pure", Regions: []values.RegionConfig{cfg}}, values.Route{View: "pure", Ref: &task})
+	if err != nil {
+		t.Fatal(err)
+	}
+	params := page.Regions()[0].ViewParams()
+	if _, hasLivePtr := params["composition"]; hasLivePtr {
+		t.Fatalf("Region.ViewParams leaked live composition key: %#v", params["composition"])
+	}
+	if key, ok := params[paramCompositionKey].(string); !ok || key == "" {
+		t.Fatalf("Region.ViewParams missing pure-data %q string: %#v", paramCompositionKey, params)
+	}
+	copied := values.CopyJSONMap(params)
+	if _, err := json.Marshal(copied); err != nil {
+		t.Fatalf("Region.ViewParams is not pure JSON data: %v", err)
+	}
+	// A fresh ViewRegistry must be able to project from pure-data ViewParams alone.
+	other := NewViewRegistry(nil)
+	rec := load(t, g, "task", "t1")
+	node, err := other.Build("composition", values.ViewInput{Record: &rec, Params: copied})
+	if err != nil {
+		t.Fatalf("fresh ViewRegistry failed to build from pure-data ViewParams: %v", err)
+	}
+	if !strings.Contains(jsonOf(t, node), "Write ui") {
+		t.Fatalf("fresh ViewRegistry output missing record title: %+v", node)
+	}
+}
+
+func TestViewRegistryConcurrentAccess(t *testing.T) {
+	g := newFakeGraph()
+	g.add("template", "concurrent-tpl", values.Map{"root": values.Map{"stack": []any{
+		values.Map{"leaf": "{{title}}"},
+		values.Map{"leaf": values.Map{"viewKey": "show"}},
+	}}})
+	views := NewViewRegistry(nil)
+	loader := NewLoader(g, nil, views)
+	task := values.Ref{Kind: "task", ID: "t1"}
+	cfg := values.PageConfig{
+		ID: "concurrent",
+		Regions: []values.RegionConfig{{
+			ID: "details", Kind: values.RegionDetail, TemplateRef: "concurrent-tpl",
+			Source: values.SourceConfig{From: "record"},
+		}},
+	}
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := range 10 {
+				if j%3 == 0 {
+					views.Register(AdapterFunc{
+						Name: fmt.Sprintf("custom-%d", id),
+						Fn:   func(in values.ViewInput) (ochazukeui.ViewNode, error) { return textNode("x", "ok", ""), nil },
+					})
+				}
+				_ = views.Keys()
+				_, _ = views.Lookup("show")
+				_ = views.Traits("show")
+				if _, err := loader.OpenConfig(cfg, values.Route{View: "concurrent", Ref: &task}); err != nil {
+					t.Errorf("concurrent OpenConfig failed: %v", err)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
 }

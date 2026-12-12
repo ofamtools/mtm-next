@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"ofam.dev/mtm-next/subsystems/capabilities"
 	"ofam.dev/mtm-next/subsystems/values"
@@ -81,11 +82,12 @@ func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
 
 func (t BindingTable) build(path []values.Capable, candidate func(values.BindingRule) bool) values.ResponderChain {
 	byName := capabilities.Mapping(path)
-	enabled := bindingAvailability(path, candidate)
-	all := t.captureBindings(path, byName, enabled)
+	settings := pathSettings(path)
 	focusMode := focusedMode(path)
+	enabled := bindingAvailabilityWith(path, settings, focusMode, candidate)
+	all := t.captureBindings(path, byName, focusMode, settings, enabled)
 	for depth, obj := range path {
-		all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled, pathSettings(path))...)
+		all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled, settings)...)
 	}
 	maxDepth, scopeOwner := exclusiveKeyScope(path)
 	if len(path) > 0 && passThroughKeys(path[0]) {
@@ -132,9 +134,8 @@ func (e *engine) open() values.Catalog {
 	return e.catalog.Open()
 }
 
-func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability, enabled func(values.BindingRule) bool) []values.LiveBinding {
+func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability, focusMode string, settings values.SettingsReader, enabled func(values.BindingRule) bool) []values.LiveBinding {
 	var out []values.LiveBinding
-	focusMode := focusedMode(path)
 	for _, rule := range t.catalog.CaptureBindings() {
 		if rule.Unbind || !captureInPath(rule, path) || slices.Contains(rule.ExceptModes, focusMode) || !enabled(rule) {
 			continue
@@ -149,7 +150,7 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 				continue
 			}
 			if rule.KeysFrom != "" && depth >= 0 {
-				out = append(out, collectionBindings(path[depth], rule, c, depth, pathSettings(path))...)
+				out = append(out, collectionBindings(path[depth], rule, c, depth, settings)...)
 				continue
 			}
 			out = append(out, values.LiveBinding{Keys: rule.Keys, Class: rule.Class, Rule: rule, Capability: c, Depth: depth, Capture: true})
@@ -185,24 +186,34 @@ func captureDepth(path []values.Capable, owner values.Ref, noun string) int {
 }
 
 func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability, enabled func(values.BindingRule) bool, settings values.SettingsReader) []values.LiveBinding {
-	live := map[string]values.Capability{}
-	for _, c := range obj.Capabilities() {
-		live[c.Name] = c
-	}
 	bases := baseModes(obj)
 	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), bases, enabled)
 	if _, isRecord := obj.(values.Record); isRecord {
 		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), bases, enabled)...)
 	}
-	unbound := map[string]bool{}
-	for _, r := range rules {
-		if r.Unbind && !slices.Contains(r.ExceptModes, focusMode) {
-			unbound[ruleSig(r)] = true
+	if len(rules) == 0 {
+		return nil
+	}
+	caps := obj.Capabilities()
+	var live map[string]values.Capability
+	if len(caps) > 0 {
+		live = make(map[string]values.Capability, len(caps))
+		for _, c := range caps {
+			live[c.Name] = c
 		}
 	}
-	var out []values.LiveBinding
+	var unbound map[bindingKey]bool
 	for _, r := range rules {
-		if r.Unbind || unbound[ruleSig(r)] || slices.Contains(r.ExceptModes, focusMode) {
+		if r.Unbind && !slices.Contains(r.ExceptModes, focusMode) {
+			if unbound == nil {
+				unbound = make(map[bindingKey]bool)
+			}
+			unbound[ruleKey(r)] = true
+		}
+	}
+	out := make([]values.LiveBinding, 0, len(rules))
+	for _, r := range rules {
+		if r.Unbind || (len(unbound) > 0 && unbound[ruleKey(r)]) || slices.Contains(r.ExceptModes, focusMode) {
 			continue
 		}
 		c, ok := live[r.Verb]
@@ -240,27 +251,58 @@ func inMode(obj values.Capable, mode string) bool {
 // first, then the rules shared by every mode: a nearer mode's keys override
 // a farther one's, and any mode's keys override the shared ones.
 func modeBindings(profile values.NounProfile, mode string, bases []string, enabled func(values.BindingRule) bool) []values.BindingRule {
-	rules := slices.DeleteFunc(profile.Bindings(mode), func(rule values.BindingRule) bool { return !enabled(rule) })
-	bases = slices.DeleteFunc(slices.Clone(bases), func(base string) bool { return base == "" || base == mode })
+	own := profile.Bindings(mode)
+	hasBases := false
+	for _, base := range bases {
+		if base != "" && base != mode {
+			hasBases = true
+			break
+		}
+	}
+	if len(own) == 0 && !hasBases {
+		return nil
+	}
 	var specific, shared []values.BindingRule
-	overrides := make(map[string]bool)
-	for _, rule := range rules {
+	if !hasBases {
+		for _, rule := range own {
+			if !enabled(rule) {
+				continue
+			}
+			if rule.Mode == "" {
+				shared = append(shared, rule)
+			} else {
+				specific = append(specific, rule)
+			}
+		}
+		if len(specific) == 0 {
+			return shared
+		}
+		return append(specific, shared...)
+	}
+	overrides := make(map[bindingKey]bool, len(own))
+	for _, rule := range own {
+		if !enabled(rule) {
+			continue
+		}
 		if rule.Mode == "" {
 			shared = append(shared, rule)
 		} else {
 			specific = append(specific, rule)
-			overrides[ruleSig(rule)] = true
+			overrides[ruleKey(rule)] = true
 		}
 	}
 	for _, base := range bases {
+		if base == "" || base == mode {
+			continue
+		}
 		var inherited []values.BindingRule
 		for _, rule := range profile.Bindings(base) {
-			if rule.Mode == base && !overrides[ruleSig(rule)] && enabled(rule) {
+			if rule.Mode == base && !overrides[ruleKey(rule)] && enabled(rule) {
 				inherited = append(inherited, rule)
 			}
 		}
 		for _, rule := range inherited {
-			overrides[ruleSig(rule)] = true
+			overrides[ruleKey(rule)] = true
 		}
 		specific = append(specific, inherited...)
 	}
@@ -272,7 +314,7 @@ func modeBindings(profile values.NounProfile, mode string, bases []string, enabl
 // verb keeps its catalog identity.
 func (t BindingTable) staticCapability(verb string, owner values.Ref, byName map[string]values.Capability) (values.Capability, bool) {
 	if vs, ok := t.catalog.Verb(verb); ok && vs.IsComposed() {
-		if t.composedAvailable(vs, nil, byName, func(verb string, _ values.Args) bool { return t.globals[verb] != nil }, map[string]bool{}) {
+		if t.composedAvailable(vs, nil, byName, t.hasGlobal, nil) {
 			return values.Capability{Name: verb, Hint: vs.Description, Owner: owner}, true
 		}
 		return values.Capability{}, false
@@ -283,15 +325,24 @@ func (t BindingTable) staticCapability(verb string, owner values.Ref, byName map
 	return values.Capability{}, false
 }
 
+func (t BindingTable) hasGlobal(verb string, _ values.Args) bool {
+	return t.globals[verb] != nil
+}
+
 func (t BindingTable) composedAvailable(vs values.VerbSpec, args values.Args, byName map[string]values.Capability, globalAvailable func(string, values.Args) bool, seen map[string]bool) bool {
 	if seen[vs.ID] {
 		return false
 	}
-	seen[vs.ID] = true
-	defer delete(seen, vs.ID)
-	for _, step := range vs.Expand(args) {
+	steps := vs.Expand(args)
+	for _, step := range steps {
 		if sub, composed := nestedComposition(t.catalog, vs.ID, step.Verb); composed {
-			if !t.composedAvailable(sub, step.Args, byName, globalAvailable, seen) {
+			if seen == nil {
+				seen = make(map[string]bool, 4)
+			}
+			seen[vs.ID] = true
+			ok := t.composedAvailable(sub, step.Args, byName, globalAvailable, seen)
+			delete(seen, vs.ID)
+			if !ok {
 				return false
 			}
 			continue
@@ -307,17 +358,32 @@ func (t BindingTable) composedAvailable(vs values.VerbSpec, args values.Args, by
 	return true
 }
 
-func ruleSig(r values.BindingRule) string {
-	if r.KeysFrom != "" {
-		return "from:" + r.KeysFrom
-	}
-	if len(r.Keys) > 0 {
-		return "keys:" + strings.Join(r.Keys, " ")
-	}
-	return "class:" + r.Class
+const (
+	bindingKeyClass uint8 = iota
+	bindingKeyFrom
+	bindingKeySingle
+	bindingKeyChord
+)
+
+// bindingKey uniquely identifies a rule's trigger without string concatenation
+// on the common single-key, class, and keysFrom paths.
+type bindingKey struct {
+	kind uint8
+	key  string
 }
 
-func bindingSig(lb values.LiveBinding) string { return ruleSig(lb.Rule) }
+func ruleKey(r values.BindingRule) bindingKey {
+	if r.KeysFrom != "" {
+		return bindingKey{kind: bindingKeyFrom, key: r.KeysFrom}
+	}
+	if len(r.Keys) == 1 {
+		return bindingKey{kind: bindingKeySingle, key: r.Keys[0]}
+	}
+	if len(r.Keys) > 1 {
+		return bindingKey{kind: bindingKeyChord, key: strings.Join(r.Keys, " ")}
+	}
+	return bindingKey{kind: bindingKeyClass, key: r.Class}
+}
 
 // KeyClass is a binding's named class of input.
 type KeyClass string
@@ -371,10 +437,12 @@ func precedenceDepth(binding values.LiveBinding) int {
 // partitionShadowed separates live bindings from candidates shadowed by an
 // earlier claim or outside the exclusive key scope.
 func partitionShadowed(all []values.LiveBinding, maxDepth int, scopeOwner values.Ref) (live, shadowed []values.LiveBinding) {
-	claimed := map[string]values.Ref{}
+	claimed := make(map[bindingKey]values.Ref, len(all))
+	live = make([]values.LiveBinding, 0, len(all))
 	var classes []values.LiveBinding
 	for _, lb := range all {
-		owner, hit := claimed[bindingSig(lb)]
+		sig := ruleKey(lb.Rule)
+		owner, hit := claimed[sig]
 		if !hit {
 			owner, hit = shadowingClass(classes, lb)
 		}
@@ -387,7 +455,7 @@ func partitionShadowed(all []values.LiveBinding, maxDepth int, scopeOwner values
 			shadowed = append(shadowed, lb)
 			continue
 		}
-		claimed[bindingSig(lb)] = lb.Capability.Owner
+		claimed[sig] = lb.Capability.Owner
 		if len(lb.Keys) == 0 {
 			classes = append(classes, lb)
 		}
@@ -419,11 +487,12 @@ func keyText(ev values.KeyEvent) string {
 }
 
 func singleRune(ev values.KeyEvent) (rune, bool) {
-	r := []rune(keyText(ev))
-	if len(r) != 1 {
+	s := keyText(ev)
+	if s == "" {
 		return 0, false
 	}
-	return r[0], true
+	r, size := utf8.DecodeRuneInString(s)
+	return r, size == len(s)
 }
 
 // Matches reports whether the key class claims ev.
@@ -517,9 +586,10 @@ func (d DispatchLevels) Step(chord values.Chord, ev values.KeyEvent) (trie.Resul
 
 func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain) values.Evaluation {
 	chord := screen.Chord()
+	bindings := chain.Bindings()
 	if ev.Key == "esc" && !chord.Idle() {
 		screen = screen.WithChord(chord.Clear())
-		for _, binding := range chain.Bindings() {
+		for _, binding := range bindings {
 			if binding.Capture && len(binding.Keys) == 1 && binding.Keys[0] == ev.Key {
 				cmd := commandFor(binding, ev, false)
 				return finish(values.OutcomeMatched, ev, screen, &cmd, chain, &binding, "exact capture")
@@ -537,12 +607,13 @@ func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.
 		command.Args["char"] = keyText(ev)
 		return finish(values.OutcomeMatched, ev, screen.WithChord(chord.Clear()), &command, chain, nil, "character captured")
 	}
-	dispatch := compileDispatch(chain.Bindings())
+	dispatch := compileDispatch(bindings)
 	exact, byClass := dispatch.Step(chord, ev)
 	if exact.Kind != trie.None {
 		return stepResult(ev, screen, chain, exact)
 	}
-	if aliased, as := dispatch.StepAlias(chord, ev, pathKeyAliases(chain.Path())); aliased.Kind != trie.None {
+	path := chain.Path()
+	if aliased, as := dispatch.StepAlias(chord, ev, pathKeyAliases(path)); aliased.Kind != trie.None {
 		return stepResult(as, screen, chain, aliased)
 	}
 	if byClass != nil {
@@ -555,7 +626,7 @@ func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.
 	if !chord.Idle() {
 		return brokenChord(ev, screen, chain)
 	}
-	if path := chain.Path(); len(path) > 0 && passThroughKeys(path[0]) {
+	if len(path) > 0 && passThroughKeys(path[0]) {
 		return finish(values.OutcomePassThrough, ev, screen, nil, chain, nil, "focused input sink")
 	}
 	return finish(values.OutcomeUnmatched, ev, screen, nil, chain, nil, "no live binding")
@@ -628,7 +699,14 @@ func evalTimeout(ev values.TimeoutEvent, screen values.Screen, chain values.Resp
 }
 
 func commandFor(lb values.LiveBinding, ev values.KeyEvent, byClass bool) values.Command {
-	args := make(values.Args, len(lb.Rule.Args)+1)
+	if !byClass && len(lb.Rule.Args) == 0 {
+		return values.Command{Verb: lb.Rule.Verb, Owner: lb.Capability.Owner}
+	}
+	size := len(lb.Rule.Args)
+	if byClass {
+		size++
+	}
+	args := make(values.Args, size)
 	maps.Copy(args, lb.Rule.Args)
 	if byClass {
 		text := keyText(ev)
@@ -646,11 +724,13 @@ func finish(out values.Outcome, ev values.KeyEvent, screen values.Screen, cmd *v
 }
 
 func traceFor(ev values.KeyEvent, prefix []string, out values.Outcome, chain values.ResponderChain, winner *values.LiveBinding, note string) values.KeyTrace {
-	cands := make([]values.Candidate, 0, len(chain.Bindings())+len(chain.Shadowed()))
-	for _, lb := range chain.Bindings() {
+	bindings := chain.Bindings()
+	shadowed := chain.Shadowed()
+	cands := make([]values.Candidate, 0, len(bindings)+len(shadowed))
+	for _, lb := range bindings {
 		cands = append(cands, values.Candidate{Rule: lb.Rule, Depth: lb.Depth, Active: true})
 	}
-	for _, lb := range chain.Shadowed() {
+	for _, lb := range shadowed {
 		cands = append(cands, values.Candidate{Rule: lb.Rule, Depth: lb.Depth})
 	}
 	return values.KeyTrace{Key: ev.Key, Prefix: slices.Clone(prefix), Outcome: out, Winner: winner, Candidates: cands, Note: note}

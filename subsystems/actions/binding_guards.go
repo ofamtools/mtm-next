@@ -10,18 +10,49 @@ import (
 	"ofam.dev/ochazuke/expr"
 )
 
+type cachedGuard struct {
+	expr expr.Expr
+	err  error
+}
+
+var (
+	guardCache     sync.Map // map[string]cachedGuard
+	guardParseFunc = expr.Parse
+)
+
+func parseBindingGuard(source string) (expr.Expr, error) {
+	if cached, ok := guardCache.Load(source); ok {
+		entry := cached.(cachedGuard)
+		return entry.expr, entry.err
+	}
+	parsed, err := guardParseFunc(source)
+	actual, _ := guardCache.LoadOrStore(source, cachedGuard{expr: parsed, err: err})
+	entry := actual.(cachedGuard)
+	return entry.expr, entry.err
+}
+
 func bindingAvailability(path []values.Capable, candidate func(values.BindingRule) bool) func(values.BindingRule) bool {
-	settings := pathSettings(path)
-	mode := focusedMode(path)
-	facts := sync.OnceValue(func() values.Map {
-		env := values.Map{}
-		for _, subject := range slices.Backward(path) {
-			if source, ok := subject.(interface{ BindingFacts() values.Map }); ok {
-				maps.Copy(env, source.BindingFacts())
+	return bindingAvailabilityWith(path, pathSettings(path), focusedMode(path), candidate)
+}
+
+func bindingAvailabilityWith(path []values.Capable, settings values.SettingsReader, mode string, candidate func(values.BindingRule) bool) func(values.BindingRule) bool {
+	var (
+		factsLoaded bool
+		facts       values.Map
+	)
+	loadFacts := func() values.Map {
+		if !factsLoaded {
+			env := values.Map{}
+			for _, subject := range slices.Backward(path) {
+				if source, ok := subject.(interface{ BindingFacts() values.Map }); ok {
+					maps.Copy(env, source.BindingFacts())
+				}
 			}
+			facts = values.Map{"facts": env}
+			factsLoaded = true
 		}
-		return values.Map{"facts": env}
-	})
+		return facts
+	}
 	return func(rule values.BindingRule) bool {
 		if !bindingSettingEnabled(rule.IfSetting, settings) {
 			return false
@@ -32,8 +63,8 @@ func bindingAvailability(path []values.Capable, candidate func(values.BindingRul
 		if slices.Contains(rule.ExceptModes, mode) || candidate != nil && !candidate(rule) {
 			return false
 		}
-		guard, err := expr.Parse(rule.When)
-		return err == nil && guard.Eval(facts())
+		guard, err := parseBindingGuard(rule.When)
+		return err == nil && guard.Eval(loadFacts())
 	}
 }
 
