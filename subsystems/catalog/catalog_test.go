@@ -397,6 +397,7 @@ func TestCaptureBindings(t *testing.T) {
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",
+		"enter->list.focusFollower",
 		"enter->region.openTab", "t->portal.toggleLive",
 		"a->checklist.promptAddItem", "space->checklist.toggleItem", "x->checklist.toggleItem",
 		"tab->outline.demote", "shift+tab->outline.promote",

@@ -531,6 +531,7 @@ func (p Page) Capabilities() []Capability {
 		p.focusDirCap("page.focusRight", "focus right", DirRight),
 		p.focusDirCap("page.focusUp", "focus above", DirUp),
 		p.focusDirCap("page.focusDown", "focus below", DirDown),
+		{Name: "page.focusFollower", Hint: "focus follower", Owner: p.Ref(), Apply: p.focusFollower},
 		{Name: "page.collectionKinds", Hint: "list collection kinds", Owner: p.Ref(), Apply: p.collectionKinds},
 		{Name: "page.selectRecord", Hint: "select a record in a region", Owner: p.Ref(), Apply: p.selectRecord},
 		{

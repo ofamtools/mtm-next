@@ -93,6 +93,7 @@
   {"nounKind": "list", "mode": "picker", "keysFrom": "badgeKeys", "verb": "picker.chooseHint", "hint": "select by hint", "capture": true, "exceptModes": ["insert", "normal"], "ifSetting": "picker.hintKeys"},
   {"nounKind": "list", "mode": "picker", "class": "graphic", "verb": "picker.search", "hint": "type to filter", "exceptModes": ["insert", "normal"], "ifSetting": "!picker.hintKeys"},
   {"nounKind": "list", "mode": "picker", "keys": ["/"], "verb": "list.filter", "hint": "filter"},
+  {"nounKind": "list", "mode": "picker", "keys": ["enter"], "verb": "list.focusFollower", "when": "facts.overlay && facts.hasFollower && !facts.acceptsSelection", "capture": true, "exceptModes": ["insert", "normal"], "hint": "focus follower"},
   {"nounKind": "list", "mode": "choose-command", "keys": ["/"], "verb": "list.filter", "hint": "filter"},
   {"nounKind": "list", "mode": "help", "keys": ["/"], "verb": "list.filter", "hint": "filter"},
   {"nounKind": "list", "mode": "browse", "keys": ["g", "/"], "verb": "list.search", "exceptModes": ["insert", "normal", "query-input", "query-pattern", "multi-select", "paint-text", "query-badges", "query-config"], "hint": "search"},

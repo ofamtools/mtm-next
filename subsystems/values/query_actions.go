@@ -204,11 +204,15 @@ func (d QueryDraft) modeSuffix() string {
 // region's active focus.
 func (r Region) BindingFacts() Map {
 	var out Map
+	if r.onSelect != nil || r.onCommit != nil {
+		out = Map{"acceptsSelection": true}
+	}
 	if r.query != nil {
-		out = Map{
-			"queryTransformAvailable": r.query.GroupTransformAvailable(),
-			"queryTransformFocused":   r.query.GroupTransformFocused(),
+		if out == nil {
+			out = Map{}
 		}
+		out["queryTransformAvailable"] = r.query.GroupTransformAvailable()
+		out["queryTransformFocused"] = r.query.GroupTransformFocused()
 	}
 	if canvas, ok := r.viewParams["canvas"].(LayoutCanvas); ok {
 		if out == nil {
