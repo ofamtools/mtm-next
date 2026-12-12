@@ -141,6 +141,7 @@ type RegionConfig struct {
 	TabReturn         string            `json:"tabReturn,omitempty"`
 	FilterSubmit      string            `json:"onFilterSubmit,omitempty"` // a verb run after the filter is accepted
 	Source            SourceConfig      `json:"source,omitzero"`
+	SourceFrom        string            `json:"sourceFrom,omitempty"` // "param.<key>" (a route param naming the source adapter)
 
 	// Stacked layouts ("nav-stack") size each stacked region by its share of
 	// the column: heightPct, or the setting heightPctSetting names. A region
@@ -149,8 +150,11 @@ type RegionConfig struct {
 	HeightPctSetting string `json:"heightPctSetting,omitempty"`
 }
 
-// ForRoute fills the outline a route param supplies when outlineFrom names one.
+// ForRoute resolves a region's source adapter and outline before assembly.
 func (r RegionConfig) ForRoute(route Route) (RegionConfig, error) {
+	if name, ok := strings.CutPrefix(r.SourceFrom, "param."); ok {
+		r.Source.From = Args(route.Params).String(name, r.Source.From)
+	}
 	r, err := r.routeOutline(route)
 	if err != nil || r.Outline == nil || r.Outline.RootRef == nil {
 		return r, err
