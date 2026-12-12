@@ -107,8 +107,24 @@ func allocateHintKeys(count int, alphabet, reserved []string) [][]string {
 	return leaves[:min(count, len(leaves))]
 }
 
-// FocusChoice focuses a visible record by identity, retaining collection state.
+// FocusChoice focuses a record by identity across pages, retaining collection state.
 func (r Region) FocusChoice(ref Ref) Region {
+	if !ref.IsZero() && !slices.ContainsFunc(r.nav.visible.Items(), func(rec Record) bool { return rec.Ref() == ref }) {
+		if total := r.nav.items.TotalPages(); total > 1 {
+			size := r.nav.items.PageSize()
+			for page := 1; page <= total; page++ {
+				if page == r.nav.items.PageNumber() {
+					continue
+				}
+				if moved, err := r.nav.GoToPage(page, size); err == nil {
+					if slices.ContainsFunc(moved.visible.Items(), func(rec Record) bool { return rec.Ref() == ref }) {
+						r.nav = moved.restoreSelection(ref)
+						return r
+					}
+				}
+			}
+		}
+	}
 	r.nav = r.nav.restoreSelection(ref)
 	return r
 }

@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
-	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -193,10 +192,11 @@ func (s *studioSandbox) bindRecord(rec values.Record) values.Record {
 	if rec.Ref().IsZero() {
 		return rec
 	}
-	if schema, ok := s.draftSchema(rec.Kind()); ok {
-		return values.NewRecord(rec.Ref(), schema, values.CopyJSONMap(rec.Raw()), s, s)
+	schema := rec.Schema()
+	if drafted, ok := s.draftSchema(rec.Kind()); ok {
+		schema = drafted
 	}
-	return rec.Sample(s).WithWriter(s)
+	return values.NewRecord(rec.Ref(), schema, values.CopyJSONMap(rec.Raw()), s, s)
 }
 
 func (s *studioSandbox) project(r values.Record) values.Record {
@@ -784,7 +784,7 @@ func (s *studioSandbox) changedLocked(ref values.Ref) values.Map {
 	initial := s.originalLocked(origin).Raw()
 	patch := values.Map{}
 	for key, v := range draft.Raw() {
-		if old, existed := initial[key]; !existed || !reflect.DeepEqual(old, v) {
+		if old, existed := initial[key]; !existed || !jsonValuesEqual(old, v) {
 			patch[key] = v
 		}
 	}

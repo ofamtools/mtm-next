@@ -194,8 +194,14 @@ func (d *designer) buildPreview(p *Prototype, size values.Size) studioPreviewRes
 	case "noun":
 		return d.buildNounPreview(p, rec)
 	case "page", "view", "view.scope", "template":
+		if isCanvasEditableKind(rec.Kind()) && d.isVisualCanvasEnabled(p) {
+			d.ensureCanvasFor(rec)
+		}
 		page, err := d.buildPageLikePreview(p, rec)
 		if err != nil {
+			if isCanvasEditableKind(rec.Kind()) && d.isVisualCanvasEnabled(p) && d.hasCanvas {
+				return studioPreviewResult{notice: err.Error(), noticeTone: "warning"}
+			}
 			return studioPreviewResult{notice: err.Error(), noticeTone: "error", emptyText: err.Error()}
 		}
 		return studioPreviewResult{samplePage: page}
@@ -632,17 +638,60 @@ func (d *designer) buildStudioPreviewParams(p *Prototype, res studioPreviewResul
 	}
 	if notice := cmp.Or(d.notice, res.notice); notice != "" {
 		params["notice"] = notice
-		params["noticeTone"] = cmp.Or(res.noticeTone, "info")
+		params["noticeTone"] = cmp.Or(d.noticeTone, res.noticeTone, "info")
+	}
+	applied, total := d.sandbox.HistoryPos()
+	dirtyCount := d.sandbox.DirtyCount()
+	if dirtyCount > 0 {
+		params["dirtyLabel"] = fmt.Sprintf("%d staged · Sandbox %d/%d", dirtyCount, applied, total)
+	} else {
+		params["dirtyLabel"] = fmt.Sprintf("Sandbox %d/%d", applied, total)
+		params["dirtyTone"] = "muted"
 	}
 	if !d.current.Ref().IsZero() {
 		if orig, ok := d.sandbox.OriginOfCopy(d.current.Ref()); ok {
 			params["ribbonBadges"] = []studioPreviewBadge{{Text: "Copy of " + orig.String(), Tone: "accent"}}
 		}
 	}
+	params["width"] = max(40, size.Width/2)
+	params["maxHintRows"] = 3
+	var sampleNode map[string]any
 	if res.samplePage.ID() != "" {
 		if node, ok := p.projectSampleNode(res.samplePage, theme, size); ok {
-			params["previewNode"] = node
+			sampleNode = node
 		}
+	}
+	targetKind := d.preview.Kind
+	if targetKind == "" {
+		targetKind = d.current.Kind()
+	}
+	if isCanvasEditableKind(targetKind) && d.isVisualCanvasEnabled(p) && d.hasCanvas {
+		availW := max(40, size.Width/2)
+		if canvasNode, ok := projectCanvasNodeMap(d.canvas, availW); ok {
+			params["canvas"] = d.canvas
+			params["canvasSplitting"] = d.canvas.InSplitPreview()
+			if sampleNode != nil && len(res.samplePage.Regions()) > 0 {
+				canvasFlex := 1
+				if d.canvas.InSplitPreview() {
+					canvasFlex = 2
+				}
+				canvasNode["box"] = map[string]any{"flex": canvasFlex}
+				sampleNode["box"] = map[string]any{"flex": 1}
+				params["previewNode"] = map[string]any{
+					"id":       "studio-preview/canvas-and-sample",
+					"kind":     "vstack",
+					"gap":      1,
+					"box":      map[string]any{"flex": 1},
+					"children": []any{canvasNode, sampleNode},
+				}
+			} else {
+				params["previewNode"] = canvasNode
+			}
+		} else if sampleNode != nil {
+			params["previewNode"] = sampleNode
+		}
+	} else if sampleNode != nil {
+		params["previewNode"] = sampleNode
 	} else if len(res.sections) > 0 {
 		params["sections"] = res.sections
 	}
@@ -654,10 +703,24 @@ func (d *designer) studioHints() []values.Hint {
 	if d.source.catalog == nil {
 		return nil
 	}
+	mode := "studio"
+	if d.panel == "canvas" || (d.hasCanvas && d.canvas.InSplitPreview()) {
+		mode = "studio-canvas"
+	}
 	var out []values.Hint
-	for _, rule := range d.source.catalog.Reader().ForNoun("region").Bindings("designer") {
-		if rule.Mode == "designer" && len(rule.Keys) > 0 && rule.Hint != "" {
+	for _, rule := range d.source.catalog.Reader().ForNoun("region").Bindings(mode) {
+		if rule.Mode == mode && len(rule.Keys) > 0 && rule.Hint != "" {
+			if rule.Verb == "region.selectInnerTab" {
+				continue
+			}
 			out = append(out, values.Hint{Key: strings.Join(rule.Keys, " "), Label: rule.Hint})
+		}
+	}
+	if len(out) == 0 && mode != "designer" {
+		for _, rule := range d.source.catalog.Reader().ForNoun("region").Bindings("designer") {
+			if rule.Mode == "designer" && len(rule.Keys) > 0 && rule.Hint != "" {
+				out = append(out, values.Hint{Key: strings.Join(rule.Keys, " "), Label: rule.Hint})
+			}
 		}
 	}
 	return out

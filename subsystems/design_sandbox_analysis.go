@@ -38,13 +38,13 @@ func (s *studioSandbox) SaveRef(p *Prototype, ref values.Ref) (values.Record, er
 	if len(patch) == 0 {
 		return values.Record{}, fmt.Errorf("no changes to %s", ref)
 	}
-	live, err := p.reader.Load(origin)
+	live, err := loadLiveRecord(p, origin)
 	if err != nil {
 		return values.Record{}, err
 	}
 	latest := live.Raw()
 	for key := range patch {
-		if !reflect.DeepEqual(originalRaw[key], latest[key]) {
+		if !jsonValuesEqual(originalRaw[key], latest[key]) {
 			return values.Record{}, fmt.Errorf("%s.%s changed since editing began", ref, key)
 		}
 	}
@@ -105,7 +105,7 @@ func (s *studioSandbox) PromoteRef(p *Prototype, draftRef values.Ref) (values.Re
 	if !isCreated || !hasOrigin || targetRef.IsZero() {
 		return values.Record{}, fmt.Errorf("%s is not a working copy of an existing definition", draftRef)
 	}
-	live, err := p.reader.Load(targetRef)
+	live, err := loadLiveRecord(p, targetRef)
 	if err != nil {
 		return values.Record{}, err
 	}
@@ -116,13 +116,13 @@ func (s *studioSandbox) PromoteRef(p *Prototype, draftRef values.Ref) (values.Re
 		if k == idField || k == "id" {
 			continue
 		}
-		if old, existed := baseline[k]; !existed || !reflect.DeepEqual(old, v) {
+		if old, existed := baseline[k]; !existed || !jsonValuesEqual(old, v) {
 			patch[k] = v
 		}
 	}
 	latest := live.Raw()
 	for k := range patch {
-		if !reflect.DeepEqual(baseline[k], latest[k]) {
+		if !jsonValuesEqual(baseline[k], latest[k]) {
 			return values.Record{}, fmt.Errorf("%s.%s changed since editing began", targetRef, k)
 		}
 	}
@@ -169,13 +169,13 @@ func (s *studioSandbox) SaveAll(p *Prototype) ([]values.Record, error) {
 		if isCreated || len(patch) == 0 {
 			continue
 		}
-		live, err := p.reader.Load(origin)
+		live, err := loadLiveRecord(p, origin)
 		if err != nil {
 			return nil, err
 		}
 		latest := live.Raw()
 		for key := range patch {
-			if !reflect.DeepEqual(originalRaw[key], latest[key]) {
+			if !jsonValuesEqual(originalRaw[key], latest[key]) {
 				return nil, fmt.Errorf("%s.%s changed since editing began", ref, key)
 			}
 		}
@@ -192,11 +192,30 @@ func (s *studioSandbox) SaveAll(p *Prototype) ([]values.Record, error) {
 	return saved, nil
 }
 
+func loadLiveRecord(p *Prototype, ref values.Ref) (values.Record, error) {
+	if p.config.Owns(ref.Kind) {
+		return p.config.Load(ref)
+	}
+	if rec, err := p.records.Load(ref); err == nil {
+		return rec, nil
+	}
+	return p.reader.Load(ref)
+}
+
 func createLiveRecord(p *Prototype, kind string, raw values.Map) (values.Record, error) {
 	if p.config.Owns(kind) {
 		return p.config.Create(kind, raw)
 	}
 	return p.records.Create(kind, raw)
+}
+
+func jsonValuesEqual(a, b any) bool {
+	if reflect.DeepEqual(a, b) {
+		return true
+	}
+	ba, errA := json.Marshal(a)
+	bb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && string(ba) == string(bb)
 }
 
 // SandboxStatus reports the dirty/new status of ref for the dirty_gutter decorator.

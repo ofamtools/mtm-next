@@ -24,11 +24,10 @@ func TestDesignerKeyboardSaveReload(t *testing.T) {
 	if got := designText(t, p, s); !strings.Contains(got, "Auth token refresh") {
 		t.Fatal(got)
 	}
-	s = listKeys(t, p, s, "v", "v", "v")
-	s = listKeys(t, p, s, "enter", "j", "j", "l", "e")
-	s = listKeys(t, p, s, "ctrl+u")
-	s = prototypeKey(t, p, s, "paste", "Edited {{title}}")
-	s = listKeys(t, p, s, "enter")
+	// Switch to Templates tab (4), select record.title, edit root, verify live preview updates, and save with ctrl+s.
+	s = listKeys(t, p, s, "4")
+	s = commandCollection(t, p, s, "designer.select", values.Args{"definition": values.Ref{Kind: "template", ID: "record.title"}})
+	s = commandCollection(t, p, s, "designer.set", values.Args{"field": "root", "value": `{"leaf":"Edited {{title}}"}`})
 	if got := designText(t, p, s); !strings.Contains(got, "Edited Auth") {
 		t.Fatal(got)
 	}
@@ -76,8 +75,8 @@ func TestDesignerChecklistSandbox(t *testing.T) {
 	check("Drafted Draft release")
 	binding := findBinding(t, p.Config(), "checklist.toggleItem")
 	stage(binding.Ref(), "keys", `["f11"]`)
-	s = listKeys(t, p, s, "h")
-	check("› f11 · checklist.toggleItem")
+	check("f11")
+	check("Toggle a checklist item")
 	probe := func() { s = commandCollection(t, p, s, "designer.probe", values.Args{"value": "f11"}) }
 	probe()
 	check("f11 · checklist.toggleItem")
@@ -86,15 +85,17 @@ func TestDesignerChecklistSandbox(t *testing.T) {
 	check("template:checklist.item")
 	check("checklist_item:")
 	s = listKeys(t, p, s, "d", "u")
-	check("› " + binding.Field("keys").DisplayText() + " · checklist.toggleItem")
+	check(binding.Field("keys").DisplayText())
 	probe()
 	check("f11 · unbound")
 	s = listKeys(t, p, s, "R")
-	check("› f11 · checklist.toggleItem")
+	check("f11")
 	probe()
 	check("f11 · checklist.toggleItem")
+	// x opens the confirm_discard overlay; move to "Discard all drafts" and confirm.
 	s = listKeys(t, p, s, "x")
-	check("› " + binding.Field("keys").DisplayText() + " · checklist.toggleItem")
+	s = prototypeKey(t, p, s, "down", "")
+	s = prototypeKey(t, p, s, "enter", "")
 	check("Verify release")
 	probe()
 	check("f11 · unbound")

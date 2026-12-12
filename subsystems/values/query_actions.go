@@ -200,13 +200,27 @@ func (d QueryDraft) modeSuffix() string {
 	}
 }
 
-// BindingFacts describes the query controls at the region's active focus.
+// BindingFacts describes the query controls and visual canvas state at the
+// region's active focus.
 func (r Region) BindingFacts() Map {
-	if r.query == nil {
-		return nil
+	var out Map
+	if r.query != nil {
+		out = Map{
+			"queryTransformAvailable": r.query.GroupTransformAvailable(),
+			"queryTransformFocused":   r.query.GroupTransformFocused(),
+		}
 	}
-	return Map{
-		"queryTransformAvailable": r.query.GroupTransformAvailable(),
-		"queryTransformFocused":   r.query.GroupTransformFocused(),
+	if canvas, ok := r.viewParams["canvas"].(LayoutCanvas); ok {
+		if out == nil {
+			out = Map{}
+		}
+		out["canvasSplitting"] = canvas.InSplitPreview()
+		out["canvasLeaves"] = len(canvas.LeafPaths())
+	} else if splitting, ok := r.viewParams["canvasSplitting"].(bool); ok {
+		if out == nil {
+			out = Map{}
+		}
+		out["canvasSplitting"] = splitting
 	}
+	return out
 }

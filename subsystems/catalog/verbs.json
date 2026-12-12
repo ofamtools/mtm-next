@@ -514,6 +514,7 @@
   {"id": "property.moveDown", "description": "Move the focused list item down one position"},
   {"id": "property.editRaw", "description": "Edit the focused property or container as raw JSON"},
   {"id": "region.selectInnerTab", "description": "Select an inner tab by zero-based index or tab ID", "params": [{"name": "index", "type": "int", "description": "Zero-based inner tab index"}, {"name": "id", "type": "string", "description": "Inner tab page or route ID"}]},
+  {"id": "app.openStudio", "description": "Open Builder Studio", "composedOf": [{"verb": "designer.open"}]},
   {"id": "designer.new", "description": "Create a new draft definition in the active Studio tab", "params": [{"name": "kind", "type": "string"}, {"name": "id", "type": "string"}]},
   {"id": "designer.saveAll", "description": "Save all staged Studio drafts to config"},
   {"id": "designer.promote", "description": "Promote the focused definition to live screens", "params": [{"name": "definition", "type": "ref"}]},
@@ -535,5 +536,6 @@
   {"id": "canvas.assignView", "description": "Pick or assign a view adapter or template for the focused Layout Canvas region", "params": [{"name": "viewKey", "type": "string"}, {"name": "viewRef", "type": "ref"}, {"name": "templateRef", "type": "ref"}]},
   {"id": "canvas.removeRegion", "description": "Remove the focused region from the Layout Canvas"},
   {"id": "canvas.nextRegion", "description": "Focus the next region on the Layout Canvas"},
-  {"id": "canvas.prevRegion", "description": "Focus the previous region on the Layout Canvas"}
+  {"id": "canvas.prevRegion", "description": "Focus the previous region on the Layout Canvas"},
+  {"id": "canvas.setMinWidth", "description": "Set the responsive rollover minWidth on the focused Layout Canvas region", "params": [{"name": "minWidth", "type": "int"}]}
 ]

@@ -184,3 +184,17 @@ func (r Region) withoutPreviewTab() Region {
 	}
 	return r.activateInnerTab(NewTabBar(pages, max(active, 0)))
 }
+
+// WithInnerTabs replaces r's inner tab bar cleanly, preserving tabHost intent.
+func (r Region) WithInnerTabs(tabs TabBar) Region {
+	r.hasInnerTabs = r.tabHost || tabs.Len() > 0
+	return r.activateInnerTab(tabs)
+}
+
+// SelectInnerTab activates inner tab index when it is within bounds.
+func (r Region) SelectInnerTab(index int) Region {
+	if index < 0 || index >= r.innerTabs.Len() {
+		return r
+	}
+	return r.activateInnerTab(NewTabBar(r.innerTabs.Pages(), index))
+}

@@ -16,33 +16,38 @@ import (
 // designer holds one Studio page instance's state backed by a pointer-handle
 // *studioSandbox. Navigating between Studio pages never exchanges their drafts.
 type designer struct {
-	sandbox        *studioSandbox
-	tabs           []designTab
-	active         int
-	pinned         bool
-	target, host   string
-	inspectorID    string
-	catalogID      string
-	innerHostID    string
-	current        values.Record
-	choices        []values.Record
-	offset         int
-	previewScroll  int
-	catalogVisible bool
-	source         sampleSource
-	frame, opened  int64
-	parked         map[int64]*studioSandbox
-	path           []string
-	positions      []int
-	cursor         int
-	panel, notice  string
-	noticeTone     string
-	preview        values.Ref
-	subject        *values.Ref
-	sample         values.Page
-	lastPreview    studioPreviewResult
-	lastProbe      *studioProbeResult
-	lastDryRun     *verbDryRunResult
+	sandbox          *studioSandbox
+	tabs             []designTab
+	active           int
+	pinned           bool
+	target, host     string
+	inspectorID      string
+	catalogID        string
+	innerHostID      string
+	current          values.Record
+	choices          []values.Record
+	offset           int
+	previewScroll    int
+	catalogVisible   bool
+	source           sampleSource
+	frame, opened    int64
+	parked           map[int64]*studioSandbox
+	path             []string
+	positions        []int
+	cursor           int
+	panel, notice    string
+	noticeTone       string
+	preview          values.Ref
+	subject          *values.Ref
+	sample           values.Page
+	lastPreview      studioPreviewResult
+	lastProbe        *studioProbeResult
+	lastDryRun       *verbDryRunResult
+	syncedTab        int
+	syncedCatalogRef values.Ref
+	canvas           values.LayoutCanvas
+	hasCanvas        bool
+	canvasRef        values.Ref
 }
 
 type designTab struct {
@@ -102,16 +107,46 @@ func (p *Prototype) openDesigner(rs values.RunState, a values.Args) values.RunSt
 	if ref, ok := a.Ref("ref"); ok {
 		d.subject = &ref
 	}
-	ref := values.Ref{Kind: d.tabs[0].Kind, ID: d.tabs[0].Initial}
-	if def, ok := a.Ref("definition"); ok {
-		ref = def
-	}
-	if !ref.IsZero() {
-		if err = d.selectRef(ref); err != nil {
-			if _, explicit := a.Ref("definition"); explicit {
-				return rs.Fail(err)
+	if a.Bool("new", false) {
+		kind := strings.TrimSpace(a.String("kind", ""))
+		if kind == "" {
+			kind = d.tabs[0].Kind
+		}
+		if idx := d.studioTabIndexForKind(kind); idx >= 0 {
+			d.active = idx
+		}
+		created, createErr := d.sandbox.Create(kind, starterFieldsForKind(kind, strings.TrimSpace(a.String("id", "")), strings.TrimSpace(a.String("title", ""))))
+		if createErr != nil {
+			return rs.Fail(createErr)
+		}
+		d.current = created
+		d.notice, d.noticeTone = "Staged new "+created.Ref().String(), "success"
+	} else {
+		if tabArg := strings.TrimSpace(a.String("tab", "")); tabArg != "" {
+			if idx := slices.IndexFunc(d.tabs, func(t designTab) bool {
+				return strings.EqualFold(t.Title, tabArg) || strings.EqualFold(t.Kind, tabArg)
+			}); idx >= 0 {
+				d.active = idx
 			}
-			_ = d.list(values.Ref{})
+		} else if kindArg := strings.TrimSpace(a.String("kind", "")); kindArg != "" {
+			if idx := d.studioTabIndexForKind(kindArg); idx >= 0 {
+				d.active = idx
+			}
+		}
+		ref := values.Ref{Kind: d.tabs[d.active].Kind, ID: d.tabs[d.active].Initial}
+		if def, ok := a.Ref("definition"); ok {
+			ref = def
+		}
+		if !ref.IsZero() {
+			if err = d.selectRef(ref); err != nil {
+				if _, explicit := a.Ref("definition"); explicit {
+					return rs.Fail(err)
+				}
+				_ = d.list(values.Ref{})
+				if len(d.choices) > 0 {
+					_ = d.selectRef(d.choices[0].Ref())
+				}
+			}
 		}
 	}
 	screen := rs.Screen().OpenTab(page)
@@ -122,7 +157,9 @@ func (p *Prototype) openDesigner(rs values.RunState, a values.Args) values.RunSt
 		screen = screen.UpdateRegion(d.catalogID, func(r values.Region) values.Region {
 			return r.FocusChoice(d.current.Ref())
 		})
+		d.syncedCatalogRef = d.current.Ref()
 	}
+	d.syncedTab = d.active
 	d.refreshWithSize(p, screen.Size())
 	return d.show(p, rs.WithScreen(screen))
 }
@@ -188,6 +225,7 @@ func (p *Prototype) mountStudioInnerTabs(screen values.Screen, d *designer) valu
 	}
 	settings := layeredSettings{first: p.hostSettings, then: config.SettingsIn(d.sandbox)}
 	loader := ui.NewConfigured(d.sandbox, settings, d.source.pages)
+	pages := make([]values.Page, 0, len(d.tabs))
 	for i, tab := range d.tabs {
 		route := values.Route{
 			View: "studio_tab",
@@ -200,18 +238,29 @@ func (p *Prototype) mountStudioInnerTabs(screen values.Screen, d *designer) valu
 			route.SetSpec = &values.QuerySpec{Kind: tab.Kind}
 		}
 		if child, err := loader.Open(route); err == nil {
-			screen = screen.OpenTargetTab(d.innerHostID, child)
+			pages = append(pages, child)
 		}
 	}
-	if d.active >= 0 && d.active < len(d.tabs) {
-		screen = screen.UpdateRegion(d.innerHostID, func(host values.Region) values.Region {
-			if pages := host.InnerTabs().Pages(); d.active < len(pages) {
-				d.syncInnerTabTargets(pages[d.active])
-			}
-			return host
+	if len(pages) == 0 {
+		return screen
+	}
+	active := max(0, min(d.active, len(pages)-1))
+	d.active = active
+	d.syncInnerTabTargets(pages[active])
+	if !d.current.Ref().IsZero() && d.catalogID != "" {
+		pages[active] = pages[active].UpdateRegion(d.catalogID, func(r values.Region) values.Region {
+			return r.FocusChoice(d.current.Ref())
 		})
 	}
-	return screen
+	if cat, ok := pages[active].RegionByID(d.catalogID); ok {
+		if sel, ok := cat.Selected(); ok {
+			d.syncedCatalogRef = sel.Ref()
+		}
+	}
+	d.syncedTab = active
+	return screen.UpdateRegion(d.innerHostID, func(host values.Region) values.Region {
+		return host.WithInnerTabs(values.NewTabBar(pages, active))
+	})
 }
 
 func (d *designer) syncInnerTabTargets(child values.Page) {
@@ -396,33 +445,49 @@ func findDesignerOnPage(page values.Page) (designer, bool) {
 func (d *designer) syncSelectionFromPage(page values.Page) {
 	if d.innerHostID != "" {
 		if host, ok := page.RegionByID(d.innerHostID); ok {
-			if idx := host.InnerTabs().Active(); idx >= 0 && idx < len(d.tabs) {
+			idx := host.InnerTabs().Active()
+			tabChanged := idx >= 0 && idx < len(d.tabs) && idx != d.syncedTab
+			if tabChanged {
 				d.active = idx
+				d.syncedTab = idx
 			}
 			if child, ok := host.InnerTabs().ActivePage(); ok {
 				d.syncInnerTabTargets(child)
 				if cat, ok := child.RegionByID(d.catalogID); ok {
 					if sel, ok := cat.Selected(); ok {
-						if loaded, err := d.sandbox.Load(sel.Ref()); err == nil {
-							d.current = loaded
+						if tabChanged || sel.Ref() != d.syncedCatalogRef {
+							if loaded, err := d.sandbox.Load(sel.Ref()); err == nil {
+								d.current = loaded
+								d.syncedCatalogRef = sel.Ref()
+								d.hasCanvas = false
+							}
+							return
 						}
 					}
 				}
-				return
 			}
+			if !d.current.Ref().IsZero() {
+				if loaded, err := d.sandbox.Load(d.sandbox.origin(d.current.Ref())); err == nil {
+					d.current = loaded
+				}
+			}
+			return
 		}
 	}
 	if d.catalogID != "" {
 		if cat, ok := page.RegionByID(d.catalogID); ok {
-			if sel, ok := cat.Selected(); ok {
+			if sel, ok := cat.Selected(); ok && sel.Ref() != d.syncedCatalogRef {
 				if d.current.Ref().IsZero() || sel.Kind() == d.current.Kind() {
 					if loaded, err := d.sandbox.Load(sel.Ref()); err == nil {
 						d.current = loaded
+						d.syncedCatalogRef = sel.Ref()
+						d.hasCanvas = false
 					}
 				}
 			}
 		}
-	} else if !d.current.Ref().IsZero() {
+	}
+	if !d.current.Ref().IsZero() {
 		if loaded, err := d.sandbox.Load(d.sandbox.origin(d.current.Ref())); err == nil {
 			d.current = loaded
 		}
@@ -434,6 +499,38 @@ func (d designer) show(p *Prototype, rs values.RunState) values.RunState {
 }
 
 func (d designer) applyToScreen(p *Prototype, s values.Screen) values.Screen {
+	if d.innerHostID != "" {
+		s = s.UpdateRegion(d.innerHostID, func(host values.Region) values.Region {
+			pages := host.InnerTabs().Pages()
+			if len(pages) == 0 {
+				return host
+			}
+			active := max(0, min(d.active, len(pages)-1))
+			child := pages[active]
+			if refreshed, err := child.Refresh(); err == nil {
+				child = refreshed
+			}
+			d.syncInnerTabTargets(child)
+			if !d.current.Ref().IsZero() && d.catalogID != "" {
+				child = child.UpdateRegion(d.catalogID, func(r values.Region) values.Region {
+					return r.FocusChoice(d.current.Ref())
+				})
+			}
+			if cat, ok := child.RegionByID(d.catalogID); ok {
+				if sel, ok := cat.Selected(); ok {
+					d.syncedCatalogRef = sel.Ref()
+				}
+			}
+			d.syncedTab = active
+			pages[active] = child
+			return host.WithInnerTabs(values.NewTabBar(pages, active))
+		})
+	} else if d.catalogID != "" && !d.current.Ref().IsZero() {
+		s = s.UpdateRegion(d.catalogID, func(r values.Region) values.Region {
+			return r.FocusChoice(d.current.Ref())
+		})
+		d.syncedCatalogRef = d.current.Ref()
+	}
 	if d.target != "" {
 		s = s.UpdateRegion(d.target, func(r values.Region) values.Region {
 			if r.ViewKey() == "studio-preview" {
@@ -455,7 +552,12 @@ func (d designer) applyToScreen(p *Prototype, s values.Screen) values.Screen {
 		if r.ViewKey() != "markdown" {
 			return r.WithViewParams(d.nativeInspectorParams())
 		}
-		return r.WithViewParams(values.Map{"design": d, "markdown": d.legacyInspectorMarkdown(max(10, s.Size().Height-10))})
+		params := values.Map{"design": d, "markdown": d.legacyInspectorMarkdown(max(10, s.Size().Height-10))}
+		if d.hasCanvas {
+			params["canvas"] = d.canvas
+			params["canvasSplitting"] = d.canvas.InSplitPreview()
+		}
+		return r.WithViewParams(params)
 	})
 	if d.inspectorID == d.host {
 		if host, ok := s.Top().Page().RegionByID(d.host); ok && host.ViewKey() != "markdown" {
@@ -475,6 +577,8 @@ func (d designer) resolvedPanelViewKey() string {
 		return "diff"
 	case "code", "json":
 		return "code"
+	case "canvas":
+		return "layout-canvas"
 	default:
 		return "show"
 	}
@@ -482,9 +586,13 @@ func (d designer) resolvedPanelViewKey() string {
 
 func (d designer) nativeInspectorParams() values.Map {
 	params := values.Map{"design": d, "panel": cmp.Or(d.panel, "show")}
+	if d.hasCanvas {
+		params["canvas"] = d.canvas
+		params["canvasSplitting"] = d.canvas.InSplitPreview()
+	}
 	switch d.panel {
 	case "diff":
-		params["diff"] = d.sandbox.UnifiedDiff(d.current.Ref())
+		params["diff"] = d.sandbox.UnifiedDiff(values.Ref{})
 	case "code", "json":
 		params["code"] = losslessRecordJSON(d.current)
 		params["language"] = "json"
@@ -648,12 +756,18 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		switch next {
 		case "", "show":
 			d.panel = ""
-		case "edit", "diff":
+		case "edit", "canvas":
 			d.panel = next
+		case "diff":
+			if d.panel == "diff" {
+				d.panel = ""
+			} else {
+				d.panel = "diff"
+			}
 		case "code", "json":
 			d.panel = "code"
 		default:
-			return rs.Fail(fmt.Errorf("unknown studio panel %q (want show, edit, diff, or code)", next))
+			return rs.Fail(fmt.Errorf("unknown studio panel %q (want show, edit, diff, code, or canvas)", next))
 		}
 		return d.show(p, rs)
 	case "new":
@@ -674,7 +788,10 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		if e != nil {
 			return rs.Fail(e)
 		}
-		d.current, d.path, d.positions, d.cursor, d.panel = created, nil, nil, 0, ""
+		if idx := d.studioTabIndexForKind(kind); idx >= 0 {
+			d.active = idx
+		}
+		d.current, d.path, d.positions, d.cursor, d.panel, d.hasCanvas = created, nil, nil, 0, "", false
 		d.notice, d.noticeTone = "Staged new "+created.Ref().String(), "success"
 	case "copyDraft":
 		target := d.current.Ref()
@@ -685,7 +802,10 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		if e != nil {
 			return rs.Fail(e)
 		}
-		d.current, d.path, d.positions, d.cursor, d.panel = copied, nil, nil, 0, ""
+		if idx := d.studioTabIndexForKind(copied.Kind()); idx >= 0 {
+			d.active = idx
+		}
+		d.current, d.path, d.positions, d.cursor, d.panel, d.hasCanvas = copied, nil, nil, 0, "", false
 		d.notice, d.noticeTone = fmt.Sprintf("Working copy %s (origin %s)", copied.Ref(), target), "info"
 	case "promote":
 		target := d.current.Ref()
@@ -741,24 +861,27 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		d.pinned = !d.pinned
 	case "undo":
 		d.sandbox.Undo()
-		d.path, d.positions, d.cursor = nil, nil, 0
+		d.path, d.positions, d.cursor, d.hasCanvas = nil, nil, 0, false
 	case "redo":
 		d.sandbox.Redo()
-		d.path, d.positions, d.cursor = nil, nil, 0
+		d.path, d.positions, d.cursor, d.hasCanvas = nil, nil, 0, false
 	case "replay":
 		_, total := d.sandbox.HistoryPos()
 		d.sandbox.Replay(total)
-		d.path, d.positions, d.cursor = nil, nil, 0
+		d.path, d.positions, d.cursor, d.hasCanvas = nil, nil, 0, false
 	case "frame":
 		if err = d.stepFrame(p, a.Int("delta", -1)); err == nil {
 			if frame, ok := p.frames.Frame(d.frame); ok {
 				d.notice = frame.Summary()
 			}
-			d.path, d.positions, d.cursor, d.lastProbe = nil, nil, 0, nil
+			d.path, d.positions, d.cursor, d.lastProbe, d.hasCanvas = nil, nil, 0, nil, false
+			if d.innerHostID != "" {
+				rs = rs.WithScreen(p.mountStudioInnerTabs(rs.Screen(), &d))
+			}
 		}
 	case "discard":
 		d.sandbox.DiscardAll()
-		d.path, d.positions, d.cursor, d.panel, d.lastDryRun, d.lastProbe = nil, nil, 0, "", nil, nil
+		d.path, d.positions, d.cursor, d.panel, d.lastDryRun, d.lastProbe, d.hasCanvas = nil, nil, 0, "", nil, nil, false
 		d.notice, d.noticeTone = "All drafts discarded", "info"
 	case "probe":
 		if _, ok := a["value"]; !ok {

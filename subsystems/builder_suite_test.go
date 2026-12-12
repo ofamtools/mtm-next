@@ -1,0 +1,355 @@
+package subsystems_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"ofam.dev/mtm-next/subsystems"
+	"ofam.dev/mtm-next/subsystems/ui"
+	"ofam.dev/mtm-next/subsystems/values"
+)
+
+func TestBuilderSuiteEightTabStudioDefaultActivePages(t *testing.T) {
+	t.Parallel()
+	p, _ := openConfiguredPrototype(t, t.TempDir())
+	origin := mountPickerOrigin(t, p)
+
+	// Open Builder Studio via the global g D binding (route.open -> designer.open).
+	s := listKeys(t, p, origin, "g", "D")
+	page := s.Top().Page()
+	hostID := page.InnerTabHostID()
+	if hostID == "" {
+		t.Fatal("designer page missing inner tab host")
+	}
+	host, ok := page.RegionByID(hostID)
+	if !ok {
+		t.Fatalf("inner tab host %q not found", hostID)
+	}
+	tabs := host.InnerTabs()
+	wantTitles := []string{"Pages", "Views", "Scopes", "Templates", "Verbs", "Bindings", "Nouns", "Records"}
+	if tabs.Len() != len(wantTitles) {
+		t.Fatalf("inner tab count = %d, want %d", tabs.Len(), len(wantTitles))
+	}
+	if tabs.Active() != 0 {
+		t.Fatalf("default active Studio inner tab = %d, want 0 (Pages)", tabs.Active())
+	}
+	for i, want := range wantTitles {
+		if got := tabs.Pages()[i].Title(); got != want {
+			t.Errorf("tab[%d].Title() = %q, want %q", i, got, want)
+		}
+	}
+
+	// Numeric keys 1..8 switch tabs cleanly.
+	s = listKeys(t, p, s, "5")
+	host, _ = s.Top().Page().RegionByID(hostID)
+	if host.InnerTabs().Active() != 4 {
+		t.Fatalf("after pressing 5, active tab = %d, want 4 (Verbs)", host.InnerTabs().Active())
+	}
+	s = listKeys(t, p, s, "1")
+	host, _ = s.Top().Page().RegionByID(hostID)
+	if host.InnerTabs().Active() != 0 {
+		t.Fatalf("after pressing 1, active tab = %d, want 0 (Pages)", host.InnerTabs().Active())
+	}
+}
+
+func TestBuilderSuiteVisualCanvasSplitResizeBorderAssignSyncAndUndoRedo(t *testing.T) {
+	t.Parallel()
+	p, _ := openConfiguredPrototype(t, t.TempDir())
+	s := commandCollection(t, p, mountPickerOrigin(t, p), "designer.open", nil)
+
+	// Stage a blank page inside the Studio sandbox.
+	s = commandCollection(t, p, s, "designer.new", values.Args{
+		"kind":  "page",
+		"id":    "canvas_blank",
+		"title": "Canvas Blank",
+	})
+
+	// 1. Cycle split preview -> vertical 50/50, adjust to 45/55, verify preview renders ghost split.
+	s = commandCollection(t, p, s, "canvas.cycleSplit", nil)
+	c, ok := subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if !ok || !c.InSplitPreview() || c.SplitPreview.Direction != values.LayoutDirVertical || c.SplitPreview.Ratio != 50 {
+		t.Fatalf("after cycleSplit: ok=%v preview=%+v", ok, c.SplitPreview)
+	}
+	s = commandCollection(t, p, s, "canvas.adjustSplit", values.Args{"delta": -5})
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if !c.InSplitPreview() || c.SplitPreview.Ratio != 45 {
+		t.Fatalf("after adjustSplit -5: ratio=%+v, want 45", c.SplitPreview)
+	}
+	if out := designText(t, p, s); !strings.Contains(out, "Split vertical: 45%") {
+		t.Fatalf("ghost split overlay missing 45%%:\n%s", out)
+	}
+
+	// Cancel split leaves single region untouched.
+	s = commandCollection(t, p, s, "canvas.cancelSplit", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if c.InSplitPreview() || len(c.LeafPaths()) != 1 {
+		t.Fatalf("cancelSplit left preview=%v leaves=%d", c.InSplitPreview(), len(c.LeafPaths()))
+	}
+
+	// Re-open vertical split at 45/55 and apply -> 2 focusable columns [45, 55].
+	s = commandCollection(t, p, s, "canvas.cycleSplit", nil)
+	s = commandCollection(t, p, s, "canvas.adjustSplit", values.Args{"delta": -5})
+	s = commandCollection(t, p, s, "canvas.applySplit", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if c.InSplitPreview() || len(c.Root.Children) != 2 || c.Root.Children[0].Pct != 45 || c.Root.Children[1].Pct != 55 {
+		t.Fatalf("after applySplit: root=%+v", c.Root)
+	}
+
+	// 2. Focus second column and split again -> 3 flattened columns summing to 100%.
+	s = commandCollection(t, p, s, "canvas.nextRegion", nil)
+	s = commandCollection(t, p, s, "canvas.cycleSplit", nil)
+	s = commandCollection(t, p, s, "canvas.applySplit", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if len(c.Root.Children) != 3 {
+		t.Fatalf("expected 3 columns, got %d", len(c.Root.Children))
+	}
+	colPcts := func(c values.LayoutCanvas) []int {
+		return []int{c.Root.Children[0].Pct, c.Root.Children[1].Pct, c.Root.Children[2].Pct}
+	}
+	beforeResize := colPcts(c)
+	if !slices.Equal(c.FocusedPath(), []int{1}) {
+		t.Fatalf("expected focus on middle column [1], got %v", c.FocusedPath())
+	}
+
+	// 3. Trailing edge resize (right) adjusts middle vs right column; leading edge (left) adjusts middle vs left column.
+	s = commandCollection(t, p, s, "canvas.resizeEdge", values.Args{"edge": "right", "delta": 5})
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	wantTrailing := []int{beforeResize[0], beforeResize[1] + 5, beforeResize[2] - 5}
+	if got := colPcts(c); !slices.Equal(got, wantTrailing) {
+		t.Fatalf("trailing resize +5 = %v, want %v", got, wantTrailing)
+	}
+	s = commandCollection(t, p, s, "canvas.resizeEdge", values.Args{"edge": "left", "delta": 5})
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	wantLeading := []int{wantTrailing[0] - 5, wantTrailing[1] + 5, wantTrailing[2]}
+	if got := colPcts(c); !slices.Equal(got, wantLeading) {
+		t.Fatalf("leading resize +5 = %v, want %v", got, wantLeading)
+	}
+
+	// 4. Toggle border -> focused middle region becomes borderless and renders badge.
+	s = commandCollection(t, p, s, "canvas.toggleBorder", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if leaf, ok := c.FocusedNode(); !ok || leaf.Border != values.LayoutBorderNone {
+		t.Fatalf("toggleBorder did not set border=none: %+v", leaf)
+	}
+	if out := designText(t, p, s); !strings.Contains(out, "▸ Region 2") || !strings.Contains(out, "Border none on Region 2") {
+		t.Fatalf("visual canvas output missing borderless focus bar:\n%s", out)
+	}
+
+	// 5. Assign view programmatically AND via generic ui.pick overlay (zero bespoke modals).
+	s = commandCollection(t, p, s, "canvas.assignView", values.Args{"viewKey": "table", "title": "Tasks Col"})
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if leaf, ok := c.FocusedNode(); !ok || leaf.ViewKey != "table" || leaf.Title != "Tasks Col" {
+		t.Fatalf("assignView programmatic failed: %+v", leaf)
+	}
+
+	// Move to first region and invoke canvas.assignView with no args -> opens generic modal.picker.
+	s = commandCollection(t, p, s, "canvas.prevRegion", nil)
+	s = commandCollection(t, p, s, "canvas.assignView", nil)
+	if s.Top().Z() == 0 || s.Top().Page().Route().View != "modal.picker" {
+		t.Fatalf("canvas.assignView without args should push generic modal.picker, got Z=%d view=%q", s.Top().Z(), s.Top().Page().Route().View)
+	}
+	// Select first item ("Table") from generic picker -> assigns viewKey:"table" to first region.
+	s = prototypeKey(t, p, s, "enter", "")
+	if s.Top().Z() != 0 {
+		t.Fatalf("picker overlay stayed open after enter: Z=%d", s.Top().Z())
+	}
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if leaf, ok := c.FocusedNode(); !ok || leaf.ViewKey != "table" {
+		t.Fatalf("generic picker assignView did not set viewKey=table: %+v", leaf)
+	}
+
+	// 6. Verify canvas edits synced into *studioSandbox (visible in code JSON + live preview) and Undo/Redo work.
+	s = commandCollection(t, p, s, "designer.panel", values.Args{"view": "code"})
+	if out := designText(t, p, s); !strings.Contains(out, `"layoutTree"`) || !strings.Contains(out, `"border": "none"`) || !strings.Contains(out, "Tasks Col") {
+		t.Fatalf("Inspector code JSON / preview missing synced canvas state:\n%s", out)
+	}
+	s = commandCollection(t, p, s, "designer.undo", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if leaf, _ := c.FocusedNode(); leaf.ViewKey == "table" {
+		t.Fatalf("designer.undo did not revert first region viewKey assignment: %+v", leaf)
+	}
+	s = commandCollection(t, p, s, "designer.redo", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if leaf, _ := c.FocusedNode(); leaf.ViewKey != "table" {
+		t.Fatalf("designer.redo did not restore first region viewKey assignment: %+v", leaf)
+	}
+
+	// 7. Remove region collapses 3 columns back to 2 summing to 100%.
+	s = commandCollection(t, p, s, "canvas.removeRegion", nil)
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if len(c.Root.Children) != 2 || c.Root.Children[0].Pct+c.Root.Children[1].Pct != 100 {
+		t.Fatalf("removeRegion failed: %+v", c.Root.Children)
+	}
+
+	// 8. Opt-out setting designer.visualCanvas=false disables visual canvas overlay in Studio Preview.
+	mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "designer.visualCanvas"}), "value", false)
+	s = commandCollection(t, p, s, "designer.refresh", nil)
+	if out := designText(t, p, s); strings.Contains(out, "min:20") || strings.Contains(out, "▸ Region 2") {
+		t.Fatalf("designer.visualCanvas=false still rendered visual canvas:\n%s", out)
+	}
+}
+
+func TestBuilderSuiteResponsiveMinWidthRollover(t *testing.T) {
+	t.Parallel()
+	p, _ := openConfiguredPrototype(t, t.TempDir())
+	s := commandCollection(t, p, mountPickerOrigin(t, p), "designer.open", nil)
+	s = commandCollection(t, p, s, "designer.new", values.Args{"kind": "page", "id": "responsive_cols", "title": "Responsive"})
+
+	// Build 3 asymmetric columns (30/40/30) each with minWidth: 30.
+	s = commandCollection(t, p, s, "canvas.cycleSplit", nil)
+	s = commandCollection(t, p, s, "canvas.adjustSplit", values.Args{"ratio": 30})
+	s = commandCollection(t, p, s, "canvas.applySplit", nil)
+	s = commandCollection(t, p, s, "canvas.setMinWidth", values.Args{"minWidth": 30})
+
+	s = commandCollection(t, p, s, "canvas.nextRegion", nil)
+	s = commandCollection(t, p, s, "canvas.cycleSplit", nil)
+	s = commandCollection(t, p, s, "canvas.adjustSplit", values.Args{"ratio": 57}) // ~40 / 30 of remaining 70
+	s = commandCollection(t, p, s, "canvas.applySplit", nil)
+	s = commandCollection(t, p, s, "canvas.setMinWidth", values.Args{"minWidth": 30})
+
+	s = commandCollection(t, p, s, "canvas.nextRegion", nil)
+	s = commandCollection(t, p, s, "canvas.setMinWidth", values.Args{"minWidth": 30})
+
+	canvas, ok := subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if !ok || len(canvas.Root.Children) != 3 {
+		t.Fatalf("expected 3-column canvas, got ok=%v root=%+v", ok, canvas.Root)
+	}
+
+	// At width 110 (30+30+30+2 gaps = 92 <= 110): single side-by-side HStack row.
+	wide := ui.ProjectLayoutCanvas("resp", canvas, 110, 1)
+	wideRoot := wide.Children[0]
+	if string(wideRoot.Kind) != "hstack" || len(wideRoot.Children) != 3 {
+		t.Fatalf("width=110 expected single HStack of 3 columns, got kind=%q children=%d", wideRoot.Kind, len(wideRoot.Children))
+	}
+	if wideRoot.Facts["rolledOver"] == true {
+		t.Fatalf("width=110 unexpectedly rolled over: %+v", wideRoot.Facts)
+	}
+
+	// At width 70 (30+1+30 = 61 <= 70, +1+30 = 92 > 70): rolls 3rd column onto row 2!
+	narrow := ui.ProjectLayoutCanvas("resp", canvas, 70, 1)
+	narrowRoot := narrow.Children[0]
+	if string(narrowRoot.Kind) != "vstack" || narrowRoot.Facts["rolledOver"] != true || narrowRoot.Facts["rowCount"] != 2 {
+		t.Fatalf("width=70 expected rolled-over VStack with 2 rows, got kind=%q facts=%+v", narrowRoot.Kind, narrowRoot.Facts)
+	}
+	if len(narrowRoot.Children) != 2 || len(narrowRoot.Children[0].Children) != 2 || len(narrowRoot.Children[1].Children) != 1 {
+		t.Fatalf("width=70 row packing = [%d, %d], want [2, 1]", len(narrowRoot.Children[0].Children), len(narrowRoot.Children[1].Children))
+	}
+}
+
+func TestBuilderSuitePolymorphicCardAndChipKindOverloadingAndOptOut(t *testing.T) {
+	t.Parallel()
+	p, tasks := openConfiguredPrototype(t, t.TempDir())
+	note, err := p.Records().Create("note", values.Map{"title": "Architecture Note"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Define a custom task card template and register a forKind:"task" variant on view:record.card.
+	if _, err := p.Config().Create("template", values.Map{
+		"id":    "custom.task.card",
+		"title": "Custom Task Card",
+		"root":  values.Map{"leaf": "TASK-CARD :: {{title}}"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cardView := mustLoad(t, p.Config(), values.Ref{Kind: "view", ID: "record.card"})
+	mustSet(t, cardView, "variants", []any{
+		values.Map{"forKind": "task", "templateRef": "custom.task.card"},
+	})
+
+	// Build a polymorphic cards page containing both a task and a note (zero caller changes!).
+	renderCards := func() string {
+		t.Helper()
+		taskRec, err := p.Records().Load(tasks[0].Ref())
+		if err != nil {
+			t.Fatal(err)
+		}
+		noteRec, err := p.Records().Load(note.Ref())
+		if err != nil {
+			t.Fatal(err)
+		}
+		nav := values.NewNav("mixed", values.NewRecordSet([]values.Record{taskRec, noteRec}, p.Records().Reader()))
+		page := values.NewPage(values.PageSpec{
+			ID:       "poly_cards",
+			Title:    "Poly Cards",
+			Reader:   p.Records().Reader(),
+			Settings: p.Config().Settings(),
+			Regions: []values.Region{
+				values.NewRegion(values.RegionSpec{
+					ID:         "cards",
+					Title:      "Cards",
+					Kind:       values.RegionList,
+					ViewKey:    "cards",
+					Nav:        nav,
+					ViewParams: values.Map{"reader": p.Config().Over(p.Records().Reader())},
+				}),
+			},
+		})
+		return designText(t, p, p.UI().Mount(page))
+	}
+
+	// With ui.customTemplates=true (default): task renders custom TASK-CARD while note uses default card.
+	withCustom := renderCards()
+	if !strings.Contains(withCustom, "TASK-CARD :: "+tasks[0].Title()) {
+		t.Fatalf("task did not use custom polymorphic record.card template:\n%s", withCustom)
+	}
+	if strings.Contains(withCustom, "TASK-CARD :: Architecture Note") || !strings.Contains(withCustom, "Architecture Note") {
+		t.Fatalf("note should keep default record.card template:\n%s", withCustom)
+	}
+
+	// Opt-out via setting:ui.customTemplates = false falls back cleanly to built-in card.
+	mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "ui.customTemplates"}), "value", false)
+	optedOut := renderCards()
+	if strings.Contains(optedOut, "TASK-CARD ::") || !strings.Contains(optedOut, tasks[0].Title()) {
+		t.Fatalf("ui.customTemplates=false did not opt out of custom task card:\n%s", optedOut)
+	}
+}
+
+func TestBuilderSuiteCopyOnStartSideBySideSaveAndExplicitPromoteOverlay(t *testing.T) {
+	t.Parallel()
+	p, _ := openConfiguredPrototype(t, t.TempDir())
+	originRef := values.Ref{Kind: "template", ID: "record.title"}
+	origTitle := mustLoad(t, p.Config(), originRef).Title()
+
+	s := commandCollection(t, p, mountPickerOrigin(t, p), "designer.open", values.Args{"definition": originRef})
+
+	// 1. Copy-on-start: edit working copy and verify live original is untouched.
+	s = commandCollection(t, p, s, "designer.copyDraft", nil)
+	s = commandCollection(t, p, s, "designer.set", values.Args{"field": "title", "value": "Side-By-Side Copy"})
+	if live := mustLoad(t, p.Config(), originRef); live.Title() != origTitle {
+		t.Fatalf("copyDraft edit mutated live original: got %q, want %q", live.Title(), origTitle)
+	}
+
+	// 2. Side-by-side save persists the working copy while preserving the original untouched.
+	s = commandCollection(t, p, s, "designer.save", nil)
+	if live := mustLoad(t, p.Config(), originRef); live.Title() != origTitle {
+		t.Fatalf("side-by-side save mutated live original: got %q, want %q", live.Title(), origTitle)
+	}
+	savedCopy := mustLoad(t, p.Config(), values.Ref{Kind: "template", ID: "record.title-draft"})
+	if savedCopy.Title() != "Side-By-Side Copy" {
+		t.Fatalf("side-by-side copy title = %q, want Side-By-Side Copy", savedCopy.Title())
+	}
+
+	// 3. Explicit Promote via confirm_promote overlay (g P) replaces the live original.
+	s = commandCollection(t, p, s, "designer.select", values.Args{"definition": originRef})
+	s = commandCollection(t, p, s, "designer.copyDraft", nil)
+	s = commandCollection(t, p, s, "designer.set", values.Args{"field": "title", "value": "Explicitly Promoted Title"})
+	if live := mustLoad(t, p.Config(), originRef); live.Title() != origTitle {
+		t.Fatalf("live original mutated before explicit promote: %q", live.Title())
+	}
+
+	// Press g P to open confirm_promote overlay, choose "Promote live", and confirm.
+	s = listKeys(t, p, s, "g", "P")
+	if s.Top().Z() == 0 || s.Top().Page().Route().View != "confirm_promote" {
+		t.Fatalf("g P did not open confirm_promote overlay: Z=%d view=%q", s.Top().Z(), s.Top().Page().Route().View)
+	}
+	s = prototypeKey(t, p, s, "down", "")
+	s = prototypeKey(t, p, s, "enter", "")
+	if s.Top().Z() != 0 {
+		t.Fatalf("confirm_promote overlay did not close after confirm: Z=%d", s.Top().Z())
+	}
+	if live := mustLoad(t, p.Config(), originRef); live.Title() != "Explicitly Promoted Title" {
+		t.Fatalf("live original after explicit promote = %q, want Explicitly Promoted Title", live.Title())
+	}
+}

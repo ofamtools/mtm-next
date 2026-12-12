@@ -272,13 +272,16 @@ func (p *Prototype) frameSource(f Frame) (sampleSource, error) {
 func withoutDesigns(screen values.Screen) values.Screen {
 	return screen.WithRegions(func(r values.Region) values.Region {
 		held := values.Map{}
-		for _, name := range []string{"design", "samplePage"} {
+		for _, name := range []string{"design", "samplePage", "canvas"} {
 			if _, ok := r.ViewParams()[name]; ok {
 				held[name] = nil
 			}
 		}
 		if len(held) == 0 {
 			return r
+		}
+		if _, hadDesign := held["design"]; hadDesign && r.InnerTabs().Len() > 0 {
+			r = r.WithInnerTabs(values.TabBar{})
 		}
 		return r.WithViewParams(held)
 	})

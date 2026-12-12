@@ -37,6 +37,7 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	steps["files.bookmarkDir"] = p.stepFilesBookmarkDir
 	p.registerPaintSteps(steps)
 	p.registerDesignerSteps(steps)
+	p.registerStudioCanvasSteps(steps)
 	p.registerAboutSteps(steps)
 	p.registerQueueSteps(steps)
 	p.registerPageTemplateSteps(steps)

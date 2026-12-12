@@ -5,6 +5,7 @@
   {"key":"designer.catalogHeightPct","value":35,"description":"Height, in percent, of the Catalog region inside a stacked Builder Studio tab."},
   {"key":"designer.inspectorView","value":"show","description":"Default Inspector view inside Builder Studio tabs: show, edit, diff, or code.","options":["show","edit","diff","code"]},
   {"key":"designer.showHints","value":true,"description":"Show the compact key-hint grid at the bottom of the Builder Studio Live Preview pane."},
+  {"key":"designer.visualCanvas","value":true,"description":"Show the interactive visual Layout Canvas inside Builder Studio preview for page, view, and template definitions."},
   {"key":"ui.customTemplates","value":true,"description":"Render user-defined custom templates and views instead of falling back to built-in adapters."},
   {"key": "picker.hintKeys", "value": false, "description": "Show jump hint keys on selection modal rows so typing a hint key selects that option immediately (/ filters); set false to type-to-filter directly."},
   {"key": "picker.hintModes", "value": "picker act-actions choose-command help open-page theme-picker", "description": "Space-separated selection modes that project jump hints, including inherited modes."},
