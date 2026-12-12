@@ -174,3 +174,41 @@ func reopenChecklist(t *testing.T, dbPath string, route values.Route) (*subsyste
 	}
 	return fresh, fresh.UI().Mount(page)
 }
+
+func TestChecklistOutlineInsertAfterSortedRefresh(t *testing.T) {
+	for _, source := range []string{"related", "query"} {
+		t.Run(source, func(t *testing.T) {
+			t.Parallel()
+			store, proto := openPrototypeStore(t)
+			root := mustCreate(t, proto.Records(), "checklist", values.Map{"title": "Release"}).Ref()
+			// Storage order is the reverse of the saved outline order.
+			last := mustCreate(t, proto.Records(), "checklist_item", values.Map{"parent": root, "title": "Build", "order": 2})
+			mustCreate(t, proto.Records(), "checklist_item", values.Map{"parent": root, "title": "Review", "order": 1})
+			cfg := mustLoad(t, proto.Config(), values.Ref{Kind: "page", ID: "checklist_items"})
+			regions := cfg.Raw()["regions"].([]any)
+			regions[1].(values.Map)["source"].(values.Map)["from"] = source
+			mustSet(t, cfg, "regions", regions)
+			route := values.Route{View: "checklist_items", Ref: &root}
+			page, err := proto.UI().Open(route)
+			if err != nil {
+				t.Fatal(err)
+			}
+			screen := proto.UI().Mount(page)
+			screen = commandCollection(t, proto, screen, "list.sortBy", values.Args{"field": "title"})
+			mustSet(t, last, "title", "Publish")
+			screen, _ = collectionEvent(t, proto, screen, values.LayoutEvent{})
+			assertTitles(t, collectionRegion(t, screen).Nav(), "Publish", "Review")
+			screen = commandCollection(t, proto, screen, "list.sortBy", values.Args{"field": ""})
+			assertTitles(t, collectionRegion(t, screen).Nav(), "Review", "Publish")
+			screen = commandCollection(t, proto, screen, "list.sortBy", values.Args{"field": "order"})
+			screen = listKeys(t, proto, screen, "g", "g", "O", "T", "e", "s", "t")
+			if rows := assertInlineOutlineTree(t, proto, screen, 0); rows[0].Label != "Test▌" {
+				t.Fatalf("draft: %+v", rows)
+			}
+			screen = listKeys(t, proto, screen, "enter")
+			assertTitles(t, collectionRegion(t, screen).Nav(), "Test", "Review", "Publish")
+			_, reopened := reopenChecklist(t, store.DBPath(), route)
+			assertTitles(t, collectionRegion(t, reopened).Nav(), "Test", "Review", "Publish")
+		})
+	}
+}

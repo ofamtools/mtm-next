@@ -18,7 +18,7 @@ func (n Nav) rooted() bool { return n.outline != nil && n.outline.config.RootRef
 
 // Apply the same scope to the source and its navigation after every reload.
 func (n Nav) withOutlineRecords(outline Outline) Nav {
-	outline.preserveOrder = n.SortField() != ""
+	outline.preserveOrder = n.collectionQuery != nil && n.SortField() != ""
 	outline = outline.WithRecords(n.items)
 	n.items, n.outline = outline.source, &outline
 	return n
@@ -118,6 +118,8 @@ func (r Region) currentHierarchy(reader GraphReader, spec QuerySpec) (Outline, e
 	if err != nil {
 		return Outline{}, err
 	}
+	// This query has no view sort. Plan edits in the saved sibling order.
+	outline.preserveOrder = false
 	return outline.WithRecords(rows), nil
 }
 

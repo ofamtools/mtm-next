@@ -385,7 +385,7 @@ func TestCaptureBindings(t *testing.T) {
 		"from:badgeKeys->picker.chooseHint",
 		"enter->region.openTab",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
-		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust",
+		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust", "backspace->text.adjust",
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",

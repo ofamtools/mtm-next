@@ -99,6 +99,7 @@ func (t TextInput) KeyScope() Ref {
 }
 func (t TextInput) Ref() Ref                { return runtimeRef(t.properties, "text", t.id) }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
+func (t TextInput) BindingFacts() Map       { return Map{"inputEmpty": t.Value() == ""} }
 func (t TextInput) InlinePlacement() string { return t.inlinePlacement }
 func (t TextInput) AboveTree() bool         { return t.aboveTree }
 

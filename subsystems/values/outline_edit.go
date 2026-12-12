@@ -249,16 +249,26 @@ func (o Outline) withDraftPlacement(region Region, args Args, draft hierarchyDra
 	next := maps.Clone(args)
 	next["anchor"], next["placement"], next["expectedParent"] = draft.anchor, draft.placement, slot.parent
 	input := region.input.withCommand(next)
+	input.hierarchyDraft = &draft
 	if inOverlay {
 		region.markdown = o.draftParentContext(args, slot.parent)
 	} else {
-		input.hierarchyDraft = &draft
 		input.inlinePlacement = draft.placement
 		if !draft.record.IsZero() {
 			input.inlinePlacement = "replace"
 		}
 	}
 	input.onAdjust = func(rs RunState, direction Args) RunState {
+		if direction.String("action", "") == "previous" {
+			closed := input.Cancel(rs)
+			_, focused := closed.Screen().Top().Page().FocusedLeaf()
+			previous, ok := focused.Nav().beforeDraft(input)
+			verb := direction.String("onSelect", "")
+			if !ok || verb == "" {
+				return rs
+			}
+			return closed.Invoke(Command{Verb: verb, Args: Args{"subject": previous}})
+		}
 		anchor, placement, ok := o.adjustDraft(slot, draft.record, direction.String("action", ""))
 		if !ok {
 			return rs
@@ -332,6 +342,27 @@ func (n Nav) OutlineInputPreview(input TextInput) (Outline, Ref, bool) {
 		outline = outline.previewMove(draft.record, slot)
 	}
 	return outline.reveal(draft.record), draft.record, true
+}
+
+// beforeDraft follows the same visible projection as the editor. A new
+// sibling below a branch or an appended child follows its last visible row.
+func (n Nav) beforeDraft(input TextInput) (Record, bool) {
+	outline, anchor, ok := n.OutlineInputPreview(input)
+	if !ok {
+		return Record{}, false
+	}
+	draft := input.hierarchyDraft
+	if draft.record.IsZero() && (draft.placement == "below" || draft.placement == "child") {
+		for outline.HasChildren(anchor) && !outline.Folded(anchor) {
+			children := outline.children[anchor]
+			anchor = children[len(children)-1]
+		}
+		row, found := outline.items[anchor]
+		return row, found
+	}
+	rows := outline.Visible()
+	i := slices.IndexFunc(rows.Items(), func(row Record) bool { return row.Ref() == anchor })
+	return rows.At(i - 1)
 }
 
 func (o Outline) containsDraft(draft hierarchyDraft) bool {
