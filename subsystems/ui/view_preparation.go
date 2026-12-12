@@ -51,7 +51,9 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 }
 
 func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparation) (ochazukeui.ViewNode, error) {
+	r.mu.RLock()
 	a, ok := r.adapters[key]
+	r.mu.RUnlock()
 	if !ok {
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)
 	}

@@ -30,3 +30,25 @@ func (r Record) patchRuntime(patch Map) Record {
 }
 
 func (r Record) withTransient(transient bool) Record { r.transient = transient; return r }
+
+func containsTransient(items []Record) bool {
+	for i := range items {
+		if items[i].transient {
+			return true
+		}
+	}
+	return false
+}
+
+func (s RecordSet) appendTransientSubjects(seen map[Ref]bool, out []RuntimeSubject) []RuntimeSubject {
+	if !s.hasTransient {
+		return out
+	}
+	for _, record := range s.items {
+		if subject, ok := record.runtimeSubject(); ok && !seen[subject.Ref()] {
+			seen[subject.Ref()] = true
+			out = append(out, subject)
+		}
+	}
+	return out
+}

@@ -20,7 +20,35 @@ func NewWithSettings(settings values.SettingsReader) *Rendering {
 	return &Rendering{engine: engine}
 }
 
+// PaintCacheStats reports cache hit and miss counts from the most recent Paint pass.
+type PaintCacheStats struct {
+	RecordToneHits   int
+	RecordToneMisses int
+	CardHits         int
+	CardMisses       int
+	MarkdownHits     int
+	MarkdownMisses   int
+	RendererHits     int
+	RendererMisses   int
+	RenderPasses     int
+}
+
 // Paint renders tree onto target and returns the Frame with its solved Layout.
 func (r *Rendering) Paint(tree viewtree.ViewTree, target values.RenderTarget) (values.Frame, error) {
 	return r.engine.Paint(tree, target)
+}
+
+// CacheStats returns the cache telemetry recorded during the most recent Paint.
+func (r *Rendering) CacheStats() PaintCacheStats {
+	return PaintCacheStats{
+		RecordToneHits:   r.engine.recordTones.lastHits,
+		RecordToneMisses: r.engine.recordTones.lastMisses,
+		CardHits:         r.engine.cardCache.lastHits,
+		CardMisses:       r.engine.cardCache.lastMisses,
+		MarkdownHits:     r.engine.markdownGeometryHits,
+		MarkdownMisses:   r.engine.markdownGeometryMisses,
+		RendererHits:     r.engine.renderer.Stats.CacheHits,
+		RendererMisses:   r.engine.renderer.Stats.CacheMisses,
+		RenderPasses:     r.engine.lastRenderPasses,
+	}
 }

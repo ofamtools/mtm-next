@@ -239,9 +239,11 @@ func (s RecordSet) Page(n int, size ...int) (RecordSet, error) {
 	start := min((n-1)*resolved, len(base))
 	end := min(start+resolved, len(base))
 	page := NewPagination(n, resolved).withTotal(len(base))
+	slice := slices.Clone(base[start:end])
 	return RecordSet{
-		items: slices.Clone(base[start:end]), reader: s.reader, allItems: base,
+		items: slice, reader: s.reader, allItems: base,
 		defaultPageSize: s.DefaultPageSize(), page: &page, fields: s.AllFields(), meta: maps.Clone(s.meta),
+		hasTransient: containsTransient(slice),
 	}, nil
 }
 

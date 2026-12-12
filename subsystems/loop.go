@@ -73,6 +73,10 @@ func (r paneLifecycleReader) Rev() int64 {
 	return r.peerReader.Rev() + r.PaneLifecycle.Revision()
 }
 
+func (r paneLifecycleReader) NonIndexedRev() int64 {
+	return r.peerReader.NonIndexedRev() + r.PaneLifecycle.Revision()
+}
+
 // NewPrototype wires every subsystem together over store (and optional
 // settings), with the built-in config kept in memory.
 func NewPrototype(store *data.Store, settings values.SettingsReader, options ...PrototypeOption) *Prototype {
@@ -139,7 +143,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	reader.entities = rec.EntityCache()
 	reader.deps = rec.DependencyIndex()
 	if syncer, ok := rec.Reader().(interface{ SyncLocalWrites() }); ok {
-		reader.syncLocal = syncer.SyncLocalWrites
+		reader.syncLocal = syncer
 	}
 	closer, _ := opts.panes.(interface{ Close(string) error })
 	reader.add(files.Reader(), filesystem.Kind)

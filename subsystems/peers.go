@@ -19,7 +19,7 @@ type peerReader struct {
 	pages     values.PageSource
 	entities  *values.EntityCache
 	deps      *values.DependencyIndex
-	syncLocal func()
+	syncLocal interface{ SyncLocalWrites() }
 }
 
 var (
@@ -37,7 +37,7 @@ func (r peerReader) DependencyIndex() *values.DependencyIndex { return r.deps }
 // SyncLocalWrites reconciles any in-process store writes that bypassed the records engine.
 func (r peerReader) SyncLocalWrites() {
 	if r.syncLocal != nil {
-		r.syncLocal()
+		r.syncLocal.SyncLocalWrites()
 	}
 }
 
@@ -167,6 +167,26 @@ func (r peerReader) SchemaKinds() []string {
 func (r peerReader) Rev() int64 {
 	rev := r.primary.Rev()
 	for _, peer := range r.readers {
+		rev += peer.Rev()
+	}
+	return rev
+}
+
+// NonIndexedRev sums revisions from config and non-record peer readers that do
+// not publish fine-grained mutations into DependencyIndex.
+func (r peerReader) NonIndexedRev() int64 {
+	var rev int64
+	if primary, ok := r.primary.(interface{ NonIndexedRev() int64 }); ok {
+		rev = primary.NonIndexedRev()
+	}
+	for _, peer := range r.readers {
+		if r.deps != nil && values.DependencyIndexOf(peer) == r.deps {
+			continue
+		}
+		if nr, ok := peer.(interface{ NonIndexedRev() int64 }); ok {
+			rev += nr.NonIndexedRev()
+			continue
+		}
 		rev += peer.Rev()
 	}
 	return rev

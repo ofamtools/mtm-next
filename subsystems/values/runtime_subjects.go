@@ -78,12 +78,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 			})
 		}})
 		for _, region := range page.Regions() {
-			for _, record := range region.Nav().Items().Items() {
-				if subject, ok := record.runtimeSubject(); ok && !seen[subject.Ref()] {
-					seen[subject.Ref()] = true
-					out = append(out, subject)
-				}
-			}
+			out = region.Nav().Items().appendTransientSubjects(seen, out)
 			ref := region.Ref()
 			out = append(out, RuntimeSubject{ref, region.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 				return cur.mapRuntimeRegions(func(r Region) Region {

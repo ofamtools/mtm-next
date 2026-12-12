@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"slices"
 	"sync"
+	"sync/atomic"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -19,14 +20,39 @@ type Runtime struct {
 	projectionRev uint64
 	subjects      []values.RuntimeSubject
 	index         map[values.Ref]values.RuntimeSubject
+	dirty         bool
+	reads         atomic.Uint64
+	syncs         atomic.Uint64
 }
 
 func NewRuntime(reader values.GraphReader) *Runtime { return &Runtime{reader: reader} }
 
+// Sync records the latest Screen snapshot in O(1) and defers materializing
+// RuntimeSubjects until a caller inspects or mutates runtime state.
 func (r *Runtime) Sync(screen values.Screen) {
-	subjects := screen.RuntimeSubjects()
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.screen = screen
+	r.dirty = true
+	r.mu.Unlock()
+}
+
+func (r *Runtime) ensureSynced() {
+	r.mu.RLock()
+	dirty := r.dirty
+	r.mu.RUnlock()
+	if !dirty {
+		return
+	}
+	r.mu.Lock()
+	r.syncLocked()
+	r.mu.Unlock()
+}
+
+func (r *Runtime) syncLocked() {
+	if !r.dirty {
+		return
+	}
+	subjects := r.screen.RuntimeSubjects()
 	index := make(map[values.Ref]values.RuntimeSubject, len(subjects))
 	changed := len(subjects) != len(r.subjects)
 	for _, subject := range subjects {
@@ -42,10 +68,17 @@ func (r *Runtime) Sync(screen values.Screen) {
 	if changed {
 		r.projectionRev++
 	}
-	r.screen, r.subjects, r.index = screen, subjects, index
+	r.subjects, r.index, r.dirty = subjects, index, false
+	r.syncs.Add(1)
 }
 
+// SyncCount reports how many times Runtime materialized subjects from Screen.
+func (r *Runtime) SyncCount() uint64 { return r.syncs.Load() }
+
+func (r *Runtime) readCount() uint64 { return r.reads.Load() }
+
 func (r *Runtime) projectionRevision() uint64 {
+	r.ensureSynced()
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.projectionRev
@@ -66,6 +99,7 @@ func (r *Runtime) Rev() int64 {
 func (r *Runtime) Schema(kind string) (values.Schema, bool) { return r.reader.Schema(kind) }
 
 func (r *Runtime) subject(ref values.Ref) (values.RuntimeSubject, bool) {
+	r.ensureSynced()
 	r.mu.RLock()
 	s, ok := r.index[ref]
 	r.mu.RUnlock()
@@ -79,11 +113,21 @@ func (r *Runtime) Load(ref values.Ref) (values.Record, error) {
 	if !ok {
 		return values.Record{}, fmt.Errorf("runtime subject %s is not mounted", ref)
 	}
+	r.reads.Add(1)
 	schema, _ := r.Schema(ref.Kind)
 	return subject.Record(schema, r.reader, r), nil
 }
 
+func isRuntimeSubjectKind(kind string) bool {
+	switch kind {
+	case "", "screen", "app", "ui.page", "region", "text", "layer":
+		return true
+	}
+	return false
+}
+
 func (r *Runtime) Query(spec values.QuerySpec) (values.RecordSet, error) {
+	r.ensureSynced()
 	r.mu.RLock()
 	subjects := slices.Clone(r.subjects)
 	r.mu.RUnlock()
@@ -93,6 +137,9 @@ func (r *Runtime) Query(spec values.QuerySpec) (values.RecordSet, error) {
 			schema, _ := r.Schema(subject.Ref().Kind)
 			rows = append(rows, subject.Record(schema, r.reader, r))
 		}
+	}
+	if len(rows) > 0 || isRuntimeSubjectKind(spec.Kind) {
+		r.reads.Add(1)
 	}
 	return spec.SelectRecords(rows, r), nil
 }
@@ -116,20 +163,22 @@ func (r *Runtime) Related(from values.Ref, kind string) ([]values.Record, error)
 }
 
 func (r *Runtime) Patch(ref values.Ref, patch values.Map) (values.SaveResult, error) {
-	subject, ok := r.subject(ref)
+	patch = values.CopyJSONMap(patch)
+	r.mu.Lock()
+	r.syncLocked()
+	subject, ok := r.index[ref]
 	if !ok {
+		r.mu.Unlock()
 		return values.SaveResult{}, fmt.Errorf("runtime subject %s is not mounted", ref)
 	}
-	patch = values.CopyJSONMap(patch)
 	apply := func(screen values.Screen) values.Screen { return subject.Apply(screen, patch) }
-	r.mu.Lock()
 	nextScreen := apply(r.screen)
 	subjects := nextScreen.RuntimeSubjects()
 	index := make(map[values.Ref]values.RuntimeSubject, len(subjects))
 	for _, s := range subjects {
 		index[s.Ref()] = s
 	}
-	r.screen, r.subjects, r.index = nextScreen, subjects, index
+	r.screen, r.subjects, r.index, r.dirty = nextScreen, subjects, index, false
 	r.rev++
 	r.projectionRev++
 	rev := r.rev

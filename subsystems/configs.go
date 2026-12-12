@@ -54,6 +54,23 @@ func (s layeredSettings) Map(key string) values.Map {
 	return nil
 }
 
+// SettingsRev reports the combined monotonic revision when every active layer
+// exposes one, allowing Projector to reuse its SettingsSnapshot in O(1).
+func (s layeredSettings) SettingsRev() (int64, bool) {
+	thenRev, ok := values.SettingsRev(s.then)
+	if !ok {
+		return 0, false
+	}
+	if s.first == nil {
+		return thenRev, true
+	}
+	firstRev, ok := values.SettingsRev(s.first)
+	if !ok {
+		return 0, false
+	}
+	return firstRev + thenRev, true
+}
+
 // registerConfigs registers every config kind in the registry (a builder
 // that creates a config record, a source that pages them) and keeps the
 // running catalog in step with the verb and binding records, and the

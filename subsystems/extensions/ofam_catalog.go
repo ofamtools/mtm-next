@@ -59,6 +59,11 @@ type catalogReader struct {
 	extensions *engine
 }
 
+func (r catalogReader) EntityCache() *values.EntityCache { return values.EntityCacheOf(r.GraphReader) }
+func (r catalogReader) DependencyIndex() *values.DependencyIndex {
+	return values.DependencyIndexOf(r.GraphReader)
+}
+
 func (r catalogReader) Load(ref values.Ref) (values.Record, error) {
 	if err := r.extensions.ensureTools(); err != nil {
 		return values.Record{}, err

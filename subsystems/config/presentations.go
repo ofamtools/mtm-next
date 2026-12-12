@@ -281,6 +281,14 @@ func (r *presentationReader) Schema(kind string) (values.Schema, bool) {
 
 func (r *presentationReader) Rev() int64 { return r.base.Rev() }
 
+// NonIndexedRev forwards non-DependencyIndex revisions (config records) from base.
+func (r *presentationReader) NonIndexedRev() int64 {
+	if nr, ok := r.base.(interface{ NonIndexedRev() int64 }); ok {
+		return nr.NonIndexedRev()
+	}
+	return 0
+}
+
 // Relations forwards immediate edges through the wrapped reader (e.g. union/records).
 func (r *presentationReader) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
 	if rels, ok := r.base.(interface {

@@ -51,3 +51,12 @@ func (s settings) Map(key string) values.Map {
 	m, _ := v.(map[string]any)
 	return values.CopyJSONMap(m)
 }
+
+// SettingsRev reports the monotonic config revision when backed by the live
+// config engine, enabling O(1) SettingsSnapshot reuse without setting loads.
+func (s settings) SettingsRev() (int64, bool) {
+	if eng, ok := s.reader.(*engine); ok {
+		return eng.Rev(), true
+	}
+	return 0, false
+}

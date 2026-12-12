@@ -24,10 +24,10 @@ const (
 // statsTones resolves the configured warning and error thresholds.
 type statsTones struct{ warn, err float64 }
 
-func (p *Projector) statsTones() statsTones {
+func (s *settingsSnapshot) statsTones() statsTones {
 	return statsTones{
-		warn: float64(p.settings.Int("chrome.systemStatsWarnPct", 80)),
-		err:  float64(p.settings.Int("chrome.systemStatsErrorPct", 92)),
+		warn: float64(s.systemStatsWarnPct),
+		err:  float64(s.systemStatsErrorPct),
 	}
 }
 
@@ -93,12 +93,12 @@ func FormatBytes(n uint64, unit bool) string {
 
 // systemStatsNode is the right-hand chrome cell, or false when the setting
 // chrome.showSystemStats is off or no sample has arrived yet.
-func (p *Projector) systemStatsNode(screen values.Screen) (ochazukeui.ViewNode, bool) {
+func (p *Projector) systemStatsNode(screen values.Screen, snap *settingsSnapshot) (ochazukeui.ViewNode, bool) {
 	stats := screen.SystemStats()
-	if !p.settings.Bool("chrome.showSystemStats", true) || !stats.Sampled() {
+	if !snap.showSystemStats || !stats.Sampled() {
 		return ochazukeui.ViewNode{}, false
 	}
-	tones := p.statsTones()
+	tones := snap.statsTones()
 	runs := tones.runs(stats)
 	width := 0
 	for _, r := range runs {
@@ -117,8 +117,8 @@ func (p *Projector) systemStatsNode(screen values.Screen) (ochazukeui.ViewNode, 
 }
 
 // chromeRow places the system stats to the right of the top tab strip.
-func (p *Projector) chromeRow(screen values.Screen, tabs ochazukeui.ViewNode) ochazukeui.ViewNode {
-	stats, ok := p.systemStatsNode(screen)
+func (p *Projector) chromeRow(screen values.Screen, tabs ochazukeui.ViewNode, snap *settingsSnapshot) ochazukeui.ViewNode {
+	stats, ok := p.systemStatsNode(screen, snap)
 	if !ok {
 		return tabs
 	}

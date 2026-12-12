@@ -10,8 +10,8 @@ import (
 // split ratio, beside one column stacking every later region top to bottom.
 // Each stacked region takes its declared share of the column; regions that
 // declare none split what the others leave.
-func (p *Projector) navStack(page values.Page, regions []values.Region, projected []ochazukeui.ViewNode, prefix string) []ochazukeui.ViewNode {
-	ratio := max(1, min(p.splitRatio(page, 22), 99))
+func (p *Projector) navStack(page values.Page, regions []values.Region, projected []ochazukeui.ViewNode, prefix string, acc *projection) []ochazukeui.ViewNode {
+	ratio := max(1, min(p.activeSettings(acc).splitRatio(page, 22), 99))
 	nav := projected[0]
 	nav.Box.Flex = ratio
 	stacked := projected[1:]

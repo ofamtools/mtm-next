@@ -9,6 +9,15 @@ type SettingsReader interface {
 	Int(key string, fallback int) int
 }
 
+// SettingsRev reports s's monotonic revision when s exposes one, allowing
+// callers to cache resolved setting snapshots in O(1) without repeated loads.
+func SettingsRev(s SettingsReader) (int64, bool) {
+	if rev, ok := s.(interface{ SettingsRev() (int64, bool) }); ok {
+		return rev.SettingsRev()
+	}
+	return 0, false
+}
+
 // PageLoader resolves routes into Page aggregates.
 type PageLoader interface {
 	Open(route Route) (Page, error)

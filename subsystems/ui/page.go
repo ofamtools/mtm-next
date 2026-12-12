@@ -13,6 +13,7 @@ type noSettings struct{}
 func (noSettings) String(_, fallback string) string  { return fallback }
 func (noSettings) Bool(_ string, fallback bool) bool { return fallback }
 func (noSettings) Int(_ string, fallback int) int    { return fallback }
+func (noSettings) SettingsRev() (int64, bool)        { return 0, true }
 
 func settingsOrDefault(s values.SettingsReader) values.SettingsReader {
 	if s == nil {

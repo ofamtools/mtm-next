@@ -17,28 +17,38 @@ import (
 
 // Projector compiles a Screen into a ViewTree through the view registry.
 type Projector struct {
-	views    *ViewRegistry
-	runtime  *Runtime
-	settings values.SettingsReader
-	mu       sync.Mutex
-	previous map[string]projectedView
-	current  map[string]projectedView
+	views        *ViewRegistry
+	runtime      *Runtime
+	settings     values.SettingsReader
+	mu           sync.Mutex
+	cache        *projectionCache
+	settingsSnap *settingsSnapshot
+	ephemeral    bool
 }
 
 // NewProjector returns a Projector drawing with views and settings.
 func NewProjector(views *ViewRegistry, settings values.SettingsReader) *Projector {
 	return &Projector{
 		views: views, settings: settingsOrDefault(settings),
-		previous: make(map[string]projectedView), current: make(map[string]projectedView),
+		cache: newProjectionCache(maxProjectionCacheEntries),
+	}
+}
+
+func newEphemeralProjector(views *ViewRegistry, settings values.SettingsReader) *Projector {
+	return &Projector{
+		views: views, settings: settingsOrDefault(settings),
+		ephemeral: true,
 	}
 }
 
 // projection accumulates the focus target and warnings while compiling.
 type projection struct {
-	focusID  string
-	warnings []string
-	now      time.Time
-	readers  []readerRevision
+	focusID           string
+	warnings          []string
+	now               time.Time
+	readers           []readerRevision
+	nonIndexedReaders []readerRevision
+	settings          *settingsSnapshot
 }
 
 func (p *projection) focus(id string) { p.focusID = id }
@@ -56,7 +66,7 @@ func (p *projection) tree(root ochazukeui.ViewNode, screen values.Screen) viewtr
 func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	acc := projection{now: time.Now()}
+	acc := projection{now: time.Now(), settings: p.settingsSnapshot()}
 	var kids []ochazukeui.ViewNode
 	// Each layer resets the focus, so the highest Z ends up owning it.
 	for _, layer := range screen.Layers() {
@@ -70,8 +80,6 @@ func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 		kids = append(kids, p.toastStack(toasts))
 	}
 	root := ochazukeui.ViewNode{ID: "screen", Kind: ochazukeui.KindVStack, Scope: "screen", Ref: coreRef(screen.Ref()), Children: kids}
-	p.previous, p.current = p.current, p.previous
-	clear(p.current)
 	return acc.tree(root, screen)
 }
 
@@ -109,28 +117,16 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	prefix := values.LayerNodePrefix(z)
 	inOverlay := z > 0 && len(lp.Regions()) == 1
 	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, acc)
+	snap := p.activeSettings(acc)
 	if z == 0 {
-		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false)), trailNode(screen, layer)}, page.Children...)
+		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false), snap), trailNode(screen, layer)}, page.Children...)
 		return page
 	}
 	return ochazukeui.ViewNode{
 		ID: fmt.Sprintf("z%d", z), Kind: ochazukeui.KindOverlay, Title: lp.Title(), Border: true,
-		Props:    p.overlayProps(),
+		Props:    snap.overlayProps(),
 		Facts:    map[string]any{"isolate": true, "z": z},
 		Children: []ochazukeui.ViewNode{page}, Badges: page.Badges,
-	}
-}
-
-// overlayProps gives every modal one fixed share of the viewport, so its
-// outer size never follows its content. modal.fixedSize=false sizes the
-// modal from its content again.
-func (p *Projector) overlayProps() map[string]any {
-	if !p.settings.Bool("modal.fixedSize", true) {
-		return nil
-	}
-	return map[string]any{
-		"widthPct":  p.settings.Int("modal.widthPct", 70),
-		"heightPct": p.settings.Int("modal.heightPct", 70),
 	}
 }
 
@@ -193,7 +189,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 	case page.Layout() == "three-pane":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 		if len(projected) >= 2 {
-			ratio := max(1, min(p.splitRatio(page, 20), 99))
+			ratio := max(1, min(p.activeSettings(acc).splitRatio(page, 20), 99))
 			rest := len(projected) - 1
 			projected[0].Box.Flex = ratio * rest
 			for i := 1; i < len(projected); i++ {
@@ -202,7 +198,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		}
 	case page.Layout() == "nav-stack" && len(projected) >= 2:
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
-		body.Children = p.navStack(page, regions, projected, prefix)
+		body.Children = p.navStack(page, regions, projected, prefix, acc)
 	case page.Layout() == "rows" && slices.ContainsFunc(regions, func(r values.Region) bool { return r.HeightPct() > 0 }):
 		for i, weight := range stackWeights(regions) {
 			projected[i].Box.Flex = weight
@@ -211,7 +207,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 	case page.Layout() == "" && len(regions) == 2:
 		body.Kind = ochazukeui.KindSplit
-		body.Ratio = float64(p.splitRatio(page, 55)) / 100
+		body.Ratio = float64(p.activeSettings(acc).splitRatio(page, 55)) / 100
 		body.Gap = 1
 	}
 	var badges []ochazukeui.Badge
@@ -225,19 +221,6 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		Facts:    map[string]any{"route": page.Route().Key()},
 		Children: []ochazukeui.ViewNode{body}, Badges: badges,
 	}
-}
-
-func (p *Projector) splitRatio(page values.Page, fallback int) int {
-	ratio := fallback
-	if key := page.SplitRatioSetting(); key != "" {
-		ratio = p.settings.Int(key, fallback)
-	} else {
-		ratio = p.settings.Int("index.listWidth", fallback)
-	}
-	if limit := page.SplitRatioMax(); limit > 0 {
-		ratio = max(1, min(ratio, limit))
-	}
-	return ratio
 }
 
 // RegionProjector draws a page's regions and tracks their focus and warnings.
@@ -355,37 +338,19 @@ func (p RegionProjector) resolveInput(r values.Region) (values.ViewInput, string
 func (p RegionProjector) regionParams(r values.Region, contentID, routeKey string) values.Map {
 	focused, _ := p.page.FocusedRegion()
 	_, hasInput := r.Input()
-	params := values.Map{
-		"layout":                   p.projector.settings.String("show.layout", "dossier"),
-		"markdown":                 r.Markdown(),
-		"paneID":                   r.PaneID(),
-		"title":                    r.Title(),
-		"mode":                     r.LocalMode(),
-		"columns":                  r.Columns(),
-		"scroll":                   r.ScrollOffset(routeKey),
-		"active":                   r.FormField(),
-		"timeRelative":             p.projector.settings.Bool("time.relative", true),
-		"terminalHeaderPromptedAt": p.projector.settings.Bool("terminal.headerPromptedAt", true),
-		"statusIcons":              p.projector.settings.Bool("ui.statusIcons", true),
-		"terminalBadges":           p.projector.settings.Bool("terminal.badges", true),
-		"terminalThemeBg":          p.projector.settings.Bool("terminal.themeBg", false),
-		"cardStyle":                p.projector.settings.String("cards.style", "bordered"),
-		"cardBorder":               p.projector.settings.String("cards.border", "rounded"),
-		"cardLines":                p.projector.settings.Int("cards.lines", 3),
-		"cardGap":                  p.projector.settings.Int("cards.gap", 1),
-		"cardColorBy":              p.projector.settings.String("cards.colorBy", "noun"),
-		"cardPaged":                p.projector.settings.Bool("cards.paged", true),
-		"paintShowGrid":            p.projector.settings.Bool("paint.showGrid", true),
-		"showZeroBadges":           p.projector.settings.Bool("cards.showZeroBadges", false),
-		"compactCollections":       p.projector.settings.Bool("form.compactCollections", true),
-		"boolStyle":                p.projector.settings.String("form.boolStyle", "badge"),
-		"enumStyle":                p.projector.settings.String("form.enumStyle", "value"),
-		"scopeRef":                 p.page.ScopeForRegion(r),
-		"hintKeys":                 !hasInput && p.page.Settings() != nil && p.page.Settings().Bool("picker.hintKeys", false),
-	}
-	if objects, ok := p.projector.settings.(interface{ Map(string) values.Map }); ok {
-		params["statusGlyphs"] = maps.Clone(objects.Map("status.glyphs"))
-	}
+	snap := p.projector.activeSettings(p.output)
+	hintKeys, _, _ := snap.pickerHints(p.page.Settings())
+	params := make(values.Map, len(snap.baseParams)+14+len(r.ViewParams()))
+	maps.Copy(params, snap.baseParams)
+	params["markdown"] = r.Markdown()
+	params["paneID"] = r.PaneID()
+	params["title"] = r.Title()
+	params["mode"] = r.LocalMode()
+	params["columns"] = r.Columns()
+	params["scroll"] = r.ScrollOffset(routeKey)
+	params["active"] = r.FormField()
+	params["scopeRef"] = p.page.ScopeForRegion(r)
+	params["hintKeys"] = !hasInput && hintKeys
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
 	params["markdownScrolled"] = r.MarkdownScrolled()
@@ -404,7 +369,11 @@ func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazuk
 	if sample, ok := r.ViewParams()["samplePage"].(values.Page); ok && sample.ID() != "" {
 		// Samples share page projection without joining the host focus chain.
 		p.output.warnings = append(p.output.warnings, sample.Warnings()...)
-		return NewProjector(p.projector.views, sample.Settings()).pageNode(p.screen, sample, contentID+"/", p.z, false, false, p.output)
+		sampleProj := newEphemeralProjector(p.projector.views, sample.Settings())
+		sampleAcc := projection{now: p.output.now, settings: sampleProj.settingsSnapshot()}
+		node := sampleProj.pageNode(p.screen, sample, contentID+"/", p.z, false, false, &sampleAcc)
+		p.output.warnings = append(p.output.warnings, sampleAcc.warnings...)
+		return node
 	}
 	if kind, count, _, pending := r.PendingPreview(); pending {
 		return loadingPreview(contentID, r.PreviewLoadingLabel(), kind, count)
@@ -510,7 +479,7 @@ func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {
 	if p.z != 0 || r.Kind() != values.RegionList || r.ViewKey() == "picker" || view == "picker" {
 		return ""
 	}
-	return p.projector.settings.String("table.queryHeader", "inline")
+	return p.projector.activeSettings(p.output).tableQueryHeader
 }
 
 func queryBar(nav values.Nav, id string, input ochazukeui.ViewNode) ochazukeui.ViewNode {

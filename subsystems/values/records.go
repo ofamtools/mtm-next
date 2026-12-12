@@ -654,11 +654,13 @@ type RecordSet struct {
 	defaultPageSize int
 	query           *QuerySpec
 	allItems        []Record
+	hasTransient    bool
 }
 
 func (s RecordSet) refreshRecord(prior Ref, fresh Record) RecordSet {
 	s.items = refreshRecordItems(s.items, prior, fresh)
 	s.allItems = refreshRecordItems(s.allItems, prior, fresh)
+	s.hasTransient = containsTransient(s.items)
 	return s
 }
 
@@ -681,7 +683,8 @@ func refreshRecordItems(items []Record, prior Ref, fresh Record) []Record {
 
 // NewRecordSet constructs an unpaged in-memory RecordSet value object.
 func NewRecordSet(items []Record, reader GraphReader) RecordSet {
-	return RecordSet{items: slices.Clone(items), reader: reader, defaultPageSize: DefaultPageSize}
+	cloned := slices.Clone(items)
+	return RecordSet{items: cloned, reader: reader, defaultPageSize: DefaultPageSize, hasTransient: containsTransient(cloned)}
 }
 
 // WithMeta returns a copy carrying query-level metadata.

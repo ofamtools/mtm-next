@@ -49,6 +49,12 @@ func (u *union) Rev() int64 {
 	return u.primary.Rev() + u.configs.Rev()
 }
 
+// NonIndexedRev returns the revision of config records not tracked by the
+// primary store's DependencyIndex.
+func (u *union) NonIndexedRev() int64 {
+	return u.configs.Rev()
+}
+
 // Relations forwards immediate edges through the same owner selection as Load.
 func (u *union) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
 	if reader, ok := u.reader(ref.Kind).(interface {

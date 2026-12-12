@@ -103,6 +103,55 @@ func (t TextInput) BindingFacts() Map       { return Map{"inputEmpty": t.Value()
 func (t TextInput) InlinePlacement() string { return t.inlinePlacement }
 func (t TextInput) AboveTree() bool         { return t.aboveTree }
 
+// TextInputFingerprint captures every renderable field of a TextInput as a
+// pure comparable value (excluding callback closures) so projection caching
+// compares active inline editors without reflect.DeepEqual failing on funcs.
+type TextInputFingerprint struct {
+	Present           bool
+	Ref               Ref
+	ID                string
+	Label             string
+	Value             string
+	Cursor            int
+	Mode              string
+	KeyScope          Ref
+	CollectionQuery   bool
+	InlinePlacement   string
+	AboveTree         bool
+	SaveOnEscape      bool
+	LineBreaks        bool
+	HasHierarchyDraft bool
+	DraftRecord       Ref
+	DraftAnchor       Ref
+	DraftPlacement    string
+}
+
+// Fingerprint returns a comparable value snapshot of t's renderable state.
+func (t TextInput) Fingerprint() TextInputFingerprint {
+	fp := TextInputFingerprint{
+		Present:         true,
+		Ref:             t.Ref(),
+		ID:              t.id,
+		Label:           t.label,
+		Value:           t.value,
+		Cursor:          t.cursor,
+		Mode:            t.mode,
+		KeyScope:        t.keyScope,
+		CollectionQuery: t.collectionQuery,
+		InlinePlacement: t.inlinePlacement,
+		AboveTree:       t.aboveTree,
+		SaveOnEscape:    t.saveOnEscape,
+		LineBreaks:      t.lineBreaks,
+	}
+	if t.hierarchyDraft != nil {
+		fp.HasHierarchyDraft = true
+		fp.DraftRecord = t.hierarchyDraft.record
+		fp.DraftAnchor = t.hierarchyDraft.anchor
+		fp.DraftPlacement = t.hierarchyDraft.placement
+	}
+	return fp
+}
+
 func (t TextInput) withInlinePlacement(placement string) TextInput {
 	t.inlinePlacement = placement
 	return t

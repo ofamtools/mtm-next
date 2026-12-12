@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	ochazukeui "ofam.dev/ochazuke/ui"
@@ -27,6 +28,7 @@ func (d DecoratorFunc) Decorate(rec values.Record) []ochazukeui.Badge { return d
 
 // DecoratorRegistry maps decorator keys to RowDecorators.
 type DecoratorRegistry struct {
+	mu         sync.RWMutex
 	decorators map[string]RowDecorator
 	revision   uint64
 }
@@ -44,22 +46,36 @@ func NewDecoratorRegistry() *DecoratorRegistry {
 
 // Register adds or replaces a decorator under its Key.
 func (r *DecoratorRegistry) Register(d RowDecorator) {
+	r.mu.Lock()
 	r.decorators[d.Key()] = d
 	r.revision++
+	r.mu.Unlock()
+}
+
+// Revision returns the current decorator registry mutation counter.
+func (r *DecoratorRegistry) Revision() uint64 {
+	r.mu.RLock()
+	rev := r.revision
+	r.mu.RUnlock()
+	return rev
 }
 
 // Lookup returns the decorator registered under key.
 func (r *DecoratorRegistry) Lookup(key string) (RowDecorator, bool) {
+	r.mu.RLock()
 	d, ok := r.decorators[key]
+	r.mu.RUnlock()
 	return d, ok
 }
 
 // Keys lists every registered decorator key, sorted.
 func (r *DecoratorRegistry) Keys() []string {
+	r.mu.RLock()
 	keys := make([]string, 0, len(r.decorators))
 	for k := range r.decorators {
 		keys = append(keys, k)
 	}
+	r.mu.RUnlock()
 	sort.Strings(keys)
 	return keys
 }
@@ -69,7 +85,7 @@ func (r *DecoratorRegistry) Keys() []string {
 func (r *DecoratorRegistry) Decorate(keys []string, rec values.Record) []ochazukeui.Badge {
 	var out []ochazukeui.Badge
 	for _, k := range keys {
-		if d, ok := r.decorators[k]; ok {
+		if d, ok := r.Lookup(k); ok {
 			out = append(out, d.Decorate(rec)...)
 		}
 	}
