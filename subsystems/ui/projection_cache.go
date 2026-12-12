@@ -85,7 +85,7 @@ func (p RegionProjector) projectView(r values.Region, id string, in values.ViewI
 			deps.hints.baseModes = r.BaseModes()
 		}
 	}
-	if adapter, ok := views.adapters[view].(AdapterFunc); ok && adapter.projectionState != nil {
+	if adapter, ok := views.adapters[view].adapter.(AdapterFunc); ok && adapter.projectionState != nil {
 		deps.adapterState = adapter.projectionState(r)
 	}
 	previous, found := p.projector.previous[id]
