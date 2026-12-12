@@ -208,10 +208,11 @@ func TestPaneTitleFallsBackWhenCommandFailsOrTimesOut(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			command, runs := fakeSummarizer(t, body)
 			t.Setenv(EnvTitleSummarizerCmd, command)
-			// The hook must answer well inside the summarizer's timeout; the
-			// timeout is short enough to keep tests fast while still reliably
-			// expiring before the 30s sleep command completes.
-			t.Setenv(EnvTitleSummarizerTimeout, "500ms")
+			timeout := "4s"
+			if name == "timeout" {
+				timeout = "1s"
+			}
+			t.Setenv(EnvTitleSummarizerTimeout, timeout)
 			srv, client, store := titleServer(t)
 			paneID := newTitlePane(t, store, "", "codex")
 

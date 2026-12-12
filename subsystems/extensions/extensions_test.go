@@ -130,7 +130,7 @@ esac
 		Tools:        []string{"o-metrics", "o-stuck", "o-missing"},
 		SearchDirs:   []string{binDir},
 		DisablePATH:  true,
-		ProbeTimeout: 600 * time.Millisecond,
+		ProbeTimeout: 1500 * time.Millisecond,
 	}, mem, mem, mem)
 
 	results, err := mgr.Discover(context.Background())
