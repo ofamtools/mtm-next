@@ -1,28 +1,50 @@
 {
   "id": "designer",
-  "title": "Page Designer",
-  "description": "Edit templates, views, scopes and pages against real records. Preview, replay and save a definition.",
+  "title": "Builder Studio",
+  "description": "Design and preview pages, views, scopes, templates, verbs, bindings, and noun schemas against live records.",
   "openWith": "designer.open",
-  "focus": "inspector",
+  "focus": "workbench",
   "layoutSetting": "designer.layout",
+  "splitRatioSetting": "designer.splitRatio",
+  "live": true,
   "regions": [
     {
-      "id": "preview", "title": "Preview", "kind": "detail", "mode": "designer", "viewKey": "markdown",
-      "viewParams": {"markdown": "Choose a definition to preview."}
-    },
-    {
-      "id": "inspector", "title": "DevTools", "kind": "detail", "mode": "designer", "viewKey": "markdown",
+      "id": "workbench",
+      "title": "Builder Studio",
+      "kind": "detail",
+      "innerTabs": true,
+      "mode": "studio",
+      "baseMode": "inner-tabs",
+      "viewKey": "markdown",
       "viewParams": {
         "previewTarget": "preview",
+        "tabPage": "studio_tab",
         "tabs": [
-          {"title": "Pages", "kind": "page", "initial": "task-summary", "preview": "page"},
-          {"title": "Views", "kind": "view", "initial": "record.summary", "preview": "viewRef", "region": {"id":"sample","kind":"list","scopeRef":"tasks"}},
-          {"title": "Scopes", "kind": "view.scope", "initial": "tasks", "preview": "scopeRef", "region": {"id":"sample","kind":"list","viewKey":"table"}},
-          {"title": "Templates", "kind": "template", "initial": "record.title", "preview": "templateRef", "region": {"id":"sample","kind":"list","scopeRef":"tasks"}},
-          {"title": "Records", "preview": "records"},
-          {"title": "Bindings", "kind": "binding", "labels": ["keys","verb"]}
+          {"id": "pages", "title": "Pages", "kind": "page", "initial": "task-summary", "preview": "page", "decorators": ["dirty_gutter"]},
+          {"id": "views", "title": "Views", "kind": "view", "initial": "record.summary", "preview": "viewRef", "region": {"id": "sample", "kind": "list", "scopeRef": "tasks"}, "decorators": ["dirty_gutter"]},
+          {"id": "scopes", "title": "Scopes", "kind": "view.scope", "initial": "tasks", "preview": "scopeRef", "region": {"id": "sample", "kind": "list", "viewKey": "table"}, "decorators": ["dirty_gutter"]},
+          {"id": "templates", "title": "Templates", "kind": "template", "initial": "record.title", "preview": "templateRef", "region": {"id": "sample", "kind": "list", "scopeRef": "tasks"}, "decorators": ["dirty_gutter"]},
+          {"id": "verbs", "title": "Verbs", "kind": "verb", "preview": "verb", "decorators": ["dirty_gutter", "verb_kind"]},
+          {"id": "bindings", "title": "Bindings", "kind": "binding", "preview": "binding", "decorators": ["dirty_gutter", "conflict_gutter"]},
+          {"id": "nouns", "title": "Nouns", "kind": "noun", "preview": "noun", "decorators": ["dirty_gutter"]},
+          {"id": "records", "title": "Records", "preview": "records", "decorators": ["dirty_gutter"]}
         ],
-        "markdown": "Press v to choose a tab."
+        "markdown": "Choose a builder tab to inspect and edit definitions."
+      }
+    },
+    {
+      "id": "preview",
+      "title": "Live Preview",
+      "kind": "detail",
+      "focusable": false,
+      "mode": "studio-preview",
+      "viewKey": "studio-preview",
+      "viewParams": {
+        "showHints": true,
+        "emptyText": "Select a definition to preview."
+      },
+      "viewParamSettings": {
+        "showHints": "designer.showHints"
       }
     }
   ]

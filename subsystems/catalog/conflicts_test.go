@@ -252,9 +252,24 @@ func TestAnalyzeConflictsOnCatalogSnapshotAndLiveCatalog(t *testing.T) {
 	if len(unbound) < 2 {
 		t.Errorf("expected default catalog unbound markers, got %v", unbound)
 	}
-	if !slices.ContainsFunc(diag[RuleID(values.BindingRule{NounKind: "region", Mode: "designer", Keys: []string{"?"}})], func(c BindingConflict) bool {
+	for _, keys := range [][]string{{"?"}, {"["}, {"]"}} {
+		id := RuleID(values.BindingRule{NounKind: "region", Mode: "designer", Keys: keys})
+		if slices.ContainsFunc(diag[id], func(c BindingConflict) bool { return c.Kind == ConflictReservedKey }) {
+			t.Errorf("legacy designer %v reserved-key binding should be removed: %+v", keys, diag[id])
+		}
+	}
+	if _, err := cat.Writer().Bind(values.BindingRule{
+		NounKind: "region",
+		Mode:     "custom-probe",
+		Keys:     []string{"?"},
+		Verb:     "designer.probe",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reservedDiag := AnalyzeConflicts(cat.Open())
+	if !slices.ContainsFunc(reservedDiag[RuleID(values.BindingRule{NounKind: "region", Mode: "custom-probe", Keys: []string{"?"}})], func(c BindingConflict) bool {
 		return c.Kind == ConflictReservedKey
 	}) {
-		t.Error("snapshot AnalyzeConflicts did not flag legacy designer ? reserved key")
+		t.Error("snapshot AnalyzeConflicts did not flag reserved ? key")
 	}
 }

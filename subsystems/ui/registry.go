@@ -101,7 +101,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("tree", r.buildTree)
 	register("grouped", r.buildGrouped)
 	register("tabs", buildTabs)
-	register("chips", buildChips)
+	r.Register(AdapterFunc{Name: "chips", Fn: r.buildChips, ReadsGraph: true})
 	register("picker", buildPicker)
 	r.Register(AdapterFunc{Name: "query-editor", Fn: buildQueryEditor, Traits: values.DefaultViewTraits("query-editor")})
 	register("sections", buildSections)
@@ -122,6 +122,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, prepare: prepareApprovalQueue})
 	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, prepare: prepareApprovalDetail})
 	register("studio-preview", buildStudioPreview)
+	register("layout-canvas", r.buildLayoutCanvas)
 }
 
 // ---- shared input helpers ---------------------------------------------------
@@ -830,38 +831,6 @@ func buildTabs(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		ID: id, Kind: ochazukeui.KindTabs, Focusable: true, Children: kids,
 		Props: map[string]any{"active": cursor(in)},
 	}, nil
-}
-
-func buildChips(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	id := nodeID(in, "chips")
-	set := inputSet(in)
-	var kids []ochazukeui.ViewNode
-	if field := param(in, "field", ""); field != "" {
-		for i, opt := range set.PossibleValues(field) {
-			chip := textNode(fmt.Sprintf("%s/%d", id, i), opt.Label, opt.Tone)
-			chip.Badges = []ochazukeui.Badge{{Text: fmt.Sprint(opt.Count), Tone: "muted"}}
-			chip.Facts = map[string]any{"value": opt.Value}
-			kids = append(kids, chip)
-		}
-	} else {
-		for i, rec := range set.Items() {
-			tone := rec.Field("tone").DisplayText()
-			if tone == "" {
-				tone = "accent"
-			}
-			label := rec.Title()
-			if selected, _ := rec.Field("selected").AsBool(); selected {
-				label = "✓ " + label
-			}
-			if in.Nav != nil && in.Nav.Window().Cursor == i {
-				label = "▸ " + label
-			}
-			chip := textNode(fmt.Sprintf("%s/%d", id, i), label, tone)
-			chip.Ref = coreRef(rec.Ref())
-			kids = append(kids, chip)
-		}
-	}
-	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Gap: 1, Children: kids}, nil
 }
 
 // ---- modal and message adapters ---------------------------------------------

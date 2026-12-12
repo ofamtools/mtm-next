@@ -4,39 +4,90 @@
     "schema": {
       "kind": "noun", "title": "Noun", "plural": "Nouns", "icon": "◆", "summaryField": "kind",
       "defaultColumns": ["kind", "title", "plural", "parent"],
+      "defs": {
+        "noun.choice": [
+          {"name": "value", "label": "Value", "kind": "text"},
+          {"name": "label", "label": "Label", "kind": "text"},
+          {"name": "tone", "label": "Tone", "kind": "text"}
+        ],
+        "noun.field": [
+          {"name": "name", "label": "Name", "kind": "text"},
+          {"name": "label", "label": "Label", "kind": "text"},
+          {"name": "kind", "label": "Kind", "kind": "choice", "choices": [
+            {"value": "text", "label": "Text"},
+            {"value": "choice", "label": "Choice"},
+            {"value": "bool", "label": "Bool"},
+            {"value": "ref", "label": "Reference"},
+            {"value": "number", "label": "Number"},
+            {"value": "time", "label": "Time"},
+            {"value": "date", "label": "Date"},
+            {"value": "list", "label": "List"},
+            {"value": "multi", "label": "Multi-select"},
+            {"value": "object", "label": "Object"}
+          ]},
+          {"name": "refKind", "label": "Reference noun", "kind": "ref", "refKind": "noun"},
+          {"name": "choices", "label": "Choices", "kind": "list", "itemKind": "object", "itemSchemaRef": "noun.choice"},
+          {"name": "tone", "label": "Tone", "kind": "text"},
+          {"name": "itemKind", "label": "Item kind", "kind": "choice", "choices": [
+            {"value": "", "label": "Infer"},
+            {"value": "text", "label": "Text"},
+            {"value": "choice", "label": "Choice"},
+            {"value": "bool", "label": "Bool"},
+            {"value": "ref", "label": "Reference"},
+            {"value": "number", "label": "Number"},
+            {"value": "list", "label": "List"},
+            {"value": "object", "label": "Object"}
+          ]},
+          {"name": "itemSchemaRef", "label": "Item schema ref", "kind": "text"},
+          {"name": "keyChoicesFrom", "label": "Key choices from", "kind": "text"},
+          {"name": "optionsField", "label": "Options field", "kind": "text"},
+          {"name": "presentation", "label": "Presentation", "kind": "object"}
+        ],
+        "noun.relation": [
+          {"name": "kind", "label": "Relation kind", "kind": "text"},
+          {"name": "title", "label": "Title", "kind": "text"},
+          {"name": "targetKinds", "label": "Target nouns", "kind": "list", "itemKind": "ref", "refKind": "noun"},
+          {"name": "direction", "label": "Direction", "kind": "choice", "choices": [
+            {"value": "", "label": "Default"},
+            {"value": "outgoing", "label": "Outgoing"},
+            {"value": "incoming", "label": "Incoming"},
+            {"value": "both", "label": "Both"}
+          ]}
+        ]
+      },
       "fields": [
         {"name": "kind", "label": "Kind", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "title", "label": "Title", "kind": "text"},
         {"name": "plural", "label": "Plural", "kind": "text"},
         {"name": "icon", "label": "Icon", "kind": "text"},
         {"name": "parent", "label": "Parent", "kind": "ref", "refKind": "noun"},
-        {"name": "refs", "label": "Refs", "kind": "list"},
+        {"name": "refs", "label": "Refs", "kind": "list", "itemKind": "ref", "refKind": "noun"},
         {"name": "paths", "label": "Paths", "kind": "object"},
-        {"name": "defaultColumns", "label": "Default columns", "kind": "list"},
-        {"name": "fields", "label": "Fields", "kind": "list"},
+        {"name": "defaultColumns", "label": "Default columns", "kind": "list", "itemKind": "text"},
+        {"name": "fields", "label": "Fields", "kind": "list", "itemKind": "object", "itemSchemaRef": "noun.field"},
         {"name": "summaryField", "label": "Summary field", "kind": "text"},
-        {"name": "summaryFields", "label": "Summary fields", "kind": "list"},
+        {"name": "summaryFields", "label": "Summary fields", "kind": "list", "itemKind": "text"},
         {"name": "columnsField", "label": "Columns field", "kind": "text"},
-        {"name": "statusColumns", "label": "Status columns", "kind": "list"},
-        {"name": "relations", "label": "Relations", "kind": "list"},
-        {"name": "fieldOrder", "label": "Field order", "kind": "list"},
-        {"name": "userFieldOrder", "label": "User field order", "kind": "list"},
+        {"name": "statusColumns", "label": "Status columns", "kind": "list", "itemKind": "text"},
+        {"name": "relations", "label": "Relations", "kind": "list", "itemKind": "object", "itemSchemaRef": "noun.relation"},
+        {"name": "fieldOrder", "label": "Field order", "kind": "list", "itemKind": "text"},
+        {"name": "userFieldOrder", "label": "User field order", "kind": "list", "itemKind": "text"},
         {"name": "position", "label": "Position", "kind": "number"},
-        {"name": "uniqueFields", "label": "Unique fields", "kind": "list"},
+        {"name": "uniqueFields", "label": "Unique fields", "kind": "list", "itemKind": "text"},
         {"name": "uniqueScope", "label": "Unique scope", "kind": "text"},
-        {"name": "idFields", "label": "ID fields", "kind": "list"},
+        {"name": "idFields", "label": "ID fields", "kind": "list", "itemKind": "text"},
         {"name": "showTimeline", "label": "Show timeline", "kind": "bool"},
         {"name": "unreadField", "label": "Unread field", "kind": "text"},
-        {"name": "factFields", "label": "Fact fields", "kind": "list"},
-        {"name": "badgeRules", "label": "Badge rules", "kind": "list"},
-        {"name": "gutterRules", "label": "Gutter rules", "kind": "list"},
-        {"name": "styleRules", "label": "Style rules", "kind": "list"},
+        {"name": "factFields", "label": "Fact fields", "kind": "list", "itemKind": "text"},
+        {"name": "badgeRules", "label": "Badge rules", "kind": "list", "itemKind": "object"},
+        {"name": "gutterRules", "label": "Gutter rules", "kind": "list", "itemKind": "object"},
+        {"name": "styleRules", "label": "Style rules", "kind": "list", "itemKind": "object"},
         {"name": "hierarchy", "label": "Hierarchy", "kind": "object"},
         {"name": "presentations", "label": "Presentations", "kind": "object"},
         {"name": "recordSource", "label": "Record source", "kind": "text"},
         {"name": "orderings", "label": "Orderings", "kind": "object"},
         {"name": "defaultOrdering", "label": "Default ordering", "kind": "text"},
-        {"name": "seedRecords", "label": "Seed records", "kind": "list"},
+        {"name": "seedRecords", "label": "Seed records", "kind": "list", "itemKind": "object"},
         {"name": "collection", "label": "Collection", "kind": "object"}
       ]
     }
@@ -46,10 +97,47 @@
     "schema": {
       "kind": "template", "title": "Template", "plural": "Templates", "summaryField": "title",
       "defaultColumns": ["id", "title", "root"],
+      "defs": {
+        "template.part": [
+          {
+            "kind": "object",
+            "itemKind": "object",
+            "variants": {
+              "leaf": [
+                {"name": "leaf", "label": "Leaf", "kind": "text"},
+                {"name": "tone", "label": "Tone", "kind": "text"},
+                {"name": "all", "label": "All rows", "kind": "bool"}
+              ],
+              "stack": [
+                {"name": "stack", "label": "Stack", "kind": "list", "itemKind": "object", "itemSchemaRef": "template.part"},
+                {"name": "tone", "label": "Tone", "kind": "text"}
+              ],
+              "split": [
+                {"name": "split", "label": "Split", "kind": "list", "itemKind": "object", "itemSchemaRef": "template.part"},
+                {"name": "tone", "label": "Tone", "kind": "text"}
+              ],
+              "templateRef": [
+                {"name": "templateRef", "label": "Template", "kind": "ref", "refKind": "template"},
+                {"name": "tone", "label": "Tone", "kind": "text"}
+              ],
+              "repeat": [
+                {"name": "repeat", "label": "Repeat", "kind": "text"},
+                {"name": "body", "label": "Body", "kind": "object", "itemSchemaRef": "template.part"},
+                {"name": "else", "label": "Else", "kind": "object", "itemSchemaRef": "template.part"}
+              ],
+              "when": [
+                {"name": "when", "label": "When", "kind": "text"},
+                {"name": "body", "label": "Body", "kind": "object", "itemSchemaRef": "template.part"},
+                {"name": "else", "label": "Else", "kind": "object", "itemSchemaRef": "template.part"}
+              ]
+            }
+          }
+        ]
+      },
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
         {"name": "title", "label": "Title", "kind": "text"},
-        {"name": "root", "label": "Root", "kind": "object"}
+        {"name": "root", "label": "Root", "kind": "object", "itemSchemaRef": "template.part"}
       ]
     }
   },
@@ -58,11 +146,18 @@
     "schema": {
       "kind": "view", "title": "View", "plural": "Views", "summaryField": "title",
       "defaultColumns": ["id", "title", "templateRef", "variants"],
+      "defs": {
+        "view.variant": [
+          {"name": "forKind", "label": "For noun", "kind": "ref", "refKind": "noun"},
+          {"name": "when", "label": "When", "kind": "text"},
+          {"name": "templateRef", "label": "Template", "kind": "ref", "refKind": "template"}
+        ]
+      },
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
         {"name": "title", "label": "Title", "kind": "text"},
         {"name": "templateRef", "label": "Template", "kind": "ref", "refKind": "template"},
-        {"name": "variants", "label": "Variations", "kind": "list"}
+        {"name": "variants", "label": "Variations", "kind": "list", "itemKind": "object", "itemSchemaRef": "view.variant"}
       ]
     }
   },
@@ -74,7 +169,7 @@
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
         {"name": "title", "label": "Title", "kind": "text"},
-        {"name": "source", "label": "Source", "kind": "object"}
+        {"name": "source", "label": "Source", "kind": "object", "itemSchemaRef": "page.source"}
       ]
     }
   },
@@ -83,6 +178,123 @@
     "schema": {
       "kind": "page", "title": "Page", "plural": "Pages", "icon": "▤", "summaryField": "id",
       "defaultColumns": ["id", "title", "description"],
+      "defs": {
+        "page.source": [
+          {"name": "from", "label": "From", "kind": "choice", "choices": [
+            {"value": "", "label": "Follower"},
+            {"value": "query", "label": "Query"},
+            {"value": "related", "label": "Related"},
+            {"value": "record", "label": "Record"},
+            {"value": "nouns", "label": "Nouns"},
+            {"value": "kinds", "label": "Kinds"},
+            {"value": "items", "label": "Items"},
+            {"value": "property", "label": "Property"},
+            {"value": "pages", "label": "Pages"},
+            {"value": "panes", "label": "Panes"},
+            {"value": "pane_collection", "label": "Pane collection"}
+          ]},
+          {"name": "kind", "label": "Kind", "kind": "ref", "refKind": "noun"},
+          {"name": "kinds", "label": "Kinds", "kind": "list", "itemKind": "ref", "refKind": "noun"},
+          {"name": "scopeFrom", "label": "Scope from", "kind": "text"},
+          {"name": "sortBy", "label": "Sort by", "kind": "text"},
+          {"name": "groupBy", "label": "Group by", "kind": "text"},
+          {"name": "pageSize", "label": "Page size", "kind": "number"},
+          {"name": "unpaged", "label": "Unpaged", "kind": "bool"},
+          {"name": "queryFilter", "label": "Query filter", "kind": "bool"},
+          {"name": "includeArchived", "label": "Include archived", "kind": "bool"},
+          {"name": "where", "label": "Where", "kind": "object"},
+          {"name": "items", "label": "Items", "kind": "list", "itemKind": "object"}
+        ],
+        "page.regionVariant": [
+          {"name": "setting", "label": "Setting", "kind": "text"},
+          {"name": "value", "label": "Value", "kind": "text"},
+          {"name": "config", "label": "Config", "kind": "object"}
+        ],
+        "page.region": [
+          {"name": "id", "label": "ID", "kind": "text"},
+          {"name": "title", "label": "Title", "kind": "text"},
+          {"name": "titleFrom", "label": "Title from", "kind": "choice", "choices": [
+            {"value": "", "label": "Static"},
+            {"value": "plural", "label": "Noun plural"},
+            {"value": "record", "label": "Record title"},
+            {"value": "param.title", "label": "Route title param"}
+          ]},
+          {"name": "kind", "label": "Kind", "kind": "choice", "choices": [
+            {"value": "list", "label": "List"},
+            {"value": "detail", "label": "Detail"},
+            {"value": "nav", "label": "Nav"},
+            {"value": "form", "label": "Form"},
+            {"value": "markdown", "label": "Markdown"},
+            {"value": "terminal", "label": "Terminal"}
+          ]},
+          {"name": "focusable", "label": "Focusable", "kind": "bool"},
+          {"name": "viewKey", "label": "View key", "kind": "choice", "choices": [
+            {"value": "", "label": "Default"},
+            {"value": "table", "label": "Table"},
+            {"value": "tree", "label": "Tree"},
+            {"value": "grouped", "label": "Grouped"},
+            {"value": "cards", "label": "Cards"},
+            {"value": "show", "label": "Show"},
+            {"value": "edit", "label": "Edit"},
+            {"value": "rich", "label": "Rich"},
+            {"value": "markdown", "label": "Markdown"},
+            {"value": "code", "label": "Code"},
+            {"value": "diff", "label": "Diff"},
+            {"value": "picker", "label": "Picker"},
+            {"value": "sections", "label": "Sections"},
+            {"value": "help", "label": "Help"},
+            {"value": "inspect", "label": "Inspect"},
+            {"value": "confirm", "label": "Confirm"},
+            {"value": "screen", "label": "Terminal Screen"},
+            {"value": "studio-preview", "label": "Studio Preview"},
+            {"value": "relation-graph", "label": "Relation Graph"},
+            {"value": "paint", "label": "Paint"},
+            {"value": "approval-queue", "label": "Approval Queue"},
+            {"value": "approval-detail", "label": "Approval Detail"},
+            {"value": "query-editor", "label": "Query Editor"},
+            {"value": "theme-samples", "label": "Theme Samples"},
+            {"value": "composer", "label": "Composer"},
+            {"value": "stored_page", "label": "Stored Page"},
+            {"value": "record-markdown", "label": "Record Markdown"}
+          ]},
+          {"name": "viewKeySetting", "label": "View key setting", "kind": "text"},
+          {"name": "viewKeys", "label": "View keys", "kind": "list", "itemKind": "text"},
+          {"name": "viewRef", "label": "View ref", "kind": "ref", "refKind": "view"},
+          {"name": "templateRef", "label": "Template ref", "kind": "ref", "refKind": "template"},
+          {"name": "scopeRef", "label": "Scope ref", "kind": "ref", "refKind": "view.scope"},
+          {"name": "mode", "label": "Mode", "kind": "text"},
+          {"name": "baseMode", "label": "Base mode", "kind": "text"},
+          {"name": "baseModes", "label": "Base modes", "kind": "list", "itemKind": "text"},
+          {"name": "itemMode", "label": "Item mode", "kind": "text"},
+          {"name": "follows", "label": "Follows", "kind": "text"},
+          {"name": "followMode", "label": "Follow mode", "kind": "choice", "choices": [
+            {"value": "", "label": "Default"},
+            {"value": "route", "label": "Route"},
+            {"value": "debounced", "label": "Debounced"},
+            {"value": "record", "label": "Record"}
+          ]},
+          {"name": "decorators", "label": "Decorators", "kind": "list", "itemKind": "text"},
+          {"name": "columns", "label": "Columns", "kind": "list", "itemKind": "text"},
+          {"name": "innerTabs", "label": "Inner tabs", "kind": "bool"},
+          {"name": "heightPct", "label": "Height percent", "kind": "number"},
+          {"name": "heightPctSetting", "label": "Height percent setting", "kind": "text"},
+          {"name": "tabTarget", "label": "Tab target", "kind": "text"},
+          {"name": "tabReturn", "label": "Tab return", "kind": "text"},
+          {"name": "source", "label": "Source", "kind": "object", "itemSchemaRef": "page.source"},
+          {"name": "viewParams", "label": "View params", "kind": "object"},
+          {"name": "viewParamSettings", "label": "View param settings", "kind": "object"},
+          {"name": "variants", "label": "Variants", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.regionVariant"}
+        ],
+        "page.slot": [
+          {"name": "id", "label": "ID", "kind": "text"},
+          {"name": "region", "label": "Region", "kind": "text"},
+          {"name": "label", "label": "Label", "kind": "text"},
+          {"name": "description", "label": "Description", "kind": "text"},
+          {"name": "accepts", "label": "Accepts", "kind": "list", "itemKind": "text"},
+          {"name": "defaultViewKey", "label": "Default view key", "kind": "text"},
+          {"name": "defaultSource", "label": "Default source", "kind": "object", "itemSchemaRef": "page.source"}
+        ]
+      },
       "fields": [
         {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "title", "label": "Title", "kind": "text"},
@@ -92,17 +304,17 @@
         {"name": "legacyKind", "label": "Legacy kind", "kind": "text"},
         {"name": "domain", "label": "Domain", "kind": "text"},
         {"name": "defaultContainer", "label": "Default container", "kind": "choice", "choices": [{"value": "", "label": "Default"}, {"value": "tab", "label": "Tab"}, {"value": "overlay", "label": "Overlay"}]},
-        {"name": "slots", "label": "Slots", "kind": "list"},
+        {"name": "slots", "label": "Slots", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.slot"},
         {"name": "presentation", "label": "Presentation", "kind": "choice", "choices": [{"value": "", "label": "Default"}, {"value": "overlay", "label": "Overlay"}]},
         {"name": "routeDefaults", "label": "Route defaults", "kind": "object"},
         {"name": "openWith", "label": "Open with", "kind": "text"},
         {"name": "focus", "label": "Focus", "kind": "text"},
-        {"name": "layout", "label": "Layout", "kind": "text"},
+        {"name": "layout", "label": "Layout", "kind": "choice", "choices": [{"value": "", "label": "Split"}, {"value": "columns", "label": "Columns"}, {"value": "rows", "label": "Rows"}, {"value": "nav-stack", "label": "Nav stack"}, {"value": "three-pane", "label": "Three pane"}]},
         {"name": "layoutSetting", "label": "Layout setting", "kind": "text"},
         {"name": "splitRatioMax", "label": "Maximum split ratio", "kind": "number"},
         {"name": "splitRatioSetting", "label": "Split ratio setting", "kind": "text"},
         {"name": "live", "label": "Live", "kind": "bool"},
-        {"name": "regions", "label": "Regions", "kind": "list"}
+        {"name": "regions", "label": "Regions", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.region"}
       ]
     }
   },
@@ -111,14 +323,38 @@
     "schema": {
       "kind": "verb", "title": "Verb", "plural": "Verbs", "icon": "▶", "summaryField": "id",
       "defaultColumns": ["id", "nounKind", "method", "description"],
+      "defs": {
+        "verb.param": [
+          {"name": "name", "label": "Name", "kind": "text"},
+          {"name": "type", "label": "Type", "kind": "choice", "choices": [
+            {"value": "string", "label": "String"},
+            {"value": "int", "label": "Integer"},
+            {"value": "bool", "label": "Bool"},
+            {"value": "ref", "label": "Reference"},
+            {"value": "list", "label": "List"},
+            {"value": "object", "label": "Object"},
+            {"value": "enum", "label": "Enum"},
+            {"value": "any", "label": "Any"}
+          ]},
+          {"name": "required", "label": "Required", "kind": "bool"},
+          {"name": "description", "label": "Description", "kind": "text"},
+          {"name": "enum", "label": "Enum values", "kind": "list", "itemKind": "text"}
+        ],
+        "verb.step": [
+          {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
+          {"name": "when", "label": "When", "kind": "text"},
+          {"name": "as", "label": "Save output as", "kind": "text"},
+          {"name": "args", "label": "Args", "kind": "object", "keyChoicesFrom": "verb.params"}
+        ]
+      },
       "fields": [
         {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "method", "label": "Method", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
-        {"name": "params", "label": "Params", "kind": "list"},
+        {"name": "params", "label": "Params", "kind": "list", "itemKind": "object", "itemSchemaRef": "verb.param"},
         {"name": "subjectParam", "label": "Explicit subject parameter", "kind": "text"},
-        {"name": "composedOf", "label": "Composed of", "kind": "list"}
+        {"name": "composedOf", "label": "Composed of", "kind": "list", "itemKind": "object", "itemSchemaRef": "verb.step"}
       ]
     }
   },
@@ -127,7 +363,7 @@
     "schema": {
       "kind": "binding", "title": "Binding", "plural": "Bindings", "icon": "⌨", "summaryField": "id",
       "summaryFields": ["nounKind", "mode", "keys", "class"],
-      "defaultColumns": ["nounKind", "mode", "keys", "class", "verb", "hint"],
+      "defaultColumns": ["nounKind", "mode", "keys", "verb", "when", "hint"],
       "fields": [
         {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
@@ -138,16 +374,18 @@
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
           {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "portal-panes"},
-          {"value": "picker"}, {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
+          {"value": "portal-tabs"}, {"value": "picker"}, {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
           {"value": "query-config"}, {"value": "query-input"}, {"value": "query-pattern"},
-          {"value": "relation-graph"}, {"value": "setting-options"}, {"value": "terminal"}, {"value": "terminal-browse"},
+          {"value": "relation-graph"}, {"value": "setting-options"},
+          {"value": "studio"}, {"value": "studio-canvas"}, {"value": "studio-catalog"}, {"value": "studio-inspector"}, {"value": "studio-preview"},
+          {"value": "terminal"}, {"value": "terminal-browse"},
           {"value": "terminal-leader"}, {"value": "theme-picker"}, {"value": "work"}
         ]},
-        {"name": "keys", "label": "Keys", "kind": "list"},
+        {"name": "keys", "label": "Keys", "kind": "list", "itemKind": "text"},
         {"name": "keysFrom", "label": "Keys from collection property", "kind": "text"},
         {"name": "class", "label": "Class", "kind": "choice", "choices": [{"value": "", "label": "keys"}, {"value": "digit", "label": "digit"}, {"value": "alpha", "label": "alpha"}, {"value": "graphic", "label": "printable except whitespace"}, {"value": "printable", "label": "printable"}, {"value": "paste", "label": "paste"}, {"value": "any", "label": "any"}]},
         {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
-        {"name": "args", "label": "Args", "kind": "object"},
+        {"name": "args", "label": "Args", "kind": "object", "keyChoicesFrom": "verb.params"},
         {"name": "capture", "label": "Capture", "kind": "bool"},
         {"name": "awaitChar", "label": "Await character", "kind": "bool"},
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "text"},
@@ -158,10 +396,11 @@
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
           {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
-          {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "query"},
+          {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "portal-tabs"}, {"value": "query"},
           {"value": "query-badges"}, {"value": "query-config"}, {"value": "query-input"},
-          {"value": "query-pattern"}, {"value": "relation-graph"}, {"value": "setting-options"}, {"value": "terminal"},
-          {"value": "terminal-browse"}, {"value": "terminal-leader"}, {"value": "work"}
+          {"value": "query-pattern"}, {"value": "relation-graph"}, {"value": "setting-options"},
+          {"value": "studio"}, {"value": "studio-canvas"}, {"value": "studio-catalog"}, {"value": "studio-inspector"}, {"value": "studio-preview"},
+          {"value": "terminal"}, {"value": "terminal-browse"}, {"value": "terminal-leader"}, {"value": "work"}
         ]},
         {"name": "unbind", "label": "Unbind", "kind": "bool"},
         {"name": "hint", "label": "Hint", "kind": "text"}
@@ -182,7 +421,7 @@
         {"name": "pageTemplate", "label": "Page template", "kind": "text"},
         {"name": "focusRef", "label": "Focus ref", "kind": "text"},
         {"name": "when", "label": "When", "kind": "text"},
-        {"name": "fallback", "label": "Fallback", "kind": "list"},
+        {"name": "fallback", "label": "Fallback", "kind": "list", "itemKind": "text"},
         {"name": "priority", "label": "Priority", "kind": "number"},
         {"name": "isDefault", "label": "Default", "kind": "bool"}
       ]
@@ -199,7 +438,7 @@
         {"name": "mode", "label": "Mode", "kind": "choice", "choices": [{"value": "dark", "label": "Dark"}, {"value": "light", "label": "Light"}]},
         {"name": "palette", "label": "Palette", "kind": "object"},
         {"name": "roles", "label": "Roles", "kind": "object"},
-        {"name": "signals", "label": "Global signal roles", "kind": "list"},
+        {"name": "signals", "label": "Global signal roles", "kind": "list", "itemKind": "object"},
         {"name": "tones", "label": "Tones", "kind": "object"}
       ]
     }
@@ -225,17 +464,17 @@
         {"name": "id", "label": "id", "kind": "text"},
         {"name": "label", "label": "label", "kind": "text"},
         {"name": "kind", "label": "kind", "kind": "text"},
-        {"name": "mimeTypes", "label": "mimeTypes", "kind": "list"},
-        {"name": "extensions", "label": "extensions", "kind": "list"},
+        {"name": "mimeTypes", "label": "mimeTypes", "kind": "list", "itemKind": "text"},
+        {"name": "extensions", "label": "extensions", "kind": "list", "itemKind": "text"},
         {"name": "priority", "label": "priority", "kind": "number"},
         {"name": "priorityByMIME", "label": "MIME priorities", "kind": "object"},
-        {"name": "command", "label": "command", "kind": "list"},
-        {"name": "fallbackExecutables", "label": "Fallback executables", "kind": "list"},
+        {"name": "command", "label": "command", "kind": "list", "itemKind": "text"},
+        {"name": "fallbackExecutables", "label": "Fallback executables", "kind": "list", "itemKind": "text"},
         {"name": "view", "label": "view", "kind": "text"},
         {"name": "terminal", "label": "terminal", "kind": "bool"},
         {"name": "mediaKinds", "label": "Media kinds", "kind": "multi", "choices": [{"value": "code"}, {"value": "dir"}, {"value": "file"}, {"value": "html"}, {"value": "json"}, {"value": "markdown"}, {"value": "text"}, {"value": "url"}]},
         {"name": "bin", "label": "bin", "kind": "text"},
-        {"name": "argv", "label": "argv", "kind": "list"},
+        {"name": "argv", "label": "argv", "kind": "list", "itemKind": "text"},
         {"name": "argvByOS", "label": "argvByOS", "kind": "object"},
         {"name": "viewers", "label": "viewers", "kind": "bool"},
         {"name": "contentTemplate", "label": "Content template", "kind": "text"}

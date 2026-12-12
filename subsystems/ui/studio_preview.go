@@ -139,6 +139,10 @@ func studioStatusRibbon(id string, params values.Args, rec *values.Record, dirty
 	frameLabel, frameTone := studioFramePill(params, frame)
 	addPill(frameLabel, frameTone)
 
+	if notice := params.String("notice", ""); notice != "" {
+		addPill(notice, params.String("noticeTone", "warning"))
+	}
+
 	if pinned {
 		title := params.String("pinnedTitle", params.String("previewTitle", ""))
 		if title == "" && rec != nil {
@@ -153,10 +157,6 @@ func studioStatusRibbon(id string, params values.Args, rec *values.Record, dirty
 
 	if subject := params.String("subject", params.String("subjectTitle", "")); subject != "" {
 		addPill("Sample: "+subject, "info")
-	}
-
-	if notice := params.String("notice", ""); notice != "" {
-		addPill(notice, params.String("noticeTone", "warning"))
 	}
 
 	for _, extra := range decodeBadges(params["ribbonBadges"]) {

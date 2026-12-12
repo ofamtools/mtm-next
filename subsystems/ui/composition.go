@@ -64,6 +64,11 @@ type part struct {
 	Leaf        any     `json:"leaf,omitempty"`
 	Body        *part   `json:"body,omitempty"`
 	Else        *part   `json:"else,omitempty"`
+	Pct         int     `json:"pct,omitempty"`
+	MinWidth    int     `json:"minWidth,omitempty"`
+	Border      string  `json:"border,omitempty"`
+	Title       string  `json:"title,omitempty"`
+	Gap         *int    `json:"gap,omitempty"`
 	guard       expr.Expr
 }
 
@@ -113,6 +118,21 @@ func (p *part) toMap() values.Map {
 	}
 	if p.Else != nil {
 		out["else"] = p.Else.toMap()
+	}
+	if p.Pct > 0 {
+		out["pct"] = p.Pct
+	}
+	if p.MinWidth > 0 {
+		out["minWidth"] = p.MinWidth
+	}
+	if p.Border != "" {
+		out["border"] = p.Border
+	}
+	if p.Title != "" {
+		out["title"] = p.Title
+	}
+	if p.Gap != nil {
+		out["gap"] = *p.Gap
 	}
 	return out
 }
@@ -677,7 +697,7 @@ func (c *composition) render(p *part, id string, in values.ViewInput, buildLeaf 
 			n.Scope = rec.Kind()
 			n.Ref = coreRef(rec.Ref())
 		}
-		return withRecordTheme(n, in), nil
+		return withRecordTheme(applyPartChrome(n, p, rec), in), nil
 	case values.Map:
 		in.Params = maps.Clone(in.Params)
 		if in.Params == nil {
@@ -687,15 +707,24 @@ func (c *composition) render(p *part, id string, in values.ViewInput, buildLeaf 
 		params, _ := leaf["viewParams"].(values.Map)
 		maps.Copy(in.Params, params)
 		in.Params["id"] = id
+		var (
+			node ochazukeui.ViewNode
+			err  error
+		)
 		if buildLeaf != nil {
-			return buildLeaf(key, in, inRepeat)
+			node, err = buildLeaf(key, in, inRepeat)
+		} else if c.buildLeaf != nil {
+			node, err = c.buildLeaf(key, in)
+		} else {
+			node, err = c.views.Build(key, in)
 		}
-		if c.buildLeaf != nil {
-			return c.buildLeaf(key, in)
-		}
-		return c.views.Build(key, in)
+		return applyPartChrome(node, p, rec), err
 	}
-	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Gap: 1}
+	gap := 1
+	if p.Gap != nil {
+		gap = max(0, *p.Gap)
+	}
+	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Gap: gap}
 	add := func(key string, child *part, scope values.ViewInput, repeated bool) error {
 		node, err := c.render(child, id+"/"+key, scope, buildLeaf, repeated)
 		if node.Kind != "" {
@@ -715,19 +744,50 @@ func (c *composition) render(p *part, id string, in values.ViewInput, buildLeaf 
 				return n, err
 			}
 		}
-	} else {
-		kids := p.Stack
-		if p.Split != nil {
-			n.Kind = ochazukeui.KindHStack
-			kids = p.Split
-		}
-		for i, child := range kids {
-			if err := add(strconv.Itoa(i), child, in, inRepeat); err != nil {
+	} else if p.Split != nil {
+		rendered := make([]ochazukeui.ViewNode, 0, len(p.Split))
+		pcts := make([]int, 0, len(p.Split))
+		minWidths := make([]int, 0, len(p.Split))
+		hasResponsive := false
+		for i, child := range p.Split {
+			node, err := c.render(child, id+"/"+strconv.Itoa(i), in, buildLeaf, inRepeat)
+			if err != nil {
 				return n, err
 			}
+			if node.Kind == "" {
+				continue
+			}
+			rendered = append(rendered, node)
+			pcts = append(pcts, child.Pct)
+			minWidths = append(minWidths, child.MinWidth)
+			if child.Pct > 0 || child.MinWidth > 0 {
+				hasResponsive = true
+			}
+		}
+		if hasResponsive {
+			availW := values.Args(in.Params).Int("width", 0)
+			n = packResponsiveColumns(rendered, pcts, minWidths, availW, gap)
+			n.ID = id
+		} else {
+			n.Kind = ochazukeui.KindHStack
+			n.Children = rendered
+		}
+	} else {
+		for i, child := range p.Stack {
+			node, err := c.render(child, id+"/"+strconv.Itoa(i), in, buildLeaf, inRepeat)
+			if err != nil {
+				return n, err
+			}
+			if node.Kind == "" {
+				continue
+			}
+			if child.Pct > 0 {
+				node.Box.Flex = child.Pct
+			}
+			n.Children = append(n.Children, node)
 		}
 	}
-	return withRecordTheme(n, in), nil
+	return withRecordTheme(applyPartChrome(n, p, rec), in), nil
 }
 
 func templateRecordInput(in values.ViewInput, rec values.Record) values.ViewInput {
@@ -811,4 +871,28 @@ func (r *ViewRegistry) templateLabel(in values.ViewInput, rec values.Record, ref
 	}
 	collect(root)
 	return strings.Join(parts, " ")
+}
+
+// SurfaceView describes a resolved polymorphic surface template (record.card,
+// record.chip, record.row) for one record.
+type SurfaceView struct {
+	ViewID      string
+	TemplateRef string
+	ForKind     string
+	When        string
+	Custom      bool
+}
+
+// ResolveSurfaceView resolves whether viewID (e.g. "record.card", "record.chip",
+// "record.row") declares a custom kind-overloaded variant or non-default
+// templateRef for rec while ui.customTemplates is enabled.
+func ResolveSurfaceView(reader values.GraphReader, viewID string, rec values.Record) (SurfaceView, bool) {
+	return resolveSurfaceViewWithParams(reader, viewID, rec, nil)
+}
+
+// ResolveSurfaceTemplate compiles the polymorphic template resolved for viewID
+// and rec when a custom kind-specific variant or non-default templateRef applies
+// and ui.customTemplates is enabled.
+func ResolveSurfaceTemplate(reader values.GraphReader, viewID string, rec values.Record) (*composition, bool) {
+	return resolveSurfaceTemplateWithRegistry(reader, nil, viewID, rec, nil)
 }

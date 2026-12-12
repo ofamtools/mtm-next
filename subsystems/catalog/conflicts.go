@@ -64,13 +64,17 @@ func HighestSeverity(conflicts []BindingConflict) string {
 // AnalyzeConflicts inspects the live catalog's full ruleset and verb table and
 // returns diagnostics keyed by RuleID.
 func (c *Catalog) AnalyzeConflicts() map[string][]BindingConflict {
-	c.engine.mu.RLock()
-	rules := make([]values.BindingRule, len(c.engine.bindings))
-	for i, b := range c.engine.bindings {
+	return c.engine.analyzeConflicts()
+}
+
+func (e *engine) analyzeConflicts() map[string][]BindingConflict {
+	e.mu.RLock()
+	rules := make([]values.BindingRule, len(e.bindings))
+	for i, b := range e.bindings {
 		rules[i] = cloneRule(b)
 	}
-	verbs := slices.Clone(c.engine.verbs)
-	c.engine.mu.RUnlock()
+	verbs := slices.Clone(e.verbs)
+	e.mu.RUnlock()
 	return AnalyzeRules(rules, verbs)
 }
 
