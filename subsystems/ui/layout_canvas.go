@@ -796,11 +796,28 @@ func (r *ViewRegistry) renderSurfaceCard(
 		cardBadges = append(cardBadges, ochazukeui.Badge{Text: "▸", Tone: "focus"})
 	}
 	spec := cardSpecFor(rec)
-	accent, bg := cardAccentAndBg(rec, spec, opts.colorBy)
+	colorBy := opts.colorBy
+	if comp.root != nil && comp.root.ColorBy != "" {
+		colorBy = comp.root.ColorBy
+	}
+	accent, bg := cardAccentAndBg(rec, spec, colorBy)
+	if comp.root != nil && comp.root.StatusField != "" {
+		st := strings.ToLower(strings.TrimSpace(rec.Field(comp.root.StatusField).DisplayText()))
+		if mapped := strings.TrimSpace(comp.root.ToneMap[st]); mapped != "" {
+			accent = mapped
+		} else if fTone := rec.Field(comp.root.StatusField).Tone; fTone != "" {
+			accent = fTone
+		}
+	}
+	cardTitle := cardAnchorTitle(rec)
+	if comp.root != nil && comp.root.OwnTitle {
+		cardTitle = ""
+		cardBadges = nil
+	}
 	return ochazukeui.ViewNode{
 		ID:        cid,
 		Kind:      ochazukeui.KindCard,
-		Title:     cardAnchorTitle(rec),
+		Title:     cardTitle,
 		Ref:       coreRef(rec.Ref()),
 		Focusable: true,
 		Badges:    cardBadges,

@@ -54,21 +54,25 @@ type variation struct {
 }
 
 type part struct {
-	Stack       []*part `json:"stack,omitempty"`
-	Split       []*part `json:"split,omitempty"`
-	Repeat      string  `json:"repeat,omitempty"`
-	When        string  `json:"when,omitempty"`
-	TemplateRef string  `json:"templateRef,omitempty"`
-	Tone        string  `json:"tone,omitempty"`
-	All         bool    `json:"all,omitempty"`
-	Leaf        any     `json:"leaf,omitempty"`
-	Body        *part   `json:"body,omitempty"`
-	Else        *part   `json:"else,omitempty"`
-	Pct         int     `json:"pct,omitempty"`
-	MinWidth    int     `json:"minWidth,omitempty"`
-	Border      string  `json:"border,omitempty"`
-	Title       string  `json:"title,omitempty"`
-	Gap         *int    `json:"gap,omitempty"`
+	Stack       []*part           `json:"stack,omitempty"`
+	Split       []*part           `json:"split,omitempty"`
+	Repeat      string            `json:"repeat,omitempty"`
+	When        string            `json:"when,omitempty"`
+	TemplateRef string            `json:"templateRef,omitempty"`
+	Tone        string            `json:"tone,omitempty"`
+	ColorBy     string            `json:"colorBy,omitempty"`
+	StatusField string            `json:"statusField,omitempty"`
+	ToneMap     map[string]string `json:"toneMap,omitempty"`
+	OwnTitle    bool              `json:"ownTitle,omitempty"`
+	All         bool              `json:"all,omitempty"`
+	Leaf        any               `json:"leaf,omitempty"`
+	Body        *part             `json:"body,omitempty"`
+	Else        *part             `json:"else,omitempty"`
+	Pct         int               `json:"pct,omitempty"`
+	MinWidth    int               `json:"minWidth,omitempty"`
+	Border      string            `json:"border,omitempty"`
+	Title       string            `json:"title,omitempty"`
+	Gap         *int              `json:"gap,omitempty"`
 	guard       expr.Expr
 }
 
@@ -102,6 +106,22 @@ func (p *part) toMap() values.Map {
 	}
 	if p.Tone != "" {
 		out["tone"] = p.Tone
+	}
+	if p.ColorBy != "" {
+		out["colorBy"] = p.ColorBy
+	}
+	if p.StatusField != "" {
+		out["statusField"] = p.StatusField
+	}
+	if len(p.ToneMap) > 0 {
+		tm := values.Map{}
+		for k, v := range p.ToneMap {
+			tm[k] = v
+		}
+		out["toneMap"] = tm
+	}
+	if p.OwnTitle {
+		out["ownTitle"] = true
 	}
 	if p.All {
 		out["all"] = true
@@ -704,8 +724,15 @@ func (c *composition) render(p *part, id string, in values.ViewInput, buildLeaf 
 			in.Params = values.Map{}
 		}
 		key := values.Args(leaf).String("viewKey", "")
-		params, _ := leaf["viewParams"].(values.Map)
-		maps.Copy(in.Params, params)
+		for k, v := range leaf {
+			if k == "viewKey" || k == "viewParams" {
+				continue
+			}
+			in.Params[k] = v
+		}
+		if params, ok := leaf["viewParams"].(values.Map); ok {
+			maps.Copy(in.Params, params)
+		}
 		in.Params["id"] = id
 		var (
 			node ochazukeui.ViewNode

@@ -725,7 +725,12 @@ func (s RecordSet) Where(field string, value any) RecordSet {
 	}
 	out := make([]Record, 0, len(s.items))
 	for _, rec := range s.items {
-		if wants[rec.Field(field).DisplayText()] {
+		prop := rec.Field(field)
+		if wants[prop.DisplayText()] {
+			out = append(out, rec)
+			continue
+		}
+		if ref, ok := prop.AsRef(); ok && (wants[ref.String()] || wants[ref.ID]) {
 			out = append(out, rec)
 		}
 	}

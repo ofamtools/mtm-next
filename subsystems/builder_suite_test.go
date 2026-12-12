@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
+	"ofam.dev/mtm-next/subsystems/rendering"
 	"ofam.dev/mtm-next/subsystems/ui"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -524,5 +525,126 @@ func TestBuilderSuiteLineByLineContentPrimitivesKeyboardAndUndoRedo(t *testing.T
 	}
 	if out := designText(t, p, s); !strings.Contains(out, "P1") || !strings.Contains(out, tasks[0].Title()) {
 		t.Fatalf("template live preview missing interpolated row (P1 + %s):\n%s", tasks[0].Title(), out)
+	}
+}
+
+func TestLaneCardTemplateEndToEndANSIAndOptOut(t *testing.T) {
+	t.Parallel()
+	p, _ := openConfiguredPrototype(t, t.TempDir())
+
+	parent, err := p.Records().Create("lane", values.Map{
+		"title":      "Platform Overhaul",
+		"laneStatus": "running",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	statuses := []string{"planned", "running", "review", "merged", "done", "parked", "cancelled"}
+	for _, st := range statuses {
+		if _, err := p.Records().Create("lane", values.Map{
+			"title":      "Sub " + st,
+			"laneStatus": st,
+			"parentLane": parent.Ref(),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "index.view"}), "value", "cards")
+	page, err := p.UI().Open(values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: "lane"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := p.UI().Mount(page)
+	tree := p.UI().Project(screen)
+	frame, err := p.Rendering().Paint(tree, values.RenderTarget{
+		Surface: values.SurfaceTerminal,
+		Size:    values.Size{Width: 90, Height: 30},
+	})
+	if err != nil {
+		t.Fatalf("paint lane cards: %v", err)
+	}
+	ansi := frame.String()
+	plain := rendering.StripEscapes(ansi)
+
+	if !strings.Contains(plain, "Platform Overhaul") {
+		t.Fatalf("rendered lane cards missing parent title:\n%s", plain)
+	}
+
+	// Find the line containing "Platform Overhaul" and inspect the very next line (swatch strip)
+	// AND verify the card is compact (bottom border within 2 lines, NOT stretched to 16 lines!).
+	plainLines := strings.Split(plain, "\n")
+	ansiLines := strings.Split(ansi, "\n")
+	titleRow := -1
+	for i, line := range plainLines {
+		if strings.Contains(line, "Platform Overhaul") {
+			titleRow = i
+			break
+		}
+	}
+	if titleRow < 0 || titleRow+2 >= len(ansiLines) {
+		t.Fatalf("could not locate Platform Overhaul title row in:\n%s", plain)
+	}
+	swatchANSI := ansiLines[titleRow+1]
+	if count := strings.Count(swatchANSI, "\x1b[48;"); count < 7 {
+		t.Fatalf("expected >=7 solid-background ANSI swatches right below title (row %d), got %d:\nansi: %q\nplain:\n%s", titleRow+1, count, swatchANSI, plain)
+	}
+	// Verify 7 distinct RGB background codes immediately preceding 2-space swatches (never blank/transparent).
+	distinctSwatches := func(line string) int {
+		seen := map[string]bool{}
+		for rest := line; ; {
+			idx := strings.Index(rest, "48;2;")
+			if idx < 0 {
+				break
+			}
+			rest = rest[idx:]
+			end := strings.IndexByte(rest, 'm')
+			if end < 0 {
+				break
+			}
+			after := rest[end+1:]
+			if strings.HasPrefix(after, "  ") && !strings.HasPrefix(after, "   ") {
+				seen[rest[:end]] = true
+			}
+			rest = after
+		}
+		return len(seen)
+	}
+	if n := distinctSwatches(swatchANSI); n != 7 {
+		t.Fatalf("expected 7 distinct 2-space swatch background colors, got %d\nansi: %q", n, swatchANSI)
+	}
+	// Next row after swatches must close the card (compact 2-line body, no empty spacer rows).
+	if !strings.Contains(plainLines[titleRow+2], "╰") && !strings.Contains(plainLines[titleRow+2], "─") && !strings.Contains(plainLines[titleRow+2], "└") {
+		t.Fatalf("expected compact 2-line lane card (border on row %d), got:\n%s", titleRow+2, strings.Join(plainLines[max(0, titleRow-1):min(len(plainLines), titleRow+6)], "\n"))
+	}
+
+	// Opt-out setting ui.customTemplates=false must bypass lane.card cleanly!
+	mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "ui.customTemplates"}), "value", false)
+	pageOff, err := p.UI().Open(values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: "lane"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	treeOff := p.UI().Project(p.UI().Mount(pageOff))
+	frameOff, err := p.Rendering().Paint(treeOff, values.RenderTarget{
+		Surface: values.SurfaceTerminal,
+		Size:    values.Size{Width: 90, Height: 30},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	offPlain := strings.Split(rendering.StripEscapes(frameOff.String()), "\n")
+	offANSI := strings.Split(frameOff.String(), "\n")
+	foundOff := false
+	for i, line := range offPlain {
+		if strings.Contains(line, "Platform Overhaul") {
+			foundOff = true
+			if i+1 < len(offANSI) && distinctSwatches(offANSI[i+1]) >= 7 {
+				t.Fatalf("ui.customTemplates=false still rendered 7-swatch lane.card strip")
+			}
+			break
+		}
+	}
+	if !foundOff {
+		t.Fatalf("opted-out lane cards missing Platform Overhaul:\n%s", rendering.StripEscapes(frameOff.String()))
 	}
 }

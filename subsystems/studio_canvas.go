@@ -256,6 +256,7 @@ func (p *Prototype) openCanvasViewPicker(rs values.RunState, d *designer) values
 		{"edit", "Edit", "Built-in record property editor adapter"},
 		{"cards", "Cards", "Built-in polymorphic card grid adapter"},
 		{"chips", "Chips", "Built-in polymorphic chip strip adapter"},
+		{"swatch-strip", "Swatch Strip", "Horizontal row of solid-colored 2-space status squares for sub-items"},
 		{"markdown", "Markdown", "Built-in markdown viewer adapter"},
 		{"terminal", "Terminal", "Built-in live terminal adapter"},
 	} {

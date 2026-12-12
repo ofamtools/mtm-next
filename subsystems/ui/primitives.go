@@ -20,6 +20,7 @@ func (r *ViewRegistry) registerPrimitives() {
 		{values.ContentKindField, buildPrimitiveItem(values.ContentKindField)},
 		{values.ContentKindDivider, buildPrimitiveItem(values.ContentKindDivider)},
 		{values.ViewKeyContentStack, buildContentStack},
+		{"swatch-strip", buildSwatchStrip},
 	} {
 		r.Register(AdapterFunc{Name: entry.key, Fn: entry.fn})
 	}
@@ -208,4 +209,112 @@ func renderRowItem(id string, item values.ContentItem, rec values.Record, hasRec
 		ID: id, Kind: ochazukeui.KindHStack, Gap: 1, Box: layout.Constraints{FixedH: 1},
 		Facts: map[string]any{"primitive": values.ContentKindRow, "count": len(kids)}, Children: kids,
 	}
+}
+
+// buildSwatchStrip renders one horizontal line of solid-colored swatches (e.g. "  "
+// 2-space blocks separated by " "), one per child record, colored by each child's
+// statusField through toneMap (never blank/transparent).
+func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	id := nodeID(in, "swatch-strip")
+	args := values.Args(in.Params)
+	rec, hasRec := primitiveRecord(in)
+	childKind := strings.TrimSpace(args.String("childKind", ""))
+	if childKind == "" && hasRec {
+		childKind = rec.Kind()
+	}
+	parentField := strings.TrimSpace(args.String("parentField", ""))
+	statusField := strings.TrimSpace(args.String("statusField", "status"))
+	swatch := args.String("swatch", "  ")
+	if swatch == "" {
+		swatch = "  "
+	}
+	gap := args.String("gap", " ")
+	fallbackTone := strings.TrimSpace(args.String("fallbackTone", "muted"))
+	if fallbackTone == "" {
+		fallbackTone = "muted"
+	}
+	toneMap := decodeStringMap(in.Params["toneMap"])
+
+	var children []values.Record
+	if hasRec && !rec.Ref().IsZero() && childKind != "" {
+		seen := map[values.Ref]bool{rec.Ref(): true}
+		reader := surfaceReaderFor(in, rec)
+		if reader != nil && parentField != "" {
+			if set, err := reader.Query(values.QuerySpec{Kind: childKind, Where: values.Map{parentField: rec.Ref()}, Limit: 256}); err == nil {
+				for _, ch := range set.Items() {
+					if !seen[ch.Ref()] {
+						seen[ch.Ref()] = true
+						children = append(children, ch)
+					}
+				}
+			}
+		}
+		if len(children) == 0 {
+			for _, ch := range rec.Related(childKind).Items() {
+				if !seen[ch.Ref()] {
+					seen[ch.Ref()] = true
+					children = append(children, ch)
+				}
+			}
+		}
+	}
+
+	runs := make([]ochazukeui.InlineRun, 0, max(1, len(children)*2))
+	for i, ch := range children {
+		if i > 0 && gap != "" {
+			runs = append(runs, ochazukeui.InlineRun{Text: gap})
+		}
+		status := strings.ToLower(strings.TrimSpace(ch.Field(statusField).DisplayText()))
+		bg := strings.TrimSpace(toneMap[status])
+		if bg == "" {
+			if fTone := strings.TrimSpace(ch.Field(statusField).Tone); fTone != "" {
+				bg = fTone
+			} else {
+				bg = fallbackTone
+			}
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: swatch, Bg: bg})
+	}
+	plain := ""
+	if len(runs) > 0 {
+		plain, _, _ = ochazukeui.CompileInlineRuns(runs, -1)
+	} else if empty := args.String("emptyText", ""); empty != "" {
+		plain = empty
+		runs = []ochazukeui.InlineRun{{Text: empty, Tone: "muted"}}
+	}
+	props := map[string]any{"text": plain}
+	if len(runs) > 0 {
+		props["runs"] = runs
+	}
+	return ochazukeui.ViewNode{
+		ID:    id,
+		Kind:  ochazukeui.KindText,
+		Ref:   primitiveRef(rec, hasRec),
+		Box:   layout.Constraints{FixedH: 1},
+		Props: props,
+		Facts: map[string]any{
+			"primitive":   "swatch-strip",
+			"childKind":   childKind,
+			"parentField": parentField,
+			"statusField": statusField,
+			"swatchCount": len(children),
+		},
+	}, nil
+}
+
+func decodeStringMap(raw any) map[string]string {
+	out := map[string]string{}
+	switch m := raw.(type) {
+	case map[string]string:
+		for k, v := range m {
+			out[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(v)
+		}
+	case map[string]any:
+		for k, v := range m {
+			if s, ok := v.(string); ok {
+				out[strings.ToLower(strings.TrimSpace(k))] = strings.TrimSpace(s)
+			}
+		}
+	}
+	return out
 }

@@ -182,6 +182,9 @@ func (r Record) DetailFields() []Field {
 // WithReader binds cross-peer reference resolution without changing the writer.
 func (r Record) WithReader(reader GraphReader) Record { r.reader = reader; return r }
 
+// Reader returns the GraphReader bound to r, or nil when detached.
+func (r Record) Reader() GraphReader { return r.reader }
+
 // ResolveReference resolves a property's human label before rendering.
 func (r Record) ResolveReference(f Field) (Record, error) {
 	ref, ok := f.AsRef()

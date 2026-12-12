@@ -4,6 +4,42 @@
   {"id":"record.card.default","title":"Default record card","root":{"stack":[
     {"leaf":"{{title}}"}
   ]}},
+  {"id":"lane.card","title":"Lane card","root":{
+    "ownTitle":true,
+    "gap":0,
+    "colorBy":"status",
+    "statusField":"laneStatus",
+    "toneMap":{
+      "planned":"muted",
+      "running":"info",
+      "review":"warning",
+      "merged":"magenta",
+      "done":"success",
+      "parked":"accent",
+      "cancelled":"error"
+    },
+    "stack":[
+      {"leaf":"{{title}}","tone":"title"},
+      {"leaf":{
+        "viewKey":"swatch-strip",
+        "childKind":"lane",
+        "parentField":"parentLane",
+        "statusField":"laneStatus",
+        "swatch":"  ",
+        "gap":" ",
+        "toneMap":{
+          "planned":"muted",
+          "running":"info",
+          "review":"warning",
+          "merged":"magenta",
+          "done":"success",
+          "parked":"accent",
+          "cancelled":"error"
+        },
+        "fallbackTone":"muted"
+      }}
+    ]
+  }},
   {"id":"record.chip.default","title":"Default record chip","root":{"leaf":"{{title}}","tone":"accent"}},
   {"id":"task.summary","title":"Task summary","root":{"stack":[
     {"templateRef":"record.title"},

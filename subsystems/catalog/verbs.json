@@ -517,6 +517,7 @@
   {"id": "region.selectInnerTab", "description": "Select an inner tab by zero-based index or tab ID", "params": [{"name": "index", "type": "int", "description": "Zero-based inner tab index"}, {"name": "id", "type": "string", "description": "Inner tab page or route ID"}]},
   {"id": "app.openStudio", "description": "Open Builder Studio", "composedOf": [{"verb": "designer.open"}]},
   {"id": "designer.new", "description": "Create a new draft definition in the active Studio tab", "params": [{"name": "kind", "type": "string"}, {"name": "id", "type": "string"}]},
+  {"id": "designer.copyDraft", "description": "Create an isolated working copy of the selected definition", "params": [{"name": "id", "type": "string"}]},
   {"id": "designer.saveAll", "description": "Save all staged Studio drafts to config"},
   {"id": "designer.promote", "description": "Promote the focused definition to live screens", "params": [{"name": "definition", "type": "ref"}]},
   {"id": "designer.confirmPromote", "description": "Ask before promoting the focused Studio definition to live", "composedOf": [{"verb": "route.push", "args": {"view": "confirm_promote"}}]},

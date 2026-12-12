@@ -154,3 +154,114 @@ func TestContentStackRendersLinesRowsAndInterpolation(t *testing.T) {
 		t.Fatalf("without record, expected Status: {{workStatus}}, got %v", got)
 	}
 }
+
+func TestLaneCardStatusColorAndSublaneSwatchStrip(t *testing.T) {
+	t.Parallel()
+	statuses := []string{"planned", "running", "review", "merged", "done", "parked", "cancelled"}
+	wantTones := map[string]string{
+		"planned":   "muted",
+		"running":   "info",
+		"review":    "warning",
+		"merged":    "magenta",
+		"done":      "success",
+		"parked":    "accent",
+		"cancelled": "error",
+	}
+
+	g := newFakeGraph()
+	g.add("lane", "lane-root", values.Map{
+		"id":         "lane-root",
+		"title":      "Auth Refactor",
+		"laneStatus": "running",
+	})
+	parent := load(t, g, "lane", "lane-root")
+	for _, st := range statuses {
+		g.add("lane", "sub-"+st, values.Map{
+			"id":         "sub-" + st,
+			"title":      "Sub " + st,
+			"laneStatus": st,
+			"parentLane": parent.Ref(),
+		})
+	}
+	g.add("view", "record.card", values.Map{
+		"id":          "record.card",
+		"templateRef": "record.card.default",
+		"variants":    []any{values.Map{"forKind": "lane", "templateRef": "lane.card"}},
+	})
+	g.add("template", "lane.card", values.Map{
+		"id": "lane.card",
+		"root": values.Map{
+			"ownTitle":    true,
+			"colorBy":     "status",
+			"statusField": "laneStatus",
+			"toneMap":     values.Map{"planned": "muted", "running": "info", "review": "warning", "merged": "magenta", "done": "success", "parked": "accent", "cancelled": "error"},
+			"stack": []any{
+				values.Map{"leaf": "{{title}}", "tone": "title"},
+				values.Map{"leaf": values.Map{
+					"viewKey":      "swatch-strip",
+					"childKind":    "lane",
+					"parentField":  "parentLane",
+					"statusField":  "laneStatus",
+					"swatch":       "  ",
+					"gap":          " ",
+					"toneMap":      values.Map{"planned": "muted", "running": "info", "review": "warning", "merged": "magenta", "done": "success", "parked": "accent", "cancelled": "error"},
+					"fallbackTone": "muted",
+				}},
+			},
+		},
+	})
+
+	views := NewViewRegistry(nil)
+	nav := values.NewNav("lane", values.NewRecordSet([]values.Record{parent}, g))
+	cardsNode, err := views.Build("cards", values.ViewInput{
+		Nav:    &nav,
+		Params: values.Map{"width": 60},
+	})
+	if err != nil {
+		t.Fatalf("build cards: %v", err)
+	}
+	if len(cardsNode.Children) != 1 {
+		t.Fatalf("expected 1 card, got %d", len(cardsNode.Children))
+	}
+	card := cardsNode.Children[0]
+	if card.Title != "" {
+		t.Fatalf("ownTitle card should not duplicate card.Title header, got %q", card.Title)
+	}
+	if got := card.Props["cardAccent"]; got != "info" {
+		t.Fatalf("cardAccent = %v, want %q (running status)", got, "info")
+	}
+	if len(card.Children) != 1 || len(card.Children[0].Children) != 2 {
+		t.Fatalf("expected 2-line lane card body, got %+v", card.Children)
+	}
+	line1 := card.Children[0].Children[0]
+	if got := line1.Props["text"]; got != "Auth Refactor" {
+		t.Fatalf("line 1 text = %v, want %q", got, "Auth Refactor")
+	}
+	line2 := card.Children[0].Children[1]
+	runs, ok := line2.Props["runs"].([]ochazukeui.InlineRun)
+	if !ok {
+		t.Fatalf("line 2 missing InlineRuns: %#v", line2.Props["runs"])
+	}
+	if len(runs) != 13 {
+		t.Fatalf("swatch strip run count = %d, want 13 (7 swatches + 6 gaps): %+v", len(runs), runs)
+	}
+	seenBg := map[string]bool{}
+	for i, run := range runs {
+		if i%2 == 0 {
+			if run.Text != "  " {
+				t.Fatalf("swatch[%d].Text = %q, want 2 spaces", i/2, run.Text)
+			}
+			if run.Bg == "" {
+				t.Fatalf("swatch[%d].Bg is empty/transparent; every status must have a solid color", i/2)
+			}
+			seenBg[run.Bg] = true
+		} else if run.Text != " " || run.Bg != "" {
+			t.Fatalf("gap[%d] = %+v, want plain single space", i/2, run)
+		}
+	}
+	for st, tone := range wantTones {
+		if !seenBg[tone] {
+			t.Errorf("missing distinct solid swatch bg %q for status %q (seen=%v)", tone, st, seenBg)
+		}
+	}
+}
