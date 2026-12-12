@@ -41,7 +41,7 @@ func (e *engine) record(entry Entry, status map[string]string) values.Record {
 		kind = "dir"
 	}
 	uri := e.recordURI(entry.Path)
-	return values.NewRecord(values.Ref{Kind: Kind, ID: entry.Path}, fileSchema, values.Map{
+	return values.NewRecord(values.Ref{Kind: Kind, ID: filepath.ToSlash(uri)}, fileSchema, values.Map{
 		"name": entry.Name, "path": entry.Path, "uri": uri, dirField: parentOf(entry.Path), "directory": filepath.Dir(uri), "type": kind,
 		"size": entry.Size, "mode": entry.Mode, "modifiedAt": entry.ModTime.UTC().Format(time.RFC3339),
 		"gitStatus": status[entry.Path], "mimeType": MIMEType(uri),
@@ -59,8 +59,24 @@ func (e *engine) statusByPath() map[string]string {
 	return words
 }
 
-// Load returns the file named by its stable path. Paths within the starting
-// directory keep their original relative refs.
+// Canonical names a file by its absolute path, so one file is one record
+// whatever directory it is read from. A relative ID is read from the root; one
+// that leads outside it is left as it is.
+func (e *engine) Canonical(ref values.Ref) values.Ref {
+	if filepath.IsAbs(ref.ID) {
+		return values.Ref{Kind: ref.Kind, ID: filepath.ToSlash(filepath.Clean(ref.ID))}
+	}
+	if _, abs, err := e.resolve(ref.ID); err == nil {
+		return values.Ref{Kind: ref.Kind, ID: filepath.ToSlash(abs)}
+	}
+	return ref
+}
+
+// ListsBy names the Where key that says which directory to list.
+func (e *engine) ListsBy() []string { return []string{dirField} }
+
+// Load returns the file ref names, by its absolute path or by one relative to
+// the root.
 func (e *engine) Load(ref values.Ref) (values.Record, error) {
 	if ref.Kind != Kind {
 		return values.Record{}, fmt.Errorf("filesystem: load %s: not a %s", ref, Kind)
@@ -69,6 +85,7 @@ func (e *engine) Load(ref values.Ref) (values.Record, error) {
 	if err != nil {
 		return values.Record{}, err
 	}
+	entry.Path = e.recordPath(e.recordURI(entry.Path))
 	return e.record(entry, e.statusByPath()), nil
 }
 

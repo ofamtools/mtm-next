@@ -36,6 +36,14 @@ type ExternalRelationReader interface {
 	ExternalRelations(ref core.Ref) []Relation
 }
 
+// ExternalKindReader is an ExternalReader that says which kinds it serves, so
+// the kinds it does not serve keep their caches.
+type ExternalKindReader interface {
+	// ServesKind reports whether a source serves kind. It is called from any
+	// goroutine.
+	ServesKind(kind string) bool
+}
+
 // externalReaderBox holds the installed reader, so it can be swapped
 // atomically while other goroutines read the store.
 type externalReaderBox struct{ reader ExternalReader }
@@ -52,6 +60,18 @@ func (s *Store) SetExternalReader(r ExternalReader) {
 // HasExternalReader reports whether an external reader is installed.
 func (s *Store) HasExternalReader() bool {
 	return s != nil && s.external.Load() != nil
+}
+
+// ServesKind reports whether a source may serve kind's records from outside the
+// store: what is read of them can change with no store write. A reader that
+// does not say which kinds it serves may serve any.
+func (s *Store) ServesKind(kind string) bool {
+	box := s.external.Load()
+	if box == nil {
+		return false
+	}
+	kr, ok := box.reader.(ExternalKindReader)
+	return !ok || kr.ServesKind(kind)
 }
 
 // externalRecords asks the installed reader for kind's records that keep
@@ -88,7 +108,8 @@ func (s *Store) servedRelations(ref core.Ref, relKind string, dir RelationDir) [
 }
 
 // servedRecords returns the records of kind with the given IDs that the
-// reader holds, by ref; nil when it does not hold kind.
+// reader holds, by ref; nil when it does not hold kind. A source too large to
+// list (a filesystem) is asked for each record by its ID instead.
 func (s *Store) servedRecords(kind string, ids []string) map[core.Ref]Record {
 	want := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -96,6 +117,13 @@ func (s *Store) servedRecords(kind string, ids []string) map[core.Ref]Record {
 	}
 	recs, ok := s.externalRecords(kind, func(r Record) bool { return want[r.ID] })
 	if !ok {
+		for id := range want {
+			if rec, found := s.servedRaw(core.Ref{Kind: kind, ID: id}); found {
+				recs = append(recs, rec)
+			}
+		}
+	}
+	if len(recs) == 0 {
 		return nil
 	}
 	out := make(map[core.Ref]Record, len(recs))
@@ -107,20 +135,54 @@ func (s *Store) servedRecords(kind string, ids []string) map[core.Ref]Record {
 
 // withSourceFields is what a Show page or a reference presents of a served
 // record: the source owns its fields, the store's shadow owns the rest
-// (overrides, star, archive, timestamps). Without a shadow it is the served
-// record as the reader laid it out.
+// (overrides, star, archive, timestamps and each field only the shadow has).
+// Without a shadow it is the served record as the reader laid it out.
 func withSourceFields(served Record, shadow *Record) Record {
 	if shadow == nil {
 		return served
 	}
 	rec := *shadow
-	rec.Fields = served.Fields
+	rec.Fields = maps.Clone(served.Fields)
+	if rec.Fields == nil {
+		rec.Fields = map[string]any{}
+	}
+	for name, value := range shadow.Fields {
+		if _, has := rec.Fields[name]; !has && !shadow.SourceOwned[name] {
+			rec.Fields[name] = value
+		}
+	}
 	if len(served.Local) > 0 {
 		local := maps.Clone(served.Local)
 		maps.Copy(local, shadow.Local)
 		rec.Local = local
 	}
 	return rec
+}
+
+// WithShadows lays the store's shadows over records a source just served, in
+// order: what a reader that lists its own records (a directory) presents.
+func (s *Store) WithShadows(served []Record) ([]Record, error) {
+	byKind := map[string]map[core.Ref]Record{}
+	out := make([]Record, len(served))
+	for i, rec := range served {
+		shadows, read := byKind[rec.Kind]
+		if !read {
+			res, err := s.Query(Query{Kind: rec.Kind, IncludeArchived: true})
+			if err != nil {
+				return nil, err
+			}
+			shadows = make(map[core.Ref]Record, len(res.Items))
+			for _, shadow := range res.Items {
+				shadows[shadow.Ref()] = shadow
+			}
+			byKind[rec.Kind] = shadows
+		}
+		out[i] = rec
+		if shadow, ok := shadows[rec.Ref()]; ok {
+			out[i] = withSourceFields(rec, &shadow)
+		}
+	}
+	return out, nil
 }
 
 // GetCurrent returns ref's record as it is now, for a Show page or a title:

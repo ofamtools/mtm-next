@@ -123,7 +123,7 @@ func (e *engine) CreateWithOptions(spec CreateSpec) (values.Record, error) {
 		}
 	}
 	projected := e.projector().record(*rec)
-	if e.canUseEntityCache() {
+	if e.canUseEntityCache(kind) {
 		e.entities.Put(projected)
 	}
 	e.invalidateWithDerived([]values.Ref{createdRef}, []string{createdRef.Kind}, nil)
@@ -137,6 +137,7 @@ func (e *engine) PatchWithOptions(spec PatchSpec) (values.Record, error) {
 	if len(spec.Fields) == 0 {
 		return values.Record{}, errors.New("fields is required")
 	}
+	spec.Ref = e.canonical(spec.Ref)
 	fields := e.storedFields(spec.Ref.Kind, spec.Fields)
 	if schema, ok := e.store.Registry().Get(spec.Ref.Kind); ok {
 		fields = coerceSchemaFields(schema, spec.Fields, true)
@@ -156,6 +157,7 @@ func (e *engine) RelateEdge(from values.Ref, relation string, to values.Ref, act
 	if from.IsZero() || to.IsZero() || relation == "" {
 		return nil, errors.New("from, relation, and to are required")
 	}
+	from, to = e.canonical(from), e.canonical(to)
 	actor := actorOf(actorID, e.actor)
 	rel, cs, err := e.store.Relate(data.RelateInput{From: coreRef(from), Kind: relation, To: coreRef(to)}, actor)
 	if err != nil {
@@ -175,6 +177,7 @@ func (e *engine) UnrelateEdge(from values.Ref, relation string, to values.Ref, a
 	if from.IsZero() || to.IsZero() || relation == "" {
 		return nil, errors.New("from, relation, and to are required")
 	}
+	from, to = e.canonical(from), e.canonical(to)
 	actor := actorOf(actorID, e.actor)
 	cs, err := e.store.Unrelate(coreRef(from), relation, coreRef(to), actor)
 	if err != nil {
@@ -193,6 +196,7 @@ func (e *engine) RelatedEdges(ref values.Ref, relation, direction string) (value
 	if ref.IsZero() {
 		return nil, errors.New("kind and id are required")
 	}
+	ref = e.canonical(ref)
 	dir := data.Both
 	switch strings.ToLower(strings.TrimSpace(direction)) {
 	case "", data.DirectionBoth:
@@ -266,6 +270,7 @@ func (e *engine) ApplyPropOp(ref values.Ref, op, prop string, value any, vals []
 	if ref.IsZero() {
 		return nil, errors.New("kind and id are required")
 	}
+	ref = e.canonical(ref)
 	actor := actorOf(actorID, e.actor)
 	propOp := data.PropOp{
 		Op: op, Prop: strings.TrimSpace(prop), Value: storedValue(value, false),
@@ -283,7 +288,7 @@ func (e *engine) ApplyPropOp(ref values.Ref, op, prop string, value any, vals []
 	e.entities.Delete(ref)
 	e.entities.Delete(targetRef)
 	e.invalidateWithDerived([]values.Ref{ref, targetRef}, []string{ref.Kind, targetRef.Kind}, nil)
-	rec, err := e.store.Get(coreRef(targetRef))
+	rec, err := e.store.GetCurrent(coreRef(targetRef))
 	if err != nil {
 		return nil, fmt.Errorf("read back: %w", err)
 	}

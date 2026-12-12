@@ -644,6 +644,9 @@ func (s RecordSet) WithMeta(meta Map) RecordSet {
 	return s
 }
 
+// WithMetaOf returns a copy carrying other's query-level metadata.
+func (s RecordSet) WithMetaOf(other RecordSet) RecordSet { return s.WithMeta(other.meta) }
+
 // Meta returns a query-level metadata string for key.
 func (s RecordSet) Meta(key string) string {
 	return Args(s.meta).String(key, "")

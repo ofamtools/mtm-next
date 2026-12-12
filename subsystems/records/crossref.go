@@ -1,13 +1,15 @@
 package records
 
 import (
+	"slices"
+
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
 // Relations projects every immediate edge without loading its other endpoint.
 func (e *engine) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
-	at := coreRef(ref)
+	at := coreRef(e.canonical(ref))
 	edges, err := e.store.Related(at, "", data.Both)
 	if err != nil {
 		return nil, err
@@ -35,6 +37,11 @@ func (e *engine) SchemaKinds() []string {
 	kinds := make([]string, 0, len(schemas))
 	for _, schema := range schemas {
 		kinds = append(kinds, schema.Kind)
+	}
+	for _, kind := range e.served.kinds() {
+		if !slices.Contains(kinds, kind) {
+			kinds = append(kinds, kind)
+		}
 	}
 	return kinds
 }

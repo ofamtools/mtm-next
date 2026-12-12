@@ -370,7 +370,7 @@ func (e *engine) recordAgentInput(paneID, actorID string) (values.Record, error)
 	}
 	e.invalidateChangeSet(cs)
 	projected := e.projector().record(*rec)
-	if e.canUseEntityCache() {
+	if e.canUseEntityCache(projected.Kind()) {
 		e.entities.Put(projected)
 	}
 	return projected, nil

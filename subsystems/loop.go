@@ -158,8 +158,10 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		reader.syncLocal = syncer
 	}
 	closer, _ := opts.panes.(interface{ Close(string) error })
-	reader.add(files.Reader(), filesystem.Kind)
-	reader.add(tools.Reader(), aitools.Kinds()...)
+	rec.Serve(files.Reader(), filesystem.Kind)
+	rec.Serve(tools.Reader(), aitools.Kinds()...)
+	reader.serve(rec.Reader(), files.Reader(), filesystem.Kind)
+	reader.serve(rec.Reader(), tools.Reader(), aitools.Kinds()...)
 	p := &Prototype{
 		store:        store,
 		hostSettings: settings,

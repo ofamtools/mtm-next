@@ -118,7 +118,16 @@ func (p *projector) schemaOf(kind string) (values.Schema, bool) {
 		return s, true
 	}
 	out, src, found := p.baseSchema(kind)
-	out.Fields = p.mergeFields(src)
+	if source := p.owner.served.source(kind); source != nil {
+		if declared, ok := source.Schema(kind); ok {
+			declared.Parent, declared.Refs, declared.Paths = out.Parent, out.Refs, out.Paths
+			if out.Presentation != nil {
+				declared.Presentation = out.Presentation
+			}
+			out, found = declared, true
+		}
+	}
+	out.Fields = p.mergeFields(src, out.Fields)
 	if found {
 		p.schemas[kind] = out
 	}
@@ -140,13 +149,22 @@ func (p *projector) baseSchema(kind string) (values.Schema, data.Schema, bool) {
 	return out, src, found
 }
 
-func (p *projector) mergeFields(src data.Schema) []values.Field {
+// mergeFields lists served, the fields a source declares, then src's, then the
+// universal properties.
+func (p *projector) mergeFields(src data.Schema, served []values.Field) []values.Field {
 	if p.universal == nil {
 		p.universal = p.store.Registry().UniversalFields()
 	}
 	var fields []values.Field
 	own := map[string]bool{}
+	for _, f := range served {
+		own[f.Name] = true
+		fields = append(fields, f)
+	}
 	for _, f := range src.Fields {
+		if own[f.Name] {
+			continue
+		}
 		own[f.Name] = true
 		fields = append(fields, fieldDef(src, f, f.Name, f.Name))
 	}

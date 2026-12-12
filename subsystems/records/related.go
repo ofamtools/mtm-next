@@ -23,6 +23,7 @@ import (
 // Each record is returned once, archived ones included (their
 // archiveStatus says so).
 func (e *engine) Related(from values.Ref, hop string) ([]values.Record, error) {
+	from = e.canonical(from)
 	return e.related(from, hop, nil)
 }
 
@@ -32,6 +33,16 @@ func (e *engine) related(from values.Ref, hop string, kinds map[string]bool) ([]
 	walk := relatedWalk{engine: e, at: at, hop: hop, seen: map[core.Ref]bool{at: true}, kinds: kinds}
 	if kinds != nil {
 		kinds[from.Kind], kinds[hop] = true, true
+	}
+	served, err := e.relatedServed(from, hop)
+	if err != nil {
+		return nil, fmt.Errorf("records: related %s %s: %w", from, hop, err)
+	}
+	for _, rec := range served {
+		if !walk.seen[rec.Ref()] {
+			walk.seen[rec.Ref()] = true
+			walk.found = append(walk.found, rec)
+		}
 	}
 	for _, step := range []func() error{walk.relations, walk.ownRefs, walk.referrers} {
 		if err := step(); err != nil {
@@ -163,9 +174,29 @@ func (w *relatedWalk) referrersIn(field string) error {
 	return nil
 }
 
+// relatedEach is RelatedBatch one source record at a time, for the kinds whose
+// source answers one record at a time.
+func (e *engine) relatedEach(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	out := make(map[values.Ref]map[string][]values.Record, len(from))
+	for _, ref := range from {
+		out[ref] = make(map[string][]values.Record, len(hops))
+		for _, hop := range hops {
+			rows, err := e.Related(ref, hop)
+			if err != nil {
+				return nil, err
+			}
+			out[ref][hop] = rows
+		}
+	}
+	return out, nil
+}
+
 // RelatedBatch walks the same ordered edges as Related, indexing incoming
 // reference fields once per distinct hop rather than once per source record.
 func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	if slices.ContainsFunc(hops, e.store.ServesKind) || slices.ContainsFunc(from, func(ref values.Ref) bool { return e.store.ServesKind(ref.Kind) }) {
+		return e.relatedEach(from, hops)
+	}
 	revBefore := e.Rev()
 	refs := make([]core.Ref, len(from))
 	for i, ref := range from {

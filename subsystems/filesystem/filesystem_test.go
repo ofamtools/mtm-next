@@ -232,7 +232,7 @@ func TestFilesReadAsRecords(t *testing.T) {
 	}
 	var got []string
 	for _, rec := range set.Items() {
-		got = append(got, rec.Ref().ID+"="+rec.Field("type").DisplayText()+"/"+rec.Field("gitStatus").DisplayText())
+		got = append(got, rec.Field("path").DisplayText()+"="+rec.Field("type").DisplayText()+"/"+rec.Field("gitStatus").DisplayText())
 	}
 	if want := []string{".git=dir/", "docs=dir/", "a.txt=file/modified", "old.txt=file/"}; !slices.Equal(got, want) {
 		t.Errorf("records = %v, want %v", got, want)
@@ -242,7 +242,7 @@ func TestFilesReadAsRecords(t *testing.T) {
 		t.Errorf("paged files = %d of %d %v", files.Len(), files.TotalItems(), err)
 	}
 	docs, err := reader.Query(values.QuerySpec{Kind: filesystem.Kind, Where: values.Map{"dir": "docs"}})
-	if err != nil || docs.Len() != 1 || docs.Items()[0].Ref().ID != "docs/guide.md" {
+	if err != nil || docs.Len() != 1 || docs.Items()[0].Ref().ID != filepath.Join(fsys.Root(), "docs", "guide.md") {
 		t.Errorf("docs = %v %v", docs.Items(), err)
 	}
 	rec, err := reader.Load(values.Ref{Kind: filesystem.Kind, ID: "docs/guide.md"})

@@ -466,7 +466,7 @@ func (e *engine) createAndCache(kind, id string, fields map[string]any, actor co
 func (e *engine) cacheRecordWrite(rec *data.Record, cs *data.ChangeSet) values.Record {
 	e.recordOwnWrite(cs)
 	projected := e.projector().record(*rec)
-	if e.canUseEntityCache() {
+	if e.canUseEntityCache(projected.Kind()) {
 		e.entities.Put(projected)
 	}
 	e.invalidateWithDerived([]values.Ref{projected.Ref()}, []string{projected.Kind()}, nil)

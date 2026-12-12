@@ -39,6 +39,7 @@ type engine struct {
 	syncMu        *sync.Mutex
 	entities      *values.EntityCache
 	deps          *values.DependencyIndex
+	served        *servedSources
 }
 
 var (
@@ -74,6 +75,7 @@ func newEngine(store *sqlite.Store) *engine {
 		syncMu:        &sync.Mutex{},
 		entities:      values.NewEntityCache(),
 		deps:          values.NewDependencyIndex(),
+		served:        newServedSources(),
 	}
 }
 
@@ -83,8 +85,10 @@ func (e *engine) EntityCache() *values.EntityCache { return e.entities }
 // DependencyIndex returns the shared O(1) reverse dependency index for this engine.
 func (e *engine) DependencyIndex() *values.DependencyIndex { return e.deps }
 
-func (e *engine) canUseEntityCache() bool {
-	return e != nil && e.entities != nil && e.store != nil && !e.store.HasExternalReader()
+// canUseEntityCache reports whether records of kind can be kept between reads:
+// one a source serves can change with no write here.
+func (e *engine) canUseEntityCache(kind string) bool {
+	return e != nil && e.entities != nil && e.store != nil && !e.store.ServesKind(kind)
 }
 
 func (e *engine) advanceRev(n int64) {
@@ -118,7 +122,11 @@ func (e *engine) recordOwnWrite(cs *data.ChangeSet) {
 }
 
 func (e *engine) cacheProjected(revBefore int64, recs []values.Record) {
-	if len(recs) == 0 || !e.canUseEntityCache() {
+	if e == nil || e.store == nil || e.entities == nil {
+		return
+	}
+	recs = slices.DeleteFunc(slices.Clone(recs), func(rec values.Record) bool { return !e.canUseEntityCache(rec.Kind()) })
+	if len(recs) == 0 {
 		return
 	}
 	e.SyncLocalWrites()
@@ -195,10 +203,10 @@ func (e *engine) syncDeltaLocked(latest int64) ([]values.Ref, []string) {
 		}
 		collectChangeSetEffects(cs, refSet, kindSet, relSet)
 	}
-	if e.canUseEntityCache() && len(refSet) > 0 {
+	if len(refSet) > 0 {
 		proj := e.projector()
 		for ref := range refSet {
-			if e.entities.Version(ref) == 0 {
+			if e.entities.Version(ref) == 0 || !e.canUseEntityCache(ref.Kind) {
 				continue
 			}
 			rec, err := e.store.GetCurrent(coreRef(ref))
@@ -332,7 +340,8 @@ func (e *engine) As(actor core.Actor) *engine {
 
 // Load returns the record ref names as it is now.
 func (e *engine) Load(ref values.Ref) (values.Record, error) {
-	if e.canUseEntityCache() {
+	ref = e.canonical(ref)
+	if e.canUseEntityCache(ref.Kind) {
 		e.SyncLocalWrites()
 		if rec, _, ok := e.entities.Get(ref); ok {
 			return rec.WithReader(e).WithWriter(e), nil
@@ -344,7 +353,7 @@ func (e *engine) Load(ref values.Ref) (values.Record, error) {
 		return values.Record{}, fmt.Errorf("records: load %s: %w", ref, err)
 	}
 	projected := e.projector().record(*rec)
-	if e.canUseEntityCache() && e.Rev() == revBefore {
+	if e.canUseEntityCache(ref.Kind) && e.Rev() == revBefore {
 		e.entities.Put(projected)
 	}
 	return projected, nil
@@ -380,7 +389,7 @@ func (e *engine) createWithPatches(kind string, fields values.Map, patches []val
 	refSet := map[values.Ref]struct{}{createdRef: {}}
 	kindSet := map[string]struct{}{createdRef.Kind: {}}
 	relSet := make(map[values.DepKey]struct{}, len(rels)*2)
-	if e.canUseEntityCache() {
+	if e.canUseEntityCache(kind) {
 		e.entities.Put(projected)
 	}
 	for _, patch := range patches {
@@ -428,13 +437,19 @@ func (e *engine) Rev() int64 {
 
 // Patch writes fields to ref through the store's one property pipeline.
 func (e *engine) Patch(ref values.Ref, fields values.Map) (values.SaveResult, error) {
+	ref = e.canonical(ref)
 	return e.mutate(ref, nil, nil, func() (*data.Record, *data.ChangeSet, error) {
+		fields, err := e.patchSource(ref, fields)
+		if err != nil || len(fields) == 0 {
+			return nil, nil, err
+		}
 		return e.store.Patch(data.PatchInput{Ref: coreRef(ref), Fields: e.storedFields(ref.Kind, fields)}, e.actor)
 	})
 }
 
 // Relate adds the relation from -kind-> to.
 func (e *engine) Relate(kind string, from, to values.Ref) (values.SaveResult, error) {
+	from, to = e.canonical(from), e.canonical(to)
 	var changed []string
 	extraRels := []values.DepKey{values.RelationDep(from, kind), values.RelationDep(to, kind)}
 	res, err := e.mutate(from, &changed, extraRels, func() (*data.Record, *data.ChangeSet, error) {
@@ -453,6 +468,7 @@ func (e *engine) Relate(kind string, from, to values.Ref) (values.SaveResult, er
 
 // Unrelate removes the relation from -kind-> to.
 func (e *engine) Unrelate(kind string, from, to values.Ref) (values.SaveResult, error) {
+	from, to = e.canonical(from), e.canonical(to)
 	var changed []string
 	extraRels := []values.DepKey{values.RelationDep(from, kind), values.RelationDep(to, kind)}
 	res, err := e.mutate(from, &changed, extraRels, func() (*data.Record, *data.ChangeSet, error) {
@@ -471,6 +487,7 @@ func (e *engine) Unrelate(kind string, from, to values.Ref) (values.SaveResult, 
 
 // Archive archives ref.
 func (e *engine) Archive(ref values.Ref) (values.SaveResult, error) {
+	ref = e.canonical(ref)
 	return e.mutate(ref, nil, nil, func() (*data.Record, *data.ChangeSet, error) {
 		return e.store.Archive(coreRef(ref), e.actor)
 	})
@@ -478,6 +495,7 @@ func (e *engine) Archive(ref values.Ref) (values.SaveResult, error) {
 
 // Restore restores ref from the archive.
 func (e *engine) Restore(ref values.Ref) (values.SaveResult, error) {
+	ref = e.canonical(ref)
 	return e.mutate(ref, nil, nil, func() (*data.Record, *data.ChangeSet, error) {
 		return e.store.Restore(coreRef(ref), e.actor)
 	})
@@ -500,12 +518,15 @@ func (e *engine) mutate(ref values.Ref, extra *[]string, rels []values.DepKey, w
 	}
 	e.recordOwnWrite(cs)
 	if rec == nil {
-		if rec, err = e.store.GetCurrent(coreRef(ref)); err != nil {
-			return values.SaveResult{}, fmt.Errorf("records: reload %s: %w", ref, err)
-		}
+		rec, err = e.store.GetCurrent(coreRef(ref))
+	} else {
+		rec, err = e.current(rec)
+	}
+	if err != nil {
+		return values.SaveResult{}, fmt.Errorf("records: reload %s: %w", ref, err)
 	}
 	after := e.projector().record(*rec)
-	if e.canUseEntityCache() {
+	if e.canUseEntityCache(after.Kind()) {
 		if after.Ref() != ref {
 			e.entities.Delete(ref)
 		}
@@ -619,7 +640,7 @@ func (e *engine) patchMany(patches []values.PropertyPatch) error {
 func (e *engine) patchInputs(patches []values.PropertyPatch) []data.PatchInput {
 	inputs := make([]data.PatchInput, 0, len(patches))
 	for _, patch := range patches {
-		ref := patch.Ref()
+		ref := e.canonical(patch.Ref())
 		inputs = append(inputs, data.PatchInput{Ref: coreRef(ref), Fields: e.storedFields(ref.Kind, patch.Fields())})
 	}
 	return inputs

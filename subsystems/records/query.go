@@ -125,6 +125,9 @@ func refinedQueryKey(spec values.QuerySpec) (string, bool) {
 // Query returns the live records selected by spec. A plain paged query
 // lets SQLite count and cut the page before any records are projected.
 func (e *engine) Query(spec values.QuerySpec) (values.RecordSet, error) {
+	if source := e.served.source(spec.Kind); source != nil {
+		return e.queryServed(source, spec)
+	}
 	set, err := e.query(search.NewPlan(spec))
 	if err != nil {
 		return values.RecordSet{}, fmt.Errorf("records: query: %w", err)
@@ -234,6 +237,9 @@ func (e *engine) queryPagedRefined(plan search.QueryPlan, spec values.QuerySpec)
 			} else {
 				kinds = slices.Sorted(maps.Keys(tracked.kinds))
 			}
+			if slices.ContainsFunc(kinds, e.store.ServesKind) {
+				return values.NewPagedRecordSet(plan.CutPage(items), e, spec, plan.Page(), len(items)).WithFields(fields), nil
+			}
 		}
 		revAfter, regAfter, ok := e.QueryChangeRevision()
 		if ok && revAfter == storeRev && regAfter == regRev {
@@ -291,7 +297,7 @@ func (e *engine) searchCandidates(plan search.QueryPlan) ([]data.Record, error) 
 // QueryChangeRevision reports the revisions needed to validate a query read
 // in O(1) without querying SQLite.
 func (e *engine) QueryChangeRevision() (store, schema int64, ok bool) {
-	if e.store == nil || e.store.HasExternalReader() {
+	if e.store == nil || e.store.ServesKind("") {
 		return 0, 0, false
 	}
 	return e.Rev(), e.store.Registry().Revision(), true
@@ -299,7 +305,7 @@ func (e *engine) QueryChangeRevision() (store, schema int64, ok bool) {
 
 // QueryKindsUnchanged validates a targeted delta against the expected revision.
 func (e *engine) QueryKindsUnchanged(since, through int64, kinds []string) bool {
-	if e.store == nil || e.store.HasExternalReader() || since > through {
+	if e.store == nil || since > through || slices.ContainsFunc(kinds, e.store.ServesKind) {
 		return false
 	}
 	if since == through {

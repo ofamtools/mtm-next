@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"sync"
+	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -20,13 +22,14 @@ type engine struct {
 	edges      map[values.Ref][]values.Ref
 	launching  map[values.Ref]bool
 	rev        int64
+	session    string
 	seq        int
 	discovered bool
 }
 
 func newEngine(cfg settings) *engine {
 	return &engine{
-		cfg: cfg, rows: make(map[values.Ref]values.Map), order: make(map[string][]values.Ref),
+		cfg: cfg, session: strconv.FormatInt(time.Now().UnixNano(), 36), rows: make(map[values.Ref]values.Map), order: make(map[string][]values.Ref),
 		edges: make(map[values.Ref][]values.Ref), launching: make(map[values.Ref]bool),
 	}
 }
@@ -41,10 +44,12 @@ func (e *engine) put(ref values.Ref, fields values.Map) {
 	e.rev++
 }
 
-// nextID returns a fresh id with prefix. The caller holds mu.
+// nextID returns a fresh id with prefix, unique to this process too: what the
+// store keeps about an earlier run must not land on a new one. The caller
+// holds mu.
 func (e *engine) nextID(prefix string) string {
 	e.seq++
-	return fmt.Sprintf("%s%d", prefix, e.seq)
+	return fmt.Sprintf("%s%s-%d", prefix, e.session, e.seq)
 }
 
 // row returns a copy of ref's stored fields.

@@ -89,6 +89,15 @@ func (r *peerReader) add(reader values.GraphReader, kinds ...string) {
 	r.readers = append(r.readers, reader)
 }
 
+// serve answers kinds from stored, which lays what the store keeps over what
+// source reads; a change on source's side still counts as a change here.
+func (r *peerReader) serve(stored, source values.GraphReader, kinds ...string) {
+	for _, kind := range kinds {
+		r.peers[kind] = stored
+	}
+	r.readers = append(r.readers, source)
+}
+
 func (r peerReader) reader(kind string) values.GraphReader {
 	if peer, ok := r.peers[kind]; ok {
 		return peer
