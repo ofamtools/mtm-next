@@ -19,10 +19,27 @@ func New(reader values.GraphReader, creator values.RecordCreator) *Messaging {
 	return &Messaging{engine: newEngine(reader, creator)}
 }
 
+// MessageSpec describes a message to send or reply with full metadata.
+type MessageSpec struct {
+	FromPane  string
+	ToPane    string
+	Kind      string
+	Subject   string
+	Body      string
+	Thread    string
+	Lane      values.Ref
+	Artifacts []string
+}
+
 // Send records a message of kind (the noun's default when empty) from
 // fromPane to toPane about laneRef. fromPane and laneRef may be empty.
 func (m *Messaging) Send(fromPane, toPane, kind, body string, laneRef values.Ref) (values.Record, error) {
 	return m.engine.Send(draft{from: fromPane, to: toPane, kind: kind, body: body, lane: laneRef})
+}
+
+// SendSpec records a message with full metadata (subject, thread, artifacts).
+func (m *Messaging) SendSpec(spec MessageSpec) (values.Record, error) {
+	return m.engine.sendSpec(spec)
 }
 
 // Inbox returns the messages addressed to paneID, oldest first: the
@@ -40,6 +57,11 @@ func (m *Messaging) Ack(messageID string) (values.SaveResult, error) {
 // original sender, on the same thread and lane.
 func (m *Messaging) Reply(messageID, fromPane, body string) (values.Record, error) {
 	return m.engine.Reply(messageID, fromPane, body)
+}
+
+// ReplySpec records an answer to messageID with optional field overrides.
+func (m *Messaging) ReplySpec(messageID string, spec MessageSpec) (values.Record, error) {
+	return m.engine.replySpec(messageID, spec)
 }
 
 // Thread returns every message of the thread message messageID belongs to,

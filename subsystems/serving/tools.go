@@ -1,11 +1,15 @@
 package serving
 
 import (
+	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -18,13 +22,28 @@ type tool struct {
 
 const contextArg = "contextRef"
 
+type overResolver interface {
+	OverRefs(over any, depth int) ([]values.Ref, error)
+}
+
 func (e *engine) listTools() []tool {
 	verbs := e.catalog.Open().AllVerbs()
-	slices.SortFunc(verbs, func(a, b values.VerbSpec) int { return cmp.Compare(a.ID, b.ID) })
+	seen := make(map[string]bool, len(verbs))
 	out := make([]tool, 0, len(verbs))
 	for _, spec := range verbs {
+		seen[spec.ID] = true
 		out = append(out, tool{Name: spec.ID, Description: spec.Description, InputSchema: inputSchema(spec)})
 	}
+	if _, listFn := e.getFallback(); listFn != nil {
+		for _, fb := range listFn() {
+			if seen[fb.Name] {
+				continue
+			}
+			seen[fb.Name] = true
+			out = append(out, tool{Name: fb.Name, Description: fb.Description, InputSchema: fb.InputSchema})
+		}
+	}
+	slices.SortFunc(out, func(a, b tool) int { return cmp.Compare(a.Name, b.Name) })
 	return out
 }
 
@@ -81,9 +100,9 @@ func refSchema(description string) values.Map {
 }
 
 type callParams struct {
-	Name      string      `json:"name"`
-	Arguments values.Args `json:"arguments"`
-	Context   any         `json:"context,omitempty"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
+	Context   any             `json:"context,omitempty"`
 }
 
 type toolContent struct {
@@ -97,24 +116,184 @@ type toolResult struct {
 	IsError    bool          `json:"isError,omitempty"`
 }
 
-func (e *engine) callTool(request callParams) (toolResult, *rpcError) {
+func decodeCallArgs(raw json.RawMessage) (values.Args, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return values.Args{}, nil
+	}
+	var args values.Args
+	if err := json.Unmarshal(trimmed, &args); err != nil {
+		return nil, err
+	}
+	if args == nil {
+		args = values.Args{}
+	}
+	return args, nil
+}
+
+func hasParam(spec values.VerbSpec, name string) bool {
+	return slices.ContainsFunc(spec.Params, func(p values.ParamSpec) bool { return p.Name == name })
+}
+
+func (e *engine) callTool(ctx context.Context, meta CallContext, request callParams) (toolResult, *rpcError) {
+	args, err := decodeCallArgs(request.Arguments)
+	if err != nil {
+		return toolResult{}, &rpcError{Code: -32602, Message: "Invalid tools/call arguments"}
+	}
 	spec, ok := e.catalog.Open().Verb(request.Name)
 	if !ok {
+		if res, handled := e.callFallback(ctx, meta, request); handled {
+			return res, nil
+		}
 		return toolResult{}, &rpcError{Code: -32602, Message: fmt.Sprintf("Unknown tool %q", request.Name)}
 	}
-	args := maps.Clone(request.Arguments)
+	if over, hasOver := args["over"]; hasOver && !hasParam(spec, "over") {
+		return e.callToolOver(ctx, meta, spec, request, args, over)
+	}
+	return e.callToolOne(ctx, meta, spec, request, args)
+}
+
+func (e *engine) callToolOne(ctx context.Context, meta CallContext, spec values.VerbSpec, request callParams, rawArgs values.Args) (toolResult, *rpcError) {
+	args := maps.Clone(rawArgs)
+	if args == nil {
+		args = values.Args{}
+	}
 	subject, supplied := takeContext(spec, request, args)
 	screen, err := e.subjectScreen(subject, supplied)
 	if err != nil {
 		return toolFailure(err), nil
 	}
+	args[values.CallContextKey] = meta
 	cmd := values.Command{Verb: request.Name, Args: args}
 	eval := e.actions.Evaluate(values.CommandEvent{Command: cmd}, screen)
 	run := e.actions.Execute(eval)
 	if err := run.State().Err(); err != nil {
+		if isMissingHandlerErr(err) {
+			if res, handled := e.callFallback(ctx, meta, request); handled {
+				return res, nil
+			}
+		}
 		return toolFailure(err), nil
 	}
 	return toolOutput(run), nil
+}
+
+func (e *engine) callToolOver(ctx context.Context, meta CallContext, spec values.VerbSpec, request callParams, args values.Args, over any) (toolResult, *rpcError) {
+	resolver, ok := e.records.(overResolver)
+	if !ok {
+		return toolFailure(fmt.Errorf("%s: over requires a store", request.Name)), nil
+	}
+	depth := overDepthArg(args["overDepth"])
+	members, err := resolver.OverRefs(over, depth)
+	if err != nil {
+		return toolFailure(err), nil
+	}
+	base := maps.Clone(args)
+	delete(base, "over")
+	delete(base, "overDepth")
+	results := make([]values.Map, 0, len(members))
+	done, failed := 0, 0
+	for _, ref := range members {
+		itemArgs := maps.Clone(base)
+		itemArgs["kind"] = ref.Kind
+		itemArgs["id"] = ref.ID
+		if hasParam(spec, "ref") && itemArgs["ref"] == nil {
+			itemArgs["ref"] = ref.String()
+		}
+		if spec.SubjectParam != "" && itemArgs[spec.SubjectParam] == nil {
+			itemArgs[spec.SubjectParam] = ref.String()
+		}
+		memberReq := callParams{Name: request.Name, Context: ref}
+		res, rpcErr := e.callToolOne(ctx, meta, spec, memberReq, itemArgs)
+		entry := values.Map{"ref": ref.String()}
+		switch {
+		case rpcErr != nil:
+			entry["error"] = rpcErr.Message
+			failed++
+		case res.IsError:
+			if len(res.Content) > 0 {
+				entry["error"] = res.Content[0].Text
+			} else {
+				entry["error"] = "tool failed"
+			}
+			failed++
+		default:
+			if v, ok := res.Structured["result"]; ok {
+				entry["result"] = v
+			} else {
+				entry["result"] = res.Structured
+			}
+			done++
+		}
+		results = append(results, entry)
+	}
+	out := values.Map{
+		"over": over, "tool": request.Name,
+		"done": done, "failed": failed, "results": results,
+	}
+	return encodeStructuredResult(out), nil
+}
+
+func overDepthArg(raw any) int {
+	switch v := raw.(type) {
+	case int:
+		return v
+	case float64:
+		return int(v)
+	case string:
+		if n, err := strconv.Atoi(strings.TrimSpace(v)); err == nil {
+			return n
+		}
+	}
+	return 1
+}
+
+func isMissingHandlerErr(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "actions: no live capability or global step for")
+}
+
+func (e *engine) callFallback(ctx context.Context, meta CallContext, request callParams) (toolResult, bool) {
+	callFn, _ := e.getFallback()
+	if callFn == nil {
+		return toolResult{}, false
+	}
+	rawArgs := request.Arguments
+	if trimmed := bytes.TrimSpace(rawArgs); len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		rawArgs = json.RawMessage("{}")
+	}
+	val, handled, err := callFn(ctx, meta, request.Name, rawArgs)
+	if !handled {
+		return toolResult{}, false
+	}
+	if err != nil {
+		return toolFailure(err), true
+	}
+	return encodeFallbackResult(val), true
+}
+
+func encodeFallbackResult(val any) toolResult {
+	encoded, err := json.Marshal(val)
+	if err != nil {
+		return toolFailure(err)
+	}
+	var decoded any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		return toolFailure(err)
+	}
+	structured, ok := decoded.(map[string]any)
+	if !ok {
+		structured = values.Map{"result": decoded}
+		encoded, _ = json.Marshal(structured)
+	}
+	return toolResult{Content: []toolContent{{Type: "text", Text: string(encoded)}}, Structured: structured}
+}
+
+func encodeStructuredResult(out values.Map) toolResult {
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		return toolFailure(err)
+	}
+	return toolResult{Content: []toolContent{{Type: "text", Text: string(encoded)}}, Structured: out}
 }
 
 func toolFailure(err error) toolResult {
@@ -124,6 +303,9 @@ func toolFailure(err error) toolResult {
 func toolOutput(run values.ActionRun) toolResult {
 	fields := make(values.Map)
 	for key, value := range run.State().Values() {
+		if key == values.CallContextKey {
+			continue
+		}
 		fields[key] = projectValue(value)
 	}
 	out := values.Map{
@@ -132,12 +314,17 @@ func toolOutput(run values.ActionRun) toolResult {
 	}
 	if prev, ok := fields["$prev"]; ok {
 		out["result"] = prev
+		mergeTopLevel(out, prev)
 	}
-	encoded, err := json.Marshal(out)
-	if err != nil {
-		return toolFailure(err)
+	return encodeStructuredResult(out)
+}
+
+func mergeTopLevel(out values.Map, prev any) {
+	if m, ok := prev.(values.Map); ok {
+		for k, v := range m {
+			out[k] = v
+		}
 	}
-	return toolResult{Content: []toolContent{{Type: "text", Text: string(encoded)}}, Structured: out}
 }
 
 // takeContext uses transport-level context when supplied. Otherwise it
@@ -148,7 +335,7 @@ func takeContext(spec values.VerbSpec, request callParams, args values.Args) (an
 	}
 	for _, alias := range []string{contextArg, "subject", "ref"} {
 		target, supplied := args[alias]
-		declared := slices.ContainsFunc(spec.Params, func(p values.ParamSpec) bool { return p.Name == alias })
+		declared := hasParam(spec, alias)
 		if supplied && !declared {
 			delete(args, alias)
 			return target, true

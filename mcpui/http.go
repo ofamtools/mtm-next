@@ -29,7 +29,8 @@ func NewHTTPHandlerWithToolbox(box *Toolbox) *HTTPHandler {
 	return &HTTPHandler{srv: &server{box: box, tools: box.ToolSpecs(), actor: core.Actor{Kind: "agent", ID: DefaultAgentID, Label: ServerName}}}
 }
 
-func NewHTTPHandlerFromHost(deps panehost.MCPHostDeps) http.Handler {
+// NewToolboxFromHost wires a Toolbox to daemon MCPHostDeps.
+func NewToolboxFromHost(deps panehost.MCPHostDeps) *Toolbox {
 	box := NewToolbox(deps.Store, nil)
 	box.ConfigAccess, box.RefreshSchemas, box.ActiveTurn = deps.ConfigAccess, deps.RefreshSchemas, deps.ActiveTurn
 	if deps.Store != nil {
@@ -43,7 +44,11 @@ func NewHTTPHandlerFromHost(deps panehost.MCPHostDeps) http.Handler {
 		p.ResolveLaunch, p.ResolveLaunchWithPrompt = deps.ResolveLaunch, deps.ResolveLaunchWithPrompt
 		p.Deliver, p.MCPURL = deps.Deliver, deps.MCPURL
 	}
-	return NewHTTPHandlerWithToolbox(box)
+	return box
+}
+
+func NewHTTPHandlerFromHost(deps panehost.MCPHostDeps) http.Handler {
+	return NewHTTPHandlerWithToolbox(NewToolboxFromHost(deps))
 }
 
 func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {

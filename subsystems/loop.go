@@ -22,6 +22,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/navigation"
 	"ofam.dev/mtm-next/subsystems/queue"
 	"ofam.dev/mtm-next/subsystems/records"
+	"ofam.dev/mtm-next/subsystems/refiner"
 	"ofam.dev/mtm-next/subsystems/registry"
 	"ofam.dev/mtm-next/subsystems/rendering"
 	"ofam.dev/mtm-next/subsystems/serving"
@@ -43,6 +44,7 @@ type Prototype struct {
 	checklists *checklists.Checklists
 	decks      *decks.Decks
 	queue      *queue.Queue
+	refiner    *refiner.Refiner
 	messaging  *messaging.Messaging
 	filesystem *filesystem.Filesystem
 	serving    *serving.Serving
@@ -60,6 +62,8 @@ type Prototype struct {
 	reader             values.GraphReader
 	asyncHost          bool
 	terminal           interface{ Close(string) error }
+	paneCtrl           PaneControl
+	mailNotifier       MailNotifier
 	paneLife           *values.PaneLifecycle
 	activeProjectCache activeProjectLabelCache
 }
@@ -98,11 +102,13 @@ func NewConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 type PrototypeOption func(*prototypeOptions)
 
 type prototypeOptions struct {
-	deckBaseURL string
-	spawner     decks.Spawner
-	asyncHost   bool
-	extensions  extensions.Options
-	panes       values.PaneLiveness
+	deckBaseURL  string
+	spawner      decks.Spawner
+	asyncHost    bool
+	extensions   extensions.Options
+	panes        values.PaneLiveness
+	paneCtrl     PaneControl
+	mailNotifier MailNotifier
 }
 
 // WithPaneHost names the terminal host that knows which panes still run.
@@ -152,17 +158,19 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		store:        store,
 		hostSettings: settings,
 
-		records:   rec,
-		catalog:   cat,
-		ui:        ui.NewConfigured(reader, live, cfg.Pages()),
-		rendering: rendering.NewWithSettings(live),
-		registry:  registry.New(),
-		config:    cfg,
-		settings:  live,
-		reader:    reader,
-		asyncHost: opts.asyncHost,
-		terminal:  closer,
-		paneLife:  lifecycle,
+		records:      rec,
+		catalog:      cat,
+		ui:           ui.NewConfigured(reader, live, cfg.Pages()),
+		rendering:    rendering.NewWithSettings(live),
+		registry:     registry.New(),
+		config:       cfg,
+		settings:     live,
+		reader:       reader,
+		asyncHost:    opts.asyncHost,
+		terminal:     closer,
+		paneCtrl:     opts.paneCtrl,
+		mailNotifier: opts.mailNotifier,
+		paneLife:     lifecycle,
 
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
 		filesystem: files,
@@ -172,6 +180,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.queue = queue.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
+	p.refiner = p.newRefiner(rec)
 	p.registerNouns()
 	for _, kind := range aitools.Kinds() {
 		p.registry.RegisterSource(kind, pagedSource(reader.Query, kind))
@@ -221,6 +230,9 @@ func (p *Prototype) Decks() *decks.Decks { return p.decks }
 
 // Checklists returns the living checklist subsystem shared by HTTP and TUI.
 func (p *Prototype) Checklists() *checklists.Checklists { return p.checklists }
+
+// Refiner returns the task refinement subsystem.
+func (p *Prototype) Refiner() *refiner.Refiner { return p.refiner }
 
 // Messaging returns the messaging subsystem.
 func (p *Prototype) Messaging() *messaging.Messaging { return p.messaging }

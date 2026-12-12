@@ -2,7 +2,9 @@ package serving
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"strings"
 )
 
 type rpcRequest struct {
@@ -31,27 +33,33 @@ func failure(id json.RawMessage, code int, message string) *rpcResponse {
 // HandleJSON handles one JSON-RPC message or batch. Notifications yield no
 // response body, so HTTP and other JSON transports can reuse this entry.
 func (e *engine) HandleJSON(body []byte) []byte {
+	return e.HandleJSONWithContext(context.Background(), CallContext{}, body)
+}
+
+// HandleJSONWithContext handles one JSON-RPC message or batch with caller
+// provenance threaded into executed tool verbs.
+func (e *engine) HandleJSONWithContext(ctx context.Context, meta CallContext, body []byte) []byte {
 	body = bytes.TrimSpace(body)
-	if !json.Valid(body) {
+	if len(body) == 0 || !json.Valid(body) {
 		return encodeResponse(failure(nil, -32700, "Parse error"))
 	}
 	if body[0] == '[' {
-		return e.handleBatch(body)
+		return e.handleBatch(ctx, meta, body)
 	}
-	if response := e.handleRequest(body); response != nil {
+	if response := e.handleRequest(ctx, meta, body); response != nil {
 		return encodeResponse(response)
 	}
 	return nil
 }
 
-func (e *engine) handleBatch(body []byte) []byte {
+func (e *engine) handleBatch(ctx context.Context, meta CallContext, body []byte) []byte {
 	var batch []json.RawMessage
 	if err := json.Unmarshal(body, &batch); err != nil || len(batch) == 0 {
 		return encodeResponse(failure(nil, -32600, "Invalid request"))
 	}
 	var responses []json.RawMessage
 	for _, message := range batch {
-		if response := e.handleRequest(message); response != nil {
+		if response := e.handleRequest(ctx, meta, message); response != nil {
 			responses = append(responses, encodeResponse(response))
 		}
 	}
@@ -62,12 +70,12 @@ func (e *engine) handleBatch(body []byte) []byte {
 	return encoded
 }
 
-func (e *engine) handleRequest(body []byte) *rpcResponse {
+func (e *engine) handleRequest(ctx context.Context, meta CallContext, body []byte) *rpcResponse {
 	var req rpcRequest
 	if err := json.Unmarshal(body, &req); err != nil || req.JSONRPC != "2.0" || req.Method == "" || !validID(req.ID) {
 		return failure(nil, -32600, "Invalid request")
 	}
-	result, err := e.dispatch(req)
+	result, err := e.dispatch(ctx, meta, req)
 	if req.ID == nil {
 		return nil
 	}
@@ -86,11 +94,11 @@ func validID(raw json.RawMessage) bool {
 	}
 }
 
-func (e *engine) dispatch(req rpcRequest) (any, *rpcError) {
+func (e *engine) dispatch(ctx context.Context, meta CallContext, req rpcRequest) (any, *rpcError) {
 	switch req.Method {
 	case "initialize":
 		return initialize(req.Params)
-	case "ping", "notifications/initialized":
+	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
 		return map[string]any{"tools": e.listTools()}, nil
@@ -99,12 +107,15 @@ func (e *engine) dispatch(req rpcRequest) (any, *rpcError) {
 		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
 			return nil, &rpcError{Code: -32602, Message: "Invalid tools/call parameters"}
 		}
-		result, err := e.callTool(p)
+		result, err := e.callTool(ctx, meta, p)
 		if err != nil {
 			return nil, err
 		}
 		return result, nil
 	default:
+		if strings.HasPrefix(req.Method, "notifications/") {
+			return map[string]any{}, nil
+		}
 		return nil, &rpcError{Code: -32601, Message: "Method not found"}
 	}
 }
@@ -113,8 +124,10 @@ func initialize(params json.RawMessage) (any, *rpcError) {
 	var request struct {
 		Version string `json:"protocolVersion"`
 	}
-	if err := json.Unmarshal(params, &request); err != nil || request.Version == "" {
-		return nil, &rpcError{Code: -32602, Message: "Expected a protocolVersion"}
+	if trimmed := bytes.TrimSpace(params); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+		if err := json.Unmarshal(trimmed, &request); err != nil {
+			return nil, &rpcError{Code: -32602, Message: "Invalid initialize parameters"}
+		}
 	}
 	version := request.Version
 	switch version {

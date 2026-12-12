@@ -330,6 +330,17 @@ type StepTrace struct {
 	Err     string
 }
 
+// CallContextKey names the internal RunState slot carrying caller provenance.
+const CallContextKey = "$call"
+
+// CallContext carries per-request caller provenance (pane, task, agent) into
+// action runs without reading process environment variables.
+type CallContext struct {
+	PaneID  string
+	TaskID  string
+	AgentID string
+}
+
 // RunState is the immutable value object threaded across composedOf steps.
 type RunState struct {
 	screen     Screen
@@ -343,6 +354,16 @@ type RunState struct {
 // NewRunState constructs a RunState over screen seeded with initial values.
 func NewRunState(screen Screen, initial Map) RunState {
 	return RunState{screen: screen, values: maps.Clone(initial)}
+}
+
+// CallContext returns the caller provenance seeded on this RunState, if any.
+func (rs RunState) CallContext() CallContext {
+	if v, ok := rs.values[CallContextKey]; ok {
+		if meta, ok := v.(CallContext); ok {
+			return meta
+		}
+	}
+	return CallContext{}
 }
 
 func (rs RunState) Screen() Screen     { return rs.screen }

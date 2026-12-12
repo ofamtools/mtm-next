@@ -104,6 +104,15 @@ func (b *Toolbox) Call(ctx context.Context, actor core.Actor, name string, raw j
 	return b.dispatcher().Call(ctx, actor, name, raw)
 }
 
+// CallAgent invokes a tool by agent ID without requiring callers to construct core.Actor.
+func (b *Toolbox) CallAgent(ctx context.Context, agentID, name string, raw json.RawMessage) (any, error) {
+	actor := core.Actor{Kind: "agent", ID: DefaultAgentID, Label: ServerName}
+	if id := strings.TrimSpace(agentID); id != "" {
+		actor.ID = id
+	}
+	return b.Call(ctx, actor, name, raw)
+}
+
 func WithPaneID(ctx context.Context, id string) context.Context {
 	if id == "" {
 		return ctx

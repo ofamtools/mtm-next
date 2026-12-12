@@ -6,6 +6,8 @@ package serving
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 
@@ -13,6 +15,24 @@ import (
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/values"
 )
+
+// CallContext carries per-request caller provenance (pane, task, agent).
+type CallContext = values.CallContext
+
+// FallbackTool describes a legacy MCP tool exposed through a temporary
+// pass-through fallback while its domain migrates into subsystems/.
+type FallbackTool struct {
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	InputSchema values.Map `json:"inputSchema"`
+}
+
+// FallbackCallFunc handles an unmigrated tool call; returning handled=false
+// reports an unknown tool.
+type FallbackCallFunc func(ctx context.Context, meta CallContext, name string, args json.RawMessage) (result any, handled bool, err error)
+
+// FallbackListFunc returns legacy tool schemas not yet in the live catalog.
+type FallbackListFunc func() []FallbackTool
 
 // Actions is the action stack a tool call runs through.
 type Actions interface {
@@ -69,3 +89,21 @@ func (s *Serving) Serve(ctx context.Context, listener net.Listener) error {
 // HandleJSON handles one JSON-RPC message or batch and returns the response
 // body (nil for notifications), for any transport that carries JSON.
 func (s *Serving) HandleJSON(message []byte) []byte { return s.engine.HandleJSON(message) }
+
+// HandleJSONWithContext handles one JSON-RPC message or batch with per-request
+// caller provenance (pane, task, agent) threaded into executed verbs.
+func (s *Serving) HandleJSONWithContext(ctx context.Context, meta CallContext, message []byte) []byte {
+	return s.engine.HandleJSONWithContext(ctx, meta, message)
+}
+
+// ServeStdio serves newline-delimited JSON-RPC over in and out until EOF or
+// ctx cancellation, seeding CallContext from MTM_PANE_ID and MTM_TASK_ID.
+func (s *Serving) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) error {
+	return s.engine.serveStdio(ctx, in, out)
+}
+
+// SetFallbackToolHandler installs an optional pass-through handler for tools
+// not yet registered in the live action catalog.
+func (s *Serving) SetFallbackToolHandler(call FallbackCallFunc, list ...FallbackListFunc) {
+	s.engine.setFallback(call, list...)
+}
