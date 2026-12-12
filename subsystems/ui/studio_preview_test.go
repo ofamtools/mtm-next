@@ -401,7 +401,7 @@ func TestBuildTableFlattensMultilineCells(t *testing.T) {
 		"notes":  "#!/bin/zsh\n# line two\n\techo hi",
 		"status": "pending",
 	}, nil, nil)
-	nav := values.NewNav(values.NewRecordSet([]values.Record{rec}, nil))
+	nav := values.NewNav("command", values.NewRecordSet([]values.Record{rec}, nil))
 	node, err := reg.Build("table", values.ViewInput{Nav: &nav, Params: values.Map{"columns": []any{"notes", "status"}}})
 	if err != nil {
 		t.Fatalf("build table: %v", err)
