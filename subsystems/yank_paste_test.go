@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
-	"ofam.dev/mtm-next/subsystems/clipboard"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -159,22 +158,18 @@ func TestYankCopiesTheDefaultFormat(t *testing.T) {
 	if held.text != "Ship it" {
 		t.Fatalf("y copied %q, want the title", held.text)
 	}
-	last, err := p.Clipboard().Value(clipboard.Unnamed)
-	if err != nil || last.Text() != "Ship it" || !slices.Equal(last.Refs(), []values.Ref{task.Ref()}) {
-		t.Fatalf("last yank = %q %v, %v", last.Text(), last.Refs(), err)
+	if got := registerText(t, p, "unnamed"); got != "Ship it" {
+		t.Fatalf("last yank = %q", got)
 	}
-	unnamed := values.Ref{Kind: "register", ID: clipboard.Unnamed}
-	page, err := p.UI().Open(values.Route{View: "show", Ref: &unnamed})
-	if err != nil || page.Record().Field("value").DisplayText() != "Ship it" {
-		t.Fatalf("the register does not show as a record: %v", err)
+	if got := clipRelated(t, p, values.Ref{Kind: "register", ID: "unnamed"}, "holds"); !slices.Equal(got, []values.Ref{task.Ref()}) {
+		t.Fatalf("the last yank holds %v", got)
 	}
 
 	held.err = errors.New("no display")
 	clipSet(t, p, "yank.defaultFormat", "id")
 	screen = vimStep(t, p, screen, "y")
-	last, _ = p.Clipboard().Value(clipboard.Unnamed)
-	if last.Text() != task.Ref().ID {
-		t.Fatalf("a failed system copy lost the yank: %q", last.Text())
+	if got := registerText(t, p, "unnamed"); got != task.Ref().ID {
+		t.Fatalf("a failed system copy lost the yank: %q", got)
 	}
 	if toasts := screen.Notifications(); !strings.Contains(toasts[len(toasts)-1].Message, "no display") {
 		t.Fatalf("a failed system copy was not reported: %v", toasts)
@@ -212,7 +207,7 @@ func TestYankPickerOffersEveryFormat(t *testing.T) {
 	}
 	picked := vimStep(t, p, selectRow(t, p, screen, "format", "value"), "enter")
 	if held.text != "https://example.com/a" || picked.Top().Z() != 0 {
-		t.Fatalf("Enter copied %q at z%d", held.text, picked.Top().Z())
+		t.Fatalf("Enter copied %q at z%d: %v", held.text, picked.Top().Z(), picked.Notifications())
 	}
 	shared := vimStep(t, p, selectRow(t, p, screen, "format", "link"), "ctrl+s")
 	clips := clipAll(t, p, "clip")
@@ -405,9 +400,9 @@ func TestYankPasteKeysCanBeFreed(t *testing.T) {
 		return saved.Field("pinStatus").DisplayText()
 	}
 	screen := clipOutline(t, p, task)
-	vimStep(t, p, screen, "!")
+	vimStep(t, p, screen, "#")
 	if pin() != "pinned" {
-		t.Fatalf("! left the pin %q", pin())
+		t.Fatalf("# left the pin %q", pin())
 	}
 	clipSet(t, p, "keys.yankPaste", false)
 	vimStep(t, p, screen, "y", "p")
@@ -427,13 +422,13 @@ func TestPasteIntoALiveTerminal(t *testing.T) {
 		proto: p, screen: p.UI().Mount(portal), term: startLiveTerminal(t, pane.Ref().ID), paneID: pane.Ref().ID,
 		target: values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 30}},
 	}
-	p.Clipboard().Yank(clipboard.NewValue(clipboard.ValueSpec{Text: "echo yanked"}), "")
 	probe.step(t, values.LayoutEvent{})
 	probe.key(t, "k")
 	probe.key(t, "enter")
 	probe.key(t, "ctrl+a")
 	probe.key(t, "q")
 	probe.requireMode(t, values.TerminalBrowseMode)
+	probe.screen = clipRun(t, p, probe.screen, "register.yank", values.Args{"value": "echo yanked"})
 	sent := probe.requireEffect(t, probe.key(t, "p"), "pty.send")
 	if sent.Key.Text != "echo yanked" {
 		t.Fatalf("pasted %q", sent.Key.Text)

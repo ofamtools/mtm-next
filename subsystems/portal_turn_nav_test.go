@@ -199,7 +199,7 @@ func TestPortalTurnNavFlagsSurfaceOnBothHomes(t *testing.T) {
 			t.Fatal("read unflagged doc on Home")
 		}
 	}
-	for _, key := range []string{"s", "!"} {
+	for _, key := range []string{"s", "#"} {
 		h.selectNavRef(f.items[1].Ref())
 		h.key(key)
 		for _, scope := range []values.Ref{f.pane.Ref(), f.project.Ref()} {
@@ -323,7 +323,7 @@ func TestPortalTurnNavScrollAndLiveHome(t *testing.T) {
 		t.Fatal("mounted Home did not refresh after unstar")
 	}
 	// Each status occupies its own column, even when the other flags are absent.
-	h.key("!")
+	h.key("#")
 	gutter := h.region("nav").Nav().ActivityGutter(mustTurnNavLoad(t, f.proto, last.Ref()))
 	if len(gutter) != 4 || gutter[0].Label != " " || gutter[1].Label != " " || gutter[2].Label != "⚑" || gutter[3].Label != "▤" {
 		t.Fatalf("gutter = %+v", gutter)

@@ -68,7 +68,16 @@ func (p *Prototype) stepPasteOutline(rs values.RunState, args values.Args) value
 	if len(pasted) == 0 {
 		return rs.Fail(fmt.Errorf("nothing to paste"))
 	}
-	p.clipboard.Moved(source.String("register", ""))
+	if name := source.String("register", ""); source.Bool("cut", false) && name != "" {
+		// The rows are where they were cut to: pasting again copies them.
+		held, err := p.storedRegister(name)
+		if err == nil {
+			err = p.setRegister(name, held.Copied())
+		}
+		if err != nil {
+			return rs.Fail(err)
+		}
+	}
 	// A filtered outline can leave the new row out; the paste still stands.
 	if selected, _ := regionStep(rs, "page.selectRecord", values.Args{"ref": pasted[0]}); selected.Err() == nil {
 		rs = selected

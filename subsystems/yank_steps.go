@@ -16,9 +16,6 @@ func WithClipboardHost(host clipboard.Host) PrototypeOption {
 	return func(opts *prototypeOptions) { opts.clipboard = host }
 }
 
-// Clipboard returns the registers and system clipboard subsystem.
-func (p *Prototype) Clipboard() *clipboard.Clipboard { return p.clipboard }
-
 func (p *Prototype) registerClipboardSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	steps["yank.formats"] = p.stepYankFormats
 	steps["yank.copy"] = p.stepYankCopy
@@ -103,7 +100,14 @@ func (p *Prototype) stepYankCopy(rs values.RunState, args values.Args) values.Ru
 	if value.Empty() {
 		return rs.Fail(fmt.Errorf("nothing here to yank"))
 	}
-	p.clipboard.Yank(value, args.String("reg", ""))
+	if err := p.yankRegister(value); err != nil {
+		return rs.Fail(err)
+	}
+	if name := args.String("reg", ""); name != "" && name != registerUnnamed && name != registerYank {
+		if err := p.setRegister(name, value); err != nil {
+			return rs.Fail(err)
+		}
+	}
 	done := "Yanked"
 	if value.Cut() {
 		done = "Cut"
@@ -128,7 +132,10 @@ func (p *Prototype) copyToSystem(value clipboard.Value) (note, tone string) {
 	if !p.settings.Bool("yank.systemClipboard", true) {
 		return " · register only", "info"
 	}
-	copied, err := p.clipboard.Share(value)
+	copied, err := p.clipboard.Copy(value)
+	if copied && err == nil {
+		err = p.setRegister(registerClipboard, value.Copied())
+	}
 	switch {
 	case err != nil:
 		return " · register only: " + err.Error(), "warning"
@@ -175,12 +182,12 @@ func (p *Prototype) pushClip(rs values.RunState, value clipboard.Value) (bool, e
 // clipboard.
 func (p *Prototype) stepClipboardPush(rs values.RunState, args values.Args) values.RunState {
 	value := clipboard.NewValue(clipboard.ValueSpec{Text: args.String("text", "")})
-	for _, name := range []string{clipboard.Unnamed, clipboard.System} {
+	for _, name := range []string{registerUnnamed, registerClipboard} {
 		if strings.TrimSpace(value.Text()) != "" {
 			break
 		}
 		var err error
-		if value, err = p.clipboard.Value(name); err != nil {
+		if value, err = p.register(name); err != nil {
 			return rs.Fail(err)
 		}
 	}
@@ -204,7 +211,9 @@ func (p *Prototype) stepClipboardCopy(rs values.RunState, args values.Args) valu
 		return rs.Fail(err)
 	}
 	value := p.clipValue(rec)
-	p.clipboard.Yank(value, "")
+	if err := p.yankRegister(value); err != nil {
+		return rs.Fail(err)
+	}
 	note, tone := p.copyToSystem(value)
 	if _, err := rec.Patch(values.Map{"copiedAt": time.Now().UTC().Format(data.TimeFormat)}); err != nil {
 		return rs.Fail(err)

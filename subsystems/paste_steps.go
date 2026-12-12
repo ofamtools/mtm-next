@@ -52,20 +52,20 @@ func (p *Prototype) pasteSource(args values.Args) (clipboard.Value, string, erro
 	}
 	name := args.String("reg", "")
 	if from, ok := args.Ref("from"); ok {
-		if from.Kind != clipboard.Kind {
-			rec, err := p.readStepRecord(args, "from")
+		rec, err := p.readStepRecord(args, "from")
+		if err != nil || from.Kind != registerKind {
 			return p.clipValue(rec), "", err
 		}
-		name = from.ID
+		name = rec.Field("name").DisplayText()
 	}
 	explicit := name != ""
 	if !explicit {
-		name = clipboard.Unnamed
+		name = registerUnnamed
 	}
-	value, err := p.clipboard.Value(name)
+	value, err := p.register(name)
 	if err == nil && value.Empty() && !explicit {
-		name = clipboard.System
-		value, err = p.clipboard.Value(name)
+		name = registerClipboard
+		value, err = p.register(name)
 	}
 	if err == nil && value.Empty() {
 		err = fmt.Errorf("register %s is empty: yank something first", name)

@@ -644,9 +644,9 @@
     {"verb": "yank.formats", "args": {"format": "ref"}, "as": "formats"},
     {"verb": "yank.copy", "args": {"format": "$step.formats.first", "cut": true}}
   ]},
-  {"id": "yank.pick", "description": "Yank from the focused record: pick any of its values, each shown as it will be copied", "meta": {"record": true}, "tags": ["standard"], "params": [{"name": "record", "type": "ref", "description": "Record to yank (default: the checked rows, else the focused record)"}, {"name": "reg", "type": "string", "description": "Also keep it in this register"}], "composedOf": [
+  {"id": "yank.pick", "description": "Yank from the focused record: pick any of its values, each shown as it will be copied", "meta": {"record": true}, "tags": ["standard"], "params": [{"name": "record", "type": "ref", "description": "Record to yank (default: the checked rows, else the focused record)"}], "composedOf": [
     {"verb": "yank.formats", "args": {"primary": ["title", "url", "filePath"], "primaryByKind": {"command": ["command", "scriptPath"]}}, "as": "formats"},
-    {"verb": "ui.pick", "args": {"items": "$step.formats", "title": "Yank", "page": "yank_picker", "onPick": "yank.copy", "onPickArgs": {"text": "$picked.text", "refs": "$picked.refs", "valueKind": "$picked.valueKind", "format": "$picked.format", "reg": ".reg"}}}
+    {"verb": "ui.pick", "args": {"items": "$step.formats", "title": "Yank", "page": "yank_picker", "onPick": "yank.copy", "onPickArgs": {"text": "$picked.text", "refs": "$picked.refs", "valueKind": "$picked.valueKind", "format": "$picked.format"}}}
   ]},
   {"id": "yank.share", "description": "Yank the selected format and put it on the shared clipboard", "composedOf": [
     {"verb": "yank.copy", "args": {"format": "$subject", "share": true}},

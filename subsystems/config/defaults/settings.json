@@ -26,7 +26,7 @@
   {"key": "pastePicker.navWidth", "value": 60, "description": "Width, in percent, of the source list in the Paste Picker."},
   {"key": "yankPicker.listWidth", "value": 45, "description": "Width, in percent, of the format list in the yank picker."},
   {"key": "clipboardPicker.listWidth", "value": 55, "description": "Width, in percent, of the clip list in the Shared Clipboard picker."},
-  {"key": "keys.yankPaste", "value": true, "description": "Bind the yank, paste and shared clipboard keys (y, Y, p, P, g I, g X, g y, g Y, alt+p) and toggle the pin with !; off frees them and gives p back to the pin."},
+  {"key": "keys.yankPaste", "value": true, "description": "Bind the yank, paste and shared clipboard keys (y, Y, p, P, g I, g X, g y, g Y, alt+p) and toggle the pin with #; off frees them and gives p back to the pin."},
   {"key": "portal.navStyle", "value": "turns", "options": ["turns", "sections"], "description": "Portal navigation layout: chronological turn artifacts or legacy sections."},
   {"key": "portal.navLinks", "value": {}, "description": "Selected navigation link IDs per Portal scope ref."},
   {"key": "portal.feedTypes", "value": {}, "description": "Independently selected feed type IDs per Portal scope ref."},

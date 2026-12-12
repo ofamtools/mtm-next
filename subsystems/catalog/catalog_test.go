@@ -312,7 +312,7 @@ func TestDefaultBindings(t *testing.T) {
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "!->record.pin", "p->paste.after", "P->paste.before", "g I->paste.into",
+		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "#->record.pin", "p->paste.after", "P->paste.before", "g I->paste.into",
 		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",

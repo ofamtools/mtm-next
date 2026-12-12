@@ -39,6 +39,7 @@ func (v Value) Text() string       { return v.spec.Text }
 func (v Value) Kind() string       { return v.spec.Kind }
 func (v Value) Field() string      { return v.spec.Field }
 func (v Value) Refs() []values.Ref { return slices.Clone(v.spec.Refs) }
+func (v Value) Origin() string     { return v.spec.Origin }
 func (v Value) Cut() bool          { return v.spec.Cut && len(v.spec.Refs) > 0 }
 
 // Empty reports whether the value holds nothing to paste.

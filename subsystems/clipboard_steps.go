@@ -25,24 +25,27 @@ func (p *Prototype) stepPasteSources(rs values.RunState, args values.Args) value
 			"actions": p.pasteActions(args, from),
 		}, nil, nil))
 	}
-	names := p.clipboard.Names()
-	for _, name := range names {
-		if name == clipboard.System {
-			continue
-		}
-		value, err := p.clipboard.Value(name)
+	registers, err := p.reader.Query(values.QuerySpec{Kind: registerKind, SortBy: "name"})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	for _, rec := range registers.Items() {
+		name := rec.Field("name").DisplayText()
+		value, err := p.storedRegister(name)
 		if err != nil {
 			return rs.Fail(err)
 		}
-		label := "Register \"" + name
-		if name == clipboard.Unnamed {
-			label = "Last yank"
+		if name != registerClipboard && !value.Empty() {
+			title := "Register \"" + name
+			if name == registerUnnamed {
+				title = "Last yank"
+			}
+			add(title, `"`+name, p.typed(value), rec.Ref())
 		}
-		add(label, `"`+name, p.typed(value), values.Ref{Kind: clipboard.Kind, ID: name})
 	}
-	system, systemErr := p.clipboard.Value(clipboard.System)
+	system, systemErr := p.register(registerClipboard)
 	if systemErr == nil && !system.Empty() {
-		add("System clipboard", `"`+clipboard.System, p.typed(system), values.Ref{Kind: clipboard.Kind, ID: clipboard.System})
+		add("System clipboard", `"`+registerClipboard, p.typed(system), registerRef(registerClipboard))
 	}
 	clips, err := p.reader.Query(values.QuerySpec{Kind: data.KindClip, SortBy: "createdAt", Desc: true, Limit: args.Int("clips", 20)})
 	if err != nil {

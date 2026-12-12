@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/subsystems/clipboard"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/shellio"
 	"ofam.dev/mtm-next/subsystems/values"
@@ -145,7 +146,7 @@ func (p *Prototype) stepShellOpen(rs values.RunState, args values.Args) values.R
 		if path == "" {
 			path = vars["REF"]
 		}
-		if err := p.setRegister(registerPath, path, subject.Ref().String()); err != nil {
+		if err := p.setRegister(registerPath, clipboard.NewValue(clipboard.ValueSpec{Text: path, Origin: subject.Ref().String()})); err != nil {
 			return rs.Fail(err)
 		}
 		title += " · " + subject.Title()
@@ -198,7 +199,7 @@ func (p *Prototype) stepShellRun(rs values.RunState, args values.Args) values.Ru
 		}
 	}
 	p.shell.Remember(prefix, raw, p.settings.Int("shell.historyLimit", 200))
-	if err := p.setRegister(registerCommand, prefix+raw, ""); err != nil {
+	if err := p.setRegister(registerCommand, clipboard.NewValue(clipboard.ValueSpec{Text: prefix + raw})); err != nil {
 		return rs.Fail(err)
 	}
 	fx := values.Effect{Kind: EffectShellRun, Payload: payload}
@@ -303,7 +304,7 @@ func (p *Prototype) stepShellFinished(rs values.RunState, args values.Args) valu
 		done = append(done, "wrote "+field)
 	}
 	if args.Bool("yank", false) && stdout != "" && p.settings.Bool("shell.yankOutput", true) {
-		if err := p.yankRegister(stdout, saved.String()); err != nil {
+		if err := p.yankRegister(clipboard.NewValue(clipboard.ValueSpec{Text: stdout, Origin: saved.String()})); err != nil {
 			return rs.Fail(err)
 		}
 		done = append(done, "yanked")

@@ -182,9 +182,8 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		shell:      shellio.New(shellio.Options{Runner: opts.shellRunner}),
 		filesystem: files,
 		aiTools:    tools,
-		clipboard:  clipboard.New(opts.clipboard, cfg.Over(rec.Reader()).Schema),
+		clipboard:  clipboard.New(opts.clipboard),
 	}
-	reader.add(p.clipboard.Reader(), clipboard.Kind)
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
