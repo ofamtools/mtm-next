@@ -661,14 +661,14 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 	switch action {
 	case "subject":
 		if _, ok := a["value"]; !ok {
-			return d.prompt(rs, "subject", "Sample record • kind:id", "")
+			return p.openStudioSamplePicker(rs, &d)
 		}
-		if a.String("value", "") == "" {
-			d.subject = nil
-		} else if ref, ok := a.Ref("value"); ok {
+		if ref, ok := a.Ref("value"); ok && !ref.IsZero() {
 			d.subject = &ref
+		} else if a.String("value", "") == "" {
+			d.subject = nil
 		} else {
-			return rs.Fail(fmt.Errorf("enter kind:id"))
+			return rs.Fail(fmt.Errorf("pick a valid sample record"))
 		}
 	case "select":
 		ref, ok := a.Ref("definition")
@@ -800,6 +800,9 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 			d.canvas = d.ensureCanvasFor(created)
 			d.hasCanvas = true
 			d.canvasRef = created.Ref()
+			if d.target != "" {
+				rs = rs.WithScreen(rs.Screen().FocusRegion(d.target))
+			}
 		}
 		d.notice, d.noticeTone = "Staged new "+created.Ref().String(), "success"
 	case "copyDraft":

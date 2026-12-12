@@ -621,6 +621,11 @@ func (s Screen) withTop(page Page) Screen {
 	return s
 }
 
+// FocusRegion focuses the named region on the top page.
+func (s Screen) FocusRegion(id string) Screen {
+	return s.withTop(s.Top().Page().Focus(id))
+}
+
 // RefreshTop updates the visible live page after a graph change.
 func (s Screen) RefreshTop() (Screen, error) {
 	page := s.Top().Page()

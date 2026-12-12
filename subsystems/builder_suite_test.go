@@ -113,9 +113,12 @@ func TestBuilderSuiteEightTabStudioDefaultActivePages(t *testing.T) {
 		t.Fatalf("new blank page draft ref = %s, want new page record", c.DraftRef)
 	}
 
-	// On the new blank canvas, +/- while in split preview adds/removes split panes
-	// (minimum 2), and Enter applies all N columns/rows at once.
-	s = listKeys(t, p, s, "shift+tab", "s", "+", "+")
+	// Pressing n in studio-catalog stages a new blank page AND auto-focuses the right Canvas,
+	// so s / + / - / enter flows immediately with zero Shift+Tab required!
+	if got := activeRegionMode(s.Top().Page()); got != "studio-canvas" {
+		t.Fatalf("after pressing n for blank page, focused region mode = %q, want studio-canvas", got)
+	}
+	s = listKeys(t, p, s, "s", "+", "+")
 	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
 	if c.SplitPreview == nil || c.SplitPreview.EffectiveCount() != 4 {
 		t.Fatalf("after s + +, split count = %+v, want 4", c.SplitPreview)

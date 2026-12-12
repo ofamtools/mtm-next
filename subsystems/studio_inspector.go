@@ -371,3 +371,52 @@ func (d designer) windowText(text string, height int) string {
 	start := min(d.offset, max(0, len(lines)-height))
 	return strings.Join(lines[start:min(len(lines), start+height)], "\n")
 }
+
+// openStudioSamplePicker opens the generic reusable ui.pick record picker so the
+// user picks a real record from the store rather than ever typing raw kind:id text.
+func (p *Prototype) openStudioSamplePicker(rs values.RunState, d *designer) values.RunState {
+	var rows []values.Record
+	rows = append(rows, values.NewRecord(
+		values.Ref{Kind: "choice", ID: "clear"},
+		values.Schema{},
+		values.Map{
+			"id":          "clear",
+			"title":       "Clear sample record (use default)",
+			"description": "Reset preview to automatic sample selection",
+			"value":       "",
+		},
+		nil, nil,
+	))
+	for _, kind := range []string{"task", "project", "lane", "note", "document", "command"} {
+		set, err := d.sandbox.Query(values.QuerySpec{Kind: kind, Limit: 25})
+		if err != nil {
+			continue
+		}
+		for _, rec := range set.Items() {
+			title := strings.TrimSpace(rec.Title())
+			if title == "" {
+				title = rec.Ref().ID
+			}
+			rows = append(rows, values.NewRecord(
+				values.Ref{Kind: "choice", ID: rec.Ref().String()},
+				values.Schema{},
+				values.Map{
+					"id":          rec.Ref().String(),
+					"title":       fmt.Sprintf("[%s] %s", kind, title),
+					"description": rec.Ref().String(),
+					"value":       rec.Ref(),
+				},
+				nil, nil,
+			))
+		}
+	}
+	return rs.Invoke(values.Command{
+		Verb: "ui.pick",
+		Args: values.Args{
+			"title":      "Pick Sample Record for Preview",
+			"items":      values.NewRecordSet(rows, nil),
+			"onPick":     "designer.subject",
+			"onPickArgs": values.Map{"value": "$picked.value"},
+		},
+	})
+}
