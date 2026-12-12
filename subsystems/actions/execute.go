@@ -2,7 +2,6 @@ package actions
 
 import (
 	"fmt"
-	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -21,7 +20,7 @@ func (e *engine) Execute(eval values.Evaluation) values.ActionRun {
 	if !ok {
 		return complete(rs)
 	}
-	return e.execute(rs, cmd, eval.Chain(), nil, complete)
+	return e.execute(rs, cmd, eval.Chain(), nil, false, complete)
 }
 
 type continuation func(values.RunState) values.ActionRun
@@ -33,16 +32,21 @@ func complete(rs values.RunState) values.ActionRun {
 type invocation struct {
 	command values.Command
 	route   string
+	step    bool
 }
 
-func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.ResponderChain, stack []invocation, after continuation) values.ActionRun {
+func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.ResponderChain, stack []invocation, stepCall bool, after continuation) values.ActionRun {
 	route := rs.Screen().ActiveRoute().Key()
-	for _, active := range stack {
-		if active.route == route && reflect.DeepEqual(active.command, cmd) {
-			return complete(rs.Fail(fmt.Errorf("actions: recursive invocation of %q on %s", cmd.Verb, route)))
+	composedPath := stepCall
+	for _, active := range slices.Backward(stack) {
+		if active.route == route && active.command.Verb == cmd.Verb &&
+			(composedPath || reflect.DeepEqual(active.command, cmd)) {
+			return after(rs.Fail(fmt.Errorf("actions: recursive invocation of %q on %s", cmd.Verb, route)))
 		}
+		// Explicit invocations keep the command-and-route recursion check.
+		composedPath = composedPath && active.step
 	}
-	stack = append(slices.Clone(stack), invocation{command: cmd, route: route})
+	stack = append(slices.Clone(stack), invocation{command: cmd, route: route, step: stepCall})
 	if sub, ok := cmd.Args["subject"].(values.Capable); ok {
 		if slices.ContainsFunc(chain.Path(), func(c values.Capable) bool { return c.Ref() == sub.Ref() }) {
 			chain = chain.PreferOwner(sub.Ref())
@@ -50,14 +54,26 @@ func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.Re
 			chain = newBindingTable(e.open(), e.globals).Build(append([]values.Capable{sub}, chain.Path()...))
 		}
 	}
-	steps := e.expand(cmd)
+	subject, explicit := cmd.Args["subject"]
+	if !explicit {
+		if stepCall {
+			subject, _ = rs.Value("$subject")
+		} else {
+			subject = subjectOf(chain, cmd)
+		}
+	}
+	spec, ok := e.open().Verb(cmd.Verb)
+	if !ok {
+		spec.ID = cmd.Verb
+	}
+	steps := spec.Expand(commandArgs(cmd, stepCall))
 	var owner values.Ref
 	if len(steps) == 1 && steps[0].Verb == cmd.Verb {
 		owner = cmd.Owner
 	} else if !cmd.Owner.IsZero() {
 		chain = chain.PreferOwner(cmd.Owner)
 	}
-	return newStepRunner(e, chain, stack, after).Run(rs.WithSubject(subjectOf(chain, cmd)), steps, owner)
+	return newStepRunner(e, chain, stack, after).Run(rs.WithSubject(subject), steps, owner)
 }
 
 // Cancel clears any pending chord on the run's Screen and marks it cancelled.
@@ -69,9 +85,6 @@ func (e *engine) Cancel(run values.ActionRun) values.ActionRun {
 
 // subjectOf is the selected record on the walked chain, else the command owner.
 func subjectOf(chain values.ResponderChain, cmd values.Command) any {
-	if s, ok := cmd.Args["subject"]; ok {
-		return s
-	}
 	var focused values.Record
 	for _, obj := range chain.Path() {
 		if rec, ok := obj.(values.Record); ok {
@@ -92,16 +105,18 @@ func subjectOf(chain values.ResponderChain, cmd values.Command) any {
 	return cmd.Owner
 }
 
-func (e *engine) expand(cmd values.Command) []values.StepSpec {
+func commandArgs(cmd values.Command, resolved bool) values.Args {
 	args := make(values.Args, len(cmd.Args)+1)
-	maps.Copy(args, cmd.Args)
+	for name, value := range cmd.Args {
+		if resolved {
+			value = resolvedArg{value}
+		}
+		args[name] = value
+	}
 	if _, set := args["count"]; !set && cmd.Count > 0 {
 		args["count"] = cmd.Count
 	}
-	if vs, ok := e.open().Verb(cmd.Verb); ok {
-		return vs.Expand(args)
-	}
-	return []values.StepSpec{{Verb: cmd.Verb, Args: args}}
+	return args
 }
 
 // StepRunner threads action state through a command's steps and continuations.
@@ -121,16 +136,21 @@ func newStepRunner(e *engine, chain values.ResponderChain, stack []invocation, a
 func (r StepRunner) Run(rs values.RunState, steps []values.StepSpec, owner values.Ref) values.ActionRun {
 	for i, step := range steps {
 		before := len(rs.Effects())
-		rs = r.RunOne(rs, step, owner)
+		next, stepCall := r.runOne(rs, step, owner)
+		rs = next
 		if rs.Err() != nil {
-			return complete(rs)
+			return r.after(rs)
 		}
 		remaining := steps[i+1:]
 		if awaitsAsync(rs.Effects()[before:]) {
 			return r.PauseForAsync(rs, remaining)
 		}
 		if st, cmd, ok := rs.TakeInvocation(); ok {
-			return r.invoke(st, cmd, remaining)
+			var composed *values.StepSpec
+			if stepCall {
+				composed = &step
+			}
+			return r.invoke(st, cmd, remaining, composed)
 		}
 	}
 	return r.after(rs)
@@ -140,7 +160,7 @@ func (r StepRunner) Run(rs values.RunState, steps []values.StepSpec, owner value
 func (r StepRunner) PauseForAsync(rs values.RunState, remaining []values.StepSpec) values.ActionRun {
 	return values.NewActionRun(rs, false, func(st values.RunState, ev values.EffectResultEvent) values.ActionRun {
 		if ev.Err != nil {
-			return complete(st.Fail(ev.Err))
+			return r.after(st.Fail(ev.Err))
 		}
 		return r.resume(st.WithValue(ev.Slot, ev.Value), remaining)
 	})
@@ -148,16 +168,26 @@ func (r StepRunner) PauseForAsync(rs values.RunState, remaining []values.StepSpe
 
 func (r StepRunner) resume(rs values.RunState, remaining []values.StepSpec) values.ActionRun {
 	if st, cmd, ok := rs.TakeInvocation(); ok {
-		return r.invoke(st, cmd, remaining)
+		return r.invoke(st, cmd, remaining, nil)
 	}
 	return r.Run(rs, remaining, values.Ref{})
 }
 
-func (r StepRunner) invoke(rs values.RunState, cmd values.Command, remaining []values.StepSpec) values.ActionRun {
+func (r StepRunner) invoke(rs values.RunState, cmd values.Command, remaining []values.StepSpec, step *values.StepSpec) values.ActionRun {
 	subject, _ := rs.Value("$subject")
-	chain := r.engine.Chain(rs.Screen())
-	return r.engine.execute(rs, cmd, chain, r.stack, func(st values.RunState) values.ActionRun {
-		return r.Run(st.WithSubject(subject), remaining, values.Ref{})
+	chain := r.chain
+	if step == nil {
+		chain = r.engine.Chain(rs.Screen())
+	}
+	return r.engine.execute(rs, cmd, chain, r.stack, step != nil, func(st values.RunState) values.ActionRun {
+		st = st.WithSubject(subject)
+		if step != nil {
+			st = finishStep(st, *step, cmd.Owner)
+		}
+		if st.Err() != nil {
+			return r.after(st)
+		}
+		return r.Run(st, remaining, values.Ref{})
 	})
 }
 
@@ -170,21 +200,31 @@ func awaitsAsync(fx []values.Effect) bool {
 	return false
 }
 
-// RunOne guards, resolves and applies one step, then records its trace.
+// RunOne guards and resolves a step, then applies its atomic handler or
+// queues a composed step's invocation.
 func (r StepRunner) RunOne(rs values.RunState, step values.StepSpec, target values.Ref) values.RunState {
+	next, _ := r.runOne(rs, step, target)
+	return next
+}
+
+// runOne also reports whether the invocation came from the catalog step.
+func (r StepRunner) runOne(rs values.RunState, step values.StepSpec, target values.Ref) (values.RunState, bool) {
 	resolver := newRefResolver(rs.Values())
 	pass, err := parseGuard(step.When).Eval(resolver)
 	if err != nil {
-		return failStep(rs, step.Verb, err)
+		return failStep(rs, step.Verb, err), false
 	}
 	if !pass {
-		return rs.WithStep(values.StepTrace{Verb: step.Verb, Skipped: true})
+		return rs.WithStep(values.StepTrace{Verb: step.Verb, Skipped: true}), false
 	}
 	apply, owner, ok := r.handler(step.Verb, target)
-	if !ok {
-		return failStep(rs, step.Verb, fmt.Errorf("actions: no live capability or global step for %q", step.Verb))
+	if ok {
+		return finishStep(apply(rs, resolver.ResolveArgs(step.Args)), step, owner), false
 	}
-	return finishStep(apply(rs, resolver.ResolveArgs(step.Args)), step, owner)
+	if spec, ok := r.engine.open().Verb(step.Verb); ok && spec.IsComposed() {
+		return rs.Invoke(values.Command{Verb: step.Verb, Args: resolver.ResolveArgs(step.Args), Owner: target}), true
+	}
+	return failStep(rs, step.Verb, fmt.Errorf("actions: no live capability or global step for %q", step.Verb)), false
 }
 
 func failStep(rs values.RunState, verb string, err error) values.RunState {
@@ -250,6 +290,9 @@ func isReference(s string) bool {
 
 type literalArg string
 
+// resolvedArg carries a caller's evaluated argument through catalog expansion.
+type resolvedArg struct{ value any }
+
 // Resolve replaces "$subject", "$prev", "$step.<name>" and their
 // map keys or ".first" / ".len" accessors with values from earlier steps.
 func (r RefResolver) Resolve(v any) any {
@@ -257,6 +300,8 @@ func (r RefResolver) Resolve(v any) any {
 		return string(text)
 	}
 	switch nested := v.(type) {
+	case resolvedArg:
+		return nested.value
 	case values.Args:
 		return r.ResolveArgs(nested)
 	case values.Map:

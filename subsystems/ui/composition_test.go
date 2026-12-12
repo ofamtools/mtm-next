@@ -7,6 +7,75 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
+func TestCompositionPreparesScopedProperties(t *testing.T) {
+	for _, scope := range []string{"direct", "selected", "repeat"} {
+		t.Run(scope, func(t *testing.T) {
+			g := &projectionGraph{fakeGraph: newFakeGraph(), rev: 1}
+			schema := g.schemas["task"]
+			schema.Fields = append(schema.Fields, values.Field{Name: "pane", Label: "Pane", Kind: values.FieldRef, RefKind: "pane"})
+			g.schemas["task"] = schema
+			task := values.Ref{Kind: "task", ID: "t1"}
+			pane := values.Ref{Kind: "pane", ID: "p1"}
+			secondPane := values.Ref{Kind: "pane", ID: "p2"}
+			g.add(secondPane.Kind, secondPane.ID, values.Map{"title": "second pane"})
+			g.raw[task]["pane"] = pane
+			g.raw[values.Ref{Kind: "task", ID: "t2"}]["pane"] = secondPane
+			g.add("template", "details", values.Map{"root": values.Map{"leaf": values.Map{"viewKey": "show"}}})
+			g.add("template", "selected", values.Map{"root": values.Map{"templateRef": "details"}})
+			g.add("template", "repeat", values.Map{"root": values.Map{
+				"repeat": "items", "body": values.Map{"templateRef": "details"},
+			}})
+
+			config := values.RegionConfig{ID: "details", Kind: values.RegionDetail, ViewKey: "show",
+				Source: values.SourceConfig{From: "record"}}
+			route := values.Route{View: "example", Ref: &task}
+			switch scope {
+			case "selected":
+				config.TemplateRef = "selected"
+			case "repeat":
+				config.Kind = values.RegionList
+				config.TemplateRef = "repeat"
+				config.Source = values.SourceConfig{From: "query", Kind: "task"}
+				route.Ref = nil
+			}
+			u := New(g, nil)
+			page, err := u.loader.OpenConfig(values.PageConfig{ID: route.View, Regions: []values.RegionConfig{config}}, route)
+			if err != nil {
+				t.Fatal(err)
+			}
+			screen := u.Mount(page).WithSize(values.Size{Width: 100, Height: 30})
+			assertTitle := func(want string) {
+				t.Helper()
+				tree := u.Project(screen)
+				got := jsonOf(t, tree.Root())
+				resolved := strings.Contains(got, want)
+				unresolved := strings.Contains(got, "Unresolved Pane")
+				second := strings.Contains(got, "second pane")
+				if !resolved || unresolved || (scope == "repeat" && !second) {
+					t.Fatalf("pane %q resolved=%t, unresolved label=%t, second pane=%t, warnings=%v",
+						want, resolved, unresolved, second, tree.Warnings())
+				}
+			}
+			before := g.loads
+			assertTitle("agent pane")
+			reads := g.loads
+			if reads == before {
+				t.Fatal("expected graph reads during preparation")
+			}
+			for _, width := range []int{101, 101, 102} {
+				screen = screen.WithSize(values.Size{Width: width, Height: 30})
+				assertTitle("agent pane")
+			}
+			if g.loads != reads {
+				t.Fatalf("resizing repeated graph reads: %d to %d", reads, g.loads)
+			}
+			g.raw[pane]["title"] = "Renamed pane"
+			g.rev++
+			assertTitle("Renamed pane")
+		})
+	}
+}
+
 func TestCompositionScopeShellAndSelection(t *testing.T) {
 	g := newFakeGraph()
 	u := New(g, nil)

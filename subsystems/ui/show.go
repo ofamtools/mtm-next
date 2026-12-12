@@ -10,6 +10,15 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
+func prepareShow(in values.ViewInput, _ *values.Region, prep *viewPreparation) {
+	if in.Params["properties"] != nil {
+		return
+	}
+	if rec, err := inputRecord(in); err == nil {
+		in.Params["properties"] = prepareValue(prep, in, "properties", rec.Ref(), rec, rec.PresentProperties)
+	}
+}
+
 // buildShow uses one property presenter; layouts only change geometry.
 func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	rec, err := inputRecord(in)

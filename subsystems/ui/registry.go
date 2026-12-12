@@ -7,11 +7,9 @@ package ui
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/core"
@@ -61,35 +59,12 @@ func (r *ViewRegistry) Keys() []string {
 // Decorators returns the row decorator registry the adapters use.
 func (r *ViewRegistry) Decorators() *DecoratorRegistry { return r.decorators }
 
-// Build runs the adapter registered under key.
-func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNode, error) {
-	a, ok := r.adapters[key]
-	if !ok {
-		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)
-	}
-	in.Params = maps.Clone(in.Params)
-	if in.Params == nil {
-		in.Params = values.Map{}
-	}
-	if _, ok := in.Params["now"].(time.Time); !ok {
-		in.Params["now"] = time.Now()
-	}
-	node, err := a.Build(in)
-	if err == nil && in.Input != nil && node.Kind == ochazukeui.KindTree {
-		node = withTreeInput(node, *in.Input)
-	}
-	if err == nil {
-		node = withRecordThemes(node, in)
-	}
-	return node, err
-}
-
 func (r *ViewRegistry) registerBuiltins() {
 	register := func(key string, build func(values.ViewInput) (ochazukeui.ViewNode, error)) {
 		r.Register(AdapterFunc{Name: key, Fn: build})
 	}
 	register("composition", buildComposition)
-	register("show", buildShow)
+	r.Register(AdapterFunc{Name: "show", Fn: buildShow, prepare: prepareShow})
 	register("stored_page", buildStoredPage)
 	register("record-markdown", buildRecordMarkdown)
 	register("edit", buildEdit)
@@ -113,12 +88,12 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("composer", buildComposer)
 	register("toast", buildToast)
 	register("theme-samples", r.buildThemeSamples)
-	register("relation-graph", BuildRelationGraph)
+	r.Register(AdapterFunc{Name: "relation-graph", Fn: BuildRelationGraph, prepare: prepareRelationGraph, projectionState: regionRelationGraphState})
 	register("paint", buildPaint)
 	r.Register(AdapterFunc{Name: "rich", Fn: r.buildRich, ReadsGraph: true})
 	r.Register(AdapterFunc{Name: "cards", Fn: r.buildCards, ReadsGraph: true})
-	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, ReadsGraph: true})
-	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, ReadsGraph: true})
+	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, prepare: prepareApprovalQueue})
+	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, prepare: prepareApprovalDetail})
 }
 
 // ---- shared input helpers ---------------------------------------------------

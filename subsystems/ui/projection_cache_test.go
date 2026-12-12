@@ -130,6 +130,11 @@ func (g *projectionGraph) Load(ref values.Ref) (values.Record, error) {
 	return rec.WithReader(g), err
 }
 
+func (g *projectionGraph) Query(spec values.QuerySpec) (values.RecordSet, error) {
+	set, err := g.fakeGraph.Query(spec)
+	return set.WithReader(g), err
+}
+
 func (g *projectionGraph) Related(ref values.Ref, kind string) ([]values.Record, error) {
 	g.related++
 	return g.fakeGraph.Related(ref, kind)

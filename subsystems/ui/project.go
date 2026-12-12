@@ -470,20 +470,6 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	return p.projectView(r, contentID, in, view, routeKey)
 }
 
-func prepareApprovals(in values.ViewInput, view string) {
-	if view == "approval-queue" {
-		set, _ := viewportSet(in)
-		resolved := make(map[values.Ref]values.ApprovalItem, set.Len())
-		for _, rec := range set.Items() {
-			resolved[rec.Ref()] = values.PresentApprovalItem(rec)
-		}
-		in.Params["approvalItems"] = resolved
-	}
-	if view == "approval-detail" && in.Record != nil {
-		in.Params["approvalItem"] = values.PresentApprovalItem(*in.Record)
-	}
-}
-
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
 	var prefix []ochazukeui.ViewNode

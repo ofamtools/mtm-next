@@ -68,33 +68,27 @@ func (r Region) detailCapabilities() []Capability {
 	if !ok {
 		return nil
 	}
-	fields := rec.DetailFields()
-	if len(fields) == 0 {
+	caps, f := r.fieldCapabilities(rec, rec.DetailFields(), "property")
+	if len(caps) == 0 {
 		return nil
 	}
-	f := fields[min(r.formField, len(fields)-1)]
-	caps := []Capability{
-		{Name: "form.previousField", Hint: "previous property", Owner: r.Ref(), Apply: r.moveField(-1, len(fields))},
-		{Name: "form.nextField", Hint: "next property", Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
-		{Name: "form.editField", Hint: "edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
-		{Name: "details.activate", Hint: "follow reference or edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState {
-			if isReferenceField(f) {
-				if _, ok := f.AsRef(); ok {
-					next, err := rec.ResolveReference(f)
-					if err != nil {
-						return rs.Fail(err)
-					}
-					return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
-						cur.detailTrail = append(slices.Clone(cur.detailTrail), detailFrame{rec.Ref(), cur.formField, rec.HumanTitle()})
-						cur.nav = NewNav(cur.title, next.AsSet())
-						cur.formField = 0
-						return cur
-					}))
+	caps = append(caps, Capability{Name: "details.activate", Hint: "follow reference or edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState {
+		if isReferenceField(f) {
+			if _, ok := f.AsRef(); ok {
+				next, err := rec.ResolveReference(f)
+				if err != nil {
+					return rs.Fail(err)
 				}
+				return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
+					cur.detailTrail = append(slices.Clone(cur.detailTrail), detailFrame{rec.Ref(), cur.formField, rec.HumanTitle()})
+					cur.nav = NewNav(cur.title, next.AsSet())
+					cur.formField = 0
+					return cur
+				}))
 			}
-			return r.editField(rs, rec, f, a)
-		}},
-	}
+		}
+		return r.editField(rs, rec, f, a)
+	}})
 	if len(r.detailTrail) > 0 {
 		caps = append(caps, Capability{Name: "details.back", Hint: "previous reference", Owner: r.Ref(), Apply: func(rs RunState, _ Args) RunState {
 			frame := r.detailTrail[len(r.detailTrail)-1]

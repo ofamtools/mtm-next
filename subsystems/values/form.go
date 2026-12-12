@@ -9,19 +9,23 @@ import (
 
 func (r Region) formCapabilities() []Capability {
 	rec, ok := r.Selected()
-	if !ok || len(rec.Fields()) == 0 {
+	if !ok {
 		return nil
 	}
-	fields := rec.Fields()
+	caps, _ := r.fieldCapabilities(rec, rec.Fields(), "field")
+	return caps
+}
+
+func (r Region) fieldCapabilities(rec Record, fields []Field, label string) ([]Capability, Field) {
+	if len(fields) == 0 {
+		return nil, Field{}
+	}
 	f := fields[min(r.formField, len(fields)-1)]
 	return []Capability{
-		{Name: "form.previousField", Hint: "previous field", Owner: r.Ref(), Apply: r.moveField(-1, len(fields))},
-		{Name: "form.nextField", Hint: "next field", Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
-		{
-			Name: "form.editField", Hint: "edit field", Owner: r.Ref(),
-			Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) },
-		},
-	}
+		{Name: "form.previousField", Hint: "previous " + label, Owner: r.Ref(), Apply: r.moveField(-1, len(fields))},
+		{Name: "form.nextField", Hint: "next " + label, Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
+		{Name: "form.editField", Hint: "edit " + label, Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
+	}, f
 }
 
 func (r Region) moveField(delta, total int) func(RunState, Args) RunState {

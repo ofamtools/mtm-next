@@ -13,10 +13,11 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-// All graph access happens in assembly. The resulting composition is shared
-// across projections of this region, including the outline's row labels.
+// Assembly loads template definitions once. Each projection supplies the
+// current scoped inputs to the same view registry, including for outline labels.
 type composition struct {
 	views     *ViewRegistry
+	buildLeaf func(string, values.ViewInput) (ochazukeui.ViewNode, error)
 	root      *part
 	templates map[string]*part
 	variants  []variation
@@ -228,7 +229,11 @@ func (c *composition) render(p *part, id string, in values.ViewInput) (ochazukeu
 		maps.Copy(in.Params, params)
 		delete(in.Params, "composition")
 		in.Params["id"] = id
-		return c.views.Build(values.Args(leaf).String("viewKey", ""), in)
+		buildLeaf := c.buildLeaf
+		if buildLeaf == nil {
+			buildLeaf = c.views.Build
+		}
+		return buildLeaf(values.Args(leaf).String("viewKey", ""), in)
 	}
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Gap: 1}
 	add := func(key string, child *part, scope values.ViewInput) error {
