@@ -670,22 +670,47 @@ func (d *designer) buildStudioPreviewParams(p *Prototype, res studioPreviewResul
 		if canvasNode, ok := projectCanvasNodeMap(d.canvas, availW); ok {
 			params["canvas"] = d.canvas
 			params["canvasSplitting"] = d.canvas.InSplitPreview()
-			if sampleNode != nil && len(res.samplePage.Regions()) > 0 {
-				canvasFlex := 1
-				if d.canvas.InSplitPreview() {
-					canvasFlex = 2
+			mode := "unified"
+			if p != nil && p.config != nil {
+				if v := strings.ToLower(strings.TrimSpace(p.config.Settings().String("designer.canvasPreviewMode", "unified"))); v != "" {
+					mode = v
 				}
-				canvasNode["box"] = map[string]any{"flex": canvasFlex}
-				sampleNode["box"] = map[string]any{"flex": 1}
-				params["previewNode"] = map[string]any{
-					"id":       "studio-preview/canvas-and-sample",
-					"kind":     "vstack",
-					"gap":      1,
-					"box":      map[string]any{"flex": 1},
-					"children": []any{canvasNode, sampleNode},
+			}
+			if d.canvasWireframe {
+				if mode == "wireframe" {
+					mode = "unified"
+				} else {
+					mode = "wireframe"
 				}
-			} else {
+			}
+			params["canvasWireframe"] = mode == "wireframe"
+			switch mode {
+			case "wireframe":
 				params["previewNode"] = canvasNode
+			case "stacked":
+				if sampleNode != nil && len(res.samplePage.Regions()) > 0 {
+					canvasFlex := 1
+					if d.canvas.InSplitPreview() {
+						canvasFlex = 2
+					}
+					canvasNode["box"] = map[string]any{"flex": canvasFlex}
+					sampleNode["box"] = map[string]any{"flex": 1}
+					params["previewNode"] = map[string]any{
+						"id":       "studio-preview/canvas-and-sample",
+						"kind":     "vstack",
+						"gap":      1,
+						"box":      map[string]any{"flex": 1},
+						"children": []any{canvasNode, sampleNode},
+					}
+				} else {
+					params["previewNode"] = canvasNode
+				}
+			default: // "unified": embed live rendered regions directly inside editable canvas boxes
+				if sampleNode != nil && len(res.samplePage.Regions()) > 0 {
+					params["previewNode"] = embedSampleRegionsIntoCanvas(canvasNode, sampleNode)
+				} else {
+					params["previewNode"] = canvasNode
+				}
 			}
 		} else if sampleNode != nil {
 			params["previewNode"] = sampleNode

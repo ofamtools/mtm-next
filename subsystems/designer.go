@@ -47,6 +47,7 @@ type designer struct {
 	syncedCatalogRef values.Ref
 	canvas           values.LayoutCanvas
 	hasCanvas        bool
+	canvasWireframe  bool
 	canvasRef        values.Ref
 }
 

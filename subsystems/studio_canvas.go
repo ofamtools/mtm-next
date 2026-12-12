@@ -18,7 +18,7 @@ func (p *Prototype) registerStudioCanvasSteps(steps map[string]func(values.RunSt
 	for _, action := range []string{
 		"cycleSplit", "adjustSplit", "applySplit", "cancelSplit",
 		"resizeEdge", "toggleBorder", "assignView", "removeRegion",
-		"nextRegion", "prevRegion", "setMinWidth",
+		"nextRegion", "prevRegion", "setMinWidth", "toggleWireframe",
 	} {
 		act := action
 		steps["canvas."+act] = func(rs values.RunState, a values.Args) values.RunState {
@@ -127,6 +127,14 @@ func (p *Prototype) runStudioCanvas(rs values.RunState, action string, a values.
 		mutated = true
 		if leaf, ok := canvas.FocusedNode(); ok {
 			d.notice, d.noticeTone = fmt.Sprintf("Border %s on %s", leaf.Border, cmp.Or(leaf.Title, leaf.ID)), "info"
+		}
+
+	case "toggleWireframe":
+		d.canvasWireframe = !d.canvasWireframe
+		if d.canvasWireframe {
+			d.notice, d.noticeTone = "Canvas: wireframe view (w to show live)", "info"
+		} else {
+			d.notice, d.noticeTone = "Canvas: unified live view (w for wireframe)", "info"
 		}
 
 	case "setMinWidth":
@@ -572,6 +580,130 @@ func projectCanvasNodeMap(canvas values.LayoutCanvas, availW int) (map[string]an
 		return nil, false
 	}
 	return out, true
+}
+
+// embedSampleRegionsIntoCanvas grafts each live projected region from sampleNode
+// directly inside its matching editable canvas leaf box so unified mode renders
+// N live editable boxes instead of duplicating wireframe and live preview vertically.
+func embedSampleRegionsIntoCanvas(canvasNode, sampleNode map[string]any) map[string]any {
+	if canvasNode == nil || sampleNode == nil {
+		return canvasNode
+	}
+	byID := map[string]map[string]any{}
+	collectSampleRegions(sampleNode, byID)
+	if len(byID) == 0 {
+		return canvasNode
+	}
+	leafCount := countCanvasLeaves(canvasNode)
+	applyEmbeddedSamples(canvasNode, byID, sampleNode, leafCount == 1)
+	return canvasNode
+}
+
+func countCanvasLeaves(node map[string]any) int {
+	if node == nil {
+		return 0
+	}
+	if facts, ok := node["facts"].(map[string]any); ok {
+		if isLeaf, _ := facts["canvasRegion"].(bool); isLeaf {
+			return 1
+		}
+	}
+	total := 0
+	if kids, ok := node["children"].([]any); ok {
+		for _, item := range kids {
+			if ch, ok := item.(map[string]any); ok {
+				total += countCanvasLeaves(ch)
+			}
+		}
+	}
+	return total
+}
+
+func collectSampleRegions(node map[string]any, out map[string]map[string]any) {
+	if node == nil {
+		return
+	}
+	if id, _ := node["id"].(string); id != "" {
+		clean := strings.TrimPrefix(id, "studio-sample/")
+		if idx := strings.LastIndex(clean, "/"); idx >= 0 && idx+1 < len(clean) {
+			leaf := clean[idx+1:]
+			if _, exists := out[leaf]; !exists {
+				out[leaf] = node
+			}
+		} else if clean != "" {
+			if _, exists := out[clean]; !exists {
+				out[clean] = node
+			}
+		}
+	}
+	if kids, ok := node["children"].([]any); ok {
+		for _, item := range kids {
+			if ch, ok := item.(map[string]any); ok {
+				collectSampleRegions(ch, out)
+			}
+		}
+	}
+}
+
+func applyEmbeddedSamples(node map[string]any, byID map[string]map[string]any, fallbackSample map[string]any, singleLeaf bool) {
+	if node == nil {
+		return
+	}
+	if facts, ok := node["facts"].(map[string]any); ok {
+		isLeaf, _ := facts["canvasRegion"].(bool)
+		splitting, _ := facts["splitPreview"].(bool)
+		borderless, _ := facts["borderless"].(bool)
+		if isLeaf && !splitting {
+			regID, _ := facts["regionID"].(string)
+			live, found := byID[regID]
+			if !found && singleLeaf {
+				if s, ok := byID["sample"]; ok {
+					live, found = s, true
+				} else if fallbackSample != nil {
+					live, found = fallbackSample, true
+				}
+			}
+			if found {
+				embedded := cloneJSONMap(live)
+				delete(embedded, "border")
+				if !borderless {
+					delete(embedded, "title")
+				}
+				embedded["box"] = map[string]any{"flex": 1}
+				var kept []any
+				if kids, ok := node["children"].([]any); ok {
+					for _, item := range kids {
+						if ch, ok := item.(map[string]any); ok {
+							if cid, _ := ch["id"].(string); strings.HasSuffix(cid, "/focus-bar") {
+								kept = append(kept, ch)
+							}
+						}
+					}
+				}
+				node["children"] = append(kept, embedded)
+				return
+			}
+		}
+	}
+	if kids, ok := node["children"].([]any); ok {
+		for _, item := range kids {
+			if ch, ok := item.(map[string]any); ok {
+				applyEmbeddedSamples(ch, byID, fallbackSample, singleLeaf)
+			}
+		}
+	}
+}
+
+func cloneJSONMap(in map[string]any) map[string]any {
+	raw, err := json.Marshal(in)
+	if err != nil {
+		return maps.Clone(in)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return maps.Clone(in)
+	}
+	return out
 }
 
 func parseCanvasResizeArgs(a values.Args) (axis, edge string, delta int) {

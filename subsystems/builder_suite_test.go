@@ -74,7 +74,27 @@ func TestBuilderSuiteEightTabStudioDefaultActivePages(t *testing.T) {
 	if c, ok := subsystems.StudioCanvasSnapshot(s.Top().Page()); !ok || !c.InSplitPreview() {
 		t.Fatalf("pressing s on focused canvas did not enter split preview: ok=%v split=%+v", ok, c.SplitPreview)
 	}
-	s = listKeys(t, p, s, "esc", "tab")
+	s = listKeys(t, p, s, "esc")
+	// Default preview mode is single unified view (no duplicated canvas-and-sample stack);
+	// pressing w toggles between wireframe and unified live canvas cleanly.
+	previewRegion, ok := s.Top().Page().RegionByID(s.Top().Page().ID() + "/preview")
+	if !ok {
+		t.Fatal("preview region not found")
+	}
+	if pnode, _ := previewRegion.ViewParams()["previewNode"].(map[string]any); pnode != nil {
+		if id, _ := pnode["id"].(string); id == "studio-preview/canvas-and-sample" {
+			t.Fatalf("default canvasPreviewMode should be unified, got stacked %q", id)
+		}
+	}
+	if wf, _ := previewRegion.ViewParams()["canvasWireframe"].(bool); wf {
+		t.Fatal("expected unified live view by default, got wireframe=true")
+	}
+	s = listKeys(t, p, s, "w")
+	previewRegion, _ = s.Top().Page().RegionByID(s.Top().Page().ID() + "/preview")
+	if wf, _ := previewRegion.ViewParams()["canvasWireframe"].(bool); !wf {
+		t.Fatal("pressing w did not toggle canvas to wireframe view")
+	}
+	s = listKeys(t, p, s, "w", "tab")
 	if got := activeRegionMode(s.Top().Page()); got != "studio-catalog" {
 		t.Fatalf("after tab from canvas, focused region mode = %q, want studio-catalog", got)
 	}
