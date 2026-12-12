@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
 )
 
 func TestIsAllowedRemoteIP(t *testing.T) {
@@ -129,7 +128,7 @@ func startTailscaleDaemon(t *testing.T, access bool) (*Server, string) {
 		SocketPath:        filepath.Join(dir, "mtm.sock"),
 		MCPAddr:           "127.0.0.1:0",
 		Store:             store,
-		NewMCPHandler:     mcpui.NewHTTPHandlerFromHost,
+		NewMCPHandler:     stubDaemonMCPHandler,
 		SchedulerInterval: -1,
 		TailscaleAccess:   access,
 		// Loopback stands in for the Tailscale address: its port is taken by

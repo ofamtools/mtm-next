@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"ofam.dev/mtm-next/subsystems/serving"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -265,35 +264,5 @@ func TestServeStdio(t *testing.T) {
 	}
 	if !sawInit || !sawLane {
 		t.Fatalf("missing expected stdio replies: init=%v lane=%v", sawInit, sawLane)
-	}
-}
-
-func TestFallbackToolHandlerTransition(t *testing.T) {
-	t.Parallel()
-	proto, server := testServer(t)
-	called := ""
-	proto.Serving().SetFallbackToolHandler(
-		func(_ context.Context, meta serving.CallContext, name string, _ json.RawMessage) (any, bool, error) {
-			if name != "legacy.demo" {
-				return nil, false, nil
-			}
-			called = name + ":" + meta.PaneID
-			return values.Map{"legacy": true, "pane": meta.PaneID}, true, nil
-		},
-		func() []serving.FallbackTool {
-			return []serving.FallbackTool{
-				{Name: "legacy.demo", Description: "Legacy demo tool", InputSchema: values.Map{"type": "object"}},
-				{Name: "data.get", Description: "Duplicate should be skipped", InputSchema: values.Map{"type": "object"}},
-			}
-		},
-	)
-
-	listed := tools(t, server)
-	if _, ok := listed["legacy.demo"]; !ok {
-		t.Fatal("fallback tool missing from tools/list")
-	}
-	res := invoke(t, server, "legacy.demo", nil)
-	if res["legacy"] != true || called != "legacy.demo:" {
-		t.Fatalf("fallback call result=%+v called=%q", res, called)
 	}
 }

@@ -8,8 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"ofam.dev/mtm-next/mcpui"
 	"ofam.dev/mtm-next/setup"
+	"ofam.dev/mtm-next/subsystems/catalog"
 )
 
 func runPrime(args []string, stdout io.Writer) error {
@@ -27,10 +27,14 @@ func runPrime(args []string, stdout io.Writer) error {
 	if m != "auto" && m != "mcp" && m != "cli" {
 		return fmt.Errorf("unknown --mode %q (want auto, mcp, or cli)", *mode)
 	}
-	rawTools := mcpui.ToolSummaries()
-	tools := make([]setup.ToolSummary, len(rawTools))
-	for i, t := range rawTools {
-		tools[i] = setup.ToolSummary{Name: t.Name, Group: t.Group, Description: t.Description}
+	rawVerbs := catalog.New().Open().AllVerbs()
+	tools := make([]setup.ToolSummary, 0, len(rawVerbs))
+	for _, v := range rawVerbs {
+		group := v.NounKind
+		if group == "" {
+			group, _, _ = strings.Cut(v.ID, ".")
+		}
+		tools = append(tools, setup.ToolSummary{Name: v.ID, Group: group, Description: v.Description})
 	}
 	rep := setup.Prime(setup.PrimeInput{
 		Mode:    m,

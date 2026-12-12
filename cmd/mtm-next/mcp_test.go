@@ -10,11 +10,13 @@ import (
 	"strings"
 	"testing"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/subsystems/records"
+	"ofam.dev/ochazuke/core"
 )
 
-func TestDaemonMCPHandlerRoutesAndFallback(t *testing.T) {
+func TestDaemonMCPHandlerRoutesAndDispatch(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	store, err := records.OpenStore(filepath.Join(dir, "matomeru.db"))
@@ -39,7 +41,7 @@ func TestDaemonMCPHandlerRoutesAndFallback(t *testing.T) {
 		t.Fatalf("DELETE /mcp/p1 = %d, want 204", rec.Code)
 	}
 
-	// tools/list includes Bucket A, Bucket B, and Bucket C with zero duplicates.
+	// tools/list includes all migrated Buckets A, B, and C with zero duplicates.
 	post := func(path, body string) map[string]any {
 		t.Helper()
 		r := httptest.NewRecorder()
@@ -69,7 +71,8 @@ func TestDaemonMCPHandlerRoutesAndFallback(t *testing.T) {
 	for _, want := range []string{
 		"data.create", "data.query", "lane.start", "agent.send", "pane.spawn",
 		"refiner.run", "config.defaults", "task.queue",
-		"ui.create_page", "data.create_note", "data.map", // Bucket C via fallback
+		"ui.create_page", "data.create_note", "data.map",
+		"pane.search", "agent.profiles", "context.extract",
 	} {
 		if !seen[want] {
 			t.Errorf("tools/list missing %q", want)
@@ -83,11 +86,28 @@ func TestDaemonMCPHandlerRoutesAndFallback(t *testing.T) {
 		t.Fatalf("data.create did not run through subsystems/actions: %+v", sc)
 	}
 
-	// Bucket C passes cleanly through temporary fallback.
-	noteResp := post("/mcp", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"data.create_note","arguments":{"title":"Fallback note","body":"Works"}}}`)
+	// Phase 2 verbs execute directly through subsystems/actions (zero fallback).
+	noteResp := post("/mcp", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"data.create_note","arguments":{"title":"Dispatch note","body":"Works"}}}`)
 	noteSC := noteResp["result"].(map[string]any)["structuredContent"].(map[string]any)
-	if noteSC["note"] == nil {
-		t.Fatalf("Bucket C fallback data.create_note failed: %+v", noteSC)
+	if noteSC["completed"] != true || noteSC["note"] == nil {
+		t.Fatalf("data.create_note did not run through subsystems/actions: %+v", noteSC)
+	}
+
+	// Host bridges are wired live: agent.profiles (internal/config), pane.search (panesearch), context.extract (contextitems).
+	profResp := post("/mcp", `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"agent.profiles","arguments":{}}}`)
+	profSC := profResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if profSC["completed"] != true || len(profSC["profiles"].([]any)) == 0 {
+		t.Fatalf("agent.profiles bridge failed: %+v", profSC)
+	}
+	searchResp := post("/mcp", `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"pane.search","arguments":{"query":""}}}`)
+	searchSC := searchResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if searchSC["completed"] != true || searchSC["source"] != "all" {
+		t.Fatalf("pane.search bridge failed: %+v", searchSC)
+	}
+	extractResp := post("/mcp", `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"context.extract","arguments":{"target":"See https://example.com/docs","dryRun":true}}}`)
+	extractSC := extractResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if extractSC["completed"] != true || extractSC["found"].(float64) < 1 {
+		t.Fatalf("context.extract bridge failed: %+v", extractSC)
 	}
 }
 
@@ -165,13 +185,34 @@ func TestDaemonHTTPPortCoexistence(t *testing.T) {
 		t.Fatalf("DELETE /mcp/p1 status = %d, want 204", resp.StatusCode)
 	}
 
-	// POST /mcp/p1 -> data.create works through subsystems/serving
-	resp, err = http.Post(base+"/mcp/p1", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"data.create","arguments":{"kind":"task","fields":{"title":"Coexist task"}}}}`))
+	// POST /mcp/p1 -> ui.create_page auto-binds pane p1 end-to-end through daemon + subsystems/serving.
+	resp, err = http.Post(base+"/mcp/p1", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ui.create_page","arguments":{"title":"From Daemon Pane","root":{"kind":"text","props":{"text":"hello"}}}}}`))
 	if err != nil {
 		t.Fatalf("POST /mcp/p1: %v", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("POST /mcp/p1 status = %d, want 200", resp.StatusCode)
+	}
+	var rpc map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&rpc); err != nil {
+		t.Fatalf("decode ui.create_page: %v", err)
+	}
+	pageSC := rpc["result"].(map[string]any)["structuredContent"].(map[string]any)
+	pageID, _ := pageSC["id"].(string)
+	if pageSC["completed"] != true || pageID == "" {
+		t.Fatalf("ui.create_page structuredContent = %+v", pageSC)
+	}
+	store, err := records.OpenStore(db)
+	if err != nil {
+		t.Fatalf("open daemon db: %v", err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	pageRec, err := store.Get(core.Ref{Kind: data.KindPage, ID: pageID})
+	if err != nil {
+		t.Fatalf("load created page %s: %v", pageID, err)
+	}
+	if paneRef, _ := pageRec.RefField("pane"); paneRef.ID != "p1" {
+		t.Fatalf("HTTP MCP page pane = %v, want p1", paneRef)
 	}
 }

@@ -6,7 +6,6 @@ package serving
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net"
 	"net/http"
@@ -18,21 +17,6 @@ import (
 
 // CallContext carries per-request caller provenance (pane, task, agent).
 type CallContext = values.CallContext
-
-// FallbackTool describes a legacy MCP tool exposed through a temporary
-// pass-through fallback while its domain migrates into subsystems/.
-type FallbackTool struct {
-	Name        string     `json:"name"`
-	Description string     `json:"description"`
-	InputSchema values.Map `json:"inputSchema"`
-}
-
-// FallbackCallFunc handles an unmigrated tool call; returning handled=false
-// reports an unknown tool.
-type FallbackCallFunc func(ctx context.Context, meta CallContext, name string, args json.RawMessage) (result any, handled bool, err error)
-
-// FallbackListFunc returns legacy tool schemas not yet in the live catalog.
-type FallbackListFunc func() []FallbackTool
 
 // Actions is the action stack a tool call runs through.
 type Actions interface {
@@ -100,10 +84,4 @@ func (s *Serving) HandleJSONWithContext(ctx context.Context, meta CallContext, m
 // ctx cancellation, seeding CallContext from MTM_PANE_ID and MTM_TASK_ID.
 func (s *Serving) ServeStdio(ctx context.Context, in io.Reader, out io.Writer) error {
 	return s.engine.serveStdio(ctx, in, out)
-}
-
-// SetFallbackToolHandler installs an optional pass-through handler for tools
-// not yet registered in the live action catalog.
-func (s *Serving) SetFallbackToolHandler(call FallbackCallFunc, list ...FallbackListFunc) {
-	s.engine.setFallback(call, list...)
 }

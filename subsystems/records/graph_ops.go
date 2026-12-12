@@ -382,16 +382,6 @@ func (e *engine) publishRecordMapPage(m data.RecordMap, spec RecordMapSpec) (val
 	}
 }
 
-func (e *engine) panePages(paneID string, includeArchived bool) ([]data.Record, error) {
-	q := data.Query{Kind: data.KindPage, IncludeArchived: includeArchived}
-	if paneID != "" {
-		ref := core.Ref{Kind: data.KindPane, ID: paneID}
-		q.Parent, q.ParentField = &ref, "pane"
-	}
-	res, err := e.store.Query(q)
-	return res.Items, err
-}
-
 func (e *engine) findPageBySlugOrID(paneID, page string) (*data.Record, error) {
 	if page == "" {
 		return nil, errors.New("page is required: a page id, or a slug with pane")
@@ -420,7 +410,7 @@ func (e *engine) createPublishedPage(paneID, taskID, title, slug string, root ma
 	}
 	fields := map[string]any{
 		"title":    title,
-		"slug":     uniquePageSlug(slug, siblings),
+		"slug":     uniquePageSlug(slug, title, siblings),
 		"pageKind": "custom",
 		"pinned":   false,
 		"root":     root,
@@ -464,14 +454,6 @@ func deriveRouteSlug(title string) string {
 		return slug
 	}
 	return "page"
-}
-
-func uniquePageSlug(base string, siblings []data.Record) string {
-	slug := base
-	for n := 2; slices.ContainsFunc(siblings, func(p data.Record) bool { return p.Text("slug") == slug }); n++ {
-		slug = fmt.Sprintf("%s-%d", base, n)
-	}
-	return slug
 }
 
 // RecordMapMermaid renders m as a Mermaid left-to-right flowchart.

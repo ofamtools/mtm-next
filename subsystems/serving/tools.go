@@ -28,20 +28,9 @@ type overResolver interface {
 
 func (e *engine) listTools() []tool {
 	verbs := e.catalog.Open().AllVerbs()
-	seen := make(map[string]bool, len(verbs))
 	out := make([]tool, 0, len(verbs))
 	for _, spec := range verbs {
-		seen[spec.ID] = true
 		out = append(out, tool{Name: spec.ID, Description: spec.Description, InputSchema: inputSchema(spec)})
-	}
-	if _, listFn := e.getFallback(); listFn != nil {
-		for _, fb := range listFn() {
-			if seen[fb.Name] {
-				continue
-			}
-			seen[fb.Name] = true
-			out = append(out, tool{Name: fb.Name, Description: fb.Description, InputSchema: fb.InputSchema})
-		}
 	}
 	slices.SortFunc(out, func(a, b tool) int { return cmp.Compare(a.Name, b.Name) })
 	return out
@@ -142,9 +131,6 @@ func (e *engine) callTool(ctx context.Context, meta CallContext, request callPar
 	}
 	spec, ok := e.catalog.Open().Verb(request.Name)
 	if !ok {
-		if res, handled := e.callFallback(ctx, meta, request); handled {
-			return res, nil
-		}
 		return toolResult{}, &rpcError{Code: -32602, Message: fmt.Sprintf("Unknown tool %q", request.Name)}
 	}
 	if over, hasOver := args["over"]; hasOver && !hasParam(spec, "over") {
@@ -168,11 +154,6 @@ func (e *engine) callToolOne(ctx context.Context, meta CallContext, spec values.
 	eval := e.actions.Evaluate(values.CommandEvent{Command: cmd}, screen)
 	run := e.actions.Execute(eval)
 	if err := run.State().Err(); err != nil {
-		if isMissingHandlerErr(err) {
-			if res, handled := e.callFallback(ctx, meta, request); handled {
-				return res, nil
-			}
-		}
 		return toolFailure(err), nil
 	}
 	return toolOutput(run), nil
@@ -246,46 +227,6 @@ func overDepthArg(raw any) int {
 		}
 	}
 	return 1
-}
-
-func isMissingHandlerErr(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "actions: no live capability or global step for")
-}
-
-func (e *engine) callFallback(ctx context.Context, meta CallContext, request callParams) (toolResult, bool) {
-	callFn, _ := e.getFallback()
-	if callFn == nil {
-		return toolResult{}, false
-	}
-	rawArgs := request.Arguments
-	if trimmed := bytes.TrimSpace(rawArgs); len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
-		rawArgs = json.RawMessage("{}")
-	}
-	val, handled, err := callFn(ctx, meta, request.Name, rawArgs)
-	if !handled {
-		return toolResult{}, false
-	}
-	if err != nil {
-		return toolFailure(err), true
-	}
-	return encodeFallbackResult(val), true
-}
-
-func encodeFallbackResult(val any) toolResult {
-	encoded, err := json.Marshal(val)
-	if err != nil {
-		return toolFailure(err)
-	}
-	var decoded any
-	if err := json.Unmarshal(encoded, &decoded); err != nil {
-		return toolFailure(err)
-	}
-	structured, ok := decoded.(map[string]any)
-	if !ok {
-		structured = values.Map{"result": decoded}
-		encoded, _ = json.Marshal(structured)
-	}
-	return toolResult{Content: []toolContent{{Type: "text", Text: string(encoded)}}, Structured: structured}
 }
 
 func encodeStructuredResult(out values.Map) toolResult {

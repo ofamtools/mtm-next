@@ -65,6 +65,20 @@ func NormalizeSource(raw string) (Source, bool) {
 	}
 }
 
+// NormalizeMode parses a match mode name (defaulting empty to MatchSubstring).
+func NormalizeMode(raw string) (traits.MatchMode, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", string(traits.MatchSubstring):
+		return traits.MatchSubstring, true
+	case string(traits.MatchFuzzy):
+		return traits.MatchFuzzy, true
+	case string(traits.MatchRegex):
+		return traits.MatchRegex, true
+	default:
+		return "", false
+	}
+}
+
 // CycleSource advances all -> scrollback -> chat -> records -> all.
 func CycleSource(cur Source) Source {
 	for i, s := range AllSources {

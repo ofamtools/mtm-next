@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,14 +15,12 @@ import (
 	"syscall"
 	"time"
 
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/contextitems"
 	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/records"
-	"ofam.dev/mtm-next/subsystems/serving"
 	"ofam.dev/mtm-next/subsystems/terminal"
-	"ofam.dev/mtm-next/subsystems/values"
 )
 
 const mcpUsage = "usage: mtm-next mcp serve [--db PATH] [--live] [--config-dir DIR] [--socket PATH]"
@@ -79,6 +76,9 @@ func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.
 	if err != nil {
 		return err
 	}
+	if store != nil {
+		_, _ = contextitems.LoadRules(cfgDir, store.Registry())
+	}
 	rec := records.New(store)
 	term := terminal.New(terminal.NewDaemonClient(*socket), terminal.WithPaneRecords(rec.Reader()))
 	launcher := terminal.NewPaneLauncher(*socket).WithPaneRecords(rec.Reader())
@@ -86,8 +86,10 @@ func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.
 	proto := subsystems.NewConfiguredPrototype(store, nil, cfg,
 		subsystems.WithPaneHost(term),
 		subsystems.WithPaneControl(ctrl),
+		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(store, nil, nil)),
+		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(cfgDir)),
+		subsystems.WithContextBridge(newHostContextBridge(store, cfgDir, ctrl)),
 	)
-	installBucketCFallback(proto.Serving(), mcpui.NewToolbox(store, nil))
 
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -98,45 +100,25 @@ func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.
 	return err
 }
 
-// newDaemonMCPHandler mounts subsystems/serving as the daemon's HTTP MCP,
-// Review Deck, Living Checklist, and /health handler, with a temporary Wave 7
-// pass-through fallback strictly for unmigrated Bucket C tools.
+// newDaemonMCPHandler mounts subsystems/serving as the daemon's unified HTTP
+// handler for MCP (/mcp, /mcp/{paneID}), Review Decks, Living Checklists,
+// and /health.
 func newDaemonMCPHandler(deps panehost.MCPHostDeps) http.Handler {
 	cfg, err := config.New(deps.ConfigDir)
 	if err != nil {
 		cfg, _ = config.New("")
 	}
+	if deps.Store != nil {
+		_, _ = contextitems.LoadRules(deps.ConfigDir, deps.Store.Registry())
+	}
 	ctrl := &hostPaneControl{deps: deps}
-	proto := subsystems.NewConfiguredPrototype(deps.Store, nil, cfg, subsystems.WithPaneControl(ctrl))
-	installBucketCFallback(proto.Serving(), mcpui.NewToolboxFromHost(deps))
+	proto := subsystems.NewConfiguredPrototype(deps.Store, nil, cfg,
+		subsystems.WithPaneControl(ctrl),
+		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(deps.Store, deps.PaneSearchLiveData, deps.Handoffs)),
+		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(deps.ConfigDir)),
+		subsystems.WithContextBridge(newHostContextBridge(deps.Store, deps.ConfigDir, ctrl)),
+	)
 	return proto.Serving().Handler()
-}
-
-func installBucketCFallback(srv *serving.Serving, box *mcpui.Toolbox) {
-	if srv == nil || box == nil {
-		return
-	}
-	callFn := func(ctx context.Context, meta serving.CallContext, name string, raw json.RawMessage) (any, bool, error) {
-		if !box.HasTool(name) {
-			return nil, false, nil
-		}
-		ctx = mcpui.WithTaskID(mcpui.WithPaneID(ctx, meta.PaneID), meta.TaskID)
-		res, err := box.CallAgent(ctx, meta.AgentID, name, raw)
-		return res, true, err
-	}
-	listFn := func() []serving.FallbackTool {
-		specs := box.ToolSpecs()
-		out := make([]serving.FallbackTool, 0, len(specs))
-		for _, spec := range specs {
-			out = append(out, serving.FallbackTool{
-				Name:        spec.Name,
-				Description: spec.Description,
-				InputSchema: values.Map(spec.InputSchema),
-			})
-		}
-		return out
-	}
-	srv.SetFallbackToolHandler(callFn, listFn)
 }
 
 // hostPaneControl adapts daemon panehost.MCPHostDeps to subsystems.PaneControl

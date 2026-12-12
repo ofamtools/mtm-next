@@ -181,6 +181,12 @@ func (p *Prototype) registerMCPVerbs(steps map[string]func(values.RunState, valu
 
 	// Bucket B (17 tools).
 	p.registerMCPDomainVerbs(steps)
+
+	// Bucket C / Phase 2 (46 tools).
+	p.registerRecordMCPPhase2Steps(steps)
+	p.registerUIMCPPhase2Steps(steps)
+	p.registerTaskMCPPhase2Steps(steps)
+	p.registerPaneAgentContextMCPPhase2Steps(steps)
 }
 
 func callActorID(rs values.RunState, args values.Args) string {

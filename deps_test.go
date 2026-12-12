@@ -255,7 +255,6 @@ var policies = map[string]policy{
 			mod + "/ptyhost",
 			ochazuke + "/core",
 		},
-		allowTests: []string{mod + "/mcpui"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems"}, noTea...),
 	},
 	mod + "/setup": {
@@ -263,11 +262,15 @@ var policies = map[string]policy{
 	},
 	mod + "/cmd/mtm-next": {
 		allow: []string{
+			mod + "/contextitems",
 			mod + "/daemon",
-			mod + "/mcpui",
+			mod + "/data",
+			mod + "/internal/config",
 			mod + "/panehost",
+			mod + "/panesearch",
 			mod + "/setup",
 			mod + "/subsystems",
+			mod + "/subsystems/catalog",
 			mod + "/subsystems/config",
 			mod + "/subsystems/filesystem",
 			mod + "/subsystems/records",
@@ -276,9 +279,10 @@ var policies = map[string]policy{
 			mod + "/subsystems/decks",
 			mod + "/subsystems/sysstats",
 			mod + "/subsystems/values",
+			ochazuke + "/core",
 			externalDrivers + "bubbletea",
 		},
-		forbidDeps: []string{mod + "/app"},
+		forbidDeps: []string{mod + "/app", mod + "/views", mod + "/mcpui"},
 	},
 	mod + "/subsystems": {
 		allow: []string{

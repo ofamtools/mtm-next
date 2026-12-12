@@ -16,10 +16,48 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/ptyhost"
 	"ofam.dev/ochazuke/core"
 )
+
+// stubDaemonMCPHandler exercises daemon HTTP MCP routing (/health, /mcp,
+// /mcp/{paneID}) without coupling daemon tests to subsystems or legacy packages.
+func stubDaemonMCPHandler(deps panehost.MCPHostDeps) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/health":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte("{\"ok\":true}\n"))
+		case r.URL.Path == "/mcp" || r.URL.Path == "/mcp/" || strings.HasPrefix(r.URL.Path, "/mcp/"):
+			paneID := strings.TrimPrefix(r.URL.Path, "/mcp")
+			paneID = strings.TrimPrefix(paneID, "/")
+			if strings.Contains(paneID, "/") {
+				http.NotFound(w, r)
+				return
+			}
+			switch r.Method {
+			case http.MethodDelete:
+				w.WriteHeader(http.StatusNoContent)
+			case http.MethodPost:
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      1,
+					"result": map[string]any{
+						"paneId":   paneID,
+						"hasStore": deps.Store != nil,
+					},
+				})
+			default:
+				w.Header().Set("Allow", "POST, DELETE")
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
 
 func shortSocketPath(t *testing.T) string {
 	t.Helper()
@@ -43,7 +81,7 @@ func startTestServer(t *testing.T, cfg Config) (*Server, *Client) {
 		cfg.SchedulerInterval = -1 // disable background ticker unless tested explicitly
 	}
 	if cfg.NewMCPHandler == nil && !cfg.DisableMCP && cfg.Store != nil {
-		cfg.NewMCPHandler = mcpui.NewHTTPHandlerFromHost
+		cfg.NewMCPHandler = stubDaemonMCPHandler
 	}
 	srv, err := New(cfg)
 	if err != nil {
@@ -134,33 +172,25 @@ func TestDaemonStatusEnvInjectionAndHostAdapter(t *testing.T) {
 		}
 	}
 
-	// Verify the injected MTM_MCP_URL actually auto-binds pane p1 over HTTP!
+	// Verify the injected MTM_MCP_URL routes pane p1 cleanly over HTTP.
 	mcpBody, _ := json.Marshal(map[string]any{
-		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-		"params": map[string]any{
-			"name": mcpui.ToolCreatePage,
-			"arguments": map[string]any{
-				"title": "From Daemon Pane",
-				"root":  map[string]any{"kind": "text", "props": map[string]any{"text": "hello"}},
-			},
-		},
+		"jsonrpc": "2.0", "id": 1, "method": "ping",
 	})
 	mcpResp, err := http.Post(wantMCP, "application/json", bytes.NewReader(mcpBody))
 	if err != nil {
 		t.Fatalf("POST %s: %v", wantMCP, err)
 	}
 	defer mcpResp.Body.Close()
+	if mcpResp.StatusCode != http.StatusOK {
+		t.Fatalf("POST %s status = %d, want 200", wantMCP, mcpResp.StatusCode)
+	}
 	var rpc map[string]any
 	if err := json.NewDecoder(mcpResp.Body).Decode(&rpc); err != nil {
 		t.Fatal(err)
 	}
-	pageID := rpc["result"].(map[string]any)["structuredContent"].(map[string]any)["id"].(string)
-	pageRec, err := store.Get(core.Ref{Kind: data.KindPage, ID: pageID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if paneRef, _ := pageRec.RefField("pane"); paneRef.ID != "p1" {
-		t.Fatalf("HTTP MCP page pane = %v, want p1", paneRef)
+	res := rpc["result"].(map[string]any)
+	if res["paneId"] != "p1" || res["hasStore"] != true {
+		t.Fatalf("HTTP MCP routed result = %+v, want paneId=p1 hasStore=true", res)
 	}
 
 	// Write + Resize work through HostAdapter.

@@ -8,7 +8,7 @@ import (
 	"ofam.dev/mtm-next/harness"
 )
 
-// PromptDelivery returns the submit function mcpui.PaneTools uses (pane.send,
+// PromptDelivery returns the submit function pane dispatch uses (pane.send,
 // pane.spawn fallback): harness.DeliverPrompt with the harness's delivery data
 // from configDir's harnesses.json, aborting before Enter when ctx is done.
 func PromptDelivery(configDir string) func(ctx context.Context, harnessID, text string, write func([]byte) error) error {

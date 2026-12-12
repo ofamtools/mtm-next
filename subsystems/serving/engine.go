@@ -4,18 +4,11 @@ import (
 	"context"
 	"net"
 	"net/http"
-	"sync"
 
 	httpdriver "ofam.dev/mtm-next/ext/http"
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/values"
 )
-
-type fallbackSlot struct {
-	mu   sync.RWMutex
-	call FallbackCallFunc
-	list FallbackListFunc
-}
 
 // engine handles JSON-RPC over an existing catalog and action stack.
 type engine struct {
@@ -25,31 +18,10 @@ type engine struct {
 	registry   Registry
 	decks      *decks.Decks
 	checklists *checklistHTTP
-	fallback   *fallbackSlot
 }
 
 func newEngine(catalog values.CatalogReader, actions Actions, records Records, registry Registry) *engine {
-	return &engine{catalog: catalog, actions: actions, records: records, registry: registry, fallback: &fallbackSlot{}}
-}
-
-func (e *engine) setFallback(call FallbackCallFunc, list ...FallbackListFunc) {
-	e.fallback.mu.Lock()
-	defer e.fallback.mu.Unlock()
-	e.fallback.call = call
-	if len(list) > 0 {
-		e.fallback.list = list[0]
-	} else {
-		e.fallback.list = nil
-	}
-}
-
-func (e *engine) getFallback() (FallbackCallFunc, FallbackListFunc) {
-	if e.fallback == nil {
-		return nil, nil
-	}
-	e.fallback.mu.RLock()
-	defer e.fallback.mu.RUnlock()
-	return e.fallback.call, e.fallback.list
+	return &engine{catalog: catalog, actions: actions, records: records, registry: registry}
 }
 
 func (e *engine) withDecks(service *decks.Decks) *engine {
