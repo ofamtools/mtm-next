@@ -480,15 +480,16 @@ func TestModalFilterLockNormalModeAndOtherOverlays(t *testing.T) {
 		}
 	}
 
-	// crossref_picker filter lock.
+	// Nested noun and record levels share one filter lock.
 	for _, lockKey := range []string{"enter", "esc"} {
-		picker := listKeys(t, proto, origin, "C")
+		nouns := listKeys(t, proto, origin, "C")
+		picker := listKeys(t, proto, nouns, "enter")
 		before := collectionRegion(t, picker).Nav().VisibleItems().Len()
 		screen := listKeys(t, proto, picker, "/")
 		screen = prototypeKey(t, proto, screen, "paste", "Beta Backup")
 		locked := listKeys(t, proto, screen, lockKey)
-		assertFilterLockedInModal(t, locked, "crossref_picker", "Beta Backup", before)
-		closed := listKeys(t, proto, locked, "esc")
+		assertFilterLockedInModal(t, locked, "noun_picker", "Beta Backup", before)
+		closed := listKeys(t, proto, locked, "esc", "esc")
 		assertRouteLayer(t, closed, origin.ActiveRoute().Key(), 0)
 		compared := listKeys(t, proto, locked, "enter")
 		assertViewLayer(t, compared, "crossref", 1)

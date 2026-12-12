@@ -86,6 +86,7 @@ type Region struct {
 	containerRoot  Ref
 	graph          *graphWalkState
 	onSelect       func(RunState, Record) RunState
+	nested         *nestedPicker
 	onCommit       func(RunState, []Record, string) RunState
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
 	markdownWindow Window
@@ -195,8 +196,13 @@ func NewRegion(spec RegionSpec) Region {
 	}
 }
 
-func (r Region) ID() string           { return r.id }
-func (r Region) Title() string        { return r.title }
+func (r Region) ID() string { return r.id }
+func (r Region) Title() string {
+	if r.nested != nil {
+		return r.nestedPath()
+	}
+	return r.title
+}
 func (r Region) Kind() RegionKind     { return r.kind }
 func (r Region) Focusable() bool      { return !r.nonFocusable }
 func (r Region) ViewParams() Map      { return maps.Clone(r.viewParams) }
@@ -582,7 +588,7 @@ func (r Region) sortCollection(args Args) Region {
 }
 
 func (r Region) collectionCapabilities() []Capability {
-	return []Capability{
+	caps := []Capability{
 		r.collectionCapability("list.setMode", "set mode", func(cur Region, args Args) Region {
 			cur.modeOverride = args.String("mode", "")
 			return cur
@@ -601,6 +607,10 @@ func (r Region) collectionCapabilities() []Capability {
 		r.collectionCapability("list.sortBy", "sort by property", Region.sortCollection),
 		r.navCapability("list.reverseSort", "reverse sort", Nav.ReverseSort),
 	}
+	if len(r.nav.defaultRules) > 0 {
+		caps = append(caps, r.navCapability("list.toggleDefaultFilter", "toggle default filter", Nav.ToggleDefaultFilter))
+	}
+	return caps
 }
 
 func (r Region) NounKind() string {
@@ -736,6 +746,7 @@ func (r Region) Capabilities() []Capability {
 	win := r.nav.Window()
 	win.Total = r.nav.VisibleItems().Len()
 	caps = append(caps, r.selectionCapabilities()...)
+	caps = append(caps, r.nestedCapabilities()...)
 	caps = append(caps, r.activityCapabilities()...)
 	caps = append(caps, r.panesCapabilities()...)
 	if r.viewParams["multiSelect"] == true || r.mode == "portal-panes" {

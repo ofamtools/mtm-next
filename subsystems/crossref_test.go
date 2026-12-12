@@ -58,13 +58,12 @@ func TestExplorerCrossReference(t *testing.T) {
 		}
 	}
 	picker := listKeys(t, proto, explorer, "tab", "C")
-	assertViewLayer(t, picker, "crossref_picker", 1)
-	if selected, ok := collectionRegion(t, picker).Selected(); !ok || selected.Ref() != left.Ref() {
-		t.Fatal("record picker did not start on the selected kind")
+	assertViewLayer(t, picker, "noun_picker", 1)
+	if title := picker.Top().Page().Title(); title != "Compare Alpha task with" {
+		t.Fatalf("picker title = %q", title)
 	}
-	picker = listKeys(t, proto, picker, "shift+tab", "/")
-	picker = prototypeKey(t, proto, picker, "paste", "noun:lane")
-	picker = listKeys(t, proto, picker, "enter", "tab")
+	wantSelected(t, picker, values.Ref{Kind: "noun", ID: "task"})
+	picker = listKeys(t, proto, filterPicker(t, proto, picker, "lane"), "enter", "ctrl+t")
 	if selected, ok := collectionRegion(t, picker).Selected(); !ok || selected.Ref() != right.Ref() {
 		t.Fatal("record picker did not expose the archived lane")
 	}
@@ -113,6 +112,9 @@ func TestExplorerCrossReference(t *testing.T) {
 	if focus := inspected.Top().Page().FocusID(); focus != diff.ActiveRoute().Key()+"/detail" {
 		t.Errorf("Enter focused %s, want selected row detail", focus)
 	}
+
+	setSetting(t, proto, "explorer.crossref.pickerLayout", "split")
+	assertViewLayer(t, listKeys(t, proto, taskIndexScreen(t, proto), "C"), "crossref_picker", 1)
 
 	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "explorer.crossref.layout"})
 	if _, err := setting.Set("value", "columns"); err != nil {

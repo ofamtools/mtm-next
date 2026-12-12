@@ -37,7 +37,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 		{"palette/filter", listKeys(t, proto, origin, ":", "/"), "text.insert"},
 		{"act_picker/filter", listKeys(t, proto, origin, ";", "/"), "text.insert"},
 		{"theme_picker/filter", listKeys(t, proto, origin, "g", "C", "/"), "text.insert"},
-		{"crossref_picker/filter", listKeys(t, proto, origin, "C", "/"), "text.insert"},
+		{"noun_picker/filter", listKeys(t, proto, origin, "C", "/"), "text.insert"},
 		{"details_modal/filter", listKeys(t, proto, origin, "g", "i", "/"), "text.insert"},
 		{"modal.picker/filter", listKeys(t, proto, openEditField(t, proto, alpha, "workStatus"), "/"), "text.insert"},
 		{"ref_picker/filter", listKeys(t, proto, openEditField(t, proto, alpha, "parent"), "/"), "text.insert"},

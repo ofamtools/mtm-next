@@ -406,7 +406,7 @@ func TestActPickerNounKindActions(t *testing.T) {
 	compareAct := actPickerAction(t, actPickerRegion(t, screen, "actions"), "crossref.pick")
 	comparing := vimStep(t, p, screen, compareAct.Field("badge").DisplayText())
 	if comparing.Top().Z() != 1 || comparing.ActiveRoute().View != "modal.picker" ||
-		!strings.Contains(comparing.Top().Page().Title(), "noun:task") {
+		comparing.Top().Page().Title() != "Compare Task with" {
 		t.Fatalf("Noun · Task crossref.pick opened %s (%s)", comparing.ActiveRoute().View, comparing.Top().Page().Title())
 	}
 

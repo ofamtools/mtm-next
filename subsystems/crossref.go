@@ -29,17 +29,6 @@ func (p *Prototype) stepCrossRefPick(rs values.RunState, args values.Args) value
 			items = nouns
 		}
 	}
-	kinds := slices.DeleteFunc(p.explorerKinds(), func(kind string) bool { return kind == left.Kind() })
-	params := values.Map{
-		"title": "Choose B · A: " + left.Ref().String(),
-		"items": items,
-		"kinds": append([]string{left.Kind()}, kinds...),
-	}
-
-	page, err := p.UI().Open(values.Route{View: args.String("picker", ""), Params: params})
-	if err != nil {
-		return rs.Fail(err)
-	}
 	choose := func(state values.RunState, right values.Record) values.RunState {
 		return state.Invoke(values.Command{
 			Verb: args.String("onPick", ""),
@@ -49,10 +38,43 @@ func (p *Prototype) stepCrossRefPick(rs values.RunState, args values.Args) value
 			},
 		})
 	}
+	title := "Compare " + left.HumanTitle() + " with"
+	kinds := p.kindsFrom(left.Kind())
+	if view := p.recordPickerPage(args, "explorer.crossref.pickerLayout"); view != "" {
+		return p.openRecordPicker(rs, view, values.Map{"title": title, "items": items, "kinds": kinds}, choose)
+	}
+	return rs.OpenNested(p.UI(), values.NounRecordLevels(p.reader, title, kinds, args.Bool("includeArchived", false),
+		values.NestedLevel{Choose: choose}))
+}
+
+// recordPickerPage names the page a cross-noun record picker opens: the picker
+// argument, or crossref_picker for the split layout. Empty means nested.
+func (p *Prototype) recordPickerPage(args values.Args, layoutSetting string) string {
+	if view := args.String("picker", ""); view != "" {
+		return view
+	}
+	if p.settings.String(layoutSetting, "nested") == "split" {
+		return "crossref_picker"
+	}
+	return ""
+}
+
+func (p *Prototype) openRecordPicker(rs values.RunState, view string, params values.Map, choose func(values.RunState, values.Record) values.RunState) values.RunState {
+	page, err := p.UI().Open(values.Route{View: view, Params: params})
+	if err != nil {
+		return rs.Fail(err)
+	}
 	page = page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
 		return region.WithSelection(choose)
 	})
-	return rs.WithScreen(screen.Push(page))
+	return rs.WithScreen(rs.Screen().Push(page))
+}
+
+// kindsFrom lists every noun with first at the top.
+func (p *Prototype) kindsFrom(first string) []string {
+	others := slices.DeleteFunc(append(p.explorerKinds(), "noun"), func(kind string) bool { return kind == first })
+	slices.Sort(others)
+	return append([]string{first}, slices.Compact(others)...)
 }
 
 func (p *Prototype) stepCrossRefOpen(rs values.RunState, args values.Args) values.RunState {

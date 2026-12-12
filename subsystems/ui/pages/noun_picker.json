@@ -1,0 +1,19 @@
+{
+  "id": "noun_picker",
+  "titleFrom": "region",
+  "description": "Choose a noun from the rows supplied by the opener.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "nouns",
+      "title": "Choose a noun",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": ["plural", "count"],
+      "source": {"from": "items"}
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "id": "record_picker",
+  "titleFrom": "region",
+  "description": "Choose a record of the noun named by the opener. Active records show first; toggle the default filter to include archived ones.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "records",
+      "title": "Choose a record",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "source": {"from": "query", "queryFilter": true}
+    }
+  ]
+}

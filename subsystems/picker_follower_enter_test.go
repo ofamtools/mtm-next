@@ -23,6 +23,7 @@ func TestPickerEnterOnControllerFocusesFollower(t *testing.T) {
 	task := mustCreate(t, p.Records(), "task", values.Map{"title": "Pick source"})
 	target := mustCreate(t, p.Records(), "note", values.Map{"title": "Follower target"})
 	mustSet(t, mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: "relate.defaultKind"}), "value", "related")
+	setSetting(t, p, "relate.pickerLayout", "split")
 	screen := taskIndexScreen(t, p)
 
 	// Browse: move to another noun with j, then Enter.
@@ -95,7 +96,7 @@ func TestOverlayControllersFocusFollowerOnEnter(t *testing.T) {
 func overlayOpeners(a, b values.Record) map[string]values.Command {
 	return map[string]values.Command{
 		"act_picker":      {Verb: "app.actPicker"},
-		"crossref_picker": {Verb: "record.pickRelate", Args: values.Args{"from": a.Ref()}},
+		"crossref_picker": {Verb: "record.pickRelate", Args: values.Args{"from": a.Ref(), "picker": "crossref_picker"}},
 		"crossref":        {Verb: "crossref.open", Args: values.Args{"a": a.Ref(), "b": b.Ref(), "view": "crossref"}},
 	}
 }

@@ -131,7 +131,14 @@ func (p Page) TabTitle() string {
 	}
 	return p.Title()
 }
-func (p Page) Title() string      { return p.title }
+
+// Title is the page's title, or the trail of the nested picker it consists of.
+func (p Page) Title() string {
+	if len(p.regions) == 1 && p.regions[0].nested != nil {
+		return p.regions[0].Title()
+	}
+	return p.title
+}
 func (p Page) Record() Record     { return p.record }
 func (p Page) Route() Route       { return p.route }
 func (p Page) FocusID() string    { return p.focusID }
@@ -517,7 +524,7 @@ func (p Page) reloadRoute(route Route) (Page, error) {
 	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
 	next.tabViews = p.tabViews
 	for _, old := range p.regions {
-		next = next.UpdateRegion(old.ID(), func(fresh Region) Region { return old.refresh(fresh) })
+		next = next.UpdateRegion(old.ID(), func(fresh Region) Region { return old.refreshNested(p.loader, fresh) })
 	}
 	return next.SyncCollections()
 }

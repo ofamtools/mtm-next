@@ -2,6 +2,7 @@ package values
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -225,6 +226,12 @@ func (r Region) BindingFacts() Map {
 			out = Map{}
 		}
 		out["canvasSplitting"] = splitting
+	}
+	if r.nested != nil {
+		if out == nil {
+			out = Map{}
+		}
+		maps.Copy(out, r.nestedFacts())
 	}
 	return out
 }

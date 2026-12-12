@@ -40,9 +40,9 @@ var builtinPageIDs = []string{
 	"about", "act_picker", "ai_tools", "approvals", "arguments", "artifact_handlers", "canvas", "checklists",
 	"code", "configs", "confirm_quit", "context_item", "contextual_settings", "crossref_picker", "crossref", "details_modal", "document",
 	"edit", "explorer", "file_code", "file_record", "file_text", "files", "focus_preview", "help", "inbox", "index",
-	"inspect", "lane", "markdown", "modal.picker", "multi_picker", "note", "outline_edit_modal", "outline",
+	"inspect", "lane", "markdown", "modal.picker", "multi_picker", "note", "noun_picker", "outline_edit_modal", "outline",
 	"page_picker", "paint", "palette", "pane-home", "portal_panes", "portal-nav-settings", "portal", "query_modal",
-	"question", "queue", "record", "ref_picker", "refiner", "relation_graph", "reminders", "review_deck", "rich",
+	"question", "queue", "record", "record_picker", "ref_picker", "refiner", "relation_graph", "reminders", "review_deck", "rich",
 	"screen", "show", "skill_runner", "terminal", "text", "theme_picker", "turns-feed", "ui_page", "work",
 	"workspace-collection",
 }

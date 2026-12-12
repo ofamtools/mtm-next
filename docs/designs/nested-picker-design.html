@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nested picker design</title>
+<style>
+:root { color-scheme: light dark; font: 16px system-ui; }
+body { margin: 2rem auto; max-width: 56rem; padding: 0 1rem; }
+details, article, table { margin: .65rem 0; }
+details details { margin-left: 1.25rem; }
+summary { cursor: pointer; }
+button, input:not([type=checkbox]) { padding: .4rem; font: inherit; }
+article { border-block-start: 1px solid GrayText; padding: .5rem 0; }
+code { color: LinkText; }
+mark { padding: .08rem .3rem; }
+table { border-collapse: collapse; }
+th, td { text-align: left; padding: .4rem .8rem; border-bottom: 1px solid GrayText; }
+</style>
+<main>
+<h1>Nested picker</h1>
+<p>One modal, one list. <kbd>Enter</kbd> replaces the list with the one inside the row. <kbd>Esc</kbd> brings the previous list back with its cursor and filter. At the root it closes the modal.</p>
+<table>
+<tr><th>List</th><th>Rows from page</th><th>Title</th></tr>
+<tr><td>Nouns</td><td><code>noun_picker</code></td><td>Relate Pick source</td></tr>
+<tr><td>Records</td><td><code>record_picker</code></td><td>Relate Pick source › Notes</td></tr>
+<tr><td>Relation kinds</td><td><code>modal.picker</code></td><td>Relate Pick source › Notes › Pick target › Relation kind</td></tr>
+</table>
+<h2>Reused from ochazuke and matomeru</h2>
+<table>
+<tr><th>Source</th><th>Here</th></tr>
+<tr><td>Traits <code>nested</code>, <code>trail</code></td><td>SAME facts: canDrillDown, canStepBack, trailDepth, trailPath, queryEmpty</td></tr>
+<tr><td><code>picker.drill</code>, <code>picker.back</code></td><td>SAME verbs and keys, including matomeru's tab and shift+tab</td></tr>
+<tr><td><code>HasChildren</code>, <code>Children</code></td><td>SAME split: a cheap test per row, a query only on drill</td></tr>
+<tr><td><code>DrillOnConfirm</code></td><td>SAME: accepting a row with children drills</td></tr>
+<tr><td><code>Level</code> holds items</td><td>DIFF: a level names a page, which supplies rows, columns, view and filter</td></tr>
+<tr><td>Stepping back clears the filter</td><td>DIFF: the filter is restored with the list</td></tr>
+</table>
+<nav aria-label="Symbol index" id="index">
+<h2>Symbol index</h2>
+<details open><summary>subsystems/values/nested_picker.go</summary>
+<details open><summary><code>NestedLevel</code></summary><ul><li>Fields: Crumb, Route, HasChildren, Children, Choose</li><li><a href="#levels">NounRecordLevels, nounRows</a></li></ul></details>
+<details open><summary><code>Region</code></summary><ul><li><a href="#open">RunState.OpenNested, WithNested</a></li><li><a href="#drill">drillInto, stepBack</a></li><li><a href="#refresh">refreshNested</a></li><li><a href="#facts">nestedFacts, NestedTrail</a></li></ul></details></details>
+<details open><summary>Consumers</summary><ul><li><a href="#relate">stepRecordPickRelate</a></li><li><a href="#crossref">stepCrossRefPick</a></li><li><a href="#reference">Region.PickReference</a></li></ul></details>
+</nav>
+<p>
+<button type="button" id="expand">Expand all</button>
+<button type="button" id="collapse">Collapse all</button>
+<label>Filter <input type="search" id="filter"></label>
+<label>Highlight <input type="search" id="highlight"></label>
+<label><input type="checkbox" id="boundary">Cross-boundary only</label>
+</p>
+<div id="details">
+<article id="levels" data-boundary><h2>NounRecordLevels, nounRows <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>The shared noun and record levels. Noun rows carry title, plural and count only, so filtering for "note" finds Notes and not every noun whose schema mentions a note.</p>
+<ul><li>CROSS-SUBSYSTEM · GraphReader.Schema, GraphReader.Query (one-row page for the count)</li></ul></article>
+<article id="open" data-boundary><h2>RunState.OpenNested, WithNested <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>Opens the root level's page as one modal and gives its list the nested trait.</p>
+<ul><li>CROSS-SUBSYSTEM · PageLoader.Open</li><li>CROSS-TYPE · Page.UpdateRegion, Screen.Push</li></ul></article>
+<article id="drill" data-boundary><h2>drillInto, stepBack <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>Drilling opens the level's page, takes its focused list and puts it in this region's place. The whole previous region is kept, so stepping back restores it exactly.</p>
+<ul><li>CROSS-SUBSYSTEM · PageLoader.Open</li><li>INTERNAL · openLevel, AcceptFilter</li><li>CROSS-TYPE · Screen.UpdateRegion</li></ul></article>
+<article id="refresh" data-boundary><h2>refreshNested <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>A page refresh reads the shown level again and keeps the trail. If the read fails, the list stays as it was.</p>
+<ul><li>INTERNAL · openLevel, refresh</li></ul></article>
+<article id="facts"><h2>nestedFacts, NestedTrail <mark>PURE</mark></h2>
+<p>Bindings guard on these facts. Both verbs are offered only when they can act, and not while an input other than the filter is open.</p>
+<ul><li>CROSS-TYPE · TextInput.Value, TextInput.IsCollectionQuery</li></ul></article>
+<article id="relate" data-boundary><h2>stepRecordPickRelate <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>Noun, record, relation kind. With <code>relate.defaultKind</code> set, records are leaves and relate at once.</p>
+<ul><li>CROSS-SUBSYSTEM · NounRecordLevels, OpenNested, Invoke <code>record.relate</code></li></ul></article>
+<article id="crossref" data-boundary><h2>stepCrossRefPick <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>Noun, then the record to compare with.</p>
+<ul><li>CROSS-SUBSYSTEM · NounRecordLevels, OpenNested, Invoke <code>crossref.open</code></li></ul></article>
+<article id="reference" data-boundary><h2>Region.PickReference <mark>CROSS-SUBSYSTEM</mark></h2>
+<p>A reference field with no fixed noun lists the types and drills into one. A field with a fixed noun opens on its records.</p>
+<ul><li>INTERNAL · referenceTypeLevel, referenceLevel</li></ul></article>
+</div>
+<h2>Boundary crossings</h2>
+<table>
+<tr><th>From</th><th>To</th><th>Payload</th></tr>
+<tr><td>Region</td><td>Page loader</td><td>Level route</td></tr>
+<tr><td>Region</td><td>Bindings</td><td>Nested facts</td></tr>
+<tr><td>Consumers</td><td>Catalog verbs</td><td>Chosen refs</td></tr>
+</table>
+<h2>Configuration</h2>
+<table>
+<tr><th>Name</th><th>Default</th><th>Effect</th></tr>
+<tr><td><code>relate.pickerLayout</code></td><td>nested</td><td>split opens <code>crossref_picker</code></td></tr>
+<tr><td><code>explorer.crossref.pickerLayout</code></td><td>nested</td><td>split opens <code>crossref_picker</code></td></tr>
+<tr><td><code>relate.defaultKind</code></td><td>empty</td><td>Skips relation kinds</td></tr>
+<tr><td><code>picker</code> argument</td><td>none</td><td>Overrides the layout</td></tr>
+<tr><td><code>includeArchived</code> argument</td><td>false</td><td>Lists archived records</td></tr>
+<tr><td><kbd>Ctrl+T</kbd></td><td>active only</td><td>Drops or restores the default filter</td></tr>
+</table>
+</main>
+<script>
+const cards = [...document.querySelectorAll('article')];
+const filter = document.getElementById('filter');
+const highlight = document.getElementById('highlight');
+const boundary = document.getElementById('boundary');
+function update() {
+  for (const card of cards) {
+    const existing = card.querySelector('mark.search');
+    if (existing) {
+      existing.replaceWith(existing.textContent);
+      card.querySelector('h2').normalize();
+    }
+    card.hidden = !card.textContent.toLowerCase().includes(filter.value.toLowerCase())
+      || (boundary.checked && !card.hasAttribute('data-boundary'));
+    const title = card.querySelector('h2').firstChild;
+    const match = title.textContent.toLowerCase().indexOf(highlight.value.toLowerCase());
+    if (highlight.value && match >= 0) {
+      const rest = title.splitText(match);
+      rest.splitText(highlight.value.length);
+      const mark = document.createElement('mark');
+      mark.className = 'search';
+      rest.replaceWith(mark);
+      mark.append(rest);
+    }
+    card.querySelector('h2').normalize();
+  }
+}
+for (const input of [filter, highlight, boundary]) input.addEventListener('input', update);
+for (const [id, open] of [['expand', true], ['collapse', false]]) {
+  document.getElementById(id).onclick = () => {
+    for (const detail of document.querySelectorAll('details')) detail.open = open;
+  };
+}
+</script>
+</html>

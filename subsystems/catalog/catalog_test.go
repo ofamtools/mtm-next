@@ -292,7 +292,7 @@ func TestDefaultBindings(t *testing.T) {
 		"t->list.findChar",
 		"T->list.findChar",
 	)
-	wantBound(t, e.ForNoun("list").Bindings("picker"), "class:graphic->picker.search", "/->list.filter")
+	wantBound(t, e.ForNoun("list").Bindings("picker"), "ctrl+t->list.toggleDefaultFilter", "class:graphic->picker.search", "/->list.filter")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
 		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close")
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
@@ -385,9 +385,11 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
+		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
+		"l->picker.drill", "right->picker.drill", "tab->picker.drill",
+		"esc->picker.back", "h->picker.back", "left->picker.back", "backspace->picker.back", "shift+tab->picker.back",
 		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
-		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
-		"ctrl+h->picker.toggleHintKeys",
+		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
 		"ctrl+k->binding.promptSet", "ctrl+k->binding.promptSet", "ctrl+k->binding.promptSet",
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",

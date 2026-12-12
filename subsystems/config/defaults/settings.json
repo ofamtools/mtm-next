@@ -94,6 +94,8 @@
   {"key": "canvas.view", "value": "cards", "description": "Template for the review card collection."},
   {"key": "canvas.layout", "value": "", "description": "Canvas region layout: split by default, columns, or rows."},
   {"key": "relate.defaultKind", "value": "", "description": "Default relation kind for R (record.pickRelate). Empty asks with \"related\" first; set e.g. \"related\" to skip the kind picker."},
+  {"key": "relate.pickerLayout", "value": "nested", "options": ["nested", "split"], "description": "Layout of the R (record.pickRelate) picker: nested asks for noun, record and relation kind in one list, with Esc going back; split shows nouns and records side by side."},
+  {"key": "explorer.crossref.pickerLayout", "value": "nested", "options": ["nested", "split"], "description": "Layout of the C (crossref.pick) record picker: nested asks for noun then record in one list, with Esc going back; split shows nouns and records side by side."},
   {"key": "explorer.crossref.layout", "value": "rows", "options": ["rows", "columns"], "description": "Arrange the cross-reference table and detail pane in columns or rows."},
   {"key": "filter.delayMs", "value": 100, "description": "Wait this many milliseconds after typing before filtering a collection at its source. Zero applies each edit immediately."},
   {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},

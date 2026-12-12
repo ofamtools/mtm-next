@@ -206,6 +206,15 @@ func TestPickReferenceUntypedTwoStepAndClear(t *testing.T) {
 		t.Fatalf("step 2 row 0 title = %q, want Builder Suite", got)
 	}
 
+	// Stepping back shows the types again, on the type that was chosen.
+	if got := step2Region.Title(); got != "Subject › Project" {
+		t.Fatalf("step 2 title = %q", got)
+	}
+	back := step2Region.stepBack(nil)
+	if row, ok := back.Selected(); !ok || row.Field("type").DisplayText() != "project" || back.canStepBack() {
+		t.Fatalf("stepped back to %q", row.Title())
+	}
+
 	// Selecting the project yields its exact Ref.
 	done := selectPickerRow(t, step2, 0)
 	if len(done.Screen().Layers()) != 1 {

@@ -18,6 +18,20 @@ func (n Nav) defaultFilter() FilterSpec { return (FilterSpec{}).WithRules(n.defa
 // ClearFilter clears text and restores the collection's filter rules.
 func (n Nav) ClearFilter() Nav { return n.WithFilter(n.defaultFilter()) }
 
+// ToggleDefaultFilter drops the rules the collection starts with, such as the
+// active-records rule, or restores them. The typed text stays.
+func (n Nav) ToggleDefaultFilter() Nav {
+	rules := n.filter.Rules()
+	isDefault := func(rule FilterRule) bool {
+		return slices.ContainsFunc(n.defaultRules, func(start FilterRule) bool { return start.Field == rule.Field })
+	}
+	others := slices.DeleteFunc(slices.Clone(rules), isDefault)
+	if len(others) == len(rules) {
+		others = append(slices.Clone(n.defaultRules), others...)
+	}
+	return n.WithFilter(n.filter.WithRules(others))
+}
+
 // ClearQuery restores the collection's filters, sort, grouping and visibility.
 func (n Nav) ClearQuery() Nav {
 	d := QueryDraft{sections: n.sections, rules: n.defaultRules, sort: n.defaultSort, groups: n.defaultGroups}

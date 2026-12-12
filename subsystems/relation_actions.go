@@ -12,11 +12,18 @@ import (
 // when no relation argument names another.
 const defaultRelationKind = "related"
 
-// relationKindChoices lists the relation kinds the kind picker offers, with
-// the default first so Enter confirms it in one keypress.
-var relationKindChoices = []string{
-	defaultRelationKind, "track", "plan", "about", "depends_on", "blocks",
-	"belongs_to", "implements", "member",
+// relationKindChoices lists the relation kinds the kind picker offers and what
+// each says about the target, with the default first so Enter confirms it.
+var relationKindChoices = []struct{ kind, description string }{
+	{defaultRelationKind, "Goes together with the target"},
+	{"track", "Tracks progress on the target"},
+	{"plan", "Is planned in the target"},
+	{"about", "Is about the target"},
+	{"depends_on", "Needs the target first"},
+	{"blocks", "Holds up the target"},
+	{"belongs_to", "Is part of the target"},
+	{"implements", "Carries out the target"},
+	{"member", "Has the target as a member"},
 }
 
 const relationKindChoiceKind = "relation-kind"
@@ -132,72 +139,66 @@ func (p *Prototype) applyRelation(rs values.RunState, args values.Args, from val
 	return rs.WithScreen(screen.Notify(values.Toast{Message: message, Tone: "success"})).WithValue("", to)
 }
 
-// stepRecordPickRelate opens the shared record picker for the target, then
-// relates with relate.defaultKind or asks for the relation kind.
+// stepRecordPickRelate picks the target record, then relates with
+// relate.defaultKind or asks for the relation kind. The nested layout drills
+// through one list; relate.pickerLayout or a picker argument names another page.
 func (p *Prototype) stepRecordPickRelate(rs values.RunState, args values.Args) values.RunState {
 	from, err := p.relationFrom(rs, args)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	kinds := slices.DeleteFunc(p.explorerKinds(), func(kind string) bool { return kind == from.Kind() })
-	if !slices.Contains(kinds, "noun") && from.Kind() != "noun" {
-		kinds = append(kinds, "noun")
-	}
-	page, err := p.UI().Open(values.Route{View: args.String("picker", "crossref_picker"), Params: values.Map{
-		"title": "Relate " + from.Ref().String() + " to…",
-		"kinds": append([]string{from.Kind()}, kinds...),
-	}})
-	if err != nil {
-		return rs.Fail(err)
-	}
-	page = page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
-		return region.WithSelection(func(state values.RunState, picked values.Record) values.RunState {
-			state = state.WithScreen(state.Screen().Pop())
-			return p.relatePicked(state, from, picked.Ref())
-		})
-	})
-	return rs.WithScreen(rs.Screen().Push(page))
-}
-
-func (p *Prototype) relatePicked(rs values.RunState, from values.Record, to values.Ref) values.RunState {
-	if kind := strings.TrimSpace(p.settings.String("relate.defaultKind", "")); kind != "" {
-		return rs.Invoke(values.Command{Verb: "record.relate", Args: values.Args{"from": from.Ref(), "to": to, "relation": kind}})
-	}
-	return p.pickRelationKind(rs, from, to)
-}
-
-// pickRelationKind asks for the relation kind in the shared modal picker;
-// its last row opens the shared inline input for any other kind.
-func (p *Prototype) pickRelationKind(rs values.RunState, from values.Record, to values.Ref) values.RunState {
-	rows := make([]values.Record, 0, len(relationKindChoices)+1)
-	for _, kind := range relationKindChoices {
-		rows = append(rows, relationKindRow(kind, kind, false))
-	}
-	rows = append(rows, relationKindRow("custom", "Custom relation kind...", true))
-	page, err := p.openPageForScreen(values.Route{View: "modal.picker", Params: values.Map{
-		"title": fmt.Sprintf("Relation kind: %s → %s", from.Ref(), to),
-		"items": values.NewRecordSet(rows, nil),
-	}})
-	if err != nil {
-		return rs.Fail(err)
-	}
-	page = page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
-		return region.WithSelection(func(state values.RunState, picked values.Record) values.RunState {
-			if custom, _ := picked.Field("custom").AsBool(); custom {
-				return state.Invoke(values.Command{Verb: "input.open", Args: values.Args{
-					"label": "Relation kind", "submitVerb": "record.relate", "submitField": "relation",
-					"from": from.Ref(), "to": to, "replacePicker": true,
-				}})
+	title := "Relate " + from.HumanTitle()
+	kinds := p.kindsFrom(from.Kind())
+	if view := p.recordPickerPage(args, "relate.pickerLayout"); view != "" {
+		return p.openRecordPicker(rs, view, values.Map{"title": title, "kinds": kinds}, func(state values.RunState, to values.Record) values.RunState {
+			if p.settings.String("relate.defaultKind", "") != "" {
+				return p.relateDefault(state, from, to)
 			}
-			return state.Invoke(values.Command{Verb: "record.relate", Args: values.Args{
-				"from": from.Ref(), "to": to, "relation": picked.Ref().ID, "replacePicker": true,
-			}})
+			state = state.WithScreen(state.Screen().Pop())
+			level := relationKindLevel(from, to)
+			level.Crumb = title + " › " + level.Crumb
+			return state.OpenNested(p.UI(), level)
 		})
-	})
-	return rs.WithScreen(rs.Screen().Push(page))
+	}
+	return rs.OpenNested(p.UI(), values.NounRecordLevels(p.reader, title, kinds, args.Bool("includeArchived", false), values.NestedLevel{
+		HasChildren: func(values.Record) bool { return p.settings.String("relate.defaultKind", "") == "" },
+		Children:    func(to values.Record) (values.NestedLevel, error) { return relationKindLevel(from, to), nil },
+		Choose: func(state values.RunState, to values.Record) values.RunState {
+			return p.relateDefault(state, from, to)
+		},
+	}))
 }
 
-func relationKindRow(id, title string, custom bool) values.Record {
+func (p *Prototype) relateDefault(rs values.RunState, from, to values.Record) values.RunState {
+	return rs.Invoke(values.Command{Verb: "record.relate", Args: values.Args{
+		"from": from.Ref(), "to": to.Ref(), "relation": p.settings.String("relate.defaultKind", ""), "replacePicker": true,
+	}})
+}
+
+// relationKindLevel lists the relation kinds; its last row opens the shared
+// inline input for any other kind.
+func relationKindLevel(from, to values.Record) values.NestedLevel {
+	rows := make([]values.Record, 0, len(relationKindChoices)+1)
+	for _, choice := range relationKindChoices {
+		rows = append(rows, relationKindRow(choice.kind, choice.kind, choice.description, false))
+	}
+	rows = append(rows, relationKindRow("custom", "Custom relation kind...", "Type any other kind", true))
+	return values.NestedLevel{
+		Crumb: to.HumanTitle() + " › Relation kind",
+		Route: values.Route{View: "modal.picker", Params: values.Map{"items": values.NewRecordSet(rows, nil)}},
+		Choose: func(state values.RunState, picked values.Record) values.RunState {
+			args := values.Args{"from": from.Ref(), "to": to.Ref(), "replacePicker": true}
+			if custom, _ := picked.Field("custom").AsBool(); custom {
+				args["label"], args["submitVerb"], args["submitField"] = "Relation kind", "record.relate", "relation"
+				return state.Invoke(values.Command{Verb: "input.open", Args: args})
+			}
+			args["relation"] = picked.Ref().ID
+			return state.Invoke(values.Command{Verb: "record.relate", Args: args})
+		},
+	}
+}
+
+func relationKindRow(id, title, description string, custom bool) values.Record {
 	ref := values.Ref{Kind: relationKindChoiceKind, ID: id}
-	return values.NewRecord(ref, values.Schema{}, values.Map{"id": id, "title": title, "custom": custom}, nil, nil)
+	return values.NewRecord(ref, values.Schema{}, values.Map{"id": id, "title": title, "description": description, "custom": custom}, nil, nil)
 }
