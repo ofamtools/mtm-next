@@ -68,6 +68,7 @@
               {"id": "lanes", "kind": "route", "title": "Lanes", "route": {"view": "panes_collection", "params": {"kind": "lane", "title": "Lanes", "viewKey": "tree", "outline": {"parent": "parentLane", "order": "rank", "status": "laneStatus", "siblings": "source"}}}},
               {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
               {"id": "documents", "kind": "route", "title": "Documents", "route": {"view": "panes_collection", "params": {"kind": "document", "title": "Documents"}}},
+              {"id": "context", "kind": "route", "title": "Context", "route": {"view": "panes_collection", "params": {"kind": "context", "title": "Context"}}},
               {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
               {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},
               {"id": "panes", "kind": "route", "title": "Panes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Panes"}}},

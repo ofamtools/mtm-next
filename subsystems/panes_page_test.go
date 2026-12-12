@@ -196,7 +196,7 @@ func TestPanesPageShowsOnlyLivePanesGroupedByProject(t *testing.T) {
 }
 
 func everywhereTitles() []string {
-	return []string{"Tasks", "Lanes", "Pages", "Documents", "Questions", "Commands", "Panes", "Subpanes"}
+	return []string{"Tasks", "Lanes", "Pages", "Documents", "Context", "Questions", "Commands", "Panes", "Subpanes"}
 }
 
 func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
@@ -338,6 +338,7 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	seedPanes(t, proto)
+	createPortalRecord(t, proto, "context", values.Map{"title": "Build log", "contextKind": "file", "value": "build.log"})
 	h := mountPanes(t, proto)
 
 	entries := everywhereTitles()
@@ -371,6 +372,7 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 		"Lanes":     {"lane", []string{"Build lane"}},
 		"Pages":     {"ui.page", []string{"Build report"}},
 		"Documents": {"document", []string{"Build notes"}},
+		"Context":   {"context", []string{"Build log"}},
 		"Questions": {"question", []string{"Review ok?", "Which branch?"}},
 		"Commands":  {"command", nil},
 		"Subpanes":  {"pane", []string{"Build helper"}},
