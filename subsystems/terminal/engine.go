@@ -161,12 +161,22 @@ func (e *engine) Status(paneID string) (PaneStatus, error) {
 	return status, nil
 }
 
-func (e *engine) PaneLive(paneID string) (live, known bool) {
+func (e *engine) PaneHostState(paneID string) values.PaneHostState {
 	status, err := e.Status(paneID)
-	if err != nil {
-		return false, false
+	switch {
+	case errors.Is(err, ErrNoPane):
+		return values.PaneHostAbsent
+	case err != nil:
+		return values.PaneHostUnknown
+	case status.Running:
+		return values.PaneHostRunning
 	}
-	return status.Running, true
+	return values.PaneHostExited
+}
+
+func (e *engine) PaneLive(paneID string) (live, known bool) {
+	state := e.PaneHostState(paneID)
+	return state == values.PaneHostRunning, state != values.PaneHostUnknown
 }
 
 func (e *engine) Attached() []string {

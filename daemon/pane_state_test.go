@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -227,5 +228,144 @@ func TestReconcilePaneStatesPreservesArchivedProcess(t *testing.T) {
 	}
 	if !f.isLive("drift") || !f.isLive("shell") {
 		t.Fatal("reconcile closed an active pane")
+	}
+}
+
+// bootReconcileFixture seeds pane records in a store, then starts a daemon
+// over it the way a boot after a machine restart finds them.
+type bootReconcileFixture struct {
+	*paneStateFixture
+	probed []int
+}
+
+// processTable is the fake OS process list: PID to executable name.
+type processTable map[int]string
+
+func seedBootReconcile(t *testing.T, processes processTable, seed func(f *paneStateFixture)) *bootReconcileFixture {
+	t.Helper()
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	boot := &bootReconcileFixture{paneStateFixture: &paneStateFixture{t: t, store: store}}
+	seed(boot.paneStateFixture)
+	boot.srv, boot.client = startTestServer(t, Config{
+		Store: store, DisableMCP: true, ConfigDir: t.TempDir(),
+		ProcessProbe: func(pid int) (string, string, bool) {
+			boot.probed = append(boot.probed, pid)
+			comm, exists := processes[pid]
+			return comm, comm, exists
+		},
+	})
+	return boot
+}
+
+func TestFreshBootMarksStalePanesDead(t *testing.T) {
+	liveLooking := []string{"running", "idle", "done", "needs_you", "waiting", "busy", "starting", "active"}
+	settled := []string{"", "dead", "exited", "stopped", "closed", "unknown"}
+	f := seedBootReconcile(t, processTable{7: "zsh", 8: "fish", 9: "codex"}, func(f *paneStateFixture) {
+		for _, status := range liveLooking {
+			f.pane("stale-"+status, map[string]any{"runStatus": status})
+		}
+		for _, status := range settled {
+			f.pane("settled-"+status, map[string]any{"runStatus": status, "pid": 5})
+		}
+		f.pane("dead-pid", map[string]any{"runStatus": "running", "pid": 5, "command": "zsh"})
+		f.pane("reused-pid", map[string]any{"runStatus": "idle", "pid": 8, "command": "codex"})
+		f.pane("external", map[string]any{"runStatus": "running", "pid": 7, "command": "/bin/zsh -i"})
+		f.pane("external-harness", map[string]any{"runStatus": "done", "pid": 9, "harness": "codex"})
+		arch := f.pane("archived", map[string]any{"runStatus": "running"})
+		archPID := f.pane("archived-pid", map[string]any{"runStatus": "running", "pid": 5})
+		for _, rec := range []data.Record{arch, archPID} {
+			if _, _, err := f.store.Archive(rec.Ref(), daemonActor); err != nil {
+				t.Fatal(err)
+			}
+		}
+	})
+
+	for _, status := range liveLooking {
+		if rec := f.rec("stale-" + status); rec.Text("runStatus") != "dead" || rec.Text("pid") != "" {
+			t.Errorf("PID-less %s pane = runStatus %q pid %q, want dead with no pid", status, rec.Text("runStatus"), rec.Text("pid"))
+		}
+	}
+	for _, status := range settled {
+		if rec := f.rec("settled-" + status); rec.Text("runStatus") != status || rec.Text("pid") != "5" {
+			t.Errorf("settled %q pane = runStatus %q pid %q, want it untouched", status, rec.Text("runStatus"), rec.Text("pid"))
+		}
+	}
+	for _, id := range []string{"dead-pid", "reused-pid"} {
+		if rec := f.rec(id); rec.Text("runStatus") != "dead" || rec.Text("pid") != "0" {
+			t.Errorf("%s = runStatus %q pid %q, want dead with pid 0", id, rec.Text("runStatus"), rec.Text("pid"))
+		}
+	}
+	for id, want := range map[string][2]string{
+		"external": {"running", "7"}, "external-harness": {"done", "9"},
+		"archived": {"running", ""}, "archived-pid": {"running", "5"},
+	} {
+		if rec := f.rec(id); rec.Text("runStatus") != want[0] || rec.Text("pid") != want[1] {
+			t.Errorf("%s = runStatus %q pid %q, want %q pid %q", id, rec.Text("runStatus"), rec.Text("pid"), want[0], want[1])
+		}
+	}
+	slices.Sort(f.probed)
+	if want := []int{5, 7, 8, 9}; !slices.Equal(f.probed, want) {
+		t.Errorf("probed PIDs = %v, want only the live-looking active records' %v", f.probed, want)
+	}
+}
+
+// An upgraded daemon adopts its predecessor's sessions: nothing it finds in
+// the store is a leftover of a lost daemon, so nothing is marked dead.
+func TestHandoffBootPreservesPanes(t *testing.T) {
+	f := newPaneStateFixture(t)
+	f.pane("held", map[string]any{"runStatus": "running"})
+	f.open("held", "exec cat")
+	f.hook("held", StateRunning)
+	f.pane("unheld", map[string]any{"runStatus": "idle"})
+	f.pane("unheld-pid", map[string]any{"runStatus": "running", "pid": 5, "command": "zsh"})
+
+	handoffPath, keep, paneCount, err := f.srv.ExportHandoff()
+	if err != nil || paneCount != 1 {
+		t.Fatalf("ExportHandoff = %d panes, %v", paneCount, err)
+	}
+	t.Cleanup(func() {
+		for _, file := range keep {
+			_ = file.Close()
+		}
+	})
+	// The predecessor stops accepting, as it does just before it execs.
+	_ = f.srv.unixLn.Close()
+
+	probed := false
+	next, err := New(Config{
+		SocketPath: f.srv.SocketPath(), Store: f.store, DisableMCP: true, SchedulerInterval: -1,
+		HandoffPath: handoffPath,
+		ProcessProbe: func(int) (string, string, bool) {
+			probed = true
+			return "", "", false
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := next.Start(context.Background()); err != nil {
+		t.Fatalf("handoff Start: %v", err)
+	}
+	t.Cleanup(func() { _ = next.Shutdown(context.Background()) })
+
+	if next.generation != 2 {
+		t.Fatalf("generation = %d, want the handoff's 2", next.generation)
+	}
+	if exited, _, ok := next.host.ExitStatus("held"); !ok || exited {
+		t.Fatalf("adopted pane: held %t, exited %t", ok, exited)
+	}
+	for id, want := range map[string][2]string{
+		"held": {"running", f.rec("held").Text("pid")}, "unheld": {"idle", ""}, "unheld-pid": {"running", "5"},
+	} {
+		if rec := f.rec(id); rec.Text("runStatus") != want[0] || rec.Text("pid") != want[1] {
+			t.Errorf("%s = runStatus %q pid %q, want %q pid %q", id, rec.Text("runStatus"), rec.Text("pid"), want[0], want[1])
+		}
+	}
+	if probed {
+		t.Error("a handoff boot probed recorded PIDs")
 	}
 }

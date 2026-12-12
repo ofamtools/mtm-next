@@ -411,6 +411,25 @@ func (downClient) Status(string) (terminal.PaneStatus, bool, error) {
 	return terminal.PaneStatus{}, false, errors.New("host is down")
 }
 
+func TestPaneHostState(t *testing.T) {
+	client := newMemClient("running", "exited")
+	client.panes["exited"].running = false
+	term := terminal.New(client)
+	for id, want := range map[string]values.PaneHostState{
+		"running": values.PaneHostRunning,
+		"exited":  values.PaneHostExited,
+		"absent":  values.PaneHostAbsent,
+		"":        values.PaneHostUnknown,
+	} {
+		if got := term.PaneHostState(id); got != want {
+			t.Errorf("PaneHostState(%q) = %v, want %v", id, got, want)
+		}
+	}
+	if got := terminal.New(downClient{client}).PaneHostState("running"); got != values.PaneHostUnknown {
+		t.Errorf("PaneHostState on an unreachable host = %v, want unknown", got)
+	}
+}
+
 func TestPaneLive(t *testing.T) {
 	client := newMemClient("running", "exited")
 	client.panes["exited"].running = false
@@ -418,7 +437,7 @@ func TestPaneLive(t *testing.T) {
 	for id, want := range map[string][2]bool{
 		"running": {true, true},
 		"exited":  {false, true},
-		"absent":  {false, false},
+		"absent":  {false, true},
 	} {
 		if live, known := term.PaneLive(id); live != want[0] || known != want[1] {
 			t.Errorf("PaneLive(%s) = %v, %v, want %v, %v", id, live, known, want[0], want[1])

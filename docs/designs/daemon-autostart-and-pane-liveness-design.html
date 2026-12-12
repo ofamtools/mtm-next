@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daemon autostart and pane liveness</title>
+<style>
+  body{font:16px system-ui;max-width:1000px;margin:3rem auto;padding:0 1rem;background:#111827;color:#e5e7eb;line-height:1.55}
+  a{color:#93c5fd}code{color:#fbbf24}pre{background:#0b1220;border:1px solid #334155;border-radius:6px;padding:.8rem;overflow-x:auto}pre code{color:#e5e7eb}
+  summary{cursor:pointer}details{margin:.5rem 0 .5rem 1rem}article{border:1px solid #475569;border-radius:8px;padding:1rem;margin:1rem 0}
+  button,input{padding:.5rem;margin:.3rem}table{border-collapse:collapse;display:block;overflow-x:auto}th,td{border:1px solid #475569;padding:.5rem;text-align:left;vertical-align:top}
+  h3{margin:.2rem 0}.kw{color:#c4b5fd;font-weight:600}.file{color:#7dd3fc}
+  .tag{font-size:.72em;font-weight:700;border-radius:4px;padding:.05rem .35rem;margin-left:.3rem;white-space:nowrap}
+  .internal{background:#1f2937;color:#9ca3af}.type{background:#1e3a5f;color:#93c5fd}.cross{background:#4a1d1d;color:#fca5a5}.pure{background:#14532d;color:#86efac}
+  .match{outline:2px solid #facc15}svg{max-width:100%;height:auto}svg text{fill:#e5e7eb;font:13px system-ui}
+</style>
+
+<h1>Daemon autostart and pane liveness</h1>
+<p>After a machine restart no daemon runs, the socket file is stale, and the store still says the lost
+  daemon's panes are <code>running</code>. Three changes close that gap: <strong>mtm-next starts its own daemon</strong>,
+  <strong>a freshly started daemon marks the panes it cannot account for dead</strong>, and
+  <strong>the Live Panes rail tells a reachable daemon that does not hold a pane apart from a daemon it cannot reach</strong>.</p>
+
+<nav aria-label="Symbol index">
+  <h2>Symbol index</h2>
+  <ul>
+    <li><a href="#probe"><span class="file">daemon/process_probe.go</span></a>
+      <ul><li><span class="kw">type</span> ProcessProbe · <span class="kw">func</span> ProbeProcess · ProcessMatchesCommand · HarnessCommand</li></ul></li>
+    <li><a href="#boot"><span class="file">daemon/pane_state.go</span> · <span class="file">daemon/daemon.go</span></a>
+      <ul><li><span class="kw">struct</span> Config <ul><li><span class="kw">field</span> ProcessProbe</li></ul></li>
+        <li><span class="kw">struct</span> Server <ul><li><span class="kw">method</span> Start · reconcileStalePanesOnBoot · paneProcessRuns · processProbe</li></ul></li>
+        <li><span class="kw">func</span> paneRecordLooksLive</li></ul></li>
+    <li><a href="#hoststate"><span class="file">subsystems/values/pane_host.go</span></a>
+      <ul><li><span class="kw">type</span> PaneHostState · <span class="kw">iface</span> PaneHostObserver · PaneLiveness · PaneProcessLiveness</li>
+        <li><span class="kw">func</span> PaneHostStateOf · ObservePaneProcess</li></ul></li>
+    <li><a href="#terminal"><span class="file">subsystems/terminal/engine.go</span> · <span class="file">terminal.go</span> · <span class="file">subsystems/peers.go</span></a>
+      <ul><li><span class="kw">struct</span> engine · Terminal · peerReader <ul><li><span class="kw">method</span> PaneHostState · PaneLive</li></ul></li></ul></li>
+    <li><a href="#serve"><span class="file">daemon/serve.go</span></a>
+      <ul><li><span class="kw">struct</span> ServeOptions · <span class="kw">func</span> ServeDB</li></ul></li>
+    <li><a href="#lifecycle"><span class="file">ext/daemon/lifecycle.go</span> · <span class="file">subsystems/terminal/daemon_lifecycle.go</span></a>
+      <ul><li><span class="kw">struct</span> ServeConfig · DaemonInfo · DaemonServeConfig</li>
+        <li><span class="kw">func</span> Serve · EnsureRunning · Status · Stop · Reset · ServeDaemon · EnsureDaemon · DaemonStatus · StopDaemon · ResetDaemon</li></ul></li>
+    <li><a href="#cli"><span class="file">cmd/mtm-next/daemon.go</span> · <span class="file">main.go</span></a>
+      <ul><li><span class="kw">func</span> runDaemon · runDaemonServe · runDaemonStatus · runDaemonAction · runDaemonUpgrade · daemonEnabled · ensureDaemon · run</li></ul></li>
+    <li><a href="#setting"><span class="file">subsystems/config/defaults/settings.json</span></a>
+      <ul><li><span class="kw">setting</span> terminal.daemon</li></ul></li>
+  </ul>
+</nav>
+
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-boundary only</label>
+
+<h2>Launch sequence</h2>
+<svg viewBox="0 0 940 300" role="img" aria-label="mtm-next launch: ensure the daemon, the daemon reconciles stale panes, then the rail asks it for each pane's host state">
+  <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#93c5fd"/></marker></defs>
+  <g fill="#1f2937" stroke="#475569">
+    <rect x="10" y="20" width="170" height="50" rx="6"/><rect x="260" y="20" width="190" height="50" rx="6"/>
+    <rect x="530" y="20" width="170" height="50" rx="6"/><rect x="770" y="20" width="160" height="50" rx="6"/>
+  </g>
+  <text x="95" y="50" text-anchor="middle">cmd/mtm-next run</text>
+  <text x="355" y="50" text-anchor="middle">terminal → ext/daemon</text>
+  <text x="615" y="50" text-anchor="middle">daemon Server</text>
+  <text x="850" y="50" text-anchor="middle">SQLite store</text>
+  <g stroke="#475569" stroke-dasharray="4 4"><path d="M95 70V290"/><path d="M355 70V290"/><path d="M615 70V290"/><path d="M850 70V290"/></g>
+  <g stroke="#93c5fd" fill="none" marker-end="url(#arrow)">
+    <path d="M95 100H355"/><path d="M355 130H615"/><path d="M615 165H850"/><path d="M615 205H355"/><path d="M355 225H95"/><path d="M95 265H615"/>
+  </g>
+  <text x="105" y="94">1 · ensureDaemon (5s)</text>
+  <text x="365" y="124">2 · Status fails → spawn "daemon serve"</text>
+  <text x="625" y="159">3 · reconcileStalePanesOnBoot</text>
+  <text x="365" y="199">4 · Status answers</text>
+  <text x="105" y="219">5 · DaemonInfo</text>
+  <text x="105" y="259">6 · rail: PaneHostState per pane → Absent, so not live</text>
+</svg>
+
+<article id="probe">
+  <h3><span class="kw">file</span> <span class="file">daemon/process_probe.go</span> <span class="tag pure">PURE MATCHING</span> <span class="tag cross">OS PROBE</span></h3>
+  <p>One implementation of the OS process probe, moved from <code>ext/daemon</code>. The daemon's boot
+    reconciliation and the TUI's PID fallback now ask the same question the same way.
+    <code>ext/daemon/process_probe.go</code> keeps its three exported functions and forwards to these.</p>
+  <details><summary><span class="kw">type</span> <code>ProcessProbe func(pid int) (comm, args string, exists bool)</code></summary>
+    <p>The injectable probe shape, shared by <code>daemon.Config.ProcessProbe</code> and <code>terminal.WithProcessProbe</code>.</p></details>
+  <details><summary><span class="kw">func</span> <code>ProbeProcess(pid)</code></summary>
+    <ul><li>signal 0, then <code>ps -ww -p PID -o comm=,args=</code> <span class="tag cross">CROSS-SUBSYSTEM</span> (OS)</li></ul></details>
+  <details><summary><span class="kw">func</span> <code>ProcessMatchesCommand(comm, args, command, harness)</code> <span class="tag pure">PURE</span></summary>
+    <ul><li>binaryName · commandBinaries · shellPayload · firstShellWord <span class="tag internal">INTERNAL</span></li></ul></details>
+  <details><summary><span class="kw">func</span> <code>HarnessCommand(configDir, id)</code></summary>
+    <ul><li>ResolveHarnessLaunch <span class="tag internal">INTERNAL</span> (same package, <code>pane_runtime.go</code>)</li></ul></details>
+</article>
+
+<article id="boot" data-cross>
+  <h3><span class="kw">file</span> <span class="file">daemon/pane_state.go</span> · <span class="file">daemon/daemon.go</span> <span class="tag cross">CROSS-SUBSYSTEM</span></h3>
+  <p>A fresh daemon holds no sessions. Every active pane record that still claims a live process is
+    either an external process that survived (verified by PID and executable) or a leftover. Leftovers
+    become <code>runStatus: dead</code>; a recorded PID becomes <code>0</code>.</p>
+  <table>
+    <thead><tr><th>Record</th><th>Fresh boot</th><th>Handoff boot</th></tr></thead>
+    <tbody>
+      <tr><td>Archived</td><td>Untouched</td><td>Untouched</td></tr>
+      <tr><td>Empty, <code>dead</code>, <code>exited</code>, <code>stopped</code>, <code>closed</code>, <code>unknown</code></td><td>Untouched</td><td>Untouched</td></tr>
+      <tr><td>Live-looking, no PID</td><td><code>dead</code></td><td>Untouched</td></tr>
+      <tr><td>Live-looking, PID gone or reused</td><td><code>dead</code>, <code>pid: 0</code></td><td>Untouched</td></tr>
+      <tr><td>Live-looking, PID is its own process</td><td>Untouched</td><td>Untouched</td></tr>
+    </tbody>
+  </table>
+  <p>Live-looking: <code>running</code>, <code>idle</code>, <code>waiting</code>, <code>needs_you</code>, <code>done</code>, <code>busy</code>, <code>starting</code>, <code>active</code>.</p>
+  <details><summary><span class="kw">field</span> <code>Config.ProcessProbe ProcessProbe</code></summary>
+    <p>Optional. Nil uses <code>ProbeProcess</code>. Tests supply a process table.</p></details>
+  <details><summary><span class="kw">method</span> <code>(*Server).Start(ctx)</code></summary>
+    <ul><li>loadHandoff · host.AdoptFromUpgrade <span class="tag type">CROSS-TYPE</span></li>
+      <li><code>if handoff == nil { reconcileStalePanesOnBoot() }</code> <span class="tag internal">INTERNAL</span> · runs before the accept loop, so no client sees the stale records</li>
+      <li>reconcilePaneStates <span class="tag internal">INTERNAL</span></li></ul></details>
+  <details><summary><span class="kw">method</span> <code>(*Server).reconcileStalePanesOnBoot()</code></summary>
+    <ul><li>Store.Query(<code>KindPane</code>, active only) <span class="tag cross">CROSS-SUBSYSTEM</span> (data)</li>
+      <li>paneRecordLooksLive · paneProcessRuns <span class="tag internal">INTERNAL</span></li>
+      <li>Store.Patch as <code>daemonActor</code> <span class="tag cross">CROSS-SUBSYSTEM</span> (data)</li></ul></details>
+  <details><summary><span class="kw">method</span> <code>(*Server).paneProcessRuns(rec, pid)</code></summary>
+    <ul><li>processProbe <span class="tag internal">INTERNAL</span> → Config.ProcessProbe or ProbeProcess</li>
+      <li>HarnessCommand(<code>Config.ConfigDir</code>, harness) when the record has no command <span class="tag internal">INTERNAL</span></li>
+      <li>ProcessMatchesCommand <span class="tag internal">INTERNAL</span></li></ul></details>
+</article>
+
+<article id="hoststate">
+  <h3><span class="kw">file</span> <span class="file">subsystems/values/pane_host.go</span> <span class="tag pure">PURE</span></h3>
+  <p>The two-valued <code>(live, known)</code> answer could not say "the daemon is there and does not hold this pane".
+    The rail then trusted the stored status. <code>PaneHostState</code> carries the fourth case.</p>
+<pre><code>type PaneHostState int
+
+const (
+	PaneHostUnknown PaneHostState = iota // host unreachable or not attached
+	PaneHostAbsent                       // host is reachable and does not hold this pane
+	PaneHostExited                       // host holds this pane and its process exited
+	PaneHostRunning                      // host holds this pane and its process is running
+)
+
+type PaneHostObserver interface {
+	PaneHostState(paneID string) PaneHostState
+}</code></pre>
+  <table>
+    <thead><tr><th>Host state</th><th>Recorded PID</th><th><code>ObservePaneProcess</code></th><th>Rail</th></tr></thead>
+    <tbody>
+      <tr><td>Running</td><td>any</td><td><code>(true, true)</code></td><td>Live</td></tr>
+      <tr><td>Exited</td><td>any</td><td><code>(false, true)</code></td><td>Not live</td></tr>
+      <tr><td>Absent</td><td>&gt; 0</td><td><code>(PID verified, true)</code></td><td>By the PID</td></tr>
+      <tr><td>Absent</td><td>none</td><td><code>(false, true)</code></td><td>Not live</td></tr>
+      <tr><td>Unknown</td><td>&gt; 0</td><td><code>(PID verified, true)</code></td><td>By the PID</td></tr>
+      <tr><td>Unknown</td><td>none</td><td><code>(false, false)</code></td><td><code>liveWhen</code> on the record</td></tr>
+    </tbody>
+  </table>
+  <details><summary><span class="kw">func</span> <code>PaneHostStateOf(host any, paneID)</code> <span class="tag pure">PURE</span></summary>
+    <ul><li>PaneHostObserver.PaneHostState <span class="tag type">CROSS-TYPE</span></li>
+      <li>PaneLiveness.PaneLive for a host that only answers that: known maps to Running or Exited, unknown to Unknown <span class="tag type">CROSS-TYPE</span></li></ul></details>
+  <details><summary><span class="kw">func</span> <code>ObservePaneProcess(paneID, reader, load)</code></summary>
+    <ul><li>PaneHostStateOf <span class="tag internal">INTERNAL</span></li>
+      <li>load() · Record.Field <span class="tag type">CROSS-TYPE</span></li>
+      <li>PaneProcessLiveness.PaneProcessLive <span class="tag type">CROSS-TYPE</span></li></ul></details>
+</article>
+
+<article id="terminal" data-cross>
+  <h3><span class="kw">file</span> <span class="file">subsystems/terminal/engine.go</span> · <span class="file">terminal.go</span> · <span class="file">subsystems/peers.go</span> <span class="tag cross">CROSS-SUBSYSTEM</span></h3>
+  <details><summary><span class="kw">method</span> <code>(*engine).PaneHostState(paneID)</code> · <code>(*Terminal).PaneHostState</code></summary>
+    <ul><li>engine.Status <span class="tag internal">INTERNAL</span> → Client.Status <span class="tag cross">CROSS-SUBSYSTEM</span> (ext/daemon)</li>
+      <li><code>ErrNoPane</code> is Absent · any other error is Unknown · else Running or Exited</li></ul></details>
+  <details><summary><span class="kw">method</span> <code>(*engine).PaneLive(paneID)</code> · <code>(*Terminal).PaneLive</code></summary>
+    <ul><li>PaneHostState <span class="tag internal">INTERNAL</span> · Absent is <code>(false, true)</code> again, as the doc comment always said</li></ul></details>
+  <details><summary><span class="kw">method</span> <code>(peerReader).PaneHostState</code> · <code>PaneLive</code></summary>
+    <ul><li>values.PaneHostStateOf(r.panes) <span class="tag cross">CROSS-SUBSYSTEM</span> (values) → the configured terminal host</li></ul></details>
+</article>
+
+<article id="serve" data-cross>
+  <h3><span class="kw">file</span> <span class="file">daemon/serve.go</span> <span class="tag cross">CROSS-SUBSYSTEM</span></h3>
+  <details open><summary><span class="kw">struct</span> <code>ServeOptions</code> · <span class="kw">func</span> <code>ServeDB(ctx, opts)</code></summary>
+    <ul><li>Fields: <code>SocketPath</code> · <code>MCPAddr</code> · <code>DBPath</code> · <code>ConfigDir</code> · <code>DisableMCP</code></li>
+      <li>data.Open(<code>DBPath</code>) <span class="tag cross">CROSS-SUBSYSTEM</span> (data)</li>
+      <li>DefaultConfigDir · HooksPath · NewHarnessHandoffRunner · ResolveSocketPath <span class="tag internal">INTERNAL</span></li>
+      <li>New(Config) · Server.Serve <span class="tag type">CROSS-TYPE</span></li></ul></details>
+</article>
+
+<article id="lifecycle" data-cross>
+  <h3><span class="kw">file</span> <span class="file">ext/daemon/lifecycle.go</span> · <span class="file">subsystems/terminal/daemon_lifecycle.go</span> <span class="tag cross">CROSS-SUBSYSTEM</span></h3>
+  <p>The entrypoint may import only <code>subsystems/terminal</code>; the terminal subsystem may import only
+    <code>ext/daemon</code>; the adapter may import only <code>daemon</code>. Each layer re-states the value
+    types (<code>ServeConfig</code>, <code>DaemonInfo</code>) and forwards. No allowlist in <code>deps_test.go</code> changed.</p>
+  <details><summary><span class="kw">func</span> <code>EnsureRunning(ctx, socketPath, dbPath, configDir)</code></summary>
+    <ul><li>mtmdaemon.NewClient · Client.EnsureRunning <span class="tag cross">CROSS-SUBSYSTEM</span> (daemon)</li>
+      <li>Launcher: serveArgs · spawnDetached <span class="tag internal">INTERNAL</span> → <code>os.Executable() daemon serve --socket S [--db D] [--config-dir C]</code>, <code>Setsid</code>, no stdio, <code>Process.Release</code> <span class="tag cross">CROSS-SUBSYSTEM</span> (OS)</li>
+      <li>A daemon that already answers is returned as it is: the launcher never runs</li></ul></details>
+  <details><summary><span class="kw">func</span> <code>Serve</code> · <code>Status</code> · <code>Stop</code> · <code>Reset</code></summary>
+    <ul><li>mtmdaemon.ServeDB · Client.Status · Client.Shutdown · Client.Reset <span class="tag cross">CROSS-SUBSYSTEM</span> (daemon)</li>
+      <li>Status and EnsureRunning return <code>DaemonInfo{Socket}</code> with the error when no daemon answers</li></ul></details>
+  <details><summary><span class="kw">func</span> <code>ServeDaemon</code> · <code>EnsureDaemon</code> · <code>DaemonStatus</code> · <code>StopDaemon</code> · <code>ResetDaemon</code></summary>
+    <ul><li>One call each into ext/daemon <span class="tag cross">CROSS-SUBSYSTEM</span></li></ul></details>
+</article>
+
+<article id="cli" data-cross>
+  <h3><span class="kw">file</span> <span class="file">cmd/mtm-next/daemon.go</span> · <span class="file">main.go</span> <span class="tag cross">CROSS-SUBSYSTEM</span></h3>
+  <table>
+    <thead><tr><th>Command</th><th>Flags</th><th>Does</th></tr></thead>
+    <tbody>
+      <tr><td><code>daemon serve</code></td><td><code>--socket --mcp-addr --db --live --config-dir --disable-mcp</code></td><td>Serves in the foreground until SIGINT, SIGTERM or stop</td></tr>
+      <tr><td><code>daemon status</code></td><td><code>--socket --json</code></td><td>Prints the daemon, or <code>running: false</code></td></tr>
+      <tr><td><code>daemon stop</code></td><td><code>--socket --json</code></td><td>Shuts the daemon down</td></tr>
+      <tr><td><code>daemon reset</code></td><td><code>--socket --json</code></td><td>Ends every pane, keeps the daemon</td></tr>
+      <tr><td><code>daemon upgrade</code></td><td><code>--socket --json --binary</code></td><td>Exec handoff, panes kept</td></tr>
+    </tbody>
+  </table>
+  <p><code>serve</code> without <code>--db</code> opens <code>matomeru.db</code>, or <code>mtm.db</code> with <code>--live</code>.
+    It accepts every flag of <code>mtm daemon serve</code>, so an exec handoff from <code>mtm</code> keeps its command line.</p>
+  <details><summary><span class="kw">func</span> <code>run(ctx, args, stdout)</code></summary>
+    <ul><li>isVersionSubcommand, then <code>args[0] == "daemon"</code> → runDaemon <span class="tag internal">INTERNAL</span></li>
+      <li>On a live TUI launch (not demo, smoke, snapshot or serve-only): daemonEnabled → ensureDaemon, before <code>terminal.New</code> and <code>newModel</code> <span class="tag internal">INTERNAL</span></li>
+      <li>A failed start prints one line on stderr and the TUI opens without a daemon</li></ul></details>
+  <details><summary><span class="kw">func</span> <code>daemonEnabled(settings, getenv)</code> <span class="tag pure">PURE</span></summary>
+    <ul><li><code>MTM_NO_DAEMON</code> of <code>1</code> or <code>true</code> wins; else SettingsReader.Bool(<code>terminal.daemon</code>, true) <span class="tag cross">CROSS-SUBSYSTEM</span> (values)</li></ul></details>
+  <details><summary><span class="kw">func</span> <code>ensureDaemon(ctx, socket, dbPath, configDir)</code></summary>
+    <ul><li>5 second timeout · terminal.EnsureDaemon <span class="tag cross">CROSS-SUBSYSTEM</span> (terminal)</li></ul></details>
+  <details><summary><span class="kw">func</span> <code>runDaemonServe</code> · <code>runDaemonStatus</code> · <code>runDaemonAction</code> · <code>runDaemonUpgrade</code></summary>
+    <ul><li>newDaemonFlags · daemonFlags.parse · printJSON <span class="tag internal">INTERNAL</span></li>
+      <li>terminal.ServeDaemon · DaemonStatus · StopDaemon · ResetDaemon · DaemonSocket · NewDaemonUpgrader <span class="tag cross">CROSS-SUBSYSTEM</span> (terminal)</li>
+      <li>signal.NotifyContext(SIGINT, SIGTERM) on serve <span class="tag cross">CROSS-SUBSYSTEM</span> (OS)</li></ul></details>
+</article>
+
+<article id="setting">
+  <h3><span class="kw">setting</span> <code>terminal.daemon</code> <span class="tag pure">DATA</span></h3>
+  <p>The opt-out is a normal setting record in <span class="file">subsystems/config/defaults/settings.json</span>, editable like any other.</p>
+<pre><code>{
+  "key": "terminal.daemon",
+  "value": true,
+  "description": "Auto-connect to or start the local Matomeru daemon on TUI launch. Set false or MTM_NO_DAEMON=1 to disable."
+}</code></pre>
+  <table>
+    <thead><tr><th><code>terminal.daemon</code></th><th><code>MTM_NO_DAEMON</code></th><th>TUI launch</th></tr></thead>
+    <tbody>
+      <tr><td><code>true</code> (default)</td><td>unset, <code>0</code></td><td>Connects, or starts a daemon</td></tr>
+      <tr><td><code>false</code></td><td>any</td><td>Uses a daemon only if one already runs</td></tr>
+      <tr><td>any</td><td><code>1</code>, <code>true</code></td><td>Uses a daemon only if one already runs</td></tr>
+    </tbody>
+  </table>
+</article>
+
+<h2>Boundary crossings matrix</h2>
+<table>
+  <thead><tr><th>Caller</th><th>Boundary</th><th>Value or operation</th></tr></thead>
+  <tbody>
+    <tr><td>cmd/mtm-next</td><td>subsystems/terminal</td><td>DaemonServeConfig, DaemonInfo; serve, ensure, status, stop, reset, upgrade</td></tr>
+    <tr><td>cmd/mtm-next</td><td>subsystems/values</td><td>SettingsReader.Bool("terminal.daemon")</td></tr>
+    <tr><td>subsystems/terminal</td><td>ext/daemon</td><td>ServeConfig, DaemonInfo; pane Status for PaneHostState</td></tr>
+    <tr><td>ext/daemon</td><td>daemon</td><td>ServeDB, Client, ProbeProcess, ProcessMatchesCommand, HarnessCommand</td></tr>
+    <tr><td>ext/daemon</td><td>OS</td><td>Detached <code>daemon serve</code> process</td></tr>
+    <tr><td>daemon</td><td>data</td><td>Open, Query active panes, Patch <code>runStatus</code> and <code>pid</code></td></tr>
+    <tr><td>daemon</td><td>OS</td><td>signal 0 and <code>ps</code></td></tr>
+    <tr><td>subsystems (peerReader)</td><td>values</td><td>PaneHostStateOf, ObservePaneProcess</td></tr>
+  </tbody>
+</table>
+
+<h2>Behavior checks</h2>
+<table>
+  <thead><tr><th>Test</th><th>Proves</th></tr></thead>
+  <tbody>
+    <tr><td><code>daemon</code> · TestFreshBootMarksStalePanesDead</td><td>Every row of the fresh-boot table; only live-looking active PIDs are probed</td></tr>
+    <tr><td><code>daemon</code> · TestHandoffBootPreservesPanes</td><td>A real in-process handoff adopts its pane and marks nothing dead</td></tr>
+    <tr><td><code>terminal</code> · TestPaneHostState · TestPaneLive</td><td>Running, exited, absent, unreachable</td></tr>
+    <tr><td><code>subsystems</code> · TestPaneLivenessFallsBackToVerifiedPID</td><td>PID-less pane: reachable host settles it, offline host leaves <code>liveWhen</code></td></tr>
+    <tr><td><code>subsystems</code> · TestPanesRailDropsStalePanesAReachableDaemonDoesNotHold</td><td>A real daemon holding no panes empties the rail</td></tr>
+    <tr><td><code>ext/daemon</code> · TestEnsureRunningStartsADaemonOnlyWhenNoneAnswers</td><td>One launch, then reuse; reset and stop</td></tr>
+    <tr><td><code>cmd/mtm-next</code> · TestDaemonEnabled</td><td>Setting on and off; <code>MTM_NO_DAEMON</code> of 1 and true</td></tr>
+    <tr><td><code>cmd/mtm-next</code> · TestDaemonServeStatusStop</td><td>serve, status, reset, stop end to end; a dead socket</td></tr>
+    <tr><td><code>cmd/mtm-next</code> · TestEnsureDaemonSpawnsADaemonThatReconcilesStalePanes</td><td>A real detached subprocess starts and marks a stale pane dead</td></tr>
+  </tbody>
+</table>
+
+<h2>Known edges</h2>
+<ul>
+  <li><strong>Two daemons, one store.</strong> A daemon on another socket that shares the DB holds panes this daemon cannot see. Its PID-recorded panes pass the probe; a PID-less one would be marked dead on this daemon's fresh boot.</li>
+  <li><strong>Config directory.</strong> The TUI passes its own config directory, so an autostarted daemon reads <code>harnesses.json</code> and <code>hooks.json</code> there, not from <code>~/.config/matomeru</code>.</li>
+  <li><strong>Handoff to <code>mtm</code>.</strong> An exec upgrade keeps the command line. A daemon started with <code>--config-dir</code> hands that flag to whichever binary it execs.</li>
+</ul>
+
+<script>
+  const cards = [...document.querySelectorAll("article")];
+  const details = [...document.querySelectorAll("details")];
+  const byID = id => document.getElementById(id);
+  const text = element => element.textContent.toLowerCase();
+  function update() {
+    const filter = byID("filter").value.toLowerCase();
+    const highlight = byID("highlight").value.toLowerCase();
+    cards.forEach(card => {
+      card.hidden = !text(card).includes(filter) || (byID("boundary").checked && !card.hasAttribute("data-cross"));
+      card.classList.toggle("match", Boolean(highlight) && text(card).includes(highlight));
+    });
+  }
+  ["filter", "highlight", "boundary"].forEach(id => byID(id).addEventListener("input", update));
+  ["expand", "collapse"].forEach(id => byID(id).addEventListener("click", () => details.forEach(item => item.open = id === "expand")));
+</script>
+</html>

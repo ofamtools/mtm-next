@@ -117,7 +117,8 @@ func TestPaneLivenessFallsBackToVerifiedPID(t *testing.T) {
 		{name: "no recorded identity", pid: 42, exists: true, wantLive: true, wantKnown: true, wantProbe: true},
 		{name: "daemon exited is authoritative", client: paneProcessStatusClient{found: true}, pid: 42, exists: true, wantKnown: true},
 		{name: "daemon running is authoritative", client: paneProcessStatusClient{found: true, status: terminal.PaneStatus{Running: true}}, pid: 42, wantLive: true, wantKnown: true},
-		{name: "legacy record without PID"},
+		{name: "legacy record without PID (host reachable, absent)", wantKnown: true},
+		{name: "legacy record without PID (host offline)", client: paneProcessStatusClient{statusErr: offline}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probeCalls := 0
@@ -147,6 +148,35 @@ func TestPaneLivenessFallsBackToVerifiedPID(t *testing.T) {
 			ev := proto.Actions().Evaluate(values.KeyEvent{Key: "a", Text: "a"}, screen)
 			if command, ok := ev.Command(); !ok || command.Verb != want {
 				t.Fatalf("a dispatched %+v, want %s", command, want)
+			}
+		})
+	}
+}
+
+// After a machine restart the store still holds the lost daemon's panes. A
+// reachable daemon that holds none of them settles that they are gone; only
+// an unreachable daemon leaves the rail to the stored run status.
+func TestPanesRailDropsStalePanesAReachableDaemonDoesNotHold(t *testing.T) {
+	socket := startTerminalDaemon(t)
+	for _, tc := range []struct {
+		name, socket string
+		wantGroups   []string
+	}{
+		{name: "reachable daemon holding no panes", socket: socket, wantGroups: []string{"Everywhere"}},
+		{name: "unreachable daemon", socket: socket + ".gone", wantGroups: []string{"No project", "Everywhere"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			term := terminal.New(terminal.NewDaemonClient(tc.socket), terminal.WithProcessProbe(func(int) (string, string, bool) {
+				t.Error("a PID-less pane should not use the PID probe")
+				return "", "", false
+			}))
+			proto := subsystems.NewPrototype(openTestStore(t, "stale-rail.db"), nil, subsystems.WithPaneHost(term))
+			for _, status := range []string{"running", "idle", "done"} {
+				createPortalRecord(t, proto, "pane", values.Map{"title": "Stale " + status, "runStatus": status})
+			}
+			h := mountPanes(t, proto)
+			if labels := h.groupLabels(); !slices.Equal(labels, tc.wantGroups) {
+				t.Fatalf("rail groups = %v (%v), want %v", labels, h.group("No project"), tc.wantGroups)
 			}
 		})
 	}

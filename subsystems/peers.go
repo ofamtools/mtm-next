@@ -19,15 +19,21 @@ type peerReader struct {
 	pages    values.PageSource
 }
 
-var _ values.PaneLiveness = peerReader{}
+var (
+	_ values.PaneLiveness     = peerReader{}
+	_ values.PaneHostObserver = peerReader{}
+)
 
-// PaneLive asks the terminal host whether pane paneID still runs. With no
-// host attached, or one that cannot answer, the caller can check the PID.
+// PaneHostState asks the terminal host what it knows about pane paneID. With
+// no host attached nothing is known, and the caller can check the PID.
+func (r peerReader) PaneHostState(paneID string) values.PaneHostState {
+	return values.PaneHostStateOf(r.panes, paneID)
+}
+
+// PaneLive reports whether pane paneID still runs in the terminal host.
 func (r peerReader) PaneLive(paneID string) (live, known bool) {
-	if r.panes == nil {
-		return false, false
-	}
-	return r.panes.PaneLive(paneID)
+	state := r.PaneHostState(paneID)
+	return state == values.PaneHostRunning, state != values.PaneHostUnknown
 }
 
 func (r peerReader) PaneProcessLive(pid int, command, harness string) bool {
