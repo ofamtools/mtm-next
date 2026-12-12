@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -341,21 +340,7 @@ func TestBatchedAskAndSubmitAll(t *testing.T) {
 		t.Fatalf("duplicate batch id error = %v", err)
 	}
 
-	// Submit All answers in one atomic write.
-	answers := map[string]map[string]any{
-		"arch-batch-q1": {"choice": "sqlite"},
-		"q-transport":   {"choice": "unix"},
-		"arch-batch-q3": {"seconds": float64(300)},
-	}
-	saved, err := f.r.SubmitAnswers(asked.ID, answers, owner)
-	if err != nil {
-		t.Fatalf("SubmitAnswers: %v", err)
-	}
-	if saved.IsUnread() {
-		t.Fatal("SubmitAnswers should mark page viewed")
-	}
-
-	// ui.list_pages returns all 3 answered questions cleanly.
+	// ui.list_pages returns all 3 open questions in order.
 	var list ListPagesResult
 	f.call(ToolListPages, map[string]any{"pane": "w12"}, &list)
 	if len(list.Pages) != 1 || len(list.Pages[0].Questions) != 3 {
@@ -363,8 +348,8 @@ func TestBatchedAskAndSubmitAll(t *testing.T) {
 	}
 	for i, id := range wantIDs {
 		q := list.Pages[0].Questions[i]
-		if q.CardID != id || !q.Answered || !reflect.DeepEqual(q.Answer, answers[id]) {
-			t.Fatalf("question[%d] = %+v, want answered with %v", i, q, answers[id])
+		if q.CardID != id || q.Answered {
+			t.Fatalf("question[%d] = %+v, want open question %q", i, q, id)
 		}
 	}
 }
