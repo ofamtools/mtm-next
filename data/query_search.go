@@ -424,7 +424,8 @@ func (s *Store) searchCandidates(plan pushdown, opt SearchOptions, q *recordQuer
 	if err != nil {
 		return nil, err
 	}
-	return append(out, stored...), nil
+	out = append(out, stored...)
+	return out, s.projectProgress("", out)
 }
 
 // matchedFields names what made rec match: each active clause's field that

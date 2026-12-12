@@ -269,12 +269,20 @@ func (s *Store) pushText(p *pushdown, text query.TextClause) {
 		return
 	}
 	values := universalTexts()
+	// A computed status may match even when the stored fields do not.
+	var computed []string
+	for _, schema := range s.reg.List() {
+		if p := schema.Progress; p != nil {
+			computed = append(computed, schema.Kind)
+		}
+	}
 	for _, term := range searchTerms(text.Query) {
 		if !pushableTerm(term, values) {
 			continue
 		}
 		esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(term)
-		p.add("text "+term, `((id || ' ' || kind || ' ' || fields) LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM local_overrides lo WHERE lo.kind = records.kind AND lo.id = records.id))`, "%"+esc+"%")
+		cond := `((id || ' ' || kind || ' ' || fields) LIKE ? ESCAPE '\' OR EXISTS (SELECT 1 FROM local_overrides lo WHERE lo.kind = records.kind AND lo.id = records.id))`
+		p.add("text "+term, withOwn(cond, computed), append([]any{"%" + esc + "%"}, anySlice(computed)...)...)
 	}
 }
 

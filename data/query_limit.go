@@ -57,5 +57,8 @@ func (s *Store) queryPushedLimit(q Query, sqlText string, args []any, local map[
 		s.coerce(&rec)
 		res.Items = append(res.Items, rec)
 	}
-	return res, rows.Err()
+	if err := rows.Err(); err != nil {
+		return res, err
+	}
+	return res, s.projectProgress(q.Kind, res.Items)
 }

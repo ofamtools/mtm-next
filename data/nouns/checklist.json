@@ -4,6 +4,11 @@
   "plural": "Checklists",
   "icon": "☑",
   "summaryField": "title",
+  "progress": {
+    "kind": "checklist_item", "parent": "parent", "checked": "checked",
+    "doneCount": "doneCount", "totalCount": "totalCount", "status": "status",
+    "active": "active", "done": "done", "archived": "archived"
+  },
   "defaultColumns": ["title", "ownerKind", "doneCount", "totalCount", "status"],
   "fields": [
     {"name": "title", "type": "string", "required": true},

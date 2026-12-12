@@ -11,9 +11,10 @@ type ProgressView struct {
 	total int
 }
 
-// NewProgress initializes a progress snapshot.
-func NewProgress(c Checklist) ProgressView {
-	items := c.Items()
+// NewProgress returns the counts for this snapshot.
+func NewProgress(c Checklist) ProgressView { return c.progress }
+
+func countProgress(items ChecklistItems) ProgressView {
 	p := ProgressView{total: len(items)}
 	for _, item := range items {
 		if item.IsChecked() {

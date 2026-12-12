@@ -9,7 +9,8 @@ import (
 
 // OutlineConfig supplies the properties that describe a collection hierarchy.
 type OutlineConfig struct {
-	RootRef       any            `json:"rootRef,omitempty"` // "ref" resolves to the route record
+	RootRef       any            `json:"rootRef,omitempty"`    // "ref" resolves to the route record
+	ScopeField    string         `json:"scopeField,omitempty"` // direct membership, independent of the nesting parent
 	LevelConfigs  []OutlineLevel `json:"levelConfigs,omitempty"`
 	DefaultConfig OutlineLevel   `json:"defaultConfig,omitempty"`
 	Parent        string         `json:"parent"`
@@ -88,8 +89,12 @@ func (o Outline) subtree(root Ref) RecordSet {
 
 // WithRecords replaces the backing collection, retaining fold choices by ref.
 func (o Outline) WithRecords(set RecordSet) Outline {
+	root, rooted := (Args{"root": o.config.RootRef}).Ref("root")
+	if rooted && o.config.ScopeField != "" {
+		return o.project(set.Where(o.config.ScopeField, root))
+	}
 	o = o.project(set)
-	if root, ok := (Args{"root": o.config.RootRef}).Ref("root"); ok && len(o.siblings[root]) < len(o.items) {
+	if rooted && len(o.siblings[root]) < len(o.items) {
 		o = o.project(o.subtree(root))
 	}
 	return o

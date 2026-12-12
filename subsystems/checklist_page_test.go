@@ -64,17 +64,7 @@ func TestChecklistPagePersistsKeyboardChanges(t *testing.T) {
 	screen = listKeys(t, proto, screen, "j", "d")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Verify release")
 
-	reopened, err := data.Open(store.DBPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = reopened.Close() })
-	fresh := subsystems.NewPrototype(reopened, nil)
-	page, err := fresh.UI().Open(route)
-	if err != nil {
-		t.Fatal(err)
-	}
-	screen = fresh.UI().Mount(page)
+	fresh, screen := reopenChecklist(t, store.DBPath(), route)
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Verify release")
 	assertChecked(screen, true)
 	checklist, err := fresh.Checklists().Open(*route.Ref)
@@ -94,7 +84,11 @@ func TestChecklistOutlineReusedForTasks(t *testing.T) {
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "Unrelated"})
 	page := mustLoad(t, proto.Config(), values.Ref{Kind: "page", ID: "checklist_items"})
 	regions := page.Raw()["regions"].([]any)
-	regions[1].(values.Map)["source"] = values.Map{"from": "query", "kind": "task"}
+	items := regions[1].(values.Map)
+	items["source"] = values.Map{"from": "query", "kind": "task"}
+	outline := items["outline"].(values.Map)
+	outline["levelConfigs"] = []any{values.Map{"templateRef": "checklist.item"}}
+	outline["defaultConfig"] = values.Map{"templateRef": "record.title"}
 	mustSet(t, page, "regions", regions)
 	opened, err := proto.UI().Open(values.Route{View: "checklist_items", Ref: &root})
 	if err != nil {
@@ -113,4 +107,70 @@ func TestChecklistOutlineReusedForTasks(t *testing.T) {
 		return
 	}
 	t.Fatal("task outline was not rendered")
+}
+
+func TestChecklistOutlineKeyboard(t *testing.T) {
+	t.Parallel()
+	store, proto := openPrototypeStore(t)
+	screen := pickPrototypePage(t, proto, mountPickerOrigin(t, proto), "checklists")
+	screen = fillCanvasInput(t, proto, screen, "a", "Release")
+	screen = listKeys(t, proto, screen, "enter")
+	route := screen.ActiveRoute()
+	other := mustCreate(t, proto.Records(), "checklist", values.Map{"title": "Other"})
+	unrelated := mustCreate(t, proto.Records(), "checklist_item", values.Map{"title": "Outside", "parent": other.Ref(), "order": 7})
+	screen, _ = insertOutlineRow(t, proto, screen, "o", "Prepare")
+	screen, _ = insertOutlineRow(t, proto, screen, "A", "Sign")
+	screen, _ = insertOutlineRow(t, proto, screen, "O", "Build")
+	screen, _ = insertOutlineRow(t, proto, screen, "o", "Test")
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Prepare", "Build", "Test", "Sign")
+	if saved := loadPrototypeRecord(t, proto, *route.Ref); saved.Field("totalCount").DisplayText() != "4" {
+		t.Errorf("total after inline inserts = %s", saved.Field("totalCount").DisplayText())
+	}
+	screen = listKeys(t, proto, screen, "K")
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Prepare", "Test", "Build", "Sign")
+	screen = listKeys(t, proto, screen, "shift+tab")
+	if rows := assertInlineOutlineTree(t, proto, screen, 3); len(rows) != 2 || rows[1].Label != "☐ Test" {
+		t.Fatalf("outdent: %+v", rows)
+	}
+	screen = listKeys(t, proto, screen, "tab", "r")
+	assertOutlineInput(t, screen, "Test")
+	screen = listKeys(t, proto, screen, "ctrl+u")
+	screen = submitOutlineInput(t, proto, screen, "Verify")
+	screen = listKeys(t, proto, screen, "space", "g", "g", "z", "a")
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Prepare")
+	screen = listKeys(t, proto, screen, "z", "a", "x")
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Prepare", "Build", "Sign", "Verify")
+
+	fresh, screen := reopenChecklist(t, store.DBPath(), route)
+	rows := assertInlineOutlineTree(t, fresh, screen, 0)
+	if len(rows) != 1 || rows[0].Label != "☑ Prepare" || len(rows[0].Children) != 3 || rows[0].Children[2].Label != "☑ Verify" {
+		t.Fatalf("reopened: %+v", rows)
+	}
+	checklist, err := fresh.Checklists().Open(*route.Ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if progress := checklist.Progress(); progress.DoneCount() != 2 || progress.TotalCount() != 4 {
+		t.Fatalf("progress: %s", progress.Label())
+	}
+	if saved := loadPrototypeRecord(t, fresh, unrelated.Ref()); saved.Field("order").DisplayText() != "7" {
+		t.Fatal("outline reordered an item in another checklist")
+	}
+	screen = listKeys(t, fresh, screen, "d")
+	assertTitles(t, collectionRegion(t, screen).Nav(), "Build", "Sign", "Verify")
+}
+
+func reopenChecklist(t *testing.T, dbPath string, route values.Route) (*subsystems.Prototype, values.Screen) {
+	t.Helper()
+	reopened, err := data.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reopened.Close() })
+	fresh := subsystems.NewPrototype(reopened, nil)
+	page, err := fresh.UI().Open(route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fresh, fresh.UI().Mount(page)
 }

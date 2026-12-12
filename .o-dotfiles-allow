@@ -10,3 +10,4 @@ bec39eddb4b3004e3b3d1e5b4f2d105ced80d6282ed400403e2148effcebbe99  subsystems/val
 c63cf80c46a90d81771ede094e4d51e40ffa6e6b60f882db8e71b65230904167  subsystems/values/actions.go:249  # Chord.AwaitCharacter increments the key sequence counter
 f6f6b89422167423399e60e929360728fdff3f8ec2fd90f70f3317e017970b1e  subsystems/values/actions.go:266  # Chord.Clear preserves the key sequence counter
 d1fad7328112d22b20688f46167dd9ef76c3cad077a04916a44946f8bd58faec  subsystems/values/preview.go:393  # AsSettleEvent forwards the preview or filter correlation ID
+58ff8b67b14b5a8a85040f9b8913bcc2a204bccd32dbb991e405adae0e950927  data/query_search.go:442  # Compile one parsed query token to identify matching fields
