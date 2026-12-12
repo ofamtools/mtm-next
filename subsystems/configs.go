@@ -177,10 +177,8 @@ func (p *Prototype) applyNounRecord(rec values.Record) {
 	if kind == "" || p.config.Owns(kind) || kind == filesystem.Kind || slices.Contains(aitools.Kinds(), kind) {
 		return
 	}
-	if !p.records.HasSchema(kind) {
-		if schema, ok := decodeCustomSchema(rec); ok {
-			p.records.RegisterSchema(schema)
-		}
+	if schema, ok := decodeCustomSchema(rec); ok {
+		p.records.RegisterSchema(schema)
 	}
 	if !slices.Contains(p.registry.Kinds(), kind) {
 		p.registry.Register(kind, p.recordBuilder(kind))
@@ -189,19 +187,36 @@ func (p *Prototype) applyNounRecord(rec values.Record) {
 }
 
 func decodeCustomSchema(rec values.Record) (data.Schema, bool) {
-	raw := values.CopyJSONMap(rec.Raw())
+	b, err := json.Marshal(rec.Raw())
+	if err != nil {
+		return data.Schema{}, false
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return data.Schema{}, false
+	}
 	if rawFields, ok := raw["fields"].([]any); ok {
 		for _, item := range rawFields {
-			m, ok := item.(values.Map)
+			m, ok := item.(map[string]any)
 			if !ok {
 				continue
 			}
 			if t, _ := m["type"].(string); t == "" {
 				m["type"] = dataFieldTypeFromKind(values.Args(m).String("kind", ""))
 			}
+			if _, hasEnum := m["enum"]; !hasEnum {
+				if enum := fieldChoicesToEnum(m["choices"]); len(enum) > 0 {
+					m["enum"] = enum
+				}
+			}
+			if _, hasRefKinds := m["refKinds"]; !hasRefKinds {
+				if rk, _ := m["refKind"].(string); rk != "" {
+					m["refKinds"] = []string{rk}
+				}
+			}
 		}
 	}
-	b, err := json.Marshal(raw)
+	b, err = json.Marshal(raw)
 	if err != nil {
 		return data.Schema{}, false
 	}
@@ -210,6 +225,27 @@ func decodeCustomSchema(rec values.Record) (data.Schema, bool) {
 		return data.Schema{}, false
 	}
 	return schema, true
+}
+
+func fieldChoicesToEnum(raw any) []string {
+	items, ok := raw.([]any)
+	if !ok || len(items) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		switch v := item.(type) {
+		case string:
+			if v != "" {
+				out = append(out, v)
+			}
+		case map[string]any:
+			if val, _ := v["value"].(string); val != "" {
+				out = append(out, val)
+			}
+		}
+	}
+	return out
 }
 
 func dataFieldTypeFromKind(kind string) string {
