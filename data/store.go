@@ -755,7 +755,16 @@ type PatchInput struct {
 
 // Get returns the record with the given identity. It resolves by ID alone:
 // an archived record, or a record under an archived parent, is still found.
-func (s *Store) Get(ref core.Ref) (*Record, error) { return s.loadRecord(s.db, ref) }
+func (s *Store) Get(ref core.Ref) (*Record, error) {
+	rec, err := s.loadRecord(s.db, ref)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.projectRoots(ref.Kind, []*Record{rec}); err != nil {
+		return nil, err
+	}
+	return rec, nil
+}
 
 // Create stores a new record. Schema defaults fill the fields left out.
 func (s *Store) Create(in CreateInput, actor core.Actor) (*Record, *ChangeSet, error) {

@@ -164,6 +164,9 @@ func (r RegionConfig) ForRoute(route Route) (RegionConfig, error) {
 		return r, fmt.Errorf("region %q: invalid outline rootRef %v", r.ID, outline.RootRef)
 	}
 	outline.RootRef = root
+	if scope := r.Source.RouteScope[root.Kind]; scope.Where != "" {
+		outline.ScopeField = scope.Where
+	}
 	r.Outline = &outline
 	return r, nil
 }

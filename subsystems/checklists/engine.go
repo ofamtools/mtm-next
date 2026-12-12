@@ -51,7 +51,6 @@ func (e *engine) create(spec ChecklistSpec) (Checklist, error) {
 	}
 	rec, err := e.creator.Create(Kind, values.Map{
 		"title": spec.Title, "description": spec.Description, "ownerKind": owner,
-		"status": statusActive, "doneCount": 0, "totalCount": 0,
 	})
 	if err != nil {
 		return Checklist{}, err
@@ -65,10 +64,7 @@ func (e *engine) create(spec ChecklistSpec) (Checklist, error) {
 		}
 		items = append(items, item)
 	}
-	next, err := e.syncCounts(empty, items)
-	if err != nil {
-		return Checklist{}, errors.Join(err, e.archiveCreated(empty.Ref(), items))
-	}
+	next := empty.withItems(items)
 	emit(events.Event{Topic: topicCreated, Subject: next.Ref()})
 	emitCompletion(empty, next, emit)
 	return next, nil
@@ -128,7 +124,7 @@ func (e *engine) query(spec values.QuerySpec) (values.RecordSet, error) {
 	return e.reader.Query(spec)
 }
 
-// beginMutation keeps persistence and rollups together. Events reach
+// beginMutation serializes item changes and completion transitions. Events reach
 // subscribers after unlocking because a subscriber can edit a checklist.
 func (e *engine) beginMutation() (func(events.Event), func()) {
 	e.mu.Lock()
@@ -172,11 +168,7 @@ func (e *engine) addItem(ref values.Ref, spec ItemSpec) (Checklist, ChecklistIte
 	if err != nil {
 		return Checklist{}, ChecklistItem{}, err
 	}
-	next, err := e.syncCounts(current, append(items, item))
-	if err != nil {
-		_, rollback := e.writer.Archive(item.Ref())
-		return Checklist{}, ChecklistItem{}, errors.Join(err, rollback)
-	}
+	next := current.withItems(append(items, item))
 	emitCompletion(current, next, emit)
 	return next, item, nil
 }
@@ -194,13 +186,13 @@ func (e *engine) editItem(ref values.Ref, itemID string, title *string, change f
 	}
 	items := current.Items()
 	prior := items[index]
-	patch, rollback := values.Map{}, values.Map{}
+	patch := values.Map{}
 	if title != nil && *title != prior.Title() {
-		patch["title"], rollback["title"] = *title, prior.Title()
+		patch["title"] = *title
 	}
 	if change != nil {
 		if checked := change(prior.IsChecked()); checked != prior.IsChecked() {
-			patch["checked"], rollback["checked"] = checked, prior.IsChecked()
+			patch["checked"] = checked
 		}
 	}
 	if len(patch) == 0 {
@@ -212,13 +204,10 @@ func (e *engine) editItem(ref values.Ref, itemID string, title *string, change f
 	}
 	items[index] = item
 	if item.IsChecked() == prior.IsChecked() {
-		return current.withItems(items), item, nil
+		current.items = items
+		return current, item, nil
 	}
-	next, err := e.syncCounts(current, items)
-	if err != nil {
-		_, rollbackErr := e.patchItem(ref, item, rollback)
-		return Checklist{}, ChecklistItem{}, errors.Join(err, rollbackErr)
-	}
+	next := current.withItems(items)
 	emit(events.Event{
 		Topic: topicToggled, Subject: ref,
 		Payload: values.Map{"item": item.Ref(), "checked": item.IsChecked()},
@@ -240,7 +229,8 @@ func (e *engine) setItem(ref values.Ref, itemID, field string, value any) (Check
 		return Checklist{}, ChecklistItem{}, err
 	}
 	items[index] = item
-	return current.withItems(items), item, nil
+	current.items = items
+	return current, item, nil
 }
 
 func (e *engine) writeItem(ref values.Ref, item ChecklistItem, field string, value any) (ChecklistItem, error) {
@@ -260,7 +250,7 @@ func (e *engine) loadItem(ref values.Ref, itemID string) (Checklist, int, error)
 	if err != nil {
 		return Checklist{}, 0, err
 	}
-	index := slices.IndexFunc(current.Items(), func(item ChecklistItem) bool { return item.ID() == itemID })
+	index := slices.IndexFunc(current.items, func(item ChecklistItem) bool { return item.ID() == itemID })
 	if index < 0 {
 		return Checklist{}, 0, fmt.Errorf("%w: %q in %s", ErrItemNotFound, itemID, ref)
 	}
@@ -286,7 +276,8 @@ func (e *engine) reorderItem(ref values.Ref, itemID string, toIndex int) (Checkl
 	if err := e.writeOrder(ref, items); err != nil {
 		return Checklist{}, err
 	}
-	return current.withItems(items), nil
+	current.items = items
+	return current, nil
 }
 
 func (e *engine) writeOrder(ref values.Ref, items ChecklistItems) error {
@@ -321,11 +312,7 @@ func (e *engine) removeItem(ref values.Ref, itemID string) (Checklist, error) {
 	if _, err := e.writer.Archive(item.Ref()); err != nil {
 		return Checklist{}, err
 	}
-	next, err := e.syncCounts(current, slices.Delete(items, index, index+1))
-	if err != nil {
-		_, rollback := e.writer.Restore(item.Ref())
-		return Checklist{}, errors.Join(err, rollback)
-	}
+	next := current.withItems(slices.Delete(items, index, index+1))
 	emitCompletion(current, next, emit)
 	return next, nil
 }
@@ -341,12 +328,7 @@ func (e *engine) setArchived(ref values.Ref, archived bool) (Checklist, error) {
 	if err != nil {
 		return Checklist{}, err
 	}
-	next, err := e.syncCounts(current.withRecord(saved.Record()), current.Items())
-	if err != nil {
-		_, rollback := e.changeArchive(ref, current.isArchived())
-		return Checklist{}, errors.Join(err, rollback)
-	}
-	return next, nil
+	return current.withRecord(saved.Record()), nil
 }
 
 func (e *engine) changeArchive(ref values.Ref, archived bool) (values.SaveResult, error) {
@@ -354,25 +336,6 @@ func (e *engine) changeArchive(ref values.Ref, archived bool) (values.SaveResult
 		return e.writer.Archive(ref)
 	}
 	return e.writer.Restore(ref)
-}
-
-func (e *engine) syncCounts(current Checklist, items ChecklistItems) (Checklist, error) {
-	next := current.withItems(items)
-	progress := NewProgress(next)
-	status := statusActive
-	switch {
-	case next.isArchived():
-		status = statusArchived
-	case progress.IsComplete():
-		status = statusDone
-	}
-	saved, err := e.writer.Patch(next.Ref(), values.Map{
-		"doneCount": progress.DoneCount(), "totalCount": progress.TotalCount(), "status": status,
-	})
-	if err != nil {
-		return Checklist{}, err
-	}
-	return next.withRecord(saved.Record()), nil
 }
 
 func emitCompletion(before, after Checklist, emit func(events.Event)) {

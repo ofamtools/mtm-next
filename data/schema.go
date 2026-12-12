@@ -310,6 +310,7 @@ type Schema struct {
 	StatusColumns  []StatusColumn `json:"statusColumns,omitempty"`
 	DefaultColumns []string       `json:"defaultColumns,omitempty"`
 	Relations      []RelationSpec `json:"relations,omitempty"`
+	Progress       *ProgressSpec  `json:"progress,omitempty"`
 	SummaryField   string         `json:"summaryField,omitempty"`
 
 	// ColumnsField names a list field each record carries with its own

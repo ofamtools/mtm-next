@@ -7,6 +7,7 @@
   "defaultColumns": ["checked", "title", "assignee", "notes", "order"],
   "fields": [
     {"name": "parent", "type": "ref", "refKinds": ["checklist"]},
+    {"name": "parentItem", "type": "ref", "refKinds": ["checklist_item"]},
     {"name": "title", "type": "string", "required": true},
     {"name": "checked", "type": "bool", "default": false},
     {"name": "assignee", "type": "string"},

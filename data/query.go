@@ -405,6 +405,9 @@ func (s *Store) Query(q Query) (QueryResult, error) {
 // runs it over the rows SQL read; QueryCurrent over a source's records.
 func (s *Store) refine(q Query, parentField string, recs []Record) (QueryResult, error) {
 	var res QueryResult
+	if err := s.projectProgress(q.Kind, recs); err != nil {
+		return res, err
+	}
 	keep := []func(Record) bool{}
 	if q.Parent != nil && q.MatchRefText {
 		keep = append(keep, func(r Record) bool { return matchesRefText(r, parentField, *q.Parent) })

@@ -35,13 +35,13 @@ func checkError(t *testing.T, err error) {
 func assertRollup(t *testing.T, reader values.GraphReader, c checklists.Checklist, done, total int, status string) {
 	t.Helper()
 	progress := c.Progress()
-	if progress.DoneCount() != done || progress.TotalCount() != total || progress.RemainingCount() != total-done {
+	if progress.DoneCount() != done || progress.TotalCount() != total || progress.RemainingCount() != total-done || c.Status() != status {
 		t.Fatalf("snapshot progress = %s, want %d/%d", progress.Label(), done, total)
 	}
 	rec, err := reader.Load(c.Ref())
 	checkError(t, err)
 	if rec.Field("doneCount").DisplayText() != strconv.Itoa(done) || rec.Field("totalCount").DisplayText() != strconv.Itoa(total) || rec.Field("status").DisplayText() != status {
-		t.Fatalf("stored rollup = %v, want %d/%d %s", rec.Raw(), done, total, status)
+		t.Fatalf("projected progress = %v, want %d/%d %s", rec.Raw(), done, total, status)
 	}
 }
 
@@ -279,15 +279,16 @@ func (c failingCreator) Create(kind string, fields values.Map) (values.Record, e
 	return c.RecordCreator.Create(kind, fields)
 }
 
-type failingRollup struct {
+type failingWriter struct {
 	values.RecordWriter
 }
 
-func (w failingRollup) Patch(ref values.Ref, fields values.Map) (values.SaveResult, error) {
-	if fields["doneCount"] != nil {
-		return values.SaveResult{}, writeFailed
-	}
-	return w.RecordWriter.Patch(ref, fields)
+func (failingWriter) Patch(values.Ref, values.Map) (values.SaveResult, error) {
+	return values.SaveResult{}, writeFailed
+}
+
+func (failingWriter) Archive(values.Ref) (values.SaveResult, error) {
+	return values.SaveResult{}, writeFailed
 }
 
 func TestChecklistCompensatesFailedWrites(t *testing.T) {
@@ -315,18 +316,18 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 
 	c, err := set.Create(checklists.ChecklistSpec{Title: "Open", Items: []checklists.ItemSpec{{Title: "Continue"}}})
 	checkError(t, err)
-	broken := checklists.New(reader, failingRollup{writer}, creator, bus)
+	broken := checklists.New(reader, failingWriter{writer}, failingCreator{creator}, bus)
 	c, err = broken.Open(c.Ref())
 	checkError(t, err)
 	title, checked := "Changed", true
 	if _, err := c.EditItem(c.Items()[0].ID(), &title, &checked); !errors.Is(err, writeFailed) {
-		t.Fatalf("edit with failed rollup = %v", err)
+		t.Fatalf("edit with failed write = %v", err)
 	}
-	if _, _, err := c.AddItem(checklists.ItemSpec{Title: "Discard"}); !errors.Is(err, writeFailed) {
-		t.Fatalf("add with failed rollup = %v", err)
+	if _, _, err := c.AddItem(checklists.ItemSpec{Title: "Fail creation"}); !errors.Is(err, writeFailed) {
+		t.Fatalf("add with failed write = %v", err)
 	}
 	if _, err := c.Archive(); !errors.Is(err, writeFailed) {
-		t.Fatalf("archive with failed rollup = %v", err)
+		t.Fatalf("archive with failed write = %v", err)
 	}
 	c, err = set.Open(c.Ref())
 	checkError(t, err)
@@ -335,7 +336,7 @@ func TestChecklistCompensatesFailedWrites(t *testing.T) {
 	rows, err := set.Query(values.QuerySpec{})
 	checkError(t, err)
 	if rows.Len() != 1 || len(bus.History()) != 1 {
-		t.Fatalf("failed rollups left %d active checklists and %d recorded events", rows.Len(), len(bus.History()))
+		t.Fatalf("failed writes left %d active checklists and %d recorded events", rows.Len(), len(bus.History()))
 	}
 }
 
