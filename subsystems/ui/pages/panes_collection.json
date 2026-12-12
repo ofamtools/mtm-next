@@ -14,12 +14,14 @@
       "kind": "list",
       "viewKey": "table",
       "viewKeyFrom": "param.viewKey",
+      "modeFrom": "param.mode",
+      "baseMode": "browse",
       "outlineFrom": "param.outline",
       "viewParams": {"guides": true, "gapTopLevel": true},
       "viewParamSettings": {"guides": "panes.collectionTreeGuides", "gapTopLevel": "panes.collectionTreeGap"},
       "variants": [
-        {"setting": "panes.collectionView", "value": "table", "config": {"viewKey": "table", "viewKeyFrom": "", "outlineFrom": ""}},
-        {"setting": "panes.collectionView", "value": "cards", "config": {"viewKey": "cards", "viewKeyFrom": "", "outlineFrom": ""}},
+        {"setting": "panes.collectionView", "value": "table", "config": {"viewKey": "table", "viewKeyFrom": "", "outlineFrom": "", "modeFrom": ""}},
+        {"setting": "panes.collectionView", "value": "cards", "config": {"viewKey": "cards", "viewKeyFrom": "", "outlineFrom": "", "modeFrom": ""}},
         {"setting": "panes.collectionView", "value": "tree", "config": {"viewKey": "tree", "viewKeyFrom": ""}}
       ],
       "decorators": ["flag_gutter"],
