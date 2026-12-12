@@ -121,6 +121,18 @@ func (r *Records) Writer() values.RecordWriter { return r.engine }
 // Undo takes back this actor's latest record change through the store history.
 func (r *Records) Undo() (values.ChangeResult, error) { return r.engine.Undo() }
 
+// PreviewUndo finds the undoable change set matching scope and builds a live
+// before/after diff preview of every affected field, record, and relation.
+func (r *Records) PreviewUndo(scope values.UndoScope) (values.UndoPreview, error) {
+	return r.engine.PreviewUndo(scope)
+}
+
+// UndoScoped takes back the actor's latest change set matching scope (or a
+// pinned ChangeSet number) through UndoChangeSet.
+func (r *Records) UndoScoped(scope values.UndoScope) (values.ChangeResult, error) {
+	return r.engine.UndoScoped(scope)
+}
+
 // EntityCache returns the shared normalized entity cache for this Records instance.
 func (r *Records) EntityCache() *values.EntityCache { return r.engine.EntityCache() }
 

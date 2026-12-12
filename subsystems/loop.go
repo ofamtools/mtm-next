@@ -533,6 +533,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"crossref.open":           p.stepCrossRefOpen,
 		"records.related":         p.stepRecordsRelated,
 		"records.query":           p.stepRecordsQuery,
+		"records.confirmUndo":     p.stepRecordsConfirmUndo,
 		"records.undo":            p.stepRecordsUndo,
 		"records.load":            p.stepRecordsLoad,
 		"records.create":          p.stepRecordsCreate,

@@ -634,29 +634,5 @@ func (e *engine) Undo() (values.ChangeResult, error) {
 	if err != nil {
 		return values.ChangeResult{}, fmt.Errorf("records: undo: %w", err)
 	}
-	if change == nil {
-		return values.ChangeResult{}, nil
-	}
-	e.recordOwnWrite(change)
-	target, err := e.store.ChangeSet(change.UndoOf)
-	if err != nil {
-		e.entities.Clear()
-		e.deps.InvalidateAll()
-		return values.ChangeResult{}, fmt.Errorf("records: undone change: %w", err)
-	}
-	refSet := make(map[values.Ref]struct{})
-	kindSet := make(map[string]struct{})
-	relSet := make(map[values.DepKey]struct{})
-	collectChangeSetEffects(*change, refSet, kindSet, relSet)
-	collectChangeSetEffects(*target, refSet, kindSet, relSet)
-	for ref := range refSet {
-		e.entities.Delete(ref)
-	}
-	changedRefs, changedKinds, changedRels := sortedDeltaSlices(refSet, kindSet, relSet)
-	e.invalidateWithDerived(changedRefs, changedKinds, changedRels)
-	var refs []values.Ref
-	for _, affected := range target.Targets() {
-		refs = append(refs, valueRef(affected.Ref))
-	}
-	return values.NewChangeResult(target.Summary, refs, change.Number), nil
+	return e.finishUndo(change)
 }

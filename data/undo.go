@@ -64,10 +64,11 @@ func (s *Store) ChangeSetsSince(afterNum int64) ([]ChangeSet, error) {
 	return out, rows.Err()
 }
 
-// UndoChangeSet safely undoes a specific non-undo/non-redo change set when no
-// newer active change set modified the same record or relation. If a newer
-// active edit touched an overlapping record, it refuses with ErrUndoConflict.
-func (s *Store) UndoChangeSet(changeSetNum int64, actor core.Actor) (*ChangeSet, error) {
+// ValidateUndoChangeSet checks whether changeSetNum can be undone by
+// UndoChangeSet without error, returning the target ChangeSet or ErrNotFound /
+// ErrUndoConflict when a newer active change set modified the same record or
+// relation.
+func (s *Store) ValidateUndoChangeSet(changeSetNum int64) (*ChangeSet, error) {
 	target, err := s.ChangeSet(changeSetNum)
 	if err != nil {
 		return nil, err
@@ -84,6 +85,17 @@ func (s *Store) UndoChangeSet(changeSetNum int64, actor core.Actor) (*ChangeSet,
 	}
 	if blocker, ref := findLaterConflict(history, undone, target, target.Number); blocker != nil {
 		return nil, fmt.Errorf("%w: %s was modified later by #%d (%s)", ErrUndoConflict, RefText(ref), blocker.Number, blocker.Summary)
+	}
+	return target, nil
+}
+
+// UndoChangeSet safely undoes a specific non-undo/non-redo change set when no
+// newer active change set modified the same record or relation. If a newer
+// active edit touched an overlapping record, it refuses with ErrUndoConflict.
+func (s *Store) UndoChangeSet(changeSetNum int64, actor core.Actor) (*ChangeSet, error) {
+	target, err := s.ValidateUndoChangeSet(changeSetNum)
+	if err != nil {
+		return nil, err
 	}
 	return s.Undo(target.Number, actor)
 }

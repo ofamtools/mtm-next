@@ -242,7 +242,7 @@ func TestLivePaneArchiveChoices(t *testing.T) {
 				t.Fatalf("pane process did not stay running: %+v, %v", status, err)
 			}
 			if choice.archived && !choice.closed {
-				listKeys(t, proto, screen, "u")
+				listKeys(t, proto, screen, "u", "j", "enter")
 				assertArchiveState(t, proto, pane, "active")
 				if status, err := term.Status(pane.Ref().ID); err != nil || !status.Running {
 					t.Fatalf("undo changed process state: %+v, %v", status, err)
