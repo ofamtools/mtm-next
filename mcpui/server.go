@@ -3,7 +3,6 @@ package mcpui
 import (
 	"bufio"
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -60,6 +59,9 @@ type Toolbox struct {
 	ActiveTurn func(paneID string) string
 	// RefreshSchemas may refresh the registry before a call in a long-lived process.
 	RefreshSchemas func() error
+
+	dispOnce sync.Once
+	disp     *Dispatcher
 }
 
 // NewToolbox returns the toolbox over store. A nil router gets a new one.
@@ -87,42 +89,12 @@ func NewToolbox(store *data.Store, router *Router) *Toolbox {
 
 // ToolSpecs lists every tool.
 func (b *Toolbox) ToolSpecs() []ToolSpec {
-	out := append(b.Router.ToolSpecs(), b.Lanes.ToolSpecs()...)
-	out = append(out, configAccessToolSpecs()...)
-	out = append(out, NewWorkIdeaTools(nil).ToolSpecs()...)
-	out = append(out, refinerToolSpecs()...)
-	out = append(out, b.Data.ToolSpecs()...)
-	out = append(out, mapToolSpecs()...)
-	if b.Triage != nil {
-		out = append(out, b.Triage.ToolSpecs()...)
-	}
-	if b.PaneSearch != nil {
-		out = append(out, b.PaneSearch.ToolSpecs()...)
-	}
-	if b.Panes != nil {
-		out = append(out, b.Panes.ToolSpecs()...)
-	}
-	if b.Mail != nil {
-		out = append(out, b.Mail.ToolSpecs()...)
-	}
-	if b.Clipboard != nil {
-		out = append(out, b.Clipboard.ToolSpecs()...)
-	}
-	if b.Agents != nil {
-		out = append(out, b.Agents.ToolSpecs()...)
-	}
-	if b.Tasks != nil {
-		out = append(out, b.Tasks.ToolSpecs()...)
-	}
-	if b.Context != nil {
-		out = append(out, b.Context.ToolSpecs()...)
-	}
-	return out
+	return b.dispatcher().ToolSpecs()
 }
 
 // HasTool reports whether name is a tool of the toolbox.
 func (b *Toolbox) HasTool(name string) bool {
-	return slices.ContainsFunc(b.ToolSpecs(), func(t ToolSpec) bool { return t.Name == name })
+	return b.dispatcher().HasTool(name)
 }
 
 type contextKey string
@@ -192,52 +164,11 @@ func (b *Toolbox) envFunc(ctx context.Context) func(string) string {
 // envDefaults fills the pane (and, for a new page or question, the task) a
 // tool left out from the bound pane/task context or environment.
 func (b *Toolbox) envDefaults(getenv func(string) string, name string, raw json.RawMessage) json.RawMessage {
-	var keys []string
-	switch name {
-	case ToolCreatePage, ToolAsk, ToolSuggestCommand, ToolCreateDocument, ToolAddContext, ToolLogQA, ToolTaskNote, ToolContextExtract:
-		keys = []string{"pane", "task"}
-	case ToolTaskFlagAgent, ToolTaskThread:
-		keys = []string{"task"}
-	case ToolTaskRewrite, ToolTaskSplit, ToolTaskJoin:
-		keys = []string{"pane"}
-	case ToolUpdatePage, ToolRecordAgentInput:
-		keys = []string{"pane"}
-	default:
+	def, ok := b.dispatcher().byName[name]
+	if !ok || len(def.Context) == 0 {
 		return raw
 	}
-	pane, task := getenv(EnvPaneID), getenv(EnvTaskID)
-	if task == "" && pane != "" {
-		// A pane's own task is the default task of what it does.
-		if rec, err := b.Lanes.store.Get(paneRef(pane)); err == nil {
-			if ref, ok := rec.RefField("task"); ok {
-				task = ref.ID
-			}
-		}
-	}
-	if pane == "" && task == "" {
-		return raw
-	}
-	args := map[string]json.RawMessage{}
-	if len(bytes.TrimSpace(raw)) > 0 {
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return raw // the tool reports what is wrong with them
-		}
-	}
-	if args == nil {
-		args = map[string]json.RawMessage{}
-	}
-	for _, key := range keys {
-		value := map[string]string{"pane": pane, "task": task}[key]
-		if _, given := args[key]; given || value == "" {
-			continue
-		}
-		args[key], _ = json.Marshal(value)
-	}
-	out, err := json.Marshal(args)
-	if err != nil {
-		return raw
-	}
-	return out
+	return applyContextDefaults(b.store(), getenv, def.Context, raw)
 }
 
 // configDir is the config directory the toolbox reads settings from.
@@ -258,72 +189,9 @@ func normalizeRawArgs(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
-// Call runs one tool by name with JSON arguments. A record a create tool
-// makes links to the active turn of its pane (linkCreatedToTurn).
+// Call runs one tool by name with JSON arguments through the unified Dispatcher.
 func (b *Toolbox) Call(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
-	raw = normalizeRawArgs(raw)
-	out, err := b.dispatch(ctx, actor, name, raw)
-	if err == nil {
-		b.linkCreatedToTurn(ctx, actor, name, raw, out)
-	}
-	return out, err
-}
-
-// dispatch runs one tool by name with JSON arguments.
-func (b *Toolbox) dispatch(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
-	if name == "config.defaults" || name == "config.sources" {
-		return b.callConfigAccess(name, raw, b.envFunc(ctx))
-	}
-	b.refreshSchemas()
-	getenv := b.envFunc(ctx)
-	lanes := b.lanesFor(ctx, getenv)
-	switch {
-	case name == ToolMap:
-		return b.callMap(ctx, actor, raw, getenv)
-	case NewWorkIdeaTools(nil).HasTool(name):
-		return NewWorkIdeaTools(b.Data.store).Call(ctx, actor, name, raw)
-	case b.Data.HasTool(name):
-		dataTools := *b.Data
-		dataTools.Getenv = getenv
-		return dataTools.Call(ctx, actor, name, b.envDefaults(getenv, name, raw))
-	case lanes.HasTool(name):
-		return lanes.Call(ctx, actor, name, raw)
-	case b.Triage != nil && b.Triage.HasTool(name):
-		return b.Triage.Call(ctx, actor, name, raw)
-	case b.PaneSearch != nil && b.PaneSearch.HasTool(name):
-		return b.PaneSearch.Call(ctx, actor, name, raw)
-	case b.Panes != nil && b.Panes.HasTool(name):
-		panes := *b.Panes
-		panes.ConfigDir = cmp.Or(panes.ConfigDir, b.configDir(getenv))
-		return panes.Call(ctx, actor, name, raw)
-	case b.Mail != nil && b.Mail.HasTool(name):
-		mail := *b.Mail
-		mail.Getenv = getenv
-		return mail.Call(ctx, actor, name, raw)
-	case b.Clipboard != nil && b.Clipboard.HasTool(name):
-		clips := *b.Clipboard
-		clips.Getenv = getenv
-		return clips.Call(actor, name, raw)
-	case b.Agents != nil && b.Agents.HasTool(name):
-		agents := *b.Agents
-		agents.Getenv = getenv
-		return agents.Call(name, raw)
-	case b.Tasks != nil && b.Tasks.HasTool(name):
-		tasks := *b.Tasks
-		tasks.ConfigDir = b.configDir(getenv)
-		return tasks.Call(ctx, actor, name, b.envDefaults(getenv, name, raw))
-	case b.Context != nil && b.Context.HasTool(name):
-		ctxTools := *b.Context
-		ctxTools.Getenv = getenv
-		if ctxTools.ConfigDir == "" {
-			ctxTools.ConfigDir = b.configDir(getenv)
-		}
-		if ctxTools.CapturedText == nil && b.Panes != nil && b.Panes.Runtime != nil {
-			ctxTools.CapturedText = runtimeCapturedText(b.Panes.Runtime)
-		}
-		return ctxTools.Call(ctx, actor, name, b.envDefaults(getenv, name, raw))
-	}
-	return b.callRefinerOrUI(ctx, actor, name, raw, getenv)
+	return b.dispatcher().Call(ctx, actor, name, raw)
 }
 
 func (b *Toolbox) refreshSchemas() {

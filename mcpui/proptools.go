@@ -1,7 +1,6 @@
 package mcpui
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -19,9 +18,6 @@ const (
 	ToolPropToggle = "data.prop.toggle"
 	ToolPropCycle  = "data.prop.cycle"
 )
-
-// propToolOps maps each tool to its operation.
-var propToolOps = map[string]string{ToolPropSet: data.PropSet, ToolPropToggle: data.PropToggle, ToolPropCycle: data.PropCycle}
 
 // PropSetArgs are data.prop.set's arguments.
 type PropSetArgs struct {
@@ -61,54 +57,19 @@ type propArgs struct {
 	By     string `json:"by,omitempty"`
 }
 
-func propToolSpecs(by map[string]any) []ToolSpec {
-	base := func(extra props) props {
-		p := props{
-			"kind": text("record kind, such as task, pane, note"),
-			"id":   text("record ID"),
-			"prop": text("the property: any field or universal property of the record's noun (default: its primary status)"),
-			"by":   by,
-		}
-		for k, v := range extra {
-			p[k] = v
-		}
-		return object([]string{"kind", "id"}, p)
-	}
-	return []ToolSpec{
-		{
-			Name:        ToolPropSet,
-			Description: "Set any property of a record to value, read as the property's type (null or empty clears it). One undoable change set. Returns {record, changes, changeSet}.",
-			InputSchema: base(props{"value": props{"description": "the new value; null clears"}}),
-		},
-		{
-			Name:        ToolPropToggle,
-			Description: "Flip a two-state property of a record (an enum styled on and off, or a bool); any other property steps to its next value as data.prop.cycle does. Returns {record, changes, changeSet}.",
-			InputSchema: base(nil),
-		},
-		{
-			Name: ToolPropCycle,
-			Description: "Step a property of a record to its next value, read from its noun's schema: the status column's values, else the enum (and unset when optional), else on/off or true/false. " +
-				"values gives another order or a subset; dir -1 steps back. Returns {record, changes, changeSet}.",
-			InputSchema: base(props{
-				"values": props{"type": "array", "description": "the values to step through, in order (default: the property's own)"},
-				"dir":    props{"type": "integer", "description": "1 forward (default), -1 back"},
-			}),
-		},
-	}
+type propOpArgs struct {
+	propArgs
+	Op string `json:"op,omitempty"`
 }
 
-// callPropTool runs one data.prop.* tool.
-func (d *DataTools) callPropTool(actor core.Actor, toolName string, raw json.RawMessage) (any, error) {
-	var args propArgs
-	if err := decodeArgs(raw, &args); err != nil {
-		return nil, err
-	}
+// applyProp runs one data.prop.* tool.
+func (d *DataTools) applyProp(actor core.Actor, args propOpArgs) (map[string]any, error) {
 	ref, err := needRef(args.Kind, args.ID)
 	if err != nil {
 		return nil, err
 	}
-	op := data.PropOp{Op: propToolOps[toolName], Prop: strings.TrimSpace(args.Prop), Value: args.Value, Values: args.Values, Dir: args.Dir,
-		Action: strings.Replace(toolName, "data.", "record.", 1)}
+	op := data.PropOp{Op: args.Op, Prop: strings.TrimSpace(args.Prop), Value: args.Value, Values: args.Values, Dir: args.Dir,
+		Action: "record.prop." + args.Op}
 	cs, changes, err := d.store.ApplyPropOp([]core.Ref{ref}, op, agentActor(actor, args.By))
 	if err != nil {
 		return nil, err

@@ -1,8 +1,6 @@
 package mcpui
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -10,7 +8,6 @@ import (
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/panesearch"
-	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/traits"
 )
 
@@ -46,44 +43,6 @@ type PaneSearchArgs struct {
 	IncludeArchived    bool   `json:"includeArchived,omitempty"`
 	IncludeTranscripts *bool  `json:"includeTranscripts,omitempty"`
 	Limit              int    `json:"limit,omitempty"`
-}
-
-// ToolSpecs returns the MCP ToolSpec for pane.search.
-func (p *PaneSearchTools) ToolSpecs() []ToolSpec {
-	return []ToolSpec{
-		{
-			Name:        ToolPaneSearch,
-			Description: "Search across all panes: pane metadata, live PTY scrollback, recent agent chat turns, SQLite pane-linked records (Q&A, pages, context, commands, notes, documents), and external agent session transcripts. Returns ranked panes with matched snippets.",
-			InputSchema: object([]string{}, props{
-				"query":              text("search query (empty lists panes with recent excerpts)"),
-				"source":             oneOf("restrict search to one source; default all", []string{"all", "scrollback", "chat", "records"}),
-				"mode":               oneOf("query match mode; default substring", []string{"substring", "fuzzy", "regex"}),
-				"includeArchived":    flag("also search archived panes"),
-				"includeTranscripts": flag("include external session transcripts on disk; default true"),
-				"limit":              props{"type": "integer", "description": "maximum number of ranked panes to return (default 20, 0 = unlimited)"},
-			}),
-		},
-	}
-}
-
-// HasTool reports whether name is handled by PaneSearchTools.
-func (p *PaneSearchTools) HasTool(name string) bool {
-	return name == ToolPaneSearch
-}
-
-// Call runs pane.search with JSON arguments.
-func (p *PaneSearchTools) Call(ctx context.Context, _ core.Actor, toolName string, rawArgs json.RawMessage) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if toolName != ToolPaneSearch {
-		return nil, errors.New("unknown tool " + toolName)
-	}
-	var args PaneSearchArgs
-	if err := decodeArgs(rawArgs, &args); err != nil {
-		return nil, err
-	}
-	return p.Search(args)
 }
 
 // Search executes a global pane search over SQLite, optional live daemon state,

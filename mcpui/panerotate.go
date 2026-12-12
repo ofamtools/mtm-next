@@ -2,7 +2,6 @@ package mcpui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -58,76 +57,9 @@ type PaneRotateResult struct {
 	Document  *data.Relation  `json:"handoffRelation,omitempty"`
 }
 
-func paneLifecycleToolSpecs() []ToolSpec {
-	by := text("optional agent identifier recorded on the change set")
-	return []ToolSpec{
-		{
-			Name:        ToolPaneDeprecate,
-			Description: "Mark a pane deprecated: it stays listed and readable with a DEPRECATED badge, so its history is kept while new work goes to the pane that continues it. Not the same as archiving.",
-			InputSchema: object([]string{"pane"}, props{"pane": text("pane ID"), "by": by}),
-		},
-		{
-			Name:        ToolPaneUndeprecate,
-			Description: "Clear a pane's deprecated state.",
-			InputSchema: object([]string{"pane"}, props{"pane": text("pane ID"), "by": by}),
-		},
-		{
-			Name:        ToolPaneHandoffRefresh,
-			Description: "Bring a pane's rolling handoff document (pane --handoff--> document) up to date now: a cheap headless model (setting agent.handoffHarness) rewrites it from the previous handoff and the transcript added since. Returns {document, path, refreshed, summarized, notice}.",
-			InputSchema: object([]string{"pane"}, props{"pane": text("pane ID"), "by": by}),
-		},
-		{
-			Name:        ToolPaneRotate,
-			Description: "Replace a long-running pane with a fresh one in one step: refresh its handoff document if stale, mark it deprecated, spawn a new pane (pane.spawn) that inherits its task, open lanes and cwd, relate newPane --continues--> oldPane and newPane --handoff--> document, and start the new session with a continuation prompt that names the handoff document path.",
-			InputSchema: object([]string{"pane"}, props{
-				"pane":      text("ID of the pane to rotate out"),
-				"harness":   text("harness of the new pane; defaults to the old pane's"),
-				"title":     text("title of the new pane; defaults to the old pane's"),
-				"prompt":    text("extra instruction appended to the continuation prompt"),
-				"noRefresh": flag("if true, use the handoff document as it stands instead of running the summarizer first"),
-				"noLaunch":  flag("if true, create the new pane record and relations without starting a live PTY"),
-				"cols":      count("initial terminal columns (default 120)"),
-				"rows":      count("initial terminal rows (default 36)"),
-				"onDone":    props{"type": "object", "description": "optional pane.spawn onDone callback for the new pane"},
-				"by":        by,
-			}),
-		},
-	}
-}
-
-func isPaneLifecycleTool(name string) bool {
-	switch name {
-	case ToolPaneDeprecate, ToolPaneUndeprecate, ToolPaneHandoffRefresh, ToolPaneRotate:
-		return true
-	}
-	return false
-}
-
-func (p *PaneTools) callLifecycle(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
-	switch name {
-	case ToolPaneDeprecate, ToolPaneUndeprecate:
-		var args PaneStateArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		if name == ToolPaneDeprecate {
-			return p.Deprecate(actor, args)
-		}
-		return p.Undeprecate(actor, args)
-	case ToolPaneHandoffRefresh:
-		var args PaneHandoffRefreshArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return p.HandoffRefresh(ctx, actor, args)
-	case ToolPaneRotate:
-		var args PaneRotateArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return p.Rotate(ctx, actor, args)
-	}
-	return nil, fmt.Errorf("unknown pane tool %q", name)
+type paneStateOpArgs struct {
+	PaneStateArgs
+	State string `json:"state,omitempty"`
 }
 
 // Deprecate marks a pane deprecated.

@@ -2,7 +2,6 @@ package mcpui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -96,102 +95,6 @@ type AgentInboxResult struct {
 // AgentAckResult is returned by agent.ack.
 type AgentAckResult struct {
 	Acked []data.Record `json:"acked"`
-}
-
-// ToolSpecs returns the MCP tool schemas for the mailbox.
-func (m *MailTools) ToolSpecs() []ToolSpec {
-	by := text("optional agent identifier recorded on the change set")
-	message := props{
-		"from":      text("sending pane ID; defaults to MTM_PANE_ID"),
-		"to":        text("recipient pane ID"),
-		"lane":      text("lane ID the message is about"),
-		"thread":    text("thread key to continue (empty starts a new thread)"),
-		"msgKind":   props{"type": "string", "enum": data.MsgKinds, "description": "message kind (default note)"},
-		"subject":   text("one-line subject; derived from body when omitted"),
-		"body":      text("message body (Markdown)"),
-		"artifacts": props{"type": "array", "items": props{"type": "string"}, "description": "paths, URLs or kind:id references"},
-		"by":        by,
-	}
-	reply := props{"id": text("message ID being replied to")}
-	for k, v := range message {
-		if k != "to" {
-			reply[k] = v
-		}
-	}
-	reply["to"] = text("override recipient (default: the original sender)")
-	return []ToolSpec{
-		{
-			Name:        ToolAgentSend,
-			Description: "Send a structured mailbox message to another pane (request, report, blocked, review_request, approved, rejected, note). The daemon emits mail.received and wakes the recipient only once it is idle, so a busy agent's turn is never interrupted.",
-			InputSchema: object([]string{"to"}, message),
-		},
-		{
-			Name:        ToolAgentInbox,
-			Description: "List mailbox messages addressed to a pane (default MTM_PANE_ID), unread only unless all is set; ack marks them read.",
-			InputSchema: object(nil, props{
-				"pane":   text("recipient pane ID; defaults to MTM_PANE_ID"),
-				"all":    flag("include acknowledged messages"),
-				"thread": text("only messages of this thread"),
-				"limit":  count("keep the newest N messages (0 = all)"),
-				"ack":    flag("mark the listed messages read"),
-				"by":     by,
-			}),
-		},
-		{
-			Name:        ToolAgentAck,
-			Description: "Mark mailbox messages read (stamps readAt).",
-			InputSchema: object(nil, props{
-				"id":  text("message ID"),
-				"ids": props{"type": "array", "items": props{"type": "string"}, "description": "message IDs"},
-				"by":  by,
-			}),
-		},
-		{
-			Name:        ToolAgentReply,
-			Description: "Reply to a mailbox message: goes to the original sender on the same thread and lane.",
-			InputSchema: object([]string{"id"}, reply),
-		},
-	}
-}
-
-// HasTool reports whether name is a mailbox tool.
-func (m *MailTools) HasTool(name string) bool {
-	switch name {
-	case ToolAgentSend, ToolAgentInbox, ToolAgentAck, ToolAgentReply:
-		return true
-	}
-	return false
-}
-
-// Call dispatches one mailbox tool call.
-func (m *MailTools) Call(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
-	switch name {
-	case ToolAgentSend:
-		var args AgentSendArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return m.Send(ctx, actor, args)
-	case ToolAgentReply:
-		var args AgentReplyArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return m.Reply(ctx, actor, args)
-	case ToolAgentInbox:
-		var args AgentInboxArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return m.Inbox(actor, args)
-	case ToolAgentAck:
-		var args AgentAckArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return m.Ack(actor, args)
-	}
-	return nil, fmt.Errorf("unknown mailbox tool %q", name)
 }
 
 func (m *MailTools) env(name string) string {

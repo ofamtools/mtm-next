@@ -1,0 +1,2099 @@
+[
+  {
+    "name": "ui.create_page",
+    "group": "ui",
+    "adapter": "ui.create_page",
+    "description": "Create a page (a ViewNode tree) in a pane's interactive site. Whenever an output, explanation, or context block exceeds 10 lines of text, put it on its own dedicated page with ui.create_page (put rich text in root.props.markdown with root.kind set to \"markdown\") rather than packing it into a card or Questions page. Returns {id, ref, slug, updatedAt}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "baseDir": {"description": "base directory for relative Markdown links; defaults to the pane directory", "type": "string"},
+        "cwd": {"description": "alias for baseDir", "type": "string"},
+        "id": {"description": "page ID; generated when omitted", "type": "string"},
+        "pageKind": {"description": "what the page is for; default custom", "enum": ["screen", "questions", "decisions", "plan", "response", "custom", "outline", "signals", "app", "pane", "template"], "type": "string"},
+        "pane": {"description": "pane ID whose site holds the page", "type": "string"},
+        "pinned": {"description": "keep at the top of the table of contents", "type": "boolean"},
+        "root": {
+          "description": "the page's ViewNode tree",
+          "properties": {
+            "border": {"description": "draw a frame around the node", "type": "boolean"},
+            "children": {
+              "items": {"type": "object"},
+              "type": "array"
+            },
+            "filter": {"description": "declarative filter target, prompt and mode", "type": "object"},
+            "focusable": {"description": "whether the node takes focus", "type": "boolean"},
+            "gap": {"description": "space between children", "type": "integer"},
+            "id": {"description": "node ID, unique on the page; needed to patch or answer the node later", "type": "string"},
+            "kind": {
+              "description": "node kind (use \"record.card\", \"ref.card\", or \"card\" with ref + props.recordCard=true for live 3-line noun deep-link cards)",
+              "enum": ["vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"],
+              "type": "string"
+            },
+            "props": {"description": "kind-specific payload. A bound table uses noun and columns. A panel can reference that table by node ID using summaryOf or selectionOf; a selectionOf panel (or vstack) draws the focused record as a summary, with selectionView \"show\" as its full Show page, or with selectionView \"route\" the page its selectionRoute opens for that record (any page composes into a region). A prop named <prop>Setting sets <prop> from that setting; a split with stackBelow lays out as rows under that width.", "type": "object"},
+            "ratio": {"description": "fraction allocated to the first split child", "type": "number"},
+            "ref": {
+              "description": "optional noun record reference {kind, id} for live-hydrating record cards and deep links",
+              "properties": {
+                "id": {"description": "record ID", "type": "string"},
+                "kind": {"description": "noun kind", "type": "string"}
+              },
+              "type": "object"
+            },
+            "scope": {"description": "keymap scope when focused", "type": "string"},
+            "title": {"description": "title", "type": "string"},
+            "tone": {"description": "theme tone for the node", "type": "string"},
+            "traits": {
+              "description": "shared interaction traits, such as filter",
+              "items": {"type": "string"},
+              "type": "array"
+            },
+            "unread": {"description": "highlight as unread", "type": "boolean"}
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        "routes": {
+          "description": "template page: its routes, each a pattern whose {name} segments bind variables (\"index:{kind}\"), the params it adds and the instance title; {{name}} in the title and root expands to them",
+          "items": {
+            "properties": {
+              "params": {
+                "additionalProperties": {"type": "string"},
+                "description": "params the route adds (string values)",
+                "type": "object"
+              },
+              "pattern": {"description": "route pattern, e.g. index:{kind}", "type": "string"},
+              "title": {"description": "instance title; {{name}} expands", "type": "string"}
+            },
+            "required": ["pattern"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "slug": {"description": "stable name within the pane, or the route of an app page; derived from the title when omitted", "type": "string"},
+        "tabSetting": {"description": "app page: boolean setting that, when off, leaves the page out of the top tabs (it still opens by verb and key)", "type": "string"},
+        "task": {"description": "task ID the page belongs to; defaults to the pane's task", "type": "string"},
+        "title": {"description": "page title, shown in the table of contents", "type": "string"}
+      },
+      "required": ["title", "root"],
+      "type": "object"
+    },
+    "context": ["pane", "task"],
+    "creates": ["ref"]
+  },
+  {
+    "name": "ui.update_page",
+    "group": "ui",
+    "adapter": "ui.update_page",
+    "description": "Update a page: prepend or append a node, replace the whole tree, or patch one node by ID. The page becomes unread. Prefer archive over delete when retiring content or pages.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "baseDir": {"description": "new base directory for relative Markdown links; empty restores fallback", "type": "string"},
+        "card": {
+          "description": "same as node; reads better for a card",
+          "properties": {
+            "border": {"description": "draw a frame around the node", "type": "boolean"},
+            "children": {
+              "items": {"type": "object"},
+              "type": "array"
+            },
+            "filter": {"description": "declarative filter target, prompt and mode", "type": "object"},
+            "focusable": {"description": "whether the node takes focus", "type": "boolean"},
+            "gap": {"description": "space between children", "type": "integer"},
+            "id": {"description": "node ID, unique on the page; needed to patch or answer the node later", "type": "string"},
+            "kind": {
+              "description": "node kind (use \"record.card\", \"ref.card\", or \"card\" with ref + props.recordCard=true for live 3-line noun deep-link cards)",
+              "enum": ["vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"],
+              "type": "string"
+            },
+            "props": {"description": "kind-specific payload. A bound table uses noun and columns. A panel can reference that table by node ID using summaryOf or selectionOf; a selectionOf panel (or vstack) draws the focused record as a summary, with selectionView \"show\" as its full Show page, or with selectionView \"route\" the page its selectionRoute opens for that record (any page composes into a region). A prop named <prop>Setting sets <prop> from that setting; a split with stackBelow lays out as rows under that width.", "type": "object"},
+            "ratio": {"description": "fraction allocated to the first split child", "type": "number"},
+            "ref": {
+              "description": "optional noun record reference {kind, id} for live-hydrating record cards and deep links",
+              "properties": {
+                "id": {"description": "record ID", "type": "string"},
+                "kind": {"description": "noun kind", "type": "string"}
+              },
+              "type": "object"
+            },
+            "scope": {"description": "keymap scope when focused", "type": "string"},
+            "title": {"description": "title", "type": "string"},
+            "tone": {"description": "theme tone for the node", "type": "string"},
+            "traits": {
+              "description": "shared interaction traits, such as filter",
+              "items": {"type": "string"},
+              "type": "array"
+            },
+            "unread": {"description": "highlight as unread", "type": "boolean"}
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        "cwd": {"description": "alias for baseDir", "type": "string"},
+        "mode": {"description": "how to apply the node", "enum": ["prepend", "append", "replace", "patch"], "type": "string"},
+        "node": {
+          "description": "the node to insert, to replace the root with, or to patch in",
+          "properties": {
+            "border": {"description": "draw a frame around the node", "type": "boolean"},
+            "children": {
+              "items": {"type": "object"},
+              "type": "array"
+            },
+            "filter": {"description": "declarative filter target, prompt and mode", "type": "object"},
+            "focusable": {"description": "whether the node takes focus", "type": "boolean"},
+            "gap": {"description": "space between children", "type": "integer"},
+            "id": {"description": "node ID, unique on the page; needed to patch or answer the node later", "type": "string"},
+            "kind": {
+              "description": "node kind (use \"record.card\", \"ref.card\", or \"card\" with ref + props.recordCard=true for live 3-line noun deep-link cards)",
+              "enum": ["vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"],
+              "type": "string"
+            },
+            "props": {"description": "kind-specific payload. A bound table uses noun and columns. A panel can reference that table by node ID using summaryOf or selectionOf; a selectionOf panel (or vstack) draws the focused record as a summary, with selectionView \"show\" as its full Show page, or with selectionView \"route\" the page its selectionRoute opens for that record (any page composes into a region). A prop named <prop>Setting sets <prop> from that setting; a split with stackBelow lays out as rows under that width.", "type": "object"},
+            "ratio": {"description": "fraction allocated to the first split child", "type": "number"},
+            "ref": {
+              "description": "optional noun record reference {kind, id} for live-hydrating record cards and deep links",
+              "properties": {
+                "id": {"description": "record ID", "type": "string"},
+                "kind": {"description": "noun kind", "type": "string"}
+              },
+              "type": "object"
+            },
+            "scope": {"description": "keymap scope when focused", "type": "string"},
+            "title": {"description": "title", "type": "string"},
+            "tone": {"description": "theme tone for the node", "type": "string"},
+            "traits": {
+              "description": "shared interaction traits, such as filter",
+              "items": {"type": "string"},
+              "type": "array"
+            },
+            "unread": {"description": "highlight as unread", "type": "boolean"}
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        "page": {"description": "page ID, or a slug within pane", "type": "string"},
+        "pane": {"description": "pane ID; needed when page is a slug", "type": "string"},
+        "root": {
+          "description": "same as node; reads better for replace",
+          "properties": {
+            "border": {"description": "draw a frame around the node", "type": "boolean"},
+            "children": {
+              "items": {"type": "object"},
+              "type": "array"
+            },
+            "filter": {"description": "declarative filter target, prompt and mode", "type": "object"},
+            "focusable": {"description": "whether the node takes focus", "type": "boolean"},
+            "gap": {"description": "space between children", "type": "integer"},
+            "id": {"description": "node ID, unique on the page; needed to patch or answer the node later", "type": "string"},
+            "kind": {
+              "description": "node kind (use \"record.card\", \"ref.card\", or \"card\" with ref + props.recordCard=true for live 3-line noun deep-link cards)",
+              "enum": ["vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"],
+              "type": "string"
+            },
+            "props": {"description": "kind-specific payload. A bound table uses noun and columns. A panel can reference that table by node ID using summaryOf or selectionOf; a selectionOf panel (or vstack) draws the focused record as a summary, with selectionView \"show\" as its full Show page, or with selectionView \"route\" the page its selectionRoute opens for that record (any page composes into a region). A prop named <prop>Setting sets <prop> from that setting; a split with stackBelow lays out as rows under that width.", "type": "object"},
+            "ratio": {"description": "fraction allocated to the first split child", "type": "number"},
+            "ref": {
+              "description": "optional noun record reference {kind, id} for live-hydrating record cards and deep links",
+              "properties": {
+                "id": {"description": "record ID", "type": "string"},
+                "kind": {"description": "noun kind", "type": "string"}
+              },
+              "type": "object"
+            },
+            "scope": {"description": "keymap scope when focused", "type": "string"},
+            "title": {"description": "title", "type": "string"},
+            "tone": {"description": "theme tone for the node", "type": "string"},
+            "traits": {
+              "description": "shared interaction traits, such as filter",
+              "items": {"type": "string"},
+              "type": "array"
+            },
+            "unread": {"description": "highlight as unread", "type": "boolean"}
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        "targetId": {"description": "prepend/append: the container node to insert into (default the root); patch: the node to replace (default the node's own id)", "type": "string"},
+        "title": {"description": "new page title", "type": "string"}
+      },
+      "required": ["page", "mode"],
+      "type": "object"
+    },
+    "context": ["pane"]
+  },
+  {
+    "name": "ui.ask",
+    "group": "ui",
+    "adapter": "ui.ask",
+    "description": "Ask the owner one question or a batch of questions: prepends unread question card(s) to the pane's pinned Questions page (created when missing). Keep question card details concise (<= 10 lines); if supporting output or context exceeds 10 lines of text, put that output on its own dedicated page with ui.create_page first and reference it from the question. Give either a single question (form, choices, or card) or a questions array for a multi-question batch with Submit All. Returns {id, ref, slug, updatedAt, cardId, cardIds?, batchId?}; read answers with ui.list_pages.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "description": "a whole question card, in place of title/form/choices",
+          "properties": {
+            "border": {"description": "draw a frame around the node", "type": "boolean"},
+            "children": {
+              "items": {"type": "object"},
+              "type": "array"
+            },
+            "filter": {"description": "declarative filter target, prompt and mode", "type": "object"},
+            "focusable": {"description": "whether the node takes focus", "type": "boolean"},
+            "gap": {"description": "space between children", "type": "integer"},
+            "id": {"description": "node ID, unique on the page; needed to patch or answer the node later", "type": "string"},
+            "kind": {
+              "description": "node kind (use \"record.card\", \"ref.card\", or \"card\" with ref + props.recordCard=true for live 3-line noun deep-link cards)",
+              "enum": ["vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"],
+              "type": "string"
+            },
+            "props": {"description": "kind-specific payload. A bound table uses noun and columns. A panel can reference that table by node ID using summaryOf or selectionOf; a selectionOf panel (or vstack) draws the focused record as a summary, with selectionView \"show\" as its full Show page, or with selectionView \"route\" the page its selectionRoute opens for that record (any page composes into a region). A prop named <prop>Setting sets <prop> from that setting; a split with stackBelow lays out as rows under that width.", "type": "object"},
+            "ratio": {"description": "fraction allocated to the first split child", "type": "number"},
+            "ref": {
+              "description": "optional noun record reference {kind, id} for live-hydrating record cards and deep links",
+              "properties": {
+                "id": {"description": "record ID", "type": "string"},
+                "kind": {"description": "noun kind", "type": "string"}
+              },
+              "type": "object"
+            },
+            "scope": {"description": "keymap scope when focused", "type": "string"},
+            "title": {"description": "title", "type": "string"},
+            "tone": {"description": "theme tone for the node", "type": "string"},
+            "traits": {
+              "description": "shared interaction traits, such as filter",
+              "items": {"type": "string"},
+              "type": "array"
+            },
+            "unread": {"description": "highlight as unread", "type": "boolean"}
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        "choices": {
+          "description": "pick-one options",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {"description": "what picking it does", "type": "string"},
+              "id": {"description": "value returned as the answer's choice", "type": "string"},
+              "label": {"description": "short label", "type": "string"}
+            },
+            "required": ["id"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "details": {"description": "context shown under the question", "type": "string"},
+        "form": {
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "items": {
+                "properties": {
+                  "default": {"description": "default value"},
+                  "description": {"description": "help text", "type": "string"},
+                  "enum": {
+                    "description": "pick-one values",
+                    "items": {"type": "string"},
+                    "type": "array"
+                  },
+                  "name": {"description": "field name; the key of the answer value", "type": "string"},
+                  "refKinds": {
+                    "items": {"type": "string"},
+                    "type": "array"
+                  },
+                  "required": {"description": "whether an answer is needed", "type": "boolean"},
+                  "sourceQuery": {"description": "Data API query for dynamic choices", "type": "string"},
+                  "type": {"description": "field type", "enum": ["string", "int", "float", "bool", "duration", "path", "ref", "list", "object"], "type": "string"}
+                },
+                "required": ["name", "type"],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "submitLabel": {"description": "label of the submit action", "type": "string"}
+          },
+          "required": ["fields"],
+          "type": "object"
+        },
+        "id": {"description": "card ID (or batch ID when questions is set); generated when omitted", "type": "string"},
+        "page": {"description": "page ID or slug to ask on; default questions", "type": "string"},
+        "pane": {"description": "pane ID whose site holds the page", "type": "string"},
+        "questions": {
+          "description": "batch of questions to ask together on the Questions page",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "card": {
+                "description": "a whole question card, in place of title/form/choices",
+                "properties": {
+                  "border": {"description": "draw a frame around the node", "type": "boolean"},
+                  "children": {
+                    "items": {"type": "object"},
+                    "type": "array"
+                  },
+                  "filter": {"description": "declarative filter target, prompt and mode", "type": "object"},
+                  "focusable": {"description": "whether the node takes focus", "type": "boolean"},
+                  "gap": {"description": "space between children", "type": "integer"},
+                  "id": {"description": "node ID, unique on the page; needed to patch or answer the node later", "type": "string"},
+                  "kind": {
+                    "description": "node kind (use \"record.card\", \"ref.card\", or \"card\" with ref + props.recordCard=true for live 3-line noun deep-link cards)",
+                    "enum": ["vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"],
+                    "type": "string"
+                  },
+                  "props": {"description": "kind-specific payload. A bound table uses noun and columns. A panel can reference that table by node ID using summaryOf or selectionOf; a selectionOf panel (or vstack) draws the focused record as a summary, with selectionView \"show\" as its full Show page, or with selectionView \"route\" the page its selectionRoute opens for that record (any page composes into a region). A prop named <prop>Setting sets <prop> from that setting; a split with stackBelow lays out as rows under that width.", "type": "object"},
+                  "ratio": {"description": "fraction allocated to the first split child", "type": "number"},
+                  "ref": {
+                    "description": "optional noun record reference {kind, id} for live-hydrating record cards and deep links",
+                    "properties": {
+                      "id": {"description": "record ID", "type": "string"},
+                      "kind": {"description": "noun kind", "type": "string"}
+                    },
+                    "type": "object"
+                  },
+                  "scope": {"description": "keymap scope when focused", "type": "string"},
+                  "title": {"description": "title", "type": "string"},
+                  "tone": {"description": "theme tone for the node", "type": "string"},
+                  "traits": {
+                    "description": "shared interaction traits, such as filter",
+                    "items": {"type": "string"},
+                    "type": "array"
+                  },
+                  "unread": {"description": "highlight as unread", "type": "boolean"}
+                },
+                "required": ["kind"],
+                "type": "object"
+              },
+              "choices": {
+                "description": "pick-one options",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {"description": "what picking it does", "type": "string"},
+                    "id": {"description": "value returned as the answer's choice", "type": "string"},
+                    "label": {"description": "short label", "type": "string"}
+                  },
+                  "required": ["id"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "details": {"description": "context shown under the question", "type": "string"},
+              "form": {
+                "additionalProperties": false,
+                "properties": {
+                  "fields": {
+                    "items": {
+                      "properties": {
+                        "default": {"description": "default value"},
+                        "description": {"description": "help text", "type": "string"},
+                        "enum": {
+                          "description": "pick-one values",
+                          "items": {"type": "string"},
+                          "type": "array"
+                        },
+                        "name": {"description": "field name; the key of the answer value", "type": "string"},
+                        "refKinds": {
+                          "items": {"type": "string"},
+                          "type": "array"
+                        },
+                        "required": {"description": "whether an answer is needed", "type": "boolean"},
+                        "sourceQuery": {"description": "Data API query for dynamic choices", "type": "string"},
+                        "type": {"description": "field type", "enum": ["string", "int", "float", "bool", "duration", "path", "ref", "list", "object"], "type": "string"}
+                      },
+                      "required": ["name", "type"],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "submitLabel": {"description": "label of the submit action", "type": "string"}
+                },
+                "required": ["fields"],
+                "type": "object"
+              },
+              "id": {"description": "card ID; generated when omitted", "type": "string"},
+              "title": {"description": "the question; required unless card is given", "type": "string"}
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "task": {"description": "task ID for a newly created questions page", "type": "string"},
+        "title": {"description": "the question (or batch title when questions is set); required for single questions unless card is given", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    },
+    "context": ["pane", "task"],
+    "creates": ["ref"]
+  },
+  {
+    "name": "ui.list_pages",
+    "group": "ui",
+    "adapter": "ui.list_pages",
+    "description": "List the pages of a pane (or of every pane when pane is omitted) with unread state and each question's answer.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "includeArchived": {"description": "also list archived pages", "type": "boolean"},
+        "pane": {"description": "pane ID; omit to list every pane's pages, unread first", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "lane.start",
+    "group": "lane",
+    "adapter": "lane.start",
+    "description": "Start a lane: a dossier record of one piece of work. Populate ownerWords (the owner's wording) and description (scope and motivation), not just a bare title. task defaults to $MTM_TASK_ID and the lane is claimed by pane (default $MTM_PANE_ID), so the pane shows the lane's progress. Returns {lane, claim}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "agentModel": {"description": "model the agent runs", "type": "string"},
+        "baseCommit": {"description": "commit the work started from", "type": "string"},
+        "branch": {"description": "branch the work is on", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "description": {"description": "detailed dossier context, scope, and motivation", "type": "string"},
+        "harness": {"description": "agent harness doing the work", "type": "string"},
+        "headCommit": {"description": "newest commit of the work", "type": "string"},
+        "id": {"description": "lane ID; generated when omitted", "type": "string"},
+        "ownerWords": {"description": "the owner's own wording of what this lane is for and why it matters", "type": "string"},
+        "pane": {"description": "pane ID that claims the lane; default $MTM_PANE_ID", "type": "string"},
+        "parentLane": {"description": "lane ID this lane is a part of", "type": "string"},
+        "repo": {"description": "repository", "type": "string"},
+        "status": {"description": "where the work stands", "enum": ["planned", "running", "review", "merged", "done", "parked", "cancelled"], "type": "string"},
+        "summary": {"description": "what happened so far", "type": "string"},
+        "task": {"description": "task ID the lane works on", "type": "string"},
+        "title": {"description": "what the lane is for", "type": "string"},
+        "worktree": {"description": "worktree directory", "type": "string"}
+      },
+      "required": ["title"],
+      "type": "object"
+    },
+    "creates": ["lane"],
+    "choicesFrom": {"status": "schema:lane.laneStatus"}
+  },
+  {
+    "name": "lane.update",
+    "group": "lane",
+    "adapter": "lane.update",
+    "description": "Update a lane dossier: its ownerWords, description, status, summary, head commit or any other field. Keep dossier context and owner wording filled out, not just a bare title. Only the fields given are written. Prefer archive over delete (or set status to parked/cancelled) when retiring lanes. Returns {lane}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "agentModel": {"description": "model the agent runs", "type": "string"},
+        "baseCommit": {"description": "commit the work started from", "type": "string"},
+        "branch": {"description": "branch the work is on", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "description": {"description": "detailed dossier context, scope, and motivation", "type": "string"},
+        "harness": {"description": "agent harness doing the work", "type": "string"},
+        "headCommit": {"description": "newest commit of the work", "type": "string"},
+        "lane": {"description": "lane ID", "type": "string"},
+        "ownerWords": {"description": "the owner's own wording of what this lane is for and why it matters", "type": "string"},
+        "parentLane": {"description": "lane ID this lane is a part of", "type": "string"},
+        "repo": {"description": "repository", "type": "string"},
+        "status": {"description": "where the work stands", "enum": ["planned", "running", "review", "merged", "done", "parked", "cancelled"], "type": "string"},
+        "summary": {"description": "what happened so far", "type": "string"},
+        "task": {"description": "task ID the lane works on", "type": "string"},
+        "title": {"description": "what the lane is for", "type": "string"},
+        "worktree": {"description": "worktree directory", "type": "string"}
+      },
+      "required": ["lane"],
+      "type": "object"
+    },
+    "choicesFrom": {"status": "schema:lane.laneStatus"}
+  },
+  {
+    "name": "lane.log",
+    "group": "lane",
+    "adapter": "lane.log",
+    "description": "Log what happened on a lane: a timestamped note about it, shown in the lane's timeline in order. Returns {note, relation}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {"description": "details, when one line is not enough", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "kind": {"description": "what the entry is: milestone, decision, blocker, verification, note (default note); any word is accepted", "type": "string"},
+        "lane": {"description": "lane ID", "type": "string"},
+        "text": {"description": "one line: what happened", "type": "string"}
+      },
+      "required": ["lane", "text"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "lane.attach",
+    "group": "lane",
+    "adapter": "lane.attach",
+    "description": "Attach a record to a lane: a document or ui.page it created, a run it started, a plan document, or a pane that claims it. Returns {relation}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "id": {"description": "ID of the record to attach", "type": "string"},
+        "kind": {"description": "kind of the record to attach: document, ui.page, run, pane, or any other", "type": "string"},
+        "lane": {"description": "lane ID", "type": "string"},
+        "relation": {"description": "relation to write: created, plan, run or claim; default by kind (document and ui.page created, run run, pane claim)", "type": "string"}
+      },
+      "required": ["lane", "kind", "id"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "config.defaults",
+    "group": "config",
+    "adapter": "config.access",
+    "description": "Read packaged default JSON by kind (all by default). Includes every packaged config file and runtime defaults.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"description": "configuration domain, or all", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"op": "defaults"},
+    "skipSchemaRefresh": true
+  },
+  {
+    "name": "config.sources",
+    "group": "config",
+    "adapter": "config.access",
+    "description": "Read every configuration domain, default count, exact user override path, drop-in directory and override count.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {},
+      "required": [],
+      "type": "object"
+    },
+    "with": {"op": "sources"},
+    "skipSchemaRefresh": true
+  },
+  {
+    "name": "work.idea.mark",
+    "group": "work",
+    "adapter": "work.idea",
+    "description": "Toggle tasks between idea and raw in one undoable change set.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "one task ID", "type": "string"},
+        "ids": {
+          "description": "task IDs; supply id or ids",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"op": "mark"}
+  },
+  {
+    "name": "work.idea.promote",
+    "group": "work",
+    "adapter": "work.idea",
+    "description": "Create a new raw task from each task idea, keeping the source and linking derived_from. An idea can be promoted repeatedly.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "one task ID", "type": "string"},
+        "ids": {
+          "description": "task IDs; supply id or ids",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"op": "promote"}
+  },
+  {
+    "name": "work.mark_reviewed",
+    "group": "work",
+    "adapter": "work.idea",
+    "description": "Record that the owner reviewed the selected tasks in one undoable change set.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "one task ID", "type": "string"},
+        "ids": {
+          "description": "task IDs; supply id or ids",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"op": "mark_reviewed"}
+  },
+  {
+    "name": "refiner.run",
+    "group": "refiner",
+    "adapter": "refiner.run",
+    "description": "Dispatch active raw work to the configured refiner",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "project": {"description": "Project task ID when sources are omitted", "type": "string"},
+        "sources": {
+          "description": "Raw task IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "refiner.propose",
+    "group": "refiner",
+    "adapter": "refiner.propose",
+    "description": "Create refinement proposals linked to raw source tasks",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {"description": "Full details", "type": "string"},
+              "features": {
+                "description": "Feature concept IDs",
+                "items": {"type": "string"},
+                "type": "array"
+              },
+              "parent": {"description": "Optional parent task ID", "type": "string"},
+              "title": {"description": "New task title, at most 30 words", "type": "string"}
+            },
+            "required": ["title"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "sources": {
+          "description": "Raw task IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": ["sources", "items"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "refiner.approve",
+    "group": "refiner",
+    "adapter": "refiner.action",
+    "description": "Approve the given refinement proposals",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "description": "Proposal task IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": ["items"],
+      "type": "object"
+    },
+    "with": {"op": "approve"}
+  },
+  {
+    "name": "refiner.approve_queue",
+    "group": "refiner",
+    "adapter": "refiner.action",
+    "description": "Approve the given proposals and add them to a queue",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "description": "Proposal task IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "queue": {"description": "Queue name or ID", "type": "string"}
+      },
+      "required": ["items"],
+      "type": "object"
+    },
+    "with": {"op": "approve_queue"}
+  },
+  {
+    "name": "refiner.leave_raw",
+    "group": "refiner",
+    "adapter": "refiner.action",
+    "description": "Dismiss all open proposals for the given raw sources",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "description": "Raw task IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": ["sources"],
+      "type": "object"
+    },
+    "with": {"op": "leave_raw"}
+  },
+  {
+    "name": "refiner.deny",
+    "group": "refiner",
+    "adapter": "refiner.action",
+    "description": "Deny and archive the given proposals",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "description": "Proposal task IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": ["items"],
+      "type": "object"
+    },
+    "with": {"op": "deny"}
+  },
+  {
+    "name": "data.schemas",
+    "group": "data",
+    "adapter": "data.schemas",
+    "description": "List the registered schemas: kind, fields, status columns (with the universal star and archive ones) and relation sections.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"description": "only this kind's schema", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.query",
+    "group": "data",
+    "adapter": "data.query",
+    "description": "Query records of any kind. Returns {items, total, filterErr}; total counts every match before limit and offset. With q (the query text of global search and mtm search: words, kind:task, status:open, #tag, about.priority:P1, about>2, ( a | b ), @sort:-updatedAt) or saved (a saved query record) it also returns hits: each matching record's ref, title and the properties that matched.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "filterField": {"description": "field to match query against; omit for every field", "type": "string"},
+        "includeArchived": {"description": "also return archived records", "type": "boolean"},
+        "kind": {"description": "record kind; omit for every kind", "type": "string"},
+        "limit": {"description": "at most this many items; 0 for all", "minimum": 0, "type": "integer"},
+        "markedOnly": {"description": "only marked records", "type": "boolean"},
+        "matchMode": {"description": "how query matches; default substring", "enum": ["substring", "fuzzy", "regex"], "type": "string"},
+        "offset": {"description": "skip this many items", "minimum": 0, "type": "integer"},
+        "parent": {
+          "additionalProperties": false,
+          "description": "only records whose parentField refers to this record",
+          "properties": {
+            "id": {"description": "record ID", "type": "string"},
+            "kind": {"description": "record kind", "type": "string"}
+          },
+          "required": ["kind", "id"],
+          "type": "object"
+        },
+        "parentField": {"description": "reference field parent and roots read; default parent", "type": "string"},
+        "pinnedOnly": {"description": "only pinned records", "type": "boolean"},
+        "project": {"description": "with q or saved: only records of this project (task ID)", "type": "string"},
+        "q": {"description": "query text: plain words, field clauses (status:open, priority=P1, updatedAt:7d, due<2026-12-10), #tag, related-record paths (about.priority:P1), counts (about>2), ( a | b ), !clause, @sort:-updatedAt; the other arguments narrow it further", "type": "string"},
+        "query": {"description": "text to match, ignoring case", "type": "string"},
+        "roots": {"description": "only records whose parentField is empty", "type": "boolean"},
+        "saved": {"description": "a saved query record as kind:id (such as search.query:ID): runs its query text with its options; q, when given too, is added to it", "type": "string"},
+        "sort": {"description": "field to sort by, or id, kind, createdAt, updatedAt, archiveStatus, starStatus; default creation order", "type": "string"},
+        "sortDesc": {"description": "sort descending", "type": "boolean"},
+        "starredOnly": {"description": "only starred records", "type": "boolean"},
+        "tag": {"description": "only records with this tag", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.get",
+    "group": "data",
+    "adapter": "data.get",
+    "description": "Get one record by kind and ID, archived or not.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "record ID", "type": "string"},
+        "kind": {"description": "record kind, such as task, pane, note, ui.page", "type": "string"}
+      },
+      "required": ["kind", "id"],
+      "type": "object"
+    },
+    "over": true
+  },
+  {
+    "name": "data.related",
+    "group": "data",
+    "adapter": "data.related",
+    "description": "List the relations on a record (notes about it, tags, context, pages, pins) and the stored records at their other ends.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "direction": {"description": "which end the record is on; default both", "enum": ["outgoing", "incoming", "both"], "type": "string"},
+        "id": {"description": "record ID", "type": "string"},
+        "kind": {"description": "record kind, such as task, pane, note, ui.page", "type": "string"},
+        "relation": {"description": "only this relation kind, such as about, tag, context, page", "type": "string"}
+      },
+      "required": ["kind", "id"],
+      "type": "object"
+    },
+    "over": true
+  },
+  {
+    "name": "data.task_tree",
+    "group": "data",
+    "adapter": "data.task_tree",
+    "description": "The recursive task tree: root tasks (projects) at depth 0, each with its subtasks.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "includeArchived": {"description": "also include archived tasks and their subtrees", "type": "boolean"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.history",
+    "group": "data",
+    "adapter": "data.history",
+    "description": "Recent change sets, newest first: every one, those that touched a kind, or those that touched one record. Returns {changeSets, latest}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "with kind: only change sets that touched this record", "type": "string"},
+        "kind": {"description": "only change sets that touched this kind", "type": "string"},
+        "limit": {"description": "at most this many; default 50, 0 for the default", "minimum": 0, "type": "integer"}
+      },
+      "required": [],
+      "type": "object"
+    },
+    "over": true
+  },
+  {
+    "name": "data.create_note",
+    "group": "data",
+    "adapter": "data.create_note",
+    "description": "Create a note and attach it to any record with an about relation. Returns {note, relation}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "about": {
+          "additionalProperties": false,
+          "description": "the record the note is about",
+          "properties": {
+            "id": {"description": "record ID", "type": "string"},
+            "kind": {"description": "record kind", "type": "string"}
+          },
+          "required": ["kind", "id"],
+          "type": "object"
+        },
+        "body": {"description": "the note", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "id": {"description": "note ID; generated when omitted", "type": "string"},
+        "task": {"description": "task ID the note belongs to", "type": "string"},
+        "title": {"description": "note title", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    },
+    "creates": ["note"]
+  },
+  {
+    "name": "data.record_agent_input",
+    "group": "data",
+    "adapter": "data.record_agent_input",
+    "description": "Record that an agent sent input to a pane: sets lastAgentInputAt and lastAgentBy. The owner's promptedAt, which orders the pane rail, does not move.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    },
+    "context": ["pane"]
+  },
+  {
+    "name": "data.suggest_command",
+    "group": "data",
+    "adapter": "data.suggest_command",
+    "description": "Suggest a shell command or script invocation for the owner to review and run. Auto-binds pane from context/env and inherits task from the pane when omitted. Prefer archive over delete when retiring commands. Returns {command}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "command": {"description": "literal shell command or script invocation", "type": "string"},
+        "cwd": {"description": "working directory for running the command", "type": "string"},
+        "id": {"description": "command ID; generated when omitted", "type": "string"},
+        "notes": {"description": "extra context or caveats", "type": "string"},
+        "pane": {"description": "pane ID that suggested the command; auto-bound when omitted", "type": "string"},
+        "scriptPath": {"description": "optional script file path", "type": "string"},
+        "task": {"description": "task ID; inherits the pane's task when omitted", "type": "string"},
+        "title": {"description": "short label describing what the command does", "type": "string"}
+      },
+      "required": ["title", "command"],
+      "type": "object"
+    },
+    "context": ["pane", "task"],
+    "creates": ["command"]
+  },
+  {
+    "name": "data.create_document",
+    "group": "data",
+    "adapter": "data.create_document",
+    "description": "Create a document record so Markdown docs or reports appear in Documents. Auto-binds pane via a created relation and inherits task from the pane when omitted. Prefer archive over delete when retiring documents. Returns {document, relation}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "baseDir": {"description": "base directory for relative Markdown links; defaults to the file or pane directory", "type": "string"},
+        "body": {"description": "inline Markdown body", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "cwd": {"description": "alias for baseDir", "type": "string"},
+        "filePath": {"description": "path to the document file on disk", "type": "string"},
+        "id": {"description": "document ID; generated when omitted", "type": "string"},
+        "pane": {"description": "pane ID that created the document; linked via created relation", "type": "string"},
+        "summary": {"description": "short summary of what the document covers", "type": "string"},
+        "task": {"description": "task ID; inherits the pane's task when omitted", "type": "string"},
+        "title": {"description": "document title; defaults to the filePath basename when omitted", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    },
+    "context": ["pane", "task"],
+    "creates": ["document"]
+  },
+  {
+    "name": "data.add_context",
+    "group": "data",
+    "adapter": "data.add_context",
+    "description": "Create or deduplicate a context item (URL, PR ref, file, doc, or code snippet) linked to the pane and its task via context relations. Prefer archive over delete when retiring context items. Returns {context, relation, deduplicated}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "col": {"description": "optional 1-based column number", "minimum": 0, "type": "integer"},
+        "contextKind": {
+          "description": "kind of context item; inferred from value when omitted",
+          "enum": ["url", "pr", "file", "doc", "gdoc", "sheet", "code", "ref", "issue", "commit", "branch", "repo", "error", "image", "command", "dir"],
+          "type": "string"
+        },
+        "id": {"description": "context ID; generated when omitted", "type": "string"},
+        "language": {"description": "optional language tag for code blocks/snippets", "type": "string"},
+        "line": {"description": "optional 1-based line number", "minimum": 0, "type": "integer"},
+        "pane": {"description": "pane ID; auto-bound when omitted", "type": "string"},
+        "source": {"description": "where the context item came from; default tool", "enum": ["prompt", "response", "screen", "tool", "curated"], "type": "string"},
+        "task": {"description": "task ID; inherits the pane's task when omitted", "type": "string"},
+        "title": {"description": "display title; derived from value when omitted", "type": "string"},
+        "value": {"description": "URL, PR reference (owner/repo#123), file path, or code snippet", "type": "string"}
+      },
+      "required": ["value"],
+      "type": "object"
+    },
+    "context": ["pane", "task"],
+    "creates": ["context"]
+  },
+  {
+    "name": "data.log_qa",
+    "group": "data",
+    "adapter": "data.log_qa",
+    "description": "Log an answered Q&A pair (owner asked the agent, agent answered): creates a KindQuestion record with questionKind \"qa\" and status \"answered\" (no attention/needs_you alert). Format answer as structured Markdown (headings, bullet lists, bold labels, fenced code blocks; never a flat prose wall). If an answer exceeds 10 lines of text, publish the full write-up as its own dedicated page with ui.create_page instead of stuffing it into a shared Q&A card. When page is given (e.g. \"qa\" or \"questions\"), also appends a read Q&A card to that page without unread nagging. Returns {question, page?, cardId?}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {"description": "the agent's answer. Format answer as structured Markdown (headings, bullet lists, bold labels, fenced code blocks; never a flat prose wall).", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "details": {"description": "optional extra context or references", "type": "string"},
+        "id": {"description": "question ID; generated when omitted", "type": "string"},
+        "page": {"description": "optional page ID or slug (e.g. \"qa\" or \"questions\") to append a non-unread Q&A card", "type": "string"},
+        "pane": {"description": "pane ID; auto-bound when omitted", "type": "string"},
+        "prompt": {"description": "the question the owner asked", "type": "string"},
+        "task": {"description": "task ID; inherits the pane's task when omitted", "type": "string"}
+      },
+      "required": ["prompt", "answer"],
+      "type": "object"
+    },
+    "context": ["pane", "task"],
+    "creates": ["question", "page"]
+  },
+  {
+    "name": "data.create",
+    "group": "data",
+    "adapter": "data.create",
+    "description": "Create a record of any registered schema kind. Backed directly by data.Registry; automatically binds pane from context/env and inherits task from the pane when the schema declares those fields. Prefer archive over delete when retiring records.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "fields": {"description": "field values matching the kind's schema (from data.schemas)", "type": "object"},
+        "id": {"description": "record ID; generated when omitted", "type": "string"},
+        "kind": {"description": "record kind, such as task, pane, note, ui.page", "type": "string"}
+      },
+      "required": ["kind"],
+      "type": "object"
+    },
+    "creates": ["."]
+  },
+  {
+    "name": "data.update",
+    "group": "data",
+    "adapter": "data.update",
+    "description": "Update fields on any record by kind and ID (set a field to null to remove it). Prefer archiving (archiveStatus: \"archived\") over deleting records.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "fields": {"description": "fields to patch (null removes a field)", "type": "object"},
+        "id": {"description": "record ID", "type": "string"},
+        "ifRevision": {"description": "optional expected changeSetNumber for optimistic concurrency conflict tracking", "minimum": 0, "type": "integer"},
+        "kind": {"description": "record kind, such as task, pane, note, ui.page", "type": "string"}
+      },
+      "required": ["kind", "id", "fields"],
+      "type": "object"
+    },
+    "over": true
+  },
+  {
+    "name": "data.relate",
+    "group": "data",
+    "adapter": "data.relate",
+    "description": "Create a directed relation between any two records (e.g. lane --claim--> pane, lane --plan--> document, pane --directory--> directory, note --about--> task). Accepts from/to as either {kind, id} objects or \"kind:id\" strings.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "from": {"description": "source ref: {kind, id} object or \"kind:id\" string"},
+        "relation": {"description": "relation kind (e.g. claim, plan, about, directory, context)", "type": "string"},
+        "to": {"description": "target ref: {kind, id} object or \"kind:id\" string"}
+      },
+      "required": ["from", "relation", "to"],
+      "type": "object"
+    },
+    "with": {"op": "relate"}
+  },
+  {
+    "name": "data.unrelate",
+    "group": "data",
+    "adapter": "data.relate",
+    "description": "Remove a directed relation between any two records. Accepts from/to as either {kind, id} objects or \"kind:id\" strings.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "from": {"description": "source ref: {kind, id} object or \"kind:id\" string"},
+        "relation": {"description": "relation kind", "type": "string"},
+        "to": {"description": "target ref: {kind, id} object or \"kind:id\" string"}
+      },
+      "required": ["from", "relation", "to"],
+      "type": "object"
+    },
+    "with": {"op": "unrelate"}
+  },
+  {
+    "name": "data.relation.move",
+    "group": "data",
+    "adapter": "data.relation.move",
+    "description": "Move a relation among its siblings (the relations of the same kind from the same record, read in position order): up, down, top or bottom, or to a 1-based position. Every sibling is renumbered in one change set, which data.undo takes back. A move to where the relation already is changes nothing (moved: false). Accepts from/to as either {kind, id} objects or \"kind:id\" strings.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "from": {"description": "source ref: {kind, id} object or \"kind:id\" string"},
+        "position": {"description": "1-based place to move to when where is empty", "minimum": 0, "type": "integer"},
+        "relation": {"description": "relation kind", "type": "string"},
+        "to": {"description": "target ref: {kind, id} object or \"kind:id\" string"},
+        "where": {"description": "where the relation goes among its siblings", "enum": ["up", "down", "top", "bottom"], "type": "string"}
+      },
+      "required": ["from", "relation", "to"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.inherit_from",
+    "group": "data",
+    "adapter": "data.inherit_from",
+    "description": "Give target the relations of source in one undoable change set: source --kind--> X becomes target --kind--> X and X --kind--> source becomes X --kind--> target. Existing relations are skipped (idempotent); lineage kinds (derived_from, split_from, joined_from) are left out unless kinds names them. Accepts target/source as {kind, id} objects or \"kind:id\" strings.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "depth": {"description": "hops to walk when recursive (default 2, max 8)", "minimum": 0, "type": "integer"},
+        "direction": {"description": "which of the source's relations to copy (default both)", "enum": ["both", "out", "in"], "type": "string"},
+        "excludeKinds": {
+          "description": "optional relation kinds never to copy",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "includeRefs": {"description": "also copy the source's single-valued ref fields (task, project, queue...) the target has not set; parent fields are never copied", "type": "boolean"},
+        "kinds": {
+          "description": "optional allowlist of relation kinds to copy (empty: every kind but lineage)",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "recursive": {"description": "also copy relations of records reached through the source's relations", "type": "boolean"},
+        "source": {"description": "record whose relations are copied: {kind, id} object or \"kind:id\" string"},
+        "target": {"description": "record that receives the relations: {kind, id} object or \"kind:id\" string"}
+      },
+      "required": ["target", "source"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.derive_links",
+    "group": "data",
+    "adapter": "data.derive_links",
+    "description": "Run the nouns' link rules (linkFrom on a relation in a noun file) over the stored records: relate each record to the record its fields name (a lane to the worktree its worktree path names, a pane to the worktree and repo its cwd is in), creating targets the rules say to create, in one undoable change set. Idempotent; dryRun reports the counts and writes nothing. Runs even when relations.autoLink is off.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "dryRun": {"description": "report what would be related and created; write nothing", "type": "boolean"},
+        "includeArchived": {"description": "also run the rules of archived records", "type": "boolean"},
+        "kinds": {
+          "description": "source nouns whose rules run (empty: every noun with link rules)",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "list": {"description": "return every relation and record, not only the counts", "type": "boolean"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.retype",
+    "group": "data",
+    "adapter": "data.retype",
+    "description": "Change a record's type (kind) in one undoable change set. The record keeps its ID, values (props the new kind does not declare stay), local overrides, star/archive/snooze and creation time; declared props of the new kind it lacks get their default. Relations in both directions and references in other records' fields follow it. Records of a served kind (config-file or registry nouns) cannot change type. Returns {result: {from, to, defaulted, relations, inbound}, changeSet}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "kind": {"description": "the record's new kind (data.schemas lists them)", "type": "string"},
+        "ref": {"description": "record to retype: {kind, id} object or \"kind:id\" string"}
+      },
+      "required": ["ref", "kind"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "data.duplicate",
+    "group": "data",
+    "adapter": "data.duplicate",
+    "description": "Copy a record of any noun into a new record of the same noun, in one undoable change set: its values and, by relations, its relations (outgoing: the ones it points from, the default; all: both directions; none). A record a config file serves is copied into that file. Returns {result: {from, to, relations}, changeSet}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "id": {"description": "ID of the copy (default: a new ID, or <id>-copy for a noun whose ID is one of its fields)", "type": "string"},
+        "ref": {"description": "record to copy: {kind, id} object or \"kind:id\" string"},
+        "relations": {"description": "relations the copy gets", "enum": ["outgoing", "all", "none"], "type": "string"}
+      },
+      "required": ["ref"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "branch.sync",
+    "group": "data",
+    "adapter": "data.git_sync",
+    "description": "Read each repo record's local branches (git for-each-ref, merged into the default branch) into branch records keyed by repo and name, related to the repo, in one undoable change set. Idempotent; dryRun writes nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "dryRun": {"description": "report what would be created and updated; write nothing", "type": "boolean"},
+        "limit": {"description": "unused by branch.sync", "type": "integer"},
+        "repos": {
+          "description": "repo records to read (name, path or ID); empty reads every repo",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"mode": "branch.sync"}
+  },
+  {
+    "name": "pr.sync",
+    "group": "data",
+    "adapter": "data.git_sync",
+    "description": "Read each GitHub repo record's pull requests (gh pr list --state all) into pr records keyed by URL (state, draft, checks, head and base branch), related to the repo and head branch, in one undoable change set. Idempotent; dryRun writes nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "dryRun": {"description": "report what would be created and updated; write nothing", "type": "boolean"},
+        "limit": {"description": "pull requests read per repo (default 100)", "type": "integer"},
+        "repos": {
+          "description": "repo records to read (name, path or ID); empty reads every repo",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"mode": "pr.sync"}
+  },
+  {
+    "name": "branch.dedupe",
+    "group": "data",
+    "adapter": "data.git_sync",
+    "description": "Fold the branch and pr records of worktree-folder repo records (same git common dir) into the main repo record: relate the folder to the main repo (worktreeOf), move a duplicate branch's relations to the main repo's branch and archive it (never delete), move other branches' and prs' repo relation. One undoable change set; idempotent; dryRun writes nothing.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "dryRun": {"description": "report what would be created and updated; write nothing", "type": "boolean"},
+        "limit": {"description": "unused by branch.sync", "type": "integer"},
+        "repos": {
+          "description": "repo records to read (name, path or ID); empty reads every repo",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "with": {"mode": "branch.dedupe"}
+  },
+  {
+    "name": "data.undo",
+    "group": "data",
+    "adapter": "data.undo",
+    "description": "Undo one change set alone; later change sets stay. With to, undo it and every later change set of the same actor, newest first. Fields a later change wrote again are kept and reported (onLater keep). Returns {results: [{changeSet, kept}]}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "changeSet": {"description": "change set number (data.history lists them)", "minimum": 0, "type": "integer"},
+        "onLater": {"description": "what to do with a field a later change set also wrote; default keep (keep the later value and report it)", "enum": ["keep", "overwrite", "refuse"], "type": "string"},
+        "to": {"description": "undo back to this change set", "type": "boolean"}
+      },
+      "required": ["changeSet"],
+      "type": "object"
+    },
+    "with": {"op": "undo"}
+  },
+  {
+    "name": "data.redo",
+    "group": "data",
+    "adapter": "data.undo",
+    "description": "Redo what an undo took back: changeSet is the undo's number or the number of the change set it undid. Returns {results: [{changeSet, kept}]}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "changeSet": {"description": "undo change set number, or the change set it undid", "minimum": 0, "type": "integer"},
+        "onLater": {"description": "what to do with a field a later change set also wrote; default keep (keep the later value and report it)", "enum": ["keep", "overwrite", "refuse"], "type": "string"}
+      },
+      "required": ["changeSet"],
+      "type": "object"
+    },
+    "with": {"op": "redo"}
+  },
+  {
+    "name": "data.prop.set",
+    "group": "data",
+    "adapter": "data.prop",
+    "description": "Set any property of a record to value, read as the property's type (null or empty clears it). One undoable change set. Returns {record, changes, changeSet}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "id": {"description": "record ID", "type": "string"},
+        "kind": {"description": "record kind, such as task, pane, note", "type": "string"},
+        "prop": {"description": "the property: any field or universal property of the record's noun (default: its primary status)", "type": "string"},
+        "value": {"description": "the new value; null clears"}
+      },
+      "required": ["kind", "id"],
+      "type": "object"
+    },
+    "with": {"op": "set"},
+    "over": true
+  },
+  {
+    "name": "data.prop.toggle",
+    "group": "data",
+    "adapter": "data.prop",
+    "description": "Flip a two-state property of a record (an enum styled on and off, or a bool); any other property steps to its next value as data.prop.cycle does. Returns {record, changes, changeSet}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "id": {"description": "record ID", "type": "string"},
+        "kind": {"description": "record kind, such as task, pane, note", "type": "string"},
+        "prop": {"description": "the property: any field or universal property of the record's noun (default: its primary status)", "type": "string"}
+      },
+      "required": ["kind", "id"],
+      "type": "object"
+    },
+    "with": {"op": "toggle"},
+    "over": true
+  },
+  {
+    "name": "data.prop.cycle",
+    "group": "data",
+    "adapter": "data.prop",
+    "description": "Step a property of a record to its next value, read from its noun's schema: the status column's values, else the enum (and unset when optional), else on/off or true/false. values gives another order or a subset; dir -1 steps back. Returns {record, changes, changeSet}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "dir": {"description": "1 forward (default), -1 back", "type": "integer"},
+        "id": {"description": "record ID", "type": "string"},
+        "kind": {"description": "record kind, such as task, pane, note", "type": "string"},
+        "prop": {"description": "the property: any field or universal property of the record's noun (default: its primary status)", "type": "string"},
+        "values": {"description": "the values to step through, in order (default: the property's own)", "type": "array"}
+      },
+      "required": ["kind", "id"],
+      "type": "object"
+    },
+    "with": {"op": "cycle"},
+    "over": true
+  },
+  {
+    "name": "data.map",
+    "group": "map",
+    "adapter": "data.map",
+    "description": "Map the relations around any record, several hops deep, in either or both directions: every record it reaches once (cycles end there), every relation once. format json (the default) returns {map}; md, mermaid and tree also return the rendering as text (md is a linked Markdown report with a Mermaid flowchart). publishPage writes the Markdown map to a ui.page (updated in place when its slug exists) linked to the pane and to the task given, or the root's task. Returns {map, format, text, page}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "agent ID recorded as the page's writer", "type": "string"},
+        "depth": {"description": "hops to follow (default 2, at most 5)", "minimum": 0, "type": "integer"},
+        "dir": {"description": "relations to follow from each record (default both)", "enum": ["both", "out", "in"], "type": "string"},
+        "format": {"description": "rendering returned as text (default json: none)", "enum": ["json", "md", "mermaid", "tree"], "type": "string"},
+        "id": {"description": "root record ID (with kind)", "type": "string"},
+        "includeArchived": {"description": "map archived records too", "type": "boolean"},
+        "kind": {"description": "root record kind (with id)", "type": "string"},
+        "maxNodes": {"description": "most records on the map (default 80, at most 500)", "minimum": 0, "type": "integer"},
+        "pane": {"description": "pane the page belongs to; default $MTM_PANE_ID", "type": "string"},
+        "publishPage": {"description": "publish the Markdown map as a ui.page", "type": "boolean"},
+        "ref": {"description": "root record: \"kind:id\" string or {kind, id} object (or give kind and id)"},
+        "slug": {"description": "page slug (default map-<kind>-<id>); an existing page with it is updated", "type": "string"},
+        "task": {"description": "task the page is linked to; default the root record's task, else $MTM_TASK_ID", "type": "string"},
+        "title": {"description": "page title (default Map: <kind>:<id> — <title>)", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "triage.ingest",
+    "group": "triage",
+    "adapter": "triage.ingest",
+    "description": "Record a signal (something that happened elsewhere: a mention, a review request, a failed build) and run the owner's triage rules on it at once. Returns the signal as the rules left it and what they did.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {"description": "who or what caused it", "type": "string"},
+        "body": {"description": "the text of the event", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "container": {"description": "where it happened: a repository, a channel, a thread", "type": "string"},
+        "eventKind": {"description": "what kind of event it is: mention, review_request, failure", "type": "string"},
+        "occurredAt": {"description": "when it happened (RFC 3339); default now", "type": "string"},
+        "source": {"description": "where it came from: github, slack, ci, mail", "type": "string"},
+        "task": {"description": "task ID the signal belongs to", "type": "string"},
+        "title": {"description": "what happened; default: the source and the event kind", "type": "string"},
+        "url": {"description": "link to the event", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "triage.evaluate",
+    "group": "triage",
+    "adapter": "triage.evaluate",
+    "description": "Run the enabled triage rules: on one signal, or, with no signal, on every signal still unreviewed. Returns how many were evaluated and matched and every action applied.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "signal": {"description": "signal ID; empty evaluates every unreviewed signal", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.search",
+    "group": "panesearch",
+    "adapter": "pane.search",
+    "description": "Search across all panes: pane metadata, live PTY scrollback, recent agent chat turns, SQLite pane-linked records (Q&A, pages, context, commands, notes, documents), and external agent session transcripts. Returns ranked panes with matched snippets.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "includeArchived": {"description": "also search archived panes", "type": "boolean"},
+        "includeTranscripts": {"description": "include external session transcripts on disk; default true", "type": "boolean"},
+        "limit": {"description": "maximum number of ranked panes to return (default 20, 0 = unlimited)", "type": "integer"},
+        "mode": {"description": "query match mode; default substring", "enum": ["substring", "fuzzy", "regex"], "type": "string"},
+        "query": {"description": "search query (empty lists panes with recent excerpts)", "type": "string"},
+        "source": {"description": "restrict search to one source; default all", "enum": ["all", "scrollback", "chat", "records"], "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.spawn",
+    "group": "pane",
+    "adapter": "pane.spawn",
+    "description": "Create a pane record and spawn a live PTY/agent harness (claude, codex, omp, gemini, zsh, or custom cmd) in the Matomeru daemon, associated with a project/task, lane (via claim relation), and optional directory. Automatically injects MTM_PANE_ID, MTM_TASK_ID, MTM_SOCKET, and MTM_MCP_URL.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "cmd": {"description": "optional explicit shell command overriding harness launch command", "type": "string"},
+        "cols": {"description": "initial terminal columns (default 120)", "minimum": 0, "type": "integer"},
+        "cwd": {"description": "working directory; inherits lane worktree or project defaultDir when omitted", "type": "string"},
+        "directory": {"description": "optional directory path to relate via directory relation", "type": "string"},
+        "env": {"description": "optional extra environment variables", "type": "object"},
+        "harness": {"description": "harness ID (e.g. claude, codex, omp, gemini, zsh); defaults to zsh", "type": "string"},
+        "id": {"description": "optional explicit pane ID", "type": "string"},
+        "lane": {"description": "lane ID to claim this pane (creates lane --claim--> pane relation; also inherits lane task/worktree if omitted)", "type": "string"},
+        "noLaunch": {"description": "if true, create the pane record and relations without starting a live PTY", "type": "boolean"},
+        "onDone": {
+          "description": "optional completion callback; one-shot unless persistent is true (running/needs_you -> done/idle)",
+          "properties": {
+            "command": {
+              "description": "argv to run; the agent.done event JSON arrives on stdin",
+              "items": {"type": "string"},
+              "type": "array"
+            },
+            "headers": {"description": "extra webhook headers; ${VAR} expands from the daemon environment", "type": "object"},
+            "notifyPane": {"description": "pane ID mailed on the first agent.done (every completion with persistent), and every agent.needs_input/agent.blocked; woken only when idle", "type": "string"},
+            "persistent": {"description": "repeat completion callbacks on every agent.done; default false", "type": "boolean"},
+            "timeoutSec": {"description": "per-attempt timeout in seconds (default 15; one retry on failure)", "minimum": 0, "type": "integer"},
+            "webhook": {"description": "URL that receives the agent.done event JSON as an HTTP POST body", "type": "string"}
+          },
+          "type": "object"
+        },
+        "project": {"description": "project task ID (root project); sets pane task and inherits defaultDir if task/cwd omitted", "type": "string"},
+        "prompt": {"description": "optional initial prompt/input sent to the live pane right after spawn; the project's prompt context (agents.promptContext) is put ahead of it", "type": "string"},
+        "promptContext": {"description": "prompt-context set for this spawn, overriding the agents.promptContext setting: marks joined with + (official, pinned, starred) or none", "type": "string"},
+        "rows": {"description": "initial terminal rows (default 36)", "minimum": 0, "type": "integer"},
+        "task": {"description": "task ID to associate with the pane (takes precedence over project when both given)", "type": "string"},
+        "title": {"description": "pane title; defaults to harness name", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.snapshot",
+    "group": "pane",
+    "adapter": "pane.snapshot",
+    "description": "Capture the current plain-text terminal screen of a live pane in the Matomeru daemon.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "lines": {"description": "optional tail line limit (0 = all rows)", "minimum": 0, "type": "integer"},
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.send",
+    "group": "pane",
+    "adapter": "pane.send",
+    "description": "Send text or keystrokes to a live pane in the Matomeru daemon.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "enter": {"description": "append carriage return (\\r) after text; defaults to true", "type": "boolean"},
+        "pane": {"description": "pane ID", "type": "string"},
+        "text": {"description": "text or keystrokes to write to the pane PTY", "type": "string"}
+      },
+      "required": ["pane", "text"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.status",
+    "group": "pane",
+    "adapter": "pane.status",
+    "description": "Inspect a pane's record, live daemon PTY status, hook state, pending approvals, linked task, and claiming lanes.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.close",
+    "group": "pane",
+    "adapter": "pane.close",
+    "description": "Close a live PTY pane in the Matomeru daemon and mark its record runStatus as dead.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.deprecate",
+    "group": "pane",
+    "adapter": "pane.state",
+    "description": "Mark a pane deprecated: it stays listed and readable with a DEPRECATED badge, so its history is kept while new work goes to the pane that continues it. Not the same as archiving.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    },
+    "with": {"state": "deprecated"}
+  },
+  {
+    "name": "pane.undeprecate",
+    "group": "pane",
+    "adapter": "pane.state",
+    "description": "Clear a pane's deprecated state.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    },
+    "with": {"state": "active"}
+  },
+  {
+    "name": "pane.handoff.refresh",
+    "group": "pane",
+    "adapter": "pane.handoff.refresh",
+    "description": "Bring a pane's rolling handoff document (pane --handoff--> document) up to date now: a cheap headless model (setting agent.handoffHarness) rewrites it from the previous handoff and the transcript added since. Returns {document, path, refreshed, summarized, notice}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "pane": {"description": "pane ID", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "pane.rotate",
+    "group": "pane",
+    "adapter": "pane.rotate",
+    "description": "Replace a long-running pane with a fresh one in one step: refresh its handoff document if stale, mark it deprecated, spawn a new pane (pane.spawn) that inherits its task, open lanes and cwd, relate newPane --continues--> oldPane and newPane --handoff--> document, and start the new session with a continuation prompt that names the handoff document path.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "cols": {"description": "initial terminal columns (default 120)", "minimum": 0, "type": "integer"},
+        "harness": {"description": "harness of the new pane; defaults to the old pane's", "type": "string"},
+        "noLaunch": {"description": "if true, create the new pane record and relations without starting a live PTY", "type": "boolean"},
+        "noRefresh": {"description": "if true, use the handoff document as it stands instead of running the summarizer first", "type": "boolean"},
+        "onDone": {"description": "optional pane.spawn onDone callback for the new pane", "type": "object"},
+        "pane": {"description": "ID of the pane to rotate out", "type": "string"},
+        "prompt": {"description": "extra instruction appended to the continuation prompt", "type": "string"},
+        "rows": {"description": "initial terminal rows (default 36)", "minimum": 0, "type": "integer"},
+        "title": {"description": "title of the new pane; defaults to the old pane's", "type": "string"}
+      },
+      "required": ["pane"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.send",
+    "group": "mail",
+    "adapter": "agent.send",
+    "description": "Send a structured mailbox message to another pane (request, report, blocked, review_request, approved, rejected, note). The daemon emits mail.received and wakes the recipient only once it is idle, so a busy agent's turn is never interrupted.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "description": "paths, URLs or kind:id references",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "body": {"description": "message body (Markdown)", "type": "string"},
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "from": {"description": "sending pane ID; defaults to MTM_PANE_ID", "type": "string"},
+        "lane": {"description": "lane ID the message is about", "type": "string"},
+        "msgKind": {"description": "message kind (default note)", "enum": ["request", "report", "blocked", "review_request", "approved", "rejected", "note"], "type": "string"},
+        "subject": {"description": "one-line subject; derived from body when omitted", "type": "string"},
+        "thread": {"description": "thread key to continue (empty starts a new thread)", "type": "string"},
+        "to": {"description": "recipient pane ID", "type": "string"}
+      },
+      "required": ["to"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.inbox",
+    "group": "mail",
+    "adapter": "agent.inbox",
+    "description": "List mailbox messages addressed to a pane (default MTM_PANE_ID), unread only unless all is set; ack marks them read.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "ack": {"description": "mark the listed messages read", "type": "boolean"},
+        "all": {"description": "include acknowledged messages", "type": "boolean"},
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "limit": {"description": "keep the newest N messages (0 = all)", "minimum": 0, "type": "integer"},
+        "pane": {"description": "recipient pane ID; defaults to MTM_PANE_ID", "type": "string"},
+        "thread": {"description": "only messages of this thread", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.ack",
+    "group": "mail",
+    "adapter": "agent.ack",
+    "description": "Mark mailbox messages read (stamps readAt).",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "id": {"description": "message ID", "type": "string"},
+        "ids": {
+          "description": "message IDs",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.reply",
+    "group": "mail",
+    "adapter": "agent.reply",
+    "description": "Reply to a mailbox message: goes to the original sender on the same thread and lane.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "description": "paths, URLs or kind:id references",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "body": {"description": "message body (Markdown)", "type": "string"},
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "from": {"description": "sending pane ID; defaults to MTM_PANE_ID", "type": "string"},
+        "id": {"description": "message ID being replied to", "type": "string"},
+        "lane": {"description": "lane ID the message is about", "type": "string"},
+        "msgKind": {"description": "message kind (default note)", "enum": ["request", "report", "blocked", "review_request", "approved", "rejected", "note"], "type": "string"},
+        "subject": {"description": "one-line subject; derived from body when omitted", "type": "string"},
+        "thread": {"description": "thread key to continue (empty starts a new thread)", "type": "string"},
+        "to": {"description": "override recipient (default: the original sender)", "type": "string"}
+      },
+      "required": ["id"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "clipboard.put",
+    "group": "clipboard",
+    "adapter": "clipboard.put",
+    "description": "Put text, a path, a URL, code or a kind:id reference on the shared clipboard so the owner can copy it from the Shared Clipboard picker (and other agents can read it). authorKind defaults to agent, fromPane to $MTM_PANE_ID and project to the root project of $MTM_TASK_ID or the pane's task. Returns {clip}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "authorKind": {"description": "who shared the clip", "enum": ["owner", "agent"], "type": "string"},
+        "by": {"description": "optional agent identifier recorded on the change set", "type": "string"},
+        "clipKind": {"description": "what the content is", "enum": ["text", "path", "url", "code", "ref"], "type": "string"},
+        "content": {"description": "the payload to share", "type": "string"},
+        "fromPane": {"description": "pane the clip is shared from; default $MTM_PANE_ID", "type": "string"},
+        "project": {"description": "project or task ID (walked to its root project); default $MTM_TASK_ID or the pane's task", "type": "string"},
+        "title": {"description": "one-line label; derived from content when omitted", "type": "string"}
+      },
+      "required": ["content"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "clipboard.list",
+    "group": "clipboard",
+    "adapter": "clipboard.list",
+    "description": "List the active clips of the shared clipboard, newest first: what the owner pushed for agents and what agents shared. Returns {clips}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "authorKind": {"description": "who shared the clip", "enum": ["owner", "agent"], "type": "string"},
+        "clipKind": {"description": "what the content is", "enum": ["text", "path", "url", "code", "ref"], "type": "string"},
+        "limit": {"description": "keep the newest N clips (default 50)", "minimum": 0, "type": "integer"},
+        "project": {"description": "only clips of this project (a project or task ID, walked to its root project)", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "clipboard.get",
+    "group": "clipboard",
+    "adapter": "clipboard.get",
+    "description": "Get one shared clipboard clip by ID with its full content. Returns {clip}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "clip ID", "type": "string"}
+      },
+      "required": ["id"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.profiles",
+    "group": "agent",
+    "adapter": "agent.profiles",
+    "description": "List the standard agent profiles (role, harness, provider, model, reasoning level, prompts): built-ins overlaid by agent_profiles.json. id returns one profile.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "one profile ID", "type": "string"},
+        "includeDisabled": {"description": "include disabled profiles", "type": "boolean"},
+        "role": {"description": "only profiles of this role (orchestrator, implementer, reviewer, refiner, researcher, verifier, qa, custom)", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.segments",
+    "group": "agent",
+    "adapter": "agent.segments",
+    "description": "List prompt segments: base types by goal (report, question, research, development, code_change, ...) and composable tweaks (quick, deep, readonly, ...), built-ins overlaid by prompt_segments.json.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {"description": "one segment ID", "type": "string"},
+        "kind": {"description": "only this kind", "enum": ["type", "tweak"], "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "agent.compose",
+    "group": "agent",
+    "adapter": "agent.compose",
+    "description": "Resolve a prompt segment plus tags over a raw prompt to a ComposedDispatch: the effective agent profile (harness, model, reasoning), merged instructions, system prompt and final prompt. Unknown tags are warnings.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "prompt": {"description": "the raw prompt", "type": "string"},
+        "segment": {"description": "segment ID (default: the catalog default)", "type": "string"},
+        "tags": {
+          "description": "tweak or type IDs layered in order",
+          "items": {"type": "string"},
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "task.queue",
+    "group": "task",
+    "adapter": "task.queue",
+    "description": "List agent-flagged tasks ready for pickup or inspection, ordered by priority, sibling order, and creation time, with hydrated note threads, attachments, and linked context. Returns {items, count}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "contextIds": {
+          "description": "explicit context record IDs overriding the project's default official context bundle",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "includeContext": {"description": "include outgoing context records on each item; default true", "type": "boolean"},
+        "includeNotes": {"description": "include chronological note threads on each item; default true", "type": "boolean"},
+        "includeProjectContext": {"description": "include the project's prompt context (agents.promptContext: official, pinned and starred items by default); default true", "type": "boolean"},
+        "project": {"description": "filter to this project/parent task ID and its descendants", "type": "string"},
+        "promptContext": {"description": "prompt-context set overriding the agents.promptContext setting: marks joined with + (official, pinned, starred) or none", "type": "string"},
+        "status": {"description": "agent status filter; default queued", "enum": ["queued", "working", "needs_you", "done", "open", "all"], "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "task.flag_agent",
+    "group": "task",
+    "adapter": "task.flag_agent",
+    "description": "Flag or unflag a task for agent queue pickup and update its agentStatus (queued, working, needs_you, done, none) and optional assignee. task defaults to $MTM_TASK_ID. Returns {task}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "agentStatus": {"description": "alias for status", "enum": ["queued", "working", "needs_you", "done", "none"], "type": "string"},
+        "assignee": {"description": "agent harness or worker assigned to this task", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "forAgent": {"description": "whether the task is flagged for agent pickup; defaults to true unless status is none", "type": "boolean"},
+        "status": {"description": "agent workflow status", "enum": ["queued", "working", "needs_you", "done", "none"], "type": "string"},
+        "task": {"description": "task ID; default $MTM_TASK_ID", "type": "string"}
+      },
+      "required": ["task"],
+      "type": "object"
+    },
+    "context": ["task"]
+  },
+  {
+    "name": "task.note",
+    "group": "task",
+    "adapter": "task.note",
+    "description": "Append an inline note to a task's chronological note thread (creating a KindNote record linked via RelAbout) with optional attachments. pane defaults to $MTM_PANE_ID and task defaults to $MTM_TASK_ID. Returns {note, task}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "attachments": {
+          "description": "attached files, images, URLs, or context references",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {"description": "attachment kind", "enum": ["image", "file", "context", "url"], "type": "string"},
+              "label": {"description": "display label", "type": "string"},
+              "mime": {"description": "MIME type (e.g. image/png)", "type": "string"},
+              "path": {"description": "absolute file path or URL", "type": "string"},
+              "ref": {"description": "optional linked record ref (e.g. context:<id>, document:<id>)", "type": "string"},
+              "source": {"description": "where the attachment came from (clipboard, picker, mention, agent)", "type": "string"}
+            },
+            "required": ["kind", "path"],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "authorKind": {"description": "who authored the note; default agent", "enum": ["owner", "agent", "system"], "type": "string"},
+        "authorLabel": {"description": "display name of the note author", "type": "string"},
+        "body": {"description": "note body text (required unless title is given)", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "pane": {"description": "pane ID the note was written from; default $MTM_PANE_ID", "type": "string"},
+        "task": {"description": "task ID; default $MTM_TASK_ID", "type": "string"},
+        "title": {"description": "optional note title; derived from the first body line when omitted", "type": "string"}
+      },
+      "required": ["task"],
+      "type": "object"
+    },
+    "context": ["pane", "task"]
+  },
+  {
+    "name": "task.thread",
+    "group": "task",
+    "adapter": "task.thread",
+    "description": "Read a task together with its chronological note thread, deduplicated attachments (from the task and its notes), and linked context records. task defaults to $MTM_TASK_ID. Returns {task, notes, attachments, context}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "task": {"description": "task ID; default $MTM_TASK_ID", "type": "string"}
+      },
+      "required": ["task"],
+      "type": "object"
+    },
+    "context": ["task"]
+  },
+  {
+    "name": "task.dispatch",
+    "group": "task",
+    "adapter": "task.dispatch",
+    "description": "Query the agent task queue and render a deterministic Markdown pickup prompt containing task metadata, project prompt context, note threads, attachments, linked context, and progress-reporting MCP commands. Returns {prompt, count, tasks}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "contextIds": {
+          "description": "explicit context record IDs overriding the project's default official context bundle",
+          "items": {"type": "string"},
+          "type": "array"
+        },
+        "includeProjectContext": {"description": "include the project's prompt context (agents.promptContext: official, pinned and starred items by default); default true", "type": "boolean"},
+        "project": {"description": "filter to this project/parent task ID and its descendants", "type": "string"},
+        "prompt": {"description": "optional extra instructions prepended to the generated prompt", "type": "string"},
+        "promptContext": {"description": "prompt-context set overriding the agents.promptContext setting: marks joined with + (official, pinned, starred) or none", "type": "string"},
+        "status": {"description": "agent status filter; default queued", "enum": ["queued", "working", "needs_you", "done", "open", "all"], "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "task.rewrite",
+    "group": "task",
+    "adapter": "task.lineage",
+    "description": "Create a rewrite of a task and link it to its source (archived when raw and refiner.foldOriginals is on; the link stays), placed where the source was. Returns {task}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {"description": "Markdown body of the new task", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "pane": {"description": "pane that authored this write, related to the new tasks (default $MTM_PANE_ID)", "type": "string"},
+        "sourceID": {"description": "source task ID", "type": "string"},
+        "title": {"description": "title of the new task", "type": "string"}
+      },
+      "required": ["sourceID", "title"],
+      "type": "object"
+    },
+    "with": {"op": "rewrite"},
+    "context": ["pane"]
+  },
+  {
+    "name": "task.split",
+    "group": "task",
+    "adapter": "task.lineage",
+    "description": "Create tasks from a list of parts and link each to its source (archived when raw and refiner.foldOriginals is on; the link stays), placed where the source was. Returns {tasks}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "pane": {"description": "pane that authored this write, related to the new tasks (default $MTM_PANE_ID)", "type": "string"},
+        "parts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {"description": "Markdown body of the new task", "type": "string"},
+              "title": {"description": "title of the new task", "type": "string"}
+            },
+            "required": ["title"],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "sourceID": {"description": "source task ID", "type": "string"}
+      },
+      "required": ["sourceID", "parts"],
+      "type": "object"
+    },
+    "with": {"op": "split"},
+    "context": ["pane"]
+  },
+  {
+    "name": "task.join",
+    "group": "task",
+    "adapter": "task.lineage",
+    "description": "Create a joined task and link it to all sources (archived when raw and refiner.foldOriginals is on; the links stay), placed per lineage.joinPlacement. Returns {task}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {"description": "Markdown body of the new task", "type": "string"},
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "pane": {"description": "pane that authored this write, related to the new tasks (default $MTM_PANE_ID)", "type": "string"},
+        "sourceIDs": {
+          "items": {"description": "source task ID", "type": "string"},
+          "minItems": 2,
+          "type": "array"
+        },
+        "title": {"description": "title of the new task", "type": "string"}
+      },
+      "required": ["sourceIDs", "title"],
+      "type": "object"
+    },
+    "with": {"op": "join"},
+    "context": ["pane"]
+  },
+  {
+    "name": "context.official",
+    "group": "context",
+    "adapter": "context.official",
+    "description": "Promote or demote a context record as official curated project context (automatically included for agents unless opted out), optionally updating pinned and notes. Returns {context}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "id": {"description": "context record ID", "type": "string"},
+        "notes": {"description": "why this context item matters to agents and humans", "type": "string"},
+        "official": {"description": "whether this context item is official project context; default true", "type": "boolean"},
+        "pinned": {"description": "whether this context item is pinned on the Project Page", "type": "boolean"}
+      },
+      "required": ["id"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "context.project",
+    "group": "context",
+    "adapter": "context.project",
+    "description": "List a project's official curated context items, optional full project context, deduplicated project worktrees, and formatted Markdown block. Auto-resolves project from $MTM_TASK_ID or $MTM_PANE_ID when omitted. Returns {projectId, official, all?, worktrees, markdown?}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "includeAll": {"description": "also return all active project-scoped context items (official and unofficial)", "type": "boolean"},
+        "includeMarkdown": {"description": "include formatted ## Project Context Markdown; default true", "type": "boolean"},
+        "pane": {"description": "optional pane ID used to resolve its task's root project; default $MTM_PANE_ID", "type": "string"},
+        "project": {"description": "project or task ID (walked to root project); defaults to $MTM_TASK_ID or $MTM_PANE_ID's task", "type": "string"}
+      },
+      "required": [],
+      "type": "object"
+    }
+  },
+  {
+    "name": "context.add_official",
+    "group": "context",
+    "adapter": "context.add_official",
+    "description": "Add or promote an official curated context item (URL, PR, file, doc, gdoc, sheet, code) on a project so agents automatically receive it. Auto-resolves project from $MTM_TASK_ID or $MTM_PANE_ID when omitted. Returns {projectId, context, deduplicated?}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "contextKind": {
+          "description": "kind of context item; inferred from value when omitted",
+          "enum": ["url", "pr", "file", "doc", "gdoc", "sheet", "code", "ref", "issue", "commit", "branch", "repo", "error", "image", "command", "dir"],
+          "type": "string"
+        },
+        "language": {"description": "optional language tag for code blocks/snippets", "type": "string"},
+        "notes": {"description": "why this context item matters to agents and humans", "type": "string"},
+        "pane": {"description": "optional pane ID used to resolve its task's root project; default $MTM_PANE_ID", "type": "string"},
+        "pinned": {"description": "pin for quick access on the Project Page; default true", "type": "boolean"},
+        "project": {"description": "project or task ID (walked to root project); defaults to $MTM_TASK_ID or $MTM_PANE_ID's task", "type": "string"},
+        "title": {"description": "display title; derived from value when omitted", "type": "string"},
+        "value": {"description": "URL, Google Doc/Sheet URL, PR reference, file path, or code snippet", "type": "string"}
+      },
+      "required": ["value"],
+      "type": "object"
+    }
+  },
+  {
+    "name": "context.extract",
+    "group": "context",
+    "adapter": "context.extract",
+    "description": "Run the context extraction rules (bundled rules.json under the user's context_rules.json) over a target and store what they find as context records, one per value, related (context relation) to the target record, the task and the pane. Target: \"clipboard\", a record ref kind:id (every text property, and a pane's captured screen), a file (its text) or a directory (its entries and its files' text, one level); other text is extracted as it is. Idempotent. Returns {target, targetKind, source, items[{kind, value, rule, context, created}], found, created, related, notes}.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {"description": "who is writing: an agent ID recorded on the change set; default mcp", "type": "string"},
+        "dryRun": {"description": "report what would be found; write nothing", "type": "boolean"},
+        "pane": {"description": "pane ID the results are related to; default $MTM_PANE_ID", "type": "string"},
+        "target": {"description": "clipboard, a record ref (kind:id), or a file or directory path", "type": "string"},
+        "task": {"description": "task (project) ID the results are related to; default the pane's task", "type": "string"}
+      },
+      "required": ["target"],
+      "type": "object"
+    },
+    "context": ["pane", "task"]
+  }
+]

@@ -1,10 +1,6 @@
 package mcpui
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/triage"
 	"ofam.dev/ochazuke/core"
@@ -51,57 +47,6 @@ type TriageEvaluateArgs struct {
 type TriageResult struct {
 	Signal *data.Record `json:"signal,omitempty"`
 	triage.Result
-}
-
-// ToolSpecs returns the triage tools with JSON schemas of their real
-// parameters.
-func (t *TriageTools) ToolSpecs() []ToolSpec {
-	by := text("who is writing: an agent ID recorded on the change set; default " + DefaultAgentID)
-	return []ToolSpec{
-		{
-			Name:        ToolTriageIngest,
-			Description: "Record a signal (something that happened elsewhere: a mention, a review request, a failed build) and run the owner's triage rules on it at once. Returns the signal as the rules left it and what they did.",
-			InputSchema: object([]string{}, props{
-				"title": text("what happened; default: the source and the event kind"), "source": text("where it came from: github, slack, ci, mail"),
-				"eventKind": text("what kind of event it is: mention, review_request, failure"), "author": text("who or what caused it"),
-				"container": text("where it happened: a repository, a channel, a thread"), "body": text("the text of the event"),
-				"url": text("link to the event"), "occurredAt": text("when it happened (RFC 3339); default now"),
-				"task": text("task ID the signal belongs to"), "by": by,
-			}),
-		},
-		{
-			Name:        ToolTriageEvaluate,
-			Description: "Run the enabled triage rules: on one signal, or, with no signal, on every signal still unreviewed. Returns how many were evaluated and matched and every action applied.",
-			InputSchema: object([]string{}, props{"signal": text("signal ID; empty evaluates every unreviewed signal"), "by": by}),
-		},
-	}
-}
-
-// HasTool reports whether name is one of the triage tools.
-func (t *TriageTools) HasTool(name string) bool {
-	return name == ToolTriageIngest || name == ToolTriageEvaluate
-}
-
-// Call runs one triage tool with JSON arguments.
-func (t *TriageTools) Call(ctx context.Context, actor core.Actor, toolName string, rawArgs json.RawMessage) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	switch toolName {
-	case ToolTriageIngest:
-		var args TriageIngestArgs
-		if err := decodeArgs(rawArgs, &args); err != nil {
-			return nil, err
-		}
-		return t.Ingest(agentActor(actor, args.By), args)
-	case ToolTriageEvaluate:
-		var args TriageEvaluateArgs
-		if err := decodeArgs(rawArgs, &args); err != nil {
-			return nil, err
-		}
-		return t.Evaluate(agentActor(actor, args.By), args)
-	}
-	return nil, errors.New("unknown tool " + toolName)
 }
 
 // Ingest records a signal and evaluates it.

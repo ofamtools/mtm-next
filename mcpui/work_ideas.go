@@ -1,10 +1,7 @@
 package mcpui
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -24,27 +21,14 @@ type WorkIdeaTools struct{ store *data.Store }
 
 func NewWorkIdeaTools(store *data.Store) *WorkIdeaTools { return &WorkIdeaTools{store: store} }
 
-func (t *WorkIdeaTools) ToolSpecs() []ToolSpec {
-	var out []ToolSpec
-	for _, cmd := range []struct{ name, description string }{
-		{ToolWorkIdeaMark, "Toggle tasks between idea and raw in one undoable change set."},
-		{ToolWorkIdeaPromote, "Create a new raw task from each task idea, keeping the source and linking derived_from. An idea can be promoted repeatedly."},
-		{ToolWorkMarkReviewed, "Record that the owner reviewed the selected tasks in one undoable change set."},
-	} {
-		out = append(out, ToolSpec{Name: cmd.name, Description: cmd.description, InputSchema: object(nil, props{
-			"id": text("one task ID"), "ids": props{"type": "array", "items": props{"type": "string"}, "description": "task IDs; supply id or ids"},
-		})})
-	}
-	return out
-}
-
-func (t *WorkIdeaTools) HasTool(name string) bool {
-	return slices.Contains([]string{ToolWorkIdeaMark, ToolWorkIdeaPromote, ToolWorkMarkReviewed}, name)
-}
-
 type WorkIdeaArgs struct {
 	ID  string   `json:"id,omitempty"`
 	IDs []string `json:"ids,omitempty"`
+}
+
+type workIdeaOpArgs struct {
+	WorkIdeaArgs
+	Op string `json:"op,omitempty"`
 }
 
 type WorkIdeaResult struct {
@@ -52,13 +36,10 @@ type WorkIdeaResult struct {
 	ChangeSet *data.ChangeSet `json:"changeSet,omitempty"`
 }
 
-func (t *WorkIdeaTools) Call(_ context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
+func (t *WorkIdeaTools) run(actor core.Actor, args workIdeaOpArgs) (WorkIdeaResult, error) {
+	var result WorkIdeaResult
 	if t.store == nil {
-		return nil, fmt.Errorf("%s: store unavailable", name)
-	}
-	var args WorkIdeaArgs
-	if err := json.Unmarshal(raw, &args); err != nil {
-		return nil, err
+		return result, fmt.Errorf("store unavailable")
 	}
 	ids := append([]string{}, args.IDs...)
 	if args.ID != "" {
@@ -69,7 +50,7 @@ func (t *WorkIdeaTools) Call(_ context.Context, actor core.Actor, name string, r
 	for _, id := range ids {
 		id = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(id), data.KindTask+":"))
 		if id == "" || strings.Contains(id, ":") {
-			return nil, fmt.Errorf("%s: expected task IDs", name)
+			return result, fmt.Errorf("expected task IDs")
 		}
 		if !seen[id] {
 			refs = append(refs, core.Ref{Kind: data.KindTask, ID: id})
@@ -77,28 +58,24 @@ func (t *WorkIdeaTools) Call(_ context.Context, actor core.Actor, name string, r
 		}
 	}
 	if len(refs) == 0 {
-		return nil, fmt.Errorf("%s: id or ids is required", name)
+		return result, fmt.Errorf("id or ids is required")
 	}
-	var result WorkIdeaResult
 	var err error
-	switch name {
-	case ToolWorkIdeaMark:
+	switch args.Op {
+	case "mark":
 		result.ChangeSet, err = t.store.ToggleTaskIdeas(refs, actor)
-	case ToolWorkMarkReviewed:
+	case "mark_reviewed":
 		result.ChangeSet, err = t.store.MarkWorkReviewed(refs, time.Now().UTC(), actor)
-	case ToolWorkIdeaPromote:
+	case "promote":
 		for _, ref := range refs {
 			task, e := t.store.PromoteTaskIdea(ref.ID, actor)
 			if e != nil {
-				return nil, e
+				return result, e
 			}
 			result.Tasks = append(result.Tasks, *task)
 		}
 	default:
-		return nil, fmt.Errorf("unknown work command %q", name)
+		return result, fmt.Errorf("unknown work op %q", args.Op)
 	}
-	if err != nil {
-		return nil, err
-	}
-	return result, nil
+	return result, err
 }

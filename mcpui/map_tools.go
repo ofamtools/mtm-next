@@ -3,7 +3,6 @@ package mcpui
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,31 +58,6 @@ type MapResult struct {
 	Page   *PageResult    `json:"page,omitempty"`
 }
 
-func mapToolSpecs() []ToolSpec {
-	return []ToolSpec{{
-		Name: ToolMap,
-		Description: "Map the relations around any record, several hops deep, in either or both directions: every record it reaches once (cycles end there), every relation once. " +
-			"format json (the default) returns {map}; md, mermaid and tree also return the rendering as text (md is a linked Markdown report with a Mermaid flowchart). " +
-			"publishPage writes the Markdown map to a ui.page (updated in place when its slug exists) linked to the pane and to the task given, or the root's task. Returns {map, format, text, page}.",
-		InputSchema: object(nil, props{
-			"ref":             props{"description": "root record: \"kind:id\" string or {kind, id} object (or give kind and id)"},
-			"kind":            text("root record kind (with id)"),
-			"id":              text("root record ID (with kind)"),
-			"depth":           count(fmt.Sprintf("hops to follow (default %d, at most %d)", data.RecordMapDefaultDepth, data.RecordMapMaxDepth)),
-			"dir":             props{"type": "string", "enum": []string{data.MapDirBoth, data.MapDirOut, data.MapDirIn}, "description": "relations to follow from each record (default both)"},
-			"maxNodes":        count(fmt.Sprintf("most records on the map (default %d, at most %d)", data.RecordMapDefaultMaxNodes, data.RecordMapMaxNodes)),
-			"includeArchived": props{"type": "boolean", "description": "map archived records too"},
-			"format":          props{"type": "string", "enum": MapFormats, "description": "rendering returned as text (default json: none)"},
-			"publishPage":     props{"type": "boolean", "description": "publish the Markdown map as a ui.page"},
-			"pane":            text("pane the page belongs to; default $" + EnvPaneID),
-			"task":            text("task the page is linked to; default the root record's task, else $" + EnvTaskID),
-			"slug":            text("page slug (default map-<kind>-<id>); an existing page with it is updated"),
-			"title":           text("page title (default Map: <kind>:<id> — <title>)"),
-			"by":              text("agent ID recorded as the page's writer"),
-		}),
-	}}
-}
-
 // RenderRecordMap is m in format: "" for json, else its text.
 func RenderRecordMap(m data.RecordMap, format string) (string, error) {
 	switch cmp.Or(format, MapFormatJSON) {
@@ -97,23 +71,6 @@ func RenderRecordMap(m data.RecordMap, format string) (string, error) {
 		return RecordMapTree(m), nil
 	}
 	return "", fmt.Errorf("format %q is not one of %s", format, strings.Join(MapFormats, ", "))
-}
-
-// callMap is data.map over the toolbox: the pane and task default from the
-// call's environment.
-func (b *Toolbox) callMap(ctx context.Context, actor core.Actor, raw json.RawMessage, getenv func(string) string) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var args MapArgs
-	if err := decodeArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	res, err := b.Map(agentActor(actor, args.By), args, getenv)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", ToolMap, err)
-	}
-	return res, nil
 }
 
 // Map builds the map args name, renders it and, with PublishPage, writes it
