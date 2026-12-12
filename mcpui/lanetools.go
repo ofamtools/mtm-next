@@ -1,12 +1,8 @@
 package mcpui
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -140,120 +136,6 @@ type LaneAttachResult struct {
 }
 
 func laneRef(id string) core.Ref { return core.Ref{Kind: data.KindLane, ID: id} }
-
-func (l *LaneTools) statuses() []string {
-	if l.store != nil {
-		if schema, ok := l.store.Registry().Get(data.KindLane); ok {
-			if col, ok := schema.StatusColumn("laneStatus"); ok {
-				return col.Names()
-			}
-		}
-	}
-	return []string{"planned", "running", "review", "merged", "done", "parked", "cancelled"}
-}
-
-// ToolSpecs returns the lane tools with JSON schemas of their real parameters.
-func (l *LaneTools) ToolSpecs() []ToolSpec {
-	by := text("who is writing: an agent ID recorded on the change set; default " + DefaultAgentID)
-	status := oneOf("where the work stands", l.statuses())
-	fields := func(extra props) props {
-		out := props{
-			"title": text("what the lane is for"), "ownerWords": text("the owner's own wording of what this lane is for and why it matters"),
-			"description": text("detailed dossier context, scope, and motivation"),
-			"status":      status, "summary": text("what happened so far"),
-			"task": text("task ID the lane works on"), "parentLane": text("lane ID this lane is a part of"),
-			"repo": text("repository"), "branch": text("branch the work is on"), "worktree": text("worktree directory"),
-			"baseCommit": text("commit the work started from"), "headCommit": text("newest commit of the work"),
-			"harness": text("agent harness doing the work"), "agentModel": text("model the agent runs"), "by": by,
-		}
-		for k, v := range extra {
-			out[k] = v
-		}
-		return out
-	}
-	return []ToolSpec{
-		{
-			Name: ToolLaneStart,
-			Description: "Start a lane: a dossier record of one piece of work. Populate ownerWords (the owner's wording) and description (scope and motivation), not just a bare title. task defaults to $" + EnvTaskID + " and the lane is claimed by pane (default $" + EnvPaneID +
-				"), so the pane shows the lane's progress. Returns {lane, claim}.",
-			InputSchema: object([]string{"title"}, fields(props{
-				"id":   text("lane ID; generated when omitted"),
-				"pane": text("pane ID that claims the lane; default $" + EnvPaneID),
-			})),
-		},
-		{
-			Name:        ToolLaneUpdate,
-			Description: "Update a lane dossier: its ownerWords, description, status, summary, head commit or any other field. Keep dossier context and owner wording filled out, not just a bare title. Only the fields given are written. Prefer archive over delete (or set status to parked/cancelled) when retiring lanes. Returns {lane}.",
-			InputSchema: object([]string{"lane"}, fields(props{"lane": text("lane ID")})),
-		},
-		{
-			Name:        ToolLaneLog,
-			Description: "Log what happened on a lane: a timestamped note about it, shown in the lane's timeline in order. Returns {note, relation}.",
-			InputSchema: object([]string{"lane", "text"}, props{
-				"lane": text("lane ID"),
-				"kind": text("what the entry is: " + strings.Join(LogKinds, ", ") + " (default note); any word is accepted"),
-				"text": text("one line: what happened"),
-				"body": text("details, when one line is not enough"),
-				"by":   by,
-			}),
-		},
-		{
-			Name:        ToolLaneAttach,
-			Description: "Attach a record to a lane: a document or ui.page it created, a run it started, a plan document, or a pane that claims it. Returns {relation}.",
-			InputSchema: object([]string{"lane", "kind", "id"}, props{
-				"lane":     text("lane ID"),
-				"kind":     text("kind of the record to attach: document, ui.page, run, pane, or any other"),
-				"id":       text("ID of the record to attach"),
-				"relation": text("relation to write: created, plan, run or claim; default by kind (document and ui.page created, run run, pane claim)"),
-				"by":       by,
-			}),
-		},
-	}
-}
-
-// HasTool reports whether name is one of the lane tools.
-func (l *LaneTools) HasTool(name string) bool {
-	return slices.Contains([]string{ToolLaneStart, ToolLaneUpdate, ToolLaneLog, ToolLaneAttach}, name)
-}
-
-// Call runs one lane tool with JSON arguments.
-func (l *LaneTools) Call(ctx context.Context, actor core.Actor, toolName string, rawArgs json.RawMessage) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var (
-		out any
-		err error
-	)
-	switch toolName {
-	case ToolLaneStart:
-		var args LaneStartArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = l.Start(agentActor(actor, args.By), args)
-		}
-	case ToolLaneUpdate:
-		var args LaneUpdateArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = l.Update(agentActor(actor, args.By), args)
-		}
-	case ToolLaneLog:
-		var args LaneLogArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = l.Log(agentActor(actor, args.By), args)
-		}
-	case ToolLaneAttach:
-		var args LaneAttachArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = l.Attach(agentActor(actor, args.By), args)
-		}
-	default:
-		return nil, fmt.Errorf("mcpui: unknown tool %q", toolName)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", toolName, err)
-	}
-	return out, nil
-}
 
 // Start is lane.start: it stores a lane and relates it to the pane that
 // claims it. The task and the pane come from the environment when the

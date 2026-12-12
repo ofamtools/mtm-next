@@ -19,41 +19,9 @@ type RelateArgs struct {
 	By       string          `json:"by,omitempty"`
 }
 
-func dataRelateToolSpecs(by map[string]any) []ToolSpec {
-	return []ToolSpec{
-		{
-			Name:        ToolRelate,
-			Description: "Create a directed relation between any two records (e.g. lane --claim--> pane, lane --plan--> document, pane --directory--> directory, note --about--> task). Accepts from/to as either {kind, id} objects or \"kind:id\" strings.",
-			InputSchema: object([]string{"from", "relation", "to"}, props{
-				"from":     props{"description": "source ref: {kind, id} object or \"kind:id\" string"},
-				"relation": text("relation kind (e.g. claim, plan, about, directory, context)"),
-				"to":       props{"description": "target ref: {kind, id} object or \"kind:id\" string"},
-				"by":       by,
-			}),
-		},
-		{
-			Name:        ToolUnrelate,
-			Description: "Remove a directed relation between any two records. Accepts from/to as either {kind, id} objects or \"kind:id\" strings.",
-			InputSchema: object([]string{"from", "relation", "to"}, props{
-				"from":     props{"description": "source ref: {kind, id} object or \"kind:id\" string"},
-				"relation": text("relation kind"),
-				"to":       props{"description": "target ref: {kind, id} object or \"kind:id\" string"},
-				"by":       by,
-			}),
-		},
-		{
-			Name:        ToolRelationMove,
-			Description: "Move a relation among its siblings (the relations of the same kind from the same record, read in position order): up, down, top or bottom, or to a 1-based position. Every sibling is renumbered in one change set, which data.undo takes back. A move to where the relation already is changes nothing (moved: false). Accepts from/to as either {kind, id} objects or \"kind:id\" strings.",
-			InputSchema: object([]string{"from", "relation", "to"}, props{
-				"from":     props{"description": "source ref: {kind, id} object or \"kind:id\" string"},
-				"relation": text("relation kind"),
-				"to":       props{"description": "target ref: {kind, id} object or \"kind:id\" string"},
-				"where":    props{"type": "string", "enum": data.RelationMoves, "description": "where the relation goes among its siblings"},
-				"position": count("1-based place to move to when where is empty"),
-				"by":       by,
-			}),
-		},
-	}
+type relateOpArgs struct {
+	RelateArgs
+	Op string `json:"op,omitempty"`
 }
 
 func parseFlexibleRef(raw json.RawMessage) (core.Ref, error) {

@@ -1,7 +1,6 @@
 package mcpui
 
 import (
-	"encoding/json"
 	"fmt"
 
 	agentcfg "ofam.dev/mtm-next/internal/config"
@@ -60,79 +59,34 @@ type AgentSegmentsResult struct {
 	Warning  string                   `json:"warning,omitempty"`
 }
 
-// ToolSpecs returns the MCP tool schemas.
-func (t *AgentProfileTools) ToolSpecs() []ToolSpec {
-	return []ToolSpec{
-		{
-			Name:        ToolAgentProfiles,
-			Description: "List the standard agent profiles (role, harness, provider, model, reasoning level, prompts): built-ins overlaid by agent_profiles.json. id returns one profile.",
-			InputSchema: object(nil, props{
-				"id":              text("one profile ID"),
-				"role":            text("only profiles of this role (orchestrator, implementer, reviewer, refiner, researcher, verifier, qa, custom)"),
-				"includeDisabled": flag("include disabled profiles"),
-			}),
-		},
-		{
-			Name:        ToolAgentSegments,
-			Description: "List prompt segments: base types by goal (report, question, research, development, code_change, ...) and composable tweaks (quick, deep, readonly, ...), built-ins overlaid by prompt_segments.json.",
-			InputSchema: object(nil, props{
-				"id":   text("one segment ID"),
-				"kind": props{"type": "string", "enum": []string{agentcfg.SegmentKindType, agentcfg.SegmentKindTweak}, "description": "only this kind"},
-			}),
-		},
-		{
-			Name:        ToolAgentCompose,
-			Description: "Resolve a prompt segment plus tags over a raw prompt to a ComposedDispatch: the effective agent profile (harness, model, reasoning), merged instructions, system prompt and final prompt. Unknown tags are warnings.",
-			InputSchema: object(nil, props{
-				"segment": text("segment ID (default: the catalog default)"),
-				"tags":    props{"type": "array", "items": props{"type": "string"}, "description": "tweak or type IDs layered in order"},
-				"prompt":  text("the raw prompt"),
-			}),
-		},
+func (t *AgentProfileTools) loadCatalogs() (agentcfg.AgentCatalogs, string) {
+	cats, err := agentcfg.LoadAgentCatalogs(t.dir())
+	if err != nil {
+		return cats, err.Error()
 	}
+	return cats, ""
 }
 
-// HasTool reports whether name is an agent profile tool.
-func (t *AgentProfileTools) HasTool(name string) bool {
-	switch name {
-	case ToolAgentProfiles, ToolAgentSegments, ToolAgentCompose:
-		return true
-	}
-	return false
+// Profiles implements agent.profiles.
+func (t *AgentProfileTools) Profiles(args AgentProfilesArgs) (AgentProfilesResult, error) {
+	cats, warning := t.loadCatalogs()
+	return profilesResult(cats.Profiles, args, warning)
 }
 
-// Call dispatches one tool call.
-func (t *AgentProfileTools) Call(name string, raw json.RawMessage) (any, error) {
-	cats, loadErr := agentcfg.LoadAgentCatalogs(t.dir())
-	warning := ""
-	if loadErr != nil {
-		warning = loadErr.Error()
+// Segments implements agent.segments.
+func (t *AgentProfileTools) Segments(args AgentSegmentsArgs) (AgentSegmentsResult, error) {
+	cats, warning := t.loadCatalogs()
+	return segmentsResult(cats.Segments, args, warning)
+}
+
+// Compose implements agent.compose.
+func (t *AgentProfileTools) Compose(args AgentComposeArgs) (agentcfg.ComposedDispatch, error) {
+	cats, warning := t.loadCatalogs()
+	d, _ := cats.Compose(args.Segment, args.Tags, args.Prompt) // the error is also in d.Warnings
+	if warning != "" {
+		d.Warnings = append(d.Warnings, warning)
 	}
-	switch name {
-	case ToolAgentProfiles:
-		var args AgentProfilesArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return profilesResult(cats.Profiles, args, warning)
-	case ToolAgentSegments:
-		var args AgentSegmentsArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		return segmentsResult(cats.Segments, args, warning)
-	case ToolAgentCompose:
-		var args AgentComposeArgs
-		if err := decodeArgs(raw, &args); err != nil {
-			return nil, err
-		}
-		d, _ := cats.Compose(args.Segment, args.Tags, args.Prompt) // the error is also in d.Warnings
-		if warning != "" {
-			d.Warnings = append(d.Warnings, warning)
-		}
-		return d, nil
-	}
-	return nil, fmt.Errorf("unknown agent profile tool %q", name)
+	return d, nil
 }
 
 func (t *AgentProfileTools) dir() string {

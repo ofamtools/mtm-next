@@ -2,11 +2,9 @@ package mcpui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/contextitems"
@@ -98,108 +96,13 @@ type ContextAddOfficialResult struct {
 	Deduplicated bool         `json:"deduplicated,omitempty"`
 }
 
-// ToolSpecs returns the context.* tools with JSON schemas matching their real
-// parameters.
+// ToolSpecs returns the context.* tool schemas from tools.json.
 func (c *ContextTools) ToolSpecs() []ToolSpec {
-	by := text("who is writing: an agent ID recorded on the change set; default " + DefaultAgentID)
-	return []ToolSpec{
-		{
-			Name:        ToolContextOfficial,
-			Description: "Promote or demote a context record as official curated project context (automatically included for agents unless opted out), optionally updating pinned and notes. Returns {context}.",
-			InputSchema: object([]string{"id"}, props{
-				"id":       text("context record ID"),
-				"official": flag("whether this context item is official project context; default true"),
-				"pinned":   flag("whether this context item is pinned on the Project Page"),
-				"notes":    text("why this context item matters to agents and humans"),
-				"by":       by,
-			}),
-		},
-		{
-			Name:        ToolContextProject,
-			Description: "List a project's official curated context items, optional full project context, deduplicated project worktrees, and formatted Markdown block. Auto-resolves project from $" + EnvTaskID + " or $" + EnvPaneID + " when omitted. Returns {projectId, official, all?, worktrees, markdown?}.",
-			InputSchema: object([]string{}, props{
-				"project":         text("project or task ID (walked to root project); defaults to $" + EnvTaskID + " or $" + EnvPaneID + "'s task"),
-				"pane":            text("optional pane ID used to resolve its task's root project; default $" + EnvPaneID),
-				"includeAll":      flag("also return all active project-scoped context items (official and unofficial)"),
-				"includeMarkdown": flag("include formatted ## Project Context Markdown; default true"),
-			}),
-		},
-		{
-			Name:        ToolContextAddOfficial,
-			Description: "Add or promote an official curated context item (URL, PR, file, doc, gdoc, sheet, code) on a project so agents automatically receive it. Auto-resolves project from $" + EnvTaskID + " or $" + EnvPaneID + " when omitted. Returns {projectId, context, deduplicated?}.",
-			InputSchema: object([]string{"value"}, props{
-				"project":     text("project or task ID (walked to root project); defaults to $" + EnvTaskID + " or $" + EnvPaneID + "'s task"),
-				"pane":        text("optional pane ID used to resolve its task's root project; default $" + EnvPaneID),
-				"value":       text("URL, Google Doc/Sheet URL, PR reference, file path, or code snippet"),
-				"title":       text("display title; derived from value when omitted"),
-				"contextKind": oneOf("kind of context item; inferred from value when omitted", data.ValidContextKinds),
-				"language":    text("optional language tag for code blocks/snippets"),
-				"notes":       text("why this context item matters to agents and humans"),
-				"pinned":      flag("pin for quick access on the Project Page; default true"),
-				"by":          by,
-			}),
-		},
-		{
-			Name:        ToolContextExtract,
-			Description: "Run the context extraction rules (bundled rules.json under the user's " + ContextRulesFile + ") over a target and store what they find as context records, one per value, related (context relation) to the target record, the task and the pane. Target: \"clipboard\", a record ref kind:id (every text property, and a pane's captured screen), a file (its text) or a directory (its entries and its files' text, one level); other text is extracted as it is. Idempotent. Returns {target, targetKind, source, items[{kind, value, rule, context, created}], found, created, related, notes}.",
-			InputSchema: object([]string{"target"}, props{
-				"target": text("clipboard, a record ref (kind:id), or a file or directory path"),
-				"pane":   text("pane ID the results are related to; default $" + EnvPaneID),
-				"task":   text("task (project) ID the results are related to; default the pane's task"),
-				"dryRun": flag("report what would be found; write nothing"),
-				"by":     by,
-			}),
-		},
+	var st *data.Store
+	if c != nil {
+		st = c.store
 	}
-}
-
-// HasTool reports whether name is one of the context.* tools.
-func (c *ContextTools) HasTool(name string) bool {
-	return slices.Contains([]string{
-		ToolContextOfficial,
-		ToolContextProject,
-		ToolContextAddOfficial,
-		ToolContextExtract,
-	}, name)
-}
-
-// Call runs one context.* tool with JSON arguments.
-func (c *ContextTools) Call(ctx context.Context, actor core.Actor, toolName string, rawArgs json.RawMessage) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var (
-		out any
-		err error
-	)
-	switch toolName {
-	case ToolContextOfficial:
-		var args ContextOfficialArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = c.Official(agentActor(actor, args.By), args)
-		}
-	case ToolContextProject:
-		var args ContextProjectArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = c.Project(args)
-		}
-	case ToolContextAddOfficial:
-		var args ContextAddOfficialArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = c.AddOfficial(agentActor(actor, args.By), args)
-		}
-	case ToolContextExtract:
-		var args ContextExtractArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = c.Extract(ctx, agentActor(actor, args.By), args)
-		}
-	default:
-		return nil, fmt.Errorf("mcpui: unknown tool %q", toolName)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", toolName, err)
-	}
-	return out, nil
+	return toolSpecsForGroup("context", st)
 }
 
 func (c *ContextTools) resolveProjectID(explicitProject, explicitPane string) (string, error) {

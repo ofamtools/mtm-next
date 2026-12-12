@@ -1,8 +1,6 @@
 package mcpui
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -22,24 +20,14 @@ const (
 	ToolTaskDispatch  = "task.dispatch"
 )
 
-var (
-	taskQueueStatuses = []string{
-		data.AgentStatusQueued,
-		data.AgentStatusWorking,
-		data.AgentStatusNeedsYou,
-		data.AgentStatusDone,
-		"open",
-		"all",
-	}
-	taskFlagStatuses = []string{
-		data.AgentStatusQueued,
-		data.AgentStatusWorking,
-		data.AgentStatusNeedsYou,
-		data.AgentStatusDone,
-		data.AgentStatusNone,
-	}
-	taskNoteAuthorKinds = []string{"owner", "agent", "system"}
-)
+var taskQueueStatuses = []string{
+	data.AgentStatusQueued,
+	data.AgentStatusWorking,
+	data.AgentStatusNeedsYou,
+	data.AgentStatusDone,
+	"open",
+	"all",
+}
 
 // TaskTools serves the task.* MCP tools over a store.
 type TaskTools struct {
@@ -136,149 +124,13 @@ type TaskDispatchResult struct {
 	Tasks  []data.AgentQueueItem `json:"tasks"`
 }
 
-func attachmentSchema() props {
-	return props{
-		"type":        "array",
-		"description": "attached files, images, URLs, or context references",
-		"items": props{
-			"type":                 "object",
-			"required":             []string{"kind", "path"},
-			"additionalProperties": false,
-			"properties": props{
-				"kind":   oneOf("attachment kind", []string{"image", "file", "context", "url"}),
-				"path":   text("absolute file path or URL"),
-				"label":  text("display label"),
-				"mime":   text("MIME type (e.g. image/png)"),
-				"source": text("where the attachment came from (clipboard, picker, mention, agent)"),
-				"ref":    text("optional linked record ref (e.g. context:<id>, document:<id>)"),
-			},
-		},
-	}
-}
-
-// ToolSpecs returns the task.* tools with JSON schemas matching their real parameters.
+// ToolSpecs returns the task.* tool schemas from tools.json.
 func (t *TaskTools) ToolSpecs() []ToolSpec {
-	by := text("who is writing: an agent ID recorded on the change set; default " + DefaultAgentID)
-	return append([]ToolSpec{
-		{
-			Name:        ToolTaskQueue,
-			Description: "List agent-flagged tasks ready for pickup or inspection, ordered by priority, sibling order, and creation time, with hydrated note threads, attachments, and linked context. Returns {items, count}.",
-			InputSchema: object([]string{}, props{
-				"project":               text("filter to this project/parent task ID and its descendants"),
-				"status":                oneOf("agent status filter; default queued", taskQueueStatuses),
-				"includeNotes":          flag("include chronological note threads on each item; default true"),
-				"includeContext":        flag("include outgoing context records on each item; default true"),
-				"includeProjectContext": flag("include the project's prompt context (agents.promptContext: official, pinned and starred items by default); default true"),
-				"promptContext":         text("prompt-context set overriding the agents.promptContext setting: marks joined with + (official, pinned, starred) or none"),
-				"contextIds":            props{"type": "array", "items": props{"type": "string"}, "description": "explicit context record IDs overriding the project's default official context bundle"},
-			}),
-		},
-		{
-			Name:        ToolTaskFlagAgent,
-			Description: "Flag or unflag a task for agent queue pickup and update its agentStatus (queued, working, needs_you, done, none) and optional assignee. task defaults to $" + EnvTaskID + ". Returns {task}.",
-			InputSchema: object([]string{"task"}, props{
-				"task":        text("task ID; default $" + EnvTaskID),
-				"forAgent":    flag("whether the task is flagged for agent pickup; defaults to true unless status is none"),
-				"status":      oneOf("agent workflow status", taskFlagStatuses),
-				"agentStatus": oneOf("alias for status", taskFlagStatuses),
-				"assignee":    text("agent harness or worker assigned to this task"),
-				"by":          by,
-			}),
-		},
-		{
-			Name:        ToolTaskNote,
-			Description: "Append an inline note to a task's chronological note thread (creating a KindNote record linked via RelAbout) with optional attachments. pane defaults to $" + EnvPaneID + " and task defaults to $" + EnvTaskID + ". Returns {note, task}.",
-			InputSchema: object([]string{"task"}, props{
-				"task":        text("task ID; default $" + EnvTaskID),
-				"body":        text("note body text (required unless title is given)"),
-				"title":       text("optional note title; derived from the first body line when omitted"),
-				"authorKind":  oneOf("who authored the note; default agent", taskNoteAuthorKinds),
-				"authorLabel": text("display name of the note author"),
-				"pane":        text("pane ID the note was written from; default $" + EnvPaneID),
-				"attachments": attachmentSchema(),
-				"by":          by,
-			}),
-		},
-		{
-			Name:        ToolTaskThread,
-			Description: "Read a task together with its chronological note thread, deduplicated attachments (from the task and its notes), and linked context records. task defaults to $" + EnvTaskID + ". Returns {task, notes, attachments, context}.",
-			InputSchema: object([]string{"task"}, props{
-				"task": text("task ID; default $" + EnvTaskID),
-			}),
-		},
-		{
-			Name:        ToolTaskDispatch,
-			Description: "Query the agent task queue and render a deterministic Markdown pickup prompt containing task metadata, project prompt context, note threads, attachments, linked context, and progress-reporting MCP commands. Returns {prompt, count, tasks}.",
-			InputSchema: object([]string{}, props{
-				"project":               text("filter to this project/parent task ID and its descendants"),
-				"status":                oneOf("agent status filter; default queued", taskQueueStatuses),
-				"prompt":                text("optional extra instructions prepended to the generated prompt"),
-				"includeProjectContext": flag("include the project's prompt context (agents.promptContext: official, pinned and starred items by default); default true"),
-				"promptContext":         text("prompt-context set overriding the agents.promptContext setting: marks joined with + (official, pinned, starred) or none"),
-				"contextIds":            props{"type": "array", "items": props{"type": "string"}, "description": "explicit context record IDs overriding the project's default official context bundle"},
-			}),
-		},
-	}, taskLineageToolSpecs(by)...)
-}
-
-// HasTool reports whether name is one of the task.* tools.
-func (t *TaskTools) HasTool(name string) bool {
-	return slices.Contains([]string{
-		ToolTaskQueue,
-		ToolTaskFlagAgent,
-		ToolTaskNote,
-		ToolTaskThread,
-		ToolTaskDispatch,
-		ToolTaskRewrite,
-		ToolTaskSplit,
-		ToolTaskJoin,
-	}, name)
-}
-
-// Call runs one task.* tool with JSON arguments.
-func (t *TaskTools) Call(ctx context.Context, actor core.Actor, toolName string, rawArgs json.RawMessage) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
+	var st *data.Store
+	if t != nil {
+		st = t.store
 	}
-	var (
-		out any
-		err error
-	)
-	switch toolName {
-	case ToolTaskQueue:
-		var args TaskQueueArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = t.Queue(args)
-		}
-	case ToolTaskFlagAgent:
-		var args TaskFlagAgentArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = t.FlagAgent(agentActor(actor, args.By), args)
-		}
-	case ToolTaskNote:
-		var args TaskNoteArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = t.Note(agentActor(actor, args.By), args)
-		}
-	case ToolTaskThread:
-		var args TaskThreadArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = t.Thread(args)
-		}
-	case ToolTaskDispatch:
-		var args TaskDispatchArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = t.Dispatch(args)
-		}
-	case ToolTaskRewrite, ToolTaskSplit, ToolTaskJoin:
-		out, err = t.callTaskLineage(actor, toolName, rawArgs)
-	default:
-		return nil, fmt.Errorf("mcpui: unknown tool %q", toolName)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", toolName, err)
-	}
-	return out, nil
+	return toolSpecsForGroup("task", st)
 }
 
 func normalizeQueueStatus(raw string) (string, error) {

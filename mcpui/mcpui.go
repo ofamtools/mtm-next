@@ -52,7 +52,6 @@ const (
 )
 
 var pageKinds = config.PageKinds()
-var nodeKinds = config.PageNodeKinds()
 
 // ToolSpec describes one tool for an MCP tools/list reply.
 type ToolSpec struct {
@@ -152,43 +151,18 @@ func decodeArgs(raw json.RawMessage, into any) error {
 	return nil
 }
 
-// Call runs one tool with JSON arguments.
+// ToolSpecs returns the Open UI tool schemas from tools.json.
+func (r *Router) ToolSpecs() []ToolSpec {
+	var st *data.Store
+	if r != nil {
+		st = r.store
+	}
+	return toolSpecsForGroup("ui", st)
+}
+
+// Call runs one Open UI tool with JSON arguments via the unified Dispatcher.
 func (r *Router) Call(ctx context.Context, actor core.Actor, toolName string, rawArgs json.RawMessage) (any, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var (
-		out any
-		err error
-	)
-	switch toolName {
-	case ToolCreatePage:
-		var args CreatePageArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = r.CreatePage(actor, args)
-		}
-	case ToolUpdatePage:
-		var args UpdatePageArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = r.UpdatePage(actor, args)
-		}
-	case ToolAsk:
-		var args AskArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = r.Ask(actor, args)
-		}
-	case ToolListPages:
-		var args ListPagesArgs
-		if err = decodeArgs(rawArgs, &args); err == nil {
-			out, err = r.ListPages(args)
-		}
-	default:
-		return nil, fmt.Errorf("mcpui: unknown tool %q", toolName)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", toolName, err)
-	}
-	return out, nil
+	return (&Toolbox{Router: r, Getenv: func(string) string { return "" }}).Call(ctx, actor, toolName, rawArgs)
 }
 
 // --- ViewNode tree adapters -----------------------------------------------------

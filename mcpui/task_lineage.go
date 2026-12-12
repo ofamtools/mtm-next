@@ -1,7 +1,6 @@
 package mcpui
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"ofam.dev/mtm-next/data"
@@ -39,43 +38,23 @@ type taskJoinArgs struct {
 	By        string   `json:"by,omitempty"`
 }
 
+type taskLineageArgs struct {
+	Op        string               `json:"op,omitempty"`
+	Pane      string               `json:"pane,omitempty"`
+	SourceID  string               `json:"sourceID,omitempty"`
+	SourceIDs []string             `json:"sourceIDs,omitempty"`
+	Title     string               `json:"title,omitempty"`
+	Body      string               `json:"body,omitempty"`
+	Parts     []data.TaskSplitPart `json:"parts,omitempty"`
+	By        string               `json:"by,omitempty"`
+}
+
 type taskLineageResult struct {
 	Task  *data.Record  `json:"task,omitempty"`
 	Tasks []data.Record `json:"tasks,omitempty"`
 }
 
-func taskLineageToolSpecs(by props) []ToolSpec {
-	title := text("title of the new task")
-	body := text("Markdown body of the new task")
-	pane := text("pane that authored this write, related to the new tasks (default $MTM_PANE_ID)")
-	return []ToolSpec{
-		{
-			Name:        ToolTaskRewrite,
-			Description: "Create a rewrite of a task and link it to its source (archived when raw and refiner.foldOriginals is on; the link stays), placed where the source was. Returns {task}.",
-			InputSchema: object([]string{"sourceID", "title"}, props{
-				"sourceID": text("source task ID"), "title": title, "body": body, "by": by, "pane": pane,
-			}),
-		},
-		{
-			Name:        ToolTaskSplit,
-			Description: "Create tasks from a list of parts and link each to its source (archived when raw and refiner.foldOriginals is on; the link stays), placed where the source was. Returns {tasks}.",
-			InputSchema: object([]string{"sourceID", "parts"}, props{
-				"sourceID": text("source task ID"), "by": by, "pane": pane,
-				"parts": props{"type": "array", "minItems": 1, "items": object([]string{"title"}, props{"title": title, "body": body})},
-			}),
-		},
-		{
-			Name:        ToolTaskJoin,
-			Description: "Create a joined task and link it to all sources (archived when raw and refiner.foldOriginals is on; the links stay), placed per lineage.joinPlacement. Returns {task}.",
-			InputSchema: object([]string{"sourceIDs", "title"}, props{
-				"sourceIDs": props{"type": "array", "minItems": 2, "items": text("source task ID")},
-				"title":     title, "body": body, "by": by, "pane": pane,
-			}),
-		},
-	}
-}
-
-func (t *TaskTools) callTaskLineage(actor core.Actor, name string, raw json.RawMessage) (taskLineageResult, error) {
+func (t *TaskTools) runLineage(actor core.Actor, args taskLineageArgs) (taskLineageResult, error) {
 	var result taskLineageResult
 	settings, err := agentcfg.LoadLineageSettings(t.ConfigDir)
 	if err != nil {
@@ -85,22 +64,17 @@ func (t *TaskTools) callTaskLineage(actor core.Actor, name string, raw json.RawM
 	if err != nil {
 		return result, fmt.Errorf("refiner settings: %w", err)
 	}
-	switch name {
-	case ToolTaskRewrite:
-		var args taskRewriteArgs
-		if err = decodeArgs(raw, &args); err == nil {
-			result.Task, err = t.store.RewriteTask(args.SourceID, args.Title, args.Body, agentActor(actor, args.By), settings.Options(refiner.FoldOriginals, args.Pane))
-		}
-	case ToolTaskSplit:
-		var args taskSplitArgs
-		if err = decodeArgs(raw, &args); err == nil {
-			result.Tasks, err = t.store.SplitTask(args.SourceID, args.Parts, agentActor(actor, args.By), settings.Options(refiner.FoldOriginals, args.Pane))
-		}
-	case ToolTaskJoin:
-		var args taskJoinArgs
-		if err = decodeArgs(raw, &args); err == nil {
-			result.Task, err = t.store.JoinTasks(args.SourceIDs, args.Title, args.Body, agentActor(actor, args.By), settings.Options(refiner.FoldOriginals, args.Pane))
-		}
+	opts := settings.Options(refiner.FoldOriginals, args.Pane)
+	who := agentActor(actor, args.By)
+	switch args.Op {
+	case data.TaskTypeRewrite:
+		result.Task, err = t.store.RewriteTask(args.SourceID, args.Title, args.Body, who, opts)
+	case data.TaskTypeSplit:
+		result.Tasks, err = t.store.SplitTask(args.SourceID, args.Parts, who, opts)
+	case data.TaskTypeJoin:
+		result.Task, err = t.store.JoinTasks(args.SourceIDs, args.Title, args.Body, who, opts)
+	default:
+		return result, fmt.Errorf("unknown task lineage op %q", args.Op)
 	}
 	return result, err
 }

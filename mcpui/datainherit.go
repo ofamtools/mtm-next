@@ -21,29 +21,6 @@ type InheritFromArgs struct {
 	By           string          `json:"by,omitempty"`
 }
 
-func dataInheritToolSpec(by map[string]any) ToolSpec {
-	kinds := func(desc string) props {
-		return props{"type": "array", "items": props{"type": "string"}, "description": desc}
-	}
-	return ToolSpec{
-		Name: ToolInheritFrom,
-		Description: "Give target the relations of source in one undoable change set: source --kind--> X becomes target --kind--> X and X --kind--> source becomes X --kind--> target. " +
-			"Existing relations are skipped (idempotent); lineage kinds (derived_from, split_from, joined_from) are left out unless kinds names them. " +
-			"Accepts target/source as {kind, id} objects or \"kind:id\" strings.",
-		InputSchema: object([]string{"target", "source"}, props{
-			"target":       props{"description": "record that receives the relations: {kind, id} object or \"kind:id\" string"},
-			"source":       props{"description": "record whose relations are copied: {kind, id} object or \"kind:id\" string"},
-			"kinds":        kinds("optional allowlist of relation kinds to copy (empty: every kind but lineage)"),
-			"excludeKinds": kinds("optional relation kinds never to copy"),
-			"direction":    oneOf("which of the source's relations to copy (default both)", []string{data.InheritBoth, data.InheritOut, data.InheritIn}),
-			"includeRefs":  flag("also copy the source's single-valued ref fields (task, project, queue...) the target has not set; parent fields are never copied"),
-			"recursive":    flag("also copy relations of records reached through the source's relations"),
-			"depth":        count(fmt.Sprintf("hops to walk when recursive (default %d, max %d)", data.InheritDefaultRecursiveDepth, data.InheritMaxDepth)),
-			"by":           by,
-		}),
-	}
-}
-
 // InheritFrom copies source's relations (and optionally ref fields) onto target.
 func (d *DataTools) InheritFrom(actor core.Actor, args InheritFromArgs) (map[string]any, error) {
 	target, err := parseFlexibleRef(args.Target)

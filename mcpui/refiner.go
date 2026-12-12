@@ -3,7 +3,6 @@ package mcpui
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,41 +21,16 @@ const (
 	ToolRefinerDeny         = "refiner.deny"
 )
 
-func refinerToolSpecs() []ToolSpec {
-	ids := func(desc string) props {
-		return props{"type": "array", "items": props{"type": "string"}, "description": desc}
-	}
-	items := ids("Proposal task IDs")
-	sources := ids("Raw task IDs")
-	proposal := object([]string{"title"}, props{
-		"title": text("New task title, at most 30 words"), "description": text("Full details"),
-		"parent": text("Optional parent task ID"), "features": ids("Feature concept IDs"),
-	})
-	return []ToolSpec{
-		{Name: ToolRefinerRun, Description: "Dispatch active raw work to the configured refiner", InputSchema: object(nil, props{"sources": sources, "project": text("Project task ID when sources are omitted")})},
-		{Name: ToolRefinerPropose, Description: "Create refinement proposals linked to raw source tasks", InputSchema: object([]string{"sources", "items"}, props{
-			"sources": sources, "items": props{"type": "array", "items": proposal},
-		})},
-		{Name: ToolRefinerApprove, Description: "Approve the given refinement proposals", InputSchema: object([]string{"items"}, props{"items": items})},
-		{Name: ToolRefinerApproveQueue, Description: "Approve the given proposals and add them to a queue", InputSchema: object([]string{"items"}, props{"items": items, "queue": text("Queue name or ID")})},
-		{Name: ToolRefinerLeaveRaw, Description: "Dismiss all open proposals for the given raw sources", InputSchema: object([]string{"sources"}, props{"sources": sources})},
-		{Name: ToolRefinerDeny, Description: "Deny and archive the given proposals", InputSchema: object([]string{"items"}, props{"items": items})},
-	}
-}
-
-func isRefinerTool(name string) bool {
-	switch name {
-	case ToolRefinerRun, ToolRefinerPropose, ToolRefinerApprove, ToolRefinerApproveQueue, ToolRefinerLeaveRaw, ToolRefinerDeny:
-		return true
-	}
-	return false
-}
-
 type refinerTaskArgs struct {
 	Sources []string `json:"sources"`
 	Items   []string `json:"items"`
 	Project string   `json:"project"`
 	Queue   string   `json:"queue"`
+}
+
+type refinerActionArgs struct {
+	refinerTaskArgs
+	Op string `json:"op,omitempty"`
 }
 
 type RefinerRunResult struct {
@@ -65,61 +39,64 @@ type RefinerRunResult struct {
 	Warnings []string        `json:"warnings,omitempty"`
 }
 
-func (b *Toolbox) callRefinerOrUI(ctx context.Context, actor core.Actor, name string, raw json.RawMessage, getenv func(string) string) (any, error) {
-	if isRefinerTool(name) {
-		return b.callRefiner(ctx, actor, name, raw, getenv)
-	}
-	return b.Router.Call(ctx, actor, name, b.envDefaults(getenv, name, raw))
-}
-
-func (b *Toolbox) callRefiner(ctx context.Context, actor core.Actor, name string, raw json.RawMessage, getenv func(string) string) (any, error) {
-	dir := agentcfg.ConfigDir(getenv)
-	if b.Agents != nil && b.Agents.ConfigDir != "" {
-		dir = b.Agents.ConfigDir
-	}
+func (b *Toolbox) refinerConfig(getenv func(string) string) (string, agentcfg.RefinerSettings, error) {
+	dir := b.configDir(getenv)
 	settings, err := agentcfg.LoadRefinerSettings(dir)
 	if err != nil {
-		return nil, fmt.Errorf("refiner settings: %w", err)
+		return "", settings, fmt.Errorf("refiner settings: %w", err)
 	}
-	store := b.Data.store
-	if name == ToolRefinerPropose {
-		var req data.RefineProposalRequest
-		if err := decodeArgs(raw, &req); err != nil {
-			return nil, err
-		}
-		lineage, err := agentcfg.LoadLineageSettings(dir)
-		if err != nil {
-			return nil, fmt.Errorf("lineage settings: %w", err)
-		}
-		pane := cmp.Or(strings.TrimSpace(req.Pane), getenv(EnvPaneID))
-		return data.ProposeRefinementWith(store, req.Input(), settings.AutoAccept, actor, lineage.Options(settings.FoldOriginals, pane))
-	}
-	var args refinerTaskArgs
-	if err := decodeArgs(raw, &args); err != nil {
+	return dir, settings, nil
+}
+
+func (b *Toolbox) callRefinerPropose(actor core.Actor, req data.RefineProposalRequest, getenv func(string) string) (any, error) {
+	dir, settings, err := b.refinerConfig(getenv)
+	if err != nil {
 		return nil, err
 	}
-	switch name {
-	case ToolRefinerRun:
-		project := strings.TrimSpace(args.Project)
-		if project == "" {
-			for _, id := range append(args.Sources, getenv(EnvTaskID)) {
-				if id = strings.TrimSpace(id); id != "" {
-					project = store.RootTaskID(id)
-					break
-				}
+	lineage, err := agentcfg.LoadLineageSettings(dir)
+	if err != nil {
+		return nil, fmt.Errorf("lineage settings: %w", err)
+	}
+	pane := cmp.Or(strings.TrimSpace(req.Pane), getenv(EnvPaneID))
+	return data.ProposeRefinementWith(b.Data.store, req.Input(), settings.AutoAccept, actor, lineage.Options(settings.FoldOriginals, pane))
+}
+
+func (b *Toolbox) callRefinerRun(ctx context.Context, actor core.Actor, args refinerTaskArgs, getenv func(string) string) (RefinerRunResult, error) {
+	dir, settings, err := b.refinerConfig(getenv)
+	if err != nil {
+		return RefinerRunResult{}, err
+	}
+	store := b.Data.store
+	project := strings.TrimSpace(args.Project)
+	if project == "" {
+		for _, id := range append(args.Sources, getenv(EnvTaskID)) {
+			if id = strings.TrimSpace(id); id != "" {
+				project = store.RootTaskID(id)
+				break
 			}
 		}
-		return b.runRefiner(ctx, actor, dir, project, refinerTaskRefs(args.Sources), settings)
-	case ToolRefinerApprove:
-		return store.RefinerApprove(refinerTaskRefs(args.Items), settings.FoldOriginals, actor)
-	case ToolRefinerApproveQueue:
-		return store.RefinerApproveQueue(refinerTaskRefs(args.Items), args.Queue, settings.FoldOriginals, actor)
-	case ToolRefinerLeaveRaw:
-		return store.RefinerLeaveRawItems(refinerTaskRefs(args.Sources), actor)
-	case ToolRefinerDeny:
-		return store.RefinerDeny(refinerTaskRefs(args.Items), actor)
 	}
-	return nil, fmt.Errorf("unknown refiner tool %q", name)
+	return b.runRefiner(ctx, actor, dir, project, refinerTaskRefs(args.Sources), settings)
+}
+
+func (b *Toolbox) callRefinerAction(actor core.Actor, args refinerActionArgs, getenv func(string) string) (any, error) {
+	_, settings, err := b.refinerConfig(getenv)
+	if err != nil {
+		return nil, err
+	}
+	store := b.Data.store
+	switch args.Op {
+	case "approve":
+		return store.RefinerApprove(refinerTaskRefs(args.Items), settings.FoldOriginals, actor)
+	case "approve_queue":
+		return store.RefinerApproveQueue(refinerTaskRefs(args.Items), args.Queue, settings.FoldOriginals, actor)
+	case "leave_raw":
+		return store.RefinerLeaveRawItems(refinerTaskRefs(args.Sources), actor)
+	case "deny":
+		return store.RefinerDeny(refinerTaskRefs(args.Items), actor)
+	default:
+		return nil, fmt.Errorf("unknown refiner op %q", args.Op)
+	}
 }
 
 func refinerTaskRefs(ids []string) []core.Ref {

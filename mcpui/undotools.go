@@ -1,7 +1,6 @@
 package mcpui
 
 import (
-	"encoding/json"
 	"errors"
 
 	"ofam.dev/mtm-next/data"
@@ -35,36 +34,12 @@ type UndoToolResult struct {
 	Results []data.UndoResult `json:"results"`
 }
 
-func undoToolSpecs(by props) []ToolSpec {
-	onLater := oneOf("what to do with a field a later change set also wrote; default keep (keep the later value and report it)", data.UndoOnLaterValues())
-	return []ToolSpec{
-		{
-			Name:        ToolUndo,
-			Description: "Undo one change set alone; later change sets stay. With to, undo it and every later change set of the same actor, newest first. Fields a later change wrote again are kept and reported (onLater keep). Returns {results: [{changeSet, kept}]}.",
-			InputSchema: object([]string{"changeSet"}, props{
-				"changeSet": count("change set number (data.history lists them)"),
-				"to":        flag("undo back to this change set"),
-				"onLater":   onLater,
-				"by":        by,
-			}),
-		},
-		{
-			Name:        ToolRedo,
-			Description: "Redo what an undo took back: changeSet is the undo's number or the number of the change set it undid. Returns {results: [{changeSet, kept}]}.",
-			InputSchema: object([]string{"changeSet"}, props{
-				"changeSet": count("undo change set number, or the change set it undid"),
-				"onLater":   onLater,
-				"by":        by,
-			}),
-		},
-	}
+type undoOpArgs struct {
+	UndoArgs
+	Op string `json:"op,omitempty"`
 }
 
-func (d *DataTools) callUndoTool(actor core.Actor, toolName string, raw json.RawMessage) (*UndoToolResult, error) {
-	var args UndoArgs
-	if err := decodeArgs(raw, &args); err != nil {
-		return nil, err
-	}
+func (d *DataTools) applyUndo(actor core.Actor, args undoOpArgs) (*UndoToolResult, error) {
 	if args.ChangeSet <= 0 {
 		return nil, errors.New("changeSet is required")
 	}
@@ -72,7 +47,7 @@ func (d *DataTools) callUndoTool(actor core.Actor, toolName string, raw json.Raw
 	var out []data.UndoResult
 	var err error
 	switch {
-	case toolName == ToolRedo:
+	case args.Op == "redo":
 		var res data.UndoResult
 		res, err = d.store.RedoChangeSetWith(args.ChangeSet, who, args.OnLater)
 		out = []data.UndoResult{res}
