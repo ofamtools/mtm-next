@@ -532,52 +532,57 @@ func buildCanvasLeafBody(id, title string, leaf values.LayoutNode, borderless, f
 }
 
 func buildGhostSplitOverlay(id string, preview values.SplitPreview) []ochazukeui.ViewNode {
-	r1 := max(values.MinLayoutPct, min(preview.Ratio, values.MaxLayoutPct))
-	r2 := 100 - r1
+	pcts := preview.Pcts()
 	sep, keys := "│", "h/l"
 	containerKind := ochazukeui.KindHStack
 	if preview.Direction == values.LayoutDirHorizontal {
 		sep, keys = "─", "k/j"
 		containerKind = ochazukeui.KindVStack
 	}
-	bannerText := fmt.Sprintf("Split %s: %d%% %s %d%% (%s resize · enter apply · esc cancel)", preview.Direction, r1, sep, r2, keys)
+	parts := make([]string, len(pcts))
+	panes := make([]ochazukeui.ViewNode, len(pcts))
+	for i, pct := range pcts {
+		parts[i] = fmt.Sprintf("%d%%", pct)
+		letter := string(rune('A' + i))
+		tone := "accent"
+		var props map[string]any
+		if i == 0 {
+			tone = "focus"
+			props = map[string]any{"borderToken": "focus.border"}
+		}
+		panes[i] = ochazukeui.ViewNode{
+			ID:     fmt.Sprintf("%s/%d", id, i),
+			Kind:   ochazukeui.KindPanel,
+			Title:  fmt.Sprintf("%d%%", pct),
+			Tone:   tone,
+			Border: true,
+			Box:    layout.Constraints{Flex: pct},
+			Props:  props,
+			Children: []ochazukeui.ViewNode{
+				textNode(fmt.Sprintf("%s/%d/label", id, i), fmt.Sprintf("Region %s · %d%%", letter, pct), tone),
+			},
+		}
+	}
+	prefix := fmt.Sprintf("Split %s", preview.Direction)
+	if len(pcts) > values.MinSplitCount {
+		prefix = fmt.Sprintf("Split %s (%d)", preview.Direction, len(pcts))
+	}
+	bannerText := fmt.Sprintf("%s: %s (+/- · %s · enter · esc)", prefix, strings.Join(parts, " "+sep+" "), keys)
 	banner := textNode(id+"/banner", bannerText, "focus")
 	banner.Box = layout.Constraints{FixedH: 1}
 	banner.Facts = map[string]any{
 		"splitPreview":   true,
 		"splitDirection": preview.Direction,
-		"splitRatio":     r1,
-	}
-	first := ochazukeui.ViewNode{
-		ID:     id + "/a",
-		Kind:   ochazukeui.KindPanel,
-		Title:  fmt.Sprintf("%d%%", r1),
-		Tone:   "focus",
-		Border: true,
-		Box:    layout.Constraints{Flex: r1},
-		Props:  map[string]any{"borderToken": "focus.border"},
-		Children: []ochazukeui.ViewNode{
-			textNode(id+"/a/label", fmt.Sprintf("Region A · %d%%", r1), "focus"),
-		},
-	}
-	second := ochazukeui.ViewNode{
-		ID:     id + "/b",
-		Kind:   ochazukeui.KindPanel,
-		Title:  fmt.Sprintf("%d%%", r2),
-		Tone:   "accent",
-		Border: true,
-		Box:    layout.Constraints{Flex: r2},
-		Children: []ochazukeui.ViewNode{
-			textNode(id+"/b/label", fmt.Sprintf("Region B · %d%%", r2), "accent"),
-		},
+		"splitRatio":     pcts[0],
+		"splitCount":     len(pcts),
 	}
 	ghost := ochazukeui.ViewNode{
 		ID:       id + "/ghost",
 		Kind:     containerKind,
 		Gap:      1,
 		Box:      layout.Constraints{Flex: 1},
-		Facts:    map[string]any{"ghostSplit": true, "splitDirection": preview.Direction, "splitRatio": r1},
-		Children: []ochazukeui.ViewNode{first, second},
+		Facts:    map[string]any{"ghostSplit": true, "splitDirection": preview.Direction, "splitRatio": pcts[0], "splitCount": len(pcts)},
+		Children: panes,
 	}
 	return []ochazukeui.ViewNode{banner, ghost}
 }

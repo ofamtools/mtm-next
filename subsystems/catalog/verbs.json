@@ -530,6 +530,7 @@
   {"id": "designer.scrollPreview", "description": "Scroll the non-focusable Studio Live Preview pane", "params": [{"name": "lines", "type": "int"}, {"name": "delta", "type": "int"}]},
   {"id": "canvas.cycleSplit", "description": "Cycle or start a region split direction on the Layout Canvas", "params": [{"name": "direction", "type": "string", "enum": ["horizontal", "vertical"]}]},
   {"id": "canvas.adjustSplit", "description": "Adjust the active split ratio on the Layout Canvas", "params": [{"name": "delta", "type": "int"}, {"name": "ratio", "type": "int"}]},
+  {"id": "canvas.adjustSplitCount", "description": "Add or remove panes in the active split preview (minimum 2)", "params": [{"name": "delta", "type": "int"}]},
   {"id": "canvas.applySplit", "description": "Apply the staged split on the Layout Canvas"},
   {"id": "canvas.cancelSplit", "description": "Cancel the active split operation on the Layout Canvas"},
   {"id": "canvas.resizeEdge", "description": "Resize the focused region edge on the Layout Canvas", "params": [{"name": "edge", "type": "string", "enum": ["left", "right", "top", "bottom"]}, {"name": "dx", "type": "int"}, {"name": "dy", "type": "int"}, {"name": "delta", "type": "int"}]},

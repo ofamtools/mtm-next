@@ -299,6 +299,7 @@ func decodeLayoutChildren(raw any) ([]LayoutNode, error) {
 type SplitPreview struct {
 	Direction string `json:"direction"`
 	Ratio     int    `json:"ratio"`
+	Count     int    `json:"count,omitempty"`
 }
 
 // Clone returns a copy of p, or nil when p is nil.
@@ -441,23 +442,33 @@ func (c LayoutCanvas) CycleSplit() LayoutCanvas {
 	next.FocusPath = next.FocusedPath()
 	switch {
 	case !next.InSplitPreview():
-		next.SplitPreview = &SplitPreview{Direction: LayoutDirVertical, Ratio: DefaultLayoutSplitRatio}
+		next.SplitPreview = &SplitPreview{Direction: LayoutDirVertical, Ratio: DefaultLayoutSplitRatio, Count: MinSplitCount}
 	case next.SplitPreview.Direction == LayoutDirVertical:
-		next.SplitPreview = &SplitPreview{Direction: LayoutDirHorizontal, Ratio: DefaultLayoutSplitRatio}
+		cnt := next.SplitPreview.EffectiveCount()
+		ratio := 100 / cnt
+		if cnt*ratio < 100 {
+			ratio += 100 - cnt*ratio
+		}
+		next.SplitPreview = &SplitPreview{Direction: LayoutDirHorizontal, Ratio: ratio, Count: cnt}
 	default:
 		next.SplitPreview = nil
 	}
 	return next
 }
 
-// AdjustSplitPreview shifts the active split preview ratio by delta (clamped 10..90).
+// AdjustSplitPreview shifts the active split preview ratio by delta.
 func (c LayoutCanvas) AdjustSplitPreview(delta int) LayoutCanvas {
 	next := c.Clone()
 	if !next.InSplitPreview() || delta == 0 {
 		return next
 	}
-	base := clampSplitRatio(next.SplitPreview.Ratio)
-	next.SplitPreview.Ratio = max(MinLayoutPct, min(base+delta, MaxLayoutPct))
+	count := next.SplitPreview.EffectiveCount()
+	maxFirst := 100 - (count-1)*MinLayoutPct
+	base := next.SplitPreview.Ratio
+	if base <= 0 {
+		base = 100 / count
+	}
+	next.SplitPreview.Ratio = max(MinLayoutPct, min(base+delta, maxFirst))
 	return next
 }
 
@@ -472,70 +483,7 @@ func (c LayoutCanvas) CancelSplit() LayoutCanvas {
 // When splitting a leaf in the same direction as its parent container, it flattens
 // into N siblings so multi-column and multi-row edge resizing stays direct.
 func (c LayoutCanvas) ApplySplit() LayoutCanvas {
-	next := c.Clone()
-	if !next.InSplitPreview() {
-		return next
-	}
-	dir := normalizeLayoutDirection(next.SplitPreview.Direction)
-	next.SplitPreview = nil
-	path := next.FocusedPath()
-	target := nodePtrAtPath(&next.Root, path)
-	if dir == "" || target == nil || !target.IsLeaf() {
-		return next
-	}
-	ratio := clampSplitRatio(c.SplitPreview.Ratio)
-	border := target.Border
-	if border == "" {
-		border = LayoutBorderRounded
-	}
-	newLeaf := func(pct int) LayoutNode {
-		leaf := LayoutNode{ID: nextPrefixedID(next.Root, "r"), Title: nextRegionTitle(next.Root), Pct: pct, Border: border}
-		if dir == LayoutDirVertical {
-			leaf.MinWidth = DefaultVerticalMinWidth
-		}
-		return leaf
-	}
-	if len(path) > 0 {
-		parent := nodePtrAtPath(&next.Root, path[:len(path)-1])
-		idx := path[len(path)-1]
-		if parent != nil && parent.Direction == dir && len(parent.Children)+1 <= 100/MinLayoutPct {
-			firstPct, secondPct := splitSiblingBudget(parent.Children, idx, ratio)
-			first := parent.Children[idx].Clone()
-			first.Pct = firstPct
-			if dir == LayoutDirVertical && first.MinWidth == 0 {
-				first.MinWidth = DefaultVerticalMinWidth
-			}
-			second := newLeaf(secondPct)
-			updated := make([]LayoutNode, 0, len(parent.Children)+1)
-			updated = append(updated, parent.Children[:idx]...)
-			updated = append(updated, first, second)
-			updated = append(updated, parent.Children[idx+1:]...)
-			parent.Children = updated
-			next.FocusPath = slices.Clone(path)
-			return next
-		}
-	}
-	first := target.Clone()
-	first.Direction, first.Children, first.Pct = "", nil, ratio
-	if first.Border == "" {
-		first.Border = border
-	}
-	if dir == LayoutDirVertical && first.MinWidth == 0 {
-		first.MinWidth = DefaultVerticalMinWidth
-	}
-	containerPct := max(100, target.Pct)
-	if target.Pct > 0 {
-		containerPct = target.Pct
-	}
-	*target = LayoutNode{
-		ID:        nextPrefixedID(next.Root, "split"),
-		Direction: dir,
-		Pct:       containerPct,
-		MinWidth:  target.MinWidth,
-		Children:  []LayoutNode{first, newLeaf(100 - ratio)},
-	}
-	next.FocusPath = append(slices.Clone(path), 0)
-	return next
+	return c.applySplitPreview()
 }
 
 // ResizeHorizontal adjusts the focused region's left ("leading") or right ("trailing")

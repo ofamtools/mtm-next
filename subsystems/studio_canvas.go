@@ -16,7 +16,7 @@ import (
 // subsystems/catalog/verbs.json into the Prototype step table.
 func (p *Prototype) registerStudioCanvasSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	for _, action := range []string{
-		"cycleSplit", "adjustSplit", "applySplit", "cancelSplit",
+		"cycleSplit", "adjustSplit", "adjustSplitCount", "applySplit", "cancelSplit",
 		"resizeEdge", "toggleBorder", "assignView", "removeRegion",
 		"nextRegion", "prevRegion", "setMinWidth", "toggleWireframe",
 	} {
@@ -77,7 +77,18 @@ func (p *Prototype) runStudioCanvas(rs values.RunState, action string, a values.
 			}
 			canvas = canvas.AdjustSplitPreview(delta)
 		}
-		d.notice = fmt.Sprintf("Split ratio %d/%d", canvas.SplitPreview.Ratio, 100-canvas.SplitPreview.Ratio)
+		pcts := canvas.SplitPreview.Pcts()
+		d.notice = fmt.Sprintf("Split ratio %s", formatPcts(pcts))
+		d.noticeTone = "info"
+
+	case "adjustSplitCount":
+		if !canvas.InSplitPreview() {
+			return d.show(p, rs)
+		}
+		delta := a.Int("delta", 1)
+		canvas = canvas.AdjustSplitCount(delta)
+		pcts := canvas.SplitPreview.Pcts()
+		d.notice = fmt.Sprintf("Split %s (%d): %s", canvas.SplitPreview.Direction, len(pcts), formatPcts(pcts))
 		d.noticeTone = "info"
 
 	case "applySplit":
@@ -742,6 +753,14 @@ func parseCanvasResizeArgs(a values.Args) (axis, edge string, delta int) {
 		}
 		return axis, values.ResizeEdgeTrailing, delta
 	}
+}
+
+func formatPcts(pcts []int) string {
+	parts := make([]string, len(pcts))
+	for i, p := range pcts {
+		parts[i] = fmt.Sprintf("%d", p)
+	}
+	return strings.Join(parts, "/")
 }
 
 func refIDArg(a values.Args, key string) string {

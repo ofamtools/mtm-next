@@ -112,6 +112,24 @@ func TestBuilderSuiteEightTabStudioDefaultActivePages(t *testing.T) {
 	if !strings.Contains(c.DraftRef.ID, "new-page") && c.DraftRef.Kind != "page" {
 		t.Fatalf("new blank page draft ref = %s, want new page record", c.DraftRef)
 	}
+
+	// On the new blank canvas, +/- while in split preview adds/removes split panes
+	// (minimum 2), and Enter applies all N columns/rows at once.
+	s = listKeys(t, p, s, "shift+tab", "s", "+", "+")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if c.SplitPreview == nil || c.SplitPreview.EffectiveCount() != 4 {
+		t.Fatalf("after s + +, split count = %+v, want 4", c.SplitPreview)
+	}
+	s = listKeys(t, p, s, "-", "-", "-")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if c.SplitPreview == nil || c.SplitPreview.EffectiveCount() != 2 {
+		t.Fatalf("after - - -, split count should clamp at min 2, got %+v", c.SplitPreview)
+	}
+	s = listKeys(t, p, s, "=", "enter")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if leaves := c.LeafPaths(); len(leaves) != 3 {
+		t.Fatalf("after = and enter, expected 3 applied columns, got %d", len(leaves))
+	}
 }
 
 func TestBuilderSuiteVisualCanvasSplitResizeBorderAssignSyncAndUndoRedo(t *testing.T) {
