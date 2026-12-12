@@ -21,6 +21,14 @@ func recordThemeName(record values.Record) string {
 // withRecordThemes attaches pure record palette metadata at the shared adapter
 // boundary. Every registered view, including user views, follows this path.
 func withRecordThemes(node ui.ViewNode, in values.ViewInput) ui.ViewNode {
+	return applyRecordThemes(node, in, true)
+}
+
+func withRecordTheme(node ui.ViewNode, in values.ViewInput) ui.ViewNode {
+	return applyRecordThemes(node, in, false)
+}
+
+func applyRecordThemes(node ui.ViewNode, in values.ViewInput, descendants bool) ui.ViewNode {
 	var themes map[string]string
 	var selected, selectedTheme string
 	if in.Record != nil {
@@ -61,9 +69,11 @@ func withRecordThemes(node ui.ViewNode, in values.ViewInput) ui.ViewNode {
 			}
 			n.Props["rowThemes"] = rows
 		}
-		n.Children = slices.Clone(n.Children)
-		for i, child := range n.Children {
-			n.Children[i] = visit(child)
+		if descendants {
+			n.Children = slices.Clone(n.Children)
+			for i, child := range n.Children {
+				n.Children[i] = visit(child)
+			}
 		}
 		return n
 	}

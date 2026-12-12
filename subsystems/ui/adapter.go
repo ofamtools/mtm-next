@@ -18,7 +18,9 @@ type AdapterFunc struct {
 	// CollectionInputs optionally describes the mounted collection values Build uses.
 	CollectionInputs func(values.ViewInput) any
 	// ReadsGraph declares that Build resolves data through its input records.
-	ReadsGraph bool
+	ReadsGraph      bool
+	prepare         func(values.ViewInput, *values.Region, *viewPreparation)
+	projectionState func(values.Region) any
 }
 
 func (a AdapterFunc) Key() string { return a.Name }
@@ -32,7 +34,7 @@ func (a AdapterFunc) MountedCollection(in values.ViewInput) (any, bool) {
 
 func (a AdapterFunc) Build(in values.ViewInput) (ochazukeui.ViewNode, error) { return a.Fn(in) }
 
-func (a AdapterFunc) DependsOnGraph() bool { return a.ReadsGraph }
+func (a AdapterFunc) DependsOnGraph() bool { return a.ReadsGraph || a.prepare != nil }
 
 func usesGraph(component any) bool {
 	dep, ok := component.(interface{ DependsOnGraph() bool })
@@ -52,6 +54,9 @@ func (r *ViewRegistry) dependsOnGraph(key string, in values.ViewInput) bool {
 	c, _ := in.Params["composition"].(*composition)
 	if c == nil {
 		return false
+	}
+	if r.partDependsOnGraph(c.root) {
+		return true
 	}
 	for _, template := range c.templates {
 		if r.partDependsOnGraph(template) {

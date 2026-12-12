@@ -42,17 +42,7 @@ type viewDependencies struct {
 	input                values.ViewInput
 	registry, decorators uint64
 	hints                pickerHintSettings
-	graph                graphDependencies
-	graphPath            string
-	graphHistory         []string
-	graphHistoryCount    int
-}
-
-type graphDependencies struct {
-	origin values.Record
-	depth  int
-	pinned map[string]values.Ref
-	focus  []string
+	adapterState         any
 }
 
 type pickerHintSettings struct {
@@ -66,13 +56,12 @@ type mountedRevision struct {
 }
 
 type projectedView struct {
-	deps       viewDependencies
-	mounted    mountedRevision
-	reader     values.GraphReader
-	node       ui.ViewNode
-	expires    time.Time
-	properties []values.PropertyPresentation
-	graph      values.RelationGraph
+	deps     viewDependencies
+	mounted  mountedRevision
+	reader   values.GraphReader
+	node     ui.ViewNode
+	expires  time.Time
+	prepared map[preparationKey]preparedValue
 }
 
 var projectionCacheKey atomic.Uint64
@@ -96,22 +85,13 @@ func (p RegionProjector) projectView(r values.Region, id string, in values.ViewI
 			deps.hints.baseModes = r.BaseModes()
 		}
 	}
-	if view == "relation-graph" && in.Record != nil {
-		deps.graph.origin, _ = r.Nav().Selected()
-		deps.graph.depth = r.GraphMaxDepth()
-		deps.graph.pinned = r.GraphPinned()
-		deps.graph.focus = values.Args(r.ViewParams()).Strings("focusRelations")
-		deps.graphPath = r.GraphFocusedPath()
-		deps.graphHistory = r.GraphTrail(values.RelationGraph{})
-		deps.graphHistoryCount = r.GraphHistoryCount()
+	if adapter, ok := views.adapters[view].adapter.(AdapterFunc); ok && adapter.projectionState != nil {
+		deps.adapterState = adapter.projectionState(r)
 	}
-
-	prepareGraph := !deps.graph.origin.Ref().IsZero() && in.Params["relationGraph"] == nil
-	prepareProperties := view == "show" && in.Record != nil && in.Params["properties"] == nil
 	previous, found := p.projector.previous[id]
 	// Prepared values and adapters that resolve through the graph depend on
 	// its revision. Mounted inputs already carry the data for pure adapters.
-	graphDependent := views.dependsOnGraph(view, in) || prepareProperties || prepareGraph
+	graphDependent := views.dependsOnGraph(view, in)
 	if graphDependent {
 		deps.readerRev = p.output.revision(reader)
 		runtime := p.projector.runtime
@@ -151,29 +131,12 @@ func (p RegionProjector) projectView(r values.Region, id string, in values.ViewI
 		in.Params["now"] = p.output.now
 		in.Params[timestampExpiryParam] = &result.expires
 	}
-	sameData := found && sameReader && deps.view == previous.deps.view &&
-		deps.readerRev == previous.deps.readerRev && deps.runtimeRev == previous.deps.runtimeRev
-	if prepareProperties {
-		if sameData && previous.deps.input.Params["properties"] == nil && reflect.DeepEqual(deps.input.Record, previous.deps.input.Record) {
-			result.properties = previous.properties
-		} else {
-			result.properties = in.Record.PresentProperties()
-		}
-		in.Params["properties"] = result.properties
+	prep := viewPreparation{view: view, id: id, region: r}
+	if found && sameReader && deps.view == previous.deps.view && deps.registry == previous.deps.registry &&
+		deps.readerRev == previous.deps.readerRev && deps.runtimeRev == previous.deps.runtimeRev {
+		prep.previous = previous.prepared
 	}
-	if prepareGraph {
-		if sameData && previous.deps.input.Params["relationGraph"] == nil && reflect.DeepEqual(deps.graph, previous.deps.graph) {
-			result.graph = previous.graph
-		} else {
-			result.graph, _ = r.BuildRegionRelationGraph()
-		}
-		in.Params["relationGraph"] = result.graph
-		in.Params["focusedPath"] = deps.graphPath
-		in.Params["graphTrail"] = r.GraphTrail(result.graph)
-		in.Params["graphHistoryCount"] = deps.graphHistoryCount
-	}
-	prepareApprovals(in, view)
-	node, err := views.Build(view, in)
+	node, err := views.build(view, in, &prep)
 	if err != nil {
 		p.output.warn(err)
 		return textNode(id, err.Error(), "error")
@@ -185,6 +148,7 @@ func (p RegionProjector) projectView(r values.Region, id string, in values.ViewI
 			node.CacheKey = projectionCacheKey.Add(1)
 		}
 		result.node = node
+		result.prepared = prep.current
 		p.projector.current[id] = result
 	}
 	return node

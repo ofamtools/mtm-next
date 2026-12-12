@@ -9,6 +9,33 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
+func prepareApprovalQueue(in values.ViewInput, _ *values.Region, prep *viewPreparation) {
+	if in.Params["approvalItems"] != nil {
+		return
+	}
+	set, _ := viewportSet(in)
+	resolved := make(map[values.Ref]values.ApprovalItem, set.Len())
+	for _, rec := range set.Items() {
+		resolved[rec.Ref()] = prepareApprovalItem(in, prep, rec)
+	}
+	in.Params["approvalItems"] = resolved
+}
+
+func prepareApprovalDetail(in values.ViewInput, _ *values.Region, prep *viewPreparation) {
+	if in.Params["approvalItem"] != nil {
+		return
+	}
+	if rec, err := inputRecord(in); err == nil {
+		in.Params["approvalItem"] = prepareApprovalItem(in, prep, rec)
+	}
+}
+
+func prepareApprovalItem(in values.ViewInput, prep *viewPreparation, rec values.Record) values.ApprovalItem {
+	return prepareValue(prep, in, "approvalItem", rec.Ref(), rec, func() values.ApprovalItem {
+		return values.PresentApprovalItem(rec)
+	})
+}
+
 // buildApprovalQueue renders pending approvals, ui.ask decisions, signals, and
 // resolved history as a theme-tokenized grouped table with zero raw IDs.
 func (r *ViewRegistry) buildApprovalQueue(in values.ViewInput) (ochazukeui.ViewNode, error) {

@@ -3,6 +3,7 @@ package values
 import (
 	"maps"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -358,6 +359,25 @@ func (rs RunState) Value(key string) (any, bool) {
 
 // WithScreen returns a copy with s.
 func (rs RunState) WithScreen(s Screen) RunState { rs.screen = s; return rs }
+
+// RestoreCaller restores the caller's subject and named slots after a
+// composed step, retaining the child's new slots and latest result. An
+// explicit result name receives the child's result on success.
+func (rs RunState) RestoreCaller(caller RunState, result string) RunState {
+	next := make(Map, len(rs.values)+1)
+	maps.Copy(next, rs.values)
+	next["$subject"] = caller.values["$subject"]
+	for name, value := range caller.values {
+		if strings.HasPrefix(name, "$step.") {
+			next[name] = value
+		}
+	}
+	if result != "" && rs.err == nil {
+		next["$step."+result] = next["$prev"]
+	}
+	rs.values = next
+	return rs
+}
 
 // Invoke asks the action interpreter to run a command against the updated
 // screen before continuing with the remaining steps.
