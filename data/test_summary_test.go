@@ -8,6 +8,7 @@ import (
 )
 
 func TestFormatCompactTestSummary(t *testing.T) {
+	t.Parallel()
 	failure := TestOutcome{Package: "example.org/pkg", Name: "TestBroken", Output: "wanted 7"}
 	outcomes := []TestOutcome{{Passed: true}, {Passed: true, Output: "pass details"}, {Skipped: true}, failure, {Passed: true}}
 	for _, tc := range []struct {
@@ -29,6 +30,7 @@ func TestFormatCompactTestSummary(t *testing.T) {
 }
 
 func TestParseGoTestJSON(t *testing.T) {
+	t.Parallel()
 	stream := `{"Action":"start","Package":"alpha"}
 {"Action":"start","Package":"beta"}
 {"Action":"run","Package":"alpha","Test":"TestA"}
@@ -69,6 +71,7 @@ legacy_test.go:10: undefined: input
 }
 
 func TestParseGoTestJSONRequiresTestEvents(t *testing.T) {
+	t.Parallel()
 	stream := "some text\n{\"Action\":\"fail\",\"message\":\"unrelated JSON\"}\n"
 	if result, err := ParseGoTestJSON(strings.NewReader(stream)); !errors.Is(err, ErrNoGoTestEvents) || len(result) != 0 {
 		t.Fatalf("ordinary output produced %+v, %v", result, err)

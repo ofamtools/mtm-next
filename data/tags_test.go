@@ -8,6 +8,7 @@ import (
 )
 
 func TestTagNormalizeAndSplit(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string]string{
 		"  #UX  ": "ux", "Needs  Review": "needs-review", "## p0": "p0", "#": "", "": "",
 	} {
@@ -21,6 +22,7 @@ func TestTagNormalizeAndSplit(t *testing.T) {
 }
 
 func TestTagEnsureAllAndByRef(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "a task"})
 	note := create(t, s, KindNote, map[string]any{"title": "a note"})

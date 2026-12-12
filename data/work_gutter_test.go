@@ -18,6 +18,7 @@ func gutterGlyphs(cells []WorkGutterCell) string {
 // Every column projects independently: one cell each, blank when it has
 // nothing to say, with the stated precedence inside a column.
 func TestWorkGutterCells(t *testing.T) {
+	t.Parallel()
 	// The Work default: its own columns, with the flags group standing for
 	// the default flag columns.
 	defaultCols := ExpandGutterColumns([]string{WorkGutterAttention, WorkGutterRefinement, WorkGutterPipeline, WorkGutterFlags, WorkGutterSubtasks}, FlagGutterColumnNames())
@@ -74,6 +75,7 @@ func TestWorkGutterCells(t *testing.T) {
 // A task that leaves idea readiness drops the legacy idea markers, so it is
 // never shown as raw while still refused as an idea.
 func TestSetTaskReadinessClearsLegacyIdeaMarkers(t *testing.T) {
+	t.Parallel()
 	s, err := Open(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatal(err)

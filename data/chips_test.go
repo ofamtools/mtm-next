@@ -7,6 +7,7 @@ import (
 )
 
 func TestChipDefaultTypeRegistry(t *testing.T) {
+	t.Parallel()
 	r := DefaultTypeRegistry()
 	for _, tc := range []struct{ kind, lineage, verbs string }{
 		{"dir", "dir", "cd ls find move delete"},
@@ -41,6 +42,7 @@ func TestChipDefaultTypeRegistry(t *testing.T) {
 }
 
 func TestChipTypeRegistryCycleAndOverride(t *testing.T) {
+	t.Parallel()
 	child := TypeSpec{Kind: "child", Parent: "parent", Verbs: []ChipVerb{{ID: "open", Args: []string{"child"}}}}
 	r := NewTypeRegistry(child,
 		TypeSpec{Kind: "parent", Parent: "ancestor", Verbs: []ChipVerb{{ID: "open", Args: []string{"parent"}}, {ID: "copy"}}},

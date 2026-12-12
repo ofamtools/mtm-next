@@ -248,6 +248,7 @@ func TestQueryPerfParentPushdownAndIndexes(t *testing.T) {
 }
 
 func TestQueryPerfMaxChangeSetAndEdgeCases(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -348,6 +349,7 @@ func TestQueryPerfMaxChangeSetAndEdgeCases(t *testing.T) {
 }
 
 func TestQueryChangedSinceDeltaAndPlans(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -415,6 +417,7 @@ func TestQueryChangedSinceDeltaAndPlans(t *testing.T) {
 }
 
 func TestQueryPushedLimitSortByTimestamps(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

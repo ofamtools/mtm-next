@@ -25,6 +25,7 @@ func makeGitRepo(t *testing.T, path string, worktree bool) {
 }
 
 func TestScanGitReposDepthAndPruning(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	makeGitRepo(t, filepath.Join(base, "repo"), false)
 	makeGitRepo(t, filepath.Join(base, "repo", "nested"), false)
@@ -108,6 +109,7 @@ func TestBaseDirStorePersistenceAndDepth(t *testing.T) {
 }
 
 func TestBaseDirStoreFailedRescanPreservesSnapshot(t *testing.T) {
+	t.Parallel()
 	parent := t.TempDir()
 	baseA, baseZ := filepath.Join(parent, "a"), filepath.Join(parent, "z")
 	makeGitRepo(t, baseA, false)

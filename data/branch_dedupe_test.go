@@ -22,6 +22,7 @@ func worktreeFixture(t *testing.T, s *Store) (*fakeGit, *Record) {
 }
 
 func TestSyncReadsEachRepositoryOnce(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	fake, main := worktreeFixture(t, s)
 	res, err := s.SyncBranches(context.Background(), GitSyncOptions{Run: fake.run}, owner)
@@ -47,6 +48,7 @@ func TestSyncReadsEachRepositoryOnce(t *testing.T) {
 }
 
 func TestDedupeBranchesFoldsWorktreeFolders(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	fake, main := worktreeFixture(t, s)
 	// Records made before the folders were known: a duplicate branch and a

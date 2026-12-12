@@ -11,6 +11,7 @@ import (
 // A value typed as text reads as the type it looks like, or as the type
 // named; a reference needs the resolver to know the record.
 func TestReadPropValue(t *testing.T) {
+	t.Parallel()
 	known := func(text string) (core.Ref, bool) {
 		if text == "task:t1" || text == "t1" {
 			return core.Ref{Kind: "task", ID: "t1"}, true
@@ -61,6 +62,7 @@ func TestReadPropValue(t *testing.T) {
 // A put keeps the props its items hold, so a reader learns them without
 // going through the items.
 func TestReadCacheProps(t *testing.T) {
+	t.Parallel()
 	c := NewReadCache()
 	c.Put("k", []Record{{Fields: map[string]any{"title": "a", "empty": ""}}, {Fields: map[string]any{"color": "red", "done": false}}}, 2)
 	if got, want := c.Props("k"), []string{"color", "done", "title"}; !slices.Equal(got, want) {

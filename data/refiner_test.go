@@ -17,6 +17,7 @@ func rawRefinerTask(t *testing.T, store *Store, title string, parent core.Ref) c
 }
 
 func TestRefinerProposalLineageAndUndo(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name         string
 		sourceCount  int
@@ -90,6 +91,7 @@ func TestRefinerProposalLineageAndUndo(t *testing.T) {
 }
 
 func TestRefinerRejectsIneligibleSourcesAndInvalidItems(t *testing.T) {
+	t.Parallel()
 	store := openTest(t)
 	idea := create(t, store, KindTask, map[string]any{"title": "Idea", FieldReadiness: ReadinessIdea})
 	legacy := create(t, store, KindTask, map[string]any{"title": "Legacy"})
@@ -115,6 +117,7 @@ func TestRefinerRejectsIneligibleSourcesAndInvalidItems(t *testing.T) {
 }
 
 func TestRefinerSettle(t *testing.T) {
+	t.Parallel()
 	store := openTest(t)
 	source := rawRefinerTask(t, store, "Raw", core.Ref{})
 	makeProposals := func() []Record {
@@ -160,6 +163,7 @@ func TestRefinerSettle(t *testing.T) {
 }
 
 func TestRefinerApproveQueue(t *testing.T) {
+	t.Parallel()
 	store := openTest(t)
 	project := create(t, store, KindTask, map[string]any{"title": "Project"})
 	queue, err := store.EnsureNamedQueue("Backlog", project.ID, nil, owner)

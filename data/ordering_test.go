@@ -52,6 +52,7 @@ func orderedTitles(t *testing.T, s *Store) string {
 }
 
 func TestContextOrderingMarkedFirstByOccurrences(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	seedOrderedContext(t, s)
 	if got := s.OrderingName(KindContext); got != "occurrence" {
@@ -73,6 +74,7 @@ func TestContextOrderingMarkedFirstByOccurrences(t *testing.T) {
 }
 
 func TestPromptContextBlockFollowsOrdering(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	seedOrderedContext(t, s)
 	block, err := s.PromptContextBlock("", PromptContextDefault)
@@ -93,6 +95,7 @@ func TestPromptContextBlockFollowsOrdering(t *testing.T) {
 }
 
 func TestBackfillContextOccurrencesIdempotent(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	pane := core.Ref{Kind: KindPane, ID: "p1"}
 	first := create(t, s, KindContext, map[string]any{"title": "a", "value": "https://a", "canonKey": "url:a", "pane": pane})

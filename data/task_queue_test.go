@@ -13,6 +13,7 @@ import (
 )
 
 func TestSchemaAgentQueueFieldsAndRules(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 
 	taskSchema, ok := reg.Get(KindTask)
@@ -82,6 +83,7 @@ func TestSchemaAgentQueueFieldsAndRules(t *testing.T) {
 }
 
 func TestSetTaskAgentFlagTransitions(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -149,6 +151,7 @@ func TestSetTaskAgentFlagTransitions(t *testing.T) {
 }
 
 func TestMarkTasksDispatchedAndFlagTransitions(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -256,6 +259,7 @@ func TestMarkTasksDispatchedAndFlagTransitions(t *testing.T) {
 }
 
 func TestAppendTaskNoteThreadsAndMarkRead(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -405,6 +409,7 @@ func TestAppendTaskNoteThreadsAndMarkRead(t *testing.T) {
 }
 
 func TestQueryAgentQueueFilteringSortingSubtreeAndPrompt(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -630,6 +635,7 @@ func TestQueryAgentQueueFilteringSortingSubtreeAndPrompt(t *testing.T) {
 }
 
 func TestQueryAgentQueueOfficialProjectContextAutoInjectAndOverrides(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

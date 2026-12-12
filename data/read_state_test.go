@@ -8,6 +8,7 @@ import (
 )
 
 func TestReadStateOwnerCreatedTaskIsReadAndAgentTaskIsUnread(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	cliUser := core.Actor{Kind: "user", ID: "cli", Label: "mtm CLI"}
 	sysActor := core.Actor{Kind: "system", ID: "mtm.seed"}
@@ -63,6 +64,7 @@ func TestReadStateOwnerCreatedTaskIsReadAndAgentTaskIsUnread(t *testing.T) {
 }
 
 func TestReadStateOrderAndReadAtDoNotBumpUpdatedAt(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	daemonActor := core.Actor{Kind: "system", ID: "mtm.daemon", Label: "daemon"}
 	viewerActor := core.Actor{Kind: "system", ID: "mtm.view", Label: "viewed"}
@@ -122,6 +124,7 @@ func TestReadStateOrderAndReadAtDoNotBumpUpdatedAt(t *testing.T) {
 }
 
 func TestReadStateOwnerPatchStaysReadAndAgentPatchSurfacesUnread(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 
 	task := create(t, s, KindTask, map[string]any{"title": "Initial", "workStatus": "todo"})

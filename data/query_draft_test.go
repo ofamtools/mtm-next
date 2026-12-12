@@ -19,6 +19,7 @@ func draftTask(t *testing.T) (Schema, []QueryFieldDef) {
 }
 
 func TestQueryDraftOffersOperatorsOnlyWhenTheyMeanSomething(t *testing.T) {
+	t.Parallel()
 	_, fields := draftTask(t)
 	d := NewQueryDraft(QueryModeFilter, QuerySpec{}, fields)
 	if d.CanCombine() || d.CanCloseParen() {
@@ -48,6 +49,7 @@ func TestQueryDraftOffersOperatorsOnlyWhenTheyMeanSomething(t *testing.T) {
 }
 
 func TestQueryDraftQuantifiersInsideAndOutsideGroups(t *testing.T) {
+	t.Parallel()
 	sc, fields := draftTask(t)
 	recs := []Record{
 		{ID: "1", Kind: KindTask, Fields: map[string]any{"workStatus": "todo", "priority": "P1"}},
@@ -104,6 +106,7 @@ func TestQueryDraftQuantifiersInsideAndOutsideGroups(t *testing.T) {
 }
 
 func TestQueryDraftRemoveClauseLeavesNothingDangling(t *testing.T) {
+	t.Parallel()
 	_, fields := draftTask(t)
 	d := NewQueryDraft(QueryModeFilter, QuerySpec{}, fields)
 	d.SelectField("priority")
@@ -128,6 +131,7 @@ func TestQueryDraftRemoveClauseLeavesNothingDangling(t *testing.T) {
 }
 
 func TestQueryDraftGroupAndSortTransitions(t *testing.T) {
+	t.Parallel()
 	_, fields := draftTask(t)
 	d := NewQueryDraft(QueryModeGroup, QuerySpec{}, fields)
 	if d.ShowsValues() {
@@ -186,6 +190,7 @@ func TestQueryDraftGroupAndSortTransitions(t *testing.T) {
 }
 
 func TestQueryDraftNeverEditsTheQueryItStartedFrom(t *testing.T) {
+	t.Parallel()
 	_, fields := draftTask(t)
 	applied := QuerySpec{Tokens: []ExprToken{{Kind: ExprTokenClause, Field: "priority", Values: []string{"P1"}}}}
 	d := NewQueryDraft(QueryModeFilter, applied, fields)
@@ -198,6 +203,7 @@ func TestQueryDraftNeverEditsTheQueryItStartedFrom(t *testing.T) {
 }
 
 func TestClauseLabelsNameReferencesByTheirChip(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 	doc, ok := reg.Get(KindDocument)
 	if !ok || !slices.Contains(doc.RefFieldNames(), "task") {
@@ -240,6 +246,7 @@ func TestClauseLabelsNameReferencesByTheirChip(t *testing.T) {
 // its listed values, removal, the library form, and the old single groupBy
 // loading as the first level.
 func TestQueryDraftGroupLevels(t *testing.T) {
+	t.Parallel()
 	_, fields := draftTask(t)
 	d := NewQueryDraft(QueryModeGroup, QuerySpec{}, fields)
 	d.SelectField("tag")

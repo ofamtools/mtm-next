@@ -9,6 +9,7 @@ import (
 )
 
 func TestRetypeKeepsValuesAndAddsDefaults(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	note := create(t, s, KindNote, map[string]any{"title": "idea", "mood": "bright"})
 	if _, _, err := s.Star(note.Ref(), owner); err != nil {
@@ -41,6 +42,7 @@ func TestRetypeKeepsValuesAndAddsDefaults(t *testing.T) {
 }
 
 func TestRetypeMovesRelationsInboundRefsAndLinks(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	note := create(t, s, KindNote, map[string]any{"title": "n", "defaultDir": "/tmp/retype-wt"}).Ref()
 	doc := create(t, s, KindDocument, map[string]any{"title": "plan"}).Ref()
@@ -82,6 +84,7 @@ func TestRetypeMovesRelationsInboundRefsAndLinks(t *testing.T) {
 }
 
 func TestRetypeUndoRestoresOldKind(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	note := create(t, s, KindNote, map[string]any{"title": "n"}).Ref()
 	doc := create(t, s, KindDocument, map[string]any{"title": "plan"}).Ref()

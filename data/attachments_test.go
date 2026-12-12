@@ -11,6 +11,7 @@ import (
 )
 
 func TestWriteManagedBytes(t *testing.T) {
+	t.Parallel()
 	root := filepath.Join(t.TempDir(), "managed")
 	pngBytes := []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0x00, 0x01}
 
@@ -57,6 +58,7 @@ func TestWriteManagedBytes(t *testing.T) {
 }
 
 func TestParseRichTokens(t *testing.T) {
+	t.Parallel()
 	input := strings.Join([]string{
 		"Review @data/schema.go and (@task:t123), plus @context:ctx-9 and @agent:claude.",
 		"Also check @data/schema.go again, @ui.page:p1, @README.md, and @main.go:42!",
@@ -79,6 +81,7 @@ func TestParseRichTokens(t *testing.T) {
 }
 
 func TestParseRichTokensStartOfStringAndEdgeCases(t *testing.T) {
+	t.Parallel()
 	got := ParseRichTokens("/deploy $release @task:abc @src/app.go")
 	want := RichTokens{
 		Files:    []string{"src/app.go"},
@@ -97,6 +100,7 @@ func TestParseRichTokensStartOfStringAndEdgeCases(t *testing.T) {
 }
 
 func TestEncodeDecodeAttachments(t *testing.T) {
+	t.Parallel()
 	if got := DecodeAttachments(nil); got != nil {
 		t.Fatalf("DecodeAttachments(nil) = %#v, want nil", got)
 	}

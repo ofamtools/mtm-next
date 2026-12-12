@@ -7,6 +7,7 @@ import (
 )
 
 func TestFilterFocusProjects(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	items := []string{"apollo", "borealis", "bucket", ""}
 	id := func(s string) string { return s }

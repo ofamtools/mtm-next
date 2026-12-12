@@ -11,6 +11,7 @@ import (
 // outgoing relations (default), every relation or none; one undo removes
 // the copy and its relations.
 func TestDuplicateCopiesValuesAndRelations(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "ship", "mood": "bright"}).Ref()
 	doc := create(t, s, KindDocument, map[string]any{"title": "plan"}).Ref()

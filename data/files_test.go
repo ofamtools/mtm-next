@@ -47,6 +47,7 @@ func TestManagedFilesBoundary(t *testing.T) {
 }
 
 func TestTaskTreeOrderAndPatchManyUndo(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

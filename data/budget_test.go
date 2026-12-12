@@ -3,6 +3,7 @@ package data
 import "testing"
 
 func TestEvaluatePaneBudget(t *testing.T) {
+	t.Parallel()
 	cfg := ParseBudgetConfig(
 		[]any{
 			map[string]any{"match": "neon-3-ultra", "maxPrompts": 5},
@@ -46,6 +47,7 @@ func TestEvaluatePaneBudget(t *testing.T) {
 }
 
 func TestDefaultBudgetSettingsParse(t *testing.T) {
+	t.Parallel()
 	cfg := ParseBudgetConfig(DefaultBudgetSettings())
 	if len(cfg.Rules) == 0 || len(cfg.Limits) == 0 {
 		t.Fatalf("defaults parsed to %d rules, %d limits", len(cfg.Rules), len(cfg.Limits))

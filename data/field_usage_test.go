@@ -10,6 +10,7 @@ import (
 // false is a value) and the record columns by their rule: starred records
 // for starStatus, pins for pinned, every record for createdAt.
 func TestFieldUsage(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	actor := core.Actor{Kind: "agent", ID: "test"}
 	one, _, err := s.Create(CreateInput{Kind: "task", Fields: map[string]any{"title": "one", "zzFlag": false, "zzEmpty": "", "zzList": []any{}}}, actor)

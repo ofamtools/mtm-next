@@ -18,6 +18,7 @@ func clipStore(t *testing.T) *Store {
 }
 
 func TestClipPutDerivesTitleKindAndRootProject(t *testing.T) {
+	t.Parallel()
 	store := clipStore(t)
 	actor := core.Actor{Kind: "agent", ID: "test"}
 	proj, _, err := store.Create(CreateInput{Kind: KindTask, Fields: map[string]any{"title": "Proj"}}, actor)
@@ -63,6 +64,7 @@ func TestClipPutDerivesTitleKindAndRootProject(t *testing.T) {
 }
 
 func TestClipListNewestFirstFiltersAndCopiedAt(t *testing.T) {
+	t.Parallel()
 	store := clipStore(t)
 	actor := core.Actor{Kind: "user", ID: "owner"}
 	put := func(in ClipInput) *Record {

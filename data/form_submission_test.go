@@ -18,6 +18,7 @@ func specs(names ...string) []core.ParamSpec {
 }
 
 func TestFormSubmissionFieldDiff(t *testing.T) {
+	t.Parallel()
 	before := &Record{Kind: KindTask, ID: "t1", ChangeSetNumber: 7, StarStatus: StarUnstarred, ArchiveStatus: ArchiveActive,
 		Fields: map[string]any{"title": "a", "description": "gone soon", "priority": "P1", "estimate": int64(3)}}
 	sub := FormSubmission{
@@ -44,6 +45,7 @@ func TestFormSubmissionFieldDiff(t *testing.T) {
 }
 
 func TestFormSubmissionStatusOverlay(t *testing.T) {
+	t.Parallel()
 	old := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
 	until := old.Add(time.Hour)
 	before := &Record{Kind: KindTask, ID: "t1", StarStatus: StarUnstarred, ArchiveStatus: ArchiveActive, SnoozedUntil: &old,
@@ -81,6 +83,7 @@ func TestFormSubmissionStatusOverlay(t *testing.T) {
 }
 
 func TestFormSubmissionCommitsOneUndo(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rec := create(t, s, KindTask, map[string]any{"title": "a"})
 	until := time.Date(2030, 1, 1, 9, 0, 0, 0, time.UTC)
@@ -103,6 +106,7 @@ func TestFormSubmissionCommitsOneUndo(t *testing.T) {
 }
 
 func TestPatchManyMatchesPatch(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	one := create(t, s, KindTask, map[string]any{"title": "one"})
 	many := create(t, s, KindTask, map[string]any{"title": "many"})
@@ -127,6 +131,7 @@ func TestPatchManyMatchesPatch(t *testing.T) {
 }
 
 func TestPatchRollsBackOnFailure(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rec := create(t, s, KindTask, map[string]any{"title": "kept"})
 	// "a" sorts before "z", so "a" is applied before "z" fails.

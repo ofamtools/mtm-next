@@ -80,6 +80,7 @@ func searchFixture(t *testing.T) (*Store, map[string]core.Ref, time.Time) {
 // TestSearchAcrossNouns runs each query over the fixture with the store's
 // pushdown and again with Go alone, and wants the same records both ways.
 func TestSearchAcrossNouns(t *testing.T) {
+	t.Parallel()
 	s, names, now := searchFixture(t)
 	tenDaysAgo := now.AddDate(0, 0, -10).Format("2006-01-02")
 	cases := []struct {
@@ -154,6 +155,7 @@ func TestSearchAcrossNouns(t *testing.T) {
 // The limit keeps the first matches in order and Total counts them all;
 // @sort orders; a hit names its title and what matched.
 func TestSearchLimitOrderAndRow(t *testing.T) {
+	t.Parallel()
 	s, names, now := searchFixture(t)
 	res, err := s.SearchText("kind:note", SearchOptions{Limit: 2, Now: now})
 	if err != nil {
@@ -187,6 +189,7 @@ func TestSearchLimitOrderAndRow(t *testing.T) {
 // A path deeper than the depth reads empty, and a walk through a cycle of
 // references ends without reaching a record twice.
 func TestSearchPathDepthAndCycle(t *testing.T) {
+	t.Parallel()
 	s, names, now := searchFixture(t)
 	count := func(q string, opt SearchOptions) int {
 		t.Helper()

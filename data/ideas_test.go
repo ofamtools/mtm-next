@@ -6,6 +6,7 @@ import (
 )
 
 func TestIdeaGuardRecognizesIdeas(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		rec  Record
 		idea bool
@@ -23,6 +24,7 @@ func TestIdeaGuardRecognizesIdeas(t *testing.T) {
 }
 
 func TestIdeaCaptureIsNeverQueuedOrDispatched(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	proj := create(t, s, KindTask, map[string]any{"title": "Apollo"})
 	idea, err := s.CaptureIdea(IdeaCaptureInput{Title: "  Big picture  ", Summary: "explore", ProjectID: proj.ID}, owner)
@@ -70,6 +72,7 @@ func TestIdeaCaptureIsNeverQueuedOrDispatched(t *testing.T) {
 }
 
 func TestIdeaPromoteCreatesLinkedTask(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	proj := create(t, s, KindTask, map[string]any{"title": "Apollo"})
 	idea, err := s.CaptureIdea(IdeaCaptureInput{Title: "Offline mode", Summary: "sync later", ProjectID: proj.ID}, owner)
@@ -106,6 +109,7 @@ func TestIdeaPromoteCreatesLinkedTask(t *testing.T) {
 }
 
 func TestPruneIdeasDropsIdeaDescendants(t *testing.T) {
+	t.Parallel()
 	root := TreeNode{Record: Record{Kind: KindTask, ID: "r"}, Children: []TreeNode{
 		{Record: Record{Kind: KindTask, ID: "keep"}, Children: []TreeNode{
 			{Record: Record{Kind: KindTask, ID: "deep", Fields: map[string]any{IdeaMarker: true}}},

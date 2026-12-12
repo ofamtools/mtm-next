@@ -26,6 +26,7 @@ func treeFixture(t *testing.T, s *Store) map[string]*Record {
 }
 
 func TestQueueItemTwoSubtreesAreOneItem(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	recs := treeFixture(t, s)
 	id := func(name string) string { return recs[name].ID }
@@ -88,6 +89,7 @@ func TestQueueItemTwoSubtreesAreOneItem(t *testing.T) {
 }
 
 func TestQueueItemGroups(t *testing.T) {
+	t.Parallel()
 	if got := QueueItemRoots([]string{"a", "b"}, QueueGroupOne); len(got) != 1 || !slices.Equal(got[0], []string{"a", "b"}) {
 		t.Fatalf("one = %v", got)
 	}

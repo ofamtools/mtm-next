@@ -27,6 +27,7 @@ func queueTitles(items []AgentQueueItem) []string {
 }
 
 func TestQueueSchemaAndMemberFields(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 	queue, ok := reg.Get(KindQueue)
 	if !ok {
@@ -55,6 +56,7 @@ func TestQueueSchemaAndMemberFields(t *testing.T) {
 }
 
 func TestWatchQueueListAndModes(t *testing.T) {
+	t.Parallel()
 	for raw, want := range map[string][]string{
 		"":                {QueueNameAny},
 		" any ":           {QueueNameAny},
@@ -81,6 +83,7 @@ func TestWatchQueueListAndModes(t *testing.T) {
 }
 
 func TestQueryNamedQueueSelectsByNameRefAndProject(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	projA := create(t, s, KindTask, map[string]any{"title": "Alpha"})
 	projB := create(t, s, KindTask, map[string]any{"title": "Beta"})
@@ -153,6 +156,7 @@ func TestQueryNamedQueueSelectsByNameRefAndProject(t *testing.T) {
 }
 
 func TestBuildQueueDispatchPromptEmbedsEveryID(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	proj := create(t, s, KindTask, map[string]any{"title": "Alpha"})
 	queue, err := s.EnsureNamedQueue("review", proj.ID, nil, owner)
@@ -222,6 +226,7 @@ func TestBuildQueueDispatchPromptEmbedsEveryID(t *testing.T) {
 }
 
 func TestDispatchTargetNormalized(t *testing.T) {
+	t.Parallel()
 	got := DispatchTargetSpec{NewAgent: true, ExistingPaneID: " p1 ", WatchMode: "ON_DONE", WatchQueues: " bugs, bugs ,review"}.Normalized()
 	if got.NewAgent || got.ExistingPaneID != "p1" || got.WatchMode != WatchModeOnDone || got.WatchQueues != "bugs,review" {
 		t.Errorf("Normalized = %+v", got)
@@ -236,6 +241,7 @@ func TestDispatchTargetNormalized(t *testing.T) {
 }
 
 func TestQueuePureEnqueueDedupOrderAndPriority(t *testing.T) {
+	t.Parallel()
 	if _, _, err := ApplyEnqueue(nil, EnqueueRequest{}); err == nil {
 		t.Fatal("ApplyEnqueue accepted empty TaskID")
 	}
@@ -259,6 +265,7 @@ func TestQueuePureEnqueueDedupOrderAndPriority(t *testing.T) {
 }
 
 func TestQueuePureClaimReorderAndStatus(t *testing.T) {
+	t.Parallel()
 	entries := []QueueEntry{
 		{TaskID: "t1", Title: "First", QueueName: "review", Position: 1, Order: 1, Status: AgentStatusQueued},
 		{TaskID: "t2", Title: "Second", QueueName: "review", Position: 2, Order: 2, Status: AgentStatusQueued},
@@ -303,6 +310,7 @@ func TestQueuePureClaimReorderAndStatus(t *testing.T) {
 }
 
 func TestQueuePureFilterGroupAndAttentionResolution(t *testing.T) {
+	t.Parallel()
 	proj := Record{Kind: KindTask, ID: "proj-1", Fields: map[string]any{"title": "Apollo"}}
 	qRec := Record{Kind: KindQueue, ID: "q-rev", Fields: map[string]any{"title": "review"}}
 	tNormal := Record{Kind: KindTask, ID: "t-norm", Fields: map[string]any{"title": "Refactor lexer", "forAgent": true, "agentStatus": AgentStatusQueued, FieldQueue: qRec.Ref(), "priority": "P1"}}
@@ -386,6 +394,7 @@ func TestQueuePureFilterGroupAndAttentionResolution(t *testing.T) {
 }
 
 func TestStoreEnqueuePositionAndReorder(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	proj := create(t, s, KindTask, map[string]any{"title": "Apollo"})
 	qRec, err := s.EnsureNamedQueue("review", proj.ID, nil, owner)

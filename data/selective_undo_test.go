@@ -26,6 +26,7 @@ func selectiveFixture(t *testing.T) (*Store, core.Ref, int64) {
 }
 
 func TestUndoChangeSetWithRules(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		onLater   string
 		wantTitle string
@@ -66,6 +67,7 @@ func TestUndoChangeSetWithRules(t *testing.T) {
 
 // A redo after a partial undo re-applies only what the undo took back.
 func TestRedoAfterPartialUndo(t *testing.T) {
+	t.Parallel()
 	s, ref, a := selectiveFixture(t)
 	if _, err := s.UndoChangeSetWith(a, selOwner, UndoOnLaterKeep); err != nil {
 		t.Fatal(err)
@@ -85,6 +87,7 @@ func TestRedoAfterPartialUndo(t *testing.T) {
 
 // UndoTo takes back the entry and every later one of the same actor.
 func TestUndoTo(t *testing.T) {
+	t.Parallel()
 	s, ref, a := selectiveFixture(t)
 	other := core.Actor{Kind: "agent", ID: "x"}
 	if _, _, err := s.Patch(PatchInput{Ref: ref, Fields: map[string]any{"owner": "agent"}}, other); err != nil {

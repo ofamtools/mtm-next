@@ -31,6 +31,7 @@ func makeFakeGitRepo(t *testing.T, dir, branch, remoteURL string) string {
 }
 
 func TestUpsertRepoDedupeByPathAndName(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	actor := core.Actor{Kind: "user", ID: "owner"}
 
@@ -79,6 +80,7 @@ func TestUpsertRepoDedupeByPathAndName(t *testing.T) {
 }
 
 func TestDetectGitRepoRootNormalAndWorktree(t *testing.T) {
+	t.Parallel()
 	base := t.TempDir()
 	normal := makeFakeGitRepo(t, filepath.Join(base, "alpha"), "main", "git@github.com:org/alpha.git")
 	nested := filepath.Join(normal, "pkg", "sub")
@@ -128,6 +130,7 @@ func TestDetectGitRepoRootNormalAndWorktree(t *testing.T) {
 }
 
 func TestSyncReposAndRecordRepos(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	actor := core.Actor{Kind: "user", ID: "owner"}
 
@@ -192,6 +195,7 @@ func TestSyncReposAndRecordRepos(t *testing.T) {
 }
 
 func TestFormSubmissionRelationDiffAndNoListField(t *testing.T) {
+	t.Parallel()
 	schema, ok := DefaultSchemas().Get(KindTask)
 	if !ok {
 		t.Fatal("missing KindTask schema")

@@ -10,6 +10,7 @@ import (
 )
 
 func TestFrecencyScoreAndSort(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		age   time.Duration
@@ -59,6 +60,7 @@ func TestFrecencyScoreAndSort(t *testing.T) {
 }
 
 func TestFrecencyStorePersistsConcurrentUses(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "state", "frecency.json")
 	store := NewFrecencyStore(file)
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
@@ -91,6 +93,7 @@ func TestFrecencyStorePersistsConcurrentUses(t *testing.T) {
 }
 
 func TestFrecencyStorePreservesHistoryOnWriteError(t *testing.T) {
+	t.Parallel()
 	file := filepath.Join(t.TempDir(), "frecency.json")
 	store := NewFrecencyStore(file)
 	now := time.Now().UTC()

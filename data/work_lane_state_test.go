@@ -8,6 +8,7 @@ import (
 )
 
 func TestTaskLaneStatesReadsFieldAndTrackOnce(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "Ship it"})
 	pane := core.Ref{Kind: KindPane, ID: "pane-1"}
@@ -36,6 +37,7 @@ func TestTaskLaneStatesReadsFieldAndTrackOnce(t *testing.T) {
 }
 
 func TestTaskLaneStatesForMatchesIndividual(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	a := create(t, s, KindTask, map[string]any{"title": "A"})
 	b := create(t, s, KindTask, map[string]any{"title": "B"})

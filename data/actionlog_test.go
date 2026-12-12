@@ -14,6 +14,7 @@ import (
 )
 
 func TestActionLogRing(t *testing.T) {
+	t.Parallel()
 	store := NewActionLogStore("")
 	at := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	for i := range actionLogCapacity + 3 {
@@ -40,6 +41,7 @@ func TestActionLogRing(t *testing.T) {
 }
 
 func TestActionLogPersistentRotationAndClear(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "data", "action-log.jsonl")
 	store := NewActionLogStore(path)
 	for i := range actionLogCompactAbove + 2 {
@@ -78,6 +80,7 @@ func TestActionLogPersistentRotationAndClear(t *testing.T) {
 }
 
 func TestActionLogRecoversAcrossBrokenLines(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "action-log.jsonl")
 	large := strings.Repeat("x", 96*1024)
 	var content bytes.Buffer
@@ -100,6 +103,7 @@ func TestActionLogRecoversAcrossBrokenLines(t *testing.T) {
 }
 
 func TestActionLogConcurrentSnapshots(t *testing.T) {
+	t.Parallel()
 	store := NewActionLogStore("")
 	var workers sync.WaitGroup
 	for i := range 8 {
@@ -118,6 +122,7 @@ func TestActionLogConcurrentSnapshots(t *testing.T) {
 
 // An amended entry survives a restart as one entry with the amendment.
 func TestActionLogAmendPersists(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "action-log.jsonl")
 	store := NewActionLogStore(path)
 	store.Record(ActionLogEntry{ID: "first"})

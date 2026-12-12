@@ -38,6 +38,7 @@ func makeThreeLevelTasks(t *testing.T, s *Store, actor core.Actor) (root, mid, l
 }
 
 func TestBubbleSubtaskPatchUpdatesAncestorsAtomically(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	root, mid, leaf := makeThreeLevelTasks(t, s, owner)
 
@@ -118,6 +119,7 @@ func TestBubbleSubtaskPatchUpdatesAncestorsAtomically(t *testing.T) {
 }
 
 func TestBubbleSubtaskCreateAndDelete(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	root, mid, leaf := makeThreeLevelTasks(t, s, owner)
 
@@ -159,6 +161,7 @@ func TestBubbleSubtaskCreateAndDelete(t *testing.T) {
 }
 
 func TestBubbleReparentUpdatesBothOldAndNewAncestors(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rootA, midA, leaf := makeThreeLevelTasks(t, s, owner)
 	rootB, midB, _ := makeThreeLevelTasks(t, s, owner)
@@ -198,6 +201,7 @@ func TestBubbleReparentUpdatesBothOldAndNewAncestors(t *testing.T) {
 }
 
 func TestBubbleArchiveAndRestoreSubtask(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	root, mid, leaf := makeThreeLevelTasks(t, s, owner)
 	leafBefore := leaf.UpdatedAt
@@ -228,6 +232,7 @@ func TestBubbleArchiveAndRestoreSubtask(t *testing.T) {
 }
 
 func TestBubbleTaskOwnedItemsRelationsAndNonBubblingWrites(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	root, mid, leaf := makeThreeLevelTasks(t, s, owner)
 
@@ -348,6 +353,7 @@ func TestBubbleTaskOwnedItemsRelationsAndNonBubblingWrites(t *testing.T) {
 }
 
 func TestBubbleCycleAndDanglingParentSafety(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 
 	a, _, err := s.Create(CreateInput{Kind: KindTask, Fields: map[string]any{"title": "A"}}, owner)
@@ -387,6 +393,7 @@ func TestBubbleCycleAndDanglingParentSafety(t *testing.T) {
 }
 
 func TestBubbleNestedLanesHierarchy(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rootTask, _, err := s.Create(CreateInput{Kind: KindTask, Fields: map[string]any{"title": "Project"}}, owner)
 	if err != nil {

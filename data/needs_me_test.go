@@ -9,6 +9,7 @@ import (
 )
 
 func TestNeedsMe(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	rec := func(kind, id string, fields map[string]any) Record {
 		return Record{Kind: kind, ID: id, Fields: fields, UpdatedAt: now}

@@ -10,6 +10,7 @@ import (
 // nothing, an archived seed is not made again), and a lane's agentModel
 // links it to the model whose id, name or alias it names.
 func TestModelSeedsAndLaneModelLinks(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	made, err := s.EnsureSeedRecords(owner)
 	if err != nil {

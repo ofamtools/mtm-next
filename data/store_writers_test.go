@@ -49,6 +49,7 @@ func (f *fakeWriter) ArchiveField(string) string { return "disabled" }
 // field as well as the shadow's status, a new id is created in the source,
 // and undo takes each write back out of the file.
 func TestStoreRoutesServedWritesToWriter(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	s.Registry().Register(Schema{Kind: "fake.profile", Title: "Profile", Plural: "Profiles", SummaryField: "name", RecordSource: "fake",
 		Fields: []FieldSpec{{Name: "name", Type: core.ParamString}, {Name: "level", Type: core.ParamString}}})

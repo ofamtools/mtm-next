@@ -8,6 +8,7 @@ import (
 )
 
 func TestRecordTreeLanesAndTasks(t *testing.T) {
+	t.Parallel()
 	store, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -101,6 +102,7 @@ func TestRecordTreeLanesAndTasks(t *testing.T) {
 }
 
 func TestBuildTreeCycleSelfLoopOrphanAndArchivedSubtree(t *testing.T) {
+	t.Parallel()
 	ref := func(id string) core.Ref { return core.Ref{Kind: KindLane, ID: id} }
 	mk := func(id string, parent *core.Ref, archived bool) Record {
 		fields := map[string]any{"title": id}
@@ -179,6 +181,7 @@ func TestBuildTreeCycleSelfLoopOrphanAndArchivedSubtree(t *testing.T) {
 }
 
 func TestRecordTreeCustomSchemaInferredHierarchy(t *testing.T) {
+	t.Parallel()
 	store, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -226,6 +229,7 @@ func TestRecordTreeCustomSchemaInferredHierarchy(t *testing.T) {
 // A list that hides archived work drops the archived record and everything
 // under it; keep leaves one archived record in, but never its subtree.
 func TestWithoutArchivedSubtrees(t *testing.T) {
+	t.Parallel()
 	rec := func(id, parent string, archived bool) Record {
 		r := Record{Kind: KindLane, ID: id, Fields: map[string]any{}}
 		if parent != "" {

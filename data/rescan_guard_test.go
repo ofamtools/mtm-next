@@ -47,6 +47,7 @@ func assertNoScan(t *testing.T, what, plan string, tables ...string) {
 }
 
 func TestRescanGuardChangedKindsSinceSeeksChangeSet(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +131,7 @@ func TestRescanGuardFindContextByCanonKeyIsIndexed(t *testing.T) {
 }
 
 func TestRescanGuardQueryLimitPushdown(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -179,6 +181,7 @@ func TestRescanGuardQueryLimitPushdown(t *testing.T) {
 // The occurrence dedupe lookups seek their indexes without planner
 // statistics, and answer what a capture of a record or pane counted before.
 func TestRescanGuardOccurrenceLookupsAreIndexed(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

@@ -21,6 +21,7 @@ func ctxRec(t *testing.T, s *Store, fields map[string]any) Record {
 // Recording occurrences writes the rows and the cached tally and relates
 // the pane, with no change set and no revision move.
 func TestRecordOccurrencesIsBookkeeping(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +55,7 @@ func TestRecordOccurrencesIsBookkeeping(t *testing.T) {
 // deleted; marks, notes, relations and counts carried over; a second run
 // changes nothing.
 func TestMergeContextByValue(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -117,6 +119,7 @@ func TestMergeContextByValue(t *testing.T) {
 // A record's referrers through any reference field are an index seek: a
 // context item's occurrences do not scan every occurrence.
 func TestReferrersUseRefIndex(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

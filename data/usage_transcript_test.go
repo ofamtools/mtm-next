@@ -7,6 +7,7 @@ import (
 )
 
 func TestTranscriptUsageReadsClaudeAndCodexLogs(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		file string
 		want UsageSnapshot
@@ -28,6 +29,7 @@ func TestTranscriptUsageReadsClaudeAndCodexLogs(t *testing.T) {
 // A second scan reads only what was appended, and leaves a line still being
 // written for the next one.
 func TestTranscriptUsageScansIncrementally(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "session.jsonl")
 	write := func(s string) {
 		t.Helper()

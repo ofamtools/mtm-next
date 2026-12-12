@@ -25,6 +25,7 @@ func worktreeOf(t *testing.T, s *Store, ref core.Ref) Record {
 }
 
 func TestLinkRuleCreatesTargetAndRelation(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	repo := create(t, s, KindRepo, map[string]any{"name": "matomeru", "path": "/src/matomeru"})
 	lane := create(t, s, KindLane, map[string]any{"title": "L", "branch": "feat/x", "worktree": "/src/matomeru/.worktrees/x/"})
@@ -55,6 +56,7 @@ func TestLinkRuleCreatesTargetAndRelation(t *testing.T) {
 }
 
 func TestLinkRuleRelinksOnFieldChange(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	lane := create(t, s, KindLane, map[string]any{"title": "L", "worktree": "/w/a"})
 	first := worktreeOf(t, s, lane.Ref())
@@ -82,6 +84,7 @@ func TestLinkRuleRelinksOnFieldChange(t *testing.T) {
 }
 
 func TestDeriveLinksBackfillIsIdempotent(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	s.SetAutoLink(false)
 	create(t, s, KindLane, map[string]any{"title": "L1", "worktree": "/w/one"})

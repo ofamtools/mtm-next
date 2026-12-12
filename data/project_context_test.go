@@ -10,6 +10,7 @@ import (
 )
 
 func TestSchemaProjectContextAndPageKinds(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 
 	ctxSchema, ok := reg.Get(KindContext)
@@ -62,6 +63,7 @@ func TestSchemaProjectContextAndPageKinds(t *testing.T) {
 }
 
 func TestClassifyContextKind(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		value    string
 		explicit string
@@ -92,6 +94,7 @@ func TestClassifyContextKind(t *testing.T) {
 }
 
 func TestCodeContextTitleCanonKeyAndMarkdown(t *testing.T) {
+	t.Parallel()
 	code := "func main() {\n\tfmt.Println(\"../not/a/path\")\n}"
 	title, canon := DeriveContextTitleAndCanon(code, "code", "", "go")
 	if title != "go: func main() {" {
@@ -175,6 +178,7 @@ func TestCodeContextTitleCanonKeyAndMarkdown(t *testing.T) {
 }
 
 func TestOfficialProjectContextCurationDedupeAndBundle(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -354,6 +358,7 @@ func TestOfficialProjectContextCurationDedupeAndBundle(t *testing.T) {
 }
 
 func TestProjectWorktreesAggregation(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

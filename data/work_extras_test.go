@@ -10,6 +10,7 @@ import (
 // A task's lanes come oldest first, at the top and under each lane, whatever
 // order they were written in: a new lane lands last.
 func TestWorkExtrasLanesOldestFirst(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	actor := core.Actor{Kind: "system", ID: "seed"}
 	mk := func(kind string, fields map[string]any) Record {

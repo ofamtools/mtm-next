@@ -39,6 +39,7 @@ func outlineTitles(t *testing.T, s *Store, parent core.Ref) []string {
 }
 
 func TestLineagePlacement(t *testing.T) {
+	t.Parallel()
 	setup := func(t *testing.T) (*Store, *Record, map[string]*Record) {
 		s := openTest(t)
 		p1 := create(t, s, KindTask, map[string]any{"title": "P1"})

@@ -24,6 +24,7 @@ func hasRelation(t *testing.T, s *Store, from core.Ref, kind string, to core.Ref
 }
 
 func TestInheritFromCopiesBothDirectionsAndUndoes(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	src := create(t, s, KindLane, map[string]any{"title": "src"}).Ref()
 	dst := create(t, s, KindLane, map[string]any{"title": "dst"}).Ref()
@@ -63,6 +64,7 @@ func TestInheritFromCopiesBothDirectionsAndUndoes(t *testing.T) {
 }
 
 func TestInheritFromOptions(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "t"}).Ref()
 	parent := create(t, s, KindLane, map[string]any{"title": "p"}).Ref()
