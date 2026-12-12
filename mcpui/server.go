@@ -18,53 +18,71 @@ import (
 	"ofam.dev/ochazuke/core"
 )
 
-// ServerName is the serverInfo name of the MCP server.
-const ServerName = "mtm"
-
-// ProtocolVersions are the MCP protocol versions the server speaks, newest
-// first. initialize echoes the client's version when it is one of these and
-// answers with the newest otherwise.
-var ProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
-
-// JSON-RPC 2.0 error codes.
 const (
+	ServerName         = "mtm"
 	codeParseError     = -32700
 	codeInvalidRequest = -32600
 	codeMethodNotFound = -32601
 	codeInvalidParams  = -32602
 	codeInternalError  = -32603
+	ctxPaneID          = contextKey("mtm_pane_id")
+	ctxTaskID          = contextKey("mtm_task_id")
 )
 
-// Toolbox is every tool over one store: the Open UI tools, the lane tools,
-// the data tools, the triage tools, pane search, pane orchestration, task
-// tools and context tools, behind one Call.
-// Getenv reads the environment (nil is os.Getenv).
-type Toolbox struct {
-	ConfigAccess ConfigAccessProvider
-	Router       *Router
-	Lanes        *LaneTools
-	Data         *DataTools
-	Triage       *TriageTools
-	PaneSearch   *PaneSearchTools
-	Panes        *PaneTools
-	Mail         *MailTools
-	Clipboard    *ClipboardTools
-	Agents       *AgentProfileTools
-	Tasks        *TaskTools
-	Context      *ContextTools
-	Getenv       func(string) string
-	// ActiveTurn returns the id of a pane's active turn record ("" for none);
-	// a record a create tool makes for that pane links to it (spawnedBy).
-	// Nil links nothing.
-	ActiveTurn func(paneID string) string
-	// RefreshSchemas may refresh the registry before a call in a long-lived process.
-	RefreshSchemas func() error
+var (
+	ProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+	nullID           = json.RawMessage("null")
+)
 
-	dispOnce sync.Once
-	disp     *Dispatcher
-}
+type (
+	contextKey string
+	Toolbox    struct {
+		ConfigAccess   ConfigAccessProvider
+		Router         *Router
+		Lanes          *LaneTools
+		Data           *DataTools
+		Triage         *TriageTools
+		PaneSearch     *PaneSearchTools
+		Panes          *PaneTools
+		Mail           *MailTools
+		Clipboard      *ClipboardTools
+		Agents         *AgentProfileTools
+		Tasks          *TaskTools
+		Context        *ContextTools
+		Getenv         func(string) string
+		ActiveTurn     func(paneID string) string
+		RefreshSchemas func() error
 
-// NewToolbox returns the toolbox over store. A nil router gets a new one.
+		dispOnce sync.Once
+		disp     *Dispatcher
+	}
+	rpcRequest struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id,omitempty"`
+		Method  *string         `json:"method"`
+		Params  json.RawMessage `json:"params,omitempty"`
+	}
+	rpcError struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	}
+	rpcResponse struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Result  any             `json:"result,omitempty"`
+		Error   *rpcError       `json:"error,omitempty"`
+	}
+	server struct {
+		box   *Toolbox
+		tools []ToolSpec
+		mu    sync.Mutex
+		actor core.Actor
+		wmu   sync.Mutex
+		out   io.Writer
+		werr  error
+	}
+)
+
 func NewToolbox(store *data.Store, router *Router) *Toolbox {
 	if router == nil {
 		router = New(store)
@@ -73,86 +91,52 @@ func NewToolbox(store *data.Store, router *Router) *Toolbox {
 	mail := NewMailTools(store)
 	mail.Panes = panes
 	return &Toolbox{
-		Router:     router,
-		Lanes:      NewLaneTools(store),
-		Data:       NewDataTools(store),
-		Triage:     NewTriageTools(store),
-		PaneSearch: NewPaneSearchTools(store),
-		Panes:      panes,
-		Mail:       mail,
-		Clipboard:  NewClipboardTools(store),
-		Agents:     &AgentProfileTools{},
-		Tasks:      NewTaskTools(store),
-		Context:    NewContextTools(store),
+		Router: router, Lanes: NewLaneTools(store), Data: NewDataTools(store),
+		Triage: NewTriageTools(store), PaneSearch: NewPaneSearchTools(store),
+		Panes: panes, Mail: mail, Clipboard: NewClipboardTools(store),
+		Agents: &AgentProfileTools{}, Tasks: NewTaskTools(store), Context: NewContextTools(store),
 	}
 }
 
-// ToolSpecs lists every tool.
-func (b *Toolbox) ToolSpecs() []ToolSpec {
-	return b.dispatcher().ToolSpecs()
+func (b *Toolbox) ToolSpecs() []ToolSpec { return b.dispatcher().ToolSpecs() }
+func (b *Toolbox) HasTool(n string) bool { return b.dispatcher().HasTool(n) }
+func (b *Toolbox) Call(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
+	return b.dispatcher().Call(ctx, actor, name, raw)
 }
 
-// HasTool reports whether name is a tool of the toolbox.
-func (b *Toolbox) HasTool(name string) bool {
-	return b.dispatcher().HasTool(name)
-}
-
-type contextKey string
-
-const (
-	ctxPaneID contextKey = "mtm_pane_id"
-	ctxTaskID contextKey = "mtm_task_id"
-)
-
-// WithPaneID binds an MTM_PANE_ID value into ctx so Toolbox.Call uses it as
-// the default pane without mutating the shared Toolbox or process environment.
-func WithPaneID(ctx context.Context, paneID string) context.Context {
-	if paneID == "" {
+func WithPaneID(ctx context.Context, id string) context.Context {
+	if id == "" {
 		return ctx
 	}
-	return context.WithValue(ctx, ctxPaneID, paneID)
+	return context.WithValue(ctx, ctxPaneID, id)
 }
-
-// PaneIDFromContext returns the MTM_PANE_ID bound into ctx, if any.
-func PaneIDFromContext(ctx context.Context) string {
-	if ctx == nil {
-		return ""
+func PaneIDFromContext(ctx context.Context) (v string) {
+	if ctx != nil {
+		v, _ = ctx.Value(ctxPaneID).(string)
 	}
-	v, _ := ctx.Value(ctxPaneID).(string)
 	return v
 }
-
-// WithTaskID binds an MTM_TASK_ID value into ctx so Toolbox.Call uses it as
-// the default task without mutating the shared Toolbox or process environment.
-func WithTaskID(ctx context.Context, taskID string) context.Context {
-	if taskID == "" {
+func WithTaskID(ctx context.Context, id string) context.Context {
+	if id == "" {
 		return ctx
 	}
-	return context.WithValue(ctx, ctxTaskID, taskID)
+	return context.WithValue(ctx, ctxTaskID, id)
 }
-
-// TaskIDFromContext returns the MTM_TASK_ID bound into ctx, if any.
-func TaskIDFromContext(ctx context.Context) string {
-	if ctx == nil {
-		return ""
+func TaskIDFromContext(ctx context.Context) (v string) {
+	if ctx != nil {
+		v, _ = ctx.Value(ctxTaskID).(string)
 	}
-	v, _ := ctx.Value(ctxTaskID).(string)
 	return v
 }
 
 func (b *Toolbox) envFunc(ctx context.Context) func(string) string {
-	ctxPane := PaneIDFromContext(ctx)
-	ctxTask := TaskIDFromContext(ctx)
+	ctxPane, ctxTask := PaneIDFromContext(ctx), TaskIDFromContext(ctx)
 	return func(name string) string {
-		switch name {
-		case EnvPaneID:
-			if ctxPane != "" {
-				return ctxPane
-			}
-		case EnvTaskID:
-			if ctxTask != "" {
-				return ctxTask
-			}
+		if name == EnvPaneID && ctxPane != "" {
+			return ctxPane
+		}
+		if name == EnvTaskID && ctxTask != "" {
+			return ctxTask
 		}
 		if b.Getenv != nil {
 			return b.Getenv(name)
@@ -161,17 +145,13 @@ func (b *Toolbox) envFunc(ctx context.Context) func(string) string {
 	}
 }
 
-// envDefaults fills the pane (and, for a new page or question, the task) a
-// tool left out from the bound pane/task context or environment.
 func (b *Toolbox) envDefaults(getenv func(string) string, name string, raw json.RawMessage) json.RawMessage {
-	def, ok := b.dispatcher().byName[name]
-	if !ok || len(def.Context) == 0 {
-		return raw
+	if def, ok := b.dispatcher().byName[name]; ok && len(def.Context) > 0 {
+		return applyContextDefaults(b.store(), getenv, def.Context, raw)
 	}
-	return applyContextDefaults(b.store(), getenv, def.Context, raw)
+	return raw
 }
 
-// configDir is the config directory the toolbox reads settings from.
 func (b *Toolbox) configDir(getenv func(string) string) string {
 	if b.Agents != nil && b.Agents.ConfigDir != "" {
 		return b.Agents.ConfigDir
@@ -179,70 +159,18 @@ func (b *Toolbox) configDir(getenv func(string) string) string {
 	return agentcfg.ConfigDir(getenv)
 }
 
-// normalizeRawArgs turns empty or JSON null arguments into an empty object so
-// downstream handlers and envDefaults never dereference or write into a nil map.
 func normalizeRawArgs(raw json.RawMessage) json.RawMessage {
-	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+	if t := bytes.TrimSpace(raw); len(t) == 0 || bytes.Equal(t, []byte("null")) {
 		return json.RawMessage("{}")
 	}
 	return raw
 }
 
-// Call runs one tool by name with JSON arguments through the unified Dispatcher.
-func (b *Toolbox) Call(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
-	return b.dispatcher().Call(ctx, actor, name, raw)
-}
-
 func (b *Toolbox) refreshSchemas() {
 	if b.RefreshSchemas != nil {
-		_ = b.RefreshSchemas() // invalid edits leave the last valid registry in use
+		_ = b.RefreshSchemas()
 	}
 }
-
-// lanesFor returns a copy of the lane tools whose environment prefers the
-// pane and task bound into ctx.
-func (b *Toolbox) lanesFor(ctx context.Context, getenv func(string) string) LaneTools {
-	lanes := *b.Lanes
-	if lanes.Getenv == nil {
-		lanes.Getenv = getenv
-		return lanes
-	}
-	ctxPane, ctxTask := PaneIDFromContext(ctx), TaskIDFromContext(ctx)
-	if ctxPane == "" && ctxTask == "" {
-		return lanes
-	}
-	orig := lanes.Getenv
-	bound := map[string]string{EnvPaneID: ctxPane, EnvTaskID: ctxTask}
-	lanes.Getenv = func(k string) string {
-		if v := bound[k]; v != "" {
-			return v
-		}
-		return orig(k)
-	}
-	return lanes
-}
-
-type rpcRequest struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id,omitempty"`
-	Method  *string         `json:"method"`
-	Params  json.RawMessage `json:"params,omitempty"`
-}
-
-type rpcError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
-}
-
-type rpcResponse struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Result  any             `json:"result,omitempty"`
-	Error   *rpcError       `json:"error,omitempty"`
-}
-
-var nullID = json.RawMessage("null")
 
 func errorReply(id json.RawMessage, code int, format string, a ...any) *rpcResponse {
 	if len(id) == 0 {
@@ -251,48 +179,13 @@ func errorReply(id json.RawMessage, code int, format string, a ...any) *rpcRespo
 	return &rpcResponse{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: fmt.Sprintf(format, a...)}}
 }
 
-// server is one stdio session.
-type server struct {
-	box   *Toolbox
-	tools []ToolSpec
-
-	mu    sync.Mutex // guards actor
-	actor core.Actor
-
-	wmu  sync.Mutex // serializes writes to out
-	out  io.Writer
-	werr error
-}
-
-// ServeStdio serves MCP over newline-delimited JSON-RPC 2.0: one message per
-// line on in, one reply per line on out. It lists and runs the Open UI tools
-// of router, the lane tools and the data tools over store. A ui.* call that
-// names no pane uses $MTM_PANE_ID (and $MTM_TASK_ID for its task). Writes made through it carry an
-// agent actor (ID "mcp" unless a tool's "by" names another; the label is the
-// client's name from initialize).
-//
-// Requests run concurrently and replies are written whole, one at a time.
-// ServeStdio returns nil when in ends (after the replies in flight are
-// written), a write error if out failed, and ctx's error when ctx is
-// cancelled. On cancel it returns at once; a read still blocked on in ends
-// when in is closed.
 func ServeStdio(ctx context.Context, in io.Reader, out io.Writer, store *data.Store, router *Router) error {
-	if router == nil {
-		router = New(store)
-	}
 	return ServeStdioWithToolbox(ctx, in, out, NewToolbox(store, router))
 }
 
-// ServeStdioWithToolbox runs the JSON-RPC 2.0 stdio MCP server over an already
-// wired Toolbox (for example, with a live daemon PaneRuntime attached).
 func ServeStdioWithToolbox(ctx context.Context, in io.Reader, out io.Writer, box *Toolbox) error {
-	s := &server{box: box, out: out,
-		actor: core.Actor{Kind: "agent", ID: DefaultAgentID, Label: ServerName}}
-	s.tools = s.box.ToolSpecs()
-
-	lines := make(chan []byte)
-	readErr := make(chan error, 1)
-	done := make(chan struct{})
+	s := &server{box: box, out: out, tools: box.ToolSpecs(), actor: core.Actor{Kind: "agent", ID: DefaultAgentID, Label: ServerName}}
+	lines, readErr, done := make(chan []byte), make(chan error, 1), make(chan struct{})
 	defer close(done)
 	go func() {
 		r := bufio.NewReader(in)
@@ -314,7 +207,6 @@ func ServeStdioWithToolbox(ctx context.Context, in io.Reader, out io.Writer, box
 			}
 		}
 	}()
-
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	for {
@@ -333,13 +225,14 @@ func ServeStdioWithToolbox(ctx context.Context, in io.Reader, out io.Writer, box
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				s.handleLine(ctx, line)
+				if reply, ok := s.handleMessage(ctx, line); ok {
+					s.write(reply)
+				}
 			}()
 		}
 	}
 }
 
-// write sends one message as one line.
 func (s *server) write(msg any) {
 	b, err := json.Marshal(msg)
 	if err != nil {
@@ -347,24 +240,23 @@ func (s *server) write(msg any) {
 	}
 	s.wmu.Lock()
 	defer s.wmu.Unlock()
-	if s.werr != nil {
-		return
+	if s.werr == nil {
+		_, s.werr = s.out.Write(append(b, '\n'))
 	}
-	_, s.werr = s.out.Write(append(b, '\n'))
 }
 
-// handleLine answers one line: a request, a notification or a batch.
-func (s *server) handleLine(ctx context.Context, line []byte) {
-	line = bytes.TrimSpace(line)
-	if line[0] == '[' {
+func (s *server) handleMessage(ctx context.Context, body []byte) (any, bool) {
+	body = bytes.TrimSpace(body)
+	if len(body) == 0 {
+		return errorReply(nil, codeParseError, "parse error: empty body"), true
+	}
+	if body[0] == '[' {
 		var batch []json.RawMessage
-		if err := json.Unmarshal(line, &batch); err != nil {
-			s.write(errorReply(nil, codeParseError, "parse error: %v", err))
-			return
+		if err := json.Unmarshal(body, &batch); err != nil {
+			return errorReply(nil, codeParseError, "parse error: %v", err), true
 		}
 		if len(batch) == 0 {
-			s.write(errorReply(nil, codeInvalidRequest, "invalid request: empty batch"))
-			return
+			return errorReply(nil, codeInvalidRequest, "invalid request: empty batch"), true
 		}
 		var replies []*rpcResponse
 		for _, msg := range batch {
@@ -372,21 +264,15 @@ func (s *server) handleLine(ctx context.Context, line []byte) {
 				replies = append(replies, reply)
 			}
 		}
-		if len(replies) > 0 {
-			s.write(replies)
-		}
-		return
+		return replies, len(replies) > 0
 	}
-	if !json.Valid(line) {
-		s.write(errorReply(nil, codeParseError, "parse error: the line is not JSON"))
-		return
+	if !json.Valid(body) {
+		return errorReply(nil, codeParseError, "parse error: the line is not JSON"), true
 	}
-	if reply := s.handle(ctx, line); reply != nil {
-		s.write(reply)
-	}
+	reply := s.handle(ctx, body)
+	return reply, reply != nil
 }
 
-// handle answers one message. A notification (no id) gets no reply.
 func (s *server) handle(ctx context.Context, msg json.RawMessage) *rpcResponse {
 	var req rpcRequest
 	if err := json.Unmarshal(msg, &req); err != nil {
@@ -395,24 +281,22 @@ func (s *server) handle(ctx context.Context, msg json.RawMessage) *rpcResponse {
 	if req.JSONRPC != "2.0" || req.Method == nil {
 		return errorReply(req.ID, codeInvalidRequest, `invalid request: needs "jsonrpc": "2.0" and a method`)
 	}
-	notification := len(req.ID) == 0
-	result, rerr := s.dispatch(ctx, *req.Method, req.Params)
-	if notification {
+	res, rerr := s.dispatch(ctx, *req.Method, req.Params)
+	if len(req.ID) == 0 {
 		return nil
 	}
 	if rerr != nil {
 		return errorReply(req.ID, rerr.Code, "%s", rerr.Message)
 	}
-	return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: result}
+	return &rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: res}
 }
 
 func invalidParams(err error) *rpcError {
 	return &rpcError{Code: codeInvalidParams, Message: "invalid params: " + err.Error()}
 }
 
-// params decodes a method's params; absent params decode as {}.
 func params(raw json.RawMessage, into any) *rpcError {
-	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+	if t := bytes.TrimSpace(raw); len(t) == 0 || bytes.Equal(t, []byte("null")) {
 		return nil
 	}
 	if err := json.Unmarshal(raw, into); err != nil {
@@ -433,20 +317,16 @@ func (s *server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		if err := params(raw, &p); err != nil {
 			return nil, err
 		}
-		version := ProtocolVersions[0]
+		ver := ProtocolVersions[0]
 		if slices.Contains(ProtocolVersions, p.ProtocolVersion) {
-			version = p.ProtocolVersion
+			ver = p.ProtocolVersion
 		}
 		if p.ClientInfo.Name != "" {
 			s.mu.Lock()
 			s.actor.Label = p.ClientInfo.Name
 			s.mu.Unlock()
 		}
-		return map[string]any{
-			"protocolVersion": version,
-			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": ServerName, "version": "2"},
-		}, nil
+		return map[string]any{"protocolVersion": ver, "capabilities": map[string]any{"tools": map[string]any{}}, "serverInfo": map[string]any{"name": ServerName, "version": "2"}}, nil
 	case "ping":
 		return map[string]any{}, nil
 	case "tools/list":
@@ -465,13 +345,11 @@ func (s *server) dispatch(ctx context.Context, method string, raw json.RawMessag
 		return s.callTool(ctx, p.Name, p.Arguments)
 	}
 	if strings.HasPrefix(method, "notifications/") {
-		return nil, nil // notifications/initialized and the rest need nothing
+		return nil, nil
 	}
 	return nil, &rpcError{Code: codeMethodNotFound, Message: "method not found: " + method}
 }
 
-// callTool runs a tool. An unknown tool is a protocol error; a tool that
-// fails returns a result with isError and the error as text.
 func (s *server) callTool(ctx context.Context, name string, args json.RawMessage) (any, *rpcError) {
 	s.mu.Lock()
 	actor := s.actor
@@ -491,14 +369,11 @@ func (s *server) callTool(ctx context.Context, name string, args json.RawMessage
 	if err := json.Unmarshal(b, &structured); err != nil {
 		return toolError(err), nil
 	}
-	if _, isObject := structured.(map[string]any); !isObject {
+	if _, ok := structured.(map[string]any); !ok {
 		structured = map[string]any{"result": structured}
 		b, _ = json.Marshal(structured)
 	}
-	return map[string]any{
-		"content":           []map[string]any{{"type": "text", "text": string(b)}},
-		"structuredContent": structured,
-	}, nil
+	return map[string]any{"content": []map[string]any{{"type": "text", "text": string(b)}}, "structuredContent": structured}, nil
 }
 
 func toolError(err error) map[string]any {
