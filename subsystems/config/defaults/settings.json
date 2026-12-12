@@ -1,5 +1,11 @@
 [
-  {"key":"designer.layout","value":"columns","description":"Page Designer preview and inspector layout. Use rows for a stacked layout.","options":["columns","rows"]},
+  {"key":"designer.layout","value":"","description":"Builder Studio layout: split by default (using designer.splitRatio), columns, or rows.","options":["","columns","rows"]},
+  {"key":"designer.splitRatio","value":48,"description":"Width, in percent, of the Builder Studio workbench pane when using split layout."},
+  {"key":"designer.workbenchLayout","value":"rows","description":"Arrangement of the Catalog and Inspector inside each Builder Studio tab: rows (stacked) or columns.","options":["rows","columns"]},
+  {"key":"designer.catalogHeightPct","value":35,"description":"Height, in percent, of the Catalog region inside a stacked Builder Studio tab."},
+  {"key":"designer.inspectorView","value":"show","description":"Default Inspector view inside Builder Studio tabs: show, edit, diff, or code.","options":["show","edit","diff","code"]},
+  {"key":"designer.showHints","value":true,"description":"Show the compact key-hint grid at the bottom of the Builder Studio Live Preview pane."},
+  {"key":"ui.customTemplates","value":true,"description":"Render user-defined custom templates and views instead of falling back to built-in adapters."},
   {"key": "picker.hintKeys", "value": false, "description": "Show jump hint keys on selection modal rows so typing a hint key selects that option immediately (/ filters); set false to type-to-filter directly."},
   {"key": "picker.hintModes", "value": "picker act-actions choose-command help open-page theme-picker", "description": "Space-separated selection modes that project jump hints, including inherited modes."},
   {"key": "picker.hintAlphabet", "value": "123456789asdfwertyuiopzxcvbnm", "description": "Ordered jump hint alphabet; navigation and control keys are reserved by the default alphabet."},

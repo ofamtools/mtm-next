@@ -1,0 +1,24 @@
+{
+  "id": "confirm_promote",
+  "presentation": "overlay",
+  "title": "Promote to live?",
+  "description": "Save and activate this Studio definition for live screens, or cancel to keep staging.",
+  "regions": [
+    {
+      "id": "choices",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "itemMode": "choose-command",
+      "source": {
+        "from": "items",
+        "kind": "verb",
+        "items": [
+          {"id": "cancel", "title": "Cancel", "description": "Stay in Builder Studio without promoting", "command": "app.cancel"},
+          {"id": "promote", "title": "Promote live", "description": "Save and activate this definition across live pages", "command": "designer.promote"}
+        ]
+      }
+    }
+  ]
+}

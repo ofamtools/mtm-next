@@ -609,7 +609,8 @@
         "project": "portal.projectView",
         "task": "portal.projectView"
       },
-      "mode": "inner-tabs",
+      "mode": "portal-tabs",
+      "baseMode": "inner-tabs",
       "variants": [
         {
           "setting": "portal.navStyle",
