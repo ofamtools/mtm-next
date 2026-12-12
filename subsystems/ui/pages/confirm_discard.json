@@ -1,0 +1,24 @@
+{
+  "id": "confirm_discard",
+  "presentation": "overlay",
+  "title": "Discard staged changes?",
+  "description": "Drop all unsaved drafts in Builder Studio or cancel to keep editing.",
+  "regions": [
+    {
+      "id": "choices",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "itemMode": "choose-command",
+      "source": {
+        "from": "items",
+        "kind": "verb",
+        "items": [
+          {"id": "cancel", "title": "Cancel", "description": "Keep staged changes and return to Builder Studio", "command": "app.cancel"},
+          {"id": "discard", "title": "Discard all drafts", "description": "Drop every unsaved Studio edit", "command": "designer.discard"}
+        ]
+      }
+    }
+  ]
+}

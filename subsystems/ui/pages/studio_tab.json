@@ -1,0 +1,45 @@
+{
+  "id": "studio_tab",
+  "title": "Studio Tab",
+  "titleFrom": "param.title",
+  "description": "Shared Catalog and Inspector workbench mounted inside each Builder Studio inner tab.",
+  "focus": "catalog",
+  "layout": "rows",
+  "layoutSetting": "designer.workbenchLayout",
+  "live": true,
+  "regions": [
+    {
+      "id": "catalog",
+      "title": "Catalog",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "studio-catalog",
+      "baseMode": "studio",
+      "baseModes": ["browse"],
+      "viewKey": "table",
+      "heightPct": 35,
+      "heightPctSetting": "designer.catalogHeightPct",
+      "decorators": ["dirty_gutter"],
+      "sourceFrom": "param.sourceFrom",
+      "source": {
+        "from": "query",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "inspector",
+      "title": "Inspector",
+      "kind": "detail",
+      "mode": "studio-inspector",
+      "baseMode": "studio",
+      "baseModes": ["browse"],
+      "viewKey": "show",
+      "viewKeySetting": "designer.inspectorView",
+      "viewKeys": ["show", "edit", "diff", "code"],
+      "follows": "catalog",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

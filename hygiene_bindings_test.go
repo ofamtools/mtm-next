@@ -19,14 +19,10 @@ import (
 //   - Bare "?" is reserved strictly for Help (app.help).
 func TestReservedBindingHygiene(t *testing.T) {
 	// TEMPORARY ALLOWLIST — DO NOT ADD NEW ENTRIES.
-	// These 6 rows are pre-existing violations on main prior to Builder Wave 1C.
-	// Wave 2B removes the legacy designer rows (and their entries here); the
-	// remaining terminal-leader and paint entries must be deleted as soon as
+	// These 3 rows are pre-existing violations on main prior to Builder Wave 1C.
+	// The remaining terminal-leader and paint entries must be deleted as soon as
 	// those modes rebind off "[" / "]".
 	legacyAllow := map[string]string{
-		"designer:?":        "designer.probe",
-		"designer:[":        "designer.frame",
-		"designer:]":        "designer.frame",
 		"terminal-leader:[": "terminal.scrollBrowse",
 		"paint:[":           "paint.cycleBrush",
 		"paint:]":           "paint.cycleBrush",
