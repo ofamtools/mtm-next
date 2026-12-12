@@ -110,6 +110,7 @@ func TestOpenShellZeroIOAndLoadingPlaceholders(t *testing.T) {
 	docRef := values.Ref{Kind: "document", ID: "doc-1"}
 
 	routes := []values.Route{
+		{View: "task-summary"},
 		{View: "outline", Params: values.Map{"kind": "task"}},
 		{View: "index", Params: values.Map{"kind": "task"}},
 		{View: "portal"},

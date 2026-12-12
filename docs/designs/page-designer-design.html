@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page designer · Matomeru Next</title>
+<style>body{max-width:960px;margin:auto;padding:4vw;background:#10232f;color:#d5eff7;font:16px/1.55 system-ui}h1,h2{color:white}code,a{color:#72e6ca}button,input{padding:.5rem;border-radius:.4rem;border:1px solid #62899a;background:#10232f;color:inherit}small{color:#ffcd83}details,nav,td{padding:.7em;background:#193845;margin:.5rem 0}summary{cursor:pointer}#tools{position:sticky;top:0;padding:.6em;background:#10232f}mark{background:gold}</style>
+<h1>Page designer <small> · shared preview</small></h1>
+<nav id="index"><strong>Symbol index</strong></nav>
+<p>Use a single page on the left and a single active inspector on the right. Move between configured tabs to inspect records, follow properties through objects and arrays and edit them using normal text input. The draft owns original values, typed changes and resulting values. Review the diff or replay before saving. A preview supplies content to the existing page projector. Live focus stays on the editor while the preview has its own binding resolver.</p>
+<svg viewBox="0 0 720 79" width="100%" aria-label="Draft and catalog feed the same page loader as live pages"><g fill="#193845" stroke="#72e6ca"><rect x="1" y="1" rx="9" width="160" height="61"/><rect x="270" y="1" rx="9" width="170" height="61"/><rect x="540" y="1" rx="9" width="168" height="61"/><path d="M161 32h109m170 0h100"/></g><g text-anchor="middle" fill="white"><text x="81" y="36">Draft + reader</text><text x="355" y="36">Page loader</text><text x="625" y="36">ViewNode tree</text></g></svg>
+<section id="tools"><input placeholder="Filter" id="query"><input placeholder="Highlight" id="lit"><label><input id="cross" type="checkbox"> Cross-boundary</label> <button onclick="openAll(true)">Expand all</button> <button onclick="openAll(false)">Collapse all</button></section><main></main>
+<h2>Boundary crossings matrix</h2><table><tr><th>From<th>To<th>Purpose<tr><td>Designer<td>UI<td>Load preview from draft and live records<tr><td>Sandbox<td>GraphReader<td>Resolve an unmodified record<tr><td>Prototype<td>Config and records<td>Save explicit changes only<tr><td>Projector<td>Page<td>Render snapshot through normal adapters</table>
+<h2>Configuration</h2><p><code>ui/pages/designer.json</code> declares preview and inspector regions, editor mode, tab identities, source, template and view defaults. The catalog declares actions and keys. A template root can be a stack, split, repeat, conditional, leaf or reference. A view selects variants. A scope identifies a source. A page binds the three with regions.</p>
+<script>
+const rows=[
+['subsystems/designer.go','Prototype','registerDesignerSteps','INTERNAL','design • openDesigner'],
+['subsystems/designer.go','Prototype','openDesigner','CROSS-SUBSYSTEM','UI.Open • Page.FocusedRegion • Page.RegionByID • Region.ViewParams • designer.selectRef • refresh • show • Screen.OpenTab'],
+['subsystems/designer.go','Prototype','design','CROSS-SUBSYSTEM','Page.Regions • Region.ViewParams • selectRef • list • selected • prompt • set • show • Field.ParseText • Field.RefText • Field.ToggleValue • save • replay • PreviewBinding • refresh'],
+['subsystems/designer.go','designer','selectRef · list','CROSS-TYPE','sandbox.Load • GraphReader.Query • RecordSet.Items • Region.Nav'],
+['subsystems/designer.go','designer','refresh · loadSample','CROSS-SUBSYSTEM','sandbox.Load • DecodePageConfig • CopyJSONMap • UI.Preview'],
+['subsystems/designer.go','designer','show · prompt','CROSS-SUBSYSTEM','Screen.UpdateRegion • Region.WithViewParams • markdown • RunState.Invoke'],
+['subsystems/designer.go','designer','save','CROSS-SUBSYSTEM','Record.Raw • Config.Create • selectRef • sandbox.changed • GraphReader.Load • sandbox.original • Record.Patch • sandbox.forget • Record.Sample'],
+['subsystems/design_properties.go','properties','isContainer · nestedFields','CROSS-SUBSYSTEM','NewRecord • Record.Field • Record.Fields'],
+['subsystems/design_properties.go','designer','rows · selected','INTERNAL','rows • nestedFields • Record.Fields'],
+['subsystems/design_properties.go','designer','set','CROSS-SUBSYSTEM','Record.Raw • CopyJSONMap • sandbox.edit • sandbox.project'],
+['subsystems/design_properties.go','designer','markdown · window','CROSS-SUBSYSTEM','window • rows • nestedFields • Field.DisplayText • sandbox.diff • Catalog.ForNoun • NounProfile.Bindings'],
+['subsystems/design_sandbox.go','designSandbox','project · Load · Query · Related','CROSS-SUBSYSTEM','GraphReader.Load • GraphReader.Query • GraphReader.Related • Record.Sample • RecordSet.Project'],
+['subsystems/design_sandbox.go','designSandbox','edit · replay · forget','CROSS-SUBSYSTEM','NewPropertyPatch • CopyJSONMap • Record.Sample • replay • NewRecord • PropertyPatch.Fields'],
+['subsystems/design_sandbox.go','designSandbox','original · changed · diff · bindings','INTERNAL','original • changed • Record.Raw • PropertyPatch.Ref'],
+['subsystems/values/region.go','Region','WithViewParams','INTERNAL','ViewParams'],
+['subsystems/values/records.go','Record','Sample','INTERNAL','CopyJSONMap'],
+['subsystems/values/records.go','RecordSet','Project','CROSS-TYPE','Record transformation over both visible rows and page source'],
+['subsystems/values/form.go','Field','ParseText','INTERNAL','AsRef • stringList'],
+['subsystems/values/field_schema.go','Field','RefText','CROSS-TYPE','Ref.String'],
+['subsystems/ui/ui.go','UI','Preview','CROSS-TYPE','Loader.OpenConfig with a scoped reader and registered views'],
+['subsystems/ui/project.go','RegionProjector','BuildContent','CROSS-TYPE','Region.ViewParams • Projector.pageNode on the preview page • ResolveInput • buildView']];
+const $=s=>document.querySelector(s);function openAll(o){document.querySelectorAll('details').forEach(d=>d.open=o)}
+function render(){const q=$('#query').value.toLowerCase(),l=$('#lit').value;
+$('main').innerHTML=rows.map((r,i)=>(!r.join(' ').toLowerCase().includes(q)||$('#cross').checked&&r[3]=='INTERNAL')?'':('<details open id="s'+i+'"><summary><code>'+r[1]+'</code> <small>'+r[3]+'</small> '+r[2]+'</summary>'+r[0]+'<p>'+r[4]+'</p></details>')).join('');
+if(l)for(const n of document.querySelectorAll('summary,p,code,small'))for(const t of [...n.childNodes])if(t.nodeType===3&&n.closest('main')){const parts=t.data.split(l);t.replaceWith(...parts.flatMap((s,i)=>i?[Object.assign(document.createElement('mark'),{textContent:l}),s]:[s]))}}
+$('#index').innerHTML+=[...new Set(rows.map(r=>r[0]))].map(f=>'<details open><summary>'+f+'</summary>'+rows.map((r,i)=>r[0]===f?'<div><a href="#s'+i+'">'+r[1]+' · '+r[2]+'</a></div>':'').join('')+'</details>').join('');
+$('#tools').oninput=render;render()</script></html>

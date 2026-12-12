@@ -109,3 +109,73 @@ func TestOutlineEditsUseVisualHierarchyForOrphanedParents(t *testing.T) {
 		t.Fatalf("demote orphan c parent = %v, want b", got)
 	}
 }
+
+func TestOutlineRootAndLevelTemplates(t *testing.T) {
+	set := NewRecordSet([]Record{
+		outlineRecord("root", "", 1),
+		outlineRecord("child", "root", 1),
+		outlineRecord("leaf", "child", 1),
+		outlineRecord("other", "", 2),
+	}, nil)
+	cfg := OutlineConfig{
+		RootRef: "ref", Parent: "above", Order: "rank",
+		LevelConfigs:  []OutlineLevel{{TemplateRef: "summary"}, {}, {TemplateRef: "summary"}},
+		DefaultConfig: OutlineLevel{TemplateRef: "record.title"},
+	}
+	root := outlineRef("child")
+	rc, err := (RegionConfig{Outline: &cfg}).ForRoute(Route{Ref: &root})
+	if err != nil || cfg.RootRef != "ref" {
+		t.Fatalf("resolving the root changed the original config: %v, %v", cfg, err)
+	}
+	nav := NewNav("example", set).WithOutline(*rc.Outline)
+	o, ok := nav.Outline()
+	if !ok || !slices.Equal(outlineIDs(o), []string{"child", "leaf"}) || o.Depth(root) != 0 {
+		t.Fatalf("wrong scoped tree: %v", outlineIDs(o))
+	}
+	cfg.LevelConfigs[0].TemplateRef = "edited"
+	if o.TemplateRef(0) != "summary" || o.TemplateRef(1) != "record.title" || o.TemplateRef(5) != "record.title" {
+		t.Fatal("outline lost its level override or fallback")
+	}
+	if refs := o.config.TemplateRefs(); !slices.Equal(refs, []string{"summary", "record.title"}) {
+		t.Fatalf("template dependencies: %v", refs)
+	}
+}
+
+func TestOutlineRootSurvivesQueryReload(t *testing.T) {
+	rows := NewRecordSet([]Record{
+		outlineRecord("other", "", 2),
+		outlineRecord("root", "", 1),
+		outlineRecord("first", "root", 1),
+		outlineRecord("second", "root", 2),
+		outlineRecord("grandchild", "first", 2),
+	}, nil)
+	open := func() Nav {
+		nav, err := (SourceConfig{}).NewQueryNav("example", QuerySpec{IncludeArchived: true}, Route{}, nil,
+			func(q QuerySpec) (RecordSet, error) {
+				set := rows.SortBy(q.SortBy, q.Desc)
+				if q.Filter != nil {
+					set = set.Filter(*q.Filter)
+				}
+				return set, nil
+			})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return nav.WithOutline(OutlineConfig{Parent: "above", Order: "rank", RootRef: "example:root"})
+	}
+	sorted := open().SortBy("rank", true)
+	narrow := sorted.WithFilter(FilterSpec{Field: "rank", Query: "2"})
+	for _, tc := range []struct {
+		nav  Nav
+		want []string
+	}{
+		{sorted, []string{"root", "second", "first", "grandchild"}},
+		{narrow.refresh(open()), []string{"second", "grandchild"}},
+		{narrow.ClearFilter(), []string{"root", "second", "first", "grandchild"}},
+	} {
+		o, _ := tc.nav.Outline()
+		if got := outlineIDs(o); !slices.Equal(got, tc.want) {
+			t.Errorf("got %v, want %v", got, tc.want)
+		}
+	}
+}

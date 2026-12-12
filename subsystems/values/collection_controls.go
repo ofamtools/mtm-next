@@ -7,16 +7,20 @@ import (
 
 // WithOutline projects this collection through the configured hierarchy.
 func (n Nav) WithOutline(config OutlineConfig) Nav {
-	outline := (Outline{
-		parentField:  config.Parent,
-		parentFields: slices.Clone(config.Parents),
-		orderField:   config.Order,
-		statusField:  config.Status,
-		sourceOrder:  config.Siblings == OutlineSiblingsSource,
-		foldAll:      config.InitialCollapsed,
-	}).WithRecords(n.items)
-	n.outline = &outline
-	return n.rebuild()
+	config.Parents = slices.Clone(config.Parents)
+	config.LevelConfigs = slices.Clone(config.LevelConfigs)
+	return n.withOutlineRecords(Outline{config: config, foldAll: config.InitialCollapsed}).rebuild()
+}
+
+// A rooted tree must see the parent links before a filter drops any ancestors.
+func (n Nav) rooted() bool { return n.outline != nil && n.outline.config.RootRef != nil }
+
+// Apply the same scope to the source and its navigation after every reload.
+func (n Nav) withOutlineRecords(outline Outline) Nav {
+	outline.preserveOrder = n.SortField() != ""
+	outline = outline.WithRecords(n.items)
+	n.items, n.outline = outline.source, &outline
+	return n
 }
 
 // Outline returns the hierarchy corresponding to the current filter.
@@ -29,7 +33,7 @@ func (n Nav) Outline() (Outline, bool) {
 	}
 	outline := *n.outline
 	outline.preserveOrder = n.SortField() != ""
-	return outline.WithRecords(n.projectItems(n.items, true)), true
+	return outline.project(n.projectItems(n.items, true)), true
 }
 
 func (n Nav) changeOutline(change func(Outline, Ref) Outline) Nav {

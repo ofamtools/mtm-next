@@ -382,6 +382,11 @@ func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazuk
 	if r.IsLoading() {
 		return loadingRegion(contentID, r)
 	}
+	if sample, ok := r.ViewParams()["samplePage"].(values.Page); ok && sample.ID() != "" {
+		// Samples share page projection without joining the host focus chain.
+		p.output.warnings = append(p.output.warnings, sample.Warnings()...)
+		return p.projector.pageNode(p.screen, sample, contentID+"/", p.z, false, false, p.output)
+	}
 	if kind, count, _, pending := r.PendingPreview(); pending {
 		return loadingPreview(contentID, r.PreviewLoadingLabel(), kind, count)
 	}

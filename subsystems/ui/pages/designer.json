@@ -1,0 +1,29 @@
+{
+  "id": "designer",
+  "title": "Page Designer",
+  "description": "Edit templates, views, scopes and pages against real records. Preview, replay and save a definition.",
+  "openWith": "designer.open",
+  "focus": "inspector",
+  "layoutSetting": "designer.layout",
+  "regions": [
+    {
+      "id": "preview", "title": "Preview", "kind": "detail", "mode": "designer", "viewKey": "markdown",
+      "viewParams": {"markdown": "Choose a definition to preview."}
+    },
+    {
+      "id": "inspector", "title": "DevTools", "kind": "detail", "mode": "designer", "viewKey": "markdown",
+      "viewParams": {
+        "previewTarget": "preview",
+        "tabs": [
+          {"title": "Pages", "kind": "page", "initial": "task-summary", "preview": "page"},
+          {"title": "Views", "kind": "view", "initial": "record.summary", "preview": "viewRef", "region": {"id":"sample","kind":"list","scopeRef":"tasks"}},
+          {"title": "Scopes", "kind": "view.scope", "initial": "tasks", "preview": "scopeRef", "region": {"id":"sample","kind":"list","viewKey":"table"}},
+          {"title": "Templates", "kind": "template", "initial": "record.title", "preview": "templateRef", "region": {"id":"sample","kind":"list","scopeRef":"tasks"}},
+          {"title": "Records", "preview": "records"},
+          {"title": "Bindings", "kind": "binding", "labels": ["keys","verb"]}
+        ],
+        "markdown": "Press v to choose a tab."
+      }
+    }
+  ]
+}

@@ -54,7 +54,7 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 func (r Region) editFieldText(rs RunState, rec Record, field Field) RunState {
 	input := NewTextInput(r.ID()+".field", field.Name, field.DisplayText(), "insert",
 		func(state RunState, text string) RunState {
-			value, err := parseFieldText(field, text)
+			value, err := field.ParseText(text)
 			if err != nil {
 				return state.Fail(err)
 			}
@@ -93,7 +93,8 @@ func (r Region) saveField(rs RunState, rec Record, field string, value any, clos
 	return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), Region.CloseInput))
 }
 
-func parseFieldText(field Field, text string) (any, error) {
+// ParseText decodes editor input using the field schema.
+func (field Field) ParseText(text string) (any, error) {
 	switch field.Kind {
 	case FieldBool:
 		return strconv.ParseBool(text)
@@ -103,7 +104,8 @@ func parseFieldText(field Field, text string) (any, error) {
 		if text == "" {
 			return nil, nil
 		}
-		if ref, ok := ParseRef(text); ok {
+		field.Value = text
+		if ref, ok := field.AsRef(); ok {
 			return ref, nil
 		}
 		return nil, fmt.Errorf("enter a reference as kind:id")

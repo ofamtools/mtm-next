@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Region composition</title>
+<style>
+body{margin:auto;max-width:68rem;background:#11202c;color:#ecf7fc;font:16px/1.5 system-ui;padding:2em}
+a,code,b{color:#8bf0de} small{font:12px monospace;color:#face8b}input,button{padding:.55em}
+article,details,table,pre{background:#193041;border-radius:.5em;padding:1em;margin:.65em 0}
+td,th{padding:.4em;text-align:left}h2,h3{margin:.2em 0}summary{cursor:pointer}mark{background:#ffd978}
+</style>
+<h1>Region composition <small>PURE · CROSS-SUBSYSTEM</small></h1>
+<p>A scope supplies records. A view selects a template. A template composes standard view nodes.
+The same page definition opens directly and as a designer draft.</p>
+<h2>Symbol index</h2>
+<button onclick="expand(true)">Expand all</button> <button onclick="expand(false)">Collapse all</button>
+<input id="filter" aria-label="Filter" placeholder="Filter cards"> <input id="highlight" aria-label="Highlight" placeholder="Highlight text">
+<label><input type="checkbox" id="cross"> Cross-boundary only</label>
+<nav></nav>
+<h2>Boundary crossings</h2>
+<table><tr><th>Caller</th><th>Owner</th><th>Shared work</th></tr>
+<tr><td>Designer and routes</td><td>Loader</td><td>Resolve route defaults and assemble regions</td></tr>
+<tr><td>PageAssembler</td><td>GraphReader</td><td>Read effective config records including drafts</td></tr>
+<tr><td>Template</td><td>Ochazuke</td><td>Evaluate guards and emit layout and text nodes</td></tr>
+<tr><td>Config</td><td>KindFileStore</td><td>Save ordinary record patches atomically</td></tr></table>
+<h2>Editable definitions</h2>
+<pre>templates/  {"id":"label","root":{"leaf":"{{title}}"}}
+views/      {"id":"summary","templateRef":"label","variants":[
+              {"forKind":"task","when":"checked","templateRef":"done"}]}
+scopes/     {"id":"tasks","source":{"from":"query","kind":"task"}}
+pages/      {"id":"board","regions":[{"kind":"list","scopeRef":"tasks","viewRef":"summary"}]}</pre>
+<p>Scope definitions use the noun <code>view.scope</code>. An existing binding scope describes key dispatch.
+A region may reference a template directly. A root contains a stack or split of children, a repeat over items, a when guard with a body, a text leaf, a native leaf such as <code>{"leaf":{"viewKey":"table","viewParams":{"columns":["title"]}}}</code>, or a reference. A native leaf passes its scoped input to the existing registry. Nested template references use templateRef so the loader can detect cycles. References resolve while assembling a page so projection has no graph access. Conditions inspect the current record. The first matching variation wins. Missing and cyclic references return an error at assembly.</p>
+<h2>Calls</h2><main></main>
+<script>
+const cards=[
+['values/pageconfig.go','RegionConfig','viewRef · scopeRef · templateRef','ResolveSettings','INTERNAL · route and setting resolution'],
+['ui/page.go','Loader','reader · settings · pages','Open','INTERNAL · pageConfig, OpenConfig'],
+['ui/page.go','Loader','reader · settings · pages','OpenConfig','CROSS-SUBSYSTEM · PageConfig.ApplyRouteDefaults | INTERNAL · build'],
+['ui/page.go','Loader','reader · settings · pages','OpenShell','INTERNAL · pageConfig, build | CROSS-SUBSYSTEM · PageConfig.ApplyRouteDefaults'],
+['ui/config_loader.go','Loader','reader · settings · pages','build','CROSS-TYPE · PageAssembler.composeRegion, Assemble, AssembleShell | CROSS-SUBSYSTEM · slices.Clone, RegionConfig.ResolveSettings, ForRoute'],
+['ui/config_loader.go','PageAssembler','loader · reader','resolveRegionSpec','INTERNAL · regionTitle, viewParams, viewKey, heightPct, applyViewSettings, resolveGroupItemSettings | CROSS-SUBSYSTEM · SourceConfig.ForRoute, PageSource.PageConfig, SettingsReader.String, Int'],
+['ui/config_loader.go','PageAssembler','route · reader','populateRegion','INTERNAL · source, routeFocus, recordContent | CROSS-SUBSYSTEM · Nav.WithOutline, Nav.Title, Args.String, NewRegion'],
+['ui/shell.go','PageAssembler','route · reader','buildShellRegion','INTERNAL · shellLoadingLabel, populateRegion | CROSS-SUBSYSTEM · NewNav, NewRecordSet, Nav.WithOutline, NewRegion'],
+['ui/shell.go','PageAssembler','route · reader','shellRegionNeedsIO','INTERNAL · hasPrioritizedItemsQuery | CROSS-SUBSYSTEM · OutlineConfig.TemplateRefs'],
+['ui/composition.go','Definitions','kind · id','definition','CROSS-SUBSYSTEM · GraphReader.Load, Record.Raw, json.Marshal, json.Unmarshal, strings.TrimPrefix'],
+['ui/composition.go','PageAssembler','reader','composeRegion','INTERNAL · definition | CROSS-TYPE · composition.load | CROSS-SUBSYSTEM · OutlineConfig.TemplateRefs, expr.Parse, maps.Clone'],
+['ui/composition.go','composition','templates · variants','load','INTERNAL · definition, resolve'],
+['ui/composition.go','composition','templates · variants','resolve','INTERNAL · load, resolve | CROSS-TYPE · ViewRegistry.Lookup | CROSS-SUBSYSTEM · expr.Parse, Args.String'],
+['ui/composition.go','composition','templates · variants','render','CROSS-SUBSYSTEM · Expr.Eval, Record.Raw, Record.Kind, Record.Ref, maps.Clone, maps.Copy, url.PathEscape, strconv.Itoa | INTERNAL · inputRecord, textNode, render, repeatRows, interpolate, coreRef | CROSS-TYPE · ViewRegistry.Build'],
+['ui/composition.go','ViewAdapter','ViewInput','buildComposition','INTERNAL · inputRecord, nodeID, textNode | CROSS-TYPE · composition.render | CROSS-SUBSYSTEM · Record.Kind, Record.Raw, Expr.Eval'],
+['ui/composition.go','ViewAdapter','Record · field','repeatRows','INTERNAL · inputSet | CROSS-SUBSYSTEM · RecordSet.Items, Record.Field, Args.String, NewRecord'],
+['ui/composition.go','ViewAdapter','Record · leaf','interpolate','CROSS-SUBSYSTEM · regexp.ReplaceAllStringFunc, strings.TrimSpace, Record.Title, Record.Ref, Record.Kind, Record.Field, Field.DisplayText'],
+['ui/composition.go','Outline','ViewInput','templateLabel','CROSS-TYPE · composition.render | INTERNAL · collect projected text | CROSS-SUBSYSTEM · Record.Title, strings.Join'],
+['config/kinds.json','KindTable','idField · dir · bases','WriteOverrides','CROSS-TYPE · KindFileStore.writeDirKind | INTERNAL · writeJSON']
+]
+const el=id=>document.getElementById(id)
+const groups=Object.groupBy(cards,c=>c[0])
+for(const [file,rows] of Object.entries(groups)){
+const d=document.createElement('details');d.open=true;d.innerHTML='<summary>'+file+'</summary>'
+for(const [type,items] of Object.entries(Object.groupBy(rows,c=>c[1]))){
+const box=document.createElement('details');box.open=true;box.innerHTML='<summary>'+type+' · '+items[0][2]+'</summary>'
+for(const [,t,p,m,c] of items){box.innerHTML+='<a href="#'+m+'">'+m+'</a> · '
+document.querySelector('main').innerHTML+='<article id="'+m+'"><h3>'+t+'.'+m+' <small>'+c.split(' · ')[0]+'</small></h3><code>'+p+'</code><p>'+c.replaceAll(' | ','<br>')+'</p></article>'}d.append(box)}
+document.querySelector('nav').append(d)}
+function expand(on){document.querySelectorAll('details').forEach(d=>d.open=on)}
+const articles=[...document.querySelectorAll('article')], orig=articles.map(a=>a.innerHTML)
+function draw(){articles.forEach((a,i)=>{a.innerHTML=orig[i];a.hidden=!a.textContent.toLowerCase().includes(el('filter').value.toLowerCase())||el('cross').checked&&!a.textContent.includes('CROSS-')
+const term=el('highlight').value;if(!term)return;const walker=document.createTreeWalker(a,NodeFilter.SHOW_TEXT),texts=[];while(walker.nextNode())texts.push(walker.currentNode);for(let node of texts){let fragments=node.textContent.split(term);node.replaceWith(...fragments.flatMap((f,k)=>k?[Object.assign(document.createElement('mark'),{textContent:term}),f]:[f]))}})}
+document.querySelectorAll('input').forEach(i=>i.oninput=draw)
+</script></html>

@@ -53,7 +53,7 @@ func (o Outline) slot(anchor Ref, placement string) (outlineSlot, bool) {
 }
 
 func (r Region) statusProperty(rs RunState, args Args) RunState {
-	field := args.String("field", r.nav.outline.statusField)
+	field := args.String("field", r.nav.outline.config.Status)
 	if field == "" {
 		rec, ok := r.Selected()
 		field = args.String("fallback", "")
@@ -88,11 +88,11 @@ func (r Region) planInsert(rs RunState, args Args) RunState {
 	if err := checkPlacementParent(args, parent); err != nil {
 		return rs.Fail(err)
 	}
-	if outline.parentField != "" {
-		fields[outline.parentField] = parent
+	if outline.config.Parent != "" {
+		fields[outline.config.Parent] = parent
 	}
-	if outline.orderField != "" {
-		fields[outline.orderField] = order
+	if outline.config.Order != "" {
+		fields[outline.config.Order] = order
 	}
 	return rs.WithValue("", Map{"kind": kind, "fields": fields, "patches": shifts, "offset": r.nav.window.Offset})
 }
@@ -117,7 +117,7 @@ func (r Region) planMove(rs RunState, args Args) RunState {
 	var patches []PropertyPatch
 	moved := placement != "replace"
 	if moved {
-		if outline.parentField == "" || !outline.canReparent(ref, slot.parent) {
+		if outline.config.Parent == "" || !outline.canReparent(ref, slot.parent) {
 			return rs.Fail(fmt.Errorf("The outline item cannot move to this parent"))
 		}
 		patches = outline.changes(ref, slot.parent, outline.placedSiblings(ref, slot))
@@ -289,7 +289,7 @@ func (o Outline) draftParentContext(args Args, ref Ref) string {
 }
 
 func (o Outline) adjustDraft(slot outlineSlot, record Ref, action string) (Ref, string, bool) {
-	if o.parentField == "" {
+	if o.config.Parent == "" {
 		return Ref{}, "", false
 	}
 	switch action {

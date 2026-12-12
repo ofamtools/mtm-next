@@ -102,6 +102,9 @@ func (p PageConfig) CanOpenStandalone() bool {
 
 // RegionConfig is one region of a PageConfig.
 type RegionConfig struct {
+	ViewRef           string            `json:"viewRef,omitempty"`
+	TemplateRef       string            `json:"templateRef,omitempty"`
+	ScopeRef          string            `json:"scopeRef,omitempty"`
 	Variants          []RegionVariant   `json:"variants,omitempty"`
 	ID                string            `json:"id,omitempty"` // the route's view when empty
 	Title             string            `json:"title,omitempty"`
@@ -146,25 +149,26 @@ type RegionConfig struct {
 	HeightPctSetting string `json:"heightPctSetting,omitempty"`
 }
 
-// OutlineConfig supplies the properties that describe a collection hierarchy.
-type OutlineConfig struct {
-	Parent   string `json:"parent"`
-	Order    string `json:"order"`
-	Status   string `json:"status,omitempty"`
-	Siblings string `json:"siblings,omitempty"` // "" (the order property) | "source" (the collection's own order)
-	// Parents are further reference properties read, in order, when Parent
-	// is empty: a mixed-kind tree nests tasks under projects and panes
-	// under tasks.
-	Parents []string `json:"parents,omitempty"`
-	// InitialCollapsed opens the outline with every fold closed.
-	InitialCollapsed bool `json:"initialCollapsed,omitempty"`
-}
-
-// OutlineSiblingsSource keeps siblings in the order their collection lists them.
-const OutlineSiblingsSource = "source"
-
 // ForRoute fills the outline a route param supplies when outlineFrom names one.
 func (r RegionConfig) ForRoute(route Route) (RegionConfig, error) {
+	r, err := r.routeOutline(route)
+	if err != nil || r.Outline == nil || r.Outline.RootRef == nil {
+		return r, err
+	}
+	outline := *r.Outline
+	if outline.RootRef == "ref" && route.Ref != nil {
+		outline.RootRef = *route.Ref
+	}
+	root, ok := Args{"root": outline.RootRef}.Ref("root")
+	if !ok {
+		return r, fmt.Errorf("region %q: invalid outline rootRef %v", r.ID, outline.RootRef)
+	}
+	outline.RootRef = root
+	r.Outline = &outline
+	return r, nil
+}
+
+func (r RegionConfig) routeOutline(route Route) (RegionConfig, error) {
 	param, ok := strings.CutPrefix(r.OutlineFrom, "param.")
 	if !ok {
 		return r, nil

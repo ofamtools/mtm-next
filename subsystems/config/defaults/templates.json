@@ -1,0 +1,11 @@
+[
+  {"id":"record.table","title":"Record table","root":{"leaf":{"viewKey":"table"}}},
+  {"id":"record.title","title":"Record title","root":{"leaf":"{{title}}"}},
+  {"id":"task.summary","title":"Task summary","root":{"stack":[
+    {"templateRef":"record.title"},
+    {"when":"workStatus","body":{"leaf":"{{workStatus}}","tone":"muted"}}
+  ]}},
+  {"id":"checklist.item","title":"Checklist item","root":{"when":"checked",
+    "body":{"leaf":"☑ {{title}}"},"else":{"leaf":"☐ {{title}}"}
+  }}
+]

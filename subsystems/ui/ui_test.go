@@ -151,7 +151,8 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 	set, _ := g.Query(values.QuerySpec{Kind: "task"})
 	nav := values.NewNav("Tasks", set)
 	wantKinds := map[string]string{
-		"show": ochazukeui.KindScroll, "edit": ochazukeui.KindForm, "table": ochazukeui.KindTable,
+		"composition": ochazukeui.KindText,
+		"show":        ochazukeui.KindScroll, "edit": ochazukeui.KindForm, "table": ochazukeui.KindTable,
 		"tree": ochazukeui.KindTree, "grouped": ochazukeui.KindTree, "tabs": ochazukeui.KindTabs,
 		"chips": ochazukeui.KindHStack, "picker": ochazukeui.KindTable, "markdown": ochazukeui.KindScroll,
 		"rich": ochazukeui.KindVStack, "cards": ochazukeui.KindScroll, "screen": ochazukeui.KindTerminal,
@@ -175,6 +176,9 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 			"diff":    "@@\n+a\n-b",
 			"samples": []map[string]any{{"label": "Text", "node": ochazukeui.ViewNode{Kind: ochazukeui.KindText}}},
 		}}
+		if key == "composition" {
+			in.Params["composition"] = &composition{root: &part{Leaf: "{{title}}"}}
+		}
 		if key == "screen" {
 			in.Record = &pane
 		}

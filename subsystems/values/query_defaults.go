@@ -137,7 +137,11 @@ func (n Nav) loadCollectionQuery(filter FilterSpec, page *Pagination) (Nav, erro
 	if page != nil && !slices.Equal(n.groupFields, n.defaultGroups) {
 		order = n.pageOrder()
 	}
-	set, err := n.collectionQuery.load(filter, order, page)
+	sourceFilter := filter
+	if n.rooted() {
+		sourceFilter = FilterSpec{} // projectItems filters after subtree selection
+	}
+	set, err := n.collectionQuery.load(sourceFilter, order, page)
 	if err != nil {
 		return n, err
 	}
@@ -152,8 +156,7 @@ func (n Nav) loadCollectionQuery(filter FilterSpec, page *Pagination) (Nav, erro
 	n.items, n.filter = set, filter
 	n.window.Cursor, n.window.Offset = 0, 0
 	if n.outline != nil {
-		outline := n.outline.WithRecords(set)
-		n.outline = &outline
+		n = n.withOutlineRecords(*n.outline)
 	}
 	return n.rebuild(), nil
 }

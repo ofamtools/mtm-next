@@ -1,4 +1,5 @@
 [
+  {"key":"designer.layout","value":"columns","description":"Page Designer preview and inspector layout. Use rows for a stacked layout.","options":["columns","rows"]},
   {"key": "picker.hintKeys", "value": false, "description": "Show jump hint keys on selection modal rows so typing a hint key selects that option immediately (/ filters); set false to type-to-filter directly."},
   {"key": "picker.hintModes", "value": "picker act-actions choose-command help open-page theme-picker", "description": "Space-separated selection modes that project jump hints, including inherited modes."},
   {"key": "picker.hintAlphabet", "value": "123456789asdfwertyuiopzxcvbnm", "description": "Ordered jump hint alphabet; navigation and control keys are reserved by the default alphabet."},

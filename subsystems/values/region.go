@@ -68,6 +68,7 @@ type Region struct {
 	modeOverride   string
 	source         SourceConfig
 	viewParams     Map
+	viewUpdates    Map
 	viewKey        string
 	follows        string
 	decorators     []string
@@ -251,6 +252,9 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.nav = r.nav
 	}
 	fresh.properties = CopyJSONMap(r.properties)
+	if fresh.ViewKey() == r.ViewKey() && len(r.viewUpdates) > 0 {
+		fresh = fresh.WithViewParams(r.viewUpdates)
+	}
 	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
 	fresh.onCommit = r.onCommit
 	if fresh.mode == r.mode {
@@ -738,4 +742,18 @@ func (r Region) Capabilities() []Capability {
 		caps = append(caps, r.inputCapability())
 	}
 	return caps
+}
+
+// WithViewParams returns a region with updated presentation inputs.
+func (r Region) WithViewParams(params Map) Region {
+	next := Map{}
+	maps.Copy(next, r.viewUpdates)
+	maps.Copy(next, params)
+	r.viewUpdates = next
+	r.viewParams = r.ViewParams()
+	if r.viewParams == nil {
+		r.viewParams = Map{}
+	}
+	maps.Copy(r.viewParams, next)
+	return r
 }

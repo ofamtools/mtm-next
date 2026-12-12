@@ -1,0 +1,4 @@
+[
+  {"id":"record.summary","title":"Record summary","templateRef":"record.title",
+    "variants":[{"forKind":"task","when":"workStatus","templateRef":"task.summary"}]}
+]

@@ -25,7 +25,7 @@ func (p *outlineProjection) nodes(depth int) []ochazukeui.TreeNode {
 		if p.outline.Depth(ref) != depth {
 			break
 		}
-		node := p.views.treeNode(p.input, rec, p.cursor)
+		node := p.views.treeNode(p.input, rec, p.cursor, p.outline.TemplateRef(depth))
 		p.cursor++
 		if p.outline.Folded(ref) {
 			expanded := false

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Binding preview · isolated dispatch</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Binding preview · isolated dispatch</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+
+
+<details open><summary>catalog/catalog.go and catalog/engine.go</summary><details open><summary>Catalog</summary><a href="#fork">Fork and engine.fork</a></details></details>
+<details open><summary>actions/actions.go</summary><details open><summary>Actions</summary><a href="#with">WithCatalog</a></details></details>
+<details open><summary>binding.go</summary><details open><summary>Prototype</summary><a href="#preview">PreviewBinding</a></details></details>
+</nav>
+<article id="fork"><h2>Catalog.Fork <b>ZERO EXPORTED FIELDS</b></h2>
+<p><b>INTERNAL</b> engine.fork takes one read lock and clones the catalog's own collections, including all dynamic bindings, routes and verbs. Bind and Unbind on the result address only its independent snapshot.</p></article>
+<article id="with"><h2>Actions.WithCatalog <b>PURE</b> <b>ZERO EXPORTED FIELDS</b></h2>
+<p><b>INTERNAL</b> Copy the actions engine, substituting its catalog reader and retaining the same registered global steps and root responder.</p></article>
+<article id="preview" data-boundary><h2>Prototype.PreviewBinding <b>CROSS-SUBSYSTEM</b></h2>
+<p>Input includes the screen, the original and edited binding records, and a key sequence. Output identifies which rule claims the sequence. A character-taking rule can claim its prefix while waiting for the final character.</p>
+<p><b>INTERNAL</b> Decode config records using the live conversion. <b>CROSS-SUBSYSTEM</b> Catalog.Fork, Writer.Unbind, Writer.Bind, Actions.WithCatalog, Actions.Evaluate, Evaluation.Trace, Screen, Pending and Ready. No command is executed and no edits touch the live catalog.</p></article>
+<h2>Boundary Crossings Matrix</h2><table><tr><th>Caller</th><th>Owner</th><th>Contract</th></tr>
+<tr><td>Preview</td><td>Catalog</td><td>Apply edits to detached rules</td></tr>
+<tr><td>Preview</td><td>Actions</td><td>Resolve keys with live rules and guards</td></tr></table>
+<h2>Binding schema</h2>
+<p>Every key, class, verb, argument, guard, setting, capture flag and character prompt follows the existing binding noun. A key change first unbinds the original identity. Swapping two keys removes both prior identities before either new rule is bound.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>
