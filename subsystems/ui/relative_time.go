@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -100,6 +101,16 @@ func (d timestampDisplay) field(f values.Field) string {
 		return d.format(raw)
 	}
 	return raw
+}
+
+// singleLineCell flattens embedded newlines and tabs so multiline field values
+// (such as shell scripts in command/notes) stay inside one table cell instead
+// of shifting subsequent columns onto the next terminal row.
+func singleLineCell(s string) string {
+	if !strings.ContainsAny(s, "\r\n\t") {
+		return s
+	}
+	return strings.Join(strings.Fields(s), " ")
 }
 
 func (d timestampDisplay) header(raw string) string {

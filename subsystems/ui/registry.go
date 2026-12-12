@@ -621,7 +621,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				if len(in.Decorators) > 0 {
 					index++
 				}
-				row.Cells[index] = rec.HumanTitle()
+				row.Cells[index] = singleLineCell(rec.HumanTitle())
 			}
 		}
 		if multiSelect {
@@ -676,7 +676,7 @@ func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string, di
 	}
 	for _, c := range cols {
 		f := rec.Field(c)
-		row.Cells = append(row.Cells, display.field(f))
+		row.Cells = append(row.Cells, singleLineCell(display.field(f)))
 		row.CellTones = append(row.CellTones, f.Tone)
 	}
 	return row

@@ -392,3 +392,26 @@ func TestStudioPreviewRibbonBodyAndHintsOptOut(t *testing.T) {
 		jsonOf(t, node)
 	})
 }
+
+func TestBuildTableFlattensMultilineCells(t *testing.T) {
+	t.Parallel()
+	reg := NewViewRegistry(nil)
+	schema := values.Schema{Kind: "command", Fields: []values.Field{{Name: "notes", Kind: values.FieldText}, {Name: "status", Kind: values.FieldText}}}
+	rec := values.NewRecord(values.Ref{Kind: "command", ID: "c1"}, schema, values.Map{
+		"notes":  "#!/bin/zsh\n# line two\n\techo hi",
+		"status": "pending",
+	}, nil, nil)
+	nav := values.NewNav(values.NewRecordSet([]values.Record{rec}, nil))
+	node, err := reg.Build("table", values.ViewInput{Nav: &nav, Params: values.Map{"columns": []any{"notes", "status"}}})
+	if err != nil {
+		t.Fatalf("build table: %v", err)
+	}
+	rows, _ := node.Props["rows"].([]ochazukeui.TableRowSpec)
+	if len(rows) != 1 || len(rows[0].Cells) != 2 {
+		t.Fatalf("rows = %#v", rows)
+	}
+	got, _ := rows[0].Cells[0].(string)
+	if strings.ContainsAny(got, "\r\n\t") || got != "#!/bin/zsh # line two echo hi" {
+		t.Fatalf("multiline cell not flattened: %q", got)
+	}
+}
