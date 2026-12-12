@@ -793,6 +793,14 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 			d.active = idx
 		}
 		d.current, d.path, d.positions, d.cursor, d.panel, d.hasCanvas = created, nil, nil, 0, "", false
+		d.preview = created.Ref()
+		d.sample = values.Page{}
+		d.pinned = false
+		if isCanvasEditableKind(created.Kind()) {
+			d.canvas = d.ensureCanvasFor(created)
+			d.hasCanvas = true
+			d.canvasRef = created.Ref()
+		}
 		d.notice, d.noticeTone = "Staged new "+created.Ref().String(), "success"
 	case "copyDraft":
 		target := d.current.Ref()

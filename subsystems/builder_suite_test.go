@@ -98,6 +98,20 @@ func TestBuilderSuiteEightTabStudioDefaultActivePages(t *testing.T) {
 	if got := activeRegionMode(s.Top().Page()); got != "studio-catalog" {
 		t.Fatalf("after tab from canvas, focused region mode = %q, want studio-catalog", got)
 	}
+
+	// Pressing n directly in studio-catalog must stage a brand-new blank page
+	// (1 single 100% box, NEVER shadowed by list.nextMatch!).
+	s = listKeys(t, p, s, "n")
+	c, ok := subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if !ok {
+		t.Fatal("pressing n in studio-catalog did not stage a new blank canvas")
+	}
+	if leaves := c.LeafPaths(); len(leaves) != 1 {
+		t.Fatalf("new blank page from pressing n has %d regions, want 1 single blank box", len(leaves))
+	}
+	if !strings.Contains(c.DraftRef.ID, "new-page") && c.DraftRef.Kind != "page" {
+		t.Fatalf("new blank page draft ref = %s, want new page record", c.DraftRef)
+	}
 }
 
 func TestBuilderSuiteVisualCanvasSplitResizeBorderAssignSyncAndUndoRedo(t *testing.T) {
