@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reactive Entity Cache, Composite CacheKeys &amp; Single-Pass Paint — mtm-next Design</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg:#0d1117; --surface:#161b22; --surface-2:#1f2630; --border:#30363d;
+    --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff;
+    --kw-file:#d2a8ff; --kw-struct:#79c0ff; --kw-func:#7ee787; --kw-method:#ffa657;
+    --tag-int:#3fb950; --tag-ct:#d29922; --tag-cs:#f85149; --hl:#f2cc60;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  .wrap { max-width:1240px; margin:0 auto; padding:24px 28px 64px; }
+  h1 { margin:0 0 8px; font-size:24px; }
+  h2 { margin:28px 0 12px; font-size:18px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+  p.lead { color:var(--muted); margin:0 0 18px; font-size:14.5px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 22px; padding:12px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+  .toolbar input { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:6px; font-size:13px; min-width:210px; }
+  .btn { cursor:pointer; background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:6px 12px; border-radius:6px; font-size:12.5px; }
+  .btn.active { border-color:var(--accent); color:var(--accent); }
+  .badge { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:99px; margin-left:6px; vertical-align:middle; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .b-file { background:#3b2754; color:var(--kw-file); }
+  .b-struct { background:#173252; color:var(--kw-struct); }
+  .b-func { background:#163822; color:var(--kw-func); }
+  .b-method { background:#452711; color:var(--kw-method); }
+  .b-int { background:#163822; color:var(--tag-int); }
+  .b-ct { background:#3d2e0d; color:var(--tag-ct); }
+  .b-cs { background:#491b1d; color:var(--tag-cs); }
+  .index-box { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 18px; margin-bottom:22px; }
+  .index-box ul { list-style:none; padding-left:18px; margin:4px 0; font-size:13px; }
+  .index-box > ul { padding-left:0; }
+  .index-box a { color:var(--text); text-decoration:none; }
+  .index-box a:hover { color:var(--accent); text-decoration:underline; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(520px,1fr)); gap:14px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 16px; }
+  .card.hidden { display:none; }
+  .card-title { font-weight:700; font-size:14.5px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .card-meta { font-size:12px; color:var(--muted); margin-bottom:8px; }
+  .card ul { margin:6px 0 0; padding-left:18px; font-size:13px; }
+  .card li { margin:3px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--surface); border:1px solid var(--border); }
+  th, td { border:1px solid var(--border); padding:7px 10px; text-align:left; }
+  th { background:var(--surface-2); }
+  .mermaid { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; margin:12px 0; }
+  mark.hl { background:var(--hl); color:#000; padding:0 2px; border-radius:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Reactive Entity Cache, Composite CacheKeys &amp; Single-Pass Paint</h1>
+  <p class="lead">Four-stream contract hardening for <code>mtm-next</code>: normalized 2-map <code>EntityCache</code> + <code>DependencyIndex</code> (O(1) invalidation), zero UI-thread SQLite, composite &amp; scroll-child <code>CacheKey</code>s, single-pass cached <code>rendering.Paint</code>, and pure-data <code>ViewTraits</code> template composition.</p>
+
+  <div class="toolbar">
+    <input id="filter-input" type="search" placeholder="Filter cards by symbol or file…">
+    <input id="hl-input" type="search" placeholder="Highlight text (non-filtering)…">
+    <button class="btn" id="btn-cross" type="button">Cross-Boundary Only</button>
+    <button class="btn" id="btn-reset" type="button">Reset</button>
+  </div>
+
+  <h2>Architecture &amp; O(1) Invalidation Flow</h2>
+  <div class="mermaid">
+flowchart LR
+  Write["Local Write / 200ms External Poll"] -->|"delta (refs, kinds)"| EC["Map 1: values.EntityCache\n(Ref -> Record, Version)"]
+  Write -->|"Invalidate(refs, kinds, rels)"| DI["Map 2: values.DependencyIndex\n(DepKey -> SubscriberIDs)"]
+  DI -->|"O(k) SubscriberVersion bump"| PC["ui.projectionCache\n(256-entry LRU)"]
+  SS["ui.SettingsSnapshot\n(keyed by SettingsRev)"] --> PC
+  VT["values.ViewTraits\n(pure-data composition)"] --> PC
+  PC -->|"Composite & scroll-child CacheKeys"| TC["rendering.recordToneCache\n(2048 LRU, composite+card)"]
+  TC --> CC["rendering.cardCache\n(512 LRU + overflow memo)"]
+  CC -->|"Single Pass + KindRaw CacheKey"| OCH["ochazuke.Renderer\n(O(1) buffer blit)"]
+  </div>
+
+  <h2>Symbol Index</h2>
+  <div class="index-box">
+    <ul>
+      <li><a href="#card-entity-cache">subsystems/values/entity_cache.go</a><span class="badge b-file">file</span>
+        <ul>
+          <li><a href="#card-entity-cache">EntityCache</a><span class="badge b-struct">struct</span> — <code>Get</code>, <code>Put</code>, <code>PutBatch</code>, <code>Delete</code>, <code>Version</code></li>
+          <li><a href="#card-dep-index">DependencyIndex</a><span class="badge b-struct">struct</span> — <code>Subscribe</code>, <code>Unsubscribe</code>, <code>Invalidate</code>, <code>SubscriberVersion</code></li>
+        </ul>
+      </li>
+      <li><a href="#card-records-store">subsystems/records/store.go</a><span class="badge b-file">file</span>
+        <ul>
+          <li><a href="#card-records-store">engine.Rev / SyncExternalRev / Load</a><span class="badge b-method">method</span></li>
+        </ul>
+      </li>
+      <li><a href="#card-projection-cache">subsystems/ui/projection_cache.go</a><span class="badge b-file">file</span>
+        <ul>
+          <li><a href="#card-projection-cache">projectionCache</a><span class="badge b-struct">struct</span> &amp; <code>stampCacheKeys</code><span class="badge b-func">func</span></li>
+          <li><a href="#card-settings-snap">subsystems/ui/settings_snapshot.go — SettingsSnapshot</a><span class="badge b-struct">struct</span></li>
+          <li><a href="#card-runtime">subsystems/ui/runtime.go — Runtime.Sync (lazy)</a><span class="badge b-method">method</span></li>
+        </ul>
+      </li>
+      <li><a href="#card-rendering">subsystems/rendering/cards.go &amp; record_tone_cache.go &amp; theme_cache.go</a><span class="badge b-file">file</span>
+        <ul>
+          <li><a href="#card-rendering">engine.renderCardLists / recordToneCompiler.node / resolveTheme</a><span class="badge b-method">method</span></li>
+        </ul>
+      </li>
+      <li><a href="#card-composition">subsystems/values/view_traits.go &amp; subsystems/ui/composition.go</a><span class="badge b-file">file</span>
+        <ul>
+          <li><a href="#card-composition">ViewTraits</a><span class="badge b-struct">struct</span> &amp; <code>ViewRegistry.composeRegion</code><span class="badge b-method">method</span></li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+
+  <h2>Component Detail Cards</h2>
+  <div class="cards" id="cards">
+    <article class="card" id="card-entity-cache" data-cross="true">
+      <div class="card-title">values.EntityCache<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/values/entity_cache.go</div>
+      <p>Map 1: thread-safe canonical store of immutable <code>values.Record</code> snapshots keyed by <code>values.Ref</code> with monotonic <code>Version</code>.</p>
+      <ul>
+        <li><code>Get(ref)</code> / <code>Put(rec)</code> / <code>Delete(ref)</code> — O(1) lookup and immutable snapshot swap <span class="badge b-int">INTERNAL</span></li>
+        <li><code>EntityCacheOf(reader)</code> — extracts cache from <code>peerReader</code> / <code>records.engine</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-dep-index" data-cross="true">
+      <div class="card-title">values.DependencyIndex<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/values/entity_cache.go</div>
+      <p>Map 2: reverse subscriber index mapping comparable <code>DepKey</code> (<code>RefDep</code>, <code>KindDep</code>, <code>RelationDep</code>) to placement subscriber IDs.</p>
+      <ul>
+        <li><code>Subscribe(id, deps)</code> / <code>Unsubscribe(id)</code> — O(len(deps)) registration and LRU cleanup <span class="badge b-int">INTERNAL</span></li>
+        <li><code>Invalidate(refs, kinds, rels)</code> — O(k) subscriber version bump; queried via <code>SubscriberVersion(id)</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-records-store" data-cross="true">
+      <div class="card-title">records.engine (Zero UI-Thread SQLite)<span class="badge b-method">method</span></div>
+      <div class="card-meta">subsystems/records/store.go · cmd/mtm-next/store_watch.go · subsystems/loop.go</div>
+      <p>Atomic in-memory <code>rev</code> clock + off-thread 200ms <code>SyncExternalRev()</code> poller. Local writes update <code>EntityCache</code> and invalidate <code>DependencyIndex</code> immediately.</p>
+      <ul>
+        <li><code>e.Rev()</code> — reads atomic counter (0 SQLite calls) <span class="badge b-int">INTERNAL</span></li>
+        <li><code>e.Load(ref)</code> — serves O(1) from <code>EntityCache</code> before falling back to SQLite <span class="badge b-ct">CROSS-TYPE</span></li>
+        <li><code>store_watch.go</code> — polls external writers off-thread, emits <code>values.StoreRevEvent</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>FrameHistory.LatestLive()</code> — isolates 40ms terminal &amp; 2s sysstats ticks from 60-frame transition ring <span class="badge b-ct">CROSS-TYPE</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-projection-cache" data-cross="true">
+      <div class="card-title">ui.projectionCache &amp; stampCacheKeys<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/ui/projection_cache.go · subsystems/values/textinput.go</div>
+      <p>256-entry bounded LRU keyed by <code>placementKey{route, id, view, focused}</code>, subscribed to <code>DependencyIndex</code>, with recursive composite &amp; scroll-child <code>CacheKey</code> stamping.</p>
+      <ul>
+        <li><code>stampCacheKeys(node)</code> — stamps composite roots AND children inside <code>KindScroll</code>/<code>KindOverlay</code> <span class="badge b-int">INTERNAL</span></li>
+        <li><code>TextInput.Fingerprint()</code> — pure comparable key excluding closure callbacks (fixes 0% inline-edit hit rate) <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>peerReader.NonIndexedRev()</code> — separates config/peer rev from fine-grained record invalidation <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-settings-snap" data-cross="true">
+      <div class="card-title">ui.SettingsSnapshot<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/ui/settings_snapshot.go · subsystems/ui/project.go</div>
+      <p>Pre-resolves 23+ region, chrome, and picker settings once per <code>values.SettingsRev(s)</code> instead of ~70 map clones per region before cache lookup.</p>
+      <ul>
+        <li><code>SettingsSnapshot.forSettings(s)</code> — O(1) hit on matching revision <span class="badge b-int">INTERNAL</span></li>
+        <li><code>values.SettingsRev(s)</code> — reads atomic revision from <code>config.engine</code> / <code>layeredSettings</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-runtime" data-cross="false">
+      <div class="card-title">ui.Runtime (Lazy Sync)<span class="badge b-method">method</span></div>
+      <div class="card-meta">subsystems/ui/runtime.go · subsystems/values/runtime_subjects.go</div>
+      <p><code>Runtime.Sync(screen)</code> stores <code>screen</code> + sets <code>dirty=true</code> in O(1); materializes <code>RuntimeSubjects()</code> only when inspected or patched, skipping non-transient record slices via <code>hasTransient</code>.</p>
+      <ul>
+        <li><code>ensureSynced()</code> / <code>syncLocked()</code> — lazy double-checked materialization <span class="badge b-int">INTERNAL</span></li>
+        <li><code>readCount()</code> — avoids invalidating views that never read runtime subjects <span class="badge b-ct">CROSS-TYPE</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-rendering" data-cross="true">
+      <div class="card-title">Single-Pass Dumb rendering.Paint<span class="badge b-method">method</span></div>
+      <div class="card-meta">subsystems/rendering/cards.go · record_tone_cache.go · theme_cache.go · scroll_geometry.go</div>
+      <p>Caches composite &amp; <code>KindCard</code> tone compilations (2048 LRU), resolved <code>ui.Theme</code>s (128 LRU, zero <code>json.Marshal</code>), styled cards (512 LRU + overflow memory + <code>KindRaw.CacheKey</code>), and <code>markdownGeometry</code> by <code>(ID, CacheKey, width, themeVersion)</code>.</p>
+      <ul>
+        <li><code>styledCardScrollRects</code> — reuses solved <code>Screen.Layout().InnerRectOf</code> (0 throwaway render pass) <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>recordToneCompiler.node</code> — caches composite &amp; card subtrees with isolated tone capture <span class="badge b-ct">CROSS-TYPE</span></li>
+        <li><code>themeSnapshot</code> — <code>RWMutex</code>-protected immutable theme map reads <span class="badge b-int">INTERNAL</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-composition" data-cross="true">
+      <div class="card-title">values.ViewTraits &amp; Pure-Data Composition<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/values/view_traits.go · subsystems/ui/composition.go · subsystems/actions/binding_guards.go</div>
+      <p>Composed templates (<code>stack</code>/<code>split</code>/<code>when</code>/<code>variants</code>) retain leaf capabilities, modes, and focus ownership via pure-data <code>ViewTraits</code> (zero <code>rootAdapter()</code> hack, zero <code>*composition</code> pointers in <code>ViewParams</code>); <code>repeat</code> respects <code>viewportSet</code>; parsed <code>expr.Expr</code> guards cached in <code>sync.Map</code>.</p>
+      <ul>
+        <li><code>Region.ActiveViewTraits()</code> / <code>HasViewTrait()</code> — replaces hardcoded <code>viewKey ==</code> switches <span class="badge b-ct">CROSS-TYPE</span></li>
+        <li><code>ViewRegistry.compositionForInput</code> — <code>RWMutex</code>-guarded 256-entry compiled AST cache <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>guardCache</code> — caches compiled <code>expr.Expr</code> by rule string <span class="badge b-int">INTERNAL</span></li>
+      </ul>
+    </article>
+  </div>
+
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead>
+      <tr><th>Source Subsystem</th><th>Target Subsystem</th><th>Contract</th><th>Complexity</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>subsystems/records</code></td><td><code>subsystems/values</code></td><td><code>EntityCache.Put</code> &amp; <code>DependencyIndex.Invalidate</code></td><td>O(p + k)</td></tr>
+      <tr><td><code>cmd/mtm-next</code></td><td><code>subsystems/records</code></td><td>Off-thread 200ms <code>SyncExternalRev()</code> to <code>StoreRevEvent</code></td><td>O(delta) off-thread</td></tr>
+      <tr><td><code>subsystems/ui</code></td><td><code>subsystems/values</code></td><td><code>DependencyIndex.Subscribe</code> / <code>SubscriberVersion</code> + <code>TextInput.Fingerprint</code></td><td>O(1) hit check</td></tr>
+      <tr><td><code>subsystems/ui</code></td><td><code>subsystems/config</code></td><td><code>values.SettingsRev</code> into <code>SettingsSnapshot</code></td><td>O(1) per region</td></tr>
+      <tr><td><code>subsystems/rendering</code></td><td><code>ochazuke/ui</code></td><td>Composite + <code>KindRaw</code> <code>CacheKey</code>s into <code>Renderer</code></td><td>O(D) dirty nodes</td></tr>
+      <tr><td><code>subsystems/ui</code></td><td><code>subsystems/values</code></td><td>Pure-data <code>ViewTraits</code> into <code>Region.Capabilities</code></td><td>O(1) lookup</td></tr>
+    </tbody>
+  </table>
+</div>
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  const filterIn = document.getElementById('filter-input');
+  const hlIn = document.getElementById('hl-input');
+  const btnCross = document.getElementById('btn-cross');
+  const btnReset = document.getElementById('btn-reset');
+  const cards = Array.from(document.querySelectorAll('#cards .card'));
+  let crossOnly = false;
+
+  function applyFilter() {
+    const q = filterIn.value.trim().toLowerCase();
+    for (const c of cards) {
+      const okCross = !crossOnly || c.dataset.cross === 'true';
+      const okText = !q || c.textContent.toLowerCase().includes(q);
+      c.classList.toggle('hidden', !(okCross && okText));
+    }
+  }
+  function clearMarks(el) {
+    for (const m of el.querySelectorAll('mark.hl')) {
+      m.replaceWith(document.createTextNode(m.textContent));
+    }
+    el.normalize();
+  }
+  function applyHighlight() {
+    const q = hlIn.value.trim();
+    for (const c of cards) {
+      clearMarks(c);
+      if (!q) continue;
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.nodeValue.trim()) nodes.push(n);
+      }
+      for (const tn of nodes) {
+        if (!re.test(tn.nodeValue)) continue;
+        re.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let last = 0, m;
+        while ((m = re.exec(tn.nodeValue))) {
+          if (m.index > last) frag.appendChild(document.createTextNode(tn.nodeValue.slice(last, m.index)));
+          const mk = document.createElement('mark');
+          mk.className = 'hl';
+          mk.textContent = m[0];
+          frag.appendChild(mk);
+          last = re.lastIndex;
+        }
+        if (last < tn.nodeValue.length) frag.appendChild(document.createTextNode(tn.nodeValue.slice(last)));
+        tn.replaceWith(frag);
+      }
+    }
+  }
+  filterIn.addEventListener('input', applyFilter);
+  hlIn.addEventListener('input', applyHighlight);
+  btnCross.addEventListener('click', () => { crossOnly = !crossOnly; btnCross.classList.toggle('active', crossOnly); applyFilter(); });
+  btnReset.addEventListener('click', () => { filterIn.value = ''; hlIn.value = ''; crossOnly = false; btnCross.classList.remove('active'); applyFilter(); applyHighlight(); });
+</script>
+</body>
+</html>
