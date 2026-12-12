@@ -747,5 +747,8 @@
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["w"], "verb": "canvas.toggleWireframe", "hint": "toggle wireframe"},
   {"nounKind": "region", "mode": "studio", "keys": ["w"], "verb": "canvas.toggleWireframe", "hint": "toggle wireframe"},
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["n"], "verb": "canvas.assignView", "hint": "assign view"},
+  {"nounKind": "region", "mode": "studio-canvas", "keys": ["a"], "verb": "canvas.addLine", "when": "!facts.canvasSplitting", "hint": "add line"},
+  {"nounKind": "region", "mode": "studio-canvas", "keys": ["e"], "verb": "canvas.editLine", "when": "!facts.canvasSplitting", "hint": "edit last line"},
+  {"nounKind": "region", "mode": "studio-canvas", "keys": ["X"], "verb": "canvas.removeLine", "when": "!facts.canvasSplitting", "hint": "remove last line"},
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["D"], "verb": "canvas.removeRegion", "hint": "remove region"}
 ]

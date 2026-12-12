@@ -123,6 +123,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, prepare: prepareApprovalDetail})
 	register("studio-preview", buildStudioPreview)
 	register("layout-canvas", r.buildLayoutCanvas)
+	r.registerPrimitives()
 }
 
 // ---- shared input helpers ---------------------------------------------------

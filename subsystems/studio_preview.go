@@ -248,6 +248,9 @@ func (d *designer) buildPageLikePreview(p *Prototype, rec values.Record) (values
 	var err error
 	if previewMode == "page" {
 		cfg, err = values.DecodePageConfig(rec)
+		if err == nil {
+			d.bindPreviewSampleForPrimitives(&cfg)
+		}
 	} else {
 		spec := values.CopyJSONMap(regionSpec)
 		if spec == nil {
@@ -265,6 +268,33 @@ func (d *designer) buildPageLikePreview(p *Prototype, rec values.Record) (values
 		return values.Page{}, err
 	}
 	return p.previewReader(d.source, d.sandbox, cfg, values.Route{View: cfg.ID, Ref: d.subject})
+}
+
+func (d *designer) bindPreviewSampleForPrimitives(cfg *values.PageConfig) {
+	if cfg == nil {
+		return
+	}
+	hasTasks := false
+	checkedTasks := false
+	for i := range cfg.Regions {
+		rc := &cfg.Regions[i]
+		if !values.IsContentViewKey(rc.ViewKey) || rc.Source.From != "" || rc.ScopeRef != "" || rc.Follows != "" {
+			continue
+		}
+		if d.subject != nil && !d.subject.IsZero() {
+			rc.Source = values.SourceConfig{From: values.SourceRecord}
+			continue
+		}
+		if !checkedTasks {
+			checkedTasks = true
+			if set, err := d.sandbox.Query(values.QuerySpec{Kind: "task", Limit: 1}); err == nil && set.Len() > 0 {
+				hasTasks = true
+			}
+		}
+		if hasTasks {
+			rc.Source = values.SourceConfig{From: values.SourceQuery, Kind: "task"}
+		}
+	}
 }
 
 // --- Binding Preview (Dispatch + Conflicts + Live Key Probe) ---

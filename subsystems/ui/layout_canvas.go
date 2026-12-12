@@ -468,6 +468,9 @@ func canvasLeafBadges(leaf values.LayoutNode, borderless, focused bool) []ochazu
 }
 
 func canvasViewSummary(leaf values.LayoutNode) string {
+	if len(leaf.Items) > 0 {
+		return fmt.Sprintf("content-stack (%d)", len(leaf.Items))
+	}
 	switch {
 	case leaf.ViewKey != "":
 		return leaf.ViewKey
@@ -508,7 +511,7 @@ func canvasBorderlessFocusHeader(id, title string, badges []ochazukeui.Badge) oc
 func buildCanvasLeafBody(id, title string, leaf values.LayoutNode, borderless, focused bool) []ochazukeui.ViewNode {
 	summary := canvasViewSummary(leaf)
 	if summary == "" {
-		summary = "Empty region · press n to assign view · s to split"
+		summary = "Empty region · press a to add line · n to assign view · s to split"
 		if !focused {
 			summary = "Empty region"
 		}

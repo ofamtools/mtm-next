@@ -1,0 +1,211 @@
+package ui
+
+import (
+	"fmt"
+	"strings"
+
+	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/layout"
+	ochazukeui "ofam.dev/ochazuke/ui"
+)
+
+func (r *ViewRegistry) registerPrimitives() {
+	for _, entry := range []struct {
+		key string
+		fn  func(values.ViewInput) (ochazukeui.ViewNode, error)
+	}{
+		{values.ContentKindText, buildPrimitiveItem(values.ContentKindText)},
+		{values.ContentKindBadge, buildPrimitiveItem(values.ContentKindBadge)},
+		{values.ContentKindField, buildPrimitiveItem(values.ContentKindField)},
+		{values.ContentKindDivider, buildPrimitiveItem(values.ContentKindDivider)},
+		{values.ViewKeyContentStack, buildContentStack},
+	} {
+		r.Register(AdapterFunc{Name: entry.key, Fn: entry.fn})
+	}
+}
+
+var primitiveTones = map[string]string{
+	"text": "text", "muted": "muted", "accent": "accent", "info": "info",
+	"success": "success", "warning": "warning", "error": "error", "title": "title", "focus": "focus",
+}
+
+func primitiveTone(tone, fallback string) string {
+	if t, ok := primitiveTones[strings.ToLower(strings.TrimSpace(tone))]; ok {
+		return t
+	}
+	return fallback
+}
+
+func primitiveRecord(in values.ViewInput) (values.Record, bool) {
+	rec, err := inputRecord(in)
+	return rec, err == nil
+}
+
+func primitiveRef(rec values.Record, hasRec bool) *core.Ref {
+	if !hasRec || rec.Ref().IsZero() {
+		return nil
+	}
+	return coreRef(rec.Ref())
+}
+
+func interpolatePrimitive(text string, rec values.Record, hasRec bool) string {
+	if !hasRec || text == "" {
+		return text
+	}
+	return interpolate(text, rec)
+}
+
+func buildPrimitiveItem(kind string) func(values.ViewInput) (ochazukeui.ViewNode, error) {
+	return func(in values.ViewInput) (ochazukeui.ViewNode, error) {
+		args := values.Args(in.Params)
+		rec, hasRec := primitiveRecord(in)
+		item := values.ContentItem{
+			Kind:  kind,
+			Text:  args.String("text", ""),
+			Label: args.String("label", ""),
+			Field: args.String("field", ""),
+			Tone:  args.String("tone", ""),
+			Bold:  args.Bool("bold", false),
+		}
+		node := renderContentItem(nodeID(in, kind), item, rec, hasRec, args.Int("width", 0))
+		node.Ref = primitiveRef(rec, hasRec)
+		return node, nil
+	}
+}
+
+func buildContentStack(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	id := nodeID(in, values.ViewKeyContentStack)
+	args := values.Args(in.Params)
+	rec, hasRec := primitiveRecord(in)
+	items, err := values.DecodeContentItems(in.Params["items"])
+	if err != nil {
+		return ochazukeui.ViewNode{}, err
+	}
+	width := args.Int("width", 0)
+	kids := make([]ochazukeui.ViewNode, 0, max(1, len(items)))
+	for i, item := range items {
+		kids = append(kids, renderContentItem(fmt.Sprintf("%s/%d", id, i), item, rec, hasRec, width))
+	}
+	if len(kids) == 0 {
+		empty := textNode(id+"/empty", "Empty content stack · press a to add a line", "muted")
+		empty.Box = layout.Constraints{FixedH: 1}
+		kids = append(kids, empty)
+	}
+	return ochazukeui.ViewNode{
+		ID:       id,
+		Kind:     ochazukeui.KindVStack,
+		Gap:      max(0, args.Int("gap", 0)),
+		Ref:      primitiveRef(rec, hasRec),
+		Box:      layout.Constraints{Flex: 1},
+		Facts:    map[string]any{"primitive": values.ViewKeyContentStack, "lineCount": len(items)},
+		Children: kids,
+	}, nil
+}
+
+func renderContentItem(id string, item values.ContentItem, rec values.Record, hasRec bool, width int) ochazukeui.ViewNode {
+	switch values.NormalizeContentKind(item.Kind) {
+	case values.ContentKindBadge:
+		return renderBadgeItem(id, item, rec, hasRec)
+	case values.ContentKindField:
+		return renderFieldItem(id, item, rec, hasRec)
+	case values.ContentKindDivider:
+		return renderDividerItem(id, item, rec, hasRec, width)
+	case values.ContentKindRow:
+		return renderRowItem(id, item, rec, hasRec, width)
+	default:
+		return renderTextItem(id, item, rec, hasRec)
+	}
+}
+
+func renderTextItem(id string, item values.ContentItem, rec values.Record, hasRec bool) ochazukeui.ViewNode {
+	props := map[string]any{"text": interpolatePrimitive(item.Text, rec, hasRec)}
+	if item.Bold {
+		props["bold"] = true
+	}
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindText, Tone: primitiveTone(item.Tone, "text"),
+		Box: layout.Constraints{FixedH: 1}, Props: props,
+		Facts: map[string]any{"primitive": values.ContentKindText, "bold": item.Bold},
+	}
+}
+
+func renderBadgeItem(id string, item values.ContentItem, rec values.Record, hasRec bool) ochazukeui.ViewNode {
+	text := strings.TrimSpace(interpolatePrimitive(item.Text, rec, hasRec))
+	tone := primitiveTone(item.Tone, "accent")
+	pill := " " + text + " "
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindText, Tone: tone, Box: layout.Constraints{FixedH: 1},
+		Badges: []ochazukeui.Badge{{Text: text, Tone: tone}},
+		Props:  map[string]any{"text": pill, "runs": []ochazukeui.InlineRun{{Kind: "badge", Label: pill, Tone: tone}}},
+		Facts:  map[string]any{"primitive": values.ContentKindBadge},
+	}
+}
+
+func renderFieldItem(id string, item values.ContentItem, rec values.Record, hasRec bool) ochazukeui.ViewNode {
+	fieldName := strings.TrimSpace(item.Field)
+	label := interpolatePrimitive(item.Label, rec, hasRec)
+	var val, valTone string
+	if hasRec && fieldName != "" {
+		f := rec.Field(fieldName)
+		val = f.DisplayText()
+		if label == "" {
+			label = fieldLabel(f)
+		}
+		valTone = primitiveTone(item.Tone, primitiveTone(f.Tone, "text"))
+	} else {
+		if fieldName != "" {
+			val = "{{" + fieldName + "}}"
+		}
+		valTone = primitiveTone(item.Tone, "muted")
+	}
+	runs := []ochazukeui.InlineRun{{Text: val, Tone: valTone}}
+	plain := val
+	if label != "" {
+		runs = []ochazukeui.InlineRun{{Text: label + ": ", Tone: "muted"}, {Text: val, Tone: valTone}}
+		plain = label + ": " + val
+	}
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindText, Tone: valTone, Box: layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": plain, "runs": runs},
+		Facts: map[string]any{"primitive": values.ContentKindField, "field": fieldName},
+	}
+}
+
+func renderDividerItem(id string, item values.ContentItem, rec values.Record, hasRec bool, width int) ochazukeui.ViewNode {
+	label := strings.TrimSpace(interpolatePrimitive(item.Label, rec, hasRec))
+	if label == "" && item.Text != "" {
+		label = strings.TrimSpace(interpolatePrimitive(item.Text, rec, hasRec))
+	}
+	line := "─── " + label + " ───"
+	if label == "" {
+		w := 24
+		if width > 0 {
+			w = max(3, min(width, 60))
+		}
+		line = strings.Repeat("─", w)
+	}
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindText, Tone: primitiveTone(item.Tone, "muted"),
+		Box: layout.Constraints{FixedH: 1}, Props: map[string]any{"text": line},
+		Facts: map[string]any{"primitive": values.ContentKindDivider},
+	}
+}
+
+func renderRowItem(id string, item values.ContentItem, rec values.Record, hasRec bool, width int) ochazukeui.ViewNode {
+	kids := make([]ochazukeui.ViewNode, 0, len(item.Children))
+	for i, ch := range item.Children {
+		child := renderContentItem(fmt.Sprintf("%s/%d", id, i), ch, rec, hasRec, width)
+		text, _ := child.Props["text"].(string)
+		if i == len(item.Children)-1 && values.NormalizeContentKind(ch.Kind) == values.ContentKindText {
+			child.Box = layout.Constraints{FixedH: 1, Flex: 1}
+		} else {
+			child.Box = layout.Constraints{FixedH: 1, FixedW: max(1, len([]rune(text)))}
+		}
+		kids = append(kids, child)
+	}
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindHStack, Gap: 1, Box: layout.Constraints{FixedH: 1},
+		Facts: map[string]any{"primitive": values.ContentKindRow, "count": len(kids)}, Children: kids,
+	}
+}

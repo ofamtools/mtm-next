@@ -19,6 +19,7 @@ func (p *Prototype) registerStudioCanvasSteps(steps map[string]func(values.RunSt
 		"cycleSplit", "adjustSplit", "adjustSplitCount", "applySplit", "cancelSplit",
 		"resizeEdge", "toggleBorder", "assignView", "removeRegion",
 		"nextRegion", "prevRegion", "setMinWidth", "toggleWireframe",
+		"addLine", "editLine", "removeLine", "moveLine",
 	} {
 		act := action
 		steps["canvas."+act] = func(rs values.RunState, a values.Args) values.RunState {
@@ -156,6 +157,9 @@ func (p *Prototype) runStudioCanvas(rs values.RunState, action string, a values.
 			d.notice, d.noticeTone = fmt.Sprintf("MinWidth %d on %s", leaf.MinWidth, cmp.Or(leaf.Title, leaf.ID)), "info"
 		}
 
+	case "addLine", "editLine", "removeLine", "moveLine":
+		return p.runStudioCanvasContent(rs, &d, rec, canvas, action, a)
+
 	case "assignView":
 		viewKey := strings.TrimSpace(a.String("viewKey", ""))
 		viewRef := refIDArg(a, "viewRef")
@@ -176,6 +180,9 @@ func (p *Prototype) runStudioCanvas(rs values.RunState, action string, a values.
 			}
 		}
 		canvas = canvas.AssignView(viewKey, viewRef, templateRef, scopeRef)
+		if values.IsContentViewKey(viewKey) {
+			canvas = seedPrimitiveView(canvas, viewKey)
+		}
 		if title != "" {
 			canvas = canvas.SetTitle(title)
 		}
@@ -238,6 +245,11 @@ func (p *Prototype) openCanvasViewPicker(rs values.RunState, d *designer) values
 		rows = append(rows, values.NewRecord(values.Ref{Kind: "choice", ID: id}, values.Schema{}, fields, nil, nil))
 	}
 	for _, spec := range []struct{ key, title, desc string }{
+		{values.ContentKindText, "Label / Text", "Static text or {{field}} line primitive"},
+		{values.ContentKindBadge, "Badge / Pill", "Styled pill badge primitive ({{priority}})"},
+		{values.ContentKindField, "Record Field", "Labeled record field value primitive"},
+		{values.ContentKindDivider, "Divider", "Horizontal rule / section divider (───)"},
+		{values.ViewKeyContentStack, "Content Stack", "Line-by-line stack of labels, badges, fields & dividers"},
 		{"table", "Table", "Built-in table view adapter"},
 		{"tree", "Tree", "Built-in hierarchical tree adapter"},
 		{"show", "Show", "Built-in record detail dossier adapter"},
@@ -382,7 +394,7 @@ func canvasFromPageConfig(cfg values.PageConfig, raw values.Map, sourceRef, draf
 		if rmap != nil {
 			minW = values.Args(rmap).Int("minWidth", 0)
 		}
-		leaves = append(leaves, values.LayoutNode{
+		leaf := values.LayoutNode{
 			ID:          cmp.Or(rc.ID, fmt.Sprintf("r%d", i+1)),
 			Title:       cmp.Or(rc.Title, rc.ID, fmt.Sprintf("Region %d", i+1)),
 			Pct:         pct,
@@ -393,7 +405,9 @@ func canvasFromPageConfig(cfg values.PageConfig, raw values.Map, sourceRef, draf
 			TemplateRef: rc.TemplateRef,
 			ScopeRef:    rc.ScopeRef,
 			ViewParams:  values.CopyJSONMap(rc.ViewParams),
-		})
+		}
+		values.HydrateNodeContentItems(&leaf)
+		leaves = append(leaves, leaf)
 	}
 	if len(leaves) == 1 {
 		leaves[0].Pct = 100
@@ -514,6 +528,8 @@ func compileCanvasRegions(root values.LayoutNode, existing []values.Map) []any {
 		}
 		if len(leaf.ViewParams) > 0 {
 			rmap["viewParams"] = values.CopyJSONMap(leaf.ViewParams)
+		} else {
+			delete(rmap, "viewParams")
 		}
 		if leaf.Pct > 0 {
 			rmap["pct"] = leaf.Pct
@@ -548,7 +564,8 @@ func inferRegionKindForLeaf(leaf values.LayoutNode, fallback string) string {
 		return string(values.RegionList)
 	case "edit", "form":
 		return string(values.RegionForm)
-	case "show", "markdown", "terminal", "code", "diff":
+	case "show", "markdown", "terminal", "code", "diff",
+		values.ContentKindText, values.ContentKindBadge, values.ContentKindField, values.ContentKindDivider, values.ViewKeyContentStack:
 		return string(values.RegionDetail)
 	}
 	if leaf.ScopeRef != "" || leaf.ViewRef != "" || leaf.TemplateRef != "" {

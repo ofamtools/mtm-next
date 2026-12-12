@@ -30,18 +30,19 @@ const (
 // LayoutNode is a pure-data recursive layout tree node used by the interactive
 // Layout Canvas, template.root, and page.layoutTree definitions.
 type LayoutNode struct {
-	ID          string       `json:"id,omitempty"`
-	Direction   string       `json:"direction,omitempty"`
-	Pct         int          `json:"pct,omitempty"`
-	MinWidth    int          `json:"minWidth,omitempty"`
-	Border      string       `json:"border,omitempty"`
-	Title       string       `json:"title,omitempty"`
-	ViewKey     string       `json:"viewKey,omitempty"`
-	ViewRef     string       `json:"viewRef,omitempty"`
-	TemplateRef string       `json:"templateRef,omitempty"`
-	ScopeRef    string       `json:"scopeRef,omitempty"`
-	ViewParams  Map          `json:"viewParams,omitempty"`
-	Children    []LayoutNode `json:"children,omitempty"`
+	ID          string        `json:"id,omitempty"`
+	Direction   string        `json:"direction,omitempty"`
+	Pct         int           `json:"pct,omitempty"`
+	MinWidth    int           `json:"minWidth,omitempty"`
+	Border      string        `json:"border,omitempty"`
+	Title       string        `json:"title,omitempty"`
+	ViewKey     string        `json:"viewKey,omitempty"`
+	ViewRef     string        `json:"viewRef,omitempty"`
+	TemplateRef string        `json:"templateRef,omitempty"`
+	ScopeRef    string        `json:"scopeRef,omitempty"`
+	ViewParams  Map           `json:"viewParams,omitempty"`
+	Items       []ContentItem `json:"items,omitempty"`
+	Children    []LayoutNode  `json:"children,omitempty"`
 }
 
 // IsLeaf reports whether n has no child layout nodes.
@@ -52,6 +53,9 @@ func (n LayoutNode) Clone() LayoutNode {
 	out := n
 	if n.ViewParams != nil {
 		out.ViewParams = CopyJSONMap(n.ViewParams)
+	}
+	if len(n.Items) > 0 {
+		out.Items = cloneContentItems(n.Items)
 	}
 	if len(n.Children) > 0 {
 		out.Children = make([]LayoutNode, len(n.Children))
@@ -81,6 +85,23 @@ func (n LayoutNode) ToMap() Map {
 	}
 	if len(n.ViewParams) > 0 {
 		out["viewParams"] = CopyJSONMap(n.ViewParams)
+	}
+	if len(n.Items) > 0 {
+		encoded := ContentItemsToAny(n.Items)
+		out["items"] = encoded
+		if n.ViewKey == "" {
+			out["viewKey"] = ViewKeyContentStack
+		}
+		if out["viewKey"] == ViewKeyContentStack {
+			vp, _ := out["viewParams"].(Map)
+			if vp == nil {
+				vp = Map{}
+			}
+			if _, has := vp["items"]; !has {
+				vp["items"] = encoded
+			}
+			out["viewParams"] = vp
+		}
 	}
 	if len(n.Children) > 0 {
 		kids := make([]any, len(n.Children))
@@ -123,6 +144,13 @@ func LayoutNodeFromMap(m Map) (LayoutNode, error) {
 	if vp, ok := m["viewParams"].(Map); ok && len(vp) > 0 {
 		node.ViewParams = CopyJSONMap(vp)
 	}
+	if rawItems, ok := m["items"]; ok && rawItems != nil {
+		items, err := DecodeContentItems(rawItems)
+		if err != nil {
+			return LayoutNode{}, err
+		}
+		node.Items = items
+	}
 	if rawKids, ok := m["children"]; ok && rawKids != nil {
 		kids, err := decodeLayoutChildren(rawKids)
 		if err != nil {
@@ -130,6 +158,7 @@ func LayoutNodeFromMap(m Map) (LayoutNode, error) {
 		}
 		node.Children = kids
 	}
+	HydrateNodeContentItems(&node)
 	return node, nil
 }
 
@@ -164,10 +193,21 @@ func (n LayoutNode) ToTemplateMap() Map {
 		out["templateRef"] = n.TemplateRef
 		return out
 	}
-	if n.ViewKey != "" {
-		leaf := Map{"viewKey": n.ViewKey}
-		if len(n.ViewParams) > 0 {
-			leaf["viewParams"] = CopyJSONMap(n.ViewParams)
+	if n.ViewKey != "" || len(n.Items) > 0 {
+		viewKey := n.ViewKey
+		if viewKey == "" {
+			viewKey = ViewKeyContentStack
+		}
+		leaf := Map{"viewKey": viewKey}
+		vp := CopyJSONMap(n.ViewParams)
+		if len(n.Items) > 0 && viewKey == ViewKeyContentStack {
+			if vp == nil {
+				vp = Map{}
+			}
+			vp["items"] = ContentItemsToAny(n.Items)
+		}
+		if len(vp) > 0 {
+			leaf["viewParams"] = vp
 		}
 		out["leaf"] = leaf
 		return out
@@ -216,6 +256,7 @@ func decodeTemplatePart(m Map, seq *int) LayoutNode {
 		if vp, ok := leaf["viewParams"].(Map); ok && len(vp) > 0 {
 			node.ViewParams = CopyJSONMap(vp)
 		}
+		HydrateNodeContentItems(&node)
 	} else if text, ok := m["leaf"].(string); ok && node.Title == "" {
 		node.Title = text
 	}
@@ -571,6 +612,16 @@ func (c LayoutCanvas) AssignView(viewKey, viewRef, templateRef, scopeRef string)
 		n.ViewRef = strings.TrimSpace(viewRef)
 		n.TemplateRef = strings.TrimSpace(templateRef)
 		n.ScopeRef = strings.TrimSpace(scopeRef)
+		if !IsContentViewKey(n.ViewKey) {
+			n.Items = nil
+			if n.ViewParams != nil {
+				n.ViewParams = CopyJSONMap(n.ViewParams)
+				delete(n.ViewParams, "items")
+				if len(n.ViewParams) == 0 {
+					n.ViewParams = nil
+				}
+			}
+		}
 	})
 }
 
@@ -586,6 +637,10 @@ func (c LayoutCanvas) SetViewParams(params Map) LayoutCanvas {
 			n.ViewParams = nil
 		} else {
 			n.ViewParams = CopyJSONMap(params)
+		}
+		if IsContentViewKey(n.ViewKey) {
+			n.Items = nil
+			HydrateNodeContentItems(n)
 		}
 	})
 }

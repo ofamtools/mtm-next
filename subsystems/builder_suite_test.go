@@ -231,8 +231,8 @@ func TestBuilderSuiteVisualCanvasSplitResizeBorderAssignSyncAndUndoRedo(t *testi
 	if s.Top().Z() == 0 || s.Top().Page().Route().View != "modal.picker" {
 		t.Fatalf("canvas.assignView without args should push generic modal.picker, got Z=%d view=%q", s.Top().Z(), s.Top().Page().Route().View)
 	}
-	// Select first item ("Table") from generic picker -> assigns viewKey:"table" to first region.
-	s = prototypeKey(t, p, s, "enter", "")
+	// Select "Table" (index 5 after the 5 content primitives at the top of the picker) -> assigns viewKey:"table".
+	s = listKeys(t, p, s, "j", "j", "j", "j", "j", "enter")
 	if s.Top().Z() != 0 {
 		t.Fatalf("picker overlay stayed open after enter: Z=%d", s.Top().Z())
 	}
@@ -433,5 +433,96 @@ func TestBuilderSuiteCopyOnStartSideBySideSaveAndExplicitPromoteOverlay(t *testi
 	}
 	if live := mustLoad(t, p.Config(), originRef); live.Title() != "Explicitly Promoted Title" {
 		t.Fatalf("live original after explicit promote = %q, want Explicitly Promoted Title", live.Title())
+	}
+}
+
+func TestBuilderSuiteLineByLineContentPrimitivesKeyboardAndUndoRedo(t *testing.T) {
+	t.Parallel()
+	p, tasks := openConfiguredPrototype(t, t.TempDir())
+	mustSet(t, tasks[0], "priority", "P1")
+	mustSet(t, tasks[0], "workStatus", "active")
+
+	// Open Studio (g D) -> press n to stage a brand-new blank page (auto-focused on Canvas).
+	s := listKeys(t, p, mountPickerOrigin(t, p), "g", "D", "n")
+	c, ok := subsystems.StudioCanvasSnapshot(s.Top().Page())
+	if !ok || len(c.LeafPaths()) != 1 {
+		t.Fatalf("expected 1-region blank canvas, got ok=%v leaves=%d", ok, len(c.LeafPaths()))
+	}
+
+	// 1. Press a -> opens generic modal.picker for content lines -> Enter picks "Label / Text" -> inline prompt -> type "Sprint Header" + Enter.
+	s = listKeys(t, p, s, "a")
+	if s.Top().Z() == 0 || s.Top().Page().Route().View != "modal.picker" {
+		t.Fatalf("pressing a on canvas should push generic modal.picker, got Z=%d view=%q", s.Top().Z(), s.Top().Page().Route().View)
+	}
+	s = prototypeKey(t, p, s, "enter", "")
+	if s.Top().Z() != 0 {
+		t.Fatalf("picker stayed open after choosing Label / Text: Z=%d", s.Top().Z())
+	}
+	for _, r := range "Sprint Header" {
+		s = prototypeKey(t, p, s, string(r), string(r))
+	}
+	s = prototypeKey(t, p, s, "enter", "")
+
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	leaf, _ := c.FocusedNode()
+	if leaf.ViewKey != values.ViewKeyContentStack || len(leaf.Items) != 1 || leaf.Items[0].Text != "Sprint Header" {
+		t.Fatalf("after adding Label / Text: leaf=%+v", leaf)
+	}
+
+	// 2. Press a -> pick "Badge / Pill ({{priority}})" (index 3) -> appends immediately!
+	s = listKeys(t, p, s, "a", "j", "j", "j", "enter")
+	// 3. Press a -> pick "Divider (───)" (index 7) -> appends immediately!
+	s = listKeys(t, p, s, "a", "j", "j", "j", "j", "j", "j", "j", "enter")
+
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	leaf, _ = c.FocusedNode()
+	if len(leaf.Items) != 3 {
+		t.Fatalf("expected 3 content lines, got %d: %+v", len(leaf.Items), leaf.Items)
+	}
+	rendered := designText(t, p, s)
+	if !strings.Contains(rendered, "Sprint Header") || !strings.Contains(rendered, "P1") || !strings.Contains(rendered, "───") {
+		t.Fatalf("live unified box missing rendered lines (Sprint Header / P1 / ───):\n%s", rendered)
+	}
+
+	// 4. Press e -> edit last line (divider) -> type "Details" + Enter -> renders "─── Details ───".
+	s = listKeys(t, p, s, "e")
+	for _, r := range "Details" {
+		s = prototypeKey(t, p, s, string(r), string(r))
+	}
+	s = prototypeKey(t, p, s, "enter", "")
+	if out := designText(t, p, s); !strings.Contains(out, "─── Details ───") {
+		t.Fatalf("edited divider missing in live preview:\n%s", out)
+	}
+
+	// 5. Press X -> removes last line -> Undo (u) restores it -> Redo (ctrl+r) removes it again.
+	s = listKeys(t, p, s, "X")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	leaf, _ = c.FocusedNode()
+	if len(leaf.Items) != 2 {
+		t.Fatalf("after X removeLine, expected 2 lines, got %d", len(leaf.Items))
+	}
+	s = listKeys(t, p, s, "u")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	leaf, _ = c.FocusedNode()
+	if len(leaf.Items) != 3 || leaf.Items[2].Label != "Details" {
+		t.Fatalf("after u undo, expected 3 lines with Details divider, got %+v", leaf.Items)
+	}
+	s = listKeys(t, p, s, "ctrl+r")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	leaf, _ = c.FocusedNode()
+	if len(leaf.Items) != 2 {
+		t.Fatalf("after ctrl+r redo, expected 2 lines, got %d", len(leaf.Items))
+	}
+
+	// 6. Identical pipeline on Templates (Cards/Chips): tab back to workbench -> Templates tab (4) -> n (new blank template) -> add Inline Row (Badge + Title).
+	s = listKeys(t, p, s, "tab", "4", "n")
+	s = listKeys(t, p, s, "a", "j", "j", "j", "j", "j", "j", "enter")
+	c, _ = subsystems.StudioCanvasSnapshot(s.Top().Page())
+	leaf, _ = c.FocusedNode()
+	if c.DraftRef.Kind != "template" || len(leaf.Items) != 1 || leaf.Items[0].Kind != values.ContentKindRow {
+		t.Fatalf("template canvas expected inline row item on template, got ref=%s items=%+v", c.DraftRef, leaf.Items)
+	}
+	if out := designText(t, p, s); !strings.Contains(out, "P1") || !strings.Contains(out, tasks[0].Title()) {
+		t.Fatalf("template live preview missing interpolated row (P1 + %s):\n%s", tasks[0].Title(), out)
 	}
 }
