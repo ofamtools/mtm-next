@@ -19,9 +19,13 @@ const pasteSourceKind = "paste_source"
 func (p *Prototype) stepPasteSources(rs values.RunState, args values.Args) values.RunState {
 	var rows []values.Record
 	add := func(title, label string, value clipboard.Value, from values.Ref) {
+		preview := clipboard.Preview(value.Text(), 60)
+		if value.Empty() {
+			preview = "(empty)"
+		}
 		rows = append(rows, values.NewRecord(values.Ref{Kind: pasteSourceKind, ID: from.String()}, values.Schema{Kind: pasteSourceKind, Title: "Paste source"}, values.Map{
 			"id": from.String(), "title": title, "source": label, "shape": pasteShape(value),
-			"preview": clipboard.Preview(value.Text(), 60), "text": value.Text(), "from": from,
+			"preview": preview, "text": value.Text(), "from": from,
 			"actions": p.pasteActions(args, from),
 		}, nil, nil))
 	}
@@ -44,7 +48,7 @@ func (p *Prototype) stepPasteSources(rs values.RunState, args values.Args) value
 		}
 	}
 	system, systemErr := p.register(registerClipboard)
-	if systemErr == nil && !system.Empty() {
+	if systemErr == nil {
 		add("System clipboard", `"`+registerClipboard, p.typed(system), registerRef(registerClipboard))
 	}
 	clips, err := p.reader.Query(values.QuerySpec{Kind: data.KindClip, SortBy: "createdAt", Desc: true, Limit: args.Int("clips", 20)})
@@ -56,9 +60,6 @@ func (p *Prototype) stepPasteSources(rs values.RunState, args values.Args) value
 	}
 	if systemErr != nil {
 		rs = notify(rs, "System clipboard: "+systemErr.Error(), "warning")
-	}
-	if len(rows) == 0 {
-		return rs.Fail(fmt.Errorf("nothing to paste: yank something first"))
 	}
 	return rs.WithValue("", rows)
 }

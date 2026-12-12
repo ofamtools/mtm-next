@@ -54,5 +54,6 @@
         "groupBy": "group"
       }
     }
-  ]
+  ],
+  "openWith": "paste.pick"
 }

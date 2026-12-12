@@ -52,11 +52,11 @@ func (p *Prototype) pasteSource(args values.Args) (clipboard.Value, string, erro
 	}
 	name := args.String("reg", "")
 	if from, ok := args.Ref("from"); ok {
-		rec, err := p.readStepRecord(args, "from")
-		if err != nil || from.Kind != registerKind {
+		if from.Kind != registerKind {
+			rec, err := p.readStepRecord(args, "from")
 			return p.clipValue(rec), "", err
 		}
-		name = rec.Field("name").DisplayText()
+		name = registerName(from)
 	}
 	explicit := name != ""
 	if !explicit {

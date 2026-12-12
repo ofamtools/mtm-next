@@ -37,6 +37,16 @@ func registerRef(name string) values.Ref {
 	return values.Ref{Kind: registerKind, ID: id}
 }
 
+// registerName is the one-character name of the register ref names.
+func registerName(ref values.Ref) string {
+	for name, id := range registerIDs {
+		if id == ref.ID {
+			return name
+		}
+	}
+	return ref.ID
+}
+
 // holdsRelation links a register to the records its value stands for.
 const holdsRelation = "holds"
 

@@ -2,10 +2,8 @@
   "id": "yank_picker",
   "presentation": "overlay",
   "title": "Yank",
-  "description": "Choose what to copy from the record; the preview shows exactly what is copied. Enter yanks, ctrl+s also shares it.",
+  "description": "Choose what to copy from the record; each row shows its text. Enter yanks, ctrl+s also shares it.",
   "focus": "list",
-  "splitRatioSetting": "yankPicker.listWidth",
-  "splitRatioMax": 99,
   "regions": [
     {
       "id": "list",
@@ -28,18 +26,7 @@
       "source": {
         "from": "items"
       }
-    },
-    {
-      "id": "preview",
-      "title": "Copied Text",
-      "kind": "markdown",
-      "viewKey": "code",
-      "follows": "list",
-      "mode": "stored-page",
-      "baseMode": "browse",
-      "viewParams": {
-        "field": "text"
-      }
     }
-  ]
+  ],
+  "openWith": "yank.pick"
 }
