@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/daemon"
-	"ofam.dev/mtm-next/mcpui"
 	"ofam.dev/mtm-next/subsystems/terminal"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -161,7 +160,7 @@ func runDaemonServe(ctx context.Context, args []string, stdout io.Writer) error 
 	defer stop()
 	return daemon.ServeDBWithMCP(ctx, daemon.ServeOptions{
 		SocketPath: *flags.socket, MCPAddr: *mcpAddr, DBPath: db, ConfigDir: *configDir, DisableMCP: *disableMCP,
-	}, mcpui.NewHTTPHandlerFromHost)
+	}, newDaemonMCPHandler)
 }
 
 func runDaemonStatus(ctx context.Context, args []string, stdout io.Writer) error {

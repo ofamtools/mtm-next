@@ -433,6 +433,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		switch args[0] {
 		case "daemon":
 			return runDaemon(ctx, args[1:], stdout)
+		case "mcp":
+			return runMCP(ctx, args[1:], os.Stdin, stdout)
 		case "prime":
 			return runPrime(args[1:], stdout)
 		case "skill":

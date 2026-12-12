@@ -1,0 +1,177 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"ofam.dev/mtm-next/panehost"
+	"ofam.dev/mtm-next/subsystems/records"
+)
+
+func TestDaemonMCPHandlerRoutesAndFallback(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	store, err := records.OpenStore(filepath.Join(dir, "matomeru.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	handler := newDaemonMCPHandler(panehost.MCPHostDeps{Store: store, ConfigDir: dir})
+
+	// /health
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if rec.Code != http.StatusOK || rec.Body.String() != "{\"ok\":true}\n" {
+		t.Fatalf("GET /health = %d %q", rec.Code, rec.Body.String())
+	}
+
+	// DELETE /mcp
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodDelete, "/mcp/p1", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE /mcp/p1 = %d, want 204", rec.Code)
+	}
+
+	// tools/list includes Bucket A, Bucket B, and Bucket C with zero duplicates.
+	post := func(path, body string) map[string]any {
+		t.Helper()
+		r := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		handler.ServeHTTP(r, req)
+		if r.Code != http.StatusOK {
+			t.Fatalf("POST %s status=%d body=%s", path, r.Code, r.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(r.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode %s: %v", r.Body.String(), err)
+		}
+		return out
+	}
+
+	listResp := post("/mcp", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	tools := listResp["result"].(map[string]any)["tools"].([]any)
+	seen := map[string]bool{}
+	for _, item := range tools {
+		name := item.(map[string]any)["name"].(string)
+		if seen[name] {
+			t.Fatalf("duplicate tool %q in tools/list", name)
+		}
+		seen[name] = true
+	}
+	for _, want := range []string{
+		"data.create", "data.query", "lane.start", "agent.send", "pane.spawn",
+		"refiner.run", "config.defaults", "task.queue",
+		"ui.create_page", "data.create_note", "data.map", // Bucket C via fallback
+	} {
+		if !seen[want] {
+			t.Errorf("tools/list missing %q", want)
+		}
+	}
+
+	// Bucket A executes through subsystems/actions (has "completed": true + top-level "id").
+	createResp := post("/mcp", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"data.create","arguments":{"kind":"task","fields":{"title":"Daemon dispatch task"}}}}`)
+	sc := createResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if sc["completed"] != true || sc["id"] == "" {
+		t.Fatalf("data.create did not run through subsystems/actions: %+v", sc)
+	}
+
+	// Bucket C passes cleanly through temporary fallback.
+	noteResp := post("/mcp", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"data.create_note","arguments":{"title":"Fallback note","body":"Works"}}}`)
+	noteSC := noteResp["result"].(map[string]any)["structuredContent"].(map[string]any)
+	if noteSC["note"] == nil {
+		t.Fatalf("Bucket C fallback data.create_note failed: %+v", noteSC)
+	}
+}
+
+func TestRunMCPServeStdio(t *testing.T) {
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "stdio.db")
+	in := strings.Join([]string{
+		`{"jsonrpc":"2.0","id":1,"method":"initialize"}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"data.create","arguments":{"kind":"task","fields":{"title":"Stdio task"}}}}`,
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	if err := runMCP(context.Background(), []string{"serve", "--db", dbPath, "--config-dir", dir}, strings.NewReader(in), &out); err != nil {
+		t.Fatalf("runMCP serve: %v", err)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("expected 2 stdio lines, got %d: %q", len(lines), out.String())
+	}
+}
+
+func TestDaemonHTTPPortCoexistence(t *testing.T) {
+	dir := daemonTestDir(t)
+	socket, db := filepath.Join(dir, "coexist.sock"), filepath.Join(dir, "coexist.db")
+
+	served := make(chan error, 1)
+	go func() {
+		_, err := daemonCommand(t, "serve", "--socket", socket, "--db", db, "--config-dir", dir, "--mcp-addr", "127.0.0.1:0")
+		served <- err
+	}()
+	t.Cleanup(func() {
+		_, _ = daemonCommand(t, "stop", "--socket", socket)
+		<-served
+	})
+	status := waitDaemonRunning(t, socket)
+	base := status.MCPURL
+
+	// /health
+	resp, err := http.Get(base + "/health")
+	if err != nil {
+		t.Fatalf("GET /health: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /health status = %d, want 200", resp.StatusCode)
+	}
+
+	// /md/
+	resp, err = http.Get(base + "/md/")
+	if err != nil {
+		t.Fatalf("GET /md/: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /md/ status = %d, want 200", resp.StatusCode)
+	}
+
+	// /deck/missing (routed to deck handler -> 404 JSON error, not MCP 405/404 text)
+	resp, err = http.Get(base + "/deck/missing")
+	if err != nil {
+		t.Fatalf("GET /deck/missing: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound || !strings.Contains(resp.Header.Get("Content-Type"), "application/json") {
+		t.Fatalf("GET /deck/missing status=%d ct=%q, want 404 JSON from deck handler", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+
+	// DELETE /mcp/p1 -> 204
+	delReq, _ := http.NewRequest(http.MethodDelete, base+"/mcp/p1", nil)
+	resp, err = http.DefaultClient.Do(delReq)
+	if err != nil {
+		t.Fatalf("DELETE /mcp/p1: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("DELETE /mcp/p1 status = %d, want 204", resp.StatusCode)
+	}
+
+	// POST /mcp/p1 -> data.create works through subsystems/serving
+	resp, err = http.Post(base+"/mcp/p1", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"data.create","arguments":{"kind":"task","fields":{"title":"Coexist task"}}}}`))
+	if err != nil {
+		t.Fatalf("POST /mcp/p1: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /mcp/p1 status = %d, want 200", resp.StatusCode)
+	}
+}

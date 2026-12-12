@@ -43,6 +43,7 @@ type draft struct {
 	from, to, kind, body string
 	subject, thread      string
 	lane                 values.Ref
+	artifacts            []string
 }
 
 // fields are the record properties of d.
@@ -61,6 +62,9 @@ func (d draft) fields() values.Map {
 	}
 	if !d.lane.IsZero() {
 		f[fieldLane] = d.lane
+	}
+	if len(d.artifacts) > 0 {
+		f["artifacts"] = d.artifacts
 	}
 	return f
 }
@@ -161,18 +165,47 @@ func (e *engine) Ack(messageID string) (values.SaveResult, error) {
 	return rec.Set(fieldReadAt, e.now().UTC().Format(time.RFC3339Nano))
 }
 
-func (e *engine) Reply(messageID, fromPane, body string) (values.Record, error) {
+func (e *engine) sendSpec(spec MessageSpec) (values.Record, error) {
+	return e.Send(draft{
+		from: spec.FromPane, to: spec.ToPane, kind: spec.Kind,
+		subject: spec.Subject, body: spec.Body, thread: spec.Thread,
+		lane: spec.Lane, artifacts: spec.Artifacts,
+	})
+}
+
+func (e *engine) replySpec(messageID string, spec MessageSpec) (values.Record, error) {
 	orig, err := e.load(messageID)
 	if err != nil {
 		return values.Record{}, err
 	}
-	lane, _ := orig.Field(fieldLane).AsRef()
+	to := paneID(spec.ToPane)
+	if to == "" {
+		to = refID(orig, fieldFrom)
+	}
+	lane := spec.Lane
+	if lane.IsZero() {
+		lane, _ = orig.Field(fieldLane).AsRef()
+	}
+	kind := strings.TrimSpace(spec.Kind)
+	if kind == "" {
+		kind = orig.Field(fieldKind).DisplayText()
+	}
+	thread := strings.TrimSpace(spec.Thread)
+	if thread == "" {
+		thread = threadOf(orig)
+	}
+	subject := strings.TrimSpace(spec.Subject)
+	if subject == "" {
+		subject = "Re: " + strings.TrimPrefix(orig.Field(fieldSubject).DisplayText(), "Re: ")
+	}
 	return e.Send(draft{
-		from: fromPane, to: refID(orig, fieldFrom), body: body, lane: lane,
-		kind:    orig.Field(fieldKind).DisplayText(),
-		thread:  threadOf(orig),
-		subject: "Re: " + strings.TrimPrefix(orig.Field(fieldSubject).DisplayText(), "Re: "),
+		from: spec.FromPane, to: to, kind: kind, body: spec.Body,
+		lane: lane, thread: thread, subject: subject, artifacts: spec.Artifacts,
 	})
+}
+
+func (e *engine) Reply(messageID, fromPane, body string) (values.Record, error) {
+	return e.replySpec(messageID, MessageSpec{FromPane: fromPane, Body: body})
 }
 
 func (e *engine) Thread(messageID string) (values.RecordSet, error) {

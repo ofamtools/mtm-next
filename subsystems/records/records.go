@@ -133,3 +133,76 @@ func (r *Records) DependencyIndex() *values.DependencyIndex { return r.engine.De
 func (r *Records) SyncExternalRev() (changed bool, changedRefs []values.Ref, changedKinds []string) {
 	return r.engine.syncExternalRev()
 }
+
+// OverRefs resolves a collection ref or list of refs into target record refs.
+func (r *Records) OverRefs(over any, depth int) ([]values.Ref, error) {
+	return r.engine.OverRefs(over, depth)
+}
+
+// Schemas lists registered noun schemas (optionally filtered to one kind).
+func (r *Records) Schemas(kind string) []data.Schema { return r.engine.Schemas(kind) }
+
+// CreateWithOptions creates a record with explicit ID, actor, and auto-claim.
+func (r *Records) CreateWithOptions(spec CreateSpec) (values.Record, error) {
+	return r.engine.CreateWithOptions(spec)
+}
+
+// PatchWithOptions patches a record with optional revision guard and actor.
+func (r *Records) PatchWithOptions(spec PatchSpec) (values.Record, error) {
+	return r.engine.PatchWithOptions(spec)
+}
+
+// RelateEdge adds a relation edge and returns the relation and change set.
+func (r *Records) RelateEdge(from values.Ref, relation string, to values.Ref, actorID string) (values.Map, error) {
+	return r.engine.RelateEdge(from, relation, to, actorID)
+}
+
+// UnrelateEdge removes a relation edge and returns the change set.
+func (r *Records) UnrelateEdge(from values.Ref, relation string, to values.Ref, actorID string) (values.Map, error) {
+	return r.engine.UnrelateEdge(from, relation, to, actorID)
+}
+
+// RelatedEdges returns both relation edges and related records for ref.
+func (r *Records) RelatedEdges(ref values.Ref, relation, direction string) (values.Map, error) {
+	return r.engine.RelatedEdges(ref, relation, direction)
+}
+
+// UndoChangeSet undoes a specific change set (or up to it when to is true).
+func (r *Records) UndoChangeSet(changeSet int64, to bool, onLater, actorID string) ([]data.UndoResult, error) {
+	return r.engine.UndoChangeSet(changeSet, to, onLater, actorID)
+}
+
+// ApplyPropOp applies set, toggle, or cycle to one record property.
+func (r *Records) ApplyPropOp(ref values.Ref, op, prop string, value any, vals []any, dir int, actorID string) (values.Map, error) {
+	return r.engine.ApplyPropOp(ref, op, prop, value, vals, dir, actorID)
+}
+
+// SearchRecords executes full query/search syntax with pagination and filters.
+func (r *Records) SearchRecords(args values.Args) (values.Map, error) {
+	return r.engine.SearchRecords(args)
+}
+
+// QueryAgentQueue returns queued agent tasks hydrated with notes and context.
+func (r *Records) QueryAgentQueue(filter data.AgentQueueFilter) ([]data.AgentQueueItem, error) {
+	return r.engine.QueryAgentQueue(filter)
+}
+
+// ResolveProjectCwd resolves defaultDir or directory relation for a task/project.
+func (r *Records) ResolveProjectCwd(taskID string) string {
+	return r.engine.ResolveProjectCwd(taskID)
+}
+
+// RefinerHandoff builds the refinement prompt and target count for raw sources.
+func (r *Records) RefinerHandoff(project string, sources []string) (string, string, int, error) {
+	return r.engine.RefinerHandoff(project, sources)
+}
+
+// RefinerPropose records proposed task refinements against raw sources.
+func (r *Records) RefinerPropose(req data.RefineProposalRequest, pane string, autoAccept, foldOriginals bool, actorID string) (any, error) {
+	return r.engine.RefinerPropose(req, pane, autoAccept, foldOriginals, actorID)
+}
+
+// RefinerAction executes approve, approve_queue, leave_raw, or deny on proposals.
+func (r *Records) RefinerAction(op string, sources, items []string, queueName string, foldOriginals bool, actorID string) (any, error) {
+	return r.engine.RefinerAction(op, sources, items, queueName, foldOriginals, actorID)
+}

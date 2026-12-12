@@ -17,7 +17,13 @@ import (
 // An evaluation that is not Ready yields a completed run with no steps.
 func (e *engine) Execute(eval values.Evaluation) values.ActionRun {
 	cmd, ok := eval.Command()
-	rs := values.NewRunState(eval.Screen(), nil)
+	var initial values.Map
+	if ok {
+		if call, hasCall := cmd.Args[values.CallContextKey]; hasCall {
+			initial = values.Map{values.CallContextKey: call}
+		}
+	}
+	rs := values.NewRunState(eval.Screen(), initial)
 	if !ok {
 		return complete(rs)
 	}
@@ -113,6 +119,7 @@ func subjectOf(chain values.ResponderChain, cmd values.Command) any {
 func commandArgs(cmd values.Command) values.Args {
 	args := make(values.Args, len(cmd.Args)+1)
 	maps.Copy(args, cmd.Args)
+	delete(args, values.CallContextKey)
 	if _, set := args["count"]; !set && cmd.Count > 0 {
 		args["count"] = cmd.Count
 	}

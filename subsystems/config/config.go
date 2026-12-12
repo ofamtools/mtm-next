@@ -71,3 +71,9 @@ func (c *Config) DefaultRoute(rec values.Record, live values.SettingsReader) (va
 func (c *Config) DefaultPageRoute(route values.Route, live values.SettingsReader) (values.Route, error) {
 	return c.engine.defaultPageRoute(route, live)
 }
+
+// Defaults returns the built-in default rows for kind (or all kinds when empty).
+func (c *Config) Defaults(kind string) (any, error) { return c.engine.Defaults(kind) }
+
+// Sources returns the built-in and user override layer metadata for each kind.
+func (c *Config) Sources() []SourceInfo { return c.engine.Sources() }
