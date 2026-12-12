@@ -36,8 +36,9 @@
       "id": "preview",
       "title": "Live Preview",
       "kind": "detail",
-      "focusable": false,
-      "mode": "studio-preview",
+      "focusable": true,
+      "mode": "studio-canvas",
+      "baseMode": "studio",
       "viewKey": "studio-preview",
       "viewParams": {
         "showHints": true,

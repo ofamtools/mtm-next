@@ -51,6 +51,33 @@ func TestBuilderSuiteEightTabStudioDefaultActivePages(t *testing.T) {
 	if host.InnerTabs().Active() != 0 {
 		t.Fatalf("after pressing 1, active tab = %d, want 0 (Pages)", host.InnerTabs().Active())
 	}
+
+	// Shift+Tab (or Tab twice) focuses the right-hand Visual Layout Canvas
+	// (mode=studio-canvas) so keyboard s/h/j/k/l/b/n/enter work directly.
+	activeRegionMode := func(page values.Page) string {
+		r, ok := page.FocusedRegion()
+		if !ok {
+			return ""
+		}
+		if child, ok := r.InnerTabs().ActivePage(); ok {
+			if cr, ok := child.FocusedRegion(); ok {
+				return cr.LocalMode()
+			}
+		}
+		return r.LocalMode()
+	}
+	s = listKeys(t, p, s, "shift+tab")
+	if got := activeRegionMode(s.Top().Page()); got != "studio-canvas" {
+		t.Fatalf("after shift+tab, focused region mode = %q, want studio-canvas", got)
+	}
+	s = listKeys(t, p, s, "s")
+	if c, ok := subsystems.StudioCanvasSnapshot(s.Top().Page()); !ok || !c.InSplitPreview() {
+		t.Fatalf("pressing s on focused canvas did not enter split preview: ok=%v split=%+v", ok, c.SplitPreview)
+	}
+	s = listKeys(t, p, s, "esc", "tab")
+	if got := activeRegionMode(s.Top().Page()); got != "studio-catalog" {
+		t.Fatalf("after tab from canvas, focused region mode = %q, want studio-catalog", got)
+	}
 }
 
 func TestBuilderSuiteVisualCanvasSplitResizeBorderAssignSyncAndUndoRedo(t *testing.T) {
