@@ -254,6 +254,9 @@ type TurnCoordinator struct {
 }
 
 func (p *Prototype) newTurn(prev values.Screen) TurnCoordinator {
+	if p.asyncHost {
+		prev = prev.WithFilterDelay(time.Duration(p.settings.Int("filter.delayMs", 100)) * time.Millisecond)
+	}
 	p.ui.Runtime().Sync(prev)
 	return TurnCoordinator{proto: p, mounts: prev.MountedResources(), screen: prev}
 }
@@ -372,7 +375,11 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 // AdvancePreviews settles the event, then follows the current selection.
 func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 	if settle, ok := ev.(values.SettleEvent); ok {
-		t.screen = t.proto.settlePreview(t.screen, settle)
+		if settle.Filter {
+			t.screen = t.screen.SettleFilter(settle)
+		} else {
+			t.screen = t.proto.settlePreview(t.screen, settle)
+		}
 	}
 	next, effects := t.proto.syncPreviews(t.screen)
 	t.screen = next
@@ -383,10 +390,11 @@ func (t *TurnCoordinator) AdvancePreviews(ev values.InputEvent) {
 func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	// Layout and resource-frame events also present the current live graph.
 	// Refresh owns data access; the renderer still consumes only value trees.
-	if err := t.refreshTop(); err != nil {
+	// Return focus before a refresh can replace the exited terminal's tab.
+	if err := t.settleExitedTerminals(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
-	if err := t.settleExitedTerminals(); err != nil {
+	if err := t.refreshTop(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
 	t.screen = t.screen.WithActiveProject(t.proto.activeProjectLabel())

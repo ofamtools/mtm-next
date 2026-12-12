@@ -265,8 +265,8 @@
       "kind": "code",
       "matcher": "codeInline",
       "canon": "hash",
-      "description": "Markdown inline code spans that are not only a path, URL or ref",
-      "example": {"text": "run `make reference` after", "want": ["make reference"]}
+      "description": "Markdown blocks containing inline code beyond a path, URL or ref",
+      "example": {"text": "run `make reference` after", "want": ["run `make reference` after"]}
     }
   ]
 }

@@ -16,8 +16,10 @@ import (
 
 	"ofam.dev/mtm-next/contextitems"
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/internal/pageview"
 	"ofam.dev/mtm-next/panesearch"
 	"ofam.dev/ochazuke/core"
+	"ofam.dev/ochazuke/ui"
 )
 
 // context.extract runs the extraction rules (contextitems; the bundled
@@ -342,10 +344,10 @@ func (c *ContextTools) resolveExtractTarget(ctx context.Context, target string) 
 		return extractSource{kind: ExtractFromClipboard, text: text}, nil
 	}
 	if kind, id, ok := strings.Cut(target, ":"); ok && id != "" {
-		if _, registered := c.store.Registry().Get(kind); registered {
+		if schema, registered := c.store.Registry().Get(kind); registered {
 			if rec, err := c.store.Get(core.Ref{Kind: kind, ID: id}); err == nil && rec != nil {
 				ref := rec.Ref()
-				text := recordText(*rec)
+				text := recordText(*rec, schema)
 				if c.CapturedText != nil {
 					if captured, ok := c.CapturedText(ctx, ref); ok {
 						text += "\n" + captured
@@ -366,9 +368,9 @@ func (c *ContextTools) resolveExtractTarget(ctx context.Context, target string) 
 	return extractSource{kind: ExtractFromText, text: target}, nil
 }
 
-// recordText is every text property of rec: each string value (and each
-// string in a list) of its fields, local overrides included, in name order.
-func recordText(rec data.Record) string {
+// recordText projects declared ViewNodes and string properties in name order.
+// Separate values with blank lines so one property never extends another paragraph.
+func recordText(rec data.Record, schema data.Schema) string {
 	fields := rec.MergedFields()
 	names := make([]string, 0, len(fields))
 	for name := range fields {
@@ -377,6 +379,13 @@ func recordText(rec data.Record) string {
 	sort.Strings(names)
 	var b strings.Builder
 	for _, name := range names {
+		b.WriteByte('\n')
+		if field, ok := schema.Field(name); ok && field.ShowFormat == data.ShowFormatViewNode {
+			if root, err := pageview.Decode(fields[name]); err == nil && root.Kind != "" {
+				b.WriteString(ui.ExportMarkdown(root) + "\n")
+				continue
+			}
+		}
 		switch v := fields[name].(type) {
 		case string:
 			b.WriteString(v + "\n")

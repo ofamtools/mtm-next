@@ -484,13 +484,14 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 	}
 
 	// 3. A final answer arrives on the real daemon socket.
+	const finalResponse = "See https://github.com/ofam/matomeru/pull/42, ofam/matomeru#42, app/final.go:17 and https://docs.example.com/guide. Updated README.md, main.go:4:2 and Makefile:12, e.g. for `v1.2.3`."
 	if _, err := client.HookEvent(ctx, HookEvent{
 		PaneID:        pane.ID,
 		Harness:       "claude",
 		Kind:          HookKindState,
 		State:         StateDone,
 		Response:      "Previous app/telemetry.go",
-		FinalResponse: "See https://github.com/ofam/matomeru/pull/42, ofam/matomeru#42, app/final.go:17 and https://docs.example.com/guide. Updated README.md, main.go:4:2 and Makefile:12, e.g. for `v1.2.3`.",
+		FinalResponse: finalResponse,
 	}); err != nil {
 		t.Fatalf("completed HookEvent: %v", err)
 	}
@@ -537,7 +538,7 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 	if _, ok := byTitle["https://docs.example.com/guide"]; !ok {
 		t.Fatalf("missing URL context record: %+v", byTitle)
 	}
-	if rec, ok := byTitle["v1.2.3"]; !ok || rec.Text("contextKind") != "code" || rec.Text("value") != "v1.2.3" {
+	if rec, ok := byTitle[data.CodeContextTitle(finalResponse, "")]; !ok || rec.Text("contextKind") != "code" || rec.Text("value") != finalResponse {
 		t.Fatalf("inline code context record = %+v (ok=%v), want contextKind=code", rec.Fields, ok)
 	}
 
@@ -570,8 +571,9 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 	_, client := startTestServer(t, Config{Store: store, DisableMCP: true})
 	ctx := context.Background()
 
+	const paragraph = "Edited `app/model.go` and ran `go test ./...`."
 	final := strings.Join([]string{
-		"Edited `app/model.go` and ran `go test ./...`.",
+		paragraph,
 		"```go",
 		"package main",
 		"const token = \"ghp_abcdefghijklmnopqrstuvwxyz1234567890\"",
@@ -594,7 +596,7 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Expect 3 deduplicated items: file app/model.go, fenced go block, inline `go test ./...`.
+	// Expect 3 deduplicated items: file app/model.go, fenced go block, the enclosing paragraph.
 	if len(ctxs.Items) != 3 {
 		t.Fatalf("got %d context items, want 3: %+v", len(ctxs.Items), ctxs.Items)
 	}
@@ -607,7 +609,7 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 			fileRec = &rec
 		case rec.Text("contextKind") == "code" && rec.Text("language") == "go":
 			goRec = &rec
-		case rec.Text("contextKind") == "code" && rec.Text("value") == "go test ./...":
+		case rec.Text("contextKind") == "code" && rec.Text("value") == paragraph:
 			inlineRec = &rec
 		}
 	}
@@ -626,7 +628,7 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 	if strings.Contains(goRec.Text("value"), "ghp_abcdefghijklmnopqrstuvwxyz1234567890") {
 		t.Errorf("secret was not masked in extracted code block: %q", goRec.Text("value"))
 	}
-	if inlineRec == nil || inlineRec.Text("title") != "go test ./..." {
+	if inlineRec == nil || inlineRec.Text("title") != paragraph {
 		t.Fatalf("missing inline code record: %+v", ctxs.Items)
 	}
 }

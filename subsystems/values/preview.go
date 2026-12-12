@@ -390,7 +390,7 @@ func (s Screen) SettlePreview(ev SettleEvent, set RecordSet) Screen {
 
 // AsSettleEvent returns the input event addressed by a preview settle effect.
 func (fx Effect) AsSettleEvent() SettleEvent {
-	return SettleEvent{RegionID: fx.NodeID, Kind: fx.Ref.Kind, Token: fx.Token}
+	return SettleEvent{RegionID: fx.NodeID, Kind: fx.Ref.Kind, Token: fx.Token, Filter: fx.Kind == EffectFilterSettle}
 }
 
 // FormatCount writes n with thousands separators (10000 -> "10,000").

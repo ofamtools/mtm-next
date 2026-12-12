@@ -33,10 +33,9 @@ type CommandEvent struct {
 	Command Command
 }
 
-// SettleEvent fires when a previewSettle Effect's Delay elapses: the
-// debounced preview in RegionID may now load Kind, if Token is still the
-// one it is waiting on.
+// SettleEvent delivers a delayed preview or filter request to its owner.
 type SettleEvent struct {
+	Filter   bool
 	RegionID string
 	Kind     string
 	Token    uint64

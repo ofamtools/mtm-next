@@ -1,0 +1,54 @@
+package daemon
+
+import (
+	"context"
+
+	"ofam.dev/mtm-next/data"
+)
+
+// ServeOptions names what a daemon process serves: its socket, HTTP MCP
+// address, record store and config directory.
+type ServeOptions struct {
+	// SocketPath is the Unix socket. Empty resolves as ResolveSocketPath("").
+	SocketPath string
+	// MCPAddr is the HTTP MCP listen address. Empty uses Config.MCPAddr's default.
+	MCPAddr string
+	// DBPath is the SQLite store. Empty serves PTYs and hooks without a store.
+	DBPath string
+	// ConfigDir holds harnesses.json, hooks.json and settings.json. Empty
+	// uses DefaultConfigDir().
+	ConfigDir string
+	// DisableMCP leaves the HTTP MCP server off.
+	DisableMCP bool
+}
+
+// ServeDB opens opts.DBPath and serves a daemon over it until ctx is
+// cancelled or a client asks it to shut down.
+func ServeDB(ctx context.Context, opts ServeOptions) error {
+	var store *data.Store
+	if opts.DBPath != "" {
+		opened, err := data.Open(opts.DBPath)
+		if err != nil {
+			return err
+		}
+		defer opened.Close()
+		store = opened
+	}
+	cfgDir := opts.ConfigDir
+	if cfgDir == "" {
+		cfgDir = DefaultConfigDir()
+	}
+	srv, err := New(Config{
+		SocketPath:        ResolveSocketPath(opts.SocketPath),
+		MCPAddr:           opts.MCPAddr,
+		DisableMCP:        opts.DisableMCP,
+		Store:             store,
+		HooksPath:         HooksPath(cfgDir),
+		ConfigDir:         cfgDir,
+		PaneHandoffRunner: NewHarnessHandoffRunner(cfgDir),
+	})
+	if err != nil {
+		return err
+	}
+	return srv.Serve(ctx)
+}

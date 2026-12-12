@@ -213,3 +213,25 @@ func TestPropertyFacetCountsPreserveMixedFreeTextTerms(t *testing.T) {
 		t.Fatalf("facet changed AND terms to a phrase: %d", options.Len())
 	}
 }
+
+// Headers and chips are projected on every key, even under an overlay.
+func TestFilterPresentationUsesSourceVocabulary(t *testing.T) {
+	rows := propertyFilterRows().WithFields([]Field{{Name: "title"}})
+	n := NewNav("Tasks", rows)
+	n.filter = FilterSpec{Query: "daily"}.WithRules([]FilterRule{EqualRule("archiveStatus", "active")})
+	if fields := n.filterFields(); len(fields) != 0 {
+		t.Fatalf("plain text and structured rules discovered %d fields", len(fields))
+	}
+	if predicates := n.FilterPredicates(); len(predicates) != 1 || predicates[0].Field != "archiveStatus" {
+		t.Fatalf("lost default rule: %+v", predicates)
+	}
+	n.filter = n.filter.And(FilterSpec{Query: "TITLE:Review"})
+	if fields := n.filterFields(); len(fields) != 1 || fields[0].Name != "title" {
+		t.Fatal("declared property rediscovered the full collection")
+	}
+	n.filter = n.filter.And(FilterSpec{Query: "harness:codex-sol task:b"})
+	got := n.FilterPredicates()
+	if len(got) != 3 || got[1].Field != "title" || got[2].Field != "harness" {
+		t.Fatalf("wanted a declared field, a dynamic field and literal task:b: %+v", got)
+	}
+}

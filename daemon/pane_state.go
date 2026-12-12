@@ -196,6 +196,80 @@ func (s *Server) reconcilePaneStates() {
 	}
 }
 
+// paneRecordLooksLive reports whether a pane record claims a process that is
+// still there: the hook states plus the legacy live spellings. An empty,
+// ended or unknown status makes no such claim.
+func paneRecordLooksLive(rec *data.Record) bool {
+	switch rec.Text("runStatus") {
+	case StateRunning, StateIdle, StateNeedsYou, StateDone, "waiting", "busy", "starting", "active":
+		return true
+	}
+	return false
+}
+
+// processProbe inspects pid with the configured probe.
+func (s *Server) processProbe(pid int) (comm, args string, exists bool) {
+	if s.cfg.ProcessProbe != nil {
+		return s.cfg.ProcessProbe(pid)
+	}
+	return ProbeProcess(pid)
+}
+
+// paneProcessRuns reports whether rec's recorded PID is still the process the
+// record launched: it exists and its executable matches the recorded command,
+// or the recorded harness's launch command.
+func (s *Server) paneProcessRuns(rec *data.Record, pid int) bool {
+	comm, args, exists := s.processProbe(pid)
+	if !exists {
+		return false
+	}
+	command, harness := rec.Text("command"), rec.Text("harness")
+	if command == "" && harness != "" {
+		command = HarnessCommand(s.cfg.ConfigDir, harness)
+	}
+	return ProcessMatchesCommand(comm, args, command, harness)
+}
+
+// reconcileStalePanesOnBoot marks dead every active pane record that still
+// claims a live process this freshly started daemon does not hold, such as
+// the panes of a daemon that ended with the machine. A record whose PID is
+// still its own running process is left alone, and so is every archived pane.
+func (s *Server) reconcileStalePanesOnBoot() {
+	if s.cfg.Store == nil {
+		return
+	}
+	s.mu.Lock()
+	live := make(map[string]bool, len(s.panes))
+	for id := range s.panes {
+		live[id] = true
+	}
+	s.mu.Unlock()
+
+	res, err := s.cfg.Store.Query(data.Query{Kind: data.KindPane, IncludeArchived: false})
+	if err != nil {
+		return
+	}
+	for i := range res.Items {
+		rec := &res.Items[i]
+		if live[rec.ID] || rec.IsArchived() || !paneRecordLooksLive(rec) {
+			continue
+		}
+		pid, _ := strconv.Atoi(rec.Text("pid"))
+		if pid > 0 && s.paneProcessRuns(rec, pid) {
+			continue
+		}
+		fields := map[string]any{"runStatus": "dead"}
+		if pid > 0 {
+			fields["pid"] = 0
+		}
+		_, _, _ = s.cfg.Store.Patch(data.PatchInput{
+			Ref:     core.Ref{Kind: data.KindPane, ID: rec.ID},
+			Fields:  fields,
+			Summary: "pane process gone before daemon start",
+		}, daemonActor)
+	}
+}
+
 // paneExited reports whether paneID's session is held and its process exited.
 func (s *Server) paneExited(paneID string) bool {
 	exited, _, ok := s.host.ExitStatus(paneID)

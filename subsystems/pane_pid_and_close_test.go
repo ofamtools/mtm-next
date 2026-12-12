@@ -117,7 +117,8 @@ func TestPaneLivenessFallsBackToVerifiedPID(t *testing.T) {
 		{name: "no recorded identity", pid: 42, exists: true, wantLive: true, wantKnown: true, wantProbe: true},
 		{name: "daemon exited is authoritative", client: paneProcessStatusClient{found: true}, pid: 42, exists: true, wantKnown: true},
 		{name: "daemon running is authoritative", client: paneProcessStatusClient{found: true, status: terminal.PaneStatus{Running: true}}, pid: 42, wantLive: true, wantKnown: true},
-		{name: "legacy record without PID"},
+		{name: "legacy record without PID (host reachable, absent)", wantKnown: true},
+		{name: "legacy record without PID (host offline)", client: paneProcessStatusClient{statusErr: offline}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probeCalls := 0
@@ -147,6 +148,45 @@ func TestPaneLivenessFallsBackToVerifiedPID(t *testing.T) {
 			ev := proto.Actions().Evaluate(values.KeyEvent{Key: "a", Text: "a"}, screen)
 			if command, ok := ev.Command(); !ok || command.Verb != want {
 				t.Fatalf("a dispatched %+v, want %s", command, want)
+			}
+		})
+	}
+}
+
+// A persisted hook status is not proof of life after a daemon outage.
+func TestPanesRailDropsUnverifiedPanes(t *testing.T) {
+	socket := startTerminalDaemon(t)
+	for _, tc := range []struct {
+		name, socket string
+		known        bool
+	}{
+		{"reachable daemon holding no panes", socket, true},
+		{"unreachable daemon", socket + ".gone", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			term := terminal.New(terminal.NewDaemonClient(tc.socket))
+			proto := subsystems.NewPrototype(openTestStore(t, "stale-rail.db"), nil, subsystems.WithPaneHost(term))
+			for status, count := range map[string]int{"idle": 24, "running": 2, "done": 2} {
+				for i := range count {
+					createPortalRecord(t, proto, "pane", values.Map{"title": status + strconv.Itoa(i), "runStatus": status})
+				}
+			}
+			rev := proto.Records().Reader().Rev()
+			h := mountPanes(t, proto)
+			if labels := h.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
+				t.Fatalf("unverified panes in live rail: %v", labels)
+			}
+			rows := h.collectionList("Panes").Nav().VisibleItems().Items()
+			if len(rows) != 28 {
+				t.Fatalf("Everywhere contains %d panes, want 28", len(rows))
+			}
+			for _, row := range rows {
+				if live, known := proto.PaneLive(row.Ref().ID); live || known != tc.known {
+					t.Fatalf("PaneLive = (%t, %t), want (false, %t)", live, known, tc.known)
+				}
+			}
+			if proto.Records().Reader().Rev() != rev {
+				t.Fatal("observing pane liveness changed the store")
 			}
 		})
 	}

@@ -90,8 +90,8 @@ func effectCmds(ctx context.Context, proto *subsystems.Prototype, effects []valu
 			if cmd := regionLoadCmd(ctx, proto, e); cmd != nil {
 				cmds = append(cmds, cmd)
 			}
-		case values.EffectPreviewSettle:
-			settle := values.SettleEvent{RegionID: e.NodeID, Kind: e.Ref.Kind, Token: e.Token}
+		case values.EffectPreviewSettle, values.EffectFilterSettle:
+			settle := e.AsSettleEvent()
 			cmds = append(cmds, tea.Tick(e.Delay, func(time.Time) tea.Msg {
 				return previewSettleMsg{event: settle}
 			}))

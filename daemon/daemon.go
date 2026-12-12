@@ -100,6 +100,9 @@ type Config struct {
 	// PaneHandoffRunner writes pane handoff documents. Nil writes only the
 	// fallback (the previous handoff plus the raw transcript tail).
 	PaneHandoffRunner mcpui.HandoffRunner
+	// ProcessProbe inspects a recorded PID when a fresh boot reconciles pane
+	// records this daemon does not hold. Default: ProbeProcess.
+	ProcessProbe ProcessProbe
 }
 
 type paneMeta struct {
@@ -340,6 +343,11 @@ func (s *Server) Start(ctx context.Context) error {
 		s.mu.Unlock()
 		s.telemetry.restore(handoff.Telemetry)
 		s.callbacks.restore(handoff.Hooks)
+	}
+	// A fresh boot holds no sessions: records still claiming a live process
+	// are verified. A handoff adopted its sessions and never marks them dead.
+	if handoff == nil {
+		s.reconcileStalePanesOnBoot()
 	}
 	// The store and the live sessions agree before the first client reads them.
 	s.reconcilePaneStates()

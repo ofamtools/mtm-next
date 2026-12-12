@@ -101,6 +101,7 @@ func TestExtractInlineCodeSpansAndNoiseHygiene(t *testing.T) {
 		"Another paragraph with ` stray backtick should not pair across blank line.",
 		"",
 		"Also skip pure nav targets in backticks: `app/model.go`, `https://example.com/doc`, `ofam/matomeru#42`, `README.md`, `Makefile:12`.",
+		"",
 		"Keep commands mentioning a path: `go test ./app/model.go` and version `v1.2.3`.",
 	}, "\n")
 
@@ -126,7 +127,8 @@ func TestExtractInlineCodeSpansAndNoiseHygiene(t *testing.T) {
 		}
 	}
 
-	for _, want := range []string{"go test ./...", "echo `hi`", "`wrapped`", "go test ./app/model.go", "v1.2.3"} {
+	paragraphs := strings.Split(input, "\n\n")
+	for _, want := range []string{paragraphs[0], paragraphs[3]} {
 		if !slices.Contains(codeVals, want) {
 			t.Errorf("missing inline code %q; got codeVals=%q", want, codeVals)
 		}
@@ -168,5 +170,21 @@ func TestDisableCodeBlocksAndVisibleMatches(t *testing.T) {
 	}
 	if len(matches) != 1 || matches[0].Kind != contextitems.KindURL {
 		t.Fatalf("visible matches = %+v, want only URL", matches)
+	}
+}
+
+func TestExtractWholeCodeBlocks(t *testing.T) {
+	const table = "| Operator | Meaning |\n| --- | --- |\n| `===` / `!==` | Compare |\n| `present` | `a !== b` |"
+	const paragraph = "Use `left` with\n`right`."
+	long := strings.Repeat("長", 6000) + "\n```\nend"
+	input := "### Operators\n" + table + "\n### More\n" + paragraph + "\n\n`standalone`\n````md\n" + long + "\n````"
+	var codes []string
+	for _, item := range contextitems.Extract(input, contextitems.Options{}) {
+		if item.Kind == contextitems.KindCode {
+			codes = append(codes, item.Value)
+		}
+	}
+	if !slices.Equal(codes, []string{long, table, paragraph, "standalone"}) {
+		t.Fatalf("got %d code items, want intact fence, table, paragraph and standalone literal", len(codes))
 	}
 }

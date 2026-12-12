@@ -299,3 +299,16 @@ func TestContextSourcePreviewSettingsAndManualScroll(t *testing.T) {
 	_, frame = selectContextPreview(t, p, openContextIndex(t, p), item.Ref())
 	assertContextPreviewTone(t, p, frame, term, "badge.warning")
 }
+
+func TestContextPreviewLegacyInlineTable(t *testing.T) {
+	_, p := openPrototypeStore(t)
+	const table = "| Operator | Meaning |\n| --- | --- |\n| `===` / `!==` | Compare |\n| `present` | `a !== b` |"
+	item := mustCreate(t, p.Records(), "context", values.Map{"title": "!==", "value": "!==", "contextKind": "code"})
+	page := mustCreate(t, p.Records(), "ui.page", values.Map{"title": "Operators", "root": values.Map{"kind": "markdown", "props": values.Map{"markdown": "Earlier `a !== b`\n\n### Table\n" + table + "\n\nLater prose"}}})
+	mustCreate(t, p.Records(), "context.occurrence", values.Map{"title": "!==", "context": item.Ref(), "of": page.Ref(), "source": "response", "at": "2026-12-03T07:26:10Z"})
+	screen, _ := selectContextPreview(t, p, openContextIndex(t, p), item.Ref())
+	_, props := contextPreviewMarkdown(t, p, screen, "noun.detail", item.Ref())
+	if got := props.String("markdown", ""); !strings.Contains(got, table) || strings.Contains(got, "Earlier") || strings.Contains(got, "Later prose") {
+		t.Fatalf("want enclosing table, got %q", got)
+	}
+}

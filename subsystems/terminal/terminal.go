@@ -68,6 +68,13 @@ func (t *Terminal) Detach(paneID string) error { return t.engine.Detach(paneID) 
 // Status reports whether pane paneID runs, its process and its hook state.
 func (t *Terminal) Status(paneID string) (PaneStatus, error) { return t.engine.Status(paneID) }
 
+// PaneHostState reports what the host knows about pane paneID: running or
+// exited when it holds the pane, absent when it is reachable and does not,
+// unknown when it cannot be reached.
+func (t *Terminal) PaneHostState(paneID string) values.PaneHostState {
+	return t.engine.PaneHostState(paneID)
+}
+
 // PaneLive reports whether pane paneID still runs in the host. A pane the
 // host does not hold is known to be gone; a host that cannot be reached
 // knows nothing.

@@ -35,6 +35,7 @@ type Nav struct {
 	collapsed       map[string]bool
 	window          Window
 	filter          FilterSpec
+	emptyFilter     bool
 	querySource     *RecordSet
 	collectionQuery *collectionQuery
 	defaultRules    []FilterRule
@@ -263,6 +264,13 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 		n.filter = f
 		return n.projectPanes().restoreSelection(selected.Ref())
 	}
+	if !reload && n.extendsEmptyFilter(f) {
+		n.filter = f
+		return n
+	}
+	if reload || !f.equivalent(n.filter) {
+		n.emptyFilter = false
+	}
 	if n.collectionQuery != nil {
 		if reload || !f.equivalent(n.filter) {
 			page := n.collectionQuery.base.Page
@@ -272,12 +280,14 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 			next, err := n.loadCollectionQuery(f, page)
 			if err == nil {
 				n = next
+				n.emptyFilter = n.items.TotalItems() == 0
 			}
 		}
 		return n.rebuild().restoreSelection(selected.Ref())
 	}
 	if len(n.groupSources) > 0 && !f.equivalent(n.filter) {
 		groups := slices.Clone(n.groupSources)
+		complete := true
 		if f.Active() {
 			// Query results retain the complete candidate vocabulary, even when
 			// a group's initial interpretation produces no matches.
@@ -291,10 +301,13 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 			for i, group := range n.groupSources {
 				if all, err := group.Items.WithFields(fields).FilterAll(resolved); err == nil {
 					groups[i] = group.withItems(all.WithFields(fields))
+				} else {
+					complete = false
 				}
 			}
 		}
 		n.groups, n.items = groups, flattenGroups(groups)
+		n.emptyFilter = complete && n.items.Empty() && n.readsFilterSource()
 	}
 	if n.querySource != nil && (reload || !f.equivalent(n.filter)) {
 		var order []SortRule
@@ -303,6 +316,7 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 		}
 		if found, err := n.querySource.queryPage(f, order, n.items.PageSize()); err == nil {
 			n.items = found
+			n.emptyFilter = found.TotalItems() == 0 && n.readsFilterSource()
 			n.window.Cursor, n.window.Offset = 0, 0
 		}
 	}
@@ -516,6 +530,7 @@ func (n Nav) restoreSelection(ref Ref) Nav {
 }
 
 func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
+	n.emptyFilter = false
 	selected, _ := n.Selected()
 	if n.panes != nil {
 		ref := selected.Ref()
