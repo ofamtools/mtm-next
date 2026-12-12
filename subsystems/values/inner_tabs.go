@@ -184,13 +184,19 @@ func (p Page) openInnerTabWithOptions(host Region, record Record, forceScope, re
 }
 
 func (r Region) activateInnerTab(tabs TabBar) Region {
-	r.innerTabs = tabs
-	if page, ok := tabs.ActivePage(); ok && (r.handlesScopeKind(page.tabSubject.Kind) || (!r.projectRef.IsZero() && page.tabSubject == r.projectRef)) {
-		r.innerScope = page.tabSubject
-		if page.tabSubject.Kind == "project" {
-			r.projectRef = page.tabSubject
+	if page, ok := tabs.ActivePage(); ok {
+		if focused := page.withDefaultFocus(); focused.FocusID() != page.FocusID() {
+			tabs = tabs.withActivePage(focused)
+			page = focused
+		}
+		if r.handlesScopeKind(page.tabSubject.Kind) || (!r.projectRef.IsZero() && page.tabSubject == r.projectRef) {
+			r.innerScope = page.tabSubject
+			if page.tabSubject.Kind == "project" {
+				r.projectRef = page.tabSubject
+			}
 		}
 	}
+	r.innerTabs = tabs
 	return r
 }
 
@@ -235,6 +241,12 @@ func (r Region) innerTabCapabilities() []Capability {
 			r.innerTabAction("region.nextInnerTab", "next inner tab", func(tabs TabBar) TabBar { return tabs.moved(1) }),
 			r.innerTabAction("region.prevInnerTab", "previous inner tab", func(tabs TabBar) TabBar { return tabs.moved(-1) }),
 		)
+	}
+	if r.HasInnerTabs() || r.InnerTabs().Len() > 0 || r.tabTarget != "" {
+		caps = append(caps, Capability{
+			Name: "region.selectInnerTab", Hint: "select inner tab", Owner: r.Ref(),
+			Apply: r.selectInnerTab,
+		})
 	}
 	if r.canCloseInnerTab() {
 		caps = append(caps, Capability{
@@ -840,6 +852,55 @@ func (r Region) innerTabAction(verb, hint string, apply func(TabBar) TabBar) Cap
 			}))
 		},
 	}
+}
+
+func (r Region) selectInnerTab(rs RunState, args Args) RunState {
+	hostID := r.ID()
+	if !r.HasInnerTabs() {
+		hostID = rs.Screen().FocusedTabTarget()
+	}
+	if hostID == "" {
+		return rs
+	}
+	id := args.String("id", "")
+	_, hasIndex := args["index"]
+	index := args.Int("index", -1)
+	if id == "" && !hasIndex {
+		return rs
+	}
+	return rs.WithScreen(rs.Screen().UpdateRegion(hostID, func(host Region) Region {
+		next, ok := host.InnerTabs().selectTab(id, index, hasIndex)
+		if !ok {
+			return host
+		}
+		return host.activateInnerTab(next)
+	}))
+}
+
+func (t TabBar) selectTab(id string, index int, hasIndex bool) (TabBar, bool) {
+	if len(t.pages) == 0 {
+		return t, false
+	}
+	if id != "" {
+		for i, page := range t.pages {
+			if page.ID() == id || page.Route().Key() == id {
+				t.active = i
+				return t, true
+			}
+		}
+		for i, page := range t.pages {
+			if page.Route().View == id {
+				t.active = i
+				return t, true
+			}
+		}
+		return t, false
+	}
+	if hasIndex && index >= 0 && index < len(t.pages) {
+		t.active = index
+		return t, true
+	}
+	return t, false
 }
 
 // Len reports the number of open pages.

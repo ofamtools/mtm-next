@@ -200,10 +200,28 @@ func (a *PageAssembler) ResolveTitle(regions []values.Region) string {
 	return a.config.Title
 }
 
-// ResolveFocus returns the configured region or the first region's ID.
+// ResolveFocus returns the configured focusable region or the first focusable region's ID.
 func (a *PageAssembler) ResolveFocus(regions []values.Region) string {
 	if a.config.Focus != "" {
-		return regionID(a.route, a.config.Focus)
+		id := regionID(a.route, a.config.Focus)
+		found := false
+		for _, r := range regions {
+			if r.ID() == id {
+				if r.Focusable() {
+					return id
+				}
+				found = true
+				break
+			}
+		}
+		if !found {
+			return id
+		}
+	}
+	for _, r := range regions {
+		if r.Focusable() {
+			return r.ID()
+		}
 	}
 	if len(regions) > 0 {
 		return regions[0].ID()
@@ -322,7 +340,8 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 	scopeViews := applyViewSettings(rc.ScopeViews, rc.ScopeViewSettings, a.settings)
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
-		ViewKey: a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
+		NonFocusable: rc.Focusable != nil && !*rc.Focusable,
+		ViewKey:      a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, BaseModes: rc.BaseModes, HeightPct: a.heightPct(rc), ViewKeys: rc.ViewKeys, Source: rc.Source,
 		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: scopeViews, QueryScope: rc.QueryScope,
 		TrailField: rc.TrailField, ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},

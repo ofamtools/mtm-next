@@ -169,10 +169,30 @@ func (p Page) NounKind() string  { return "page" }
 func (p Page) LocalMode() string { return "normal" }
 func (p Page) Ref() Ref          { return runtimeRef(p.properties, "ui.page", p.id) }
 
-// withDefaultFocus focuses the first Region when nothing is focused yet.
+// firstFocusableRegion returns the first focusable region, falling back to
+// the first region when none are marked focusable.
+func (p Page) firstFocusableRegion() (Region, bool) {
+	for _, r := range p.regions {
+		if r.Focusable() {
+			return r, true
+		}
+	}
+	if len(p.regions) > 0 {
+		return p.regions[0], true
+	}
+	return Region{}, false
+}
+
+// withDefaultFocus focuses the first focusable Region when nothing is focused
+// yet or when the current focus targets a non-focusable Region.
 func (p Page) withDefaultFocus() Page {
-	if p.focusID == "" && len(p.regions) > 0 {
-		p.focusID = p.regions[0].ID()
+	if p.focusID != "" {
+		if r, ok := p.RegionByID(p.focusID); ok && r.Focusable() {
+			return p
+		}
+	}
+	if r, ok := p.firstFocusableRegion(); ok {
+		p.focusID = r.ID()
 	}
 	return p
 }
@@ -187,15 +207,18 @@ func (p Page) RegionByID(id string) (Region, bool) {
 	return Region{}, false
 }
 
-// FocusedRegion returns the currently focused Region (defaulting to the first region).
+// FocusedRegion returns the currently focused Region (defaulting to the first focusable region).
 func (p Page) FocusedRegion() (Region, bool) {
 	if r, ok := p.RegionByID(p.focusID); ok {
+		if r.Focusable() {
+			return r, true
+		}
+		if fallback, ok := p.firstFocusableRegion(); ok {
+			return fallback, true
+		}
 		return r, true
 	}
-	if len(p.regions) > 0 {
-		return p.regions[0], true
-	}
-	return Region{}, false
+	return p.firstFocusableRegion()
 }
 
 func (p Page) trailRegion() (Region, bool) {
@@ -338,22 +361,36 @@ func (p Page) advanceRegion(delta int) (Page, bool) {
 			return p.withChildPage(current, next), true
 		}
 	}
-	index := p.focusedIndex() + delta
-	if index < 0 || index >= len(p.regions) {
+	if delta == 0 {
 		return p, false
 	}
-	return p.focusRegionEdge(p.regions[index], delta), true
+	for index := p.focusedIndex() + delta; index >= 0 && index < len(p.regions); index += delta {
+		if !p.regions[index].Focusable() {
+			continue
+		}
+		return p.focusRegionEdge(p.regions[index], delta), true
+	}
+	return p, false
 }
 
 func (p Page) focusEdge(delta int) Page {
 	if len(p.regions) == 0 {
 		return p
 	}
-	index := 0
 	if delta < 0 {
-		index = len(p.regions) - 1
+		for i := len(p.regions) - 1; i >= 0; i-- {
+			if p.regions[i].Focusable() {
+				return p.focusRegionEdge(p.regions[i], delta)
+			}
+		}
+		return p.focusRegionEdge(p.regions[len(p.regions)-1], delta)
 	}
-	return p.focusRegionEdge(p.regions[index], delta)
+	for i := 0; i < len(p.regions); i++ {
+		if p.regions[i].Focusable() {
+			return p.focusRegionEdge(p.regions[i], delta)
+		}
+	}
+	return p.focusRegionEdge(p.regions[0], delta)
 }
 
 func (p Page) focusRegionEdge(region Region, delta int) Page {
@@ -365,9 +402,11 @@ func (p Page) focusRegionEdge(region Region, delta int) Page {
 }
 
 func (p Page) focusedIndex() int {
-	for i, r := range p.regions {
-		if r.ID() == p.focusID {
-			return i
+	if current, ok := p.FocusedRegion(); ok {
+		for i, r := range p.regions {
+			if r.ID() == current.ID() {
+				return i
+			}
 		}
 	}
 	return 0
@@ -387,19 +426,29 @@ func (p Page) focusNeighbor(l Layout, dir Dir, prefix string) (Page, bool) {
 			return p.withChildPage(current, next), true
 		}
 	}
-	ids := make([]string, len(p.regions))
-	for i, r := range p.regions {
-		ids[i] = prefix + r.ID()
+	ids := make([]string, 0, len(p.regions))
+	for _, r := range p.regions {
+		if r.Focusable() {
+			ids = append(ids, prefix+r.ID())
+		}
 	}
 	if nextID, ok := l.Neighbor(prefix+current.ID(), dir, ids); ok {
 		return p.Focus(nextID[len(prefix):]), true
 	}
 	idx := p.focusedIndex()
-	if dir == DirRight && idx+1 < len(p.regions) {
-		return p.Focus(p.regions[idx+1].ID()), true
+	if dir == DirRight {
+		for i := idx + 1; i < len(p.regions); i++ {
+			if p.regions[i].Focusable() {
+				return p.Focus(p.regions[i].ID()), true
+			}
+		}
 	}
-	if dir == DirLeft && idx > 0 {
-		return p.Focus(p.regions[idx-1].ID()), true
+	if dir == DirLeft {
+		for i := idx - 1; i >= 0; i-- {
+			if p.regions[i].Focusable() {
+				return p.Focus(p.regions[i].ID()), true
+			}
+		}
 	}
 	return p, false
 }
@@ -459,7 +508,12 @@ func (p Page) reloadRoute(route Route) (Page, error) {
 	if err != nil {
 		return p, err
 	}
-	next = next.Focus(p.focusID).patchRuntime(p.properties)
+	if p.focusID != "" {
+		if r, ok := next.RegionByID(p.focusID); !ok || r.Focusable() {
+			next = next.Focus(p.focusID)
+		}
+	}
+	next = next.patchRuntime(p.properties)
 	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
 	next.tabViews = p.tabViews
 	for _, old := range p.regions {

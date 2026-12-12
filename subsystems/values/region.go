@@ -39,6 +39,7 @@ type RegionSpec struct {
 	Markdown   string // static or loaded markdown content
 	PaneID     string // for RegionTerminal
 
+	NonFocusable bool
 	InnerTabs    bool
 	QueryScope   string
 	ScopeView    string
@@ -61,6 +62,7 @@ type Region struct {
 	id             string
 	title          string
 	kind           RegionKind
+	nonFocusable   bool
 	viewKeys       []string
 	mode           string
 	baseMode       string
@@ -155,6 +157,7 @@ func NewRegion(spec RegionSpec) Region {
 		id:             spec.ID,
 		title:          spec.Title,
 		kind:           spec.Kind,
+		nonFocusable:   spec.NonFocusable,
 		viewParams:     maps.Clone(spec.ViewParams),
 		viewKey:        spec.ViewKey,
 		viewTraits:     traits,
@@ -193,6 +196,7 @@ func NewRegion(spec RegionSpec) Region {
 func (r Region) ID() string           { return r.id }
 func (r Region) Title() string        { return r.title }
 func (r Region) Kind() RegionKind     { return r.kind }
+func (r Region) Focusable() bool      { return !r.nonFocusable }
 func (r Region) ViewParams() Map      { return maps.Clone(r.viewParams) }
 func (r Region) ViewKey() string      { return r.viewKey }
 func (r Region) Follows() string      { return r.follows }

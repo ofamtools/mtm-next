@@ -47,6 +47,18 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 		return r.saveField(rs, rec, field.Name, field.ToggleValue(), false)
 	case field.Kind == FieldRef && field.RefKind != "" && referencePage != "":
 		return r.pickReference(rs, rec, field, referencePage)
+	case field.Kind == FieldRef && rs.Screen().Top().Page().Loader() != nil:
+		label := field.Label
+		if label == "" {
+			label = HumanizeLabel(field.Name)
+		}
+		reader := rs.Screen().Top().Page().Reader()
+		if reader == nil {
+			reader = rec.reader
+		}
+		return r.PickReference(rs, reader, choicePage, label, field.RefKind, func(state RunState, value any) RunState {
+			return r.saveField(state, rec, field.Name, value, false)
+		})
 	case multi && multiPage != "":
 		return r.pickFieldOptions(rs, rec, field, multiPage, true)
 	case !multi && len(field.Choices) > 0 && choicePage != "":

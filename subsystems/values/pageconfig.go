@@ -111,6 +111,7 @@ type RegionConfig struct {
 	TitleFrom         string            `json:"titleFrom,omitempty"`  // "" | "plural" | "record" | "param.<key>"
 	TrailField        string            `json:"trailField,omitempty"` // field whose value replaces the page breadcrumb trail
 	Kind              RegionKind        `json:"kind"`
+	Focusable         *bool             `json:"focusable,omitempty"` // nil defaults to true; false skips region in focus traversal
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
 	OutlineFrom       string            `json:"outlineFrom,omitempty"` // "" | "param.<key>" (a route param holding an outline)
 	ViewKeys          []string          `json:"viewKeys,omitempty"`
