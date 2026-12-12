@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"slices"
+
 	"ofam.dev/mtm-next/subsystems/values"
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
@@ -18,7 +20,10 @@ type AdapterFunc struct {
 	// CollectionInputs optionally describes the mounted collection values Build uses.
 	CollectionInputs func(values.ViewInput) any
 	// ReadsGraph declares that Build resolves data through its input records.
-	ReadsGraph      bool
+	ReadsGraph bool
+	// Traits declares the interaction profile this adapter contributes to regions
+	// and composed templates.
+	Traits          values.ViewTraits
 	prepare         func(values.ViewInput, *values.Region, *viewPreparation)
 	projectionState func(values.Region) any
 }
@@ -36,13 +41,43 @@ func (a AdapterFunc) Build(in values.ViewInput) (ochazukeui.ViewNode, error) { r
 
 func (a AdapterFunc) DependsOnGraph() bool { return a.ReadsGraph || a.prepare != nil }
 
+func (a AdapterFunc) ViewTraits() values.ViewTraits {
+	if !a.Traits.IsZero() {
+		traits := a.Traits.Clone()
+		if a.Name != "" && a.Name != "composition" && !slices.Contains(traits.LeafViews, a.Name) {
+			traits.LeafViews = append([]string{a.Name}, traits.LeafViews...)
+		}
+		return traits
+	}
+	return values.DefaultViewTraits(a.Name)
+}
+
 func usesGraph(component any) bool {
 	dep, ok := component.(interface{ DependsOnGraph() bool })
 	return ok && dep.DependsOnGraph()
 }
 
+// Traits returns the pure-data interaction profile declared by key's adapter.
+func (r *ViewRegistry) Traits(key string) values.ViewTraits {
+	if key == "" || key == "composition" {
+		return values.ViewTraits{}
+	}
+	if r != nil {
+		if adapter, ok := r.Lookup(key); ok {
+			if provider, ok := adapter.(interface{ ViewTraits() values.ViewTraits }); ok {
+				traits := provider.ViewTraits()
+				if !slices.Contains(traits.LeafViews, key) {
+					traits.LeafViews = append([]string{key}, traits.LeafViews...)
+				}
+				return traits
+			}
+		}
+	}
+	return values.DefaultViewTraits(key)
+}
+
 func (r *ViewRegistry) dependsOnGraph(key string, in values.ViewInput) bool {
-	if r.adapterDependsOnGraph(key) {
+	if key != "composition" && r.adapterDependsOnGraph(key) {
 		return true
 	}
 	for _, key := range in.Decorators {
@@ -51,7 +86,7 @@ func (r *ViewRegistry) dependsOnGraph(key string, in values.ViewInput) bool {
 			return true
 		}
 	}
-	c, _ := in.Params["composition"].(*composition)
+	c := r.compositionForInput(in)
 	if c == nil {
 		return false
 	}

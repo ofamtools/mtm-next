@@ -30,6 +30,7 @@ type RegionSpec struct {
 	Source     SourceConfig
 	ViewParams Map
 	ViewKey    string // adapter key in ViewRegistry ("table", "tree", "grouped", "show", "edit", "screen", "rich", "cards", "markdown")
+	ViewTraits ViewTraits
 	Follows    string // optional sibling Region ID (derives from sibling.Selected())
 	FollowMode string // "" follows at once; FollowDebounced previews the selected noun's records after a pause
 	Decorators []string
@@ -70,6 +71,7 @@ type Region struct {
 	viewParams     Map
 	viewUpdates    Map
 	viewKey        string
+	viewTraits     ViewTraits
 	follows        string
 	decorators     []string
 	columns        []string
@@ -145,12 +147,17 @@ func NewRegion(spec RegionSpec) Region {
 		copy := *spec.Input
 		input = &copy
 	}
+	traits := spec.ViewTraits.Clone()
+	if traits.IsZero() && spec.ViewParams != nil {
+		traits = ViewTraitsFromMap(spec.ViewParams["viewTraits"])
+	}
 	return Region{
 		id:             spec.ID,
 		title:          spec.Title,
 		kind:           spec.Kind,
 		viewParams:     maps.Clone(spec.ViewParams),
 		viewKey:        spec.ViewKey,
+		viewTraits:     traits,
 		viewKeys:       slices.Clone(spec.ViewKeys),
 		mode:           spec.Mode,
 		baseMode:       spec.BaseMode,
@@ -232,8 +239,11 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.viewKey == "show" || r.viewKey == "relation-graph" || r.viewKey == "paint" || r.viewKey == "query-editor" || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.HasViewTrait(ViewTraitLeafFocus) || len(r.detailTrail) > 0 || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
+
+// OwnsLeafFocus reports whether this region owns leaf focus ahead of its subject record.
+func (r Region) OwnsLeafFocus() bool { return r.ownsLeafFocus() }
 
 func (r Region) refresh(fresh Region) Region {
 	if fresh.IsCollectionFollower() && fresh.followRef != r.followRef {
@@ -596,7 +606,7 @@ func (r Region) LocalMode() string {
 	if r.kind == RegionTerminal {
 		return r.terminalLocalMode()
 	}
-	if r.viewKey == "paint" && r.paint != nil {
+	if r.HasViewTrait(ViewTraitPaint) && r.paint != nil {
 		if r.paint.PaletteOpen {
 			return PaintPaletteMode
 		}
@@ -607,8 +617,8 @@ func (r Region) LocalMode() string {
 	if r.modeOverride != "" {
 		return r.modeOverride
 	}
-	if r.viewKey == "cards" && (r.mode == "" || r.mode == "browse") {
-		return "cards"
+	if traits := r.ActiveViewTraits(); traits.DefaultMode != "" && (r.mode == "" || r.mode == "browse") {
+		return traits.DefaultMode
 	}
 	if r.mode != "" {
 		return r.mode
@@ -641,8 +651,8 @@ func (r Region) BaseMode() string {
 	if r.query != nil {
 		return r.mode
 	}
-	if r.viewKey == "cards" && (r.mode == "" || r.mode == "browse") && r.baseMode == "" {
-		return "browse"
+	if traits := r.ActiveViewTraits(); traits.BaseMode != "" && (r.mode == "" || r.mode == "browse") && r.baseMode == "" {
+		return traits.BaseMode
 	}
 	return r.baseMode
 }
@@ -651,7 +661,7 @@ func (r Region) Ref() Ref { return runtimeRef(r.properties, r.NounKind(), r.id) 
 
 // Selected returns the focused Record inside this Region (for list/nav regions).
 func (r Region) Selected() (Record, bool) {
-	if r.viewKey == "relation-graph" && r.graph != nil && r.graph.focusedRecord != nil {
+	if r.HasViewTrait(ViewTraitRelationGraph) && r.graph != nil && r.graph.focusedRecord != nil {
 		rec := *r.graph.focusedRecord
 		if r.itemMode != "" {
 			rec = rec.InMode(r.itemMode)
@@ -687,10 +697,10 @@ func (r Region) Capabilities() []Capability {
 	if r.kind == RegionTerminal {
 		return r.terminalCapabilities()
 	}
-	if r.viewKey == "show" {
+	if r.HasViewTrait(ViewTraitDetails) || len(r.detailTrail) > 0 {
 		return r.detailCapabilities()
 	}
-	if r.viewKey == "relation-graph" {
+	if r.HasViewTrait(ViewTraitRelationGraph) {
 		return r.graphCapabilities()
 	}
 	if r.kind == RegionForm {
@@ -727,7 +737,7 @@ func (r Region) Capabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
-	if r.CardPagingEnabled() {
+	if r.CardPagingEnabled() || (r.HasViewTrait(ViewTraitCardPaging) && Args(r.viewParams).Bool("cardPaged", true)) {
 		caps = append(caps, r.cardPageCapabilities()...)
 	}
 	if record, ok := r.Selected(); ok {
@@ -770,5 +780,45 @@ func (r Region) WithViewParams(params Map) Region {
 		r.viewParams = Map{}
 	}
 	maps.Copy(r.viewParams, next)
+	if raw, ok := next["viewTraits"]; ok {
+		r.viewTraits = ViewTraitsFromMap(raw)
+	}
 	return r
+}
+
+func (r Region) activeRecordKind() string {
+	if r.graph != nil && r.graph.focusedRecord != nil {
+		return r.graph.focusedRecord.Kind()
+	}
+	if rec, ok := r.nav.Selected(); ok {
+		return rec.Kind()
+	}
+	return ""
+}
+
+// ActiveViewTraits returns the resolved interaction traits for this Region's
+// current view or active composed template variant.
+func (r Region) ActiveViewTraits() ViewTraits {
+	if r.viewKey == "composition" {
+		if kind := r.activeRecordKind(); kind != "" && len(r.viewTraits.ByKind) > 0 {
+			if variant, ok := r.viewTraits.ByKind[kind]; ok {
+				return variant.Clone()
+			}
+		}
+		return r.viewTraits.Clone()
+	}
+	traits := DefaultViewTraits(r.viewKey)
+	if !r.viewTraits.IsZero() && slices.Contains(r.viewTraits.LeafViews, r.viewKey) {
+		traits = traits.Merge(r.viewTraits)
+	}
+	return traits
+}
+
+// HasViewTrait reports whether this Region's active view or composed template provides trait.
+func (r Region) HasViewTrait(trait ViewTrait) bool { return r.ActiveViewTraits().Has(trait) }
+
+// ActiveInteractiveViews returns the interactive leaf view keys exposed by this
+// Region's current view or active composed template.
+func (r Region) ActiveInteractiveViews() []string {
+	return slices.Clone(r.ActiveViewTraits().LeafViews)
 }
