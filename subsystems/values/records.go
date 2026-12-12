@@ -145,74 +145,35 @@ type ChoiceOption struct {
 
 // Field unifies schema metadata and record value (no Prop vs PropValue split).
 type Field struct {
-	Name    string         `json:"name"`
-	Label   string         `json:"label"`
-	Kind    FieldKind      `json:"kind"`
-	Value   any            `json:"value,omitempty"`
-	Tone    string         `json:"tone,omitempty"`
-	Choices []ChoiceOption `json:"choices,omitempty"`
-	RefKind string         `json:"refKind,omitempty"`
+	Name           string             `json:"name"`
+	Label          string             `json:"label"`
+	Kind           FieldKind          `json:"kind"`
+	Value          any                `json:"value,omitempty"`
+	Tone           string             `json:"tone,omitempty"`
+	Choices        []ChoiceOption     `json:"choices,omitempty"`
+	RefKind        string             `json:"refKind,omitempty"`
+	ItemKind       FieldKind          `json:"itemKind,omitempty"`
+	ItemFields     []Field            `json:"itemFields,omitempty"`
+	ItemSchemaRef  string             `json:"itemSchemaRef,omitempty"`
+	Variants       map[string][]Field `json:"variants,omitempty"`
+	KeyChoices     []ChoiceOption     `json:"keyChoices,omitempty"`
+	KeyChoicesFrom string             `json:"keyChoicesFrom,omitempty"`
 
 	presentation Map
 	optionsField string
 }
 
-// IsZero reports whether the field value is empty.
-func (f Field) IsZero() bool {
-	if f.Value == nil {
-		return true
-	}
-	switch v := f.Value.(type) {
-	case string:
-		return v == ""
-	case bool:
-		return !v
-	case []string:
-		return len(v) == 0
-	case []any:
-		return len(v) == 0
-	}
-	return false
-}
-
-// IsChoice reports whether the field has finite choice options.
-func (f Field) IsChoice() bool { return f.Kind == FieldChoice || len(f.Choices) > 0 }
-
-// PossibleValues returns all declared choices for this field.
-func (f Field) PossibleValues() []ChoiceOption { return slices.Clone(f.Choices) }
-
-// AsBool extracts a boolean value when present.
-func (f Field) AsBool() (bool, bool) {
-	b, ok := f.Value.(bool)
-	return b, ok
-}
-
-// AsRef extracts a Ref value when present.
-func (f Field) AsRef() (Ref, bool) {
-	switch v := f.Value.(type) {
-	case Ref:
-		return v, !v.IsZero()
-	case string:
-		if ref, ok := ParseRef(v); ok {
-			return ref, true
-		}
-		if f.RefKind != "" && v != "" {
-			return Ref{Kind: f.RefKind, ID: v}, true
-		}
-	}
-	return Ref{}, false
-}
-
 // Schema describes one noun kind's complete field & display contract (zero omitted fields).
 type Schema struct {
-	Kind           string   `json:"kind"`
-	Title          string   `json:"title"`
-	Plural         string   `json:"plural"`
-	Icon           string   `json:"icon,omitempty"`
-	SummaryField   string   `json:"summaryField,omitempty"`
-	SummaryFields  []string `json:"summaryFields,omitempty"`
-	DefaultColumns []string `json:"defaultColumns,omitempty"`
-	Fields         []Field  `json:"fields"`
+	Kind           string             `json:"kind"`
+	Title          string             `json:"title"`
+	Plural         string             `json:"plural"`
+	Icon           string             `json:"icon,omitempty"`
+	SummaryField   string             `json:"summaryField,omitempty"`
+	SummaryFields  []string           `json:"summaryFields,omitempty"`
+	DefaultColumns []string           `json:"defaultColumns,omitempty"`
+	Fields         []Field            `json:"fields"`
+	Defs           map[string][]Field `json:"defs,omitempty"`
 	// Parent, Refs and Paths are the noun's place in the implicit graph
 	// (see HierarchySpec): its immediate parent kind, the 1-to-1 refs it
 	// originates, and named shortcut paths.
@@ -220,16 +181,6 @@ type Schema struct {
 	Refs         []string            `json:"refs,omitempty"`
 	Paths        map[string][]string `json:"paths,omitempty"`
 	Presentation *NounPresentation   `json:"presentation,omitempty"`
-}
-
-// FieldDef returns the schema definition for name.
-func (s Schema) FieldDef(name string) (Field, bool) {
-	for _, f := range s.Fields {
-		if f.Name == name {
-			return f, true
-		}
-	}
-	return Field{}, false
 }
 
 // QuerySpec describes a record query across the records subsystem.

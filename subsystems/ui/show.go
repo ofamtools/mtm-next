@@ -10,8 +10,27 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func prepareShow(in values.ViewInput, _ *values.Region, prep *viewPreparation) {
+func prepareShow(in values.ViewInput, mounted *values.Region, prep *viewPreparation) {
+	region := mounted
+	if region == nil && prep != nil && prep.region.InContainer() {
+		if root, ok := prep.region.Selected(); ok && in.Record != nil && in.Record.Ref() == root.Ref() {
+			region = &prep.region
+		}
+	}
+	if region != nil && region.InContainer() {
+		if activeRec, ok := region.ActiveDetailRecord(); ok {
+			in.Params["containerRecord"] = activeRec
+			in.Params["inContainer"] = true
+			in.Params["containerKind"] = region.ContainerKind()
+			in.Params["containerDepth"] = region.ContainerDepth()
+			in.Params["containerTrail"] = region.ContainerTrail()
+		}
+	}
 	if in.Params["properties"] != nil {
+		return
+	}
+	if nested, ok := in.Params["containerRecord"].(values.Record); ok {
+		in.Params["properties"] = nested.PresentProperties()
 		return
 	}
 	if rec, err := inputRecord(in); err == nil {
@@ -25,6 +44,10 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if err != nil {
 		return ochazukeui.ViewNode{}, err
 	}
+	if nested, ok := in.Params["containerRecord"].(values.Record); ok {
+		rec = nested
+	}
+	args := values.Args(in.Params)
 	display := timestampDisplayFromParams(in.Params)
 	geometry := param(in, "layout", "dossier")
 	switch geometry {
@@ -38,21 +61,46 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if properties == nil {
 		properties = rec.WithReader(nil).PresentProperties()
 	}
-	active := values.Args(in.Params).Int("active", 0)
-	width := values.Args(in.Params).Int("width", 80)
+	active := args.Int("active", 0)
+	width := args.Int("width", 80)
 	if width <= 0 {
 		width = 80
+	}
+	inContainer := args.Bool("inContainer", false)
+	containerKind := args.String("containerKind", "")
+	containerDepth := args.Int("containerDepth", 0)
+	focusedIsContainer := false
+	if active >= 0 && active < len(properties) {
+		focusedIsContainer = properties[active].Field().IsContainer()
 	}
 	fields := rec.DetailFields()
 	root := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Ref: coreRef(rec.Ref()),
 		Title: rec.HumanTitle(), Traits: []string{"scroll"},
-		Facts: recordFacts(rec, values.Map{"layout": geometry}),
+		Facts: recordFacts(rec, values.Map{
+			"layout":         geometry,
+			"isContainer":    focusedIsContainer,
+			"inContainer":    inContainer,
+			"containerKind":  containerKind,
+			"containerDepth": containerDepth,
+		}),
 		Props: map[string]any{"fieldNames": fieldNames(fields)},
 	}
-	trail := values.Args(in.Params).Strings("trail")
+	trail := args.Strings("trail")
+	if containerTrail := args.Strings("containerTrail"); inContainer && len(containerTrail) > 0 {
+		trail = containerTrail
+	}
 	if len(trail) > 0 {
-		root.Children = append(root.Children, textNode(id+"/trail", strings.Join(trail, " › "), "accent"))
+		trailNode := textNode(id+"/trail", strings.Join(trail, " › "), "accent")
+		if inContainer {
+			trailNode.Facts = map[string]any{
+				"breadcrumb":     true,
+				"inContainer":    true,
+				"containerKind":  containerKind,
+				"containerDepth": containerDepth,
+			}
+		}
+		root.Children = append(root.Children, trailNode)
 	}
 	var inlineInput *values.TextInput
 	if in.Input != nil && in.Input.InlinePlacement() == "replace" {
@@ -69,6 +117,9 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	}
 	if geometry == "dossier" {
 		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput, display)...)
+		if inContainer && len(properties) == 0 {
+			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
+		}
 		return root, nil
 	}
 	var toggleItems []alignedToggleItem
@@ -97,7 +148,24 @@ func buildShow(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	}
 	root.Children = append(root.Children, buildAlignedToggleGrid(id+"/chips", toggleItems, width)...)
 	root.Children = append(root.Children, body...)
+	if inContainer && len(properties) == 0 {
+		root.Children = append(root.Children, emptyContainerNode(id, containerKind))
+	}
 	return root, nil
+}
+
+func emptyContainerNode(id, kind string) ochazukeui.ViewNode {
+	label := "Empty container"
+	switch kind {
+	case "list":
+		label = "Empty list"
+	case "object":
+		label = "Empty object"
+	}
+	n := textNode(id+"/empty", label, "muted")
+	n.Box = layout.Constraints{FixedH: 1}
+	n.Facts = map[string]any{"empty": true, "containerKind": kind}
+	return n
 }
 
 type alignedToggleItem struct {
@@ -217,14 +285,16 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 				tone = item.prop.Tone()
 			}
 			facts := map[string]any{
-				"field":     f.Name,
-				"fieldKind": string(f.Kind),
-				"toggle":    true,
-				"active":    item.prop.Active(),
-				"section":   f.Section(),
-				"selected":  item.selected,
-				"cellWidth": cellW,
-				"gridCols":  cols,
+				"field":         f.Name,
+				"fieldKind":     string(f.Kind),
+				"toggle":        true,
+				"active":        item.prop.Active(),
+				"section":       f.Section(),
+				"selected":      item.selected,
+				"isContainer":   false,
+				"containerKind": "",
+				"cellWidth":     cellW,
+				"gridCols":      cols,
 			}
 			n := ochazukeui.ViewNode{
 				ID:        item.id,
@@ -247,7 +317,20 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 
 func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay) ochazukeui.ViewNode {
 	f := p.Field()
-	facts := map[string]any{"field": f.Name, "fieldKind": string(f.Kind), "toggle": f.IsToggle(), "active": p.Active(), "section": f.Section()}
+	isContainer := f.IsContainer()
+	containerKind := f.ContainerKind()
+	facts := map[string]any{
+		"field":         f.Name,
+		"fieldKind":     string(f.Kind),
+		"toggle":        f.IsToggle(),
+		"active":        p.Active(),
+		"section":       f.Section(),
+		"isContainer":   isContainer,
+		"containerKind": containerKind,
+	}
+	if isContainer {
+		facts["containerCount"] = f.ContainerCount()
+	}
 	if f.IsToggle() {
 		label := formatAlignedToggleLabel(p)
 		tone := "badge.off"
@@ -286,17 +369,23 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 		}
 	} else {
 		text := p.Text()
+		tone := p.Tone()
 		if f.Kind == values.FieldTime {
 			text = display.field(f)
 		}
-		if text == "" {
+		if isContainer {
+			text = f.ContainerBadge()
+			if tone == "" {
+				tone = "accent"
+			}
+		} else if text == "" {
 			text = "—"
 		}
 		if !p.Target().IsZero() {
 			text = "↗ " + text
 			facts["ref"] = p.Target().String()
 		}
-		value = textNode(id+"/value", text, p.Tone())
+		value = textNode(id+"/value", text, tone)
 		value.Box = layout.Constraints{Flex: 1}
 	}
 	if geometry == "stacked" {
