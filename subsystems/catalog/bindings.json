@@ -703,7 +703,7 @@
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["N"], "verb": "designer.new", "hint": "new blank definition"},
   {"nounKind": "region", "mode": "studio", "keys": ["N"], "verb": "designer.copy", "hint": "save a copy"},
   {"nounKind": "region", "mode": "studio", "keys": ["p"], "verb": "designer.pin", "hint": "pin/unpin preview"},
-  {"nounKind": "region", "mode": "studio", "keys": ["g", "r"], "verb": "designer.subject", "hint": "pick sample record"},
+  {"nounKind": "region", "mode": "studio", "keys": ["g", "r"], "verb": "designer.subject", "exceptModes": ["query-badges", "query-config"], "hint": "pick sample record"},
   {"nounKind": "region", "mode": "studio", "keys": ["r"], "verb": "designer.refresh", "hint": "refresh preview"},
   {"nounKind": "region", "mode": "studio", "keys": ["R"], "verb": "designer.replay", "hint": "replay captured edits"},
   {"nounKind": "region", "mode": "studio", "keys": ["g", "<"], "verb": "designer.frame", "args": {"delta": -1}, "exceptModes": ["query-badges", "query-config"], "hint": "earlier frame"},
