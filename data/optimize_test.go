@@ -8,6 +8,7 @@ import (
 // Optimize writes planner statistics for a store that has none, and Open
 // leaves them alone (it runs no ANALYZE of its own).
 func TestOptimizeWritesPlannerStatistics(t *testing.T) {
+	t.Parallel()
 	s, err := Open(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatal(err)

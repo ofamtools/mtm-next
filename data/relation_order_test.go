@@ -12,6 +12,7 @@ import (
 // back, checks the no-ops at the edges, takes a move back with Undo, and
 // leaves another relation kind from the same record alone.
 func TestMoveRelation(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	src := create(t, s, KindTask, map[string]any{"title": "source"})
 	var rows []core.Ref

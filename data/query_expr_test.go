@@ -9,6 +9,7 @@ import (
 )
 
 func TestQuerySpecSchemaFieldsAndBooleanEvaluation(t *testing.T) {
+	t.Parallel()
 	sc, ok := DefaultSchemas().Get(KindTask)
 	if !ok {
 		t.Fatal("missing task schema")
@@ -49,6 +50,7 @@ func TestQuerySpecSchemaFieldsAndBooleanEvaluation(t *testing.T) {
 // Each case names the records a filter keeps. The records differ in status,
 // priority and title so that every operator can tell them apart.
 func TestCompiledQueryMatches(t *testing.T) {
+	t.Parallel()
 	sc, ok := DefaultSchemas().Get(KindTask)
 	if !ok {
 		t.Fatal("missing task schema")
@@ -143,6 +145,7 @@ func TestCompiledQueryMatches(t *testing.T) {
 }
 
 func TestGenericPresetStorePersistence(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "presets.json")
 	st := NewPresetStore(path)
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
@@ -187,6 +190,7 @@ func TestGenericPresetStorePersistence(t *testing.T) {
 // A limit of zero or less returns every distinct value of a field, the
 // 13th and the 25th included; a positive limit keeps the first of them.
 func TestFieldOptionsUnlimitedReturnsEveryValue(t *testing.T) {
+	t.Parallel()
 	sc, _ := DefaultSchemas().Get(KindTask)
 	var recs []Record
 	for i := 25; i >= 1; i-- {

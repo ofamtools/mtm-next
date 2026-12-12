@@ -9,6 +9,7 @@ import (
 // for registered fields, fields an overlay adds later, and again when the
 // source changes (a dropped value goes; the declared ones stay).
 func TestEnumFromSource(t *testing.T) {
+	t.Parallel()
 	reg := NewRegistry()
 	reg.Register(Schema{Kind: "thing", Fields: []FieldSpec{{Name: "shape", Type: "string", Enum: []string{"round"}, EnumFrom: "shapes"}}})
 	reg.SetEnumSource("shapes", []string{"square", "round"})

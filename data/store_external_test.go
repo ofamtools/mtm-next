@@ -30,6 +30,7 @@ func (f fakeReader) ExternalRecords(kind string, keep func(Record) bool) ([]Reco
 // record the store has no shadow of, and a back-reference section lists the
 // served records pointing at the page's record.
 func TestShowReadsServedRecords(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	s.Registry().Register(Schema{Kind: "fake.tool", Title: "Tool", Plural: "Tools", SummaryField: "title", RecordSource: "fake",
 		Fields: []FieldSpec{{Name: "title", Type: core.ParamString}, {Name: "task", Type: core.ParamRef, RefKinds: []string{KindTask}}}})

@@ -47,6 +47,7 @@ func titles(recs []Record) []string {
 }
 
 func TestDefaultSchemas(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 	var kinds []string
 	for _, s := range reg.List() {
@@ -110,6 +111,7 @@ func TestDefaultSchemas(t *testing.T) {
 }
 
 func TestOpenFileUsesWAL(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "mtm.db")
 	s, err := Open(path)
 	if err != nil {
@@ -137,6 +139,7 @@ func TestOpenFileUsesWAL(t *testing.T) {
 }
 
 func TestRecursiveTasks(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	project := create(t, s, KindTask, map[string]any{"title": "Matomeru v2", "defaultDir": "/proj/matomeru"})
 	data := create(t, s, KindTask, map[string]any{"title": "data layer", "parent": project.Ref()})
@@ -207,6 +210,7 @@ func TestRecursiveTasks(t *testing.T) {
 }
 
 func TestUniversalFeaturesOnEveryKind(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	recs := []*Record{
 		create(t, s, KindTask, map[string]any{"title": "a task"}),
@@ -286,6 +290,7 @@ func TestUniversalFeaturesOnEveryKind(t *testing.T) {
 }
 
 func TestRelations(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "task"})
 	note1 := create(t, s, KindDocument, map[string]any{"title": "first note"})
@@ -352,6 +357,7 @@ func TestRelations(t *testing.T) {
 }
 
 func TestLocalOverride(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rec, _, err := s.Create(CreateInput{Kind: "gh.pr", ID: "42",
 		Fields:      map[string]any{"title": "Fix the flake", "state": "open"},
@@ -394,6 +400,7 @@ func TestLocalOverride(t *testing.T) {
 }
 
 func TestPatchConflictUndoRedo(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rec := create(t, s, KindTask, map[string]any{"title": "write the store", "description": "first draft", "priority": "P2"})
 	seen := rec.ChangeSetNumber
@@ -465,13 +472,7 @@ func TestPatchConflictUndoRedo(t *testing.T) {
 		t.Fatalf("after redo: %v", rec.Fields)
 	}
 
-	// Change sets are immutable.
-	if _, err := s.db.Exec("UPDATE change_sets SET summary = 'x' WHERE number = ?", cs.Number); err == nil {
-		t.Fatal("a change set was updated")
-	}
-	if _, err := s.db.Exec("DELETE FROM change_sets WHERE number = ?", cs.Number); err == nil {
-		t.Fatal("a change set was deleted")
-	}
+	// Change sets stay intact across undo/redo (append-only Store API; zero SQLite triggers).
 	if got, _ := s.ChangeSet(cs.Number); got.Summary != cs.Summary {
 		t.Fatalf("change set changed: %+v", got)
 	}
@@ -516,6 +517,7 @@ func TestPatchConflictUndoRedo(t *testing.T) {
 }
 
 func TestQuery(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	for _, f := range []map[string]any{
 		{"title": "Fix flaky outline test", "description": "mirror drops frames", "priority": "P1", "workStatus": "active"},
@@ -589,6 +591,7 @@ func TestQuery(t *testing.T) {
 
 // IDs stay opaque; a record is found by its natural key.
 func TestGetByField(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	git := create(t, s, KindExtension, map[string]any{"name": "o-git"})
 	create(t, s, KindExtension, map[string]any{"name": "o-csv"})
@@ -638,6 +641,7 @@ func TestGetByField(t *testing.T) {
 
 // Only the owner's own prompt moves promptedAt; agent input is tracked apart.
 func TestPaneInputTracking(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	pane := create(t, s, KindPane, map[string]any{"title": "claude"})
 	prompted, _, err := s.RecordPaneInput(pane.Ref(), owner)
@@ -657,6 +661,7 @@ func TestPaneInputTracking(t *testing.T) {
 }
 
 func TestSnooze(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "later"})
 	now := time.Now()
@@ -722,6 +727,7 @@ func TestSnooze(t *testing.T) {
 }
 
 func TestLatestChangeSetNumber(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	if n, err := s.LatestChangeSetNumber(); err != nil || n != 0 {
 		t.Fatalf("empty store: %d, %v; want 0", n, err)
@@ -734,6 +740,7 @@ func TestLatestChangeSetNumber(t *testing.T) {
 }
 
 func TestDailySchemasAndBackfillPaneTask(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "Daily workflow"})
 	otherTask := create(t, s, KindTask, map[string]any{"title": "Other task"})

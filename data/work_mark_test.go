@@ -6,6 +6,7 @@ import (
 )
 
 func TestDeriveWorkMark(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		in         WorkMarkInput
@@ -49,6 +50,7 @@ func TestDeriveWorkMark(t *testing.T) {
 }
 
 func TestWorkMarkCatalog(t *testing.T) {
+	t.Parallel()
 	want := []WorkMark{
 		{Glyph: "!", Key: "needs-you", Tone: "work.mark.needs", Label: "Needs you", Meaning: "Waiting on you: agent question, API gate, pushback or review"},
 		{Glyph: "●", Key: "running", Tone: "work.mark.running", Label: "Running", Meaning: "Picked up by an agent in a pane"},

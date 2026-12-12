@@ -9,6 +9,7 @@ import (
 var focusNoon = time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 
 func TestFocusConfigRoundTripsThroughFocusJSON(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if cfg, err := LoadFocusConfig(dir); err != nil || cfg.PriorityDate != "" || cfg.ActivePomodoro != nil {
 		t.Fatalf("a missing focus.json is not an empty config: %+v, %v", cfg, err)
@@ -34,6 +35,7 @@ func TestFocusConfigRoundTripsThroughFocusJSON(t *testing.T) {
 }
 
 func TestPriorityProjectsHoldForTheirDayOnly(t *testing.T) {
+	t.Parallel()
 	cfg := FocusConfig{CaptureBucketID: "bucket"}
 	if IsPriorityProject(cfg, "bucket", focusNoon) {
 		t.Fatal("with no priority set the capture bucket is a priority")
@@ -59,6 +61,7 @@ func TestPriorityProjectsHoldForTheirDayOnly(t *testing.T) {
 }
 
 func TestPomodoroLocksOtherProjectsUntilItEnds(t *testing.T) {
+	t.Parallel()
 	cfg := StartPomodoro(FocusConfig{CaptureBucketID: "bucket"}, "", []string{"apollo"}, 30, "", focusNoon)
 	p := cfg.ActivePomodoro
 	if p.Status != PomodoroRunning || p.Reason != PomodoroReasonManual || p.Remaining(focusNoon.Add(10*time.Minute)) != 20*time.Minute {
@@ -93,6 +96,7 @@ func TestPomodoroLocksOtherProjectsUntilItEnds(t *testing.T) {
 }
 
 func TestTimeGuardrailsLockAProjectOverItsRollingBudget(t *testing.T) {
+	t.Parallel()
 	cfg := SetTimeBudget(FocusConfig{}, ProjectTimeBudget{ProjectID: "apollo", WindowMinutes: 60, CooldownPomodoros: 2})
 	cfg = RecordUsage(cfg, "apollo", focusNoon.Add(-50*time.Minute), 30)
 	cfg = RecordUsage(cfg, "apollo", focusNoon.Add(-20*time.Minute), 20) // joins the first slice
@@ -134,6 +138,7 @@ func TestTimeGuardrailsLockAProjectOverItsRollingBudget(t *testing.T) {
 }
 
 func TestTimeGuardrailsDailyMaximumLocksUntilTomorrow(t *testing.T) {
+	t.Parallel()
 	cfg := SetTimeBudget(FocusConfig{}, ProjectTimeBudget{ProjectID: "apollo", DailyMaxMinutes: 120})
 	cfg = RecordUsage(cfg, "apollo", focusNoon.AddDate(0, 0, -1), 300) // yesterday does not count
 	cfg = RecordUsage(cfg, "apollo", focusNoon.Add(-3*time.Hour), 119)
@@ -149,6 +154,7 @@ func TestTimeGuardrailsDailyMaximumLocksUntilTomorrow(t *testing.T) {
 }
 
 func TestScheduledWindowLocksOtherProjectsOnceItsReportIsReady(t *testing.T) {
+	t.Parallel()
 	cfg, err := UpsertWindow(FocusConfig{CaptureBucketID: "bucket"}, FocusWindowRule{
 		Name: "PR Reviews", TargetProjectID: "reviews", DailyTimeHHMM: "10:00", DurationMin: 45, LockOtherProjects: true, Enabled: true,
 		ReportCommand: "make pr-report",
@@ -213,6 +219,7 @@ func TestScheduledWindowLocksOtherProjectsOnceItsReportIsReady(t *testing.T) {
 }
 
 func TestEvaluateProjectAccessReportsTheLongestLock(t *testing.T) {
+	t.Parallel()
 	cfg := StartPomodoro(FocusConfig{}, "Deep work", []string{"apollo"}, 25, "", focusNoon)
 	cfg.CooldownLocks = []ProjectCooldown{{ProjectID: "borealis", Kind: CooldownRolling, Reason: "time budget used", LockedAt: focusNoon, UnlockAt: focusNoon.Add(time.Hour)}}
 	d := EvaluateProjectAccess(cfg, "borealis", focusNoon.Add(time.Minute))
@@ -225,6 +232,7 @@ func TestEvaluateProjectAccessReportsTheLongestLock(t *testing.T) {
 }
 
 func TestBuildFocusProjectRowsPutsPrioritiesFirst(t *testing.T) {
+	t.Parallel()
 	cfg := TogglePriorityProject(FocusConfig{CaptureBucketID: "bucket"}, "borealis", focusNoon)
 	cfg = SetTimeBudget(cfg, ProjectTimeBudget{ProjectID: "apollo", DailyMaxMinutes: 60})
 	cfg = RecordUsage(cfg, "apollo", focusNoon.Add(-30*time.Minute), 30)

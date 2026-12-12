@@ -10,6 +10,7 @@ import (
 
 // The universal properties are one list, merged into every noun's schema.
 func TestUniversalFieldsAreOneSchema(t *testing.T) {
+	t.Parallel()
 	want := []string{ColID, ColRecordKind, ColStarStatus, ColArchiveStatus, ColArchivedAt, ColSnoozedUntil,
 		ColPinStatus, ColMarkStatus, ColCreatedAt, ColUpdatedAt, ColChangeSetNumber, "theme"}
 	if got := UniversalFieldNames(); !slices.Equal(got, want) {
@@ -42,6 +43,7 @@ func TestUniversalFieldsAreOneSchema(t *testing.T) {
 
 // Every universal property is written through ApplyProps and reads back.
 func TestApplyPropsWritesEveryUniversalProperty(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	ref := create(t, s, KindNote, map[string]any{"title": "n"}).Ref()
 	changes := map[string]any{
@@ -89,6 +91,7 @@ func TestApplyPropsWritesEveryUniversalProperty(t *testing.T) {
 
 // A create carries universal properties too (a pin and a mark are not dropped).
 func TestCreateWritesUniversalProperties(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	rec, _, err := s.Create(CreateInput{Kind: KindNote, Fields: map[string]any{
 		"title": "n", ColID: "mine", ColPinStatus: PinPinned, ColMarkStatus: MarkMarked, ColStarStatus: StarStarred, ColSnoozedUntil: ""}}, owner)
@@ -106,6 +109,7 @@ func TestCreateWritesUniversalProperties(t *testing.T) {
 
 // Changing id re-keys the record: relations, references and history follow.
 func TestRekeyMovesRelationsAndReferences(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	note := create(t, s, KindNote, map[string]any{"title": "n"}).Ref()
 	doc := create(t, s, KindDocument, map[string]any{"title": "plan"}).Ref()
@@ -166,6 +170,7 @@ func TestRekeyMovesRelationsAndReferences(t *testing.T) {
 // A record another source serves moves copy-on-write: the user's entry
 // goes to the new ID, and nothing is refused.
 func TestRekeyServedRecordCopiesOnWrite(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	s.Registry().Register(Schema{Kind: "fake.profile", Title: "Profile", Plural: "Profiles", SummaryField: "name", RecordSource: "fake",
 		Fields: []FieldSpec{{Name: "name", Type: core.ParamString}}})
@@ -198,6 +203,7 @@ func TestRekeyServedRecordCopiesOnWrite(t *testing.T) {
 // A record's own field named like a universal property keeps the bare
 // name; the full key "*.name" always means the universal one.
 func TestOwnFieldSharesAUniversalName(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	row, _, err := s.Create(CreateInput{Kind: KindNote, ID: "row-1", Fields: map[string]any{"title": "a row", "id": int64(55)},
 		SourceOwned: map[string]bool{"id": true}}, owner)

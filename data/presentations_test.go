@@ -8,6 +8,7 @@ import (
 )
 
 func TestPresentationDefaultsCoverBuiltInNouns(t *testing.T) {
+	t.Parallel()
 	reg := DefaultPresentations()
 	for _, kind := range []string{KindTask, KindPane, KindLane, KindDocument, KindNote, KindQuestion, KindCommand, KindPage,
 		KindRun, KindSignal, KindSchedule, KindTriageRule, KindExtension, "directory", KindContext, KindRepo} {
@@ -31,6 +32,7 @@ func TestPresentationDefaultsCoverBuiltInNouns(t *testing.T) {
 }
 
 func TestPresentationUserOverrideMerges(t *testing.T) {
+	t.Parallel()
 	reg, err := LoadPresentations([]byte(`{"nouns":[
 		{"kind":"task","forms":{"chip":{"icon":"T","maxLen":6,"iconField":"none","toneMap":{"active":"accent"}}}},
 		{"kind":"culprit","forms":{"row":{"titleFields":["alias"]}}}]}`))
@@ -52,6 +54,7 @@ func TestPresentationUserOverrideMerges(t *testing.T) {
 }
 
 func TestPresentationUniversalFallbackForUnknownNoun(t *testing.T) {
+	t.Parallel()
 	reg := DefaultPresentations()
 	mood := StatusColumn{Name: "mood", PrimaryRowStyle: true, Values: []StatusValue{{Name: "sly", Label: "Sly", Tone: "warning", Icon: "◆"}}}
 	culprit := Schema{Kind: "culprit", Title: "Culprit", SummaryField: "alias", StatusColumns: []StatusColumn{mood}}
@@ -85,6 +88,7 @@ func TestPresentationUniversalFallbackForUnknownNoun(t *testing.T) {
 }
 
 func TestPresentationDanglingRefs(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "Real task"})
 	dead := core.Ref{Kind: KindTask, ID: "2b161fe055c9"}
@@ -116,6 +120,7 @@ func TestPresentationDanglingRefs(t *testing.T) {
 }
 
 func TestFieldOptionsResolvedKeepsMatchValues(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "Ship zero-field"})
 	dead := core.Ref{Kind: KindTask, ID: "86218e2dfd81"}

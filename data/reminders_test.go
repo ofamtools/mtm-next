@@ -8,6 +8,7 @@ import (
 )
 
 func TestDailyReminderCheckOffNightlyResetAndHistory(t *testing.T) {
+	t.Parallel()
 	store, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +95,7 @@ func TestDailyReminderCheckOffNightlyResetAndHistory(t *testing.T) {
 }
 
 func TestReminderChannelPersistenceDefaultsAndAck(t *testing.T) {
+	t.Parallel()
 	store, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

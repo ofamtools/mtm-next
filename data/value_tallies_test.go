@@ -6,8 +6,9 @@ import (
 )
 
 // Value tallies follow every write (create, change, archive, restore,
-// delete), read the tally and not the records, and a rebuild recounts.
+// delete), cache per store revision with defensive cloning, and recount on rebuild.
 func TestValueTalliesFollowWrites(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -47,12 +48,30 @@ func TestValueTalliesFollowWrites(t *testing.T) {
 	}
 	want("delete", map[string]int{"file": 1, "ticket": 1})
 
-	if _, err := s.db.Exec("UPDATE value_tallies SET count = 42 WHERE kind = 'context' AND value = 'file'"); err != nil {
+	// Mutating the returned map must not pollute the cache.
+	got, err := s.ValueTallies(KindContext, "contextKind")
+	if err != nil {
 		t.Fatal(err)
 	}
-	want("read the tally", map[string]int{"file": 42, "ticket": 1})
+	got["file"] = 999
+	want("defensive clone", map[string]int{"file": 1, "ticket": 1})
+
+	// Non-enum properties return empty maps.
+	if nonEnum, err := s.ValueTallies(KindContext, "title"); err != nil || len(nonEnum) != 0 {
+		t.Fatalf("non-enum ValueTallies = %v, %v; want empty", nonEnum, err)
+	}
+
+	// Out-of-band raw SQL update is masked by revision cache until RebuildValueTallies.
+	if _, err := s.db.Exec(`UPDATE records SET fields = '{"title":"url","value":"v-url","contextKind":"doc"}' WHERE kind = ? AND id = ?`, url.Kind, url.ID); err != nil {
+		t.Fatal(err)
+	}
+	want("cached before rebuild", map[string]int{"file": 1, "ticket": 1})
+	if err := s.RebuildValueTallies(); err != nil {
+		t.Fatal(err)
+	}
+	want("rebuild value tallies", map[string]int{"doc": 1, "ticket": 1})
 	if _, err := s.RebuildTallies(); err != nil {
 		t.Fatal(err)
 	}
-	want("rebuild", map[string]int{"file": 1, "ticket": 1})
+	want("rebuild tallies", map[string]int{"doc": 1, "ticket": 1})
 }

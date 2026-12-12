@@ -22,6 +22,7 @@ func workItem(id string, kids ...TreeNode) TreeNode {
 }
 
 func TestGroupWorkItems(t *testing.T) {
+	t.Parallel()
 	items := []TreeNode{
 		workItem("nav", workItem("nav-child"), workItem("nav-styled")),
 		workItem("loose", workItem("loose-child")),
@@ -104,6 +105,7 @@ queue:Not queued
 }
 
 func TestIsActiveWorkItem(t *testing.T) {
+	t.Parallel()
 	rec := func(status string) Record {
 		return Record{Kind: KindTask, Fields: map[string]any{"workStatus": status}}
 	}

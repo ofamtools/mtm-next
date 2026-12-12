@@ -8,6 +8,7 @@ import (
 )
 
 func TestNoteDeckStoreLifecycleAndCompilation(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "note-deck.json")
 	now := time.Date(2026, 11, 26, 9, 0, 0, 0, time.UTC)
 

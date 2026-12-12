@@ -2,6 +2,7 @@ package data
 
 import (
 	"math/rand/v2"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -54,6 +55,7 @@ func assertTalliesMatchRecount(t *testing.T, s *Store, step int) {
 // archive, star, snooze, local overrides, pin, mark, undo) the prop tallies
 // equal a full recount, and reading them is a lookup.
 func TestPropTalliesMatchRecount(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -122,34 +124,105 @@ func TestPropTalliesMatchRecount(t *testing.T) {
 	}
 }
 
-// A rebuild recounts from the records: a tally changed by hand is set
-// right, and FieldUsage reads the tally, not the records.
+// FieldUsage caches per store revision, returns defensive clones so callers
+// cannot mutate the cache, and RebuildTallies invalidates and recounts.
 func TestPropTalliesReadAndRebuild(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	if _, _, err := s.Create(CreateInput{Kind: KindTask, Fields: map[string]any{"title": "one", "zz": "x"}}, tallyActor); err != nil {
+	rec, _, err := s.Create(CreateInput{Kind: KindTask, Fields: map[string]any{"title": "one", "zz": "x"}}, tallyActor)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec("UPDATE prop_tallies SET count = 99 WHERE kind = 'task' AND prop = 'zz'"); err != nil {
+	u, err := s.FieldUsage([]string{KindTask})
+	if err != nil || u[KindTask]["zz"].Count != 1 {
+		t.Fatalf("FieldUsage = %+v, %v; want zz=1", u, err)
+	}
+	// Mutating the returned map or ValueTypes slice must not pollute the cache.
+	mut := u[KindTask]["zz"]
+	mut.Count = 99
+	if len(mut.ValueTypes) > 0 {
+		mut.ValueTypes[0] = "corrupted"
+	}
+	u[KindTask]["zz"] = mut
+	u2, err := s.FieldUsage([]string{KindTask})
+	if err != nil || u2[KindTask]["zz"].Count != 1 || (len(u2[KindTask]["zz"].ValueTypes) > 0 && u2[KindTask]["zz"].ValueTypes[0] == "corrupted") {
+		t.Fatalf("cache polluted by caller mutation: %+v, %v", u2, err)
+	}
+	// Out-of-band raw SQL change without a change set stays masked by the
+	// revision cache until RebuildTallies invalidates and recounts.
+	if _, err := s.db.Exec(`UPDATE records SET fields = '{"title":"one"}' WHERE kind = ? AND id = ?`, rec.Kind, rec.ID); err != nil {
 		t.Fatal(err)
 	}
-	if u, _ := s.FieldUsage([]string{KindTask}); u[KindTask]["zz"].Count != 99 {
-		t.Fatalf("FieldUsage = %d, want the tally (99)", u[KindTask]["zz"].Count)
+	if cached, _ := s.FieldUsage([]string{KindTask}); cached[KindTask]["zz"].Count != 1 {
+		t.Fatalf("cached FieldUsage = %d, want 1 before rebuild", cached[KindTask]["zz"].Count)
 	}
 	if _, err := s.RebuildTallies(); err != nil {
 		t.Fatal(err)
 	}
-	if u, _ := s.FieldUsage([]string{KindTask}); u[KindTask]["zz"].Count != 1 {
-		t.Fatalf("after rebuild FieldUsage = %d, want 1", u[KindTask]["zz"].Count)
+	if after, _ := s.FieldUsage([]string{KindTask}); after[KindTask]["zz"].Count != 0 {
+		t.Fatalf("after rebuild FieldUsage = %d, want 0", after[KindTask]["zz"].Count)
+	}
+}
+
+// A newly opened store and a migrated on-disk store containing all 15 legacy
+// triggers both end up with zero SQLite triggers.
+func TestZeroSQLiteTriggersOnOpenAndMigrate(t *testing.T) {
+	t.Parallel()
+	mem, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mem.Close()
+	var n int
+	if err := mem.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("memory store triggers = %d, %v; want 0", n, err)
+	}
+
+	path := filepath.Join(t.TempDir(), "legacy.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed all 15 legacy trigger names plus a stale schema version so reopen migrates.
+	for _, name := range legacyTriggerNames {
+		table := "records"
+		switch {
+		case name == "action_tally_change_sets_ins" || name == "change_sets_no_update" || name == "change_sets_no_delete":
+			table = "change_sets"
+		case name == "prop_tally_overrides_ins" || name == "prop_tally_overrides_upd" || name == "prop_tally_overrides_del":
+			table = "local_overrides"
+		case name == "prop_tally_relations_ins" || name == "prop_tally_relations_upd" || name == "prop_tally_relations_del":
+			table = "relations"
+		}
+		if _, err := s.db.Exec("CREATE TRIGGER " + name + " AFTER INSERT ON " + table + " BEGIN SELECT 1; END;"); err != nil {
+			t.Fatalf("seed trigger %s: %v", name, err)
+		}
+	}
+	if _, err := s.db.Exec("UPDATE tally_versions SET version = 'legacy-old' WHERE name = 'schema'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatalf("reopen legacy store: %v", err)
+	}
+	defer reopened.Close()
+	if err := reopened.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("migrated store triggers = %d, %v; want 0", n, err)
 	}
 }
 
 // Change sets count per action as they are written; runs count through
 // TallyActionRun, and a log's runs seed once.
 func TestActionTallies(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

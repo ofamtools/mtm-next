@@ -9,6 +9,7 @@ import (
 )
 
 func TestReadCache(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
 	c := &ReadCache{Now: func() time.Time { return at }}
 	if _, ok := c.Get("links"); ok || c.MarkStale("links") {
@@ -41,6 +42,7 @@ func TestReadCache(t *testing.T) {
 }
 
 func TestReadCacheFetchEffect(t *testing.T) {
+	t.Parallel()
 	c := NewReadCache()
 	eff := c.FetchEffect("ext.links", "links", func(context.Context) ([]Record, int, error) {
 		return []Record{{Kind: "links.bookmark", ID: "a"}}, 1, nil
@@ -75,6 +77,7 @@ func TestReadCacheFetchEffect(t *testing.T) {
 }
 
 func TestReadCacheConcurrent(t *testing.T) {
+	t.Parallel()
 	c := NewReadCache()
 	var wg sync.WaitGroup
 	for i := range 8 {

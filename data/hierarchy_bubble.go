@@ -2,6 +2,7 @@ package data
 
 import (
 	"errors"
+	"maps"
 
 	"ofam.dev/ochazuke/core"
 )
@@ -66,6 +67,7 @@ func (t *txn) bubbleAncestorUpdatedAt(_ core.Actor) error {
 	var order []core.Ref
 	targets := map[core.Ref]bool{}
 	walked := map[core.Ref]bool{}
+	loaded := map[core.Ref]*Record{}
 
 	addTarget := func(ref core.Ref) {
 		// Provenance targets keep their content timestamps and read state.
@@ -97,6 +99,7 @@ func (t *txn) bubbleAncestorUpdatedAt(_ core.Actor) error {
 		if err != nil {
 			return err
 		}
+		loaded[ref] = rec
 		return walkAncestors(*rec)
 	}
 
@@ -184,12 +187,16 @@ func (t *txn) bubbleAncestorUpdatedAt(_ core.Actor) error {
 	}
 
 	for _, ref := range order {
-		anc, err := t.s.loadRecord(t.tx, ref)
-		if errors.Is(err, ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return err
+		anc := loaded[ref]
+		if anc == nil {
+			var err error
+			anc, err = t.s.loadRecord(t.tx, ref)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if !t.now.After(anc.UpdatedAt) {
 			continue
@@ -200,13 +207,22 @@ func (t *txn) bubbleAncestorUpdatedAt(_ core.Actor) error {
 		// explicit readAt write in the same transaction is always respected.
 		prevReadAt := anc.Time(fieldReadAt)
 		wasRead := !prevReadAt.IsZero() && !anc.UpdatedAt.After(prevReadAt)
-		if _, err := t.tx.Exec("UPDATE records SET updated_at = ? WHERE kind = ? AND id = ?", t.now.UnixNano(), ref.Kind, ref.ID); err != nil {
-			return err
-		}
 		if anc.Kind == KindTask && wasRead && !t.explicitReadAt[ref] {
-			if err := t.stampTaskReadAt(ref); err != nil {
-				return err
+			stamp := t.now.Format(TimeFormat)
+			if anc.Fields[fieldReadAt] != stamp {
+				fields := maps.Clone(anc.Fields)
+				if fields == nil {
+					fields = map[string]any{}
+				}
+				fields[fieldReadAt] = stamp
+				if _, err := execTx(t.tx, &t.s.stmts.stampUpdatedAtAndFields, stampUpdatedAtAndFieldsSQL, t.now.UnixNano(), toJSON(fields), ref.Kind, ref.ID); err != nil {
+					return err
+				}
+				continue
 			}
+		}
+		if _, err := execTx(t.tx, &t.s.stmts.stampUpdatedAt, stampUpdatedAtSQL, t.now.UnixNano(), ref.Kind, ref.ID); err != nil {
+			return err
 		}
 	}
 	return nil

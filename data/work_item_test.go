@@ -6,6 +6,7 @@ import (
 )
 
 func TestReadinessGuardsPerValue(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		stored, want           string
 		idea, dispatch, refine bool
@@ -32,6 +33,7 @@ func TestReadinessGuardsPerValue(t *testing.T) {
 }
 
 func TestReadinessLegacyIdea(t *testing.T) {
+	t.Parallel()
 	for name, f := range map[string]map[string]any{
 		"workStatus": {"workStatus": "idea"},
 		"bool":       {"idea": true},
@@ -43,6 +45,7 @@ func TestReadinessLegacyIdea(t *testing.T) {
 }
 
 func TestReadinessAndReviewRoundTrip(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "Brain dump", FieldReadiness: ReadinessRaw})
 	if Readiness(*task) != ReadinessRaw || IsOwnerReviewed(*task) {
@@ -60,6 +63,7 @@ func TestReadinessAndReviewRoundTrip(t *testing.T) {
 }
 
 func TestFeatureMembershipIsManyToManyAndNotParent(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	project := create(t, s, KindTask, map[string]any{"title": "Project"})
 	a := create(t, s, KindTask, map[string]any{"title": "A", "parent": project.Ref()})

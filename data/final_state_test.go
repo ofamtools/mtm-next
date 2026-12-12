@@ -7,6 +7,7 @@ import (
 )
 
 func TestIsFinalRecordAcrossSchemasAndArchived(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 
 	mustSchema := func(kind string) Schema {
@@ -72,6 +73,7 @@ func TestIsFinalRecordAcrossSchemasAndArchived(t *testing.T) {
 }
 
 func TestFilterTreeByFinalStatePreservesHierarchyAndContextOnly(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 	laneSchema, _ := reg.Get(KindLane)
 

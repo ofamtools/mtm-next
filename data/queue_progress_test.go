@@ -31,6 +31,7 @@ func checklist(statuses ...string) *SessionChecklist {
 }
 
 func TestComputeQueueProgressRollsUpLanesSessionsAndSteps(t *testing.T) {
+	t.Parallel()
 	got := ComputeQueueProgress(QueueProgressInput{
 		QueueID: "q1", Name: "review", ProjectID: "proj",
 		Items: []AgentQueueItem{
@@ -88,6 +89,7 @@ func TestComputeQueueProgressRollsUpLanesSessionsAndSteps(t *testing.T) {
 }
 
 func TestComputeQueueProgressEdges(t *testing.T) {
+	t.Parallel()
 	empty := ComputeQueueProgress(QueueProgressInput{})
 	if empty.Name != DefaultQueueName || empty.Total != 0 || empty.Ratio != 0 {
 		t.Errorf("empty queue = %+v", empty)
@@ -112,6 +114,7 @@ func TestComputeQueueProgressEdges(t *testing.T) {
 }
 
 func TestQueueLanesSelectsByTaskNameAndDescent(t *testing.T) {
+	t.Parallel()
 	named := progressLane("named", "running", "", "", 1)
 	named.Fields[FieldQueueName] = "review"
 	byRef := progressLane("by-ref", "running", "", "", 2)
@@ -154,6 +157,7 @@ func TestQueueLanesSelectsByTaskNameAndDescent(t *testing.T) {
 }
 
 func TestQueueSessionsFollowDispatchedPanes(t *testing.T) {
+	t.Parallel()
 	dispatched := func(id, status, pane string) AgentQueueItem {
 		item := progressTask(id, status)
 		item.Task.Fields["agentDispatchedPane"] = core.Ref{Kind: KindPane, ID: pane}

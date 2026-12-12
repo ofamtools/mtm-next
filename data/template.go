@@ -32,10 +32,6 @@ func (s *Store) tryFastOpen() bool {
 		return false
 	}
 	s.markRefIndexedFields()
-	st := &s.values
-	st.mu.Lock()
-	st.rev, st.ok = s.reg.Revision(), true
-	st.mu.Unlock()
 	return true
 }
 
@@ -86,10 +82,6 @@ func (s *Store) computeOpenSchemaVersion() string {
 	h.Write([]byte(tallyDDL))
 	h.Write([]byte{0})
 	h.Write([]byte(tallyVersion()))
-	h.Write([]byte{0})
-	h.Write([]byte(valueTallyDDL))
-	h.Write([]byte{0})
-	h.Write([]byte(valueTallyVersion(s.talliedProps())))
 	schemas := s.reg.List()
 	slices.SortFunc(schemas, func(a, b Schema) int { return strings.Compare(a.Kind, b.Kind) })
 	for _, schema := range schemas {

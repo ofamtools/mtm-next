@@ -9,6 +9,7 @@ import (
 )
 
 func TestChangedKindsSinceTracksKindsRelationsAndUndo(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +68,7 @@ func TestChangedKindsSinceTracksKindsRelationsAndUndo(t *testing.T) {
 }
 
 func TestProjectUnreadCandidatesSkipsHistoricalRecords(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

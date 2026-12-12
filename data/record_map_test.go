@@ -42,6 +42,7 @@ func mapRefs(m RecordMap) []core.Ref {
 }
 
 func TestBuildRecordMapDepthsAndCycles(t *testing.T) {
+	t.Parallel()
 	f := newMapFixture(t)
 	one, err := f.s.BuildRecordMap(f.task, RecordMapOptions{Depth: 1})
 	if err != nil {
@@ -85,6 +86,7 @@ func TestBuildRecordMapDepthsAndCycles(t *testing.T) {
 }
 
 func TestBuildRecordMapDirectionsAndTruncation(t *testing.T) {
+	t.Parallel()
 	f := newMapFixture(t)
 	out, err := f.s.BuildRecordMap(f.lane, RecordMapOptions{Depth: 1, Direction: MapDirOut})
 	if err != nil {
@@ -121,6 +123,7 @@ func TestBuildRecordMapDirectionsAndTruncation(t *testing.T) {
 }
 
 func TestBuildRecordMapArchived(t *testing.T) {
+	t.Parallel()
 	f := newMapFixture(t)
 	if _, _, err := f.s.Patch(PatchInput{Ref: f.doc, Fields: map[string]any{ColArchiveStatus: ArchiveArchived}}, owner); err != nil {
 		t.Fatal(err)
@@ -142,6 +145,7 @@ func TestBuildRecordMapArchived(t *testing.T) {
 }
 
 func TestBuildRecordMapFollowsRefFieldsAndRelations(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	task := create(t, s, KindTask, map[string]any{"title": "History tracking"})
 	pane := create(t, s, KindPane, map[string]any{"title": "Retooling", "task": task.Ref()})

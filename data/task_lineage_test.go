@@ -21,6 +21,7 @@ func sameContent(a, b *Record) bool {
 }
 
 func TestTaskLineagePreservesSources(t *testing.T) {
+	t.Parallel()
 	store := openTest(t)
 	project := create(t, store, KindTask, map[string]any{"title": "Project"})
 	a := create(t, store, KindTask, map[string]any{"title": "Original", "description": "Original markdown", "parent": project.Ref(), "project": project.Ref()})
@@ -92,6 +93,7 @@ func TestTaskLineagePreservesSources(t *testing.T) {
 }
 
 func TestTaskLineageAtomicSplitAndUndo(t *testing.T) {
+	t.Parallel()
 	store := openTest(t)
 	source := create(t, store, KindTask, map[string]any{"title": "Source"})
 	parts := []TaskSplitPart{{Title: "First"}, {Title: "Second"}}

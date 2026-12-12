@@ -20,6 +20,7 @@ func stepsText(c *SessionChecklist) string {
 }
 
 func TestParseClaudeTodoPayload(t *testing.T) {
+	t.Parallel()
 	list, ok := ParseClaudeTodoPayload("TodoWrite", map[string]any{"todos": []any{
 		map[string]any{"content": "Read brief", "status": "completed", "activeForm": "Reading brief"},
 		map[string]any{"content": "Write code", "status": "in_progress"},
@@ -46,6 +47,7 @@ func TestParseClaudeTodoPayload(t *testing.T) {
 }
 
 func TestMergeClaudeChecklistTaskCreateAndUpdate(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 10, 0, 0, 0, time.UTC)
 	var list *SessionChecklist
 	apply := func(tool string, input map[string]any) {
@@ -81,6 +83,7 @@ func TestMergeClaudeChecklistTaskCreateAndUpdate(t *testing.T) {
 }
 
 func TestParseTranscriptChecklist(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	write := func(name, body string) string {
 		t.Helper()

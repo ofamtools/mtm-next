@@ -19,6 +19,7 @@ func sessionDeskIDs(rows []SessionDeskRow) []string {
 }
 
 func TestBuildSessionDeskRowsJoinsAndSortsByAttention(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	panes := []Record{
 		sessionDeskPane("idle1", now.Add(-time.Minute), map[string]any{"title": "codex: docs", "harness": "codex", "runStatus": "idle"}),
@@ -91,6 +92,7 @@ func TestBuildSessionDeskRowsJoinsAndSortsByAttention(t *testing.T) {
 }
 
 func TestSortAndGroupSessionDeskRows(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	rows := []SessionDeskRow{
 		{PaneID: "a", Title: "zeta", Harness: "codex", ProjectTitle: "Borealis", RunStatus: SessionIdle, UpdatedAt: now},

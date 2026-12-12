@@ -33,6 +33,7 @@ func countKind(t *testing.T, s *Store, kind string) int {
 }
 
 func TestBranchLinkRuleIsScopedByRepo(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	mtm := create(t, s, KindRepo, map[string]any{"name": "matomeru", "path": "/src/matomeru"})
 	och := create(t, s, KindRepo, map[string]any{"name": "ochazuke", "path": "/src/ochazuke"})
@@ -71,6 +72,7 @@ func TestBranchLinkRuleIsScopedByRepo(t *testing.T) {
 }
 
 func TestPRLinkRuleExtractsEveryURL(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	repo := create(t, s, KindRepo, map[string]any{"name": "apollo", "path": "/src/apollo"})
 	note := create(t, s, KindNote, map[string]any{"title": "n",
@@ -143,6 +145,7 @@ func (f *fakeGit) run(_ context.Context, dir, name string, args ...string) ([]by
 }
 
 func TestSyncBranchesAndPRsAreIdempotent(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	repo := create(t, s, KindRepo, map[string]any{"name": "apollo", "path": "/src/apollo", "remoteUrl": "git@github.com:ofam/apollo.git", "defaultBranch": "main"})
 	create(t, s, KindRepo, map[string]any{"name": "local", "path": "/src/local"})
@@ -217,6 +220,7 @@ func TestSyncBranchesAndPRsAreIdempotent(t *testing.T) {
 }
 
 func TestProjectPRRecordsFollowRelations(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	proj := create(t, s, KindTask, map[string]any{"title": "P"})
 	create(t, s, KindRepo, map[string]any{"name": "apollo", "path": "/src/apollo"})
@@ -242,6 +246,7 @@ func TestProjectPRRecordsFollowRelations(t *testing.T) {
 }
 
 func TestParseGitHubPRChecks(t *testing.T) {
+	t.Parallel()
 	rows, err := ParseGitHubPRs([]byte(`[{"url":"u1","state":"CLOSED","statusCheckRollup":[{"status":"COMPLETED","conclusion":"FAILURE"}]},
 		{"url":"u2","state":"OPEN","isDraft":true,"statusCheckRollup":[{"status":"COMPLETED","conclusion":"SUCCESS"},{"state":"SUCCESS"}]},
 		{"url":"u3","state":"OPEN"}]`), "r")

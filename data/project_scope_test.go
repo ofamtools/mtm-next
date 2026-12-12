@@ -8,6 +8,7 @@ import (
 )
 
 func TestProjectScopeDescendantRecordsAndRelations(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	owner := core.Actor{Kind: "user", ID: "owner"}
 	create := func(kind string, fields map[string]any) *Record {
@@ -108,6 +109,7 @@ func TestProjectScopeDescendantRecordsAndRelations(t *testing.T) {
 }
 
 func TestProjectScopeStalePaneSeedFollowsStoreArchiveState(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	owner := core.Actor{Kind: "user", ID: "owner"}
 	project, _, err := s.Create(CreateInput{Kind: KindTask, Fields: map[string]any{"title": "Project"}}, owner)

@@ -1,10 +1,9 @@
 package data
 
 import (
-	"crypto/sha256"
-	"database/sql"
-	"encoding/hex"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -13,33 +12,18 @@ import (
 )
 
 // Usage tallies: how many records hold a value in each prop of each noun
-// (prop_tallies) and how often each action ran and wrote change sets
-// (action_tallies), kept as counters the store updates in the same
-// transaction as the write, by SQLite triggers on records, local_overrides,
-// relations and change_sets. Every writer of the file keeps them, any
-// process or version, and reading usage is a lookup, never a scan.
+// (FieldUsage) and how often each action ran and wrote change sets
+// (ActionTallies), computed lazily on demand in Go and cached in memory by
+// store revision so writes pay zero trigger overhead and repeat reads are O(1).
 //
 // A prop is held by a record when its fields hold a non-empty value in it,
 // when a local override holds one its fields leave empty, when a record
 // column holds a value (universal_fields.json), or when a workspace relation
 // marks it (pinned, marked). first_at is the earliest creation among the
-// records that ever held it, last_at the latest update of one that holds
-// it; types collects the JSON types its values had.
-//
-// The triggers are generated from universal_fields.json; their text's hash is
-// the tallies' version, so a store whose triggers differ (a new install, a
-// changed column list) rebuilds them and recounts once (RebuildTallies).
+// records that hold it, last_at the latest update of one that holds it;
+// types collects the JSON types its values have.
 
 const tallyDDL = `
-CREATE TABLE IF NOT EXISTS prop_tallies (
-	kind     TEXT NOT NULL,
-	prop     TEXT NOT NULL,
-	count    INTEGER NOT NULL DEFAULT 0,
-	first_at INTEGER,
-	last_at  INTEGER,
-	types    TEXT NOT NULL DEFAULT '',
-	PRIMARY KEY (kind, prop)
-);
 CREATE TABLE IF NOT EXISTS action_tallies (
 	action      TEXT PRIMARY KEY,
 	runs        INTEGER NOT NULL DEFAULT 0,
@@ -53,162 +37,57 @@ CREATE TABLE IF NOT EXISTS tally_versions (
 );
 `
 
-// tallyTriggerNames are every trigger the tallies own, dropped before a
-// rebuild creates them again.
-var tallyTriggerNames = []string{
+// legacyTriggerNames lists every SQLite trigger created by prior schema
+// versions; migrateOnOpen drops all of them so existing on-disk stores have
+// zero triggers immediately upon open.
+var legacyTriggerNames = []string{
 	"prop_tally_records_ins", "prop_tally_records_upd", "prop_tally_records_del",
 	"prop_tally_overrides_ins", "prop_tally_overrides_upd", "prop_tally_overrides_del",
 	"prop_tally_relations_ins", "prop_tally_relations_upd", "prop_tally_relations_del",
 	"action_tally_change_sets_ins",
+	"value_tally_records_ins", "value_tally_records_del", "value_tally_records_upd",
+	"change_sets_no_update", "change_sets_no_delete",
 }
 
-const nonEmptyJ2 = `j2.type <> 'null' AND NOT (j2.type = 'text' AND j2.atom = '')
-	AND NOT (j2.type = 'array' AND json_array_length(j2.value) = 0) AND NOT (j2.type = 'object' AND j2.value = '{}')`
-
-// sqlQuote quotes s as an SQL string literal.
-func sqlQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
-
-// heldSQL is the props the record row r (NEW or OLD) holds, as (prop, t):
-// its non-empty fields, the local overrides its fields leave empty, and the
-// record columns that hold a value.
-func heldSQL(r string) string {
+var dropLegacyTriggersSQL = func() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, `SELECT j.key AS prop, j.type AS t FROM json_each(%[1]s.fields) j WHERE %[2]s
-	UNION ALL SELECT o.field, json_type(o.value) FROM local_overrides o
-		WHERE o.kind = %[1]s.kind AND o.id = %[1]s.id AND json_valid(o.value) AND json_type(o.value) <> 'null'
-		AND NOT EXISTS (SELECT 1 FROM json_each(%[1]s.fields) j2 WHERE j2.key = o.field AND %[3]s)`,
-		r, nonEmptyValue, nonEmptyJ2)
-	for _, c := range universalFields() {
-		if c.Column == "" {
-			continue
-		}
-		cond := fmt.Sprintf("%s.%s IS NOT NULL", r, c.Column)
-		if c.Equals != "" {
-			cond = fmt.Sprintf("%s.%s = %s", r, c.Column, sqlQuote(c.Equals))
-		}
-		fmt.Fprintf(&b, "\n\tUNION ALL SELECT %s, '' WHERE %s", sqlQuote(c.Name), cond)
+	for _, name := range legacyTriggerNames {
+		b.WriteString("DROP TRIGGER IF EXISTS ")
+		b.WriteString(name)
+		b.WriteString(";\n")
 	}
 	return b.String()
+}()
+
+// tallyRev identifies the exact store revision a cached tally snapshot was
+// computed against.
+type tallyRev struct {
+	writtenRev int64
+	latestCS   int64
+	gen        uint64
 }
 
-// tallyUpsert adds inc to the tallies of the rows sel yields as
-// (kind, prop, first_at, last_at, t).
-func tallyUpsert(sel string, inc int) string {
-	return fmt.Sprintf(`INSERT INTO prop_tallies (kind, prop, count, first_at, last_at, types)
-	SELECT k, p, %[2]d, f, l, t FROM (%[1]s) WHERE 1
-	ON CONFLICT (kind, prop) DO UPDATE SET count = count + %[2]d,
-		first_at = MIN(COALESCE(first_at, excluded.first_at), excluded.first_at),
-		last_at = MAX(COALESCE(last_at, excluded.last_at), excluded.last_at),
-		types = CASE WHEN excluded.types = '' OR instr(',' || types || ',', ',' || excluded.types || ',') > 0 THEN types
-			WHEN types = '' THEN excluded.types ELSE types || ',' || excluded.types END;`, sel, inc)
+type propTallyCache struct {
+	mu    sync.RWMutex
+	valid bool
+	rev   tallyRev
+	usage FieldUsage
 }
 
-func tallyDecrement(kind, props string) string {
-	return fmt.Sprintf("UPDATE prop_tallies SET count = count - 1 WHERE kind = %s AND prop IN (%s);", kind, props)
+type actionTallyCache struct {
+	mu      sync.RWMutex
+	valid   bool
+	rev     tallyRev
+	runRev  uint64
+	tallies map[string]ActionTally
 }
 
-// recordTallyTriggers keep prop_tallies through record writes: a create
-// adds what the record holds, a delete takes it away, an update (a retype
-// too) moves what changed and stamps what it still holds.
-func recordTallyTriggers() string {
-	newHeld, oldHeld := heldSQL("NEW"), heldSQL("OLD")
-	ins := tallyUpsert(fmt.Sprintf("SELECT NEW.kind AS k, h.prop AS p, NEW.created_at AS f, NEW.updated_at AS l, h.t AS t FROM (%s) h", newHeld), 1)
-	del := tallyDecrement("OLD.kind", "SELECT prop FROM ("+oldHeld+")")
-	gone := tallyDecrement("OLD.kind", fmt.Sprintf("SELECT prop FROM (%s) WHERE NOT (OLD.kind = NEW.kind AND prop IN (SELECT prop FROM (%s)))", oldHeld, newHeld))
-	came := tallyUpsert(fmt.Sprintf("SELECT NEW.kind AS k, h.prop AS p, NEW.created_at AS f, NEW.updated_at AS l, h.t AS t FROM (%s) h WHERE NOT (OLD.kind = NEW.kind AND h.prop IN (SELECT prop FROM (%s)))", newHeld, oldHeld), 1)
-	kept := tallyUpsert(fmt.Sprintf("SELECT NEW.kind AS k, h.prop AS p, NEW.created_at AS f, NEW.updated_at AS l, h.t AS t FROM (%s) h WHERE OLD.kind = NEW.kind AND h.prop IN (SELECT prop FROM (%s))", newHeld, oldHeld), 0)
-	return fmt.Sprintf(`
-CREATE TRIGGER prop_tally_records_ins AFTER INSERT ON records BEGIN
-%s
-END;
-CREATE TRIGGER prop_tally_records_del AFTER DELETE ON records BEGIN
-%s
-END;
-CREATE TRIGGER prop_tally_records_upd AFTER UPDATE ON records BEGIN
-%s
-%s
-%s
-END;`, ins, del, gone, came, kept)
-}
+// tallyVersion identifies the on-demand tally mode in the open schema version.
+func tallyVersion() string { return "on-demand-v1" }
 
-// overrideTallyTriggers keep prop_tallies through local override writes: an
-// override holds its prop for its record when the record exists and its
-// fields leave the prop empty.
-func overrideTallyTriggers() string {
-	shadows := func(o string) string {
-		return fmt.Sprintf(`EXISTS (SELECT 1 FROM records r WHERE r.kind = %[1]s.kind AND r.id = %[1]s.id
-		AND NOT EXISTS (SELECT 1 FROM json_each(r.fields) j2 WHERE j2.key = %[1]s.field AND %[2]s))
-		AND json_valid(%[1]s.value) AND json_type(%[1]s.value) <> 'null'`, o, nonEmptyJ2)
-	}
-	add := tallyUpsert(`SELECT NEW.kind AS k, NEW.field AS p, r.created_at AS f, r.updated_at AS l, json_type(NEW.value) AS t
-		FROM records r WHERE r.kind = NEW.kind AND r.id = NEW.id AND `+shadows("NEW"), 1)
-	sub := fmt.Sprintf("UPDATE prop_tallies SET count = count - 1 WHERE kind = OLD.kind AND prop = OLD.field AND %s;", shadows("OLD"))
-	return fmt.Sprintf(`
-CREATE TRIGGER prop_tally_overrides_ins AFTER INSERT ON local_overrides BEGIN
-%[1]s
-END;
-CREATE TRIGGER prop_tally_overrides_del AFTER DELETE ON local_overrides BEGIN
-%[2]s
-END;
-CREATE TRIGGER prop_tally_overrides_upd AFTER UPDATE ON local_overrides BEGIN
-%[2]s
-%[1]s
-END;`, add, sub)
-}
-
-// relationTallyTriggers keep the record columns kept as workspace relations
-// (pinned, marked).
-func relationTallyTriggers() string {
-	var cases []string
-	for _, c := range universalFields() {
-		if c.Relation != "" {
-			cases = append(cases, fmt.Sprintf("WHEN %s THEN %s", sqlQuote(c.Relation), sqlQuote(c.Name)))
-		}
-	}
-	if len(cases) == 0 {
-		return ""
-	}
-	name := func(r string) string { return fmt.Sprintf("CASE %s.kind %s END", r, strings.Join(cases, " ")) }
-	from := func(r string) string {
-		return fmt.Sprintf("%[1]s.from_kind = %[2]s AND %[1]s.from_id = %[3]s AND %[4]s IS NOT NULL",
-			r, sqlQuote(WorkspaceRef.Kind), sqlQuote(WorkspaceRef.ID), name(r))
-	}
-	add := tallyUpsert(fmt.Sprintf("SELECT NEW.to_kind AS k, %s AS p, NEW.created_at AS f, NEW.created_at AS l, '' AS t WHERE %s", name("NEW"), from("NEW")), 1)
-	sub := fmt.Sprintf("UPDATE prop_tallies SET count = count - 1 WHERE kind = OLD.to_kind AND prop = %s AND %s;", name("OLD"), from("OLD"))
-	return fmt.Sprintf(`
-CREATE TRIGGER prop_tally_relations_ins AFTER INSERT ON relations BEGIN
-%[1]s
-END;
-CREATE TRIGGER prop_tally_relations_del AFTER DELETE ON relations BEGIN
-%[2]s
-END;
-CREATE TRIGGER prop_tally_relations_upd AFTER UPDATE ON relations BEGIN
-%[2]s
-%[1]s
-END;`, add, sub)
-}
-
-const actionTallyTrigger = `
-CREATE TRIGGER action_tally_change_sets_ins AFTER INSERT ON change_sets BEGIN
-INSERT INTO action_tallies (action, change_sets, last_change) VALUES (NEW.action, 1, NEW.created_at)
-	ON CONFLICT (action) DO UPDATE SET change_sets = change_sets + 1, last_change = MAX(COALESCE(last_change, 0), excluded.last_change);
-END;`
-
-// tallyTriggersSQL is every tally trigger, as one script.
-func tallyTriggersSQL() string {
-	return recordTallyTriggers() + overrideTallyTriggers() + relationTallyTriggers() + actionTallyTrigger
-}
-
-// tallyVersion names the triggers' text: a store holding another version
-// rebuilds its tallies.
-func tallyVersion() string {
-	sum := sha256.Sum256([]byte(tallyTriggersSQL()))
-	return hex.EncodeToString(sum[:8])
-}
-
-// ensureIndexesAndTallies creates the query indexes, one index per
-// reference field name (ensureRefIndexes) and the tallies (ensureTallies)
-// of a store being opened.
+// ensureIndexesAndTallies creates the query indexes, one index per reference
+// field name (ensureRefIndexes), and the tally metadata tables while dropping
+// any legacy SQLite triggers on open.
 func (s *Store) ensureIndexesAndTallies() error {
 	if err := ensureQueryIndexes(s.db); err != nil {
 		return err
@@ -216,10 +95,7 @@ func (s *Store) ensureIndexesAndTallies() error {
 	if err := s.ensureRefIndexes(); err != nil {
 		return err
 	}
-	if err := s.ensureTallies(); err != nil {
-		return err
-	}
-	return s.ensureValueTallies()
+	return s.ensureTallies()
 }
 
 // refIndexedFields are the reference field names with an index of their own
@@ -274,113 +150,79 @@ func (s *Store) ensureRefIndexes() error {
 	})
 }
 
-// ensureTallies creates the tally tables and, when the store's triggers
-// are not the current ones, rebuilds them and recounts (once per version).
+// ensureTallies creates the tally metadata tables and drops any legacy SQLite
+// triggers present on an existing database.
 func (s *Store) ensureTallies() error {
 	if _, err := s.db.Exec(tallyDDL); err != nil {
 		return fmt.Errorf("data: create tally tables: %w", err)
 	}
-	var have string
-	err := s.db.QueryRow("SELECT version FROM tally_versions WHERE name = 'props'").Scan(&have)
-	if err == nil && have == tallyVersion() {
-		return nil
-	}
-	if err != nil && err != sql.ErrNoRows {
-		return fmt.Errorf("data: read tally version: %w", err)
-	}
-	_, err = s.RebuildTallies()
-	return err
+	return s.dropLegacyTriggers()
 }
 
-// TallyRebuild reports a rebuild: the prop and action rows it counted.
+func (s *Store) dropLegacyTriggers() error {
+	var triggerCount int
+	if err := s.db.QueryRow("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger'").Scan(&triggerCount); err != nil {
+		return fmt.Errorf("data: check legacy triggers: %w", err)
+	}
+	if triggerCount == 0 {
+		return nil
+	}
+	if _, err := s.db.Exec(dropLegacyTriggersSQL); err != nil {
+		return fmt.Errorf("data: drop legacy triggers: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) currentTallyRev() (tallyRev, error) {
+	latestCS, err := s.LatestChangeSetNumber()
+	if err != nil {
+		return tallyRev{}, err
+	}
+	return tallyRev{
+		writtenRev: s.lastWrittenRev.Load(),
+		latestCS:   latestCS,
+		gen:        s.tallyGen.Load(),
+	}, nil
+}
+
+func (s *Store) invalidateTallyCaches() {
+	s.tallyGen.Add(1)
+	s.actionRunRev.Add(1)
+	s.propTallies.mu.Lock()
+	s.propTallies.valid = false
+	s.propTallies.usage = nil
+	s.propTallies.mu.Unlock()
+	s.actionTallies.mu.Lock()
+	s.actionTallies.valid = false
+	s.actionTallies.tallies = nil
+	s.actionTallies.mu.Unlock()
+	s.invalidateValueTallyCache()
+}
+
+// TallyRebuild reports a rebuild: the prop and action counts observed.
 type TallyRebuild struct {
 	Props   int    `json:"props"`
 	Actions int    `json:"actions"`
 	Version string `json:"version"`
 }
 
-// RebuildTallies drops and creates the tally triggers and recounts every
-// prop tally, every value tally (value_tallies.go) and the change-set counts
-// of every action from the records, overrides, relations and change sets, in
-// one transaction (writers wait).
-// Action run counts are kept: the action log owns them (SeedActionRuns).
+// RebuildTallies invalidates all in-memory tally caches and recounts prop and
+// action usage on demand from the store.
 func (s *Store) RebuildTallies() (TallyRebuild, error) {
-	s.wmu.Lock()
-	defer s.wmu.Unlock()
-	tx, err := s.db.Begin()
+	s.invalidateTallyCaches()
+	usage, err := s.FieldUsage(nil)
 	if err != nil {
 		return TallyRebuild{}, err
 	}
-	defer tx.Rollback() //nolint:errcheck
-	rep, err := rebuildTalliesTx(tx)
+	actions, err := s.ActionTallies()
 	if err != nil {
 		return TallyRebuild{}, err
 	}
-	if err := rebuildValueTalliesTx(tx, s.talliedProps()); err != nil {
-		return TallyRebuild{}, err
+	props := 0
+	for _, m := range usage {
+		props += len(m)
 	}
-	return rep, tx.Commit()
-}
-
-func rebuildTalliesTx(tx *sql.Tx) (TallyRebuild, error) {
-	for _, name := range tallyTriggerNames {
-		if _, err := tx.Exec("DROP TRIGGER IF EXISTS " + name); err != nil {
-			return TallyRebuild{}, err
-		}
-	}
-	if _, err := tx.Exec(tallyTriggersSQL()); err != nil {
-		return TallyRebuild{}, fmt.Errorf("data: create tally triggers: %w", err)
-	}
-	rep := TallyRebuild{Version: tallyVersion()}
-	var err error
-	if rep.Props, err = recountPropTallies(tx); err != nil {
-		return TallyRebuild{}, err
-	}
-	if rep.Actions, err = recountActionChangeSets(tx); err != nil {
-		return TallyRebuild{}, err
-	}
-	if _, err := tx.Exec("INSERT INTO tally_versions (name, version) VALUES ('props', ?) ON CONFLICT (name) DO UPDATE SET version = excluded.version", rep.Version); err != nil {
-		return TallyRebuild{}, err
-	}
-	return rep, nil
-}
-
-// recountPropTallies sets every prop tally to a recount of the store.
-func recountPropTallies(tx *sql.Tx) (int, error) {
-	usage, err := scanFieldUsage(tx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("data: count prop usage: %w", err)
-	}
-	if _, err := tx.Exec("DELETE FROM prop_tallies"); err != nil {
-		return 0, err
-	}
-	n := 0
-	for kind, props := range usage {
-		for prop, use := range props {
-			if _, err := tx.Exec("INSERT INTO prop_tallies (kind, prop, count, first_at, last_at, types) VALUES (?, ?, ?, ?, ?, ?)",
-				kind, prop, use.Count, nanoOrNil(use.First), nanoOrNil(use.Last), strings.Join(use.ValueTypes, ",")); err != nil {
-				return 0, err
-			}
-			n++
-		}
-	}
-	return n, nil
-}
-
-// recountActionChangeSets sets every action's change-set tally to a count
-// of the change sets; runs are kept.
-func recountActionChangeSets(tx *sql.Tx) (int, error) {
-	if _, err := tx.Exec("UPDATE action_tallies SET change_sets = 0, last_change = NULL"); err != nil {
-		return 0, err
-	}
-	res, err := tx.Exec(`INSERT INTO action_tallies (action, change_sets, last_change)
-		SELECT action, COUNT(*), MAX(created_at) FROM change_sets WHERE 1 GROUP BY action
-		ON CONFLICT (action) DO UPDATE SET change_sets = excluded.change_sets, last_change = excluded.last_change`)
-	if err != nil {
-		return 0, err
-	}
-	n, err := res.RowsAffected()
-	return int(n), err
+	return TallyRebuild{Props: props, Actions: len(actions), Version: tallyVersion()}, nil
 }
 
 func nanoOrNil(t time.Time) any {
@@ -390,31 +232,62 @@ func nanoOrNil(t time.Time) any {
 	return t.UnixNano()
 }
 
+func filterFieldUsage(src FieldUsage, kinds []string) FieldUsage {
+	out := make(FieldUsage, len(src))
+	if len(kinds) == 0 {
+		for kind, props := range src {
+			out[kind] = cloneFieldUseMap(props)
+		}
+		return out
+	}
+	for _, kind := range kinds {
+		if props, ok := src[kind]; ok {
+			out[kind] = cloneFieldUseMap(props)
+		}
+	}
+	return out
+}
+
+func cloneFieldUseMap(src map[string]FieldUse) map[string]FieldUse {
+	dst := make(map[string]FieldUse, len(src))
+	for prop, use := range src {
+		if len(use.ValueTypes) > 0 {
+			use.ValueTypes = slices.Clone(use.ValueTypes)
+		}
+		dst[prop] = use
+	}
+	return dst
+}
+
 // FieldUsage reads which props the stored records of kinds hold a value in
-// (every kind when kinds is empty), from the tallies: a lookup, not a scan.
-// A kind with no record holding any prop is absent.
+// (every kind when kinds is empty), computed lazily on demand and cached per
+// store revision. A kind with no record holding any prop is absent.
 func (s *Store) FieldUsage(kinds []string) (FieldUsage, error) {
-	where, args := kindFilter("kind", kinds)
-	rows, err := s.db.Query("SELECT kind, prop, count, COALESCE(first_at, 0), COALESCE(last_at, 0), types FROM prop_tallies WHERE count > 0"+where, args...)
+	rev, err := s.currentTallyRev()
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := FieldUsage{}
-	for rows.Next() {
-		var kind, prop, types string
-		var n int
-		var first, last int64
-		if err := rows.Scan(&kind, &prop, &n, &first, &last, &types); err != nil {
-			return nil, err
-		}
-		use := FieldUse{Count: n, First: fromNanoOrZero(first), Last: fromNanoOrZero(last)}
-		if types != "" {
-			use.ValueTypes = strings.Split(types, ",")
-		}
-		out.add(kind, prop, use)
+	s.propTallies.mu.RLock()
+	if s.propTallies.valid && s.propTallies.rev == rev {
+		out := filterFieldUsage(s.propTallies.usage, kinds)
+		s.propTallies.mu.RUnlock()
+		return out, nil
 	}
-	return out, rows.Err()
+	s.propTallies.mu.RUnlock()
+
+	usage, err := scanFieldUsage(s.db, nil)
+	if err != nil {
+		return nil, err
+	}
+	revAfter, err := s.currentTallyRev()
+	if err == nil && revAfter == rev {
+		s.propTallies.mu.Lock()
+		s.propTallies.rev = rev
+		s.propTallies.usage = usage
+		s.propTallies.valid = true
+		s.propTallies.mu.Unlock()
+	}
+	return filterFieldUsage(usage, kinds), nil
 }
 
 func fromNanoOrZero(n int64) time.Time {
@@ -451,25 +324,79 @@ type ActionTally struct {
 	LastChange time.Time
 }
 
-// ActionTallies reads every action's tally.
+// ActionTallies reads every action's tally, computed lazily from change_sets
+// merged with explicit action_tallies run counts and cached per revision.
 func (s *Store) ActionTallies() (map[string]ActionTally, error) {
-	rows, err := s.db.Query("SELECT action, runs, COALESCE(last_run, 0), change_sets, COALESCE(last_change, 0) FROM action_tallies")
+	rev, err := s.currentTallyRev()
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	runRev := s.actionRunRev.Load()
+
+	s.actionTallies.mu.RLock()
+	if s.actionTallies.valid && s.actionTallies.rev == rev && s.actionTallies.runRev == runRev {
+		out := maps.Clone(s.actionTallies.tallies)
+		s.actionTallies.mu.RUnlock()
+		return out, nil
+	}
+	s.actionTallies.mu.RUnlock()
+
+	out, err := s.computeActionTallies()
+	if err != nil {
+		return nil, err
+	}
+	revAfter, err := s.currentTallyRev()
+	if err == nil && revAfter == rev && s.actionRunRev.Load() == runRev {
+		s.actionTallies.mu.Lock()
+		s.actionTallies.rev = rev
+		s.actionTallies.runRev = runRev
+		s.actionTallies.tallies = out
+		s.actionTallies.valid = true
+		s.actionTallies.mu.Unlock()
+	}
+	return maps.Clone(out), nil
+}
+
+func (s *Store) computeActionTallies() (map[string]ActionTally, error) {
 	out := map[string]ActionTally{}
+	rows, err := s.db.Query("SELECT action, COUNT(*), COALESCE(MAX(created_at), 0) FROM change_sets GROUP BY action")
+	if err != nil {
+		return nil, err
+	}
 	for rows.Next() {
 		var action string
-		var t ActionTally
-		var lastRun, lastChange int64
-		if err := rows.Scan(&action, &t.Runs, &lastRun, &t.ChangeSets, &lastChange); err != nil {
+		var n int
+		var lastChange int64
+		if err := rows.Scan(&action, &n, &lastChange); err != nil {
+			rows.Close()
 			return nil, err
 		}
-		t.LastRun, t.LastChange = fromNanoOrZero(lastRun), fromNanoOrZero(lastChange)
+		out[action] = ActionTally{ChangeSets: n, LastChange: fromNanoOrZero(lastChange)}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	runRows, err := s.db.Query("SELECT action, runs, COALESCE(last_run, 0) FROM action_tallies WHERE runs > 0")
+	if err != nil {
+		return nil, err
+	}
+	defer runRows.Close()
+	for runRows.Next() {
+		var action string
+		var runs int
+		var lastRun int64
+		if err := runRows.Scan(&action, &runs, &lastRun); err != nil {
+			return nil, err
+		}
+		t := out[action]
+		t.Runs = runs
+		t.LastRun = fromNanoOrZero(lastRun)
 		out[action] = t
 	}
-	return out, rows.Err()
+	return out, runRows.Err()
 }
 
 // TallyActionRun counts one run of action at at. It writes no change set.
@@ -479,6 +406,9 @@ func (s *Store) TallyActionRun(action string, at time.Time) error {
 	}
 	_, err := s.db.Exec(`INSERT INTO action_tallies (action, runs, last_run) VALUES (?, 1, ?)
 		ON CONFLICT (action) DO UPDATE SET runs = runs + 1, last_run = MAX(COALESCE(last_run, 0), excluded.last_run)`, action, at.UnixNano())
+	if err == nil {
+		s.actionRunRev.Add(1)
+	}
 	return err
 }
 
@@ -506,5 +436,9 @@ func (s *Store) SeedActionRuns(runs map[string]ActionTally) (bool, error) {
 	if _, err := tx.Exec("INSERT INTO tally_versions (name, version) VALUES ('actionRuns', '1')"); err != nil {
 		return false, err
 	}
-	return true, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	s.actionRunRev.Add(1)
+	return true, nil
 }

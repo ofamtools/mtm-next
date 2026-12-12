@@ -9,6 +9,7 @@ import (
 )
 
 func TestUndoChangeSetOutOfOrderDisjointRecords(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +65,7 @@ func TestUndoChangeSetOutOfOrderDisjointRecords(t *testing.T) {
 }
 
 func TestUndoChangeSetRefusesConflictingNewerEdit(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -107,6 +109,7 @@ func TestUndoChangeSetRefusesConflictingNewerEdit(t *testing.T) {
 }
 
 func TestUndoChangeSetIgnoresBookkeepingReads(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +140,7 @@ func TestUndoChangeSetIgnoresBookkeepingReads(t *testing.T) {
 }
 
 func TestRedoChangeSetRefusesConflictingNewerEdit(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

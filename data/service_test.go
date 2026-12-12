@@ -8,6 +8,7 @@ import (
 )
 
 func TestCheckServicesFollowsAListener(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -70,6 +71,7 @@ func TestCheckServicesFollowsAListener(t *testing.T) {
 }
 
 func TestProbeServiceLiveness(t *testing.T) {
+	t.Parallel()
 	if status, ok := ProbeServiceLiveness("", 0, 0, 0); ok || status != "" {
 		t.Fatalf("no port, no pid = %q, %v", status, ok)
 	}
@@ -79,6 +81,7 @@ func TestProbeServiceLiveness(t *testing.T) {
 }
 
 func TestCheckServicesKeepsErroredUntilItAnswers(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -100,6 +103,7 @@ func TestCheckServicesKeepsErroredUntilItAnswers(t *testing.T) {
 }
 
 func TestServiceAndRemoteLinkFromTheirRefFields(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	repo := create(t, s, KindRepo, map[string]any{"name": "matomeru", "path": "/src/matomeru"})
 	task := create(t, s, KindTask, map[string]any{"title": "Docs"})

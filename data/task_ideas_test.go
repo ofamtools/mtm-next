@@ -8,6 +8,7 @@ import (
 )
 
 func TestTaskIdeaPromotionRetainsRepeatableSource(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	project := create(t, s, KindTask, map[string]any{"title": "Project"})
 	parent := create(t, s, KindTask, map[string]any{"title": "Feature", "parent": project.Ref()})
@@ -50,6 +51,7 @@ func TestTaskIdeaPromotionRetainsRepeatableSource(t *testing.T) {
 }
 
 func TestTaskIdeaToggleBatchAndUndo(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	legacy := create(t, s, KindTask, map[string]any{"title": "Legacy"})
 	idea := create(t, s, KindTask, map[string]any{"title": "Idea", FieldReadiness: ReadinessIdea, FieldIdeaPromotedAt: "2026-01-01T00:00:00Z"})

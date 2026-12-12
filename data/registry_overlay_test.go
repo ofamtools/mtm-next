@@ -9,6 +9,7 @@ import (
 )
 
 func TestApplySchemaOverlay(t *testing.T) {
+	t.Parallel()
 	store := openTest(t)
 	overlay := SchemaOverlay{
 		Nouns: []Schema{{
@@ -38,6 +39,7 @@ func TestApplySchemaOverlay(t *testing.T) {
 }
 
 func TestSchemaOverlayLayerPublishesOnlyCompleteEdits(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 	layer := NewSchemaOverlayLayer(reg)
 	overlay := SchemaOverlay{Nouns: []Schema{{Kind: "reading"}}, Extend: map[string][]FieldSpec{
@@ -82,6 +84,7 @@ func TestSchemaOverlayLayerPublishesOnlyCompleteEdits(t *testing.T) {
 // A schemas.json fieldOrder overrides a noun's field order (UserFieldOrder
 // wins over the noun file's fieldOrder) and replacing the overlay drops it.
 func TestSchemaOverlayFieldOrder(t *testing.T) {
+	t.Parallel()
 	reg := DefaultSchemas()
 	layer := NewSchemaOverlayLayer(reg)
 	if err := layer.Replace(SchemaOverlay{FieldOrder: map[string][]string{KindTask: {"priority", "id"}}}, nil); err != nil {

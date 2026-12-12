@@ -7,6 +7,7 @@ import (
 )
 
 func TestLinkToTurnIsIdempotentAndShowsOnBothEnds(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	actor := core.Actor{Kind: "agent", ID: "test"}
 	pane := create(t, s, KindPane, map[string]any{"title": "p"})

@@ -80,10 +80,6 @@ CREATE TABLE IF NOT EXISTS change_sets (
 	created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS change_sets_undo_of ON change_sets (undo_of);
-CREATE TRIGGER IF NOT EXISTS change_sets_no_update BEFORE UPDATE ON change_sets
-BEGIN SELECT RAISE(ABORT, 'change sets are immutable'); END;
-CREATE TRIGGER IF NOT EXISTS change_sets_no_delete BEFORE DELETE ON change_sets
-BEGIN SELECT RAISE(ABORT, 'change sets are immutable'); END;
 
 CREATE TABLE IF NOT EXISTS change_targets (
 	change_set INTEGER NOT NULL,
@@ -112,8 +108,13 @@ type Store struct {
 	autoLinkOff    atomic.Bool                       // see link_rules.go
 	// orderingChoices is the ordering name picked per kind (ordering.go).
 	orderingChoices atomic.Pointer[map[string]string]
-	totals          totalsMemo      // see ordering.go
-	values          valueTallyState // see value_tallies.go
+	totals          totalsMemo       // see ordering.go
+	tallyGen        atomic.Uint64    // bumped on RebuildTallies / RebuildValueTallies
+	actionRunRev    atomic.Uint64    // bumped on TallyActionRun / SeedActionRuns
+	propTallies     propTallyCache   // see prop_tallies.go
+	actionTallies   actionTallyCache // see prop_tallies.go
+	values          valueTallyState  // see value_tallies.go
+	stmts           storeStmts       // see read_state.go
 
 	wmu  sync.Mutex
 	last time.Time
@@ -177,8 +178,11 @@ func (s *Store) FilesRoot() string {
 // SetFilesRoot overrides the managed files directory for this store.
 func (s *Store) SetFilesRoot(dir string) { s.filesRoot = dir }
 
-// Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+// Close closes prepared statements and the database.
+func (s *Store) Close() error {
+	s.stmts.close()
+	return s.db.Close()
+}
 
 // Registry returns the store's schema registry (DefaultSchemas unless
 // replaced). The store uses it for field defaults and typed reads only: a
@@ -343,19 +347,91 @@ func loadLocal(q querier, kind, id string) (map[core.Ref]map[string]any, error) 
 	return out, rows.Err()
 }
 
+func (s *Store) loadLocalOne(q querier, ref core.Ref) (map[string]any, error) {
+	var (
+		rows *sql.Rows
+		err  error
+		ts   *sql.Stmt
+	)
+	switch qq := q.(type) {
+	case *sql.Tx:
+		if st := s.stmts.loadLocalOne.Load(); st != nil {
+			ts = qq.Stmt(st)
+			defer ts.Close()
+			rows, err = ts.Query(ref.Kind, ref.ID)
+		} else {
+			rows, err = qq.Query(loadLocalOneSQL, ref.Kind, ref.ID)
+		}
+	case *sql.DB:
+		if qq == s.db {
+			if st := s.stmts.prepareSlot(s.db, &s.stmts.loadLocalOne, loadLocalOneSQL); st != nil {
+				rows, err = st.Query(ref.Kind, ref.ID)
+				break
+			}
+		}
+		rows, err = qq.Query(loadLocalOneSQL, ref.Kind, ref.ID)
+	default:
+		rows, err = q.Query(loadLocalOneSQL, ref.Kind, ref.ID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out map[string]any
+	for rows.Next() {
+		var r core.Ref
+		var field, value string
+		if err := rows.Scan(&r.Kind, &r.ID, &field, &value); err != nil {
+			return nil, err
+		}
+		var v any
+		if err := json.Unmarshal([]byte(value), &v); err != nil {
+			return nil, fmt.Errorf("data: local override %s.%s: %w", RefText(r), field, err)
+		}
+		if out == nil {
+			out = map[string]any{}
+		}
+		out[field] = v
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) loadRecord(q querier, ref core.Ref) (*Record, error) {
-	rec, err := scanRecord(q.QueryRow("SELECT "+recordCols+" FROM records WHERE kind = ? AND id = ?", ref.Kind, ref.ID))
+	var (
+		rec Record
+		err error
+	)
+	switch qq := q.(type) {
+	case *sql.Tx:
+		if st := s.stmts.loadRecord.Load(); st != nil {
+			ts := qq.Stmt(st)
+			rec, err = scanRecord(ts.QueryRow(ref.Kind, ref.ID))
+			_ = ts.Close()
+		} else {
+			rec, err = scanRecord(qq.QueryRow(loadRecordSQL, ref.Kind, ref.ID))
+		}
+	case *sql.DB:
+		if qq == s.db {
+			if st := s.stmts.prepareSlot(s.db, &s.stmts.loadRecord, loadRecordSQL); st != nil {
+				rec, err = scanRecord(st.QueryRow(ref.Kind, ref.ID))
+				break
+			}
+		}
+		rec, err = scanRecord(qq.QueryRow(loadRecordSQL, ref.Kind, ref.ID))
+	default:
+		rec, err = scanRecord(q.QueryRow(loadRecordSQL, ref.Kind, ref.ID))
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s", ErrNotFound, RefText(ref))
 	}
 	if err != nil {
 		return nil, err
 	}
-	local, err := loadLocal(q, ref.Kind, ref.ID)
+	local, err := s.loadLocalOne(q, ref)
 	if err != nil {
 		return nil, err
 	}
-	rec.Local = local[ref]
+	rec.Local = local
 	s.coerce(&rec)
 	return &rec, nil
 }
@@ -425,19 +501,20 @@ func findRelation(q querier, from core.Ref, kind string, to core.Ref) (*Relation
 // txn is one write: every verb expresses itself as FieldChanges and applies
 // them here, so the change set is exactly what happened and can be inverted.
 type txn struct {
-	s              *Store
-	tx             *sql.Tx
-	num            int64
-	now            time.Time
-	check          bool // undo and redo: a change's Old is what we expect to find
-	changes        []FieldChange
-	conflicts      []Conflict
-	touched        map[core.Ref]bool            // true when the record's content changed
-	explicitReadAt map[core.Ref]bool            // true when caller explicitly wrote readAt
-	keptColumns    map[core.Ref]map[string]bool // the revision or update time the caller wrote itself
-	actor          core.Actor                   // who writes; link rules create targets as them
-	linkDepth      int                          // created link targets deep (link_rules.go)
-	forceLinks     bool                         // DeriveLinks: run link rules though autoLink is off
+	s               *Store
+	tx              *sql.Tx
+	num             int64
+	now             time.Time
+	check           bool // undo and redo: a change's Old is what we expect to find
+	changes         []FieldChange
+	conflicts       []Conflict
+	touched         map[core.Ref]bool            // true when the record's content changed
+	stampedInInsert map[core.Ref]bool            // true when applyCreate already wrote change_set and updated_at
+	explicitReadAt  map[core.Ref]bool            // true when caller explicitly wrote readAt
+	keptColumns     map[core.Ref]map[string]bool // the revision or update time the caller wrote itself
+	actor           core.Actor                   // who writes; link rules create targets as them
+	linkDepth       int                          // created link targets deep (link_rules.go)
+	forceLinks      bool                         // DeriveLinks: run link rules though autoLink is off
 }
 
 func (t *txn) touch(ref core.Ref, content bool) { t.touched[ref] = t.touched[ref] || content }
@@ -515,7 +592,7 @@ func (t *txn) applyCreate(ch FieldChange) error {
 	if err := t.checkUnique(rec.Ref(), rec.Kind, rec.Fields, nil); err != nil {
 		return err
 	}
-	_, err = t.tx.Exec("INSERT INTO records ("+recordCols+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	_, err = execTx(t.tx, &t.s.stmts.insertRecord, insertRecordSQL,
 		rec.Kind, rec.ID, toJSON(rec.Fields), toJSON(sourceOwned), rec.ArchiveStatus, rec.StarStatus, t.num, unixNano(rec.CreatedAt), unixNano(t.now), archived, snoozed)
 	if err != nil {
 		return err
@@ -527,6 +604,7 @@ func (t *txn) applyCreate(ch FieldChange) error {
 	}
 	ch.Old, ch.HadOld, ch.New, ch.HasNew = nil, false, rec, true
 	t.changes = append(t.changes, ch)
+	t.markStampedInInsert(ch.Ref)
 	t.touch(ch.Ref, true)
 	return nil
 }
@@ -549,6 +627,7 @@ func (t *txn) applyDelete(ch FieldChange) error {
 	ch.Old, ch.HadOld, ch.New, ch.HasNew = *rec, true, nil, false
 	t.changes = append(t.changes, ch)
 	delete(t.touched, ch.Ref)
+	delete(t.stampedInInsert, ch.Ref)
 	return nil
 }
 
@@ -595,7 +674,7 @@ func (t *txn) applyValue(ch FieldChange) error {
 		} else {
 			delete(rec.Fields, ch.Field)
 		}
-		_, err = t.tx.Exec("UPDATE records SET fields = ? WHERE kind = ? AND id = ?", toJSON(rec.Fields), ch.Ref.Kind, ch.Ref.ID)
+		_, err = execTx(t.tx, &t.s.stmts.updateFields, updateFieldsSQL, toJSON(rec.Fields), ch.Ref.Kind, ch.Ref.ID)
 	case OpLocal:
 		if ch.HasNew {
 			_, err = t.tx.Exec("INSERT INTO local_overrides (kind, id, field, value) VALUES (?, ?, ?, ?) ON CONFLICT (kind, id, field) DO UPDATE SET value = excluded.value",
@@ -687,6 +766,8 @@ func (s *Store) write(actor core.Actor, action, summary string, undoOf int64, ch
 		now = s.last.Add(time.Nanosecond) // every write has its own, later time
 	}
 
+	s.stmts.prepareWriteStmts(s.db)
+
 	tx, err := s.db.Begin()
 	if err != nil {
 		return nil, err
@@ -694,7 +775,14 @@ func (s *Store) write(actor core.Actor, action, summary string, undoOf int64, ch
 	defer tx.Rollback() //nolint:errcheck // no-op after Commit
 
 	t := &txn{s: s, tx: tx, now: now, check: check, touched: map[core.Ref]bool{}, actor: actor}
-	if err := tx.QueryRow("SELECT COALESCE(MAX(number), 0) + 1 FROM change_sets").Scan(&t.num); err != nil {
+	if st := s.stmts.nextChangeSet.Load(); st != nil {
+		ts := tx.Stmt(st)
+		err = ts.QueryRow().Scan(&t.num)
+		_ = ts.Close()
+	} else {
+		err = tx.QueryRow(nextChangeSetSQL).Scan(&t.num)
+	}
+	if err != nil {
 		return nil, err
 	}
 	if err := build(t); err != nil {
@@ -714,13 +802,13 @@ func (s *Store) write(actor core.Actor, action, summary string, undoOf int64, ch
 	if cs.Conflicts == nil {
 		cs.Conflicts = []Conflict{}
 	}
-	_, err = tx.Exec("INSERT INTO change_sets (number, actor, action, summary, undo_of, changes, conflicts, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+	_, err = execTx(tx, &s.stmts.insertChangeSet, insertChangeSetSQL,
 		cs.Number, toJSON(cs.Actor), cs.Action, cs.Summary, cs.UndoOf, toJSON(cs.Changes), toJSON(cs.Conflicts), now.UnixNano())
 	if err != nil {
 		return nil, err
 	}
 	for _, target := range cs.Targets() {
-		if _, err := tx.Exec("INSERT OR IGNORE INTO change_targets (change_set, kind, id) VALUES (?, ?, ?)", target.ChangeSet, target.Ref.Kind, target.Ref.ID); err != nil {
+		if _, err := execTx(tx, &s.stmts.insertChangeTarget, insertChangeTargetSQL, target.ChangeSet, target.Ref.Kind, target.Ref.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -1161,7 +1249,11 @@ func (s *Store) ChangeSet(number int64) (*ChangeSet, error) {
 // changed.
 func (s *Store) LatestChangeSetNumber() (int64, error) {
 	var n int64
-	err := s.db.QueryRow("SELECT COALESCE(MAX(number), 0) FROM change_sets").Scan(&n)
+	if st := s.stmts.prepareSlot(s.db, &s.stmts.latestChangeSet, latestChangeSetSQL); st != nil {
+		err := st.QueryRow().Scan(&n)
+		return n, err
+	}
+	err := s.db.QueryRow(latestChangeSetSQL).Scan(&n)
 	return n, err
 }
 

@@ -8,6 +8,7 @@ import (
 
 // Every embedded noun file decodes, validates and is registered.
 func TestEmbeddedNounFilesLoad(t *testing.T) {
+	t.Parallel()
 	schemas, err := EmbeddedSchemas()
 	if err != nil {
 		t.Fatal(err)
@@ -26,6 +27,7 @@ func TestEmbeddedNounFilesLoad(t *testing.T) {
 // A noun file goes through the same checks as a schemas.json noun: unknown
 // keys, a kind that differs from the file name, and bad fields are refused.
 func TestLoadSchemaFilesRefusesBadNouns(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct{ file, raw, want string }{
 		"unknown key":   {"nouns/a.json", `{"kind":"a","bogus":1}`, "bogus"},
 		"kind mismatch": {"nouns/a.json", `{"kind":"b"}`, "does not match"},
@@ -43,6 +45,7 @@ func TestLoadSchemaFilesRefusesBadNouns(t *testing.T) {
 // an int default decodes to an int, the icon reaches every form, and a
 // status column gets its field.
 func TestNormalizeSchemaFillsDefaults(t *testing.T) {
+	t.Parallel()
 	raw := `{"kind":"r","icon":"◆","summaryField":"t","fields":[{"name":"t","type":"enum","enum":["a"]},{"name":"n","type":"int","default":3}],"statusColumns":[{"name":"s","default":"x","values":[{"name":"x"}]}]}`
 	s, err := LoadSchemaFiles(fstest.MapFS{"nouns/r.json": {Data: []byte(raw)}}, "nouns")
 	if err != nil {

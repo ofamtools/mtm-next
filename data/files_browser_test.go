@@ -10,6 +10,7 @@ import (
 )
 
 func TestReadDirectoryOrderHiddenAndSymlinks(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	must := func(err error) {
 		t.Helper()
@@ -59,6 +60,7 @@ func TestReadDirectoryOrderHiddenAndSymlinks(t *testing.T) {
 }
 
 func TestReadDirectoryUnreadableIsNonFatal(t *testing.T) {
+	t.Parallel()
 	missing := filepath.Join(t.TempDir(), "gone")
 	l, err := ReadDirectory(missing, BrowseOptions{})
 	if err != nil || l.Err == "" || len(l.Entries) != 0 || l.Dir != missing {
@@ -67,6 +69,7 @@ func TestReadDirectoryUnreadableIsNonFatal(t *testing.T) {
 }
 
 func TestBrowseBreadcrumbsAndParent(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX paths")
 	}

@@ -9,6 +9,7 @@ import (
 )
 
 func TestQueryAgentThreadsAggregatesNotesPanesAndUnread(t *testing.T) {
+	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -130,6 +131,7 @@ func TestQueryAgentThreadsAggregatesNotesPanesAndUnread(t *testing.T) {
 }
 
 func TestBuildThreadDispatchPromptHandsOffEveryID(t *testing.T) {
+	t.Parallel()
 	at := time.Date(2026, 11, 26, 9, 30, 0, 0, time.UTC)
 	th := AgentThread{
 		TaskID: "t1", Title: "Parser", ProjectID: "p1", ProjectTitle: "Apollo", PaneID: "pane9",

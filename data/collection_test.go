@@ -11,6 +11,7 @@ import (
 // in position order; a nested list is one member at depth 1 and is opened
 // at depth 0; a list holding itself (a cycle) is opened once.
 func TestListMembersDepthAndCycles(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	outer := create(t, s, "list", map[string]any{"name": "outer"})
 	inner := create(t, s, "list", map[string]any{})
@@ -56,6 +57,7 @@ func TestListMembersDepthAndCycles(t *testing.T) {
 // marked records both ways: marking adds to it, adding to it marks, moving
 // a member reorders the marks, and removing from it unmarks.
 func TestMarkedListIsTheMarkRelation(t *testing.T) {
+	t.Parallel()
 	s := openTest(t)
 	if _, err := s.EnsureSeedRecords(agent); err != nil {
 		t.Fatal(err)
