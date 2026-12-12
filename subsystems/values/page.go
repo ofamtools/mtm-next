@@ -66,6 +66,7 @@ type Page struct {
 	live              bool
 	domain            string
 	revision          int64
+	queryRevision     queryRevision
 	loading           bool
 	loadToken         uint64
 	refreshingRev     int64
@@ -86,7 +87,7 @@ func NewPage(spec PageSpec) Page {
 	if spec.Live && spec.Reader != nil && !spec.Loading {
 		rev = spec.Reader.Rev()
 	}
-	return Page{
+	p := Page{
 		id:                spec.ID,
 		title:             spec.Title,
 		layout:            spec.Layout,
@@ -105,6 +106,10 @@ func NewPage(spec PageSpec) Page {
 		settings:          spec.Settings,
 		loader:            spec.Loader,
 	}
+	if p.live && !p.loading && p.reader != nil && p.queryKinds() != nil {
+		p = p.atQueryLoadRevision()
+	}
+	return p
 }
 
 func (p Page) Layout() string            { return p.layout }
@@ -414,8 +419,15 @@ func (p Page) refreshRecord(prior Ref, fresh Record) Page {
 
 // Refresh reads a live page again when its graph changes.
 func (p Page) Refresh() (Page, error) {
-	if !p.live || p.reader.Rev() == p.revision {
+	if !p.live || p.reader == nil {
 		return p.SyncCollections()
+	}
+	rev := p.reader.Rev()
+	if rev == p.revision {
+		return p.SyncCollections()
+	}
+	if next, unchanged := p.acceptUnchangedQueries(rev); unchanged {
+		return next.SyncCollections()
 	}
 	return p.reload()
 }

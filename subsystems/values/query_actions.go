@@ -51,13 +51,11 @@ func (r Region) DefaultColumns() []string {
 // QueryColumns returns the full column universe: configured default columns first,
 // followed by every remaining declared, universal, and extra property on the source.
 func (r Region) QueryColumns() []string {
-	defaults := r.DefaultColumns()
-	source, err := r.nav.querySourceCapped()
+	_, fields, err := r.nav.queryDraftSource()
 	if err != nil {
-		source = r.nav.Items()
+		fields = r.nav.mountedFields
 	}
-	fields := append(r.nav.Items().AllFields(), source.AllFields()...)
-	return mergeColumns(defaults, fields, r.nav.shownColumns)
+	return mergeColumns(r.DefaultColumns(), fields, r.nav.shownColumns)
 }
 
 func mergeColumns(defaults []string, fields []Field, extra []string) []string {
@@ -91,11 +89,13 @@ func (n Nav) TableColumns() []string {
 	if record, ok := source.First(); ok && len(record.Schema().DefaultColumns) > 0 {
 		return slices.Clone(record.Schema().DefaultColumns)
 	}
-	return collectionFieldNames(source)
+	if n.collectionQuery != nil {
+		return fieldNames(n.mountedFields)
+	}
+	return fieldNames(source.AllFields())
 }
 
-func collectionFieldNames(source RecordSet) []string {
-	fields := source.AllFields()
+func fieldNames(fields []Field) []string {
 	columns := make([]string, len(fields))
 	for i, field := range fields {
 		columns[i] = field.Name

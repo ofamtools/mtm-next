@@ -15,13 +15,20 @@ type UI struct {
 // New wires the view and decorator registries, page loader and projector.
 func New(reader values.GraphReader, settings values.SettingsReader) *UI {
 	views := NewViewRegistry(NewDecoratorRegistry())
-	return &UI{runtime: NewRuntime(reader), loader: NewLoader(reader, settings, views), projector: NewProjector(views, settings)}
+	return newUI(reader, settings, NewLoader(reader, settings, views), views)
 }
 
 // NewConfigured is New opening the pages pages answers.
 func NewConfigured(reader values.GraphReader, settings values.SettingsReader, pages values.PageSource) *UI {
 	views := NewViewRegistry(NewDecoratorRegistry())
-	return &UI{runtime: NewRuntime(reader), loader: NewConfigLoader(reader, settings, views, pages), projector: NewProjector(views, settings)}
+	return newUI(reader, settings, NewConfigLoader(reader, settings, views, pages), views)
+}
+
+func newUI(reader values.GraphReader, settings values.SettingsReader, loader *Loader, views *ViewRegistry) *UI {
+	runtime := NewRuntime(reader)
+	projector := NewProjector(views, settings)
+	projector.runtime = runtime
+	return &UI{runtime: runtime, loader: loader, projector: projector}
 }
 
 // Open loads route into a Page aggregate.

@@ -118,3 +118,68 @@ func TestScreenTabForRouteMatchesByRouteKey(t *testing.T) {
 		t.Fatal("TabForRoute(empty) unexpectedly matched")
 	}
 }
+
+type queryDeltaTestReader struct {
+	followTestReader
+	queries  int
+	changed  string
+	complete bool
+}
+
+func (r *queryDeltaTestReader) Query(spec QuerySpec) (RecordSet, error) {
+	r.queries++
+	return r.followTestReader.Query(spec)
+}
+
+func (r *queryDeltaTestReader) QueryChangeRevision() (int64, int64, bool) {
+	return r.rev, 0, true
+}
+
+func (r *queryDeltaTestReader) QueryKindsUnchanged(since, through int64, kinds []string) bool {
+	return r.complete && since+1 == through && !slices.Contains(kinds, r.changed)
+}
+
+func TestQueryFollowerUsesTargetedDeltaAndFallsBackWhenUncertain(t *testing.T) {
+	t.Parallel()
+	reader := &queryDeltaTestReader{complete: true, followTestReader: followTestReader{
+		rev: 1,
+		records: map[string][]Record{
+			"context": {NewRecord(Ref{Kind: "context", ID: "c1"}, Schema{}, Map{"title": "Keep"}, nil, nil)},
+		},
+	}}
+	noun := NewRecord(Ref{Kind: "noun", ID: "context"}, Schema{}, Map{"name": "context"}, nil, nil)
+	source := NewRegion(RegionSpec{ID: "nouns", Nav: NewNav("Nouns", NewRecordSet([]Record{noun}, reader))})
+	follower := NewRegion(RegionSpec{ID: "preview", Follows: "nouns", Source: SourceConfig{From: SourceQuery}})
+	page := NewPage(PageSpec{ID: "explorer", Route: Route{View: "explorer"}, Reader: reader, Regions: []Region{source, follower}})
+	page, err := page.SyncCollections()
+	if err != nil {
+		t.Fatal(err)
+	}
+	page = page.UpdateRegion(follower.ID(), func(cur Region) Region {
+		cur.nav = cur.nav.WithFilter(FilterSpec{Query: "Keep"})
+		return cur
+	})
+	screen := NewScreen(page, "default", Size{})
+	reader.queries, reader.rev, reader.changed = 0, 2, "note"
+	screen, effects, err := screen.SyncCollectionsAsync()
+	if err != nil || len(effects) != 0 || reader.queries != 0 {
+		t.Fatalf("unrelated write triggered follower work, effects=%v queries=%d err=%v", effects, reader.queries, err)
+	}
+	cur, _ := screen.Top().Page().RegionByID(follower.ID())
+	if cur.followRev != 2 || cur.nav.Filter().Query != "Keep" {
+		t.Fatal("follower did not preserve its applied query")
+	}
+	for _, write := range []struct {
+		kind     string
+		complete bool
+	}{
+		{"noun", true},
+		{"note", false},
+	} {
+		reader.rev, reader.changed, reader.complete = 3, write.kind, write.complete
+		_, effects, err = screen.SyncCollectionsAsync()
+		if err != nil || len(effects) != 1 || effects[0].RegionLoad == nil {
+			t.Fatalf("delta %v did not request follower refresh, effects=%v err=%v", write, effects, err)
+		}
+	}
+}

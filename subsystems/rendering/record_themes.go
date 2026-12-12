@@ -24,14 +24,24 @@ func (e *engine) recordPalette(name string, parent ui.Theme) ui.Theme {
 
 // scopeRecordThemes compiles record-local tone names into one frame palette.
 // The same nodes, row data, focus targets and geometry reach the shared renderer.
-// No frame state is retained between paints, so removed records leave no tokens.
+// The frame palette includes only tokens contributed by its mounted nodes.
 func (e *engine) scopeRecordThemes(root ui.ViewNode, theme ui.Theme, global ui.Theme) (ui.ViewNode, ui.Theme) {
+	return e.compileRecordThemes(root, theme, global, nil)
+}
+
+func (e *engine) compileRecordThemes(root ui.ViewNode, theme ui.Theme, global ui.Theme, cache *recordToneCache) (ui.ViewNode, ui.Theme) {
+	glyphs, icons := statusGlyphSettings(e.settings)
+	if cache != nil {
+		cache.begin(e, theme, global, glyphs, icons)
+		defer cache.finish()
+		// Glyph changes can alter the cells even when their colors stay the same.
+		theme.Version += cache.version
+	}
 	theme.Tones = maps.Clone(theme.Tones)
 	if theme.Tones == nil {
 		theme.Tones = map[string]ui.ToneStyle{}
 	}
-	glyphs, icons := statusGlyphSettings(e.settings)
-	compiler := recordToneCompiler{engine: e, frame: &theme, scopes: map[string]ui.Theme{}, global: global, glyphs: glyphs, statusIcons: icons, widths: map[string]int{}}
+	compiler := recordToneCompiler{engine: e, frame: &theme, scopes: map[string]ui.Theme{}, global: global, glyphs: glyphs, statusIcons: icons, widths: map[string]int{}, cache: cache}
 	root = compiler.node(root, theme, "")
 	return root, withToneVersion(theme)
 }
@@ -44,6 +54,7 @@ type recordToneCompiler struct {
 	glyphs      values.Map
 	statusIcons bool
 	widths      map[string]int
+	cache       *recordToneCache
 }
 
 func (c *recordToneCompiler) palette(name string, parent ui.Theme, scope string) (ui.Theme, string) {
@@ -64,7 +75,6 @@ func (c *recordToneCompiler) palette(name string, parent ui.Theme, scope string)
 	}
 	palette := c.engine.recordPalette(name, parent)
 	c.scopes[name] = palette
-	c.frame.Version += palette.Version
 	return palette, "theme:" + name
 }
 
@@ -165,6 +175,13 @@ func (c *recordToneCompiler) rowTone(token string, palette ui.Theme, scope strin
 	return key
 }
 func (c *recordToneCompiler) node(node ui.ViewNode, parent ui.Theme, parentScope string) ui.ViewNode {
+	if c.cache == nil || node.CacheKey == 0 || len(node.Children) != 0 || node.Kind == ui.KindCard {
+		return c.compileNode(node, parent, parentScope)
+	}
+	return c.cachedLeaf(node, parent, parentScope)
+}
+
+func (c *recordToneCompiler) compileNode(node ui.ViewNode, parent ui.Theme, parentScope string) ui.ViewNode {
 	name, _ := node.Props["recordTheme"].(string)
 	palette, scope := parent, parentScope
 	if _, boundary := node.Props["recordTheme"]; boundary {

@@ -5,6 +5,8 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/mtm-next/subsystems/viewtree"
@@ -16,18 +18,27 @@ import (
 // Projector compiles a Screen into a ViewTree through the view registry.
 type Projector struct {
 	views    *ViewRegistry
+	runtime  *Runtime
 	settings values.SettingsReader
+	mu       sync.Mutex
+	previous map[string]projectedView
+	current  map[string]projectedView
 }
 
 // NewProjector returns a Projector drawing with views and settings.
 func NewProjector(views *ViewRegistry, settings values.SettingsReader) *Projector {
-	return &Projector{views: views, settings: settingsOrDefault(settings)}
+	return &Projector{
+		views: views, settings: settingsOrDefault(settings),
+		previous: make(map[string]projectedView), current: make(map[string]projectedView),
+	}
 }
 
 // projection accumulates the focus target and warnings while compiling.
 type projection struct {
 	focusID  string
 	warnings []string
+	now      time.Time
+	readers  []readerRevision
 }
 
 func (p *projection) focus(id string) { p.focusID = id }
@@ -43,7 +54,9 @@ func (p *projection) tree(root ochazukeui.ViewNode, screen values.Screen) viewtr
 // Project compiles every Z layer (Z=0 the active tab, Z>=1 isolating
 // overlays), then the chord bar and the toasts, outside the Z order and last.
 func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
-	var acc projection
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	acc := projection{now: time.Now()}
 	var kids []ochazukeui.ViewNode
 	// Each layer resets the focus, so the highest Z ends up owning it.
 	for _, layer := range screen.Layers() {
@@ -57,6 +70,8 @@ func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 		kids = append(kids, p.toastStack(toasts))
 	}
 	root := ochazukeui.ViewNode{ID: "screen", Kind: ochazukeui.KindVStack, Scope: "screen", Ref: coreRef(screen.Ref()), Children: kids}
+	p.previous, p.current = p.current, p.previous
+	clear(p.current)
 	return acc.tree(root, screen)
 }
 
@@ -310,10 +325,14 @@ func (p RegionProjector) followInput(r values.Region) (values.ViewInput, string,
 
 // ResolveInput selects the source and view for a region.
 func (p RegionProjector) ResolveInput(r values.Region) (values.ViewInput, string, values.Route, bool) {
+	return p.resolveInput(r.WithPickerHints(p.page.Settings()))
+}
+
+func (p RegionProjector) resolveInput(r values.Region) (values.ViewInput, string, values.Route, bool) {
 	if r.Follows() != "" && r.FollowMode() != values.FollowDebounced && !r.IsCollectionFollower() {
 		return p.followInput(r)
 	}
-	nav := r.WithPickerHints(p.page.Settings()).Nav()
+	nav := r.Nav()
 	route := p.page.Route()
 	if r.FollowMode() == values.FollowDebounced {
 		// A debounced follower draws the preview its own Nav holds, keyed by
@@ -365,7 +384,7 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 		"hintKeys":                 !hasInput && p.page.Settings() != nil && p.page.Settings().Bool("picker.hintKeys", false),
 	}
 	if objects, ok := p.projector.settings.(interface{ Map(string) values.Map }); ok {
-		params["statusGlyphs"] = objects.Map("status.glyphs")
+		params["statusGlyphs"] = maps.Clone(objects.Map("status.glyphs"))
 	}
 	maps.Copy(params, r.ViewParams())
 	params["id"] = contentID
@@ -385,12 +404,12 @@ func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazuk
 	if sample, ok := r.ViewParams()["samplePage"].(values.Page); ok && sample.ID() != "" {
 		// Samples share page projection without joining the host focus chain.
 		p.output.warnings = append(p.output.warnings, sample.Warnings()...)
-		return p.projector.pageNode(p.screen, sample, contentID+"/", p.z, false, false, p.output)
+		return NewProjector(p.projector.views, sample.Settings()).pageNode(p.screen, sample, contentID+"/", p.z, false, false, p.output)
 	}
 	if kind, count, _, pending := r.PendingPreview(); pending {
 		return loadingPreview(contentID, r.PreviewLoadingLabel(), kind, count)
 	}
-	in, view, route, ok := p.ResolveInput(r)
+	in, view, route, ok := p.resolveInput(r)
 	if !ok {
 		return textNode(contentID, "Nothing is selected.", "muted")
 	}
@@ -439,35 +458,6 @@ func loadingRegion(contentID string, r values.Region) ochazukeui.ViewNode {
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
-	if in.Record != nil && view == "show" {
-		in.Params["properties"] = in.Record.PresentProperties()
-	}
-	if view == "relation-graph" && in.Record != nil {
-		if graph, ok := r.BuildRegionRelationGraph(); ok {
-			in.Params["relationGraph"] = graph
-			in.Params["focusedPath"] = r.GraphFocusedPath()
-			in.Params["graphTrail"] = r.GraphTrail(graph)
-			in.Params["graphHistoryCount"] = r.GraphHistoryCount()
-		}
-	}
-	if view == "approval-queue" {
-		set, _ := viewportSet(in)
-		resolved := make(map[values.Ref]values.ApprovalItem, set.Len())
-		for _, rec := range set.Items() {
-			resolved[rec.Ref()] = values.PresentApprovalItem(rec)
-		}
-		if in.Nav != nil {
-			for _, rec := range in.Nav.VisibleItems().Items() {
-				if _, ok := resolved[rec.Ref()]; !ok {
-					resolved[rec.Ref()] = values.PresentApprovalItem(rec)
-				}
-			}
-		}
-		in.Params["approvalItems"] = resolved
-	}
-	if view == "approval-detail" && in.Record != nil {
-		in.Params["approvalItem"] = values.PresentApprovalItem(*in.Record)
-	}
 	in.Params["trail"] = r.DetailTrail()
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
@@ -477,13 +467,21 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 		in.Paint = &paintState
 	}
 	in = p.terminalInput(r, in)
-	node, err := p.projector.views.Build(view, in)
-	if err != nil {
-		p.output.warn(err)
-		return textNode(contentID, err.Error(), "error")
+	return p.projectView(r, contentID, in, view, routeKey)
+}
+
+func prepareApprovals(in values.ViewInput, view string) {
+	if view == "approval-queue" {
+		set, _ := viewportSet(in)
+		resolved := make(map[values.Ref]values.ApprovalItem, set.Len())
+		for _, rec := range set.Items() {
+			resolved[rec.Ref()] = values.PresentApprovalItem(rec)
+		}
+		in.Params["approvalItems"] = resolved
 	}
-	// Scroll state is keyed by route so it never bleeds across selections.
-	return newNodeBuilder(node).WithProp("scrollKey", r.ID()+"@"+routeKey).WithFact("view", view).Node()
+	if view == "approval-detail" && in.Record != nil {
+		in.Params["approvalItem"] = values.PresentApprovalItem(*in.Record)
+	}
 }
 
 // AttachInput places a region's active input in front of its content.

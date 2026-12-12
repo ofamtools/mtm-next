@@ -58,12 +58,12 @@ type QueryDraft struct {
 }
 
 func (n Nav) QueryDraft(mode QueryMode, defaults []string, showInputBar bool) (QueryDraft, error) {
-	source, err := n.querySourceCapped()
+	source, fields, err := n.queryDraftSource()
 	if err != nil {
 		return QueryDraft{}, err
 	}
-	source = source.WithFields(n.queryDraftFields(source))
-	d := QueryDraft{mode: mode, showInputBar: showInputBar, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: source.AllFields(),
+	fields = n.queryDraftFields(fields)
+	d := QueryDraft{mode: mode, showInputBar: showInputBar, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: fields,
 		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields(),
 		defaultRules: n.defaultRules, defaultSort: n.defaultSort, defaultGroups: n.defaultGroups}
 	if n.collectionQuery != nil && source.TotalItems() > source.Len() {
@@ -84,7 +84,7 @@ func (n Nav) QueryDraft(mode QueryMode, defaults []string, showInputBar bool) (Q
 		if len(defaults) == 0 {
 			defaults = n.TableColumns()
 			if len(defaults) == 0 {
-				defaults = collectionFieldNames(source)
+				defaults = fieldNames(fields)
 			}
 		}
 		d.defaultCols = slices.Clone(defaults)

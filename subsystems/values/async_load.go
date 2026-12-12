@@ -60,9 +60,10 @@ type RegionLoadRequest struct {
 }
 
 type scopedNavEntry struct {
-	nav     Nav
-	rev     int64
-	targets []Ref
+	nav      Nav
+	rev      int64
+	revision queryRevision
+	targets  []Ref
 }
 
 type followedPageEntry struct {
@@ -104,17 +105,25 @@ func (p Page) RefreshingRev() int64 { return p.refreshingRev }
 // NeedsInitialLoad reports whether this shell has not yet emitted an EffectPageLoad.
 func (p Page) NeedsInitialLoad() bool { return p.loading && p.loadToken == 0 }
 
-// NeedsRefresh reports whether this live Page is behind the current store revision
-// and does not already have a refresh in flight for that revision.
+// NeedsRefresh reports whether this live Page needs another load for the
+// current revision.
 func (p Page) NeedsRefresh() (int64, bool) {
+	_, rev, refresh := p.planRefresh()
+	return rev, refresh
+}
+
+func (p Page) planRefresh() (Page, int64, bool) {
 	if p.loading || !p.live || p.reader == nil {
-		return 0, false
+		return p, 0, false
 	}
 	rev := p.reader.Rev()
 	if rev == p.revision || rev == p.refreshingRev || rev == p.lastFailedRev {
-		return 0, false
+		return p, 0, false
 	}
-	return rev, true
+	if next, unchanged := p.acceptUnchangedQueries(rev); unchanged {
+		return next, 0, false
+	}
+	return p, rev, true
 }
 
 // AcceptsLoad reports whether token matches this Page's active load or refresh.
@@ -246,6 +255,7 @@ func (r Region) hydratePageFollow(child Page, ref Ref, rev int64) Region {
 	r.pendingFollowRoute = ""
 	r.pendingFollowRef = Ref{}
 	r.pendingFollowRev = 0
+	r.pendingQueryRevision = queryRevision{}
 	r.failedFollowRoute = ""
 	r.failedFollowRev = 0
 	return r
@@ -267,15 +277,17 @@ func (r Region) hydrateCollectionFollow(nav Nav, ref Ref, rev int64, targets []R
 			r.formField = 0
 			r = r.CloseInput()
 		default:
-			r, nav = r.swapScopedNav(ref, nav)
+			r, nav = r.swapScopedNav(ref, nav, true)
 		}
 		r.nav, r.followRef, r.followRev, r.followTargets = nav, ref, rev, slices.Clone(targets)
+		r.followQueryRevision = r.pendingQueryRevision
 	}
 	r.loading = false
 	r.loadingLabel = ""
 	r.loadToken = 0
 	r.pendingFollowRef = Ref{}
 	r.pendingFollowRev = 0
+	r.pendingQueryRevision = queryRevision{}
 	r.pendingFollowTargets = nil
 	r.failedFollowRef = Ref{}
 	r.failedFollowRev = 0
@@ -288,6 +300,7 @@ func (r Region) failRegionLoad(ref Ref, rev int64, routeKey string) Region {
 	r.loadToken = 0
 	r.pendingFollowRef = Ref{}
 	r.pendingFollowRev = 0
+	r.pendingQueryRevision = queryRevision{}
 	r.pendingFollowTargets = nil
 	r.pendingFollowRoute = ""
 	r.failedFollowRef = ref
@@ -302,17 +315,39 @@ func (r Region) clearPendingLoad() Region {
 	r.loadToken = 0
 	r.pendingFollowRef = Ref{}
 	r.pendingFollowRev = 0
+	r.pendingQueryRevision = queryRevision{}
 	r.pendingFollowTargets = nil
 	r.pendingFollowRoute = ""
 	return r
 }
 
-func (r Region) cachedCollectionNav(ref Ref, rev int64, targets []Ref) (scopedNavEntry, bool) {
+func (r Region) cachedCollectionNav(ref Ref, rev int64, targets []Ref, reader GraphReader) (scopedNavEntry, bool) {
 	entry, ok := r.scopedNav[ref]
-	if !ok {
+	if !ok || !slices.Equal(entry.targets, targets) {
 		return scopedNavEntry{}, false
 	}
-	return entry, entry.rev == rev && slices.Equal(entry.targets, targets)
+	if entry.rev == rev {
+		return entry, true
+	}
+	if entry.nav.collectionQuery == nil || !entry.revision.known {
+		return scopedNavEntry{}, false
+	}
+	current := readQueryRevision(reader, rev)
+	if !entry.revision.unchanged(current, reader, entry.nav.followerQueryKinds(ref)) {
+		return scopedNavEntry{}, false
+	}
+	entry.rev, entry.revision = rev, current
+	return entry, true
+}
+
+func (r Region) restoreCachedCollection(ref Ref, entry scopedNavEntry) Region {
+	r = r.clearPendingLoad()
+	r.detailTrail = nil
+	r.formField = 0
+	r, r.nav = r.swapScopedNav(ref, entry.nav, false)
+	r.followRef, r.followRev = ref, entry.rev
+	r.followTargets, r.followQueryRevision = entry.targets, entry.revision
+	return r
 }
 
 func (r Region) cachedFollowedPage(routeKey string, rev int64) (followedPageEntry, bool) {
@@ -400,7 +435,9 @@ func (s Screen) RefreshTopAsync() (Screen, []Effect) {
 	if page.IsLoading() {
 		return s, nil
 	}
-	if rev, ok := page.NeedsRefresh(); ok {
+	prior := page.revision
+	page, rev, refresh := page.planRefresh()
+	if refresh {
 		var tok uint64
 		s, tok = s.nextLoadToken()
 		page = page.StartRefresh(tok, rev)
@@ -408,19 +445,23 @@ func (s Screen) RefreshTopAsync() (Screen, []Effect) {
 		effects = append(effects, pageLoadEffect(page.Route(), z, "", tok, true, rev))
 		return s, effects
 	}
-	changed := false
+	changed := page.revision != prior
 	for _, host := range page.Regions() {
 		child, ok := host.InnerTabs().ActivePage()
 		if !ok || child.IsLoading() {
 			continue
 		}
-		if rev, ok := child.NeedsRefresh(); ok {
+		prior := child.revision
+		child, rev, refresh := child.planRefresh()
+		if refresh {
 			var tok uint64
 			s, tok = s.nextLoadToken()
 			child = child.StartRefresh(tok, rev)
+			effects = append(effects, pageLoadEffect(child.Route(), z, host.ID(), tok, true, rev))
+		}
+		if refresh || child.revision != prior {
 			page = page.withChildPage(host, child)
 			changed = true
-			effects = append(effects, pageLoadEffect(child.Route(), z, host.ID(), tok, true, rev))
 		}
 	}
 	if changed {
@@ -665,11 +706,17 @@ func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int6
 			targets = source.TargetPanes()
 		}
 	}
-	if follower.followRef == ref && follower.followRev == rev && slices.Equal(follower.followTargets, targets) {
-		if follower.loadToken != 0 || follower.loading {
-			page = page.UpdateRegion(follower.ID(), Region.clearPendingLoad)
+	if follower.followRef == ref && slices.Equal(follower.followTargets, targets) {
+		if follower.followRev == rev {
+			if follower.loadToken != 0 || follower.loading {
+				page = page.UpdateRegion(follower.ID(), Region.clearPendingLoad)
+			}
+			return s, page, effects
 		}
-		return s, page, effects
+		if next, unchanged := follower.acceptUnchangedCollection(page.reader, rev); unchanged {
+			page = page.UpdateRegion(follower.ID(), func(Region) Region { return next.clearPendingLoad() })
+			return s, page, effects
+		}
 	}
 	if ref.IsZero() {
 		next, err := follower.followCollectionTargets(Record{}, page.route, page.reader, rev, targets)
@@ -679,15 +726,9 @@ func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int6
 		}
 		return s, page, effects
 	}
-	if entry, exact := follower.cachedCollectionNav(ref, rev, targets); exact && follower.kind != RegionForm {
+	if entry, valid := follower.cachedCollectionNav(ref, rev, targets, page.reader); valid && follower.kind != RegionForm {
 		page = page.UpdateRegion(follower.ID(), func(cur Region) Region {
-			cur = cur.clearPendingLoad()
-			cur.detailTrail = nil
-			cur.formField = 0
-			var nav Nav
-			cur, nav = cur.swapScopedNav(ref, entry.nav)
-			cur.nav, cur.followRef, cur.followRev, cur.followTargets = nav, ref, rev, slices.Clone(targets)
-			return cur
+			return cur.restoreCachedCollection(ref, entry)
 		})
 		return s, page, effects
 	}
@@ -706,10 +747,15 @@ func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int6
 		title = follower.ID()
 	}
 	label := fmt.Sprintf("Loading %s...", title)
+	var revision queryRevision
+	if follower.source.From == SourceQuery {
+		revision = readQueryRevision(page.reader, rev)
+	}
 	page = page.UpdateRegion(follower.ID(), func(cur Region) Region {
 		cur.loadToken = tok
 		cur.pendingFollowRef = ref
 		cur.pendingFollowRev = rev
+		cur.pendingQueryRevision = revision
 		cur.pendingFollowTargets = slices.Clone(targets)
 		switch {
 		case sameRefRefresh:
@@ -719,10 +765,11 @@ func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int6
 			cur.detailTrail = nil
 			cur.formField = 0
 			var nav Nav
-			cur, nav = cur.swapScopedNav(ref, staleEntry.nav)
+			cur, nav = cur.swapScopedNav(ref, staleEntry.nav, false)
 			cur.nav = nav
 			cur.followRef = ref
 			cur.followRev = staleEntry.rev
+			cur.followQueryRevision = staleEntry.revision
 			cur.followTargets = slices.Clone(staleEntry.targets)
 			cur.loading = false
 			cur.loadingLabel = ""

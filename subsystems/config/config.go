@@ -57,9 +57,6 @@ func (c *Config) HasOverride(kind, id string) bool {
 // Pages answers page definitions from the page records.
 func (c *Config) Pages() values.PageSource { return c.engine }
 
-// Settings reads the setting records.
-func (c *Config) Settings() values.SettingsReader { return c.engine }
-
 // Over returns one reader of primary's records and the config records.
 func (c *Config) Over(primary values.GraphReader) values.GraphReader {
 	return c.overReader(primary)

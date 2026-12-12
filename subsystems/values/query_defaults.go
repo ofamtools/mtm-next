@@ -47,6 +47,8 @@ func (f FilterSpec) OnlyEqualRule(field, value string) bool {
 // filter and ordering. Configured sections can project that result into groups.
 type collectionQuery struct {
 	base   QuerySpec
+	loaded *queryRevision
+	kinds  []string
 	read   func(QuerySpec) (RecordSet, error)
 	groups func(RecordSet, FilterSpec) ([]Group, error)
 }
@@ -112,7 +114,11 @@ func (s SourceConfig) QueryGroupFields(route Route) []string {
 // available when its default rules are edited.
 func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, reader GraphReader, read func(QuerySpec) (RecordSet, error)) (Nav, error) {
 	base, rules, order := queryDefaults(spec, s.Where)
-	query := &collectionQuery{base: base, read: read}
+	query := &collectionQuery{base: base, kinds: s.queryKinds(base), read: read}
+	if query.kinds != nil && QueryChangeSource(reader) != nil {
+		loaded := readQueryRevision(reader, reader.Rev())
+		query.loaded = &loaded
+	}
 	if len(s.Groups) > 0 {
 		query.groups = func(set RecordSet, filter FilterSpec) ([]Group, error) {
 			source := s
@@ -154,6 +160,7 @@ func (n Nav) loadCollectionQuery(filter FilterSpec, page *Pagination) (Nav, erro
 		set = flattenGroups(configured).WithFields(set.AllFields())
 	}
 	n.items, n.filter = set, filter
+	n = n.updateMountedFields()
 	n.window.Cursor, n.window.Offset = 0, 0
 	if n.outline != nil {
 		n = n.withOutlineRecords(*n.outline)
@@ -174,8 +181,7 @@ func (q collectionQuery) readFilterSource(filter FilterSpec) (RecordSet, error) 
 	return flattenGroups(groups).WithFields(set.AllFields()), nil
 }
 
-// withQueryResultDefaults attaches the source of an asynchronously loaded page
-// without reading that page again.
+// withQueryResultDefaults attaches the query scope of an already loaded page.
 func (n Nav) withQueryResultDefaults() Nav {
 	if n.items.query == nil || n.items.reader == nil {
 		return n
@@ -184,19 +190,20 @@ func (n Nav) withQueryResultDefaults() Nav {
 	n.defaultRules, n.defaultSort = rules, order
 	n.filter, n.sortRules = n.defaultFilter(), n.defaultSort
 	n.queryOrder = len(order) > 0
-	n.collectionQuery = &collectionQuery{base: base, read: n.items.reader.Query}
+	n.collectionQuery = &collectionQuery{base: base, kinds: (SourceConfig{}).queryKinds(base), read: n.items.reader.Query}
 	n.querySource = nil
-	return n
+	return n.updateMountedFields()
 }
 
 // queryDraftFields keeps rule fields actionable when the source has no
 // matching records from which to discover them.
-func (n Nav) queryDraftFields(source RecordSet) []Field {
-	fields := append(n.items.AllFields(), source.AllFields()...)
+func (n Nav) queryDraftFields(fields []Field) []Field {
 	seen := make(map[string]bool, len(fields))
-	for _, field := range fields {
+	fields = slices.DeleteFunc(fields, func(field Field) bool {
+		duplicate := seen[field.Name]
 		seen[field.Name] = true
-	}
+		return duplicate
+	})
 	addField := func(name string) {
 		if !seen[name] {
 			fields = append(fields, Record{}.Field(name))

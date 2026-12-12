@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 
@@ -11,26 +12,43 @@ import (
 // Runtime is a live GraphReader/RecordWriter peer over mounted engine values.
 // It shares schemas and record mutation contracts with every other peer.
 type Runtime struct {
-	mu       sync.RWMutex
-	screen   values.Screen
-	reader   values.GraphReader
-	rev      int64
-	subjects []values.RuntimeSubject
-	index    map[values.Ref]values.RuntimeSubject
+	mu            sync.RWMutex
+	screen        values.Screen
+	reader        values.GraphReader
+	rev           int64
+	projectionRev uint64
+	subjects      []values.RuntimeSubject
+	index         map[values.Ref]values.RuntimeSubject
 }
 
 func NewRuntime(reader values.GraphReader) *Runtime { return &Runtime{reader: reader} }
 
 func (r *Runtime) Sync(screen values.Screen) {
 	subjects := screen.RuntimeSubjects()
-	index := make(map[values.Ref]values.RuntimeSubject, len(subjects))
-	for _, subject := range subjects {
-		index[subject.Ref()] = subject
-	}
-	// Synchronization observes navigation and input; only Patch publishes a mutation.
 	r.mu.Lock()
+	defer r.mu.Unlock()
+	index := make(map[values.Ref]values.RuntimeSubject, len(subjects))
+	changed := len(subjects) != len(r.subjects)
+	for _, subject := range subjects {
+		ref := subject.Ref()
+		index[ref] = subject
+		if !changed {
+			prior, ok := r.index[ref]
+			changed = !ok || !reflect.DeepEqual(subject.RevisionValue(), prior.RevisionValue())
+		}
+	}
+	// Observed changes refresh resolved projections without publishing a
+	// store mutation or asking the live page loader to reload its sources.
+	if changed {
+		r.projectionRev++
+	}
 	r.screen, r.subjects, r.index = screen, subjects, index
-	r.mu.Unlock()
+}
+
+func (r *Runtime) projectionRevision() uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.projectionRev
 }
 
 func (r *Runtime) Screen() values.Screen {
@@ -113,6 +131,7 @@ func (r *Runtime) Patch(ref values.Ref, patch values.Map) (values.SaveResult, er
 	}
 	r.screen, r.subjects, r.index = nextScreen, subjects, index
 	r.rev++
+	r.projectionRev++
 	rev := r.rev
 	r.mu.Unlock()
 	next := ref

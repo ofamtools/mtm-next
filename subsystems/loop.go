@@ -52,6 +52,10 @@ type Prototype struct {
 	extBundlesDir  string
 	configBindings map[string]values.BindingRule
 
+	store        *data.Store
+	hostSettings values.SettingsReader
+	frames       FrameHistory
+
 	settings  values.SettingsReader
 	reader    values.GraphReader
 	asyncHost bool
@@ -135,6 +139,9 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	reader.add(files.Reader(), filesystem.Kind)
 	reader.add(tools.Reader(), aitools.Kinds()...)
 	p := &Prototype{
+		store:        store,
+		hostSettings: settings,
+
 		records:   rec,
 		catalog:   cat,
 		ui:        ui.NewConfigured(reader, live, cfg.Pages()),
@@ -239,10 +246,13 @@ func (p *Prototype) tasksRoute() values.Route {
 	return values.Route{View: "outline", Params: values.Map{"kind": "task"}}
 }
 
-// Step runs one input-to-frame turn through the subsystem entry points.
+// Step runs one input-to-frame turn through the subsystem entry points and
+// keeps it as one Frame, however many evaluations and paints it took.
 func (p *Prototype) Step(prev values.Screen, ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
-	turn := p.newTurn(prev)
-	return turn.Run(ev, target)
+	turn := p.newTurn(prev, p.beginFrame(prev, ev, target))
+	screen, paint, effects, err := turn.Run(ev, target)
+	p.recordFrame(turn.frame.finish(screen, paint, effects, err))
+	return screen, paint, effects, err
 }
 
 // TurnCoordinator owns the current screen and ordered effects of an input turn.
@@ -251,14 +261,15 @@ type TurnCoordinator struct {
 	mounts  []values.ResourceMount
 	screen  values.Screen
 	effects []values.Effect
+	frame   *Frame // what this turn, and any turn replaying its event, captures
 }
 
-func (p *Prototype) newTurn(prev values.Screen) TurnCoordinator {
+func (p *Prototype) newTurn(prev values.Screen, frame *Frame) TurnCoordinator {
 	if p.asyncHost {
 		prev = prev.WithFilterDelay(time.Duration(p.settings.Int("filter.delayMs", 100)) * time.Millisecond)
 	}
 	p.ui.Runtime().Sync(prev)
-	return TurnCoordinator{proto: p, mounts: prev.MountedResources(), screen: prev}
+	return TurnCoordinator{proto: p, mounts: prev.MountedResources(), screen: prev, frame: frame}
 }
 
 // ApplyEvaluation refreshes live data, applies input, and reports whether the
@@ -268,6 +279,7 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 		return false, err
 	}
 	eval := t.proto.Actions().Evaluate(ev, t.screen)
+	t.frame.evaluated(ev, t.screen, eval)
 	t.screen = eval.Screen()
 	if fx, ok := eval.TimeoutEffect(); ok {
 		t.effects = append(t.effects, fx)
@@ -280,7 +292,9 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 
 func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEvent) bool {
 	if eval.Ready() {
-		t.applyRun(t.proto.Actions().Execute(eval))
+		run := t.proto.Actions().Execute(eval)
+		t.frame.ran(run)
+		t.applyRun(run)
 		return eval.NeedsReplay()
 	}
 	if fx, ok := eval.PassThroughEffect(ev); ok {
@@ -300,7 +314,8 @@ func (t *TurnCoordinator) applyRun(run values.ActionRun) {
 // Replay evaluates the same event against the action's result and preserves
 // effects emitted before the replay.
 func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
-	screen, frame, effects, err := t.proto.Step(t.screen, ev, target)
+	turn := t.proto.newTurn(t.screen, t.frame)
+	screen, frame, effects, err := turn.Run(ev, target)
 	return screen, frame, append(t.effects, effects...), err
 }
 
@@ -335,7 +350,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		buffer := input.TerminalBuffer()
 		t.screen = t.screen.WithTerminalBuffer(buffer)
 		if buffer.Error() == "" || buffer.Running() {
-			t.proto.observePanes(values.PaneLivenessEvent{At: time.Now(), Running: map[string]bool{buffer.PaneID(): buffer.Running()}})
+			t.proto.observePanes(values.PaneLivenessEvent{At: t.frame.At(), Running: map[string]bool{buffer.PaneID(): buffer.Running()}})
 		}
 		return t.Render(target)
 	case values.PaneLivenessEvent:
@@ -399,7 +414,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	}
 	t.screen = t.screen.WithActiveProject(t.proto.activeProjectLabel())
 	t.proto.ui.Runtime().Sync(t.screen)
-	frame, err := t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
+	frame, err := t.paint(target)
 	if err != nil {
 		return t.result(frame, err)
 	}
@@ -408,7 +423,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	t.screen, reflow = t.screen.WithSize(frame.Size()).Reflow(frame.Layout())
 	nextMounts := t.screen.MountedResources()
 	if reflow || len(nextMounts) > 0 && !slices.Equal(priorMounts, nextMounts) {
-		frame, err = t.proto.Rendering().Paint(t.proto.UI().Project(t.screen), target)
+		frame, err = t.paint(target)
 		if err != nil {
 			return t.result(frame, err)
 		}
@@ -416,6 +431,14 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	}
 	t.effects = append(t.effects, t.screen.ResourceDiffFrom(t.mounts)...)
 	return t.result(frame, nil)
+}
+
+// paint draws the screen and captures the projection it drew; a second paint
+// of the turn replaces the first.
+func (t *TurnCoordinator) paint(target values.RenderTarget) (values.Frame, error) {
+	tree := t.proto.UI().Project(t.screen)
+	t.frame.projected(tree)
+	return t.proto.Rendering().Paint(tree, target)
 }
 
 func (p *Prototype) observePanes(event values.PaneLivenessEvent) {

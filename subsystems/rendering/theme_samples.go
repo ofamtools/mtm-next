@@ -41,6 +41,7 @@ func (e *engine) paintThemeSamples(node ui.ViewNode, base ui.Theme, rects map[st
 			sample, palette = e.scopeRecordThemes(sample, palette, palette)
 			frame, _ := ui.Render(sample, palette, focus, rect.W, rect.H)
 			node.Props = map[string]any{"ansi": frame.ANSI}
+			node.CacheKey = 0
 		}
 		return node
 	}

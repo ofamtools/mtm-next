@@ -11,3 +11,24 @@ c63cf80c46a90d81771ede094e4d51e40ffa6e6b60f882db8e71b65230904167  subsystems/val
 f6f6b89422167423399e60e929360728fdff3f8ec2fd90f70f3317e017970b1e  subsystems/values/actions.go:266  # Chord.Clear preserves the key sequence counter
 d1fad7328112d22b20688f46167dd9ef76c3cad077a04916a44946f8bd58faec  subsystems/values/preview.go:393  # AsSettleEvent forwards the preview or filter correlation ID
 58ff8b67b14b5a8a85040f9b8913bcc2a204bccd32dbb991e405adae0e950927  data/query_search.go:442  # Compile one parsed query token to identify matching fields
+ea3a47cb15e333850348acde0ca79f35d36b12c3e0b8b13de1f052e4743c01d0  subsystems/preserve_filter_state_test.go  # Go regression test for filter state preservation
+0b4531b7d7a3e1c2862d4fb3b284d8f7fe1d6a681f2b43bf69df8978f9db799d  subsystems/preserve_filter_state_test.go:48  # Settle event forwards the preview correlation ID
+649b076a6d3e281cacdb3e0544dd6970adb7c8bcf699a96cabe8e1debab38101  subsystems/values/async_load.go:136  # Page load and refresh store the load correlation ID
+d499f324c19219eb542314e974e1ff4ccf7d15e04217681cfacd8abb7fe12d8c  subsystems/values/async_load.go:150  # Rearming a page clears the load correlation ID
+dbbac2cb38e31466cce9a79eddb1dabcf31e8977f9f0661cc70df305bec26ac6  subsystems/values/async_load.go:158  # Failed page load clears the load correlation ID
+207c4e6f8f61f134074999b2855240d7f0beba4c12304ff97a9f0e670733aeed  subsystems/values/async_load.go:195  # Hydrated page clears the load correlation ID
+58f647c909d201eea5982207edabf641bbdf815910d3a4db4eaa309501737eef  subsystems/values/async_load.go:232  # Fresh region clears the load correlation ID
+a5a1cad41c233ad9c971e644e7875a9fc0a58a513bcb55c35e6914270773a281  subsystems/values/async_load.go:254  # Region transitions clear the load correlation ID
+de9c379d6221dd90ea9d606ff0b9dc378ebd4f77fdd293b904bda07b81714062  subsystems/values/async_load.go:381  # Page load effect forwards the load correlation ID
+e47550b2e5c719bbb9a3337df2e35b15fb1217ff03375af0a9d69f21932915a0  subsystems/values/async_load.go:587  # Region stores the issued load correlation ID
+a72b4794d1465965ed8e709666c763bdbe1f84614d1212da5a382b0c72d86671  subsystems/values/async_load.go:619  # Region load effect forwards the load correlation ID
+e97079b8f88ceb02d942062951ea6a4ab880c8548f0d068cf98d6161c5a1d7d9  docs/designs/frame-history-design.html  # Frame history design documentation
+8ab02055085894a7f01a99530ffd98e0fdda5c8472825895ba0e18c3b66318d1  subsystems/frame_history.go  # Go source for the frame history subsystem
+faa28bf0afa9e64bffe006a7803953c87a8f6d02f08a0e517f2feee0f6496c50  subsystems/frame_history_test.go  # Go tests for the frame history subsystem
+e474e225a69a6a3988b968660164957f3e0946d79375d65d8df3a8039bf531bf  subsystems/rendering/record_themes.go:83  # Default text tone token used for cell styling
+e54392c5510068e29ad7f5f6e5da9f6868f11440baa3b9b785a2e1718fa766fc  subsystems/rendering/record_themes.go:257  # Cell tone token selected from the row tone overrides
+941cfc10d41880f0b5958a5f995c366a7b47f7ab60e47fa9e17d4c262ad9dd70  subsystems/rendering/record_tone_cache.go  # Go source for the record tone cache
+b6aedabeb9573cbd5b664778196981dfef2e301bc7578fc60371db2a193066cb  subsystems/rendering/record_tone_cache_test.go  # Go tests for the record tone cache
+6be4973259d692ae6e34417f3825cffccb70bb0e142c2c7341c1578299bedcd8  subsystems/ui/projection_cache.go  # Go source for the UI projection cache
+3ea07783b4ba295c42432b5c796d16db9408d327c2b8b64211c85c2bdd9ca457  subsystems/ui/projection_cache_test.go  # Go tests for the UI projection cache
+062faa6498a11e19a96835d42fdd60787b6c1785c184a17ca9c9bb306b05dbfb  subsystems/values/query_perf_test.go:266  # SettleEvent passes the preview correlation ID.

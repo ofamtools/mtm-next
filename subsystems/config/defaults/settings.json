@@ -87,6 +87,7 @@
   {"key": "explorer.crossref.layout", "value": "rows", "options": ["rows", "columns"], "description": "Arrange the cross-reference table and detail pane in columns or rows."},
   {"key": "filter.delayMs", "value": 100, "description": "Wait this many milliseconds after typing before filtering a collection at its source. Zero applies each edit immediately."},
   {"key": "explorer.previewDelayMs", "value": 100, "description": "How long the explorer's selection rests before its preview loads."},
+  {"key": "frames.historyDepth", "value": 60, "description": "How many UI transitions to keep for inspection and replay. Zero keeps none."},
   {"key": "time.relative", "value": true, "description": "Show relative timestamps like 4m ago or yesterday in headers, lists, and cards instead of raw ISO timestamps"},
   {"key": "terminal.headerPromptedAt", "value": true, "description": "Show relative last-prompted time (promptedAt) in the live pane terminal header"},
   {"key": "terminal.badges", "value": true, "description": "Show live status, input and scrollback badges on terminal panels."},

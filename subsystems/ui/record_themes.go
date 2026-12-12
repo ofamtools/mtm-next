@@ -21,12 +21,26 @@ func recordThemeName(record values.Record) string {
 // withRecordThemes attaches pure record palette metadata at the shared adapter
 // boundary. Every registered view, including user views, follows this path.
 func withRecordThemes(node ui.ViewNode, in values.ViewInput) ui.ViewNode {
-	themes := map[string]string{}
-	for _, record := range inputSet(in).Items() {
-		themes[record.Ref().String()] = recordThemeName(record)
-	}
+	var themes map[string]string
+	var selected, selectedTheme string
 	if in.Record != nil {
-		themes[in.Record.Ref().String()] = recordThemeName(*in.Record)
+		selected, selectedTheme = in.Record.Ref().String(), recordThemeName(*in.Record)
+	}
+	themeOf := func(ref string) (string, bool) {
+		if ref == "" {
+			return "", false
+		}
+		if ref == selected {
+			return selectedTheme, true
+		}
+		if themes == nil {
+			themes = map[string]string{}
+			for _, record := range inputSet(in).Items() {
+				themes[record.Ref().String()] = recordThemeName(record)
+			}
+		}
+		name, ok := themes[ref]
+		return name, ok
 	}
 	var visit func(ui.ViewNode) ui.ViewNode
 	visit = func(n ui.ViewNode) ui.ViewNode {
@@ -35,14 +49,15 @@ func withRecordThemes(node ui.ViewNode, in values.ViewInput) ui.ViewNode {
 			n.Props = map[string]any{}
 		}
 		if n.Ref != nil {
-			if name, ok := themes[n.Ref.Kind+":"+n.Ref.ID]; ok {
+			if name, ok := themeOf(n.Ref.Kind + ":" + n.Ref.ID); ok {
 				n.Props["recordTheme"] = name
 			}
 		}
-		if refs, ok := n.Props["rowRefs"].([]string); ok {
+		_, prepared := n.Props["rowThemes"].([]string)
+		if refs, ok := n.Props["rowRefs"].([]string); ok && !prepared {
 			rows := make([]string, len(refs))
 			for i, ref := range refs {
-				rows[i] = themes[ref]
+				rows[i], _ = themeOf(ref)
 			}
 			n.Props["rowThemes"] = rows
 		}
@@ -54,7 +69,7 @@ func withRecordThemes(node ui.ViewNode, in values.ViewInput) ui.ViewNode {
 	}
 	node = visit(node)
 	if in.Record != nil && (node.Ref != nil || in.Route != nil && in.Route.Ref != nil && *in.Route.Ref == in.Record.Ref()) {
-		node.Props["recordTheme"] = recordThemeName(*in.Record)
+		node.Props["recordTheme"] = selectedTheme
 	}
 	return node
 }

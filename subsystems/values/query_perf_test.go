@@ -8,6 +8,7 @@ import (
 
 type spyZeroScanReader struct {
 	queries []QuerySpec
+	read    func(QuerySpec) (RecordSet, error)
 }
 
 func (s *spyZeroScanReader) Load(ref Ref) (Record, error) {
@@ -16,6 +17,9 @@ func (s *spyZeroScanReader) Load(ref Ref) (Record, error) {
 
 func (s *spyZeroScanReader) Query(spec QuerySpec) (RecordSet, error) {
 	s.queries = append(s.queries, spec)
+	if s.read != nil {
+		return s.read(spec)
+	}
 	return RecordSet{}, fmt.Errorf("unexpected Query(%+v) during QueryDraft flow", spec)
 }
 
@@ -150,5 +154,169 @@ func TestQueryDraftZeroScanAndCachedOptions(t *testing.T) {
 	}
 	if len(spy.queries) != 0 || len(emptyDraft.Badges()) != 3 {
 		t.Fatalf("empty filtered page: queries=%d badges=%d, want 0 and 3", len(spy.queries), len(emptyDraft.Badges()))
+	}
+}
+
+type queryFieldScanProbe int
+
+func (p *queryFieldScanProbe) String() string {
+	*p = *p + 1
+	return "probe"
+}
+
+func TestCompleteQueryMountAndDraftRequests(t *testing.T) {
+	t.Parallel()
+	var scans queryFieldScanProbe
+	fields := []Field{
+		{Name: "title", Kind: FieldText},
+		{Name: "contextKind", Kind: FieldChoice, Choices: []ChoiceOption{{Value: "url", Label: "URL"}}},
+		(Field{Name: "probe", Kind: FieldText}).WithPresentation(Map{"status": true}),
+	}
+	record := NewRecord(Ref{Kind: "context", ID: "ctx"}, Schema{Kind: "context", Fields: fields},
+		Map{"title": "Context", "contextKind": "url", "probe": &scans}, nil, nil)
+	var requests []QuerySpec
+	spec := QuerySpec{Kind: "context", SortBy: "title", IncludeArchived: true, Page: NewPagination(1, 50)}
+	source := SourceConfig{From: SourceQuery, Kind: "context", QueryFilter: true, SortBy: "title"}
+	nav, err := source.NewQueryNav("Context Items", spec, Route{}, nil, func(query QuerySpec) (RecordSet, error) {
+		requests = append(requests, query)
+		return NewPagedRecordSet([]Record{record}, nil, query, *query.Page, 1).WithFields(fields), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scans == 0 {
+		t.Fatal("field scan probe did not observe materialization")
+	}
+	if len(requests) != 1 {
+		t.Fatalf("mount issued %d requests, want 1", len(requests))
+	}
+	scans = 0
+	region := NewRegion(RegionSpec{ID: "context", Kind: RegionList, Nav: nav})
+	page := NewPage(PageSpec{Regions: []Region{region}}).Focus(region.ID())
+	focused, _ := page.FocusedRegion()
+	draft, err := focused.nav.QueryDraft(QueryFilter, focused.DefaultColumns(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nav = nav.WithQuery(draft)
+	draft = draft.enterFilter().editText("contextKind", false).exitInput().toggle()
+	draft = draft.moveZone(1)
+	for range 8 {
+		draft = draft.move(1, "slot").move(-1, "slot")
+		_ = draft.Configuration()
+	}
+	draft = draft.configure("value", "url")
+	if len(requests) != 1 || scans != 0 {
+		t.Fatalf("focus and draft added %d requests and %d field scans", len(requests)-1, scans)
+	}
+	nav = nav.WithQuery(draft)
+	if len(requests) != 2 || !nav.Filter().ReferencesField("contextKind") {
+		t.Fatalf("changed draft applied with requests=%d, rules=%+v", len(requests), nav.Filter().Rules())
+	}
+}
+
+type queryEditorLoader struct{}
+
+func (queryEditorLoader) Open(route Route) (Page, error) {
+	editor := NewRegion(RegionSpec{ID: "editor", Kind: RegionList})
+	return NewPage(PageSpec{Route: route, FocusID: editor.ID(), Regions: []Region{editor}}), nil
+}
+
+func TestPartialQueryPreviewMountAndDraftRequests(t *testing.T) {
+	t.Parallel()
+	schema := Schema{Kind: "task", Fields: []Field{{Name: "title", Kind: FieldText}}}
+	previewFields := []Field{{Name: "previewField", Kind: FieldText}}
+	sourceFields := []Field{{Name: "declaredField", Kind: FieldChoice, Choices: []ChoiceOption{{Value: "ready", Label: "Ready"}}}}
+	rows := make([]Record, 252)
+	for i := range rows {
+		props := Map{"title": fmt.Sprintf("Task %03d", i), "archiveStatus": "active"}
+		if i == 1 {
+			props["extraField"] = "outside the mounted page"
+		}
+		if i == len(rows)-1 {
+			props["archiveStatus"] = "archived"
+		}
+		rows[i] = NewRecord(Ref{Kind: "task", ID: fmt.Sprint(i)}, schema, props, nil, nil)
+	}
+	reader := &spyZeroScanReader{}
+	reader.read = func(spec QuerySpec) (RecordSet, error) {
+		if spec.Page == nil {
+			return RecordSet{}, fmt.Errorf("unexpected unpaged query")
+		}
+		got := rows
+		if !spec.IncludeArchived {
+			got = got[:len(got)-1]
+		}
+		fields := sourceFields
+		if len(reader.queries) == 1 {
+			fields = previewFields
+		}
+		return NewPagedRecordSet(got[:min(spec.Page.MaxSize(), len(got))], reader, spec, *spec.Page, len(got)).WithFields(fields), nil
+	}
+
+	region := NewRegion(RegionSpec{ID: "preview", Kind: RegionList}).RequestPreview("task", 1)
+	_, _, token, _ := region.PendingPreview()
+	page := NewPage(PageSpec{Regions: []Region{region}, Loader: queryEditorLoader{}})
+	screen := NewScreen(page, "", Size{})
+	spec := QuerySpec{Kind: "task", Page: NewPagination(1, 1)}
+	loaded, err := reader.Query(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen = screen.SettlePreview(SettleEvent{RegionID: region.ID(), Kind: "task", Token: token}, loaded)
+	screen = screen.withTop(screen.Top().Page().Focus(region.ID()))
+	region, _ = screen.Top().Page().FocusedRegion()
+	if region.nav.Items().Len() != 1 || len(reader.queries) != 1 {
+		t.Fatalf("preview acceptance and focus: rows=%d requests=%d, want 1 each", region.nav.Items().Len(), len(reader.queries))
+	}
+
+	rs := region.openCollectionQuery(NewRunState(screen, nil), Args{"page": "query", "mode": string(QueryFilter)})
+	if rs.Err() != nil {
+		t.Fatal(rs.Err())
+	}
+	if len(reader.queries) != 3 {
+		t.Fatalf("editor open issued %d requests, want preview, bounded source and active count", len(reader.queries))
+	}
+	facets, active := reader.queries[1], reader.queries[2]
+	if facets.Page == nil || facets.Page.PageNumber() != 1 || facets.Page.MaxSize() != 250 || !facets.IncludeArchived {
+		t.Fatalf("editor source query = %+v, want page 1 of 250 including archived", facets)
+	}
+	if active.Page == nil || active.Page.PageNumber() != 1 || active.Page.MaxSize() != 1 ||
+		active.IncludeArchived || active.Filter == nil || !active.Filter.OnlyEqualRule("archiveStatus", "active") {
+		t.Fatalf("editor count query = %+v, want page 1 of 1 for active records", active)
+	}
+	editor, _ := rs.Screen().Top().Page().FocusedRegion()
+	draft, _ := editor.Query()
+	for _, name := range []string{"title", "previewField", "extraField"} {
+		if _, ok := draft.sourceField(name); !ok {
+			t.Errorf("editor lost field %q", name)
+		}
+	}
+	if field, ok := draft.sourceField("declaredField"); !ok || !slices.Equal(field.Choices, sourceFields[0].Choices) {
+		t.Errorf("editor lost declared field metadata: %+v", field)
+	}
+	options := draft.Configuration()[0].Options
+	for _, label := range []string{"Active 251", "Archived 1"} {
+		if !slices.ContainsFunc(options, func(option QueryOption) bool { return option.Label == label }) {
+			t.Errorf("archive options = %+v, missing %q", options, label)
+		}
+	}
+	for range 4 {
+		editor = editor.editCollectionQuery(Args{"action": "focus"})
+		editor = editor.editCollectionQuery(Args{"action": "move", "axis": "slot"})
+		_ = editor.query.Configuration()
+	}
+	if len(reader.queries) != 3 {
+		t.Fatalf("draft navigation raised the request count to %d", len(reader.queries))
+	}
+
+	editor = editor.editCollectionQuery(Args{"action": "enterFilter"})
+	editor = editor.editCollectionQuery(Args{"action": "type", "text": "archiveStatus"})
+	editor = editor.editCollectionQuery(Args{"action": "exitInput"})
+	editor = editor.editCollectionQuery(Args{"action": "toggle"})
+	rs = editor.applyCollectionQuery(rs, nil)
+	region, _ = rs.Screen().Top().Page().FocusedRegion()
+	if len(reader.queries) != 4 || !reader.queries[3].IncludeArchived || region.nav.Items().TotalItems() != len(rows) {
+		t.Fatalf("filter apply: requests=%d total=%d, want 4 requests and %d rows", len(reader.queries), region.nav.Items().TotalItems(), len(rows))
 	}
 }

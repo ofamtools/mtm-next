@@ -1,6 +1,7 @@
 package subsystems
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"reflect"
@@ -16,6 +17,9 @@ type designEdit struct {
 	patch  values.PropertyPatch
 }
 
+// designSandbox lays drafts over the reader it is bound to: the live graph,
+// or the graph of one Frame. Drafts are keyed by the identity that reader
+// knows a record by, so an edited ID keeps its record, links and history.
 type designSandbox struct {
 	values.GraphReader
 	history []designEdit
@@ -23,46 +27,45 @@ type designSandbox struct {
 	drafts  map[values.Ref]values.Record
 }
 
+func (s designSandbox) overlay() recordOverlay {
+	rows := make(map[values.Ref]*values.Record, len(s.drafts))
+	for origin, draft := range s.drafts {
+		rows[origin] = &draft
+	}
+	return recordOverlay{base: s.GraphReader, rows: rows}
+}
+
+func (s designSandbox) origin(ref values.Ref) values.Ref { return s.overlay().origin(ref) }
+
 func (s designSandbox) project(r values.Record) values.Record {
-	if draft, ok := s.drafts[r.Ref()]; ok {
+	if draft, ok := s.drafts[s.origin(r.Ref())]; ok {
 		r = draft
 	}
 	return r.Sample(s)
 }
 
-func (s designSandbox) Load(ref values.Ref) (values.Record, error) {
-	if draft, ok := s.drafts[ref]; ok {
-		return draft.Sample(s), nil
-	}
-	r, err := s.GraphReader.Load(ref)
-	if err != nil {
-		return values.Record{}, err
-	}
-	return r.Sample(s), nil
-}
+func (s designSandbox) Load(ref values.Ref) (values.Record, error) { return s.overlay().load(ref, s) }
 
 func (s designSandbox) Query(spec values.QuerySpec) (values.RecordSet, error) {
-	rs, err := s.GraphReader.Query(spec)
-	if err != nil {
-		return values.RecordSet{}, err
-	}
-	return rs.Project(s, s.project), nil
+	return s.overlay().query(spec, s)
 }
 
-func (s designSandbox) Related(ref values.Ref, kind string) ([]values.Record, error) {
-	items, err := s.GraphReader.Related(ref, kind)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]values.Record, len(items))
-	for i, r := range items {
-		out[i] = s.project(r)
-	}
-	return out, nil
+func (s designSandbox) Related(ref values.Ref, hop string) ([]values.Record, error) {
+	return s.overlay().related(ref, hop, s)
+}
+
+func (s designSandbox) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
+	return s.overlay().relations(ref)
+}
+
+func (s designSandbox) SchemaKinds() []string { return schemaKinds(s.GraphReader) }
+
+func (s designSandbox) RecordBindingFacts(record values.Record) values.Map {
+	return bindingFacts(s.GraphReader, record)
 }
 
 func (s designSandbox) edit(r values.Record, fields values.Map) designSandbox {
-	patch := values.NewPropertyPatch(r.Ref(), values.CopyJSONMap(fields))
+	patch := values.NewPropertyPatch(s.origin(r.Ref()), values.CopyJSONMap(fields))
 	s.history = append(s.history[:s.applied:s.applied], designEdit{r.Sample(nil), patch})
 	return s.replay(len(s.history))
 }
@@ -73,15 +76,28 @@ func (s designSandbox) replay(count int) designSandbox {
 	for _, edit := range s.history[:s.applied] {
 		raw := edit.before.Raw()
 		maps.Copy(raw, edit.patch.Fields())
-		ref := edit.patch.Ref()
-		s.drafts[ref] = values.NewRecord(ref, edit.before.Schema(), raw, nil, nil)
+		s.drafts[edit.patch.Ref()] = values.NewRecord(draftRef(edit.before.Ref(), raw), edit.before.Schema(), raw, nil, nil)
 	}
 	return s
 }
 
+// draftRef is the identity a draft with properties raw has, starting from
+// ref. Where the record's own field takes a universal property's plain name,
+// the property is under its full name.
+func draftRef(ref values.Ref, raw values.Map) values.Ref {
+	universal := func(name, current string) string {
+		if _, full := raw["*."+name]; full {
+			name = "*." + name
+		}
+		return cmp.Or(values.Args(raw).String(name, ""), current)
+	}
+	return values.Ref{Kind: universal("recordKind", ref.Kind), ID: universal("id", ref.ID)}
+}
+
 func (s designSandbox) original(ref values.Ref) values.Record {
+	origin := s.origin(ref)
 	for _, e := range s.history[:s.applied] {
-		if e.patch.Ref() == ref {
+		if e.patch.Ref() == origin {
 			return e.before
 		}
 	}
@@ -91,7 +107,7 @@ func (s designSandbox) original(ref values.Ref) values.Record {
 func (s designSandbox) changed(ref values.Ref) values.Map {
 	initial := s.original(ref).Raw()
 	patch := values.Map{}
-	for key, v := range s.drafts[ref].Raw() {
+	for key, v := range s.drafts[s.origin(ref)].Raw() {
 		if old, ok := initial[key]; !ok || !reflect.DeepEqual(old, v) {
 			patch[key] = v
 		}
@@ -115,7 +131,8 @@ func (s designSandbox) diff() string {
 }
 
 func (s designSandbox) forget(ref values.Ref) designSandbox {
-	history := slices.DeleteFunc(slices.Clone(s.history[:s.applied]), func(e designEdit) bool { return e.patch.Ref() == ref })
+	origin := s.origin(ref)
+	history := slices.DeleteFunc(slices.Clone(s.history[:s.applied]), func(e designEdit) bool { return e.patch.Ref() == origin })
 	s.history = history
 	return s.replay(len(history))
 }

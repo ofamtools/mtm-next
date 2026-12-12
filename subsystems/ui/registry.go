@@ -19,26 +19,11 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-// ViewAdapter builds one ochazuke ViewNode tree from a ViewInput.
-type ViewAdapter interface {
-	Key() string
-	Build(in values.ViewInput) (ochazukeui.ViewNode, error)
-}
-
-// AdapterFunc adapts a plain function into a ViewAdapter.
-type AdapterFunc struct {
-	Name string
-	Fn   func(in values.ViewInput) (ochazukeui.ViewNode, error)
-}
-
-func (a AdapterFunc) Key() string { return a.Name }
-
-func (a AdapterFunc) Build(in values.ViewInput) (ochazukeui.ViewNode, error) { return a.Fn(in) }
-
 // ViewRegistry maps adapter keys ("show", "table", ...) to ViewAdapters.
 type ViewRegistry struct {
 	adapters   map[string]ViewAdapter
 	decorators *DecoratorRegistry
+	revision   uint64
 }
 
 // NewViewRegistry returns a registry holding every built-in adapter.
@@ -47,14 +32,15 @@ func NewViewRegistry(decorators *DecoratorRegistry) *ViewRegistry {
 		decorators = NewDecoratorRegistry()
 	}
 	r := &ViewRegistry{adapters: map[string]ViewAdapter{}, decorators: decorators}
-	for key, fn := range r.builtins() {
-		r.Register(AdapterFunc{Name: key, Fn: fn})
-	}
+	r.registerBuiltins()
 	return r
 }
 
 // Register adds or replaces an adapter under its Key.
-func (r *ViewRegistry) Register(a ViewAdapter) { r.adapters[a.Key()] = a }
+func (r *ViewRegistry) Register(a ViewAdapter) {
+	r.adapters[a.Key()] = a
+	r.revision++
+}
 
 // Lookup returns the adapter registered under key.
 func (r *ViewRegistry) Lookup(key string) (ViewAdapter, bool) {
@@ -98,40 +84,41 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 	return node, err
 }
 
-type buildFn = func(in values.ViewInput) (ochazukeui.ViewNode, error)
-
-func (r *ViewRegistry) builtins() map[string]buildFn {
-	return map[string]buildFn{
-		"composition":     buildComposition,
-		"show":            buildShow,
-		"stored_page":     buildStoredPage,
-		"record-markdown": buildRecordMarkdown,
-		"edit":            buildEdit,
-		"table":           r.buildTable,
-		"tree":            r.buildTree,
-		"grouped":         r.buildGrouped,
-		"tabs":            buildTabs,
-		"chips":           buildChips,
-		"picker":          buildPicker,
-		"query-editor":    buildQueryEditor,
-		"sections":        buildSections,
-		"markdown":        buildMarkdown,
-		"rich":            r.buildRich,
-		"cards":           r.buildCards,
-		"screen":          buildScreen,
-		"confirm":         buildConfirm,
-		"help":            buildHelp,
-		"inspect":         buildInspect,
-		"code":            buildCode,
-		"diff":            buildDiff,
-		"composer":        buildComposer,
-		"toast":           buildToast,
-		"theme-samples":   r.buildThemeSamples,
-		"relation-graph":  BuildRelationGraph,
-		"approval-queue":  r.buildApprovalQueue,
-		"approval-detail": buildApprovalDetail,
-		"paint":           buildPaint,
+func (r *ViewRegistry) registerBuiltins() {
+	register := func(key string, build func(values.ViewInput) (ochazukeui.ViewNode, error)) {
+		r.Register(AdapterFunc{Name: key, Fn: build})
 	}
+	register("composition", buildComposition)
+	register("show", buildShow)
+	register("stored_page", buildStoredPage)
+	register("record-markdown", buildRecordMarkdown)
+	register("edit", buildEdit)
+	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any {
+		return tableInputs(in)
+	}})
+	register("tree", r.buildTree)
+	register("grouped", r.buildGrouped)
+	register("tabs", buildTabs)
+	register("chips", buildChips)
+	register("picker", buildPicker)
+	register("query-editor", buildQueryEditor)
+	register("sections", buildSections)
+	register("markdown", buildMarkdown)
+	register("screen", buildScreen)
+	register("confirm", buildConfirm)
+	register("help", buildHelp)
+	register("inspect", buildInspect)
+	register("code", buildCode)
+	register("diff", buildDiff)
+	register("composer", buildComposer)
+	register("toast", buildToast)
+	register("theme-samples", r.buildThemeSamples)
+	register("relation-graph", BuildRelationGraph)
+	register("paint", buildPaint)
+	r.Register(AdapterFunc{Name: "rich", Fn: r.buildRich, ReadsGraph: true})
+	r.Register(AdapterFunc{Name: "cards", Fn: r.buildCards, ReadsGraph: true})
+	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, ReadsGraph: true})
+	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, ReadsGraph: true})
 }
 
 // ---- shared input helpers ---------------------------------------------------
@@ -272,6 +259,10 @@ func (b NodeBuilder) Node() ochazukeui.ViewNode { return b.node }
 // withPageFacts adds the pagination facts, subtitle and badge to node.
 func withPageFacts(node ochazukeui.ViewNode, in values.ViewInput) ochazukeui.ViewNode {
 	facts, label := pageFacts(in)
+	return addPageFacts(node, facts, label)
+}
+
+func addPageFacts(node ochazukeui.ViewNode, facts map[string]any, label string) ochazukeui.ViewNode {
 	if facts == nil {
 		return node
 	}
@@ -533,8 +524,18 @@ func tableColumns(set values.RecordSet) []string {
 	return fieldNames(set.AllFields())
 }
 
-func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	display := timestampDisplayFromParams(in.Params)
+type tableInput struct {
+	viewport               values.RecordSet
+	columns                []string
+	headings               map[int]string
+	matches, checked       []bool
+	rows, selected, cursor int
+	checkedCount           int
+	pageFacts              map[string]any
+	pageLabel              string
+}
+
+func tableInputs(in values.ViewInput) tableInput {
 	all := inputSet(in)
 	set, selected := viewportSet(in)
 	params := values.Args(in.Params)
@@ -547,6 +548,34 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	} else if len(cols) == 0 {
 		cols = tableColumns(all)
 	}
+	offset := viewportOffset(in)
+	table := tableInput{
+		viewport: set, columns: cols, headings: collectionHeadings(in, offset, set.Len()),
+		rows: all.Len(), selected: selected, cursor: cursor(in),
+	}
+	table.pageFacts, table.pageLabel = pageFacts(in)
+	if in.Nav != nil {
+		table.matches = make([]bool, set.Len())
+		for i := range table.matches {
+			table.matches[i] = searchMatch(in, offset+i)
+		}
+	}
+	if in.Nav != nil && params.Bool("multiSelect", false) {
+		table.checkedCount = len(in.Nav.CheckedRefs())
+		table.checked = make([]bool, set.Len())
+		for i := range table.checked {
+			rec, _ := set.At(i)
+			table.checked[i] = in.Nav.IsChecked(rec.Ref())
+		}
+	}
+	return table
+}
+
+func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	display := timestampDisplayFromParams(in.Params)
+	params := values.Args(in.Params)
+	table := tableInputs(in)
+	set, cols := table.viewport, table.columns
 	multiSelect := params.Bool("multiSelect", false)
 	hintKeys := hasPickerHints(set)
 	headers := cols
@@ -562,11 +591,10 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	rows := make([]ochazukeui.TableRowSpec, 0, set.Len())
 	refs := make([]string, 0, set.Len())
-	offset := viewportOffset(in)
-	headings := collectionHeadings(in, offset, set.Len())
-	selection := selected
+	themes := make([]string, 0, set.Len())
+	selection := table.selected
 	for i, rec := range set.Items() {
-		if label, exists := headings[i]; exists {
+		if label, exists := table.headings[i]; exists {
 			cells := []any{label}
 			if len(in.Decorators) > 0 {
 				cells = append([]any{""}, cells...)
@@ -579,7 +607,8 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			}
 			rows = append(rows, ochazukeui.TableRowSpec{Cells: cells, Tone: "accent"})
 			refs = append(refs, "")
-			if i <= selected {
+			themes = append(themes, "")
+			if i <= table.selected {
 				selection++
 			}
 		}
@@ -594,7 +623,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 		}
 		if multiSelect {
 			mark, markTone := "[ ]", "muted"
-			if in.Nav != nil && in.Nav.IsChecked(rec.Ref()) {
+			if len(table.checked) != 0 && table.checked[i] {
 				mark, markTone = "[x]", "accent"
 			}
 			row.Cells = append([]any{mark}, row.Cells...)
@@ -604,25 +633,27 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			row.Cells = append([]any{pickerHintCell(pickerRowHint(rec))}, row.Cells...)
 			row.CellTones = append([]string{"key"}, row.CellTones...)
 		}
-		if searchMatch(in, offset+i) {
+		if len(table.matches) != 0 && table.matches[i] {
 			row.Tone = "match"
 		}
 		rows = append(rows, row)
 		refs = append(refs, rec.Ref().String())
+		themes = append(themes, recordThemeName(rec))
 	}
 	id := nodeID(in, "table")
-	facts := map[string]any{"empty": all.Empty(), "rows": all.Len(), "cursor": cursor(in)}
+	facts := map[string]any{"empty": table.rows == 0, "rows": table.rows, "cursor": table.cursor}
 	if multiSelect && in.Nav != nil {
-		facts["checkedCount"] = len(in.Nav.CheckedRefs())
+		facts["checkedCount"] = table.checkedCount
 	}
 	props["columns"], props["rows"], props["rowRefs"], props["selected"] = headers, rows, refs, selection
-	return withPageFacts(ochazukeui.ViewNode{
+	props["rowThemes"] = themes
+	return addPageFacts(ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true,
 		Traits: []string{"nav", "scroll", "filter", "select"},
 		Filter: &ochazukeui.FilterSpec{ID: id, Fields: cols},
 		Facts:  facts,
 		Props:  props,
-	}, in), nil
+	}, table.pageFacts, table.pageLabel), nil
 }
 
 func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string, display timestampDisplay) ochazukeui.TableRowSpec {

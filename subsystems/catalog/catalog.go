@@ -28,5 +28,8 @@ func (c *Catalog) Reader() values.CatalogReader { return c.engine }
 // Writer returns the catalog's mutation API without building a read snapshot.
 func (c *Catalog) Writer() values.CatalogWriter { return c.engine }
 
+// Rev returns the catalog revision: it grows by one with every change.
+func (c *Catalog) Rev() int64 { return c.engine.Rev() }
+
 // Fork starts an independent catalog at the current revision.
 func (c *Catalog) Fork() *Catalog { return &Catalog{engine: c.engine.fork()} }

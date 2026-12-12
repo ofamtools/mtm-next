@@ -18,8 +18,9 @@ const EffectPreviewSettle = "previewSettle"
 
 // PreviewCache is an immutable set of first pages at a store revision.
 type PreviewCache struct {
-	revision int64
-	pages    map[string]RecordSet
+	revision      int64
+	queryRevision queryRevision
+	pages         map[string]Nav
 }
 
 // SyncRev drops pages from a different revision and reports invalidation.
@@ -32,15 +33,15 @@ func (c PreviewCache) SyncRev(revision int64) (PreviewCache, bool) {
 
 // Get returns an earlier first page for kind.
 func (c PreviewCache) Get(kind string) (RecordSet, bool) {
-	set, ok := c.pages[kind]
-	return set, ok
+	nav, ok := c.pages[kind]
+	return nav.Items(), ok
 }
 
 // Put keeps set as kind's first page without changing earlier snapshots.
 func (c PreviewCache) Put(kind string, set RecordSet) PreviewCache {
-	pages := make(map[string]RecordSet, len(c.pages)+1)
+	pages := make(map[string]Nav, len(c.pages)+1)
 	maps.Copy(pages, c.pages)
-	pages[kind] = set
+	pages[kind] = NewNav(kind, set).withQueryResultDefaults()
 	c.pages = pages
 	return c
 }
@@ -135,11 +136,31 @@ type PreviewSlot struct {
 	navOrder  []string
 }
 
-func (s PreviewSlot) syncRev(rev int64) PreviewSlot {
+func (s PreviewSlot) syncRev(rev int64, reader GraphReader) PreviewSlot {
 	cache, invalidated := s.cache.SyncRev(rev)
+	if !invalidated && (s.cache.queryRevision.known || len(s.cache.pages) > 0 || s.gate.IsPending()) {
+		return s
+	}
+	cache.queryRevision = readQueryRevision(reader, rev)
+	if invalidated && s.cache.queryRevision.known && cache.queryRevision.known {
+		cache.pages = make(map[string]Nav)
+		navs := maps.Clone(s.navs)
+		for kind, set := range s.cache.pages {
+			if s.cache.queryRevision.unchanged(cache.queryRevision, reader, []string{kind}) {
+				cache.pages[kind] = set
+				if prior, ok := navs[kind]; ok && prior.rev == s.cache.revision {
+					prior.rev = rev
+					navs[kind] = prior
+				}
+			}
+		}
+		s.navs = navs
+	}
 	s.cache = cache
 	if invalidated && !s.gate.IsPending() {
-		s.shownKind = ""
+		if _, kept := cache.Get(s.shownKind); !kept {
+			s.shownKind = ""
+		}
 	}
 	return s
 }
@@ -202,10 +223,10 @@ func (s PreviewSlot) request(kind string, count int) (PreviewSlot, Nav) {
 	return s, NewNav(kind, NewRecordSet(nil, nil))
 }
 
-func (s PreviewSlot) show(kind string, set RecordSet) (PreviewSlot, Nav) {
+func (s PreviewSlot) show(kind string) (PreviewSlot, Nav) {
 	s.gate = s.gate.Disarm()
 	s.shownKind = kind
-	fresh := NewNav(kind, set).withQueryResultDefaults()
+	fresh := s.cache.pages[kind]
 	prior, ok := s.navs[kind]
 	if !ok {
 		return s, fresh
@@ -227,22 +248,26 @@ func (s PreviewSlot) clear(title string) (PreviewSlot, Nav) {
 	return s, NewNav(title, NewRecordSet(nil, nil))
 }
 
-func (s PreviewSlot) follow(sel Record, selected bool, rev int64, nodeID, fallbackTitle string, nav Nav, delay time.Duration) (PreviewSlot, Nav, *Effect) {
+func (s PreviewSlot) follow(sel Record, selected bool, rev int64, nodeID, fallbackTitle string, nav Nav, delay time.Duration, reader GraphReader) (PreviewSlot, Nav, *Effect) {
 	if !selected {
 		s = s.saveNav(s.shownKind, s.cache.revision, nav)
 		cleared, empty := s.clear(fallbackTitle)
 		return cleared, empty, nil
 	}
 	kind := sel.NamedKind()
-	if s.shownKind != "" && (s.shownKind != kind || s.cache.revision != rev) {
-		s = s.saveNav(s.shownKind, s.cache.revision, nav)
+	shown, priorRev := s.shownKind, s.cache.revision
+	s = s.syncRev(rev, reader)
+	if shown != "" && (s.shownKind != shown || shown != kind) {
+		if s.shownKind == shown {
+			priorRev = rev
+		}
+		s = s.saveNav(shown, priorRev, nav)
 	}
-	s = s.syncRev(rev)
 	if s.isCurrent(kind) {
 		return s, nav, nil
 	}
-	if set, ok := s.cached(kind); ok {
-		shown, loaded := s.show(kind, set)
+	if _, ok := s.cached(kind); ok {
+		shown, loaded := s.show(kind)
 		return shown, loaded, nil
 	}
 	s.gate = s.gate.withDelay(delay)
@@ -285,14 +310,14 @@ func (r Region) RequestPreview(kind string, count int) Region {
 // ShowPreview shows kind's cached first page at once, dropping any pending
 // load. It reports false, changing nothing, when kind is not cached.
 func (r Region) ShowPreview(kind string) (Region, bool) {
-	set, ok := r.CachedPreview(kind)
+	_, ok := r.CachedPreview(kind)
 	if !ok {
 		return r, false
 	}
 	if r.preview.shownKind != "" && r.preview.shownKind != kind {
 		r.preview = r.preview.saveNav(r.preview.shownKind, r.preview.cache.revision, r.nav)
 	}
-	r.preview, r.nav = r.preview.show(kind, set)
+	r.preview, r.nav = r.preview.show(kind)
 	return r, true
 }
 
@@ -303,7 +328,7 @@ func (r Region) SettlePreview(kind string, token uint64, set RecordSet) (Region,
 	if !r.acceptsPreview(kind, token) {
 		return r, false
 	}
-	r.preview, r.nav = r.preview.store(kind, set).show(kind, set)
+	r.preview, r.nav = r.preview.store(kind, set).show(kind)
 	return r, true
 }
 
@@ -319,8 +344,8 @@ func (r Region) ClearPreview() Region {
 }
 
 // followPreview updates a follower and schedules a settle only on a cache miss.
-func (r Region) followPreview(sel Record, selected bool, rev int64, delay time.Duration) (Region, *Effect) {
-	slot, nav, effect := r.preview.follow(sel, selected, rev, r.ID(), r.Title(), r.Nav(), delay)
+func (r Region) followPreview(sel Record, selected bool, rev int64, delay time.Duration, reader GraphReader) (Region, *Effect) {
+	slot, nav, effect := r.preview.follow(sel, selected, rev, r.ID(), r.Title(), r.Nav(), delay, reader)
 	r.preview, r.nav = slot, nav
 	return r, effect
 }
@@ -328,10 +353,17 @@ func (r Region) followPreview(sel Record, selected bool, rev int64, delay time.D
 // SyncPreviews brings every debounced follower on the Page in line with
 // its sibling's selection.
 func (p Page) SyncPreviews(rev int64, delay time.Duration) (Page, []Effect) {
+	followers := p.debouncedFollowers()
+	if len(followers) == 0 {
+		return p, nil
+	}
+	if p.reader != nil {
+		rev = p.reader.Rev()
+	}
 	var effects []Effect
-	for _, r := range p.debouncedFollowers() {
+	for _, r := range followers {
 		sel, ok := p.siblingSelection(r)
-		next, fx := r.followPreview(sel, ok, rev, delay)
+		next, fx := r.followPreview(sel, ok, rev, delay, p.reader)
 		p = p.UpdateRegion(next.ID(), func(Region) Region { return next })
 		effects = appendPreviewEffect(effects, fx)
 	}

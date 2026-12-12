@@ -290,3 +290,7 @@ func (r *presentationReader) Relations(ref values.Ref) ([]values.RelativeRelatio
 	}
 	return nil, nil
 }
+
+func (r *presentationReader) QueryChangeSource() values.QueryChangeReader {
+	return values.QueryChangeSource(r.base)
+}

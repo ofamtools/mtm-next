@@ -3,6 +3,7 @@ package subsystems
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -21,7 +22,9 @@ type designer struct {
 	current       values.Record
 	choices       []values.Record
 	offset        int
-	catalog       values.CatalogReader
+	source        sampleSource
+	frame, opened int64 // the Frame being read (0 is the live graph), and the newest when the page opened
+	parked        map[int64]designSandbox
 	path          []string
 	positions     []int
 	cursor        int
@@ -39,7 +42,7 @@ type designTab struct {
 
 func (p *Prototype) registerDesignerSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	steps["designer.open"] = p.openDesigner
-	for _, action := range []string{"tab", "move", "enter", "back", "edit", "set", "save", "copy", "diff", "json", "undo", "replay", "discard", "probe", "select", "pin", "refresh", "subject"} {
+	for _, action := range []string{"tab", "move", "enter", "back", "edit", "set", "save", "copy", "diff", "json", "undo", "replay", "discard", "probe", "select", "pin", "refresh", "subject", "frame"} {
 		steps["designer."+action] = func(rs values.RunState, a values.Args) values.RunState { return p.design(rs, action, a) }
 	}
 }
@@ -51,7 +54,14 @@ func (p *Prototype) openDesigner(rs values.RunState, a values.Args) values.RunSt
 	}
 	region, _ := page.FocusedRegion()
 	params := values.Args(region.ViewParams())
-	d := designer{sandbox: designSandbox{GraphReader: p.reader}, host: region.ID(), catalog: p.catalog.Reader()}
+	latest, _ := p.frames.Latest()
+	d := designer{host: region.ID(), opened: latest.Number()}
+	if err := d.read(p, int64(a.Int("frame", 0))); err != nil {
+		return rs.Fail(err)
+	}
+	if err := d.sampleOccurrence(p, a.String("occurrence", "")); err != nil {
+		return rs.Fail(err)
+	}
 	target, ok := page.RegionByID(page.ID() + "/" + params.String("previewTarget", ""))
 	if !ok {
 		return rs.Fail(fmt.Errorf("designer preview target not found"))
@@ -76,6 +86,76 @@ func (p *Prototype) openDesigner(rs values.RunState, a values.Args) values.RunSt
 	}
 	d.refresh(p)
 	return d.show(rs.WithScreen(rs.Screen().OpenTab(page)))
+}
+
+// read binds the page to the live graph (number 0) or to one Frame. Each
+// keeps its own drafts, so moving between them loses none; one without
+// drafts is let go.
+func (d *designer) read(p *Prototype, number int64) error {
+	source := p.liveSource()
+	if number != 0 {
+		frame, ok := p.frames.Frame(number)
+		if !ok {
+			return fmt.Errorf("frame %d is not in the history", number)
+		}
+		var err error
+		if source, err = p.frameSource(frame); err != nil {
+			return err
+		}
+	}
+	parked := maps.Clone(d.parked)
+	if parked == nil {
+		parked = map[int64]designSandbox{}
+	}
+	if delete(parked, d.frame); len(d.sandbox.history) > 0 {
+		parked[d.frame] = d.sandbox
+	}
+	sandbox, held := parked[number]
+	if !held {
+		sandbox = designSandbox{GraphReader: source.reader}
+	}
+	d.parked, d.frame, d.source, d.sandbox = parked, number, source, sandbox
+	return nil
+}
+
+// sampleOccurrence makes the record drawn at node of the Frame the sample.
+// With no node it takes the focused one.
+func (d *designer) sampleOccurrence(p *Prototype, node string) error {
+	frame, ok := p.frames.Frame(d.frame)
+	if !ok {
+		return nil
+	}
+	place, found := frame.Tree().Focused()
+	if node != "" {
+		if place, found = frame.Tree().OccurrenceAt(node); !found {
+			return fmt.Errorf("frame %d draws nothing at %s", d.frame, node)
+		}
+	}
+	ref := place.Ref()
+	if !found || ref.Kind == "" || ref.ID == "" {
+		return nil
+	}
+	// A region or page is drawn too; only what the graph holds is a sample.
+	if _, err := d.sandbox.Load(ref); err == nil {
+		d.subject = &ref
+	}
+	return nil
+}
+
+// stepFrame moves delta Frames through the history. The live graph lies
+// after the newest Frame before the page opened.
+func (d *designer) stepFrame(p *Prototype, delta int) error {
+	number := d.frame + int64(delta)
+	if d.frame == 0 {
+		number = d.opened + 1 + int64(delta)
+	}
+	if number < 1 {
+		return fmt.Errorf("no earlier frame")
+	}
+	if number > d.opened {
+		number = 0
+	}
+	return d.read(p, number)
 }
 
 func (d *designer) selectRef(ref values.Ref) error {
@@ -159,7 +239,7 @@ func (d designer) loadSample(p *Prototype) (values.Page, error) {
 		if err != nil {
 			return values.Page{}, err
 		}
-		return p.ui.Preview(d.sandbox, cfg, values.Route{View: cfg.ID, Ref: d.subject})
+		return p.preview(d.source, d.sandbox, cfg, values.Route{View: cfg.ID, Ref: d.subject})
 	}
 	return values.Page{}, fmt.Errorf("select a definition to preview")
 }
@@ -187,13 +267,17 @@ func (d *designer) save(p *Prototype, id string) error {
 		if err != nil {
 			return err
 		}
+		// The copy exists from now on, so it is read from the live graph.
+		if err := d.read(p, 0); err != nil {
+			return err
+		}
 		return d.selectRef(next.Ref())
 	}
 	patch := d.sandbox.changed(ref)
 	if len(patch) == 0 {
 		return fmt.Errorf("no changes to %s", ref)
 	}
-	live, err := p.reader.Load(ref)
+	live, err := p.reader.Load(d.sandbox.origin(ref))
 	if err != nil {
 		return err
 	}
@@ -232,6 +316,8 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 	}
 	var err error
 	var listed values.Ref
+	// An undone ID or another Frame may not know the drafted identity.
+	origin := d.sandbox.origin(d.current.Ref())
 	if d.current.Ref().IsZero() && d.cursor < len(d.choices) {
 		listed = d.choices[d.cursor].Ref()
 	}
@@ -337,8 +423,15 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		}
 		d.sandbox = d.sandbox.replay(count)
 		d.path, d.positions, d.cursor = nil, nil, 0
+	case "frame":
+		if err = d.stepFrame(p, a.Int("delta", -1)); err == nil {
+			if frame, ok := p.frames.Frame(d.frame); ok {
+				d.notice = frame.Summary()
+			}
+			d.path, d.positions, d.cursor = nil, nil, 0
+		}
 	case "discard":
-		d.sandbox = designSandbox{GraphReader: p.reader}
+		d.sandbox = designSandbox{GraphReader: d.source.reader}
 		d.path, d.positions, d.cursor, d.panel = nil, nil, 0, ""
 		d.notice = "All drafts discarded"
 	case "probe":
@@ -347,16 +440,19 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		}
 		before, after := d.sandbox.bindings()
 		keys := a.String("value", "")
-		rule, ok := p.PreviewBinding(values.NewScreen(d.sample, "", rs.Screen().Size()), before, after, strings.Fields(keys))
-		d.notice = keys + " · unbound"
-		if ok {
-			d.notice = keys + " · " + rule.Verb
+		probe, e := d.probe(p, rs.Screen().Size(), before, after, strings.Fields(keys))
+		if e != nil {
+			return rs.Fail(e)
 		}
+		d.notice = keys + " · " + probe
 		return d.show(rs)
 	}
-	shouldRefresh := action == "undo" || action == "replay" || action == "discard" || action == "refresh"
-	if shouldRefresh && !d.current.Ref().IsZero() {
-		d.current, err = d.sandbox.Load(d.current.Ref())
+	shouldRefresh := action == "undo" || action == "replay" || action == "discard" || action == "refresh" || action == "frame"
+	if err == nil && shouldRefresh && !d.current.Ref().IsZero() {
+		d.current, err = d.sandbox.Load(origin)
+		if err != nil && action == "frame" { // it did not exist then
+			err = d.list(values.Ref{})
+		}
 	}
 	if err != nil {
 		return rs.Fail(err)
@@ -368,6 +464,20 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		}
 	}
 	return d.show(rs)
+}
+
+// probe names what keys resolve to with the drafted bindings. On a Frame the
+// keys meet its captured state, and the original answer stands beside.
+func (d designer) probe(p *Prototype, size values.Size, before, after []values.Record, keys []string) (string, error) {
+	if frame, ok := p.frames.Frame(d.frame); ok {
+		original, rebound, err := p.ProbeFrame(frame, before, after, keys)
+		return fmt.Sprintf("original %s · rebound %s", original, rebound), err
+	}
+	bindings, err := rebind(d.source.catalog, before, after)
+	if err != nil {
+		return "", err
+	}
+	return p.probeKeys(bindings, values.NewScreen(d.sample, "", size), keys).String(), nil
 }
 
 func (d designer) prompt(rs values.RunState, action, label, value string) values.RunState {

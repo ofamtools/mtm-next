@@ -53,6 +53,7 @@ func (e *engine) setThemes(records []values.Record, scopePalettes values.Map) er
 		definitions[rec.Ref().ID] = themeDefinition{theme: theme, palette: palette, signals: values.Args(raw).Strings("signals")}
 	}
 	e.themes = definitions
+	e.themesRevision++
 	e.scopePalettes = make(map[string]string, len(scopePalettes))
 	for scope, palette := range scopePalettes {
 		if name, ok := palette.(string); ok {

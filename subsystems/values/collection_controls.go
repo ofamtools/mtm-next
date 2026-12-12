@@ -160,45 +160,81 @@ func (r Region) openCommandInput(rs RunState, args Args) RunState {
 
 const queryFacetScanCap = 250
 
-func (n Nav) exceedsFacetScanCap() bool {
-	if len(n.groupSources) > 0 {
-		total := 0
-		for _, group := range n.groupSources {
-			total += group.Items.TotalItems()
-			if total > queryFacetScanCap {
-				return true
+// queryDraftSource snapshots the collection once when the editor opens.
+func (n Nav) queryDraftSource() (RecordSet, []Field, error) {
+	if n.collectionQuery != nil {
+		partialGroups := slices.ContainsFunc(n.groupSources, func(group Group) bool {
+			return group.Items.Len() < group.Items.TotalItems()
+		})
+		if partialGroups || n.rooted() || n.filter.withoutEmptyRules().Active() || n.items.Len() < n.items.TotalItems() {
+			source, err := n.querySourceCapped()
+			if err != nil {
+				return RecordSet{}, nil, err
 			}
+			return source, slices.Concat(n.mountedFields, source.AllFields()), nil
 		}
-		return false
+		return n.items.Limit(queryFacetScanCap), slices.Clone(n.mountedFields), nil
 	}
-	return n.items.TotalItems() > queryFacetScanCap ||
-		(n.querySource != nil && n.querySource.TotalItems() > queryFacetScanCap)
+
+	source := n.items
+	switch {
+	case n.panes != nil:
+		source = n.panes.source
+	case len(n.groupSources) > 0:
+		source, err := n.querySourceCapped()
+		if err != nil {
+			return RecordSet{}, nil, err
+		}
+		return source, slices.Concat(n.items.fields, source.AllFields()), nil
+	case n.querySource != nil:
+		source = *n.querySource
+	}
+	if source.allItems != nil {
+		source.items = source.allItems
+	}
+	source = source.Limit(queryFacetScanCap)
+	fields := source.AllFields()
+	if n.querySource != nil {
+		fields = slices.Concat(n.items.AllFields(), fields)
+	}
+	return source, fields, nil
 }
 
 func (n Nav) querySourceCapped() (RecordSet, error) {
 	if n.panes != nil {
 		return n.panes.source.Limit(queryFacetScanCap), nil
 	}
-	if n.collectionQuery != nil && n.collectionQuery.base.Page != nil {
+	if n.collectionQuery != nil {
 		return n.collectionQuery.load(FilterSpec{}, nil, NewPagination(1, queryFacetScanCap))
 	}
-	if n.exceedsFacetScanCap() {
-		if n.querySource != nil {
-			return n.querySource.Limit(queryFacetScanCap).WithFields(n.querySource.fields), nil
-		}
-		if len(n.groupSources) > 0 {
-			var rows []Record
-			var fields []Field
-			for _, group := range n.groupSources {
-				fields = append(fields, group.Items.fields...)
-				remaining := queryFacetScanCap - len(rows)
-				rows = append(rows, group.Items.items[:min(remaining, group.Items.Len())]...)
-			}
-			return NewRecordSet(rows, nil).WithFields(fields), nil
-		}
-		return n.items.Limit(queryFacetScanCap).WithFields(n.items.fields), nil
+	total := 0
+	for _, group := range n.groupSources {
+		total += group.Items.TotalItems()
 	}
-	return n.FilterSource()
+	var rows []Record
+	var fields []Field
+	for _, group := range n.groupSources {
+		set := group.Items
+		fields = append(fields, set.fields...)
+		if total <= queryFacetScanCap && set.Len() < set.TotalItems() {
+			var err error
+			set, err = set.Page(1, set.TotalItems())
+			if err != nil {
+				return RecordSet{}, err
+			}
+			fields = append(fields, set.fields...)
+		}
+		remaining := queryFacetScanCap - len(rows)
+		rows = append(rows, set.items[:min(remaining, set.Len())]...)
+	}
+	return NewRecordSet(rows, nil).WithFields(fields), nil
+}
+
+func (n Nav) updateMountedFields() Nav {
+	if n.collectionQuery != nil {
+		n.mountedFields = n.items.AllFields()
+	}
+	return n
 }
 
 // FilterSource supplies all source rows for property discovery and value counts.
