@@ -49,6 +49,12 @@
       "showFormat": "code"
     },
     {
+      "name": "stderr",
+      "type": "string",
+      "description": "what the command wrote to stderr (also the tail of output)",
+      "showFormat": "code"
+    },
+    {
       "name": "task",
       "type": "ref",
       "refKinds": [

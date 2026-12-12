@@ -87,5 +87,27 @@
         }
       }
     ]
+  },
+  {
+    "id": "register.yank",
+    "description": "Yank text into a register (default: the unnamed register \", mirrored from 0)",
+    "params": [
+      {"name": "value", "type": "string", "required": true, "description": "the text to keep"},
+      {"name": "reg", "type": "string", "description": "one-character register name (default unnamed register \")"},
+      {"name": "origin", "type": "string", "description": "the record or screen the text came from"}
+    ],
+    "tags": [
+      "editing"
+    ]
+  },
+  {
+    "id": "register.insert",
+    "description": "Type a register into the focused text input (ctrl+r then the register's name)",
+    "params": [
+      {"name": "reg", "type": "string", "description": "one-character register name (default: the key typed after the binding, else the unnamed register \")"}
+    ],
+    "tags": [
+      "editing"
+    ]
   }
 ]

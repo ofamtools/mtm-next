@@ -88,7 +88,7 @@ const externalDrivers = mod + "/ext/"
 var extOwners = map[string][]string{
 	externalDrivers + "files":      {mod + "/subsystems/ui"},
 	externalDrivers + "git":        {mod + "/subsystems/filesystem"},
-	externalDrivers + "exec":       {mod + "/subsystems/filesystem", mod + "/subsystems/aitools"},
+	externalDrivers + "exec":       {mod + "/subsystems/filesystem", mod + "/subsystems/aitools", mod + "/subsystems/shellio"},
 	externalDrivers + "extensions": {mod + "/subsystems/extensions"},
 	externalDrivers + "daemon":     {mod + "/subsystems/terminal"},
 	externalDrivers + "sqlite":     {mod + "/subsystems/records"},
@@ -230,6 +230,10 @@ var policies = map[string]policy{
 		allowTests: []string{mod + "/data", mod + "/subsystems/config", mod + "/subsystems/records"},
 		forbidDeps: horizontalPeerPolicy.forbidDeps,
 	},
+	mod + "/subsystems/shellio": {
+		allow:      []string{externalDrivers + "exec"},
+		forbidDeps: horizontalPeerPolicy.forbidDeps,
+	},
 	mod + "/subsystems/sysstats": {
 		allow:      []string{mod + "/subsystems/values", "golang.org/x/sys/unix"},
 		forbidDeps: horizontalPeerPolicy.forbidDeps,
@@ -295,7 +299,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/aitools", mod + "/subsystems/serving",
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
-			mod + "/subsystems/queue", mod + "/subsystems/refiner",
+			mod + "/subsystems/queue", mod + "/subsystems/refiner", mod + "/subsystems/shellio",
 			mod + "/data",
 		},
 		allowTests: []string{mod + "/daemon", mod + "/subsystems/terminal"},

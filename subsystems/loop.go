@@ -26,6 +26,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/registry"
 	"ofam.dev/mtm-next/subsystems/rendering"
 	"ofam.dev/mtm-next/subsystems/serving"
+	"ofam.dev/mtm-next/subsystems/shellio"
 	"ofam.dev/mtm-next/subsystems/ui"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -50,6 +51,7 @@ type Prototype struct {
 	serving    *serving.Serving
 	aiTools    *aitools.AITools
 	extensions *extensions.Extensions
+	shell      *shellio.ShellIO
 
 	extBundlesDir  string
 	configBindings map[string]values.BindingRule
@@ -109,6 +111,7 @@ type prototypeOptions struct {
 	panes        values.PaneLiveness
 	paneCtrl     PaneControl
 	mailNotifier MailNotifier
+	shellRunner  shellio.Runner
 }
 
 // WithPaneHost names the terminal host that knows which panes still run.
@@ -173,6 +176,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		paneLife:     lifecycle,
 
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
+		shell:      shellio.New(shellio.Options{Runner: opts.shellRunner}),
 		filesystem: files,
 		aiTools:    tools,
 	}

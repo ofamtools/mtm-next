@@ -17,6 +17,7 @@ var entryPoints = map[string]string{
 	"records": "Records", "catalog": "Catalog", "actions": "Actions",
 	"ui": "UI", "rendering": "Rendering", "registry": "Registry",
 	"config":   "Config",
+	"shellio":  "ShellIO",
 	"terminal": "Terminal", "messaging": "Messaging", "filesystem": "Filesystem",
 	"serving": "Serving", "aitools": "AITools", "extensions": "Extensions",
 	"caching": "Caching", "scheduling": "Scheduling", "capabilities": "Capabilities",

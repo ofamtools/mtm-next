@@ -210,6 +210,9 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 			fxNotes = append(fxNotes, e.Kind)
 		case "ofam.install":
 			cmds = append(cmds, installCmd(m.context(), m.proto, e))
+		case subsystems.EffectShellRun:
+			cmds = append(cmds, shellCmd(m.context(), m.proto, e))
+			fxNotes = append(fxNotes, e.Kind)
 		case values.EffectRegionLoad:
 			if cmd := regionLoadCmd(m.context(), m.proto, e); cmd != nil {
 				cmds = append(cmds, cmd)

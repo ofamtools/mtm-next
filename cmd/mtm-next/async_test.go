@@ -29,7 +29,7 @@ func drainCmds(m model, cmd tea.Cmd) model {
 		}
 		// Skip timers/terminal ticks; only drain async load messages.
 		switch msg.(type) {
-		case pageLoadedMsg, regionLoadedMsg:
+		case pageLoadedMsg, regionLoadedMsg, installFinishedMsg:
 			next, nextCmd := m.Update(msg)
 			m = next.(model)
 			if nextCmd != nil {

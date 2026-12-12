@@ -240,6 +240,7 @@ func TestDefaultBindings(t *testing.T) {
 		"ctrl+y->text.yank",
 		"ctrl+t->text.transpose",
 		"ctrl+_->text.undo",
+		"ctrl+r->register.insert",
 		"ctrl+p->text.historyPrev",
 		"up->text.historyPrev",
 		"ctrl+n->text.historyNext",
@@ -297,6 +298,9 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
 	wantBound(t, e.ForNoun("screen").Bindings(""),
 		"g E->app.openOfam",
+		"!->shell.open",
+		"|->shell.open",
+		"g !->shell.open",
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
 		"g T->screen.prevTab", "g t->screen.nextTab",
 		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",

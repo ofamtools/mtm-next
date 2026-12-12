@@ -65,7 +65,79 @@
           "|",
           "r!"
         ]
+      },
+      {
+        "name": "subject",
+        "type": "ref",
+        "description": "the record the command line is about (default: the focused record)"
       }
+    ],
+    "composedOf": [
+      {
+        "verb": "shell.open",
+        "args": {
+          "prefix": ".prefix",
+          "subject": ".subject",
+          "view": "classic_cmdline",
+          "submitVerb": "shell.run",
+          "modes": {
+            "!": {
+              "title": "Shell (!)",
+              "hint": "Run a shell command in the focused record's directory. Saved as a run.",
+              "stdin": "none",
+              "capture": "run",
+              "yank": false
+            },
+            "|": {
+              "title": "Pipe focused record (|)",
+              "hint": "Pipe the focused record (its body, else its properties as JSON) into a shell command. Saved as a run; stdout is yanked.",
+              "stdin": "record",
+              "capture": "run",
+              "yank": true
+            },
+            "r!": {
+              "title": "Read shell into note (r!)",
+              "hint": "Read a shell command's stdout into a new note about the focused record; stdout is yanked.",
+              "stdin": "none",
+              "capture": "note",
+              "yank": true
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "id": "shell.run",
+    "description": "Run one shell command line about a record: expand $REF $ID $TITLE $FILE $DIR shell-safely, run it in the record's directory, then store the result (shell.finished)",
+    "params": [
+      {"name": "command", "type": "string", "required": true, "description": "the command line for /bin/sh"},
+      {"name": "prefix", "type": "string", "default": "!", "description": "the history and title prefix the line was typed under"},
+      {"name": "subject", "type": "ref", "description": "the record the command is about (default: the focused record)"},
+      {"name": "dir", "type": "string", "description": "working directory (default: the subject's defaultDir, cwd or file directory)"},
+      {"name": "stdin", "type": "string", "default": "none", "enum": ["none", "record"], "description": "record pipes the subject's body, else its properties as JSON"},
+      {"name": "input", "type": "string", "description": "literal text for stdin when stdin is none"},
+      {"name": "capture", "type": "string", "default": "run", "enum": ["run", "note", "none"], "description": "the record that keeps the output"},
+      {"name": "yank", "type": "bool", "default": false, "description": "yank stdout into the unnamed register"},
+      {"name": "writeBack", "type": "string", "description": "a field of the subject that stdout replaces when the command exits 0"}
+    ]
+  },
+  {
+    "id": "shell.finished",
+    "description": "Store a finished shell command: a run or note linked to its subject, the unnamed register, and the subject's writeBack field",
+    "params": [
+      {"name": "command", "type": "string", "description": "the expanded command line that ran"},
+      {"name": "raw", "type": "string", "description": "the command line as typed"},
+      {"name": "prefix", "type": "string", "default": "!"},
+      {"name": "subject", "type": "ref"},
+      {"name": "dir", "type": "string"},
+      {"name": "stdout", "type": "string"},
+      {"name": "stderr", "type": "string"},
+      {"name": "exitCode", "type": "int", "default": 0},
+      {"name": "error", "type": "string", "description": "why the command could not run or was ended"},
+      {"name": "capture", "type": "string", "default": "run", "enum": ["run", "note", "none"]},
+      {"name": "yank", "type": "bool", "default": false},
+      {"name": "writeBack", "type": "string"}
     ]
   },
   {
