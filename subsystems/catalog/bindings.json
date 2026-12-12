@@ -323,7 +323,6 @@
   {"nounKind": "app", "keys": ["g", "O"], "verb": "app.openClassicPages", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text", "query-badges", "query-config"], "hint": "classic pages"},
   {"nounKind": "app", "keys": ["g", "l"], "verb": "app.openPanes", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text", "query-badges", "query-config"], "hint": "live panes"},
   {"nounKind": "app", "keys": ["c"], "verb": "app.clearToasts", "hint": "clear toasts"},
-  {"nounKind": "task", "keys": ["o"], "verb": "task.openLane", "hint": "open linked lane"},
   {"nounKind": "app", "keys": ["?"], "verb": "app.help", "hint": "help"},
   {"nounKind": "app", "keys": ["ctrl+q"], "verb": "app.confirmQuit", "hint": "confirm quit"},
   {"nounKind": "app", "keys": ["ctrl+c"], "verb": "app.cancel", "capture": true, "exceptModes": ["terminal", "terminal-leader"], "hint": "cancel"},
