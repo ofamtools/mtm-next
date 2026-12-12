@@ -442,6 +442,23 @@ func toolSpecsForGroup(group string, st *data.Store) []ToolSpec {
 	return out
 }
 
+// ToolSummary is read-only catalog metadata exposed for CLI guidance.
+type ToolSummary struct {
+	Name        string `json:"name"`
+	Group       string `json:"group"`
+	Description string `json:"description"`
+}
+
+// ToolSummaries returns every MCP tool defined in embedded tools.json.
+func ToolSummaries() []ToolSummary {
+	defs, _ := loadToolCatalog()
+	out := make([]ToolSummary, len(defs))
+	for i, d := range defs {
+		out[i] = ToolSummary{Name: d.Name, Group: d.Group, Description: d.Description}
+	}
+	return out
+}
+
 func needStore(st *data.Store) error {
 	if st == nil {
 		return fmt.Errorf("store is nil")

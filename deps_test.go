@@ -258,10 +258,14 @@ var policies = map[string]policy{
 		allowTests: []string{mod + "/mcpui"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems"}, noTea...),
 	},
+	mod + "/setup": {
+		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
+	},
 	mod + "/cmd/mtm-next": {
 		allow: []string{
 			mod + "/daemon",
 			mod + "/mcpui",
+			mod + "/setup",
 			mod + "/subsystems",
 			mod + "/subsystems/config",
 			mod + "/subsystems/filesystem",

@@ -429,8 +429,20 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if ok, asJSON := isVersionSubcommand(args); ok {
 		return printVersion(stdout, false, asJSON)
 	}
-	if len(args) > 0 && args[0] == "daemon" {
-		return runDaemon(ctx, args[1:], stdout)
+	if len(args) > 0 {
+		switch args[0] {
+		case "daemon":
+			return runDaemon(ctx, args[1:], stdout)
+		case "prime":
+			return runPrime(args[1:], stdout)
+		case "skill":
+			return runSkill(args[1:], stdout)
+		case "setup":
+			return runSetup(args[1:], stdout)
+		}
+		if skillArgs, ok := parseTopLevelSkillFlag(args); ok {
+			return runSkill(skillArgs, stdout)
+		}
 	}
 	flags := flag.NewFlagSet("mtm-next", flag.ContinueOnError)
 	flags.SetOutput(stdout)

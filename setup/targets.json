@@ -1,0 +1,149 @@
+[
+  { "component": "rules", "name": "claude", "format": "marker", "path": ".claude/CLAUDE.md" },
+  { "component": "rules", "name": "codex", "format": "marker", "path": ".codex/AGENTS.md" },
+  { "component": "rules", "name": "gemini", "format": "marker", "path": ".gemini/GEMINI.md" },
+  { "component": "rules", "name": "agents", "format": "marker", "path": ".agents/AGENTS.md" },
+
+  { "component": "skills", "name": "agents", "format": "files", "path": ".agents/skills", "asset": "assets/skills" },
+  { "component": "skills", "name": "claude", "format": "files", "path": ".claude/skills", "asset": "assets/skills" },
+  { "component": "skills", "name": "gemini", "format": "files", "path": ".gemini/skills", "asset": "assets/skills" },
+  { "component": "skills", "name": "codex", "format": "files", "path": ".codex/skills", "asset": "assets/skills" },
+
+  {
+    "component": "mcp",
+    "name": "claude",
+    "format": "json_mcp",
+    "path": ".claude.json",
+    "jsonPath": ["mcpServers", "mtm"],
+    "http": { "type": "http", "url": "{{url}}", "headers": { "X-MTM-Pane-ID": "${MTM_PANE_ID:-}" } },
+    "stdio": { "type": "stdio", "command": "{{cmd}}", "args": ["mcp", "serve"] }
+  },
+  {
+    "component": "mcp",
+    "name": "gemini",
+    "format": "json_mcp",
+    "path": ".gemini/settings.json",
+    "jsonPath": ["mcpServers", "mtm"],
+    "http": { "httpUrl": "{{url}}", "headers": { "X-MTM-Pane-ID": "${MTM_PANE_ID}" } },
+    "stdio": { "command": "{{cmd}}", "args": ["mcp", "serve"] }
+  },
+  {
+    "component": "mcp",
+    "name": "antigravity",
+    "format": "json_mcp",
+    "path": ".gemini/antigravity/mcp_config.json",
+    "jsonPath": ["mcpServers", "mtm"],
+    "http": { "serverUrl": "{{url}}" },
+    "stdio": { "command": "{{cmd}}", "args": ["mcp", "serve"] }
+  },
+  {
+    "component": "mcp",
+    "name": "codex",
+    "format": "toml_mcp",
+    "path": ".codex/config.toml",
+    "section": "mcp_servers.mtm",
+    "httpLines": [
+      "url = \"{{url}}\"",
+      "env_http_headers = { \"X-MTM-Pane-ID\" = \"MTM_PANE_ID\" }"
+    ],
+    "stdioLines": [
+      "command = \"{{cmd}}\"",
+      "args = [\"mcp\", \"serve\"]"
+    ]
+  },
+
+  {
+    "component": "hooks",
+    "name": "claude",
+    "format": "json_hooks",
+    "path": ".claude/settings.json",
+    "jsonPath": ["hooks"],
+    "matchKey": "command",
+    "matchSubstr": "mtm-hook",
+    "events": {
+      "SessionStart": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "PreToolUse": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "PostToolUse": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 310 }] }],
+      "PermissionDenied": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "Notification": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "ElicitationResult": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "Stop": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "StopFailure": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "SessionEnd": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "SubagentStart": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }],
+      "SubagentStop": [{ "hooks": [{ "type": "command", "command": "mtm-hook claude-code", "timeout": 5 }] }]
+    }
+  },
+  {
+    "component": "hooks",
+    "name": "codex",
+    "format": "json_hooks",
+    "path": ".codex/hooks.json",
+    "jsonPath": ["hooks"],
+    "matchKey": "command",
+    "matchSubstr": "mtm-hook",
+    "events": {
+      "SessionStart": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "PreToolUse": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "PostToolUse": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "PostToolUseFailure": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 310 }] }],
+      "Stop": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "StopFailure": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 5 }] }],
+      "Interrupt": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 2 }] }],
+      "SessionEnd": [{ "hooks": [{ "type": "command", "command": "mtm-hook codex", "timeout": 2 }] }]
+    }
+  },
+  {
+    "component": "hooks",
+    "name": "codex-features",
+    "format": "toml_kv",
+    "path": ".codex/config.toml",
+    "section": "features",
+    "key": "hooks",
+    "value": "true"
+  },
+  {
+    "component": "hooks",
+    "name": "gemini",
+    "format": "json_hooks",
+    "path": ".gemini/settings.json",
+    "jsonPath": ["hooks"],
+    "matchKey": "command",
+    "matchSubstr": "mtm-hook",
+    "events": {
+      "SessionStart": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }],
+      "BeforeAgent": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }],
+      "BeforeTool": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }],
+      "AfterTool": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }],
+      "Notification": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }],
+      "AfterAgent": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }],
+      "SessionEnd": [{ "hooks": [{ "type": "command", "command": "mtm-hook gemini", "timeout": 5000 }] }]
+    }
+  },
+  {
+    "component": "hooks",
+    "name": "antigravity",
+    "format": "json_path",
+    "path": ".gemini/config/hooks.json",
+    "jsonPath": ["mtm-agent-state"],
+    "value": {
+      "SessionStart": [{ "type": "command", "command": "mtm-hook antigravity", "timeout": 5 }],
+      "PreInvocation": [{ "type": "command", "command": "mtm-hook antigravity", "timeout": 5 }],
+      "PostToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "mtm-hook antigravity", "timeout": 5 }] }],
+      "PostInvocation": [{ "type": "command", "command": "mtm-hook antigravity", "timeout": 5 }],
+      "Stop": [{ "type": "command", "command": "mtm-hook antigravity", "timeout": 5 }]
+    }
+  },
+  {
+    "component": "hooks",
+    "name": "omp",
+    "format": "files",
+    "path": ".omp/agent/extensions/mtm-omp-agent-state.ts",
+    "asset": "assets/extensions/mtm-omp-agent-state.ts"
+  }
+]
