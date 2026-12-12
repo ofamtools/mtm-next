@@ -71,6 +71,7 @@
   {"nounKind": "text", "keys": ["alt+enter"], "verb": "text.linebreak", "hint": "insert line break", "capture": true},
   {"nounKind": "text", "keys": ["tab"], "verb": "text.adjust", "args": {"action": "demote"}, "hint": "indent draft", "capture": true},
   {"nounKind": "text", "keys": ["shift+tab"], "verb": "text.adjust", "args": {"action": "promote"}, "hint": "outdent draft", "capture": true},
+  {"nounKind": "text", "mode": "insert", "keys": ["backspace"], "verb": "text.adjust", "when": "facts.inputEmpty", "capture": true, "args": {"action": "previous", "onSelect": "outline.rename"}, "hint": "edit previous row"},
   {"nounKind": "text", "mode": "insert", "keys": ["tab"], "verb": "text.cycleFilterMode", "hint": "cycle match mode"},
   {"nounKind": "text", "mode": "insert", "keys": ["shift+tab"], "verb": "text.toggleSearchMode", "hint": "toggle filter and search"},
   {"nounKind": "list", "mode": "browse", "keys": ["j"], "verb": "list.down", "hint": "down"},

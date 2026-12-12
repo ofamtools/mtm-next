@@ -42,6 +42,10 @@ func TestOutlineEnterContinues(t *testing.T) {
 		t.Fatalf("Enter did not continue at the child's depth: %+v", rows)
 	}
 
+	back := listKeys(t, proto, screen, "backspace", "!")
+	assertOutlineInput(t, back, "Second!")
+	assertSelection(t, collectionRegion(t, back).Nav(), "Second")
+
 	screen = prototypeKey(t, proto, screen, "paste", "  ")
 	before, err := store.LatestChangeSetNumber()
 	if err != nil {
@@ -545,4 +549,50 @@ func insertOutlineRow(t *testing.T, proto *subsystems.Prototype, screen values.S
 		t.Fatalf("new row saved %q, want %q", saved.Title(), title)
 	}
 	return screen, selected.Ref()
+}
+
+func TestOutlineEmptyBackspaceEditsPreviousVisibleRow(t *testing.T) {
+	t.Parallel()
+	store, proto := openPrototypeStore(t)
+	root := mustCreate(t, proto.Records(), "task", values.Map{"title": "Root", "order": 1})
+	child := mustCreate(t, proto.Records(), "task", values.Map{"title": "Résumé", "parent": root.Ref(), "order": 1})
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "Last", "order": 2})
+	start := openInlineOutline(t, proto, proto.TasksRoute())
+	for _, tc := range []struct {
+		keys []string
+		want string
+	}{
+		{[]string{"o"}, "Résumé"},
+		{[]string{"A"}, "Résumé"},
+		{[]string{"G", "O"}, "Résumé"},
+		{[]string{"G", "i", "ctrl+u"}, "Résumé"},
+		{[]string{"z", "c", "o"}, "Root"},
+		{[]string{"O"}, ""},
+	} {
+		before, err := store.LatestChangeSetNumber()
+		if err != nil {
+			t.Fatal(err)
+		}
+		draft := listKeys(t, proto, start, tc.keys...)
+		draft = listKeys(t, proto, draft, "backspace")
+		assertOutlineInput(t, draft, tc.want)
+		typed := listKeys(t, proto, draft, "!")
+		assertOutlineInput(t, typed, tc.want+"!")
+		assertOutlineInput(t, listKeys(t, proto, typed, "backspace"), tc.want)
+		if after, err := store.LatestChangeSetNumber(); err != nil || after != before {
+			t.Fatalf("%v changed revision %d to %d: %v", tc.keys, before, after, err)
+		}
+	}
+	setOutlineEditPosition(t, proto, "top")
+	top := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "G", "O", "backspace", "!")
+	assertOutlineInput(t, top, "Résumé!")
+	// Reopening a draft through the overlay must preserve its position and write to the previous row only.
+	setOutlineEditPosition(t, proto, "modal")
+	modal := listKeys(t, proto, openInlineOutline(t, proto, proto.TasksRoute()), "G", "O", "backspace", "!")
+	assertOutlineModal(t, proto, modal, "Rename outline item", "Root", "Résumé!", "insert")
+	saved := listKeys(t, proto, modal, "esc")
+	assertSelection(t, collectionRegion(t, saved).Nav(), "Résumé!")
+	if got := loadPrototypeRecord(t, proto, child.Ref()).Title(); got != "Résumé!" {
+		t.Fatalf("previous row saved as %q", got)
+	}
 }
