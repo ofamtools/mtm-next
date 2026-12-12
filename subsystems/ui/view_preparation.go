@@ -62,6 +62,7 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 	if _, ok := in.Params["now"].(time.Time); !ok {
 		in.Params["now"] = time.Now()
 	}
+	adapter, _ := a.adapter.(AdapterFunc)
 	if prep != nil {
 		if composed, ok := in.Params["composition"].(*composition); ok && composed != nil {
 			scoped := *composed
@@ -70,7 +71,7 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 			}
 			in.Params["composition"] = &scoped
 		}
-		if adapter, ok := a.(AdapterFunc); ok && adapter.prepare != nil {
+		if adapter.prepare != nil {
 			var mounted *values.Region
 			if key == prep.view && nodeID(in, key) == prep.id {
 				mounted = &prep.region
@@ -78,14 +79,20 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 			adapter.prepare(in, mounted, prep)
 		}
 	}
-	node, err := a.Build(in)
-	if err == nil && in.Input != nil && node.Kind == ochazukeui.KindTree {
-		node = withTreeInput(node, *in.Input)
+	return a.build(in)
+}
+
+func finalizeView(build viewBuilder) viewBuilder {
+	return func(in values.ViewInput) (ochazukeui.ViewNode, error) {
+		node, err := build(in)
+		if err == nil {
+			if in.Input != nil && node.Kind == ochazukeui.KindTree {
+				node = withTreeInput(node, *in.Input)
+			}
+			node = withRecordThemes(node, in)
+		}
+		return node, err
 	}
-	if err == nil {
-		node = withRecordThemes(node, in)
-	}
-	return node, err
 }
 
 type relationGraphInput struct {

@@ -2,6 +2,7 @@ package actions
 
 import (
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -20,7 +21,7 @@ func (e *engine) Execute(eval values.Evaluation) values.ActionRun {
 	if !ok {
 		return complete(rs)
 	}
-	return e.execute(rs, cmd, eval.Chain(), nil, false, complete)
+	return e.execute(rs, cmd, e.open(), eval.Chain(), nil, false, complete)
 }
 
 type continuation func(values.RunState) values.ActionRun
@@ -35,7 +36,7 @@ type invocation struct {
 	step    bool
 }
 
-func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.ResponderChain, stack []invocation, stepCall bool, after continuation) values.ActionRun {
+func (e *engine) execute(rs values.RunState, cmd values.Command, catalog values.Catalog, chain values.ResponderChain, stack []invocation, stepCall bool, after continuation) values.ActionRun {
 	route := rs.Screen().ActiveRoute().Key()
 	composedPath := stepCall
 	for _, active := range slices.Backward(stack) {
@@ -51,7 +52,7 @@ func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.Re
 		if slices.ContainsFunc(chain.Path(), func(c values.Capable) bool { return c.Ref() == sub.Ref() }) {
 			chain = chain.PreferOwner(sub.Ref())
 		} else {
-			chain = newBindingTable(e.open(), e.globals).Build(append([]values.Capable{sub}, chain.Path()...))
+			chain = newBindingTable(catalog, e.globals).Build(append([]values.Capable{sub}, chain.Path()...))
 		}
 	}
 	subject, explicit := cmd.Args["subject"]
@@ -62,18 +63,22 @@ func (e *engine) execute(rs values.RunState, cmd values.Command, chain values.Re
 			subject = subjectOf(chain, cmd)
 		}
 	}
-	spec, ok := e.open().Verb(cmd.Verb)
+	spec, ok := catalog.Verb(cmd.Verb)
 	if !ok {
 		spec.ID = cmd.Verb
 	}
-	steps := spec.Expand(commandArgs(cmd, stepCall))
+	var forward func(any) any
+	if stepCall {
+		forward = func(value any) any { return resolvedArg{value} }
+	}
+	steps := spec.ExpandWith(commandArgs(cmd), forward)
 	var owner values.Ref
 	if len(steps) == 1 && steps[0].Verb == cmd.Verb {
 		owner = cmd.Owner
 	} else if !cmd.Owner.IsZero() {
 		chain = chain.PreferOwner(cmd.Owner)
 	}
-	return newStepRunner(e, chain, stack, after).Run(rs.WithSubject(subject), steps, owner)
+	return newStepRunner(e, catalog, chain, stack, after).Run(rs.WithSubject(subject), steps, owner)
 }
 
 // Cancel clears any pending chord on the run's Screen and marks it cancelled.
@@ -105,14 +110,9 @@ func subjectOf(chain values.ResponderChain, cmd values.Command) any {
 	return cmd.Owner
 }
 
-func commandArgs(cmd values.Command, resolved bool) values.Args {
+func commandArgs(cmd values.Command) values.Args {
 	args := make(values.Args, len(cmd.Args)+1)
-	for name, value := range cmd.Args {
-		if resolved {
-			value = resolvedArg{value}
-		}
-		args[name] = value
-	}
+	maps.Copy(args, cmd.Args)
 	if _, set := args["count"]; !set && cmd.Count > 0 {
 		args["count"] = cmd.Count
 	}
@@ -121,14 +121,15 @@ func commandArgs(cmd values.Command, resolved bool) values.Args {
 
 // StepRunner threads action state through a command's steps and continuations.
 type StepRunner struct {
-	engine *engine
-	chain  values.ResponderChain
-	stack  []invocation
-	after  continuation
+	engine  *engine
+	catalog values.Catalog
+	chain   values.ResponderChain
+	stack   []invocation
+	after   continuation
 }
 
-func newStepRunner(e *engine, chain values.ResponderChain, stack []invocation, after continuation) StepRunner {
-	return StepRunner{engine: e, chain: chain, stack: stack, after: after}
+func newStepRunner(e *engine, catalog values.Catalog, chain values.ResponderChain, stack []invocation, after continuation) StepRunner {
+	return StepRunner{engine: e, catalog: catalog, chain: chain, stack: stack, after: after}
 }
 
 // Run advances through the steps until they complete, fail or ask for an
@@ -175,14 +176,16 @@ func (r StepRunner) resume(rs values.RunState, remaining []values.StepSpec) valu
 
 func (r StepRunner) invoke(rs values.RunState, cmd values.Command, remaining []values.StepSpec, step *values.StepSpec) values.ActionRun {
 	subject, _ := rs.Value("$subject")
-	chain := r.chain
+	catalog, chain := r.catalog, r.chain
 	if step == nil {
-		chain = r.engine.Chain(rs.Screen())
+		catalog = r.engine.open()
+		chain = r.engine.Chain(rs.Screen(), catalog)
 	}
-	return r.engine.execute(rs, cmd, chain, r.stack, step != nil, func(st values.RunState) values.ActionRun {
-		st = st.WithSubject(subject)
-		if step != nil {
-			st = finishStep(st, *step, cmd.Owner)
+	return r.engine.execute(rs, cmd, catalog, chain, r.stack, step != nil, func(st values.RunState) values.ActionRun {
+		if step == nil {
+			st = st.WithSubject(subject)
+		} else {
+			st = traceStep(st.RestoreCaller(rs, step.As), step.Verb, cmd.Owner)
 		}
 		if st.Err() != nil {
 			return r.after(st)
@@ -210,6 +213,14 @@ func (r StepRunner) RunOne(rs values.RunState, step values.StepSpec, target valu
 // runOne also reports whether the invocation came from the catalog step.
 func (r StepRunner) runOne(rs values.RunState, step values.StepSpec, target values.Ref) (values.RunState, bool) {
 	resolver := newRefResolver(rs.Values())
+	if step.When != "" {
+		page := rs.Screen().Top().Page()
+		active, _ := page.FocusedLeaf()
+		resolver.settings = active.Settings()
+		if resolver.settings == nil {
+			resolver.settings = page.Settings()
+		}
+	}
 	pass, err := parseGuard(step.When).Eval(resolver)
 	if err != nil {
 		return failStep(rs, step.Verb, err), false
@@ -217,14 +228,27 @@ func (r StepRunner) runOne(rs values.RunState, step values.StepSpec, target valu
 	if !pass {
 		return rs.WithStep(values.StepTrace{Verb: step.Verb, Skipped: true}), false
 	}
+	var parent string
+	if len(r.stack) > 0 {
+		parent = r.stack[len(r.stack)-1].command.Verb
+	}
+	if _, composed := nestedComposition(r.catalog, parent, step.Verb); composed {
+		return rs.Invoke(values.Command{Verb: step.Verb, Args: resolver.ResolveArgs(step.Args), Owner: target}), true
+	}
 	apply, owner, ok := r.handler(step.Verb, target)
 	if ok {
 		return finishStep(apply(rs, resolver.ResolveArgs(step.Args)), step, owner), false
 	}
-	if spec, ok := r.engine.open().Verb(step.Verb); ok && spec.IsComposed() {
-		return rs.Invoke(values.Command{Verb: step.Verb, Args: resolver.ResolveArgs(step.Args), Owner: target}), true
-	}
 	return failStep(rs, step.Verb, fmt.Errorf("actions: no live capability or global step for %q", step.Verb)), false
+}
+
+// A step using its enclosing verb's name calls that verb's atomic handler.
+func nestedComposition(cat values.Catalog, parent, verb string) (values.VerbSpec, bool) {
+	if verb == parent {
+		return values.VerbSpec{}, false
+	}
+	spec, ok := cat.Verb(verb)
+	return spec, ok && spec.IsComposed()
 }
 
 func failStep(rs values.RunState, verb string, err error) values.RunState {
@@ -232,17 +256,20 @@ func failStep(rs values.RunState, verb string, err error) values.RunState {
 }
 
 func finishStep(next values.RunState, step values.StepSpec, owner values.Ref) values.RunState {
-	trace := values.StepTrace{Verb: step.Verb, Owner: owner}
-	if err := next.Err(); err != nil {
-		trace.Err = err.Error()
-		return next.WithStep(trace)
-	}
-	next = next.WithStep(trace)
-	if step.As != "" {
+	next = traceStep(next, step.Verb, owner)
+	if next.Err() == nil && step.As != "" {
 		prev, _ := next.Value("$prev")
 		next = next.WithValue(step.As, prev)
 	}
 	return next
+}
+
+func traceStep(rs values.RunState, verb string, owner values.Ref) values.RunState {
+	trace := values.StepTrace{Verb: verb, Owner: owner}
+	if err := rs.Err(); err != nil {
+		trace.Err = err.Error()
+	}
+	return rs.WithStep(trace)
 }
 
 // handler finds the live capability on the walked chain, else a global step.
@@ -269,18 +296,18 @@ func (e *engine) globalStep(verb string) StepFunc { return e.globals[verb] }
 
 // RefResolver resolves the values visible to a step.
 type RefResolver struct {
-	values values.Map
+	values   values.Map
+	settings values.SettingsReader
 }
 
 func newRefResolver(vals values.Map) RefResolver { return RefResolver{values: vals} }
 
 // ResolveArgs resolves the references in the step's named arguments.
 func (r RefResolver) ResolveArgs(args values.Args) values.Args {
-	out := make(values.Args, len(args))
-	for k, v := range args {
-		out[k] = r.Resolve(v)
+	if args == nil {
+		return values.Args{}
 	}
-	return out
+	return r.Resolve(args).(values.Args)
 }
 
 func isReference(s string) bool {
@@ -290,28 +317,21 @@ func isReference(s string) bool {
 
 type literalArg string
 
-// resolvedArg carries a caller's evaluated argument through catalog expansion.
+// resolvedArg protects a forwarded result from being resolved a second time.
 type resolvedArg struct{ value any }
 
 // Resolve replaces "$subject", "$prev", "$step.<name>" and their
 // map keys or ".first" / ".len" accessors with values from earlier steps.
 func (r RefResolver) Resolve(v any) any {
+	return values.TransformArg(v, r.resolveLeaf)
+}
+
+func (r RefResolver) resolveLeaf(v any) any {
 	if text, ok := v.(literalArg); ok {
 		return string(text)
 	}
-	switch nested := v.(type) {
-	case resolvedArg:
-		return nested.value
-	case values.Args:
-		return r.ResolveArgs(nested)
-	case values.Map:
-		return values.Map(r.ResolveArgs(values.Args(nested)))
-	case []any:
-		out := make([]any, len(nested))
-		for i, item := range nested {
-			out[i] = r.Resolve(item)
-		}
-		return out
+	if arg, ok := v.(resolvedArg); ok {
+		return arg.value
 	}
 	s, ok := v.(string)
 	if !ok || !isReference(s) {
@@ -397,7 +417,15 @@ type GuardExpr struct {
 }
 
 func parseGuard(expr string) GuardExpr {
-	return GuardExpr{expr: expr, fields: strings.Fields(expr)}
+	fields := strings.Fields(expr)
+	if len(fields) >= 3 {
+		rhs := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(expr), fields[0]))
+		rhs = strings.TrimSpace(strings.TrimPrefix(rhs, fields[1]))
+		if strings.HasPrefix(rhs, `"`) {
+			fields = append(fields[:2], rhs)
+		}
+	}
+	return GuardExpr{expr: expr, fields: fields}
 }
 
 // Eval evaluates an empty guard, a truth test or a binary comparison.
@@ -406,9 +434,18 @@ func (g GuardExpr) Eval(r RefResolver) (bool, error) {
 	case 0:
 		return true, nil
 	case 1:
-		return truthy(r.Resolve(g.fields[0])), nil
+		value, err := r.guardValue(g.fields[0], false)
+		return truthy(value), err
 	case 3:
-		return compare(g.fields[1], r.Resolve(g.fields[0]), r.literal(g.fields[2]))
+		rhs, err := r.literal(g.fields[2])
+		if err != nil {
+			return false, fmt.Errorf("actions: cannot parse when guard %q: %w", g.expr, err)
+		}
+		lhs, err := r.guardValue(g.fields[0], rhs)
+		if err != nil {
+			return false, err
+		}
+		return compare(g.fields[1], lhs, rhs)
 	}
 	return false, fmt.Errorf("actions: cannot parse when guard %q", g.expr)
 }
@@ -420,19 +457,41 @@ func truthy(v any) bool {
 	return !isNil(v)
 }
 
-func (r RefResolver) literal(s string) any {
+func (r RefResolver) literal(s string) (any, error) {
 	switch s {
 	case "nil":
-		return nil
+		return nil, nil
 	case "true":
-		return true
+		return true, nil
 	case "false":
-		return false
+		return false, nil
+	}
+	if strings.HasPrefix(s, `"`) {
+		return strconv.Unquote(s)
 	}
 	if n, err := strconv.Atoi(s); err == nil {
-		return n
+		return n, nil
 	}
-	return r.Resolve(s)
+	return r.Resolve(s), nil
+}
+
+func (r RefResolver) guardValue(term string, like any) (any, error) {
+	key, setting := strings.CutPrefix(term, "settings.")
+	if !setting {
+		return r.Resolve(term), nil
+	}
+	if r.settings == nil {
+		return nil, nil
+	}
+	switch like.(type) {
+	case string:
+		return r.settings.String(key, ""), nil
+	case bool:
+		return r.settings.Bool(key, false), nil
+	case int, int64, float64:
+		return r.settings.Int(key, 0), nil
+	}
+	return nil, fmt.Errorf("actions: setting guard %q needs a string, boolean, or numeric comparison", term)
 }
 
 func isNil(v any) bool {

@@ -38,12 +38,33 @@ type VerbSpec struct {
 func (v VerbSpec) IsComposed() bool { return len(v.ComposedOf) > 0 }
 
 // Expand resolves a verb into its ordered StepSpec list.
-// A step argument ".name" forwards the invoking verb's declared parameter name.
+// A step argument ".name" forwards a declared parameter. "$args.name" reads
+// the call's arguments, including inside step objects and lists. Dotted paths
+// can read fields from a map or record argument. Missing values resolve to nil.
 func (v VerbSpec) Expand(args Args) []StepSpec {
+	return v.ExpandWith(args, nil)
+}
+
+// ExpandWith transforms forwarded values after argument lookup, leaving
+// references authored in the steps available for later resolution.
+func (v VerbSpec) ExpandWith(args Args, forward func(any) any) []StepSpec {
+	if forward == nil {
+		forward = func(value any) any { return value }
+	}
 	if !v.IsComposed() {
 		cloned := make(Args, len(args))
-		maps.Copy(cloned, args)
+		for name, value := range args {
+			cloned[name] = forward(value)
+		}
 		return []StepSpec{{Verb: v.ID, Args: cloned}}
+	}
+	expand := func(value any) any {
+		if text, ok := value.(string); ok {
+			if path, ok := strings.CutPrefix(text, "$args."); ok {
+				return forward(callArgValue(Map(args), path))
+			}
+		}
+		return value
 	}
 	out := make([]StepSpec, len(v.ComposedOf))
 	for i, step := range v.ComposedOf {
@@ -51,20 +72,69 @@ func (v VerbSpec) Expand(args Args) []StepSpec {
 		for key, value := range step.Args {
 			if text, ok := value.(string); ok {
 				if name, ref := strings.CutPrefix(text, "."); ref && slices.ContainsFunc(v.Params, func(p ParamSpec) bool { return p.Name == name }) {
-					value = args[name]
+					merged[key] = forward(args[name])
+					continue
 				}
 			}
-			merged[key] = value
+			merged[key] = TransformArg(value, expand)
 		}
 		for k, val := range args {
 			if _, exists := merged[k]; !exists {
-				merged[k] = val
+				merged[k] = forward(val)
 			}
 		}
 		step.Args = merged
 		out[i] = step
 	}
 	return out
+}
+
+// TransformArg copies the argument containers and transforms their leaves.
+// Returned values are used as-is, so inserted data is never visited again.
+func TransformArg(value any, transform func(any) any) any {
+	switch value := value.(type) {
+	case Map:
+		return transformArgMap(value, transform)
+	case Args:
+		return transformArgMap(value, transform)
+	case []any:
+		out := slices.Clone(value)
+		for i, item := range out {
+			out[i] = TransformArg(item, transform)
+		}
+		return out
+	default:
+		return transform(value)
+	}
+}
+
+func transformArgMap[M ~map[string]any](values M, transform func(any) any) M {
+	out := maps.Clone(values)
+	for key, value := range out {
+		out[key] = TransformArg(value, transform)
+	}
+	return out
+}
+
+func callArgValue(value any, path string) any {
+	name, rest, nested := strings.Cut(path, ".")
+	switch value := value.(type) {
+	case Args:
+		return callArgValue(Map(value), path)
+	case Map:
+		if exact, ok := value[path]; ok {
+			return exact
+		}
+		if nested {
+			return callArgValue(value[name], rest)
+		}
+	case Record:
+		if exact := value.Field(path).Value; exact != nil || !nested {
+			return exact
+		}
+		return callArgValue(value.Field(name).Value, rest)
+	}
+	return nil
 }
 
 // BindingRule maps a key sequence or key class to a Noun.method for one NounKind + local Mode.

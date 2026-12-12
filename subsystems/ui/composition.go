@@ -108,8 +108,37 @@ func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
 	if rc.ViewParams == nil {
 		rc.ViewParams = values.Map{}
 	}
+	if rc.TemplateRef != "" && a.viewKey(*rc) == "composition" {
+		if key, params := c.rootAdapter(); key != "" {
+			rc.ViewKey = key
+			rc.ViewKeyFrom, rc.ViewKeySetting = "", ""
+			maps.Copy(rc.ViewParams, params)
+			rc.ViewParamSettings = maps.Clone(rc.ViewParamSettings)
+			for name := range params {
+				delete(rc.ViewParamSettings, name)
+			}
+		}
+	}
 	rc.ViewParams["composition"] = c
 	return nil
+}
+
+// rootAdapter identifies a region whose template contributes exactly one
+// adapter and no layout or record selection of its own.
+func (c *composition) rootAdapter() (string, values.Map) {
+	if len(c.variants) != 0 {
+		return "", nil
+	}
+	p := c.root
+	for p != nil && p.TemplateRef != "" {
+		p = c.templates[p.TemplateRef]
+	}
+	if p == nil || p.When != "" || p.Repeat != "" || p.Stack != nil || p.Split != nil {
+		return "", nil
+	}
+	leaf, _ := p.Leaf.(values.Map)
+	params, _ := leaf["viewParams"].(values.Map)
+	return values.Args(leaf).String("viewKey", ""), params
 }
 
 func (c *composition) load(reader values.GraphReader, ref string) error {
@@ -195,7 +224,7 @@ func buildComposition(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "composition")
 	n, err := c.render(root, id, in)
 	if n.Kind == "" {
-		n = textNode(id, "", "")
+		n = withRecordTheme(textNode(id, "", ""), in)
 	}
 	return n, err
 }
@@ -222,9 +251,10 @@ func (c *composition) render(p *part, id string, in values.ViewInput) (ochazukeu
 			n.Scope = rec.Kind()
 			n.Ref = coreRef(rec.Ref())
 		}
-		return n, nil
+		return withRecordTheme(n, in), nil
 	case values.Map:
 		in.Params = maps.Clone(in.Params)
+		key := values.Args(leaf).String("viewKey", "")
 		params, _ := leaf["viewParams"].(values.Map)
 		maps.Copy(in.Params, params)
 		delete(in.Params, "composition")
@@ -233,7 +263,7 @@ func (c *composition) render(p *part, id string, in values.ViewInput) (ochazukeu
 		if buildLeaf == nil {
 			buildLeaf = c.views.Build
 		}
-		return buildLeaf(values.Args(leaf).String("viewKey", ""), in)
+		return buildLeaf(key, in)
 	}
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Gap: 1}
 	add := func(key string, child *part, scope values.ViewInput) error {
@@ -251,9 +281,7 @@ func (c *composition) render(p *part, id string, in values.ViewInput) (ochazukeu
 				key = url.PathEscape(ref.String()) + "@" + strconv.Itoa(seen[ref])
 				seen[ref]++
 			}
-			scope := in
-			scope.Nav, scope.Set, scope.Record = nil, nil, &row
-			if err := add(key, p.Body, scope); err != nil {
+			if err := add(key, p.Body, templateRecordInput(in, row)); err != nil {
 				return n, err
 			}
 		}
@@ -269,7 +297,17 @@ func (c *composition) render(p *part, id string, in values.ViewInput) (ochazukeu
 			}
 		}
 	}
-	return n, nil
+	return withRecordTheme(n, in), nil
+}
+
+func templateRecordInput(in values.ViewInput, rec values.Record) values.ViewInput {
+	params := maps.Clone(in.Params)
+	delete(params, "active")
+	params["focused"] = false
+	if _, ok := params["trail"]; ok {
+		params["trail"] = []string{rec.HumanTitle()}
+	}
+	return values.ViewInput{Record: &rec, Params: params, Decorators: in.Decorators}
 }
 
 func repeatRows(in values.ViewInput, rec values.Record, key string) []values.Record {
@@ -320,8 +358,7 @@ func templateLabel(in values.ViewInput, rec values.Record, ref string) string {
 	if c == nil || c.templates[ref] == nil {
 		return rec.Title()
 	}
-	in.Record, in.Nav, in.Set = &rec, nil, nil
-	root, err := c.render(c.templates[ref], "label", in)
+	root, err := c.render(c.templates[ref], "label", templateRecordInput(in, rec))
 	if err != nil {
 		return err.Error()
 	}

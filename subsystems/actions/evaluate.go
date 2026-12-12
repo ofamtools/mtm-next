@@ -59,9 +59,9 @@ func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Eva
 }
 
 // Chain builds the live ResponderChain for screen.
-func (e *engine) Chain(screen values.Screen) values.ResponderChain {
+func (e *engine) Chain(screen values.Screen, catalog values.Catalog) values.ResponderChain {
 	path := screen.ResponderPath(e.appRoot)
-	return newBindingTable(e.open(), e.globals).Build(path)
+	return newBindingTable(catalog, e.globals).Build(path)
 }
 
 // BindingTable combines live capabilities with the catalog's binding rules.
@@ -290,13 +290,16 @@ func (t BindingTable) composedAvailable(vs values.VerbSpec, args values.Args, by
 	seen[vs.ID] = true
 	defer delete(seen, vs.ID)
 	for _, step := range vs.Expand(args) {
+		if sub, composed := nestedComposition(t.catalog, vs.ID, step.Verb); composed {
+			if !t.composedAvailable(sub, step.Args, byName, globalAvailable, seen) {
+				return false
+			}
+			continue
+		}
 		if _, ok := byName[step.Verb]; ok {
 			continue
 		}
 		if globalAvailable(step.Verb, step.Args) {
-			continue
-		}
-		if sub, ok := t.catalog.Verb(step.Verb); ok && sub.IsComposed() && t.composedAvailable(sub, step.Args, byName, globalAvailable, seen) {
 			continue
 		}
 		return false

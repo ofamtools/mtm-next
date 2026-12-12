@@ -55,6 +55,9 @@ func (r *ViewRegistry) dependsOnGraph(key string, in values.ViewInput) bool {
 	if c == nil {
 		return false
 	}
+	if r.partDependsOnGraph(c.root) {
+		return true
+	}
 	for _, template := range c.templates {
 		if r.partDependsOnGraph(template) {
 			return true
