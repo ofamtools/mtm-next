@@ -547,16 +547,16 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	origin := actPickerOrigin(p, record)
 	screen := vimStep(t, p, origin, ";")
 
-	// 1. Task responder: task (exact) -> graph (domain) -> record (container/record) -> route, ui (generic).
+	// 1. Task responder: task (exact) -> graph, paste, yank (domain) -> record (container/record) -> route, ui (generic).
 	taskActions := actPickerRegion(t, screen, "actions")
-	wantTaskGroups := []string{"task", "graph", "record", "route", "ui"}
+	wantTaskGroups := []string{"task", "graph", "paste", "yank", "record", "route", "ui"}
 	if got := actPickerGroupLabels(taskActions); !slices.Equal(got, wantTaskGroups) {
 		t.Fatalf("Task prefix groups = %v, want %v", got, wantTaskGroups)
 	}
 
-	// 2. Noun · Task responder: noun (exact) -> crossref, graph (domain) -> record, records (container/record) -> route, ui (generic).
+	// 2. Noun · Task responder: noun (exact) -> crossref, graph, paste, yank (domain) -> record, records (container/record) -> route, ui (generic).
 	nounScreen := vimStep(t, p, screen, "h", "j", "l")
-	wantNounGroups := []string{"noun", "crossref", "graph", "record", "records", "route", "ui"}
+	wantNounGroups := []string{"noun", "crossref", "graph", "paste", "yank", "record", "records", "route", "ui"}
 	if got := actPickerGroupLabels(actPickerRegion(t, nounScreen, "actions")); !slices.Equal(got, wantNounGroups) {
 		t.Fatalf("Noun prefix groups = %v, want %v", got, wantNounGroups)
 	}
@@ -572,7 +572,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 
 	// 4. App responder: app (exact) -> binding, terminal (domain) -> route (generic).
 	appScreen := vimStep(t, p, regionScreen, "h", "j", "j", "j", "l")
-	wantAppGroups := []string{"app", "binding", "terminal", "route"}
+	wantAppGroups := []string{"app", "binding", "clipboard", "paste", "terminal", "route"}
 	if got := actPickerGroupLabels(actPickerRegion(t, appScreen, "actions")); !slices.Equal(got, wantAppGroups) {
 		t.Fatalf("App prefix groups = %v, want %v", got, wantAppGroups)
 	}

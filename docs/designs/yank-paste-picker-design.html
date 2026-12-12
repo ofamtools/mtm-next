@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Yank, Paste and the Shared Clipboard</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+
+td{vertical-align:top}pre{overflow-x:auto;background:#eef2f8;padding:.7rem}svg{max-width:100%;height:auto}
+</style>
+<h1>Yank, Paste and the Shared Clipboard</h1>
+<svg viewBox="0 0 900 210" role="img" aria-label="Yank and paste flow"><defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#673999"/></marker></defs><rect x="10" y="20" width="150" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="85.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">Focused record</text><text x="85.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">y · Y</text><rect x="220" y="20" width="150" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="295.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">Formats</text><text x="295.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">default first</text><rect x="430" y="20" width="180" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="520.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">Registers</text><text x="520.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">&quot; · 0 · + · named</text><rect x="700" y="20" width="180" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="790.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">System clipboard</text><text x="790.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">ext/clipboard</text><rect x="430" y="130" width="180" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="520.0" y="152" text-anchor="middle" font-size="14" fill="#24314b">Shared clips</text><text x="520.0" y="170" text-anchor="middle" font-size="11" fill="#5a6b86">clip records</text><rect x="220" y="130" width="150" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="295.0" y="152" text-anchor="middle" font-size="14" fill="#24314b">Source</text><text x="295.0" y="170" text-anchor="middle" font-size="11" fill="#5a6b86">text · refs · shape</text><rect x="10" y="130" width="150" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="85.0" y="152" text-anchor="middle" font-size="14" fill="#24314b">Rule</text><text x="85.0" y="170" text-anchor="middle" font-size="11" fill="#5a6b86">do · say</text><line x1="160" y1="46" x2="218" y2="46" stroke="#673999" marker-end="url(#a)"/><line x1="370" y1="46" x2="428" y2="46" stroke="#673999" marker-end="url(#a)"/><line x1="610" y1="40" x2="698" y2="40" stroke="#673999" marker-end="url(#a)"/><line x1="698" y1="54" x2="612" y2="54" stroke="#673999" marker-end="url(#a)"/><line x1="520" y1="72" x2="520" y2="128" stroke="#673999" marker-end="url(#a)"/><line x1="470" y1="72" x2="340" y2="128" stroke="#673999" marker-end="url(#a)"/><line x1="430" y1="156" x2="372" y2="156" stroke="#673999" marker-end="url(#a)"/><line x1="220" y1="156" x2="162" y2="156" stroke="#673999" marker-end="url(#a)"/></svg>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>ext/clipboard/clipboard.go</code></summary><ul><li><b>struct</b> <code>System</code><ul><li><a href="#ext">Copy · Read</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/clipboard</code></summary><ul><li><b>struct</b> <code>Value</code><ul><li><a href="#value">Text · Refs · Cut · Copied · Plain · Lines</a></li></ul></li><li><b>struct</b> <code>Format</code><ul><li><a href="#formats">Formats · Row</a></li></ul></li><li><b>struct</b> <code>Clipboard</code><ul><li><a href="#registers">Yank · Share · Value · Moved · Names · Reader</a></li></ul></li><li><b>iface</b> <code>Host</code><ul><li><a href="#registers">Copy · Read</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/yank_steps.go</code></summary><ul><li><b>steps</b> <code>Prototype</code><ul><li><a href="#yank">yank.formats · yank.copy</a></li><li><a href="#shared">clipboard.copy · clipboard.push</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/paste_steps.go</code></summary><ul><li><b>steps</b> <code>Prototype</code><ul><li><a href="#read">clipboard.read</a></li><li><a href="#plan">paste.plan</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/paste_outline.go</code></summary><ul><li><b>struct</b> <code>outlinePaste</code><ul><li><a href="#outline">paste.outline</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/clipboard_steps.go</code></summary><ul><li><b>steps</b> <code>Prototype</code><ul><li><a href="#sources">paste.sources</a></li><li><a href="#generic">record.relateMany · record.appendText · ui.run</a></li></ul></li></ul></details>
+<details open><summary><code>cmd/mtm-next/clip.go</code></summary><ul><li><b>func</b> <code>runClip</code><ul><li><a href="#cli">put · list · get · copy</a></li></ul></li></ul></details>
+</nav>
+<article id="ext"><h2>System.Copy · System.Read <b>I/O ADAPTER</b></h2>
+<p>The only code that touches the operating system clipboard. It tries each installed command in turn (pbcopy; wl-copy, xclip, xsel elsewhere) with a two-second limit. The command table and runner are fields, so tests never reach the real clipboard.</p>
+<ul><li><b>INTERNAL</b> <code>first</code>, <code>runCommand</code>, <code>toolsFor</code></li></ul></article>
+<article id="value"><h2>Value <b>PURE</b> <b>ZERO EXPORTED FIELDS</b></h2>
+<p>One yanked value: text, what it is, the records it stands for, and whether a paste moves them. <code>Copied</code> turns a cut into a copy. <code>Plain</code> drops the records. <code>Lines</code> and <code>NamesRefs</code> read the text.</p>
+<ul><li><b>INTERNAL</b> <code>Lines</code>, <code>refTexts</code></li></ul></article>
+<article id="formats"><h2>Formats · Format.Row <b>PURE</b> <b>CROSS-TYPE</b></h2>
+<p>Every way to yank a record: each field with a value, then reference, ID, JSON, Markdown link and Markdown summary. The default format leads. Several records join one per line. Only the leading format and the reference carry the records; any other field pastes as the text it shows.</p>
+<ul><li><b>CROSS-TYPE</b> <code>Record.Fields</code>, <code>Record.Raw</code>, <code>Field.DisplayText</code></li><li><b>INTERNAL</b> <code>recordFormats</code>, <code>joinFormats</code>, <code>markdownLink</code>, <code>markdownSummary</code></li></ul></article>
+<article id="registers"><h2>Clipboard · engine <b>CROSS-TYPE</b></h2>
+<p>Registers <code>"</code> (last yank), <code>0</code>, <code>+</code> (system) and any named one. Registers are ordinary records of the <code>register</code> noun: they list, show, edit and relate through the same reader and writer contracts as every peer. Reading <code>+</code> asks the system clipboard and keeps the records when the text is still the one yanked here.</p>
+<ul><li><b>CROSS-TYPE</b> <code>Host.Copy</code>, <code>Host.Read</code></li><li><b>CROSS-TYPE</b> <code>values.NewRecord</code>, <code>QuerySpec.SelectRecords</code></li><li><b>INTERNAL</b> <code>rowOf</code>, <code>row.value</code>, <code>edit</code></li></ul></article>
+<article id="yank" data-boundary><h2>yank.formats · yank.copy <b>CROSS-SUBSYSTEM</b></h2>
+<p>List the formats of the checked rows, else the focused record. Copy one to the registers and the system clipboard, and optionally to the shared clipboard. A failed system copy keeps the yank and says so.</p>
+<ul><li><b>CROSS-SUBSYSTEM</b> <code>clipboard.Formats</code>, <code>Clipboard.Yank</code>, <code>Clipboard.Share</code></li><li><b>CROSS-SUBSYSTEM</b> <code>Records.PutClip</code></li><li><b>INTERNAL</b> <code>yankSubjects</code>, <code>copyToSystem</code>, <code>pushClip</code></li></ul></article>
+<article id="shared" data-boundary><h2>clipboard.copy · clipboard.push <b>CROSS-SUBSYSTEM</b></h2>
+<p>Copy a shared clip and stamp <code>copiedAt</code>. Push the last yank, else the system clipboard, as the owner. Pushing what the newest clip already holds adds nothing.</p>
+<ul><li><b>CROSS-SUBSYSTEM</b> <code>Clipboard.Value</code>, <code>Records.PutClip</code></li><li><b>CROSS-TYPE</b> <code>Record.Patch</code></li></ul></article>
+<article id="read" data-boundary><h2>clipboard.read <b>CROSS-SUBSYSTEM</b></h2>
+<p>Turn a register, a shared clip or plain text into one source: text, records, shape (refs, url, path, code, text), title and count. Text that is nothing but known references gets its records.</p>
+<ul><li><b>CROSS-SUBSYSTEM</b> <code>Clipboard.Value</code>, <code>Reader.Load</code></li><li><b>INTERNAL</b> <code>pasteSource</code>, <code>typed</code>, <code>plainText</code></li></ul></article>
+<article id="plan"><h2>paste.plan <b>CROSS-TYPE</b></h2>
+<p>Match the source, target and placement against the rule table in <code>paste.at</code> and return the first rule that fits. <code>do</code> names an action outright. The rules are data; this code only matches them.</p>
+<ul><li><b>CROSS-TYPE</b> <code>Region.Input</code>, <code>Region.Kind</code>, <code>Nav.Outline</code></li><li><b>INTERNAL</b> <code>pasteTarget</code>, <code>pasteRules</code>, <code>pasteRuleFits</code>, <code>pasteMessage</code></li></ul></article>
+<article id="outline" data-boundary><h2>paste.outline <b>CROSS-SUBSYSTEM</b></h2>
+<p>Paste into an outline through the outline editor's own planner. Cut rows move, and every move is planned before the first write, so a row that cannot go inside itself moves nothing. Yanked rows are copied without their identity and workspace state. Text becomes one row per line.</p>
+<ul><li><b>CROSS-TYPE</b> <code>collection.planInsert</code>, <code>collection.planMove</code>, <code>page.selectRecord</code></li><li><b>CROSS-SUBSYSTEM</b> <code>records.create</code>, <code>records.patchMany</code>, <code>Clipboard.Moved</code></li><li><b>INTERNAL</b> <code>move</code>, <code>copyRecords</code>, <code>lines</code>, <code>create</code></li></ul></article>
+<article id="sources" data-boundary><h2>paste.sources <b>CROSS-SUBSYSTEM</b></h2>
+<p>One row per register that holds something, the system clipboard and the newest shared clips. Each row carries the configured paste actions as commands bound to that source, so the Act Picker's modes run them unchanged.</p>
+<ul><li><b>CROSS-SUBSYSTEM</b> <code>Clipboard.Names</code>, <code>Clipboard.Value</code>, <code>Reader.Query</code>, <code>Catalog.Verb</code></li><li><b>INTERNAL</b> <code>pasteActions</code>, <code>assignCommandBadges</code></li></ul></article>
+<article id="generic"><h2>record.relateMany · record.appendText · ui.run <b>CROSS-TYPE</b></h2>
+<p>Small steps any composed verb can use. <code>ui.run</code> runs a verb against what is focused when it runs, so a composition can use a capability only some targets have.</p>
+<ul><li><b>CROSS-TYPE</b> <code>Record.Relate</code>, <code>Record.Patch</code>, <code>RunState.Invoke</code></li></ul></article>
+<article id="cli" data-boundary><h2>clip put · list · get · copy <b>CROSS-SUBSYSTEM</b></h2>
+<p>The shared clipboard from a shell. The author is an agent inside a pane and the owner anywhere else.</p>
+<ul><li><b>CROSS-SUBSYSTEM</b> <code>Records.PutClip</code>, <code>Store.ListClips</code>, <code>Store.GetClip</code></li><li><b>CROSS-TYPE</b> <code>Host.Copy</code></li></ul></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody><tr><td>cmd/mtm-next</td><td>ext/clipboard</td><td>creates the adapter</td></tr><tr><td>cmd/mtm-next</td><td>subsystems</td><td><code>WithClipboardHost</code></td></tr><tr><td>subsystems</td><td>clipboard</td><td>values, formats, registers</td></tr><tr><td>clipboard</td><td>Host</td><td>text in, text out</td></tr><tr><td>subsystems</td><td>records</td><td>clips, copies, relations</td></tr><tr><td>subsystems</td><td>values</td><td>outline planner, live capabilities</td></tr></tbody></table>
+<h2>Paste rules</h2>
+<p>The first rule that fits wins. They are the <code>rules</code> argument of <code>paste.at</code> in <code>verbs.json</code>.</p>
+<table><thead><tr><th>Target</th><th>Source</th><th>Result</th></tr></thead><tbody><tr><td>Text input</td><td>any</td><td>insert the text</td></tr><tr><td>Terminal</td><td>any</td><td>send it as a paste</td></tr><tr><td>anything else, <code>paste.contextual</code> off</td><td>any</td><td>say so, change nothing</td></tr><tr><td>Outline</td><td>same noun</td><td>copy, or move a cut</td></tr><tr><td>Outline</td><td>text, URL, path, code</td><td>one row per line</td></tr><tr><td>List</td><td>references</td><td>add as members</td></tr><tr><td>Queue</td><td>references</td><td>queue them</td></tr><tr><td>Queue</td><td>text, URL, path, code</td><td>create a task and queue it</td></tr><tr><td>Other record</td><td>references</td><td>relate</td></tr><tr><td>Note, document, capture</td><td>text, URL, path, code</td><td>append to the body</td></tr><tr><td>Other record</td><td>URL, path</td><td>add as context</td></tr><tr><td>Other record</td><td>text, code</td><td>add a note about it</td></tr></tbody></table>
+<h2>Keys</h2>
+<table><thead><tr><th>Key</th><th>Verb</th><th>Note</th></tr></thead><tbody><tr><td>y</td><td>yank.primary</td><td>default format</td></tr><tr><td>Y</td><td>yank.pick</td><td>every format; ctrl+s also shares</td></tr><tr><td>g X</td><td>yank.cut</td><td>next paste moves it</td></tr><tr><td>p · P · g I</td><td>paste.after · before · into</td><td>contextual paste</td></tr><tr><td>alt+p · g &quot;</td><td>paste.pick</td><td>source, then action</td></tr><tr><td>alt+y (text input)</td><td>paste.after</td><td>insert the last yank</td></tr><tr><td>g y</td><td>clipboard.open</td><td>Enter copies, alt+y pastes</td></tr><tr><td>g Y</td><td>clipboard.push</td><td>share the last yank</td></tr><tr><td>!</td><td>record.pin</td><td>was p; panes keep p</td></tr></tbody></table>
+<h2>Settings</h2>
+<table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody><tr><td>keys.yankPaste</td><td>true</td><td>off frees every key above and gives p back to the pin</td></tr><tr><td>yank.defaultFormat</td><td>ref</td><td>what y copies; first row of the picker</td></tr><tr><td>yank.systemClipboard</td><td>true</td><td>off keeps yanks in the registers</td></tr><tr><td>paste.contextual</td><td>true</td><td>off pastes plain text into inputs and terminals only</td></tr><tr><td>yankPicker.listWidth</td><td>45</td><td>percent</td></tr><tr><td>pastePicker.navWidth</td><td>60</td><td>percent</td></tr><tr><td>clipboardPicker.listWidth</td><td>55</td><td>percent</td></tr></tbody></table>
+<h2>Pages</h2>
+<p><code>yank_picker</code>, <code>paste_picker</code> and <code>shared_clipboard</code> are JSON overlay pages. They reuse the <code>picker</code>, <code>act-context</code> and <code>act-actions</code> modes, so no Go code is specific to a picker.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

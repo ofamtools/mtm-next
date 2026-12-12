@@ -216,6 +216,7 @@ func TestDefaultBindings(t *testing.T) {
 		"esc->text.enterNormal",
 		"tab->text.cycleFilterMode",
 		"shift+tab->text.toggleSearchMode",
+		"alt+y->paste.after",
 		"ctrl+a->text.lineStart",
 		"home->text.lineStart",
 		"ctrl+e->text.lineEnd",
@@ -311,8 +312,10 @@ func TestDefaultBindings(t *testing.T) {
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
-		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
+		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "!->record.pin", "p->paste.after", "P->paste.before", "g I->paste.into",
+		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
+		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
 		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
@@ -406,6 +409,7 @@ func TestCaptureBindings(t *testing.T) {
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
+		"ctrl+s->yank.share", "alt+y->ui.run",
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",

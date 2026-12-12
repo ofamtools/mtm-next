@@ -47,7 +47,7 @@ func (p *Prototype) stepQueueEnqueue(rs values.RunState, a values.Args) values.R
 
 func (p *Prototype) targetQueue(a values.Args, first values.Record) (queue.WorkQueue, error) {
 	if ref, ok := a.Ref("queue"); ok {
-		return p.queue.Open(ref)
+		return p.queue.Open(p.rootQueue(ref))
 	}
 	project, ok := a.Ref("project")
 	if !ok {
@@ -69,6 +69,21 @@ func (p *Prototype) targetQueue(a values.Args, first values.Record) (queue.WorkQ
 		title = rec.Title() + " work queue"
 	}
 	return p.queue.Create(queue.QueueSpec{Title: title, ProjectRef: project})
+}
+
+// rootQueue is the queue an item belongs to, or ref itself when it is a queue.
+func (p *Prototype) rootQueue(ref values.Ref) values.Ref {
+	for seen := map[values.Ref]bool{}; !seen[ref]; {
+		seen[ref] = true
+		rec, err := p.reader.Load(ref)
+		if err != nil {
+			break
+		}
+		if parent, ok := rec.Field("parent").AsRef(); ok && !parent.IsZero() {
+			ref = parent
+		}
+	}
+	return ref
 }
 
 // refList reads a list of references from a step argument.

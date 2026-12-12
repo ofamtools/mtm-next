@@ -1,0 +1,58 @@
+{
+  "id": "paste_picker",
+  "presentation": "overlay",
+  "title": "Paste",
+  "description": "Choose what to paste on the left and how to paste it here on the right.",
+  "focus": "sources",
+  "splitRatioSetting": "pastePicker.navWidth",
+  "splitRatioMax": 99,
+  "regions": [
+    {
+      "id": "sources",
+      "title": "Paste What",
+      "kind": "list",
+      "mode": "act-context",
+      "itemMode": "act-context",
+      "viewKey": "picker",
+      "columns": [
+        "title",
+        "shape",
+        "preview"
+      ],
+      "viewParams": {
+        "columnLabels": {
+          "title": "what",
+          "shape": "kind"
+        }
+      },
+      "source": {
+        "from": "items"
+      }
+    },
+    {
+      "id": "actions",
+      "title": "How",
+      "kind": "list",
+      "mode": "act-actions",
+      "itemMode": "act-actions",
+      "viewKey": "picker",
+      "columns": [
+        "keys",
+        "title"
+      ],
+      "viewParams": {
+        "columnLabels": {
+          "keys": "key",
+          "title": "action"
+        }
+      },
+      "follows": "sources",
+      "source": {
+        "from": "property",
+        "kind": "verb",
+        "property": "actions",
+        "groupBy": "group"
+      }
+    }
+  ]
+}

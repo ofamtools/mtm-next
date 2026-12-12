@@ -13,6 +13,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/aitools"
 	"ofam.dev/mtm-next/subsystems/catalog"
 	"ofam.dev/mtm-next/subsystems/checklists"
+	"ofam.dev/mtm-next/subsystems/clipboard"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/events"
@@ -52,6 +53,7 @@ type Prototype struct {
 	aiTools    *aitools.AITools
 	extensions *extensions.Extensions
 	shell      *shellio.ShellIO
+	clipboard  *clipboard.Clipboard
 
 	extBundlesDir  string
 	configBindings map[string]values.BindingRule
@@ -112,6 +114,7 @@ type prototypeOptions struct {
 	paneCtrl     PaneControl
 	mailNotifier MailNotifier
 	shellRunner  shellio.Runner
+	clipboard    clipboard.Host
 }
 
 // WithPaneHost names the terminal host that knows which panes still run.
@@ -179,7 +182,9 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		shell:      shellio.New(shellio.Options{Runner: opts.shellRunner}),
 		filesystem: files,
 		aiTools:    tools,
+		clipboard:  clipboard.New(opts.clipboard, cfg.Over(rec.Reader()).Schema),
 	}
+	reader.add(p.clipboard.Reader(), clipboard.Kind)
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())

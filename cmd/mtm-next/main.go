@@ -14,6 +14,7 @@ import (
 	"time"
 
 	tea "ofam.dev/mtm-next/ext/bubbletea"
+	"ofam.dev/mtm-next/ext/clipboard"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/filesystem"
@@ -440,6 +441,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 			return runMCP(ctx, args[1:], os.Stdin, stdout)
 		case "prime":
 			return runPrime(args[1:], stdout)
+		case "clip":
+			return runClip(args[1:], os.Stdin, stdout, clipboard.New())
 		case "skill":
 			return runSkill(args[1:], stdout)
 		case "setup":
@@ -538,7 +541,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	opts := []subsystems.PrototypeOption{subsystems.WithDeckHost(*baseURL, spawner)}
 	if !*smoke && !*serveOnly {
-		opts = append(opts, subsystems.WithAsyncHost())
+		opts = append(opts, subsystems.WithAsyncHost(), subsystems.WithClipboardHost(clipboard.New()))
 	}
 	if term, ok := terminal.Get(terminal.DefaultKey); ok && !useDemo && !*smoke {
 		opts = append(opts, subsystems.WithPaneHost(term))

@@ -18,6 +18,13 @@ type hierarchyDraft struct {
 	placement string
 }
 
+// ParentField names the property that nests this outline's rows; it is empty
+// when rows cannot be nested.
+func (o Outline) ParentField() string { return o.config.Parent }
+
+// OrderField names the property that orders siblings.
+func (o Outline) OrderField() string { return o.config.Order }
+
 // PlanInsert reserves a 1-based position and returns the existing rows that
 // need new order values. A zero selection appends a root.
 func (o Outline) PlanInsert(selected Ref, placement string) (parent Ref, order int, shifts []PropertyPatch) {

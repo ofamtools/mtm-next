@@ -877,7 +877,7 @@ func buildCode(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if rec, err := inputRecord(in); err == nil && src == "" {
 		src = rec.Field(param(in, "field", "body")).DisplayText()
 	}
-	md := "```" + param(in, "language", "") + "\n" + src + "\n```"
+	md := fencedContent(src, param(in, "language", ""))
 	return ochazukeui.ViewNode{
 		ID: nodeID(in, "code"), Kind: ochazukeui.KindMarkdown, Focusable: true, Traits: []string{"scroll"},
 		Facts: map[string]any{"language": param(in, "language", "")}, Props: map[string]any{"markdown": md},

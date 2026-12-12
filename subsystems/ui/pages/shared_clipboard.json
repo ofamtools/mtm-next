@@ -1,0 +1,47 @@
+{
+  "id": "shared_clipboard",
+  "presentation": "overlay",
+  "title": "Shared Clipboard",
+  "description": "Clips the owner and agents shared. Enter copies one, alt+y pastes it where you were.",
+  "focus": "list",
+  "splitRatioSetting": "clipboardPicker.listWidth",
+  "splitRatioMax": 99,
+  "regions": [
+    {
+      "id": "list",
+      "title": "Clips",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "picker",
+      "itemMode": "picker",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "columns": [
+        "title",
+        "authorKind",
+        "clipKind"
+      ],
+      "viewParams": {
+        "columnLabels": {
+          "authorKind": "from",
+          "clipKind": "kind"
+        }
+      },
+      "source": {
+        "from": "items"
+      }
+    },
+    {
+      "id": "preview",
+      "title": "Content",
+      "kind": "markdown",
+      "viewKey": "code",
+      "follows": "list",
+      "mode": "stored-page",
+      "baseMode": "browse",
+      "viewParams": {
+        "field": "content"
+      }
+    }
+  ]
+}

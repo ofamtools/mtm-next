@@ -94,6 +94,7 @@ var extOwners = map[string][]string{
 	externalDrivers + "sqlite":     {mod + "/subsystems/records"},
 	externalDrivers + "http":       {mod + "/subsystems/serving"},
 	externalDrivers + "bubbletea":  {mod + "/cmd/mtm-next"},
+	externalDrivers + "clipboard":  {mod + "/cmd/mtm-next"},
 }
 var policies = map[string]policy{
 	mod + "/subsystems/values": {
@@ -190,6 +191,10 @@ var policies = map[string]policy{
 	externalDrivers + "http": {
 		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
 	},
+	externalDrivers + "clipboard": {
+		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
+	},
+	mod + "/subsystems/clipboard": horizontalPeerPolicy,
 	externalDrivers + "bubbletea": {
 		allow:      []string{bubbletea, ochazuke + "/tea"},
 		forbidDeps: []string{mod},
@@ -275,6 +280,7 @@ var policies = map[string]policy{
 			mod + "/setup",
 			mod + "/subsystems",
 			mod + "/subsystems/catalog",
+			mod + "/subsystems/clipboard",
 			mod + "/subsystems/config",
 			mod + "/subsystems/filesystem",
 			mod + "/subsystems/records",
@@ -285,6 +291,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/values",
 			ochazuke + "/core",
 			externalDrivers + "bubbletea",
+			externalDrivers + "clipboard",
 		},
 		forbidDeps: []string{mod + "/app", mod + "/views", mod + "/mcpui"},
 	},
@@ -295,7 +302,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/actions", mod + "/subsystems/ui", mod + "/subsystems/rendering",
 			mod + "/subsystems/registry", mod + "/subsystems/config",
 			mod + "/subsystems/messaging", mod + "/subsystems/filesystem",
-			mod + "/subsystems/extensions",
+			mod + "/subsystems/extensions", mod + "/subsystems/clipboard",
 			mod + "/subsystems/aitools", mod + "/subsystems/serving",
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
