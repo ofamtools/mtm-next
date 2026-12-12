@@ -117,11 +117,7 @@ func (s *engine) create(kind string, fields values.Map) (values.SaveResult, erro
 func (s *engine) put(t *KindTable, oldID string, next values.Map, changed []string) (values.SaveResult, error) {
 	for _, field := range t.Schema().Fields {
 		if ref, ok := next[field.Name].(values.Ref); ok && field.Kind == values.FieldRef {
-			value := ref.String()
-			if ref.Kind == field.RefKind {
-				value = ref.ID
-			}
-			next[field.Name] = value
+			next[field.Name] = field.RefText(ref)
 		}
 	}
 	next, err := normalize(next)

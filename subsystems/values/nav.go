@@ -368,7 +368,7 @@ func (n Nav) ReverseSort() Nav {
 }
 
 func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
-	if filter && n.querySource == nil && n.collectionQuery == nil {
+	if filter && n.querySource == nil && (n.collectionQuery == nil || n.rooted()) {
 		set = set.Filter(n.filter)
 	}
 	if n.collectionQuery != nil {
@@ -534,8 +534,7 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 		n.groupSources[i] = group.withItems(group.Items.refreshRecord(prior, fresh))
 	}
 	if n.outline != nil {
-		outline := n.outline.WithRecords(n.items)
-		n.outline = &outline
+		n = n.withOutlineRecords(*n.outline)
 	}
 	n.groups = slices.Clone(n.groups)
 	for i, group := range n.groups {
@@ -606,10 +605,8 @@ func (n Nav) refresh(fresh Nav) Nav {
 	}
 	if n.outline != nil && fresh.outline != nil {
 		outline := *n.outline
-		outline.parentField, outline.orderField = fresh.outline.parentField, fresh.outline.orderField
-		outline.statusField, outline.sourceOrder = fresh.outline.statusField, fresh.outline.sourceOrder
-		outline = outline.WithRecords(fresh.items)
-		fresh.outline = &outline
+		outline.config = fresh.outline.config
+		fresh = fresh.withOutlineRecords(outline)
 	}
 	selected, _ := n.Selected()
 	fresh = fresh.rebuild()

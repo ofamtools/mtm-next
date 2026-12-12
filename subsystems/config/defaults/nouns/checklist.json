@@ -13,7 +13,13 @@
       "live": true,
       "regions": [
         {"id": "checklist", "titleFrom": "record", "kind": "detail", "viewKey": "show", "source": {"from": "record"}},
-        {"id": "items", "title": "Items", "kind": "list", "mode": "checklist-items", "baseMode": "browse", "itemMode": "checklist-items", "viewKey": "table", "viewKeySetting": "index.view", "source": {"from": "related", "kind": "checklist_item", "where": {"archiveStatus": "active"}, "sortBy": "order"}}
+        {"id": "items", "title": "Items", "kind": "list", "mode": "checklist-items", "baseMode": "browse", "itemMode": "checklist-items", "viewKey": "tree", "viewKeySetting": "outline.view",
+         "outline": {
+           "rootRef": "ref", "parent": "parent", "order": "order", "status": "checked",
+           "levelConfigs": [{"templateRef": "checklist.item"}],
+           "defaultConfig": {"templateRef": "record.title"}
+         },
+         "source": {"from": "related", "kind": "checklist_item", "where": {"archiveStatus": "active"}}}
       ]
     }
   ]

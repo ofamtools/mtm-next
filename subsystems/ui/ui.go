@@ -50,3 +50,10 @@ func (u *UI) Project(screen values.Screen) viewtree.ViewTree {
 
 // Runtime returns the live mounted-value peer.
 func (u *UI) Runtime() *Runtime { return u.runtime }
+
+// Preview opens draft data with exactly the same registered views and settings as Open.
+func (u *UI) Preview(reader values.GraphReader, cfg values.PageConfig, route values.Route) (values.Page, error) {
+	loader := *u.loader
+	loader.reader = reader
+	return loader.OpenConfig(cfg, route)
+}

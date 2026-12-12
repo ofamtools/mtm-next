@@ -6,15 +6,6 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-// buildShell turns cfg into an instant Page shell with zero SQLite or disk I/O.
-func (l *Loader) buildShell(cfg values.PageConfig, route values.Route) (values.Page, error) {
-	a := PageAssembler{
-		config: cfg, route: route,
-		loader: l, reader: l.reader, settings: l.settings,
-	}
-	return a.AssembleShell()
-}
-
 // AssembleShell builds the page layout and regions purely from in-memory config.
 // Regions backed by in-memory items populate immediately; regions needing store
 // or file I/O mount with loading placeholders and mark the page as loading.
@@ -61,6 +52,9 @@ type resolvedShellRegion struct {
 
 func (a *PageAssembler) validateShellSubject() error {
 	for _, rc := range a.config.Regions {
+		if rc.ScopeRef != "" {
+			continue
+		}
 		src := rc.Source.ForRoute(a.route)
 		if rc.Follows == "" && src.From == values.SourceRecord && a.route.Ref == nil {
 			return fmt.Errorf("ui: view %q needs a record", a.route.View)
@@ -73,6 +67,15 @@ func (a *PageAssembler) validateShellSubject() error {
 }
 
 func shellRegionNeedsIO(rc values.RegionConfig, spec values.RegionSpec, route values.Route) bool {
+	// A referenced definition or focus via a property needs a graph read.
+	if rc.Outline != nil && route.Ref != nil {
+		if focus := rc.Source.RouteScope[route.Ref.Kind].Focus; focus != "" && focus != "ref" {
+			return true
+		}
+	}
+	if rc.ScopeRef != "" || rc.ViewRef != "" || rc.TemplateRef != "" || (rc.Outline != nil && len(rc.Outline.TemplateRefs()) > 0) {
+		return true
+	}
 	readsSource := rc.Source.From != values.SourceNone &&
 		(rc.Source.From != values.SourceItems || hasPrioritizedItemsQuery(route.Params["items"]))
 	return (rc.Follows == "" && readsSource) || (spec.InnerTabs && spec.ScopeKind != "")
@@ -90,21 +93,7 @@ func (a *PageAssembler) buildShellRegion(item resolvedShellRegion, pageLoads boo
 		spec.LoadingLabel = shellLoadingLabel(spec)
 		return values.NewRegion(spec), nil
 	}
-	nav, err := item.src(a, rc, spec.Title)
-	if err != nil {
-		return values.Region{}, err
-	}
-	if rc.Outline != nil {
-		nav = nav.WithOutline(*rc.Outline)
-	}
-	if nav.Title() != "" {
-		spec.Title = nav.Title()
-	}
-	spec.Nav = nav
-	if spec.Kind == values.RegionMarkdown && spec.Markdown == "" {
-		spec.Markdown = values.Args(a.route.Params).String("markdown", "")
-	}
-	return values.NewRegion(spec), nil
+	return a.populateRegion(rc, spec, item.src)
 }
 
 func shellLoadingLabel(spec values.RegionSpec) string {

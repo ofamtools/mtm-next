@@ -958,3 +958,23 @@ func (s RecordSet) groupBy(expr string, now time.Time) []Group {
 	}
 	return out
 }
+
+// Sample gives a preview its own resolution context. Only the explicit save
+// action reaches the original writer, even when the field is a nested object.
+func (r Record) Sample(reader GraphReader) Record {
+	r.reader, r.writer, r.raw = reader, nil, CopyJSONMap(r.raw)
+	return r
+}
+
+// Project transforms records without losing the collection's page or field metadata.
+func (s RecordSet) Project(reader GraphReader, fn func(Record) Record) RecordSet {
+	project := func(rows []Record) []Record {
+		out := slices.Clone(rows)
+		for i, row := range out {
+			out[i] = fn(row)
+		}
+		return out
+	}
+	s.items, s.allItems, s.reader = project(s.items), project(s.allItems), reader
+	return s
+}

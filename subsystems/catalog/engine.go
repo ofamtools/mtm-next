@@ -313,3 +313,12 @@ func verbRecord(v values.VerbSpec) values.Record {
 	ref := values.Ref{Kind: VerbKind, ID: v.ID}
 	return values.NewRecord(ref, values.Schema{Kind: VerbKind}, raw, nil, nil)
 }
+
+func (e *engine) fork() *engine {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return &engine{
+		rev: e.rev, verbs: slices.Clone(e.verbs), verbAt: maps.Clone(e.verbAt),
+		bindings: slices.Clone(e.bindings), routes: slices.Clone(e.routes),
+	}
+}

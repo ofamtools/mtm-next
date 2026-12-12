@@ -7,15 +7,45 @@ import (
 	"time"
 )
 
+// OutlineConfig supplies the properties that describe a collection hierarchy.
+type OutlineConfig struct {
+	RootRef       any            `json:"rootRef,omitempty"` // "ref" resolves to the route record
+	LevelConfigs  []OutlineLevel `json:"levelConfigs,omitempty"`
+	DefaultConfig OutlineLevel   `json:"defaultConfig,omitempty"`
+	Parent        string         `json:"parent"`
+	Order         string         `json:"order"`
+	Status        string         `json:"status,omitempty"`
+	Siblings      string         `json:"siblings,omitempty"` // "" (the order property) | "source" (the collection's own order)
+	// Parents are further reference properties read, in order, when Parent
+	// is empty: a mixed-kind tree nests tasks under projects and panes
+	// under tasks.
+	Parents []string `json:"parents,omitempty"`
+	// InitialCollapsed opens the outline with every fold closed.
+	InitialCollapsed bool `json:"initialCollapsed,omitempty"`
+}
+
+// OutlineSiblingsSource keeps siblings in the order their collection lists them.
+const OutlineSiblingsSource = "source"
+
+type OutlineLevel struct {
+	TemplateRef string `json:"templateRef,omitempty"`
+}
+
+func (c OutlineConfig) TemplateRefs() []string {
+	var refs []string
+	for _, level := range append(slices.Clone(c.LevelConfigs), c.DefaultConfig) {
+		if ref := level.TemplateRef; ref != "" && !slices.Contains(refs, ref) {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
+}
+
 // Outline is an immutable projection of a collection's configured hierarchy.
 // Record changes replace the snapshot without resetting its fold or focus state.
 type Outline struct {
-	parentField   string
-	parentFields  []string // read in order when parentField is empty
-	orderField    string
+	config        OutlineConfig
 	preserveOrder bool
-	sourceOrder   bool
-	statusField   string
 	source        RecordSet
 	items         map[Ref]Record
 	parents       map[Ref]Ref
@@ -31,11 +61,41 @@ type Outline struct {
 
 // NewOutline arranges set using the named parent and order properties.
 func NewOutline(set RecordSet, parentField, orderField string) Outline {
-	return (Outline{parentField: parentField, orderField: orderField}).WithRecords(set)
+	return (Outline{config: OutlineConfig{Parent: parentField, Order: orderField}}).WithRecords(set)
+}
+
+// TemplateRef chooses a row template relative to the current focus.
+func (o Outline) TemplateRef(depth int) string {
+	if levels := o.config.LevelConfigs; depth >= 0 && depth < len(levels) && levels[depth].TemplateRef != "" {
+		return levels[depth].TemplateRef
+	}
+	return o.config.DefaultConfig.TemplateRef
+}
+
+// subtree runs before filtering, so a matching child survives a filtered parent.
+// A related collection can start below the root, which is shown in its own region.
+func (o Outline) subtree(root Ref) RecordSet {
+	roots := o.siblings[root]
+	if _, present := o.items[root]; present {
+		roots = []Ref{root}
+	}
+	var records []Record
+	o.walk(roots, false, func(ref Ref, _ int) {
+		records = append(records, o.items[ref])
+	})
+	return o.source.furtherProjection(records)
 }
 
 // WithRecords replaces the backing collection, retaining fold choices by ref.
 func (o Outline) WithRecords(set RecordSet) Outline {
+	o = o.project(set)
+	if root, ok := (Args{"root": o.config.RootRef}).Ref("root"); ok && len(o.siblings[root]) < len(o.items) {
+		o = o.project(o.subtree(root))
+	}
+	return o
+}
+
+func (o Outline) project(set RecordSet) Outline {
 	o.source = set
 	o.items = make(map[Ref]Record, set.Len())
 	o.parents = make(map[Ref]Ref, set.Len())
@@ -61,7 +121,7 @@ func (o Outline) WithRecords(set RecordSet) Outline {
 
 // parentOf reads the parent property, then each fallback property in order.
 func (o Outline) parentOf(rec Record) Ref {
-	for _, field := range append([]string{o.parentField}, o.parentFields...) {
+	for _, field := range append([]string{o.config.Parent}, o.config.Parents...) {
 		if field == "" {
 			continue
 		}
@@ -119,7 +179,7 @@ func (o Outline) treeParents(refs []Ref) map[Ref]Ref {
 }
 
 func (o Outline) sortSiblings(groups map[Ref][]Ref) {
-	if o.preserveOrder || o.sourceOrder {
+	if o.preserveOrder || o.config.Siblings == OutlineSiblingsSource {
 		return
 	}
 	for _, group := range groups {
@@ -129,9 +189,9 @@ func (o Outline) sortSiblings(groups map[Ref][]Ref) {
 
 func (o Outline) compareOrder(a, b Ref) int {
 	left, right := o.items[a], o.items[b]
-	if o.orderField != "" {
-		leftOrder, leftOK := outlineOrder(left.Field(o.orderField).Value)
-		rightOrder, rightOK := outlineOrder(right.Field(o.orderField).Value)
+	if o.config.Order != "" {
+		leftOrder, leftOK := outlineOrder(left.Field(o.config.Order).Value)
+		rightOrder, rightOK := outlineOrder(right.Field(o.config.Order).Value)
 		switch {
 		case leftOK && !rightOK:
 			return -1
@@ -257,7 +317,7 @@ func (o Outline) Plan(ref Ref, action string) []PropertyPatch {
 	index := slices.Index(siblings, ref)
 	switch action {
 	case "promote":
-		if _, exists := o.items[parent]; o.parentField == "" || !exists {
+		if _, exists := o.items[parent]; o.config.Parent == "" || !exists {
 			return nil
 		}
 		if raw := o.parents[parent]; raw != o.treeParent[parent] {
@@ -270,7 +330,7 @@ func (o Outline) Plan(ref Ref, action string) []PropertyPatch {
 		after := slices.Index(nextSiblings, parent)
 		return o.reparent(ref, nextParent, slices.Insert(slices.Clone(nextSiblings), after+1, ref))
 	case "demote":
-		if o.parentField == "" || index <= 0 {
+		if o.config.Parent == "" || index <= 0 {
 			return nil
 		}
 		nextParent := siblings[index-1]
@@ -320,15 +380,15 @@ func (o Outline) changes(moved, parent Ref, siblings []Ref) []PropertyPatch {
 		}
 		fields := make(Map)
 		if ref == moved && parent != o.parents[ref] {
-			fields[o.parentField] = nil
+			fields[o.config.Parent] = nil
 			if !parent.IsZero() {
-				fields[o.parentField] = parent
+				fields[o.config.Parent] = parent
 			}
 		}
-		if o.orderField != "" {
-			position, present := outlineOrder(o.items[ref].Field(o.orderField).Value)
+		if o.config.Order != "" {
+			position, present := outlineOrder(o.items[ref].Field(o.config.Order).Value)
 			if want := i + 1; !present || position != float64(want) {
-				fields[o.orderField] = want
+				fields[o.config.Order] = want
 			}
 		}
 		if len(fields) > 0 {

@@ -42,6 +42,43 @@
     }
   },
   {
+    "kind": "template", "dir": "templates", "idField": "id", "bases": ["config.templates"],
+    "schema": {
+      "kind": "template", "title": "Template", "plural": "Templates", "summaryField": "title",
+      "defaultColumns": ["id", "title", "root"],
+      "fields": [
+        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "title", "label": "Title", "kind": "text"},
+        {"name": "root", "label": "Root", "kind": "object"}
+      ]
+    }
+  },
+  {
+    "kind": "view", "dir": "views", "idField": "id", "bases": ["config.views"],
+    "schema": {
+      "kind": "view", "title": "View", "plural": "Views", "summaryField": "title",
+      "defaultColumns": ["id", "title", "templateRef", "variants"],
+      "fields": [
+        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "title", "label": "Title", "kind": "text"},
+        {"name": "templateRef", "label": "Template", "kind": "ref", "refKind": "template"},
+        {"name": "variants", "label": "Variations", "kind": "list"}
+      ]
+    }
+  },
+  {
+    "kind": "view.scope", "dir": "scopes", "idField": "id", "bases": ["config.scopes"],
+    "schema": {
+      "kind": "view.scope", "title": "View scope", "plural": "View scopes", "summaryField": "title",
+      "defaultColumns": ["id", "title", "source"],
+      "fields": [
+        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "title", "label": "Title", "kind": "text"},
+        {"name": "source", "label": "Source", "kind": "object"}
+      ]
+    }
+  },
+  {
     "kind": "page", "dir": "pages", "idField": "id", "bases": ["ui.pages"],
     "schema": {
       "kind": "page", "title": "Page", "plural": "Pages", "icon": "▤", "summaryField": "id",

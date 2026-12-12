@@ -80,10 +80,30 @@ var sources = map[string]source{
 }
 
 // build turns cfg into the Page route opens.
-func (l *Loader) build(cfg values.PageConfig, route values.Route) (values.Page, error) {
+func (l *Loader) build(cfg values.PageConfig, route values.Route, shell bool) (values.Page, error) {
 	a := PageAssembler{
 		config: cfg, route: route,
 		loader: l, reader: l.reader, settings: l.settings,
+	}
+	// Resolve once, before either path checks whether a route record is needed.
+	a.config.Regions = slices.Clone(cfg.Regions)
+	for i, region := range cfg.Regions {
+		rc, err := region.ResolveSettings(a.settings)
+		if err != nil {
+			return values.Page{}, err
+		}
+		if rc, err = rc.ForRoute(route); err != nil {
+			return values.Page{}, err
+		}
+		if !shell {
+			if err := a.composeRegion(&rc); err != nil {
+				return values.Page{}, fmt.Errorf("region %q: %w", rc.ID, err)
+			}
+		}
+		a.config.Regions[i] = rc
+	}
+	if shell {
+		return a.AssembleShell()
 	}
 	return a.Assemble()
 }
@@ -199,6 +219,11 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 	if err != nil {
 		return values.Region{}, err
 	}
+	return a.populateRegion(rc, spec, src)
+}
+
+// populateRegion mounts both ready shell regions and fully loaded regions.
+func (a *PageAssembler) populateRegion(rc values.RegionConfig, spec values.RegionSpec, src source) (values.Region, error) {
 	nav, err := src(a, rc, spec.Title)
 	if err != nil {
 		return values.Region{}, err
@@ -220,14 +245,6 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 // resolveRegionSpec resolves rc's settings, references, layout metadata, and
 // source function purely from in-memory config without performing data I/O.
 func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.RegionConfig, values.RegionSpec, source, error) {
-	var resolveErr error
-	rc, resolveErr = rc.ResolveSettings(a.settings)
-	if resolveErr != nil {
-		return values.RegionConfig{}, values.RegionSpec{}, nil, resolveErr
-	}
-	if rc, resolveErr = rc.ForRoute(a.route); resolveErr != nil {
-		return values.RegionConfig{}, values.RegionSpec{}, nil, resolveErr
-	}
 	rc.Source = rc.Source.ForRoute(a.route)
 	if ref := rc.Source.ActivityFrom; ref != "" {
 		page, id, _ := strings.Cut(ref, "/")

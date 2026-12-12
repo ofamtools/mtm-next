@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Checklist outline · shared tree</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Checklist outline · shared tree</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+
+<details open><summary>values/outline.go</summary><details open><summary>OutlineConfig</summary><ul>
+<li><a href="#config">RootRef, LevelConfigs, DefaultConfig, TemplateRefs</a></li>
+<li><a href="#scope">Outline.subtree, Outline.TemplateRef</a></li></ul></details></details>
+<details open><summary>values/pageconfig.go</summary><a href="#route">RegionConfig.ForRoute</a></details>
+<details open><summary>values/collection_controls.go, values/nav.go</summary><a href="#nav">Nav.WithOutline, refresh</a></details>
+<details open><summary>ui/outline.go</summary><a href="#project">outlineProjection.nodes</a></details>
+<details open><summary>config/defaults/nouns/checklist.json</summary><a href="#page">checklist_items</a></details>
+</nav>
+<article id="config"><h2>OutlineConfig <b>PURE</b></h2>
+<p><code>rootRef</code> accepts a record reference or <code>ref</code> for the route subject. The ordered <code>levelConfigs</code> array starts at visible depth zero. Each level can select a <code>templateRef</code>. Empty levels and deeper rows use <code>defaultConfig</code>. Unconfigured rows use the record title.</p>
+<p><b>INTERNAL</b> TemplateRefs collects named templates for region assembly. Configured levels keep the same meaning on any collection.</p></article>
+<article id="route"><h2>RegionConfig.ForRoute <b>PURE</b></h2>
+<p><b>INTERNAL</b> Resolve outlineFrom and substitute the route record on a copy of the declaration. <b>CROSS-TYPE</b> Args.Ref accepts typed, object and textual references.</p></article>
+<article id="scope"><h2>Outline <b>PURE</b> <b>ZERO EXPORTED FIELDS</b></h2>
+<p><b>INTERNAL</b> subtree calls walk over the cycle-safe tree. Include the root when present, otherwise begin at its children. Fold and filter operate within that scope. TemplateRef selects the configured row for a depth.</p><p><b>CROSS-TYPE</b> RecordSet.furtherProjection preserves source metadata.</p></article>
+<article id="nav"><h2>Nav.WithOutline <b>PURE</b> <b>CROSS-TYPE</b></h2>
+<p><b>CROSS-TYPE</b> Outline.WithRecords and subtree scope the collection before applying Nav filters. Refresh uses fresh configuration and restores fold choices and focus. <b>INTERNAL</b> rebuild restores the visible collection.</p></article>
+<article id="project" data-boundary><h2>outlineProjection.nodes <b>CROSS-SUBSYSTEM</b></h2>
+<p><b>CROSS-TYPE</b> ViewRegistry.treeNode preserves the existing badges, marks and search highlights. <b>CROSS-SUBSYSTEM</b> Outline.Depth, TemplateRef and Folded supply projection facts. <b>INTERNAL</b> templateLabel evaluates the shared template, then nodes visits children.</p></article>
+<article id="page" data-boundary><h2>checklist_items <b>CROSS-SUBSYSTEM</b></h2>
+<p>The record detail identifies the checklist. The related source supplies its items. Each checked value drives a conditional template. The existing add, toggle and remove verbs still update progress. The view setting can select the table or cards with the same records.</p>
+<pre>{"rootRef":"ref", "parent":"parent", "order":"order",
+ "levelConfigs":[{"templateRef":"checklist.item"}],
+ "defaultConfig":{"templateRef":"record.title"}}</pre></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><tr><th>Caller</th><th>Owner</th><th>Contract</th></tr>
+<tr><td>Region</td><td>Nav</td><td>Collection scope</td></tr>
+<tr><td>Tree</td><td>Outline</td><td>Depth and row template</td></tr>
+<tr><td>Binding</td><td>Checklist</td><td>Persist item and progress</td></tr></table>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

@@ -1,0 +1,3 @@
+[
+  {"id":"tasks","title":"Tasks","source":{"from":"query","kind":"task","queryFilter":true}}
+]

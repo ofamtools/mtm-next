@@ -102,6 +102,7 @@ type buildFn = func(in values.ViewInput) (ochazukeui.ViewNode, error)
 
 func (r *ViewRegistry) builtins() map[string]buildFn {
 	return map[string]buildFn{
+		"composition":     buildComposition,
 		"show":            buildShow,
 		"stored_page":     buildStoredPage,
 		"record-markdown": buildRecordMarkdown,
@@ -647,7 +648,7 @@ func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string, di
 	return row
 }
 
-func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index int) ochazukeui.TreeNode {
+func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index int, templateRef string) ochazukeui.TreeNode {
 	fields := make(map[string]any)
 	for _, f := range rec.Fields() {
 		fields[f.Name] = f.Value
@@ -655,6 +656,9 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 	node := ochazukeui.TreeNode{
 		Label: rec.Title(), Icon: rec.Schema().Icon,
 		Badges: r.decorators.Decorate(in.Decorators, rec), Fields: fields,
+	}
+	if templateRef != "" {
+		node.Icon, node.Label = "", templateLabel(in, rec, templateRef)
 	}
 	if hint := pickerRowHint(rec); hint != "" {
 		node.Gutter, node.GutterTone = "["+hint+"]", "key"
@@ -716,7 +720,7 @@ func (r *ViewRegistry) buildTree(in values.ViewInput) (ochazukeui.ViewNode, erro
 	set := inputSet(in)
 	nodes := make([]ochazukeui.TreeNode, 0, set.Len())
 	for i, rec := range set.Items() {
-		nodes = append(nodes, r.treeNode(in, rec, i))
+		nodes = append(nodes, r.treeNode(in, rec, i, ""))
 	}
 	return r.treeView(in, "tree", nodes, set.Len()), nil
 }
@@ -752,7 +756,7 @@ func (r *ViewRegistry) groupNodes(in values.ViewInput, groups []values.Group) ([
 				}
 				total++
 			}
-			head.Children = append(head.Children, r.treeNode(in, rec, index))
+			head.Children = append(head.Children, r.treeNode(in, rec, index, ""))
 		}
 		nodes = append(nodes, head)
 	}

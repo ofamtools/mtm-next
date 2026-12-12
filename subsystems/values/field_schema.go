@@ -42,3 +42,11 @@ func (f *Field) UnmarshalJSON(data []byte) error {
 	f.presentation = CopyJSONMap(raw.Presentation)
 	return nil
 }
+
+// RefText preserves the kind unless the field already supplies it.
+func (f Field) RefText(ref Ref) string {
+	if ref.Kind == f.RefKind {
+		return ref.ID
+	}
+	return ref.String()
+}

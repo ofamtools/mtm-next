@@ -1,0 +1,7 @@
+{
+  "id":"task-summary", "title":"Task summary",
+  "regions":[
+    {"id":"tasks","kind":"list","scopeRef":"tasks","templateRef":"record.table","titleFrom":"plural"},
+    {"id":"summary","kind":"detail","follows":"tasks","viewRef":"record.summary"}
+  ]
+}

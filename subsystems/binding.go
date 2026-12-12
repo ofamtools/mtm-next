@@ -88,3 +88,40 @@ func (p *Prototype) refreshCommandPicker(screen values.Screen) (values.Screen, e
 		return region
 	}), nil
 }
+
+// PreviewBinding resolves a single chord using the same evaluator as live input.
+// Remove prior identities together so that exchanging two keys works in either order.
+func (p *Prototype) PreviewBinding(screen values.Screen, before, after []values.Record, keys []string) (values.BindingRule, bool) {
+	fork := p.catalog.Fork()
+	apply := func(records []values.Record, change func(values.BindingRule) (values.SaveResult, error)) bool {
+		for _, rec := range records {
+			rule, err := as[values.BindingRule](rec)
+			if err != nil {
+				return false
+			}
+			if _, err := change(rule); err != nil {
+				return false
+			}
+		}
+		return true
+	}
+	if !apply(before, fork.Writer().Unbind) || !apply(after, fork.Writer().Bind) {
+		return values.BindingRule{}, false
+	}
+	actions := p.actions.WithCatalog(fork.Reader())
+	var claim *values.LiveBinding
+	for i, key := range keys {
+		eval := actions.Evaluate(values.KeyEvent{Key: key}, screen)
+		if !eval.Pending() && (!eval.Ready() || i != len(keys)-1) {
+			return values.BindingRule{}, false
+		}
+		if _, awaiting := screen.Chord().CharacterCommand(); !awaiting {
+			claim = eval.Trace().Winner
+		}
+		screen = eval.Screen()
+	}
+	if claim == nil {
+		return values.BindingRule{}, false
+	}
+	return claim.Rule, true
+}

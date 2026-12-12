@@ -18,6 +18,8 @@ func copyJSONValue(value any) any {
 	switch value := value.(type) {
 	case Map:
 		return CopyJSONMap(value)
+	case []string:
+		return slices.Clone(value)
 	case []any:
 		out := slices.Clone(value)
 		for i, child := range out {

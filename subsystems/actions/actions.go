@@ -42,3 +42,11 @@ func (a *Actions) Execute(eval values.Evaluation) values.ActionRun {
 
 // Cancel clears a pending chord and cancels the run.
 func (a *Actions) Cancel(run values.ActionRun) values.ActionRun { return a.engine.Cancel(run) }
+
+// WithCatalog resolves input against a different catalog with the same responder
+// and registered steps. The original engine keeps its own reader.
+func (a *Actions) WithCatalog(reader values.CatalogReader) *Actions {
+	e := *a.engine
+	e.catalog = reader
+	return &Actions{engine: &e}
+}
