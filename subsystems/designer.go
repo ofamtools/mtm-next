@@ -94,7 +94,7 @@ func (d *designer) selectRef(ref values.Ref) error {
 	return nil
 }
 
-func (d *designer) list() error {
+func (d *designer) list(focus values.Ref) error {
 	t := d.tabs[d.active]
 	var choices []values.Record
 	if t.Preview == "records" {
@@ -104,14 +104,13 @@ func (d *designer) list() error {
 			}
 		}
 	} else {
-		set, err := d.sandbox.GraphReader.Query(values.QuerySpec{Kind: t.Kind})
+		set, err := d.sandbox.Query(values.QuerySpec{Kind: t.Kind})
 		if err != nil {
 			return err
 		}
 		choices = set.Items()
 	}
-	focus := d.current.Ref()
-	if focus.Kind != t.Kind {
+	if t.Kind != "" && focus.Kind != t.Kind {
 		focus = values.Ref{Kind: t.Kind, ID: t.Initial}
 	}
 	d.cursor = max(0, slices.IndexFunc(choices, func(r values.Record) bool { return r.Ref() == focus }))
@@ -232,6 +231,10 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		d.offset = 0
 	}
 	var err error
+	var listed values.Ref
+	if d.current.Ref().IsZero() && d.cursor < len(d.choices) {
+		listed = d.choices[d.cursor].Ref()
+	}
 	switch action {
 	case "subject":
 		if _, ok := a["value"]; !ok {
@@ -252,7 +255,7 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		err = d.selectRef(ref)
 	case "tab":
 		d.active = (d.active + 1) % len(d.tabs)
-		err = d.list()
+		err = d.list(d.current.Ref())
 	case "move":
 		if d.panel != "" {
 			d.offset = max(0, d.offset+a.Int("delta", 1))
@@ -269,7 +272,7 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		} else if n := len(d.path); n > 0 {
 			d.path, d.cursor, d.positions = d.path[:n-1], d.positions[n-1], d.positions[:n-1]
 		} else {
-			err = d.list()
+			err = d.list(d.current.Ref())
 		}
 	case "enter", "edit":
 		if d.current.Ref().IsZero() {
@@ -351,13 +354,19 @@ func (p *Prototype) design(rs values.RunState, action string, a values.Args) val
 		}
 		return d.show(rs)
 	}
-	if !d.current.Ref().IsZero() && (action == "undo" || action == "replay" || action == "discard" || action == "refresh") {
+	shouldRefresh := action == "undo" || action == "replay" || action == "discard" || action == "refresh"
+	if shouldRefresh && !d.current.Ref().IsZero() {
 		d.current, err = d.sandbox.Load(d.current.Ref())
 	}
 	if err != nil {
 		return rs.Fail(err)
 	}
 	d.refresh(p)
+	if shouldRefresh && d.current.Ref().IsZero() {
+		if err := d.list(listed); err != nil {
+			return rs.Fail(err)
+		}
+	}
 	return d.show(rs)
 }
 
