@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -18,13 +19,16 @@ type RowDecorator interface {
 
 // DecoratorFunc adapts a plain function into a RowDecorator.
 type DecoratorFunc struct {
-	Name string
-	Fn   func(rec values.Record) []ochazukeui.Badge
+	Name       string
+	Fn         func(rec values.Record) []ochazukeui.Badge
+	ReadsGraph bool
 }
 
 func (d DecoratorFunc) Key() string { return d.Name }
 
 func (d DecoratorFunc) Decorate(rec values.Record) []ochazukeui.Badge { return d.Fn(rec) }
+
+func (d DecoratorFunc) DependsOnGraph() bool { return d.ReadsGraph }
 
 // DecoratorRegistry maps decorator keys to RowDecorators.
 type DecoratorRegistry struct {
@@ -41,6 +45,9 @@ func NewDecoratorRegistry() *DecoratorRegistry {
 	r.Register(DecoratorFunc{Name: "lane_bars", Fn: laneBars})
 	r.Register(DecoratorFunc{Name: "needs_me_strip", Fn: needsMeStrip})
 	r.Register(DecoratorFunc{Name: "approval_badge", Fn: approvalBadge})
+	r.Register(DecoratorFunc{Name: "dirty_gutter", Fn: dirtyGutter, ReadsGraph: true})
+	r.Register(DecoratorFunc{Name: "verb_kind", Fn: verbKind})
+	r.Register(DecoratorFunc{Name: "conflict_gutter", Fn: conflictGutter, ReadsGraph: true})
 	return r
 }
 
@@ -213,4 +220,119 @@ func approvalBadge(rec values.Record) []ochazukeui.Badge {
 		return []ochazukeui.Badge{{Text: item.Verdict, Tone: item.VerdictTone}}
 	}
 	return []ochazukeui.Badge{{Text: item.Risk, Tone: item.RiskTone}}
+}
+
+var dirtyGutterBadges = map[string]ochazukeui.Badge{
+	"new":      {Text: "+", Tone: "success"},
+	"dirty":    {Text: "●", Tone: "warning"},
+	"conflict": {Text: "✕", Tone: "error"},
+	"warning":  {Text: "⚠", Tone: "warning"},
+}
+
+func recordReaderOf(rec values.Record) any {
+	if provider, ok := any(rec).(interface{ Reader() values.GraphReader }); ok {
+		return provider.Reader()
+	}
+	return nil
+}
+
+func resolveSandboxStatus(reader any, ref values.Ref, facts values.Map) string {
+	if source, ok := reader.(interface{ SandboxStatus(values.Ref) string }); ok {
+		if status := strings.TrimSpace(source.SandboxStatus(ref)); status != "" {
+			return status
+		}
+	}
+	return strings.TrimSpace(values.Args(facts).String("sandboxStatus", ""))
+}
+
+func dirtyGutter(rec values.Record) []ochazukeui.Badge {
+	status := strings.ToLower(resolveSandboxStatus(recordReaderOf(rec), rec.Ref(), rec.BindingFacts()))
+	if badge, ok := dirtyGutterBadges[status]; ok {
+		return []ochazukeui.Badge{badge}
+	}
+	return nil
+}
+
+func sliceLen(v any) int {
+	if v == nil {
+		return 0
+	}
+	switch s := v.(type) {
+	case []any:
+		return len(s)
+	case []string:
+		return len(s)
+	case []values.Map:
+		return len(s)
+	}
+	rv := reflect.ValueOf(v)
+	if rv.Kind() == reflect.Slice {
+		return rv.Len()
+	}
+	return 0
+}
+
+func verbKind(rec values.Record) []ochazukeui.Badge {
+	if n := sliceLen(rec.Field("composedOf").Value); n > 0 {
+		return []ochazukeui.Badge{{Text: fmt.Sprintf("composed (%d)", n), Tone: "accent"}}
+	}
+	return []ochazukeui.Badge{{Text: "atomic", Tone: "muted"}}
+}
+
+var conflictGutterDefaults = map[string]ochazukeui.Badge{
+	"collision": {Text: "✕ collision", Tone: "error"},
+	"reserved":  {Text: "⛔ reserved", Tone: "error"},
+	"error":     {Text: "✕ conflict", Tone: "error"},
+	"critical":  {Text: "✕ conflict", Tone: "error"},
+	"shadow":    {Text: "⚠ shadow", Tone: "warning"},
+	"warning":   {Text: "⚠ warning", Tone: "warning"},
+	"warn":      {Text: "⚠ warning", Tone: "warning"},
+	"unbound":   {Text: "⊘ unbound", Tone: "muted"},
+	"info":      {Text: "info", Tone: "info"},
+	"muted":     {Text: "", Tone: "muted"},
+}
+
+func resolveBindingConflict(reader any, ref values.Ref, facts values.Map) (severity, label string) {
+	if source, ok := reader.(interface {
+		BindingConflictSeverity(values.Ref) (string, string)
+	}); ok {
+		sev, lbl := source.BindingConflictSeverity(ref)
+		sev, lbl = strings.TrimSpace(sev), strings.TrimSpace(lbl)
+		if sev != "" || lbl != "" {
+			return sev, lbl
+		}
+	}
+	args := values.Args(facts)
+	return strings.TrimSpace(args.String("conflictSeverity", "")), strings.TrimSpace(args.String("conflictLabel", ""))
+}
+
+func conflictGutter(rec values.Record) []ochazukeui.Badge {
+	severity, label := resolveBindingConflict(recordReaderOf(rec), rec.Ref(), rec.BindingFacts())
+	if severity == "" && label == "" {
+		return nil
+	}
+	def, known := conflictGutterDefaults[strings.ToLower(severity)]
+	text := label
+	if text == "" {
+		text = def.Text
+	}
+	if text == "" {
+		return nil
+	}
+	tone := def.Tone
+	if !known {
+		tone = inferConflictTone(text)
+	}
+	return []ochazukeui.Badge{{Text: text, Tone: tone}}
+}
+
+func inferConflictTone(label string) string {
+	switch {
+	case strings.HasPrefix(label, "✕"), strings.HasPrefix(label, "⛔"):
+		return "error"
+	case strings.HasPrefix(label, "⊘"):
+		return "muted"
+	default:
+		return "warning"
+	}
 }

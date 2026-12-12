@@ -121,6 +121,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	r.Register(AdapterFunc{Name: "cards", Fn: r.buildCards, ReadsGraph: true, Traits: values.DefaultViewTraits("cards")})
 	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, prepare: prepareApprovalQueue})
 	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, prepare: prepareApprovalDetail})
+	register("studio-preview", buildStudioPreview)
 }
 
 // ---- shared input helpers ---------------------------------------------------
