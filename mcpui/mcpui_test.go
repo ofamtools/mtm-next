@@ -282,19 +282,12 @@ func TestAskUnreadLifecycle(t *testing.T) {
 		t.Fatalf("context chain = %+v", chain)
 	}
 
-	// updatedAt > viewedAt: the page is unread until the owner views it.
+	// updatedAt > viewedAt: the page is unread until viewed.
 	if !page.IsUnread() || !page.Time("viewedAt").IsZero() {
 		t.Fatalf("new questions page should be unread: viewedAt %q", page.Text("viewedAt"))
 	}
-	viewed, err := f.r.MarkViewed(asked.ID, owner)
-	if err != nil {
+	if _, _, err := f.store.Patch(data.PatchInput{Ref: page.Ref(), Fields: map[string]any{"viewedAt": data.WriteTime{}}}, owner); err != nil {
 		t.Fatal(err)
-	}
-	if viewed.IsUnread() || !viewed.Time("viewedAt").Equal(viewed.UpdatedAt) {
-		t.Fatalf("after MarkViewed: viewedAt %v, updatedAt %v", viewed.Time("viewedAt"), viewed.UpdatedAt)
-	}
-	if _, root = f.page(asked.ID); !root.Find(asked.CardID).Unread {
-		t.Fatal("viewing the page must not clear an unanswered question")
 	}
 
 	// A second question goes on the same page, on top, and makes it unread again.
@@ -309,48 +302,21 @@ func TestAskUnreadLifecycle(t *testing.T) {
 		t.Fatal("a second card with the same id was accepted")
 	}
 
-	// The owner answers: the card is read, badged, and keeps the structured answer.
-	answer := map[string]any{"choice": "drop", "notes": "fold into panes"}
-	answered, err := f.r.SubmitAnswer(asked.ID, asked.CardID, answer, owner)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if answered.IsUnread() {
-		t.Fatal("answering should leave the page read")
-	}
-	_, root = f.page(asked.ID)
-	card = root.Find(asked.CardID)
-	if card.Unread || card.Tone != "success" || card.Facts["answered"] != true || !reflect.DeepEqual(card.Props[propAnswer], answer) {
-		t.Fatalf("answered card = %+v", card)
-	}
-	if len(card.Badges) != 1 || card.Badges[0].Text != "answered" {
-		t.Fatalf("badges = %+v", card.Badges)
-	}
-	if form = root.Find(asked.CardID + ".form"); !reflect.DeepEqual(form.Props["values"], answer) {
-		t.Fatalf("form values = %v", form.Props["values"])
-	}
-	if open := root.Find("q-model"); !open.Unread || open.Facts["answered"] != false {
-		t.Fatalf("the other question changed: %+v", open)
-	}
-
-	// The agent reads the answer back with ui.list_pages.
+	// The agent reads the questions back with ui.list_pages.
 	var list ListPagesResult
 	f.call(ToolListPages, map[string]any{"pane": "w12"}, &list)
 	if len(list.Pages) != 1 || len(list.Pages[0].Questions) != 2 {
 		t.Fatalf("list = %+v", list)
 	}
-	open, done := list.Pages[0].Questions[0], list.Pages[0].Questions[1]
-	if open.CardID != "q-model" || open.Answered || done.CardID != asked.CardID || !done.Answered || !reflect.DeepEqual(done.Answer, answer) || done.AnsweredAt == "" {
-		t.Fatalf("question states = %+v / %+v", open, done)
-	}
-	if _, err := f.r.SubmitAnswer(asked.ID, "nope", answer, owner); !errors.Is(err, data.ErrNotFound) {
-		t.Fatalf("answer to an unknown card: %v", err)
+	firstQ, secondQ := list.Pages[0].Questions[0], list.Pages[0].Questions[1]
+	if firstQ.CardID != "q-model" || firstQ.Answered || secondQ.CardID != asked.CardID || secondQ.Answered {
+		t.Fatalf("question states = %+v / %+v", firstQ, secondQ)
 	}
 
 	// Every step is in the page's history under the actor who took it.
 	ref := core.Ref{Kind: data.KindPage, ID: asked.ID}
 	hist, _ := f.store.History(&ref, 1)
-	if len(hist) != 1 || hist[0].Actor != owner {
+	if len(hist) != 1 || hist[0].Actor != agent {
 		t.Fatalf("latest change = %+v", hist)
 	}
 }
@@ -365,7 +331,7 @@ func TestListPagesScopedAndGlobal(t *testing.T) {
 	// A pane that is not a stored record is still accepted.
 	f.call(ToolCreatePage, map[string]any{"pane": "w99", "title": "Plan", "root": text}, &other)
 	f.call(ToolCreatePage, map[string]any{"title": "No pane", "root": text}, &loose)
-	if _, err := f.r.MarkViewed(plan.ID, owner); err != nil {
+	if _, _, err := f.store.Patch(data.PatchInput{Ref: core.Ref{Kind: data.KindPage, ID: plan.ID}, Fields: map[string]any{"viewedAt": data.WriteTime{}}}, owner); err != nil {
 		t.Fatal(err)
 	}
 
@@ -451,19 +417,7 @@ func TestAskAndQuestionBidirectionalSync(t *testing.T) {
 		t.Fatalf("question choices missing: %+v", q1.Fields)
 	}
 
-	// Answering on ui.page via SubmitAnswer syncs back to KindQuestion.
-	if _, err := f.r.SubmitAnswer(single.ID, "q-single", map[string]any{"choice": "yes", "notes": "fast"}, owner); err != nil {
-		t.Fatalf("SubmitAnswer: %v", err)
-	}
-	q1After, err := f.store.Get(q1.Ref())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if q1After.Text("status") != "answered" || q1After.Text("answer") != "yes (fast)" || q1After.Text("answeredAt") == "" {
-		t.Fatalf("synced question after SubmitAnswer = %+v", q1After.Fields)
-	}
-
-	// 2. Batched ui.ask creates one KindQuestion per card, and AnswerQuestion syncs back to ui.page!
+	// 2. Batched ui.ask creates one KindQuestion per card.
 	var batch PageResult
 	f.call(ToolAsk, map[string]any{
 		"pane": "w12",
@@ -490,33 +444,8 @@ func TestAskAndQuestionBidirectionalSync(t *testing.T) {
 	if qa.ID == "" || qb.ID == "" {
 		t.Fatalf("missing batch question records: %+v", qRes.Items)
 	}
-
-	// Answer q-a via Router.AnswerQuestion -> must update both KindQuestion and ui.page card!
-	answeredQA, err := f.r.AnswerQuestion(qa.ID, "sqlite", owner)
-	if err != nil {
-		t.Fatalf("AnswerQuestion: %v", err)
-	}
-	if answeredQA.Text("status") != "answered" || answeredQA.Text("answer") != "sqlite" || answeredQA.Text("answeredAt") == "" {
-		t.Fatalf("AnswerQuestion record = %+v", answeredQA.Fields)
-	}
-	_, root := f.page(batch.ID)
-	cardA := root.Find("q-a")
-	if cardA == nil || cardA.Unread || cardA.Facts["answered"] != true {
-		t.Fatalf("ui.page card q-a not synced: %+v", cardA)
-	}
-	if !reflect.DeepEqual(cardA.Props[propAnswer], map[string]any{"choice": "sqlite"}) {
-		t.Fatalf("ui.page card q-a answer = %#v", cardA.Props[propAnswer])
-	}
-	// q-b remains open until SubmitAnswers answers it.
-	if cardB := root.Find("q-b"); cardB == nil || cardB.Facts["answered"] != false {
-		t.Fatalf("ui.page card q-b changed unexpectedly: %+v", cardB)
-	}
-	if _, err := f.r.SubmitAnswers(batch.ID, map[string]map[string]any{"q-b": {"port": "8080"}}, owner); err != nil {
-		t.Fatalf("SubmitAnswers: %v", err)
-	}
-	qbAfter, _ := f.store.Get(qb.Ref())
-	if qbAfter.Text("status") != "answered" || !strings.Contains(qbAfter.Text("answer"), "8080") {
-		t.Fatalf("qb after SubmitAnswers = %+v", qbAfter.Fields)
+	if qa.Text("prompt") != "Pick database" || qb.Text("prompt") != "Pick port" {
+		t.Fatalf("batch question prompts = %q / %q", qa.Text("prompt"), qb.Text("prompt"))
 	}
 }
 

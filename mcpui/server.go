@@ -36,26 +36,6 @@ const (
 	codeInternalError  = -32603
 )
 
-// Tools returns every tool the MCP server lists: the four Open UI tools,
-// the lane tools, the data tools, the triage tools, pane search, task tools,
-// then curated project context tools.
-func Tools(router *Router, dataTools *DataTools) []ToolSpec {
-	out := append(router.ToolSpecs(), NewLaneTools(nil).ToolSpecs()...)
-	out = append(out, configAccessToolSpecs()...)
-	out = append(out, NewWorkIdeaTools(nil).ToolSpecs()...)
-	out = append(out, dataTools.ToolSpecs()...)
-	out = append(out, mapToolSpecs()...)
-	out = append(out, NewTriageTools(nil).ToolSpecs()...)
-	out = append(out, NewPaneSearchTools(nil).ToolSpecs()...)
-	out = append(out, NewPaneTools(nil).ToolSpecs()...)
-	out = append(out, NewMailTools(nil).ToolSpecs()...)
-	out = append(out, NewClipboardTools(nil).ToolSpecs()...)
-	out = append(out, (&AgentProfileTools{}).ToolSpecs()...)
-	out = append(out, NewTaskTools(nil).ToolSpecs()...)
-	out = append(out, refinerToolSpecs()...)
-	return append(out, NewContextTools(nil).ToolSpecs()...)
-}
-
 // Toolbox is every tool over one store: the Open UI tools, the lane tools,
 // the data tools, the triage tools, pane search, pane orchestration, task
 // tools and context tools, behind one Call.
@@ -243,6 +223,9 @@ func (b *Toolbox) envDefaults(getenv func(string) string, name string, raw json.
 			return raw // the tool reports what is wrong with them
 		}
 	}
+	if args == nil {
+		args = map[string]json.RawMessage{}
+	}
 	for _, key := range keys {
 		value := map[string]string{"pane": pane, "task": task}[key]
 		if _, given := args[key]; given || value == "" {
@@ -265,9 +248,20 @@ func (b *Toolbox) configDir(getenv func(string) string) string {
 	return agentcfg.ConfigDir(getenv)
 }
 
+// normalizeRawArgs turns empty or JSON null arguments into an empty object so
+// downstream handlers and envDefaults never dereference or write into a nil map.
+func normalizeRawArgs(raw json.RawMessage) json.RawMessage {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return json.RawMessage("{}")
+	}
+	return raw
+}
+
 // Call runs one tool by name with JSON arguments. A record a create tool
 // makes links to the active turn of its pane (linkCreatedToTurn).
 func (b *Toolbox) Call(ctx context.Context, actor core.Actor, name string, raw json.RawMessage) (any, error) {
+	raw = normalizeRawArgs(raw)
 	out, err := b.dispatch(ctx, actor, name, raw)
 	if err == nil {
 		b.linkCreatedToTurn(ctx, actor, name, raw, out)
