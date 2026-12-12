@@ -8,43 +8,74 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/internal/config"
 	"ofam.dev/ochazuke/core"
 )
 
-// fakeHandoffRunner records every request and answers with a numbered body.
-type fakeHandoffRunner struct {
-	mu   sync.Mutex
-	reqs []HandoffRequest
+// fakeHandoffRefresher implements HandoffRefresher for pane.rotate tests.
+type fakeHandoffRefresher struct {
+	store *data.Store
+	dir   string
+
+	mu    sync.Mutex
+	calls []handoffRefreshCall
 }
 
-func (f *fakeHandoffRunner) Summarize(_ context.Context, req HandoffRequest) (string, error) {
+type handoffRefreshCall struct {
+	paneID string
+	mode   HandoffRefreshMode
+}
+
+func (f *fakeHandoffRefresher) Refresh(_ context.Context, actor core.Actor, paneID string, mode HandoffRefreshMode) (HandoffResult, error) {
+	f.mu.Lock()
+	f.calls = append(f.calls, handoffRefreshCall{paneID: paneID, mode: mode})
+	n := len(f.calls)
+	f.mu.Unlock()
+
+	if err := os.MkdirAll(f.dir, 0o700); err != nil {
+		return HandoffResult{}, err
+	}
+	path := filepath.Join(f.dir, paneID+".md")
+	if err := os.WriteFile(path, []byte("# Handoff v"+string(rune('0'+n))+"\n\nNext steps: ship it.\n"), 0o600); err != nil {
+		return HandoffResult{}, err
+	}
+	ref := core.Ref{Kind: data.KindPane, ID: paneID}
+	doc, hasDoc := f.store.PaneHandoffDocument(ref)
+	if !hasDoc {
+		var err error
+		doc, _, err = f.store.Create(data.CreateInput{
+			Kind:   data.KindDocument,
+			Fields: map[string]any{"title": "Handoff: " + paneID, "filePath": path},
+		}, actor)
+		if err != nil {
+			return HandoffResult{}, err
+		}
+		if _, _, err := f.store.Relate(data.RelateInput{From: ref, Kind: data.RelHandoff, To: doc.Ref()}, actor); err != nil {
+			return HandoffResult{}, err
+		}
+	}
+	return HandoffResult{
+		PaneID:     paneID,
+		Document:   doc,
+		Path:       path,
+		Refreshed:  true,
+		Summarized: mode != HandoffEnsure,
+	}, nil
+}
+
+func (f *fakeHandoffRefresher) recorded() []handoffRefreshCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.reqs = append(f.reqs, req)
-	return "# Handoff v" + string(rune('0'+len(f.reqs))) + "\n\nNext steps: ship it.", nil
+	return append([]handoffRefreshCall(nil), f.calls...)
 }
 
-func (f *fakeHandoffRunner) calls() []HandoffRequest {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return append([]HandoffRequest(nil), f.reqs...)
-}
-
-// handoffFixture is a store, a pane with a transcript file, and PaneTools
-// whose handoff manager uses a fake summarizer and a temp directory.
 type handoffFixture struct {
-	store      *data.Store
-	box        *Toolbox
-	rt         *fakePaneRuntime
-	runner     *fakeHandoffRunner
-	pane       *data.Record
-	transcript string
-	now        time.Time
-	settings   config.HandoffSettings
+	store     *data.Store
+	box       *Toolbox
+	rt        *fakePaneRuntime
+	refresher *fakeHandoffRefresher
+	pane      *data.Record
 }
 
 func newHandoffFixture(t *testing.T) *handoffFixture {
@@ -56,40 +87,20 @@ func newHandoffFixture(t *testing.T) *handoffFixture {
 	t.Cleanup(func() { store.Close() })
 	dir := t.TempDir()
 	f := &handoffFixture{
-		store:      store,
-		rt:         &fakePaneRuntime{lines: map[string][]string{}},
-		runner:     &fakeHandoffRunner{},
-		transcript: filepath.Join(dir, "session.jsonl"),
-		now:        time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC),
-		settings:   config.HandoffSettings{Auto: true, Harness: "claude-fable", EveryTurns: 3, OnBudgetWarn: true},
+		store:     store,
+		rt:        &fakePaneRuntime{lines: map[string][]string{}},
+		refresher: &fakeHandoffRefresher{store: store, dir: filepath.Join(dir, "handoffs")},
 	}
-	f.appendTranscript(t, "user: build the rotate verb\n")
 	f.pane, _, err = store.Create(data.CreateInput{Kind: data.KindPane, Fields: map[string]any{
-		"title": "Rotate work", "harness": "claude", "cwd": "/tmp/rotate-repo", "transcriptPath": f.transcript,
+		"title": "Rotate work", "harness": "claude", "cwd": "/tmp/rotate-repo",
 	}}, core.Actor{Kind: "agent", ID: "coord"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.box = NewToolbox(store, nil)
 	f.box.Panes.Runtime = f.rt
-	h := f.box.Panes.Handoffs
-	h.Runner = f.runner
-	h.Dir = filepath.Join(dir, "handoffs")
-	h.Clock = func() time.Time { return f.now }
-	h.Settings = func() config.HandoffSettings { return f.settings }
+	f.box.Panes.Handoffs = f.refresher
 	return f
-}
-
-func (f *handoffFixture) appendTranscript(t *testing.T, text string) {
-	t.Helper()
-	file, err := os.OpenFile(f.transcript, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	if _, err := file.WriteString(text); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func (f *handoffFixture) call(t *testing.T, tool string, args map[string]any, into any) {
@@ -166,12 +177,12 @@ func TestPaneRotateHandsOffToAFreshPane(t *testing.T) {
 	var res PaneRotateResult
 	f.call(t, ToolPaneRotate, map[string]any{"pane": f.pane.ID, "harness": "codex"}, &res)
 
-	// The stale handoff was summarized once, from the transcript.
-	calls := f.runner.calls()
-	if len(calls) != 1 || !strings.Contains(calls[0].Delta, "build the rotate verb") || calls[0].Harness != "claude-fable" {
-		t.Fatalf("summarizer calls = %+v", calls)
+	// The handoff refresher was called once in if-stale mode.
+	calls := f.refresher.recorded()
+	if len(calls) != 1 || calls[0].paneID != f.pane.ID || calls[0].mode != HandoffIfStale {
+		t.Fatalf("refresh calls = %+v", calls)
 	}
-	wantPath := filepath.Join(f.box.Panes.Handoffs.Dir, f.pane.ID+".md")
+	wantPath := filepath.Join(f.refresher.dir, f.pane.ID+".md")
 	body, err := os.ReadFile(wantPath)
 	if err != nil || !strings.Contains(string(body), "Handoff v1") {
 		t.Fatalf("handoff file %s = %q, %v", wantPath, body, err)
@@ -232,81 +243,5 @@ func TestPaneRotateHandsOffToAFreshPane(t *testing.T) {
 	prompt := string(f.rt.written[fresh.ID])
 	if !strings.Contains(prompt, wantPath) || !strings.Contains(prompt, f.pane.ID) || prompt != res.Prompt+"\r" {
 		t.Fatalf("continuation prompt = %q", prompt)
-	}
-}
-
-func TestHandoffCadenceSummarizesOnlyTheTranscriptDelta(t *testing.T) {
-	t.Parallel()
-	f := newHandoffFixture(t)
-	h := f.box.Panes.Handoffs
-	id := f.pane.ID
-
-	// agent.handoffEveryTurns = 3: the third finished turn starts a refresh.
-	if h.NoteTurn(id) || h.NoteTurn(id) {
-		t.Fatal("a refresh started before the turn cadence was reached")
-	}
-	if !h.NoteTurn(id) {
-		t.Fatal("the third turn did not start a refresh")
-	}
-	h.Wait()
-	if n := len(f.runner.calls()); n != 1 {
-		t.Fatalf("summarizer ran %d times, want 1", n)
-	}
-
-	// Inside the debounce window nothing runs, however many turns finish.
-	f.appendTranscript(t, "assistant: verbs are registered\n")
-	for range 6 {
-		h.NoteTurn(id)
-	}
-	h.Wait()
-	if n := len(f.runner.calls()); n != 1 {
-		t.Fatalf("summarizer ran %d times inside the debounce window, want 1", n)
-	}
-
-	// After it, a budget warning refreshes at once: only the new transcript
-	// goes in, with the previous handoff.
-	f.now = f.now.Add(DefaultHandoffDebounce + time.Second)
-	if !h.NoteBudgetWarn(id) {
-		t.Fatal("budget warning did not start a refresh")
-	}
-	h.Wait()
-	calls := f.runner.calls()
-	if len(calls) != 2 {
-		t.Fatalf("summarizer ran %d times, want 2", len(calls))
-	}
-	second := calls[1]
-	if strings.Contains(second.Delta, "build the rotate verb") || !strings.Contains(second.Delta, "verbs are registered") || !strings.Contains(second.Previous, "Handoff v1") {
-		t.Fatalf("second request: delta %q previous %q", second.Delta, second.Previous)
-	}
-
-	// Nothing new in the transcript: a due refresh does not call the model.
-	f.now = f.now.Add(DefaultHandoffDebounce + time.Second)
-	h.NoteBudgetWarn(id)
-	h.Wait()
-	if n := len(f.runner.calls()); n != 2 {
-		t.Fatalf("summarizer ran %d times with an unchanged transcript, want 2", n)
-	}
-}
-
-func TestAutoHandoffOffNeverSummarizesInTheBackground(t *testing.T) {
-	t.Parallel()
-	f := newHandoffFixture(t)
-	f.settings.Auto = false
-	h := f.box.Panes.Handoffs
-
-	for range 10 {
-		if h.NoteTurn(f.pane.ID) {
-			t.Fatal("a turn started a refresh with agent.autoHandoff off")
-		}
-	}
-	if h.NoteBudgetWarn(f.pane.ID) {
-		t.Fatal("a budget warning started a refresh with agent.autoHandoff off")
-	}
-	h.Wait()
-	if n := len(f.runner.calls()); n != 0 {
-		t.Fatalf("summarizer ran %d times with agent.autoHandoff off", n)
-	}
-	if _, has := f.store.PaneHandoffDocument(f.pane.Ref()); has {
-		t.Fatal("a handoff document was created with agent.autoHandoff off")
 	}
 }

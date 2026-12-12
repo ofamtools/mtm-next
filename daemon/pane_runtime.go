@@ -9,7 +9,7 @@ import (
 	"strings"
 
 	"ofam.dev/mtm-next/harness"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // ResolveHarnessLaunch resolves a harness ID (e.g. claude, codex, agy, omp,
@@ -68,18 +68,18 @@ func DefaultConfigDir() string {
 	return filepath.Join(home, ".config", "matomeru")
 }
 
-// serverPaneRuntime implements mcpui.PaneRuntime in-process against a running
+// serverPaneRuntime implements panehost.PaneRuntime in-process against a running
 // daemon Server (zero socket overhead for HTTP MCP callers).
 type serverPaneRuntime struct {
 	s *Server
 }
 
-// NewServerPaneRuntime returns an in-process mcpui.PaneRuntime backed by s.
-func NewServerPaneRuntime(s *Server) mcpui.PaneRuntime {
+// NewServerPaneRuntime returns an in-process panehost.PaneRuntime backed by s.
+func NewServerPaneRuntime(s *Server) panehost.PaneRuntime {
 	return &serverPaneRuntime{s: s}
 }
 
-func (r *serverPaneRuntime) Open(_ context.Context, req mcpui.PaneOpenRequest) error {
+func (r *serverPaneRuntime) Open(_ context.Context, req panehost.PaneOpenRequest) error {
 	resp, _ := r.s.handleRequest(Request{
 		Op:   OpOpen,
 		ID:   req.ID,
@@ -103,15 +103,15 @@ func (r *serverPaneRuntime) Write(_ context.Context, paneID string, data []byte)
 	return nil
 }
 
-func (r *serverPaneRuntime) Snapshot(_ context.Context, paneID string) (mcpui.PaneSnapshot, bool, error) {
+func (r *serverPaneRuntime) Snapshot(_ context.Context, paneID string) (panehost.PaneSnapshot, bool, error) {
 	resp, _ := r.s.handleRequest(Request{Op: OpSnapshot, ID: paneID})
 	if !resp.OK {
-		return mcpui.PaneSnapshot{}, false, errors.New(resp.Error)
+		return panehost.PaneSnapshot{}, false, errors.New(resp.Error)
 	}
 	if !resp.Found || resp.Frame == nil {
-		return mcpui.PaneSnapshot{}, false, nil
+		return panehost.PaneSnapshot{}, false, nil
 	}
-	return mcpui.PaneSnapshot{
+	return panehost.PaneSnapshot{
 		Plain:    resp.Frame.Plain,
 		Cols:     resp.Frame.Cols,
 		Rows:     resp.Frame.Rows,
@@ -120,8 +120,8 @@ func (r *serverPaneRuntime) Snapshot(_ context.Context, paneID string) (mcpui.Pa
 	}, true, nil
 }
 
-func (r *serverPaneRuntime) Status(_ context.Context, paneID string) (mcpui.PaneLiveStatus, error) {
-	st := mcpui.PaneLiveStatus{}
+func (r *serverPaneRuntime) Status(_ context.Context, paneID string) (panehost.PaneLiveStatus, error) {
+	st := panehost.PaneLiveStatus{}
 	if base := r.s.MCPURL(); base != "" {
 		st.MCPURL = base + "/mcp/" + url.PathEscape(paneID)
 	}
@@ -157,15 +157,15 @@ func (r *serverPaneRuntime) Close(_ context.Context, paneID string) error {
 	return nil
 }
 
-// clientPaneRuntime implements mcpui.PaneRuntime over the local daemon Unix
+// clientPaneRuntime implements panehost.PaneRuntime over the local daemon Unix
 // socket, auto-starting the daemon if needed (used by CLI & stdio MCP).
 type clientPaneRuntime struct {
 	socketPath string
 	dbPath     string
 }
 
-// NewClientPaneRuntime returns a daemon-client backed mcpui.PaneRuntime.
-func NewClientPaneRuntime(socketPath, dbPath string) mcpui.PaneRuntime {
+// NewClientPaneRuntime returns a daemon-client backed panehost.PaneRuntime.
+func NewClientPaneRuntime(socketPath, dbPath string) panehost.PaneRuntime {
 	return &clientPaneRuntime{socketPath: socketPath, dbPath: dbPath}
 }
 
@@ -177,7 +177,7 @@ func (r *clientPaneRuntime) client(ctx context.Context) (*Client, error) {
 	return c, nil
 }
 
-func (r *clientPaneRuntime) Open(ctx context.Context, req mcpui.PaneOpenRequest) error {
+func (r *clientPaneRuntime) Open(ctx context.Context, req panehost.PaneOpenRequest) error {
 	c, err := r.client(ctx)
 	if err != nil {
 		return err
@@ -200,16 +200,16 @@ func (r *clientPaneRuntime) Write(ctx context.Context, paneID string, data []byt
 	return c.Write(ctx, paneID, data)
 }
 
-func (r *clientPaneRuntime) Snapshot(ctx context.Context, paneID string) (mcpui.PaneSnapshot, bool, error) {
+func (r *clientPaneRuntime) Snapshot(ctx context.Context, paneID string) (panehost.PaneSnapshot, bool, error) {
 	c, err := r.client(ctx)
 	if err != nil {
-		return mcpui.PaneSnapshot{}, false, err
+		return panehost.PaneSnapshot{}, false, err
 	}
 	frame, found, err := c.Snapshot(ctx, paneID)
 	if err != nil || !found {
-		return mcpui.PaneSnapshot{}, found, err
+		return panehost.PaneSnapshot{}, found, err
 	}
-	return mcpui.PaneSnapshot{
+	return panehost.PaneSnapshot{
 		Plain:    frame.Plain,
 		Cols:     frame.Cols,
 		Rows:     frame.Rows,
@@ -218,12 +218,12 @@ func (r *clientPaneRuntime) Snapshot(ctx context.Context, paneID string) (mcpui.
 	}, true, nil
 }
 
-func (r *clientPaneRuntime) Status(ctx context.Context, paneID string) (mcpui.PaneLiveStatus, error) {
+func (r *clientPaneRuntime) Status(ctx context.Context, paneID string) (panehost.PaneLiveStatus, error) {
 	c, err := r.client(ctx)
 	if err != nil {
-		return mcpui.PaneLiveStatus{}, err
+		return panehost.PaneLiveStatus{}, err
 	}
-	st := mcpui.PaneLiveStatus{}
+	st := panehost.PaneLiveStatus{}
 	if ds, err := c.Status(ctx); err == nil && ds.MCPURL != "" {
 		st.MCPURL = ds.MCPURL + "/mcp/" + url.PathEscape(paneID)
 	}

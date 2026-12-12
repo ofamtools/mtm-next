@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // openCapturePane opens a raw `cat` pane whose input lands in a file.
@@ -56,7 +56,7 @@ func TestMailWakeHeldUntilRecipientIdleAndNotifyPaneMails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.NotifyMail(ctx, mcpui.NoticeFromMessage(*msg)); err != nil {
+	if err := client.NotifyMail(ctx, panehost.NoticeFromMessage(*msg)); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -78,7 +78,7 @@ func TestMailWakeHeldUntilRecipientIdleAndNotifyPaneMails(t *testing.T) {
 
 	// notifyPane: the worker's agent.done becomes a mailbox report and, the
 	// recipient being idle, an immediate wake.
-	if err := NewClientPaneRuntime(srv.SocketPath(), "").(mcpui.PaneCallbackRuntime).RegisterOnDone(ctx, "w1", mcpui.PaneOnDone{NotifyPane: "orch"}); err != nil {
+	if err := NewClientPaneRuntime(srv.SocketPath(), "").(panehost.PaneCallbackRuntime).RegisterOnDone(ctx, "w1", panehost.PaneOnDone{NotifyPane: "orch"}); err != nil {
 		t.Fatal(err)
 	}
 	setState(t, client, "w1", StateRunning)

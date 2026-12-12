@@ -5,12 +5,12 @@ import (
 	"errors"
 	"fmt"
 
-	cfg "ofam.dev/mtm-next/internal/config"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // ConfigAccessProvider is injected by the binary so MCP can inspect app-owned
 // defaults without depending on the UI package.
-type ConfigAccessProvider func() (*cfg.ConfigAccess, error)
+type ConfigAccessProvider = panehost.ConfigAccessProvider
 
 func configAccessToolSpecs() []ToolSpec {
 	return []ToolSpec{

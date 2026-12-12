@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
 	"ofam.dev/mtm-next/data"
 	agentcfg "ofam.dev/mtm-next/internal/config"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/ochazuke/core"
 )
 
@@ -24,80 +26,42 @@ const (
 	ToolPaneClose    = "pane.close"
 )
 
-// PaneOpenRequest describes a live PTY session to open in the daemon.
-type PaneOpenRequest struct {
-	ID   string
-	Cmd  string
-	Cwd  string
-	Cols int
-	Rows int
-	Env  map[string]string
-}
+// Shared pane host contracts defined in panehost.
+type (
+	PaneOpenRequest     = panehost.PaneOpenRequest
+	PaneSnapshot        = panehost.PaneSnapshot
+	PaneLiveStatus      = panehost.PaneLiveStatus
+	PaneRuntime         = panehost.PaneRuntime
+	PaneOnDone          = panehost.PaneOnDone
+	PaneCallbackRuntime = panehost.PaneCallbackRuntime
+	PaneLaunchSpec      = panehost.PaneLaunchSpec
+)
 
-// PaneSnapshot is one read-only screen capture of a live PTY pane.
-type PaneSnapshot struct {
-	Plain    []string `json:"lines"`
-	Cols     int      `json:"cols"`
-	Rows     int      `json:"rows"`
-	Exited   bool     `json:"exited"`
-	ExitCode int      `json:"exitCode,omitempty"`
-}
-
-// PaneLiveStatus summarizes live daemon PTY + hook telemetry for one pane.
-type PaneLiveStatus struct {
-	Live         bool   `json:"live"`
-	Exited       bool   `json:"exited,omitempty"`
-	ExitCode     int    `json:"exitCode,omitempty"`
-	Cols         int    `json:"cols,omitempty"`
-	Rows         int    `json:"rows,omitempty"`
-	Cmd          string `json:"cmd,omitempty"`
-	Cwd          string `json:"cwd,omitempty"`
-	HookState    string `json:"hookState,omitempty"`
-	PendingCount int    `json:"pendingApprovals,omitempty"`
-	MCPURL       string `json:"mcpUrl,omitempty"`
-}
-
-// PaneRuntime abstracts the live daemon PTY host so mcpui stays free of
-// daemon/ptyhost/harness imports while supporting both in-process daemon HTTP
-// MCP and CLI/stdio client calls.
-type PaneRuntime interface {
-	Open(ctx context.Context, req PaneOpenRequest) error
-	Write(ctx context.Context, paneID string, data []byte) error
-	Snapshot(ctx context.Context, paneID string) (PaneSnapshot, bool, error)
-	Status(ctx context.Context, paneID string) (PaneLiveStatus, error)
-	Close(ctx context.Context, paneID string) error
-}
-
-// PaneOnDone fires on the first agent.done, or every completion with Persistent.
-// Command receives event JSON on stdin and Webhook as a POST body. NotifyPane
-// also receives every agent.needs_input and agent.blocked, even after completion,
-// with a wake notice pasted only when the recipient is idle.
-type PaneOnDone struct {
-	Persistent bool              `json:"persistent,omitempty"`
-	Command    []string          `json:"command,omitempty"`
-	Webhook    string            `json:"webhook,omitempty"`
-	Headers    map[string]string `json:"headers,omitempty"`
-	TimeoutSec int               `json:"timeoutSec,omitempty"`
-	NotifyPane string            `json:"notifyPane,omitempty"`
-}
-
-// Empty reports whether no callback target is set.
-func (o *PaneOnDone) Empty() bool {
-	return o == nil || (len(o.Command) == 0 && strings.TrimSpace(o.Webhook) == "" && strings.TrimSpace(o.NotifyPane) == "")
-}
-
-// PaneCallbackRuntime is an optional PaneRuntime extension that registers a
-// agent.done callback for a pane.
-type PaneCallbackRuntime interface {
-	RegisterOnDone(ctx context.Context, paneID string, onDone PaneOnDone) error
-}
-
-// PaneLaunchSpec is the resolved shell command, environment, and prompt
-// delivery flag returned by PaneTools.ResolveLaunchWithPrompt.
-type PaneLaunchSpec struct {
-	Cmd                  string
-	Env                  map[string]string
-	PromptDeliveredInCmd bool
+// NewHTTPHandlerFromHost constructs an HTTP MCP handler wired to daemon-owned
+// host dependencies without requiring the daemon package to import mcpui.
+func NewHTTPHandlerFromHost(deps panehost.MCPHostDeps) http.Handler {
+	box := NewToolbox(deps.Store, nil)
+	box.ConfigAccess = deps.ConfigAccess
+	// The extraction rules' kinds join context's contextKind choices, as in
+	// the TUI and the CLI (a file that does not load leaves the bundled rules).
+	if deps.Store != nil {
+		_, _ = LoadContextRules(deps.ConfigDir, deps.Store.Registry())
+	}
+	box.RefreshSchemas = deps.RefreshSchemas
+	box.ActiveTurn = deps.ActiveTurn
+	if box.PaneSearch != nil {
+		box.PaneSearch.LiveData = deps.PaneSearchLiveData
+	}
+	if box.Panes != nil {
+		box.Panes.Runtime = deps.Runtime
+		box.Panes.Handoffs = deps.Handoffs
+		box.Panes.ResolveLaunch = deps.ResolveLaunch
+		box.Panes.Deliver = deps.Deliver
+		box.Panes.ConfigDir = deps.ConfigDir
+		box.Panes.ResolveLaunchWithPrompt = deps.ResolveLaunchWithPrompt
+		box.Panes.MCPURL = deps.MCPURL
+	}
+	return NewHTTPHandlerWithToolbox(box)
 }
 
 // PaneTools serves pane.spawn, pane.snapshot, pane.send, pane.status, and
@@ -112,9 +76,9 @@ type PaneTools struct {
 	// wires harness.DeliverPrompt with that harness's delivery data, see
 	// daemon.PromptDelivery). Nil falls back to one raw text+"\r" write.
 	Deliver func(ctx context.Context, harnessID, text string, write func([]byte) error) error
-	// Handoffs keeps the panes' rolling handoff documents; the daemon and the
-	// CLI give it a summarizer runner.
-	Handoffs *HandoffManager
+	// Handoffs keeps the panes' rolling handoff documents; wired by the host
+	// daemon or CLI runtime.
+	Handoffs HandoffRefresher
 	// ConfigDir holds settings.json, read for the agents.promptContext set
 	// a spawn prompt carries; empty gives the defaults.
 	ConfigDir string
@@ -122,11 +86,7 @@ type PaneTools struct {
 
 // NewPaneTools returns pane orchestration tools over store.
 func NewPaneTools(store *data.Store) *PaneTools {
-	p := &PaneTools{store: store}
-	if store != nil {
-		p.Handoffs = NewHandoffManager(store)
-	}
-	return p
+	return &PaneTools{store: store}
 }
 
 // PaneSpawnArgs are the arguments of pane.spawn.

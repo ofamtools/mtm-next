@@ -8,11 +8,11 @@ import (
 	"sync"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // MailNotice is the daemon notice of one recorded mailbox message.
-type MailNotice = mcpui.MailNotice
+type MailNotice = panehost.MailNotice
 
 // OpMailNotify hands a recorded mailbox message to the daemon.
 const OpMailNotify = "mail_notify"
@@ -217,7 +217,7 @@ func (s *Server) notifyPaneOfEvent(_ context.Context, target string, ev AgentDon
 	if err != nil {
 		return fmt.Errorf("notifyPane: %w", err)
 	}
-	return s.handleMailNotify(mcpui.NoticeFromMessage(*rec))
+	return s.handleMailNotify(panehost.NoticeFromMessage(*rec))
 }
 
 func eventMsgKind(event string) string {
@@ -258,12 +258,12 @@ func eventBody(ev AgentDoneEvent) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// NotifyMail implements mcpui.MailNotifyRuntime in-process.
+// NotifyMail implements panehost.MailNotifyRuntime in-process.
 func (r *serverPaneRuntime) NotifyMail(_ context.Context, n MailNotice) error {
 	return r.s.handleMailNotify(n)
 }
 
-// NotifyMail implements mcpui.MailNotifyRuntime over the daemon socket.
+// NotifyMail implements panehost.MailNotifyRuntime over the daemon socket.
 func (r *clientPaneRuntime) NotifyMail(ctx context.Context, n MailNotice) error {
 	c, err := r.client(ctx)
 	if err != nil {

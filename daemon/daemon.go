@@ -19,8 +19,8 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
 	"ofam.dev/mtm-next/mdweb"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/panesearch"
 	"ofam.dev/mtm-next/ptyhost"
 )
@@ -37,7 +37,7 @@ var ErrAlreadyRunning = errors.New("daemon: already running on socket")
 // Config configures a local Matomeru daemon Server.
 type Config struct {
 	// ConfigAccess supplies packaged defaults to read-only MCP tools.
-	ConfigAccess mcpui.ConfigAccessProvider
+	ConfigAccess panehost.ConfigAccessProvider
 	// SocketPath is the Unix domain socket path. Default: DefaultSocketPath().
 	SocketPath string
 	// MCPAddr is the TCP listen address for the shared HTTP MCP server.
@@ -51,8 +51,10 @@ type Config struct {
 	Store *data.Store
 	// RefreshSchemas updates the shared registry from user configuration.
 	RefreshSchemas func() error
-	// Router is an optional mcpui.Router; if nil and Store != nil, mcpui.New(Store) is used.
-	Router *mcpui.Router
+	// NewMCPHandler builds the HTTP MCP handler mounted at "/" on the daemon's
+	// loopback HTTP listener. When nil, "/health" answers 200 OK and non-web
+	// routes return 404.
+	NewMCPHandler func(panehost.MCPHostDeps) http.Handler
 	// Host is the PTY host backing panes. Default: ptyhost.NewLocalHost().
 	Host *ptyhost.LocalHost
 	// ApprovalTimeout bounds blocking approval hook_event calls. Default: 300s.
@@ -99,7 +101,7 @@ type Config struct {
 	ConfigDir string
 	// PaneHandoffRunner writes pane handoff documents. Nil writes only the
 	// fallback (the previous handoff plus the raw transcript tail).
-	PaneHandoffRunner mcpui.HandoffRunner
+	PaneHandoffRunner panehost.HandoffRunner
 	// ProcessProbe inspects a recorded PID when a fresh boot reconciles pane
 	// records this daemon does not hold. Default: ProbeProcess.
 	ProcessProbe ProcessProbe
@@ -145,7 +147,7 @@ type Server struct {
 	titles *paneTitleSummarizer
 	// handoffs keeps each agent pane's rolling handoff document current in
 	// the background; nil without a store.
-	handoffs *mcpui.HandoffManager
+	handoffs *HandoffManager
 	// budget calls handoffs on each pane's budget ok -> warn edge.
 	budget paneBudgetWatch
 
@@ -909,8 +911,8 @@ func (s *Server) listPanes() []PaneInfo {
 	return out
 }
 
-func (s *Server) paneSearchLiveData() mcpui.PaneSearchLiveSnapshot {
-	snap := mcpui.PaneSearchLiveSnapshot{
+func (s *Server) paneSearchLiveData() panehost.PaneSearchLiveSnapshot {
+	snap := panehost.PaneSearchLiveSnapshot{
 		Frames:          map[string]panesearch.LiveFrame{},
 		Turns:           map[string][]panesearch.Turn{},
 		TranscriptPaths: map[string]string{},

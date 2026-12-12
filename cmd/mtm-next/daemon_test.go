@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -141,6 +142,14 @@ func TestDaemonServeStatusStop(t *testing.T) {
 	status := waitDaemonRunning(t, socket)
 	if status.PID != os.Getpid() || status.Socket != socket || status.MCPURL == "" || status.Generation != 1 || status.PaneCount != 0 {
 		t.Fatalf("status of the served daemon = %+v", status)
+	}
+	mcpResp, err := http.Post(status.MCPURL+"/mcp", "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil {
+		t.Fatalf("POST /mcp: %v", err)
+	}
+	mcpResp.Body.Close()
+	if mcpResp.StatusCode != http.StatusOK {
+		t.Fatalf("POST /mcp status = %d, want 200", mcpResp.StatusCode)
 	}
 	if out, err := daemonCommand(t, "status", "--socket", socket); err != nil || !strings.Contains(out, "running:   true") || !strings.Contains(out, socket) {
 		t.Fatalf("status = %q, %v", out, err)

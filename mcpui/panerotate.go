@@ -300,3 +300,12 @@ func RotatePrompt(old data.Record, handoffPath, extra string) string {
 	}
 	return b.String()
 }
+
+func firstNonBlank(values ...string) string {
+	for _, v := range values {
+		if v = strings.TrimSpace(v); v != "" {
+			return v
+		}
+	}
+	return ""
+}

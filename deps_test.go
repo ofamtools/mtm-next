@@ -181,7 +181,7 @@ var policies = map[string]policy{
 	},
 	externalDrivers + "daemon": {
 		allow:      []string{mod + "/daemon"},
-		forbidDeps: append([]string{mod + "/app", mod + "/subsystems"}, noTea...),
+		forbidDeps: append([]string{mod + "/app", mod + "/mcpui", mod + "/subsystems"}, noTea...),
 	},
 	externalDrivers + "sqlite": {
 		allow:      []string{mod + "/data"},
@@ -234,8 +234,34 @@ var policies = map[string]policy{
 		allow:      []string{mod + "/subsystems/values", "golang.org/x/sys/unix"},
 		forbidDeps: horizontalPeerPolicy.forbidDeps,
 	},
+	mod + "/panehost": {
+		allow: []string{
+			mod + "/data",
+			mod + "/internal/config",
+			mod + "/panesearch",
+			ochazuke + "/core",
+		},
+		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/daemon", mod + "/subsystems"}, noTea...),
+	},
+	mod + "/daemon": {
+		allow: []string{
+			mod + "/contextitems",
+			mod + "/data",
+			mod + "/harness",
+			mod + "/internal/config",
+			mod + "/mdweb",
+			mod + "/panehost",
+			mod + "/panesearch",
+			mod + "/ptyhost",
+			ochazuke + "/core",
+		},
+		allowTests: []string{mod + "/mcpui"},
+		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems"}, noTea...),
+	},
 	mod + "/cmd/mtm-next": {
 		allow: []string{
+			mod + "/daemon",
+			mod + "/mcpui",
 			mod + "/subsystems",
 			mod + "/subsystems/config",
 			mod + "/subsystems/filesystem",

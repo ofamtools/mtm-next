@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"ofam.dev/mtm-next/daemon"
+	"ofam.dev/mtm-next/mcpui"
 	"ofam.dev/mtm-next/subsystems/terminal"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -157,9 +159,9 @@ func runDaemonServe(ctx context.Context, args []string, stdout io.Writer) error 
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return terminal.ServeDaemon(ctx, terminal.DaemonServeConfig{
+	return daemon.ServeDBWithMCP(ctx, daemon.ServeOptions{
 		SocketPath: *flags.socket, MCPAddr: *mcpAddr, DBPath: db, ConfigDir: *configDir, DisableMCP: *disableMCP,
-	})
+	}, mcpui.NewHTTPHandlerFromHost)
 }
 
 func runDaemonStatus(ctx context.Context, args []string, stdout io.Writer) error {

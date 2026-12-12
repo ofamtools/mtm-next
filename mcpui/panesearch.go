@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/panesearch"
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/traits"
@@ -19,12 +20,7 @@ const ToolPaneSearch = "pane.search"
 // PaneSearchLiveSnapshot supplies optional live daemon PTY scrollback and hook
 // telemetry turns to PaneSearchTools. When nil, pane.search reads SQLite
 // pane-linked records and external disk transcripts directly.
-type PaneSearchLiveSnapshot struct {
-	Frames          map[string]panesearch.LiveFrame
-	Turns           map[string][]panesearch.Turn
-	TranscriptPaths map[string]string
-	SessionIDs      map[string]string
-}
+type PaneSearchLiveSnapshot = panehost.PaneSearchLiveSnapshot
 
 // PaneSearchTools serves pane.search over a store (and optional live daemon data).
 type PaneSearchTools struct {

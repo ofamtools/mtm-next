@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/harness"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 const (
@@ -28,7 +28,7 @@ const (
 // handoffScrubbedEnv are the variables that tie a process to a pane. The
 // summarizer is not a pane: with them set, its own hook events would be
 // recorded as the turns of whichever pane the daemon was started from.
-var handoffScrubbedEnv = []string{mcpui.EnvPaneID, mcpui.EnvTaskID, EnvMCPURL, "TUIOS_PANE_ID"}
+var handoffScrubbedEnv = []string{panehost.EnvPaneID, panehost.EnvTaskID, EnvMCPURL, "TUIOS_PANE_ID"}
 
 // HarnessHandoffRunner writes pane handoff documents by running the headless
 // command of the configured harness (harnesses.json) once per refresh.
@@ -44,8 +44,8 @@ func NewHarnessHandoffRunner(configDir string) *HarnessHandoffRunner {
 	return &HarnessHandoffRunner{ConfigDir: configDir}
 }
 
-// Summarize implements mcpui.HandoffRunner.
-func (r *HarnessHandoffRunner) Summarize(ctx context.Context, req mcpui.HandoffRequest) (string, error) {
+// Summarize implements panehost.HandoffRunner.
+func (r *HarnessHandoffRunner) Summarize(ctx context.Context, req panehost.HandoffRequest) (string, error) {
 	argv, env, err := r.command(req.Harness)
 	if err != nil {
 		return "", err
@@ -131,8 +131,8 @@ func (s *Server) NotePaneBudgetWarn(paneID string) bool {
 
 // newPaneHandoffs builds the daemon's handoff manager: settings from
 // cfg.ConfigDir, files in the store's managed files directory.
-func newPaneHandoffs(cfg Config, clock func() time.Time) *mcpui.HandoffManager {
-	m := mcpui.NewHandoffManager(cfg.Store)
+func newPaneHandoffs(cfg Config, clock func() time.Time) *HandoffManager {
+	m := NewHandoffManager(cfg.Store)
 	m.Runner = cfg.PaneHandoffRunner
 	m.ConfigDir = cfg.ConfigDir
 	m.Clock = clock

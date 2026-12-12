@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 func TestAgentDoneEdgeTrigger(t *testing.T) {
@@ -245,7 +245,7 @@ func TestHookRPCRegisterListLogAndPaneClose(t *testing.T) {
 	t.Parallel()
 	srv, client := startTestServer(t, Config{DisableMCP: true})
 	ctx := context.Background()
-	rule := OnDoneRule("p-x", mcpui.PaneOnDone{Command: []string{"true"}})
+	rule := OnDoneRule("p-x", panehost.PaneOnDone{Command: []string{"true"}})
 	if err := client.RegisterHook(ctx, rule); err != nil {
 		t.Fatal(err)
 	}

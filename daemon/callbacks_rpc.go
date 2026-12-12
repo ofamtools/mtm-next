@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/ochazuke/core"
 )
 
@@ -117,7 +117,7 @@ const OnDoneNotifyEvents = EventAgentDone + "," + EventAgentNeedsInput + "," + E
 // OnDoneRules builds the in-memory rules pane.spawn registers for paneID: the
 // completion callbacks (one-shot unless Persistent) and a separate standing
 // notification rule for agent.needs_input and agent.blocked.
-func OnDoneRules(paneID string, onDone mcpui.PaneOnDone) []HookRule {
+func OnDoneRules(paneID string, onDone panehost.PaneOnDone) []HookRule {
 	var rules []HookRule
 	if len(onDone.Command) > 0 || strings.TrimSpace(onDone.Webhook) != "" {
 		rules = append(rules, OnDoneRule(paneID, onDone))
@@ -140,7 +140,7 @@ func OnDoneRules(paneID string, onDone mcpui.PaneOnDone) []HookRule {
 }
 
 // OnDoneRule builds the completion rule pane.spawn registers for paneID.
-func OnDoneRule(paneID string, onDone mcpui.PaneOnDone) HookRule {
+func OnDoneRule(paneID string, onDone panehost.PaneOnDone) HookRule {
 	return HookRule{
 		ID:    "pane-" + paneID + "-ondone",
 		On:    EventAgentDone,
@@ -155,8 +155,8 @@ func OnDoneRule(paneID string, onDone mcpui.PaneOnDone) HookRule {
 	}
 }
 
-// RegisterOnDone implements mcpui.PaneCallbackRuntime in-process.
-func (r *serverPaneRuntime) RegisterOnDone(_ context.Context, paneID string, onDone mcpui.PaneOnDone) error {
+// RegisterOnDone implements panehost.PaneCallbackRuntime in-process.
+func (r *serverPaneRuntime) RegisterOnDone(_ context.Context, paneID string, onDone panehost.PaneOnDone) error {
 	for _, rule := range OnDoneRules(paneID, onDone) {
 		if err := r.s.callbacks.register(rule); err != nil {
 			return err
@@ -165,8 +165,8 @@ func (r *serverPaneRuntime) RegisterOnDone(_ context.Context, paneID string, onD
 	return nil
 }
 
-// RegisterOnDone implements mcpui.PaneCallbackRuntime over the daemon socket.
-func (r *clientPaneRuntime) RegisterOnDone(ctx context.Context, paneID string, onDone mcpui.PaneOnDone) error {
+// RegisterOnDone implements panehost.PaneCallbackRuntime over the daemon socket.
+func (r *clientPaneRuntime) RegisterOnDone(ctx context.Context, paneID string, onDone panehost.PaneOnDone) error {
 	c, err := r.client(ctx)
 	if err != nil {
 		return err

@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 func TestOnDoneNotificationOnce(t *testing.T) {
@@ -29,7 +29,7 @@ func testOnDoneNotifications(t *testing.T, persistent bool, wantDone int) {
 	bus := newCallbackBus("", nil)
 	srv := &Server{cfg: Config{Store: store}, callbacks: bus, clock: time.Now}
 	srv.wireMailbox()
-	for _, rule := range OnDoneRules("worker", mcpui.PaneOnDone{NotifyPane: "orchestrator", Persistent: persistent}) {
+	for _, rule := range OnDoneRules("worker", panehost.PaneOnDone{NotifyPane: "orchestrator", Persistent: persistent}) {
 		if err := bus.register(rule); err != nil {
 			t.Fatal(err)
 		}

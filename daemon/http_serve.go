@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"ofam.dev/mtm-next/mcpui"
 	"ofam.dev/mtm-next/mdweb"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // webRoutes mounts the web viewer and file server: /md/... and its alias
@@ -49,37 +49,6 @@ func (s *Server) startHTTP(handoff *daemonHandoff, unixLn net.Listener) error {
 		}
 		return fmt.Errorf("daemon: listen mcp http %q: %w", s.cfg.MCPAddr, err)
 	}
-	box := mcpui.NewToolbox(s.cfg.Store, s.cfg.Router)
-	box.ConfigAccess = s.cfg.ConfigAccess
-	// The extraction rules' kinds join context's contextKind choices, as in
-	// the TUI and the CLI (a file that does not load leaves the bundled rules).
-	if s.cfg.Store != nil {
-		_, _ = mcpui.LoadContextRules(DefaultConfigDir(), s.cfg.Store.Registry())
-	}
-	box.RefreshSchemas = s.cfg.RefreshSchemas
-	box.ActiveTurn = s.ActiveTurn
-	if box.PaneSearch != nil {
-		box.PaneSearch.LiveData = s.paneSearchLiveData
-	}
-	if box.Panes != nil {
-		box.Panes.Runtime = NewServerPaneRuntime(s)
-		box.Panes.Handoffs = s.handoffs
-		box.Panes.ResolveLaunch = func(harnessID, mcpURL, paneID, customCmd string) (string, map[string]string, error) {
-			return ResolveHarnessLaunch(DefaultConfigDir(), harnessID, mcpURL, paneID, customCmd)
-		}
-		box.Panes.Deliver = PromptDelivery(DefaultConfigDir())
-		box.Panes.ConfigDir = DefaultConfigDir()
-		box.Panes.ResolveLaunchWithPrompt = func(harnessID, mcpURL, paneID, customCmd, prompt string) (mcpui.PaneLaunchSpec, error) {
-			cmd, env, delivered, err := ResolveHarnessLaunchWithPrompt(DefaultConfigDir(), harnessID, mcpURL, paneID, customCmd, prompt)
-			return mcpui.PaneLaunchSpec{Cmd: cmd, Env: env, PromptDeliveredInCmd: delivered}, err
-		}
-		box.Panes.MCPURL = func(paneID string) string {
-			if base := s.MCPURL(); base != "" {
-				return base + "/mcp/" + url.PathEscape(paneID)
-			}
-			return ""
-		}
-	}
 	webIndexPath := s.cfg.WebIndexPath
 	if webIndexPath == "" && s.socketPath != "" {
 		webIndexPath = filepath.Join(filepath.Dir(s.socketPath), "mdweb-index.json")
@@ -99,7 +68,13 @@ func (s *Server) startHTTP(handoff *daemonHandoff, unixLn net.Listener) error {
 	// MCP answers this host only, whatever address the listener is bound to.
 	mux := http.NewServeMux()
 	webRoutes(mux, mdHandler)
-	mux.Handle("/", LoopbackOnlyMiddleware(mcpui.NewHTTPHandlerWithToolbox(box)))
+	var mcpHandler http.Handler
+	if s.cfg.NewMCPHandler != nil {
+		mcpHandler = s.cfg.NewMCPHandler(s.mcpHostDeps())
+	} else {
+		mcpHandler = defaultHealthHandler()
+	}
+	mux.Handle("/", LoopbackOnlyMiddleware(mcpHandler))
 	httpSrv := &http.Server{Handler: TailscaleAccessMiddleware(mux)}
 
 	tsLn, tsSrv := s.listenTailscaleWeb(httpLn, mdHandler)
@@ -163,4 +138,54 @@ func (s *Server) TailscaleURL() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.tailscaleURL
+}
+
+func (s *Server) mcpHostDeps() panehost.MCPHostDeps {
+	cfgDir := s.cfg.ConfigDir
+	if cfgDir == "" {
+		cfgDir = DefaultConfigDir()
+	}
+	return panehost.MCPHostDeps{
+		Store:              s.cfg.Store,
+		ConfigAccess:       s.cfg.ConfigAccess,
+		ConfigDir:          cfgDir,
+		RefreshSchemas:     s.cfg.RefreshSchemas,
+		ActiveTurn:         s.ActiveTurn,
+		PaneSearchLiveData: s.paneSearchLiveData,
+		Runtime:            NewServerPaneRuntime(s),
+		Handoffs:           s.handoffs,
+		ResolveLaunch: func(harnessID, mcpURL, paneID, customCmd string) (string, map[string]string, error) {
+			return ResolveHarnessLaunch(cfgDir, harnessID, mcpURL, paneID, customCmd)
+		},
+		ResolveLaunchWithPrompt: func(harnessID, mcpURL, paneID, customCmd, prompt string) (panehost.PaneLaunchSpec, error) {
+			cmd, env, delivered, err := ResolveHarnessLaunchWithPrompt(cfgDir, harnessID, mcpURL, paneID, customCmd, prompt)
+			return panehost.PaneLaunchSpec{Cmd: cmd, Env: env, PromptDeliveredInCmd: delivered}, err
+		},
+		Deliver: PromptDelivery(cfgDir),
+		MCPURL: func(paneID string) string {
+			if base := s.MCPURL(); base != "" {
+				return base + "/mcp/" + url.PathEscape(paneID)
+			}
+			return ""
+		},
+	}
+}
+
+func defaultHealthHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/health" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"ok":true}` + "\n"))
+		}
+	})
 }

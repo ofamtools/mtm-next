@@ -2,8 +2,10 @@ package daemon
 
 import (
 	"context"
+	"net/http"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // ServeOptions names what a daemon process serves: its socket, HTTP MCP
@@ -25,6 +27,12 @@ type ServeOptions struct {
 // ServeDB opens opts.DBPath and serves a daemon over it until ctx is
 // cancelled or a client asks it to shut down.
 func ServeDB(ctx context.Context, opts ServeOptions) error {
+	return ServeDBWithMCP(ctx, opts, nil)
+}
+
+// ServeDBWithMCP opens opts.DBPath and serves a daemon over it, mounting
+// newMCPHandler (when non-nil) on the loopback HTTP listener.
+func ServeDBWithMCP(ctx context.Context, opts ServeOptions, newMCPHandler func(panehost.MCPHostDeps) http.Handler) error {
 	var store *data.Store
 	if opts.DBPath != "" {
 		opened, err := data.Open(opts.DBPath)
@@ -43,6 +51,7 @@ func ServeDB(ctx context.Context, opts ServeOptions) error {
 		MCPAddr:           opts.MCPAddr,
 		DisableMCP:        opts.DisableMCP,
 		Store:             store,
+		NewMCPHandler:     newMCPHandler,
 		HooksPath:         HooksPath(cfgDir),
 		ConfigDir:         cfgDir,
 		PaneHandoffRunner: NewHarnessHandoffRunner(cfgDir),

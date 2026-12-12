@@ -8,20 +8,20 @@ import (
 	"testing"
 
 	"ofam.dev/mtm-next/harness"
-	"ofam.dev/mtm-next/mcpui"
+	"ofam.dev/mtm-next/panehost"
 )
 
 // The summarizer gets the prompt on stdin and must not look like the pane
 // the daemon was started from.
 func TestHarnessHandoffRunnerFeedsStdinAndScrubsPaneEnv(t *testing.T) {
-	t.Setenv(mcpui.EnvPaneID, "pane-of-the-daemon")
+	t.Setenv(panehost.EnvPaneID, "pane-of-the-daemon")
 	r := &HarnessHandoffRunner{Getenv: func(name string) string {
 		if name == EnvHandoffSummarizerCmd {
-			return `printf 'pane=[%s] ' "$` + mcpui.EnvPaneID + `"; cat`
+			return `printf 'pane=[%s] ' "$` + panehost.EnvPaneID + `"; cat`
 		}
 		return ""
 	}}
-	out, err := r.Summarize(context.Background(), mcpui.HandoffRequest{Harness: "claude-fable", Prompt: "the prompt"})
+	out, err := r.Summarize(context.Background(), panehost.HandoffRequest{Harness: "claude-fable", Prompt: "the prompt"})
 	if err != nil || out != "pane=[] the prompt" {
 		t.Fatalf("Summarize = %q, %v", out, err)
 	}

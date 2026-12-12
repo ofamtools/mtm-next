@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/ochazuke/core"
 )
 
@@ -21,38 +22,15 @@ const (
 	ToolAgentReply = "agent.reply"
 )
 
-// MailNotice tells the daemon that a mailbox message was recorded, so it can
-// emit mail.received (and agent.blocked) and wake the recipient when idle.
-type MailNotice struct {
-	MessageID string `json:"messageId"`
-	FromPane  string `json:"fromPane,omitempty"`
-	ToPane    string `json:"toPane"`
-	Lane      string `json:"lane,omitempty"`
-	Thread    string `json:"thread,omitempty"`
-	MsgKind   string `json:"msgKind,omitempty"`
-	Subject   string `json:"subject,omitempty"`
-}
-
-// MailNotifyRuntime is an optional PaneRuntime extension that hands a
-// recorded message to the daemon's callback bus and idle-safe wake queue.
-type MailNotifyRuntime interface {
-	NotifyMail(ctx context.Context, n MailNotice) error
-}
+// Shared mailbox host contracts defined in panehost.
+type (
+	MailNotice        = panehost.MailNotice
+	MailNotifyRuntime = panehost.MailNotifyRuntime
+)
 
 // NoticeFromMessage builds the daemon notice of a stored message record.
 func NoticeFromMessage(rec data.Record) MailNotice {
-	from, _ := rec.RefField("fromPane")
-	to, _ := rec.RefField("toPane")
-	lane, _ := rec.RefField("lane")
-	return MailNotice{
-		MessageID: rec.ID,
-		FromPane:  from.ID,
-		ToPane:    to.ID,
-		Lane:      lane.ID,
-		Thread:    data.MessageThread(rec),
-		MsgKind:   rec.Text("msgKind"),
-		Subject:   rec.Text("subject"),
-	}
+	return panehost.NoticeFromMessage(rec)
 }
 
 // MailTools serves agent.send, agent.inbox, agent.ack and agent.reply: a

@@ -42,6 +42,9 @@ func startTestServer(t *testing.T, cfg Config) (*Server, *Client) {
 	if cfg.SchedulerInterval == 0 {
 		cfg.SchedulerInterval = -1 // disable background ticker unless tested explicitly
 	}
+	if cfg.NewMCPHandler == nil && !cfg.DisableMCP && cfg.Store != nil {
+		cfg.NewMCPHandler = mcpui.NewHTTPHandlerFromHost
+	}
 	srv, err := New(cfg)
 	if err != nil {
 		t.Fatalf("New: %v", err)
