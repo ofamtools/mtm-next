@@ -480,16 +480,17 @@ func (r RefResolver) guardValue(term string, like any) (any, error) {
 	if !setting {
 		return r.Resolve(term), nil
 	}
-	if r.settings == nil {
-		return nil, nil
+	settings := r.settings
+	if settings == nil {
+		settings = values.Args(nil)
 	}
 	switch like.(type) {
 	case string:
-		return r.settings.String(key, ""), nil
+		return settings.String(key, ""), nil
 	case bool:
-		return r.settings.Bool(key, false), nil
+		return settings.Bool(key, false), nil
 	case int, int64, float64:
-		return r.settings.Int(key, 0), nil
+		return settings.Int(key, 0), nil
 	}
 	return nil, fmt.Errorf("actions: setting guard %q needs a string, boolean, or numeric comparison", term)
 }

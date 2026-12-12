@@ -1,6 +1,7 @@
 package values
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -36,11 +37,16 @@ func TestVerbSpecExpandNestedCallArguments(t *testing.T) {
 	spec := VerbSpec{ComposedOf: []StepSpec{{Verb: "example.apply", Args: Args{
 		"defaults": Map{"name": "$args.name", "rules": "$args.tweak.rules"},
 		"options":  []any{"$args.config.enabled", Args{"from": "$step.result", "to": "$args.missing"}},
-		"target":   "$args.tweak",
+		"target":   "$args.record",
+		"rules":    "$args.record.rules",
 	}}}}
-	args := Args{"name": "example", "config": Map{"enabled": true}, "tweak": record}
+	var args Args
+	if err := json.Unmarshal([]byte(`{"name":"example","config":{"enabled":true},"tweak":{"rules":["rule"]}}`), &args); err != nil {
+		t.Fatal(err)
+	}
+	args["record"] = record
 	got := spec.Expand(args)[0].Args
-	wantDefaults := Map{"name": "example", "rules": []string{"rule"}}
+	wantDefaults := Map{"name": "example", "rules": []any{"rule"}}
 	if !reflect.DeepEqual(got["defaults"], wantDefaults) {
 		t.Errorf("defaults = %#v, want %#v", got["defaults"], wantDefaults)
 	}
@@ -50,6 +56,9 @@ func TestVerbSpecExpandNestedCallArguments(t *testing.T) {
 	}
 	if target, ok := got.Ref("target"); !ok || target != record.Ref() {
 		t.Errorf("target = %v, want %s", target, record.Ref())
+	}
+	if !reflect.DeepEqual(got["rules"], []string{"rule"}) {
+		t.Errorf("record rules = %#v, want [rule]", got["rules"])
 	}
 	if name := spec.ComposedOf[0].Args["defaults"].(Map)["name"]; name != "$args.name" {
 		t.Errorf("catalog step was modified: name = %v", name)

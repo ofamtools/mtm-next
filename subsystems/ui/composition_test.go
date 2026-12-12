@@ -101,6 +101,10 @@ func TestCompositionNativeLeafKeepsRegionBehavior(t *testing.T) {
 		"viewKey": "tree", "viewParams": values.Map{"guideStyle": "leaf"},
 	}}})
 	g.add("template", "nested", values.Map{"root": values.Map{"templateRef": "tree"}})
+	g.add("template", "mixed-hop", values.Map{"root": values.Map{
+		"templateRef": "tree", "stack": []any{values.Map{"leaf": "{{title}}"}},
+	}})
+	g.add("template", "mixed-root", values.Map{"root": values.Map{"templateRef": "mixed-hop"}})
 	g.add("template", "repeat-tree", values.Map{"root": values.Map{
 		"repeat": "items", "body": values.Map{"templateRef": "nested"},
 	}})
@@ -110,6 +114,7 @@ func TestCompositionNativeLeafKeepsRegionBehavior(t *testing.T) {
 	u := New(g, mapSettings{"style.setting": "setting"})
 	for _, tt := range []struct{ template, viewRef, want string }{
 		{"nested", "", "tree"},
+		{"mixed-root", "", "composition"},
 		{"", "variant", "composition"},
 		{"repeat-tree", "", "composition"},
 	} {
@@ -143,6 +148,36 @@ func TestCompositionNativeLeafKeepsRegionBehavior(t *testing.T) {
 		if node.Props["guideStyle"] != "leaf" || len(rows) != 3 || node.Facts["inlineInput"] != true {
 			t.Fatalf("%s style = %v, rows = %d, inline input = %v", tt.want, node.Props["guideStyle"], len(rows), node.Facts["inlineInput"])
 		}
+	}
+}
+
+func TestCompositionReferenceShorthandUsesGuardAndRepeat(t *testing.T) {
+	g := newFakeGraph()
+	g.add("template", "label", values.Map{"root": values.Map{"leaf": "Row {{title}}"}})
+	g.add("template", "guarded-repeat", values.Map{"root": values.Map{
+		"templateRef": "label", "repeat": "items", "when": `status == "open"`,
+		"else": values.Map{"leaf": "Blocked"},
+	}})
+	rc := values.RegionConfig{TemplateRef: "guarded-repeat"}
+	if err := (&PageAssembler{reader: g}).composeRegion(&rc); err != nil {
+		t.Fatal(err)
+	}
+	open, done := load(t, g, "task", "t1"), load(t, g, "task", "t2")
+	set := values.NewRecordSet([]values.Record{open, done}, nil)
+	project := func(rec values.Record) ochazukeui.ViewNode {
+		t.Helper()
+		node, err := buildComposition(values.ViewInput{Record: &rec, Set: &set, Params: rc.ViewParams})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return node
+	}
+	if blocked := project(done); blocked.Props["text"] != "Blocked" {
+		t.Fatalf("false guard emitted %v", blocked.Props["text"])
+	}
+	rows := project(open).Children
+	if len(rows) != 2 || rows[0].Props["text"] != "Row Write ui" || rows[1].Props["text"] != "Row Test ui" {
+		t.Fatalf("true guard did not repeat both scoped rows: %+v", rows)
 	}
 }
 

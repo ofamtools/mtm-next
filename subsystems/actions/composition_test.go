@@ -130,26 +130,47 @@ func TestComposedStepSettingsGuards(t *testing.T) {
 		{Verb: "test.hit", As: "zero", When: "settings.test.number < 1"},
 		{Verb: "test.hit", As: "missing", When: "settings.test.missing"},
 		{Verb: "test.hit", As: "empty", When: `settings.test.empty == ""`},
+	}}, {ID: "test.invalidSetting", ComposedOf: []values.StepSpec{
+		{Verb: "test.hit", When: "settings.test.mode == nil"},
 	}}}
 	eng := actions.New(catalogOf(verbs), nil, map[string]actions.StepFunc{
 		"test.hit": func(rs values.RunState, _ values.Args) values.RunState { return rs.WithValue("", true) },
 	})
 	settings := values.Args{"test.mode": "two  words", "test.enabled": false, "test.number": 0, "test.empty": ""}
-	screen := screenOf(values.NewPage(values.PageSpec{ID: "background"})).
-		Push(values.NewPage(values.PageSpec{ID: "active"}).WithSettings(settings))
-	event := values.CommandEvent{Command: values.Command{Verb: "test.settings"}}
-	run := eng.Execute(eng.Evaluate(event, screen))
-	if run.Err() != nil {
-		t.Fatal(run.Err())
-	}
-	for _, name := range []string{"matching", "boolean", "zero", "empty"} {
-		if run.Values()["$step."+name] != true {
-			t.Errorf("guard %q did not run", name)
-		}
-	}
-	for _, name := range []string{"different", "false", "missing"} {
-		if _, ok := run.Values()["$step."+name]; ok {
-			t.Errorf("guard %q unexpectedly ran", name)
-		}
+	for _, tc := range []struct {
+		name     string
+		settings values.SettingsReader
+		matching bool
+	}{
+		{name: "configured", settings: settings, matching: true},
+		{name: "empty", settings: values.Args{}},
+		{name: "nil"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			screen := screenOf(values.NewPage(values.PageSpec{ID: "background"})).
+				Push(values.NewPage(values.PageSpec{ID: "active"}).WithSettings(tc.settings))
+			run := func(verb string) values.ActionRun {
+				event := values.CommandEvent{Command: values.Command{Verb: verb}}
+				return eng.Execute(eng.Evaluate(event, screen))
+			}
+			done := run("test.settings")
+			if done.Err() != nil {
+				t.Fatal(done.Err())
+			}
+			got := done.Values()
+			for name, want := range map[string]bool{
+				"matching": tc.matching, "boolean": true, "zero": true, "empty": true,
+				"different": false, "false": false, "missing": false,
+			} {
+				if ran := got["$step."+name] == true; ran != want {
+					t.Errorf("guard %q ran = %v, want %v", name, ran, want)
+				}
+			}
+			failed := run("test.invalidSetting")
+			const wantError = `actions: setting guard "settings.test.mode" needs a string, boolean, or numeric comparison`
+			if err := failed.Err(); err == nil || err.Error() != wantError {
+				t.Errorf("invalid guard error = %v, want %q", err, wantError)
+			}
+		})
 	}
 }

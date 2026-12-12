@@ -129,16 +129,17 @@ func (c *composition) rootAdapter() (string, values.Map) {
 	if len(c.variants) != 0 {
 		return "", nil
 	}
-	p := c.root
-	for p != nil && p.TemplateRef != "" {
-		p = c.templates[p.TemplateRef]
+	for p := c.root; p != nil; p = c.templates[p.TemplateRef] {
+		if p.When != "" || p.Repeat != "" || p.Stack != nil || p.Split != nil {
+			return "", nil
+		}
+		if p.TemplateRef == "" {
+			leaf, _ := p.Leaf.(values.Map)
+			params, _ := leaf["viewParams"].(values.Map)
+			return values.Args(leaf).String("viewKey", ""), params
+		}
 	}
-	if p == nil || p.When != "" || p.Repeat != "" || p.Stack != nil || p.Split != nil {
-		return "", nil
-	}
-	leaf, _ := p.Leaf.(values.Map)
-	params, _ := leaf["viewParams"].(values.Map)
-	return values.Args(leaf).String("viewKey", ""), params
+	return "", nil
 }
 
 func (c *composition) load(reader values.GraphReader, ref string) error {
@@ -163,6 +164,10 @@ func (c *composition) load(reader values.GraphReader, ref string) error {
 func (c *composition) resolve(reader values.GraphReader, p *part) error {
 	if p == nil {
 		return fmt.Errorf("missing template node")
+	}
+	if p.TemplateRef != "" && p.Body == nil && (p.When != "" || p.Repeat != "") {
+		p.Body = &part{TemplateRef: p.TemplateRef}
+		p.TemplateRef = ""
 	}
 	switch {
 	case p.TemplateRef != "":
@@ -238,11 +243,12 @@ func (c *composition) render(p *part, id string, in values.ViewInput) (ochazukeu
 	}
 	rec, _ := inputRecord(in)
 	if p.When != "" {
-		child := p.Body
 		if !p.guard.Eval(rec.Raw()) {
-			child = p.Else
+			return c.render(p.Else, id, in)
 		}
-		return c.render(child, id, in)
+		if p.Repeat == "" {
+			return c.render(p.Body, id, in)
+		}
 	}
 	switch leaf := p.Leaf.(type) {
 	case string:
