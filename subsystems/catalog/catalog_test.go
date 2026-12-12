@@ -313,6 +313,7 @@ func TestDefaultBindings(t *testing.T) {
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
 		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "#->record.pin", "p->paste.after", "P->paste.before", "g I->paste.into",
+		"g a->attachment.list", "g @->attachment.fromFile", "g #->tag.pick", "alt+a->attachment.fromClipboard",
 		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",
@@ -409,6 +410,7 @@ func TestCaptureBindings(t *testing.T) {
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
+		"alt+a->attachment.fromClipboard", "g @->attachment.fromFile", "o->attachment.open", "y->yank.primary", "t->tag.pick", "x->attachment.remove", "X->attachment.remove",
 		"ctrl+s->yank.share", "alt+y->ui.run",
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",

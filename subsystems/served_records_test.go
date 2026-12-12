@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/aitools"
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/values"
-	"ofam.dev/ochazuke/core"
 )
 
 // A file is read from disk, yet everything that can be put on a stored record
@@ -35,7 +35,7 @@ func TestServedFileTakesEveryWrite(t *testing.T) {
 		return rec
 	}
 	stored := func() bool {
-		_, err := p.store.Get(core.Ref(ref))
+		_, err := p.store.Get(data.Record{Kind: ref.Kind, ID: ref.ID}.Ref())
 		return err == nil
 	}
 	query := func(spec values.QuerySpec) []string {
@@ -117,5 +117,55 @@ func TestServedRunKeepsItsOwnFieldsAndTheStoresEdges(t *testing.T) {
 	}
 	if rec, _ = p.reader.Load(run.Ref()); rec.Field("pinStatus").DisplayText() != "pinned" || rec.Field("prompt").DisplayText() != "second" {
 		t.Fatalf("run = %v", rec.Raw())
+	}
+}
+
+// A file in the Files browser takes tags and attachments like any record, and
+// one undo takes back the attachment, its edge, its tags and the file's shadow.
+func TestServedFileTakesAttachmentsAndTags(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("one"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	files := filesystem.New(root)
+	registerFilesForTest(t, files)
+	p, _ := filesTestPrototype(t, aitools.New(aitools.Options{Home: root, BinDir: root}))
+	ref := values.Ref{Kind: filesystem.Kind, ID: filepath.Join(files.Root(), "a.txt")}
+	run := func(verb string, args values.Args) {
+		t.Helper()
+		page, err := p.ui.Open(values.Route{View: "show", Ref: &ref})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 30}}
+		if _, _, _, err := p.Step(p.ui.Mount(page), values.CommandEvent{Command: values.Command{Verb: verb, Args: args}}, target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	related := func(hop string) int {
+		t.Helper()
+		rows, err := p.reader.Related(ref, hop)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	run("attachment.create", values.Args{"text": "a remark"})
+	if _, err := p.store.Get(data.Record{Kind: ref.Kind, ID: ref.ID}.Ref()); err != nil || related("attached") != 1 {
+		t.Fatalf("attached %d, shadow %v", related("attached"), err)
+	}
+	run("records.undo", nil)
+	made, err := p.reader.Query(values.QuerySpec{Kind: "attachment"})
+	if _, gone := p.store.Get(data.Record{Kind: ref.Kind, ID: ref.ID}.Ref()); gone == nil || related("attached") != 0 || err != nil || !made.Empty() {
+		t.Fatalf("undo left %d edges, %d attachments, shadow %v, %v", related("attached"), made.Len(), gone == nil, err)
+	}
+	run("record.tag", values.Args{"tag": "#Draft"})
+	set, err := p.reader.Query(values.QuerySpec{Kind: filesystem.Kind, Query: "#draft"})
+	if err != nil || set.Len() != 1 || related("tag") != 1 {
+		t.Fatalf("#draft finds %d files, %d tags: %v", set.Len(), related("tag"), err)
+	}
+	run("records.undo", nil)
+	if related("tag") != 0 {
+		t.Fatal("undo left the tag on the file")
 	}
 }

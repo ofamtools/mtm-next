@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/data"
@@ -141,6 +142,9 @@ func undoTargetRefs(cs data.ChangeSet) []values.Ref {
 }
 
 func matchesUndoScope(cs data.ChangeSet, targets []values.Ref, scope values.UndoScope) bool {
+	// What the change made itself (an attachment, its tags) goes with it, as
+	// long as something it touched is on screen.
+	targets = withoutCreated(cs, targets, scope)
 	if len(targets) == 0 {
 		return false
 	}
@@ -184,6 +188,22 @@ func matchesUndoScope(cs data.ChangeSet, targets []values.Ref, scope values.Undo
 		}
 	}
 	return allKinds && isArchiveOrDeleteChangeSet(cs)
+}
+
+// withoutCreated leaves out the records cs made that are not on screen, unless
+// it did nothing else.
+func withoutCreated(cs data.ChangeSet, targets []values.Ref, scope values.UndoScope) []values.Ref {
+	created := map[values.Ref]bool{}
+	for _, ch := range cs.Changes {
+		if ch.Op == data.OpCreate {
+			created[valueRef(ch.Ref)] = true
+		}
+	}
+	rest := slices.DeleteFunc(slices.Clone(targets), func(ref values.Ref) bool { return created[ref] && !scope.Refs[ref] })
+	if len(rest) == 0 {
+		return targets
+	}
+	return rest
 }
 
 func isArchiveOrDeleteChangeSet(cs data.ChangeSet) bool {

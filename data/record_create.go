@@ -36,5 +36,14 @@ func (t *txn) createRecord(ref core.Ref, in CreateInput, actor core.Actor) error
 	if err := t.applyUniversal(ref, universal); err != nil {
 		return err
 	}
-	return t.deriveLinks(ref, nil)
+	if err := t.deriveLinks(ref, nil); err != nil {
+		return err
+	}
+	schema, _ := t.s.reg.Get(in.Kind)
+	for _, slug := range schema.autoTagsOf(rec) {
+		if err := t.addTag(ref, slug); err != nil {
+			return err
+		}
+	}
+	return nil
 }

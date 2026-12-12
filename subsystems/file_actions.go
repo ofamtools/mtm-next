@@ -45,6 +45,8 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	p.registerRelationSteps(steps)
 	p.registerShellSteps(steps)
 	p.registerClipboardSteps(steps)
+	p.registerTagSteps(steps)
+	p.registerAttachmentSteps(steps)
 	p.registerMCPVerbs(steps)
 	return steps
 }

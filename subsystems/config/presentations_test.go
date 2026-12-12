@@ -14,7 +14,7 @@ var expectedWorkUserNouns = []string{
 	// Agent & Session
 	"pane", "turn", "run", "question", "message", "signal", "agent.profile", "agent.role",
 	// Knowledge & Context
-	"document", "note", "context", "capture", "clip", "tag",
+	"document", "note", "context", "capture", "clip", "attachment", "tag",
 	// Code & Infra
 	"repo", "branch", "worktree", "pr", "service", "schedule",
 }

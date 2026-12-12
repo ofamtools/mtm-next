@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Attachments Everywhere</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+
+td{vertical-align:top}pre{overflow-x:auto;background:#eef2f8;padding:.7rem}svg{max-width:100%;height:auto}
+</style>
+<h1>Attachments Everywhere</h1>
+<p>Anything can be attached to any record. Each attachment is a record of its own, tagged by role, source and content.</p>
+<svg viewBox="0 0 900 210" role="img" aria-label="Attachment flow"><defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#673999"/></marker></defs><rect x="10" y="20" width="170" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="95.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">Clipboard</text><text x="95.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">file · image · text</text><rect x="10" y="130" width="170" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="95.0" y="152" text-anchor="middle" font-size="14" fill="#24314b">File or record</text><text x="95.0" y="170" text-anchor="middle" font-size="11" fill="#5a6b86">path · ref</text><rect x="250" y="75" width="170" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="335.0" y="97" text-anchor="middle" font-size="14" fill="#24314b">Attach</text><text x="335.0" y="115" text-anchor="middle" font-size="11" fill="#5a6b86">one change set</text><rect x="500" y="20" width="170" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="585.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">attachment record</text><text x="585.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">+ managed file</text><rect x="500" y="130" width="170" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="585.0" y="152" text-anchor="middle" font-size="14" fill="#24314b">Focused record</text><text x="585.0" y="170" text-anchor="middle" font-size="11" fill="#5a6b86">any noun, any file</text><rect x="720" y="20" width="170" height="52" rx="6" fill="#fff" stroke="#215783"/><text x="805.0" y="42" text-anchor="middle" font-size="14" fill="#24314b">tag records</text><text x="805.0" y="60" text-anchor="middle" font-size="11" fill="#5a6b86">role · source · media</text><line x1="180" y1="46" x2="248" y2="90" stroke="#673999" marker-end="url(#a)"/><line x1="180" y1="156" x2="248" y2="112" stroke="#673999" marker-end="url(#a)"/><line x1="420" y1="90" x2="498" y2="50" stroke="#673999" marker-end="url(#a)"/><line x1="585" y1="130" x2="585" y2="74" stroke="#673999" marker-end="url(#a)"/><line x1="670" y1="46" x2="718" y2="46" stroke="#673999" marker-end="url(#a)"/><text x="594" y="106" font-size="11" fill="#673999">attached</text><text x="684" y="38" font-size="11" fill="#673999">tag</text></svg>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>data/auto_tags.go</code></summary><ul><li><b>struct</b> <code>AutoTag</code><ul><li><a href="#autotag">Tag · Field · Part · Map · When</a></li></ul></li><li><b>func</b> <code>Store.Retag</code><ul><li><a href="#retag">add and remove</a></li></ul></li></ul></details>
+<details open><summary><code>data/attach.go</code></summary><ul><li><b>struct</b> <code>AttachInput</code><ul><li><a href="#attach">Store.Attach</a></li></ul></li></ul></details>
+<details open><summary><code>data/nouns/attachment.json</code></summary><ul><li><b>noun</b> <code>attachment</code><ul><li><a href="#noun">fields · relations · autoTags</a></li></ul></li></ul></details>
+<details open><summary><code>ext/clipboard/media.go</code></summary><ul><li><b>struct</b> <code>System</code><ul><li><a href="#media">File · Image</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/records</code></summary><ul><li><b>iface</b> <code>servedSources</code><ul><li><a href="#served">Serve · Canonical</a></li></ul></li><li><b>struct</b> <code>Records</code><ul><li><a href="#records">Attach · Retag</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/tag_steps.go</code></summary><ul><li><b>steps</b> <code>Prototype</code><ul><li><a href="#tags">record.tag · untag · tag.toggle · tag.pick</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/attachment_steps.go</code></summary><ul><li><b>steps</b> <code>Prototype</code><ul><li><a href="#steps">attachment.fromClipboard · fromFile · create · list · open · remove</a></li></ul></li></ul></details>
+<details open><summary><code>subsystems/ui/attachment_count.go</code></summary><ul><li><b>func</b> <code>prepareAttachmentCount</code><ul><li><a href="#count">attachmentCountLabel</a></li></ul></li></ul></details>
+</nav>
+<article id="noun"><h2>attachment <b>DATA</b></h2><p>Title, kind, path, mime, source, content, size and referenced record. The record it is on points at it: <code>target --attached--&gt; attachment</code>. The attachment never lists its targets.</p><ul></ul></article>
+<article id="autotag"><h2>AutoTag <b>PURE</b></h2><p>One rule per dimension, declared in the noun JSON as <code>autoTags</code>. Any noun can declare them; <code>clip</code> does too. Creating the record tags it in the same change set.</p><ul><li><b>INTERNAL</b> createRecord, addTag</li></ul></article>
+<article id="attach"><h2>Store.Attach <b>ONE CHANGE SET</b></h2><p>Writes an image to the managed files folder first, then the record, its tags and one edge per target. Undo takes back all but the file, so a redo still finds it.</p><ul><li><b>INTERNAL</b> WriteManagedBytes, createRecord, addTag, apply</li></ul></article>
+<article id="retag"><h2>Store.Retag <b>IDEMPOTENT</b></h2><p>Adds and removes tags on many records. A tag is written as its slug and made when it is new.</p><ul><li><b>INTERNAL</b> addTag, removeTag</li></ul></article>
+<article id="media"><h2>System.File · System.Image <b>I/O ADAPTER</b></h2><p>A copied file is asked for first, since Finder also puts its icon there as an image. Then PNG, then TIFF converted with sips. Linux reads by media type.</p><ul><li><b>INTERNAL</b> osascript, pngpaste, sips, wl-paste, xclip</li></ul></article>
+<article id="served" data-boundary><h2>Records.Serve <b>CROSS-SUBSYSTEM</b></h2><p>Files, runs and artifacts come from a peer. The first write makes a stored shadow in the same change set; the peer keeps its own fields, the store keeps the rest.</p><ul><li><b>CROSS-TYPE</b> Canonical, ListsBy</li><li><b>CROSS-SUBSYSTEM</b> data.Store.Create, Relate, Patch</li></ul></article>
+<article id="records" data-boundary><h2>Records.Attach · Records.Retag <b>CROSS-SUBSYSTEM</b></h2><p>Names the targets by their canonical ref, writes, and refreshes what is cached.</p><ul><li><b>CROSS-SUBSYSTEM</b> data.Store.Attach, data.Store.Retag</li></ul></article>
+<article id="tags" data-boundary><h2>Tag steps <b>CROSS-SUBSYSTEM</b></h2><p>They act on <code>ref</code>, the checked rows or the focused record. The picker is the shared <code>multi_picker</code>; typed text that matches no tag, or has a comma, makes new ones.</p><ul><li><b>CROSS-TYPE</b> values.OpenMultiPicker</li><li><b>CROSS-SUBSYSTEM</b> records.Retag</li></ul></article>
+<article id="steps" data-boundary><h2>Attachment steps <b>CROSS-SUBSYSTEM</b></h2><p><code>create</code> takes a path, URL, text or record and suits agents. <code>fromFile</code> asks for a path on the arguments page. <code>open</code> closes the list, then uses the file handlers or the record page.</p><ul><li><b>CROSS-SUBSYSTEM</b> clipboard.Media, records.Attach, records.UnrelateEdge, aitools.LaunchURI</li></ul></article>
+<article id="count"><h2>Attachment count <b>PURE LABEL</b></h2><p>Show counts what is attached once per store revision and prints it beside the title.</p><ul><li><b>CROSS-TYPE</b> Record.Related</li></ul></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody><tr><td>cmd/mtm-next</td><td>ext/clipboard</td><td>creates the adapter</td></tr><tr><td>clipboard</td><td>MediaHost</td><td>file path, image bytes</td></tr><tr><td>subsystems</td><td>clipboard</td><td><code>Media</code></td></tr><tr><td>subsystems</td><td>records</td><td><code>Attach</code>, <code>Retag</code></td></tr><tr><td>records</td><td>data</td><td>one change set per call</td></tr><tr><td>config union</td><td>records</td><td>edges of settings and pages</td></tr></tbody></table>
+<h2>Tags</h2>
+<table><thead><tr><th>Attached</th><th>Tags</th></tr></thead><tbody><tr><td>every attachment</td><td>#attachment</td></tr><tr><td>source</td><td>#clipboard #picker #paste #composer #agent</td></tr><tr><td>PNG image</td><td>#image #png</td></tr><tr><td>Markdown file</td><td>#file #markdown #md</td></tr><tr><td>Go file</td><td>#file #code #go</td></tr><tr><td>URL · text · record</td><td>#url · #text · #ref</td></tr><tr><td>shared clip</td><td>#clip #clipboard, its kind and author</td></tr><tr><td>note, context or task from a paste</td><td>#paste and its shape</td></tr></tbody></table>
+<h2>Keys</h2>
+<table><thead><tr><th>Key</th><th>Verb</th><th>Note</th></tr></thead><tbody><tr><td>g a</td><td>attachment.list</td><td>attachments of the focused record</td></tr><tr><td>alt+a</td><td>attachment.fromClipboard</td><td>also while typing; not in a live terminal</td></tr><tr><td>g @</td><td>attachment.fromFile</td><td>asks for a path</td></tr><tr><td>g #</td><td>tag.pick</td><td>check tags, type new ones</td></tr><tr><td>in the list: Enter</td><td>list.focusFollower</td><td>read the selected one</td></tr><tr><td>in the list: o · y · t</td><td>open · yank path · tag</td><td></td></tr><tr><td>in the list: x · X</td><td>attachment.remove</td><td>X also archives it</td></tr></tbody></table>
+<h2>Settings</h2>
+<table><thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead><tbody><tr><td>keys.attachments</td><td>true</td><td>off frees the keys above</td></tr><tr><td>ui.attachmentCount</td><td>true</td><td>off leaves the count out of Show</td></tr></tbody></table>
+<h2>Pages</h2>
+<p><code>attachments</code> is a JSON overlay page: a list and the selected record beside it. <code>classic_composer</code> now lists the draft’s <code>attached</code> records.</p>
+<h2>Noun rules</h2>
+<pre>"autoTags": [
+  {"tag": "attachment"},
+  {"field": "source"},
+  {"field": "attachmentKind"},
+  {"field": "path", "part": "ext",
+   "when": {"attachmentKind": ["image", "file"]},
+   "map": {"jpeg": "jpg", "md": "markdown, md", "go": "code, go"}}
+]</pre>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

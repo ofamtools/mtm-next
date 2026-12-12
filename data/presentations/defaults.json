@@ -98,6 +98,13 @@
       "card":   {"titleFields": ["id"]},
       "detail": {"titleFields": ["id"]}
     }},
+    {"kind": "attachment", "forms": {
+      "chip":   {"icon": "⎘", "titleFields": ["title", "path"], "maxLen": 32},
+      "inline": {"icon": "⎘", "titleFields": ["title", "path"], "maxLen": 48},
+      "row":    {"titleFields": ["title", "path"], "metaFields": ["attachmentKind", "source", "sizeBytes"]},
+      "card":   {"titleFields": ["title", "path"], "subtitleFields": ["path", "content"], "metaFields": ["attachmentKind", "source", "mime", "sizeBytes"]},
+      "detail": {"titleFields": ["title", "path"], "subtitleFields": ["path", "content"], "metaFields": ["attachmentKind", "source", "mime", "sizeBytes"]}
+    }},
     {"kind": "tag", "forms": {
       "chip":   {"icon": "#", "titleFields": ["name", "id"], "maxLen": 24},
       "inline": {"icon": "#", "titleFields": ["name", "id"], "maxLen": 32},

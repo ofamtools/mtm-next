@@ -14,7 +14,7 @@ import (
 
 // commandTimeout bounds one clipboard command, so an unanswered X selection
 // cannot hold the caller.
-const commandTimeout = 2 * time.Second
+const commandTimeout = 5 * time.Second
 
 var errNoCommand = errors.New("no system clipboard command found (pbcopy, wl-copy, xclip or xsel)")
 
@@ -28,12 +28,13 @@ type System struct {
 	tools []tool
 	look  func(string) (string, error)
 	run   func(argv []string, stdin string) (string, error)
+	goos  string
 }
 
 // New returns the clipboard of this machine. The command is looked up on
 // each use, so a session that gains or loses one needs no restart.
 func New() System {
-	return System{tools: toolsFor(runtime.GOOS), look: osexec.LookPath, run: runCommand}
+	return System{tools: toolsFor(runtime.GOOS), look: osexec.LookPath, run: runCommand, goos: runtime.GOOS}
 }
 
 func toolsFor(goos string) []tool {

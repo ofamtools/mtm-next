@@ -25,6 +25,8 @@
   {"key": "paste.contextual", "value": true, "description": "Paste by what is focused (copy or move rows, relate, queue, attach); off pastes plain text into inputs and terminals only."},
   {"key": "pastePicker.navWidth", "value": 60, "description": "Width, in percent, of the source list in the Paste Picker."},
   {"key": "keys.yankPaste", "value": true, "description": "Bind the yank, paste and shared clipboard keys (y, Y, p, P, g I, g X, g y, g Y, alt+p) and toggle the pin with #; off frees them and gives p back to the pin."},
+  {"key": "keys.attachments", "value": true, "description": "Bind the attachment and tag keys (g a lists attachments, alt+a attaches the clipboard, g @ attaches a file, g # picks tags); off frees them."},
+  {"key": "ui.attachmentCount", "value": true, "description": "Show how many attachments a record has at the top of its Show page and preview."},
   {"key": "portal.navStyle", "value": "turns", "options": ["turns", "sections"], "description": "Portal navigation layout: chronological turn artifacts or legacy sections."},
   {"key": "portal.navLinks", "value": {}, "description": "Selected navigation link IDs per Portal scope ref."},
   {"key": "portal.feedTypes", "value": {}, "description": "Independently selected feed type IDs per Portal scope ref."},

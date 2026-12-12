@@ -118,14 +118,6 @@ func (e *engine) canonical(ref values.Ref) values.Ref {
 	return ref
 }
 
-func (e *engine) canonicalAll(refs []values.Ref) []values.Ref {
-	out := make([]values.Ref, len(refs))
-	for i, ref := range refs {
-		out[i] = e.canonical(ref)
-	}
-	return out
-}
-
 // current is rec, just written, as its readers see it: a shadow holds the
 // source's fields as they were when it was made, so a served one is read again.
 func (e *engine) current(rec *data.Record) (*data.Record, error) {

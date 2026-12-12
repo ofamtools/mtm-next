@@ -1,6 +1,10 @@
 package config
 
-import "ofam.dev/mtm-next/subsystems/values"
+import (
+	"slices"
+
+	"ofam.dev/mtm-next/subsystems/values"
+)
 
 // union is one values.GraphReader over the record store and a engine:
 // a config kind reads from the configs, every other kind from primary. The
@@ -35,7 +39,28 @@ func (u *union) Query(spec values.QuerySpec) (values.RecordSet, error) {
 
 // Related reads from's relations from the reader owning from's kind.
 func (u *union) Related(from values.Ref, targetKind string) ([]values.Record, error) {
-	return u.reader(from.Kind).Related(from, targetKind)
+	if u.primary == nil || !u.configs.Owns(from.Kind) {
+		return u.reader(from.Kind).Related(from, targetKind)
+	}
+	// A config record names others in its properties; its attachments and tags
+	// are edges in the record store.
+	var rows []values.Record
+	if u.configs.Owns(targetKind) {
+		var err error
+		if rows, err = u.configs.Related(from, targetKind); err != nil {
+			return nil, err
+		}
+	}
+	stored, err := u.primary.Related(from, targetKind)
+	if err != nil {
+		return nil, err
+	}
+	for _, rec := range stored {
+		if !slices.ContainsFunc(rows, func(row values.Record) bool { return row.Ref() == rec.Ref() }) {
+			rows = append(rows, rec)
+		}
+	}
+	return rows, nil
 }
 
 // Schema returns kind's schema from the reader owning it.
@@ -57,12 +82,25 @@ func (u *union) NonIndexedRev() int64 {
 
 // Relations forwards immediate edges through the same owner selection as Load.
 func (u *union) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
-	if reader, ok := u.reader(ref.Kind).(interface {
-		Relations(values.Ref) ([]values.RelativeRelation, error)
-	}); ok {
-		return reader.Relations(ref)
+	readers := []values.GraphReader{u.reader(ref.Kind)}
+	if u.primary != nil && readers[0] != u.primary {
+		readers = append(readers, u.primary)
 	}
-	return nil, nil
+	var out []values.RelativeRelation
+	for _, reader := range readers {
+		edges, ok := reader.(interface {
+			Relations(values.Ref) ([]values.RelativeRelation, error)
+		})
+		if !ok {
+			continue
+		}
+		found, err := edges.Relations(ref)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, found...)
+	}
+	return out, nil
 }
 
 // SchemaKinds returns known schema kinds from both primary and config stores.

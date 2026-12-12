@@ -1,0 +1,43 @@
+{
+  "id": "attachments",
+  "presentation": "overlay",
+  "title": "Attachments",
+  "titleFrom": "record",
+  "description": "What is attached to a record. Enter reads the selected one; o opens it, y yanks its path, t tags it, x removes it.",
+  "focus": "list",
+  "openWith": "attachment.list",
+  "regions": [
+    {
+      "id": "list",
+      "title": "Attachments",
+      "kind": "list",
+      "mode": "attachments",
+      "itemMode": "attachments",
+      "baseMode": "picker",
+      "baseModes": [
+        "browse"
+      ],
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "attachmentKind",
+        "source",
+        "sizeBytes"
+      ],
+      "viewParams": {
+        "titleColumn": "title"
+      },
+      "source": {
+        "from": "related",
+        "kind": "attached"
+      }
+    },
+    {
+      "id": "details",
+      "title": "Attachment",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "list"
+    }
+  ]
+}

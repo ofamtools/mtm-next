@@ -1,0 +1,50 @@
+{
+  "kind": "attachment",
+  "title": "Attachment",
+  "plural": "Attachments",
+  "icon": "⎘",
+  "fields": [
+    {"name": "title", "type": "string", "description": "one-line label; the file's name or the first line of the text"},
+    {"name": "attachmentKind", "type": "string", "default": "file", "enum": ["image", "file", "text", "url", "ref"], "description": "what is attached"},
+    {"name": "path", "type": "string", "description": "the file's absolute path, or the address of a URL"},
+    {"name": "mime", "type": "string", "description": "media type, such as image/png"},
+    {"name": "source", "type": "string", "default": "picker", "enum": ["clipboard", "picker", "paste", "composer", "agent"], "description": "where the attachment came from"},
+    {"name": "content", "type": "string", "description": "the attached text", "showFormat": "markdown"},
+    {"name": "sizeBytes", "type": "int", "description": "size of the file or the text, in bytes"},
+    {"name": "ref", "type": "ref", "description": "the record attached, for a reference"}
+  ],
+  "defaultColumns": ["title", "attachmentKind", "source", "path", "sizeBytes"],
+  "relations": [
+    {"kind": "attached", "title": "Attached to", "direction": "incoming"},
+    {"kind": "attached", "title": "Attachments", "targetKinds": ["attachment"], "direction": "outgoing"},
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"},
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"}
+  ],
+  "summaryField": "title",
+  "position": 212,
+  "factFields": ["attachmentKind", "source", "mime"],
+  "badgeRules": [
+    {"when": "fields.attachmentKind == \"image\"", "text": "image", "tone": "success"},
+    {"when": "fields.attachmentKind == \"file\"", "text": "file", "tone": "info"},
+    {"when": "fields.attachmentKind == \"text\"", "text": "text", "tone": "muted"},
+    {"when": "fields.attachmentKind == \"url\"", "text": "url", "tone": "accent"},
+    {"when": "fields.attachmentKind == \"ref\"", "text": "ref", "tone": "warning"}
+  ],
+  "autoTags": [
+    {"tag": "attachment"},
+    {"field": "source"},
+    {"field": "attachmentKind"},
+    {
+      "field": "path",
+      "part": "ext",
+      "when": {"attachmentKind": ["image", "file"]},
+      "map": {
+        "jpeg": "jpg", "tif": "tiff", "htm": "html", "yml": "yaml",
+        "md": "markdown, md", "markdown": "markdown, md",
+        "go": "code, go", "py": "code, py", "js": "code, js", "ts": "code, ts", "tsx": "code, tsx", "rb": "code, rb",
+        "rs": "code, rs", "c": "code, c", "h": "code, h", "cpp": "code, cpp", "java": "code, java", "swift": "code, swift",
+        "sh": "code, sh", "zsh": "code, zsh", "lua": "code, lua", "sql": "code, sql", "css": "code, css"
+      }
+    }
+  ]
+}

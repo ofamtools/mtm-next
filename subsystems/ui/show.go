@@ -26,6 +26,7 @@ func prepareShow(in values.ViewInput, mounted *values.Region, prep *viewPreparat
 			in.Params["containerTrail"] = region.ContainerTrail()
 		}
 	}
+	prepareAttachmentCount(in, prep)
 	if in.Params["properties"] != nil {
 		return
 	}
@@ -119,6 +120,10 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		}
 		root.Children = append(root.Children, trailNode)
 	}
+	attachments := attachmentCountLabel(args.Int(paramAttachments, 0))
+	if attachments != "" && geometry != "dossier" && !inContainer {
+		root.Children = append(root.Children, showSectionHeading(id+"/attachments", attachments))
+	}
 	var inlineInput *values.TextInput
 	if in.Input != nil && in.Input.InlinePlacement() == "replace" {
 		inlineInput = in.Input
@@ -133,7 +138,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		root.Props["focusTarget"] = target
 	}
 	if geometry == "dossier" {
-		root.Children = append(root.Children, buildDossierShow(id, rec, properties, active, width, inlineInput, display, widgets)...)
+		root.Children = append(root.Children, buildDossierShow(id, rec, attachments, properties, active, width, inlineInput, display, widgets)...)
 		if inContainer && len(properties) == 0 {
 			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 		}

@@ -19,3 +19,15 @@ func (e *engine) read(last Value) (Value, error) {
 	}
 	return NewValue(ValueSpec{Text: text, Origin: "system clipboard"}), nil
 }
+
+func (e *engine) media() Media {
+	host, ok := e.host.(MediaHost)
+	if !ok {
+		return Media{}
+	}
+	if path := host.File(); path != "" {
+		return Media{File: path}
+	}
+	image, ext := host.Image()
+	return Media{Image: image, Ext: ext}
+}

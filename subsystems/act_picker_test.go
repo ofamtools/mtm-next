@@ -547,16 +547,16 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	origin := actPickerOrigin(p, record)
 	screen := vimStep(t, p, origin, ";")
 
-	// 1. Task responder: task (exact) -> graph, paste, yank (domain) -> record (container/record) -> route, ui (generic).
+	// 1. Task responder: task (exact) -> attachment, graph, paste, tag, yank (domain) -> record (container/record) -> route, ui (generic).
 	taskActions := actPickerRegion(t, screen, "actions")
-	wantTaskGroups := []string{"task", "graph", "paste", "yank", "record", "route", "ui"}
+	wantTaskGroups := []string{"task", "attachment", "graph", "paste", "tag", "yank", "record", "route", "ui"}
 	if got := actPickerGroupLabels(taskActions); !slices.Equal(got, wantTaskGroups) {
 		t.Fatalf("Task prefix groups = %v, want %v", got, wantTaskGroups)
 	}
 
-	// 2. Noun · Task responder: noun (exact) -> crossref, graph, paste, yank (domain) -> record, records (container/record) -> route, ui (generic).
+	// 2. Noun · Task responder: noun (exact) -> attachment, crossref, graph, paste, tag, yank (domain) -> record, records (container/record) -> route, ui (generic).
 	nounScreen := vimStep(t, p, screen, "h", "j", "l")
-	wantNounGroups := []string{"noun", "crossref", "graph", "paste", "yank", "record", "records", "route", "ui"}
+	wantNounGroups := []string{"noun", "attachment", "crossref", "graph", "paste", "tag", "yank", "record", "records", "route", "ui"}
 	if got := actPickerGroupLabels(actPickerRegion(t, nounScreen, "actions")); !slices.Equal(got, wantNounGroups) {
 		t.Fatalf("Noun prefix groups = %v, want %v", got, wantNounGroups)
 	}

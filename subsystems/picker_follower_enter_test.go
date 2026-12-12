@@ -144,6 +144,11 @@ func TestOverlayControllerEnterInvariant(t *testing.T) {
 	_, p := openPrototypeStore(t)
 	a := mustCreate(t, p.Records(), "task", values.Map{"title": "Alpha subject"})
 	b := mustCreate(t, p.Records(), "task", values.Map{"title": "Beta subject"})
+	for _, task := range []values.Record{a, b} {
+		for _, text := range []string{"one", "two"} {
+			clipRun(t, p, clipShow(t, p, task), "attachment.create", values.Args{"text": text})
+		}
+	}
 	base := taskIndexScreen(t, p)
 	openers := overlayOpeners(a, b)
 	pages := overlayControllerPages(t)

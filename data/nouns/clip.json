@@ -127,5 +127,11 @@
       "text": "ref",
       "tone": "success"
     }
+  ],
+  "autoTags": [
+    {"tag": "clip, clipboard"},
+    {"field": "authorKind"},
+    {"field": "clipKind", "map": {"path": "path, file"}},
+    {"field": "content", "part": "ext", "when": {"clipKind": ["path"]}, "map": {"jpeg": "jpg", "tif": "tiff", "md": "markdown, md"}}
   ]
 }

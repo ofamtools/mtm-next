@@ -81,7 +81,9 @@ func (n Nav) filterOptions(search string) Nav {
 	return n.normalizeWindow()
 }
 
-func openMultiPicker(rs RunState, view, title string, items []Map, search string, commit func(RunState, []Record, string) RunState) RunState {
+// OpenMultiPicker opens the multi-select page view over items (title, value and
+// selected each) and hands commit the checked rows and the typed filter.
+func OpenMultiPicker(rs RunState, view, title string, items []Map, search string, commit func(RunState, []Record, string) RunState) RunState {
 	loader := rs.Screen().Top().Page().Loader()
 	if loader == nil {
 		return rs.Fail(fmt.Errorf("option picker requires a page loader"))
@@ -140,7 +142,7 @@ func (r Region) pickFieldOptions(rs RunState, rec Record, field Field, view stri
 		for _, value := range selected {
 			choices = append(choices, ChoiceOption{Value: value, Label: value})
 		}
-		return openMultiPicker(rs, view, field.Label, optionRows(choices, selected), "",
+		return OpenMultiPicker(rs, view, field.Label, optionRows(choices, selected), "",
 			func(state RunState, picked []Record, _ string) RunState {
 				return r.saveField(state, rec, field.Name, selectionValues(picked, selected), true)
 			})

@@ -722,6 +722,83 @@
       ]
     }
   },
+  "attachment": {
+    "card": {
+      "icon": "⎘",
+      "color": "noun.attachment",
+      "bgColor": "noun.attachment.bg",
+      "eyebrowFields": [
+        "attachmentKind",
+        "source"
+      ],
+      "subtitleField": "path",
+      "previewField": "content",
+      "metaFields": [
+        "mime",
+        "sizeBytes"
+      ],
+      "toggleFields": [
+        "starStatus",
+        "pinStatus"
+      ],
+      "relationBadges": [
+        "task",
+        "note",
+        "tag"
+      ],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": [
+            "attachmentKind",
+            "source",
+            "path",
+            "mime",
+            "sizeBytes",
+            "ref"
+          ]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": [
+          "path"
+        ],
+        "badgeFields": [
+          "attachmentKind",
+          "source"
+        ],
+        "toggleFields": [
+          "starStatus",
+          "pinStatus"
+        ]
+      },
+      "sections": [
+        {
+          "id": "content",
+          "title": "Content",
+          "kind": "prose",
+          "fields": [
+            "content"
+          ]
+        },
+        {
+          "id": "file",
+          "title": "File",
+          "kind": "card-grid",
+          "fields": [
+            "mime",
+            "sizeBytes",
+            "ref"
+          ]
+        }
+      ]
+    }
+  },
   "tag": {
     "card": {
       "icon": "#",

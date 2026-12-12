@@ -8,10 +8,10 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func buildDossierShow(id string, rec values.Record, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) []ochazukeui.ViewNode {
+func buildDossierShow(id string, rec values.Record, attachments string, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) []ochazukeui.ViewNode {
 	plan := rec.PlanShowDossier()
 	var out []ochazukeui.ViewNode
-	out = append(out, buildShowHeroHeader(id+"/hero", rec))
+	out = append(out, buildShowHeroHeader(id+"/hero", rec, attachments))
 
 	if !plan.Tailored {
 		return append(out, buildFallbackDossierBody(id, properties, plan, active, width, inlineInput, display, widgets)...)
@@ -74,7 +74,7 @@ func buildFallbackDossierBody(id string, properties []values.PropertyPresentatio
 	return out
 }
 
-func buildShowHeroHeader(id string, rec values.Record) ochazukeui.ViewNode {
+func buildShowHeroHeader(id string, rec values.Record, attachments string) ochazukeui.ViewNode {
 	spec := cardSpecFor(rec)
 	accent := spec.EffectiveColor()
 	if accent == "" {
@@ -96,6 +96,9 @@ func buildShowHeroHeader(id string, rec values.Record) ochazukeui.ViewNode {
 	}
 	title := cardAnchorTitle(rec)
 	runs = append(runs, ochazukeui.InlineRun{Text: title, Tone: "title"})
+	if attachments != "" {
+		runs = append(runs, ochazukeui.InlineRun{Text: "  " + attachments, Tone: "accent"})
+	}
 	plain, _, _ := ochazukeui.CompileInlineRuns(runs, -1)
 	return ochazukeui.ViewNode{
 		ID:    id,

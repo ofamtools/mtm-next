@@ -368,7 +368,7 @@
         {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
         {"name": "mode", "label": "Mode", "kind": "text", "choices": [
-          {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
+          {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "attachments"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
@@ -391,7 +391,7 @@
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "text"},
         {"name": "when", "label": "When", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "choices": [
-          {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
+          {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "attachments"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
           {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
           {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
           {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},

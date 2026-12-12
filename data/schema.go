@@ -348,6 +348,9 @@ type Schema struct {
 	// answers ExistsError with that record's ref.
 	IDFields []string `json:"idFields,omitempty"`
 
+	// AutoTags are the tags a new record of the noun gets (auto_tags.go).
+	AutoTags []AutoTag `json:"autoTags,omitempty"`
+
 	// Declarative presenter and hierarchy metadata.
 	ShowTimeline bool           `json:"showTimeline,omitempty"`
 	UnreadField  string         `json:"unreadField,omitempty"`
