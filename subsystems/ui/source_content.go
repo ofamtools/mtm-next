@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/ext/files"
+	"ofam.dev/mtm-next/internal/markdown"
 	"ofam.dev/mtm-next/subsystems/values"
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
@@ -14,6 +15,7 @@ import (
 type sourceLookupConfig struct {
 	Setting         string                     `json:"setting"`
 	MatchField      string                     `json:"matchField"`
+	BlockWhen       map[string]string          `json:"blockWhen"`
 	MatchFields     []string                   `json:"matchFields"`
 	Occurrences     sourceOccurrencesConfig    `json:"occurrences"`
 	Relations       []sourceRelationConfig     `json:"relations"`
@@ -56,7 +58,36 @@ type sourceCandidate struct {
 	header   []string
 }
 
-func (c sourceCandidate) content() string {
+func (cfg sourceLookupConfig) blockMatch(subject values.Record, match string) string {
+	if len(cfg.BlockWhen) == 0 {
+		return ""
+	}
+	for field, want := range cfg.BlockWhen {
+		if subject.Field(field).DisplayText() != want {
+			return ""
+		}
+	}
+	return match
+}
+
+func (c sourceCandidate) content(match string) string {
+	if match != "" {
+		// Prefer an exact inline literal over a substring in another expression.
+		literal := "`" + match + "`"
+		first := ""
+		for _, block := range markdown.Blocks(strings.Split(c.markdown, "\n")) {
+			if strings.Contains(block, literal) {
+				first = block
+				break
+			}
+			if first == "" && strings.Contains(block, match) {
+				first = block
+			}
+		}
+		if first != "" {
+			c.markdown = first
+		}
+	}
 	if len(c.header) == 0 {
 		return c.markdown
 	}
@@ -72,6 +103,7 @@ func (a *PageAssembler) resolveSourceContent(raw any) string {
 
 	subject := *a.record
 	match := firstContent(subject, slices.Concat(cfg.MatchFields, []string{cfg.MatchField}))
+	blockMatch := cfg.blockMatch(subject, match)
 	var first sourceCandidate
 	seen := map[values.Ref]bool{subject.Ref(): true}
 	consider := func(record values.Record, source string) (sourceCandidate, bool) {
@@ -89,7 +121,7 @@ func (a *PageAssembler) resolveSourceContent(raw any) string {
 	for _, relation := range cfg.Relations {
 		for _, record := range a.sourceRelations(subject.Ref(), relation) {
 			if candidate, matches := consider(record, ""); matches {
-				return candidate.content()
+				return candidate.content(blockMatch)
 			}
 		}
 	}
@@ -105,14 +137,14 @@ func (a *PageAssembler) resolveSourceContent(raw any) string {
 				continue
 			}
 			if candidate, matches := consider(record, occurrence.Field(occurrences.SourceField).DisplayText()); matches {
-				return candidate.content()
+				return candidate.content(blockMatch)
 			}
 		}
 	}
 	if candidate := a.siblingSource(cfg, subject, match); candidate.markdown != "" {
-		return candidate.content()
+		return candidate.content(blockMatch)
 	}
-	return first.content()
+	return first.content(blockMatch)
 }
 
 func (a *PageAssembler) sourceRelations(ref values.Ref, rule sourceRelationConfig) []values.Record {

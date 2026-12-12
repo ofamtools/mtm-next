@@ -10,7 +10,7 @@ import (
 // ProcessProbe returns executable metadata and whether the PID exists.
 type ProcessProbe func(pid int) (comm, args string, exists bool)
 
-var defaultProcessProbe = daemon.ProbeProcess
+var defaultProcessProbe ProcessProbe = daemon.ProbeProcess
 
 // WithProcessProbe supplies the process inspection boundary.
 func WithProcessProbe(probe ProcessProbe) Option {

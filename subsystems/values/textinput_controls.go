@@ -76,11 +76,14 @@ func (t TextInput) editCapability(name, hint string, update func(TextInput) Text
 func (t TextInput) textCapability(name, hint string, update func(TextInput, Args) TextInput) Capability {
 	return Capability{Name: name, Hint: hint, Owner: t.Ref(), Apply: func(rs RunState, args Args) RunState {
 		value := t.Value()
-		screen := rs.Screen().UpdateFocusedText(func(cur TextInput) TextInput {
+		screen, fx := rs.Screen().editText(func(cur TextInput) TextInput {
 			next := update(cur, args)
 			value = next.Value()
 			return next
 		})
+		if fx.Kind != "" {
+			rs = rs.WithEffect(fx)
+		}
 		return rs.WithScreen(screen).WithValue("text", value)
 	}}
 }

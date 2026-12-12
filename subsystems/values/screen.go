@@ -279,6 +279,7 @@ type Screen struct {
 	size          Size
 	storeRev      int64
 	loadSeq       uint64
+	filterGate    DebounceGate
 	terminals     map[string]TerminalBuffer
 	paneExpiry    time.Time
 	systemStats   SystemStats

@@ -43,6 +43,7 @@
         "highlightToneSetting": "context.highlightTone",
         "sourceLookup": {
           "setting": "context.sourcePreview",
+          "blockWhen": {"contextKind": "code"},
           "matchFields": ["value", "url", "path", "filePath"],
           "relations": [
             {"relation": "spawnedBy", "targetKinds": ["turn", "document", "ui.page", "question", "message"]},

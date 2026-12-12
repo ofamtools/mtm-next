@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,17 +15,6 @@ const (
 	SourcePanes          = "panes"            // live panes grouped by project, their extras, and app-wide entries
 	SourcePaneCollection = "panes.collection" // one app-wide collection in rank order
 )
-
-// PaneLiveness reports whether a host's owned pane is running.
-// An unheld pane or unavailable host returns known=false.
-type PaneLiveness interface {
-	PaneLive(paneID string) (live, known bool)
-}
-
-// PaneProcessLiveness verifies an observed PID against its launch identity.
-type PaneProcessLiveness interface {
-	PaneProcessLive(pid int, command, harness string) bool
-}
 
 // RankSignal is one property comparison that marks a record unread or pinned.
 // Kinds limits the signal to those nouns; "before" compares the field's time
@@ -306,15 +294,15 @@ func (p Page) RecheckPaneSnapshot() Page {
 
 // PaneDeadGrace is the configured time an exited pane stays in the rail.
 func PaneDeadGrace(settings SettingsReader) time.Duration {
-	seconds := 10
+	seconds := 0
 	if settings != nil {
 		seconds = settings.Int("panes.deadGraceSeconds", seconds)
 	}
 	return time.Duration(max(0, seconds)) * time.Second
 }
 
-// IsLive uses observed process state when available and the record's
-// liveWhen predicates otherwise.
+// IsLive conservatively keeps archive confirmation when a host cannot
+// answer and the stored status still suggests a live process.
 func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
 	if live, known := ObservePaneProcess(pane.Ref().ID, reader, func() Record { return pane }); known {
 		return live
@@ -322,23 +310,17 @@ func (c PanesNavConfig) IsLive(pane Record, reader GraphReader) bool {
 	return c.recordIsLive(pane)
 }
 
-// ObservePaneProcess checks the daemon's owned session first, then an
-// observed PID. Neither source can make a claim for a legacy PID-less pane
-// that the daemon does not hold.
-func ObservePaneProcess(paneID string, reader GraphReader, load func() Record) (live, known bool) {
-	if host, ok := reader.(PaneLiveness); ok {
-		if live, known := host.PaneLive(paneID); known {
-			return live, true
-		}
+// paneLiveValue projects a nullable boolean. A reader without an observer
+// uses its configured predicates. A failed observation stays unknown.
+func (c PanesNavConfig) paneLiveValue(pane Record, reader GraphReader) any {
+	state := observePaneProcess(pane.Ref().ID, reader, func() Record { return pane })
+	switch state {
+	case PaneHostUnobserved:
+		return c.recordIsLive(pane)
+	case PaneHostUnknown:
+		return nil
 	}
-	pane := load()
-	pid, _ := strconv.Atoi(pane.Field("pid").DisplayText())
-	if pid > 0 {
-		if host, ok := reader.(PaneProcessLiveness); ok {
-			return host.PaneProcessLive(pid, pane.Field("command").DisplayText(), pane.Field("harness").DisplayText()), true
-		}
-	}
-	return false, false
+	return state == PaneHostRunning
 }
 
 func (c PanesNavConfig) recordIsLive(pane Record) bool {
@@ -370,7 +352,10 @@ func (c PanesNavConfig) projectPane(pane Record, reader GraphReader, exits PaneE
 	_, child := c.ParentPane(pane)
 	_, exited := exits.DiedAt[pane.Ref().ID]
 	pane.raw = pane.Raw()
-	pane.raw["live"], pane.raw["subpane"] = !exited && c.IsLive(pane, reader), child
+	pane.raw["live"], pane.raw["subpane"] = false, child
+	if !exited {
+		pane.raw["live"] = c.paneLiveValue(pane, reader)
+	}
 	pane.schema.Fields = slices.Clone(pane.schema.Fields)
 	for _, field := range paneQueryFields {
 		index := slices.IndexFunc(pane.schema.Fields, func(current Field) bool { return current.Name == field.Name })

@@ -92,10 +92,8 @@ func ExtractLines(lines []string, opts Options) []Item {
 		addItem(fenceRules[0], Item{Value: blk.body, Language: blk.language})
 	}
 	if inline := rs.enabled(MatcherCodeInline); len(inline) > 0 {
-		for _, sp := range extractInlineCodeSpans(scanLines) {
-			if !isNavTargetCodeSpan(rs, sp.body, navValues, opts) {
-				addItem(inline[0], Item{Value: sp.body, Inline: true})
-			}
+		for _, body := range inlineCodeBlocks(scanLines, rs, navValues, opts) {
+			addItem(inline[0], Item{Value: body, Inline: true})
 		}
 	}
 	return out

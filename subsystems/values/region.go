@@ -322,12 +322,16 @@ func (r Region) CachedState(routeKey string) RegionState { return r.cache[routeK
 // UpdateInput applies fn to the inline TextInput (no-op when none) and keeps
 // the Nav filter synchronized with an inline filter input.
 func (r Region) UpdateInput(fn func(TextInput) TextInput) Region {
+	return r.updateInput(fn, Region.syncFilter)
+}
+
+func (r Region) updateInput(fn func(TextInput) TextInput, sync func(Region) Region) Region {
 	if r.input == nil {
 		return r
 	}
 	updated := fn(*r.input)
 	r.input = &updated
-	return r.syncFilter()
+	return sync(r)
 }
 
 func (r Region) syncFilter() Region {
@@ -338,12 +342,16 @@ func (r Region) syncFilter() Region {
 }
 
 func (r Region) cycleFilterMode() Region {
-	r.nav = r.nav.CycleFilterMode()
+	if r.input != nil {
+		r.nav = r.nav.cycleFilterMode(r.input.Value())
+	}
 	return r
 }
 
 func (r Region) toggleSearchMode() Region {
-	r.nav = r.nav.ToggleSearchMode()
+	if r.input != nil {
+		r.nav = r.nav.toggleSearchMode(r.input.Value())
+	}
 	return r
 }
 

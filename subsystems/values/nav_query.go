@@ -4,6 +4,7 @@ import "strings"
 
 // queryEdit remembers the committed filter and search while the query is edited.
 type queryEdit struct {
+	token     uint64
 	filter    FilterSpec
 	search    FilterSpec
 	mode      MatchMode
@@ -45,17 +46,20 @@ func (n Nav) queryText() string {
 }
 
 // CycleFilterMode advances the match mode and immediately re-evaluates the draft.
-func (n Nav) CycleFilterMode() Nav {
+func (n Nav) CycleFilterMode() Nav { return n.cycleFilterMode(n.queryText()) }
+
+func (n Nav) cycleFilterMode(query string) Nav {
 	n.matchMode = n.matchMode.next()
-	return n.updateQuery(n.queryText())
+	return n.updateQuery(query)
 }
 
 // ToggleSearchMode switches how the inline query applies to the collection.
-func (n Nav) ToggleSearchMode() Nav {
+func (n Nav) ToggleSearchMode() Nav { return n.toggleSearchMode(n.queryText()) }
+
+func (n Nav) toggleSearchMode(query string) Nav {
 	if n.queryEdit == nil {
 		return n
 	}
-	query := n.queryText()
 	edit := *n.queryEdit
 	edit.searching = !edit.searching
 	n.queryEdit = &edit
@@ -73,9 +77,13 @@ func (n Nav) updateQuery(query string) Nav {
 		return n.searchFor(query)
 	}
 	n.search = n.queryEdit.search
+	return n.WithFilter(n.draftFilter(query))
+}
+
+func (n Nav) draftFilter(query string) FilterSpec {
 	f := n.queryEdit.filter
 	f.Query, f.Mode = query, n.FilterMode()
-	return n.WithFilter(f)
+	return f
 }
 
 func (n Nav) acceptQuery(query string) Nav {

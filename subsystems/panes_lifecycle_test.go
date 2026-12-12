@@ -137,6 +137,7 @@ func TestLivePanesAsyncRefreshAtGraceExpiry(t *testing.T) {
 	host := &paneHost{panes: map[string]bool{}}
 	proto := subsystems.NewPrototype(openTestStore(t, "async-panes.db"), nil,
 		subsystems.WithAsyncHost(), subsystems.WithPaneHost(host))
+	setSetting(t, proto, "panes.deadGraceSeconds", 10)
 	pane := createPortalRecord(t, proto, "pane", values.Map{"title": "Shell", "runStatus": "running"})
 	stale := createPortalRecord(t, proto, "pane", values.Map{"title": "Stale shell", "runStatus": "running"})
 	child := createPortalRecord(t, proto, "pane", values.Map{"title": "Child", "parentPane": pane.Ref(), "runStatus": "running"})
@@ -187,8 +188,8 @@ func TestLivePanesExitGraceExpiresWithoutKeysOrStoreChange(t *testing.T) {
 	for _, grace := range []time.Duration{10 * time.Second, 0} {
 		t.Run(grace.String(), func(t *testing.T) {
 			_, proto := openPrototypeStore(t)
-			if grace == 0 {
-				setSetting(t, proto, "panes.deadGraceSeconds", 0)
+			if grace > 0 {
+				setSetting(t, proto, "panes.deadGraceSeconds", int(grace/time.Second))
 			}
 			createPortalRecord(t, proto, "pane", values.Map{"title": "Mounted", "runStatus": "running"})
 			gone := createPortalRecord(t, proto, "pane", values.Map{"title": "Rail only", "runStatus": "running"})

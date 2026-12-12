@@ -190,8 +190,8 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 			cmds = append(cmds, tea.Tick(time.Second, func(time.Time) tea.Msg {
 				return chordTimeoutMsg{token: tok}
 			}))
-		case values.EffectPreviewSettle:
-			settle := values.SettleEvent{RegionID: e.NodeID, Kind: e.Ref.Kind, Token: e.Token}
+		case values.EffectPreviewSettle, values.EffectFilterSettle:
+			settle := e.AsSettleEvent()
 			cmds = append(cmds, tea.Tick(e.Delay, func(time.Time) tea.Msg {
 				return previewSettleMsg{event: settle}
 			}))
@@ -422,6 +422,9 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if ok, asJSON := isVersionSubcommand(args); ok {
 		return printVersion(stdout, false, asJSON)
 	}
+	if len(args) > 0 && args[0] == "daemon" {
+		return runDaemon(ctx, args[1:], stdout)
+	}
 	flags := flag.NewFlagSet("mtm-next", flag.ContinueOnError)
 	flags.SetOutput(stdout)
 	showVersion := flags.Bool("version", false, "print build version and exit")
@@ -495,6 +498,12 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		return err
+	}
+	// The daemon answers, and has reconciled its panes, before the first frame.
+	if !useDemo && !*smoke && !*snapshot && !*serveOnly && daemonEnabled(cfg.Settings(), os.Getenv) {
+		if _, err := ensureDaemon(ctx, *socket, absPath, cfgDir); err != nil {
+			fmt.Fprintf(os.Stderr, "mtm-next: continuing without the daemon: %v\n", err)
+		}
 	}
 	rec := records.New(store)
 	terminal.Register(terminal.DefaultKey, terminal.New(terminal.NewDaemonClient(*socket), terminal.WithPaneRecords(rec.Reader())))

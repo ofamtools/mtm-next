@@ -1,1 +1,12 @@
 8529198a4520d2fc48ad45b939e3cdfb9e252767bf0941319a617d1bf86eb8ca  subsystems/async_load_test.go:82  # fx.Token forwards the page load correlation ID
+25e087f6fb052b2dccc03d2f0f77032381d7e7059bfbbf864693d8d5fffbe84a  cmd/mtm-next/main.go:125  # chord timeout event receives its correlation ID
+3c4eb3c4751d0a833bef5ad99404509021d236f0317e3dacdcd6c6f36cf19e73  cmd/mtm-next/main.go:191  # chord timer forwards the correlation ID
+5342683e5420ffc4940a7028001de7dcb3d1df2d4c79b4f27846ad296c67a762  daemon/daemon_test.go:579  # synthetic alphabet and digits fixture for code block redaction
+565fe60285f7570d6f74255b105fe35480eeb43b3d62e53871bd882ebdcef4f3  daemon/daemon_test.go:628  # assertion checks that the synthetic fixture was masked
+2d70f03d528ed932dd6ed74fa94dd9ff2700873ce385017b11da01eceb43dffd  daemon/pane_state.go  # pane lifecycle Go source matches the state filename rule
+246e3cd421234194e908b8fa53f7f15fc3b901723b6a95bde0ff8d0967f4831d  daemon/pane_state_test.go  # pane lifecycle Go tests match the state filename rule
+7c742c9f8e4dcba59360eb7b224410d0d9c9128479f2dac81553df93f99b67af  cmd/mtm-next/async.go:54  # PageLoadedEvent forwards the asynchronous load correlation ID
+bec39eddb4b3004e3b3d1e5b4f2d105ced80d6282ed400403e2148effcebbe99  subsystems/values/actions.go:237  # Chord.Extend increments the key sequence counter
+c63cf80c46a90d81771ede094e4d51e40ffa6e6b60f882db8e71b65230904167  subsystems/values/actions.go:249  # Chord.AwaitCharacter increments the key sequence counter
+f6f6b89422167423399e60e929360728fdff3f8ec2fd90f70f3317e017970b1e  subsystems/values/actions.go:266  # Chord.Clear preserves the key sequence counter
+d1fad7328112d22b20688f46167dd9ef76c3cad077a04916a44946f8bd58faec  subsystems/values/preview.go:393  # AsSettleEvent forwards the preview or filter correlation ID

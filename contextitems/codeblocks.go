@@ -2,15 +2,13 @@ package contextitems
 
 import (
 	"strings"
-	"unicode/utf8"
-)
 
-const maxCodeBlockBytes = 16 * 1024
+	"ofam.dev/mtm-next/internal/markdown"
+)
 
 type parsedCodeBlock struct {
 	body     string
 	language string
-	inline   bool
 }
 
 // extractFencedCodeBlocks parses CommonMark fenced code blocks (backticks or
@@ -36,9 +34,8 @@ func extractFencedCodeBlocks(lines []string) ([]parsedCodeBlock, []string) {
 		body := strings.TrimRight(strings.Join(bodyLines, "\n"), "\n")
 		if strings.TrimSpace(body) != "" {
 			blocks = append(blocks, parsedCodeBlock{
-				body:     truncateUTF8Bytes(body, maxCodeBlockBytes),
+				body:     body,
 				language: fenceLang,
-				inline:   false,
 			})
 		}
 		inFence = false
@@ -54,7 +51,7 @@ func extractFencedCodeBlocks(lines []string) ([]parsedCodeBlock, []string) {
 
 	for _, line := range lines {
 		if !inFence {
-			if ch, n, indent, lang, ok := parseFenceOpen(line); ok {
+			if ch, n, indent, lang, ok := markdown.OpenFence(line); ok {
 				inFence = true
 				fenceChar = ch
 				fenceLen = n
@@ -67,7 +64,7 @@ func extractFencedCodeBlocks(lines []string) ([]parsedCodeBlock, []string) {
 			continue
 		}
 
-		if isFenceClose(line, fenceChar, fenceLen) {
+		if markdown.ClosesFence(line, fenceChar, fenceLen) {
 			flushFence()
 			continue
 		}
@@ -80,59 +77,6 @@ func extractFencedCodeBlocks(lines []string) ([]parsedCodeBlock, []string) {
 	return blocks, outside
 }
 
-// parseFenceOpen checks whether line opens a CommonMark fenced code block.
-func parseFenceOpen(line string) (ch byte, fenceLen, indent int, lang string, ok bool) {
-	indent = countLeadingSpaces(line)
-	if indent > 3 || indent >= len(line) {
-		return 0, 0, 0, "", false
-	}
-	ch = line[indent]
-	if ch != '`' && ch != '~' {
-		return 0, 0, 0, "", false
-	}
-	i := indent
-	for i < len(line) && line[i] == ch {
-		i++
-	}
-	fenceLen = i - indent
-	if fenceLen < 3 {
-		return 0, 0, 0, "", false
-	}
-	info := line[i:]
-	// CommonMark §4.5: backtick fence info strings cannot contain backticks.
-	if ch == '`' && strings.IndexByte(info, '`') >= 0 {
-		return 0, 0, 0, "", false
-	}
-	if fields := strings.Fields(info); len(fields) > 0 {
-		lang = fields[0]
-	}
-	return ch, fenceLen, indent, lang, true
-}
-
-// isFenceClose checks whether line closes an open CommonMark fenced code block.
-func isFenceClose(line string, fenceChar byte, minLen int) bool {
-	indent := countLeadingSpaces(line)
-	if indent > 3 || indent >= len(line) || line[indent] != fenceChar {
-		return false
-	}
-	i := indent
-	for i < len(line) && line[i] == fenceChar {
-		i++
-	}
-	if i-indent < minLen {
-		return false
-	}
-	return strings.TrimSpace(line[i:]) == ""
-}
-
-func countLeadingSpaces(line string) int {
-	n := 0
-	for n < len(line) && line[n] == ' ' {
-		n++
-	}
-	return n
-}
-
 func stripIndentSpaces(line string, maxStrip int) string {
 	n := 0
 	for n < maxStrip && n < len(line) && line[n] == ' ' {
@@ -141,36 +85,19 @@ func stripIndentSpaces(line string, maxStrip int) string {
 	return line[n:]
 }
 
-// extractInlineCodeSpans parses CommonMark inline code spans from lines
-// outside fenced blocks. Spans never cross blank-line paragraph boundaries.
-func extractInlineCodeSpans(lines []string) []parsedCodeBlock {
-	var out []parsedCodeBlock
-	var para []string
-
-	flushPara := func() {
-		if len(para) == 0 {
-			return
+// Each qualifying span contributes its enclosing block once. Standalone
+// spans keep their literal value, including escaped inner backticks.
+func inlineCodeBlocks(lines []string, rs *Ruleset, navValues map[string]bool, opts Options) []string {
+	var out []string
+	for _, block := range markdown.Blocks(lines) {
+		if value := inlineCodeBlock(block, rs, navValues, opts); value != "" {
+			out = append(out, value)
 		}
-		out = append(out, scanInlineCodeParagraph(strings.Join(para, "\n"))...)
-		para = nil
 	}
-
-	for _, line := range lines {
-		if strings.TrimSpace(line) == "" {
-			flushPara()
-			continue
-		}
-		para = append(para, line)
-	}
-	flushPara()
 	return out
 }
 
-func scanInlineCodeParagraph(s string) []parsedCodeBlock {
-	if !strings.ContainsRune(s, '`') {
-		return nil
-	}
-	var out []parsedCodeBlock
+func inlineCodeBlock(s string, rs *Ruleset, navValues map[string]bool, opts Options) string {
 	for i := 0; i < len(s); {
 		if s[i] != '`' {
 			i++
@@ -196,15 +123,15 @@ func scanInlineCodeParagraph(s string) []parsedCodeBlock {
 		if len(raw) >= 2 && raw[0] == ' ' && raw[len(raw)-1] == ' ' && strings.Trim(raw, " ") != "" {
 			raw = raw[1 : len(raw)-1]
 		}
-		if strings.TrimSpace(raw) != "" {
-			out = append(out, parsedCodeBlock{
-				body:   truncateUTF8Bytes(raw, maxCodeBlockBytes),
-				inline: true,
-			})
+		if !isNavTargetCodeSpan(rs, raw, navValues, opts) {
+			if strings.TrimSpace(s[:i]) == "" && strings.TrimSpace(s[closeEnd:]) == "" {
+				return raw
+			}
+			return s
 		}
 		i = closeEnd
 	}
-	return out
+	return ""
 }
 
 func findClosingBacktickRun(s string, from, wantLen int) (start, end int) {
@@ -250,15 +177,4 @@ func isNavTargetCodeSpan(rs *Ruleset, body string, navValues map[string]bool, op
 		}
 	}
 	return false
-}
-
-func truncateUTF8Bytes(s string, maxBytes int) string {
-	if maxBytes <= 0 || len(s) <= maxBytes {
-		return s
-	}
-	cut := maxBytes
-	for cut > 0 && !utf8.RuneStart(s[cut]) {
-		cut--
-	}
-	return s[:cut]
 }

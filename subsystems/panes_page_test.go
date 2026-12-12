@@ -446,6 +446,21 @@ func TestPanesPageEverywherePanesIncludesNonLivePanes(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("Everywhere Panes = %v, want %v", got, want)
 	}
+	nav := list.Nav()
+	filter := nav.Filter()
+	live := filter.WithRules(append(filter.Rules(), values.EqualRule("live", "true")))
+	nav = nav.WithFilter(live)
+	var titles []string
+	for _, row := range nav.VisibleItems().Items() {
+		titles = append(titles, row.Title())
+	}
+	slices.Sort(titles)
+	if !slices.Equal(titles, []string{"Running", "Turn finished"}) {
+		t.Fatalf("live=true should keep just the two running panes, got %v", titles)
+	}
+	if got := nav.WithFilter(filter).VisibleItems().Len(); got != len(want) {
+		t.Fatalf("removing live=true restored %d panes, want %d", got, len(want))
+	}
 	panesKey := route.Key()
 	list = h.collectionList("Subpanes")
 	subpanesRoute := h.focusPage().Route()

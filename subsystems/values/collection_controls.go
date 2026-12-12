@@ -3,6 +3,7 @@ package values
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // WithOutline projects this collection through the configured hierarchy.
@@ -277,12 +278,38 @@ func (n Nav) FilterPredicates() []PropertyPredicate {
 	return n.filter.PropertyPredicates(n.filterFields())
 }
 
+// Only inline comparisons need a vocabulary to distinguish field:value
+// from literal text. Structured rules already carry their field names.
 func (n Nav) filterFields() []Field {
-	fields := n.items.AllFields()
+	if !n.filter.hasInlineTerms() {
+		return nil
+	}
+	fields := n.items.fields
+	if n.querySource != nil {
+		fields = slices.Concat(fields, n.querySource.fields)
+	}
+	if !n.filter.needsFieldDiscovery(fields) {
+		return fields
+	}
+	// The source may include extra properties absent from its schema.
+	fields = n.items.AllFields()
 	if n.querySource != nil {
 		fields = append(fields, n.querySource.AllFields()...)
 	}
 	return fields
+}
+
+func (f FilterSpec) hasInlineTerms() bool {
+	return strings.ContainsAny(f.Query, ":=") || slices.ContainsFunc(f.all, FilterSpec.hasInlineTerms)
+}
+
+func (f FilterSpec) needsFieldDiscovery(fields []Field) bool {
+	for _, token := range queryTokens(f.Query) {
+		if p, ok := inlinePredicate(token); ok && !slices.ContainsFunc(fields, func(field Field) bool { return strings.EqualFold(p.Field, field.Name) }) {
+			return true
+		}
+	}
+	return slices.ContainsFunc(f.all, func(part FilterSpec) bool { return part.needsFieldDiscovery(fields) })
 }
 
 func (r Region) pickCollectionValueWith(rs RunState, view string, params Map, customize func(Page) Page, choose func(RunState, Record) RunState) RunState {

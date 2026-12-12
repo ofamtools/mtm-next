@@ -33,6 +33,13 @@ func TestContextExtractTargets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	const table = "| Operator | Meaning |\n| --- | --- |\n| `===` / `!==` | Compare |"
+	page, _, err := f.store.Create(data.CreateInput{Kind: data.KindPage, Fields: map[string]any{
+		"title": "Operators", "slug": "operators", "root": map[string]any{"kind": "markdown", "props": map[string]any{"markdown": table, "extra": "`unrelated`"}},
+	}}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	file := filepath.Join(dir, "notes.md")
 	if err := os.WriteFile(file, []byte("On branch context-extract\n$ go test ./contextitems\n"), 0o644); err != nil {
@@ -55,6 +62,7 @@ func TestContextExtractTargets(t *testing.T) {
 	}{
 		{"clipboard", ExtractFromClipboard, map[string]string{"https://example.com/docs": "url", "owner/repo#9": "pr"}, nil},
 		{data.RefText(f.task.Ref()), ExtractFromRecord, map[string]string{}, &core.Ref{Kind: data.KindTask, ID: f.task.ID}},
+		{data.RefText(page.Ref()), ExtractFromRecord, map[string]string{table: "code"}, &core.Ref{Kind: data.KindPage, ID: page.ID}},
 		{data.RefText(note.Ref()), ExtractFromRecord, map[string]string{"https://github.com/ofamtools/matomeru/issues/7": "issue", "1a2b3c4d": "commit"}, &core.Ref{Kind: data.KindNote, ID: note.ID}},
 		{data.RefText(f.pane.Ref()), ExtractFromRecord, map[string]string{"error: build failed in ./app": "error"}, &core.Ref{Kind: data.KindPane, ID: f.pane.ID}},
 		{file, ExtractFromFile, map[string]string{"context-extract": "branch", "go test ./contextitems": "command"}, nil},
@@ -65,6 +73,9 @@ func TestContextExtractTargets(t *testing.T) {
 			t.Fatalf("%s: %v", tc.target, err)
 		}
 		got := extractValues(res)
+		if tc.target == data.RefText(page.Ref()) && len(got) != 1 {
+			t.Fatalf("unexpected page contents: %v", got)
+		}
 		for v, k := range tc.want {
 			if got[v] != k {
 				t.Errorf("%s: %q is %q, want %q (found %v)", tc.target, v, got[v], k, got)
