@@ -52,14 +52,18 @@ func (e *engine) setThemes(records []values.Record, scopePalettes values.Map) er
 		}
 		definitions[rec.Ref().ID] = themeDefinition{theme: theme, palette: palette, signals: values.Args(raw).Strings("signals")}
 	}
-	e.themes = definitions
-	e.themesRevision++
-	e.scopePalettes = make(map[string]string, len(scopePalettes))
+	palettes := make(map[string]string, len(scopePalettes))
 	for scope, palette := range scopePalettes {
 		if name, ok := palette.(string); ok {
-			e.scopePalettes[scope] = name
+			palettes[scope] = name
 		}
 	}
+	e.themeMu.Lock()
+	e.themes = definitions
+	e.themesRevision++
+	e.scopePalettes = palettes
+	clear(e.resolvedThemes)
+	e.themeMu.Unlock()
 	return nil
 }
 
@@ -130,30 +134,20 @@ func normalizeThemeRoles(theme *ui.Theme) {
 // Resolve resolves the live palette and global signals without a store read.
 // An explicit name previews that palette; an empty name uses the live setting.
 func (r *Rendering) Resolve(name string) ui.Theme {
-	return r.engine.withFocusColor(r.engine.resolveTheme(name), "")
+	snap := r.engine.snapshotThemes()
+	return cloneTheme(r.engine.resolveCachedTheme(snap, name, "", true, true))
 }
 
-func (e *engine) resolveTheme(name string) ui.Theme {
-	if name == "" {
-		if e.settings != nil {
-			name = e.settings.String("theme", "default")
-		} else if _, hasDefault := e.themes["default"]; hasDefault {
-			name = "default"
-		}
-	}
+func (e *engine) resolveThemeWithSnap(snap themeSnapshot, name, signalName string) ui.Theme {
 	base := ResolveTheme(name)
-	definition, found := e.themes[name]
+	definition, found := snap.themes[name]
 	if !found {
 		return e.withStatusColors(base)
 	}
-	signalName := "default"
-	if e.settings != nil {
-		signalName = e.settings.String("theme.signals", signalName)
-	}
-	global := e.themes[signalName]
+	global := snap.themes[signalName]
 	signals := mergeTheme(ResolveTheme(signalName), global.theme)
 	theme := mergeTheme(base, definition.theme)
-	for token := range e.themes["default"].theme.Tones {
+	for token := range snap.themes["default"].theme.Tones {
 		if token == "status" || strings.HasPrefix(token, "status.") {
 			if _, exists := theme.Tones[token]; !exists {
 				theme.Tones[token] = signals.Tone(token)
@@ -177,15 +171,15 @@ func (e *engine) resolveTheme(name string) ui.Theme {
 	}
 	// Inherit full-palette semantic roles (noun.*, card.*) from the matching
 	// mode's base theme unless overridden on the active theme.
-	inheritPaletteRoles(&theme, e.paletteFallback(theme.Dark, global.theme))
+	inheritPaletteRoles(&theme, paletteFallbackWithSnap(snap, theme.Dark, global.theme))
 	synthesizeSemanticTones(&theme)
 	theme.Version += signals.Version
 	return e.withStatusColors(e.withPanelChrome(theme))
 }
 
-func (e *engine) paletteFallback(dark bool, global ui.Theme) ui.Theme {
+func paletteFallbackWithSnap(snap themeSnapshot, dark bool, global ui.Theme) ui.Theme {
 	if !dark {
-		if light, ok := e.themes["paper-ink"]; ok {
+		if light, ok := snap.themes["paper-ink"]; ok {
 			return light.theme
 		}
 	}
@@ -297,21 +291,18 @@ func mergeTheme(base, overlay ui.Theme) ui.Theme {
 }
 
 // SetThemeError records a host projection failure for the next paint.
-func (r *Rendering) SetThemeError(err error) { r.engine.themeError = err }
+func (r *Rendering) SetThemeError(err error) {
+	r.engine.themeMu.Lock()
+	r.engine.themeError = err
+	r.engine.themeMu.Unlock()
+}
 
-// withFocusColor resolves the focus signal. The "theme" choice honors the
-// active palette's own focus role, falling back to the global layer's; a named
-// preset or hex resolves against the global layer, so it reads the same on
-// every palette.
-func (e *engine) withFocusColor(theme ui.Theme, choice string) ui.Theme {
-	if choice == "" && e.settings != nil {
-		choice = e.settings.String("focus.color", "theme")
-	}
-	source := "default"
-	if e.settings != nil {
-		source = e.settings.String("theme.signals", source)
-	}
-	definition, ok := e.themes[source]
+// withFocusColorWithSnap resolves the focus signal. The "theme" choice honors
+// the active palette's own focus role, falling back to the global layer's; a
+// named preset or hex resolves against the global layer, so it reads the same
+// on every palette.
+func (e *engine) withFocusColorWithSnap(snap themeSnapshot, theme ui.Theme, choice, source string) ui.Theme {
+	definition, ok := snap.themes[source]
 	if !ok {
 		return theme.WithFocusColor(choice)
 	}
@@ -319,22 +310,22 @@ func (e *engine) withFocusColor(theme ui.Theme, choice string) ui.Theme {
 	if (ui.Theme{Dark: global.Dark}).WithFocusColor(choice).Color("focus") != "" {
 		return theme.WithFocusColor(global.WithFocusColor(choice).Color("focus"))
 	}
-	if own := e.themes[theme.Name].theme.Color("focus"); own != "" {
+	if own := snap.themes[theme.Name].theme.Color("focus"); own != "" {
 		return theme.WithFocusColor(own)
 	}
 	return theme.WithFocusColor(global.Color("focus"))
 }
 
-// scopedTheme selects the active surface's palette. The outer-to-inner
+// scopedThemeWithSnap selects the active surface's palette. The outer-to-inner
 // responder path makes nearer scopes win; route page/view keys are explicit.
 // Global signals are resolved later, independently of this palette selection.
-func (e *engine) scopedTheme(tree viewtree.ViewTree, explicit string) string {
+func (e *engine) scopedThemeWithSnap(snap themeSnapshot, tree viewtree.ViewTree, explicit string) string {
 	if explicit != "" {
 		return explicit
 	}
 	name := ""
 	choose := func(scope string) {
-		if palette, ok := e.scopePalettes[scope]; ok {
+		if palette, ok := snap.scopePalettes[scope]; ok {
 			name = palette
 		}
 	}
@@ -364,7 +355,7 @@ func (e *engine) scopedTheme(tree viewtree.ViewTree, explicit string) string {
 		record := tree.Screen().Top().Page().Record()
 		assigned := themeProperty(record.Field("theme").Value)
 		if record.Ref() == *route.Ref {
-			if _, exists := e.themes[assigned]; assigned != "" && exists {
+			if _, exists := snap.themes[assigned]; assigned != "" && exists {
 				return assigned
 			}
 		}
@@ -374,7 +365,7 @@ func (e *engine) scopedTheme(tree viewtree.ViewTree, explicit string) string {
 				continue
 			}
 			assigned, _ := node.Props["recordTheme"].(string)
-			if _, exists := e.themes[assigned]; assigned != "" && exists {
+			if _, exists := snap.themes[assigned]; assigned != "" && exists {
 				return assigned
 			}
 		}

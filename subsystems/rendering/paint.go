@@ -6,6 +6,7 @@ package rendering
 import (
 	"fmt"
 	"slices"
+	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/mtm-next/subsystems/viewtree"
@@ -33,15 +34,24 @@ type SurfaceAdapter func(p Painted) ([]byte, error)
 // engine paints ViewTrees. It owns one ochazuke renderer (subtree cache and
 // remembered scroll offsets) and the surface adapter map.
 type engine struct {
-	renderer         *ui.Renderer
-	settings         values.SettingsReader
-	themes           map[string]themeDefinition
-	themesRevision   uint64
-	scopePalettes    map[string]string
-	themeError       error
-	adapters         map[values.Surface]SurfaceAdapter
-	markdownGeometry map[string]markdownGeometryEntry
-	recordTones      recordToneCache
+	renderer               *ui.Renderer
+	settings               values.SettingsReader
+	themeMu                sync.RWMutex
+	themes                 map[string]themeDefinition
+	themesRevision         uint64
+	scopePalettes          map[string]string
+	themeError             error
+	resolvedThemes         map[resolvedThemeKey]ui.Theme
+	adapters               map[values.Surface]SurfaceAdapter
+	markdownGeometry       map[string]markdownGeometryEntry
+	markdownGeometryHits   int
+	markdownGeometryMisses int
+	recordTones            recordToneCache
+	cardCache              cardCache
+	cardScrollOverflow     map[string]cardScrollOverflow
+	tonePaint              tonePaintCache
+	lastRenderPasses       int
+	lastThemeVersion       uint64
 }
 
 // newEngine builds an engine with the four built-in surface adapters.
@@ -69,8 +79,9 @@ func (e *engine) Surfaces() []values.Surface {
 
 // Paint renders tree onto target and returns the Frame with its solved Layout.
 func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (values.Frame, error) {
-	if e.themeError != nil {
-		return values.Frame{}, e.themeError
+	snap := e.snapshotThemes()
+	if snap.themeError != nil {
+		return values.Frame{}, snap.themeError
 	}
 	adapter, ok := e.adapters[target.Surface]
 	if !ok {
@@ -80,28 +91,22 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	if err != nil {
 		return values.Frame{}, err
 	}
-	baseTheme := e.resolveTheme(e.scopedTheme(tree, target.Theme))
+	e.lastRenderPasses = 0
+	scopedName := e.scopedThemeWithSnap(snap, tree, target.Theme)
 	choice := "theme"
 	focusBg := false
 	if e.settings != nil {
 		choice = e.settings.String("focus.color", choice)
 		focusBg = e.settings.Bool("cards.focusBg", false)
 	}
-	theme := e.withFocusColor(baseTheme, choice)
-	if !focusBg {
-		if theme.Tones == nil {
-			theme.Tones = map[string]ui.ToneStyle{}
-		}
-		theme.Tones["focus.bg"] = ui.ToneStyle{}
-		delete(theme.Roles, "focusBg")
-		theme.Version++
-	}
-	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
-	globalTheme := e.withFocusColor(e.resolveTheme(target.Theme), choice)
-	root, theme = e.compileRecordThemes(root, theme, globalTheme, &e.recordTones)
+	theme := e.resolveCachedTheme(snap, scopedName, choice, true, focusBg)
+	root := e.renderThemeSamples(tree.Root(), snap, scopedName, tree.FocusID(), size, tree.Screen())
+	globalTheme := e.resolveCachedTheme(snap, target.Theme, choice, true, true)
+	root, theme = e.compileRecordThemes(root, snap, theme, globalTheme, &e.recordTones)
+	e.lastThemeVersion = theme.Version
 	styledTree := viewtree.New(root, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
-	root = e.renderCardLists(root, theme, tree.FocusID(), size, focusBg)
-	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)
+	root = e.renderCardLists(root, theme, tree.FocusID(), size, tree.Screen(), focusBg)
+	frame, solved := e.render(root, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: styledTree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
 	out, err := adapter(painted)
 	if err != nil {
@@ -109,6 +114,11 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	}
 	result := values.NewFrame(target.Surface, out, painted.Layout, tree.FocusID(), size)
 	return result.WithCursor(frame.Cursor.X, frame.Cursor.Y, cursorShape(frame.Cursor.Shape)), nil
+}
+
+func (e *engine) render(root ui.ViewNode, theme ui.Theme, focusID string, width, height int) (ui.Frame, layout.Solved) {
+	e.lastRenderPasses++
+	return e.renderer.Render(root, theme, focusID, width, height)
 }
 
 func cursorShape(shape buffer.CursorShape) string {
