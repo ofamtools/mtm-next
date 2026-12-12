@@ -195,6 +195,10 @@ func TestPanesPageShowsOnlyLivePanesGroupedByProject(t *testing.T) {
 	}
 }
 
+func everywhereTitles() []string {
+	return []string{"Tasks", "Lanes", "Pages", "Documents", "Questions", "Commands", "Panes", "Subpanes"}
+}
+
 func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
@@ -207,7 +211,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	if labels := h.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
 		t.Fatalf("groups with no live pane = %v, want only Everywhere", labels)
 	}
-	if got := h.railTitles(); !slices.Equal(got, []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes"}) {
+	if got := h.railTitles(); !slices.Equal(got, everywhereTitles()) {
 		t.Fatalf("rail with no live pane = %v, want only the app-wide entries", got)
 	}
 	for _, gone := range []string{"Dead one", "Exited one", "Unknown one", "GRAVEYARD"} {
@@ -218,7 +222,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	// Neither toggle brings an ended pane back.
 	h.key("x")
 	h.key("X")
-	if got := h.railTitles(); len(got) != 7 {
+	if got := h.railTitles(); !slices.Equal(got, everywhereTitles()) {
 		t.Fatalf("rail after toggles with no live pane = %v", got)
 	}
 }
@@ -336,10 +340,11 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 	seedPanes(t, proto)
 	h := mountPanes(t, proto)
 
-	h.wantGroup("Everywhere", "Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes")
+	entries := everywhereTitles()
+	h.wantGroup("Everywhere", entries...)
 	titles := h.railTitles()
-	if got := titles[len(titles)-7:]; !slices.Equal(got, []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes"}) {
-		t.Fatalf("last seven rail rows = %v", got)
+	if len(titles) < len(entries) || !slices.Equal(titles[len(titles)-len(entries):], entries) {
+		t.Fatalf("rail titles = %v, want suffix %v", titles, entries)
 	}
 	// The order holds in the drawn frame, below every pane, with extras open.
 	h.key("X")
@@ -350,7 +355,7 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 			t.Fatalf("%q is not drawn above the app-wide entries:\n%s", pane, text)
 		}
 	}
-	for _, entry := range []string{"Tasks", "Lanes", "Pages", "Questions", "Commands", "Panes", "Subpanes"} {
+	for _, entry := range entries {
 		next := strings.Index(text[at:], entry)
 		if next < 0 {
 			t.Fatalf("frame is missing %q after position %d:\n%s", entry, at, text)
@@ -365,6 +370,7 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 		"Tasks":     {"task", []string{"Ship it"}},
 		"Lanes":     {"lane", []string{"Build lane"}},
 		"Pages":     {"ui.page", []string{"Build report"}},
+		"Documents": {"document", []string{"Build notes"}},
 		"Questions": {"question", []string{"Review ok?", "Which branch?"}},
 		"Commands":  {"command", nil},
 		"Subpanes":  {"pane", []string{"Build helper"}},
