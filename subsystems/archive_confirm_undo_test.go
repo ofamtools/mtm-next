@@ -16,8 +16,12 @@ func TestArchiveConfirmationAndUndo(t *testing.T) {
 			if !proto.Config().Settings().Bool("record.confirmArchive", false) {
 				t.Fatal("archive confirmation must default to enabled")
 			}
+			if !proto.Config().Settings().Bool("record.confirmUndo", false) {
+				t.Fatal("undo confirmation must default to enabled")
+			}
 			if method == "immediate key" {
 				mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "record.confirmArchive"}), "value", false)
+				mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "record.confirmUndo"}), "value", false)
 			}
 			if method == "direct verb" {
 				// Exercise the same store action on a live collection, while the
@@ -70,7 +74,42 @@ func TestArchiveConfirmationAndUndo(t *testing.T) {
 				}
 			}
 			assertCollectionHas(t, screen, alpha.Ref(), false)
-			screen = listKeys(t, proto, screen, "u")
+			switch method {
+			case "confirmed key":
+				screen = listKeys(t, proto, screen, "u")
+				if screen.Top().Z() != 1 || screen.ActiveRoute().View != "confirm_undo" {
+					t.Fatalf("u did not open confirm_undo overlay: %s Z=%d", screen.ActiveRoute().View, screen.Top().Z())
+				}
+				assertArchiveState(t, proto, alpha, "archived")
+				previewRegion, ok := screen.Top().Page().RegionByID(screen.ActiveRoute().Key() + "/preview")
+				if !ok {
+					t.Fatal("confirm_undo missing preview region")
+				}
+				md := previewRegion.Markdown()
+				if !strings.Contains(md, "archiveStatus") || !strings.Contains(md, "archived") || !strings.Contains(md, "active") {
+					t.Fatalf("confirm_undo preview missing archive diff:\n%s", md)
+				}
+				// Default choice (Cancel) keeps alpha archived.
+				screen = listKeys(t, proto, screen, "enter")
+				if screen.Top().Z() != 0 {
+					t.Fatal("Cancel did not close confirm_undo")
+				}
+				assertArchiveState(t, proto, alpha, "archived")
+				screen = listKeys(t, proto, screen, "u", "esc")
+				if screen.Top().Z() != 0 {
+					t.Fatal("Esc did not close confirm_undo")
+				}
+				assertArchiveState(t, proto, alpha, "archived")
+				// Confirming Undo restores alpha.
+				screen = listKeys(t, proto, screen, "u", "j", "enter")
+			case "immediate key":
+				screen = listKeys(t, proto, screen, "u")
+			case "direct verb":
+				screen, _ = collectionEvent(t, proto, screen, values.CommandEvent{Command: values.Command{Verb: "records.undo"}})
+			}
+			if screen.Top().Z() != 0 {
+				t.Fatal("undo left confirmation open")
+			}
 			assertArchiveState(t, proto, alpha, "active")
 			assertCollectionHas(t, screen, alpha.Ref(), true)
 			if !slices.ContainsFunc(screen.Notifications(), func(n values.Toast) bool {
@@ -130,8 +169,8 @@ func TestRecordUndoPreservesEditingAndPickerBindings(t *testing.T) {
 	t.Run("query-badges", func(t *testing.T) {
 		badges := listKeys(t, proto, origin, "g", "f")
 		if ev := proto.Actions().Evaluate(values.KeyEvent{Key: "u", Text: "u"}, badges); ev.Ready() {
-			if cmd, ok := ev.Command(); ok && cmd.Verb == "records.undo" {
-				t.Fatal("query-badges u reached store undo")
+			if cmd, ok := ev.Command(); ok && (cmd.Verb == "records.undo" || cmd.Verb == "records.confirmUndo") {
+				t.Fatalf("query-badges u reached %s", cmd.Verb)
 			}
 		}
 	})
@@ -150,19 +189,26 @@ func TestRecordUndoPreservesEditingAndPickerBindings(t *testing.T) {
 	}
 	leader := listKeys(t, proto, terminal, "ctrl+a")
 	if ev := proto.Actions().Evaluate(values.KeyEvent{Key: "u", Text: "u"}, leader); ev.Ready() {
-		if cmd, ok := ev.Command(); ok && cmd.Verb == "records.undo" {
-			t.Fatal("terminal-leader u reached store undo")
+		if cmd, ok := ev.Command(); ok && (cmd.Verb == "records.undo" || cmd.Verb == "records.confirmUndo") {
+			t.Fatalf("terminal-leader u reached %s", cmd.Verb)
 		}
 	}
-	// Every excluded editing scope remains explicit in the binding record.
+	// Every excluded editing scope remains explicit in both undo binding records.
+	seenVerbs := map[string]bool{}
 	for _, rule := range proto.Catalog().ForNoun("screen").BindingRules() {
-		if rule.Verb != "records.undo" {
+		if rule.Verb != "records.undo" && rule.Verb != "records.confirmUndo" {
 			continue
 		}
+		seenVerbs[rule.Verb] = true
 		for _, mode := range []string{"normal", "paint", "insert", "query-input", "query-pattern", "query-badges", "query-config", "paint-text", "terminal", "terminal-leader", "picker", "relation-graph"} {
 			if !slices.Contains(rule.ExceptModes, mode) {
-				t.Errorf("records.undo missing exclusion for %s", mode)
+				t.Errorf("%s missing exclusion for %s", rule.Verb, mode)
 			}
+		}
+	}
+	for _, verb := range []string{"records.confirmUndo", "records.undo"} {
+		if !seenVerbs[verb] {
+			t.Errorf("missing screen binding rule for %s", verb)
 		}
 	}
 }
