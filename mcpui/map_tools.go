@@ -11,7 +11,6 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/internal/config"
-	"ofam.dev/mtm-next/views"
 	"ofam.dev/ochazuke/core"
 	"ofam.dev/ochazuke/ui"
 )
@@ -91,11 +90,11 @@ func RenderRecordMap(m data.RecordMap, format string) (string, error) {
 	case MapFormatJSON:
 		return "", nil
 	case MapFormatMD:
-		return views.RecordMapMarkdown(m), nil
+		return RecordMapMarkdown(m), nil
 	case MapFormatMermaid:
-		return views.RecordMapMermaid(m), nil
+		return RecordMapMermaid(m), nil
 	case MapFormatTree:
-		return views.RecordMapTree(m), nil
+		return RecordMapTree(m), nil
 	}
 	return "", fmt.Errorf("format %q is not one of %s", format, strings.Join(MapFormats, ", "))
 }
@@ -154,7 +153,7 @@ func (b *Toolbox) Map(actor core.Actor, args MapArgs, getenv func(string) string
 	rootNode, _ := m.Node(root)
 	title := cmp.Or(strings.TrimSpace(args.Title), fmt.Sprintf("Map: %s — %s", data.RefText(root), rootNode.Title))
 	slug := cmp.Or(strings.TrimSpace(args.Slug), config.PageDefinition{Title: "map " + root.Kind + " " + root.ID}.Route())
-	body := ui.ViewNode{ID: "map", Kind: ui.KindMarkdown, Props: map[string]any{"markdown": views.RecordMapMarkdown(m)}}
+	body := ui.ViewNode{ID: "map", Kind: ui.KindMarkdown, Props: map[string]any{"markdown": RecordMapMarkdown(m)}}
 	page, err := b.Router.findPage(pane, slug)
 	switch {
 	case err == nil:
