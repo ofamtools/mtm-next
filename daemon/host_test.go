@@ -11,6 +11,7 @@ import (
 // and only the daemon's own "no such pane" answer drops it. Resize never
 // drops the cached frame either.
 func TestHostAdapterTransientSnapshotErrorPreservesCacheAndDoesNotVanish(t *testing.T) {
+	t.Parallel()
 	_, client := startTestServer(t, Config{})
 	host := NewHostAdapter(client)
 	host.MinInterval = time.Hour

@@ -26,6 +26,7 @@ func stripText(runs []ui.InlineRun) string {
 }
 
 func TestTaskLaneStripRunsWidths(t *testing.T) {
+	t.Parallel()
 	if got := TaskLaneStripRuns(nil); got != nil {
 		t.Fatalf("no lanes = %+v, want nil", got)
 	}
@@ -68,6 +69,7 @@ func TestTaskLaneStripRunsWidths(t *testing.T) {
 }
 
 func TestTaskLaneStripRunsWalksGrandchildrenDepthFirst(t *testing.T) {
+	t.Parallel()
 	root := stripLanes("running", "review", "parked")
 	root.Children[0].Children = []data.WorkExtraLane{stripLanes("done", "cancelled")}
 	got := TaskLaneStripRuns([]data.WorkExtraLane{root})
@@ -84,6 +86,7 @@ func TestTaskLaneStripRunsWalksGrandchildrenDepthFirst(t *testing.T) {
 }
 
 func TestLaneCellToneSevenStatusGroups(t *testing.T) {
+	t.Parallel()
 	groups := map[string][]string{
 		LaneCellNeutral:   {"", "designing", "rewriting", "no-such-status"},
 		LaneCellPlanned:   {"planned", "planning"},
@@ -109,6 +112,7 @@ func TestLaneCellToneSevenStatusGroups(t *testing.T) {
 }
 
 func TestAppendTaskLaneStripRuns(t *testing.T) {
+	t.Parallel()
 	base := []ui.InlineRun{{Text: "kept"}}
 	if got := AppendTaskLaneStripRuns(base, "Title", true, nil); !reflect.DeepEqual(got, base) {
 		t.Fatalf("no lanes changed the runs: %+v", got)

@@ -32,6 +32,7 @@ func TestHarnessHandoffRunnerFeedsStdinAndScrubsPaneEnv(t *testing.T) {
 // and the summarizer, which reads an untrusted transcript, never keeps a flag
 // that lifts permission checks or the sandbox.
 func TestHarnessHandoffRunnerResolvesSafeHeadlessCommand(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cfg := harness.FileConfig{Harnesses: map[string]harness.HarnessConfig{
 		"claude-fable": {Name: "claude-fable", Command: []string{"claude", "--model", "fable", "--dangerously-skip-permissions", "--permission-mode", "bypassPermissions"}},

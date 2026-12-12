@@ -7,6 +7,7 @@ import (
 )
 
 func TestHTTPDeleteEndsSession(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	h := NewHTTPHandler(f.store, f.r)
 	for _, p := range []string{"/mcp", "/mcp/pane-1"} {

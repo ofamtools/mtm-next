@@ -51,6 +51,7 @@ func decodeRPCMap(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
 }
 
 func TestHTTPHealthAndRouting(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	h := NewHTTPHandler(f.store, f.r)
 
@@ -90,6 +91,7 @@ func TestHTTPHealthAndRouting(t *testing.T) {
 }
 
 func TestHTTPPaneBindingAndJSONRPC(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	// Add a second pane so we can verify independent auto-binding.
 	_, _, err := f.store.Create(data.CreateInput{Kind: data.KindPane, ID: "w99",
@@ -251,6 +253,7 @@ func TestHTTPPaneBindingAndJSONRPC(t *testing.T) {
 }
 
 func TestBatchedAskAndSubmitAll(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 
 	// Ask a batch of 3 questions in a single ui.ask call.
@@ -370,6 +373,7 @@ func TestBatchedAskAndSubmitAll(t *testing.T) {
 // its task is the pane's own: lane.start claims the pane, the task is worked
 // by it, and data.create of a lane or task is claimed by it too.
 func TestHTTPPathPaneClaimsWork(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	if _, _, err := f.store.Create(data.CreateInput{Kind: data.KindPane, ID: "w77",
 		Fields: map[string]any{"title": "claude", "task": f.task.Ref()}}, owner); err != nil {
@@ -407,6 +411,7 @@ func TestHTTPPathPaneClaimsWork(t *testing.T) {
 
 // A pane header a harness did not expand binds no pane.
 func TestHTTPUnexpandedPaneHeaderBindsNothing(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	h := NewHTTPHandler(f.store, f.r)
 	for _, v := range []string{"${MTM_PANE_ID}", "${MTM_PANE_ID:-}", ""} {

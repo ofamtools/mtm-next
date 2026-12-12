@@ -12,6 +12,7 @@ import (
 // The rich Index header has a badge for every active view control and a hint
 // for each of their keys; the plain header is unchanged.
 func TestIndexViewWithRichHeader(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	schema := w.schema(data.KindTask)
 	tbl := TableFromRecordsColumns(schema, w.all(t, data.KindTask), []string{"title", "updatedAt"}, DefaultStyleOptions())

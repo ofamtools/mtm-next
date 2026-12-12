@@ -29,6 +29,7 @@ func threadsFixture(now time.Time) []data.AgentThread {
 }
 
 func TestThreadsPageViewRailTranscriptAndFacts(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	page := ThreadsPageView(ThreadsPageSpec{
 		Threads: threadsFixture(now), SelectedIdx: 0, Now: now, IMessageStyle: true, ProjectTitle: "Apollo", Section: "threads",
@@ -102,6 +103,7 @@ func TestThreadsPageViewRailTranscriptAndFacts(t *testing.T) {
 }
 
 func TestThreadsPageViewCompactEmptyAndFiltered(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	compact := ThreadsPageView(ThreadsPageSpec{Threads: threadsFixture(now), SelectedIdx: 1, Now: now})
 	if compact.Find("threads.split") != nil {
@@ -129,6 +131,7 @@ func TestThreadsPageViewCompactEmptyAndFiltered(t *testing.T) {
 }
 
 func TestThreadRecencyTones(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	for _, c := range []struct {
 		ago         time.Duration
@@ -149,6 +152,7 @@ func TestThreadRecencyTones(t *testing.T) {
 }
 
 func TestThreadsPageViewIndexShowFeedAndSnippets(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	threads := threadsFixture(now)
 	threads = append(threads, data.AgentThread{
@@ -205,6 +209,7 @@ func TestThreadsPageViewIndexShowFeedAndSnippets(t *testing.T) {
 }
 
 func TestThreadsPageViewFullWidthShowAndComposer(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	spec := ThreadsPageSpec{
 		Threads:       threadsFixture(now),

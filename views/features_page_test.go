@@ -12,6 +12,7 @@ import (
 )
 
 func TestFeaturesPageViewSplitNavCollapseAndNounDetail(t *testing.T) {
+	t.Parallel()
 	laneRef := core.Ref{Kind: "lane", ID: "5d7a7244b906"}
 	groupRef := core.Ref{Kind: "task", ID: "grp-1"}
 	thoughtRef := core.Ref{Kind: "task", ID: "raw-1"}
@@ -199,6 +200,7 @@ func TestFeaturesPageViewSplitNavCollapseAndNounDetail(t *testing.T) {
 }
 
 func TestFeaturesPageViewPageAndGroupDetailsAndEmptyThoughts(t *testing.T) {
+	t.Parallel()
 	// Page detail omits verb sections and shows empty-thought capture hint.
 	pageRoot := FeaturesPageView(FeaturesPageSpec{
 		ActiveKey: "page:panes",
@@ -244,6 +246,7 @@ func TestFeaturesPageViewPageAndGroupDetailsAndEmptyThoughts(t *testing.T) {
 }
 
 func TestFeaturesPageViewCaptureDockedAndExpanded(t *testing.T) {
+	t.Parallel()
 	captureWidget := ui.ViewNode{
 		ID:        "features.capture.tree",
 		Kind:      ui.KindText,
@@ -306,6 +309,7 @@ func TestFeaturesPageViewCaptureDockedAndExpanded(t *testing.T) {
 }
 
 func TestFeaturesPageViewInlineNoteBoxRestingAndEditing(t *testing.T) {
+	t.Parallel()
 	thoughtRef := core.Ref{Kind: "task", ID: "raw-9"}
 
 	// Resting inline note box: no docked capture panel, focusable KindInput inside Raw Captured Thoughts.
@@ -395,6 +399,7 @@ func TestFeaturesPageViewInlineNoteBoxRestingAndEditing(t *testing.T) {
 // named repeated-concept domain groups, and Props for every kind of detail,
 // from plain data: the view has no branch per group or per kind.
 func TestFeaturesPageViewPropsAndNamedDomainGroupsRenderFromData(t *testing.T) {
+	t.Parallel()
 	props := []FeaturesPropRow{
 		{Name: "ui.theme", Type: "string", Role: "setting", Default: "dark", Enum: "dark, light", Description: "colour theme"},
 		{Name: "atBottom", Type: "bool", Role: "fact", Description: "The list is at its last row"},

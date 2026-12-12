@@ -17,6 +17,7 @@ import (
 )
 
 func TestAgentDoneEdgeTrigger(t *testing.T) {
+	t.Parallel()
 	ts := newTelemetryStore()
 	var got []AgentDoneEvent
 	ts.onDone = func(ev AgentDoneEvent) {
@@ -153,6 +154,7 @@ func TestWebhookCallbackRetriesOnceOn500(t *testing.T) {
 }
 
 func TestOnceCallbacksRemoveThemselvesAfterFiring(t *testing.T) {
+	t.Parallel()
 	hooks := filepath.Join(t.TempDir(), HooksFileName)
 	ok := HookRun{Command: []string{"/bin/sh", "-c", "exit 0"}}
 	writeHooks(t, hooks,
@@ -196,6 +198,7 @@ func listenerCount(b *callbackBus) int {
 }
 
 func TestWaitAgentDoneUnblocksOnEvent(t *testing.T) {
+	t.Parallel()
 	srv, client := startTestServer(t, Config{DisableMCP: true})
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -239,6 +242,7 @@ func TestWaitAgentDoneUnblocksOnEvent(t *testing.T) {
 }
 
 func TestHookRPCRegisterListLogAndPaneClose(t *testing.T) {
+	t.Parallel()
 	srv, client := startTestServer(t, Config{DisableMCP: true})
 	ctx := context.Background()
 	rule := OnDoneRule("p-x", mcpui.PaneOnDone{Command: []string{"true"}})

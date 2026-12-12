@@ -12,6 +12,7 @@ import (
 )
 
 func TestFilesViewTabs(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	spec := FilesViewSpec{
 		SortMode:  data.PathSortFrecency,
@@ -112,6 +113,7 @@ func TestFilesViewTabs(t *testing.T) {
 }
 
 func TestFilesViewWithoutSelection(t *testing.T) {
+	t.Parallel()
 	spec := FilesViewSpec{ActiveTab: FilesTabPaths, FilterQuery: "missing", ScanDepth: 3}
 	root := FilesView(spec)
 	if root.Facts["hasSelection"] != false || root.Facts["selectedPath"] != "" ||

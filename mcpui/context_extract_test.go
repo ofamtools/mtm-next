@@ -26,6 +26,7 @@ func extractValues(res *ContextExtractResult) map[string]string {
 // what the rules find, related to the source and the task; a second run of
 // each adds nothing.
 func TestContextExtractTargets(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	note, _, err := f.store.Create(data.CreateInput{Kind: data.KindNote, Fields: map[string]any{
 		"title": "Review", "body": "see https://github.com/ofamtools/matomeru/issues/7 and commit 1a2b3c4d",
@@ -120,6 +121,7 @@ func TestContextExtractTargets(t *testing.T) {
 // context_rules.json are found and stored, and the kind joins context's
 // contextKind choices.
 func TestContextExtractUserRules(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	dir := t.TempDir()
 	rules := `{"rules": [{"id": "ticket.key", "kind": "ticket", "matcher": "regex", "pattern": "\\bTKT-[0-9]+\\b"}]}`

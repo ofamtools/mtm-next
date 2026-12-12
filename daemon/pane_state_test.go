@@ -89,6 +89,7 @@ func (f *paneStateFixture) isLive(id string) bool {
 // Hook states and pending approvals are written to pane.runStatus; an
 // unchanged state, an archived pane and an ended pane are never written.
 func TestPaneHookStatePersistsWithoutNoOpWrites(t *testing.T) {
+	t.Parallel()
 	f := newPaneStateFixture(t)
 	ctx := context.Background()
 	f.pane("p1", map[string]any{"runStatus": "running"})
@@ -139,6 +140,7 @@ func TestPaneHookStatePersistsWithoutNoOpWrites(t *testing.T) {
 }
 
 func TestPaneCloseMarksDead(t *testing.T) {
+	t.Parallel()
 	f := newPaneStateFixture(t)
 	f.pane("p1", map[string]any{"runStatus": "running"})
 	f.open("p1", "exec cat")
@@ -174,6 +176,7 @@ func TestPaneCloseMarksDead(t *testing.T) {
 // A pane whose process exits is marked dead with its exit code, and a pane
 // opened again leaves "dead" so its agent state is tracked again.
 func TestPaneProcessExitMarksDeadAndReopenTracksAgain(t *testing.T) {
+	t.Parallel()
 	f := newPaneStateFixture(t)
 	f.pane("p1", map[string]any{"runStatus": "running"})
 	f.open("p1", "exit 3")
@@ -197,6 +200,7 @@ func TestPaneProcessExitMarksDeadAndReopenTracksAgain(t *testing.T) {
 // Archiving a record leaves its process alone. Reconciliation still
 // corrects drift in the running state of an active pane.
 func TestReconcilePaneStatesPreservesArchivedProcess(t *testing.T) {
+	t.Parallel()
 	f := newPaneStateFixture(t)
 	liveArch := f.pane("live-arch", map[string]any{"runStatus": "running"})
 	f.open("live-arch", "exec cat")
@@ -262,6 +266,7 @@ func seedBootReconcile(t *testing.T, processes processTable, seed func(f *paneSt
 }
 
 func TestFreshBootMarksStalePanesDead(t *testing.T) {
+	t.Parallel()
 	liveLooking := []string{"running", "idle", "done", "needs_you", "waiting", "busy", "starting", "active"}
 	settled := []string{"", "dead", "exited", "stopped", "closed", "unknown"}
 	f := seedBootReconcile(t, processTable{7: "zsh", 8: "fish", 9: "codex"}, func(f *paneStateFixture) {
@@ -316,6 +321,7 @@ func TestFreshBootMarksStalePanesDead(t *testing.T) {
 // An upgraded daemon adopts its predecessor's sessions: nothing it finds in
 // the store is a leftover of a lost daemon, so nothing is marked dead.
 func TestHandoffBootPreservesPanes(t *testing.T) {
+	t.Parallel()
 	f := newPaneStateFixture(t)
 	f.pane("held", map[string]any{"runStatus": "running"})
 	f.open("held", "exec cat")

@@ -10,6 +10,7 @@ import (
 )
 
 func TestConfigAccessReadOnlyWithoutStore(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	box := &Toolbox{ConfigAccess: func() (*cfg.ConfigAccess, error) {
 		return cfg.NewConfigAccess(map[string][]byte{"settings.json": []byte(`{"mouse":true}`)})

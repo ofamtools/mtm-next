@@ -9,6 +9,7 @@ import (
 )
 
 func TestPaneSiteTOCStylesAndTightDensity(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	plan, _, err := w.store.Create(data.CreateInput{
 		Kind: data.KindPage,
@@ -121,6 +122,7 @@ func TestPaneSiteTOCStylesAndTightDensity(t *testing.T) {
 }
 
 func TestPaneSiteTOCScrollFollowsFocusAcrossAllStyles(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	var pages []data.Record
 	for i := 1; i <= 16; i++ {

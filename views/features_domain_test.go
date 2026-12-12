@@ -5,6 +5,7 @@ import (
 )
 
 func TestCodeLocationFormatAndValid(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		loc   CodeLocation
 		valid bool
@@ -27,6 +28,7 @@ func TestCodeLocationFormatAndValid(t *testing.T) {
 }
 
 func TestFeaturesPageViewDomainGroupsAndCodeLocationFacts(t *testing.T) {
+	t.Parallel()
 	root := FeaturesPageView(FeaturesPageSpec{
 		ActiveKey: "domain:everything",
 		NavGroups: []FeaturesNavGroup{

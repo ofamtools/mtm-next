@@ -66,6 +66,7 @@ func checkGutter(t *testing.T, frame string, want map[string]string) {
 var wantFlags = map[string]string{"Plain": "    ", "Starred": "★   ", "Pinned": " ⌖  ", "Everything": "★⌖▣ "}
 
 func TestFlagGutterIndexTable(t *testing.T) {
+	t.Parallel()
 	schema, recs, opts := flagFixture()
 	tbl := TableFromRecordsWith(schema, recs, opts)
 	ApplyFlagGutter(tbl, opts)
@@ -95,6 +96,7 @@ func TestFlagGutterIndexTable(t *testing.T) {
 }
 
 func TestFlagGutterTree(t *testing.T) {
+	t.Parallel()
 	schema, recs, opts := flagFixture()
 	nodes := make([]data.TreeNode, len(recs))
 	for i, r := range recs {
@@ -111,6 +113,7 @@ func TestFlagGutterTree(t *testing.T) {
 }
 
 func TestFlagGutterPicker(t *testing.T) {
+	t.Parallel()
 	_, recs, opts := flagFixture()
 	pm := PickerFromRecordsWith(nil, "Pick", recs, opts)
 	out := frame(t, pm.View("p"), "", 60, 8)
@@ -119,6 +122,7 @@ func TestFlagGutterPicker(t *testing.T) {
 }
 
 func TestFlagGutterProjectNav(t *testing.T) {
+	t.Parallel()
 	_, recs, opts := flagFixture()
 	var children []ProjectNavNode
 	for _, r := range recs {
@@ -146,6 +150,7 @@ func TestFlagGutterProjectNav(t *testing.T) {
 }
 
 func TestFlagGutterRawTable(t *testing.T) {
+	t.Parallel()
 	_, recs, opts := flagFixture()
 	var ideas []IdeaRow
 	for _, r := range recs {
@@ -158,6 +163,7 @@ func TestFlagGutterRawTable(t *testing.T) {
 // AppendFlagGutter keeps a schema gutter rule's cell first and puts the
 // flags after it.
 func TestAppendFlagGutterKeepsRuleCell(t *testing.T) {
+	t.Parallel()
 	nd := tree.Node{Gutter: "│", GutterTone: "accent"}
 	AppendFlagGutter(&nd, RowFlags{Pinned: true}, DefaultStyleOptions(), true)
 	got := ""
@@ -172,6 +178,7 @@ func TestAppendFlagGutterKeepsRuleCell(t *testing.T) {
 // A pane TOC entry keeps its open-page ◆ in its own column and draws the
 // flag gutter after it; the entry's own star and pin marks go.
 func TestFlagGutterSiteTOC(t *testing.T) {
+	t.Parallel()
 	page := data.Record{Kind: data.KindPage, ID: "p1", Fields: map[string]any{"title": "Notes", "pinned": true}, StarStatus: data.StarStarred}
 	flags := tocFlags{cols: data.FlagGutterColumnNames()}
 	open := compactTOCRow(page, true, false, flags).Props["text"]
@@ -185,6 +192,7 @@ func TestFlagGutterSiteTOC(t *testing.T) {
 // A related record's row on a record page leads with the unread cell and
 // the flag cells in its marker column.
 func TestFlagGutterShowEntryMarker(t *testing.T) {
+	t.Parallel()
 	ev := entryView{flags: RowFlags{Starred: true, Archived: true}, flagCols: data.FlagGutterColumnNames()}
 	if text, tone := entryMarker(true, ev); text != " ★ ▣ " || tone != "icon.star" {
 		t.Fatalf("marker = %q %q", text, tone)

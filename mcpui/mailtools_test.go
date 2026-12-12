@@ -33,6 +33,7 @@ func callMail(t *testing.T, box *Toolbox, ctx context.Context, name string, args
 }
 
 func TestMailboxSendInboxReplyAck(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

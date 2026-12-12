@@ -18,7 +18,11 @@ func TestRefinedQueryCachePaginationAndInvalidation(t *testing.T) {
 	defer store.Close()
 
 	recs := New(store)
-	const total = 320
+	const (
+		total    = 60
+		active   = total * 3 / 4 // 45 active tasks -> 4 pages of 12 (12, 12, 12, 9)
+		pageSize = 12
+	)
 	for i := range total {
 		status := "active"
 		if i%4 == 0 {
@@ -39,18 +43,18 @@ func TestRefinedQueryCachePaginationAndInvalidation(t *testing.T) {
 		SortBy: "title",
 	}
 
-	// Ground truth unpaged result (320 * 3/4 = 240 active tasks sorted by title).
+	// Ground truth unpaged result (60 * 3/4 = 45 active tasks sorted by title).
 	unpaged, err := recs.Query(baseSpec)
 	if err != nil {
 		t.Fatalf("unpaged query: %v", err)
 	}
-	if unpaged.Len() != 240 {
-		t.Fatalf("unpaged len=%d, want 240", unpaged.Len())
+	if unpaged.Len() != active {
+		t.Fatalf("unpaged len=%d, want %d", unpaged.Len(), active)
 	}
 
 	// Page 1 -> cache miss (1 miss, 0 hits).
 	p1Spec := baseSpec
-	p1Spec.Page = values.NewPagination(1, 50)
+	p1Spec.Page = values.NewPagination(1, pageSize)
 	p1, err := recs.Query(p1Spec)
 	if err != nil {
 		t.Fatalf("page 1: %v", err)
@@ -58,7 +62,7 @@ func TestRefinedQueryCachePaginationAndInvalidation(t *testing.T) {
 	if hits, misses := recs.engine.queryCache.stats(); hits != 0 || misses != 1 {
 		t.Fatalf("after page 1: hits=%d misses=%d, want 0 and 1", hits, misses)
 	}
-	if !p1.IsPaged() || p1.TotalItems() != 240 || p1.Len() != 50 {
+	if !p1.IsPaged() || p1.TotalItems() != active || p1.Len() != pageSize {
 		t.Fatalf("page 1 metadata mismatch: paged=%v total=%d len=%d", p1.IsPaged(), p1.TotalItems(), p1.Len())
 	}
 
@@ -86,10 +90,10 @@ func TestRefinedQueryCachePaginationAndInvalidation(t *testing.T) {
 		start int
 		end   int
 	}{
-		{"page 1", p1, 0, 50},
-		{"page 2", p2, 50, 100},
-		{"page 3", p3, 100, 150},
-		{"page 2 back", p2Back, 50, 100},
+		{"page 1", p1, 0, pageSize},
+		{"page 2", p2, pageSize, 2 * pageSize},
+		{"page 3", p3, 2 * pageSize, 3 * pageSize},
+		{"page 2 back", p2Back, pageSize, 2 * pageSize},
 	} {
 		got := tc.set.Items()
 		want := wantSlice[tc.start:tc.end]

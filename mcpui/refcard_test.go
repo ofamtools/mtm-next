@@ -11,6 +11,7 @@ import (
 )
 
 func TestCreatePageAcceptsRecordRefCardForms(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatalf("open store: %v", err)

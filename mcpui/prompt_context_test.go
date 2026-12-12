@@ -103,6 +103,7 @@ func wantDocs(t *testing.T, prompt string, want map[string]bool) {
 // One case per agents.promptContext value (and the auto-inject switch), all
 // through pane.spawn, the one MCP/CLI agent start.
 func TestPaneSpawnPromptContextSetting(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, settings string
 		args           map[string]any
@@ -136,6 +137,7 @@ func TestPaneSpawnPromptContextSetting(t *testing.T) {
 // A prompt that already carries the block (a queue or thread handoff) is not
 // given a second copy.
 func TestPaneSpawnPromptContextNotDuplicated(t *testing.T) {
+	t.Parallel()
 	f := newPromptContextFixture(t)
 	block, err := f.store.PromptContextBlock(f.project, "")
 	if err != nil || block == "" {

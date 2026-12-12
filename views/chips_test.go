@@ -9,6 +9,7 @@ import (
 )
 
 func TestChipStripViewFocusFactsAndWidth(t *testing.T) {
+	t.Parallel()
 	ref := core.Ref{Kind: "sample", ID: "sample-1"}
 	lineage := []string{"leaf", "root"}
 	meta := map[string]string{"hint": "actual value"}

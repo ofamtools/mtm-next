@@ -165,6 +165,7 @@ func wantChain(t *testing.T, root ui.ViewNode, focusID string, subject core.Ref,
 }
 
 func TestIndexView(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	schema := w.schema(data.KindTask)
 	tbl := TableFromRecords(schema, w.all(t, data.KindTask))
@@ -214,6 +215,7 @@ func TestIndexView(t *testing.T) {
 }
 
 func TestProjectShowPage(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	paneCard := "show.sec.pane.task.pane:w12"
 	root, err := loadShow(w.store, w.project.Ref(), paneCard)
@@ -336,6 +338,7 @@ func schemaFormFieldCount(schema data.Schema) int {
 }
 
 func TestEditView(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	schema := w.schema(data.KindTask)
 	fm := FormForRecordWith(schema, &w.sub1, EditOptions{})
@@ -391,6 +394,7 @@ func tocIDs(root ui.ViewNode) []string {
 }
 
 func TestPaneSiteView(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	// A page made later but pinned, and a plain later page.
 	plan, _, _ := w.store.Create(data.CreateInput{Kind: data.KindPage, ID: "page3", Fields: map[string]any{
@@ -466,6 +470,7 @@ func TestPaneSiteView(t *testing.T) {
 }
 
 func TestPaneSiteViewNewestFirstWithinTOCRank(t *testing.T) {
+	t.Parallel()
 	base := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
 	pane := data.Record{Kind: data.KindPane, ID: "pane1", CreatedAt: base, UpdatedAt: base,
 		Fields: map[string]any{"title": "claude"}}
@@ -513,6 +518,7 @@ func TestPaneSiteViewNewestFirstWithinTOCRank(t *testing.T) {
 }
 
 func TestOutlineView(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	other, _, _ := w.store.Create(data.CreateInput{Kind: data.KindTask, ID: "proj2", Fields: map[string]any{"title": "Ochazuke v2"}}, owner)
 	nodes, err := w.store.TaskTree(false)
@@ -550,6 +556,7 @@ func TestOutlineView(t *testing.T) {
 // One key snoozes and unsnoozes: every card, table row, outline row, site
 // entry and Show page says in facts.snoozed which of the two applies.
 func TestSnoozedFact(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	schema := w.schema(data.KindTask)
 	facts := func() (card, row, show, header map[string]any) {
@@ -610,6 +617,7 @@ func TestSnoozedFact(t *testing.T) {
 // A note is its own noun: it shows under the record it is about, and its own
 // Show page says what it is about.
 func TestNoteShowsWhatItIsAbout(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	root, err := loadShow(w.store, w.about.Ref(), "")
 	if err != nil {
@@ -626,6 +634,7 @@ func TestNoteShowsWhatItIsAbout(t *testing.T) {
 }
 
 func TestCompactTOCFocusContrastAndMovingCursor(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	site := PaneSiteViewWith(w.pane, w.all(t, data.KindPage), ScreenPageID, "", SiteOptions{
 		CompactTOC: true,
@@ -658,6 +667,7 @@ func TestCompactTOCFocusContrastAndMovingCursor(t *testing.T) {
 }
 
 func TestShowViewRendersFullBodyMarkdownPanel(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	fullBody := "**Team update — ALDI link repair**\n\n- Switched audit to live IPP Mesh\n- Fixed and published 174 links across 52 pages"
 	note, _, err := w.store.Create(data.CreateInput{
@@ -718,6 +728,7 @@ func TestShowViewRendersFullBodyMarkdownPanel(t *testing.T) {
 }
 
 func TestShowViewDeclarativeFormatsAndResolvedFiles(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 
 	// 1. Code format (command.command) & Markdown format (command.notes) — full wrapped text, omitted from Props.
@@ -869,6 +880,7 @@ func TestShowViewDeclarativeFormatsAndResolvedFiles(t *testing.T) {
 }
 
 func TestEditViewBadgeFollowsWriter(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	schema := w.schema(data.KindTask)
 	schema.RecordSource = "harnesses"
@@ -894,6 +906,7 @@ func TestEditViewBadgeFollowsWriter(t *testing.T) {
 // letters in order stays under fuzzy and drops under substring; a bad regex
 // does not panic.
 func TestTOCFilterHonorsMatchMode(t *testing.T) {
+	t.Parallel()
 	w := build(t)
 	pages := w.all(t, data.KindPage)
 	has := func(mode traits.MatchMode, q string) bool {

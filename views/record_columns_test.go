@@ -10,6 +10,7 @@ import (
 // A noun with a columnsField shows its records' own columns after its
 // default columns, each once, in the order the records list them.
 func TestColumnsOfRecordsFollowColumnsField(t *testing.T) {
+	t.Parallel()
 	schema := data.Schema{Kind: "db.row", DefaultColumns: []string{"rowKey"}, ColumnsField: "columns"}
 	recs := []data.Record{
 		{Fields: map[string]any{"columns": []any{"id", "title"}}},

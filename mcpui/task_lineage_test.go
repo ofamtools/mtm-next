@@ -9,6 +9,7 @@ import (
 )
 
 func TestTaskLineageMCP(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	box := NewToolbox(f.store, f.r)
 	call := func(name string, args any) taskLineageResult {
@@ -42,6 +43,7 @@ func TestTaskLineageMCP(t *testing.T) {
 }
 
 func TestTaskLineageMCPRelatesPane(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	box := NewToolbox(f.store, f.r)
 	raw, _ := json.Marshal(taskRewriteArgs{SourceID: f.task.ID, Title: "Rewrite", Pane: f.pane.ID})

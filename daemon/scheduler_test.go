@@ -13,6 +13,7 @@ import (
 )
 
 func TestCronParseMatchAndNext(t *testing.T) {
+	t.Parallel()
 	expr, err := ParseCron("*/15 9-17 * * 1-5")
 	if err != nil {
 		t.Fatalf("ParseCron: %v", err)
@@ -71,6 +72,7 @@ func TestCronParseMatchAndNext(t *testing.T) {
 }
 
 func TestSchedulerRemindRunCheckAndDisable(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -281,6 +283,7 @@ func TestSchedulerRemindRunCheckAndDisable(t *testing.T) {
 }
 
 func TestEscapeAppleScript(t *testing.T) {
+	t.Parallel()
 	got := EscapeAppleScript(`Say "hello" \ world` + "\nline2")
 	want := `Say \"hello\" \\ world line2`
 	if got != want {
@@ -289,6 +292,7 @@ func TestEscapeAppleScript(t *testing.T) {
 }
 
 func TestSchedulerReminderChannelsPersistenceAndDailyTimeOfDay(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

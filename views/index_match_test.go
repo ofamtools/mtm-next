@@ -11,6 +11,7 @@ import (
 // alone, on a copy: the tree it was given (a memo's) keeps its nodes, and
 // the marked nodes get new cache keys.
 func TestHighlightMatchesCopiesAndMarksTheFilteredSurface(t *testing.T) {
+	t.Parallel()
 	tree := ui.ViewNode{ID: "work.tree", Kind: ui.KindTree, CacheKey: 7, Props: map[string]any{"nodes": []ui.TreeNode{
 		{Label: "Alpha", Children: []ui.TreeNode{{Label: "Token Rotator"}}},
 		{Label: "Beta"},
@@ -58,6 +59,7 @@ func TestHighlightMatchesCopiesAndMarksTheFilteredSurface(t *testing.T) {
 // A table row is marked only when every clause of the query matches it, in
 // the cells that hold the text; rows past the window are left alone.
 func TestHighlightMatchesTableRows(t *testing.T) {
+	t.Parallel()
 	table := ui.ViewNode{ID: "t", Kind: ui.KindTable, Props: map[string]any{"offset": 0, "rows": []any{
 		[]any{"Widgets", "12"},
 		ui.TableRowSpec{Cells: []any{"Gadgets", "12"}, CellSpans: [][]ui.ToneSpan{{{From: 0, To: 1, Tone: "muted"}}}},

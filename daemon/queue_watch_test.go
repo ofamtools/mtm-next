@@ -82,6 +82,7 @@ func (f *queueWatchFixture) done(paneID string) string {
 }
 
 func TestQueueWatchOnDoneDispatchesNextItemWithIDHandoff(t *testing.T) {
+	t.Parallel()
 	f := newQueueWatchFixture(t)
 	other := f.create(data.KindTask, map[string]any{"title": "Beta"})
 	bugs1 := f.queue("bug one", "bugs", f.project)
@@ -129,6 +130,7 @@ func TestQueueWatchOnDoneDispatchesNextItemWithIDHandoff(t *testing.T) {
 }
 
 func TestQueueWatchSchedulePollsOnTheSchedulerCadence(t *testing.T) {
+	t.Parallel()
 	f := newQueueWatchFixture(t)
 	first := f.queue("one", "", f.project)
 	second := f.queue("two", "", f.project)
@@ -170,6 +172,7 @@ func TestQueueWatchSchedulePollsOnTheSchedulerCadence(t *testing.T) {
 }
 
 func TestQueueWatchWiredToTelemetryDoneEdge(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

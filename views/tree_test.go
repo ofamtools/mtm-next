@@ -10,6 +10,7 @@ import (
 )
 
 func TestTreeFromNodesLanesAllStatusesAndResolveRef(t *testing.T) {
+	t.Parallel()
 	reg := data.DefaultSchemas()
 	laneSchema, ok := reg.Get(data.KindLane)
 	if !ok {
@@ -109,6 +110,7 @@ func TestTreeFromNodesLanesAllStatusesAndResolveRef(t *testing.T) {
 }
 
 func TestTreeFromNodesTasksOptOutsAndGapTopLevel(t *testing.T) {
+	t.Parallel()
 	reg := data.DefaultSchemas()
 	taskSchema, _ := reg.Get(data.KindTask)
 
@@ -221,6 +223,7 @@ func TestTreeFromNodesTasksOptOutsAndGapTopLevel(t *testing.T) {
 }
 
 func TestTreeViewHoistedBreadcrumbAndFacts(t *testing.T) {
+	t.Parallel()
 	reg := data.DefaultSchemas()
 	taskSchema, _ := reg.Get(data.KindTask)
 
@@ -292,6 +295,7 @@ func TestTreeViewHoistedBreadcrumbAndFacts(t *testing.T) {
 }
 
 func TestTreeFromNodesTaskGutterRulesAndOptOut(t *testing.T) {
+	t.Parallel()
 	reg := data.DefaultSchemas()
 	taskSchema, ok := reg.Get(data.KindTask)
 	if !ok {

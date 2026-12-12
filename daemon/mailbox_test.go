@@ -38,6 +38,7 @@ func setState(t *testing.T, client *Client, pane, state string) {
 }
 
 func TestMailWakeHeldUntilRecipientIdleAndNotifyPaneMails(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -96,6 +97,7 @@ func TestMailWakeHeldUntilRecipientIdleAndNotifyPaneMails(t *testing.T) {
 }
 
 func TestHookRuleOnMatchesEventLists(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		on, event string
 		want      bool

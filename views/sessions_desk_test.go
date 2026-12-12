@@ -35,6 +35,7 @@ func sessionsDeskCells(t *testing.T, page ui.ViewNode) (columns []any, rows []ui
 }
 
 func TestSessionsDeskViewTableHeaderAndFacts(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	rows := sessionsDeskFixture(now)
 	page := SessionsDeskView(SessionsDeskSpec{
@@ -90,6 +91,7 @@ func TestSessionsDeskViewTableHeaderAndFacts(t *testing.T) {
 }
 
 func TestSessionsDeskViewChecklistOffFilterAndEmpty(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	rows := sessionsDeskFixture(now)
 	page := SessionsDeskView(SessionsDeskSpec{
@@ -120,6 +122,7 @@ func TestSessionsDeskViewChecklistOffFilterAndEmpty(t *testing.T) {
 }
 
 func TestSessionProgressBar(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		done, total int
 		want, tone  string

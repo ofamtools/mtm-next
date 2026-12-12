@@ -12,6 +12,7 @@ import (
 // Hooks that send no tokens leave the context to the session transcript,
 // read at most once per debounce window; a hook that does send usage wins.
 func TestTelemetryUsageFromHooksAndDebouncedTranscript(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "session.jsonl")
 	turn := func(id string, tokens string) string {
 		return `{"type":"assistant","message":{"id":"` + id + `","model":"claude-opus-4-5","content":[],"usage":{"input_tokens":` + tokens + `}}}` + "\n"

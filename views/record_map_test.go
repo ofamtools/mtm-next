@@ -32,6 +32,7 @@ func sampleRecordMap() data.RecordMap {
 }
 
 func TestRecordMapMermaidEscapes(t *testing.T) {
+	t.Parallel()
 	got := RecordMapMermaid(sampleRecordMap())
 	if !strings.HasPrefix(got, "flowchart LR\n") {
 		t.Fatalf("no flowchart header:\n%s", got)
@@ -56,6 +57,7 @@ func TestRecordMapMermaidEscapes(t *testing.T) {
 }
 
 func TestRecordMapMarkdownAndTree(t *testing.T) {
+	t.Parallel()
 	m := sampleRecordMap()
 	md := RecordMapMarkdown(m)
 	for _, want := range []string{

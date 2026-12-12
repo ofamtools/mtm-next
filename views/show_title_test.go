@@ -13,6 +13,7 @@ import (
 // line, in the ledger and the classic layout; the opt-out keeps the path in
 // the title.
 func TestShowHeaderLongTitleWithAttachmentPath(t *testing.T) {
+	t.Parallel()
 	const attachment = "/Users/owner/.local/share/matomeru/attachments/2026-11-26/screenshot-of-the-broken-show-page.png"
 	const prose = "the Show page header overflows its border when a task title is this long and starts with an attachment path, please wrap it cleanly instead of crushing the layout under it"
 	w := build(t)

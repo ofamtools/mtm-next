@@ -12,6 +12,7 @@ import (
 )
 
 func TestTaskToolSpecsMatchRealParams(t *testing.T) {
+	t.Parallel()
 	args := map[string]any{
 		ToolTaskQueue:     TaskQueueArgs{},
 		ToolTaskFlagAgent: TaskFlagAgentArgs{},
@@ -51,6 +52,7 @@ func TestTaskToolSpecsMatchRealParams(t *testing.T) {
 }
 
 func TestTaskToolsEndToEndViaToolbox(t *testing.T) {
+	t.Parallel()
 	f := setup(t)
 	box := NewToolbox(f.store, f.r)
 	box.Getenv = func(k string) string {

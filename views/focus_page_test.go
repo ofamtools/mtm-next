@@ -38,6 +38,7 @@ func focusNodeText(t *testing.T, root ui.ViewNode, id string) string {
 }
 
 func TestFocusCenterViewShowsBannerTableAndSummary(t *testing.T) {
+	t.Parallel()
 	root := FocusCenterView(focusViewSpec())
 	if root.ID != FocusCenterPageID || root.Scope != ScopeFocusCenter {
 		t.Fatalf("page id %q scope %q", root.ID, root.Scope)
@@ -87,6 +88,7 @@ func TestFocusCenterViewShowsBannerTableAndSummary(t *testing.T) {
 }
 
 func TestFocusCenterViewWithoutPomodoroShowsWindowsAndEmptyStates(t *testing.T) {
+	t.Parallel()
 	spec := focusViewSpec()
 	window := spec.Windows[0]
 	spec.Pomodoro, spec.Window = nil, &window
@@ -121,6 +123,7 @@ func TestFocusCenterViewWithoutPomodoroShowsWindowsAndEmptyStates(t *testing.T) 
 }
 
 func TestFocusCountdownRoundsUpToWholeMinutes(t *testing.T) {
+	t.Parallel()
 	for d, want := range map[time.Duration]string{
 		0: "0m", 20 * time.Second: "<1m", time.Minute: "1m", 61 * time.Second: "2m", 25 * time.Minute: "25m", 65 * time.Minute: "1h 05m",
 	} {

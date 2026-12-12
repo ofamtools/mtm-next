@@ -7,6 +7,7 @@ import (
 )
 
 func TestPromptDeliveryShellBareEnterAndCancel(t *testing.T) {
+	t.Parallel()
 	deliver := PromptDelivery(t.TempDir())
 	var w []string
 	write := func(b []byte) error { w = append(w, string(b)); return nil }

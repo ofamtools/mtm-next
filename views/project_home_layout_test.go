@@ -16,6 +16,7 @@ func homeKindGroup(key, kind string, n int) ProjectHomeKindGroup {
 }
 
 func TestProjectHomeLayoutCapsCardsAndOmitsEmptyStarred(t *testing.T) {
+	t.Parallel()
 	root := ProjectHomeView(ProjectHomeSpec{Interactive: true, Layout: &ProjectHomeLayout{
 		Starred:  []ProjectHomeKindGroup{homeKindGroup("tasks", "task", 0)},
 		Lists:    []ProjectHomeKindGroup{homeKindGroup("tasks", "task", 12), homeKindGroup("notes", "note", 2), homeKindGroup("pages", "page", 0)},
@@ -49,6 +50,7 @@ func TestProjectHomeLayoutCapsCardsAndOmitsEmptyStarred(t *testing.T) {
 }
 
 func TestProjectHomeLayoutStarredGridColumns(t *testing.T) {
+	t.Parallel()
 	starred := []ProjectHomeKindGroup{
 		homeKindGroup("s.tasks", "task", 2), homeKindGroup("s.panes", "pane", 1),
 		homeKindGroup("s.lanes", "lane", 0), homeKindGroup("s.notes", "note", 1), homeKindGroup("s.pages", "page", 3),

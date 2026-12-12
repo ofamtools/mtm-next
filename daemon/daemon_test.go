@@ -36,6 +36,9 @@ func startTestServer(t *testing.T, cfg Config) (*Server, *Client) {
 	if cfg.SocketPath == "" {
 		cfg.SocketPath = shortSocketPath(t)
 	}
+	if cfg.MCPAddr == "" {
+		cfg.MCPAddr = "127.0.0.1:0"
+	}
 	if cfg.SchedulerInterval == 0 {
 		cfg.SchedulerInterval = -1 // disable background ticker unless tested explicitly
 	}
@@ -49,7 +52,9 @@ func startTestServer(t *testing.T, cfg Config) (*Server, *Client) {
 	t.Cleanup(func() {
 		_ = srv.Shutdown(context.Background())
 	})
-	return srv, NewClient(cfg.SocketPath)
+	client := NewClient(cfg.SocketPath)
+	client.Timeout = 30 * time.Second
+	return srv, client
 }
 
 func waitSnapshotContains(t *testing.T, h *HostAdapter, id, substr string, timeout time.Duration) ptyhost.Frame {
@@ -71,6 +76,7 @@ func waitSnapshotContains(t *testing.T, h *HostAdapter, id, substr string, timeo
 }
 
 func TestDaemonStatusEnvInjectionAndHostAdapter(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -188,6 +194,7 @@ func TestDaemonStatusEnvInjectionAndHostAdapter(t *testing.T) {
 }
 
 func TestDaemonHookTelemetryBlockingApprovalAndReset(t *testing.T) {
+	t.Parallel()
 	_, client := startTestServer(t, Config{ApprovalTimeout: 5 * time.Second})
 	ctx := context.Background()
 
@@ -348,6 +355,7 @@ func TestDaemonHookTelemetryBlockingApprovalAndReset(t *testing.T) {
 }
 
 func TestEnsureRunningAndShutdown(t *testing.T) {
+	t.Parallel()
 	sock := shortSocketPath(t)
 	var srv *Server
 
@@ -356,7 +364,7 @@ func TestEnsureRunningAndShutdown(t *testing.T) {
 	client.Launcher = func(path string) error {
 		launched++
 		var err error
-		srv, err = New(Config{SocketPath: path, SchedulerInterval: -1})
+		srv, err = New(Config{SocketPath: path, MCPAddr: "127.0.0.1:0", SchedulerInterval: -1})
 		if err != nil {
 			return err
 		}
@@ -396,6 +404,7 @@ func TestEnsureRunningAndShutdown(t *testing.T) {
 }
 
 func TestDaemonHookAutoIndexing(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -552,6 +561,7 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 }
 
 func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
@@ -634,6 +644,7 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 }
 
 func TestDaemonSubscribePushStreamingAndScrollbackPreservation(t *testing.T) {
+	t.Parallel()
 	_, client := startTestServer(t, Config{DisableMCP: true})
 	host := NewHostAdapter(client)
 	defer host.CloseAll()
@@ -713,6 +724,7 @@ func TestHelperDaemonUpgradeServer(t *testing.T) {
 
 	srv, err := New(Config{
 		SocketPath:        sock,
+		MCPAddr:           "127.0.0.1:0",
 		Store:             store,
 		SchedulerInterval: -1,
 	})
@@ -725,6 +737,7 @@ func TestHelperDaemonUpgradeServer(t *testing.T) {
 }
 
 func TestDaemonZeroDowntimeExecUpgrade(t *testing.T) {
+	t.Parallel()
 	sock := shortSocketPath(t)
 	exe, err := os.Executable()
 	if err != nil {

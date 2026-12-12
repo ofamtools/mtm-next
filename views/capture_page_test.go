@@ -11,6 +11,7 @@ import (
 )
 
 func TestCapturesPageViewEmptyAndFiltered(t *testing.T) {
+	t.Parallel()
 	empty := CapturesPageView(CapturesPageSpec{})
 	if empty.Scope != ScopeCaptures {
 		t.Fatalf("scope = %q, want %q", empty.Scope, ScopeCaptures)
@@ -34,6 +35,7 @@ func TestCapturesPageViewEmptyAndFiltered(t *testing.T) {
 }
 
 func TestCapturesPageViewPopulatedRowsFactsAndPreview(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 27, 15, 30, 0, 0, time.UTC)
 	spec := CapturesPageSpec{
 		Rows: []data.CaptureRow{

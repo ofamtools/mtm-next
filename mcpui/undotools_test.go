@@ -12,6 +12,7 @@ import (
 
 // data.undo takes back one change set and keeps a field a later one wrote.
 func TestDataUndoKeepsLaterField(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)

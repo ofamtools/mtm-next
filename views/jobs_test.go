@@ -12,6 +12,7 @@ import (
 )
 
 func TestJobsViewAll(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 11, 30, 0, 0, time.UTC)
 	spec := JobsViewSpec{
 		ActiveJobs:  []JobItem{{ID: "live", Title: "Build site", Status: "running", Active: true}},
@@ -47,6 +48,7 @@ func textJobsMatch(line string, mode traits.MatchMode) func(traits.RowSubject) b
 }
 
 func TestJobsViewFilterAndSelection(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 11, 30, 0, 0, time.UTC)
 	spec := JobsViewSpec{
 		ActiveTab:   JobsTabActions,
@@ -87,6 +89,7 @@ func TestJobsViewFilterAndSelection(t *testing.T) {
 }
 
 func TestJobsViewActiveAndHistoryTabs(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 11, 26, 11, 30, 0, 0, time.UTC)
 	spec := JobsViewSpec{
 		ActiveJobs:  []JobItem{{ID: "live", Title: "Build site"}},

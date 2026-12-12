@@ -48,6 +48,7 @@ func (f *fakePaneRuntime) Close(_ context.Context, paneID string) error {
 }
 
 func TestPaneSpawnSnapshotSendStatusCloseAndDataRelate(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -177,6 +178,7 @@ func (f *fakeCallbackRuntime) RegisterOnDone(_ context.Context, paneID string, o
 }
 
 func TestPaneSpawnRegistersOnDoneCallback(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -204,6 +206,7 @@ func TestPaneSpawnRegistersOnDoneCallback(t *testing.T) {
 }
 
 func TestPaneSpawnPromptDeliveryViaResolveLaunchWithPrompt(t *testing.T) {
+	t.Parallel()
 	store, err := data.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -257,6 +260,7 @@ func TestPaneSpawnPromptDeliveryViaResolveLaunchWithPrompt(t *testing.T) {
 // pane.send hands the pane's harness and the caller's ctx to Deliver; with
 // enter=false it stays a raw write that never reaches Deliver.
 func TestPaneSendUsesDeliverWithPaneHarness(t *testing.T) {
+	t.Parallel()
 	f := newHandoffFixture(t)
 	var gotHarness, gotText string
 	f.box.Panes.Deliver = func(ctx context.Context, harnessID, text string, write func([]byte) error) error {

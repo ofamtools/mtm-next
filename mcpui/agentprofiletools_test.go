@@ -7,6 +7,7 @@ import (
 )
 
 func TestAgentProfileToolsOverConfigDir(t *testing.T) {
+	t.Parallel()
 	_, box, env := laneStore(t)
 	dir := t.TempDir()
 	env["MTM_CONFIG_DIR"] = dir
