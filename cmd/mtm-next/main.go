@@ -37,6 +37,7 @@ type model struct {
 	initEffects []values.Effect
 	upgradeReq  *upgradeRequest
 	stats       *statsFeed
+	storeWatch  *storeWatchFeed
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
@@ -93,6 +94,9 @@ func (m model) Init() tea.Cmd {
 	if next := m.stats.next(); next != nil {
 		cmds = append(cmds, next)
 	}
+	if next := m.storeWatch.next(); next != nil {
+		cmds = append(cmds, next)
+	}
 	if len(cmds) == 0 {
 		return nil
 	}
@@ -120,6 +124,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case systemStatsMsg:
 		return m.receiveSystemStats(msg)
+
+	case storeRevMsg:
+		return m.receiveStoreRev(msg)
 
 	case chordTimeoutMsg:
 		return m.step(values.TimeoutEvent{Token: msg.token}, "timeout")
@@ -560,6 +567,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	m.terminal.spawn = terminalSpawner{db: absPath, launcher: launcher, creator: rec.Creator()}.Spawn
 	m.stats = startStatsFeed(statsInterval(cfg.Settings()))
 	defer m.stats.close()
+	m.storeWatch = startStoreWatchFeed(defaultStoreWatchInterval, proto)
+	defer m.storeWatch.close()
 	finalModel, err := tea.Run(m)
 	if err != nil {
 		return err

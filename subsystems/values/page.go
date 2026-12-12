@@ -270,7 +270,16 @@ func (p Page) focusedRecord(region Region) (Record, bool) {
 		return p.record, true
 	}
 	if region.Kind() == RegionTerminal && region.PaneID() != "" && p.reader != nil {
-		if rec, err := p.reader.Load(Ref{Kind: "pane", ID: region.PaneID()}); err == nil {
+		ref := Ref{Kind: "pane", ID: region.PaneID()}
+		if cache := EntityCacheOf(p.reader); cache != nil {
+			if syncer, ok := p.reader.(interface{ SyncLocalWrites() }); ok {
+				syncer.SyncLocalWrites()
+			}
+			if rec, _, ok := cache.Get(ref); ok {
+				return rec.WithReader(p.reader), true
+			}
+		}
+		if rec, err := p.reader.Load(ref); err == nil {
 			return rec, true
 		}
 	}

@@ -61,16 +61,18 @@ func (e *engine) withAmbientFields(kind string, fields values.Map) values.Map {
 
 // linkAmbient retains an inspectable association for nouns whose hierarchy
 // has no matching parent or ref. An explicit link of the same kind wins.
-func (e *engine) linkAmbient(child values.Ref, direct []values.Ref) ([]values.Ref, error) {
+func (e *engine) linkAmbient(child values.Ref, direct []values.Ref) ([]values.Ref, []values.DepKey, error) {
+	var rels []values.DepKey
 	for _, kind := range e.ambient.Kinds() {
 		ref, _ := e.ambient.Ref(kind)
 		if ref == child || slices.ContainsFunc(direct, func(link values.Ref) bool { return link.Kind == kind }) {
 			continue
 		}
 		if err := e.insertEdge(child, values.EdgeBelongsTo, ref, map[string]any{depthMeta: 0}); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		direct = append(direct, ref)
+		rels = append(rels, values.RelationDep(child, values.EdgeBelongsTo), values.RelationDep(ref, values.EdgeBelongsTo))
 	}
-	return direct, nil
+	return direct, rels, nil
 }

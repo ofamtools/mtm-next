@@ -78,6 +78,8 @@ func (r *Records) HasSchema(kind string) bool {
 // RegisterSchema registers or updates a noun schema in the live store registry.
 func (r *Records) RegisterSchema(schema data.Schema) {
 	r.engine.store.Registry().Register(schema)
+	r.engine.entities.DeleteKind(schema.Kind)
+	r.engine.deps.Invalidate(nil, []string{schema.Kind}, nil)
 }
 
 // SetHierarchy declares kind's immediate parent kind and the refs it
@@ -118,3 +120,16 @@ func (r *Records) Writer() values.RecordWriter { return r.engine }
 
 // Undo takes back this actor's latest record change through the store history.
 func (r *Records) Undo() (values.ChangeResult, error) { return r.engine.Undo() }
+
+// EntityCache returns the shared normalized entity cache for this Records instance.
+func (r *Records) EntityCache() *values.EntityCache { return r.engine.EntityCache() }
+
+// DependencyIndex returns the shared O(1) reverse dependency index for this Records instance.
+func (r *Records) DependencyIndex() *values.DependencyIndex { return r.engine.DependencyIndex() }
+
+// SyncExternalRev queries SQLite for external writers' change sets since the
+// last known revision, updates or evicts affected EntityCache entries,
+// invalidates affected DependencyIndex subscribers, and advances Rev().
+func (r *Records) SyncExternalRev() (changed bool, changedRefs []values.Ref, changedKinds []string) {
+	return r.engine.syncExternalRev()
+}

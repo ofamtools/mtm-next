@@ -1,5 +1,7 @@
 package values
 
+import "slices"
+
 // QueryChangeReader can prove that stored query dependencies did not change.
 type QueryChangeReader interface {
 	QueryChangeRevision() (store, schema int64, ok bool)
@@ -57,9 +59,9 @@ func (prior queryRevision) unchanged(current queryRevision, reader GraphReader, 
 }
 
 // queryKinds describes the fixed sources of a configured query. Traversal hops
-// and root rollups can resolve through record properties to arbitrary kinds.
+// and cross-kind root rollups can resolve through record properties to arbitrary kinds.
 func (s SourceConfig) queryKinds(spec QuerySpec) []string {
-	if s.RootField != "" || len(spec.Hops) > 0 || spec.Query != "" {
+	if (s.RootField != "" && s.RootField != "parent") || len(spec.Hops) > 0 || spec.Query != "" {
 		return nil
 	}
 	var kinds []string
@@ -83,13 +85,23 @@ func (s SourceConfig) queryKinds(spec QuerySpec) []string {
 			return nil
 		}
 	}
-	return kinds
+	return dedupeQueryKinds(kinds)
 }
+
+// QueryKinds returns the store noun kinds this mounted Page depends on, or nil
+// when its sources cannot be bounded to a fixed set of kinds.
+func (p Page) QueryKinds() []string { return p.queryKinds() }
 
 // queryKinds collects mounted source dependencies. Collection followers and
 // active child pages check their own revisions when they synchronize.
 func (p Page) queryKinds() []string {
-	var kinds []string
+	if len(p.regions) == 0 {
+		if p.route.Ref != nil && p.route.Ref.Kind != "" {
+			return []string{p.route.Ref.Kind}
+		}
+		return nil
+	}
+	kinds := []string{}
 	for _, region := range p.regions {
 		if region.IsCollectionFollower() || region.Follows() != "" && region.FollowMode() == "route" {
 			continue
@@ -102,14 +114,228 @@ func (p Page) queryKinds() []string {
 			kinds = append(kinds, deps...)
 			continue
 		}
-		if region.source.From != SourceNone || !region.nav.items.Empty() || region.markdown != "" {
+		deps := region.sourceQueryKinds(p.route, p.record)
+		if deps == nil {
 			return nil
 		}
+		kinds = append(kinds, deps...)
 	}
-	if len(kinds) > 0 && p.route.Ref != nil {
+	if p.route.Ref != nil && p.route.Ref.Kind != "" {
 		kinds = append(kinds, p.route.Ref.Kind)
 	}
-	return kinds
+	return dedupeQueryKinds(kinds)
+}
+
+func (r Region) sourceQueryKinds(route Route, pageRecord Record) []string {
+	switch r.source.From {
+	case SourceRecord:
+		switch {
+		case route.Ref != nil && route.Ref.Kind != "":
+			return []string{route.Ref.Kind}
+		case !pageRecord.Ref().IsZero():
+			return []string{pageRecord.Kind()}
+		case r.source.Kind != "":
+			return []string{r.source.Kind}
+		}
+		if rec, ok := r.Selected(); ok && !rec.Ref().IsZero() {
+			return []string{rec.Kind()}
+		}
+		return nil
+	case SourceRelated:
+		return r.relatedSourceKinds(route, pageRecord)
+	case SourcePanes:
+		return r.panesSourceKinds()
+	case SourcePaneCollection:
+		if Args(route.Params).Bool("children", false) {
+			if r.source.Panes != nil {
+				return []string{r.source.Panes.paneKind()}
+			}
+			return []string{"pane"}
+		}
+		if kind := Args(route.Params).String("kind", ""); kind != "" {
+			return []string{kind}
+		}
+		return nil
+	case SourceQuery:
+		spec := QuerySpec{Kind: r.source.Kind}
+		if spec.Kind == "" {
+			spec.Kind = Args(route.Params).String("kind", "")
+		}
+		if spec.Kind == "" && route.SetSpec != nil {
+			spec = *route.SetSpec
+		}
+		return r.source.queryKinds(spec)
+	case SourceNouns, SourceKinds:
+		if kinds := r.source.KindsForRoute(route); len(kinds) > 0 {
+			return kinds
+		}
+		return nil
+	case SourceProperty:
+		var out []string
+		if route.Ref != nil && route.Ref.Kind != "" {
+			out = append(out, route.Ref.Kind)
+		} else if !pageRecord.Ref().IsZero() {
+			out = append(out, pageRecord.Kind())
+		}
+		if r.source.Record != "" {
+			if ref, ok := ParseRef(r.source.Record); ok {
+				out = append(out, ref.Kind)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	case SourceItems:
+		if recipe, ok := route.Params["items"].(PrioritizedItems); ok {
+			if recipe.Query.Kind != "" && len(recipe.Query.Hops) == 0 && recipe.Query.Query == "" {
+				return []string{recipe.Query.Kind}
+			}
+			return nil
+		}
+		if obj, ok := route.Params["items"].(Map); ok {
+			if _, hasQuery := obj["query"]; hasQuery {
+				return nil
+			}
+		}
+		return []string{}
+	case SourcePages:
+		return []string{"page"}
+	case SourceNone:
+		if r.Follows() != "" && r.FollowMode() == FollowDebounced {
+			if r.preview.shownKind != "" {
+				return []string{r.preview.shownKind}
+			}
+			return []string{}
+		}
+		if !r.nav.items.Empty() || r.markdown != "" {
+			return nil
+		}
+		return []string{}
+	default:
+		return nil
+	}
+}
+
+func (r Region) relatedSourceKinds(route Route, pageRecord Record) []string {
+	var out []string
+	if route.Ref != nil && route.Ref.Kind != "" {
+		out = append(out, route.Ref.Kind)
+	} else if !pageRecord.Ref().IsZero() {
+		out = append(out, pageRecord.Kind())
+	}
+	if r.source.Activity != nil || r.source.ActivityFrom != "" || r.nav.activity != nil {
+		var cfg *ActivityConfig
+		if r.source.Activity != nil {
+			cfg = r.source.Activity
+		} else if r.nav.activity != nil {
+			c := r.nav.activity.config
+			cfg = &c
+		}
+		if cfg == nil {
+			return nil
+		}
+		if cfg.Parent.Kind != "" {
+			out = append(out, cfg.Parent.Kind)
+		}
+		for _, typ := range cfg.Types {
+			if typ.Kind != "" {
+				out = append(out, typ.Kind)
+			}
+			for _, req := range typ.RequireRelated {
+				if req != "" {
+					out = append(out, req)
+				}
+			}
+		}
+		out = append(out, "pane", "task", "lane")
+	}
+	if r.source.Kind != "" {
+		out = append(out, r.source.Kind)
+		if r.source.Kind == "pane" {
+			out = append(out, "task", "lane")
+		}
+	}
+	if r.source.ScopeAncestor != "" {
+		out = append(out, r.source.ScopeAncestor)
+	}
+	for _, field := range r.source.ScopeFields {
+		if field != "" && field != "parent" {
+			out = append(out, field)
+		}
+	}
+	for _, rc := range r.source.RelationCounts {
+		if rc.Kind != "" {
+			out = append(out, rc.Kind)
+		}
+		if rc.Related != "" {
+			out = append(out, rc.Related)
+		}
+	}
+	for _, group := range r.source.Groups {
+		if group.Query != nil {
+			if group.Query.Kind == "" || len(group.Query.Hops) != 0 || group.Query.Query != "" {
+				return nil
+			}
+			out = append(out, group.Query.Kind)
+		}
+		for _, rel := range group.Related {
+			if rel != "" {
+				out = append(out, rel)
+			}
+		}
+	}
+	if r.source.Seed != nil && r.source.Seed.Kind != "" {
+		out = append(out, r.source.Seed.Kind, "pane")
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (r Region) panesSourceKinds() []string {
+	var cfg *PanesNavConfig
+	if r.source.Panes != nil {
+		cfg = r.source.Panes
+	} else if r.nav.panes != nil {
+		c := r.nav.panes.config
+		cfg = &c
+	}
+	if cfg == nil {
+		return []string{"pane", "project", "task"}
+	}
+	out := []string{cfg.paneKind(), cfg.projectKind(), "task"}
+	out = append(out, cfg.ProjectRootKinds...)
+	for _, via := range cfg.ProjectVia {
+		if via != "" && via != "parent" {
+			out = append(out, via)
+		}
+	}
+	if r.nav.panes != nil && (r.nav.panes.extrasByDefault || len(r.nav.panes.extras) > 0) {
+		for _, extra := range cfg.Extras {
+			if extra.Kind != "" {
+				out = append(out, extra.Kind)
+			}
+		}
+	}
+	return out
+}
+
+func dedupeQueryKinds(kinds []string) []string {
+	if kinds == nil {
+		return nil
+	}
+	if len(kinds) <= 1 {
+		return kinds
+	}
+	out := make([]string, 0, len(kinds))
+	for _, k := range kinds {
+		if k != "" && !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 // atQueryLoadRevision uses the earliest query read so a write during assembly

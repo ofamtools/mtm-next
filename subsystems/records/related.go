@@ -27,6 +27,7 @@ func (e *engine) Related(from values.Ref, hop string) ([]values.Record, error) {
 }
 
 func (e *engine) related(from values.Ref, hop string, kinds map[string]bool) ([]values.Record, error) {
+	revBefore := e.Rev()
 	at := coreRef(from)
 	walk := relatedWalk{engine: e, at: at, hop: hop, seen: map[core.Ref]bool{at: true}, kinds: kinds}
 	if kinds != nil {
@@ -37,7 +38,9 @@ func (e *engine) related(from values.Ref, hop string, kinds map[string]bool) ([]
 			return nil, fmt.Errorf("records: related %s %s: %w", from, hop, err)
 		}
 	}
-	return e.projector().records(walk.found), nil
+	projected := e.projector().records(walk.found)
+	e.cacheProjected(revBefore, projected)
+	return projected, nil
 }
 
 // queryTraversal records every kind consulted by a refined query's hops.
@@ -163,6 +166,7 @@ func (w *relatedWalk) referrersIn(field string) error {
 // RelatedBatch walks the same ordered edges as Related, indexing incoming
 // reference fields once per distinct hop rather than once per source record.
 func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	revBefore := e.Rev()
 	refs := make([]core.Ref, len(from))
 	for i, ref := range from {
 		refs[i] = coreRef(ref)
@@ -257,6 +261,7 @@ func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]
 	}
 	projector := e.projector()
 	out := make(map[values.Ref]map[string][]values.Record, len(from))
+	var cached []values.Record
 	for _, ref := range from {
 		at := coreRef(ref)
 		out[ref] = map[string][]values.Record{}
@@ -265,7 +270,9 @@ func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]
 			add := func(rec data.Record) {
 				if !seen[rec.Ref()] {
 					seen[rec.Ref()] = true
-					out[ref][hop] = append(out[ref][hop], projector.record(rec))
+					projected := projector.record(rec)
+					cached = append(cached, projected)
+					out[ref][hop] = append(out[ref][hop], projected)
 				}
 			}
 			for _, target := range ordered[ref][hop] {
@@ -278,5 +285,6 @@ func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]
 			}
 		}
 	}
+	e.cacheProjected(revBefore, cached)
 	return out, nil
 }

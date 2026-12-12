@@ -11,18 +11,35 @@ import (
 // peer's kind reads from that peer, every other kind from primary. The UI
 // reads through it, so a peer's records open and page like any other.
 type peerReader struct {
-	primary  values.GraphReader
-	peers    map[string]values.GraphReader
-	readers  []values.GraphReader
-	subjects []subjectReader
-	panes    values.PaneLiveness
-	pages    values.PageSource
+	primary   values.GraphReader
+	peers     map[string]values.GraphReader
+	readers   []values.GraphReader
+	subjects  []subjectReader
+	panes     values.PaneLiveness
+	pages     values.PageSource
+	entities  *values.EntityCache
+	deps      *values.DependencyIndex
+	syncLocal func()
 }
 
 var (
-	_ values.PaneLiveness     = peerReader{}
-	_ values.PaneHostObserver = peerReader{}
+	_ values.PaneLiveness      = peerReader{}
+	_ values.PaneHostObserver  = peerReader{}
+	_ values.EntityCacheSource = peerReader{}
 )
+
+// EntityCache returns the shared normalized entity cache backing this reader.
+func (r peerReader) EntityCache() *values.EntityCache { return r.entities }
+
+// DependencyIndex returns the shared O(1) reverse dependency index backing this reader.
+func (r peerReader) DependencyIndex() *values.DependencyIndex { return r.deps }
+
+// SyncLocalWrites reconciles any in-process store writes that bypassed the records engine.
+func (r peerReader) SyncLocalWrites() {
+	if r.syncLocal != nil {
+		r.syncLocal()
+	}
+}
 
 // PaneHostState asks the terminal host what it knows about pane paneID. With
 // no host attached nothing is known, and the caller can check the PID.

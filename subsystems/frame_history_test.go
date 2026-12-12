@@ -371,3 +371,127 @@ func TestFrameIsOneEntryAcrossChordReplay(t *testing.T) {
 		t.Fatalf("replay resolved %v", got)
 	}
 }
+
+func TestFrameHistoryDoesNotEvictKeystrokesOnHeartbeatTicks(t *testing.T) {
+	t.Parallel()
+	p := subsystems.NewPrototype(openTestStore(t, "mtm.db"), frameDepth(5))
+	tasks, _, _ := seedPrototypeGraph(t, p)
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 90, Height: 24}}
+
+	screen := twiceMounted(p, tasks[0])
+	for range 3 {
+		var err error
+		screen, _, _, err = p.Step(screen, values.KeyEvent{Key: "f12", Text: "f12"}, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	beforeFrames := p.Frames().Frames()
+	if len(beforeFrames) != 3 {
+		t.Fatalf("expected 3 keystroke frames, got %d", len(beforeFrames))
+	}
+
+	// Deliver 100 high-frequency heartbeat ticks (TerminalFrameEvent, LayoutEvent, PaneLivenessEvent).
+	buf := values.NewTerminalBuffer("p-live", []string{"hello"}, nil, nil, values.Size{Width: 80, Height: 24}).
+		WithStatus("Shell", true, "", "")
+	for i := range 100 {
+		var ev values.InputEvent
+		switch i % 3 {
+		case 0:
+			ev = values.NewTerminalFrameEvent(buf)
+		case 1:
+			ev = values.LayoutEvent{}
+		default:
+			ev = values.PaneLivenessEvent{Running: map[string]bool{"p-live": true}}
+		}
+		var err error
+		screen, _, _, err = p.Step(screen, ev, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	afterFrames := p.Frames().Frames()
+	if len(afterFrames) != 3 {
+		t.Fatalf("100 tick events changed FrameHistory ring length from 3 to %d", len(afterFrames))
+	}
+	for i := range 3 {
+		if afterFrames[i].Number() != beforeFrames[i].Number() {
+			t.Fatalf("keystroke frame #%d evicted: got %d want %d", i, afterFrames[i].Number(), beforeFrames[i].Number())
+		}
+	}
+	if _, ok := p.Frames().LatestLive(); !ok {
+		t.Fatal("LatestLive() returned false after tick frames")
+	}
+}
+
+func TestActiveProjectLabelAndPageQueryKindsUseEntityCache(t *testing.T) {
+	t.Parallel()
+	store, p := openPrototypeStore(t)
+	proj, err := p.Records().Create("project", values.Map{"title": "Zero SQLite Project"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	setting, err := p.Config().Load(values.Ref{Kind: "setting", ID: "app.activeProject"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := setting.Set("value", proj.Ref().String()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify built-in pages report non-nil precise QueryKinds().
+	task, err := p.Records().Create("task", values.Map{"title": "Sample Task"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name  string
+		route values.Route
+		want  []string
+	}{
+		{"panes", values.Route{View: "panes"}, []string{"pane", "project", "task"}},
+		{"portal", values.Route{View: "portal"}, []string{}},
+		{"show", task.Route("show"), []string{"task"}},
+		{"work", values.Route{View: "work"}, []string{"lane", "task"}},
+		{"explorer", values.Route{View: "explorer", Params: values.Map{"kinds": []string{"task", "lane"}}}, []string{"task", "lane"}},
+		{"approvals", values.Route{View: "approvals"}, []string{"question", "signal"}},
+	} {
+		page, err := p.UI().Open(tc.route)
+		if err != nil {
+			t.Fatalf("open %s: %v", tc.name, err)
+		}
+		got := page.QueryKinds()
+		if got == nil {
+			t.Fatalf("page %s returned nil QueryKinds() (full bailout)", tc.name)
+		}
+		for _, wantKind := range tc.want {
+			if !slices.Contains(got, wantKind) {
+				t.Fatalf("page %s QueryKinds() = %v, missing %q", tc.name, got, wantKind)
+			}
+		}
+	}
+
+	// Render once to warm activeProjectLabel cache.
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 90, Height: 24}}
+	screen := twiceMounted(p, task)
+	screen, _, _, err = p.Step(screen, values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen.ActiveProject() != "Zero SQLite Project" {
+		t.Fatalf("activeProject = %q, want %q", screen.ActiveProject(), "Zero SQLite Project")
+	}
+
+	// Close SQLite completely; subsequent LayoutEvent render must hit EntityCache + activeProjectCache with 0 SQLite queries.
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	screen, _, _, err = p.Step(screen, values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatalf("Step after store.Close() failed (unexpected SQLite access): %v", err)
+	}
+	if screen.ActiveProject() != "Zero SQLite Project" {
+		t.Fatalf("cached activeProject after store.Close() = %q", screen.ActiveProject())
+	}
+}

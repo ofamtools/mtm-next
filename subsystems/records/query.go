@@ -137,12 +137,15 @@ func (e *engine) query(plan search.QueryPlan) (values.RecordSet, error) {
 		if plan.IsPaged() {
 			return e.queryPagedInStore(plan, q)
 		}
+		revBefore := e.Rev()
 		res, err := e.store.QueryCurrent(q)
 		if err != nil {
 			return values.RecordSet{}, err
 		}
 		schema, _ := e.Schema(q.Kind)
-		return values.NewQueriedRecordSet(e.projector().records(res.Items), e, plan.Spec()).WithFields(schema.Fields), nil
+		projected := e.projector().records(res.Items)
+		e.cacheProjected(revBefore, projected)
+		return values.NewQueriedRecordSet(projected, e, plan.Spec()).WithFields(schema.Fields), nil
 	}
 	if plan.IsPaged() && plan.CanStorePage() {
 		return e.queryPagedInStore(plan, currentQuery(plan))
@@ -173,12 +176,15 @@ func (e *engine) refWhereQuery(plan search.QueryPlan) (sqlite.Query, bool) {
 func (e *engine) queryPagedInStore(plan search.QueryPlan, q sqlite.Query) (values.RecordSet, error) {
 	page := plan.Page()
 	q.Limit, q.Offset = page.MaxSize(), page.Offset()
+	revBefore := e.Rev()
 	res, err := e.store.QueryCurrent(q)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
 	schema, _ := e.Schema(plan.Spec().Kind)
-	return values.NewPagedRecordSet(e.projector().records(res.Items), e, plan.Spec(), page, res.Total).WithFields(schema.Fields), nil
+	projected := e.projector().records(res.Items)
+	e.cacheProjected(revBefore, projected)
+	return values.NewPagedRecordSet(projected, e, plan.Spec(), page, res.Total).WithFields(schema.Fields), nil
 }
 
 // Paged refinement needs the full result for its total. An unpaged query
@@ -238,12 +244,15 @@ func (e *engine) queryPagedRefined(plan search.QueryPlan, spec values.QuerySpec)
 }
 
 func (e *engine) refined(plan search.QueryPlan, limit int, reader values.GraphReader) (values.RecordSet, error) {
+	revBefore := e.Rev()
 	recs, sorted, err := e.fetch(plan)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
 	schema, _ := e.Schema(plan.Spec().Kind)
-	set := values.NewRecordSet(e.projector().records(recs), reader).WithFields(schema.Fields)
+	projected := e.projector().records(recs)
+	e.cacheProjected(revBefore, projected)
+	set := values.NewRecordSet(projected, reader).WithFields(schema.Fields)
 	return plan.Refine(set, sorted, limit).WithFields(set.AllFields()), nil
 }
 
@@ -279,13 +288,13 @@ func (e *engine) searchCandidates(plan search.QueryPlan) ([]data.Record, error) 
 	return recs, err
 }
 
-// QueryChangeRevision reports the revisions needed to validate a query read.
+// QueryChangeRevision reports the revisions needed to validate a query read
+// in O(1) without querying SQLite.
 func (e *engine) QueryChangeRevision() (store, schema int64, ok bool) {
 	if e.store == nil || e.store.HasExternalReader() {
 		return 0, 0, false
 	}
-	rev, err := e.store.LatestChangeSetNumber()
-	return rev, e.store.Registry().Revision(), err == nil
+	return e.Rev(), e.store.Registry().Revision(), true
 }
 
 // QueryKindsUnchanged validates a targeted delta against the expected revision.
@@ -305,6 +314,5 @@ func (e *engine) QueryKindsUnchanged(since, through int64, kinds []string) bool 
 			return false
 		}
 	}
-	rev, err := e.store.LatestChangeSetNumber()
-	return err == nil && rev == through
+	return e.Rev() == through
 }

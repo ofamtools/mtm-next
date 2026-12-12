@@ -4,11 +4,22 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
 const activeProjectSetting = "app.activeProject"
+
+type activeProjectLabelCache struct {
+	mu            sync.RWMutex
+	valid         bool
+	configRev     int64
+	ref           values.Ref
+	entityVersion uint64
+	storeRev      int64
+	label         string
+}
 
 func projectScopeRef(settings values.SettingsReader) values.Ref {
 	ref, _ := values.ParseRef(settings.String(activeProjectSetting, ""))
@@ -74,10 +85,44 @@ func (p *Prototype) activeProjectLabel() string {
 	if ref.IsZero() {
 		return ""
 	}
-	if record, err := p.reader.Load(ref); err == nil {
-		return record.Title()
+	if syncer, ok := p.reader.(interface{ SyncLocalWrites() }); ok {
+		syncer.SyncLocalWrites()
 	}
-	return ref.String()
+	configRev := p.config.Rev()
+	entityVer := p.records.EntityCache().Version(ref)
+	var storeRev int64
+	if entityVer == 0 {
+		storeRev = p.records.Reader().Rev()
+	}
+	p.activeProjectCache.mu.RLock()
+	if p.activeProjectCache.valid &&
+		p.activeProjectCache.configRev == configRev &&
+		p.activeProjectCache.ref == ref &&
+		p.activeProjectCache.entityVersion == entityVer &&
+		(entityVer != 0 || p.activeProjectCache.storeRev == storeRev) {
+		label := p.activeProjectCache.label
+		p.activeProjectCache.mu.RUnlock()
+		return label
+	}
+	p.activeProjectCache.mu.RUnlock()
+
+	label := ref.String()
+	if record, err := p.reader.Load(ref); err == nil {
+		label = record.Title()
+	}
+	entityVer = p.records.EntityCache().Version(ref)
+	if entityVer == 0 {
+		storeRev = p.records.Reader().Rev()
+	}
+	p.activeProjectCache.mu.Lock()
+	p.activeProjectCache.valid = true
+	p.activeProjectCache.configRev = configRev
+	p.activeProjectCache.ref = ref
+	p.activeProjectCache.entityVersion = entityVer
+	p.activeProjectCache.storeRev = storeRev
+	p.activeProjectCache.label = label
+	p.activeProjectCache.mu.Unlock()
+	return label
 }
 
 func (p *Prototype) terminalProjectArgs(args values.Args) (project, task values.Ref, cwd string) {

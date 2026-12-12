@@ -107,12 +107,16 @@ func (e *engine) SetHierarchy(kind, parent string, refs []string) {
 	spec := e.graph.spec(kind)
 	spec.Parent, spec.Refs = parent, slices.Clone(refs)
 	e.graph.put(spec)
+	e.entities.DeleteKind(kind)
+	e.deps.Invalidate(nil, []string{kind}, nil)
 }
 
 // SetPath names a shortcut on kind: Singular(name) walks hops (no hops
 // removes the shortcut).
 func (e *engine) SetPath(kind, name string, hops []string) {
 	e.graph.put(e.graph.spec(kind).WithPath(name, hops))
+	e.entities.DeleteKind(kind)
+	e.deps.Invalidate(nil, []string{kind}, nil)
 }
 
 // QueryProvenance answers spec like Query and returns the rows with their
@@ -147,23 +151,30 @@ type directLink struct {
 // it sets itself (directLinks), each a direct edge. Then the ones it
 // inherits from its parent and from sources, the other value objects it was
 // made from (inheritLinks).
-func (e *engine) linkCreated(child values.Ref, fields values.Map, sources []values.Record) error {
+func (e *engine) linkCreated(child values.Ref, fields values.Map, sources []values.Record) ([]values.DepKey, error) {
 	spec := e.graph.spec(child.Kind)
 	var direct []values.Ref
+	var rels []values.DepKey
 	for _, link := range e.directLinks(spec, fields, sources) {
 		if err := e.insertEdge(child, link.edge, link.to, nil); err != nil {
-			return err
+			return nil, err
 		}
 		direct = append(direct, link.to)
+		rels = append(rels, values.RelationDep(child, link.edge), values.RelationDep(link.to, link.edge))
 	}
-	direct, err := e.linkAmbient(child, direct)
+	direct, ambientRels, err := e.linkAmbient(child, direct)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	rels = append(rels, ambientRels...)
 	if parent, ok := e.suppliedParent(spec, fields); ok {
 		sources = append([]values.Record{e.source(parent)}, sources...)
 	}
-	return e.inheritLinks(child, direct, sources)
+	inheritedRels, err := e.inheritLinks(child, direct, sources)
+	if err != nil {
+		return nil, err
+	}
+	return append(rels, inheritedRels...), nil
 }
 
 // directLinks lists the links a new record of spec's kind sets itself: a
@@ -277,20 +288,22 @@ func (e *engine) declaresNonRef(kind, field string) bool {
 // child's own children weigh it the same way and anyone can read where it
 // came from. Nothing is ever rewritten afterwards: what a record was
 // created under is what it stays linked to.
-func (e *engine) inheritLinks(child values.Ref, direct []values.Ref, sources []values.Record) error {
+func (e *engine) inheritLinks(child values.Ref, direct []values.Ref, sources []values.Record) ([]values.DepKey, error) {
 	lineages := make([][]values.LineageItem, len(sources))
 	for i, source := range sources {
 		lineages[i] = source.InheritableLineage()
 	}
+	var rels []values.DepKey
 	for _, item := range values.MergeLineage(child.Kind, direct, lineages...) {
 		if !item.Inherited() {
 			continue // a direct link: already written
 		}
 		if err := e.insertEdge(child, values.EdgeBelongsTo, item.Ref(), provenanceMeta(item)); err != nil {
-			return err
+			return nil, err
 		}
+		rels = append(rels, values.RelationDep(child, values.EdgeBelongsTo), values.RelationDep(item.Ref(), values.EdgeBelongsTo))
 	}
-	return nil
+	return rels, nil
 }
 
 // provenanceMeta is the meta of the belongsTo edge that stamps item: that
@@ -309,7 +322,10 @@ func provenanceMeta(item values.LineageItem) map[string]any {
 
 // insertEdge writes the relation from -kind-> to.
 func (e *engine) insertEdge(from values.Ref, kind string, to values.Ref, meta map[string]any) error {
-	_, _, err := e.store.Relate(data.RelateInput{From: coreRef(from), Kind: kind, To: coreRef(to), Meta: meta}, e.actor)
+	_, cs, err := e.store.Relate(data.RelateInput{From: coreRef(from), Kind: kind, To: coreRef(to), Meta: meta}, e.actor)
+	if err == nil {
+		e.recordOwnWrite(cs)
+	}
 	return err
 }
 

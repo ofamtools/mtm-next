@@ -56,11 +56,12 @@ type Prototype struct {
 	hostSettings values.SettingsReader
 	frames       FrameHistory
 
-	settings  values.SettingsReader
-	reader    values.GraphReader
-	asyncHost bool
-	terminal  interface{ Close(string) error }
-	paneLife  *values.PaneLifecycle
+	settings           values.SettingsReader
+	reader             values.GraphReader
+	asyncHost          bool
+	terminal           interface{ Close(string) error }
+	paneLife           *values.PaneLifecycle
+	activeProjectCache activeProjectLabelCache
 }
 
 type paneLifecycleReader struct {
@@ -135,6 +136,11 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	lifecycle := &values.PaneLifecycle{}
 	reader := paneLifecycleReader{newPeerReader(cfg.Over(rec.Reader())), lifecycle}
 	reader.panes, reader.pages = opts.panes, cfg.Pages()
+	reader.entities = rec.EntityCache()
+	reader.deps = rec.DependencyIndex()
+	if syncer, ok := rec.Reader().(interface{ SyncLocalWrites() }); ok {
+		reader.syncLocal = syncer.SyncLocalWrites
+	}
 	closer, _ := opts.panes.(interface{ Close(string) error })
 	reader.add(files.Reader(), filesystem.Kind)
 	reader.add(tools.Reader(), aitools.Kinds()...)
@@ -181,6 +187,12 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 
 // Records returns the records subsystem.
 func (p *Prototype) Records() *records.Records { return p.records }
+
+// EntityCache returns the shared normalized entity cache.
+func (p *Prototype) EntityCache() *values.EntityCache { return p.records.EntityCache() }
+
+// DependencyIndex returns the shared O(1) reverse dependency index.
+func (p *Prototype) DependencyIndex() *values.DependencyIndex { return p.records.DependencyIndex() }
 
 // Catalog returns the catalog subsystem.
 func (p *Prototype) Catalog() *catalog.Catalog { return p.catalog }
@@ -257,11 +269,49 @@ func (p *Prototype) Step(prev values.Screen, ev values.InputEvent, target values
 
 // TurnCoordinator owns the current screen and ordered effects of an input turn.
 type TurnCoordinator struct {
-	proto   *Prototype
-	mounts  []values.ResourceMount
-	screen  values.Screen
-	effects []values.Effect
-	frame   *Frame // what this turn, and any turn replaying its event, captures
+	proto          *Prototype
+	mounts         []values.ResourceMount
+	screen         values.Screen
+	effects        []values.Effect
+	frame          *Frame // what this turn, and any turn replaying its event, captures
+	refreshedSnap  refreshSnapshot
+	refreshedReady bool
+}
+
+type refreshSnapshot struct {
+	rev     int64
+	z       int
+	route   string
+	leaf    string
+	pageRev int64
+	leafRev int64
+}
+
+func (t *TurnCoordinator) captureRefreshSnapshot() refreshSnapshot {
+	top := t.screen.Top()
+	page := top.Page()
+	leaf, _ := page.FocusedLeaf()
+	return refreshSnapshot{
+		rev:     t.proto.reader.Rev(),
+		z:       top.Z(),
+		route:   page.Route().Key(),
+		leaf:    leaf.Route().Key(),
+		pageRev: page.Revision(),
+		leafRev: leaf.Revision(),
+	}
+}
+
+func (t *TurnCoordinator) syncRefreshTop() error {
+	snap := t.captureRefreshSnapshot()
+	if t.refreshedReady && snap == t.refreshedSnap {
+		return nil
+	}
+	if err := t.refreshTop(); err != nil {
+		return err
+	}
+	t.refreshedSnap = t.captureRefreshSnapshot()
+	t.refreshedReady = true
+	return nil
 }
 
 func (p *Prototype) newTurn(prev values.Screen, frame *Frame) TurnCoordinator {
@@ -275,7 +325,7 @@ func (p *Prototype) newTurn(prev values.Screen, frame *Frame) TurnCoordinator {
 // ApplyEvaluation refreshes live data, applies input, and reports whether the
 // same event must be evaluated again after completing a shorter chord.
 func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
-	if err := t.refreshTop(); err != nil {
+	if err := t.syncRefreshTop(); err != nil {
 		return false, err
 	}
 	eval := t.proto.Actions().Evaluate(ev, t.screen)
@@ -287,7 +337,7 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 	if t.applyInput(eval, ev) {
 		return true, nil
 	}
-	return false, t.refreshTop()
+	return false, t.syncRefreshTop()
 }
 
 func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEvent) bool {
@@ -322,7 +372,7 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 // Run evaluates, advances previews, and renders one turn.
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	switch input := ev.(type) {
-	case values.LayoutEvent:
+	case values.LayoutEvent, values.StoreRevEvent:
 		t.scheduleAsyncLoads()
 		return t.Render(target)
 	case values.PageLoadedEvent:
@@ -409,7 +459,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	if err := t.settleExitedTerminals(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
-	if err := t.refreshTop(); err != nil {
+	if err := t.syncRefreshTop(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
 	t.screen = t.screen.WithActiveProject(t.proto.activeProjectLabel())

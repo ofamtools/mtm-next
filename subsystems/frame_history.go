@@ -18,10 +18,12 @@ import (
 // FrameHistory keeps the newest Frames, up to the frames.historyDepth
 // setting. Frames share the parts of the state a transition left alone.
 type FrameHistory struct {
-	mu     sync.RWMutex
-	frames []Frame // a ring once it is full; numbers in it are consecutive
-	oldest int     // where the ring starts
-	last   int64
+	mu      sync.RWMutex
+	frames  []Frame // a ring once it is full; numbers in it are consecutive
+	oldest  int     // where the ring starts
+	last    int64
+	live    Frame // newest high-frequency tick frame (not kept in the transition ring)
+	hasLive bool
 }
 
 // FrameStats measures what a history holds.
@@ -49,11 +51,30 @@ func (h *FrameHistory) Frame(number int64) (Frame, bool) {
 	return h.at(number)
 }
 
-// Latest returns the newest kept Frame.
+// Latest returns the newest kept transition Frame.
 func (h *FrameHistory) Latest() (Frame, bool) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	return h.at(h.last)
+}
+
+// LatestLive returns the newest frame observed, including non-transition
+// heartbeat tick frames kept outside the transition ring.
+func (h *FrameHistory) LatestLive() (Frame, bool) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	latest, hasRing := h.at(h.last)
+	if h.hasLive && (!hasRing || !h.live.at.Before(latest.at)) {
+		return h.live, true
+	}
+	return latest, hasRing
+}
+
+func (h *FrameHistory) recordLive(frame Frame) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.live = frame
+	h.hasLive = true
 }
 
 func (h *FrameHistory) at(number int64) (Frame, bool) {
@@ -108,6 +129,16 @@ func (h *FrameHistory) clear() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.frames, h.oldest = nil, 0
+	h.live, h.hasLive = Frame{}, false
+}
+
+func isTickEvent(ev values.InputEvent) bool {
+	switch ev.(type) {
+	case values.LayoutEvent, values.TerminalFrameEvent, values.PaneLivenessEvent, values.StoreRevEvent:
+		return true
+	default:
+		return false
+	}
 }
 
 // frameRevision is everything a Frame's state was read from: one stored
@@ -126,7 +157,7 @@ func (p *Prototype) Frames() *FrameHistory { return &p.frames }
 // the catalog of this moment, which the action may go on to change.
 func (p *Prototype) beginFrame(before values.Screen, event values.InputEvent, target values.RenderTarget) *Frame {
 	frame := newFrame(before, event, target)
-	if p.frameDepth() > 0 {
+	if p.frameDepth() > 0 && !isTickEvent(event) {
 		latest, _ := p.frames.Latest()
 		frame.bindings = p.captureCatalog(latest.revision.catalog)
 	}
@@ -141,13 +172,35 @@ func (p *Prototype) recordFrame(frame Frame) {
 		p.frames.clear()
 		return
 	}
-	if frame.bindings == nil { // history was off when the turn began
+	if isTickEvent(frame.event) && frame.err == nil {
+		latest, _ := p.frames.Latest()
+		frame.revision = p.captureLiveRevision(latest.revision)
+		p.frames.recordLive(frame)
 		return
+	}
+	if frame.bindings == nil { // history was off when the turn began
+		if !isTickEvent(frame.event) {
+			return
+		}
+		latest, _ := p.frames.Latest()
+		frame.bindings = p.captureCatalog(latest.revision.catalog)
 	}
 	latest, _ := p.frames.Latest()
 	latest.revision.catalog = frame.bindings
-	frame.revision = p.captureRevision(latest.revision)
+	frame.revision = p.captureLiveRevision(latest.revision)
 	p.frames.record(frame, depth)
+}
+
+// captureLiveRevision notes the current revision without querying SQLite.
+func (p *Prototype) captureLiveRevision(prior frameRevision) frameRevision {
+	next := prior
+	next.store = p.records.Reader().Rev()
+	next.err = nil
+	if next.config == nil || next.config.Rev() != p.config.Rev() {
+		next.config = p.config.Snapshot()
+	}
+	next.catalog = p.captureCatalog(prior.catalog)
+	return next
 }
 
 // captureRevision notes the current revision. The config and catalog of

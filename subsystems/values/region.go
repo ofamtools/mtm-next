@@ -303,9 +303,12 @@ func (r Region) refreshRecord(prior Ref, fresh Record) Region {
 		if r.projectRef == prior {
 			r.projectRef = fresh.Ref()
 		}
-		for i, ref := range r.targetPanes {
-			if ref == prior {
-				r.targetPanes[i] = fresh.Ref()
+		if slices.Contains(r.targetPanes, prior) {
+			r.targetPanes = slices.Clone(r.targetPanes)
+			for i, ref := range r.targetPanes {
+				if ref == prior {
+					r.targetPanes[i] = fresh.Ref()
+				}
 			}
 		}
 	}

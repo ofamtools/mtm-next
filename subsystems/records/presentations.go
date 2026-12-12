@@ -61,9 +61,13 @@ func (e *engine) presentationOf(kind string) *values.NounPresentation {
 // SetPresentation sets kind's declarative NounPresentation on the engine.
 func (e *engine) SetPresentation(kind string, spec *values.NounPresentation) {
 	e.presentations.put(kind, spec)
+	e.entities.DeleteKind(kind)
+	e.deps.Invalidate(nil, []string{kind}, nil)
 }
 
 // SetPresentations replaces the engine's declarative NounPresentation table.
 func (e *engine) SetPresentations(all map[string]*values.NounPresentation) {
 	e.presentations.replace(all)
+	e.entities.Clear()
+	e.deps.InvalidateAll()
 }
