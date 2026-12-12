@@ -53,51 +53,75 @@ type detailFrame struct {
 }
 
 func (r Region) DetailTrail() []string {
-	labels := make([]string, 0, len(r.detailTrail)+1)
+	steps := r.activeContainerPath()
+	if len(steps) > 0 && len(r.detailTrail) == 0 {
+		return r.ContainerTrail()
+	}
+	labels := make([]string, 0, len(r.detailTrail)+1+len(steps))
 	for _, f := range r.detailTrail {
 		labels = append(labels, f.title)
 	}
 	if rec, ok := r.Selected(); ok {
 		labels = append(labels, rec.HumanTitle())
 	}
+	for _, step := range steps {
+		labels = append(labels, step.Label)
+	}
 	return labels
 }
 
 func (r Region) detailCapabilities() []Capability {
-	rec, ok := r.Selected()
+	rootRec, ok := r.Selected()
 	if !ok {
 		return nil
 	}
-	caps, f := r.fieldCapabilities(rec, rec.DetailFields(), "property")
-	if len(caps) == 0 {
+	activeRec, _ := r.ActiveDetailRecord()
+	fields := activeRec.DetailFields()
+	caps, f := r.fieldCapabilities(activeRec, fields, "property")
+	hasFocus := len(fields) > 0
+	inContainer := r.InContainer()
+	if !hasFocus && !inContainer {
 		return nil
 	}
-	caps = append(caps, Capability{Name: "details.activate", Hint: "follow reference or edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState {
-		if isReferenceField(f) {
-			if _, ok := f.AsRef(); ok {
-				next, err := rec.ResolveReference(f)
-				if err != nil {
-					return rs.Fail(err)
+	caps = append(caps, r.containerCapabilities(rootRec, activeRec, fields, f, hasFocus)...)
+	if hasFocus {
+		caps = append(caps, Capability{Name: "details.activate", Hint: "follow reference or edit property", Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState {
+			if isReferenceField(f) {
+				if _, ok := f.AsRef(); ok {
+					next, err := activeRec.ResolveReference(f)
+					if err != nil {
+						return rs.Fail(err)
+					}
+					return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
+						cur.detailTrail = append(slices.Clone(cur.detailTrail), detailFrame{rootRec.Ref(), cur.formField, rootRec.HumanTitle()})
+						cur.containerPath = nil
+						cur.containerRoot = Ref{}
+						cur.nav = NewNav(cur.title, next.AsSet())
+						cur.formField = 0
+						return cur
+					}))
 				}
-				return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
-					cur.detailTrail = append(slices.Clone(cur.detailTrail), detailFrame{rec.Ref(), cur.formField, rec.HumanTitle()})
-					cur.nav = NewNav(cur.title, next.AsSet())
-					cur.formField = 0
-					return cur
-				}))
 			}
-		}
-		return r.editField(rs, rec, f, a)
-	}})
-	if len(r.detailTrail) > 0 {
+			multiPicker := f.Kind == FieldList && (len(f.Choices) > 0 || f.RefKind != "") && a.String("multiPicker", "") != ""
+			if f.IsContainer() && !multiPicker {
+				return r.enterContainer(rs, rootRec, f)
+			}
+			return r.editField(rs, activeRec, f, a)
+		}})
+	}
+	if inContainer {
+		caps = append(caps, Capability{Name: "details.back", Hint: "parent container", Owner: r.Ref(), Apply: r.exitContainer})
+	} else if len(r.detailTrail) > 0 {
 		caps = append(caps, Capability{Name: "details.back", Hint: "previous reference", Owner: r.Ref(), Apply: func(rs RunState, _ Args) RunState {
 			frame := r.detailTrail[len(r.detailTrail)-1]
-			next, err := rec.Resolve(frame.ref)
+			next, err := rootRec.Resolve(frame.ref)
 			if err != nil {
 				return rs.Fail(err)
 			}
 			return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
 				cur.detailTrail = slices.Clone(cur.detailTrail[:len(cur.detailTrail)-1])
+				cur.containerPath = nil
+				cur.containerRoot = Ref{}
 				cur.formField = frame.field
 				cur.nav = NewNav(cur.title, next.AsSet())
 				return cur

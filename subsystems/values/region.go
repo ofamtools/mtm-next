@@ -82,6 +82,8 @@ type Region struct {
 	queryTarget    string
 	formField      int
 	detailTrail    []detailFrame
+	containerPath  []containerStep
+	containerRoot  Ref
 	graph          *graphWalkState
 	onSelect       func(RunState, Record) RunState
 	onCommit       func(RunState, []Record, string) RunState
@@ -243,7 +245,7 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.HasViewTrait(ViewTraitLeafFocus) || len(r.detailTrail) > 0 || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.HasViewTrait(ViewTraitLeafFocus) || len(r.detailTrail) > 0 || r.InContainer() || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 // OwnsLeafFocus reports whether this region owns leaf focus ahead of its subject record.
@@ -264,6 +266,14 @@ func (r Region) refresh(fresh Region) Region {
 	fresh.detailTrail = slices.Clone(r.detailTrail)
 	if len(r.detailTrail) > 0 {
 		fresh.nav = r.nav
+	}
+	if steps := r.activeContainerPath(); len(steps) > 0 {
+		if oldRec, ok1 := r.Selected(); ok1 {
+			if newRec, ok2 := fresh.Selected(); ok2 && oldRec.Ref() == newRec.Ref() {
+				fresh.containerPath = slices.Clone(steps)
+				fresh.containerRoot = r.containerRoot
+			}
+		}
 	}
 	fresh.graph = cloneGraphWalk(r.graph)
 	if r.graph != nil && len(r.graph.history) > 0 {
@@ -309,6 +319,9 @@ func (r Region) refresh(fresh Region) Region {
 
 func (r Region) refreshRecord(prior Ref, fresh Record) Region {
 	r.nav = r.nav.refreshRecord(prior, fresh)
+	if !r.containerRoot.IsZero() && r.containerRoot == prior {
+		r.containerRoot = fresh.Ref()
+	}
 	if r.HasInnerTabs() {
 		r.innerTabs = r.innerTabs.refreshRecord(prior, fresh)
 		if r.ScopeRef() == prior {
@@ -701,7 +714,7 @@ func (r Region) Capabilities() []Capability {
 	if r.kind == RegionTerminal {
 		return r.terminalCapabilities()
 	}
-	if r.HasViewTrait(ViewTraitDetails) || len(r.detailTrail) > 0 {
+	if r.HasViewTrait(ViewTraitDetails) || len(r.detailTrail) > 0 || r.InContainer() {
 		return r.detailCapabilities()
 	}
 	if r.HasViewTrait(ViewTraitRelationGraph) {
