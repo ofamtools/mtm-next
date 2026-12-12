@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Builder Suite Architecture — Pages, Verbs, Bindings &amp; Nouns (mtm-next)</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg:#0d1117; --surface:#161b22; --surface-2:#1f2630; --border:#30363d;
+    --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff;
+    --kw-file:#d2a8ff; --kw-struct:#79c0ff; --kw-func:#7ee787; --kw-method:#ffa657;
+    --tag-int:#3fb950; --tag-ct:#d29922; --tag-cs:#f85149; --hl:#f2cc60;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  .wrap { max-width:1240px; margin:0 auto; padding:24px 28px 64px; }
+  h1 { margin:0 0 8px; font-size:24px; }
+  h2 { margin:28px 0 12px; font-size:18px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+  p.lead { color:var(--muted); margin:0 0 18px; font-size:14.5px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:16px 0 22px; padding:12px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+  .toolbar input { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:6px 10px; border-radius:6px; font-size:13px; min-width:210px; }
+  .btn { cursor:pointer; background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:6px 12px; border-radius:6px; font-size:12.5px; }
+  .btn.active { border-color:var(--accent); color:var(--accent); }
+  .badge { display:inline-block; font-size:11px; font-weight:700; padding:1px 7px; border-radius:99px; margin-left:6px; vertical-align:middle; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .b-file { background:#3b2754; color:var(--kw-file); }
+  .b-struct { background:#173252; color:var(--kw-struct); }
+  .b-func { background:#163822; color:var(--kw-func); }
+  .b-method { background:#452711; color:var(--kw-method); }
+  .b-int { background:#163822; color:var(--tag-int); }
+  .b-ct { background:#3d2e0d; color:var(--tag-ct); }
+  .b-cs { background:#491b1d; color:var(--tag-cs); }
+  .index-box { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 18px; margin-bottom:22px; }
+  .index-box ul { list-style:none; padding-left:18px; margin:4px 0; font-size:13px; }
+  .index-box > ul { padding-left:0; }
+  .index-box a { color:var(--text); text-decoration:none; }
+  .index-box a:hover { color:var(--accent); text-decoration:underline; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(520px,1fr)); gap:14px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:14px 16px; }
+  .card.hidden { display:none; }
+  .card-title { font-weight:700; font-size:14.5px; margin-bottom:6px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .card-meta { font-size:12px; color:var(--muted); margin-bottom:8px; }
+  .card ul { margin:6px 0 0; padding-left:18px; font-size:13px; }
+  .card li { margin:3px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; background:var(--surface); border:1px solid var(--border); margin:10px 0 18px; }
+  th, td { border:1px solid var(--border); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--surface-2); }
+  .mermaid { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:16px; margin:12px 0; }
+  mark.hl { background:var(--hl); color:#000; padding:0 2px; border-radius:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Builder Suite Architecture — Unified Studio &amp; Explorer Workbench</h1>
+  <p class="lead">One composable, schema-driven Builder Studio powering <strong>Pages / Views / Scopes / Templates</strong>, <strong>Verbs</strong>, <strong>Bindings</strong>, and <strong>Nouns / Schemas</strong> over <code>*studioSandbox</code>, shared <code>KindTable</code> / <code>show</code> / <code>edit</code> / <code>diff</code> / <code>code</code> regions, generic container editing (<code>property.*</code>), and a non-focusable Live Preview.</p>
+
+  <div class="toolbar">
+    <input id="filter-input" type="search" placeholder="Filter cards by symbol or file…">
+    <input id="hl-input" type="search" placeholder="Highlight text (non-filtering)…">
+    <button class="btn" id="btn-cross" type="button">Cross-Boundary Only</button>
+    <button class="btn" id="btn-reset" type="button">Reset</button>
+  </div>
+
+  <h2>Single-System Data &amp; Preview Flow</h2>
+  <div class="mermaid">
+flowchart LR
+  Entry["g D / Explorer E,n / Configs E"] --> Studio["designer.json (Builder Studio)"]
+  Studio --> Tabs["8 Inner Tabs (studio_tab.json)\nPages · Views · Scopes · Templates\nVerbs · Bindings · Nouns · Records"]
+  Tabs --> Cat["Catalog Region (KindTable)\n/ filter · dirty_gutter · conflict_gutter"]
+  Tabs --> Insp["Inspector Region (show|edit|diff|code)\nGeneric property.* container editor"]
+  Cat -->|"reads/writes"| SB["*studioSandbox\nGraphReader + RecordWriter + RecordCreator\nisolated EntityCache + DependencyIndex"]
+  Insp -->|"Patch / Create / Undo / Redo / SaveAll"| SB
+  SB -->|"SaveResult.WithApplyScreen"| Prev["Live Preview (focusable: false)\nstudio-preview adapter"]
+  Prev --> P1["Pages/Views/Scopes/Templates:\np.preview samplePage + Pin"]
+  Prev --> P2["Verbs:\ncomposedOf Pipeline + Dry-Run Trace"]
+  Prev --> P3["Bindings:\nAnalyzeConflicts + ProbeFrame"]
+  Prev --> P4["Nouns:\nLive Table + Show over Draft Schema"]
+  </div>
+
+  <h2>Symbol Index</h2>
+  <div class="index-box">
+    <ul>
+      <li><a href="#card-sandbox">subsystems/design_sandbox.go</a><span class="badge b-file">file</span> — <code>*studioSandbox</code><span class="badge b-struct">struct</span> (<code>Load</code>, <code>Query</code>, <code>Schema</code>, <code>Patch</code>, <code>Create</code>, <code>SaveRef</code>, <code>SaveAll</code>, <code>Undo</code>, <code>Redo</code>, <code>UnifiedDiff</code>)</li>
+      <li><a href="#card-focusable">subsystems/values/pageconfig.go &amp; page.go &amp; reference_picker.go</a><span class="badge b-file">file</span> — <code>RegionConfig.Focusable</code>, <code>region.selectInnerTab</code>, <code>Region.PickReference</code><span class="badge b-method">method</span></li>
+      <li><a href="#card-container">subsystems/values/container.go &amp; records.go &amp; subsystems/ui/show.go</a><span class="badge b-file">file</span> — nested <code>Field</code> schema + 8 generic <code>property.*</code> capabilities</li>
+      <li><a href="#card-conflicts">subsystems/catalog/conflicts.go &amp; hygiene_bindings_test.go</a><span class="badge b-file">file</span> — <code>AnalyzeConflicts</code><span class="badge b-func">func</span> + static <code>[</code>/<code>]</code>/<code>?</code> hygiene gate</li>
+      <li><a href="#card-preview">subsystems/ui/studio_preview.go &amp; decorators.go &amp; binding_hints.go</a><span class="badge b-file">file</span> — <code>studio-preview</code> adapter, <code>dirty_gutter</code>, <code>verb_kind</code>, <code>conflict_gutter</code>, <code>bindingHintGrid</code></li>
+      <li><a href="#card-orchestrator">subsystems/designer.go &amp; subsystems/studio_preview.go</a><span class="badge b-file">file</span> — 8-tab Studio host, Verb dry-run trace, Binding probe, Noun live Table+Show</li>
+      <li><a href="#card-data">Declarative JSON Assets</a><span class="badge b-file">file</span> — <code>designer.json</code>, <code>studio_tab.json</code>, <code>confirm_discard.json</code>, <code>kinds.json</code>, <code>settings.json</code>, <code>verbs.json</code>, <code>bindings.json</code></li>
+    </ul>
+  </div>
+
+  <h2>Component Detail Cards</h2>
+  <div class="cards" id="cards">
+    <article class="card" id="card-sandbox" data-cross="true">
+      <div class="card-title">*studioSandbox<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/design_sandbox.go</div>
+      <p>Comparable pointer handle implementing <code>GraphReader + RecordWriter + RecordCreator</code> with its own isolated <code>EntityCache</code> and <code>DependencyIndex</code> so drafts never pollute live state and hit <code>ProjectionCache</code>.</p>
+      <ul>
+        <li><code>Patch</code> / <code>Create</code> / <code>Undo</code> / <code>Redo</code> — stage multi-record drafts + trigger preview refresh <span class="badge b-int">INTERNAL</span></li>
+        <li><code>Schema(kind)</code> — synthesizes live <code>values.Schema</code> from staged <code>noun</code> drafts <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>SaveRef</code> / <code>SaveAll</code> — optimistic per-field conflict check before live commit <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>UnifiedDiff()</code> — standard unified diff consumed by shared <code>ui.buildDiff</code> <span class="badge b-ct">CROSS-TYPE</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-focusable" data-cross="true">
+      <div class="card-title">Region.Focusable &amp; PickReference<span class="badge b-method">method</span></div>
+      <div class="card-meta">subsystems/values/pageconfig.go · page.go · region.go · inner_tabs.go · reference_picker.go · form.go</div>
+      <p>Pure-data <code>focusable: false</code> skips non-interactive preview panes during <code>tab</code>/<code>shift+tab</code>/edge focus traversal. Salvages generic two-step <code>PickReference</code> from <code>designer-integrate</code>.</p>
+      <ul>
+        <li><code>Page.advanceRegion</code> / <code>focusNeighbor</code> — skips <code>!r.Focusable()</code> <span class="badge b-int">INTERNAL</span></li>
+        <li><code>region.selectInnerTab</code> — direct <code>1</code>–<code>8</code> jump on any inner-tab region <span class="badge b-ct">CROSS-TYPE</span></li>
+        <li><code>Region.PickReference</code> — untyped 2-step &amp; typed 1-step ref picker + Clear <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-container" data-cross="true">
+      <div class="card-title">Generic Schema-Driven Container Editor<span class="badge b-struct">struct</span></div>
+      <div class="card-meta">subsystems/values/container.go · records.go · details.go · subsystems/ui/show.go</div>
+      <p>Replaces raw single-line JSON editing with pure-data nested schemas (<code>ItemKind</code>, <code>ItemFields</code>, <code>ItemSchemaRef</code>, <code>Variants</code>, <code>KeyChoicesFrom</code>) and 8 generic <code>property.*</code> capabilities across all nouns and Show/Edit surfaces.</p>
+      <ul>
+        <li><code>property.enter</code> / <code>property.back</code> — breadcrumb trail over nested slices &amp; maps <span class="badge b-int">INTERNAL</span></li>
+        <li><code>property.add</code> / <code>remove</code> / <code>duplicate</code> / <code>moveUp</code> / <code>moveDown</code> — schema defaults &amp; variant pickers <span class="badge b-ct">CROSS-TYPE</span></li>
+        <li><code>KeyChoicesFrom: "verb.params"</code> — suggests sibling verb's declared params on <code>composedOf[].args</code> &amp; <code>binding.args</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-conflicts" data-cross="true">
+      <div class="card-title">catalog.AnalyzeConflicts &amp; Hygiene Gate<span class="badge b-func">func</span></div>
+      <div class="card-meta">subsystems/catalog/conflicts.go · subsystems/configs.go · hygiene_bindings_test.go</div>
+      <p>Pure conflict detector flagging exact key collisions, mode shadows, dangling verbs, and reserved <code>[</code>/<code>]</code>/<code>?</code> hijacks; fixes <code>applyNounRecord</code> live schema hot-reload.</p>
+      <ul>
+        <li><code>AnalyzeConflicts(cat)</code> — produces per-binding diagnostics for <code>conflict_gutter</code> &amp; preview <span class="badge b-int">INTERNAL</span></li>
+        <li><code>applyNounRecord</code> — always calls <code>p.records.RegisterSchema(schema)</code> on edit <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>hygiene_bindings_test.go</code> — static CI ban on non-page <code>[</code>/<code>]</code> and non-help <code>?</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-preview" data-cross="true">
+      <div class="card-title">studio-preview Adapter &amp; Decorators<span class="badge b-method">method</span></div>
+      <div class="card-meta">subsystems/ui/studio_preview.go · decorators.go · binding_hints.go · registry.go</div>
+      <p>Renders 1-line status ribbon (dirty count, frame badge, pin, sample subject) + live preview <code>ViewNode</code> + opt-out width-adaptive <code>bindingHintGrid</code>. Adds <code>dirty_gutter</code>, <code>verb_kind</code>, and <code>conflict_gutter</code> row decorators.</p>
+      <ul>
+        <li><code>dirty_gutter</code> — reads optional <code>SandboxStatus(ref)</code> from <code>rec.Reader()</code> (zero hidden fields) <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li><code>bindingHintGrid</code> — salvaged from <code>designer-integrate</code>, gated by <code>designer.showHints</code> <span class="badge b-ct">CROSS-TYPE</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-orchestrator" data-cross="true">
+      <div class="card-title">Studio Orchestration &amp; Live Previews<span class="badge b-method">method</span></div>
+      <div class="card-meta">subsystems/designer.go · subsystems/studio_preview.go (deletes design_properties.go)</div>
+      <p>Mounts <code>designer.json</code> with 8 <code>studio_tab</code> inner tabs backed by <code>*studioSandbox</code>. Deletes the 10-line fenced-markdown renderer completely.</p>
+      <ul>
+        <li>Pages/Views/Scopes/Templates — live <code>p.preview</code> with <code>FocusChoice</code> &amp; Pin <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li>Verbs — static pipeline check + scratch-sandbox <code>designer.testVerb</code> step trace <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li>Bindings — <code>AnalyzeConflicts</code> + live <code>ProbeFrame</code> original vs rebound diff <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+        <li>Nouns — live <code>table</code> (45%) + <code>show</code> (55%) over drafted <code>Schema(kind)</code> <span class="badge b-cs">CROSS-SUBSYSTEM</span></li>
+      </ul>
+    </article>
+
+    <article class="card" id="card-data" data-cross="false">
+      <div class="card-title">Declarative Pages, Bindings &amp; Settings<span class="badge b-file">file</span></div>
+      <div class="card-meta">designer.json · studio_tab.json · confirm_discard.json · kinds.json · settings.json · verbs.json · bindings.json</div>
+      <p>All 8 tabs reuse one <code>studio_tab.json</code>. Compliant bindings: <code>g D</code> global open, Explorer <code>E</code>/<code>n</code>, <code>1</code>–<code>8</code> / <code>(</code> <code>)</code> tabs, <code>g &lt;</code>/<code>g &gt;</code> frame time-travel, <code>P</code> probe, <code>T</code> test verb, <code>K</code>/<code>J</code> reorder, <code>W</code> save all, confirmed <code>x</code> discard.</p>
+      <ul>
+        <li>Deletes illegal <code>[</code>/<code>]</code> (<code>designer.frame</code>) and <code>?</code> (<code>designer.probe</code>) rows <span class="badge b-int">INTERNAL</span></li>
+        <li>Scopes Portal-only keys (<code>P</code>/<code>S</code>/<code>t</code>/<code>+</code>) to <code>portal-tabs</code> so generic <code>inner-tabs</code> stays clean <span class="badge b-int">INTERNAL</span></li>
+      </ul>
+    </article>
+  </div>
+
+  <h2>4 Builders — Shared Engine Matrix</h2>
+  <table>
+    <thead>
+      <tr><th>Builder Tab(s)</th><th>Record Kind(s)</th><th>Live Preview (Right Pane, Non-Focusable)</th><th>Key Extra Verbs</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Pages / Views / Scopes / Templates</strong></td><td><code>page</code>, <code>view</code>, <code>view.scope</code>, <code>template</code></td><td>Real <code>p.preview</code> <code>samplePage</code> + Pin Preview (<code>p</code>) + <code>FrameHistory</code></td><td><code>designer.pin</code>, <code>designer.subject</code>, <code>designer.frame</code></td></tr>
+      <tr><td><strong>Verbs</strong></td><td><code>verb</code></td><td><code>composedOf</code> pipeline cards + static checks + live Dry-Run Trace</td><td><code>designer.testVerb</code> (<code>T</code>)</td></tr>
+      <tr><td><strong>Bindings</strong></td><td><code>binding</code></td><td>Competing/Shadowing rules table + live <code>ProbeFrame</code> original vs rebound</td><td><code>designer.probe</code> (<code>P</code>), <code>designer.rebind</code> (<code>b</code>), <code>designer.toggleUnbind</code> (<code>U</code>)</td></tr>
+      <tr><td><strong>Nouns / Schemas</strong></td><td><code>noun</code></td><td>Live <code>table</code> (45%) + <code>show</code> (55%) over drafted <code>Schema(kind)</code></td><td>Hot-reload via <code>RegisterSchema</code>; Explorer <code>E</code> / <code>n</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead>
+      <tr><th>Source</th><th>Target</th><th>Contract</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>subsystems/</code> (<code>*studioSandbox</code>)</td><td><code>subsystems/values</code></td><td>Implements <code>GraphReader</code>, <code>RecordWriter</code>, <code>RecordCreator</code>, <code>EntityCacheSource</code></td></tr>
+      <tr><td><code>subsystems/ui</code> (<code>dirty_gutter</code>)</td><td><code>subsystems/</code> (<code>*studioSandbox</code>)</td><td>Optional <code>SandboxStatus(Ref) string</code> interface on <code>rec.Reader()</code></td></tr>
+      <tr><td><code>subsystems/values</code> (<code>container.go</code>)</td><td><code>subsystems/ui</code> (<code>show.go</code>)</td><td>Pure <code>ViewNode</code> facts (<code>isContainer</code>, <code>inContainer</code>, <code>containerKind</code>) + breadcrumb metadata</td></tr>
+      <tr><td><code>subsystems/</code> (<code>studio_preview.go</code>)</td><td><code>subsystems/catalog</code></td><td><code>catalog.AnalyzeConflicts(cat)</code> over sandboxed binding fork</td></tr>
+      <tr><td><code>subsystems/</code> (<code>designer.go</code>)</td><td><code>subsystems/actions</code></td><td>Scratch-sandbox <code>actions.Execute</code> for <code>designer.testVerb</code> dry-run trace</td></tr>
+    </tbody>
+  </table>
+</div>
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  const filterIn = document.getElementById('filter-input');
+  const hlIn = document.getElementById('hl-input');
+  const btnCross = document.getElementById('btn-cross');
+  const btnReset = document.getElementById('btn-reset');
+  const cards = Array.from(document.querySelectorAll('#cards .card'));
+  let crossOnly = false;
+  function applyFilter() {
+    const q = filterIn.value.trim().toLowerCase();
+    for (const c of cards) {
+      const okCross = !crossOnly || c.dataset.cross === 'true';
+      const okText = !q || c.textContent.toLowerCase().includes(q);
+      c.classList.toggle('hidden', !(okCross && okText));
+    }
+  }
+  function clearMarks(el) {
+    for (const m of el.querySelectorAll('mark.hl')) m.replaceWith(document.createTextNode(m.textContent));
+    el.normalize();
+  }
+  function applyHighlight() {
+    const q = hlIn.value.trim();
+    for (const c of cards) {
+      clearMarks(c);
+      if (!q) continue;
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      const walker = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) if (n.nodeValue.trim()) nodes.push(n);
+      for (const tn of nodes) {
+        if (!re.test(tn.nodeValue)) continue;
+        re.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let last = 0, m;
+        while ((m = re.exec(tn.nodeValue))) {
+          if (m.index > last) frag.appendChild(document.createTextNode(tn.nodeValue.slice(last, m.index)));
+          const mk = document.createElement('mark');
+          mk.className = 'hl';
+          mk.textContent = m[0];
+          frag.appendChild(mk);
+          last = re.lastIndex;
+        }
+        if (last < tn.nodeValue.length) frag.appendChild(document.createTextNode(tn.nodeValue.slice(last)));
+        tn.replaceWith(frag);
+      }
+    }
+  }
+  filterIn.addEventListener('input', applyFilter);
+  hlIn.addEventListener('input', applyHighlight);
+  btnCross.addEventListener('click', () => { crossOnly = !crossOnly; btnCross.classList.toggle('active', crossOnly); applyFilter(); });
+  btnReset.addEventListener('click', () => { filterIn.value = ''; hlIn.value = ''; crossOnly = false; btnCross.classList.remove('active'); applyFilter(); applyHighlight(); });
+</script>
+</body>
+</html>
