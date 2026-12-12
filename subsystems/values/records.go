@@ -880,6 +880,17 @@ func (s RecordSet) WithFields(fields []Field) RecordSet {
 
 // PossibleValues returns schema choices + observed values with counts for field.
 func (s RecordSet) PossibleValues(field string) []ChoiceOption {
+	var declared []ChoiceOption
+	for _, definition := range s.AllFields() {
+		if definition.Name == field {
+			declared = definition.Choices
+			break
+		}
+	}
+	return s.possibleValues(field, declared)
+}
+
+func (s RecordSet) possibleValues(field string, declared []ChoiceOption) []ChoiceOption {
 	labels := map[string]string{}
 	tones := map[string]string{}
 	var order []string
@@ -890,12 +901,8 @@ func (s RecordSet) PossibleValues(field string) []ChoiceOption {
 			tones[val] = tone
 		}
 	}
-	for _, definition := range s.AllFields() {
-		if definition.Name == field {
-			for _, choice := range definition.Choices {
-				add(choice.Value, choice.Label, choice.Tone)
-			}
-		}
+	for _, choice := range declared {
+		add(choice.Value, choice.Label, choice.Tone)
 	}
 	for _, rec := range s.items {
 		f := rec.Field(field)
@@ -923,7 +930,10 @@ func (s RecordSet) PossibleValues(field string) []ChoiceOption {
 
 // PossibleValuesWithEmpty includes the zero-valued records alongside concrete choices.
 func (s RecordSet) PossibleValuesWithEmpty(field string) []ChoiceOption {
-	options := s.PossibleValues(field)
+	return s.withEmptyOption(field, s.PossibleValues(field))
+}
+
+func (s RecordSet) withEmptyOption(field string, options []ChoiceOption) []ChoiceOption {
 	count := 0
 	for _, record := range s.items {
 		if (PropertyPredicate{Op: "empty"}).matches(record.Field(field)) {

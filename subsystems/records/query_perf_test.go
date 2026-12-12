@@ -126,3 +126,53 @@ func TestRefinedQueryCachePaginationAndInvalidation(t *testing.T) {
 		t.Fatalf("mutated record not at end after re-sort: got %s (%q)", last.Ref(), last.Title())
 	}
 }
+
+func TestRefinedQueryCacheTracksLinkedKinds(t *testing.T) {
+	t.Parallel()
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	create := func(kind, title string) *data.Record {
+		t.Helper()
+		record, _, err := store.Create(data.CreateInput{Kind: kind, Fields: map[string]any{"title": title}}, DefaultActor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return record
+	}
+	task, context := create("task", "Root"), create("context", "Before")
+	recs := New(store)
+	spec := values.QuerySpec{Kind: "task", Hops: []string{"evidence"}, Page: values.NewPagination(1, 5)}
+	query := func(wantTitle string, hits, misses int64) {
+		t.Helper()
+		got, err := recs.Query(spec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, _ := got.First()
+		if wantTitle == "" && !got.Empty() || wantTitle != "" && row.Title() != wantTitle {
+			t.Fatalf("linked query returned %+v, want %q", got.Items(), wantTitle)
+		}
+		if h, m := recs.engine.queryCache.stats(); h != hits || m != misses {
+			t.Fatalf("cache hits/misses = %d/%d, want %d/%d", h, m, hits, misses)
+		}
+	}
+	query("", 0, 1)
+	link, _, err := store.Relate(data.RelateInput{From: task.Ref(), Kind: "evidence", To: context.Ref()}, DefaultActor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query("Before", 0, 2)
+	create("note", "Unrelated")
+	query("Before", 1, 2)
+	if _, _, err := store.Patch(data.PatchInput{Ref: context.Ref(), Fields: map[string]any{"title": "After"}}, DefaultActor); err != nil {
+		t.Fatal(err)
+	}
+	query("After", 1, 3)
+	if _, err := store.Unrelate(link.From, link.Kind, link.To, DefaultActor); err != nil {
+		t.Fatal(err)
+	}
+	query("", 1, 4)
+}

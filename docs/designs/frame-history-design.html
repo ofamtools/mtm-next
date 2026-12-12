@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Frame history · Matomeru Next</title>
+<style>body{max-width:960px;margin:auto;padding:4vw;background:#10232f;color:#d5eff7;font:16px/1.55 system-ui}h1,h2{color:white}code,a{color:#72e6ca}button,input{padding:.5rem;border-radius:.4rem;border:1px solid #62899a;background:#10232f;color:inherit}small{color:#ffcd83}details,nav,td{padding:.7em;background:#193845;margin:.5rem 0}summary{cursor:pointer}#tools{position:sticky;top:0;padding:.6em;background:#10232f}mark{background:gold}li{margin:.3em 0}</style>
+<h1>Frame history <small>one transition · one entry</small></h1>
+<nav id="index"><strong>Symbol index</strong></nav>
+<h2>What a Frame is</h2>
+<ul><li><b>Frame</b>: one UI state transition, from input to final paint.</li>
+<li><b>Paint output</b>: <code>values.Frame</code>, unchanged. A Frame owns one.</li>
+<li><b>Pass</b>: one evaluation and its run. A chord replay adds a pass, not a Frame.</li>
+<li><b>Reflow</b>: the second paint replaces the first. The entry count stays one.</li>
+<li><b>Occurrence</b>: where a record is drawn. A Ref says what it is; node, parent and index say which place.</li>
+<li><b>Revision</b>: a change set number, a config snapshot and a catalog fork.</li></ul>
+<svg viewBox="0 0 900 190" width="100%" aria-label="Input becomes a Frame, the ring keeps it, and a revision reader feeds the sandbox"><g fill="#193845" stroke="#72e6ca"><rect x="1" y="10" rx="9" width="160" height="56"/><rect x="240" y="10" rx="9" width="180" height="56"/><rect x="500" y="10" rx="9" width="180" height="56"/><rect x="1" y="120" rx="9" width="160" height="56"/><rect x="240" y="120" rx="9" width="180" height="56"/><rect x="500" y="120" rx="9" width="180" height="56"/><path d="M161 38h79m180 0h80M161 148h79m180 0h80M590 66v54"/></g><g text-anchor="middle" fill="white"><text x="81" y="43">Input event</text><text x="330" y="43">TurnCoordinator</text><text x="590" y="43">FrameHistory ring</text><text x="81" y="153">Change log</text><text x="330" y="153">revisionReader</text><text x="590" y="153">designSandbox</text></g></svg>
+<h2>Reading the past without a clone</h2>
+<ul><li>Capture stores a number. It copies no rows.</li>
+<li>A read takes the current row and reverses each later change.</li>
+<li>Cost follows the changes since capture, not the size of the store.</li>
+<li>Config tables are replaced on write, so a snapshot shares them.</li>
+<li>Snapshots and forks are shared until their own revision moves.</li></ul>
+<h2>Replay safety</h2>
+<ul><li>Replay evaluates input again with the captured catalog. Evaluation is pure.</li>
+<li>Replay never executes a step. Steps, errors and effects come from the Frame.</li>
+<li>Sandbox records have no writer. Only an explicit save reaches a live one.</li></ul>
+<section id="tools"><input placeholder="Filter" id="query"><input placeholder="Highlight" id="lit"><label><input id="cross" type="checkbox"> Cross-boundary</label> <button onclick="openAll(true)">Expand all</button> <button onclick="openAll(false)">Collapse all</button></section><main></main>
+<h2>Boundary crossings matrix</h2><table><tr><th>From<th>To<th>Purpose<tr><td>TurnCoordinator<td>UI, rendering<td>Keep the final tree and paint<tr><td>FrameHistory<td>Config, catalog<td>Snapshot only when changed<tr><td>revisionReader<td>data.Store<td>Read change sets and current rows<tr><td>frameSource<td>UI<td>Load pages against one revision<tr><td>FrameReplay<td>Actions<td>Evaluate only, never execute<tr><td>designer<td>FrameHistory<td>Choose the Frame a sandbox reads</table>
+<h2>Configuration</h2><ul><li><code>frames.historyDepth</code>: Frames kept. Zero records nothing.</li><li><code>designer.frame</code>: step to another Frame with <code>[</code> and <code>]</code>.</li><li><code>designer.open</code>: takes <code>frame</code> and <code>occurrence</code>.</li></ul>
+<h2>Integration requirements</h2><ul><li><b>Bookkeeping writes</b>: the store does not log bubbled <code>updatedAt</code> or automatic <code>readAt</code> stamps, so the past value of those two cannot always be recovered.</li><li><b>Outside sources</b>: files and AI tools keep no revisions and read live.</li></ul>
+<script>
+const rows=[
+['subsystems/frame.go','Frame','Number · At · Event · Before · After · Target · Tree · Paint · Err','PURE · ARGLESS','field reads'],
+['subsystems/frame.go','Frame','Commands · Steps · Effects · Summary · Paints','PURE · ARGLESS','INTERNAL passes • CROSS-TYPE Evaluation.Command • ActionRun.Steps'],
+['subsystems/frame.go','Prototype','ReplayFrame','CROSS-SUBSYSTEM','CROSS-SUBSYSTEM Actions.WithCatalog • Actions.Evaluate • CROSS-TYPE Frame.Steps • Frame.Effects'],
+['subsystems/frame.go','Prototype','ProbeFrame','CROSS-SUBSYSTEM','INTERNAL rebind • probeKeys'],
+['subsystems/binding.go','Prototype','rebind · probeKeys · PreviewBinding','CROSS-SUBSYSTEM','CROSS-SUBSYSTEM Catalog.Fork • Actions.Evaluate • CROSS-TYPE Evaluation.Trace'],
+['subsystems/frame_history.go','sampleSource','preview · withoutDesigns','CROSS-SUBSYSTEM','CROSS-SUBSYSTEM ui.NewConfigured • UI.Preview • config.SettingsIn • CROSS-TYPE Page.WithRegions • Screen.WithRegions • Region.WithViewParams'],
+['subsystems/config/settings.go','settings','Settings · SettingsIn · String · Bool · Int · Map','CROSS-TYPE','CROSS-TYPE GraphReader.Load • Record.Raw'],
+['subsystems/frame_history.go','FrameHistory','Frames · Frame · Latest · Stats','INTERNAL','ring reads under a lock'],
+['subsystems/frame_history.go','FrameHistory','record · keep · clear','INTERNAL','ring write in constant time • keep when the depth changes'],
+['subsystems/frame_history.go','Prototype','beginFrame · recordFrame · captureRevision · captureCatalog','CROSS-SUBSYSTEM','CROSS-SUBSYSTEM Store.LatestChangeSetNumber • Config.Snapshot • INTERNAL captureCatalog'],
+['subsystems/frame_history.go','Prototype','frameSource','CROSS-SUBSYSTEM','CROSS-SUBSYSTEM Config.Over • ui.NewConfigured • Runtime.Sync • INTERNAL newPeerReader'],
+['subsystems/revision.go','revisionReader','Load · Query · Related · Relations','CROSS-TYPE','CROSS-TYPE recordOverlay.Load • Query • Related • Relations'],
+['subsystems/revision.go','revisionReader','reverse · project · restamp','CROSS-SUBSYSTEM','CROSS-SUBSYSTEM Store.ChangeSetsSince • Store.GetCurrent • Store.History • data.UniversalValues'],
+['subsystems/record_overlay.go','recordOverlay','Load · Query · Related · Relations','CROSS-TYPE','CROSS-TYPE GraphReader.Load • GraphReader.Query • QuerySpec.SelectRecords • Record.Fields'],
+['subsystems/design_sandbox.go','designSandbox','edit · replay · diff · bindings','CROSS-TYPE','CROSS-TYPE recordOverlay • Record.Sample • PropertyPatch.Fields'],
+['subsystems/designer.go','Prototype','openDesigner · design','CROSS-SUBSYSTEM','CROSS-TYPE FrameHistory.Frame • INTERNAL frameSource • CROSS-SUBSYSTEM UI.Preview'],
+['subsystems/loop.go','Prototype','Step','INTERNAL','INTERNAL beginFrame • newTurn • TurnCoordinator.Run • recordFrame'],
+['subsystems/loop.go','TurnCoordinator','Replay · Render · paint','CROSS-SUBSYSTEM','INTERNAL Run • CROSS-SUBSYSTEM UI.Project • Rendering.Paint'],
+['subsystems/config/snapshot.go','Config','Snapshot · Rev','CROSS-TYPE','CROSS-TYPE engine.snapshot • presentationStore.all'],
+['subsystems/viewtree/occurrence.go','ViewTree','Occurrences · Focused · OccurrenceAt · Resolve','PURE','INTERNAL pre-order walk over ViewNode']];
+const $=s=>document.querySelector(s);function openAll(o){document.querySelectorAll('details').forEach(d=>d.open=o)}
+function render(){const q=$('#query').value.toLowerCase(),l=$('#lit').value;
+$('main').innerHTML=rows.map((r,i)=>(!r.join(' ').toLowerCase().includes(q)||$('#cross').checked&&!r[3].includes('CROSS'))?'':('<details open id="s'+i+'"><summary><code>'+r[1]+'</code> '+r[2]+' <small>'+r[3]+'</small></summary>'+r[0]+'<p>'+r[4]+'</p></details>')).join('');
+if(l)for(const n of document.querySelectorAll('summary,p,code,small'))for(const t of [...n.childNodes])if(t.nodeType===3&&n.closest('main')){const parts=t.data.split(l);t.replaceWith(...parts.flatMap((s,i)=>i?[Object.assign(document.createElement('mark'),{textContent:l}),s]:[s]))}}
+$('#index').innerHTML+=[...new Set(rows.map(r=>r[0]))].map(f=>'<details open><summary>'+f+'</summary>'+rows.map((r,i)=>r[0]===f?'<div><a href="#s'+i+'">'+r[1]+' · '+r[2]+'</a></div>':'').join('')+'</details>').join('');
+$('#tools').oninput=render;render()</script></html>

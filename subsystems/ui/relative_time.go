@@ -14,39 +14,46 @@ func FormatRelativeTime(raw string, now time.Time) (string, bool) {
 	if !ok {
 		return raw, false
 	}
+	label, _ := relativeTime(at, now)
+	return label, true
+}
+
+// relativeTime returns the label and the first instant at which it can change.
+func relativeTime(at, now time.Time) (string, time.Time) {
 	future := at.After(now)
 	elapsed := now.Sub(at)
 	if future {
 		elapsed = at.Sub(now)
 	}
-	var count int64
+	var quantum, lower, upper time.Duration
 	var unit string
 	switch {
 	case elapsed < time.Minute:
-		return "just now", true
+		return "just now", at.Add(time.Minute)
 	case elapsed < time.Hour:
-		count, unit = int64(elapsed/time.Minute), "m"
+		quantum, unit, lower, upper = time.Minute, "m", time.Minute, time.Hour
 	case elapsed < 24*time.Hour:
-		count, unit = int64(elapsed/time.Hour), "h"
+		quantum, unit, lower, upper = time.Hour, "h", time.Hour, 24*time.Hour
 	case elapsed < 48*time.Hour:
 		if future {
-			return "tomorrow", true
+			return "tomorrow", at.Add(-24*time.Hour + time.Nanosecond)
 		}
-		return "yesterday", true
+		return "yesterday", at.Add(48 * time.Hour)
 	case elapsed < 7*24*time.Hour:
-		count, unit = int64(elapsed/(24*time.Hour)), "d"
+		quantum, unit, lower, upper = 24*time.Hour, "d", 48*time.Hour, 7*24*time.Hour
 	case elapsed < 30*24*time.Hour:
-		count, unit = int64(elapsed/(7*24*time.Hour)), "w"
+		quantum, unit, lower, upper = 7*24*time.Hour, "w", 7*24*time.Hour, 30*24*time.Hour
 	case elapsed < 365*24*time.Hour:
-		count, unit = int64(elapsed/(30*24*time.Hour)), "mo"
+		quantum, unit, lower, upper = 30*24*time.Hour, "mo", 30*24*time.Hour, 365*24*time.Hour
 	default:
-		count, unit = int64(elapsed/(365*24*time.Hour)), "y"
+		quantum, unit, lower, upper = 365*24*time.Hour, "y", 365*24*time.Hour, time.Duration(1<<63-1)
 	}
+	count := elapsed / quantum
 	label := fmt.Sprintf("%d%s", count, unit)
 	if future {
-		return "in " + label, true
+		return "in " + label, at.Add(-max(count*quantum, lower) + time.Nanosecond)
 	}
-	return label + " ago", true
+	return label + " ago", at.Add(count*quantum + min(quantum, upper-count*quantum))
 }
 
 func parseTimestamp(raw string) (time.Time, bool) {
@@ -61,29 +68,43 @@ func parseTimestamp(raw string) (time.Time, bool) {
 type timestampDisplay struct {
 	relative bool
 	now      time.Time
+	expires  *time.Time
 }
+
+const timestampExpiryParam = "timestampExpiry"
 
 func timestampDisplayFromParams(params values.Map) timestampDisplay {
 	now, ok := params["now"].(time.Time)
 	if !ok {
 		now = time.Now()
 	}
-	return timestampDisplay{relative: values.Args(params).Bool("timeRelative", true), now: now}
+	expires, _ := params[timestampExpiryParam].(*time.Time)
+	return timestampDisplay{relative: values.Args(params).Bool("timeRelative", true), now: now, expires: expires}
+}
+
+func (d timestampDisplay) format(raw string) string {
+	at, ok := parseTimestamp(raw)
+	if !ok {
+		return raw
+	}
+	label, next := relativeTime(at, d.now)
+	if d.expires != nil && (d.expires.IsZero() || next.Before(*d.expires)) {
+		*d.expires = next
+	}
+	return label
 }
 
 func (d timestampDisplay) field(f values.Field) string {
 	raw := f.DisplayText()
 	if d.relative && f.Kind == values.FieldTime {
-		text, _ := FormatRelativeTime(raw, d.now)
-		return text
+		return d.format(raw)
 	}
 	return raw
 }
 
 func (d timestampDisplay) header(raw string) string {
 	if d.relative {
-		text, _ := FormatRelativeTime(raw, d.now)
-		return text
+		return d.format(raw)
 	}
 	if at, ok := parseTimestamp(raw); ok {
 		return at.Format("2006-01-02 15:04")

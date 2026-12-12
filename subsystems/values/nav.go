@@ -38,6 +38,7 @@ type Nav struct {
 	emptyFilter     bool
 	querySource     *RecordSet
 	collectionQuery *collectionQuery
+	mountedFields   []Field
 	defaultRules    []FilterRule
 	defaultSort     []SortRule
 	defaultGroups   []string
@@ -228,6 +229,7 @@ func (n Nav) turnPage(set RecordSet, err error) (Nav, error) {
 		n.querySource = &source
 	}
 	n.items = set
+	n = n.updateMountedFields()
 	n.window.Cursor, n.window.Offset = 0, 0
 	return n.rebuild(), nil
 }
@@ -540,6 +542,7 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 		return n.refreshPanesRecord(prior, fresh).restoreSelection(ref)
 	}
 	n.items = n.items.refreshRecord(prior, fresh)
+	n = n.updateMountedFields()
 	if n.querySource != nil {
 		source := n.querySource.refreshRecord(prior, fresh)
 		n.querySource = &source

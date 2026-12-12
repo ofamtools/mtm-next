@@ -8,7 +8,7 @@ func (r Record) runtimeSubject() (RuntimeSubject, bool) {
 	}
 	ref := r.Ref()
 	props := func() Map { return runtimeProperties(r.Raw(), Map{"title": r.HumanTitle()}, ref) }
-	return RuntimeSubject{ref, props, true, func(screen Screen, patch Map) Screen {
+	return RuntimeSubject{ref, props, true, &r, func(screen Screen, patch Map) Screen {
 		return screen.mapRuntimeRegions(func(region Region) Region { return region.patchRuntimeRecord(ref, patch) })
 	}}, true
 }

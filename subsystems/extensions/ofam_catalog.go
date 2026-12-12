@@ -218,3 +218,8 @@ func (e *engine) installOFAM(ctx context.Context, ref values.Ref) (InstallResult
 	}
 	return result, e.discoverOFAM()
 }
+
+// QueryChangeSource forwards the store revision already used by this reader.
+func (r catalogReader) QueryChangeSource() values.QueryChangeReader {
+	return values.QueryChangeSource(r.GraphReader)
+}

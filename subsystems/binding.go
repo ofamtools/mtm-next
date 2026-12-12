@@ -89,39 +89,84 @@ func (p *Prototype) refreshCommandPicker(screen values.Screen) (values.Screen, e
 	}), nil
 }
 
-// PreviewBinding resolves a single chord using the same evaluator as live input.
-// Remove prior identities together so that exchanging two keys works in either order.
-func (p *Prototype) PreviewBinding(screen values.Screen, before, after []values.Record, keys []string) (values.BindingRule, bool) {
-	fork := p.catalog.Fork()
-	apply := func(records []values.Record, change func(values.BindingRule) (values.SaveResult, error)) bool {
+// rebind copies base with before's binding records replaced by after's.
+// Prior identities go together so that exchanging two keys works in either order.
+func rebind(base *catalog.Catalog, before, after []values.Record) (*catalog.Catalog, error) {
+	fork := base.Fork()
+	apply := func(records []values.Record, change func(values.BindingRule) (values.SaveResult, error)) error {
 		for _, rec := range records {
 			rule, err := as[values.BindingRule](rec)
 			if err != nil {
-				return false
+				return err
 			}
 			if _, err := change(rule); err != nil {
-				return false
+				return err
 			}
 		}
-		return true
+		return nil
 	}
-	if !apply(before, fork.Writer().Unbind) || !apply(after, fork.Writer().Bind) {
+	if err := apply(before, fork.Writer().Unbind); err != nil {
+		return nil, err
+	}
+	return fork, apply(after, fork.Writer().Bind)
+}
+
+// KeyProbe is what a sequence of keys resolves to, without running it.
+type KeyProbe struct {
+	claim   *values.LiveBinding
+	command values.Command
+}
+
+// Command returns the resolved action with the arguments it would run with,
+// a captured character included.
+func (k KeyProbe) Command() (values.Command, bool) { return k.command, k.claim != nil }
+
+// Rule returns the binding that claimed the keys.
+func (k KeyProbe) Rule() (values.BindingRule, bool) {
+	if k.claim == nil {
 		return values.BindingRule{}, false
 	}
-	actions := p.actions.WithCatalog(fork.Reader())
-	var claim *values.LiveBinding
+	return k.claim.Rule, true
+}
+
+func (k KeyProbe) String() string {
+	if k.claim == nil {
+		return "unbound"
+	}
+	if char := k.command.Args.String("char", ""); char != "" {
+		return k.command.Verb + " " + char
+	}
+	return k.command.Verb
+}
+
+// probeKeys resolves one chord using the same evaluator as live input.
+func (p *Prototype) probeKeys(bindings *catalog.Catalog, screen values.Screen, keys []string) KeyProbe {
+	actions := p.actions.WithCatalog(bindings.Reader())
+	var probe KeyProbe
 	for i, key := range keys {
 		eval := actions.Evaluate(values.KeyEvent{Key: key}, screen)
 		if !eval.Pending() && (!eval.Ready() || i != len(keys)-1) {
-			return values.BindingRule{}, false
+			return KeyProbe{}
 		}
 		if _, awaiting := screen.Chord().CharacterCommand(); !awaiting {
-			claim = eval.Trace().Winner
+			probe.claim = eval.Trace().Winner
+		}
+		if command, ok := eval.Command(); ok {
+			probe.command = command
+		} else if probe.claim != nil {
+			probe.command = values.Command{Verb: probe.claim.Rule.Verb, Args: probe.claim.Rule.Args}
 		}
 		screen = eval.Screen()
 	}
-	if claim == nil {
+	return probe
+}
+
+// PreviewBinding resolves keys on screen with before's binding records
+// replaced by after's.
+func (p *Prototype) PreviewBinding(screen values.Screen, before, after []values.Record, keys []string) (values.BindingRule, bool) {
+	bindings, err := rebind(p.catalog, before, after)
+	if err != nil {
 		return values.BindingRule{}, false
 	}
-	return claim.Rule, true
+	return p.probeKeys(bindings, screen, keys).Rule()
 }

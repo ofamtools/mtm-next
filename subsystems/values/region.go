@@ -129,6 +129,9 @@ type Region struct {
 	failedFollowRev      int64
 	failedFollowRoute    string
 
+	followQueryRevision  queryRevision
+	pendingQueryRevision queryRevision
+
 	markdownScrolled bool
 
 	markdownGeometry *ScrollGeometry
@@ -235,6 +238,7 @@ func (r Region) ownsLeafFocus() bool {
 func (r Region) refresh(fresh Region) Region {
 	if fresh.IsCollectionFollower() && fresh.followRef != r.followRef {
 		fresh.nav, fresh.followRef, fresh.followRev = r.nav, r.followRef, r.followRev
+		fresh.followQueryRevision, fresh.followTargets = r.followQueryRevision, r.followTargets
 	} else if fresh.FollowMode() == FollowDebounced {
 		fresh.nav = r.nav
 	} else {

@@ -10,6 +10,7 @@ type RuntimeSubject struct {
 	ref       Ref
 	read      func() Map
 	transient bool
+	record    *Record
 	apply     func(Screen, Map) Screen
 }
 
@@ -46,7 +47,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 	var out []RuntimeSubject
 	out = append(out, RuntimeSubject{s.Ref(), func() Map {
 		return runtimeProperties(s.properties, Map{"title": s.Title(), "theme": s.Theme(), "width": s.Size().Width, "height": s.Size().Height}, s.Ref())
-	}, false, func(cur Screen, patch Map) Screen {
+	}, false, nil, func(cur Screen, patch Map) Screen {
 		a := Args(patch)
 		cur.properties = patchProperties(cur.properties, patch)
 		cur.theme = a.String("theme", cur.theme)
@@ -56,7 +57,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 	app := s.ApplicationRef()
 	out = append(out, RuntimeSubject{app, func() Map {
 		return runtimeProperties(s.application, Map{"title": Args(s.application).String("title", "Matomeru"), "live": Args(s.application).Bool("live", true)}, app)
-	}, false, func(cur Screen, patch Map) Screen {
+	}, false, nil, func(cur Screen, patch Map) Screen {
 		cur.application = patchProperties(cur.application, patch)
 		return cur
 	}})
@@ -68,7 +69,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 		}
 		seen[page.Ref()] = true
 		ref := page.Ref()
-		out = append(out, RuntimeSubject{ref, page.runtimeProperties, false, func(cur Screen, patch Map) Screen {
+		out = append(out, RuntimeSubject{ref, page.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 			return cur.mapRuntimePages(func(p Page) Page {
 				if p.Ref() != ref {
 					return p
@@ -84,7 +85,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 				}
 			}
 			ref := region.Ref()
-			out = append(out, RuntimeSubject{ref, region.runtimeProperties, false, func(cur Screen, patch Map) Screen {
+			out = append(out, RuntimeSubject{ref, region.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 				return cur.mapRuntimeRegions(func(r Region) Region {
 					if r.Ref() != ref {
 						return r
@@ -94,7 +95,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 			}})
 			if input, ok := region.Input(); ok {
 				ref := input.Ref()
-				out = append(out, RuntimeSubject{ref, input.runtimeProperties, false, func(cur Screen, patch Map) Screen {
+				out = append(out, RuntimeSubject{ref, input.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 					return cur.mapRuntimeRegions(func(r Region) Region { return r.mapRuntimeInput(ref, patch) })
 				}})
 			}
@@ -106,7 +107,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 	for _, layer := range s.Layers() {
 		visit(layer.Page())
 		ref := layer.Ref()
-		out = append(out, RuntimeSubject{ref, layer.runtimeProperties, false, func(cur Screen, patch Map) Screen { cur.layers = cur.layers.patchRuntime(ref, patch); return cur }})
+		out = append(out, RuntimeSubject{ref, layer.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen { cur.layers = cur.layers.patchRuntime(ref, patch); return cur }})
 	}
 	for _, page := range s.Tabs().Pages() {
 		visit(page)
@@ -126,6 +127,18 @@ func (s Screen) mapRuntimePages(fn func(Page) Page) Screen {
 	s.tabs = s.tabs.mapPages(walk)
 	return s
 }
+
+// WithRegions applies fn to every region mounted on the page, those of its
+// inner tabs included.
+func (p Page) WithRegions(fn func(Region) Region) Page {
+	return p.mapRuntimeRegions(func(r Region) Region {
+		return fn(r.mapRuntimePages(func(inner Page) Page { return inner.WithRegions(fn) }))
+	})
+}
+
+// WithRegions applies fn to every region mounted on the screen.
+func (s Screen) WithRegions(fn func(Region) Region) Screen { return s.mapRuntimeRegions(fn) }
+
 func (s Screen) mapRuntimeRegions(fn func(Region) Region) Screen {
 	return s.mapRuntimePages(func(p Page) Page { return p.mapRuntimeRegions(fn) })
 }
@@ -145,12 +158,10 @@ func (s RuntimeSubject) Record(schema Schema, reader GraphReader, writer RecordW
 	return record.withTransient(s.transient)
 }
 
-// RevisionValue tracks native engine changes. Transient rows are changed by their
-// writer (which advances its revision) or rebuilt from the owning source revision.
-// Their full properties remain available lazily through Properties.
+// RevisionValue compares mounted subjects without materializing transient rows.
 func (s RuntimeSubject) RevisionValue() any {
 	if s.transient {
-		return s.Ref()
+		return s.record
 	}
 	return s.Properties()
 }

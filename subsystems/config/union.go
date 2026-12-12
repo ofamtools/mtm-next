@@ -70,3 +70,7 @@ func (u *union) SchemaKinds() []string {
 	}
 	return kinds
 }
+
+func (u *union) QueryChangeSource() values.QueryChangeReader {
+	return values.QueryChangeSource(u.primary)
+}

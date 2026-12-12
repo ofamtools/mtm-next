@@ -3,6 +3,7 @@ package records
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sync"
 
@@ -20,6 +21,7 @@ type refinedCacheEntry struct {
 	regRev   int64
 	items    []values.Record
 	fields   []values.Field
+	kinds    []string
 }
 
 type refinedQueryCache struct {
@@ -34,7 +36,7 @@ func newRefinedQueryCache(maxEntries int) *refinedQueryCache {
 	return &refinedQueryCache{max: maxEntries}
 }
 
-func (c *refinedQueryCache) get(key string, storeRev, regRev int64) (refinedCacheEntry, bool) {
+func (c *refinedQueryCache) get(key string, storeRev, regRev int64, unchanged func(int64, int64, []string) bool) (refinedCacheEntry, bool) {
 	if c == nil {
 		return refinedCacheEntry{}, false
 	}
@@ -44,22 +46,23 @@ func (c *refinedQueryCache) get(key string, storeRev, regRev int64) (refinedCach
 		if entry.key != key {
 			continue
 		}
-		if entry.storeRev == storeRev && entry.regRev == regRev {
+		if entry.regRev == regRev && (entry.storeRev == storeRev ||
+			entry.kinds != nil && unchanged(entry.storeRev, storeRev, entry.kinds)) {
+			entry.storeRev = storeRev
 			if i > 0 {
 				copy(c.entries[1:i+1], c.entries[:i])
-				c.entries[0] = entry
 			}
+			c.entries[0] = entry
 			c.hits++
 			return entry, true
 		}
-		c.entries = slices.Delete(c.entries, i, i+1)
 		break
 	}
 	c.misses++
 	return refinedCacheEntry{}, false
 }
 
-func (c *refinedQueryCache) put(key string, storeRev, regRev int64, items []values.Record, fields []values.Field) {
+func (c *refinedQueryCache) put(key string, storeRev, regRev int64, items []values.Record, fields []values.Field, kinds []string) {
 	if c == nil || c.max <= 0 {
 		return
 	}
@@ -69,11 +72,15 @@ func (c *refinedQueryCache) put(key string, storeRev, regRev int64, items []valu
 		regRev:   regRev,
 		items:    items,
 		fields:   fields,
+		kinds:    kinds,
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for i, existing := range c.entries {
 		if existing.key == key {
+			if existing.storeRev > storeRev || existing.regRev > regRev {
+				return
+			}
 			c.entries = slices.Delete(c.entries, i, i+1)
 			break
 		}
@@ -113,13 +120,6 @@ func refinedQueryKey(spec values.QuerySpec) (string, bool) {
 		return "", false
 	}
 	return string(raw), true
-}
-
-func (e *engine) cacheRevision() (int64, int64) {
-	if e.store == nil {
-		return 0, 0
-	}
-	return e.Rev(), e.store.Registry().Revision()
 }
 
 // Query returns the live records selected by spec. A plain paged query
@@ -188,7 +188,7 @@ func (e *engine) queryRefined(plan search.QueryPlan) (values.RecordSet, error) {
 	if plan.IsPaged() {
 		return e.queryPagedRefined(plan, spec)
 	}
-	set, err := e.refined(plan, spec.Limit)
+	set, err := e.refined(plan, spec.Limit, e)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
@@ -196,42 +196,54 @@ func (e *engine) queryRefined(plan search.QueryPlan) (values.RecordSet, error) {
 }
 
 func (e *engine) queryPagedRefined(plan search.QueryPlan, spec values.QuerySpec) (values.RecordSet, error) {
-	canCache := e.queryCache != nil && !e.store.HasExternalReader()
-	var key string
-	var storeRev, regRev int64
+	key, keyOK := refinedQueryKey(spec)
+	storeRev, regRev, revisionOK := e.QueryChangeRevision()
+	canCache := e.queryCache != nil && keyOK && revisionOK
+	var reader values.GraphReader = e
+	var tracked *queryTraversal
+	var kinds []string
 	if canCache {
-		if k, ok := refinedQueryKey(spec); ok {
-			key = k
-			storeRev, regRev = e.cacheRevision()
-			if entry, hit := e.queryCache.get(key, storeRev, regRev); hit {
-				return values.NewPagedRecordSet(plan.CutPage(entry.items), e, spec, plan.Page(), len(entry.items)).WithFields(entry.fields), nil
-			}
-		} else {
-			canCache = false
+		if entry, hit := e.queryCache.get(key, storeRev, regRev, e.QueryKindsUnchanged); hit {
+			return values.NewPagedRecordSet(plan.CutPage(entry.items), e, spec, plan.Page(), len(entry.items)).WithFields(entry.fields), nil
+		}
+		// Store text queries can resolve property paths and relation clauses.
+		if spec.Kind != "" && !plan.IsTextSearch() {
+			kinds = []string{spec.Kind}
+		}
+		if len(spec.Hops) != 0 {
+			tracked = &queryTraversal{engine: e, kinds: map[string]bool{spec.Kind: true}}
+			reader = tracked
 		}
 	}
-	set, err := e.refined(plan, 0)
+	set, err := e.refined(plan, 0, reader)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
 	items := set.Items()
 	fields := set.AllFields()
-	if canCache {
-		revAfter, regAfter := e.cacheRevision()
-		if revAfter == storeRev && regAfter == regRev {
-			e.queryCache.put(key, storeRev, regRev, items, fields)
+	if canCache && (tracked == nil || !tracked.failed) {
+		if tracked != nil && kinds != nil {
+			if tracked.kinds[""] {
+				kinds = nil
+			} else {
+				kinds = slices.Sorted(maps.Keys(tracked.kinds))
+			}
+		}
+		revAfter, regAfter, ok := e.QueryChangeRevision()
+		if ok && revAfter == storeRev && regAfter == regRev {
+			e.queryCache.put(key, storeRev, regRev, items, fields, kinds)
 		}
 	}
 	return values.NewPagedRecordSet(plan.CutPage(items), e, spec, plan.Page(), len(items)).WithFields(fields), nil
 }
 
-func (e *engine) refined(plan search.QueryPlan, limit int) (values.RecordSet, error) {
+func (e *engine) refined(plan search.QueryPlan, limit int, reader values.GraphReader) (values.RecordSet, error) {
 	recs, sorted, err := e.fetch(plan)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
 	schema, _ := e.Schema(plan.Spec().Kind)
-	set := values.NewRecordSet(e.projector().records(recs), e).WithFields(schema.Fields)
+	set := values.NewRecordSet(e.projector().records(recs), reader).WithFields(schema.Fields)
 	return plan.Refine(set, sorted, limit).WithFields(set.AllFields()), nil
 }
 
@@ -265,4 +277,34 @@ func (e *engine) searchCandidates(plan search.QueryPlan) ([]data.Record, error) 
 		recs[i] = hit.Record
 	}
 	return recs, err
+}
+
+// QueryChangeRevision reports the revisions needed to validate a query read.
+func (e *engine) QueryChangeRevision() (store, schema int64, ok bool) {
+	if e.store == nil || e.store.HasExternalReader() {
+		return 0, 0, false
+	}
+	rev, err := e.store.LatestChangeSetNumber()
+	return rev, e.store.Registry().Revision(), err == nil
+}
+
+// QueryKindsUnchanged validates a targeted delta against the expected revision.
+func (e *engine) QueryKindsUnchanged(since, through int64, kinds []string) bool {
+	if e.store == nil || e.store.HasExternalReader() || since > through {
+		return false
+	}
+	if since == through {
+		return true
+	}
+	delta, err := e.store.ChangedKindsSince(since)
+	if err != nil || delta.FullRebuild || len(delta.Kinds) == 0 {
+		return false
+	}
+	for _, kind := range kinds {
+		if delta.Kinds[kind] {
+			return false
+		}
+	}
+	rev, err := e.store.LatestChangeSetNumber()
+	return err == nil && rev == through
 }

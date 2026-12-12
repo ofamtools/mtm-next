@@ -120,6 +120,9 @@ func (d designer) markdown(height int) string {
 		}
 	}
 	fmt.Fprintf(&out, "\n\nSandbox **%d/%d**", d.sandbox.applied, len(d.sandbox.history))
+	if d.frame != 0 {
+		fmt.Fprintf(&out, " · frame #%d", d.frame)
+	}
 	if d.pinned {
 		fmt.Fprintf(&out, " · pinned %s", d.preview)
 	}
@@ -175,7 +178,7 @@ func (d designer) markdown(height int) string {
 	}
 	out.WriteString("\n```\n\n")
 	var hints []string
-	for _, rule := range d.catalog.ForNoun("region").Bindings("designer") {
+	for _, rule := range d.source.catalog.Reader().ForNoun("region").Bindings("designer") {
 		if rule.Mode == "designer" && len(rule.Keys) > 0 {
 			hints = append(hints, strings.Join(rule.Keys, " ")+" "+rule.Hint)
 		}

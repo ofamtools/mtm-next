@@ -64,8 +64,18 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 			targets = source.TargetPanes()
 		}
 	}
-	if follower.followRef == ref && follower.followRev == rev && slices.Equal(follower.followTargets, targets) {
-		return p, nil
+	if follower.followRef == ref && slices.Equal(follower.followTargets, targets) {
+		if follower.followRev == rev {
+			return p, nil
+		}
+		if next, unchanged := follower.acceptUnchangedCollection(p.reader, rev); unchanged {
+			return p.UpdateRegion(follower.ID(), func(Region) Region { return next }), nil
+		}
+	}
+	if entry, valid := follower.cachedCollectionNav(ref, rev, targets, p.reader); valid && follower.kind != RegionForm {
+		return p.UpdateRegion(follower.ID(), func(cur Region) Region {
+			return cur.restoreCachedCollection(ref, entry)
+		}), nil
 	}
 	if ref.IsZero() {
 		selected = Record{}
@@ -100,6 +110,10 @@ const maxScopedNavs = 64
 
 func (r Region) followCollectionTargets(record Record, route Route, reader GraphReader, rev int64, targets []Ref) (Region, error) {
 	ref := record.Ref()
+	var revision queryRevision
+	if r.source.From == SourceQuery && !ref.IsZero() {
+		revision = readQueryRevision(reader, rev)
+	}
 	if ref == r.followRef && len(r.detailTrail) > 0 {
 		current, _ := r.Selected()
 		fresh, err := reader.Load(current.Ref())
@@ -125,26 +139,30 @@ func (r Region) followCollectionTargets(record Record, route Route, reader Graph
 		r.formField = 0
 		r = r.CloseInput()
 	case r.kind != RegionForm:
-		r, nav = r.swapScopedNav(ref, nav)
+		r, nav = r.swapScopedNav(ref, nav, true)
 	}
 	r.nav, r.followRef, r.followRev, r.followTargets = nav, ref, rev, slices.Clone(targets)
+	r.followQueryRevision = revision
 	return r, nil
 }
 
-func (r Region) swapScopedNav(next Ref, fresh Nav) (Region, Nav) {
+func (r Region) swapScopedNav(next Ref, fresh Nav, refresh bool) (Region, Nav) {
 	cache := make(map[Ref]scopedNavEntry, len(r.scopedNav)+1)
 	maps.Copy(cache, r.scopedNav)
 	order := slices.Clone(r.scopedNavOrder)
 	if !r.followRef.IsZero() {
 		cache[r.followRef] = scopedNavEntry{
-			nav:     r.nav,
-			rev:     r.followRev,
-			targets: slices.Clone(r.followTargets),
+			nav:      r.nav,
+			rev:      r.followRev,
+			revision: r.followQueryRevision,
+			targets:  slices.Clone(r.followTargets),
 		}
 		order = touchScopedCacheOrder(order, r.followRef, maxScopedNavs, cache)
 	}
 	if prior, ok := cache[next]; ok {
-		fresh = prior.nav.refresh(fresh)
+		if refresh {
+			fresh = prior.nav.refresh(fresh)
+		}
 		delete(cache, next)
 		order = removeScopedCacheOrder(order, next)
 	}

@@ -18,6 +18,8 @@
   {"nounKind":"region","mode":"designer","keys":["?"],"verb":"designer.probe","hint":"Test preview binding"},
   {"nounKind":"region","mode":"designer","keys":["p"],"verb":"designer.pin","hint":"Pin or release sample"},
   {"nounKind":"region","mode":"designer","keys":["r"],"verb":"designer.refresh","hint":"Refresh sample"},
+  {"nounKind":"region","mode":"designer","keys":["["],"verb":"designer.frame","args":{"delta":-1},"hint":"Earlier frame"},
+  {"nounKind":"region","mode":"designer","keys":["]"],"verb":"designer.frame","args":{"delta":1},"hint":"Later frame"},
   {"nounKind":"screen","keys":["g","E"],"verb":"app.openOfam","exceptModes":["insert","normal","terminal","terminal-leader","query-input","query-pattern","multi-select","paint-text","paint-palette","query-badges","query-config"],"hint":"OFAM tools"},
   {"nounKind":"list","mode":"ofam-tools","keys":["I"],"verb":"ofam.install","args":{"tool":"$subject"},"hint":"install or upgrade"},
   {"nounKind":"list","mode":"ofam-tools","keys":["r"],"verb":"ofam.refresh","hint":"refresh tools"},

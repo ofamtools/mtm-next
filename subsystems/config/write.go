@@ -183,38 +183,3 @@ func (s *engine) PageConfig(id string) (values.PageConfig, bool, error) {
 	}
 	return cfg, true, nil
 }
-
-// setting returns the value of the setting record key.
-func (s *engine) setting(key string) (any, bool) {
-	rec, err := s.Load(values.Ref{Kind: "setting", ID: key})
-	if err != nil {
-		return nil, false
-	}
-	v, ok := rec.Raw()["value"]
-	return v, ok
-}
-
-// String returns setting key as a string, else fallback.
-func (s *engine) String(key, fallback string) string {
-	v, _ := s.setting(key)
-	return values.Args{"v": v}.String("v", fallback)
-}
-
-// Bool returns setting key as a bool, else fallback.
-func (s *engine) Bool(key string, fallback bool) bool {
-	v, _ := s.setting(key)
-	return values.Args{"v": v}.Bool("v", fallback)
-}
-
-// Int returns setting key as an int, else fallback.
-func (s *engine) Int(key string, fallback int) int {
-	v, _ := s.setting(key)
-	return values.Args{"v": v}.Int("v", fallback)
-}
-
-// Map returns an object setting as an independent value snapshot.
-func (s *engine) Map(key string) values.Map {
-	v, _ := s.setting(key)
-	m, _ := v.(map[string]any)
-	return values.CopyJSONMap(m)
-}

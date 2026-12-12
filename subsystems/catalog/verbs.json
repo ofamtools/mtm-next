@@ -1,6 +1,7 @@
 [
   {"id":"designer.subject","description":"Choose a sample record","params":[{"name":"value","type":"string"}]},
-  {"id":"designer.open","description":"Open Page Designer","params":[{"name":"definition","type":"ref"},{"name":"ref","type":"ref"},{"name":"view","type":"string"}]},
+  {"id":"designer.open","description":"Open Page Designer","params":[{"name":"definition","type":"ref"},{"name":"ref","type":"ref"},{"name":"view","type":"string"},{"name":"frame","type":"int"},{"name":"occurrence","type":"string"}]},
+  {"id":"designer.frame","description":"Read an earlier or later frame","params":[{"name":"delta","type":"int"}]},
   {"id":"designer.select","description":"Select definition","params":[{"name":"definition","type":"ref"}]},
   {"id":"designer.move","description":"Move selection","params":[{"name":"delta","type":"int"}]},
   {"id":"designer.tab","description":"Next tab"},

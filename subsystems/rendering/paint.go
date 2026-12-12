@@ -36,10 +36,12 @@ type engine struct {
 	renderer         *ui.Renderer
 	settings         values.SettingsReader
 	themes           map[string]themeDefinition
+	themesRevision   uint64
 	scopePalettes    map[string]string
 	themeError       error
 	adapters         map[values.Surface]SurfaceAdapter
 	markdownGeometry map[string]markdownGeometryEntry
+	recordTones      recordToneCache
 }
 
 // newEngine builds an engine with the four built-in surface adapters.
@@ -96,7 +98,7 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	}
 	root := e.renderThemeSamples(tree.Root(), baseTheme, tree.FocusID(), size)
 	globalTheme := e.withFocusColor(e.resolveTheme(target.Theme), choice)
-	root, theme = e.scopeRecordThemes(root, theme, globalTheme)
+	root, theme = e.compileRecordThemes(root, theme, globalTheme, &e.recordTones)
 	styledTree := viewtree.New(root, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
 	root = e.renderCardLists(root, theme, tree.FocusID(), size, focusBg)
 	frame, solved := e.renderer.Render(root, theme, tree.FocusID(), size.Width, size.Height)

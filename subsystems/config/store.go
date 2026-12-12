@@ -161,7 +161,7 @@ var (
 	_ values.GraphReader    = (*engine)(nil)
 	_ values.RecordWriter   = (*engine)(nil)
 	_ values.PageSource     = (*engine)(nil)
-	_ values.SettingsReader = (*engine)(nil)
+	_ values.SettingsReader = settings{}
 )
 
 func readKindSpecs() ([]kindSpec, error) {

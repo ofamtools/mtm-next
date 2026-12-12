@@ -264,3 +264,40 @@ func TestTransparentQueryDefaultsConfiguredWhereSortAndGroup(t *testing.T) {
 	screen = listKeys(t, proto, screen, "g", "F")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Current note")
 }
+
+func TestMountedContextQuerySkipsUnrelatedWrites(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	context := createPortalRecord(t, proto, "context", values.Map{"title": "Keep this", "contextKind": "url"})
+	screen := openQueryCollection(t, proto, values.Route{View: "classic_context_index"}, "context")
+	screen = commandCollection(t, proto, screen, "query.filter", nil)
+	screen = listKeys(t, proto, selectQueryBadge(t, proto, screen, "f", "contextKind"), "space")
+	screen = listKeys(t, proto, toggleQueryChoiceOption(t, proto, screen, "contextKind", "URL"), "enter")
+	before := screen.Top().Page().Revision()
+
+	createPortalRecord(t, proto, "note", values.Map{"title": "Unrelated"})
+	next, effects := screen.RefreshTopAsync()
+	collectionLoads := slices.ContainsFunc(effects, func(effect values.Effect) bool {
+		return effect.Kind == values.EffectPageLoad && effect.NodeID == ""
+	})
+	if collectionLoads || next.Top().Page().Revision() == before {
+		t.Fatalf("unrelated write did not advance the mounted Context collection, effects=%v", effects)
+	}
+	nav := collectionRegion(t, next).Nav()
+	if selected, ok := nav.Selected(); !ok || selected.Ref() != context.Ref() || !nav.Filter().ReferencesField("contextKind") {
+		t.Fatalf("mounted result lost its selected context or applied filter")
+	}
+	synced, err := screen.RefreshTop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if synced.Top().Page().Revision() != next.Top().Page().Revision() {
+		t.Fatal("synchronous refresh did not accept the same delta")
+	}
+
+	createPortalRecord(t, proto, "context", values.Map{"title": "Keep another", "contextKind": "url"})
+	_, effects = next.RefreshTopAsync()
+	if len(effects) != 1 || effects[0].Kind != values.EffectPageLoad {
+		t.Fatalf("Context write did not schedule a refresh, effects=%v", effects)
+	}
+}

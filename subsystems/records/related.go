@@ -23,14 +23,34 @@ import (
 // Each record is returned once, archived ones included (their
 // archiveStatus says so).
 func (e *engine) Related(from values.Ref, hop string) ([]values.Record, error) {
+	return e.related(from, hop, nil)
+}
+
+func (e *engine) related(from values.Ref, hop string, kinds map[string]bool) ([]values.Record, error) {
 	at := coreRef(from)
-	walk := relatedWalk{engine: e, at: at, hop: hop, seen: map[core.Ref]bool{at: true}}
+	walk := relatedWalk{engine: e, at: at, hop: hop, seen: map[core.Ref]bool{at: true}, kinds: kinds}
+	if kinds != nil {
+		kinds[from.Kind], kinds[hop] = true, true
+	}
 	for _, step := range []func() error{walk.relations, walk.ownRefs, walk.referrers} {
 		if err := step(); err != nil {
 			return nil, fmt.Errorf("records: related %s %s: %w", from, hop, err)
 		}
 	}
 	return e.projector().records(walk.found), nil
+}
+
+// queryTraversal records every kind consulted by a refined query's hops.
+type queryTraversal struct {
+	*engine
+	kinds  map[string]bool
+	failed bool
+}
+
+func (t *queryTraversal) Related(from values.Ref, hop string) ([]values.Record, error) {
+	rows, err := t.engine.related(from, hop, t.kinds)
+	t.failed = t.failed || err != nil
+	return rows, err
 }
 
 // relatedWalk gathers the records of one Related call.
@@ -40,11 +60,15 @@ type relatedWalk struct {
 	hop    string
 	seen   map[core.Ref]bool
 	found  []data.Record
+	kinds  map[string]bool
 }
 
 // add loads ref as it is now and keeps it; an end that is no record (a
 // tag, the workspace) is left out.
 func (w *relatedWalk) add(ref core.Ref) error {
+	if w.kinds != nil {
+		w.kinds[ref.Kind] = true
+	}
 	if w.seen[ref] {
 		return nil
 	}

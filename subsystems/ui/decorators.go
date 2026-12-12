@@ -28,6 +28,7 @@ func (d DecoratorFunc) Decorate(rec values.Record) []ochazukeui.Badge { return d
 // DecoratorRegistry maps decorator keys to RowDecorators.
 type DecoratorRegistry struct {
 	decorators map[string]RowDecorator
+	revision   uint64
 }
 
 // NewDecoratorRegistry returns a registry holding every built-in decorator.
@@ -42,7 +43,10 @@ func NewDecoratorRegistry() *DecoratorRegistry {
 }
 
 // Register adds or replaces a decorator under its Key.
-func (r *DecoratorRegistry) Register(d RowDecorator) { r.decorators[d.Key()] = d }
+func (r *DecoratorRegistry) Register(d RowDecorator) {
+	r.decorators[d.Key()] = d
+	r.revision++
+}
 
 // Lookup returns the decorator registered under key.
 func (r *DecoratorRegistry) Lookup(key string) (RowDecorator, bool) {

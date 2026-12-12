@@ -181,6 +181,13 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	backToContext = stepAndSettle(t, proto, backToContext, "tab")
 	assertPreviewQueryIntact(t, backToContext, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
+	createPortalRecord(t, proto, "note", values.Map{"title": "Unrelated to the preview"})
+	backToContext, effects := backToContext.SyncPreviews(0)
+	if len(effects) != 0 {
+		t.Fatalf("unrelated write scheduled preview work: %v", effects)
+	}
+	assertPreviewQueryIntact(t, backToContext, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
+
 	// Star the context record (bumping storeRev), then Ctrl+O back to Explorer:
 	// live data refreshes while preserving the active filter, sort, group, and visibility.
 	editShow := stepAndSettle(t, proto, backToContext, "enter")

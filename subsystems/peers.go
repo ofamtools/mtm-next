@@ -212,3 +212,18 @@ func (r peerReader) RelatedBatch(from []values.Ref, hops []string) (map[values.R
 	}
 	return out, nil
 }
+
+// QueryChangeSource forwards the primary store change feed. Mounted values
+// still compare the outer graph revision to detect changes from other peers.
+func (r peerReader) QueryChangeSource() values.QueryChangeReader {
+	return values.QueryChangeSource(r.primary)
+}
+
+// QueryStoreRevisionWeight counts how often the same store contributes to Rev.
+func (r peerReader) QueryStoreRevisionWeight(source values.QueryChangeReader) int64 {
+	weight := values.QueryStoreRevisionWeight(r.primary, source)
+	for _, peer := range r.readers {
+		weight += values.QueryStoreRevisionWeight(peer, source)
+	}
+	return weight
+}

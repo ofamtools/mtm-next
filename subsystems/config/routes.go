@@ -92,14 +92,14 @@ func (p *engine) declaredDefaultRoute(rec values.Record, live values.SettingsRea
 
 func (p *engine) routeEnvironment(rec values.Record, live values.SettingsReader) (values.Map, error) {
 	if live == nil {
-		live = p
+		live = settings{p}
 	}
-	settings, err := p.Query(values.QuerySpec{Kind: "setting"})
+	records, err := p.Query(values.QuerySpec{Kind: "setting"})
 	if err != nil {
 		return nil, err
 	}
 	nested := values.Map{}
-	for _, setting := range settings.Items() {
+	for _, setting := range records.Items() {
 		key := setting.Ref().ID
 		value := setting.Field("value").Value
 		switch fallback := value.(type) {

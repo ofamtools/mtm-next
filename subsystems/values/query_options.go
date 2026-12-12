@@ -3,6 +3,7 @@ package values
 import (
 	"fmt"
 	"slices"
+	"time"
 )
 
 // QueryOption is an immutable projection of a configuration control.
@@ -105,10 +106,15 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 		}
 	}
 	context := d.base.WithRules(d.rules).withoutField(rule.Field)
-	set := d.source.Filter(context)
-	options := d.source.PossibleValuesWithEmpty(rule.Field)
+	set := d.source
+	if context.Active() {
+		match := context.matcher(d.fields...)
+		set.items = slices.DeleteFunc(slices.Clone(set.items), func(rec Record) bool { return !match(rec) })
+	}
+	definition, _ := d.sourceField(rule.Field)
+	options := d.source.withEmptyOption(rule.Field, d.source.possibleValues(rule.Field, definition.Choices))
 	counts := make(map[string]int)
-	for _, option := range set.PossibleValuesWithEmpty(rule.Field) {
+	for _, option := range set.withEmptyOption(rule.Field, set.possibleValues(rule.Field, definition.Choices)) {
 		counts[option.Value] = option.Count
 	}
 	for i := range options {
@@ -120,10 +126,15 @@ func (d QueryDraft) computeFilterOptions(index int) []QueryOption {
 	if !slices.ContainsFunc(options, func(o ChoiceOption) bool { return o.Value == "" }) {
 		options = append(options, ChoiceOption{Label: "(empty)"})
 	}
-	if field, found := d.sourceField(rule.Field); found && field.Kind == FieldBool {
+	if definition.Kind == FieldBool {
 		options = []ChoiceOption{{Value: "true", Label: "true"}, {Value: "false", Label: "false"}, {Label: "(empty)"}}
 		for i, option := range options {
-			options[i].Count = set.Filter(FilterSpec{}.WithPredicate(d.choicePredicate(rule.Field, option.Value, true))).Len()
+			match := d.choicePredicate(rule.Field, option.Value, true).matcher(time.Now())
+			for _, record := range set.items {
+				if match(record.Field(rule.Field)) {
+					options[i].Count++
+				}
+			}
 		}
 	}
 	var out []QueryOption
