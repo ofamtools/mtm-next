@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -43,8 +42,7 @@ func drainCmds(m model, cmd tea.Cmd) model {
 
 func TestAsyncStartupShellMountAndHydration(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	store, err := records.OpenStore(filepath.Join(dir, "mtm.db"))
+	store, err := records.OpenStore(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}

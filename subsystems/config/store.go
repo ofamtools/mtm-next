@@ -164,7 +164,11 @@ var (
 	_ values.SettingsReader = settings{}
 )
 
-func readKindSpecs() ([]kindSpec, error) {
+// embeddedKindSpecs parses kinds.json and projects universal properties once
+// per process; callers receive isolated clones via readKindSpecs.
+var embeddedKindSpecs = sync.OnceValues(loadKindSpecs)
+
+func loadKindSpecs() ([]kindSpec, error) {
 	body, err := kindFiles.ReadFile("kinds.json")
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
@@ -185,6 +189,33 @@ func readKindSpecs() ([]kindSpec, error) {
 		}
 	}
 	return specs, nil
+}
+
+func readKindSpecs() ([]kindSpec, error) {
+	specs, err := embeddedKindSpecs()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]kindSpec, len(specs))
+	for i, spec := range specs {
+		spec.Bases = slices.Clone(spec.Bases)
+		spec.Schema.SummaryFields = slices.Clone(spec.Schema.SummaryFields)
+		spec.Schema.DefaultColumns = slices.Clone(spec.Schema.DefaultColumns)
+		spec.Schema.Fields = slices.Clone(spec.Schema.Fields)
+		spec.Schema.Refs = slices.Clone(spec.Schema.Refs)
+		if spec.Schema.Paths != nil {
+			paths := make(map[string][]string, len(spec.Schema.Paths))
+			for k, v := range spec.Schema.Paths {
+				paths[k] = slices.Clone(v)
+			}
+			spec.Schema.Paths = paths
+		}
+		if spec.Schema.Presentation != nil {
+			spec.Schema.Presentation = spec.Schema.Presentation.Clone()
+		}
+		out[i] = spec
+	}
+	return out, nil
 }
 
 // newEngine returns the engine of the built-in config overlaid by the user's

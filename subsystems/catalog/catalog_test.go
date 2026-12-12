@@ -1,8 +1,10 @@
 package catalog
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -621,4 +623,114 @@ func TestOFAMBindingsHaveNoCollisions(t *testing.T) {
 			t.Errorf("%s %v has owners %v", want.mode, want.keys, found)
 		}
 	}
+}
+
+func TestOpenMemoizationAndConcurrentAccess(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+
+	// First Open populates the memoized snapshot for rev 0.
+	snap0 := e.Open()
+	if !e.openValid || e.openRev != 0 {
+		t.Fatalf("expected Open to memoize rev 0, got valid=%v rev=%d", e.openValid, e.openRev)
+	}
+	if _, ok := snap0.Verb("widget.ping"); ok {
+		t.Fatal("unexpected widget.ping in rev 0")
+	}
+
+	// RegisterVerb invalidates the memoized snapshot while leaving snap0 isolated.
+	if _, err := e.RegisterVerb(values.VerbSpec{ID: "widget.ping", Description: "ping"}); err != nil {
+		t.Fatal(err)
+	}
+	if e.openValid {
+		t.Fatal("RegisterVerb did not invalidate memoized snapshot")
+	}
+	if _, ok := snap0.Verb("widget.ping"); ok {
+		t.Fatal("rev 0 snapshot saw verb added at rev 1")
+	}
+	snap1 := e.Open()
+	if _, ok := snap1.Verb("widget.ping"); !ok {
+		t.Fatal("rev 1 Open did not see widget.ping")
+	}
+	if v, ok := e.ForNoun("widget").Verb("ping"); !ok || v.ID != "widget.ping" {
+		t.Fatalf("ForNoun(widget).Verb(ping) = %+v, %v", v, ok)
+	}
+
+	// A forked engine and a freshly created engine stay completely isolated.
+	forked := e.fork()
+	if _, err := forked.Bind(values.BindingRule{NounKind: "widget", Mode: "normal", Keys: []string{"p"}, Verb: "widget.ping"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := bound(e.Open().Noun("widget").Bindings("normal")); len(got) != 0 {
+		t.Fatalf("forked Bind leaked into parent: %v", got)
+	}
+	fresh := New()
+	if _, ok := fresh.Open().Verb("widget.ping"); ok {
+		t.Fatal("RegisterVerb leaked into cached default engine")
+	}
+
+	// Concurrent Open/ForNoun readers alongside Bind/Unbind/RegisterVerb writers under -race.
+	var wg sync.WaitGroup
+	for r := range 4 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for i := range 80 {
+				c := e.Open()
+				_ = c.Noun("widget").Bindings("normal")
+				_ = c.CaptureBindings()
+				_ = e.ForNoun("widget").Bindings("normal")
+				_ = fmt.Sprintf("%d-%d", id, i)
+			}
+		}(r)
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for i := range 40 {
+			rule := values.BindingRule{NounKind: "widget", Mode: "normal", Keys: []string{"k", fmt.Sprint(i % 5)}, Verb: "widget.ping"}
+			_, _ = e.Bind(rule)
+			if i%3 == 0 {
+				_, _ = e.Unbind(rule)
+			}
+		}
+	}()
+	wg.Wait()
+}
+
+func TestBindUnbindOrderAndIndexConsistency(t *testing.T) {
+	t.Parallel()
+	e := newEngine(t)
+	r1 := values.BindingRule{NounKind: "widget", Mode: "normal", Keys: []string{"a"}, Verb: "widget.one"}
+	r2 := values.BindingRule{NounKind: "widget", Mode: "normal", Keys: []string{"b"}, Verb: "widget.two"}
+	r3 := values.BindingRule{NounKind: "widget", Mode: "normal", Keys: []string{"c"}, Verb: "widget.three"}
+	for _, r := range []values.BindingRule{r1, r2, r3} {
+		if _, err := e.Bind(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wantBound(t, e.ForNoun("widget").Bindings("normal"), "a->widget.one", "b->widget.two", "c->widget.three")
+
+	// Unbind middle rule and verify trailing indices shift cleanly.
+	if _, err := e.Unbind(r2); err != nil {
+		t.Fatal(err)
+	}
+	wantBound(t, e.ForNoun("widget").Bindings("normal"), "a->widget.one", "c->widget.three")
+
+	// Rebind r3 in place after shift.
+	r3Updated := r3
+	r3Updated.Verb = "widget.three.v2"
+	if _, err := e.Bind(r3Updated); err != nil {
+		t.Fatal(err)
+	}
+	wantBound(t, e.ForNoun("widget").Bindings("normal"), "a->widget.one", "c->widget.three.v2")
+
+	// Unbind remaining rules and re-add r2.
+	if _, err := e.Unbind(r1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Bind(r2); err != nil {
+		t.Fatal(err)
+	}
+	wantBound(t, e.ForNoun("widget").Bindings("normal"), "c->widget.three.v2", "b->widget.two")
 }

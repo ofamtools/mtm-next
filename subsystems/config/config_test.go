@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"slices"
+	"sync"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems/config"
@@ -102,4 +103,49 @@ func TestReloadKeepsSubscriberSnapshotAcrossKinds(t *testing.T) {
 	}
 	assertReload("first", "second")
 	assertReload("first", "second", "late")
+}
+
+func TestCachedEmbeddedDefaultsIsolationAndRace(t *testing.T) {
+	t.Parallel()
+	var wg sync.WaitGroup
+	for i := range 8 {
+		wg.Add(1)
+		go func(idx int) {
+			defer wg.Done()
+			cfg, err := config.New("")
+			if err != nil {
+				t.Errorf("config.New: %v", err)
+				return
+			}
+			pres := cfg.Presentation("task")
+			if pres == nil || pres.Card.Color != "noun.task" {
+				t.Errorf("task presentation = %+v", pres)
+				return
+			}
+			pres.Card.Color = "mutated"
+			if fresh := cfg.Presentation("task"); fresh == nil || fresh.Card.Color != "noun.task" {
+				t.Errorf("presentation mutation leaked: %+v", fresh)
+			}
+			if idx%2 == 0 {
+				if _, err := cfg.Create("noun", values.Map{
+					"kind":  "custom_iso",
+					"title": "Custom Iso",
+					"presentation": values.Map{
+						"card": values.Map{"icon": "✦", "color": "208"},
+					},
+				}); err != nil {
+					t.Errorf("create custom noun: %v", err)
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	clean, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if clean.Presentation("custom_iso") != nil {
+		t.Fatal("custom noun presentation leaked across config instances")
+	}
 }

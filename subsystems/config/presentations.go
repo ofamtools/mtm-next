@@ -55,9 +55,9 @@ func (p *presentationStore) all() map[string]*values.NounPresentation {
 	return clonePresentationMap(p.items)
 }
 
-func (p *presentationStore) replace(next map[string]*values.NounPresentation) {
+func (p *presentationStore) replaceOwned(next map[string]*values.NounPresentation) {
 	p.mu.Lock()
-	p.items = clonePresentationMap(next)
+	p.items = next
 	sinks := append([]presentationSink(nil), p.sinks...)
 	p.mu.Unlock()
 	for _, sink := range sinks {
@@ -86,10 +86,14 @@ func clonePresentationMap(src map[string]*values.NounPresentation) map[string]*v
 	return out
 }
 
-// LoadNounPresentations loads declarative NounPresentation specs from the
-// embedded defaults/noun_presentations.json overlaid by optional user
-// overrides in <dir>/noun_presentations.json.
-func LoadNounPresentations(dir string) (map[string]*values.NounPresentation, error) {
+// embeddedPresentationFile parses defaults/noun_presentations.json once per process.
+var embeddedPresentationFile = sync.OnceValues(loadEmbeddedPresentationFile)
+
+// embeddedDefaultPresentations holds defaults/noun_presentations.json overlaid
+// with any inline "presentation" declared on embedded noun records, parsed once.
+var embeddedDefaultPresentations = sync.OnceValues(loadEmbeddedDefaultPresentations)
+
+func loadEmbeddedPresentationFile() (map[string]*values.NounPresentation, error) {
 	body, err := kindFiles.ReadFile("defaults/" + nounPresentationsFile)
 	if err != nil {
 		return nil, fmt.Errorf("config: defaults/%s: %w", nounPresentationsFile, err)
@@ -98,6 +102,46 @@ func LoadNounPresentations(dir string) (map[string]*values.NounPresentation, err
 	if err := json.Unmarshal(body, &out); err != nil {
 		return nil, fmt.Errorf("config: defaults/%s: %w", nounPresentationsFile, err)
 	}
+	return out, nil
+}
+
+func loadEmbeddedDefaultPresentations() (map[string]*values.NounPresentation, error) {
+	base, err := embeddedPresentationFile()
+	if err != nil {
+		return nil, err
+	}
+	out := clonePresentationMap(base)
+	layers, err := embeddedLayers()
+	if err != nil {
+		return nil, err
+	}
+	if nouns, ok := layers["noun"]; ok {
+		for _, id := range nouns.order {
+			row, exists := nouns.base[id]
+			if !exists {
+				continue
+			}
+			rawPres, has := row["presentation"]
+			if !has || rawPres == nil {
+				continue
+			}
+			if pres, ok := decodePresentation(rawPres); ok {
+				out[id] = pres
+			}
+		}
+	}
+	return out, nil
+}
+
+// LoadNounPresentations loads declarative NounPresentation specs from the
+// embedded defaults/noun_presentations.json overlaid by optional user
+// overrides in <dir>/noun_presentations.json.
+func LoadNounPresentations(dir string) (map[string]*values.NounPresentation, error) {
+	base, err := embeddedPresentationFile()
+	if err != nil {
+		return nil, err
+	}
+	out := clonePresentationMap(base)
 	if dir != "" {
 		path := filepath.Join(dir, nounPresentationsFile)
 		raw, err := os.ReadFile(path)
@@ -118,7 +162,7 @@ func LoadNounPresentations(dir string) (map[string]*values.NounPresentation, err
 			}
 		}
 	}
-	return clonePresentationMap(out), nil
+	return out, nil
 }
 
 func newConfig(dir string) (*Config, error) {
@@ -161,29 +205,44 @@ func (c *Config) initPresentations() error {
 }
 
 func (c *Config) syncPresentations() error {
-	loaded, err := LoadNounPresentations(c.Dir())
-	if err != nil {
-		return err
-	}
-	// Overlay any "presentation" declared directly on noun config records
-	// through the exact same universal pipeline (built-in and user/extension).
 	c.engine.mu.RLock()
-	if nouns, ok := c.engine.tables["noun"]; ok {
-		for _, id := range nouns.IDs() {
-			row, exists := nouns.Merge(id)
-			if !exists {
-				continue
-			}
-			rawPres, has := row["presentation"]
-			if !has || rawPres == nil {
-				continue
-			}
-			if pres, ok := decodePresentation(rawPres); ok {
-				loaded[id] = pres
+	nouns := c.engine.tables["noun"]
+	useEmbeddedOnly := c.Dir() == "" && len(c.engine.contributions) == 0 && (nouns == nil || len(nouns.overrides) == 0)
+	c.engine.mu.RUnlock()
+
+	var loaded map[string]*values.NounPresentation
+	if useEmbeddedOnly {
+		base, err := embeddedDefaultPresentations()
+		if err != nil {
+			return err
+		}
+		loaded = clonePresentationMap(base)
+	} else {
+		var err error
+		loaded, err = LoadNounPresentations(c.Dir())
+		if err != nil {
+			return err
+		}
+		// Overlay any "presentation" declared directly on noun config records
+		// through the exact same universal pipeline (built-in and user/extension).
+		c.engine.mu.RLock()
+		if nouns, ok := c.engine.tables["noun"]; ok {
+			for _, id := range nouns.IDs() {
+				row, exists := nouns.Merge(id)
+				if !exists {
+					continue
+				}
+				rawPres, has := row["presentation"]
+				if !has || rawPres == nil {
+					continue
+				}
+				if pres, ok := decodePresentation(rawPres); ok {
+					loaded[id] = pres
+				}
 			}
 		}
+		c.engine.mu.RUnlock()
 	}
-	c.engine.mu.RUnlock()
 
 	c.engine.mu.Lock()
 	for kind, table := range c.engine.tables {
@@ -195,7 +254,7 @@ func (c *Config) syncPresentations() error {
 	}
 	c.engine.mu.Unlock()
 
-	c.presentations.replace(loaded)
+	c.presentations.replaceOwned(loaded)
 	return nil
 }
 

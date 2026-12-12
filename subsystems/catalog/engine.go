@@ -24,12 +24,19 @@ const VerbKind = "verb"
 // kind "*" is a profile of its own (ForNoun("*")): the rows every record
 // shares, which a context chain reads after the focused noun's own.
 type engine struct {
-	mu       sync.RWMutex
-	rev      int64
-	verbs    []values.VerbSpec
-	verbAt   map[string]int
-	bindings []values.BindingRule
-	routes   []values.RouteSpec
+	mu         sync.RWMutex
+	rev        int64
+	verbs      []values.VerbSpec
+	verbAt     map[string]int
+	bindings   []values.BindingRule
+	bindingIDs []string
+	bindingAt  map[string]int
+	routes     []values.RouteSpec
+
+	// Memoized immutable Open() snapshot for openRev; cleared on any mutation.
+	openValid bool
+	openRev   int64
+	openSnap  values.Catalog
 }
 
 var (
@@ -37,12 +44,30 @@ var (
 	_ values.CatalogWriter = (*engine)(nil)
 )
 
-// newEmpty returns an engine with no verbs, bindings or routes.
-func newEmpty() *engine { return &engine{verbAt: map[string]int{}} }
+// defaultEngine builds the embedded catalog once per process; callers get an
+// isolated fork via load/mustLoad.
+var defaultEngine = sync.OnceValues(loadDefault)
 
-// load builds the engine from the shared default catalog and this package's
-// configured verbs and bindings.
+// newEmpty returns an engine with no verbs, bindings or routes.
+func newEmpty() *engine {
+	return &engine{
+		verbAt:    map[string]int{},
+		bindingAt: map[string]int{},
+	}
+}
+
+// load returns a fresh isolated engine forked from the cached built-in catalog.
 func load() (*engine, error) {
+	base, err := defaultEngine()
+	if err != nil {
+		return nil, err
+	}
+	return base.fork(), nil
+}
+
+// loadDefault builds the base engine once from the shared default catalog and
+// this package's configured verbs and bindings.
+func loadDefault() (*engine, error) {
 	e := newEmpty()
 	verbs, err := DefaultVerbs()
 	if err != nil {
@@ -66,6 +91,7 @@ func load() (*engine, error) {
 		}
 	}
 	e.rev = 0
+	e.invalidateLocked()
 	return e, nil
 }
 
@@ -88,25 +114,68 @@ func (e *engine) Rev() int64 {
 // ForNoun returns the profile of one noun kind at the current revision.
 func (e *engine) ForNoun(kind string) values.NounProfile {
 	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.profile(kind)
+	if e.openValid && e.openRev == e.rev {
+		np := e.openSnap.Noun(kind)
+		e.mu.RUnlock()
+		return np
+	}
+	np := e.profile(kind)
+	e.mu.RUnlock()
+	return np
 }
 
-// Open returns the whole catalog at the current revision.
+// Open returns the whole catalog at the current revision. The immutable
+// snapshot is memoized by revision and invalidated on any mutation.
 func (e *engine) Open() values.Catalog {
 	e.mu.RLock()
-	defer e.mu.RUnlock()
-	profiles := map[string]values.NounProfile{}
-	for _, kind := range e.kinds() {
-		profiles[kind] = e.profile(kind)
+	if e.openValid && e.openRev == e.rev {
+		snap := e.openSnap
+		e.mu.RUnlock()
+		return snap
 	}
+	e.mu.RUnlock()
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.openValid && e.openRev == e.rev {
+		return e.openSnap
+	}
+	snap := e.buildCatalogLocked()
+	e.openSnap = snap
+	e.openRev = e.rev
+	e.openValid = true
+	return snap
+}
+
+func (e *engine) buildCatalogLocked() values.Catalog {
+	verbsByKind := make(map[string][]values.VerbSpec)
+	for _, v := range e.verbs {
+		verbsByKind[v.NounKind] = append(verbsByKind[v.NounKind], v)
+	}
+	bindingsByKind := make(map[string][]values.BindingRule)
 	var captures []values.BindingRule
 	for _, b := range e.bindings {
-		if b.Capture {
-			captures = append(captures, cloneRule(b))
+		cloned := cloneRule(b)
+		bindingsByKind[cloned.NounKind] = append(bindingsByKind[cloned.NounKind], cloned)
+		if cloned.Capture {
+			captures = append(captures, cloned)
 		}
 	}
+	routesByKind := make(map[string][]values.RouteSpec)
+	for _, r := range e.routes {
+		routesByKind[r.SubjectKind] = append(routesByKind[r.SubjectKind], r)
+	}
+	kinds := e.kinds()
+	profiles := make(map[string]values.NounProfile, len(kinds))
+	for _, kind := range kinds {
+		profiles[kind] = values.NewNounProfile(kind, verbsByKind[kind], bindingsByKind[kind], routesByKind[kind], e)
+	}
 	return values.NewCatalog(e.verbs, profiles, captures, e)
+}
+
+func (e *engine) invalidateLocked() {
+	e.openValid = false
+	e.openSnap = values.Catalog{}
 }
 
 // RegisterVerb adds a verb (atomic or composedOf), or replaces the verb with
@@ -131,8 +200,8 @@ func (e *engine) RegisterVerb(v values.VerbSpec) (values.SaveResult, error) {
 		e.verbs = append(e.verbs, v)
 	}
 	e.rev++
-	rec := verbRecord(v)
-	return values.NewSaveResult(rec, e.rev, slices.Sorted(maps.Keys(rec.Raw()))), nil
+	e.invalidateLocked()
+	return values.NewSaveResult(verbRecord(v), e.rev, verbRecordFields), nil
 }
 
 // Bind adds a binding rule, or replaces the rule with the same noun kind,
@@ -142,16 +211,19 @@ func (e *engine) Bind(rule values.BindingRule) (values.SaveResult, error) {
 		return values.SaveResult{}, err
 	}
 	rule = cloneRule(rule)
+	id := ruleID(rule)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	id := ruleID(rule)
-	if i := slices.IndexFunc(e.bindings, func(b values.BindingRule) bool { return ruleID(b) == id }); i >= 0 {
+	if i, ok := e.bindingAt[id]; ok {
 		e.bindings[i] = rule
 	} else {
+		e.bindingAt[id] = len(e.bindings)
 		e.bindings = append(e.bindings, rule)
+		e.bindingIDs = append(e.bindingIDs, id)
 	}
 	e.rev++
-	return e.saved(rule), nil
+	e.invalidateLocked()
+	return e.saved(rule, id), nil
 }
 
 // Unbind removes the rule with the same noun kind, mode, keys, class and
@@ -161,16 +233,22 @@ func (e *engine) Unbind(rule values.BindingRule) (values.SaveResult, error) {
 	if err := checkRule(rule); err != nil {
 		return values.SaveResult{}, err
 	}
+	id := ruleID(rule)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	id := ruleID(rule)
-	before := len(e.bindings)
-	e.bindings = slices.DeleteFunc(e.bindings, func(b values.BindingRule) bool { return ruleID(b) == id })
-	if len(e.bindings) == before {
-		return values.NewSaveResult(ruleRecord(rule), e.rev, nil), nil
+	i, ok := e.bindingAt[id]
+	if !ok {
+		return values.NewSaveResult(ruleRecord(rule, id), e.rev, nil), nil
+	}
+	e.bindings = slices.Delete(e.bindings, i, i+1)
+	e.bindingIDs = slices.Delete(e.bindingIDs, i, i+1)
+	delete(e.bindingAt, id)
+	for j := i; j < len(e.bindingIDs); j++ {
+		e.bindingAt[e.bindingIDs[j]] = j
 	}
 	e.rev++
-	return e.saved(rule), nil
+	e.invalidateLocked()
+	return e.saved(rule, id), nil
 }
 
 // SplitVerbID splits "noun.method.path" at its first dot. An ID with no dot
@@ -227,14 +305,31 @@ func (e *engine) kinds() []string {
 	return out
 }
 
-func (e *engine) saved(rule values.BindingRule) values.SaveResult {
-	rec := ruleRecord(rule)
-	return values.NewSaveResult(rec, e.rev, slices.Sorted(maps.Keys(rec.Raw())))
+var (
+	validWhenExpr sync.Map // string -> struct{}
+
+	bindingRecordFields = []string{
+		"args", "awaitChar", "capture", "class", "exceptModes",
+		"hint", "ifSetting", "keys", "keysFrom", "mode",
+		"nounKind", "unbind", "verb", "when",
+	}
+	verbRecordFields = []string{
+		"composedOf", "description", "id", "method", "nounKind", "params", "subjectParam",
+	}
+)
+
+func (e *engine) saved(rule values.BindingRule, id string) values.SaveResult {
+	return values.NewSaveResult(ruleRecord(rule, id), e.rev, bindingRecordFields)
 }
 
 func checkRule(rule values.BindingRule) error {
-	if _, err := expr.Parse(rule.When); err != nil {
-		return err
+	if rule.When != "" {
+		if _, ok := validWhenExpr.Load(rule.When); !ok {
+			if _, err := expr.Parse(rule.When); err != nil {
+				return err
+			}
+			validWhenExpr.Store(rule.When, struct{}{})
+		}
 	}
 	if rule.NounKind == "" {
 		return errors.New("catalog: a binding rule needs a nounKind")
@@ -250,22 +345,38 @@ func checkRule(rule values.BindingRule) error {
 
 // ruleID names a rule by where it fires: two rules with the same ID cannot both be bound.
 func ruleID(rule values.BindingRule) string {
-	capture := ""
+	var b strings.Builder
+	b.Grow(len(rule.NounKind) + len(rule.Mode) + len(rule.Class) + len(rule.KeysFrom) + len(rule.IfSetting) + len(rule.When) + 24)
+	b.WriteString(rule.NounKind)
+	b.WriteByte('|')
+	b.WriteString(rule.Mode)
+	b.WriteByte('|')
 	if rule.Capture {
-		capture = "capture"
+		b.WriteString("capture")
 	}
-	keys := strings.Join(rule.Keys, " ")
+	b.WriteByte('|')
+	b.WriteString(rule.Class)
+	b.WriteByte('|')
 	if rule.KeysFrom != "" {
-		keys = "from:" + rule.KeysFrom
+		b.WriteString("from:")
+		b.WriteString(rule.KeysFrom)
+	} else {
+		for i, k := range rule.Keys {
+			if i > 0 {
+				b.WriteByte(' ')
+			}
+			b.WriteString(k)
+		}
 	}
-	parts := []string{rule.NounKind, rule.Mode, capture, rule.Class, keys}
 	if rule.IfSetting != "" {
-		parts = append(parts, "if:"+rule.IfSetting)
+		b.WriteString("|if:")
+		b.WriteString(rule.IfSetting)
 	}
 	if rule.When != "" {
-		parts = append(parts, "when:"+rule.When)
+		b.WriteString("|when:")
+		b.WriteString(rule.When)
 	}
-	return strings.Join(parts, "|")
+	return b.String()
 }
 
 func cloneRule(rule values.BindingRule) values.BindingRule {
@@ -278,7 +389,11 @@ func cloneRule(rule values.BindingRule) values.BindingRule {
 }
 
 // ruleRecord shows a rule as a record: every field of the rule is a field of the record.
-func ruleRecord(rule values.BindingRule) values.Record {
+func ruleRecord(rule values.BindingRule, id string) values.Record {
+	var args map[string]any
+	if rule.Args != nil {
+		args = maps.Clone(rule.Args)
+	}
 	raw := values.Map{
 		"nounKind":    rule.NounKind,
 		"mode":        rule.Mode,
@@ -286,7 +401,7 @@ func ruleRecord(rule values.BindingRule) values.Record {
 		"keysFrom":    rule.KeysFrom,
 		"class":       rule.Class,
 		"verb":        rule.Verb,
-		"args":        map[string]any(cloneRule(rule).Args),
+		"args":        args,
 		"capture":     rule.Capture,
 		"awaitChar":   rule.AwaitChar,
 		"ifSetting":   rule.IfSetting,
@@ -295,7 +410,7 @@ func ruleRecord(rule values.BindingRule) values.Record {
 		"unbind":      rule.Unbind,
 		"hint":        rule.Hint,
 	}
-	ref := values.Ref{Kind: BindingKind, ID: ruleID(rule)}
+	ref := values.Ref{Kind: BindingKind, ID: id}
 	return values.NewRecord(ref, values.Schema{Kind: BindingKind}, raw, nil, nil)
 }
 
@@ -318,7 +433,12 @@ func (e *engine) fork() *engine {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return &engine{
-		rev: e.rev, verbs: slices.Clone(e.verbs), verbAt: maps.Clone(e.verbAt),
-		bindings: slices.Clone(e.bindings), routes: slices.Clone(e.routes),
+		rev:        e.rev,
+		verbs:      slices.Clone(e.verbs),
+		verbAt:     maps.Clone(e.verbAt),
+		bindings:   slices.Clone(e.bindings),
+		bindingIDs: slices.Clone(e.bindingIDs),
+		bindingAt:  maps.Clone(e.bindingAt),
+		routes:     slices.Clone(e.routes),
 	}
 }
