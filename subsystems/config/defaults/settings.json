@@ -224,5 +224,7 @@
   {"key": "app.upgradeTarget", "value": "auto", "options": ["auto", "mtm-next", "mtm"], "description": "Target binary for app.upgrade: auto (current binary, falling back between mtm-next and mtm), mtm-next, or mtm."},
   {"key": "app.activeProject", "value": "", "description": "Pinned project or root task reference (project:id or task:id)."},
   {"key": "app.inheritActiveProject", "value": true, "description": "Use the pinned project or task as the default scope when creating records or spawning terminals."},
-  {"key": "chrome.showActiveProject", "value": true, "description": "Show the pinned project or task in the application chrome."}
+  {"key": "chrome.showActiveProject", "value": true, "description": "Show the pinned project or task in the application chrome."},
+  {"key":"bindings.chordCapture","value":true,"description":"Enable alt+c to capture actual key chords in keystroke list fields; alt+e always edits the list as text."},
+  {"key":"bindings.liveConflictPreview","value":true,"description":"Show live binding conflict diagnostics while editing in Configs and Studio."}
 ]

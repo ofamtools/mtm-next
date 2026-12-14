@@ -191,6 +191,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		aiTools:    tools,
 		clipboard:  clipboard.New(opts.clipboard),
 	}
+	p.ui.RegisterDiagnostic("binding-conflicts", bindingDiagnostics)
 	p.registerTextCompletionSources()
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)

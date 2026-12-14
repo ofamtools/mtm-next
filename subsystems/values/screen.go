@@ -791,6 +791,7 @@ func (p Page) Trail() []Crumb {
 
 // ViewInput carries data handed to any ViewAdapter in ViewRegistry.
 type ViewInput struct {
+	Diagnostics      []Diagnostic
 	MarkdownCheckbox *MarkdownCheckbox
 	ScopeTarget      *ScopeTarget
 	Query            *QueryDraft

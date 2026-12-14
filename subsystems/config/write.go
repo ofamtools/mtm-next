@@ -129,13 +129,29 @@ func (s *engine) put(t *KindTable, oldID string, next values.Map, changed []stri
 			return values.SaveResult{}, fmt.Errorf("config: %s:%s already exists", t.Kind(), id)
 		}
 	}
+	// Persist the properties this mutation changes over the existing override.
+	// Copying the merged record here would turn every inherited base property
+	// into an override, freezing live projections after an unrelated edit.
+	if oldID != "" && recordID(t.specForFiles(), next) == oldID {
+		override := maps.Clone(t.overrides[oldID])
+		if override == nil {
+			override = values.Map{}
+		}
+		for _, name := range changed {
+			override[name] = next[name]
+		}
+		override[t.spec.IDField] = oldID
+		next = override
+	}
 	id, staged := t.StageOverride(oldID, next)
 	if err := s.files.WriteOverrides(t.specForFiles(), staged, id, oldID); err != nil {
 		return values.SaveResult{}, err
 	}
 	t.ReplaceOverrides(staged)
+	s.refreshDiscovered()
 	s.rev++
-	return values.NewSaveResult(t.record(staged[id], s, s), s.rev, changed), nil
+	merged, _ := t.Merge(id)
+	return values.NewSaveResult(t.record(merged, s, s), s.rev, changed), nil
 }
 
 // Relate adds to (as "kind:id") to from's list property named kind.

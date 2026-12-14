@@ -388,7 +388,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g g->form.firstField", "G->form.lastField",
 		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 		"enter->property.enter", "l->property.enter", "backspace->property.back", "h->property.back", "esc->property.back",
-		"a->property.add", "d->property.remove", "y->property.duplicate", "K->property.moveUp", "J->property.moveDown", "E->property.editRaw", "f->card.flip",
+		"a->property.add", "d->property.remove", "y->property.duplicate", "K->property.moveUp", "J->property.moveDown", "E->property.editRaw", "f->card.flip", "alt+c->form.captureChord", "alt+e->form.editText",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
 	if e.ForNoun("text").Kind() != "text" {
@@ -456,7 +456,8 @@ func TestCaptureBindings(t *testing.T) {
 		"o->approval.jumpPane", "H->approval.cycleScope",
 		"P->work.pickScope", "g P->work.toggleLanesScope", "enter->outline.createInline",
 		"ctrl+k->region.focusUp", "ctrl+j->region.focusDown", "ctrl+h->region.focusLeft", "ctrl+l->region.focusRight",
-		"m->collection.toggleSelect", "V->collection.toggleSelectAll", "Q->work.dispatch")
+		"m->collection.toggleSelect", "V->collection.toggleSelectAll", "Q->work.dispatch",
+		"ctrl+s->text.submit", "esc->text.cancel", "class:any->text.captureKey")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

@@ -113,7 +113,24 @@ func configKindBase() ([]values.Map, error) {
 	for _, spec := range specs {
 		schemas = append(schemas, spec.Schema)
 	}
-	return asMaps(schemas)
+	rows, err := asMaps(schemas)
+	if err != nil {
+		return nil, err
+	}
+	for i, spec := range specs {
+		if spec.ReferenceDiscovery != nil {
+			body, err := json.Marshal(spec.ReferenceDiscovery)
+			if err != nil {
+				return nil, err
+			}
+			var declaration values.Map
+			if err := json.Unmarshal(body, &declaration); err != nil {
+				return nil, err
+			}
+			rows[i]["referenceDiscovery"] = declaration
+		}
+	}
+	return rows, nil
 }
 
 // hierarchyBase reads each noun's parent, refs and paths.

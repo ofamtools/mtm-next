@@ -15,8 +15,25 @@
       "mode": "config-edit",
       "baseMode": "browse",
       "viewKey": "table",
-      "columns": ["plural", "count"],
-      "source": {"from": "nouns", "kinds": ["noun", "page", "verb", "binding", "route", "theme", "setting", "handler", "preset"]}
+      "columns": [
+        "plural",
+        "count"
+      ],
+      "source": {
+        "from": "nouns",
+        "kinds": [
+          "noun",
+          "page",
+          "verb",
+          "mode",
+          "binding",
+          "route",
+          "theme",
+          "setting",
+          "handler",
+          "preset"
+        ]
+      }
     },
     {
       "id": "catalog",
@@ -26,7 +43,10 @@
       "baseMode": "browse",
       "viewKey": "table",
       "follows": "types",
-      "source": {"from": "query", "queryFilter": true}
+      "source": {
+        "from": "query",
+        "queryFilter": true
+      }
     },
     {
       "id": "editor",
@@ -36,7 +56,21 @@
       "baseMode": "browse",
       "viewKey": "edit",
       "follows": "catalog",
-      "source": {"from": "record"}
+      "source": {
+        "from": "record"
+      },
+      "viewParams": {
+        "diagnostic": "binding-conflicts",
+        "diagnosticKind": "binding",
+        "diagnosticsEnabled": true,
+        "dependencyKinds": [
+          "binding",
+          "verb"
+        ]
+      },
+      "viewParamSettings": {
+        "diagnosticsEnabled": "bindings.liveConflictPreview"
+      }
     }
   ]
 }

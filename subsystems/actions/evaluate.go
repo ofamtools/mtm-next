@@ -156,6 +156,13 @@ func (e *engine) open() values.Catalog {
 
 func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability, focusMode string, settings values.SettingsReader, enabled func(values.BindingRule) bool, pickerOverlay bool) []values.LiveBinding {
 	var out []values.LiveBinding
+	captureLimit := len(path)
+	for depth, obj := range path {
+		if exclusive, ok := obj.(interface{ ExclusiveCaptureKeys() bool }); ok && exclusive.ExclusiveCaptureKeys() {
+			captureLimit = depth
+			break
+		}
+	}
 	for _, rule := range t.catalog.CaptureBindings() {
 		if rule.Unbind || !captureInPath(rule, path, pickerOverlay) || slices.Contains(rule.ExceptModes, focusMode) || !enabled(rule) {
 			continue
@@ -166,6 +173,9 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 		}
 		if ok {
 			depth := captureDepth(path, c.Owner, rule)
+			if depth > captureLimit {
+				continue
+			}
 			if pickerOverlay && rule.Mode == "" && depth >= 0 {
 				if _, record := path[depth].(values.Record); record {
 					continue
@@ -752,6 +762,7 @@ func commandFor(lb values.LiveBinding, ev values.KeyEvent, byClass bool) values.
 	maps.Copy(args, lb.Rule.Args)
 	if byClass {
 		text := keyText(ev)
+		args["key"] = values.LiteralText(ev.Key)
 		args["text"] = text
 		if isReference(text) {
 			args["text"] = values.LiteralText(text)

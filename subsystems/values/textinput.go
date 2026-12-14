@@ -31,6 +31,7 @@ type TextInput struct {
 	aboveTree       bool
 	saveOnEscape    bool
 	lineBreaks      bool
+	exclusiveKeys   bool
 
 	placement           string
 	completion          *textCompletion
@@ -99,8 +100,12 @@ func (t TextInput) KillRing() string  { return t.killRing }
 func (t TextInput) NounKind() string  { return "text" }
 func (t TextInput) LocalMode() string { return t.mode }
 func (t TextInput) ExclusiveKeys() bool {
-	return t.mode == "insert" || t.mode == "normal" && t.placement == ""
+	return t.exclusiveKeys || t.mode == "insert" || t.mode == "normal" && t.placement == ""
 }
+
+// ExclusiveCaptureKeys also isolates capture bindings when this input explicitly traps keys.
+func (t TextInput) ExclusiveCaptureKeys() bool { return t.exclusiveKeys }
+
 func (t TextInput) KeyScope() Ref {
 	if t.mode == "insert" {
 		return t.keyScope
@@ -130,6 +135,7 @@ type TextInputFingerprint struct {
 	AboveTree           bool
 	SaveOnEscape        bool
 	LineBreaks          bool
+	ExclusiveKeys       bool
 	HasHierarchyDraft   bool
 	DraftRecord         Ref
 	DraftAnchor         Ref
@@ -155,6 +161,7 @@ func (t TextInput) Fingerprint() TextInputFingerprint {
 		AboveTree:           t.aboveTree,
 		SaveOnEscape:        t.saveOnEscape,
 		LineBreaks:          t.lineBreaks,
+		ExclusiveKeys:       t.exclusiveKeys,
 		Placement:           t.placement,
 		CompletionIndex:     t.completionIndex,
 		CompletionDismissed: t.completionDismissed,

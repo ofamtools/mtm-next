@@ -65,6 +65,7 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 		in.Params["now"] = time.Now()
 	}
 	adapter, _ := a.adapter.(AdapterFunc)
+	r.prepareDiagnostics(key, &in, prep)
 	if prep != nil {
 		if composed, ok := in.Params["composition"].(*composition); ok && composed != nil {
 			scoped := *composed
@@ -104,6 +105,7 @@ func finalizeView(build viewBuilder) viewBuilder {
 				node = withTreeInput(node, *in.Input, values.Args(in.Params).Bool("inPlaceCursor", true))
 			}
 			node = withRecordThemes(node, in)
+			node = withDiagnostics(node, in)
 		}
 		return node, err
 	}

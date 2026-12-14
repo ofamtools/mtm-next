@@ -12,6 +12,7 @@ func (r Region) selectionCapabilities() []Capability {
 		caps := []Capability{
 			{Name: "list.commitSelection", Hint: "save selection", Owner: r.Ref(), Apply: r.commitSelection},
 			r.collectionCapability("list.toggleSelection", "toggle selection", Region.toggleSelection),
+			r.collectionCapability("list.setSelection", "select options", Region.setSelection),
 		}
 		if Args(r.viewParams).Bool("autoFilter", false) {
 			caps = append(caps, r.collectionCapability("picker.search", "filter options", Region.searchOptions))
@@ -132,10 +133,7 @@ func (r Region) pickFieldOptions(rs RunState, rec Record, field Field, view stri
 				return rs.Fail(err)
 			}
 			for _, option := range refs {
-				value := option.ref.String()
-				if slices.Contains(selected, option.ref.ID) {
-					value = option.ref.ID
-				}
+				value := field.RefText(option.ref)
 				choices = append(choices, ChoiceOption{Value: value, Label: option.label})
 			}
 		}
@@ -190,19 +188,24 @@ func optionRows(choices []ChoiceOption, selected []string) []Map {
 }
 
 func fieldSelection(field Field) []string {
-	items, ok := field.Value.([]any)
-	if !ok || field.RefKind == "" {
+	if field.RefKind == "" {
 		return stringList(field.Value)
+	}
+	var items []any
+	switch value := field.Value.(type) {
+	case []any:
+		items = value
+	case []string:
+		for _, item := range value {
+			items = append(items, item)
+		}
 	}
 	selected := make([]string, 0, len(items))
 	for _, item := range items {
-		switch value := item.(type) {
-		case string:
-			selected = append(selected, value)
-		default:
-			if ref, ok := (Args{"item": item}).Ref("item"); ok {
-				selected = append(selected, ref.String())
-			}
+		option := field
+		option.Value = item
+		if ref, ok := option.AsRef(); ok {
+			selected = append(selected, field.RefText(ref))
 		}
 	}
 	return selected
@@ -226,4 +229,28 @@ func selectionValues(picked []Record, prior []string) []string {
 		}
 	}
 	return out
+}
+
+// setSelection toggles the visible subset, or clears every option. Filtering
+// never drops selections outside the currently visible subset.
+func (r Region) setSelection(args Args) Region {
+	items := r.nav.VisibleItems().Items()
+	selected := true
+	if args.String("action", "toggle") == "clear" {
+		items, selected = r.nav.Items().Items(), false
+	} else {
+		for _, item := range items {
+			if checked, _ := item.Field("selected").AsBool(); !checked {
+				selected = false
+				break
+			}
+		}
+		selected = !selected
+	}
+	for _, item := range items {
+		fields := item.Raw()
+		fields["selected"] = selected
+		r.nav = r.nav.refreshRecord(item.Ref(), NewRecord(item.Ref(), item.Schema(), fields, nil, nil))
+	}
+	return r
 }

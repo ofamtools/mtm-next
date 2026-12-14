@@ -4,6 +4,7 @@ package values
 // which operations are invoked in each local mode.
 func (t TextInput) Capabilities() []Capability {
 	caps := []Capability{
+		t.textCapability("text.captureKey", "capture key", func(cur TextInput, args Args) TextInput { return cur.captureKey(args.String("key", "")) }),
 		t.textCapability("text.insert", "type", func(cur TextInput, args Args) TextInput { return cur.Insert(args.String("text", "")) }),
 		t.editCapability("text.clear", "clear", TextInput.Clear),
 		t.editCapability("text.lineStart", "line start", TextInput.LineStart),

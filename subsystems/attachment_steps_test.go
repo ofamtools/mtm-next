@@ -194,7 +194,7 @@ func TestAttachmentListActsOnItsRecord(t *testing.T) {
 
 	picker := vimStep(t, p, list, "t")
 	picker = prototypeKey(t, p, picker, "paste", "Design Docs")
-	list = vimStep(t, p, picker, "enter", "enter")
+	list = vimStep(t, p, picker, "enter")
 	if got := found(t, p, "attachment", "#design-docs"); len(got) != 1 {
 		t.Fatalf("the typed tag finds %v: %v", got, list.Notifications())
 	}
@@ -237,7 +237,7 @@ func TestTagsToggleOnARecord(t *testing.T) {
 		t.Fatalf("toggled to %q", got)
 	}
 	picker := vimStep(t, p, screen, "g", "#")
-	vimStep(t, p, selectRow(t, p, vimStep(t, p, picker, "enter"), "title", "later"), "space", "enter")
+	vimStep(t, p, selectRow(t, p, vimStep(t, p, picker, "esc"), "title", "later"), "space", "enter")
 	if got := tags(); got != "big-thing" {
 		t.Fatalf("unchecked to %q", got)
 	}
