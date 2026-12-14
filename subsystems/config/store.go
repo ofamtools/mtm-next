@@ -352,10 +352,11 @@ const configReloaded = "config.reloaded"
 
 // OnReload adds fn to the subscribers told of each edited record and each
 // kind read again on Reload.
-func (s *engine) OnReload(fn func(Change)) {
-	s.changes.Subscribe(configReloaded, func(ev events.Event) {
+func (s *engine) OnReload(fn func(Change)) func() {
+	id := s.changes.Subscribe(configReloaded, func(ev events.Event) {
 		fn(ev.Payload["change"].(Change))
 	})
+	return func() { s.changes.Unsubscribe(id) }
 }
 
 func (s *engine) notify(changes ...Change) {

@@ -1,0 +1,22 @@
+{
+  "id": "databases",
+  "title": "Databases",
+  "description": "Inspect, switch, compare and synchronize database files.",
+  "openWith": "app.openDatabases",
+  "entrySetting": "db.databasesPage",
+  "live": true,
+  "regions": [
+    {
+      "id": "files",
+      "title": "Databases",
+      "kind": "list",
+      "mode": "databases",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "columns": ["name", "role", "syncStatus", "recordCount"],
+      "source": {"from": "query", "kind": "database", "queryFilter": true, "sortBy": "name"}
+    },
+    {"id": "detail", "title": "Database properties", "kind": "detail", "viewKey": "show", "follows": "files"}
+  ]
+}

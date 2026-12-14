@@ -38,7 +38,7 @@ func (c *Config) Create(kind string, fields values.Map) (values.Record, error) {
 }
 
 // OnReload adds a hook told of every config change.
-func (c *Config) OnReload(fn func(Change)) { c.engine.OnReload(fn) }
+func (c *Config) OnReload(fn func(Change)) func() { return c.engine.OnReload(fn) }
 
 // Reload reads the config directory again.
 func (c *Config) Reload() error { return c.reloadConfig() }

@@ -35,6 +35,7 @@ const (
 	OpTelemetry       = "telemetry"
 	OpSubscribe       = "subscribe"
 	OpUpgrade         = "upgrade"
+	OpSwitchDB        = "switch_db"
 	OpWatchEvents     = "watch_events"
 	OpHookRegister    = "hook_register"
 	OpHookUnregister  = "hook_unregister"
@@ -118,8 +119,11 @@ type Request struct {
 	Decision string `json:"decision,omitempty"`
 	Reason   string `json:"reason,omitempty"`
 
-	// Upgrade
-	Binary string `json:"binary,omitempty"`
+	// Upgrade or database handoff
+	DBPath     string `json:"dbPath,omitempty"`
+	ExpectedDB string `json:"expectedDB,omitempty"`
+	ConfigDir  string `json:"configDir,omitempty"`
+	Binary     string `json:"binary,omitempty"`
 
 	// Callback hooks (hook_register, hook_unregister, hook_log)
 	Rule  *HookRule `json:"rule,omitempty"`
@@ -140,15 +144,19 @@ type Response struct {
 	MCPURL string `json:"mcpURL,omitempty"`
 	// TailscaleURL is the base URL of the web routes on the host's Tailscale
 	// address ("http://100.64.0.5:4388"); empty when that listener is off.
-	TailscaleURL string  `json:"tailscaleURL,omitempty"`
-	PaneCount    int     `json:"paneCount,omitempty"`
-	Uptime       string  `json:"uptime,omitempty"`
-	UptimeSec    float64 `json:"uptimeSec,omitempty"`
-	Version      string  `json:"version,omitempty"`
-	Commit       string  `json:"commit,omitempty"`
-	Dirty        bool    `json:"dirty,omitempty"`
-	BuiltAt      string  `json:"builtAt,omitempty"`
-	Binary       string  `json:"binary,omitempty"`
+	TailscaleURL  string  `json:"tailscaleURL,omitempty"`
+	PaneCount     int     `json:"paneCount,omitempty"`
+	Uptime        string  `json:"uptime,omitempty"`
+	UptimeSec     float64 `json:"uptimeSec,omitempty"`
+	Version       string  `json:"version,omitempty"`
+	Commit        string  `json:"commit,omitempty"`
+	Dirty         bool    `json:"dirty,omitempty"`
+	BuiltAt       string  `json:"builtAt,omitempty"`
+	Binary        string  `json:"binary,omitempty"`
+	DBPath        string  `json:"dbPath,omitempty"`
+	ConfigDir     string  `json:"configDir,omitempty"`
+	DBSelection   string  `json:"dbSelection,omitempty"`
+	DBSettingPath string  `json:"dbSettingPath,omitempty"`
 	// Generation counts in-place exec upgrades of this daemon: 1 on a fresh
 	// start, +1 per upgrade, 0 from a daemon that predates the handshake.
 	Generation int `json:"generation,omitempty"`
@@ -185,15 +193,19 @@ type StatusResult struct {
 	MCPURL string `json:"mcpURL,omitempty"`
 	// TailscaleURL is the base URL of the web routes on the host's Tailscale
 	// address; empty when that listener is off.
-	TailscaleURL string  `json:"tailscaleURL,omitempty"`
-	PaneCount    int     `json:"paneCount"`
-	Uptime       string  `json:"uptime"`
-	UptimeSec    float64 `json:"uptimeSec"`
-	Version      string  `json:"version,omitempty"`
-	Commit       string  `json:"commit,omitempty"`
-	Dirty        bool    `json:"dirty,omitempty"`
-	BuiltAt      string  `json:"builtAt,omitempty"`
-	Binary       string  `json:"binary,omitempty"`
+	TailscaleURL  string  `json:"tailscaleURL,omitempty"`
+	PaneCount     int     `json:"paneCount"`
+	Uptime        string  `json:"uptime"`
+	UptimeSec     float64 `json:"uptimeSec"`
+	Version       string  `json:"version,omitempty"`
+	Commit        string  `json:"commit,omitempty"`
+	Dirty         bool    `json:"dirty,omitempty"`
+	BuiltAt       string  `json:"builtAt,omitempty"`
+	Binary        string  `json:"binary,omitempty"`
+	DBPath        string  `json:"dbPath,omitempty"`
+	ConfigDir     string  `json:"configDir,omitempty"`
+	DBSelection   string  `json:"dbSelection,omitempty"`
+	DBSettingPath string  `json:"dbSettingPath,omitempty"`
 	// Generation counts in-place exec upgrades (see Response.Generation).
 	Generation int `json:"generation,omitempty"`
 }

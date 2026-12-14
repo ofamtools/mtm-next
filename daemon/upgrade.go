@@ -191,7 +191,7 @@ func adoptFileListener(fd int, name string) (net.Listener, error) {
 	return ln, nil
 }
 
-func (s *Server) execUpgrade(binary, handoffPath string, keepFiles []*os.File) {
+func (s *Server) execUpgrade(binary, handoffPath string, keepFiles []*os.File, arguments ...string) {
 	// Mark upgrading BEFORE cancelling s.ctx so Serve() never runs Shutdown()
 	// or s.host.CloseAll() while we prepare syscall.Exec.
 	s.upgrading.Store(true)
@@ -228,7 +228,10 @@ func (s *Server) execUpgrade(binary, handoffPath string, keepFiles []*os.File) {
 	}
 	env = append(env, EnvDaemonHandoff+"="+handoffPath)
 
-	argv := append([]string{binary}, os.Args[1:]...)
+	if arguments == nil {
+		arguments = os.Args[1:]
+	}
+	argv := append([]string{binary}, arguments...)
 	execFn := s.cfg.ExecFunc
 	if execFn == nil {
 		execFn = syscall.Exec

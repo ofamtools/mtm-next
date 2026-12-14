@@ -82,7 +82,7 @@ func (p *Prototype) registerConfigs() {
 	}
 	p.syncCatalog(p.config.Kinds()...)
 	p.syncThemes()
-	p.config.OnReload(p.applyConfigChange)
+	p.stopConfig = p.config.OnReload(p.applyConfigChange)
 }
 
 func (p *Prototype) configBuilder(kind string) func(values.Map) (values.Instance, error) {

@@ -11,11 +11,13 @@ import (
 
 // ServeConfig names what a daemon process serves.
 type ServeConfig struct {
-	SocketPath string
-	MCPAddr    string
-	DBPath     string
-	ConfigDir  string
-	DisableMCP bool
+	SocketPath    string
+	MCPAddr       string
+	DBPath        string
+	ConfigDir     string
+	DisableMCP    bool
+	DBSelection   string
+	DBSettingPath string
 }
 
 // Serve runs a daemon in this process until ctx is cancelled or a client
@@ -27,18 +29,22 @@ func Serve(ctx context.Context, cfg ServeConfig) error {
 // DaemonInfo describes the daemon on a socket. Only Socket is set when no
 // daemon answers there.
 type DaemonInfo struct {
-	Running      bool
-	PID          int
-	Version      string
-	Commit       string
-	Dirty        bool
-	Socket       string
-	MCPURL       string
-	TailscaleURL string
-	PaneCount    int
-	Uptime       string
-	Binary       string
-	Generation   int
+	Running       bool
+	PID           int
+	Version       string
+	Commit        string
+	Dirty         bool
+	Socket        string
+	MCPURL        string
+	TailscaleURL  string
+	PaneCount     int
+	Uptime        string
+	Binary        string
+	Generation    int
+	DBPath        string
+	ConfigDir     string
+	DBSelection   string
+	DBSettingPath string
 }
 
 func daemonInfo(st *mtmdaemon.StatusResult) DaemonInfo {
@@ -46,6 +52,7 @@ func daemonInfo(st *mtmdaemon.StatusResult) DaemonInfo {
 		Running: true, PID: st.PID, Version: st.Version, Commit: st.Commit, Dirty: st.Dirty,
 		Socket: st.Socket, MCPURL: st.MCPURL, TailscaleURL: st.TailscaleURL,
 		PaneCount: st.PaneCount, Uptime: st.Uptime, Binary: st.Binary, Generation: st.Generation,
+		DBPath: st.DBPath, ConfigDir: st.ConfigDir, DBSelection: st.DBSelection, DBSettingPath: st.DBSettingPath,
 	}
 }
 

@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Databases and smart resolution</title>
+<style>
+:root { color-scheme: dark; background: #101722; color: #e6edf6; font: 16px/1.55 system-ui, sans-serif; }
+body { max-width: 72rem; margin: 2rem auto; padding: 0 1.25rem; }
+h1, h2, h3 { line-height: 1.2; }
+a, code { color: #8de8f5; }
+nav, section, details { margin: .8rem 0; padding: .8rem; border: 1px solid #41536c; border-radius: .5rem; background: #182333; }
+summary { cursor: pointer; }
+small { color: #b1f5c9; border: 1px solid; padding: .12rem .35rem; margin-left: .25rem; }
+button, input { color: inherit; background: #23354b; border: 1px solid #6481a2; border-radius: .3rem; padding: .45rem; }
+label, button { display: inline-block; margin: .3rem .4rem .3rem 0; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; border-bottom: 1px solid #41536c; padding: .5rem; }
+pre { overflow: auto; }
+.hit > summary { color: #ffda83; outline: 2px solid #ffda83; }
+</style>
+<h1>Databases and smart resolution</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<ul>
+  <li><a href="#entrypoints">cmd/mtm-next/database.go · cmd/mtm-next/database_commands.go</a><ul>
+    <li>databaseFlags<ul><li><a href="#resolve">register · configDirectory · resolve</a></li></ul></li>
+    <li>Database commands<ul><li><a href="#cli">runDatabase · selectDatabase · stageDatabaseCutover</a></li></ul></li>
+  </ul></li>
+  <li><a href="#sqlite">ext/sqlite/database.go · ext/sqlite/database_sync.go</a><ul>
+    <li>Database I/O adapter<ul><li><a href="#inspect">InspectDatabase · DiscoverDatabases · VerifyDatabase</a></li><li><a href="#sync">SyncDatabases</a></li></ul></li>
+  </ul></li>
+  <li><a href="#runtime">cmd/mtm-next/database_session.go · daemon/database.go</a><ul>
+    <li>databaseManager<ul><li><a href="#switch">SwitchDB · persist · close</a></li></ul></li>
+    <li>model<ul><li><a href="#handoff">switchDatabase · applyDatabaseEffect · rebindDatabaseScreen</a></li></ul></li>
+    <li>Server<ul><li><a href="#handoff">databaseSwitchArgs · replaceDatabaseArgs</a></li></ul></li>
+  </ul></li>
+  <li><a href="#views">subsystems/database_discovery.go · subsystems/database_actions.go</a><ul>
+    <li>databaseReader<ul><li><a href="#registry">Query · Load · Related · Schema · Rev</a></li></ul></li>
+    <li>Prototype<ul><li><a href="#actions">OpenDatabaseStartupPrompt · Database steps</a></li></ul></li>
+  </ul></li>
+</ul>
+</nav>
+<div role="group" aria-label="Display controls">
+<button id="expand">Expand all</button>
+<button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-boundary only</label>
+</div>
+
+<details open id="entrypoints"><summary>cmd/mtm-next</summary>
+<details open><summary>Entrypoint facade <small>CROSS-SUBSYSTEM</small></summary>
+<details open id="resolve" data-cross><summary>Resolve database selection <small>CROSS-SUBSYSTEM</small></summary>
+<p>Explicit flags win, including the existing live, snapshot and demo modes where supplied. Then resolve the configured path with home expansion. Otherwise choose canonical if present or if neither file exists, and choose legacy if it is the only file. With both files present the resolver returns the canonical path and a comparison result. A blank setting and a legacy or dual result make the startup decision eligible.</p>
+<ul><li>CROSS-SUBSYSTEM · Read effective settings using the config loader.</li><li>CROSS-SUBSYSTEM · Use the shared resolution and inspection adapter from TUI, daemon, MCP and clip.</li><li>INTERNAL · Create disposable demo/snapshot files only when selected.</li></ul>
+</details>
+<details open id="cli" data-cross><summary>Dispatch database commands <small>CROSS-SUBSYSTEM</small></summary>
+<ul><li>INTERNAL · Parse status, sync, cutover, switch and dry-run arguments.</li><li>CROSS-SUBSYSTEM · Call the same commands that back the catalog verbs and print results.</li></ul>
+<p><code>stageDatabaseCutover</code> first merges into the destination while current sessions remain available. The runtime verifies the destination and reroutes the participating clients. A second pass under the source lease collects any edits made during handoff and retires the source. A failure in the first pass leaves clients on their current database. A failure in the second pass keeps the source available for recovery.</p>
+</details>
+</details></details>
+
+<details open id="sqlite"><summary>ext/sqlite</summary>
+<details open><summary>Database I/O adapter <small>CROSS-TYPE</small></summary>
+<details open id="inspect" data-cross><summary>Inspect, discover and verify <small>CROSS-TYPE</small></summary>
+<p>Surface count, turn count, latest update, latest change set, size and modification time. Compare database metadata separately from filesystem timestamps so copying an equivalent file does not create a conflict solely because its modification time changed.</p>
+<ul>
+  <li><code>ResolveDatabase</code> · INTERNAL · Expand the selected path, resolve implicit defaults, or prepare a disposable snapshot through <code>snapshotDatabase</code>.</li>
+  <li><code>resolveDefaultDatabase</code> · INTERNAL · Inspect the two known files via <code>databaseFileInfo</code> and <code>inspectDatabase</code>. Return the selected path and explicit resolution state.</li>
+  <li><code>DiscoverDatabases</code> · INTERNAL · Collect configured, active, default and backup paths. Classify entries with <code>databaseRole</code> and <code>databaseSyncStatus</code>.</li>
+  <li><code>InspectDatabase</code> · INTERNAL · Resolve file metadata before <code>inspectDatabase</code> opens a read connection. CROSS-TYPE · Read table/column availability and summary through SQL.</li>
+  <li><code>VerifyDatabase</code> · INTERNAL · Verify schema and call <code>integrityCheck</code>. CROSS-TYPE · Open a read connection and inspect the integrity result.</li>
+</ul>
+</details>
+<details open id="sync" data-cross><summary>Sync and cut over <small>CROSS-TYPE</small></summary>
+<p>Retain all unique records and relation endpoints. Resolve conflicting record values by update time and change sequence, preserve each database’s newer edits, and translate colliding local change sequence numbers so history remains coherent. Report inserted, updated, kept, relation and turn counts. The dry run uses equivalent merge logic without persistent writes.</p>
+<ul>
+  <li><code>SyncDatabases</code> · INTERNAL · Resolve and validate distinct source and target files. Run <code>syncDatabaseFiles</code> and return its report.</li>
+  <li><code>syncDatabaseFiles</code> · INTERNAL · Prepare target, copy source on dry runs, attach source, apply merge, verify, checkpoint and archive. CROSS-TYPE · Open the SQLite merge connection.</li>
+  <li><code>applyDatabaseMerge</code> · CROSS-TYPE · Begin and commit one SQL transaction. INTERNAL · Build compatible views, select winning rows, merge relation aliases and edges, and merge change history.</li>
+  <li><code>mergeDatabaseHistory</code> · INTERNAL · Identify existing history and map source revisions and relation IDs. CROSS-TYPE · Insert missing change sets with translated revisions.</li>
+  <li><code>archiveDatabase</code> · INTERNAL · Choose unused archive names and move the source and sidecars after verification. CROSS-TYPE · Synchronize the containing directory.</li>
+</ul>
+<p>The merge supports compatible older v2 schemas. A v1 database with per-kind tables uses the existing v1 importer to convert into the generic record schema before these operations.</p>
+</details>
+</details></details>
+
+<details open id="runtime"><summary>Runtime</summary>
+<details open><summary>Active store manager <small>CROSS-SUBSYSTEM</small></summary>
+<details open id="switch" data-cross><summary>SwitchDB <small>CROSS-SUBSYSTEM</small></summary>
+<p>Open and verify the target before publishing a store swap. Existing record and graph users retain one store reference. Publish target and refresh active views as one transition. When requested, persist the choice for subsequent processes and coordinate the daemon that serves the current session.</p>
+<ul><li>CROSS-SUBSYSTEM · Open the destination using the SQLite adapter.</li><li>CROSS-TYPE · Swap the managing store and advance the projection revision.</li><li>CROSS-SUBSYSTEM · Save the ordinary db.path setting and coordinate daemon activation when persistence is selected.</li></ul>
+</details>
+<details open id="handoff" data-cross><summary>Runtime and daemon handoff <small>CROSS-SUBSYSTEM</small></summary>
+<ul>
+  <li><code>model.applyDatabaseEffect</code> · CROSS-TYPE · Run the selected database transition. INTERNAL · Dispatch a switch or a two-pass cutover and report the result.</li>
+  <li><code>model.switchDatabase</code> · CROSS-TYPE · Open a guarded replacement session through the manager. INTERNAL · Rebind the active view and retained tabs before publishing.</li>
+  <li><code>rebindDatabaseScreen</code> · CROSS-SUBSYSTEM · Resolve the old routes with the replacement prototype before subsequent UI updates use it.</li>
+  <li><code>Server.databaseSwitchArgs</code> · INTERNAL · Validate that the requested handoff refers to the same daemon and prepare replacement argv. CROSS-TYPE · Read current process configuration and check the destination file.</li>
+  <li><code>replaceDatabaseArgs</code> · INTERNAL · Rewrite the database-selection arguments and retain the other daemon arguments.</li>
+</ul>
+</details>
+</details></details>
+
+<details open id="views"><summary>Configuration and UI</summary>
+<details open><summary>Registry and catalog <small>PURE</small></summary>
+<details open id="registry" data-cross><summary>Database records <small>CROSS-SUBSYSTEM</small></summary>
+<p>Discovery projects regular database records into the graph reader. The Databases page uses a list and following Show, with the ordinary field presenter and editable schema.</p>
+<ul>
+  <li><code>WithDatabasePath</code> · INTERNAL · Capture the active path in prototype options.</li>
+  <li><code>serveDatabases</code> · CROSS-TYPE · Register the discovery reader with the graph. CROSS-SUBSYSTEM · Register it with <code>Records.Serve</code>.</li>
+  <li><code>databaseReader.discover</code> · CROSS-SUBSYSTEM · Read <code>db.path</code> and call <code>records.DiscoverDatabases</code>.</li>
+  <li><code>databaseReader.Query</code> · INTERNAL · Discover files, normalize registered paths, and project rows. CROSS-SUBSYSTEM · Query saved rows, inspect registered paths, and apply the given <code>QuerySpec</code>.</li>
+  <li><code>databaseReader.Load</code> · INTERNAL · Read a discovered row by its stable ID or discover it directly. The lookup can run during a store write.</li>
+  <li><code>databaseReader.Related</code> and <code>Schema</code> · Stored relations and the declared noun schema are supplied by <code>Records.Serve</code>.</li>
+  <li><code>databaseReader.Rev</code> · INTERNAL · Probe file and WAL stamps after discovery is first used. When a file or the data-directory listing changes, advance the reader revision so the existing live page refresh reloads metadata. This probe never opens a SQLite connection.</li>
+  <li><code>databaseRecord</code> · CROSS-SUBSYSTEM · Construct a standard <code>values.Record</code>.</li>
+</ul>
+<p>Existing records retain their IDs when discovery finds their path. The record store’s existing shadow and local override path preserves user edits to discovered properties.</p>
+</details>
+<details open id="actions" data-cross><summary>Selection and actions <small>CROSS-SUBSYSTEM</small></summary>
+<p>The startup page uses the reusable overlay. Its choices preview and confirm cutover or sync, keep legacy and persist it, compare canonical and legacy, or close the overlay. The Databases page uses ordinary pickers for persistence and the second comparison record. Explorer uses the same switch action followed by the Explorer route.</p>
+<ul>
+  <li><code>OpenDatabaseStartupPrompt</code> · CROSS-SUBSYSTEM · Read the startup setting and dispatch the JSON recipe through normal action evaluation and execution. The recipe opens the standard picker using the configured page.</li>
+  <li><code>stepDatabaseInspect</code> · CROSS-SUBSYSTEM · Inspect one path and return the result.</li>
+  <li><code>stepDatabaseSwitch</code> · CROSS-SUBSYSTEM · Emit the host switch effect with the path, persistence choice and optional destination route.</li>
+  <li><code>stepDatabaseSync</code> and <code>stepDatabaseCutover</code> · CROSS-SUBSYSTEM · Use the merge adapter, return exact counts or emit the coordinated runtime cutover effect. INTERNAL · Format the counts and reuse sync for the cutover dry run.</li>
+  <li><code>stepDatabaseSyncSummary</code> · INTERNAL · Format paths and counts from the dry-run report.</li>
+  <li><code>stepOtherDatabases</code> · CROSS-TYPE · Query the graph and filter the selected path from peer choices.</li>
+  <li><code>stepDatabaseCheckPair</code> · INTERNAL · Validate that two distinct paths were supplied.</li>
+  <li><code>db.previewSync</code> and <code>db.previewCutover</code> recipes · CROSS-SUBSYSTEM · Reuse dry-run sync, format the result, and present the configured confirmation with the standard picker.</li>
+  <li>SQLite pane recipes · CROSS-SUBSYSTEM · Call <code>terminal.spawn</code> with one argument per path, including paths with spaces.</li>
+</ul>
+</details>
+</details></details>
+
+<section>
+<h2>Boundary crossings matrix</h2>
+<table>
+<thead><tr><th>Caller</th><th>Destination</th><th>Contract</th></tr></thead>
+<tbody>
+<tr><td>Entrypoints</td><td>Config and SQLite</td><td>Effective settings and resolved path/state</td></tr>
+<tr><td>Store manager</td><td>SQLite</td><td>Verified replacement and coordinated cutover</td></tr>
+<tr><td>Registry</td><td>Graph reader</td><td>Database records and ordinary properties</td></tr>
+<tr><td>UI and CLI</td><td>Database commands</td><td>Inspect, preview, sync, cut over and switch</td></tr>
+<tr><td>Catalog actions</td><td>Pane host</td><td>Separate o-sqlite arguments</td></tr>
+</tbody>
+</table>
+</section>
+
+<section><h2>JSON contracts</h2>
+<h3>Settings</h3>
+<pre><code>{
+  "db.path": "",
+  "db.startupPrompt": true,
+  "db.backupBeforeSync": true,
+  "db.databasesPage": true
+}</code></pre>
+<h3>Database noun properties</h3>
+<pre><code>{
+  "id": "id",
+  "name": "string",
+  "path": "string",
+  "role": ["canonical", "legacy", "backup", "custom"],
+  "active": "bool",
+  "exists": "bool",
+  "sizeBytes": "int",
+  "recordCount": "int",
+  "turnCount": "int",
+  "latestChangeSet": "int",
+  "latestUpdatedAt": "string",
+  "modifiedAt": "string",
+  "syncStatus": ["active", "in-sync", "out-of-sync", "legacy", "backup"]
+}</code></pre>
+<h3>Page and action instances</h3>
+<table><thead><tr><th>Page</th><th>Data and interaction</th></tr></thead><tbody>
+<tr><td><code>databases</code></td><td>List query for database records. Following Show for the selected record. Routes through <code>page.databases</code>.</td></tr>
+<tr><td><code>db_startup_prompt</code></td><td>Reusable overlay with actions for cutover, sync, stay, compare and dismiss. Eligibility observes <code>db.startupPrompt</code>.</td></tr>
+<tr><td>Bindings</td><td>Enter or s opens switch choices, e switches and opens Explorer, o launches o-sqlite, d or c picks a comparison database, and m previews synchronization or cutover.</td></tr>
+</tbody></table>
+</section>
+
+<script>
+const details = [...document.querySelectorAll('details')];
+const byId = id => document.getElementById(id);
+byId('expand').onclick = () => details.forEach(item => item.open = true);
+byId('collapse').onclick = () => details.forEach(item => item.open = false);
+function search() {
+  const filter = byId('filter').value.toLowerCase();
+  const highlight = byId('highlight').value.toLowerCase();
+  const cross = byId('cross').checked;
+  for (const item of details) {
+    const text = item.textContent.toLowerCase();
+    item.hidden = !text.includes(filter) || (cross && !item.matches('[data-cross]') && !item.querySelector('[data-cross]'));
+    item.classList.toggle('hit', Boolean(highlight) && item.firstElementChild.textContent.toLowerCase().includes(highlight));
+    if (filter || cross) item.open = !item.hidden;
+  }
+}
+for (const id of ['filter', 'highlight', 'cross']) byId(id).addEventListener('input', search);
+for (const link of document.querySelectorAll('nav a')) link.addEventListener('click', () => {
+  let target = document.querySelector(link.hash);
+  while (target) {
+    if (target.matches('details')) { target.hidden = false; target.open = true; }
+    target = target.parentElement;
+  }
+});
+</script>
+</html>

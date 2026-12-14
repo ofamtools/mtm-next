@@ -22,6 +22,9 @@ type ServeOptions struct {
 	ConfigDir string
 	// DisableMCP leaves the HTTP MCP server off.
 	DisableMCP bool
+	// DBSelection and DBSettingPath describe what chose DBPath.
+	DBSelection   string
+	DBSettingPath string
 }
 
 // ServeDB opens opts.DBPath and serves a daemon over it until ctx is
@@ -47,10 +50,11 @@ func ServeDBWithMCP(ctx context.Context, opts ServeOptions, newMCPHandler func(p
 		cfgDir = DefaultConfigDir()
 	}
 	srv, err := New(Config{
-		SocketPath:        ResolveSocketPath(opts.SocketPath),
-		MCPAddr:           opts.MCPAddr,
-		DisableMCP:        opts.DisableMCP,
-		Store:             store,
+		SocketPath:  ResolveSocketPath(opts.SocketPath),
+		MCPAddr:     opts.MCPAddr,
+		DisableMCP:  opts.DisableMCP,
+		Store:       store,
+		DBSelection: opts.DBSelection, DBSettingPath: opts.DBSettingPath,
 		NewMCPHandler:     newMCPHandler,
 		HooksPath:         HooksPath(cfgDir),
 		ConfigDir:         cfgDir,

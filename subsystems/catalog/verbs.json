@@ -62,6 +62,58 @@
   {"id":"ofam.install","description":"Install or upgrade the focused OFAM tool","params":[{"name":"tool","type":"ref"}]},
   {"id":"ofam.refresh","description":"Rescan installed OFAM tools"},
   {"id":"ofam.installed","description":"Complete an OFAM tool installation","params":[{"name":"name","type":"string"},{"name":"error","type":"string"}]},
+  {"id":"app.openDatabases","description":"Open Databases","composedOf":[{"verb":"route.open","args":{"view":"databases"}}]},
+  {"id":"db.inspect","description":"Read database metadata","params":[{"name":"path","type":"path","required":true}]},
+  {"id":"db.sync","description":"Merge records and relations from one database into another","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true},{"name":"dryRun","type":"bool"}]},
+  {"id":"db.cutover","description":"Merge a source database, verify the destination and archive the source","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true},{"name":"dryRun","type":"bool"}]},
+  {"id":"db.switch","description":"Switch to a verified database","params":[{"name":"path","type":"path","required":true},{"name":"persist","type":"bool","description":"Save this path as the default for future sessions"},{"name":"route","type":"string","description":"Page to open after switching"}]},
+  {"id":"db.syncSummary","description":"Format a synchronization report for a preview","params":[{"name":"report","type":"object","required":true},{"name":"note","type":"string"}]},
+  {"id":"db.openStartupChoices","description":"Open choices for a discovered legacy database","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true},{"name":"title","type":"string"}],"composedOf":[
+    {"verb":"ui.pick","args":{"page":"db_startup_prompt","title":"$args.title","onPick":"$picked.command","onPickArgs":{"path":"$args.source","source":"$args.source","target":"$args.target","persist":"$picked.persist"}}}
+  ]},
+  {"id":"db.openDivergedStartupChoices","description":"Open database choices when the two files differ","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true}],"composedOf":[
+    {"verb":"db.openStartupChoices","args":{"title":"The local databases differ"}}
+  ]},
+  {"id":"db.previewChanges","description":"Review a database merge before applying changes","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true},{"name":"title","type":"string","required":true},{"name":"note","type":"string"},{"name":"applyVerb","type":"string","required":true}],"composedOf":[
+    {"verb":"db.sync","args":{"dryRun":true},"as":"report"},
+    {"verb":"db.syncSummary","args":{"report":"$step.report","note":"$args.note"},"as":"summary"},
+    {"verb":"ui.pick","args":{"page":"db_sync_preview","title":"$args.title","params":{"markdown":"$step.summary"},"prependItems":[{"id":"cancel","title":"Cancel"},{"id":"apply","title":"Apply database changes","command":"$args.applyVerb"}],"onPick":"$picked.command","onPickArgs":{"source":"$args.source","target":"$args.target"}}}
+  ]},
+  {"id":"db.previewSync","description":"Preview synchronization while keeping both files","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true}],"composedOf":[
+    {"verb":"db.previewChanges","args":{"title":"Confirm synchronization","note":"Both database files will remain available.","applyVerb":"db.sync"}}
+  ]},
+  {"id":"db.previewCutover","description":"Preview synchronization and cutover","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true}],"composedOf":[
+    {"verb":"db.previewChanges","args":{"title":"Confirm synchronization and cutover","note":"The source will be archived after the destination is verified.","applyVerb":"db.cutover"}}
+  ]},
+  {"id":"db.otherDatabases","description":"List database records for a comparison or merge target","params":[{"name":"path","type":"path","required":true},{"name":"existingOnly","type":"bool"}]},
+  {"id":"db.checkPair","description":"Check that two distinct database paths were supplied","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true}]},
+  {"id":"db.pickSwitch","description":"Choose a temporary or saved database switch","params":[{"name":"path","type":"path","required":true}],"composedOf":[
+    {"verb":"ui.pick","args":{"title":"Switch active database","prependItems":[{"id":"session","title":"Switch for this session","persist":false},{"id":"persist","title":"Switch and save as default","persist":true}],"onPick":"db.switch","onPickArgs":{"path":"$args.path","persist":"$picked.persist"}}}
+  ]},
+  {"id":"db.explore","description":"Switch to the selected database and open Explorer","params":[{"name":"path","type":"path","required":true}],"composedOf":[
+    {"verb":"db.switch","args":{"path":"$args.path","route":"explorer"}}
+  ]},
+  {"id":"db.openInSqlite","description":"Open the database in an o-sqlite pane","params":[{"name":"path","type":"path","required":true}],"composedOf":[
+    {"verb":"db.inspect","args":{"path":"$args.path"}},
+    {"verb":"terminal.spawn","args":{"title":"o-sqlite","command":["o-sqlite","$args.path"]}}
+  ]},
+  {"id":"db.compareInSqlite","description":"Compare two databases in an o-sqlite pane","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true}],"composedOf":[
+    {"verb":"db.checkPair"},
+    {"verb":"terminal.spawn","args":{"title":"o-sqlite comparison","command":["o-sqlite","diff","$args.source","$args.target","--tui"]}}
+  ]},
+  {"id":"db.pickCompare","description":"Choose another database to compare","params":[{"name":"path","type":"path","required":true}],"composedOf":[
+    {"verb":"db.otherDatabases","args":{"existingOnly":true},"as":"others"},
+    {"verb":"ui.pick","when":"$step.others.len > 0","args":{"items":"$step.others","title":"Compare with","onPick":"db.compareInSqlite","onPickArgs":{"source":"$args.path","target":"$picked.path"}}},
+    {"verb":"ui.notify","when":"$step.others.len == 0","args":{"text":"There is no second database to compare","tone":"info"}}
+  ]},
+  {"id":"db.pickMerge","description":"Choose a database to synchronize into","params":[{"name":"path","type":"path","required":true}],"composedOf":[
+    {"verb":"db.otherDatabases","as":"others"},
+    {"verb":"ui.pick","when":"$step.others.len > 0","args":{"items":"$step.others","title":"Synchronize into","onPick":"db.chooseMerge","onPickArgs":{"source":"$args.path","target":"$picked.path"}}},
+    {"verb":"ui.notify","when":"$step.others.len == 0","args":{"text":"There is no destination database","tone":"info"}}
+  ]},
+  {"id":"db.chooseMerge","description":"Choose synchronization or cutover","params":[{"name":"source","type":"path","required":true},{"name":"target","type":"path","required":true}],"composedOf":[
+    {"verb":"ui.pick","args":{"title":"Choose a database operation","prependItems":[{"id":"sync","title":"Synchronize and keep both files","command":"db.previewSync"},{"id":"cutover","title":"Synchronize and cut over","command":"db.previewCutover"}],"onPick":"$picked.command","onPickArgs":{"source":"$args.source","target":"$args.target"}}}
+  ]},
   {"id": "picker.chooseHint", "description": "Focus a hinted option and invoke its selection action", "params": [{"name": "choice", "type": "ref", "required": true}]},
   {"id": "collection.toggleActivityType", "description": "Toggle a configured activity type in this scoped collection", "params": [{"name": "index", "type": "int"}, {"name": "type", "type": "string"}]},
   {"id": "collection.pickActivityLinks", "description": "Pick the navigation links for this scope", "params": [{"name": "picker", "type": "string"}, {"name": "title", "type": "string"}]},
@@ -281,7 +333,7 @@
   {"id": "record.set", "subjectParam": "record", "description": "Set a field on a record", "params": [{"name": "record", "type": "ref", "description": "Target record, defaults to the focused record"}, {"name": "field", "type": "string", "description": "Field name", "required": true}, {"name": "value", "type": "any", "description": "Field value", "required": true}]},
   {"id": "record.rename", "subjectParam": "record", "description": "Rename a record's title", "params": [{"name": "record", "type": "ref", "description": "Target record, defaults to the focused record"}, {"name": "title", "type": "string", "description": "New title (omit to open rename input)"}]},
   {"id": "records.related", "description": "Load related records from the record graph", "params": [{"name": "from", "type": "ref", "description": "Source record", "required": true}, {"name": "hops", "type": "list", "description": "Related noun kinds to visit"}]},
-  {"id": "ui.pick", "description": "Open a picker for a collection of records", "params": [{"name": "prependItems", "type": "list", "description": "Additional choices preceding the supplied records"}, {"name": "items", "type": "list", "description": "Records to pick from"}, {"name": "title", "type": "string", "description": "Picker title"}, {"name": "onPick", "type": "string", "description": "Verb to run when picking; $picked.<field> selects a command, and an empty command only closes the picker"}, {"name": "onPickArgs", "type": "object", "description": "Arguments passed to onPick ($picked and $picked.<field> resolve from the selection)"}, {"name": "page", "type": "string", "description": "Page config the picker opens in"}]},
+  {"id": "ui.pick", "description": "Open a picker for a collection of records", "params": [{"name": "prependItems", "type": "list", "description": "Additional choices preceding the supplied records"}, {"name": "items", "type": "list", "description": "Records to pick from"}, {"name": "title", "type": "string", "description": "Picker title"}, {"name": "onPick", "type": "string", "description": "Verb to run when picking; $picked.<field> selects a command, and an empty command only closes the picker"}, {"name": "onPickArgs", "type": "object", "description": "Arguments passed to onPick ($picked and $picked.<field> resolve from the selection)"}, {"name": "page", "type": "string", "description": "Page config the picker opens in"}, {"name": "params", "type": "object", "description": "Additional route parameters for the selected page"}]},
   {"id": "ui.notify", "description": "Show a notification", "params": [{"name": "text", "type": "string", "description": "Message", "required": true}, {"name": "tone", "type": "string", "description": "Notification tone"}]},
   {"id": "task.openLane", "description": "Fetch linked lanes from records and open, pick, or notify", "composedOf": [{"verb": "records.related", "args": {"from": "$subject", "hops": ["lane"]}, "as": "lanes"}, {"verb": "route.open", "when": "$step.lanes.len == 1", "args": {"ref": "$step.lanes.first"}}, {"verb": "ui.pick", "when": "$step.lanes.len > 1", "args": {"items": "$step.lanes", "title": "Pick lane", "onPick": "route.open"}}, {"verb": "ui.notify", "when": "$step.lanes.len == 0", "args": {"text": "No lanes linked to this task", "tone": "info"}}]},
   {"id": "app.actPicker", "description": "Open the Act Picker", "composedOf": [{"verb": "ui.commands.openContext", "args": {"page": "act_picker", "focusedGroups": ["Motions"], "badgeAlphabet": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+=,.<>?|~-", "reservedKeys": ["h", "l", "j", "k", "/", "esc", "enter", "tab", "shift+tab", "[", "]", "?", ":", ";", "1", "2", "3", "4", "+", "-", "=", "<", ">"]}}]},

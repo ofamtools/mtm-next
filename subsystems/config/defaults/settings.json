@@ -1,4 +1,8 @@
 [
+  {"key":"db.path","value":"","description":"SQLite database path for Matomeru Next. An empty path uses database discovery."},
+  {"key":"db.startupPrompt","value":true,"description":"Offer database choices when Matomeru Next discovers a legacy database."},
+  {"key":"db.backupBeforeSync","value":true,"description":"Back up the database before synchronization and the retired database before cutover."},
+  {"key":"db.databasesPage","value":true,"description":"Include Databases in the page picker."},
   {"key":"library.enabled","value":true,"description":"Enable Knowledge Base reference library pages (glyphs, colors, man pages, CLI reference)."},
   {"key":"input.prefixAutocomplete","value":true,"description":"Suggest filesystem paths, skills, tags and commands when typing a prefix in text inputs."},
   {"key":"input.prefixSources","description":"Query and provider settings for prefix completion suggestions.","value":{

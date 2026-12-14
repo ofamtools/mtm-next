@@ -1,4 +1,5 @@
 [
+  {"path":"page.databases","subjectKind":"page","name":"databases","label":"Databases","pageTemplate":"databases","description":"Inspect, switch, compare and synchronize databases."},
   {
     "path": "app.crossref",
     "subjectKind": "app",

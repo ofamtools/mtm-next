@@ -69,6 +69,7 @@ type Prototype struct {
 	reader             values.GraphReader
 	asyncHost          bool
 	terminal           interface{ Close(string) error }
+	stopConfig         func()
 	paneCtrl           PaneControl
 	mailNotifier       MailNotifier
 	paneLife           *values.PaneLifecycle
@@ -119,6 +120,7 @@ type prototypeOptions struct {
 	shellRunner    shellio.Runner
 	clipboard      clipboard.Host
 	pageUsageClock func() time.Time
+	databasePath   string
 }
 
 // WithPaneHost names the terminal host that knows which panes still run.
@@ -204,6 +206,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	}
 	p.registerConfigs()
 	p.initExtensions(opts.extensions)
+	p.serveDatabases(reader.peerReader, opts.databasePath)
 	reader.add(p.extensions.OFAMReader(), extensions.ToolKind)
 	p.registry.RegisterSource(extensions.ToolKind, pagedSource(reader.Query, extensions.ToolKind))
 	steps := p.globalSteps()
@@ -241,6 +244,13 @@ func (p *Prototype) Registry() *registry.Registry { return p.registry }
 
 // Config returns the config subsystem.
 func (p *Prototype) Config() *config.Config { return p.config }
+
+// DetachConfig stops change notifications for a retired prototype.
+func (p *Prototype) DetachConfig() {
+	if p.stopConfig != nil {
+		p.stopConfig()
+	}
+}
 
 // Decks returns the review deck subsystem.
 func (p *Prototype) Decks() *decks.Decks { return p.decks }
@@ -617,6 +627,13 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"app.unpinProject":        p.stepUnpinProject,
 		"navigation.jumpBack":     p.stepJumpBack,
 		"navigation.jumpForward":  p.stepJumpForward,
+		"db.inspect":              p.stepDatabaseInspect,
+		"db.sync":                 p.stepDatabaseSync,
+		"db.cutover":              p.stepDatabaseCutover,
+		"db.switch":               p.stepDatabaseSwitch,
+		"db.syncSummary":          p.stepDatabaseSyncSummary,
+		"db.otherDatabases":       p.stepOtherDatabases,
+		"db.checkPair":            p.stepDatabaseCheckPair,
 		"ofam.install":            p.stepOFAMInstall,
 		"ofam.refresh":            p.stepOFAMRefresh,
 		"ofam.installed":          p.stepOFAMInstalled,

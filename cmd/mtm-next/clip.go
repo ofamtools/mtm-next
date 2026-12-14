@@ -14,6 +14,7 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/clipboard"
+	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -23,15 +24,16 @@ const clipUsage = `usage: mtm-next clip <put|list|get|copy>
   list [--project ID] [--author owner|agent] [--kind KIND] [--limit N]
   get  [id]   print a clip's content (the newest without an id)
   copy [id]   copy a clip to the system clipboard (the newest without an id)
-every command takes --json and --db PATH`
+every command takes --json and database selection flags`
 
 // clipArgs are the flags the clip commands share.
 type clipArgs struct {
-	flags                            *flag.FlagSet
-	words                            []string
-	db, title, kind, author, project string
-	limit                            int
-	copy, asJSON                     bool
+	flags                        *flag.FlagSet
+	words                        []string
+	db                           databaseFlags
+	title, kind, author, project string
+	limit                        int
+	copy, asJSON                 bool
 }
 
 // parseClipArgs reads flags and words in any order; everything after "--" is
@@ -40,7 +42,7 @@ func parseClipArgs(name string, args []string, stdout io.Writer) (clipArgs, erro
 	var c clipArgs
 	c.flags = flag.NewFlagSet("mtm-next clip "+name, flag.ContinueOnError)
 	c.flags.SetOutput(stdout)
-	c.flags.StringVar(&c.db, "db", "", "path to the SQLite DB (defaults to ~/.local/share/matomeru/matomeru.db)")
+	c.db.register(c.flags)
 	c.flags.BoolVar(&c.asJSON, "json", false, "emit JSON output")
 	if name == "put" || name == "list" {
 		c.flags.StringVar(&c.project, "project", "", "project or task ID")
@@ -85,11 +87,19 @@ func runClip(args []string, stdin io.Reader, stdout io.Writer, system clipboard.
 	if err != nil {
 		return ignoreHelp(err)
 	}
-	db := cmp.Or(c.db, defaultNextDBPath())
-	if db == "" {
-		return errors.New("cannot locate home directory for the default DB; pass --db")
+	cfg, err := config.New(c.db.configDirectory())
+	if err != nil {
+		return err
 	}
-	store, err := records.OpenStore(db)
+	resolution, err := c.db.resolve(cfg)
+	if err != nil {
+		return err
+	}
+	defer resolution.Cleanup()
+	if err := prepareDatabaseDirectory(resolution); err != nil {
+		return err
+	}
+	store, err := records.OpenStore(resolution.Path)
 	if err != nil {
 		return err
 	}

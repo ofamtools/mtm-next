@@ -63,7 +63,7 @@ func (p *Prototype) stepUIPick(rs values.RunState, a values.Args) values.RunStat
 		view = "modal.picker"
 	}
 	route, err := p.resolveRouteArg(rs, values.Args{
-		"view": view, "items": items, "title": a["title"],
+		"view": view, "items": items, "title": a["title"], "params": a["params"],
 	})
 	if err != nil {
 		return rs.Fail(err)
