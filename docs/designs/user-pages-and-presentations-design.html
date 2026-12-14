@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User pages and presentations</title>
+<style>
+:root{color-scheme:light dark;--paper:#f4f5fa;--panel:#fff;--ink:#172441;--line:#b5c3d8;--link:#064f8e;--symbol:#742466;--tag:#19583e;--mark:#ac5518}
+@media(prefers-color-scheme:dark){:root{--paper:#151b2c;--panel:#202a40;--ink:#e6edf9;--line:#4d6382;--link:#91d7fb;--symbol:#ffc3ed;--tag:#8cdfba;--mark:#ffa560}}
+body{max-width:63rem;margin:2rem auto;padding:0 1rem 3rem;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+nav,article{background:var(--panel);border:1px solid var(--line);border-radius:.5rem;margin:1rem 0;padding:1rem 1.25rem}
+h1,h2{line-height:1.15}h2{margin-top:.25rem}a{color:var(--link)}code{color:var(--symbol)}
+b{color:var(--tag);font-size:.8em}details details{margin-left:1.15rem}summary,button{cursor:pointer}
+label{display:inline-block;margin:.35rem}article[data-highlight]{outline:3px solid var(--mark)}
+pre{background:var(--paper);overflow:auto;padding:.75rem}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.45rem;border-bottom:1px solid var(--line)}
+</style>
+<h1>User pages and presentations</h1>
+<p>The stored page adapter opens the same authored blocks in a tab or an overlay. A page or document stores ordered, named sub-pages as editable properties. Presentation mode changes the active sub-page and adds its position to the content header.</p>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<button id="expand">Expand all</button>
+<button id="collapse">Collapse all</button>
+<label>Filter <input type="search" id="filter"></label>
+<label>Highlight <input type="search" id="highlight"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>data/nouns/{ui.page,document}.json</code></summary>
+<details open><summary>Property schema</summary><a href="#record">subPages, slug, title, blocks</a></details></details>
+<details open><summary><code>subsystems/values/page_sections.go</code></summary>
+<details open><summary><code>PageSection</code></summary><a href="#sections">DecodePageSections, IndexPageSection</a></details></details>
+<details open><summary><code>subsystems/ui/stored_page.go</code></summary>
+<details open><summary><code>storedPageAdapter</code></summary><a href="#projection">configureRegion, MarkdownText, buildStoredPageWithPreparation</a></details></details>
+<details open><summary><code>subsystems/ui/authored_nodes.go</code></summary>
+<details open><summary><code>ViewRegistry</code></summary><a href="#widgets">buildAuthoredNode, authoredLeaf</a></details></details>
+<details open><summary><code>subsystems/user_pages.go</code></summary>
+<details open><summary><code>Prototype</code></summary><a href="#actions">Create, edit, picker, navigation</a></details></details>
+<details open><summary><code>subsystems/values/inline_links.go</code> and <code>subsystems/region_views_scopes.go</code></summary>
+<details open><summary>Link extraction and follow</summary><a href="#links">ExtractLinks, stepFollowRegionScope</a></details></details>
+<details open><summary><code>subsystems/catalog</code> and <code>subsystems/config/defaults</code></summary>
+<details open><summary>Bindings, settings and templates</summary><a href="#interaction">Default actions</a></details></details>
+</nav>
+<article id="record">
+<h2>Record properties</h2>
+<p>Both nouns declare a <code>subPages</code> list of objects. Each entry has a stable <code>slug</code>, a <code>title</code>, and an ordered <code>blocks</code> list of authored ViewNodes. Show and Edit traverse the schema with the ordinary container editor. The active slug and presentation toggle travel in the route as <code>subPage</code> and <code>presenting</code>.</p>
+<pre>{
+  "title": "Release notes",
+  "subPages": [
+    {
+      "slug": "main",
+      "title": "Release notes",
+      "blocks": [
+        {"kind":"template","props":{"templateRef":"page.block.heading","text":"What's new"}},
+        {"kind":"template","props":{"templateRef":"page.block.paragraph","text":"See [[Results]]."}}
+      ]
+    },
+    {
+      "slug": "results",
+      "title": "Results",
+      "blocks": [{"kind":"template","props":{"templateRef":"page.block.table","query":{"kind":"task"}}}]
+    }
+  ]
+}</pre>
+</article>
+<article id="sections">
+<h2>Page sections <b>PURE</b></h2>
+<details><summary><code>DecodePageSections</code></summary><p><b>INTERNAL</b> Decode the configured property as section objects and retain each authored block value. A missing list leaves the record's existing content source active.</p></details>
+<details><summary><code>IndexPageSection</code></summary><p><b>INTERNAL</b> Resolve the stable slug, then the human-readable title. A requested name must match one section.</p></details>
+</article>
+<article id="projection" data-boundary>
+<h2>Stored page projection <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>storedPageAdapter.configureRegion</code></summary><p><b>CROSS-SUBSYSTEM</b> Read the section list, route and setting. Supply route selection and its binding facts to the existing stored page adapter and assembler. Keep its Markdown region and scope configuration. A record lacking sub-pages retains the existing file, Markdown or authored-root source and layout.</p></details>
+<details><summary><code>storedPageAdapter.MarkdownText</code></summary><p><b>INTERNAL</b> Collect the selected section's Markdown block sources in authored order for the existing line, heading, block and link scopes.</p></details>
+<details><summary><code>ViewRegistry.buildStoredPageWithPreparation</code></summary><p><b>INTERNAL</b> Build the separate heading and apply <code>buildAuthoredNode</code> to the selected section. The shared scroll node hosts the heading and ordered block children. When presenting, the heading reads <code>Slide 2/6 · Results</code>.</p></details>
+</article>
+<article id="widgets" data-boundary>
+<h2>Authored widgets <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>ViewRegistry.buildAuthoredNode</code></summary><p><b>INTERNAL</b> Resolve the template or direct adapter through <code>authoredLeaf</code> and the registry. <b>CROSS-SUBSYSTEM</b> Resolve a leaf's declared query or reference with <code>prepareAuthoredSource</code> and pass preloaded values to the existing adapter. The dependency index subscribes to the query kind and its result records.</p></details>
+<p>Picker templates compose Markdown prose, headings, lists, checklists, code, callouts, records, record lists, tables, metrics, dividers and link cards. Templates and their view parameters are inspectable configuration.</p>
+</article>
+<article id="actions" data-boundary>
+<h2>Catalog actions <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary>Create and mutate blocks or sub-pages</summary><p><b>INTERNAL</b> Resolve the record and the selected section, then prepare a list addition, replacement, move or removal. <b>CROSS-SUBSYSTEM</b> Use the existing store mutation and revision check. Open or refresh the same record route.</p></details>
+<details><summary>Pick a block type or sub-page</summary><p><b>CROSS-SUBSYSTEM</b> Build picker choices from inspectable templates, the section list or its blocks and dispatch <code>ui.pick</code>. Its normal selection continuation dispatches the requested action with the picked block index, type or section slug.</p></details>
+<details><summary>Navigate or toggle presentation</summary><p><b>INTERNAL</b> Resolve the destination slug by position or name. <b>CROSS-SUBSYSTEM</b> Reload the existing route with its destination and presentation arguments, leaving the record intact.</p></details>
+</article>
+<article id="links" data-boundary>
+<h2>Inline links <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>ExtractLinks</code></summary><p><b>INTERNAL</b> Recognize a local fragment and an unqualified wiki name while preserving the original byte span and the existing record-link grammar.</p></details>
+<details><summary><code>Prototype.stepFollowRegionScope</code></summary><p><b>CROSS-SUBSYSTEM</b> Dispatch a local fragment or wiki name through the section navigation verb. Both authored-link and scope-follow interactions use the same resolver as the picker.</p></details>
+</article>
+<article id="interaction">
+<h2>Default actions</h2>
+<p>Find <code>userpage.create</code> in the Command Palette. The shared argument form prompts for the new title and accepts the record kind. The palette also lists the editing actions. <kbd>/</kbd> opens the block picker. <kbd>g e</kbd> edits a picked block, <kbd>g K</kbd> and <kbd>g J</kbd> move one, and <kbd>g d</kbd> deletes one. The shared text input edits the chosen block’s JSON properties. The generic Show and Edit container also exposes every nested property. Selection and filtering use the same keyboard controls as other pickers. <kbd>g a</kbd> adds a named sub-page, <kbd>g P</kbd> picks one, and <kbd>g s</kbd> toggles presentation. <kbd>Alt</kbd> + <kbd>←</kbd> and <kbd>Alt</kbd> + <kbd>→</kbd> navigate slides. The Links scope follows a selected link with <kbd>Enter</kbd>.</p>
+<p><code>pages.presentationMode</code> defaults to true. Turning it off leaves the authored content and its properties available while suspending presentation mode, sub-page navigation and local link following.</p>
+</article>
+<article id="matrix" data-boundary>
+<h2>Boundary crossings</h2>
+<table>
+<thead><tr><th>Caller</th><th>Boundary</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Stored page</td><td>Values</td><td>Section list</td></tr>
+<tr><td>Authored node</td><td>Graph</td><td>Query results</td></tr>
+<tr><td>Catalog action</td><td>Store</td><td>Property patch</td></tr>
+<tr><td>Catalog action</td><td>UI</td><td>Route and picker</td></tr>
+<tr><td>Scope follow</td><td>Catalog</td><td>Section name</td></tr>
+</tbody>
+</table>
+</article>
+<script>
+const byId = id => document.getElementById(id)
+const cards = [...document.querySelectorAll("article")]
+function update(){
+  const query = byId("filter").value.trim().toLowerCase()
+  const highlight = byId("highlight").value.trim().toLowerCase()
+  const boundary = byId("boundary").checked
+  for (const card of cards) {
+    const text = card.textContent.toLowerCase()
+    card.hidden = (boundary && !card.hasAttribute("data-boundary")) || !text.includes(query)
+    card.toggleAttribute("data-highlight", Boolean(highlight && text.includes(highlight)))
+  }
+}
+for (const id of ["filter", "highlight", "boundary"]) byId(id).addEventListener("input", update)
+for (const id of ["expand", "collapse"]) {
+  byId(id).addEventListener("click", () => document.querySelectorAll("details").forEach(detail => detail.open = id === "expand"))
+}
+</script>
+</html>

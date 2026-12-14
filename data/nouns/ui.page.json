@@ -3,6 +3,7 @@
   "title": "Page",
   "plural": "Pages",
   "fields": [
+    {"name": "subPages", "type": "list", "description": "Named sections containing an ordered list of authored ViewNode blocks."},
     {
       "name": "title",
       "type": "string",

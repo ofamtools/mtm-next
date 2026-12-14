@@ -2,7 +2,9 @@ package subsystems
 
 import (
 	"fmt"
+	"net/url"
 	"strconv"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/ui"
@@ -32,6 +34,10 @@ func (p *Prototype) stepFollowMarkdownLink(rs values.RunState, args values.Args)
 	target := args.String("target", "")
 	if target == "" {
 		return rs.Fail(fmt.Errorf("markdown.followLink requires a target"))
+	}
+	_, region := rs.Screen().Top().Page().FocusedLeaf()
+	if strings.HasPrefix(target, "#") && values.Args(region.ViewParams()).Bool("authoredBlocks", false) {
+		return p.followPageAnchor(rs, target)
 	}
 	if ref, ok := values.ParseRef(target); ok {
 		if _, known := p.reader.Schema(ref.Kind); known {
@@ -69,4 +75,13 @@ func (p *Prototype) stepNodeActions(rs values.RunState, args values.Args) values
 		command := commands[row.Ref().ID]
 		return pick.WithScreen(pick.Screen().Pop()).Invoke(command)
 	})
+}
+
+// followPageAnchor is shared by authored Markdown and the region Links scope.
+func (p *Prototype) followPageAnchor(rs values.RunState, target string) values.RunState {
+	name := strings.TrimPrefix(target, "#")
+	if decoded, err := url.PathUnescape(name); err == nil {
+		name = decoded
+	}
+	return rs.Invoke(values.Command{Verb: "userpage.gotoSubPage", Args: values.Args{"name": name}})
 }

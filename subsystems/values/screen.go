@@ -589,6 +589,17 @@ func (s Screen) ReloadTopRoute(route Route) (Screen, error) {
 	return s.withTop(fresh), nil
 }
 
+// ReloadRegionRoute refreshes the page containing a region, including inner tabs.
+func (s Screen) ReloadRegionRoute(id string, route Route) (Screen, error) {
+	var err error
+	next := s.updateContainingPage(id, func(page Page) Page {
+		var fresh Page
+		fresh, err = page.reloadRoute(route)
+		return fresh
+	})
+	return next, err
+}
+
 // UpdateRegion applies fn to a region on the active page tree of the top layer.
 func (s Screen) UpdateRegion(id string, fn func(Region) Region) Screen {
 	return s.updateContainingPage(id, func(page Page) Page { return page.UpdateRegion(id, fn) })

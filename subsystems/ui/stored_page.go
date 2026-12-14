@@ -25,13 +25,29 @@ func (a storedPageAdapter) buildPrepared(in values.ViewInput, prep *viewPreparat
 	return a.views.buildStoredPageWithPreparation(in, prep)
 }
 
-func (storedPageAdapter) MarkdownText(in values.ViewInput) (string, error) {
+func (a storedPageAdapter) MarkdownText(in values.ViewInput) (string, error) {
 	rec, err := inputRecord(in)
 	if err != nil {
 		return "", err
 	}
-	text, _, err := storedPageContent(in, rec)
-	return text, err
+	text, root, err := storedPageContent(in, rec)
+	if err != nil || root.Kind == "" || !sectionConfigured(in) {
+		return text, err
+	}
+	expanded, err := a.views.expandAuthoredNode(root, in, "source", func(key string, leaf values.ViewInput, _ bool) (ochazukeui.ViewNode, error) {
+		if key != "markdown" && !strings.HasPrefix(key, "md.") {
+			return ochazukeui.ViewNode{}, nil
+		}
+		return a.views.Build(key, leaf)
+	})
+	if err != nil {
+		return "", err
+	}
+	chunks := []string{text}
+	visitMarkdownNodes(&expanded, func(node *ochazukeui.ViewNode, source string) {
+		chunks = append(chunks, source)
+	})
+	return strings.Join(chunks, "\n\n"), nil
 }
 
 // buildStoredPage projects an authored tree through the ordinary ViewNode renderer.
@@ -69,6 +85,9 @@ func (r *ViewRegistry) buildStoredPageWithPreparation(in values.ViewInput, prep 
 	if err != nil {
 		return node, err
 	}
+	if sectionConfigured(in) {
+		applyAuthoredMarkdownScope(&node, &root, in.ScopeTarget, strings.Count(text, "\n")+2)
+	}
 	node.Children = append(node.Children, root)
 	return node, nil
 }
@@ -81,6 +100,14 @@ func storedPageContent(in values.ViewInput, rec values.Record) (string, ochazuke
 		return source, ochazukeui.ViewNode{}, nil
 	}
 	var root ochazukeui.ViewNode
+	params := values.Args(in.Params)
+	sections, err := values.DecodePageSections(rec.Field(params.String("sectionsField", "")).Value)
+	if err != nil {
+		return "", root, err
+	}
+	if len(sections) > 0 {
+		return storedPageSection(in, rec, sections)
+	}
 	if raw := rec.Field("root").Value; raw != nil {
 		payload, err := recordJSONBytes(raw)
 		if err != nil {

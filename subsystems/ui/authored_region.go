@@ -27,6 +27,18 @@ func (s storedPageAdapter) configureRegion(a *PageAssembler, rc values.RegionCon
 	if a.record == nil || values.Args(a.viewParams(rc)).String("view", "rendered") == "show" {
 		return rc, nil
 	}
+	params := a.viewParams(rc)
+	sections, err := values.DecodePageSections(a.record.Field(values.Args(params).String("sectionsField", "")).Value)
+	if err != nil {
+		return rc, err
+	}
+	if len(sections) > 0 {
+		rc.ViewParams = maps.Clone(params)
+		rc.ViewParams["authoredBlocks"] = true
+		rc.ViewParams["subPage"] = values.Args(a.route.Params).String("subPage", "")
+		rc.ViewParams["presenting"] = values.Args(params).Bool("presentationEnabled", true) && values.Args(a.route.Params).Bool("presenting", false)
+		return rc, nil
+	}
 	_, root, err := storedPageContent(values.ViewInput{}, *a.record)
 	if err != nil || root.Kind != "template" {
 		return rc, err
