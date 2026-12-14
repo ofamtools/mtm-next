@@ -426,13 +426,17 @@ func (r Region) toggleSearchMode() Region {
 
 // Move applies m to this Region's Nav cursor.
 func (r Region) Move(m Motion) Region {
+	return r.move(m, false)
+}
+
+func (r Region) move(m Motion, wrapAtEdge bool) Region {
 	if scopeHandlesMotion(m) && r.HasActiveScope() {
 		return r.MoveInScope(m)
 	}
 	if r.kind == RegionMarkdown {
 		return r.moveMarkdown(m)
 	}
-	r.nav, _ = r.nav.ApplyMotion(m)
+	r.nav, _ = r.nav.applyMotion(m, wrapAtEdge)
 	return r
 }
 
@@ -743,7 +747,12 @@ func (r Region) motionCapability(name, hint string, dir Dir, unit Unit) Capabili
 		Owner: r.Ref(),
 		Apply: func(rs RunState, a Args) RunState {
 			m := Motion{Direction: dir, Unit: unit, Count: a.Int("count", 1)}
-			return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region { return cur.Move(m) }))
+			wrapAtEdge := false
+			if unit == UnitItem && (dir == DirDown || dir == DirUp) {
+				settings := rs.Screen().Top().Page().Settings()
+				wrapAtEdge = settings == nil || settings.Bool("list.wrapAtEdge", true)
+			}
+			return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region { return cur.move(m, wrapAtEdge) }))
 		},
 	}
 }
@@ -779,8 +788,6 @@ func (r Region) interactionCapabilities() []Capability {
 		}
 		return caps
 	}
-	win := r.nav.Window()
-	win.Total = r.nav.VisibleItems().Len()
 	caps = append(caps, r.selectionCapabilities()...)
 	caps = append(caps, r.nestedCapabilities()...)
 	caps = append(caps, r.activityCapabilities()...)
@@ -789,13 +796,10 @@ func (r Region) interactionCapabilities() []Capability {
 		caps = append(caps, r.multiSelectCapabilities()...)
 	}
 	caps = append(caps, r.markedCapability())
-	scoped := r.HasActiveScope()
-	if scoped || !win.AtBottom() {
-		caps = append(caps, r.motionCapability("list.down", "down", DirDown, UnitItem))
-	}
-	if scoped || !win.AtTop() {
-		caps = append(caps, r.motionCapability("list.up", "up", DirUp, UnitItem))
-	}
+	caps = append(caps,
+		r.motionCapability("list.down", "down", DirDown, UnitItem),
+		r.motionCapability("list.up", "up", DirUp, UnitItem),
+	)
 	caps = append(caps, r.pageCapabilities()...)
 	caps = append(caps,
 		r.motionCapability("list.top", "top", DirTop, UnitEdge),

@@ -14,6 +14,9 @@ func (n Nav) WithChecked(refs ...Ref) Nav {
 			checked[ref] = true
 		}
 	}
+	if !maps.Equal(n.checked, checked) {
+		n.edgeArmed = ""
+	}
 	n.checked = checked
 	return n
 }
@@ -67,6 +70,7 @@ func (n Nav) ToggleChecked() Nav {
 		next[ref] = true
 	}
 	n.checked = next
+	n.edgeArmed = ""
 	return n
 }
 
@@ -100,6 +104,7 @@ func (n Nav) ToggleAllChecked() Nav {
 		}
 	}
 	n.checked = next
+	n.edgeArmed = ""
 	return n
 }
 

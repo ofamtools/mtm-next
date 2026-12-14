@@ -142,20 +142,15 @@ func TestChildClassBeatsParentExactKey(t *testing.T) {
 	}
 }
 
-func TestOmittedCapabilityAtBottom(t *testing.T) {
+func TestListKeepsDownBindingAtBottom(t *testing.T) {
 	page := listPage("p", 2)
 	s := screenOf(withCursor(page, 1))
 
-	eng := actions.New(catalogOf(nil, listBindings()...), nil, nil)
-	if ev := eng.Evaluate(key("j"), s); ev.Outcome() != values.OutcomeUnmatched {
-		t.Fatalf("j at bottom = %v, want Unmatched", ev.Outcome())
-	}
-
 	withParent := append(listBindings(), bind("page", "", "page.focusNext", "j"))
-	eng = actions.New(catalogOf(nil, withParent...), nil, nil)
-	cmd := mustCommand(t, eng.Evaluate(key("j"), s), "page.focusNext")
-	if cmd.Owner.Kind != "ui.page" {
-		t.Fatalf("fallback owner = %v, want the page", cmd.Owner)
+	eng := actions.New(catalogOf(nil, withParent...), nil, nil)
+	cmd := mustCommand(t, eng.Evaluate(key("j"), s), "list.down")
+	if cmd.Owner.Kind != "list" {
+		t.Fatalf("j owner at bottom = %v, want the list", cmd.Owner)
 	}
 }
 
