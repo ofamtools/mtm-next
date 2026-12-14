@@ -152,8 +152,11 @@ func (s *Server) endTurn(ev HookEvent) {
 		if sum := sanitizeTurnText(ev.Summary); sum != "" {
 			fields["summary"] = sum
 		}
-		_, _, _ = s.cfg.Store.Patch(data.PatchInput{Ref: core.Ref{Kind: data.KindTurn, ID: turnID}, Fields: fields, Summary: "finish turn"}, actor)
+		_, _, err := s.cfg.Store.Patch(data.PatchInput{Ref: core.Ref{Kind: data.KindTurn, ID: turnID}, Fields: fields, Summary: "finish turn"}, actor)
 		s.telemetry.setActiveTurn(paneID, "", "")
+		if err == nil {
+			s.turnSummarizer.NoteTurnDone(turnID)
+		}
 	}
 }
 

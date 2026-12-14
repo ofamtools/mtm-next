@@ -102,6 +102,7 @@ type Config struct {
 	// PaneHandoffRunner writes pane handoff documents. Nil writes only the
 	// fallback (the previous handoff plus the raw transcript tail).
 	PaneHandoffRunner panehost.HandoffRunner
+	TurnSummaryRunner TurnSummaryRunner
 	// ProcessProbe inspects a recorded PID when a fresh boot reconciles pane
 	// records this daemon does not hold. Default: ProbeProcess.
 	ProcessProbe ProcessProbe
@@ -147,7 +148,9 @@ type Server struct {
 	titles *paneTitleSummarizer
 	// handoffs keeps each agent pane's rolling handoff document current in
 	// the background; nil without a store.
-	handoffs *HandoffManager
+	handoffs       *HandoffManager
+	turnSummarizer *TurnSummarizer
+	subagentRuns   sync.Mutex
 	// budget calls handoffs on each pane's budget ok -> warn edge.
 	budget paneBudgetWatch
 
@@ -219,6 +222,7 @@ func New(cfg Config) (*Server, error) {
 	srv.telemetry.onState = srv.persistPaneState
 	if cfg.Store != nil {
 		srv.handoffs = newPaneHandoffs(cfg, clock)
+		srv.turnSummarizer = newTurnSummarizer(cfg, clock)
 		srv.callbacks.enrich = srv.enrichAgentDone
 		disp := cfg.QueueDispatcher
 		if disp == nil {
@@ -395,6 +399,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		if s.stopSched != nil {
 			s.stopSched()
 		}
+		s.turnSummarizer.stop()
 		s.telemetry.reset("daemon shutting down")
 
 		s.mu.Lock()
@@ -422,6 +427,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		s.host.CloseAll()
 		_ = os.Remove(s.socketPath)
 		s.wg.Wait()
+		s.turnSummarizer.Wait()
 	})
 	return nil
 }
@@ -837,6 +843,7 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		s.telemetry.recordEvent(ev, s.clock())
 		s.notePaneBudget(ev.PaneID)
 		if s.cfg.Store != nil {
+			s.recordSubagentRun(ev)
 			s.indexHookEvent(ev)
 		}
 		s.summarizePaneTitle(ev)

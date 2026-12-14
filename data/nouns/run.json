@@ -63,6 +63,39 @@
       "description": "task the run belongs to"
     },
     {
+      "name": "pane",
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "pane that spawned this run or subagent"
+    },
+    {
+      "name": "turn",
+      "type": "ref",
+      "refKinds": [
+        "turn"
+      ],
+      "description": "agent turn that spawned this run or subagent"
+    },
+    {
+      "name": "runKind",
+      "type": "string",
+      "default": "command",
+      "enum": [
+        "command",
+        "subagent",
+        "bg_job",
+        "ai_run"
+      ],
+      "description": "what kind of background job or subagent this run represents"
+    },
+    {
+      "name": "subagentId",
+      "type": "string",
+      "description": "hook-reported subagent identifier when runKind is subagent"
+    },
+    {
       "name": "args",
       "type": "list",
       "description": "argv the run executed directly, when it did not run under a shell",
@@ -158,6 +191,36 @@
     "task"
   ],
   "relations": [
+    {
+      "kind": "pane",
+      "title": "Pane",
+      "targetKinds": [
+        "pane"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "pane",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "turn",
+      "title": "Turn",
+      "targetKinds": [
+        "turn"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "turn",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
     {
       "kind": "about",
       "title": "Notes",
