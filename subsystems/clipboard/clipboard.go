@@ -40,3 +40,19 @@ func (c *Clipboard) Read(last Value) (Value, error) { return c.engine.read(last)
 // Media returns the file or image on the system clipboard. A copied file wins
 // over the icon that comes with it.
 func (c *Clipboard) Media() Media { return c.engine.media() }
+
+// PasteMedia returns media accompanying text in a host paste. An empty paste
+// may carry only media. For text-bearing pastes, check the clipboard text so
+// an unrelated clipboard item cannot replace a terminal-supplied paste.
+func (c *Clipboard) PasteMedia(text string) Media {
+	if _, ok := c.engine.host.(MediaHost); !ok {
+		return Media{}
+	}
+	if text != "" {
+		current, err := c.engine.host.Read()
+		if err != nil || current != text {
+			return Media{}
+		}
+	}
+	return c.Media()
+}

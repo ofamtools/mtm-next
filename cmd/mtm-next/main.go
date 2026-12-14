@@ -150,7 +150,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.step(values.KeyEvent{Key: name, Text: k.Text}, name)
 
 	case tea.PasteMsg:
-		return m.step(values.KeyEvent{Key: "paste", Text: msg.Content}, "paste")
+		return m.step(values.PasteEvent{Text: msg.Content}, "paste")
 	}
 	return m, nil
 }

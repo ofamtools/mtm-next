@@ -96,6 +96,7 @@ func (c *terminalTestClient) Status(id string) (terminal.PaneStatus, bool, error
 }
 
 func TestTerminalHostOrdersEffectsAndRejectsStaleFrames(t *testing.T) {
+	t.Setenv("MTM_ATTACHMENTS_DIR", t.TempDir())
 	store, err := records.OpenStore(filepath.Join(t.TempDir(), "mtm.db"))
 	if err != nil {
 		t.Fatal(err)

@@ -110,6 +110,10 @@ func WriteManagedBytes(root, category, id, title, ext string, content []byte) (s
 	if cat == "" {
 		return "", fmt.Errorf("data: invalid managed file category %q", category)
 	}
+	return writeManagedBytesIn(filepath.Join(root, cat), id, title, ext, content)
+}
+
+func writeManagedBytesIn(dir, id, title, ext string, content []byte) (string, error) {
 	safeID := safeSegment(id)
 	if safeID == "" {
 		return "", fmt.Errorf("data: invalid managed file id %q", id)
@@ -120,17 +124,19 @@ func WriteManagedBytes(root, category, id, title, ext string, content []byte) (s
 	} else if !strings.HasPrefix(ext, ".") {
 		ext = "." + ext
 	}
+	if strings.ContainsAny(ext, `/\`) {
+		return "", fmt.Errorf("data: invalid managed file extension %q", ext)
+	}
 	name := safeID
 	if slug := slugify(title); slug != "" {
 		name += "-" + slug
 	}
 	name += ext
 
-	absRoot, err := filepath.Abs(filepath.Clean(root))
+	dir, err := filepath.Abs(dir)
 	if err != nil {
-		return "", fmt.Errorf("data: resolve managed root %s: %w", root, err)
+		return "", fmt.Errorf("data: resolve managed directory: %w", err)
 	}
-	dir := filepath.Join(absRoot, cat)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", fmt.Errorf("data: create managed dir %s: %w", dir, err)
 	}

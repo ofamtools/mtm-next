@@ -57,15 +57,12 @@ func (p *Prototype) attach(rs values.RunState, args values.Args, source string, 
 // an image, else its text as a record, a URL, a file or plain text.
 func (p *Prototype) stepAttachClipboard(rs values.RunState, args values.Args) values.RunState {
 	media := p.clipboard.Media()
-	switch {
-	case media.File != "":
-		item, err := fileItem(media.File)
+	if media.File != "" || len(media.Image) > 0 {
+		item, err := p.managedPasteAttachment(media, "")
 		if err != nil {
 			return rs.Fail(err)
 		}
 		return p.attach(rs, args, attachedFromClipboard, item)
-	case len(media.Image) > 0:
-		return p.attach(rs, args, attachedFromClipboard, data.AttachInput{Title: "Clipboard image", Bytes: media.Image, Ext: media.Ext})
 	}
 	value, err := p.register(registerClipboard)
 	if err != nil {
@@ -74,7 +71,17 @@ func (p *Prototype) stepAttachClipboard(rs values.RunState, args values.Args) va
 	if value.Empty() {
 		return rs.Fail(fmt.Errorf("the clipboard is empty: copy something first"))
 	}
-	return p.attach(rs, args, attachedFromClipboard, p.textItems(p.typed(value))...)
+	items := p.textItems(p.typed(value))
+	for i, item := range items {
+		if item.Kind != data.AttachmentText {
+			continue
+		}
+		items[i], err = p.managedPasteAttachment(clipboard.Media{}, item.Text)
+		if err != nil {
+			return rs.Fail(err)
+		}
+	}
+	return p.attach(rs, args, attachedFromClipboard, items...)
 }
 
 func (p *Prototype) textItems(value clipboard.Value) []data.AttachInput {
@@ -116,10 +123,14 @@ func fileItem(path string) (data.AttachInput, error) {
 	if err != nil {
 		return data.AttachInput{}, fmt.Errorf("attach: %w", err)
 	}
+	return fileItemFromInfo(path, info), nil
+}
+
+func fileItemFromInfo(path string, info os.FileInfo) data.AttachInput {
 	if info.IsDir() {
-		return data.AttachInput{Path: path, Mime: "inode/directory"}, nil
+		return data.AttachInput{Path: path, Mime: "inode/directory"}
 	}
-	return data.AttachInput{Path: path, Size: info.Size()}, nil
+	return data.AttachInput{Path: path, Size: info.Size()}
 }
 
 // typedHome reads a path as people paste it: quoted, after an @, or from ~.

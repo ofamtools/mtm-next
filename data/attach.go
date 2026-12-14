@@ -3,7 +3,9 @@ package data
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"mime"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -29,18 +31,19 @@ const (
 
 // AttachInput describes one attachment to make and the records to put it on.
 type AttachInput struct {
-	Targets []core.Ref // the records it is attached to; none leaves it on its own
-	Title   string
-	Kind    string   // attachmentKind; told from the rest when empty
-	Path    string   // a file on disk, or a URL
-	Bytes   []byte   // a payload to keep in a managed file, named with Ext
-	Ext     string   // extension of the managed file (".png")
-	Text    string   // attached text
-	Ref     core.Ref // attached record
-	Mime    string   // media type, when the caller knows it better than the name tells
-	Size    int64
-	Source  string
-	Tags    []string // tags besides the noun's own rules
+	Targets   []core.Ref // the records it is attached to; none leaves it on its own
+	Title     string
+	Kind      string   // attachmentKind; told from the rest when empty
+	Path      string   // a file on disk, or a URL
+	Bytes     []byte   // a payload to keep in a managed file, named with Ext
+	Ext       string   // extension of the managed file (".png")
+	Directory string   // exact directory for a managed payload, when supplied
+	Text      string   // attached text
+	Ref       core.Ref // attached record
+	Mime      string   // media type, when the caller knows it better than the name tells
+	Size      int64
+	Source    string
+	Tags      []string // tags besides the noun's own rules
 }
 
 // AttachmentKindOf tells an image from any other file by its extension.
@@ -79,6 +82,8 @@ func (in AttachInput) fields() map[string]any {
 		switch {
 		case kind == AttachmentURL:
 			title = in.Path
+		case kind == AttachmentText:
+			title = MessageSubjectFromBody(in.Text, kind)
 		case in.Path != "":
 			title = filepath.Base(in.Path)
 		case in.Ref.Kind != "":
@@ -106,18 +111,49 @@ func (in AttachInput) fields() map[string]any {
 // each target to it, as one undoable change. A payload is written to a managed
 // file first; undoing leaves that file, so a redo still finds it.
 func (s *Store) Attach(in AttachInput, actor core.Actor) (*Record, *ChangeSet, error) {
-	if len(in.Bytes) == 0 && in.Path == "" && strings.TrimSpace(in.Text) == "" && in.Ref.Kind == "" {
+	if in.Bytes == nil && in.Path == "" && strings.TrimSpace(in.Text) == "" && in.Ref.Kind == "" {
 		return nil, nil, errors.New("attach: nothing to attach")
 	}
 	ref := core.Ref{Kind: KindAttachment, ID: newID()}
-	if len(in.Bytes) > 0 {
-		path, err := WriteManagedBytes(s.FilesRoot(), CategoryAttachments, ref.ID, in.Title, in.Ext, in.Bytes)
+	var managedPath string
+	committed := false
+	defer func() {
+		if managedPath != "" && !committed {
+			_ = os.Remove(managedPath)
+		}
+	}()
+	if in.Bytes != nil {
+		var err error
+		if in.Directory != "" {
+			managedPath, err = writeManagedBytesIn(in.Directory, ref.ID, in.Title, in.Ext, in.Bytes)
+		} else {
+			managedPath, err = WriteManagedBytes(s.FilesRoot(), CategoryAttachments, ref.ID, in.Title, in.Ext, in.Bytes)
+		}
 		if err != nil {
 			return nil, nil, err
 		}
-		in.Path = path
+		if in.Kind != AttachmentText {
+			in.Path = managedPath
+		}
 	}
 	fields := in.fields()
+	kind := Text(fields["attachmentKind"])
+	payloadPath := cmp.Or(managedPath, in.Path)
+	if payloadPath != "" && (kind == AttachmentText || kind == AttachmentImage || kind == AttachmentFile) {
+		abs, err := filepath.Abs(payloadPath)
+		if err != nil {
+			return nil, nil, fmt.Errorf("attach: resolve path: %w", err)
+		}
+		path, err := filepath.EvalSymlinks(abs)
+		if err != nil {
+			return nil, nil, fmt.Errorf("attach: canonicalize path: %w", err)
+		}
+		if managedPath != "" && in.Path != "" {
+			fields["path"] = path
+		}
+		fields["absPath"] = path
+		fields["attachmentType"] = kind
+	}
 	cs, err := s.write(actor, "attach", "attach "+Text(fields["title"]), 0, false, func(t *txn) error {
 		if err := t.createRecord(ref, CreateInput{Kind: KindAttachment, ID: ref.ID, Fields: fields}, actor); err != nil {
 			return err
@@ -137,6 +173,7 @@ func (s *Store) Attach(in AttachInput, actor core.Actor) (*Record, *ChangeSet, e
 	if err != nil {
 		return nil, nil, err
 	}
+	committed = true
 	rec, err := s.Get(ref)
 	return rec, cs, err
 }
