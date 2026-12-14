@@ -794,6 +794,9 @@ func (r Region) interactionCapabilities() []Capability {
 	}
 	caps := r.innerTabCapabilities()
 	if r.kind == RegionMarkdown {
+		if r.input == nil {
+			caps = append(caps, r.inputCapability())
+		}
 		return append(append(caps, r.collectionCapabilities()...), r.markdownCapabilities()...)
 	}
 	if r.kind != RegionList && r.kind != RegionNav {

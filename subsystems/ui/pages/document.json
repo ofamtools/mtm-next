@@ -10,6 +10,8 @@
       "scopes": [{"id": "lines", "label": "Lines", "kind": "lines"}, {"id": "headings", "label": "Headings", "kind": "headings"}, {"id": "links", "label": "Links", "kind": "links"}, {"id": "blocks", "label": "Blocks", "kind": "blocks"}, {"id": "tasks", "label": "Tasks", "kind": "tasks"}],
       "viewKey": "stored_page",
       "viewParams": {
+        "sectionsField": "subPages",
+        "presentationEnabled": true,
         "view": "rich",
         "fileFields": [
           "path",
@@ -33,6 +35,7 @@
         "emptyText": "No content yet."
       },
       "viewParamSettings": {
+        "presentationEnabled": "pages.presentationMode",
         "view": "document.view"
       },
       "source": {

@@ -542,6 +542,14 @@ func collectBuiltDeps(base []values.DepKey, prepared map[preparationKey]prepared
 					add(values.RelationDep(gn.Ref, ""))
 				}
 			}
+		case authoredSource:
+			addRef(v.ref)
+			if v.query.Kind != "" {
+				add(values.KindDep(v.query.Kind))
+			}
+			for _, record := range v.set.Items() {
+				addRef(record.Ref())
+			}
 		case values.ApprovalItem:
 			addApproval(v)
 		case map[values.Ref]values.ApprovalItem:

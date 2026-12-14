@@ -99,6 +99,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("record-header", buildRecordHeader)
 	register("edit", buildEdit)
 	r.registerTableViews()
+	register("collection-count", buildCollectionCount)
 	register("tree", r.buildTree)
 	register("grouped", r.buildGrouped)
 	register("tabs", buildTabs)

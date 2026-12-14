@@ -42,7 +42,7 @@ func (t ScopeTarget) Followable() bool {
 	switch t.Kind {
 	case "record":
 		return !t.TargetRef.IsZero()
-	case "url", "file":
+	case "url", "file", "anchor":
 		return t.Target != ""
 	case "heading", "block", "task", "section":
 		return true
@@ -341,7 +341,8 @@ func (r Region) markdownScopeTargets(scope ScopeConfig) []ScopeTarget {
 		case "lines":
 			targets = append(targets, markdownScopeTarget(scope.ID, "line", i, line))
 		case "links":
-			for _, link := range ExtractLinks(line) {
+			params := Args(r.viewParams)
+			for _, link := range extractLinks(line, params.Bool("authoredBlocks", false) && params.Bool("presentationEnabled", true)) {
 				target := scopeLinkTarget(scope.ID, link)
 				target.Line, target.RowIndex = i, i
 				targets = append(targets, target)
@@ -576,9 +577,11 @@ func (r Region) Facts() Map {
 		}
 	}
 	return Map{
-		"hasViews":   len(r.AvailableViews()) > 1,
-		"cardPaging": r.CardPagingEnabled(),
-		"scope":      scope.ID, "hasScopes": len(scopes) > 1, "scopeActive": active,
+		"hasViews":       len(r.AvailableViews()) > 1,
+		"cardPaging":     r.CardPagingEnabled(),
+		"authoredBlocks": Args(r.viewParams).Bool("authoredBlocks", false),
+		"presenting":     Args(r.viewParams).Bool("presenting", false),
+		"scope":          scope.ID, "hasScopes": len(scopes) > 1, "scopeActive": active,
 		"scopeFollowable": followable, "scopeIndex": index, "scopeCount": count,
 	}
 }

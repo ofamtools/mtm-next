@@ -637,6 +637,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"extension.refresh":       p.stepExtensionRefresh,
 	}
 	p.registerMarkdownSteps(steps)
+	p.registerUserPageSteps(steps)
 	return steps
 }
 

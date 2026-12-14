@@ -78,6 +78,8 @@ func (p *Prototype) stepFollowRegionScope(rs values.RunState, _ values.Args) val
 			verb = "route.push"
 		}
 		return rs.Invoke(values.Command{Verb: verb, Args: values.Args{"ref": target.TargetRef}})
+	case "anchor":
+		return p.followPageAnchor(rs, target.Target)
 	case "url", "file":
 		return rs.Invoke(values.Command{Verb: "filesystem.handleFile", Args: values.Args{"uri": target.Target}})
 	default:

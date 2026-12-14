@@ -29,6 +29,10 @@ var (
 
 // ExtractLinks returns non-overlapping link spans in source order.
 func ExtractLinks(source string) []InlineLink {
+	return extractLinks(source, false)
+}
+
+func extractLinks(source string, localAnchors bool) []InlineLink {
 	var links []InlineLink
 	for _, span := range inlineTokens.FindAllStringSubmatchIndex(source, -1) {
 		start, end := span[0], span[1]
@@ -38,7 +42,10 @@ func ExtractLinks(source string) []InlineLink {
 		case span[2] >= 0:
 			target, label, _ = strings.Cut(source[span[2]:span[3]], "|")
 			if !inlineRef.MatchString(strings.TrimSpace(target)) {
-				continue
+				if !localAnchors {
+					continue
+				}
+				target = "#" + strings.TrimSpace(target)
 			}
 		case span[4] >= 0:
 			label, target = source[span[4]:span[5]], source[span[6]:span[7]]
@@ -53,6 +60,10 @@ func ExtractLinks(source string) []InlineLink {
 			end = start + len(target)
 		}
 		link, ok := classifyInlineLink(target)
+		if localAnchors && strings.HasPrefix(target, "#") && len(target) > 1 {
+			link = InlineLink{Kind: "anchor", Target: target, Label: strings.TrimPrefix(target, "#")}
+			ok = true
+		}
 		if !ok {
 			continue
 		}
