@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Hints Preview Picker (Live Panes &amp; Any Region)</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:66rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article,section{background:#fff;border:1px solid #d6dfeb;border-radius:8px;padding:1rem 1.2rem;margin:1rem 0}
+a{color:#215783;text-decoration:none}a:hover{text-decoration:underline}
+code{color:#673999;background:#f2eff9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:.12rem .45rem;border-radius:4px;margin-left:.4rem;vertical-align:middle}
+.b-data{background:#e7f3ec;color:#1e624b}.b-pure{background:#e9f1fb;color:#1e4f8a}
+.b-cross{background:#fdeee6;color:#9b3e12}.b-internal{background:#eef2f7;color:#4a5a75}
+article[data-highlight]{outline:2px solid #c27803;background:#fffdf5}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}
+td,th{padding:.4rem .7rem;text-align:left;border-bottom:1px solid #e5ebf3;vertical-align:top}
+th{background:#f7f9fc;font-size:.88rem;color:#42526e}
+svg{max-width:100%;height:auto;background:#fff;border:1px solid #d6dfeb;border-radius:8px;padding:.5rem}
+.controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.6rem 0 1rem}
+details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
+</style>
+
+<h1>Hints Preview Picker <span class="badge b-data">mtm-next</span></h1>
+<p>Replaces screen-stamped hint overlays with one reusable split modal (<code>hints_picker.json</code>) for live panes and every content region: newest matches at the top of the list, paired with a right-hand preview showing the surrounding lines from the region (5 lines before + matching line highlighted + 5 lines after).</p>
+
+<svg viewBox="0 0 920 200" role="img" aria-label="Hints preview picker flow">
+  <defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#673999"/></marker></defs>
+  <rect x="16" y="34" width="210" height="128" rx="8" fill="#f7faff" stroke="#215783" stroke-width="1.5"/>
+  <text x="121" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#215783">Active Region Lines</text>
+  <text x="121" y="84" text-anchor="middle" font-size="11" fill="#42526e">Terminal scrollback + screen</text>
+  <text x="121" y="104" text-anchor="middle" font-size="11" fill="#42526e">or Markdown / Show / List</text>
+  <text x="121" y="124" text-anchor="middle" font-size="11" fill="#42526e">rendered plain lines</text>
+  <text x="121" y="144" text-anchor="middle" font-size="10" fill="#673999">contextitems.Extract</text>
+
+  <rect x="275" y="34" width="290" height="128" rx="8" fill="#fff" stroke="#246553" stroke-width="1.5"/>
+  <text x="420" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#246553">hints_picker.json (Left: List)</text>
+  <text x="420" y="84" text-anchor="middle" font-size="11" fill="#24314b">Newest / bottom-most match first</text>
+  <text x="420" y="104" text-anchor="middle" font-size="11" fill="#42526e">URLs · File paths · PRs · Refs · Commands</text>
+  <text x="420" y="124" text-anchor="middle" font-size="11" fill="#42526e">Type to filter · j/k move</text>
+  <text x="420" y="144" text-anchor="middle" font-size="10" fill="#673999">Enter default · y yank · o open · p paste · r reveal</text>
+
+  <rect x="615" y="34" width="290" height="128" rx="8" fill="#fcf8ff" stroke="#673999" stroke-width="1.5"/>
+  <text x="760" y="60" text-anchor="middle" font-size="13" font-weight="700" fill="#673999">hints_picker.json (Right: Preview)</text>
+  <text x="760" y="84" text-anchor="middle" font-size="11" fill="#24314b">5 lines before (configurable)</text>
+  <text x="760" y="104" text-anchor="middle" font-size="11" font-weight="700" fill="#673999">▶ Match line with highlighted value</text>
+  <text x="760" y="124" text-anchor="middle" font-size="11" fill="#24314b">5 lines after (configurable)</text>
+  <text x="760" y="144" text-anchor="middle" font-size="10" fill="#5a6b86">Exact region context + line numbers</text>
+
+  <line x1="226" y1="98" x2="273" y2="98" stroke="#673999" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="565" y1="98" x2="613" y2="98" stroke="#673999" stroke-width="1.5" marker-end="url(#a)"/>
+</svg>
+
+<nav aria-label="Symbol Index">
+  <h2>Symbol Index</h2>
+  <div class="controls">
+    <button id="expand">Expand all</button>
+    <button id="collapse">Collapse all</button>
+    <label>Filter <input id="filter" type="search"></label>
+    <label>Highlight <input id="highlight" type="search"></label>
+    <label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+  </div>
+  <details open><summary><code>subsystems/hints_picker.go</code></summary>
+    <ul>
+      <li><b>steps</b> <code>Prototype</code> <a href="#hints-steps">pane.hints · hints.content · hints.act</a></li>
+      <li><b>func</b> <code>extractRegionHints</code> <a href="#hints-extract">scans lines newest-first with 5-before / 5-after context</a></li>
+    </ul>
+  </details>
+  <details open><summary><code>subsystems/ui/pages/hints_picker.json</code></summary>
+    <ul>
+      <li><b>page</b> <code>hints_picker</code> <a href="#hints-page">split overlay: picker list + markdown preview follower</a></li>
+    </ul>
+  </details>
+</nav>
+
+<article id="hints-extract">
+  <h2>extractRegionHints <span class="badge b-pure">PURE</span></h2>
+  <p>Collects lines from the focused region: for a live terminal (`RegionTerminal`), combines `TerminalBuffer.Scrollback()` + `TerminalBuffer.Lines()` (newest at bottom); for any other region (Markdown, Show, List, Code), reads its rendered/content lines. Runs `contextitems` matchers in reverse line order (bottom-to-top = newest first), deduplicating by canonical value while keeping the newest occurrence. Attaches a formatted Markdown preview snippet containing `before` lines (default 5), the highlighted match line, and `after` lines (default 5), with line numbers.</p>
+  <ul>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>contextitems.ExtractText</code> (or line-aware extraction), <code>values.TerminalBuffer</code></li>
+  </ul>
+</article>
+
+<article id="hints-steps" data-boundary>
+  <h2>pane.hints · hints.content · hints.act <span class="badge b-cross">SUBSYSTEMS</span></h2>
+  <p>Opens <code>hints_picker</code> as a single reusable overlay (`Z = 1`) populated with the extracted hint items (newest first). Supports mode-scoped actions inside the picker (`hints-picker` mode): `enter` (default action from `hints.defaultAction`, default `copy`/yank), `y` (yank to clipboard/register), `o` (open URL/file/ref via existing open/file handler), `p` (insert/paste into the originating terminal PTY or text input), `r` (reveal path).</p>
+  <ul>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>clipboard</code>, <code>filesystem</code>, <code>aitools</code>, <code>terminal</code> PTY send</li>
+  </ul>
+</article>
+
+<article id="hints-page">
+  <h2>hints_picker.json <span class="badge b-data">OVERLAY PAGE</span></h2>
+  <p>Declarative split overlay (`presentation: "overlay"`, `splitRatioSetting: "hints.pickerListWidth"`): left region `matches` (`kind: "list"`, `mode: "hints-picker"`, `baseMode: "picker"`, `viewKey: "picker"`, `source: {from: "items"}`), right region `preview` (`kind: "markdown"`, `follows: "matches"`, `viewKey: "markdown"`, rendering the selected hint's 5-before / 5-after context block).</p>
+</article>
+
+<section>
+  <h2>Settings &amp; Bindings</h2>
+  <table>
+    <thead><tr><th>Setting / Key</th><th>Default</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>hints.previewContextLines</code></td><td><code>5</code></td><td>Lines shown before and after the match in preview (5 before + match + 5 after)</td></tr>
+      <tr><td><code>hints.pickerListWidth</code></td><td><code>45</code></td><td>Left list width percentage in <code>hints_picker</code></td></tr>
+      <tr><td><code>hints.defaultAction</code></td><td><code>copy</code></td><td>Action on <code>Enter</code>: <code>copy</code>, <code>open</code>, <code>paste</code>, <code>reveal</code></td></tr>
+      <tr><td><code>terminal-leader: f</code> / <code>terminal-browse: f</code></td><td><code>pane.hints</code></td><td>Open Hints Preview Picker for the active live pane</td></tr>
+      <tr><td><code>screen: g h</code></td><td><code>hints.content</code></td><td>Open Hints Preview Picker for the focused region anywhere</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  const f=filter.value.trim().toLowerCase(), h=highlight.value.trim().toLowerCase();
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||(Boolean(f)&&!text.includes(f));
+    card.toggleAttribute('data-highlight',Boolean(h)&&text.includes(h));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(d=>d.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(d=>d.open=false);
+</script>
+</html>

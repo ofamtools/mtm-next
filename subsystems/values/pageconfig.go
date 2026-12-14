@@ -239,6 +239,7 @@ type SourceConfig struct {
 	Metadata        string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
 	Property        string                `json:"property,omitempty"`
 	Fallback        string                `json:"fallbackProperty,omitempty"`
+	FilterField     string                `json:"filterField,omitempty"`  // property matched by the inline filter
 	QueryFilter     bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
 	GroupBy         string                `json:"groupBy,omitempty"`      // static property name or expression to group collection rows by
 	GroupByParam    string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
