@@ -3,6 +3,7 @@
   "title": "Lane",
   "plural": "Lanes",
   "fields": [
+    {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
     {
       "name": "title",
       "type": "string",

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Record actions and default routes</title>
+<style>
+body { font: 16px system-ui; max-width: 65rem; margin: 3rem auto; padding: 0 1rem; background: #101827; color: #eef2fb }
+a { color: #a8dbff } code { color: #f9d994 } summary { cursor: pointer; padding: .6rem 0 }
+details { border-top: 1px solid #64748b; padding: .4rem 0 }
+.tag { color: #7fe6bc; font: .8rem monospace } .match { outline: 2px solid #e8a54c }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #64748b }
+button, label, input { margin: .25rem }
+</style>
+<h1>Record actions and default routes</h1>
+<nav aria-label="Symbol index"><h2>Symbol index</h2><ul>
+<li><a href="#route">config/routes.go</a><ul><li>Config<ul><li>DefaultAction</li><li>RecordActions</li></ul></li><li>engine<ul><li>declaredDefaultRoute</li><li>matchingRoutes</li><li>matchingRoutesForKind</li></ul></li><li>compareRoutePriority</li></ul></li>
+<li><a href="#dispatch">record_routes.go and picker_steps.go</a><ul><li>Prototype<ul><li>stepRouteOpen</li><li>stepRecordRouteChoices</li><li>stepRunRecordAction</li></ul></li></ul></li>
+<li><a href="#read">record_read.go</a><ul><li>Prototype<ul><li>stepVisibleUnread</li><li>stepMarkAllRead</li></ul></li><li>visibleUnreadRefs</li><li>readFields</li></ul></li>
+<li><a href="#catalog">catalog and config assets</a><ul><li>record.pickAction</li><li>context.pickAction</li><li>records.confirmMarkAllRead</li><li>records.markAllRead</li></ul></li>
+</ul></nav>
+<p><button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label><label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox">Cross-boundary only</label></p>
+<details id="route" open><summary>Route declarations <span class="tag">CROSS-SUBSYSTEM</span></summary>
+<p><code>Config.DefaultAction</code> reads guarded <code>record-action</code> routes. <code>Config.RecordActions</code> merges generic and noun-specific <code>record-picker</code> routes by action name. Both call the shared config route matcher (INTERNAL). The matcher queries route records (CROSS-TYPE) and evaluates guards over record properties and settings (CROSS-SUBSYSTEM).</p>
+<pre>{"subjectKind":"context","scope":"record-action","isDefault":true,
+ "verb":"context.pickAction","when":"settings.context.defaultAction == &quot;pickAction&quot;"}
+{"subjectKind":"*","scope":"record-picker","name":"show",
+ "verb":"record.inspect","label":"Inspect properties (Show)"}</pre>
+</details>
+<details id="dispatch" open><summary>Prototype.stepRouteOpen <span class="tag">CROSS-SUBSYSTEM</span></summary>
+<p>Enter opts into <code>Config.DefaultAction</code> (CROSS-SUBSYSTEM) and invokes its verb with the selected record (CROSS-SUBSYSTEM). The route-opening path resolves configured pages, including explicit Show. The global <code>record.openView</code> setting bypasses default verbs. <code>stepRunRecordAction</code> selects a named action from <code>Config.RecordActions</code> and invokes it with the captured record (CROSS-SUBSYSTEM).</p>
+</details>
+<details id="read" open><summary>Visible unread records <span class="tag">CROSS-SUBSYSTEM</span></summary>
+<p><code>stepVisibleUnread</code> reads the focused collection's visible navigation items (CROSS-SUBSYSTEM) and uses <code>readFields</code> (INTERNAL) to identify unread records. <code>stepMarkAllRead</code> reloads the captured refs and submits one property patch batch (CROSS-SUBSYSTEM). The preview count and commit use the same read-state rules. <code>readFields</code> reads the record’s <code>readAt</code>, <code>viewedAt</code>, <code>unread</code>, and <code>readStatus</code> properties through <code>Record.Fields</code> (CROSS-SUBSYSTEM). Timestamps use the transaction’s write time.</p>
+</details>
+<details id="catalog" open><summary>Composed verbs and bindings <span class="tag">PURE</span></summary>
+<p><code>record.pickAction</code> feeds configured choices to <code>ui.pick</code> with the original record captured as subject. <code>context.pickAction</code> composes the same verb. <code>records.confirmMarkAllRead</code> uses the archive confirmation pattern with Cancel and Mark all as read, carrying only the preview refs into the write. <kbd>g</kbd> <kbd>K</kbd> opens confirmation. <code>context.defaultAction</code> offers <code>pickAction</code>, <code>open</code>, and <code>show</code>.</p>
+</details>
+<h2>Configure a noun</h2>
+<p>Give a route the noun’s <code>subjectKind</code> and set <code>isDefault</code>. For a page, set <code>pageTemplate</code>. For an Enter verb, set <code>scope</code> to <code>record-action</code> and set <code>verb</code>. A lower priority number takes precedence among matching declarations. Setting the verb to <code>record.pickAction</code> gives the noun the shared Open, Yank, Relate, and Show choices. Add or replace a choice with a <code>record-picker</code> route and its action name.</p>
+<h2>Boundary crossings</h2><table>
+<tr><th>From</th><th>To</th><th>Purpose</th></tr>
+<tr><td>Route action</td><td>Config</td><td>Resolve declaration</td></tr>
+<tr><td>Catalog</td><td>Shared picker</td><td>Select or confirm</td></tr>
+<tr><td>Read action</td><td>Navigation</td><td>Capture filtered refs</td></tr>
+<tr><td>Read action</td><td>Records</td><td>Commit property patches</td></tr>
+</table>
+<script>
+const cards = [...document.querySelectorAll('details')];
+const byId = id => document.getElementById(id);
+for (const [id, open] of [['expand', true], ['collapse', false]]) {
+  byId(id).onclick = () => cards.forEach(card => card.open = open);
+}
+const includes = (card, id) => card.textContent.toLowerCase().includes(byId(id).value.toLowerCase());
+function update() {
+  for (const card of cards) {
+    card.hidden = !includes(card, 'filter') || (byId('cross').checked && !card.querySelector('.tag').textContent.includes('CROSS-'));
+    card.classList.toggle('match', Boolean(byId('highlight').value) && includes(card, 'highlight'));
+  }
+}
+for (const id of ['filter', 'highlight', 'cross']) byId(id).oninput = update;
+</script>
+</html>

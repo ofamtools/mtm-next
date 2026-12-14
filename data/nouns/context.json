@@ -3,6 +3,7 @@
   "title": "Context",
   "plural": "Context",
   "fields": [
+    {"name": "unread", "type": "bool", "default": true, "description": "Whether this context item has yet to be read"},
     {
       "name": "title",
       "type": "string",

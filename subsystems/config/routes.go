@@ -3,6 +3,7 @@ package config
 import (
 	"cmp"
 	"fmt"
+	"iter"
 	"slices"
 	"strings"
 
@@ -53,35 +54,11 @@ func (p *engine) defaultPageRoute(route values.Route, live values.SettingsReader
 
 // declaredDefaultRoute finds the first matching route in scope whose target page exists.
 func (p *engine) declaredDefaultRoute(rec values.Record, live values.SettingsReader, scope string) (values.Route, bool, error) {
-	set, err := p.Query(values.QuerySpec{Kind: "route", Where: values.Map{"subjectKind": rec.Kind(), "isDefault": true}})
-	if err != nil {
-		return values.Route{}, false, err
-	}
-	routes := slices.DeleteFunc(set.Items(), func(entry values.Record) bool {
-		return cmp.Or(entry.Field("scope").DisplayText(), recordRouteScope) != scope
-	})
-	if len(routes) == 0 {
-		return values.Route{}, false, nil
-	}
-	slices.SortFunc(routes, func(a, b values.Record) int {
-		if order := cmp.Compare(values.Args(a.Raw()).Int("priority", 0), values.Args(b.Raw()).Int("priority", 0)); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.Ref().ID, b.Ref().ID)
-	})
-	env, err := p.routeEnvironment(rec, live)
-	if err != nil {
-		return values.Route{}, false, err
-	}
-	for _, entry := range routes {
-		fields := values.Args(entry.Raw())
-		guard, err := expr.Parse(fields.String("when", ""))
+	for entry, err := range p.matchingRoutes(rec, live, scope, true) {
 		if err != nil {
-			return values.Route{}, false, fmt.Errorf("route %s: %w", entry.Ref().ID, err)
+			return values.Route{}, false, err
 		}
-		if !guard.Eval(env) {
-			continue
-		}
+		fields := values.Args(entry.Raw())
 		template := strings.NewReplacer("{{ref}}", rec.Ref().String(), "{{id}}", rec.Ref().ID, "{{kind}}", rec.Kind()).Replace(fields.String("pageTemplate", ""))
 		view, target, hasTarget := strings.Cut(template, ":")
 		if _, exists, err := p.PageConfig(view); err != nil {
@@ -97,6 +74,104 @@ func (p *engine) declaredDefaultRoute(rec values.Record, live values.SettingsRea
 		}
 	}
 	return values.Route{}, false, nil
+}
+
+func (p *engine) defaultAction(rec values.Record, live values.SettingsReader) (string, error) {
+	if live == nil {
+		live = settings{p}
+	}
+	if live.String(openViewSetting, openViewPrimary) == "show" {
+		return "", nil
+	}
+	for entry, err := range p.matchingRoutes(rec, live, "record-action", true) {
+		if err != nil {
+			return "", err
+		}
+		if verb := entry.Field("verb").DisplayText(); verb != "" {
+			return verb, nil
+		}
+	}
+	return "", nil
+}
+
+func (p *engine) recordActions(rec values.Record, live values.SettingsReader) (values.RecordSet, error) {
+	byName := map[string]values.Record{}
+	for _, kind := range []string{rec.Kind(), "*"} {
+		for entry, err := range p.matchingRoutesForKind(rec, live, "record-picker", false, kind) {
+			if err != nil {
+				return values.RecordSet{}, err
+			}
+			verb := entry.Field("verb").DisplayText()
+			name := cmp.Or(entry.Field("name").DisplayText(), entry.Ref().ID)
+			if _, exists := byName[name]; exists || verb == "" {
+				continue
+			}
+			byName[name] = entry
+		}
+	}
+	entries := make([]values.Record, 0, len(byName))
+	for _, entry := range byName {
+		entries = append(entries, entry)
+	}
+	slices.SortFunc(entries, compareRoutePriority)
+	choices := make([]values.Record, 0, len(entries))
+	for _, entry := range entries {
+		choices = append(choices, values.NewRecord(values.Ref{Kind: "choice", ID: entry.Ref().ID}, values.Schema{}, values.Map{
+			"title":       entry.Field("label").DisplayText(),
+			"description": entry.Field("description").DisplayText(),
+			"command":     entry.Field("verb").DisplayText(),
+			"name":        cmp.Or(entry.Field("name").DisplayText(), entry.Ref().ID),
+		}, nil, nil))
+	}
+	return values.NewRecordSet(choices, nil), nil
+}
+
+func compareRoutePriority(a, b values.Record) int {
+	if order := cmp.Compare(values.Args(a.Raw()).Int("priority", 0), values.Args(b.Raw()).Int("priority", 0)); order != 0 {
+		return order
+	}
+	return cmp.Compare(a.Ref().ID, b.Ref().ID)
+}
+
+func (p *engine) matchingRoutes(rec values.Record, live values.SettingsReader, scope string, defaultsOnly bool) iter.Seq2[values.Record, error] {
+	return p.matchingRoutesForKind(rec, live, scope, defaultsOnly, rec.Kind())
+}
+
+func (p *engine) matchingRoutesForKind(rec values.Record, live values.SettingsReader, scope string, defaultsOnly bool, kind string) iter.Seq2[values.Record, error] {
+	return func(yield func(values.Record, error) bool) {
+		where := values.Map{"subjectKind": kind}
+		if defaultsOnly {
+			where["isDefault"] = true
+		}
+		set, err := p.Query(values.QuerySpec{Kind: "route", Where: where})
+		if err != nil {
+			yield(values.Record{}, err)
+			return
+		}
+		routes := slices.DeleteFunc(set.Items(), func(entry values.Record) bool {
+			return cmp.Or(entry.Field("scope").DisplayText(), recordRouteScope) != scope
+		})
+		slices.SortFunc(routes, compareRoutePriority)
+		var env values.Map
+		for _, entry := range routes {
+			if guardText := entry.Field("when").DisplayText(); guardText != "" {
+				guard, err := expr.Parse(guardText)
+				if err == nil && env == nil {
+					env, err = p.routeEnvironment(rec, live)
+				}
+				if err != nil {
+					yield(values.Record{}, fmt.Errorf("route %s: %w", entry.Ref().ID, err))
+					return
+				}
+				if !guard.Eval(env) {
+					continue
+				}
+			}
+			if !yield(entry, nil) {
+				return
+			}
+		}
+	}
 }
 
 func (p *engine) routeEnvironment(rec values.Record, live values.SettingsReader) (values.Map, error) {

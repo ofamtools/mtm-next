@@ -67,6 +67,18 @@ func (c *Config) DefaultRoute(rec values.Record, live values.SettingsReader) (va
 	return c.engine.defaultRecordRoute(rec, live)
 }
 
+// DefaultAction resolves a configured Enter action using the same guards and
+// priority as default page routes. Explicit page opens use DefaultRoute.
+func (c *Config) DefaultAction(rec values.Record, live values.SettingsReader) (string, error) {
+	return c.engine.defaultAction(rec, live)
+}
+
+// RecordActions selects matching choice routes for the record. A noun can
+// override a generic choice by declaring a matching route with the same name.
+func (c *Config) RecordActions(rec values.Record, live values.SettingsReader) (values.RecordSet, error) {
+	return c.engine.recordActions(rec, live)
+}
+
 // DefaultPageRoute resolves a configured default alternate for route's page.
 func (c *Config) DefaultPageRoute(route values.Route, live values.SettingsReader) (values.Route, error) {
 	return c.engine.defaultPageRoute(route, live)

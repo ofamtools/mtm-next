@@ -139,15 +139,15 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	screen = applyModalQueryControls(t, proto, screen, "keep", "title", true, "contextKind", "value")
 	assertPreviewQueryIntact(t, screen, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
-	// Open the second matching context in its default view, then jump back.
+	// Open the second matching context in its primary page, then jump back.
 	screen = stepAndSettle(t, proto, screen, "j")
 	selected, ok := collectionRegion(t, screen).Selected()
 	if !ok || selected.Title() != "Alpha keep" {
 		t.Fatalf("selected before enter = %v (%t), want Alpha keep", selected.Title(), ok)
 	}
-	show := stepAndSettle(t, proto, screen, "enter")
+	show := stepAndSettle(t, proto, screen, "@")
 	if show.ActiveRoute().View != "context_item" || show.ActiveRoute().Ref == nil || *show.ActiveRoute().Ref != selected.Ref() {
-		t.Fatalf("enter opened %s, want context_item:%s", show.FormatSummary(), selected.Ref())
+		t.Fatalf("@ opened %s, want context_item:%s", show.FormatSummary(), selected.Ref())
 	}
 
 	back := stepAndSettle(t, proto, show, "ctrl+o")
@@ -190,7 +190,7 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 
 	// Star the context record (bumping storeRev), then Ctrl+O back to Explorer:
 	// live data refreshes while preserving the active filter, sort, group, and visibility.
-	editShow := stepAndSettle(t, proto, backToContext, "enter")
+	editShow := stepAndSettle(t, proto, backToContext, "@")
 	starred := stepAndSettle(t, proto, editShow, "s")
 	if starred.StoreRev() == backToContext.StoreRev() {
 		t.Fatal("expected s on context to bump storeRev")
