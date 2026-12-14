@@ -66,18 +66,6 @@ func (n Nav) FocusOutline(ref Ref) Nav {
 	return n.rebuild().restoreSelection(ref)
 }
 
-func (r Region) cycleView(args Args) Region {
-	index := slices.Index(r.viewKeys, r.viewKey)
-	if index < 0 {
-		r.viewKey = r.viewKeys[0]
-		return r
-	}
-	size := len(r.viewKeys)
-	direction := args.Int("dir", 1) % size
-	r.viewKey = r.viewKeys[(index+direction+size)%size]
-	return r
-}
-
 func (r Region) outlineCapabilities() []Capability {
 	return []Capability{
 		r.collectionCapability("collection.fold", "fold outline", Region.foldOutline),

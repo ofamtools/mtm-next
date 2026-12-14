@@ -171,7 +171,7 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 					continue
 				}
 			}
-			if rule.Mode != "" && (depth < 0 || path[depth].NounKind() != rule.NounKind || !inMode(path[depth], rule.Mode)) {
+			if rule.Mode != "" && (depth < 0 || !slices.Contains(bindingKinds(path[depth]), rule.NounKind) || !inMode(path[depth], rule.Mode)) {
 				continue
 			}
 			if rule.KeysFrom != "" && depth >= 0 {
@@ -192,7 +192,7 @@ func captureInPath(rule values.BindingRule, path []values.Capable, pickerOverlay
 		if _, record := responder.(values.Record); record && pickerOverlay && rule.Mode == "" {
 			continue
 		}
-		if responder.NounKind() == rule.NounKind && (rule.Mode == "" || inMode(responder, rule.Mode)) {
+		if slices.Contains(bindingKinds(responder), rule.NounKind) && (rule.Mode == "" || inMode(responder, rule.Mode)) {
 			return true
 		}
 	}
@@ -209,7 +209,7 @@ func captureDepth(path []values.Capable, owner values.Ref, rule values.BindingRu
 		}
 	}
 	for depth, obj := range path {
-		if rule.NounKind == obj.NounKind() && (rule.Mode == "" || inMode(obj, rule.Mode)) {
+		if slices.Contains(bindingKinds(obj), rule.NounKind) && (rule.Mode == "" || inMode(obj, rule.Mode)) {
 			return depth
 		}
 	}
@@ -218,7 +218,10 @@ func captureDepth(path []values.Capable, owner values.Ref, rule values.BindingRu
 
 func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode string, byName map[string]values.Capability, enabled func(values.BindingRule) bool, settings values.SettingsReader) []values.LiveBinding {
 	bases := baseModes(obj)
-	rules := modeBindings(t.catalog.Noun(obj.NounKind()), obj.LocalMode(), bases, enabled)
+	var rules []values.BindingRule
+	for _, kind := range bindingKinds(obj) {
+		rules = append(rules, modeBindings(t.catalog.Noun(kind), obj.LocalMode(), bases, enabled)...)
+	}
 	if _, isRecord := obj.(values.Record); isRecord {
 		rules = append(rules, modeBindings(t.catalog.Noun(WildcardNoun), obj.LocalMode(), bases, enabled)...)
 	}
@@ -260,6 +263,14 @@ func (t BindingTable) objectBindings(depth int, obj values.Capable, focusMode st
 		}
 	}
 	return out
+}
+
+// bindingKinds lists the responder's noun profiles in dispatch order.
+func bindingKinds(obj values.Capable) []string {
+	if inherited, ok := obj.(interface{ BindingKinds() []string }); ok {
+		return inherited.BindingKinds()
+	}
+	return []string{obj.NounKind()}
 }
 
 // baseModes are the modes obj inherits bindings from, nearest first.

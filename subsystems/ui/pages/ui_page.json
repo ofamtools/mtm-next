@@ -7,6 +7,7 @@
       "id": "content",
       "titleFrom": "record",
       "kind": "markdown",
+      "scopes": [{"id": "lines", "label": "Lines", "kind": "lines"}, {"id": "headings", "label": "Headings", "kind": "headings"}, {"id": "links", "label": "Links", "kind": "links"}, {"id": "blocks", "label": "Blocks", "kind": "blocks"}, {"id": "tasks", "label": "Tasks", "kind": "tasks"}],
       "viewKey": "stored_page",
       "viewParams": {
         "view": "rendered"

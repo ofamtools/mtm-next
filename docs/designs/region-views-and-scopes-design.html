@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Universal Region Views &amp; Scopes (Cycle + Pickers + Inline Link Motion)</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:68rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article,section{background:#fff;border:1px solid #d6dfeb;border-radius:8px;padding:1rem 1.2rem;margin:1rem 0}
+a{color:#215783;text-decoration:none}a:hover{text-decoration:underline}
+code{color:#673999;background:#f2eff9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}
+pre{background:#f7f9fc;border:1px solid #e1e8f2;border-radius:6px;padding:.75rem;overflow-x:auto;font-size:.88rem}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:.12rem .45rem;border-radius:4px;margin-left:.4rem;vertical-align:middle}
+.b-data{background:#e7f3ec;color:#1e624b}.b-pure{background:#e9f1fb;color:#1e4f8a}
+.b-cross{background:#fdeee6;color:#9b3e12}.b-internal{background:#eef2f7;color:#4a5a75}
+.b-type{background:#f3ebfb;color:#673999}
+article[data-highlight]{outline:2px solid #c27803;background:#fffdf5}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}
+td,th{padding:.45rem .7rem;text-align:left;border-bottom:1px solid #e5ebf3;vertical-align:top}
+th{background:#f7f9fc;font-size:.88rem;color:#42526e}
+svg{max-width:100%;height:auto;background:#fff;border:1px solid #d6dfeb;border-radius:8px;padding:.5rem}
+.controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.6rem 0 1rem}
+details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
+</style>
+
+<h1>Universal Region Views &amp; Scopes <span class="badge b-data">mtm-next</span> <span class="badge b-pure">Single-System</span></h1>
+<p>Gives every <code>Region</code> (and any view/template mounted inside it) consistent bindings for cycling and picking both <b>Views</b> (<code>v</code> / <code>g V</code>) and <b>Navigation Scopes</b> (<code>g z</code> / <code>g Z</code>). Switching a region's scope changes what unit motions (<code>j</code>, <code>k</code>, <code>gg</code>, <code>G</code>, <code>enter</code>) highlight and act on — for example switching a checklist from <code>items</code> to <code>links</code> snaps straight onto the first/nearest link, steps link-to-link on <code>j</code>/<code>k</code>, and follows the highlighted link (another checklist, record, URL, or file) on <code>enter</code>.</p>
+
+<svg viewBox="0 0 960 230" role="img" aria-label="Universal region views and scopes architecture">
+  <defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#673999"/></marker></defs>
+  <rect x="14" y="24" width="215" height="178" rx="8" fill="#f7faff" stroke="#215783" stroke-width="1.5"/>
+  <text x="121" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#215783">Declarative Config (Data)</text>
+  <text x="121" y="76" text-anchor="middle" font-size="11" fill="#42526e">RegionConfig.viewKeys</text>
+  <text x="121" y="96" text-anchor="middle" font-size="11" fill="#42526e">RegionConfig.scopes[]</text>
+  <text x="121" y="116" text-anchor="middle" font-size="11" fill="#42526e">ViewTemplate.scopes[]</text>
+  <text x="121" y="140" text-anchor="middle" font-size="11" fill="#1e624b">Checklist: items · links</text>
+  <text x="121" y="160" text-anchor="middle" font-size="11" fill="#1e624b">Markdown: lines · headings</text>
+  <text x="121" y="178" text-anchor="middle" font-size="11" fill="#1e624b">  · links · blocks · tasks</text>
+
+  <rect x="275" y="24" width="225" height="178" rx="8" fill="#fff" stroke="#246553" stroke-width="1.5"/>
+  <text x="387" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#246553">Region Value Object</text>
+  <text x="387" y="76" text-anchor="middle" font-size="11" fill="#24314b">v -> view.cycle</text>
+  <text x="387" y="96" text-anchor="middle" font-size="11" fill="#24314b">g V -> view.pick (modal.picker)</text>
+  <text x="387" y="120" text-anchor="middle" font-size="11" fill="#673999" font-weight="700">g z -> scope.cycle</text>
+  <text x="387" y="140" text-anchor="middle" font-size="11" fill="#673999" font-weight="700">g Z -> scope.pick (modal.picker)</text>
+  <text x="387" y="166" text-anchor="middle" font-size="11" fill="#42526e">ScopeTargets() + activeScopeIdx</text>
+  <text x="387" y="186" text-anchor="middle" font-size="11" fill="#42526e">Snap on switch · j/k step targets</text>
+
+  <rect x="546" y="24" width="190" height="178" rx="8" fill="#fcf8ff" stroke="#673999" stroke-width="1.5"/>
+  <text x="641" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#673999">Pure Extractors</text>
+  <text x="641" y="78" text-anchor="middle" font-size="11" fill="#24314b">ExtractLinks(text)</text>
+  <text x="641" y="98" text-anchor="middle" font-size="10.5" fill="#42526e">[label](target)</text>
+  <text x="641" y="116" text-anchor="middle" font-size="10.5" fill="#42526e">[[kind:id|label]]</text>
+  <text x="641" y="134" text-anchor="middle" font-size="10.5" fill="#42526e">bare kind:id · URLs</text>
+  <text x="641" y="156" text-anchor="middle" font-size="10.5" fill="#42526e">+ optional ref props (target)</text>
+  <text x="641" y="178" text-anchor="middle" font-size="10.5" fill="#42526e">Headings · Blocks · Sections</text>
+
+  <rect x="776" y="24" width="170" height="178" rx="8" fill="#fffdf6" stroke="#b4690e" stroke-width="1.5"/>
+  <text x="861" y="50" text-anchor="middle" font-size="13" font-weight="700" fill="#9b3e12">Dumb UI Renderer</text>
+  <text x="861" y="78" text-anchor="middle" font-size="11" fill="#24314b">Reads ViewNode props</text>
+  <text x="861" y="100" text-anchor="middle" font-size="11" fill="#42526e">highlightSpan (inline)</text>
+  <text x="861" y="122" text-anchor="middle" font-size="11" fill="#42526e">Header scope badge</text>
+  <text x="861" y="144" text-anchor="middle" font-size="11" fill="#42526e">Enter -> scope.follow</text>
+  <text x="861" y="166" text-anchor="middle" font-size="10.5" fill="#1e624b">record -> route.open</text>
+  <text x="861" y="184" text-anchor="middle" font-size="10.5" fill="#1e624b">URL/file -> launch_handler</text>
+
+  <line x1="229" y1="112" x2="273" y2="112" stroke="#673999" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="500" y1="112" x2="544" y2="112" stroke="#673999" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="736" y1="112" x2="774" y2="112" stroke="#673999" stroke-width="1.5" marker-end="url(#arr)"/>
+</svg>
+
+<nav aria-label="Symbol Index">
+  <h2>Symbol Index</h2>
+  <div class="controls">
+    <button id="expand">Expand all</button>
+    <button id="collapse">Collapse all</button>
+    <label>Filter <input id="filter" type="search"></label>
+    <label>Highlight <input id="highlight" type="search"></label>
+    <label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+  </div>
+  <details open><summary><code>subsystems/values/inline_links.go</code></summary>
+    <ul>
+      <li><b>struct</b> <code>InlineLink</code> <a href="#inline-links">parsed span: Label, Target, TargetRef, Kind, StartCol, EndCol</a></li>
+      <li><b>func</b> <code>ExtractLinks</code> <a href="#inline-links">Markdown [label](target), [[kind:id|label]], bare kind:id, URLs</a></li>
+    </ul>
+  </details>
+  <details open><summary><code>subsystems/values/region_scopes.go</code></summary>
+    <ul>
+      <li><b>struct</b> <code>ScopeConfig</code> · <code>ScopeTarget</code> <a href="#scope-types">declarative scope spec and resolved navigable target</a></li>
+      <li><b>method</b> <code>Region.AvailableViews</code> · <code>Region.AvailableScopes</code> <a href="#region-views-scopes">effective views &amp; scopes from region + template + defaults</a></li>
+      <li><b>method</b> <code>Region.CycleScope</code> · <code>Region.SetScope</code> <a href="#scope-motion">switches scope and snaps to nearest/first target</a></li>
+      <li><b>method</b> <code>Region.MoveInScope</code> · <code>Region.ActiveScopeTarget</code> <a href="#scope-motion">j/k/gg/G step targets and sync owning row/viewport</a></li>
+    </ul>
+  </details>
+  <details open><summary><code>subsystems/region_views_scopes.go</code></summary>
+    <ul>
+      <li><b>steps</b> <code>Prototype</code> <a href="#verbs-pickers">view.pick · scope.pick · scope.follow (reuses modal.picker)</a></li>
+    </ul>
+  </details>
+  <details open><summary><code>subsystems/ui/scope_highlight.go</code> &amp; <code>subsystems/ui/outline.go</code></summary>
+    <ul>
+      <li><b>func</b> <code>applyScopeHighlight</code> <a href="#ui-highlight">renders inline highlight span &amp; header scope badge from ViewNode props</a></li>
+    </ul>
+  </details>
+  <details open><summary><code>subsystems/catalog/bindings.json</code> · <code>verbs.json</code> · <code>settings.json</code> · <code>nouns/checklist.json</code></summary>
+    <ul>
+      <li><b>config</b> <a href="#config-data">universal v / g V / g z / g Z bindings, opt-out settings, checklist &amp; markdown scopes</a></li>
+    </ul>
+  </details>
+</nav>
+
+<article id="inline-links">
+  <h2>ExtractLinks &amp; InlineLink <span class="badge b-pure">PURE</span> <span class="badge b-internal">values</span></h2>
+  <p>Pure zero-dependency link extractor for any text line (checklist item title/notes, Markdown line, record field). Recognizes four forms in document order without overlapping spans:</p>
+  <ol>
+    <li><b>Markdown link:</b> <code>[label](target)</code> where <code>target</code> is a Matomeru ref (<code>checklist:abc</code>, <code>task:xyz</code>, <code>document:123</code>, <code>ui.page:foo</code>), URL (<code>https://...</code>), or file path (<code>/path/to/file</code>, <code>./rel</code>).</li>
+    <li><b>Wikilink:</b> <code>[[kind:id]]</code> or <code>[[kind:id|Custom Label]]</code>.</li>
+    <li><b>Bare Matomeru ref:</b> <code>checklist:abc123</code>, <code>task:abc123</code>, <code>document:abc123</code>, <code>lane:abc123</code>, <code>pane:abc123</code>, <code>ui.page:abc123</code>, <code>note:abc123</code>, <code>context:abc123</code>.</li>
+    <li><b>Bare URL:</b> <code>https://...</code> or <code>http://...</code>.</li>
+  </ol>
+  <p>For records that also carry a followable ref property (such as optional <code>target</code> on <code>checklist_item</code> or <code>url</code>/<code>path</code> on <code>context</code>), <code>RecordLinks(rec)</code> appends that property target if not already extracted from text. Adding a link in a checklist item stays effortless via plain Markdown text <code>[Deploy checklist](checklist:abc)</code> — no extra form required.</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>ParseRef</code>, rune/byte span tracking</li>
+  </ul>
+</article>
+
+<article id="scope-types">
+  <h2>ScopeConfig &amp; ScopeTarget <span class="badge b-pure">VALUE OBJECT</span> <span class="badge b-internal">values</span></h2>
+  <p>Every scope is pure data in page/region JSON or view template JSON:</p>
+<pre>{
+  "scopes": [
+    {"id": "items", "label": "Checklist items", "kind": "items"},
+    {"id": "links", "label": "Links", "kind": "links", "fields": ["title", "notes", "target"]}
+  ]
+}</pre>
+  <p>Supported built-in generic scope kinds (all computed purely from the region's existing records or Markdown text — zero store access):</p>
+  <table>
+    <thead><tr><th>Scope Kind</th><th>Applies To</th><th>Targets Extracted</th><th>Enter Behavior</th></tr></thead>
+    <tbody>
+      <tr><td><code>items</code></td><td>Any list / outline / tree</td><td>Normal rows (default)</td><td>Existing item Enter</td></tr>
+      <tr><td><code>lines</code></td><td>Any Markdown region</td><td>Normal viewport lines (default)</td><td>Existing Enter</td></tr>
+      <tr><td><code>links</code></td><td>Checklists, Markdown, lists, pages</td><td>Every inline link + ref target in document/row order</td><td><code>scope.follow</code> (opens checklist/record/URL/file)</td></tr>
+      <tr><td><code>headings</code></td><td>Markdown / Document</td><td><code>#</code>–<code>######</code> headings in order</td><td>Scroll/focus heading (or jump)</td></tr>
+      <tr><td><code>blocks</code></td><td>Markdown / Document</td><td>Headings, paragraphs, fenced code blocks</td><td>Scroll/focus block</td></tr>
+      <tr><td><code>tasks</code></td><td>Markdown / Document</td><td>Markdown checkboxes <code>- [ ]</code> / <code>- [x]</code></td><td>Jump to task line</td></tr>
+      <tr><td><code>sections</code></td><td>Grouped lists / multi-section pages</td><td>First row of each section/group</td><td>Switch back to <code>items</code> at that section</td></tr>
+    </tbody>
+  </table>
+</article>
+
+<article id="region-views-scopes">
+  <h2>Region Views &amp; Scopes Ownership <span class="badge b-type">CROSS-TYPE</span> <span class="badge b-pure">values</span></h2>
+  <p>Both <b>Views</b> and <b>Scopes</b> live on <code>Region</code>, merged from three declarative layers (first non-empty wins, duplicates removed):</p>
+  <ol>
+    <li>Explicit <code>RegionConfig.ViewKeys</code> / <code>RegionConfig.Scopes</code> in page JSON.</li>
+    <li>Active view/template metadata (e.g. <code>checklist.item</code> template or <code>markdown</code> view declares default scopes like <code>["items", "links"]</code> or <code>["lines", "headings", "links", "blocks"]</code>).</li>
+    <li>Universal kind defaults (opt-out via <code>region.universalViews</code> and <code>region.universalScopes</code>): list regions expose <code>["table", "cards", "rich"]</code> (plus <code>"tree"</code> when outline-backed); detail regions expose <code>["show", "cards"]</code>; markdown regions expose <code>["markdown", "show"]</code> and scopes <code>["lines", "headings", "links", "blocks"]</code>; grouped lists include <code>"sections"</code>; any list whose records have inline links includes <code>"links"</code>.</li>
+  </ol>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>Region.cycleView</code>, <code>Region.SetViewKey</code>, <code>Region.CycleScope</code>, <code>Region.SetScope</code></li>
+    <li><span class="badge b-type">CROSS-TYPE</span> <code>Region.Capabilities</code> registers <code>view.cycle</code>, <code>view.pick</code>, <code>scope.cycle</code>, <code>scope.pick</code>, and <code>scope.follow</code> (when active scope target is followable).</li>
+  </ul>
+</article>
+
+<article id="scope-motion">
+  <h2>Scope-Aware Motion &amp; Snap Semantics <span class="badge b-pure">PURE</span> <span class="badge b-internal">values</span></h2>
+  <p>When a region switches from its default scope (<code>items</code> or <code>lines</code>) to a target scope (such as <code>links</code> or <code>headings</code>):</p>
+  <ol>
+    <li><b>Snap immediately:</b> Locate the first <code>ScopeTarget</code> whose row/line is <code>&gt;=</code> the current cursor row/line (falling back to the last target before the cursor, or target <code>0</code> if starting at line 1). If on row 1 and row 1 has a link, that first link highlights immediately; if row 1 has no link and row 3 does, selection snaps to row 3's first link.</li>
+    <li><b>Target-by-target motion:</b> While a non-default scope is active, <code>list.down</code> (<code>j</code> / <code>down</code>) increments <code>scopeIndex</code> to the next target (even multiple links on the same row, or jumping across rows with no links!); <code>list.up</code> (<code>k</code> / <code>up</code>) decrements <code>scopeIndex</code>; <code>list.top</code> (<code>gg</code>) jumps to target <code>0</code>; <code>list.bottom</code> (<code>G</code>) jumps to the last target.</li>
+    <li><b>Synchronized underlying cursor:</b> Every target jump also moves the region's <code>Nav</code> selection to <code>target.RecordRef</code> (or scrolls <code>markdownWindow</code> to <code>target.Line</code>) so the highlighted link is always visible in the viewport AND switching scope back to <code>items</code>/<code>lines</code> leaves you right on that row.</li>
+    <li><b>Truthful Facts:</b> <code>Region.Facts()</code> exposes <code>scope</code> (ID), <code>hasScopes</code>, <code>scopeActive</code> (true when non-default), <code>scopeIndex</code>, <code>scopeCount</code>, and <code>scopeFollowable</code>.</li>
+  </ol>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>Region.moveInScope</code>, <code>Region.syncScopePosition</code>, <code>Region.ExtractScopeTargets</code></li>
+  </ul>
+</article>
+
+<article id="verbs-pickers" data-boundary>
+  <h2>Verbs, Pickers &amp; Follow Execution <span class="badge b-cross">CROSS-SUBSYSTEM</span></h2>
+  <ul>
+    <li><b><code>view.cycle</code> (<code>v</code>):</b> Cycles the focused region's <code>viewKey</code> (keeps <code>g v</code> on <code>work</code> as an alias).</li>
+    <li><b><code>view.pick</code> (<code>g V</code>):</b> Opens reusable <code>modal.picker</code> listing every view in <code>region.AvailableViews()</code> with current indicator; selecting calls <code>region.SetViewKey(id)</code>.</li>
+    <li><b><code>scope.cycle</code> (<code>g z</code>):</b> Cycles the focused region's scope (e.g. <code>items → links → items</code>) and snaps to the nearest/first target.</li>
+    <li><b><code>scope.pick</code> (<code>g Z</code>):</b> Opens reusable <code>modal.picker</code> listing every scope in <code>region.AvailableScopes()</code> with live target counts (e.g. <code>Links (4)</code>, <code>Headings (7)</code>); selecting calls <code>region.SetScope(id)</code>.</li>
+    <li><b><code>scope.follow</code> (<code>enter</code> when <code>facts.scopeFollowable &amp;&amp; !facts.overlay</code>):</b>
+      <ul>
+        <li>Matomeru record ref (e.g. <code>checklist:abc</code> -> <code>checklist_items</code>, or any other noun -> default route) via <code>route.open</code>.</li>
+        <li>URL or file path -> existing <code>aitools.launch_handler</code> / file handler path.</li>
+        <li><code>sections</code> / <code>headings</code> target -> switches to default scope at that position so user can act immediately.</li>
+      </ul>
+    </li>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>subsystems/actions</code>, <code>subsystems/ui</code> (<code>modal.picker</code>), <code>subsystems/aitools</code></li>
+  </ul>
+</article>
+
+<article id="ui-highlight">
+  <h2>Inline Highlighting &amp; Scope Badge <span class="badge b-pure">UI RENDERER</span></h2>
+  <p>The presenter attaches pure metadata to the region's <code>ViewNode</code> props: <code>scopeID</code>, <code>scopeLabel</code>, <code>scopeIndex</code>, <code>scopeTotal</code>, and <code>highlightSpan</code> (<code>{recordRef, line, startCol, endCol, label}</code>). The dumb outline/list/markdown renderer highlights the exact <code>[startCol:endCol]</code> substring using the theme's active focus/selection token and appends a compact header indicator (<code>· Links 2/5</code>, opt-out via <code>region.showScopeBadge</code>).</p>
+</article>
+
+<article id="config-data">
+  <h2>Bindings, Settings &amp; Checklist Schema <span class="badge b-data">DATA</span></h2>
+  <table>
+    <thead><tr><th>Key</th><th>Verb</th><th>Scope</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>v</code></td><td><code>view.cycle</code></td><td><code>region</code></td><td>Excludes designer, studio, paint, query-badges/config, insert, normal, terminal, pickers</td></tr>
+      <tr><td><code>g V</code></td><td><code>view.pick</code></td><td><code>region</code></td><td>Opens <code>modal.picker</code> of region views (excludes studio, insert, normal, terminal, pickers)</td></tr>
+      <tr><td><code>g z</code></td><td><code>scope.cycle</code></td><td><code>region</code></td><td>100% free app-wide; cycles region scopes</td></tr>
+      <tr><td><code>g Z</code></td><td><code>scope.pick</code></td><td><code>region</code></td><td>100% free app-wide; opens <code>modal.picker</code> of region scopes with target counts</td></tr>
+      <tr><td><code>enter</code></td><td><code>scope.follow</code></td><td><code>region</code></td><td><code>when: "facts.scopeFollowable &amp;&amp; !facts.overlay"</code>, capture in browse/outline/checklist-items/markdown</td></tr>
+    </tbody>
+  </table>
+  <p><b>Opt-out settings (<code>settings.json</code>):</b></p>
+  <ul>
+    <li><code>region.universalViews</code> (bool, default <code>true</code>): allow cycling/picking default views on any region even without explicit <code>viewKeys</code>.</li>
+    <li><code>region.universalScopes</code> (bool, default <code>true</code>): enable automatic scopes (such as <code>links</code>, <code>headings</code>, <code>sections</code>) on regions.</li>
+    <li><code>region.showScopeBadge</code> (bool, default <code>true</code>): show active scope badge and target counter in the region header.</li>
+  </ul>
+  <p><b>Checklist schema (<code>data/nouns/checklist_item.json</code> &amp; <code>nouns/checklist.json</code>):</b> Add optional <code>target</code> ref property (<code>refKinds: ["checklist","task","document","ui.page","lane","pane","note","context"]</code>) on <code>checklist_item</code> AND declare <code>scopes: ["items", "links"]</code> + <code>viewKeys: ["tree", "table", "cards", "rich"]</code> on <code>checklist_items</code> in <code>nouns/checklist.json</code>.</p>
+</article>
+
+<section>
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead><tr><th>From</th><th>To</th><th>Boundary Contract</th><th>Direction</th></tr></thead>
+    <tbody>
+      <tr><td><code>subsystems/values</code></td><td><code>subsystems/ui</code></td><td><code>ViewNode</code> props (<code>scopeID</code>, <code>highlightSpan</code>) + <code>Region.AvailableViews/Scopes</code></td><td>Pure value projection</td></tr>
+      <tr><td><code>subsystems/values</code></td><td><code>subsystems/actions</code></td><td><code>Region.Facts()</code> (<code>scope</code>, <code>scopeActive</code>, <code>scopeFollowable</code>) + capabilities</td><td>Declarative binding evaluation</td></tr>
+      <tr><td><code>subsystems</code></td><td><code>subsystems/ui</code></td><td><code>openRecordPicker("modal.picker", ...)</code> for <code>view.pick</code> &amp; <code>scope.pick</code></td><td>Single reusable modal</td></tr>
+      <tr><td><code>subsystems</code></td><td><code>subsystems/aitools</code></td><td><code>scope.follow</code> dispatches URL/file targets through existing file/URL handler</td><td>Reuse existing handler</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+const details = () => [...document.querySelectorAll('nav details')];
+document.getElementById('expand').onclick = () => details().forEach(d => d.open = true);
+document.getElementById('collapse').onclick = () => details().forEach(d => d.open = false);
+const cards = [...document.querySelectorAll('article')];
+const apply = () => {
+  const q = document.getElementById('filter').value.trim().toLowerCase();
+  const h = document.getElementById('highlight').value.trim().toLowerCase();
+  const b = document.getElementById('boundary').checked;
+  cards.forEach(c => {
+    const t = c.textContent.toLowerCase();
+    c.hidden = (q && !t.includes(q)) || (b && !c.hasAttribute('data-boundary'));
+    if (h && t.includes(h)) c.setAttribute('data-highlight', ''); else c.removeAttribute('data-highlight');
+  });
+};
+['filter', 'highlight', 'boundary'].forEach(id => document.getElementById(id).addEventListener('input', apply));
+</script>
+</html>

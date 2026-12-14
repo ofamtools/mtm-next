@@ -106,7 +106,8 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	e.lastThemeVersion = theme.Version
 	styledTree := viewtree.New(root, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
 	root = e.renderCardLists(root, theme, tree.FocusID(), size, tree.Screen(), focusBg)
-	frame, solved := e.render(root, theme, tree.FocusID(), size.Width, size.Height)
+	paintRoot, _ := projectMarkdownHighlights(root)
+	frame, solved := e.render(paintRoot, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: styledTree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}
 	out, err := adapter(painted)
 	if err != nil {

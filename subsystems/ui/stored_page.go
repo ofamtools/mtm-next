@@ -9,6 +9,17 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
+type storedPageAdapter struct{ AdapterFunc }
+
+func (storedPageAdapter) MarkdownText(in values.ViewInput) (string, error) {
+	rec, err := inputRecord(in)
+	if err != nil {
+		return "", err
+	}
+	text, _, err := storedPageContent(in, rec)
+	return text, err
+}
+
 // buildStoredPage projects an authored tree through the ordinary ViewNode renderer.
 func (r *ViewRegistry) buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	if in.Nav != nil && !in.Nav.Items().Empty() && in.Nav.VisibleItems().Empty() {
@@ -21,20 +32,41 @@ func (r *ViewRegistry) buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode
 	if param(in, "view", "rendered") == "show" {
 		return r.buildShow(in)
 	}
+	text, root, err := storedPageContent(in, rec)
+	if err != nil {
+		return ochazukeui.ViewNode{}, err
+	}
+	if text == "" && root.Kind == "" {
+		return r.buildShow(in)
+	}
+	node, err := buildStoredMarkdown(in, text)
+	if root.Kind != "" {
+		// Keep the authored node verbatim; the shared scroll owns its viewport.
+		node.Children = append(node.Children, root)
+	}
+	return node, err
+}
+
+// storedPageContent provides the exact Markdown source and optional authored
+// children to both the assembler and the renderer.
+func storedPageContent(in values.ViewInput, rec values.Record) (string, ochazukeui.ViewNode, error) {
 	if source := param(in, "sourceContent", ""); source != "" {
-		// The source already starts with its provenance. A heading made from the
-		// subject's title could contain the term ahead of the source passage.
-		return buildStoredMarkdown(in, source)
+		// The source already starts with its provenance.
+		return source, ochazukeui.ViewNode{}, nil
 	}
 	var root ochazukeui.ViewNode
 	if raw := rec.Field("root").Value; raw != nil {
 		payload, err := recordJSONBytes(raw)
 		if err != nil {
-			return ochazukeui.ViewNode{}, err
+			return "", root, err
 		}
 		if err := json.Unmarshal(payload, &root); err != nil {
 			root = ochazukeui.ViewNode{}
 		}
+	}
+	heading := strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText()}, "\n\n")
+	if root.Kind != "" {
+		return heading, root, nil
 	}
 	text := rec.Field("markdown").DisplayText()
 	if text == "" {
@@ -43,17 +75,10 @@ func (r *ViewRegistry) buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode
 	if content, prepared := in.Params["content"].(string); prepared {
 		text = content
 	}
-	if root.Kind == "" && text == "" {
-		return r.buildShow(in)
+	if text == "" {
+		return "", root, nil
 	}
-	heading := strings.Join([]string{"# " + rec.Title(), rec.Field("summary").DisplayText()}, "\n\n")
-	if root.Kind == "" {
-		return buildStoredMarkdown(in, heading+"\n\n"+text)
-	}
-	node, err := buildStoredMarkdown(in, heading)
-	// Keep the authored node verbatim; the shared scroll owns its viewport.
-	node.Children = append(node.Children, root)
-	return node, err
+	return heading + "\n\n" + text, root, nil
 }
 
 func buildStoredMarkdown(in values.ViewInput, text string) (ochazukeui.ViewNode, error) {

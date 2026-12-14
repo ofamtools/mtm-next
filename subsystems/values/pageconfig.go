@@ -115,6 +115,7 @@ type RegionConfig struct {
 	Outline           *OutlineConfig    `json:"outline,omitempty"`
 	OutlineFrom       string            `json:"outlineFrom,omitempty"` // "" | "param.<key>" (a route param holding an outline)
 	ViewKeys          []string          `json:"viewKeys,omitempty"`
+	Scopes            []ScopeConfig     `json:"scopes,omitempty"`
 	BaseMode          string            `json:"baseMode,omitempty"`  // a mode whose bindings this region inherits
 	BaseModes         []string          `json:"baseModes,omitempty"` // further inherited modes, in order, after baseMode
 	Mode              string            `json:"mode,omitempty"`

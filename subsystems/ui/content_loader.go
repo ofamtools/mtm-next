@@ -12,6 +12,28 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
+// prepareMarkdownSource resolves the source shared by Markdown motion and its
+// adapter. Adapters that project Markdown from an authored value can supply
+// the same source their renderer uses.
+func (a *PageAssembler) prepareMarkdownSource(spec *values.RegionSpec) error {
+	if spec.Markdown == "" {
+		spec.Markdown = values.Args(a.route.Params).String("markdown", "")
+	}
+	if a.loader == nil || a.loader.views == nil {
+		return nil
+	}
+	adapter, _ := a.loader.views.Lookup(spec.ViewKey)
+	source, ok := adapter.(interface {
+		MarkdownText(values.ViewInput) (string, error)
+	})
+	if !ok || a.record == nil {
+		return nil
+	}
+	var err error
+	spec.Markdown, err = source.MarkdownText(values.ViewInput{Record: a.record, Params: spec.ViewParams})
+	return err
+}
+
 // loadRecordContent resolves the content sources declared by any record region.
 // Only page loading reads files; presenters consume the prepared content value.
 func (a *PageAssembler) loadRecordContent(spec *values.RegionSpec) {

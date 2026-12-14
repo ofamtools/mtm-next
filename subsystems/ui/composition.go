@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,9 +42,31 @@ type composition struct {
 	templateRef string
 	root        *part
 	templates   map[string]*part
-	variants    []variation
-	traits      values.ViewTraits
-	spec        values.Map
+	navigation  map[string]viewNavigation
+	viewNavigation
+	variants []variation
+	traits   values.ViewTraits
+	spec     values.Map
+}
+
+type viewNavigation struct {
+	Scopes   []values.ScopeConfig `json:"scopes,omitempty"`
+	ViewKeys []string             `json:"viewKeys,omitempty"`
+}
+
+func (c *composition) templateNavigation(ref string) viewNavigation {
+	var result viewNavigation
+	for ref != "" {
+		nav := c.navigation[ref]
+		result.Scopes = slices.Concat(result.Scopes, nav.Scopes)
+		result.ViewKeys = slices.Concat(result.ViewKeys, nav.ViewKeys)
+		part := c.templates[ref]
+		if part == nil || part.When != "" || part.Repeat != "" || part.Body != nil || len(part.Stack)+len(part.Split) != 0 {
+			break
+		}
+		ref = part.TemplateRef
+	}
+	return result
 }
 
 type variation struct {
@@ -387,11 +410,13 @@ func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
 			var view struct {
 				TemplateRef string
 				Variants    []variation
+				viewNavigation
 			}
 			if err := definition(a.reader, "view", viewRef, &view); err != nil {
 				return nil, err
 			}
 			c.variants = view.Variants
+			c.viewNavigation = view.viewNavigation
 			for i, v := range c.variants {
 				guard, err := expr.Parse(v.When)
 				if err != nil {
@@ -445,6 +470,10 @@ func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
 	}
 	if rc.TemplateRef != "" {
 		rc.ViewKey = "composition"
+		if a.compositions == nil {
+			a.compositions = make(map[string]*composition)
+		}
+		a.compositions[rc.ID] = c
 	}
 	rc.ViewParams = maps.Clone(rc.ViewParams)
 	if rc.ViewParams == nil {
@@ -550,7 +579,10 @@ func (c *composition) load(reader values.GraphReader, ref string) error {
 		return nil
 	}
 	c.templates[ref] = nil
-	var t struct{ Root *part }
+	var t struct {
+		Root *part
+		viewNavigation
+	}
 	if err := definition(reader, "template", ref, &t); err != nil {
 		return err
 	}
@@ -558,6 +590,12 @@ func (c *composition) load(reader values.GraphReader, ref string) error {
 		return fmt.Errorf("template %q: %w", ref, err)
 	}
 	c.templates[ref] = t.Root
+	if len(t.Scopes)+len(t.ViewKeys) > 0 {
+		if c.navigation == nil {
+			c.navigation = make(map[string]viewNavigation)
+		}
+		c.navigation[ref] = t.viewNavigation
+	}
 	return nil
 }
 
@@ -644,6 +682,22 @@ func (r *ViewRegistry) compositionProjectionState(reg values.Region) any {
 	}
 }
 
+func (c *composition) activeTemplate(rec values.Record) string {
+	for _, variant := range c.variants {
+		if (variant.ForKind == "" || variant.ForKind == rec.Kind()) && variant.guard.Eval(rec.Raw()) {
+			return variant.TemplateRef
+		}
+	}
+	return c.templateRef
+}
+
+func (c *composition) navigationFor(rec values.Record) values.TemplateNavigation {
+	template := c.templateNavigation(c.activeTemplate(rec))
+	return values.TemplateNavigation{
+		Scopes: slices.Concat(c.Scopes, template.Scopes), ViewKeys: slices.Concat(c.ViewKeys, template.ViewKeys),
+	}
+}
+
 func (r *ViewRegistry) buildComposition(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	var ctx compositionBuildContext
 	if raw, ok := in.Params[ephemeralBuildContextKey].(compositionBuildContext); ok {
@@ -655,13 +709,10 @@ func (r *ViewRegistry) buildComposition(in values.ViewInput) (ochazukeui.ViewNod
 	if c == nil || c.root == nil {
 		return ochazukeui.ViewNode{}, fmt.Errorf("composition needs a viewRef or templateRef")
 	}
-	root := c.root
 	rec, _ := inputRecord(in)
-	for _, v := range c.variants {
-		if (v.ForKind == "" || v.ForKind == rec.Kind()) && v.guard.Eval(rec.Raw()) {
-			root = c.templates[v.TemplateRef]
-			break
-		}
+	root := c.root
+	if active := c.activeTemplate(rec); active != c.templateRef {
+		root = c.templates[active]
 	}
 	buildLeaf := func(leafKey string, leafIn values.ViewInput, inRepeat bool) (ochazukeui.ViewNode, error) {
 		delete(leafIn.Params, ephemeralBuildContextKey)

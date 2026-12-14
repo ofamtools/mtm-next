@@ -14,6 +14,8 @@
       "regions": [
         {"id": "checklist", "titleFrom": "record", "kind": "detail", "viewKey": "show", "source": {"from": "record"}},
         {"id": "items", "title": "Items", "kind": "list", "mode": "checklist-items", "baseMode": "outline", "baseModes": ["browse"], "itemMode": "checklist-items", "viewKey": "tree", "viewKeySetting": "outline.view",
+         "viewKeys": ["tree", "table", "cards", "rich"],
+         "scopes": [{"id": "items", "label": "Checklist items", "kind": "items"}, {"id": "links", "label": "Links", "kind": "links", "fields": ["title", "notes", "target"]}],
          "outline": {
            "rootRef": "ref", "parent": "parentItem", "parents": ["parent"], "order": "order", "status": "checked",
            "defaultConfig": {"templateRef": "checklist.item"}

@@ -98,6 +98,13 @@
       "kind": "template", "title": "Template", "plural": "Templates", "summaryField": "title",
       "defaultColumns": ["id", "title", "root"],
       "defs": {
+        "region.scope": [
+          {"name": "id", "label": "ID", "kind": "text"},
+          {"name": "label", "label": "Label", "kind": "text"},
+          {"name": "kind", "label": "Kind", "kind": "text"},
+          {"name": "fields", "label": "Fields", "kind": "list", "itemKind": "text"},
+          {"name": "description", "label": "Description", "kind": "text"}
+        ],
         "template.part": [
           {
             "kind": "object",
@@ -137,6 +144,8 @@
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
         {"name": "title", "label": "Title", "kind": "text"},
+        {"name": "scopes", "label": "Navigation scopes", "kind": "list", "itemKind": "object", "itemSchemaRef": "region.scope"},
+        {"name": "viewKeys", "label": "View keys", "kind": "list", "itemKind": "text"},
         {"name": "root", "label": "Root", "kind": "object", "itemSchemaRef": "template.part"}
       ]
     }
@@ -147,6 +156,13 @@
       "kind": "view", "title": "View", "plural": "Views", "summaryField": "title",
       "defaultColumns": ["id", "title", "templateRef", "variants"],
       "defs": {
+        "region.scope": [
+          {"name": "id", "label": "ID", "kind": "text"},
+          {"name": "label", "label": "Label", "kind": "text"},
+          {"name": "kind", "label": "Kind", "kind": "text"},
+          {"name": "fields", "label": "Fields", "kind": "list", "itemKind": "text"},
+          {"name": "description", "label": "Description", "kind": "text"}
+        ],
         "view.variant": [
           {"name": "forKind", "label": "For noun", "kind": "ref", "refKind": "noun"},
           {"name": "when", "label": "When", "kind": "text"},
@@ -156,6 +172,8 @@
       "fields": [
         {"name": "id", "label": "ID", "kind": "text"},
         {"name": "title", "label": "Title", "kind": "text"},
+        {"name": "scopes", "label": "Navigation scopes", "kind": "list", "itemKind": "object", "itemSchemaRef": "region.scope"},
+        {"name": "viewKeys", "label": "View keys", "kind": "list", "itemKind": "text"},
         {"name": "templateRef", "label": "Template", "kind": "ref", "refKind": "template"},
         {"name": "variants", "label": "Variations", "kind": "list", "itemKind": "object", "itemSchemaRef": "view.variant"}
       ]
@@ -179,6 +197,13 @@
       "kind": "page", "title": "Page", "plural": "Pages", "icon": "▤", "summaryField": "id",
       "defaultColumns": ["id", "title", "description"],
       "defs": {
+        "region.scope": [
+          {"name": "id", "label": "ID", "kind": "text"},
+          {"name": "label", "label": "Label", "kind": "text"},
+          {"name": "kind", "label": "Kind", "kind": "text"},
+          {"name": "fields", "label": "Fields", "kind": "list", "itemKind": "text"},
+          {"name": "description", "label": "Description", "kind": "text"}
+        ],
         "page.source": [
           {"name": "from", "label": "From", "kind": "choice", "choices": [
             {"value": "", "label": "Follower"},
@@ -258,6 +283,7 @@
             {"value": "record-markdown", "label": "Record Markdown"}
           ]},
           {"name": "viewKeySetting", "label": "View key setting", "kind": "text"},
+          {"name": "scopes", "label": "Navigation scopes", "kind": "list", "itemKind": "object", "itemSchemaRef": "region.scope"},
           {"name": "viewKeys", "label": "View keys", "kind": "list", "itemKind": "text"},
           {"name": "viewRef", "label": "View ref", "kind": "ref", "refKind": "view"},
           {"name": "templateRef", "label": "Template ref", "kind": "ref", "refKind": "template"},
