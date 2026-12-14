@@ -48,7 +48,10 @@
           "projectRootEmpty": "parent",
           "projectTone": "accent",
           "ungroupedLabel": "No project",
-          "paneView": "terminal",
+          "projectView": "project-live",
+          "projectViewSetting": "panes.projectView",
+          "selectableProjectsSetting": "panes.selectableProjects",
+          "paneView": "pane-workspace",
           "paneViewSetting": "panes.paneView",
           "showExtrasSetting": "panes.showExtrasByDefault",
           "extras": [

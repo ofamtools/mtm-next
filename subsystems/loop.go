@@ -688,6 +688,9 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 	}
 	tabTarget := a.String("tabTarget", "")
 	if tabTarget == "" {
+		tabTarget = p.nestedRecordTabTarget(rs.Screen(), route, named)
+	}
+	if tabTarget == "" {
 		if tab, exists := rs.Screen().TabForRoute(route); exists {
 			return p.activateLiveTab(rs, rs.Screen(), tab, true)
 		}

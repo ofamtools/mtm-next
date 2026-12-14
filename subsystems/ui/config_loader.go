@@ -59,6 +59,7 @@ type PageAssembler struct {
 	record       *values.Record
 	warnings     []string
 	compositions map[string]*composition
+	tabAncestors []string
 }
 
 // source builds the Nav a region draws, given its resolved title.
@@ -82,8 +83,16 @@ var sources = map[string]source{
 
 // build turns cfg into the Page route opens.
 func (l *Loader) build(cfg values.PageConfig, route values.Route, shell bool) (values.Page, error) {
+	return l.buildWithinTabs(cfg, route, shell, nil)
+}
+
+func (l *Loader) buildWithinTabs(cfg values.PageConfig, route values.Route, shell bool, ancestors []string) (values.Page, error) {
+	if slices.Contains(ancestors, route.View) {
+		return values.Page{}, fmt.Errorf("ui: cyclic tab page %q", route.View)
+	}
 	a := PageAssembler{
-		config: cfg, route: route,
+		tabAncestors: append(slices.Clone(ancestors), route.View),
+		config:       cfg, route: route,
 		loader: l, reader: l.reader, settings: l.settings,
 	}
 	// Resolve once, before either path checks whether a route record is needed.
@@ -243,6 +252,10 @@ func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, e
 
 // populateRegion mounts both ready shell regions and fully loaded regions.
 func (a *PageAssembler) populateRegion(rc values.RegionConfig, spec values.RegionSpec, src source) (values.Region, error) {
+	return a.populateRegionForLoad(rc, spec, src, false)
+}
+
+func (a *PageAssembler) populateRegionForLoad(rc values.RegionConfig, spec values.RegionSpec, src source, shell bool) (values.Region, error) {
 	nav, err := src(a, rc, spec.Title)
 	if err != nil {
 		return values.Region{}, err
@@ -260,7 +273,7 @@ func (a *PageAssembler) populateRegion(rc values.RegionConfig, spec values.Regio
 			return values.Region{}, err
 		}
 	}
-	return values.NewRegion(spec), nil
+	return a.withRegionTabs(values.NewRegion(spec), rc, shell)
 }
 
 // resolveRegionSpec resolves rc's settings, references, layout metadata, and

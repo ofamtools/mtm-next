@@ -570,6 +570,7 @@ func (r Record) Capabilities() []Capability {
 
 // Group pairs one label with a flat RecordSet.
 type Group struct {
+	header  Record
 	tone    string
 	total   int
 	page    int
@@ -580,6 +581,8 @@ type Group struct {
 
 // NewGroup creates a Group value object.
 func NewGroup(label string, items RecordSet) Group { return Group{Label: label, Items: items} }
+
+func (g Group) Header() Record { return g.header }
 
 func (g Group) Tone() string                    { return g.tone }
 func (g Group) Total() int                      { return g.total }

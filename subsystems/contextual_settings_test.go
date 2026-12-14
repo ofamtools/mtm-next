@@ -25,7 +25,8 @@ func TestContextualSettingsFromPages(t *testing.T) {
 	}{
 		{
 			view: "panes", title: "Live Panes",
-			explicit:       []string{"panes.navWidth", "panes.navSpacing", "panes.paneView", "panes.showDefunct", "panes.showExtrasByDefault", "panes.showStatus"},
+			explicit: []string{"panes.navWidth", "panes.navSpacing", "panes.paneView", "panes.paneDefaultTab", "panes.projectView", "panes.projectRichView", "panes.projectSectionLimit",
+				"panes.selectableProjects", "panes.turnsGroupBy", "panes.showDefunct", "panes.showExtrasByDefault", "panes.showStatus"},
 			prefixExamples: []string{"terminal.badges", "terminal.autoEnterLiveOnSpawn", "focus.color", "modal.fixedSize", "ui.asyncLoad"},
 		},
 		{

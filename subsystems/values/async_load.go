@@ -179,7 +179,7 @@ func (p Page) Hydrate(loaded Page) Page {
 		}
 	}
 	next = next.patchRuntime(p.properties)
-	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
+	next.tabSubject, next.tabTitle, next.tabID = p.tabSubject, p.tabTitle, p.tabID
 	if len(p.tabViews) > 0 {
 		next.tabViews = p.tabViews
 	}

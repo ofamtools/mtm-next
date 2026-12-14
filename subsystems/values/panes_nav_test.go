@@ -747,3 +747,37 @@ func TestPaneCollectionNavSortsAnAppWideKind(t *testing.T) {
 		t.Fatal("a collection with no kind did not fail")
 	}
 }
+
+func TestPanesNavSelectableProjectHeader(t *testing.T) {
+	t.Parallel()
+	reader := newPanesTestReader()
+	project := reader.add("project", "Alpha", nil)
+	reader.add("pane", "Build", Map{"project": project.Ref(), "runStatus": "running"})
+	reader.add("pane", "Scratch", Map{"runStatus": "running"})
+	cfg := builtinPanesConfig(t)
+	cfg.ProjectView = "project-live"
+	cfg.ProjectViewSetting = "panes.projectView"
+	cfg.SelectableProjectsSetting = "panes.selectableProjects"
+
+	for _, enabled := range []bool{true, false} {
+		nav, err := cfg.PanesNav("Live Panes", Route{View: "panes"}, reader, panesTestSettings{cfg.SelectableProjectsSetting: enabled})
+		if err != nil {
+			t.Fatal(err)
+		}
+		first, _ := nav.Groups()[0].Items.First()
+		if nav.IsProjectRow(project.Ref()) != enabled {
+			t.Fatalf("enabled %t: project row marker differs", enabled)
+		}
+		if enabled {
+			if first.Ref() != project.Ref() || first.DefaultRoute().View != "project-live" || nav.ProjectPaneCount(first.Ref()) != 1 {
+				t.Fatalf("project heading row is %s on %s", first.Ref(), first.DefaultRoute().Key())
+			}
+			if nav.CanTogglePaneExtras() {
+				t.Fatal("project heading toggles pane extras")
+			}
+		} else if first.Ref().ID != "Build" {
+			t.Fatalf("first pane is %s", first.Ref())
+		}
+		wantIDs(t, "ungrouped panes", railRows(nav)["No project"], "Scratch")
+	}
+}

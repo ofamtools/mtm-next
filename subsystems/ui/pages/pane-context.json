@@ -1,0 +1,40 @@
+{
+  "id": "pane-context",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "context",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "rich",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "viewKeys": [
+        "rich",
+        "table",
+        "cards"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "",
+            "related": [
+              "context"
+            ],
+            "recent": "updatedAt",
+            "groupBy": "contextKind",
+            "emptyGroupLabel": "Uncategorized",
+            "tone": "accent"
+          }
+        ],
+        "via": [
+          "turn"
+        ]
+      }
+    }
+  ]
+}

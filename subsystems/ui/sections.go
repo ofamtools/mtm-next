@@ -56,7 +56,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			rows.add(label, record.Field("tone").DisplayText(), true)
 		}
 	}
-	if activity {
+	if activity && summary != "" {
 		rows.add("", "", false)
 		rows.add(summary, "muted", false)
 	}
@@ -73,11 +73,24 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 	groups := nav.Groups()
 	for groupIndex, group := range groups {
 		if activity {
-			if group.Items.Empty() {
+			if group.Items.Empty() && group.Header().Ref().IsZero() {
 				continue
 			}
 			if groupIndex > 0 {
 				rows.add("", "", false)
+			}
+			if nav.ActivityTurnHeaders() {
+				title := group.Label
+				if turn := group.Header(); !turn.Ref().IsZero() {
+					title = turn.Title()
+					if stamp := turn.Field("createdAt"); stamp.DisplayText() != "" {
+						title += " · " + rows.time.header(stamp.DisplayText())
+					}
+				}
+				rows.add(title, "accent", false)
+				if !nav.GroupExpanded(group.Label) {
+					continue
+				}
 			}
 			for _, record := range group.Items.Items() {
 				rows.addGutter(record.Title(), nav.ActivityGutter(record))
@@ -85,15 +98,24 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			}
 			continue
 		}
-		if group.Section() != activeSection {
+		first, _ := group.Items.First()
+		project := nav.IsProjectRow(first.Ref())
+		section := group.Section()
+		if section == "" && !nav.HasSections() {
+			section = group.Label
+		}
+		if section != activeSection {
 			flushPager()
-			activeSection = group.Section()
+			activeSection = section
 			sectionPage = group.Page()
 			sectionTotal = group.Total()
+			if !nav.HasSections() {
+				sectionTotal = group.Items.Len()
+			}
 			sectionExpanded = false
 			shown = 0
 			for _, peer := range groups {
-				if peer.Section() == activeSection {
+				if peer.Section() == activeSection || (!nav.HasSections() && peer.Section() == "" && peer.Label == activeSection) {
 					shown += peer.Items.Len()
 				}
 			}
@@ -109,9 +131,13 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 				totalPages := (group.Total() + depth - 1) / depth
 				count = fmt.Sprintf("(%d–%d of %d · p%d/%d)", start, end, group.Total(), group.Page()+1, totalPages)
 			} else {
-				count = fmt.Sprintf("(showing %d of %d)", shown, group.Total())
+				count = fmt.Sprintf("(showing %d of %d)", shown, sectionTotal)
 			}
-			if width > 0 && len(title)+1+len(count) > width {
+			if project {
+				if !nav.GroupExpanded(group.Label) {
+					rows.add(fmt.Sprintf("◈ %s (%d)", title, nav.ProjectPaneCount(first.Ref())), group.Tone(), false)
+				}
+			} else if width > 0 && len(title)+1+len(count) > width {
 				rows.add(title, group.Tone(), false)
 				rows.add(count, group.Tone(), false)
 			} else {
@@ -124,6 +150,10 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		if nav.GroupExpanded(group.Label) {
 			sectionExpanded = true
 			for _, record := range group.Items.Items() {
+				if nav.IsProjectRow(record.Ref()) {
+					rows.add(fmt.Sprintf("◈ %s (%d)", strings.ToUpper(group.Label), nav.ProjectPaneCount(record.Ref())), group.Tone(), true)
+					continue
+				}
 				tone := "text"
 				if nav.Matches(rows.item) {
 					tone = "match"

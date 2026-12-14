@@ -339,7 +339,11 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.paint = &cp
 	}
 	if r.HasInnerTabs() && fresh.HasInnerTabs() {
-		fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
+		if fresh.HasFixedTabs() {
+			fresh = r.mergeFixedTabs(fresh)
+		} else {
+			fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
+		}
 		fresh.followedRoute, fresh.previewRoute = r.followedRoute, r.previewRoute
 		fresh.projectRef = r.projectRef
 		fresh.targetPanes = slices.Clone(r.targetPanes)
