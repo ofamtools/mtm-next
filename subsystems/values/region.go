@@ -442,7 +442,9 @@ func (r Region) Move(m Motion) Region {
 
 func (r Region) move(m Motion, wrapAtEdge bool) Region {
 	if scopeHandlesMotion(m) && r.HasActiveScope() {
-		return r.MoveInScope(m)
+		if moved, ok := r.moveInScope(m); ok {
+			return moved
+		}
 	}
 	if r.kind == RegionMarkdown {
 		return r.moveMarkdown(m)

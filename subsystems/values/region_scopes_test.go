@@ -117,3 +117,31 @@ func TestRegionTemplateNavigationTracksSelectedRecord(t *testing.T) {
 		region = region.Move(Motion{Direction: DirDown, Unit: UnitItem})
 	}
 }
+
+func TestEmptyScopeFallsBackToNormalMotion(t *testing.T) {
+	rows := []Record{
+		NewRecord(Ref{Kind: "task", ID: "t1"}, Schema{}, Map{"title": "Alpha"}, nil, nil),
+		NewRecord(Ref{Kind: "task", ID: "t2"}, Schema{}, Map{"title": "Beta"}, nil, nil),
+		NewRecord(Ref{Kind: "task", ID: "t3"}, Schema{}, Map{"title": "Gamma"}, nil, nil),
+	}
+	region := NewRegion(RegionSpec{
+		Kind:   RegionList,
+		Nav:    NewNav("Tasks", NewRecordSet(rows, nil)),
+		Scopes: []ScopeConfig{{ID: "items", Label: "Items"}, {ID: "links", Label: "Links", Kind: "links"}},
+	}).SetScope("links")
+	if _, idx, total := region.ScopeSelection(); idx != 0 || total != 0 {
+		t.Fatalf("empty links scope = %d/%d, want 0/0", idx, total)
+	}
+	region = region.Move(Motion{Direction: DirDown, Unit: UnitItem})
+	if got := region.Nav().Window().Cursor; got != 1 {
+		t.Fatalf("cursor after DirDown in empty scope = %d, want 1", got)
+	}
+	region = region.Move(Motion{Direction: DirBottom, Unit: UnitEdge})
+	if got := region.Nav().Window().Cursor; got != 2 {
+		t.Fatalf("cursor after DirBottom in empty scope = %d, want 2", got)
+	}
+	region = region.Move(Motion{Direction: DirUp, Unit: UnitItem})
+	if got := region.Nav().Window().Cursor; got != 1 {
+		t.Fatalf("cursor after DirUp in empty scope = %d, want 1", got)
+	}
+}

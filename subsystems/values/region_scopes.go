@@ -530,13 +530,21 @@ func scopeHandlesMotion(m Motion) bool {
 
 // MoveInScope applies row or line motion to the active scope's targets.
 func (r Region) MoveInScope(m Motion) Region {
+	moved, _ := r.moveInScope(m)
+	return moved
+}
+
+func (r Region) moveInScope(m Motion) (Region, bool) {
 	scope := r.currentScope(r.AvailableScopes())
 	if !r.scopeIsActive(scope) || !scopeHandlesMotion(m) {
-		return r
+		return r, false
 	}
 	targets := r.scopeTargets(scope)
+	if len(targets) == 0 {
+		return r, false
+	}
 	index := m.Apply(Window{Cursor: r.clampScopeIndex(len(targets)), Total: len(targets), Height: 1}).Window.Cursor
-	return r.selectScopeTarget(targets, index)
+	return r.selectScopeTarget(targets, index), true
 }
 
 func (r Region) restoreScope() Region {
