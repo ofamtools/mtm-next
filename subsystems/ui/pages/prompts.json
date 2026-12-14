@@ -1,0 +1,30 @@
+{
+  "id": "prompts",
+  "title": "Prompts",
+  "description": "Saved prompts with their full details.",
+  "live": true,
+  "regions": [
+    {
+      "id": "prompts",
+      "titleFrom": "plural",
+      "kind": "list",
+      "mode": "browse",
+      "baseMode": "browse",
+      "itemMode": "browse",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "prompt",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "prompts"
+    }
+  ]
+}

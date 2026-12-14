@@ -3,6 +3,10 @@ package daemon
 import (
 	"context"
 	"errors"
+	"fmt"
+	"ofam.dev/mtm-next/panehost"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -411,5 +415,248 @@ func TestSchedulerReminderChannelsPersistenceAndDailyTimeOfDay(t *testing.T) {
 	wantTomorrow := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
 	if got := updatedDaily.Time("nextDueAt"); !got.Equal(wantTomorrow) {
 		t.Fatalf("timedDaily nextDueAt = %v, want %v", got, wantTomorrow)
+	}
+}
+
+func TestScheduledPromptSearchDeliveryAndFailure(t *testing.T) {
+	for _, failed := range []bool{false, true} {
+		t.Run(fmt.Sprint(failed), func(t *testing.T) {
+			store, err := data.Open(":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			create := func(kind string, fields map[string]any) *data.Record {
+				t.Helper()
+				r, _, e := store.Create(data.CreateInput{Kind: kind, Fields: fields}, daemonActor)
+				if e != nil {
+					t.Fatal(e)
+				}
+				return r
+			}
+			now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+			task := create("task", map[string]any{"title": "Incident", "tags": []string{"urgent", "oncall"}})
+			note := create("note", map[string]any{"title": "Notes", "tags": []string{"sev1"}})
+			tag := create("tag", map[string]any{"name": "urgent"})
+			_, _, err = store.Relate(data.RelateInput{From: note.Ref(), Kind: "tag", To: tag.Ref()}, daemonActor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := create("prompt", map[string]any{"title": "Review", "body": "Review incidents", "harness": core.Ref{Kind: "harness", ID: "codex"}, "model": core.Ref{Kind: "model", ID: "test-model"}})
+			list := create("list", map[string]any{"name": "Channels"})
+			_, _, err = store.Relate(data.RelateInput{From: list.Ref(), Kind: "member", To: task.Ref()}, daemonActor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			schedule := create("schedule", map[string]any{"title": "Daily incidents", "scheduleKind": "prompt", "cron": "@daily", "nextDueAt": now.Format(data.TimeFormat), "promptRef": saved.Ref(), "prompt": "fallback", "channelList": list.Ref(), "tagAny": []string{"urgent"}, "tagCombos": [][]string{{"oncall", "urgent"}, {"sev1"}}})
+			calls := 0
+			scheduler := NewScheduler(SchedulerConfig{Store: store, Clock: func() time.Time { return now }, PromptDispatcher: PromptDispatcherFunc(func(_ context.Context, in PromptDispatch) (core.Ref, error) {
+				calls++
+				if in.Harness.ID != "codex" || in.Model.ID != "test-model" {
+					t.Fatalf("inheritance: %+v", in)
+				}
+				for _, want := range []string{"Review incidents", "Schedule info", "schedule:" + schedule.ID, "schedule.occurrence:", "Channel list:", "task:" + task.ID, "note:" + note.ID, `data.get {"ref":{"kind":"task","id":"` + task.ID + `"}}`, "data.related", "data.query"} {
+					if !strings.Contains(in.Text, want) {
+						t.Errorf("missing %q in %s", want, in.Text)
+					}
+				}
+				if failed {
+					return core.Ref{Kind: "pane", ID: "dest"}, errors.New("dispatch failed")
+				}
+				return core.Ref{Kind: "pane", ID: "dest"}, nil
+			})})
+			if err := scheduler.Tick(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 {
+				t.Fatalf("dispatch calls %d", calls)
+			}
+			deliveries, err := store.Query(data.Query{Kind: "delivery"})
+			if err != nil || len(deliveries.Items) != 1 {
+				t.Fatalf("deliveries %+v %v", deliveries, err)
+			}
+			delivery := deliveries.Items[0]
+			want := "delivered"
+			outcome := "done"
+			if failed {
+				want = "failed"
+				outcome = "failed"
+				if delivery.Text("error") != "dispatch failed" {
+					t.Fatal(delivery)
+				}
+			}
+			if delivery.Text("deliveryStatus") != want || delivery.Text("dispatchedAt") == "" || delivery.Text("completedAt") == "" {
+				t.Fatal(delivery)
+			}
+			occurrences, _ := store.Query(data.Query{Kind: data.KindOccurrence})
+			if len(occurrences.Items) != 1 {
+				t.Fatal(occurrences)
+			}
+			occ := occurrences.Items[0]
+			if got, _ := occ.RefField("delivery"); got != delivery.Ref() {
+				t.Fatal(occ)
+			}
+			if occ.Text("outcomeStatus") != outcome {
+				t.Fatal(occ)
+			}
+			if got, _ := occ.RefField("pane"); got.ID != "dest" {
+				t.Fatal(occ)
+			}
+			_, _, err = store.Patch(data.PatchInput{Ref: saved.Ref(), Fields: map[string]any{"body": "changed"}}, daemonActor)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot, _ := store.Get(delivery.Ref())
+			if !strings.HasPrefix(snapshot.Text("text"), "Review incidents") {
+				t.Fatal(snapshot)
+			}
+			if err := scheduler.Tick(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 {
+				t.Fatal("dispatched twice")
+			}
+		})
+	}
+}
+
+func TestScheduledPromptSearchModesAndEmpty(t *testing.T) {
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	create := func(kind string, fields map[string]any) *data.Record {
+		r, _, e := store.Create(data.CreateInput{Kind: kind, Fields: fields}, daemonActor)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return r
+	}
+	now := time.Now()
+	create("task", map[string]any{"title": "A", "tags": []string{"x", "y"}})
+	create("note", map[string]any{"title": "B", "tags": []string{"x"}})
+	archived := create("note", map[string]any{"title": "Gone", "tags": []string{"x"}, "archiveStatus": "archived"})
+	_ = archived
+	s := NewScheduler(SchedulerConfig{Store: store, Clock: func() time.Time { return now }})
+	for _, tc := range []struct {
+		name   string
+		fields map[string]any
+		count  int
+	}{
+		{"any", map[string]any{"tagAny": []string{"x"}}, 2},
+		{"all", map[string]any{"tagAll": []string{"x", "y"}}, 1},
+		{"combos", map[string]any{"tagCombos": [][]string{{"y"}, {"z"}}}, 1},
+		{"kind", map[string]any{"searchKinds": []string{"note"}, "tagAny": []string{"x"}}, 1},
+		{"wildcard", map[string]any{"searchKinds": []string{"*"}, "tagAny": []string{"x"}}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			matches, configured, err := s.promptMatches(data.Record{Fields: tc.fields}, now)
+			if err != nil || !configured || len(matches) != tc.count {
+				t.Fatalf("matches %d configured %v error %v", len(matches), configured, err)
+			}
+		})
+	}
+	for _, skip := range []bool{true, false} {
+		rec := create("schedule", map[string]any{"title": "Empty", "scheduleKind": "prompt", "prompt": "inline fallback", "tagAll": []string{"absent"}, "skipIfEmpty": skip, "nextDueAt": now.Format(data.TimeFormat)})
+		calls := 0
+		s.promptDispatcher = PromptDispatcherFunc(func(_ context.Context, in PromptDispatch) (core.Ref, error) {
+			calls++
+			if !strings.HasPrefix(in.Text, "inline fallback") {
+				t.Fatal(in.Text)
+			}
+			return core.Ref{}, nil
+		})
+		if err = s.evalSchedule(context.Background(), *rec, now); err != nil {
+			t.Fatal(err)
+		}
+		if skip && calls != 0 || !skip && calls != 1 {
+			t.Fatalf("skip %v calls %d", skip, calls)
+		}
+		occs, _ := store.Query(data.Query{Kind: data.KindOccurrence})
+		last := occs.Items[len(occs.Items)-1]
+		if skip && last.Text("outcomeStatus") != "skipped" {
+			t.Fatal(last)
+		}
+	}
+}
+
+type promptRuntime struct {
+	opened panehost.PaneOpenRequest
+	writes []byte
+	err    error
+}
+
+func (r *promptRuntime) Open(_ context.Context, in panehost.PaneOpenRequest) error {
+	r.opened = in
+	return r.err
+}
+func (r *promptRuntime) Write(_ context.Context, _ string, b []byte) error {
+	r.writes = append(r.writes, b...)
+	return r.err
+}
+func (r *promptRuntime) Snapshot(context.Context, string) (panehost.PaneSnapshot, bool, error) {
+	return panehost.PaneSnapshot{}, false, nil
+}
+func (r *promptRuntime) Status(context.Context, string) (panehost.PaneLiveStatus, error) {
+	return panehost.PaneLiveStatus{MCPURL: "http://local.test/mcp"}, nil
+}
+func (r *promptRuntime) Close(context.Context, string) error { return nil }
+
+func TestPromptDefaultDispatcherUsesHarnessAndPaneRuntime(t *testing.T) {
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	dir := t.TempDir()
+	if err = os.WriteFile(filepath.Join(dir, "harnesses.json"), []byte(`{"default":"test-agent","harnesses":{"test-agent":{"command":["agent-test"],"promptMode":"positional","modelFlag":"--model","mcpFlag":["--mcp","{{mcp_url}}"],"submitDelayMs":1}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runtime := &promptRuntime{}
+	dispatcher := panePromptDispatcher{store: store, configDir: dir, runtime: runtime}
+	pane, err := dispatcher.DispatchPrompt(context.Background(), PromptDispatch{Text: "Review incidents", Model: core.Ref{Kind: "model", ID: "test-model"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pane.ID == "" || runtime.opened.ID != pane.ID {
+		t.Fatalf("pane %v open %+v", pane, runtime.opened)
+	}
+	for _, want := range []string{"agent-test", "--model", "test-model", "Review incidents", "http://local.test/mcp"} {
+		if !strings.Contains(runtime.opened.Cmd, want) {
+			t.Errorf("missing %q from %s", want, runtime.opened.Cmd)
+		}
+	}
+	if _, err = store.Get(pane); err != nil {
+		t.Fatal(err)
+	}
+	_, err = dispatcher.DispatchPrompt(context.Background(), PromptDispatch{Pane: pane, Harness: core.Ref{Kind: "harness", ID: "test-agent"}, Text: "Follow up"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(runtime.writes), "Follow up") {
+		t.Fatal(string(runtime.writes))
+	}
+	now := time.Now()
+	if _, _, err = store.Create(data.CreateInput{Kind: "schedule", Fields: map[string]any{"title": "Default harness", "scheduleKind": "prompt", "prompt": "Run with defaults", "nextDueAt": now.Format(data.TimeFormat)}}, daemonActor); err != nil {
+		t.Fatal(err)
+	}
+	scheduler := NewScheduler(SchedulerConfig{Store: store, Clock: func() time.Time { return now }, PromptDispatcher: dispatcher})
+	if err = scheduler.Tick(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	deliveries, err := store.Query(data.Query{Kind: "delivery"})
+	if err != nil || len(deliveries.Items) != 1 {
+		t.Fatalf("deliveries %+v %v", deliveries, err)
+	}
+	if got, _ := deliveries.Items[0].RefField("harness"); got.ID != "test-agent" {
+		t.Fatalf("effective harness not recorded: %+v", deliveries.Items[0])
+	}
+	runtime.err = errors.New("pane offline")
+	if _, err = dispatcher.DispatchPrompt(context.Background(), PromptDispatch{Pane: pane, Text: "Again"}); err == nil {
+		t.Fatal("write failure lost")
+	}
+	if _, err = dispatcher.DispatchPrompt(context.Background(), PromptDispatch{Harness: core.Ref{Kind: "harness", ID: "no-such-agent"}}); err == nil {
+		t.Fatal("unknown harness accepted")
 	}
 }

@@ -309,13 +309,14 @@ func (c *CronExpr) Next(after time.Time) time.Time {
 
 // Scheduler evaluates due "schedule" records in a *data.Store.
 type Scheduler struct {
-	store      *data.Store
-	notifier   Notifier
-	runner     Runner
-	dispatcher QueueDispatcher
-	clock      func() time.Time
-	afterTick  func(ctx context.Context, now time.Time)
-	configDir  string
+	store            *data.Store
+	notifier         Notifier
+	runner           Runner
+	dispatcher       QueueDispatcher
+	promptDispatcher PromptDispatcher
+	clock            func() time.Time
+	afterTick        func(ctx context.Context, now time.Time)
+	configDir        string
 
 	mu      sync.Mutex
 	running bool
@@ -323,11 +324,12 @@ type Scheduler struct {
 
 // SchedulerConfig configures a Scheduler.
 type SchedulerConfig struct {
-	Store      *data.Store
-	Notifier   Notifier
-	Runner     Runner
-	Dispatcher QueueDispatcher
-	Clock      func() time.Time
+	Store            *data.Store
+	Notifier         Notifier
+	Runner           Runner
+	Dispatcher       QueueDispatcher
+	PromptDispatcher PromptDispatcher
+	Clock            func() time.Time
 	// AfterTick runs once per Tick after the due schedules, on the same
 	// cadence: work that polls rather than follows a cron expression.
 	AfterTick func(ctx context.Context, now time.Time)
@@ -346,18 +348,26 @@ func NewScheduler(cfg SchedulerConfig) *Scheduler {
 	if runner == nil {
 		runner = ShellRunner{}
 	}
+	promptDispatcher := cfg.PromptDispatcher
+	if promptDispatcher == nil {
+		promptDispatcher, _ = cfg.Dispatcher.(PromptDispatcher)
+	}
+	if promptDispatcher == nil {
+		promptDispatcher = panePromptDispatcher{store: cfg.Store, configDir: cfg.ConfigDir}
+	}
 	clock := cfg.Clock
 	if clock == nil {
 		clock = time.Now
 	}
 	return &Scheduler{
-		store:      cfg.Store,
-		notifier:   notifier,
-		runner:     runner,
-		dispatcher: cfg.Dispatcher,
-		clock:      clock,
-		afterTick:  cfg.AfterTick,
-		configDir:  cfg.ConfigDir,
+		store:            cfg.Store,
+		notifier:         notifier,
+		runner:           runner,
+		dispatcher:       cfg.Dispatcher,
+		promptDispatcher: promptDispatcher,
+		clock:            clock,
+		afterTick:        cfg.AfterTick,
+		configDir:        cfg.ConfigDir,
 	}
 }
 
@@ -583,6 +593,12 @@ func (s *Scheduler) evalSchedule(ctx context.Context, rec data.Record, now time.
 		outcome = s.evalCheckSchedule(ctx, rec, title, command, now)
 	case data.ScheduleKindAgentQueue:
 		outcome, outcomeSummary = s.evalAgentQueueSchedule(ctx, rec, command, now)
+	case "prompt":
+		var extra map[string]any
+		outcome, extra, outcomeSummary = s.evalPromptSchedule(ctx, rec, *occ, now)
+		for k, v := range extra {
+			occFields[k] = v
+		}
 	default:
 		outcome = "skipped"
 	}
