@@ -1,5 +1,49 @@
 {
+  "artifact": {
+    "card": {
+      "icon": "◇",
+      "color": "noun.artifact",
+      "bgColor": "noun.artifact.bg",
+      "eyebrowFields": ["mediaKind", "optimalHandler"],
+      "subtitleField": "uri",
+      "metaFields": ["tool", "runId"],
+      "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["uri", "tool", "runId", "handlers"]}]
+    },
+    "show": {"hero": {"titleField": "title"}}
+  },
+  "command": {
+    "statusField": "status",
+    "statusTonePrefix": "command.",
+    "statusGlyphs": {"ran":"✓","dismissed":"–"},
+    "card": {
+      "icon": "$",
+      "color": "noun.command",
+      "bgColor": "noun.command.bg",
+      "eyebrowFields": ["status", "lastRun"],
+      "subtitleField": "cwd",
+      "previewField": "command",
+      "metaFields": ["notes", "scriptPath", "updatedAt"],
+      "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["command", "scriptPath", "cwd", "notes", "lastRun"]}]
+    },
+    "show": {"hero": {"titleField": "title"}}
+  },
+  "ui.page": {
+    "card": {
+      "icon": "¶",
+      "color": "noun.ui.page",
+      "bgColor": "noun.ui.page.bg",
+      "eyebrowFields": ["pageKind", "slug"],
+      "subtitleField": "task",
+      "previewField": "summary",
+      "metaFields": ["pane", "baseDir", "updatedAt"],
+      "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["summary", "routes", "root", "tabSetting", "baseDir"]}]
+    },
+    "show": {"hero": {"titleField": "title"}}
+  },
   "task": {
+    "statusField": "workStatus",
+    "statusTonePrefix": "task.",
+    "statusGlyphs": {"todo":"○","doing":"▶"},
     "card": {
       "icon": "☐",
       "color": "noun.task",
@@ -33,6 +77,8 @@
     }
   },
   "project": {
+    "statusField": "workStatus",
+    "statusTonePrefix": "project.",
     "card": {
       "icon": "◆",
       "color": "noun.project",
@@ -66,6 +112,8 @@
     }
   },
   "lane": {
+    "statusField": "laneStatus",
+    "statusTonePrefix": "lane.",
     "card": {
       "icon": "≡",
       "color": "noun.lane",
@@ -295,6 +343,9 @@
     }
   },
   "pane": {
+    "statusField": "runStatus",
+    "statusTonePrefix": "pane.",
+    "statusGlyphs": {"unknown":"○"},
     "card": {
       "icon": "▣",
       "color": "noun.pane",
@@ -361,6 +412,8 @@
     }
   },
   "run": {
+    "statusField": "runStatus",
+    "statusTonePrefix": "run.",
     "card": {
       "icon": "▶",
       "color": "noun.run",
@@ -394,6 +447,9 @@
     }
   },
   "question": {
+    "statusField": "status",
+    "statusTonePrefix": "question.",
+    "statusGlyphs": {"open":"○","resolved":"✓","dismissed":"–"},
     "card": {
       "icon": "?",
       "color": "noun.question",

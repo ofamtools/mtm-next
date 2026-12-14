@@ -18,14 +18,14 @@
       "baseMode": "browse",
       "outlineFrom": "param.outline",
       "sourceFrom": "param.source",
-      "viewParams": {"guides": true, "gapTopLevel": true},
-      "viewParamSettings": {"guides": "panes.collectionTreeGuides", "gapTopLevel": "panes.collectionTreeGap"},
+      "viewParams": {"guides": true, "gapTopLevel": true, "collectionStatusStyling": true},
+      "viewParamSettings": {"guides": "panes.collectionTreeGuides", "gapTopLevel": "panes.collectionTreeGap", "collectionStatusStyling": "panes.everywhereStatusStyling"},
       "variants": [
         {"setting": "panes.collectionView", "value": "table", "config": {"viewKey": "table", "viewKeyFrom": "", "outlineFrom": "", "modeFrom": "", "sourceFrom": ""}},
         {"setting": "panes.collectionView", "value": "cards", "config": {"viewKey": "cards", "viewKeyFrom": "", "outlineFrom": "", "modeFrom": "", "sourceFrom": ""}},
         {"setting": "panes.collectionView", "value": "tree", "config": {"viewKey": "tree", "viewKeyFrom": ""}}
       ],
-      "decorators": ["flag_gutter"],
+      "decorators": ["flag_gutter", "status_badge"],
       "source": {"from": "panes.collection", "panesFrom": "panes/nav", "presetDefaultOffWhen": {"hide-defunct-panes": "panes.showDefunct"}}
     }
   ]

@@ -12,7 +12,8 @@
       "kind": "list",
       "viewKey": "cards",
       "viewParams": {
-        "cardGap": 1
+        "cardGap": 1,
+        "columnFront": true
       },
       "viewParamSettings": {
         "cardGap": "portal.homeCardGap"

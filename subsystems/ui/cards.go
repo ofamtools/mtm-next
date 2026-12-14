@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -21,22 +22,26 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	if in.Nav != nil && in.Nav.GroupField() != "" {
 		headings = collectionHeadings(in, offset, set.Len())
 	}
-	fields := values.Args(in.Params).Strings("columns")
+	args := values.Args(in.Params)
+	fields := args.Strings("columns")
 	opts := cardOptionsFromParams(in.Params)
-	focused := opts.focused
-	showZeroBadges := opts.showZeroBadges
-	usedPresentation := false
+	decorators := in.Decorators
+	if !slices.Contains(decorators, "flag_gutter") {
+		decorators = append(slices.Clone(decorators), "flag_gutter")
+	}
+	expandAll := args.Bool("expandAll", false)
+	columnFront := args.Bool("columnFront", false)
 	for i, rec := range set.Items() {
 		cid := fmt.Sprintf("%s/%d", id, offset+i)
 		if heading, exists := headings[i]; exists {
 			cards = append(cards, textNode(cid+"/group", heading, "accent"))
 		}
-		badges := r.decorators.Decorate(in.Decorators, rec)
-		for _, field := range values.Args(in.Params).Strings("badgeFields") {
+		badges := r.decorators.project(decorators, rec, in.Params)
+		for _, field := range args.Strings("badgeFields") {
 			if text := opts.time.field(rec.Field(field)); text != "" {
 				tone := rec.Field(field).Tone
 				if tone == "" {
-					tone = values.Args(in.Params).String("badgeTone", "accent")
+					tone = args.String("badgeTone", "accent")
 				}
 				badges = append(badges, ochazukeui.Badge{Text: text, Tone: tone})
 			}
@@ -52,54 +57,25 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		if active {
 			focusTarget = cid
 		}
-		if custom, ok := r.renderSurfaceCard(cid, rec, offset+i, active, in, opts, badges); ok {
-			cards = append(cards, highlightScopeCard(custom, in.ScopeTarget, rec))
-			continue
-		}
-		if shouldUsePresentationCard(rec, fields, in.Params) {
-			usedPresentation = true
-			card := buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts)
-			cards = append(cards, highlightScopeCard(card, in.ScopeTarget, rec))
-			continue
-		}
-		for _, count := range relCounts {
-			if count.Count == 0 && !showZeroBadges {
+		onBack := opts.paged && in.Nav != nil && in.Nav.CardPage(rec.Ref())%values.CardFaceCount(rec) > 0
+		if !onBack {
+			if custom, ok := r.renderSurfaceCard(cid, rec, offset+i, active, in, opts, badges); ok {
+				cards = append(cards, highlightScopeCard(custom, in.ScopeTarget, rec))
 				continue
 			}
-			badges = append(badges, ochazukeui.Badge{Text: fmt.Sprintf("%s %d", count.Label, count.Count), Tone: count.Tone})
 		}
-		var body []ochazukeui.ViewNode
-		if active || values.Args(in.Params).Bool("expandAll", false) {
-			body = cardContents(cid, rec, fields, in.Params)
-			if in.Nav != nil {
-				for j, child := range in.Nav.ActivityChildren(rec.Ref()).Items() {
-					childID := fmt.Sprintf("%s/child/%d", cid, j)
-					var runs []ochazukeui.InlineRun
-					for _, part := range in.Nav.ActivityGutter(child) {
-						runs = append(runs, ochazukeui.InlineRun{Label: part.Label + " ", Tone: part.Tone})
-					}
-					runs = append(runs, ochazukeui.InlineRun{Label: child.Title()})
-					heading := textNode(childID+"/title", child.Title(), "text")
-					heading.Props["runs"] = runs
-					body = append(body, ochazukeui.ViewNode{ID: childID, Kind: ochazukeui.KindVStack, Children: append([]ochazukeui.ViewNode{heading}, cardContents(childID, child, fields, in.Params)...)})
+		var front func() []ochazukeui.ViewNode
+		// Collections can supply front content explicitly, such as an activity
+		// feed's Markdown body and its nested children.
+		if !args.Bool("usePresentation", false) && (expandAll || columnFront || (rec.Schema().Presentation == nil && len(fields) > 0)) {
+			front = func() []ochazukeui.ViewNode {
+				if !active && !expandAll {
+					return nil
 				}
-			}
-			if focused && active {
-				badges = append(badges, ochazukeui.Badge{Text: "▸", Tone: "focus"})
+				return cardCollectionContents(cid, rec, fields, in)
 			}
 		}
-		spec := cardSpecFor(rec)
-		accent, bg := cardAccentAndBg(rec, spec, opts.colorBy)
-		card := ochazukeui.ViewNode{
-			ID: cid, Kind: ochazukeui.KindCard, Title: rec.Title(), Ref: coreRef(rec.Ref()),
-			Focusable: true, Badges: badges,
-			Facts: map[string]any{"active": active, "nounKind": rec.Kind()},
-			Props: map[string]any{
-				"collapsed": len(body) == 0, "seam": "collapsed",
-				"cardAccent": accent, "cardBg": bg, "cardIndex": offset + i,
-			},
-			Children: body,
-		}
+		card := buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts, front)
 		cards = append(cards, highlightScopeCard(card, in.ScopeTarget, rec))
 	}
 	scroll := ochazukeui.ViewNode{
@@ -107,8 +83,12 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		Gap:   max(0, values.Args(in.Params).Int("cardGap", 0)),
 		Props: map[string]any{"focusTarget": focusTarget}, Children: cards,
 	}
-	enableStyled := usedPresentation || (hasExplicitCardStyle(in.Params) && (opts.style != "bordered" || opts.border != "rounded"))
-	scroll = cardStyleScrollProps(scroll, opts, enableStyled)
+	scroll = cardStyleScrollProps(scroll, opts)
+	if opts.paged && in.Nav != nil {
+		if rec, ok := in.Nav.Selected(); ok && in.Nav.CardPage(rec.Ref()) > 0 {
+			scroll.Props["cardScrollLine"] = in.Nav.CardScrollLine(rec.Ref())
+		}
+	}
 	if in.Nav == nil || len(in.Nav.ActivityBadges()) == 0 {
 		return scroll, nil
 	}
@@ -123,6 +103,25 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	}
 	scroll.Box = layout.Constraints{Flex: 1}
 	return ochazukeui.ViewNode{ID: id + "/feed", Kind: ochazukeui.KindVStack, Children: []ochazukeui.ViewNode{{ID: id + "/types", Kind: ochazukeui.KindHStack, Box: layout.Constraints{FixedH: 1}, Children: pills}, scroll}}, nil
+}
+
+func cardCollectionContents(id string, rec values.Record, fields []string, in values.ViewInput) []ochazukeui.ViewNode {
+	body := cardContents(id, rec, fields, in.Params)
+	if in.Nav == nil {
+		return body
+	}
+	for j, child := range in.Nav.ActivityChildren(rec.Ref()).Items() {
+		childID := fmt.Sprintf("%s/child/%d", id, j)
+		var runs []ochazukeui.InlineRun
+		for _, part := range in.Nav.ActivityGutter(child) {
+			runs = append(runs, ochazukeui.InlineRun{Label: part.Label + " ", Tone: part.Tone})
+		}
+		runs = append(runs, ochazukeui.InlineRun{Label: child.Title()})
+		heading := textNode(childID+"/title", child.Title(), "text")
+		heading.Props["runs"] = runs
+		body = append(body, ochazukeui.ViewNode{ID: childID, Kind: ochazukeui.KindVStack, Children: append([]ochazukeui.ViewNode{heading}, cardContents(childID, child, fields, in.Params)...)})
+	}
+	return body
 }
 
 func cardFields(id string, record values.Record, names []string, brackets bool, display timestampDisplay) []ochazukeui.ViewNode {
@@ -203,10 +202,9 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 	}
 	tree.Props["headingLayout"] = "heading"
 	cardsIn := in
-	cardsIn.Params = make(values.Map, len(in.Params)+2)
+	cardsIn.Params = make(values.Map, len(in.Params)+1)
 	maps.Copy(cardsIn.Params, in.Params)
 	cardsIn.Params["id"] = id + "/cards"
-	cardsIn.Params["cardMode"] = "compact"
 	cards, err := r.buildCards(cardsIn)
 	if err != nil {
 		return ochazukeui.ViewNode{}, err

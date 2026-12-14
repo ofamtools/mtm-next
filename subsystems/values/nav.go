@@ -75,6 +75,8 @@ type Nav struct {
 	relationCounts map[Ref][]ChoiceOption
 	checked        map[Ref]bool
 	cardPages      map[Ref]int
+	cardScrollRef  Ref
+	cardScrollLine int
 	expandedCards  map[Ref]bool
 	panes          *panesNavState
 
@@ -657,6 +659,7 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh.window = n.window
 	fresh.lastFind = n.lastFind
 	fresh.viewportIntent = n.viewportIntent
+	fresh.cardScrollRef, fresh.cardScrollLine = n.cardScrollRef, n.cardScrollLine
 	fresh.search = n.search
 	fresh.collapsed = n.collapsed
 	fresh.matchMode, fresh.queryEdit = n.matchMode, n.queryEdit

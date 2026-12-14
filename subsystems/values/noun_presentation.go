@@ -1,6 +1,9 @@
 package values
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // CardFaceSpec declaratively configures one named face/page of a multi-page
 // card (e.g. "Back", "Details", "Relations"). Every face keeps the card's
@@ -115,8 +118,11 @@ func (s ShowSpec) Clone() ShowSpec {
 
 // NounPresentation holds declarative Card and Show presentation specs for one noun kind.
 type NounPresentation struct {
-	Card CardSpec `json:"card,omitempty"`
-	Show ShowSpec `json:"show,omitempty"`
+	Card             CardSpec          `json:"card,omitempty"`
+	Show             ShowSpec          `json:"show,omitempty"`
+	StatusField      string            `json:"statusField,omitempty"`
+	StatusGlyphs     map[string]string `json:"statusGlyphs,omitempty"`
+	StatusTonePrefix string            `json:"statusTonePrefix,omitempty"`
 }
 
 // Clone returns a deep copy of NounPresentation (nil when p is nil).
@@ -124,10 +130,10 @@ func (p *NounPresentation) Clone() *NounPresentation {
 	if p == nil {
 		return nil
 	}
-	cp := NounPresentation{
-		Card: p.Card.Clone(),
-		Show: p.Show.Clone(),
-	}
+	cp := *p
+	cp.Card = p.Card.Clone()
+	cp.Show = p.Show.Clone()
+	cp.StatusGlyphs = maps.Clone(p.StatusGlyphs)
 	return &cp
 }
 

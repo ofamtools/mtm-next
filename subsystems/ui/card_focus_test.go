@@ -30,21 +30,18 @@ func TestRichRouteFollowsFocusedCardWithoutColumns(t *testing.T) {
 		if node.Kind != ochazukeui.KindCard {
 			continue
 		}
-		if collapsed, _ := node.Props["collapsed"].(bool); !collapsed || len(node.Children) != 0 {
-			t.Errorf("card %q has expanded content with no columns", node.ID)
+		if node.Facts["expanded"] != false || len(node.Children) > 2 {
+			t.Errorf("card %q exceeded its compact front", node.ID)
 		}
-		for _, badge := range node.Badges {
-			if badge.Tone != "focus" {
-				continue
-			}
+		if node.ID == tree.FocusID() {
 			focusedCount++
-			if node.ID != tree.FocusID() || node.Title != "Card 18" {
-				t.Errorf("focus badge on %s %q, focus target = %s", node.ID, node.Title, tree.FocusID())
+			if node.Title != "Card 18" {
+				t.Errorf("focused %s %q, want Card 18", node.ID, node.Title)
 			}
 		}
 	}
 	if focusedCount != 1 {
-		t.Fatalf("got %d focus badges, want 1", focusedCount)
+		t.Fatalf("got %d focused cards, want 1", focusedCount)
 	}
 	frame, _ := ochazukeui.Render(tree.Root(), ochazukeui.DefaultDarkTheme(), tree.FocusID(), 80, 24)
 	var markedCards int

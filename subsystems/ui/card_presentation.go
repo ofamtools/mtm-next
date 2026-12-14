@@ -1,8 +1,8 @@
 package ui
 
 import (
+	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -54,7 +54,7 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 		lines:          lines,
 		gap:            gap,
 		colorBy:        colorBy,
-		paged:          args.Bool("cardPaged", true),
+		paged:          args.Bool("cardPaged", true) && args.Bool("cardFlipEnabled", true),
 		showZeroBadges: args.Bool("showZeroBadges", false),
 		focused:        args.Bool("focused", false),
 	}
@@ -119,6 +119,7 @@ func buildPresentationCard(
 	opts cardRenderOptions,
 	extraBadges []ochazukeui.Badge,
 	relCounts []values.ChoiceOption,
+	front func() []ochazukeui.ViewNode,
 ) ochazukeui.ViewNode {
 	spec := cardSpecFor(rec)
 	accent, bg := cardAccentAndBg(rec, spec, opts.colorBy)
@@ -127,6 +128,9 @@ func buildPresentationCard(
 	faceIdx := 0
 	expanded := false
 	totalFaces := 1
+	if in.Nav == nil {
+		opts.paged = false
+	}
 	if opts.paged {
 		totalFaces = values.CardFaceCount(rec)
 	}
@@ -137,15 +141,40 @@ func buildPresentationCard(
 		expanded = in.Nav.CardExpanded(rec.Ref())
 	}
 
+	if faceIdx == 0 && !expanded && front != nil && len(relCounts) > 0 {
+		extraBadges = append([]ochazukeui.Badge(nil), extraBadges...)
+		for _, count := range relCounts {
+			if count.Count > 0 || opts.showZeroBadges {
+				extraBadges = append(extraBadges, ochazukeui.Badge{Text: fmt.Sprintf("%s %d", count.Label, count.Count), Tone: count.Tone})
+			}
+		}
+	}
+	var badgeRow []ochazukeui.Badge
+	if faceIdx == 0 && front != nil {
+		badgeRow, extraBadges = extraBadges, nil
+	}
 	faceLabel := cardFaceLabel(spec, faceIdx)
 	titleRuns := buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
+	if faceIdx == 0 && front != nil {
+		// Column-front cards carry their badges on a separate row. Keep
+		// their title cues as text so the title follows the card's background.
+		for i := range titleRuns {
+			run := &titleRuns[i]
+			if run.Kind == "badge" {
+				run.Kind, run.Text, run.Label = "", run.Label, ""
+				run.Tone = strings.TrimSuffix(run.Tone, ".badge")
+			}
+		}
+	}
 
 	var body []ochazukeui.ViewNode
 	switch {
+	case faceIdx > 0:
+		body = buildBackFaceCardBody(cid, rec, spec, faceIdx, opts.time)
 	case expanded:
 		body = buildExpandedCardBody(cid, rec, opts.time)
-	case faceIdx > 0:
-		body = buildBackFaceCardBody(cid, rec, spec, faceIdx, opts.lines, relCounts, opts.showZeroBadges, opts.time)
+	case front != nil:
+		body = front()
 	default:
 		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges, opts.time)
 	}
@@ -178,6 +207,7 @@ func buildPresentationCard(
 		Title:     title,
 		Ref:       coreRef(rec.Ref()),
 		Focusable: true,
+		Badges:    badgeRow,
 		Facts:     facts,
 		Props:     props,
 		Children:  body,
@@ -247,7 +277,7 @@ func buildCardTitleRuns(
 	runs = append(runs, ochazukeui.InlineRun{Text: title, Tone: "title"})
 
 	for _, b := range extraBadges {
-		if b.Text == "" || b.Text == "▸" {
+		if (b.Text == "" && b.Tone == "") || b.Text == "▸" {
 			continue
 		}
 		runs = append(runs,
@@ -255,7 +285,7 @@ func buildCardTitleRuns(
 			ochazukeui.InlineRun{Kind: "badge", Label: " " + b.Text + " ", Tone: b.Tone},
 		)
 	}
-	if expanded {
+	if expanded && faceIdx == 0 {
 		runs = append(runs,
 			ochazukeui.InlineRun{Text: " "},
 			ochazukeui.InlineRun{Kind: "badge", Label: " ▾ All ", Tone: "info"},
@@ -532,83 +562,69 @@ func buildCardMetaRow(id string, rec values.Record, spec values.CardSpec, used m
 	return cardMutedLineNodePtr(id, text)
 }
 
-func buildBackFaceCardBody(
-	cid string,
-	rec values.Record,
-	spec values.CardSpec,
-	faceIdx int,
-	cardLines int,
-	relCounts []values.ChoiceOption,
-	showZeroBadges bool,
-	display timestampDisplay,
-) []ochazukeui.ViewNode {
-	maxBody := max(2, cardLines-1)
-	var body []ochazukeui.ViewNode
-	seen := map[string]bool{}
-
-	// 1. Pull fields declared on this face first.
-	var declared []string
+func buildBackFaceCardBody(cid string, rec values.Record, spec values.CardSpec, faceIdx int, display timestampDisplay) []ochazukeui.ViewNode {
+	fields := rec.DetailFields()
+	body := make([]ochazukeui.ViewNode, 0, len(fields)+2)
 	if idx := faceIdx - 1; idx >= 0 && idx < len(spec.Faces) {
-		declared = spec.Faces[idx].Fields
-	}
-	for _, name := range declared {
-		if len(body) >= maxBody {
-			break
-		}
-		seen[name] = true
-		f := rec.Field(name)
-		val := singleLineText(resolveFieldDisplay(rec, f, display))
-		if val == "" {
-			continue
-		}
-		body = append(body, cardKVLineNode(cid+"/back/"+name, cardFieldLabel(f), val, f.Tone))
-	}
-
-	// 2. Fill remaining lines with secondary populated properties not on Front.
-	frontSet := map[string]bool{"title": true}
-	if sf := rec.Schema().SummaryField; sf != "" {
-		frontSet[sf] = true
-	}
-	for _, name := range spec.EyebrowFields {
-		frontSet[name] = true
-	}
-	if spec.PreviewField != "" {
-		frontSet[spec.PreviewField] = true
-	}
-	for _, f := range rec.DetailFields() {
-		if len(body) >= maxBody {
-			break
-		}
-		if seen[f.Name] || frontSet[f.Name] {
-			continue
-		}
-		seen[f.Name] = true
-		val := singleLineText(resolveFieldDisplay(rec, f, display))
-		if val == "" {
-			continue
-		}
-		body = append(body, cardKVLineNode(cid+"/back/"+f.Name, cardFieldLabel(f), val, f.Tone))
-	}
-
-	// 3. Include relation summary if space allows.
-	if len(body) < maxBody && len(relCounts) > 0 {
-		var rels []string
-		for _, rc := range relCounts {
-			if rc.Count == 0 && !showZeroBadges {
-				continue
+		for _, name := range spec.Faces[idx].Fields {
+			for i, f := range fields {
+				if f.Name == name {
+					body = append(body, cardPropertyLine(cid, f, display))
+					fields = append(fields[:i], fields[i+1:]...)
+					break
+				}
 			}
-			rels = append(rels, fmt.Sprintf("%s %d", rc.Label, rc.Count))
-		}
-		if len(rels) > 0 {
-			body = append(body, cardMutedLineNode(cid+"/back/rels", "Relations: "+strings.Join(rels, " · ")))
 		}
 	}
-
-	// 4. Always show ref + expand hint if sparse.
-	if len(body) == 0 {
-		body = append(body, cardMutedLineNode(cid+"/back/ref", rec.Ref().String()+" · press E to expand all properties"))
+	for _, f := range fields {
+		body = append(body, cardPropertyLine(cid, f, display))
+	}
+	edges, err := rec.Relations()
+	if err != nil {
+		return append(body, cardKVLineNode(cid+"/relations/error", "Relations", err.Error(), "error"))
+	}
+	if len(edges) == 0 {
+		return append(body, cardMutedLineNode(cid+"/relations", "Relations: none"))
+	}
+	body = append(body, cardMutedLineNode(cid+"/relations", "Relations"))
+	for i, edge := range edges {
+		label := edge.Direction + " " + edge.Kind
+		value := fmt.Sprintf("%s (position %d)", edge.Target, edge.Position)
+		if len(edge.Meta) > 0 {
+			value += " " + cardDetailValue(edge.Meta)
+		}
+		body = append(body, cardDetailLine(fmt.Sprintf("%s/relation/%d", cid, i), label, value, ""))
 	}
 	return body
+}
+
+func cardPropertyLine(cid string, f values.Field, display timestampDisplay) ochazukeui.ViewNode {
+	value := cardDetailValue(f.Value)
+	if f.Kind == values.FieldTime {
+		if relative := display.field(f); relative != "" && relative != value {
+			value = relative + " (" + value + ")"
+		}
+	}
+	return cardDetailLine(cid+"/prop/"+f.Name, f.Name, value, f.Tone)
+}
+
+func cardDetailValue(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return "—"
+	case values.Ref:
+		return v.String()
+	case string:
+		if v == "" || strings.ContainsAny(v, "\n\r\t") {
+			return fmt.Sprintf("%q", v)
+		}
+		return v
+	default:
+		if data, err := json.Marshal(v); err == nil {
+			return string(data)
+		}
+		return fmt.Sprint(value)
+	}
 }
 
 func buildExpandedCardBody(cid string, rec values.Record, display timestampDisplay) []ochazukeui.ViewNode {
@@ -629,6 +645,12 @@ func buildExpandedCardBody(cid string, rec values.Record, display timestampDispl
 		body = append(body, cardKVLineNode(cid+"/prop/"+f.Name, cardFieldLabel(f), val, tone))
 	}
 	return body
+}
+
+func cardDetailLine(id, label, value, tone string) ochazukeui.ViewNode {
+	line := cardKVLineNode(id, label, value, tone)
+	line.Box = layout.Constraints{}
+	return line
 }
 
 func cardKVLineNode(id, label, value, valueTone string) ochazukeui.ViewNode {
@@ -686,39 +708,7 @@ func singleLineText(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-func hasExplicitCardStyle(params values.Map) bool {
-	if params == nil {
-		return false
-	}
-	for _, key := range []string{"cardStyle", "cardBorder", "cardLines", "cardColorBy", "style"} {
-		if v, ok := params[key]; ok && v != nil && v != "" {
-			return true
-		}
-	}
-	return false
-}
-
-func shouldUsePresentationCard(rec values.Record, explicitColumns []string, params values.Map) bool {
-	args := values.Args(params)
-	if args.Bool("usePresentation", false) {
-		return true
-	}
-	if len(explicitColumns) > 0 {
-		return false
-	}
-	if rec.Schema().Presentation != nil {
-		return true
-	}
-	if args.String("cardStyle", "") != "" && args.String("cardMode", "") != "compact" {
-		return true
-	}
-	return false
-}
-
-func cardStyleScrollProps(scroll ochazukeui.ViewNode, opts cardRenderOptions, enableStyled bool) ochazukeui.ViewNode {
-	if !enableStyled {
-		return scroll
-	}
+func cardStyleScrollProps(scroll ochazukeui.ViewNode, opts cardRenderOptions) ochazukeui.ViewNode {
 	if scroll.Props == nil {
 		scroll.Props = map[string]any{}
 	}
@@ -737,5 +727,3 @@ func cardStyleScrollProps(scroll ochazukeui.ViewNode, opts cardRenderOptions, en
 	}
 	return scroll
 }
-
-var _ = slices.Contains[[]string, string]

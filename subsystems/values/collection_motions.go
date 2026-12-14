@@ -238,7 +238,12 @@ func (r Region) viewportCapability(name, hint, operation, anchor string, delta i
 		}
 		switch operation {
 		case "scroll":
-			cur.nav = cur.nav.ScrollViewport(delta * args.Int("count", 1))
+			lines := delta * args.Int("count", 1)
+			if selected, ok := cur.nav.Selected(); ok && cur.CardPagingEnabled() && cur.nav.CardPage(selected.Ref()) > 0 {
+				cur.nav = cur.nav.scrollCardDetails(selected.Ref(), lines)
+			} else {
+				cur.nav = cur.nav.ScrollViewport(lines)
+			}
 		case "anchor":
 			cur.nav = cur.nav.AnchorViewport(anchor)
 		case "jump":

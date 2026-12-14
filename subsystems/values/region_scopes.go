@@ -576,8 +576,9 @@ func (r Region) Facts() Map {
 		}
 	}
 	return Map{
-		"hasViews": len(r.AvailableViews()) > 1,
-		"scope":    scope.ID, "hasScopes": len(scopes) > 1, "scopeActive": active,
+		"hasViews":   len(r.AvailableViews()) > 1,
+		"cardPaging": r.CardPagingEnabled(),
+		"scope":      scope.ID, "hasScopes": len(scopes) > 1, "scopeActive": active,
 		"scopeFollowable": followable, "scopeIndex": index, "scopeCount": count,
 	}
 }

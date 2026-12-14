@@ -384,7 +384,7 @@ func TestRegisterCustomAdapter(t *testing.T) {
 func TestDecoratorRegistry(t *testing.T) {
 	g := newFakeGraph()
 	d := NewDecoratorRegistry()
-	if got := d.Keys(); !slices.Equal(got, []string{"approval_badge", "conflict_gutter", "dirty_gutter", "flag_gutter", "lane_bars", "lane_strip", "needs_me_strip", "verb_kind"}) {
+	if got := d.Keys(); !slices.Equal(got, []string{"approval_badge", "conflict_gutter", "dirty_gutter", "flag_gutter", "lane_bars", "lane_strip", "needs_me_strip", "status_badge", "verb_kind"}) {
 		t.Fatalf("keys = %v", got)
 	}
 	cases := []struct {

@@ -122,7 +122,7 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, acc)
 	snap := p.activeSettings(acc)
 	if z == 0 {
-		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false, false), snap), trailNode(screen, layer)}, page.Children...)
+		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false, false, nil), snap), trailNode(screen, layer)}, page.Children...)
 		return page
 	}
 	return ochazukeui.ViewNode{
@@ -133,17 +133,24 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	}
 }
 
-func tabStrip(tabs values.TabBar, id string, inner, badges bool) ochazukeui.ViewNode {
+func tabStrip(tabs values.TabBar, id string, inner, badges bool, params values.Map) ochazukeui.ViewNode {
 	pages := tabs.Pages()
 	facts := map[string]any{"active": tabs.Active(), "tabs": len(pages)}
 	if inner {
 		runs := make([]ochazukeui.InlineRun, 0, len(pages))
 		for i, page := range pages {
 			label, tone := page.TabTitle(), "muted"
-			if badges {
-				if i > 0 {
-					runs = append(runs, ochazukeui.InlineRun{Text: " "})
+			if i > 0 {
+				runs = append(runs, ochazukeui.InlineRun{Text: " "})
+			}
+			if values.Args(params).Bool("distinctFlagStyling", true) {
+				for _, flag := range flagGutter(page.Record(), params) {
+					if flag.Text != "" {
+						runs = append(runs, ochazukeui.InlineRun{Text: flag.Text + " ", Tone: flag.Tone})
+					}
 				}
+			}
+			if badges {
 				tone = "badge.off"
 				if i == tabs.Active() {
 					tone = "badge.accent"
@@ -156,7 +163,7 @@ func tabStrip(tabs values.TabBar, id string, inner, badges bool) ochazukeui.View
 			}
 			label = "[" + label + "]"
 			if i > 0 {
-				label = "  " + label
+				label = " " + label
 			}
 			runs = append(runs, ochazukeui.InlineRun{Text: label, Tone: tone})
 		}
@@ -271,7 +278,8 @@ func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bool) ochazukeui.ViewNode {
 	tabs := r.InnerTabs()
 	params := values.Args(r.ViewParams())
-	strip := tabStrip(tabs, id+"/inner-tabs", true, params.Bool("badgeTabs", false))
+	snap := p.projector.activeSettings(p.output)
+	strip := tabStrip(tabs, id+"/inner-tabs", true, params.Bool("badgeTabs", false), snap.baseParams)
 	content := textNode(id+"/view", "No tabs open.", "muted")
 	if r.IsLoading() {
 		content = loadingRegion(id+"/view", r)

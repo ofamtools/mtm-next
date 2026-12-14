@@ -106,7 +106,7 @@ func TestRelativeTimestampSurfacesPreserveRawValues(t *testing.T) {
 		spec := values.CardSpec{MetaFields: []string{"customTime"}}
 		for name, nodes := range map[string][]ochazukeui.ViewNode{
 			"front":    buildFrontFaceCardBody("card", rec, spec, "accent", 4, nil, false, display),
-			"back":     buildBackFaceCardBody("card", rec, spec, 1, 6, nil, false, display),
+			"back":     buildBackFaceCardBody("card", rec, spec, 1, display),
 			"expanded": buildExpandedCardBody("card", rec, display),
 		} {
 			if text := timestampNodeText(ochazukeui.ViewNode{Children: nodes}); !strings.Contains(text, want) {

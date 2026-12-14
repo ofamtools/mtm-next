@@ -385,7 +385,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g g->form.firstField", "G->form.lastField",
 		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 		"enter->property.enter", "l->property.enter", "backspace->property.back", "h->property.back", "esc->property.back",
-		"a->property.add", "d->property.remove", "y->property.duplicate", "K->property.moveUp", "J->property.moveDown", "E->property.editRaw",
+		"a->property.add", "d->property.remove", "y->property.duplicate", "K->property.moveUp", "J->property.moveDown", "E->property.editRaw", "f->card.flip",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("insert"))
 	if e.ForNoun("text").Kind() != "text" {

@@ -627,7 +627,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				selection++
 			}
 		}
-		row := r.tableRow(rec, cols, in.Decorators, display)
+		row := r.tableRow(in, rec, cols, display)
 		if column := params.String("titleColumn", ""); column != "" {
 			if index := slices.Index(cols, column); index >= 0 {
 				if len(in.Decorators) > 0 {
@@ -674,12 +674,12 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}, table.pageFacts, table.pageLabel), nil
 }
 
-func (r *ViewRegistry) tableRow(rec values.Record, cols, decorators []string, display timestampDisplay) ochazukeui.TableRowSpec {
+func (r *ViewRegistry) tableRow(in values.ViewInput, rec values.Record, cols []string, display timestampDisplay) ochazukeui.TableRowSpec {
 	var row ochazukeui.TableRowSpec
-	if len(decorators) > 0 {
-		badges := r.decorators.Decorate(decorators, rec)
+	if len(in.Decorators) > 0 {
+		badges := r.decorators.project(in.Decorators, rec, in.Params)
 		row.Cells = append(row.Cells, badgeText(badges))
-		row.CellTones = append(row.CellTones, badgeTone(badges))
+		row.CellTones = append(row.CellTones, "text")
 		var spans []ochazukeui.ToneSpan
 		offset := 0
 		for _, badge := range badges {
@@ -704,7 +704,7 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 	}
 	node := ochazukeui.TreeNode{
 		Label: rec.Title(), Icon: rec.Schema().Icon,
-		Badges: r.decorators.Decorate(in.Decorators, rec), Fields: fields,
+		Badges: r.decorators.project(in.Decorators, rec, in.Params), Fields: fields,
 	}
 	if templateRef != "" {
 		node.Icon, node.Label = "", r.templateLabel(in, rec, templateRef)
