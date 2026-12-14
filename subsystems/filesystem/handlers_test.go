@@ -94,8 +94,8 @@ func TestHandlerRulesAndDiscovery(t *testing.T) {
 		target string
 		ids    []string
 	}{
-		{filepath.Join(dir, "draft.html"), []string{"system-html", "mtm-web", "vim-pane", "tui-text", "system", "editor", "ofam", "ofam/mtm", "reveal"}},
-		{filepath.Join(dir, "draw.SVG"), []string{"system-document", "mtm-web", "vim-pane", "system", "ofam", "ofam/mtm", "reveal"}},
+		{filepath.Join(dir, "draft.html"), []string{"system-html", "mtm-web", "vim-pane", "tui-text", "system", "editor", "browser", "ofam", "ofam/mtm", "reveal"}},
+		{filepath.Join(dir, "draw.SVG"), []string{"system-document", "mtm-web", "vim-pane", "system", "browser", "ofam", "ofam/mtm", "reveal"}},
 		{filepath.Join(dir, "settings.json"), []string{"o-json", "vim-pane", "tui-json", "system-document", "mtm-web", "system", "editor", "ofam", "reveal"}},
 		{filepath.Join(dir, "transfer.bin"), []string{"system", "mtm-web", "vim-pane", "ofam", "reveal"}},
 		{"https://example.invalid/folder/a.md", []string{"browser"}},

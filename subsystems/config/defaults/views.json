@@ -1,4 +1,6 @@
 [
+  {"id":"selector.autocomplete","title":"Autocomplete selector","templateRef":"selector.autocomplete"},
+  {"id":"primitive.input","title":"Multiline input","templateRef":"primitive.input"},
   {"id":"record.summary","title":"Record summary","templateRef":"record.title",
     "variants":[{"forKind":"task","when":"workStatus","templateRef":"task.summary"}]},
   {"id":"record.card","title":"Record card","templateRef":"record.card.default","variants":[{"forKind":"lane","templateRef":"lane.card"}]},

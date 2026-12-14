@@ -73,13 +73,25 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 			}
 			in.Params["composition"] = &scoped
 		}
-		if adapter.prepare != nil {
+		if adapter.prepare != nil || adapter.prepareInput != nil {
 			var mounted *values.Region
 			if key == prep.view && nodeID(in, key) == prep.id {
 				mounted = &prep.region
 			}
-			adapter.prepare(in, mounted, prep)
+			if adapter.prepareInput != nil {
+				adapter.prepareInput(&in, mounted, prep)
+			}
+			if adapter.prepare != nil {
+				adapter.prepare(in, mounted, prep)
+			}
 		}
+	}
+	if adapter, ok := a.adapter.(interface {
+		buildPrepared(values.ViewInput, *viewPreparation) (ochazukeui.ViewNode, error)
+	}); ok {
+		return finalizeView(func(in values.ViewInput) (ochazukeui.ViewNode, error) {
+			return adapter.buildPrepared(in, prep)
+		})(in)
 	}
 	return a.build(in)
 }

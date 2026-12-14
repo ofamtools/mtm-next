@@ -140,6 +140,20 @@ func TestToolsShareLiveCatalogAndActions(t *testing.T) {
 	checkSQLiteRecord(t, proto, rec)
 }
 
+func TestMCPResolvesUnmarkedStructuredArguments(t *testing.T) {
+	t.Parallel()
+	_, server := testServer(t)
+	source := resultRecord(t, invoke(t, server, "records.create", values.Map{
+		"kind": "task", "fields": values.Map{"title": "Reference source"},
+	}))
+	created := resultRecord(t, invokeWithContext(t, server, "records.create", values.Map{
+		"kind": "task", "fields": values.Map{"title": "$subject.title"},
+	}, source["ref"]))
+	if created["title"] != "Reference source" {
+		t.Fatalf("unmarked nested reference did not expand: %#v", created)
+	}
+}
+
 func resultRecord(t *testing.T, result values.Map) values.Map {
 	t.Helper()
 	record, ok := result["result"].(values.Map)

@@ -488,7 +488,7 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	if scopeIndex > 0 {
 		in.ScopeTarget = &target
 	}
-	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
+	if input, ok := r.Input(); ok && (input.InlinePlacement() != "" || input.Placement() != "") {
 		in.Input = &input
 	}
 	if view == "paint" {
@@ -508,6 +508,11 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	}
 	prefix = append(prefix, collectionFilterChips(r.Nav(), id, p.bare)...)
 	ti, has := r.Input()
+	if has && ti.Placement() != "" {
+		if target := textEditorFocus(content, ti.Ref()); target != "" {
+			return append(prefix, content), target
+		}
+	}
 	if has && !ti.AboveTree() && content.Facts["inlineInput"] == true {
 		focusID := content.ID
 		if target, _ := content.Props["focusTarget"].(string); target != "" {
@@ -522,13 +527,7 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		}
 		return append(prefix, content), focusID
 	}
-	input := ochazukeui.ViewNode{
-		ID: id + "/input", Kind: ochazukeui.KindInput, Focusable: true,
-		Scope: ti.NounKind(), Ref: coreRef(ti.Ref()),
-		Box:   layout.Constraints{FixedH: 1},
-		Props: map[string]any{"value": ti.Value(), "prefix": ti.Label(), "cursor": ti.Cursor()},
-		Facts: map[string]any{"mode": ti.Mode(), "empty": ti.Value() == ""},
-	}
+	input := textInputNode(id+"/input", ti, "", 1, 1)
 	if ti.IsCollectionQuery() {
 		return append(prefix, queryBar(r.Nav(), id, input), content), input.ID
 	}

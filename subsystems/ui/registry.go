@@ -94,11 +94,11 @@ func (r *ViewRegistry) registerBuiltins() {
 	composed := AdapterFunc{Name: "composition", Fn: r.buildComposition, prepare: r.prepareComposition, projectionState: r.compositionProjectionState}
 	r.register(composed, composed.Build)
 	r.Register(AdapterFunc{Name: "show", Fn: r.buildShow, prepare: prepareShow, Traits: values.DefaultViewTraits("show")})
-	r.Register(storedPageAdapter{AdapterFunc{Name: "stored_page", Fn: r.buildStoredPage}})
+	r.registerStoredPage()
 	register("record-markdown", buildRecordMarkdown)
 	register("record-header", buildRecordHeader)
 	register("edit", buildEdit)
-	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any { return tableInputs(in) }})
+	r.registerTableViews()
 	register("tree", r.buildTree)
 	register("grouped", r.buildGrouped)
 	register("tabs", buildTabs)
@@ -113,7 +113,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("inspect", buildInspect)
 	register("code", buildCode)
 	register("diff", buildDiff)
-	register("composer", buildComposer)
+	r.Register(AdapterFunc{Name: "composer", Fn: buildComposer, textEditor: newPrimitiveEditor})
 	register("toast", buildToast)
 	register("theme-samples", r.buildThemeSamples)
 	r.Register(AdapterFunc{Name: "relation-graph", Fn: BuildRelationGraph, prepare: prepareRelationGraph, projectionState: regionRelationGraphState, Traits: values.DefaultViewTraits("relation-graph")})
@@ -125,6 +125,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("studio-preview", buildStudioPreview)
 	register("layout-canvas", r.buildLayoutCanvas)
 	r.registerPrimitives()
+	r.registerTextPrimitives()
 	r.registerFieldWidgets()
 }
 
@@ -830,17 +831,7 @@ func splitLines(s string) []string {
 }
 
 func buildComposer(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	id := nodeID(in, "composer")
-	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindVStack, Title: param(in, "title", "Compose"),
-		Children: []ochazukeui.ViewNode{
-			{
-				ID: id + "/input", Kind: ochazukeui.KindInput, Focusable: true,
-				Props: map[string]any{"value": param(in, "value", ""), "placeholder": param(in, "placeholder", ""), "cursor": values.Args(in.Params).Int("cursor", len([]rune(param(in, "value", ""))))},
-			},
-			textNode(id+"/hint", param(in, "hint", "enter send · esc cancel"), "muted"),
-		},
-	}, nil
+	return composeTextPrimitive(in, "composer", param(in, "hint", "enter send · esc cancel"), 3, nil), nil
 }
 
 // toastTones maps a Toast tone to the theme tone it draws with.

@@ -1,3 +1,4 @@
 [
+  {"id":"dir.list","title":"Current directory","source":{"from":"query","kind":"file"}},
   {"id":"tasks","title":"Tasks","source":{"from":"query","kind":"task","queryFilter":true}}
 ]

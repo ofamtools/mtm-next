@@ -167,6 +167,12 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"divider": ochazukeui.KindText, "content-stack": ochazukeui.KindVStack, "swatch-strip": ochazukeui.KindText,
 		"field-chips": ochazukeui.KindText, "field-pills": ochazukeui.KindText,
 		"field-items": ochazukeui.KindText, "field-entries": ochazukeui.KindText,
+		"selector.autocomplete": ochazukeui.KindVStack, "primitive.input": ochazukeui.KindVStack,
+		"primitive.glyph": ochazukeui.KindText, "primitive.label": ochazukeui.KindText, "primitive.badge": ochazukeui.KindText,
+		"dir.list":   ochazukeui.KindTable,
+		"md.heading": ochazukeui.KindMarkdown, "md.bullet": ochazukeui.KindMarkdown, "md.numbered": ochazukeui.KindMarkdown,
+		"md.paragraph": ochazukeui.KindMarkdown, "md.checklistItem": ochazukeui.KindMarkdown, "md.link": ochazukeui.KindMarkdown,
+		"md.code": ochazukeui.KindMarkdown, "md.quote": ochazukeui.KindMarkdown, "md.divider": ochazukeui.KindMarkdown,
 	}
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))
@@ -185,6 +191,27 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		}
 		if key == "screen" {
 			in.Record = &pane
+		}
+		switch key {
+		case "selector.autocomplete":
+			in.Params["values"] = []any{"Ready", "Waiting"}
+		case "primitive.input":
+			in.Params["value"] = "First line\nSecond line"
+		case "primitive.glyph":
+			in.Params["symbol"] = "◆"
+		case "primitive.badge":
+			in.Params["label"] = "Ready"
+		case "md.link":
+			in.Params["href"] = "task:t1"
+			in.Params["text"] = "Open task"
+		case "dir.list":
+			file := values.NewRecord(values.Ref{Kind: "file", ID: "/tmp/example.txt"}, values.Schema{}, values.Map{
+				"title": "example.txt", "uri": "/tmp/example.txt", "type": "file",
+			}, nil, nil)
+			files := values.NewNav("Files", values.NewRecordSet([]values.Record{file}, nil))
+			in.Record, in.Nav = &file, &files
+		default:
+			in.Params["text"] = "Example"
 		}
 		n, err := views.Build(key, in)
 		if err != nil {

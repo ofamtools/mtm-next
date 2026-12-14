@@ -73,6 +73,9 @@ func paramSchema(param values.ParamSpec) values.Map {
 	case "string", "duration", "path", "date", "time", "datetime", "enum":
 		schema["type"] = "string"
 	}
+	if param.LiteralContent {
+		schema["x-mtm-literal-content"] = true
+	}
 	if len(param.Enum) > 0 {
 		schema["enum"] = param.Enum
 	}
@@ -149,6 +152,7 @@ func (e *engine) callToolOne(ctx context.Context, meta CallContext, spec values.
 	if err != nil {
 		return toolFailure(err), nil
 	}
+	preserveLiteralContent(args, spec.Params)
 	args[values.CallContextKey] = meta
 	cmd := values.Command{Verb: request.Name, Args: args}
 	eval := e.actions.Evaluate(values.CommandEvent{Command: cmd}, screen)
@@ -157,6 +161,27 @@ func (e *engine) callToolOne(ctx context.Context, meta CallContext, spec values.
 		return toolFailure(err), nil
 	}
 	return toolOutput(run), nil
+}
+
+// preserveLiteralContent retains authored strings inside declared content
+// objects and lists for evaluation by the code that eventually consumes them.
+func preserveLiteralContent(args values.Args, params []values.ParamSpec) {
+	for _, param := range params {
+		if !param.LiteralContent {
+			continue
+		}
+		if arg := args[param.Name]; arg != nil {
+			switch arg.(type) {
+			case values.Map, []any:
+				args[param.Name] = values.TransformArg(arg, func(value any) any {
+					if text, ok := value.(string); ok {
+						return values.LiteralText(text)
+					}
+					return value
+				})
+			}
+		}
+	}
 }
 
 func (e *engine) callToolOver(ctx context.Context, meta CallContext, spec values.VerbSpec, request callParams, args values.Args, over any) (toolResult, *rpcError) {

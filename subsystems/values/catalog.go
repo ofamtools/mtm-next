@@ -8,13 +8,14 @@ import (
 
 // ParamSpec describes one named parameter of a VerbSpec.
 type ParamSpec struct {
-	Name        string   `json:"name"`
-	Type        string   `json:"type"`
-	Required    bool     `json:"required,omitempty"`
-	Enum        []string `json:"enum,omitempty"`
-	RefKind     string   `json:"refKind,omitempty"`
-	Default     any      `json:"default,omitempty"`
-	Description string   `json:"description,omitempty"`
+	Name           string   `json:"name"`
+	Type           string   `json:"type"`
+	Required       bool     `json:"required,omitempty"`
+	Enum           []string `json:"enum,omitempty"`
+	RefKind        string   `json:"refKind,omitempty"`
+	Default        any      `json:"default,omitempty"`
+	Description    string   `json:"description,omitempty"`
+	LiteralContent bool     `json:"literalContent,omitempty"`
 }
 
 // StepSpec is one atomic step inside a composedOf verb.
@@ -91,6 +92,9 @@ func (v VerbSpec) ExpandWith(args Args, forward func(any) any) []StepSpec {
 	}
 	return out
 }
+
+// LiteralText is text that passes unchanged through argument resolution.
+type LiteralText string
 
 // TransformArg copies the argument containers and transforms their leaves.
 // Returned values are used as-is, so inserted data is never visited again.

@@ -205,6 +205,14 @@
       }
     },
     {
+      "id": "o-mmd",
+      "label": "o-mmd (Pane)",
+      "kind": "pane",
+      "extensions": ["*.mmd", "*.ommd", "*.mermaid"],
+      "priority": 130,
+      "command": ["o-mmd", "{{path}}"]
+    },
+    {
       "id": "tui-text",
       "label": "TUI Text/Code Viewer",
       "kind": "view",
@@ -302,7 +310,8 @@
       "id": "browser",
       "label": "Browser",
       "mediaKinds": [
-        "url"
+        "url",
+        "html"
       ],
       "argvByOS": {
         "darwin": [

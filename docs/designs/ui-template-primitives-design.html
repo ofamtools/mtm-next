@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UI template primitives</title>
+<style>
+:root{color-scheme:light dark;--bg:#eff4fa;--panel:#fff;--ink:#19324a;--line:#bdd1de;--link:#065b88;--code:#703085;--tag:#166349;--highlight:#a56516}
+@media(prefers-color-scheme:dark){:root{--bg:#132231;--panel:#1c3042;--ink:#e6f0f8;--line:#496077;--link:#8dd4fc;--code:#ebaaff;--tag:#90e7bd;--highlight:#f3b951}}
+body{margin:2rem auto;padding:0 1rem;max-width:67rem;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+nav,article{margin:1rem 0;padding:1rem 1.2rem;border:1px solid var(--line);border-radius:.4rem;background:var(--panel)}
+a{color:var(--link)}code{color:var(--code)}b{color:var(--tag);font-size:.8em}
+details details{margin-left:1.2rem}summary,button,input[type=checkbox]{cursor:pointer}label{display:inline-block;margin:.25rem}
+article[data-highlight]{outline:3px solid var(--highlight)}
+h2{margin-top:.1rem}table{width:100%;border-collapse:collapse}td,th{padding:.4rem;text-align:left;border-bottom:1px solid var(--line)}
+pre{overflow:auto;padding:.75rem;background:var(--bg)}
+</style>
+<h1>UI template primitives</h1>
+<p>Built-in pages, authored pages, Builder Studio, and <code>ui.create_page</code> resolve the same template records to shared view adapters. Projection prepares data and emits ViewNodes. Rendering consumes those values. Bindings dispatch catalog verbs.</p>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-boundary calls</label>
+<details open><summary><code>config/defaults/templates.json</code></summary>
+<details open><summary>Template records</summary><a href="#templates">IDs, root, and view parameters</a></details></details>
+<details open><summary><code>ui/composition.go</code></summary>
+<details open><summary><code>composition</code></summary><a href="#composition">render</a></details></details>
+<details open><summary><code>ui/authored_nodes.go</code>, <code>ui/authored_text.go</code></summary>
+<details open><summary><code>ViewRegistry</code>, <code>storedPageAdapter</code></summary><a href="#trace-authored">authoredLeaf, authoredComposition, buildAuthoredNode, visitTextEditors</a></details></details>
+<details open><summary><code>ui/text_primitives.go</code>, <code>text_completion.go</code></summary>
+<details open><summary><code>PageAssembler</code>, <code>completionRows</code>, <code>Prototype</code></summary><a href="#trace-text">mountTextEditor, options, registerTextCompletionSources</a></details></details>
+<details open><summary><code>ui/inline_primitives.go</code>, <code>rendering/block_layout.go</code></summary>
+<details open><summary><code>ViewRegistry</code>, layout functions</summary><a href="#trace-rendering">buildGlyph, buildLabel, buildBadge, flowVerticalGrids, spaceMarkdownBlocks</a></details></details>
+<details open><summary><code>ui/markdown_primitives.go</code>, <code>ui/markdown_storage.go</code></summary>
+<details open><summary><code>ViewRegistry</code>, block and storage functions</summary><a href="#trace-markdown">registerMarkdownPrimitives, prepareMarkdownChecklist, ToggleMarkdownCheckboxFile</a></details></details>
+<details open><summary><code>markdown_actions.go</code>, <code>viewtree/actions.go</code></summary>
+<details open><summary><code>Prototype</code>, <code>ViewTree</code>, <code>Action</code></summary><a href="#trace-actions">stepToggleMarkdownCheckbox, stepFollowMarkdownLink, stepNodeActions, ActionsAt</a></details></details>
+<details open><summary><code>ui/template_scope.go</code>, <code>ui/table_views.go</code></summary>
+<details open><summary><code>PageAssembler</code>, <code>ViewRegistry</code></summary><a href="#trace-directory">applyTemplateDefaults, loadRegionScope, registerTableViews</a></details></details>
+</nav>
+<article id="templates" data-boundary>
+<h2>Templates <b>CROSS-SUBSYSTEM</b></h2>
+<p><b>CROSS-SUBSYSTEM</b> Page assembly resolves a template's <code>root</code>, leaf adapter and <code>viewParams</code> from config records. A stack can combine the same leaves within a page, card, or preview. An authored <code>ui.create_page</code> tree uses <code>kind: "template"</code> with <code>props.templateRef</code> or <code>kind: "view"</code> with <code>props.viewKey</code>. Both wrappers carry the same leaf parameters in <code>props</code>.</p>
+<pre>{
+  "stack": [
+    {"leaf": {"viewKey": "md.heading", "level": 2, "text": "Notes"}},
+    {"leaf": {"viewKey": "md.paragraph", "text": "Release checklist"}},
+    {"leaf": {"viewKey": "primitive.badge", "label": "Ready", "tone": "success"}}
+  ]
+}</pre>
+</article>
+<article id="composition" data-boundary>
+<h2>Composition <b>CROSS-TYPE</b></h2>
+<p><b>INTERNAL</b> <code>composition.render</code> resolves references and carries authored parameters into leaf projection. <code>buildAuthoredNode</code> resolves template and view wrappers through <code>authoredLeaf</code> and keeps native siblings. The editor visitor uses the same occurrence paths and leaf parameters when mounting an input.</p>
+<p><b>CROSS-TYPE</b> The shared <code>ViewRegistry.Build</code> dispatches by adapter key. <b>CROSS-SUBSYSTEM</b> Rendering reads <code>ui.verticalColumns</code> and <code>markdown.blockSpacing</code>. Input activation reads <code>input.prefixAutocomplete</code>. Each setting defaults to true.</p>
+</article>
+<article id="text" data-boundary>
+<h2>Selector and input <b>CROSS-SUBSYSTEM</b></h2>
+<p><code>selector.autocomplete</code> projects values from literals or record queries. <code>display_format</code> interpolates item properties for filtering and display. The <code>value</code> property defaults to <code>id</code> and is submitted as a single selected value.</p>
+<p><code>primitive.input</code> projects the shared multiline editor with <code>minHeight</code> and <code>initialHeight</code>. Both default to 3 and support compact values of 1.</p>
+<p><b>CROSS-SUBSYSTEM</b> Completion sources draw from filesystem paths, installed skills, live tag records, and the effective command catalog. The option's display label can include a location or tool. Accepting it inserts the prefix and value at the cursor. <b>INTERNAL</b> Filtering and selection update the same projected editor state.</p>
+</article>
+<article id="visual" data-boundary>
+<h2>Inline primitives and grid layout <b>PURE</b></h2>
+<p><code>primitive.glyph</code> projects <code>symbol</code> and <code>tone</code>. <code>primitive.label</code> projects <code>text</code>, <code>tone</code>, <code>bold</code>, and <code>dim</code>. <code>primitive.badge</code> projects <code>label</code>, <code>tone</code>, and optional <code>glyph</code>. <b>CROSS-TYPE</b> The inline adapters emit the existing text, styled run, and badge values used by the theme-aware renderer.</p>
+<p><b>INTERNAL</b> <code>flowVerticalGrids</code> balances item counts across columns and passes them to the native renderer. Item grids default to vertical. Explicit <code>columnOrder</code> accepts <code>vertical</code> or <code>horizontal</code>. Structural responsive splits keep their configured horizontal order.</p>
+</article>
+<article id="markdown" data-boundary>
+<h2>Markdown blocks <b>CROSS-SUBSYSTEM</b></h2>
+<p><code>md.heading</code> takes <code>level</code> 1–6. <code>md.bullet</code> and <code>md.numbered</code> take <code>nestingLevel</code>. Numbered items take <code>index</code>. Other blocks are <code>md.paragraph</code>, <code>md.code</code>, <code>md.quote</code>, <code>md.divider</code>, <code>md.checklistItem</code>, and <code>md.link</code>.</p>
+<p><b>CROSS-TYPE</b> Block projection emits Markdown ViewNodes. <b>INTERNAL</b> <code>spaceMarkdownBlocks</code> inserts a line for a type change or consecutive paragraphs before native styling and wrapping.</p>
+<p><b>CROSS-SUBSYSTEM</b> A checklist item takes a file <code>path</code>, optional <code>baseDir</code>, and a zero-based checkbox <code>index</code>. Preparation reads the file and supplies typed checkbox state to the presenter. <code>ToggleMarkdownCheckboxFile</code> applies ochazuke's existing checkbox toggle and updates the same marker on disk. Record-backed items can pass <code>checklist</code> and <code>item</code> references to <code>checklist.toggleItem</code>.</p>
+<p>Links carry their destination for open, yank, and follow. <kbd>g ;</kbd> opens the shared picker for actions on the current node and its descendants. File links use the page's base directory and the configured handler.</p>
+</article>
+<article id="directory" data-boundary>
+<h2>Directory list <b>CROSS-SUBSYSTEM</b></h2>
+<p><code>dir.list</code> is the shared directory collection for Files and the file picker. <b>CROSS-SUBSYSTEM</b> Page assembly applies the shared template scope to read served filesystem records. Files, the classic file views, and the file picker use that same directory collection. Item actions use absolute paths.</p>
+<p>A <code>ui.create_page</code> root can mount this collection with <code>{"kind":"template","props":{"templateRef":"dir.list"}}</code>. Page assembly mounts the template scope as the region’s collection, so focus, navigation, and file actions follow the same path as Files. The authored page record stays the page subject. Use <code>props.scopeRef</code> or <code>props.source</code> to select another source.</p>
+<p><b>CROSS-SUBSYSTEM</b> Catalog actions dispatch to <code>filesystem.parentDir</code>, <code>filesystem.cd</code>, yank, open, Finder reveal, and the Open With picker. The picker lists the configured handlers, including OFAM tools, browser, and the system default.</p>
+</article>
+<article id="trace-authored" data-boundary>
+<h2>Authored view projection <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>ViewRegistry.buildAuthoredNode</code></summary><ul>
+<li><b>INTERNAL</b> <code>authoredLeaf</code> reads the wrapper and copies its parameters. <code>buildAuthoredNode</code> visits native children at their authored paths.</li>
+<li><b>INTERNAL</b> <code>ViewRegistry.build</code> builds a direct leaf. <code>authoredComposition</code> retrieves or compiles the referenced template.</li>
+<li><b>CROSS-TYPE</b> <code>composition.render</code> expands the template's nested structure and delegates leaves back to the registry.</li>
+</ul></details>
+<details><summary><code>storedPageAdapter.visitTextEditors</code></summary><ul>
+<li><b>INTERNAL</b> <code>storedPageContent</code> and <code>authoredLeaf</code> reuse stored-node decoding and parameter resolution.</li>
+<li><b>CROSS-TYPE</b> <code>ViewRegistry.authoredComposition</code> resolves the template. <code>composition.visitTextEditors</code> visits its editor leaves at the same paths as projection.</li>
+</ul></details>
+</article>
+<article id="trace-text" data-boundary>
+<h2>Editor activation and completion <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>PageAssembler.mountTextEditor</code></summary><p><b>CROSS-TYPE</b> <code>ViewRegistry.Lookup</code> supplies the leaf editor factory. <code>composition.visitTextEditors</code> and <code>textEditorVisitor.visitTextEditors</code> enumerate eligible leaves in composed or authored views. <b>CROSS-SUBSYSTEM</b> <code>Nav.Selected</code> provides the initial record.</p></details>
+<details><summary><code>completionRows.options</code></summary><p><b>CROSS-SUBSYSTEM</b> The configured provider or <code>GraphReader.Query</code> supplies choices. <b>INTERNAL</b> <code>fromRecords</code>, <code>choice</code>, <code>templateProperties</code>, and <code>matchingCompletions</code> produce displayed labels and separate accepted values.</p></details>
+<details><summary><code>Prototype.registerTextCompletionSources</code></summary><p><b>CROSS-SUBSYSTEM</b> <code>UI.RegisterTextCompletionSource</code> wires provider callbacks to UI editors. Filesystem and installed-tool adapters supply path and skill suggestions.</p></details>
+</article>
+<article id="trace-rendering" data-boundary>
+<h2>Inline styling and geometry <b>PURE</b></h2>
+<details><summary><code>buildGlyph</code>, <code>buildLabel</code>, <code>buildBadge</code></summary><p><b>INTERNAL</b> <code>primitiveText</code> resolves authored text and <code>textNode</code> builds the shared text value. <b>CROSS-TYPE</b> <code>recordToneCompiler.textAttributes</code> overlays bold and dim on a resolved theme tone.</p></details>
+<details><summary><code>flowVerticalGrids</code>, <code>spaceMarkdownBlocks</code></summary><p><b>INTERNAL</b> <code>transformLayoutChildren</code> visits children and copies changed slices. <code>verticalColumnGrid</code> identifies grids that need interleaving. <code>markdownBlock</code> reads block identity and <code>spaceMarkdownSiblings</code> applies the per-pair gap. <b>CROSS-SUBSYSTEM</b> <code>ui.Measure</code> supplies responsive grid geometry.</p></details>
+</article>
+<article id="trace-markdown" data-boundary>
+<h2>Markdown preparation and storage <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>prepareMarkdownChecklist</code></summary><p><b>INTERNAL</b> <code>primitiveText</code> resolves the file and base directory. <b>CROSS-SUBSYSTEM</b> <code>files.ReadText</code> and <code>ui.MarkdownCheckboxes</code> supply state for the prepared checkbox occurrence.</p></details>
+<details><summary><code>ToggleMarkdownCheckboxFile</code></summary><p><b>CROSS-SUBSYSTEM</b> <code>files.EditTextByte</code> provides the source and persists one byte. <code>ui.MarkdownCheckboxes</code> identifies the marker and <code>ui.ToggleMarkdownCheckbox</code> supplies the updated byte.</p></details>
+</article>
+<article id="trace-actions" data-boundary>
+<h2>Node actions <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>Prototype.stepNodeActions</code></summary><p><b>CROSS-SUBSYSTEM</b> <code>UI.Project</code> and <code>ViewTree.ActionsAt</code> find commands attached to the active node or its children. <b>INTERNAL</b> <code>openRecordPicker</code> opens the shared picker. <b>CROSS-SUBSYSTEM</b> <code>RunState.Invoke</code> executes the chosen catalog command.</p></details>
+<details><summary><code>Prototype.stepToggleMarkdownCheckbox</code>, <code>Prototype.stepFollowMarkdownLink</code></summary><p><b>CROSS-SUBSYSTEM</b> <code>ToggleMarkdownCheckboxFile</code> edits the source and <code>UI.InvalidateProjection</code> refreshes views. <code>GraphReader.Schema</code> resolves a record target. <code>filesystem.HandleAt</code> resolves a file or URL before <code>RunState.Invoke</code> dispatches it.</p></details>
+</article>
+<article id="trace-directory" data-boundary>
+<h2>Directory template <b>CROSS-SUBSYSTEM</b></h2>
+<details><summary><code>PageAssembler.applyTemplateDefaults</code></summary><p><b>CROSS-TYPE</b> <code>composition.templateNavigation</code> supplies the scope reference. <b>INTERNAL</b> <code>loadRegionScope</code> loads the declared region configuration. <b>CROSS-SUBSYSTEM</b> Page loading resolves the filesystem records for that scope.</p></details>
+<details><summary><code>ViewRegistry.registerTableViews</code></summary><p><b>INTERNAL</b> <code>ViewRegistry.Register</code> installs the shared <code>buildTable</code> function under both adapter keys. <code>tableInputs</code> describes collection inputs to projection caching.</p></details>
+</article>
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<thead><tr><th>Caller</th><th>Owner</th><th>Contract</th></tr></thead>
+<tbody>
+<tr><td>Page assembly</td><td>Config</td><td>Template records</td></tr>
+<tr><td>Projection</td><td>Values</td><td>ViewNodes and facts</td></tr>
+<tr><td>Completion source</td><td>Filesystem, records, catalog</td><td>Suggestion label and value</td></tr>
+<tr><td>Grid and Markdown</td><td>Rendering</td><td>Geometry and styling</td></tr>
+<tr><td>Checklist action</td><td>Markdown parser, files adapter</td><td>Toggle indexed marker</td></tr>
+<tr><td>File action</td><td>Filesystem</td><td>Path and handler</td></tr>
+</tbody></table>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  const query=filter.value.trim().toLowerCase(), mark=highlight.value.trim().toLowerCase();
+  for(const card of document.querySelectorAll('article')){
+    const content=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!content.includes(query);
+    card.toggleAttribute('data-highlight',Boolean(mark)&&content.includes(mark));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

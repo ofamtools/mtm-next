@@ -593,3 +593,12 @@ func (r *ViewRegistry) sameProjectionInputs(current, prior viewDependencies, rem
 	previous, _ := collection.MountedCollection(priorInput)
 	return reflect.DeepEqual(mounted, previous)
 }
+
+func (p *Projector) invalidate() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, entry := range p.cache.entries {
+		entry.Value.(*projectionEntry).view.unsubscribe()
+	}
+	p.cache = newProjectionCache(maxProjectionCacheEntries)
+}

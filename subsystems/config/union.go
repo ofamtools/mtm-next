@@ -37,6 +37,10 @@ func (u *union) Query(spec values.QuerySpec) (values.RecordSet, error) {
 	return u.reader(spec.Kind).Query(spec)
 }
 
+func (u *union) QueryListingFields(kind string) []string {
+	return values.QueryListingFields(u.reader(kind), kind)
+}
+
 // Related reads from's relations from the reader owning from's kind.
 func (u *union) Related(from values.Ref, targetKind string) ([]values.Record, error) {
 	if u.primary == nil || !u.configs.Owns(from.Kind) {

@@ -26,9 +26,10 @@
   "regions": [
     {
       "id": "fd.results",
+      "templateRef": "dir.list",
       "title": "Search Results",
       "kind": "list",
-      "viewKey": "picker",
+      "columns": ["name", "uri"],
       "mode": "picker",
       "baseMode": "browse",
       "source": {

@@ -73,6 +73,7 @@ func packResponsiveColumns(children []ochazukeui.ViewNode, pcts, minWidths []int
 	if equalWeights && sharedMinW > 0 {
 		return ochazukeui.ViewNode{
 			Kind:     ochazukeui.KindGrid,
+			Props:    values.Map{"columnOrder": "horizontal"},
 			MinColW:  sharedMinW,
 			Gap:      gap,
 			Box:      layout.Constraints{Flex: 1},

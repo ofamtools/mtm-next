@@ -64,3 +64,14 @@ func (u *UI) Preview(reader values.GraphReader, cfg values.PageConfig, route val
 	loader.reader = reader
 	return loader.OpenConfig(cfg, route)
 }
+
+// RegisterTextCompletionSource supplies a named provider for input templates.
+func (u *UI) RegisterTextCompletionSource(name string, source TextCompletionSource) {
+	if u.loader.textSources == nil {
+		u.loader.textSources = make(map[string]TextCompletionSource)
+	}
+	u.loader.textSources[name] = source
+}
+
+// InvalidateProjection drops derived views after a change to external content.
+func (u *UI) InvalidateProjection() { u.projector.invalidate() }

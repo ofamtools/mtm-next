@@ -105,7 +105,7 @@ func withCollectionFilter(spec QuerySpec, filter FilterSpec) QuerySpec {
 	return spec
 }
 
-func queryDefaults(spec QuerySpec, declaredWhere Map) (base QuerySpec, rules []FilterRule, order []SortRule) {
+func queryDefaults(spec QuerySpec, declaredWhere Map, listingFields ...string) (base QuerySpec, rules []FilterRule, order []SortRule) {
 	base = spec
 	base.Where = maps.Clone(spec.Where)
 	if _, explicit := spec.Where["archiveStatus"]; !explicit && !spec.IncludeArchived {
@@ -116,6 +116,9 @@ func queryDefaults(spec QuerySpec, declaredWhere Map) (base QuerySpec, rules []F
 		fields = append(fields, "archiveStatus")
 	}
 	for _, field := range fields {
+		if slices.Contains(listingFields, field) {
+			continue
+		}
 		switch v := spec.Where[field].(type) {
 		case string, bool, int, int64, float64, Ref:
 			rules = append(rules, EqualRule(field, fmt.Sprint(v)))
@@ -142,7 +145,13 @@ func (s SourceConfig) QueryGroupFields(route Route) []string {
 // NewQueryNav reads a configured collection and keeps the wider source
 // available when its default rules are edited.
 func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, reader GraphReader, read func(QuerySpec) (RecordSet, error)) (Nav, error) {
-	base, rules, order := queryDefaults(spec, s.Where)
+	listingFields := slices.Clone(QueryListingFields(reader, spec.Kind))
+	if spec.Kind == "" {
+		for _, kind := range s.Kinds {
+			listingFields = append(listingFields, QueryListingFields(reader, kind)...)
+		}
+	}
+	base, rules, order := queryDefaults(spec, s.Where, listingFields...)
 	query := &collectionQuery{base: base, kinds: s.queryKinds(base), read: read, resultKinds: s.queryKinds(base)}
 	if query.kinds != nil && QueryChangeSource(reader) != nil {
 		loaded := readQueryRevision(reader, reader.Rev())

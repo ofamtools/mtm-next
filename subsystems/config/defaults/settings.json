@@ -1,4 +1,13 @@
 [
+  {"key":"input.prefixAutocomplete","value":true,"description":"Suggest filesystem paths, skills, tags and commands when typing a prefix in text inputs."},
+  {"key":"input.prefixSources","description":"Query and provider settings for prefix completion suggestions.","value":{
+    "@":{"source":"filesystem"},
+    "$":{"query":{"kind":"ai_tool","where":{"toolKind":"skill"}},"display_format":"{{name}}","value":"name","detail_format":"{{path}}"},
+    "#":{"query":{"kind":"tag"},"display_format":"{{title}}","value":"title"},
+    "/":{"source":"catalog"}
+  }},
+  {"key": "ui.verticalColumns", "value": true, "description": "Arrange items vertically before proceeding to the next column in multi-column grids."},
+  {"key": "markdown.blockSpacing", "value": true, "description": "Insert a blank line between different Markdown block types and between consecutive paragraphs."},
   {"key":"region.universalViews","value":true,"description":"Allow cycling (v) and picking (g V) views on any region, even without explicit viewKeys."},
   {"key":"region.universalScopes","value":true,"description":"Enable navigation scopes (g z / g Z) such as links, headings, blocks, and sections across regions."},
   {"key":"region.showScopeBadge","value":true,"description":"Show the active navigation scope and target counter in the region header."},

@@ -780,20 +780,21 @@ func (p Page) Trail() []Crumb {
 
 // ViewInput carries data handed to any ViewAdapter in ViewRegistry.
 type ViewInput struct {
-	ScopeTarget   *ScopeTarget
-	Query         *QueryDraft
-	Input         *TextInput
-	Record        *Record
-	Set           *RecordSet
-	Nav           *Nav
-	Route         *Route
-	Hints         *HintManager
-	Decorators    []string
-	Params        Map
-	Terminal      *TerminalBuffer
-	TerminalInput bool
-	TerminalSize  Size
-	Paint         *PaintState
+	MarkdownCheckbox *MarkdownCheckbox
+	ScopeTarget      *ScopeTarget
+	Query            *QueryDraft
+	Input            *TextInput
+	Record           *Record
+	Set              *RecordSet
+	Nav              *Nav
+	Route            *Route
+	Hints            *HintManager
+	Decorators       []string
+	Params           Map
+	Terminal         *TerminalBuffer
+	TerminalInput    bool
+	TerminalSize     Size
+	Paint            *PaintState
 }
 
 // FormatSummary returns a compact debug summary of Screen.

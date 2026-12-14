@@ -9,7 +9,21 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-type storedPageAdapter struct{ AdapterFunc }
+type storedPageAdapter struct {
+	AdapterFunc
+	views *ViewRegistry
+}
+
+func (r *ViewRegistry) registerStoredPage() {
+	r.Register(storedPageAdapter{
+		AdapterFunc: AdapterFunc{Name: "stored_page", Fn: r.buildStoredPage, ReadsGraph: true},
+		views:       r,
+	})
+}
+
+func (a storedPageAdapter) buildPrepared(in values.ViewInput, prep *viewPreparation) (ochazukeui.ViewNode, error) {
+	return a.views.buildStoredPageWithPreparation(in, prep)
+}
 
 func (storedPageAdapter) MarkdownText(in values.ViewInput) (string, error) {
 	rec, err := inputRecord(in)
@@ -22,6 +36,10 @@ func (storedPageAdapter) MarkdownText(in values.ViewInput) (string, error) {
 
 // buildStoredPage projects an authored tree through the ordinary ViewNode renderer.
 func (r *ViewRegistry) buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	return r.buildStoredPageWithPreparation(in, nil)
+}
+
+func (r *ViewRegistry) buildStoredPageWithPreparation(in values.ViewInput, prep *viewPreparation) (ochazukeui.ViewNode, error) {
 	if in.Nav != nil && !in.Nav.Items().Empty() && in.Nav.VisibleItems().Empty() {
 		return textNode(nodeID(in, "stored_page"), "No matching content.", "muted"), nil
 	}
@@ -40,11 +58,19 @@ func (r *ViewRegistry) buildStoredPage(in values.ViewInput) (ochazukeui.ViewNode
 		return r.buildShow(in)
 	}
 	node, err := buildStoredMarkdown(in, text)
-	if root.Kind != "" {
-		// Keep the authored node verbatim; the shared scroll owns its viewport.
-		node.Children = append(node.Children, root)
+	if err != nil || root.Kind == "" {
+		return node, err
 	}
-	return node, err
+	if base := rec.Field("baseDir").DisplayText(); base != "" {
+		in.Params = maps.Clone(in.Params)
+		in.Params["baseDir"] = base
+	}
+	root, err = r.buildAuthoredNode(root, in, prep, node.ID+"/authored")
+	if err != nil {
+		return node, err
+	}
+	node.Children = append(node.Children, root)
+	return node, nil
 }
 
 // storedPageContent provides the exact Markdown source and optional authored

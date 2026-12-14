@@ -26,7 +26,7 @@ const (
 
 var (
 	pageIDSeq           atomic.Uint64
-	validPageNodeKinds  = []string{"vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card"}
+	validPageNodeKinds  = []string{"vstack", "hstack", "split", "grid", "tabs", "panel", "scroll", "overlay", "card", "text", "markdown", "table", "tree", "input", "form", "picker", "terminal", "raw", "record.card", "ref.card", "view", "template"}
 	fallbackPageKinds   = []string{"screen", "questions", "decisions", "plan", "response", "custom", "outline", "signals", "app", "pane", "template"}
 	validSelectionViews = []string{"summary", "show", "route"}
 )
@@ -558,6 +558,10 @@ func validatePageTree(root PageNode) error {
 		}
 		seen[n.ID] = n.ID != ""
 		switch {
+		case n.Kind == "view" && strings.TrimSpace(data.Text(n.Props["viewKey"])) == "":
+			return fmt.Errorf("%s.props: an authored view requires viewKey", path)
+		case n.Kind == "template" && strings.TrimSpace(data.Text(n.Props["templateRef"])) == "":
+			return fmt.Errorf("%s.props: an authored template requires templateRef", path)
 		case n.Kind == "table" && n.Props["noun"] != nil:
 			if strings.TrimSpace(data.Text(n.Props["noun"])) == "" || n.ID == "" {
 				return fmt.Errorf("%s.props: a bound table requires a noun and a node ID", path)

@@ -21,12 +21,6 @@ type canonicalSource interface {
 	Canonical(ref values.Ref) values.Ref
 }
 
-// listingSource is a source whose Where can also name what to list, by fields
-// that say where to look rather than which rows to keep (a directory).
-type listingSource interface {
-	ListsBy() []string
-}
-
 // servedSources are the sources of one store, by the kind they answer. Every
 // copy of an engine shares them.
 type servedSources struct {
@@ -127,6 +121,10 @@ func (e *engine) current(rec *data.Record) (*data.Record, error) {
 	return e.store.GetCurrent(rec.Ref())
 }
 
+func (e *engine) QueryListingFields(kind string) []string {
+	return values.QueryListingFields(e.served.source(kind), kind)
+}
+
 // queryServed asks source for its rows, lays the store's shadows over them and
 // then filters, sorts and pages, so a star, a tag or an edit counts as it does
 // on a stored record.
@@ -134,10 +132,7 @@ func (e *engine) queryServed(source values.GraphReader, spec values.QuerySpec) (
 	list := values.QuerySpec{Kind: spec.Kind, IncludeArchived: true, Where: values.Map{}}
 	rest := spec
 	rest.Where = values.Map{}
-	var listsBy []string
-	if scoped, ok := source.(listingSource); ok {
-		listsBy = scoped.ListsBy()
-	}
+	listsBy := values.QueryListingFields(source, spec.Kind)
 	for name, want := range spec.Where {
 		if slices.Contains(listsBy, name) {
 			list.Where[name] = want

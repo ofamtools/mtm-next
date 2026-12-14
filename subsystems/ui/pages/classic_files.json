@@ -38,6 +38,7 @@
     {
       "id": "files.list",
       "kind": "list",
+      "templateRef": "dir.list",
       "viewKey": "table",
       "titleFrom": "plural",
       "mode": "files",
@@ -49,11 +50,7 @@
         "size",
         "modified"
       ],
-      "tabTarget": "file",
-      "source": {
-        "from": "query",
-        "kind": "file"
-      }
+      "tabTarget": "file"
     },
     {
       "id": "file",

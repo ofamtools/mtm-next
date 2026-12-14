@@ -209,7 +209,7 @@ func TestHandlerRankingAndDispatch(t *testing.T) {
 		id    string
 		argv  []string
 	}{
-		{"page.html", []string{"system-html", "mtm-web", "vim-pane", "tui-text", "system", "editor", "ofam", "ofam/mtm", "reveal"}, "", []string{"open", filepath.Join(home, "page.html")}},
+		{"page.html", []string{"system-html", "mtm-web", "vim-pane", "tui-text", "system", "editor", "browser", "ofam", "ofam/mtm", "reveal"}, "", []string{"open", filepath.Join(home, "page.html")}},
 		{"guide.md", []string{"tui-markdown", "mtm-web", "vim-pane", "system-document", "tui-text", "system", "editor", "ofam", "ofam/o-view", "ofam/mtm", "reveal"}, "ofam", []string{md, "open", filepath.Join(home, "guide.md")}},
 		{"hello.go", []string{"vim-pane", "tui-text", "system", "mtm-web", "editor", "ofam", "ofam/o-view", "reveal"}, "editor", []string{"code", "--wait", filepath.Join(home, "hello.go")}},
 		{"spec.json", []string{"o-json", "vim-pane", "tui-json", "system-document", "mtm-web", "system", "editor", "ofam", "reveal"}, "ofam", []string{viewer, filepath.Join(home, "spec.json")}},

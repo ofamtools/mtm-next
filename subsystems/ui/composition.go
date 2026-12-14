@@ -50,6 +50,7 @@ type composition struct {
 }
 
 type viewNavigation struct {
+	ScopeRef string               `json:"scopeRef,omitempty"`
 	Scopes   []values.ScopeConfig `json:"scopes,omitempty"`
 	ViewKeys []string             `json:"viewKeys,omitempty"`
 }
@@ -58,6 +59,9 @@ func (c *composition) templateNavigation(ref string) viewNavigation {
 	var result viewNavigation
 	for ref != "" {
 		nav := c.navigation[ref]
+		if result.ScopeRef == "" {
+			result.ScopeRef = nav.ScopeRef
+		}
 		result.Scopes = slices.Concat(result.Scopes, nav.Scopes)
 		result.ViewKeys = slices.Concat(result.ViewKeys, nav.ViewKeys)
 		part := c.templates[ref]
@@ -373,15 +377,8 @@ func (r *ViewRegistry) compositionForInput(in values.ViewInput) *composition {
 }
 
 func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
-	if rc.ScopeRef != "" {
-		var scope struct{ Source *values.SourceConfig }
-		if err := definition(a.reader, "view.scope", rc.ScopeRef, &scope); err != nil {
-			return err
-		}
-		if scope.Source == nil {
-			return fmt.Errorf("scope %q needs a source", rc.ScopeRef)
-		}
-		rc.Source = *scope.Source
+	if err := a.loadRegionScope(rc, rc.ScopeRef); err != nil {
+		return err
 	}
 	var outlineRefs []string
 	if rc.Outline != nil {
@@ -442,12 +439,7 @@ func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
 		}
 		c.templateRef = resolvedTemplate
 		c.root = c.templates[resolvedTemplate]
-		if resolvedTemplate != "" {
-			c.traits = c.computeTraits(views)
-		}
-		var hash string
-		c.spec, hash = c.pureSpec()
-		c.cacheKey = lookupKey + "#h=" + hash
+		c.finalizeCompilation(lookupKey)
 		return c, nil
 	}
 	var (
@@ -469,6 +461,9 @@ func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
 		rc.TemplateRef = c.templateRef
 	}
 	if rc.TemplateRef != "" {
+		if err := a.applyTemplateDefaults(rc, c); err != nil {
+			return err
+		}
 		rc.ViewKey = "composition"
 		if a.compositions == nil {
 			a.compositions = make(map[string]*composition)
@@ -590,7 +585,7 @@ func (c *composition) load(reader values.GraphReader, ref string) error {
 		return fmt.Errorf("template %q: %w", ref, err)
 	}
 	c.templates[ref] = t.Root
-	if len(t.Scopes)+len(t.ViewKeys) > 0 {
+	if t.ScopeRef != "" || len(t.Scopes)+len(t.ViewKeys) > 0 {
 		if c.navigation == nil {
 			c.navigation = make(map[string]viewNavigation)
 		}

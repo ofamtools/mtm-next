@@ -191,6 +191,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		aiTools:    tools,
 		clipboard:  clipboard.New(opts.clipboard),
 	}
+	p.registerTextCompletionSources()
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
@@ -575,7 +576,7 @@ func (t *TurnCoordinator) result(frame values.Frame, err error) (values.Screen, 
 }
 
 func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) values.RunState {
-	return map[string]func(values.RunState, values.Args) values.RunState{
+	steps := map[string]func(values.RunState, values.Args) values.RunState{
 		"crossref.pick":           p.stepCrossRefPick,
 		"crossref.open":           p.stepCrossRefOpen,
 		"records.related":         p.stepRecordsRelated,
@@ -635,6 +636,8 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"context.settings":        p.stepContextSettings,
 		"extension.refresh":       p.stepExtensionRefresh,
 	}
+	p.registerMarkdownSteps(steps)
+	return steps
 }
 
 func (p *Prototype) stepRecordSet(rs values.RunState, args values.Args) values.RunState {

@@ -73,7 +73,11 @@ func (p Page) mapRuntimeRegions(fn func(Region) Region) Page {
 }
 
 func (t TextInput) runtimeProperties() Map {
-	return runtimeProperties(t.properties, Map{"title": t.Title(), "value": t.Value(), "cursor": t.Cursor(), "mode": t.Mode()}, t.Ref())
+	native := Map{"title": t.Title(), "value": t.Value(), "cursor": t.Cursor(), "mode": t.Mode()}
+	if t.completion != nil && t.completion.selector {
+		native["selectedValue"] = t.SelectedValue()
+	}
+	return runtimeProperties(t.properties, native, t.Ref())
 }
 func (t TextInput) patchRuntime(patch Map) TextInput {
 	a := Args(patch)
@@ -82,7 +86,10 @@ func (t TextInput) patchRuntime(patch Map) TextInput {
 	t.label = a.String("title", t.label)
 	t.value = a.String("value", t.value)
 	t.mode = a.String("mode", t.mode)
-	t.cursor = a.Int("cursor", t.cursor)
+	t.cursor = min(max(0, a.Int("cursor", t.cursor)), len([]rune(t.value)))
+	if selected, present := patch["selectedValue"]; present {
+		t.selectedValue = selected
+	}
 	return t
 }
 

@@ -322,8 +322,6 @@ func isReference(s string) bool {
 		strings.HasPrefix(s, "$subject.") || strings.HasPrefix(s, "$prev.")
 }
 
-type literalArg string
-
 // resolvedArg protects a forwarded result from being resolved a second time.
 type resolvedArg struct{ value any }
 
@@ -334,7 +332,7 @@ func (r RefResolver) Resolve(v any) any {
 }
 
 func (r RefResolver) resolveLeaf(v any) any {
-	if text, ok := v.(literalArg); ok {
+	if text, ok := v.(values.LiteralText); ok {
 		return string(text)
 	}
 	if arg, ok := v.(resolvedArg); ok {
