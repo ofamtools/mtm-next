@@ -12,6 +12,8 @@ type ParamSpec struct {
 	Type        string   `json:"type"`
 	Required    bool     `json:"required,omitempty"`
 	Enum        []string `json:"enum,omitempty"`
+	RefKind     string   `json:"refKind,omitempty"`
+	Default     any      `json:"default,omitempty"`
 	Description string   `json:"description,omitempty"`
 }
 

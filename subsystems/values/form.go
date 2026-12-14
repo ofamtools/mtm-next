@@ -8,11 +8,20 @@ import (
 )
 
 func (r Region) formCapabilities() []Capability {
-	rec, ok := r.Selected()
+	root, ok := r.Selected()
 	if !ok {
 		return nil
 	}
-	caps, _ := r.fieldCapabilities(rec, rec.Fields(), "field", nil)
+	rec, _ := r.ActiveDetailRecord()
+	fields := rec.Fields()
+	caps, focused := r.fieldCapabilities(rec, fields, "field", nil)
+	caps = append(caps, r.containerCapabilities(root, rec, fields, focused, len(fields) > 0)...)
+	if r.onSelect != nil && !r.InContainer() && r.input == nil {
+		caps = append(caps, Capability{
+			Name: "form.submit", Hint: "submit form", Owner: r.Ref(),
+			Apply: func(state RunState, _ Args) RunState { return r.onSelect(state, root) },
+		})
+	}
 	return caps
 }
 
@@ -25,6 +34,14 @@ func (r Region) fieldCapabilities(rec Record, fields []Field, label string, fiel
 		{Name: "form.previousField", Hint: "previous " + label, Owner: r.Ref(), Apply: r.moveField(DirUp, len(fields), fieldOrder)},
 		{Name: "form.nextField", Hint: "next " + label, Owner: r.Ref(), Apply: r.moveField(DirDown, len(fields), fieldOrder)},
 		{Name: "form.editField", Hint: "edit " + label, Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
+	}
+	if ref, ok := f.AsRef(); isReferenceField(f) && ok {
+		caps = append(caps, Capability{
+			Name: "property.followReference", Hint: "open reference", Owner: r.Ref(),
+			Apply: func(rs RunState, args Args) RunState {
+				return rs.Invoke(Command{Verb: "route.push", Args: Args{"ref": ref, "view": args.String("view", "")}})
+			},
+		})
 	}
 	if fieldOrder != nil {
 		caps = append(caps,
@@ -114,6 +131,25 @@ func (field Field) ParseText(text string) (any, error) {
 		return strconv.ParseBool(text)
 	case FieldNumber:
 		return strconv.ParseFloat(text, 64)
+	case FieldInt:
+		return strconv.Atoi(text)
+	case FieldAny:
+		if text == "null" {
+			return nil, nil
+		}
+		if text == "true" || text == "false" {
+			return strconv.ParseBool(text)
+		}
+		if integer, err := strconv.Atoi(text); err == nil {
+			return integer, nil
+		}
+		if number, err := strconv.ParseFloat(text, 64); err == nil && strings.ContainsAny(text, ".eE") {
+			return number, nil
+		}
+		if len(text) >= 2 && text[0] == '"' && text[len(text)-1] == '"' {
+			return strconv.Unquote(text)
+		}
+		return text, nil
 	case FieldRef:
 		if text == "" {
 			return nil, nil

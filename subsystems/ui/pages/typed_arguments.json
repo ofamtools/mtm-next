@@ -1,0 +1,18 @@
+{
+  "id": "typed_arguments",
+  "presentation": "overlay",
+  "title": "Arguments",
+  "description": "Edit typed command arguments and submit them to the selected verb.",
+  "regions": [
+    {
+      "id": "body",
+      "titleFrom": "param.title",
+      "kind": "form",
+      "mode": "submit-form",
+      "baseMode": "browse",
+      "viewKey": "edit",
+      "viewParams": {"submitLabel": "Enter to run", "collectionStyle": "badge"},
+      "source": {"from": "items"}
+    }
+  ]
+}

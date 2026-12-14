@@ -255,7 +255,7 @@ func DefaultValueForField(f Field) any {
 	switch f.Kind {
 	case FieldBool:
 		return false
-	case FieldNumber:
+	case FieldNumber, FieldInt:
 		return 0
 	case FieldList, FieldMulti:
 		return []any{}
@@ -389,38 +389,12 @@ func resolveParamFields(field Field, parentRaw Map, reader GraphReader) map[stri
 		if name == "" {
 			continue
 		}
-		f := Field{Name: name, Label: name, Kind: paramTypeToFieldKind(Args(entry).String("type", ""))}
-		if enumVals := stringList(entry["enum"]); len(enumVals) > 0 {
-			f.Kind = FieldChoice
-			for _, v := range enumVals {
-				f.Choices = append(f.Choices, ChoiceOption{Value: v, Label: v})
-			}
-		}
-		if refKind := Args(entry).String("refKind", ""); refKind != "" {
-			f.RefKind = refKind
-		}
-		out[name] = f
+		out[name] = ParamSpec{
+			Name: name, Type: Args(entry).String("type", ""), Enum: stringList(entry["enum"]),
+			Description: Args(entry).String("description", ""), RefKind: Args(entry).String("refKind", ""),
+		}.Field()
 	}
 	return out
-}
-
-func paramTypeToFieldKind(paramType string) FieldKind {
-	switch strings.ToLower(strings.TrimSpace(paramType)) {
-	case "bool", "boolean":
-		return FieldBool
-	case "int", "integer", "number", "float":
-		return FieldNumber
-	case "ref":
-		return FieldRef
-	case "list", "array":
-		return FieldList
-	case "object", "map":
-		return FieldObject
-	case "choice", "enum":
-		return FieldChoice
-	default:
-		return FieldText
-	}
 }
 
 func loadKeyChoicesProp(source string, parentRaw Map, reader GraphReader) (any, bool) {

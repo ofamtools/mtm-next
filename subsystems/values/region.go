@@ -254,6 +254,14 @@ func (r Region) WithInput(input TextInput) Region { r.input = &input; return r }
 // CloseInput returns focus to the region.
 func (r Region) CloseInput() Region { r.input = nil; return r }
 
+// WithFilterChoiceResolver gives an inline filter an optional resolved choice.
+// The regular filtering and selection flow applies when it finds no choice.
+func (r Region) WithFilterChoiceResolver(resolve func(string) (Record, bool)) Region {
+	r.nav.resolveFilterChoice = resolve
+	r.nav = r.nav.withFilter(r.nav.Filter(), true)
+	return r
+}
+
 // WithSelection sets the action a selection surface applies on Enter.
 func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Region {
 	r.onSelect = selectRecord
@@ -775,14 +783,14 @@ func (r Region) interactionCapabilities() []Capability {
 	if r.kind == RegionTerminal {
 		return r.terminalCapabilities()
 	}
+	if r.kind == RegionForm {
+		return r.formCapabilities()
+	}
 	if r.HasViewTrait(ViewTraitDetails) || len(r.detailTrail) > 0 || r.InContainer() {
 		return append(r.detailCapabilities(), r.scopeMotionCapabilities()...)
 	}
 	if r.HasViewTrait(ViewTraitRelationGraph) {
 		return r.graphCapabilities()
-	}
-	if r.kind == RegionForm {
-		return r.formCapabilities()
 	}
 	caps := r.innerTabCapabilities()
 	if r.kind == RegionMarkdown {

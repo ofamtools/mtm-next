@@ -205,6 +205,9 @@ func (d QueryDraft) modeSuffix() string {
 // at the region's active focus.
 func (r Region) BindingFacts() Map {
 	out := r.Facts()
+	if r.kind == RegionForm || r.HasViewTrait(ViewTraitDetails) || r.InContainer() {
+		maps.Copy(out, r.ContainerFacts())
+	}
 	_, selected := r.Selected()
 	out["hasSelection"] = selected
 	if r.onSelect != nil || r.onCommit != nil {

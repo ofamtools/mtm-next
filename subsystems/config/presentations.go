@@ -338,6 +338,14 @@ func (r *presentationReader) Schema(kind string) (values.Schema, bool) {
 	return schema, ok
 }
 
+// SchemaKinds preserves kind enumeration through the presentation wrapper.
+func (r *presentationReader) SchemaKinds() []string {
+	if base, ok := r.base.(interface{ SchemaKinds() []string }); ok {
+		return base.SchemaKinds()
+	}
+	return nil
+}
+
 func (r *presentationReader) Rev() int64 { return r.base.Rev() }
 
 // NonIndexedRev forwards non-DependencyIndex revisions (config records) from base.
