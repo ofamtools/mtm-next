@@ -386,10 +386,13 @@ func TestOutlineInlineStatusArchiveAndOptOut(t *testing.T) {
 
 	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.inlineEdit"})
 	mustSet(t, setting, "value", false)
-	fallbacks := map[string]string{"a": "record.confirmArchive"}
+	fallbacks := map[string]string{"a": "record.confirmArchive", "r": "record.rename"}
 	for _, key := range []string{"r", "i", "a", "o", "O", "A", "space", "x", "D"} {
 		eval := proto.Actions().Evaluate(values.KeyEvent{Key: key}, screen)
 		cmd, _ := eval.Command()
+		if strings.HasPrefix(cmd.Verb, "outline.") {
+			t.Fatalf("inline-edit opt-out still resolved %q to %q", key, cmd.Verb)
+		}
 		if cmd.Verb != fallbacks[key] {
 			t.Fatalf("opt-out bound %q to %q, want %q", key, cmd.Verb, fallbacks[key])
 		}
