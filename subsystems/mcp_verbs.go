@@ -36,6 +36,7 @@ func (o *PaneOnDoneSpec) Empty() bool {
 type PaneSpawnRequest struct {
 	PaneID        string
 	Harness       string
+	Model         string
 	Cwd           string
 	Cmd           string
 	Prompt        string

@@ -199,13 +199,31 @@ func (e *engine) buildLaunch(ref values.Ref, spec RunSpec, tool values.Record) (
 	if tool.Ref().IsZero() {
 		return Launch{}, fmt.Errorf("aitools: choose a tool to run")
 	}
+	_, managed := e.cfg.spawner.(paneSpawner)
 	cli, ok := harnesses.cli(spec.Harness)
-	if !ok {
+	if !ok && !managed && e.cfg.resolveLaunch == nil {
 		return Launch{}, fmt.Errorf("aitools: unknown harness %q", spec.Harness)
 	}
-	argv := []string{firstText(exec.Find(e.cfg.binDir, cli.Bin), cli.Bin)}
-	if cli.ModelFlag != "" && spec.Model != "" {
-		argv = append(argv, cli.ModelFlag, spec.Model)
+	model := spec.Model
+	var argv []string
+	var env map[string]string
+	if e.cfg.resolveLaunch != nil {
+		var err error
+		argv, env, model, err = e.cfg.resolveLaunch(spec.Harness, spec.Model)
+		if err != nil {
+			return Launch{}, err
+		}
+		if len(argv) == 0 {
+			return Launch{}, fmt.Errorf("aitools: unknown harness %q", spec.Harness)
+		}
+		argv = slices.Clone(argv)
+		argv[0] = firstText(exec.Find(e.cfg.binDir, argv[0]), argv[0])
+	} else {
+		bin := firstText(cli.Bin, spec.Harness)
+		argv = []string{firstText(exec.Find(e.cfg.binDir, bin), bin)}
+		if !managed && cli.ModelFlag != "" && model != "" {
+			argv = append(argv, cli.ModelFlag, model)
+		}
 	}
 	if cli.DirFlag != "" {
 		for _, dir := range spec.Subdirs {
@@ -213,7 +231,10 @@ func (e *engine) buildLaunch(ref values.Ref, spec RunSpec, tool values.Record) (
 		}
 	}
 	prompt := e.cfg.runPrompt(tool, spec)
-	return Launch{RunID: ref.ID, Harness: spec.Harness, Model: spec.Model, Cwd: spec.BaseDir, Prompt: prompt, Argv: argv}, nil
+	return Launch{
+		RunID: ref.ID, Harness: spec.Harness, Model: model, Cwd: spec.BaseDir, Prompt: prompt, Argv: argv, Env: env,
+		useConfiguredCommand: managed && e.cfg.resolveLaunch == nil && len(argv) == 1,
+	}, nil
 }
 
 func (s settings) runPrompt(tool values.Record, spec RunSpec) string {
@@ -274,8 +295,10 @@ func (s settings) writeEmbeddedDefinition(b *strings.Builder, location, mode str
 type paneSpawner struct{ mtm string }
 
 func (s paneSpawner) Spawn(l Launch) (string, error) {
-	if _, err := exec.LookPath(l.Argv[0]); err != nil {
-		return "", fmt.Errorf("aitools: harness executable %q is unavailable", l.Argv[0])
+	if !l.useConfiguredCommand {
+		if _, err := exec.LookPath(l.Argv[0]); err != nil {
+			return "", fmt.Errorf("aitools: harness executable %q is unavailable", l.Argv[0])
+		}
 	}
-	return spawnPane(s.mtm, "AI Run "+l.RunID, l.Harness, l.Cwd, l.Prompt, l.Argv)
+	return spawnPane(s.mtm, "AI Run "+l.RunID, l)
 }

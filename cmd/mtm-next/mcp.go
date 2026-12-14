@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -16,6 +17,8 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/contextitems"
+	"ofam.dev/mtm-next/daemon"
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/config"
@@ -76,11 +79,12 @@ func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.
 	rec := records.New(store)
 	term := terminal.New(terminal.NewDaemonClient(*socket), terminal.WithPaneRecords(rec.Reader()))
 	launcher := terminal.NewPaneLauncher(*socket).WithPaneRecords(rec.Reader())
-	ctrl := &terminalPaneControl{term: term, launcher: launcher}
+	ctrl := &terminalPaneControl{term: term, launcher: launcher, daemon: daemon.NewClient(*socket), store: store, configDir: cfgDir}
 	proto := subsystems.NewConfiguredPrototype(store, nil, cfg,
 		subsystems.WithPaneHost(term),
 		subsystems.WithDatabasePath(resolution.Path),
 		subsystems.WithPaneControl(ctrl),
+		withAIToolsLaunch(store, cfgDir),
 		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(store, nil, nil)),
 		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(cfgDir)),
 		subsystems.WithContextBridge(newHostContextBridge(store, cfgDir, ctrl)),
@@ -114,11 +118,18 @@ func newDaemonMCPHandler(deps panehost.MCPHostDeps) http.Handler {
 	proto := subsystems.NewConfiguredPrototype(deps.Store, nil, cfg,
 		subsystems.WithDatabasePath(dbPath),
 		subsystems.WithPaneControl(ctrl),
+		withAIToolsLaunch(deps.Store, deps.ConfigDir),
 		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(deps.Store, deps.PaneSearchLiveData, deps.Handoffs)),
 		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(deps.ConfigDir)),
 		subsystems.WithContextBridge(newHostContextBridge(deps.Store, deps.ConfigDir, ctrl)),
 	)
 	return proto.Serving().Handler()
+}
+
+func withAIToolsLaunch(store *data.Store, configDir string) subsystems.PrototypeOption {
+	return subsystems.WithAIToolsLaunchResolver(func(id, model string) ([]string, map[string]string, string, error) {
+		return daemon.ResolveHarnessModelCommand(store, configDir, id, model)
+	})
 }
 
 // hostPaneControl adapts daemon panehost.MCPHostDeps to subsystems.PaneControl
@@ -135,7 +146,7 @@ func (h *hostPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpaw
 	if h.deps.MCPURL != nil {
 		mcpURL = h.deps.MCPURL(req.PaneID)
 	}
-	cmdStr, launchEnv, promptInCmd, err := h.resolveLaunch(req.Harness, mcpURL, req.PaneID, req.Cmd, req.Prompt)
+	cmdStr, launchEnv, promptInCmd, err := h.resolveLaunch(req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, req.Prompt)
 	if err != nil {
 		return subsystems.PaneSpawnOutcome{}, err
 	}
@@ -180,8 +191,16 @@ func (h *hostPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpaw
 	return out, nil
 }
 
-func (h *hostPaneControl) resolveLaunch(harnessID, mcpURL, paneID, customCmd, prompt string) (string, map[string]string, bool, error) {
+func (h *hostPaneControl) resolveLaunch(harnessID, model, mcpURL, paneID, customCmd, prompt string) (string, map[string]string, bool, error) {
 	launchEnv := map[string]string{}
+	if h.deps.ResolveLaunchWithModel != nil {
+		spec, err := h.deps.ResolveLaunchWithModel(harnessID, model, mcpURL, paneID, customCmd, prompt)
+		if err != nil {
+			return "", nil, false, err
+		}
+		maps.Copy(launchEnv, spec.Env)
+		return cmp.Or(spec.Cmd, customCmd), launchEnv, spec.PromptDeliveredInCmd, nil
+	}
 	if h.deps.ResolveLaunchWithPrompt != nil {
 		spec, err := h.deps.ResolveLaunchWithPrompt(harnessID, mcpURL, paneID, customCmd, prompt)
 		if err != nil {
@@ -306,21 +325,51 @@ func (h *hostPaneControl) NotifyMail(ctx context.Context, notice subsystems.Mail
 // terminalPaneControl adapts subsystems/terminal (Unix socket client) to
 // subsystems.PaneControl for `mtm-next mcp serve` stdio runs.
 type terminalPaneControl struct {
-	term     *terminal.Terminal
-	launcher *terminal.PaneLauncher
+	term      *terminal.Terminal
+	launcher  *terminal.PaneLauncher
+	daemon    *daemon.Client
+	store     *data.Store
+	configDir string
 }
 
-func (t *terminalPaneControl) SpawnPane(_ context.Context, req subsystems.PaneSpawnRequest) (subsystems.PaneSpawnOutcome, error) {
-	spec := terminal.PaneLaunch{
-		ID: req.PaneID, Harness: req.Harness, Cwd: req.Cwd, Prompt: req.Prompt, Env: req.Env,
+func (t *terminalPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpawnRequest) (subsystems.PaneSpawnOutcome, error) {
+	mcpURL := ""
+	if status, err := t.daemon.Status(ctx); err == nil && status.MCPURL != "" {
+		mcpURL = status.MCPURL + "/mcp/" + url.PathEscape(req.PaneID)
 	}
-	if req.Cmd != "" {
-		spec = spec.WithCommand(strings.Fields(req.Cmd))
+	cmd, env, delivered, err := daemon.ResolveHarnessLaunchWithModel(t.store, t.configDir, req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, req.Prompt)
+	if err != nil {
+		return subsystems.PaneSpawnOutcome{}, err
+	}
+	if env == nil {
+		env = make(map[string]string)
+	}
+	maps.Copy(env, req.Env)
+	spec := terminal.PaneLaunch{
+		ID: req.PaneID, Harness: req.Harness, Cwd: req.Cwd, Env: env,
+	}
+	if cmd != "" {
+		spec = spec.WithCommand(stdioPaneArgv(cmd, req.Harness, req.Cmd))
 	}
 	if err := t.launcher.Launch(spec); err != nil {
 		return subsystems.PaneSpawnOutcome{}, err
 	}
-	return subsystems.PaneSpawnOutcome{Command: req.Cmd, Prompt: req.Prompt}, nil
+	out := subsystems.PaneSpawnOutcome{Command: cmd, Prompt: req.Prompt}
+	if !delivered && strings.TrimSpace(req.Prompt) != "" {
+		return out, daemon.PromptDelivery(t.configDir)(ctx, req.Harness, req.Prompt, func(data []byte) error {
+			return t.term.Send(req.PaneID, string(data))
+		})
+	}
+	return out, nil
+}
+
+// A resolver fallback is a literal executable name. Launching it directly
+// keeps the pane launcher's executable lookup and argv quoting.
+func stdioPaneArgv(command, harnessID, customCommand string) []string {
+	if strings.TrimSpace(customCommand) == "" && command == strings.ToLower(strings.TrimSpace(harnessID)) {
+		return []string{command}
+	}
+	return []string{"/bin/sh", "-c", command}
 }
 
 func (t *terminalPaneControl) SnapshotPane(_ context.Context, paneID string, lines int) (subsystems.PaneSnapshotData, error) {

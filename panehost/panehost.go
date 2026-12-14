@@ -197,6 +197,7 @@ type MCPHostDeps struct {
 	Handoffs                HandoffRefresher
 	ResolveLaunch           func(harnessID, mcpURL, paneID, customCmd string) (string, map[string]string, error)
 	ResolveLaunchWithPrompt func(harnessID, mcpURL, paneID, customCmd, prompt string) (PaneLaunchSpec, error)
+	ResolveLaunchWithModel  func(harnessID, model, mcpURL, paneID, customCmd, prompt string) (PaneLaunchSpec, error)
 	Deliver                 func(ctx context.Context, harnessID, text string, write func([]byte) error) error
 	MCPURL                  func(paneID string) string
 }

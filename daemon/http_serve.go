@@ -161,6 +161,10 @@ func (s *Server) mcpHostDeps() panehost.MCPHostDeps {
 			cmd, env, delivered, err := ResolveHarnessLaunchWithPrompt(cfgDir, harnessID, mcpURL, paneID, customCmd, prompt)
 			return panehost.PaneLaunchSpec{Cmd: cmd, Env: env, PromptDeliveredInCmd: delivered}, err
 		},
+		ResolveLaunchWithModel: func(harnessID, model, mcpURL, paneID, customCmd, prompt string) (panehost.PaneLaunchSpec, error) {
+			cmd, env, delivered, err := ResolveHarnessLaunchWithModel(s.cfg.Store, cfgDir, harnessID, model, mcpURL, paneID, customCmd, prompt)
+			return panehost.PaneLaunchSpec{Cmd: cmd, Env: env, PromptDeliveredInCmd: delivered}, err
+		},
 		Deliver: PromptDelivery(cfgDir),
 		MCPURL: func(paneID string) string {
 			if base := s.MCPURL(); base != "" {

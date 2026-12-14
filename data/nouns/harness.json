@@ -40,6 +40,12 @@
       "description": "flag a model name follows"
     },
     {
+      "name": "defaultModel",
+      "type": "ref",
+      "refKinds": ["model"],
+      "description": "Default model used when this harness runs without an explicit model override"
+    },
+    {
       "name": "mcpFlag",
       "type": "list",
       "description": "argv added with the MCP URL ({{mcp_url}}, {{pane_id}})"
@@ -173,6 +179,12 @@
   ],
   "relations": [
     {
+      "kind": "harness",
+      "title": "Models",
+      "targetKinds": ["model"],
+      "direction": "incoming"
+    },
+    {
       "kind": "about",
       "title": "Notes",
       "targetKinds": [
@@ -195,5 +207,14 @@
     }
   ],
   "icon": "⚒",
-  "position": 345
+  "position": 345,
+  "seedRecords": [
+    {
+      "id": "omp",
+      "fields": {
+        "label": "OMP",
+        "defaultModel": "model:omp-glm"
+      }
+    }
+  ]
 }

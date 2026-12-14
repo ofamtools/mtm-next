@@ -39,16 +39,17 @@ const (
 
 // HarnessConfig is a data-driven harness entry stored in harnesses.json.
 type HarnessConfig struct {
-	Name       string            `json:"name"`
-	Label      string            `json:"label,omitempty"`
-	Command    []string          `json:"command,omitempty"`
-	Env        map[string]string `json:"env,omitempty"`
-	HookConfig map[string]any    `json:"hookConfig,omitempty"`
-	HookArgs   []string          `json:"hookArgs,omitempty"`
-	MCPFlag    []string          `json:"mcpFlag,omitempty"`
-	PromptMode string            `json:"promptMode,omitempty"`
-	PromptFlag string            `json:"promptFlag,omitempty"`
-	ModelFlag  string            `json:"modelFlag,omitempty"`
+	Name         string            `json:"name"`
+	Label        string            `json:"label,omitempty"`
+	Command      []string          `json:"command,omitempty"`
+	Env          map[string]string `json:"env,omitempty"`
+	HookConfig   map[string]any    `json:"hookConfig,omitempty"`
+	HookArgs     []string          `json:"hookArgs,omitempty"`
+	MCPFlag      []string          `json:"mcpFlag,omitempty"`
+	PromptMode   string            `json:"promptMode,omitempty"`
+	PromptFlag   string            `json:"promptFlag,omitempty"`
+	ModelFlag    string            `json:"modelFlag,omitempty"`
+	DefaultModel string            `json:"defaultModel,omitempty"`
 	// SubmitDelayMs is the pause between pasting a prompt into the running
 	// harness and sending Enter (default 150): TUIs that read the Enter as
 	// part of the paste need a longer one.
@@ -85,17 +86,18 @@ type InstalledHarness struct {
 
 // Entry is one resolved picker item produced by MergeInstalled.
 type Entry struct {
-	ID         string            `json:"id"`
-	Name       string            `json:"name"`
-	Label      string            `json:"label,omitempty"`
-	Command    []string          `json:"command"`
-	Env        map[string]string `json:"env,omitempty"`
-	HookConfig map[string]any    `json:"hookConfig,omitempty"`
-	HookArgs   []string          `json:"hookArgs,omitempty"`
-	MCPFlag    []string          `json:"mcpFlag,omitempty"`
-	PromptMode string            `json:"promptMode,omitempty"`
-	PromptFlag string            `json:"promptFlag,omitempty"`
-	ModelFlag  string            `json:"modelFlag,omitempty"`
+	ID           string            `json:"id"`
+	Name         string            `json:"name"`
+	Label        string            `json:"label,omitempty"`
+	Command      []string          `json:"command"`
+	Env          map[string]string `json:"env,omitempty"`
+	HookConfig   map[string]any    `json:"hookConfig,omitempty"`
+	HookArgs     []string          `json:"hookArgs,omitempty"`
+	MCPFlag      []string          `json:"mcpFlag,omitempty"`
+	PromptMode   string            `json:"promptMode,omitempty"`
+	PromptFlag   string            `json:"promptFlag,omitempty"`
+	ModelFlag    string            `json:"modelFlag,omitempty"`
+	DefaultModel string            `json:"defaultModel,omitempty"`
 	// SubmitDelayMs: see HarnessConfig.
 	SubmitDelayMs int      `json:"submitDelayMs,omitempty"`
 	Headless      []string `json:"headless,omitempty"`
@@ -608,6 +610,19 @@ func ResolveEntry(harnessID string, cfg FileConfig) (Entry, bool) {
 	return entryFromConfig(merged, InstalledHarness{ID: id, Installed: hasBase}, custom, source), true
 }
 
+// WithRecordFields overlays the launch properties of an editable harness
+// record. Record fields absent from the map retain their file configuration.
+func (e Entry) WithRecordFields(fields map[string]any) (Entry, error) {
+	raw, err := json.Marshal(fields)
+	if err != nil {
+		return Entry{}, err
+	}
+	if err := json.Unmarshal(raw, &e); err != nil {
+		return Entry{}, err
+	}
+	return e, nil
+}
+
 func normalizedUserConfig(cfg FileConfig) map[string]HarnessConfig {
 	out := make(map[string]HarnessConfig, len(cfg.Harnesses))
 	for k, h := range cfg.Harnesses {
@@ -652,6 +667,7 @@ func overlayConfig(base, override HarnessConfig, id string) HarnessConfig {
 		PromptMode:    base.PromptMode,
 		PromptFlag:    base.PromptFlag,
 		ModelFlag:     cmp.Or(override.ModelFlag, base.ModelFlag),
+		DefaultModel:  cmp.Or(override.DefaultModel, base.DefaultModel),
 		SubmitDelayMs: cmp.Or(override.SubmitDelayMs, base.SubmitDelayMs),
 		Headless:      slices.Clone(base.Headless),
 		Shell:         base.Shell,
@@ -723,6 +739,7 @@ func entryFromConfig(c HarnessConfig, inv InstalledHarness, custom bool, source 
 		PromptMode:    c.PromptMode,
 		PromptFlag:    c.PromptFlag,
 		ModelFlag:     c.ModelFlag,
+		DefaultModel:  c.DefaultModel,
 		SubmitDelayMs: c.SubmitDelayMs,
 		Headless:      slices.Clone(c.Headless),
 		HeadlessStrip: slices.Clone(c.HeadlessStrip),

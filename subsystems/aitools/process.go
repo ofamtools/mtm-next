@@ -12,20 +12,23 @@ import (
 )
 
 // spawnPane starts the argv in a Matomeru pane and submits prompt through Matomeru.
-func spawnPane(mtm, title, harness, cwd, prompt string, argv []string) (string, error) {
-	args := []string{"pane", "spawn", "--json", "--title", title, "--harness", harness, "--cmd", shellCommand(argv)}
-	if cwd != "" {
-		args = append(args, "--cwd", cwd)
+func spawnPane(mtm, title string, launch Launch) (string, error) {
+	args := map[string]any{
+		"title": title, "harness": launch.Harness, "model": launch.Model,
+		"cwd": launch.Cwd, "prompt": launch.Prompt,
+		"task": os.Getenv("MTM_TASK_ID"), "project": os.Getenv("MTM_PROJECT_ID"),
 	}
-	if prompt != "" {
-		args = append(args, "--prompt", prompt)
+	if len(launch.Env) > 0 {
+		args["env"] = launch.Env
 	}
-	for _, anchor := range [][2]string{{"--task", "MTM_TASK_ID"}, {"--project", "MTM_PROJECT_ID"}} {
-		if id := os.Getenv(anchor[1]); id != "" {
-			args = append(args, anchor[0], id)
-		}
+	if !launch.useConfiguredCommand {
+		args["cmd"] = shellCommand(launch.Argv)
 	}
-	raw, err := runProcess(append([]string{mtm}, args...))
+	payload, err := json.Marshal(args)
+	if err != nil {
+		return "", err
+	}
+	raw, err := runProcess([]string{mtm, "mcp", "call", "pane.spawn", string(payload)})
 	if err != nil {
 		return "", err
 	}

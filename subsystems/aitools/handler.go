@@ -96,6 +96,6 @@ func (handlerRunner) Run(argv []string) error {
 }
 
 func (r handlerRunner) RunInteractive(argv []string) error {
-	_, err := spawnPane(r.mtm, filepath.Base(argv[0]), "zsh", "", "", argv)
+	_, err := spawnPane(r.mtm, filepath.Base(argv[0]), Launch{Harness: "zsh", Argv: argv})
 	return err
 }
