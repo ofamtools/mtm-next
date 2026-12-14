@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -24,20 +25,22 @@ type Projector struct {
 	cache        *projectionCache
 	settingsSnap *settingsSnapshot
 	ephemeral    bool
+	homeDir      string
 }
 
 // NewProjector returns a Projector drawing with views and settings.
 func NewProjector(views *ViewRegistry, settings values.SettingsReader) *Projector {
+	home, _ := os.UserHomeDir()
 	return &Projector{
 		views: views, settings: settingsOrDefault(settings),
-		cache: newProjectionCache(maxProjectionCacheEntries),
+		cache: newProjectionCache(maxProjectionCacheEntries), homeDir: home,
 	}
 }
 
-func newEphemeralProjector(views *ViewRegistry, settings values.SettingsReader) *Projector {
+func newEphemeralProjector(views *ViewRegistry, settings values.SettingsReader, home string) *Projector {
 	return &Projector{
 		views: views, settings: settingsOrDefault(settings),
-		ephemeral: true,
+		ephemeral: true, homeDir: home,
 	}
 }
 
@@ -119,7 +122,7 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	page := p.pageNode(screen, lp, prefix, z, inOverlay, true, acc)
 	snap := p.activeSettings(acc)
 	if z == 0 {
-		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false), snap), trailNode(screen, layer)}, page.Children...)
+		page.Children = append([]ochazukeui.ViewNode{p.chromeRow(screen, tabStrip(screen.Tabs(), "tabs", false, false), snap), trailNode(screen, layer)}, page.Children...)
 		return page
 	}
 	return ochazukeui.ViewNode{
@@ -130,13 +133,24 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	}
 }
 
-func tabStrip(tabs values.TabBar, id string, inner bool) ochazukeui.ViewNode {
+func tabStrip(tabs values.TabBar, id string, inner, badges bool) ochazukeui.ViewNode {
 	pages := tabs.Pages()
 	facts := map[string]any{"active": tabs.Active(), "tabs": len(pages)}
 	if inner {
 		runs := make([]ochazukeui.InlineRun, 0, len(pages))
 		for i, page := range pages {
 			label, tone := page.TabTitle(), "muted"
+			if badges {
+				if i > 0 {
+					runs = append(runs, ochazukeui.InlineRun{Text: " "})
+				}
+				tone = "badge.off"
+				if i == tabs.Active() {
+					tone = "badge.accent"
+				}
+				runs = append(runs, ochazukeui.InlineRun{Kind: "badge", Label: " " + label + " ", Tone: tone})
+				continue
+			}
 			if i == tabs.Active() {
 				label, tone = label+" *", "accent"
 			}
@@ -256,7 +270,8 @@ func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 
 func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bool) ochazukeui.ViewNode {
 	tabs := r.InnerTabs()
-	strip := tabStrip(tabs, id+"/inner-tabs", true)
+	params := values.Args(r.ViewParams())
+	strip := tabStrip(tabs, id+"/inner-tabs", true, params.Bool("badgeTabs", false))
 	content := textNode(id+"/view", "No tabs open.", "muted")
 	if r.IsLoading() {
 		content = loadingRegion(id+"/view", r)
@@ -270,7 +285,32 @@ func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bo
 	} else if focused {
 		p.output.focus(content.ID)
 	}
-	node := p.WrapContainer(r, id, content, []ochazukeui.ViewNode{strip, content}, focused)
+	kids := []ochazukeui.ViewNode{strip}
+	if params.Bool("showTabHeader", false) && !r.IsLoading() && r.ViewKey() != "" {
+		record, rows := p.page.Record(), r.Nav().Items()
+		in := values.ViewInput{Record: &record, Set: &rows}
+		headerID := id + "/tab-header"
+		in.Params = p.regionParams(r, headerID, p.page.Route().Key())
+		in.Params["homeDir"] = p.projector.homeDir
+		if buffer, ok := p.screen.TerminalBuffer(record.Ref().ID); ok {
+			in.Terminal = &buffer
+		}
+		kids = append(kids, p.projectView(r, headerID, in, r.ViewKey(), p.page.Route().Key()))
+	}
+	if params.Bool("outsideTabFrame", false) {
+		frame := p.WrapContainer(r, id, content, []ochazukeui.ViewNode{content}, focused)
+		frame.ID, frame.Kind, frame.Title, frame.Border = id+"/content-frame", ochazukeui.KindPanel, r.Title(), true
+		frame.Box = layout.Constraints{Flex: 1}
+		frame.Scope, frame.Ref, frame.Facts = "", nil, nil
+		frame.Badges = append(frame.Badges, content.Badges...)
+		outer := p
+		outer.bare = true
+		node := outer.WrapContainer(r, id, content, append(kids, frame), focused)
+		node.Badges = nil
+		node.Box = layout.Constraints{Flex: 1}
+		return node
+	}
+	node := p.WrapContainer(r, id, content, append(kids, content), focused)
 	node.Badges = append(node.Badges, content.Badges...)
 	return node
 }
@@ -369,7 +409,7 @@ func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazuk
 	if sample, ok := r.ViewParams()["samplePage"].(values.Page); ok && sample.ID() != "" {
 		// Samples share page projection without joining the host focus chain.
 		p.output.warnings = append(p.output.warnings, sample.Warnings()...)
-		sampleProj := newEphemeralProjector(p.projector.views, sample.Settings())
+		sampleProj := newEphemeralProjector(p.projector.views, sample.Settings(), p.projector.homeDir)
 		sampleAcc := projection{now: p.output.now, settings: sampleProj.settingsSnapshot()}
 		node := sampleProj.pageNode(p.screen, sample, contentID+"/", p.z, false, false, &sampleAcc)
 		p.output.warnings = append(p.output.warnings, sampleAcc.warnings...)

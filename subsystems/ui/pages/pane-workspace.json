@@ -10,6 +10,25 @@
       "innerTabs": true,
       "mode": "pane-workspace",
       "baseMode": "inner-tabs",
+      "tabReturn": "workspace",
+      "viewKey": "record-header",
+      "source": {"from": "related", "kind": "lane", "scopeFields": ["task"], "sortBy": "title"},
+      "viewParams": {
+        "outsideTabFrame": true,
+        "badgeTabs": true,
+        "showTabHeader": true,
+        "headerPathField": "cwd",
+        "headerRelatedStatusField": "laneStatus",
+        "headerRelatedTonePrefix": "status.lane.",
+        "headerBadgeFields": ["harness", "agentModel", "thinking", "mode", "fast"],
+        "headerBadgeFallbacks": {"agentModel": "model", "thinking": "thinkingLevel", "mode": "agentMode", "fast": "fastMode"},
+        "headerBadgePrefixes": {"thinking": "Thinking", "mode": "Mode", "fast": "Fast"},
+        "headerStatusField": "runStatus"
+      },
+      "viewParamSettings": {
+        "badgeTabs": "panes.badgeTabStyle",
+        "showTabHeader": "panes.showWorkspaceHeader"
+      },
       "defaultTab": "live",
       "defaultTabSetting": "panes.paneDefaultTab",
       "tabs": [

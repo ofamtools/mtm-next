@@ -316,9 +316,13 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 		if msg.err != nil {
 			detail = msg.err.Error()
 		}
-		event := values.NewTerminalSpawnEvent(msg.pane, detail).
-			WithTabTarget(values.Args(msg.effect.Payload).String("tabTarget", "")).
-			WithFocusedHost()
+		args := values.Args(msg.effect.Payload)
+		event := values.NewTerminalSpawnEvent(msg.pane, detail).WithTabTarget(args.String("tabTarget", ""))
+		if origin := args.String("originFocus", ""); origin != "" {
+			event = event.WithOriginFocus(origin)
+		} else {
+			event = event.WithFocusedHost()
+		}
 		return m.step(event, msg.effect.Kind)
 	}
 	if errors.Is(msg.err, terminal.ErrNoPane) && msg.effect.PaneID != "" {
@@ -404,6 +408,12 @@ func (s terminalSpawner) Spawn(args values.Args) (values.Ref, error) {
 		}
 	}
 	fields := values.Map{"title": title, "harness": harness, "cwd": cwd}
+	if role := args.String("role", ""); role != "" {
+		fields["role"] = role
+	}
+	if parent, ok := args.Ref("parentPane"); ok {
+		fields["parentPane"] = parent
+	}
 	env := map[string]string{"MTM_DB": s.db}
 	if project, ok := args.Ref("project"); ok {
 		fields["project"] = project

@@ -160,7 +160,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"code": ochazukeui.KindMarkdown, "diff": ochazukeui.KindVStack, "composer": ochazukeui.KindVStack,
 		"toast": ochazukeui.KindCard, "theme-samples": ochazukeui.KindHStack,
 		"query-editor": ochazukeui.KindVStack, "sections": ochazukeui.KindScroll,
-		"stored_page": ochazukeui.KindScroll, "record-markdown": ochazukeui.KindScroll,
+		"stored_page": ochazukeui.KindScroll, "record-markdown": ochazukeui.KindScroll, "record-header": ochazukeui.KindVStack,
 		"relation-graph": ochazukeui.KindVStack, "approval-queue": ochazukeui.KindTable, "approval-detail": ochazukeui.KindScroll,
 		"paint": ochazukeui.KindVStack, "studio-preview": ochazukeui.KindVStack, "layout-canvas": ochazukeui.KindVStack,
 		"text": ochazukeui.KindText, "badge": ochazukeui.KindText, "field": ochazukeui.KindText,

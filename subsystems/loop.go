@@ -440,6 +440,9 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		args := values.Args{"ref": input.Ref()}
 		if host := input.TabTarget(); host != "" {
 			args["tabTarget"] = host
+			if origin := input.OriginFocus(); origin != "" {
+				args["originFocus"] = origin
+			}
 			if input.FocusHost() {
 				t.screen = t.screen.FocusTabHost(host)
 			}
@@ -732,7 +735,7 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 func routeWithParams(route values.Route, args values.Args) values.Route {
 	payload := maps.Clone(values.Map(args))
 	nested, _ := argumentMap(payload["params"])
-	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "topTab", "exactPage", "params", "refKinds", "replaceTab", "defaultAction"} {
+	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "originFocus", "topTab", "exactPage", "params", "refKinds", "replaceTab", "defaultAction"} {
 		delete(payload, name)
 	}
 	if len(payload) == 0 && len(nested) == 0 {
@@ -813,20 +816,6 @@ func (p *Prototype) stepTerminalClose(rs values.RunState, args values.Args) valu
 		return rs.Fail(err)
 	}
 	return rs.WithScreen(screen)
-}
-
-func (p *Prototype) stepTerminalSpawn(rs values.RunState, a values.Args) values.RunState {
-	project, task, cwd := p.terminalProjectArgs(a)
-	return rs.WithEffect(values.Effect{Kind: "pty.spawn", Payload: values.Map{
-		"harness":   a.String("harness", ""),
-		"cwd":       cwd,
-		"prompt":    a.String("prompt", ""),
-		"title":     a.String("title", ""),
-		"command":   a.Strings("command"),
-		"tabTarget": a.String("tabTarget", ""),
-		"project":   project.String(),
-		"task":      task.String(),
-	}})
 }
 
 func (p *Prototype) stepUINotify(rs values.RunState, a values.Args) values.RunState {

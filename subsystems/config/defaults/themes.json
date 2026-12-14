@@ -37,6 +37,13 @@
       "status.pinned": {"fg": "accent"},
       "status.unpinned": {"fg": "muted"},
       "status.snoozed": {"fg": "muted"},
+      "status.lane.planned": {"fg": "muted"},
+      "status.lane.running": {"fg": "info", "bold": true},
+      "status.lane.review": {"fg": "accent"},
+      "status.lane.merged": {"fg": "success"},
+      "status.lane.done": {"fg": "success"},
+      "status.lane.parked": {"fg": "warning"},
+      "status.lane.cancelled": {"fg": "error"},
       "status": {
         "fg": "muted"
       },

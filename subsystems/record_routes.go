@@ -77,5 +77,8 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 			return rs
 		}
 	}
+	if origin := a.String("originFocus", ""); origin != "" {
+		return rs.WithScreen(rs.Screen().OpenOriginTab(tabTarget, origin, page))
+	}
 	return rs.WithScreen(rs.Screen().OpenTargetTab(tabTarget, page))
 }

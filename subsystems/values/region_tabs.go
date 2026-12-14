@@ -23,7 +23,7 @@ func (r Region) mergeFixedTabs(fresh Region) Region {
 	pages := fresh.InnerTabs().Pages()
 	index := fresh.InnerTabs().Active()
 	for i, page := range pages {
-		if page.tabID == active.tabID {
+		if page.tabID == active.tabID && page.tabID != "" {
 			index = i
 		}
 		for _, old := range r.InnerTabs().pages {
@@ -37,6 +37,15 @@ func (r Region) mergeFixedTabs(fresh Region) Region {
 			}
 			break
 		}
+	}
+	for _, old := range r.InnerTabs().pages {
+		if old.tabID != "" {
+			continue
+		}
+		if old.Route().Key() == active.Route().Key() {
+			index = len(pages)
+		}
+		pages = append(pages, old)
 	}
 	return fresh.activateInnerTab(NewTabBar(pages, index))
 }

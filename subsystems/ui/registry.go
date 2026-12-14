@@ -96,6 +96,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	r.Register(AdapterFunc{Name: "show", Fn: r.buildShow, prepare: prepareShow, Traits: values.DefaultViewTraits("show")})
 	r.Register(storedPageAdapter{AdapterFunc{Name: "stored_page", Fn: r.buildStoredPage}})
 	register("record-markdown", buildRecordMarkdown)
+	register("record-header", buildRecordHeader)
 	register("edit", buildEdit)
 	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any { return tableInputs(in) }})
 	register("tree", r.buildTree)
