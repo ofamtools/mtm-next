@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Profiles, Show Focuses and View Switcher</title>
+<style>svg{max-width:100%;height:auto}body{font:16px system-ui;background:#101820;color:#eee;max-width:1100px;margin:auto;padding:40px}a{color:#7dd}section{padding:18px;margin:18px 0;background:#1c2c38}code{color:#fca}small{color:#7dd}input,button{padding:8px}table{width:100%;text-align:left}mark{background:#bba}</style>
+<h1>Profiles, Show Focuses and View Switcher</h1>
+<p>One property presenter; schema-driven focus discovery; inspectable config records.</p>
+<nav>
+<h2>Symbol Index</h2>
+<ul>
+<li>
+<a href="#data">config/kinds.json + defaults/show_focuses.json</a>
+<ul>
+<li>show.focus schema and records</li>
+</ul>
+</li>
+<li>
+<a href="#values">values/show_focus.go</a>
+<ul>
+<li>ShowFocus · ShowRelation</li>
+<li>Record.AvailableShowFocuses · ShowRelations · ShowFocus · ShowRelationRecords</li>
+<li>Region.AvailableViews · ViewDescription · ShowFocus.MatchesField · MatchesRelation · PropertyOrder</li>
+</ul>
+</li>
+<li>
+<a href="#ui">ui/show.go + show_focus.go + registry.go</a>
+<ul>
+<li>buildShow · focusShowProperties · showRelationBand</li>
+<li>ViewRegistry show.* resolution · DefaultViewTraits inheritance</li>
+</ul>
+</li>
+<li>
+<a href="#switcher">ui/view_switcher.go</a>
+<ul>
+<li>RegionProjector.viewSwitcherDropdown · withViewSwitcherDropdown</li>
+</ul>
+</li>
+<li><a href="#overflow">rendering/badge_overflow.go + paint.go</a><ul>
+<li>engine.Paint · hasHeaderBadges · flowHeaderBadges</li>
+</ul></li>
+<li><a href="#runtime">ui/runtime.go + values/runtime_subjects.go</a><ul>
+<li>Runtime.Query · Screen.HasRuntimeKind</li>
+</ul></li>
+<li><a href="#followers">values/collection_follow.go</a><ul>
+<li>Page.syncCollectionFollower · Region.LoadCollection</li>
+</ul>
+</li>
+<li>
+<a href="#page">pages/agent_profiles.json</a>
+</li>
+</ul>
+</nav>
+<input id="filter" placeholder="Filter cards">
+<input id="highlight" placeholder="Highlight search">
+<label>
+<input id="cross" type="checkbox">Cross-boundary only</label>
+<button onclick="document.querySelectorAll('details').forEach(x=>x.open=true)">Expand All</button>
+<button onclick="document.querySelectorAll('details').forEach(x=>x.open=false)">Collapse All</button>
+<section id="flow" data-cross="true">
+<h2>Projection flow <small>CROSS-SUBSYSTEM</small>
+</h2>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1224.232 214.25" width="1224.232" height="214.25" style="--bg:#1a1b26;--fg:#a9b1d6;--line:#3d59a1;--accent:#7aa2f7;--muted:#565f89;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="233.855,58.45 257.855,58.45 257.855,90.9 281.855,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="233.855,123.35000000000001 257.855,123.35000000000001 257.855,90.9 281.855,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="470.523,90.9 518.523,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="693.8530000000001,90.9 717.8530000000001,90.9 717.8530000000001,58.45 741.853,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="693.8530000000001,90.9 717.8530000000001,90.9 717.8530000000001,123.35000000000001 741.8530000000002,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="891.2480000000002,123.35000000000001 915.2480000000002,123.35000000000001 915.2480000000002,90.9 1002.9739999999999,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="H" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="891.2480000000002,123.35000000000001 915.2480000000002,123.35000000000001 915.2480000000002,155.8 939.2480000000002,155.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="A" data-label="Config focus records" data-shape="rectangle">
+  <rect x="68.89899999999997" y="40" width="164.95600000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="151.37699999999998" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Config focus records</text>
+</g>
+<g class="node" data-id="B" data-label="Record schema resolver" data-shape="rectangle">
+  <rect x="281.855" y="72.45" width="188.668" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="376.189" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Record schema resolver</text>
+</g>
+<g class="node" data-id="C" data-label="Schema refs and relations" data-shape="rectangle">
+  <rect x="40" y="104.9" width="193.855" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="136.9275" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Schema refs and relations</text>
+</g>
+<g class="node" data-id="D" data-label="Region available views" data-shape="rectangle">
+  <rect x="518.523" y="72.45" width="175.32999999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="606.188" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Region available views</text>
+</g>
+<g class="node" data-id="E" data-label="Shared dropdown and picker" data-shape="rectangle">
+  <rect x="741.853" y="40" width="213.12099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="848.4134999999999" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Shared dropdown and picker</text>
+</g>
+<g class="node" data-id="F" data-label="Shared buildShow" data-shape="rectangle">
+  <rect x="741.8530000000002" y="104.9" width="149.39499999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="816.5505000000002" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Shared buildShow</text>
+</g>
+<g class="node" data-id="G" data-label="Every editable property" data-shape="rectangle">
+  <rect x="1002.9739999999999" y="72.45" width="181.25799999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1093.6029999999998" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Every editable property</text>
+</g>
+<g class="node" data-id="H" data-label="Live related links" data-shape="rectangle">
+  <rect x="939.2480000000002" y="137.35000000000002" width="142.726" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1010.6110000000001" y="155.8" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Live related links</text>
+</g>
+</svg>
+</section>
+<section id="data" data-cross="true">
+<h2>show.focus <small>DATA · CROSS-SUBSYSTEM</small>
+</h2>
+<p>Universal config noun: id, title, label, description, targetKinds, propertyHints, alwaysForSchemasWithRelations. Built-in and user/extension records share Query/Create/Update. settings show.focusViews and ui.showViewSwitcherDropdown default true.</p>
+<details>
+<summary>Calls and boundary</summary>config engine → values.Schema / Record (CROSS-SUBSYSTEM). records.baseSchema projects data.Schema.Relations into values.RelationSpec (CROSS-SUBSYSTEM). No noun-specific Go behavior.</details>
+</section>
+<section id="values" data-cross="true">
+<h2>Focus discovery <small>PURE · CROSS-TYPE</small>
+</h2>
+<p>Schema Fields and Relations determine availability. Single ref properties and declared single-target outgoing relations form the inline strip. Repeated ref properties and declared collection relations form bands. Focus hints reorder properties; every original index remains present exactly once.</p>
+<details>
+<summary>Calls and boundary</summary>AvailableShowFocuses → reader.Query(show.focus) (CROSS-SUBSYSTEM); ShowRelations → Schema fields/relations (INTERNAL); ShowFocus → focus matching (INTERNAL); Region.AvailableViews → Record.AvailableShowFocuses (CROSS-TYPE). Settings enter through loader ViewParams. The generic loader normalizes a detail follower with no explicit source to source.from=record, reusing existing hydration and preserving explicit source precedence. PropertyOrder partitions canonical indices (INTERNAL); the projected property-order cache is keyed by view as well as geometry. DefaultViewTraits inherits the nearest dotted adapter ancestor (INTERNAL).</details>
+</section>
+<section id="ui" data-cross="true">
+<h2>buildShow <small>CROSS-SUBSYSTEM</small>
+</h2>
+<p>Dynamic show.&lt;id&gt; keys reuse the show adapter preparation and renderer. Focus relation bands resolve through surfaceReaderFor and record relations. Existing propertyNode maintains editing and reference navigation; focusShowProperties preserves non-property controls and rearranges property nodes without changing canonical edit indices. InlineRun refs and commands expose live target navigation.</p>
+<details>
+<summary>Calls and boundary</summary>registry resolution → buildShow (INTERNAL); buildShow → Record.ShowFocus (CROSS-SUBSYSTEM), focusShowProperties / showRelationBand (INTERNAL), existing propertyNode (INTERNAL). Live targets carry record refs and route.open actions. showRelationBand calls Record.ShowRelationRecords (CROSS-SUBSYSTEM); that method calls GraphReader.Relations / Load / Related (CROSS-SUBSYSTEM). ShowFocus.MatchesField, MatchesRelation and PropertyOrder are pure schema comparisons (INTERNAL).</details>
+</section>
+<section id="switcher" data-cross="true">
+<h2>viewSwitcherDropdown <small>PURE · CROSS-SUBSYSTEM</small>
+</h2>
+<p>WrapContainer adds ▾ Label · gV, view.pick ActionHint, currentView/currentViewLabel/availableViews props whenever multiple views exist. Opt-out removes only this decoration. Picker reads the same labels/descriptions and marks current.</p>
+<details>
+<summary>Calls and boundary</summary>WrapContainer → viewSwitcherDropdown (INTERNAL); viewSwitcherDropdown → Region.AvailableViews / ViewDescription (CROSS-SUBSYSTEM); stepPickRegionView → Region.ViewDescription (CROSS-SUBSYSTEM).</details>
+</section>
+<section id="page">
+<h2>Agent Profiles <small>DATA</small>
+</h2>
+<p>Master-detail: profiles list with table/cards/rich, query filter and required columns; detail follows profiles through show. Universal records.create (palette or noun g c), edit/archive/relate capabilities apply unchanged. The browse n key retains next-match behavior as approved by the owner.</p>
+</section>
+<section id="overflow" data-cross="true">
+<h2>Header metadata wrapping <small>PURE · CROSS-SUBSYSTEM</small></h2>
+<p><code>engine.Paint</code> resolves the actual active theme and expands cards before measuring current geometry. <code>hasHeaderBadges</code> detects framed panels. <code>flowHeaderBadges</code> preserves every badge, action and property, adding styled wrapped rows only when the frame cannot fit them. Wide frames retain their existing header. Wrapped metadata respects the leading content inset and leaves original content spacing intact. Each pass replaces its own overflow rows, so resize and repeated paints cannot duplicate them.</p>
+<p>Outgoing calls: <code>Paint → ui.Measure</code> <small>CROSS-SUBSYSTEM</small>; <code>Paint → hasHeaderBadges / flowHeaderBadges</code> <small>INTERNAL</small>; <code>flowHeaderBadges → ui.CompileInlineRuns</code> <small>CROSS-SUBSYSTEM</small>; recursive traversal and ANSI display-width/wrapping helpers <small>INTERNAL</small>. Both terminal and structured surface trees receive the same metadata layout.</p>
+</section>
+<section id="runtime" data-cross="true">
+<h2>Runtime kind discovery <small>CROSS-SUBSYSTEM</small></h2>
+<p><code>Runtime.Query</code> asks <code>Screen.HasRuntimeKind</code> before materializing runtime records. Discovery inspects mounted refs, nested and inactive pages, inputs and transient collection records without projecting properties or mutation lenses. Custom transient kinds retain query semantics; unrelated focus-definition queries do not invalidate runtime synchronization.</p>
+<p>Outgoing calls: <code>Runtime.Query → Screen.HasRuntimeKind</code> <small>CROSS-SUBSYSTEM</small>; <code>Runtime.Query → ensureSynced</code> <small>INTERNAL</small>; <code>Screen.HasRuntimeKind → Layers / Tabs / Ref / ApplicationRef</code> <small>INTERNAL</small>; page, region, input and record reference access through their methods <small>CROSS-TYPE</small>.</p>
+</section>
+<section id="followers" data-cross="true">
+<h2>Selected record followers <small>CROSS-TYPE</small></h2>
+<p>Ordinary immediate detail followers infer the shared record source when none is declared. Explicit sources and effective follow modes keep precedence. <code>syncCollectionFollower</code> and <code>LoadCollection</code> reuse a selected transient record in memory, while persisted selections reload through their reader. Library routes therefore retain their transient title and navigation properties.</p>
+<p>Outgoing calls: follower resolution, selection and collection mapping <small>INTERNAL</small>; record refs and selected nav records <small>CROSS-TYPE</small>; <code>GraphReader.Load</code> <small>CROSS-SUBSYSTEM</small>.</p>
+</section>
+<section>
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<tr>
+<th>Caller</th>
+<th>Callee</th>
+<th>Contract</th>
+</tr>
+<tr>
+<td>records</td>
+<td>data → values</td>
+<td>Schema relations</td>
+</tr>
+<tr>
+<td>values</td>
+<td>GraphReader</td>
+<td>Focus records / targets</td>
+</tr>
+<tr>
+<td>ui</td>
+<td>values</td>
+<td>Property presentations</td>
+</tr>
+<tr>
+<td>subsystems picker</td>
+<td>values</td>
+<td>View description</td>
+</tr>
+</table>
+<p>Additional boundaries: <code>ui.Runtime → values.Screen</code> for refs-only kind discovery; <code>rendering → ochazuke/ui</code> for current-theme measurement and inline badge presentation; <code>values.Page → GraphReader</code> for persisted follower reloads.</p>
+<h2>Verification</h2>
+<p>Availability and opt-out; exact property coverage across layouts; live relations and links; custom focus CRUD; profile loader/create/edit; dropdown properties/actions and picker. Required root, race, targeted, build/vet and local gate serially through heavy.</p>
+</section>
+<script>function filter(){document.querySelectorAll('section').forEach(s=>s.style.display=(!s.textContent.toLowerCase().includes(document.querySelector('#filter').value.toLowerCase())||(document.querySelector('#cross').checked&&!s.dataset.cross))?'none':'')}document.querySelector('#filter').oninput=filter;document.querySelector('#cross').onchange=filter;document.querySelector('#highlight').oninput=e=>{document.querySelectorAll('section').forEach(s=>s.style.outline=e.target.value&&s.textContent.toLowerCase().includes(e.target.value.toLowerCase())?'2px solid #fc8':'none')}</script>
+</html>

@@ -298,6 +298,7 @@ func (r *presentationReader) Load(ref values.Ref) (values.Record, error) {
 	if err != nil {
 		return values.Record{}, err
 	}
+	rec = rec.WithReader(r)
 	if rec.Schema().Presentation != nil {
 		return rec, nil
 	}
@@ -309,6 +310,7 @@ func (r *presentationReader) Query(spec values.QuerySpec) (values.RecordSet, err
 	if err != nil {
 		return values.RecordSet{}, err
 	}
+	set = set.Project(r, func(rec values.Record) values.Record { return rec.WithReader(r) })
 	if spec.Kind != "" && r.cfg.presentations.shared(spec.Kind) == nil {
 		return set, nil
 	}
@@ -321,6 +323,8 @@ func (r *presentationReader) Related(from values.Ref, hop string) ([]values.Reco
 		return nil, err
 	}
 	for i, rec := range items {
+		rec = rec.WithReader(r)
+		items[i] = rec
 		if rec.Schema().Presentation == nil {
 			items[i] = rec.WithPresentation(r.cfg.presentations.shared(rec.Kind()))
 		}

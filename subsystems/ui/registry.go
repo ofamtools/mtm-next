@@ -60,6 +60,9 @@ func (r *ViewRegistry) register(a ViewAdapter, build viewBuilder) {
 func (r *ViewRegistry) Lookup(key string) (ViewAdapter, bool) {
 	r.mu.RLock()
 	a, ok := r.adapters[key]
+	if !ok && strings.HasPrefix(key, "show.") {
+		a, ok = r.adapters["show"]
+	}
 	r.mu.RUnlock()
 	return a.adapter, ok
 }

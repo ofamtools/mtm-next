@@ -121,6 +121,9 @@ func (p *projector) schemaOf(kind string) (values.Schema, bool) {
 	if source := p.owner.served.source(kind); source != nil {
 		if declared, ok := source.Schema(kind); ok {
 			declared.Parent, declared.Refs, declared.Paths = out.Parent, out.Refs, out.Paths
+			if len(declared.Relations) == 0 {
+				declared.Relations = out.Relations
+			}
 			if out.Presentation != nil {
 				declared.Presentation = out.Presentation
 			}
@@ -142,6 +145,9 @@ func (p *projector) baseSchema(kind string) (values.Schema, data.Schema, bool) {
 		SummaryField: src.SummaryField, DefaultColumns: append([]string(nil), src.DefaultColumns...),
 		Parent: place.Parent, Refs: place.Refs, Paths: place.Paths,
 		Presentation: p.owner.presentationOf(kind).Clone(),
+	}
+	for _, rel := range src.Relations {
+		out.Relations = append(out.Relations, values.RelationSpec{Kind: rel.Kind, Title: rel.Title, TargetKinds: append([]string(nil), rel.TargetKinds...), Direction: rel.Direction, FirstMatch: rel.FirstMatch})
 	}
 	if !found {
 		out.Kind, out.Title, out.Plural = kind, kind, kind

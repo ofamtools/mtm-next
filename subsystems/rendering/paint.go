@@ -116,8 +116,14 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	} else {
 		root, _ = flowVerticalGrids(root, verticalColumns, layout.Solved{})
 	}
-	styledTree := viewtree.New(root, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
+	styledRoot := root
 	root = e.renderCardLists(root, theme, tree.FocusID(), size, tree.Screen(), focusBg)
+	if hasHeaderBadges(root) {
+		geometry := ui.Measure(root, theme, tree.FocusID(), size.Width, size.Height)
+		root = flowHeaderBadges(root, geometry)
+		styledRoot = flowHeaderBadges(styledRoot, geometry)
+	}
+	styledTree := viewtree.New(styledRoot, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
 	paintRoot, _ := projectMarkdownHighlights(root)
 	frame, solved := e.render(paintRoot, theme, tree.FocusID(), size.Width, size.Height)
 	painted := Painted{Tree: styledTree, Theme: theme, Size: size, ANSI: frame.ANSI, Layout: e.measuredLayout(solved, root, theme)}

@@ -1,0 +1,97 @@
+[
+  {
+    "id": "automations",
+    "title": "Automations & Schedules",
+    "label": "Automations",
+    "description": "Schedules, saved prompts, deliveries, triage rules, and runs",
+    "targetKinds": [
+      "schedule",
+      "schedule.occurrence",
+      "prompt",
+      "delivery",
+      "triage.rule",
+      "run",
+      "command"
+    ],
+    "propertyHints": [
+      "cron",
+      "scheduleKind",
+      "promptRef",
+      "harness",
+      "model",
+      "agentProfile",
+      "trigger",
+      "action",
+      "enabled",
+      "priority",
+      "watchMode",
+      "watchQueues"
+    ]
+  },
+  {
+    "id": "slack",
+    "title": "Slack & Oncall",
+    "label": "Slack & Oncall",
+    "description": "Slack channels, threads, messages, users, signals, and oncall triage",
+    "targetKinds": [
+      "slack.channel",
+      "slack.user",
+      "slack.thread",
+      "slack.message",
+      "signal",
+      "triage.rule"
+    ],
+    "propertyHints": [
+      "channelId",
+      "threadKey",
+      "watchStatus",
+      "taskType",
+      "authorSlackId",
+      "authorHandle",
+      "authorEmail",
+      "readAt",
+      "dismissedAt"
+    ]
+  },
+  {
+    "id": "work",
+    "title": "Work & Agents",
+    "label": "Work & Agents",
+    "description": "Tasks, lanes, panes, agent profiles, harnesses, models, turns, docs, and context",
+    "targetKinds": [
+      "task",
+      "lane",
+      "pane",
+      "agent.profile",
+      "agent.role",
+      "harness",
+      "model",
+      "turn",
+      "document",
+      "artifact",
+      "context",
+      "note"
+    ],
+    "propertyHints": [
+      "workStatus",
+      "laneStatus",
+      "runStatus",
+      "parent",
+      "parentPane",
+      "parentLane",
+      "task",
+      "lane",
+      "pane",
+      "harness",
+      "model",
+      "role"
+    ]
+  },
+  {
+    "id": "relations",
+    "title": "Relations & Connections",
+    "label": "Relations",
+    "description": "Every single-valued link and related collection on this record",
+    "alwaysForSchemasWithRelations": true
+  }
+]

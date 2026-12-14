@@ -11,24 +11,25 @@ import (
 // settingsSnapshot caches all Projector-consumed settings for one monotonic
 // settings revision, avoiding ~23 config.Load calls per region per frame.
 type settingsSnapshot struct {
-	source              values.SettingsReader
-	rev                 int64
-	cacheable           bool
-	modalFixedSize      bool
-	modalWidthPct       int
-	modalHeightPct      int
-	indexListWidth      int
-	hasIndexListWidth   bool
-	tableQueryHeader    string
-	showSystemStats     bool
-	showScopeBadge      bool
-	systemStatsWarnPct  int
-	systemStatsErrorPct int
-	pickerHintKeys      bool
-	pickerHintModes     string
-	pickerHintAlphabet  string
-	splitRatios         map[string]int
-	baseParams          values.Map
+	source                   values.SettingsReader
+	rev                      int64
+	cacheable                bool
+	modalFixedSize           bool
+	modalWidthPct            int
+	modalHeightPct           int
+	indexListWidth           int
+	hasIndexListWidth        bool
+	tableQueryHeader         string
+	showSystemStats          bool
+	showScopeBadge           bool
+	showViewSwitcherDropdown bool
+	systemStatsWarnPct       int
+	systemStatsErrorPct      int
+	pickerHintKeys           bool
+	pickerHintModes          string
+	pickerHintAlphabet       string
+	splitRatios              map[string]int
+	baseParams               values.Map
 }
 
 func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *settingsSnapshot {
@@ -72,23 +73,24 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		base["statusGlyphs"] = maps.Clone(objects.Map("status.glyphs"))
 	}
 	return &settingsSnapshot{
-		source:              s,
-		rev:                 rev,
-		cacheable:           cacheable,
-		modalFixedSize:      s.Bool("modal.fixedSize", true),
-		modalWidthPct:       s.Int("modal.widthPct", 70),
-		modalHeightPct:      s.Int("modal.heightPct", 70),
-		indexListWidth:      listWidth,
-		hasIndexListWidth:   listWidth != math.MinInt,
-		tableQueryHeader:    s.String("table.queryHeader", "inline"),
-		showSystemStats:     s.Bool("chrome.showSystemStats", true),
-		showScopeBadge:      s.Bool("region.showScopeBadge", true),
-		systemStatsWarnPct:  s.Int("chrome.systemStatsWarnPct", 80),
-		systemStatsErrorPct: s.Int("chrome.systemStatsErrorPct", 92),
-		pickerHintKeys:      hintKeys,
-		pickerHintModes:     hintModes,
-		pickerHintAlphabet:  hintAlphabet,
-		baseParams:          base,
+		source:                   s,
+		rev:                      rev,
+		cacheable:                cacheable,
+		modalFixedSize:           s.Bool("modal.fixedSize", true),
+		modalWidthPct:            s.Int("modal.widthPct", 70),
+		modalHeightPct:           s.Int("modal.heightPct", 70),
+		indexListWidth:           listWidth,
+		hasIndexListWidth:        listWidth != math.MinInt,
+		tableQueryHeader:         s.String("table.queryHeader", "inline"),
+		showSystemStats:          s.Bool("chrome.showSystemStats", true),
+		showScopeBadge:           s.Bool("region.showScopeBadge", true),
+		showViewSwitcherDropdown: s.Bool("ui.showViewSwitcherDropdown", true),
+		systemStatsWarnPct:       s.Int("chrome.systemStatsWarnPct", 80),
+		systemStatsErrorPct:      s.Int("chrome.systemStatsErrorPct", 92),
+		pickerHintKeys:           hintKeys,
+		pickerHintModes:          hintModes,
+		pickerHintAlphabet:       hintAlphabet,
+		baseParams:               base,
 	}
 }
 

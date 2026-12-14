@@ -117,7 +117,15 @@ func (r Region) AvailableViews() []string {
 				defaults = append(defaults, "tree")
 			}
 		case RegionDetail:
-			defaults = []string{"show", "cards"}
+			defaults = []string{"show"}
+			if Args(r.viewParams).Bool("showFocusViews", true) {
+				if rec, ok := r.Selected(); ok {
+					for _, focus := range rec.AvailableShowFocuses() {
+						defaults = append(defaults, focus.ViewKey())
+					}
+				}
+			}
+			defaults = append(defaults, "cards")
 		case RegionMarkdown:
 			defaults = []string{"markdown", "show"}
 		}

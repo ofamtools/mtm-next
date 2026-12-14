@@ -1,6 +1,9 @@
 package values
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // ViewTrait names one declarative interaction capability contributed by a view
 // adapter or composed template.
@@ -173,8 +176,19 @@ func DefaultViewTraits(viewKey string) ViewTraits {
 	if viewKey == "" || viewKey == "composition" {
 		return ViewTraits{}
 	}
-	if traits, ok := defaultViewTraits[viewKey]; ok {
-		return traits.Clone()
+	for key := viewKey; key != ""; {
+		if traits, ok := defaultViewTraits[key]; ok {
+			out := traits.Clone()
+			if key != viewKey {
+				out.LeafViews = append([]string{viewKey}, out.LeafViews...)
+			}
+			return out
+		}
+		index := strings.LastIndexByte(key, '.')
+		if index < 0 {
+			break
+		}
+		key = key[:index]
 	}
 	return ViewTraits{LeafViews: []string{viewKey}}
 }
