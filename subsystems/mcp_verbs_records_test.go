@@ -82,6 +82,8 @@ func TestRecordMCPPhase2SpecAndRegistration(t *testing.T) {
 		"data.redo",
 		"data.retype",
 		"data.duplicate",
+		"data.derive",
+		"record.derive",
 		"data.relation.move",
 		"data.inherit_from",
 		"data.derive_links",

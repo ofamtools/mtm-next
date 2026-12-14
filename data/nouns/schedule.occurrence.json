@@ -81,6 +81,20 @@
       "name": "message",
       "type": "string",
       "description": "notification message snapshot"
+    },
+    {
+      "name": "pane",
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ]
+    },
+    {
+      "name": "delivery",
+      "type": "ref",
+      "refKinds": [
+        "delivery"
+      ]
     }
   ],
   "statusColumns": [

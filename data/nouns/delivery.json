@@ -1,0 +1,96 @@
+{
+  "kind": "delivery",
+  "title": "Delivery",
+  "plural": "Deliveries",
+  "fields": [
+    {
+      "name": "prompt",
+      "type": "ref",
+      "refKinds": [
+        "prompt"
+      ]
+    },
+    {
+      "name": "pane",
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ]
+    },
+    {
+      "name": "occurrence",
+      "type": "ref",
+      "refKinds": [
+        "schedule.occurrence"
+      ]
+    },
+    {
+      "name": "harness",
+      "type": "ref",
+      "refKinds": [
+        "harness"
+      ]
+    },
+    {
+      "name": "model",
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ]
+    },
+    {
+      "name": "deliveryStatus",
+      "type": "string",
+      "default": "queued",
+      "enum": [
+        "queued",
+        "dispatched",
+        "delivered",
+        "failed",
+        "cancelled"
+      ]
+    },
+    {
+      "name": "mode",
+      "type": "string"
+    },
+    {
+      "name": "text",
+      "type": "string",
+      "role": "body",
+      "description": "Payload captured at dispatch time; later prompt edits do not rewrite it"
+    },
+    {
+      "name": "retryOf",
+      "type": "ref",
+      "refKinds": [
+        "delivery"
+      ]
+    },
+    {
+      "name": "error",
+      "type": "string"
+    },
+    {
+      "name": "dispatchedAt",
+      "type": "string"
+    },
+    {
+      "name": "completedAt",
+      "type": "string"
+    },
+    {
+      "name": "actor",
+      "type": "string"
+    }
+  ],
+  "summaryField": "deliveryStatus",
+  "defaultColumns": [
+    "prompt",
+    "deliveryStatus",
+    "pane",
+    "dispatchedAt"
+  ],
+  "relations": [],
+  "position": 192
+}

@@ -3,6 +3,7 @@ package subsystems
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -18,6 +19,8 @@ func (p *Prototype) registerRecordMCPPhase2Steps(steps map[string]func(values.Ru
 	steps["data.redo"] = p.stepDataRedo
 	steps["data.retype"] = p.stepDataRetype
 	steps["data.duplicate"] = p.stepDataDuplicate
+	steps["data.derive"] = p.stepDataDerive
+	steps["record.derive"] = p.stepDataDerive
 	steps["data.relation.move"] = p.stepDataRelationMove
 	steps["data.inherit_from"] = p.stepDataInheritFrom
 	steps["data.derive_links"] = p.stepDataDeriveLinks
@@ -134,6 +137,40 @@ func (p *Prototype) stepDataDuplicate(rs values.RunState, args values.Args) valu
 		return rs.Fail(err)
 	}
 	return rs.WithValue("", res)
+}
+
+func (p *Prototype) stepDataDerive(rs values.RunState, args values.Args) values.RunState {
+	b, err := json.Marshal(args["sources"])
+	if err != nil {
+		return rs.Fail(err)
+	}
+	var raw []any
+	if err = json.Unmarshal(b, &raw); err != nil {
+		return rs.Fail(err)
+	}
+	var sources []values.Ref
+	for _, v := range raw {
+		ref, err := parseRequiredRefArg(values.Args{"ref": v}, "ref")
+		if err != nil {
+			return rs.Fail(err)
+		}
+		sources = append(sources, ref)
+	}
+	fields := values.Map{}
+	if v, ok := args["fields"]; ok {
+		b, err = json.Marshal(v)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		if err = json.Unmarshal(b, &fields); err != nil {
+			return rs.Fail(err)
+		}
+	}
+	out, err := p.records.DeriveRecord(sources, args.String("targetKind", ""), args.Bool("inline", false), fields, callActorID(rs, args))
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", out)
 }
 
 func (p *Prototype) stepDataRelationMove(rs values.RunState, args values.Args) values.RunState {
@@ -396,6 +433,8 @@ func recordMCPPhase2VerbSpecs() []values.VerbSpec {
 	contextKindEnum := []string{"url", "pr", "file", "doc", "gdoc", "sheet", "code", "ref", "issue", "commit", "branch", "repo", "error", "image", "command", "dir"}
 
 	return []values.VerbSpec{
+		{ID: "data.derive", NounKind: "data", Method: "derive", Description: "Create a record from ordered source records in one undoable change set.", Params: deriveParams()},
+		{ID: "record.derive", NounKind: "record", Method: "derive", Description: "Create a record from ordered source records in one undoable change set.", Params: deriveParams()},
 		{
 			ID:          "data.task_tree",
 			NounKind:    "data",
@@ -634,5 +673,15 @@ func recordMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "id", Type: "string", Required: true, Description: "clip ID"},
 			},
 		},
+	}
+}
+
+func deriveParams() []values.ParamSpec {
+	return []values.ParamSpec{
+		{Name: "sources", Type: "list", Required: true, Description: "Ordered source refs: kind:id strings or {kind,id} objects"},
+		{Name: "targetKind", Type: "string", Required: true, Description: "Kind of record to create"},
+		{Name: "inline", Type: "bool", Description: "Copy source bodies instead of intent references"},
+		{Name: "fields", Type: "object", Description: "Explicit fields override derived values"},
+		{Name: "by", Type: "string", Description: "Actor identifier"},
 	}
 }

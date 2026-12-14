@@ -1,0 +1,93 @@
+{
+  "kind": "prompt",
+  "title": "Prompt",
+  "plural": "Prompts",
+  "fields": [
+    {
+      "name": "title",
+      "type": "string"
+    },
+    {
+      "name": "body",
+      "type": "string",
+      "role": "body",
+      "showFormat": "markdown"
+    },
+    {
+      "name": "promptStatus",
+      "type": "string",
+      "default": "draft",
+      "enum": [
+        "draft",
+        "ready"
+      ]
+    },
+    {
+      "name": "task",
+      "type": "ref",
+      "refKinds": [
+        "task"
+      ]
+    },
+    {
+      "name": "harness",
+      "type": "ref",
+      "refKinds": [
+        "harness"
+      ]
+    },
+    {
+      "name": "model",
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ]
+    },
+    {
+      "name": "agentProfile",
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "derived_from",
+      "title": "Derived From",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "attach",
+      "title": "Attach",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tag",
+      "direction": "outgoing",
+      "targetKinds": [
+        "tag"
+      ]
+    },
+    {
+      "kind": "about",
+      "title": "About",
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "title",
+  "defaultColumns": [
+    "title",
+    "promptStatus",
+    "task",
+    "harness",
+    "model"
+  ],
+  "position": 191
+}

@@ -18,7 +18,8 @@
         "daily",
         "run",
         "check",
-        "agent_queue"
+        "agent_queue",
+        "prompt"
       ],
       "description": "remind the owner, daily check-off, run a command, check something, or drain the agent queue"
     },
@@ -109,6 +110,56 @@
       "type": "string",
       "description": "extra prompt instructions for agent_queue schedules",
       "showFormat": "markdown"
+    },
+    {
+      "name": "promptRef",
+      "type": "ref",
+      "refKinds": [
+        "prompt"
+      ]
+    },
+    {
+      "name": "model",
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ]
+    },
+    {
+      "name": "agentProfile",
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ]
+    },
+    {
+      "name": "channelList",
+      "type": "ref",
+      "refKinds": [
+        "list"
+      ]
+    },
+    {
+      "name": "searchKinds",
+      "type": "list"
+    },
+    {
+      "name": "tagAny",
+      "type": "list"
+    },
+    {
+      "name": "tagAll",
+      "type": "list"
+    },
+    {
+      "name": "tagCombos",
+      "type": "list"
+    },
+    {
+      "name": "skipIfEmpty",
+      "type": "bool",
+      "default": true,
+      "description": "Skip a configured search when no active records match"
     }
   ],
   "defaultColumns": [
