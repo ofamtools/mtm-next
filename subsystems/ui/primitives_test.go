@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -263,5 +264,100 @@ func TestLaneCardStatusColorAndSublaneSwatchStrip(t *testing.T) {
 		if !seenBg[tone] {
 			t.Errorf("missing distinct solid swatch bg %q for status %q (seen=%v)", tone, st, seenBg)
 		}
+	}
+}
+
+func TestSwatchStripGlyphsAndOverflow(t *testing.T) {
+	g := newFakeGraph()
+	g.add("lane", "root", values.Map{"id": "root", "title": "Big Wave", "laneStatus": "running"})
+	parent := load(t, g, "lane", "root")
+	for i := range 12 {
+		status := "done"
+		switch i {
+		case 0:
+			status = "running"
+		case 1:
+			status = "review"
+		case 11:
+			status = "parked"
+		}
+		g.add("lane", fmt.Sprintf("c%02d", i), values.Map{
+			"id":         fmt.Sprintf("c%02d", i),
+			"title":      fmt.Sprintf("Child %02d", i),
+			"laneStatus": status,
+			"parentLane": parent.Ref(),
+		})
+	}
+
+	views := NewViewRegistry(nil)
+	node, err := views.Build("swatch-strip", values.ViewInput{
+		Record: &parent,
+		Params: values.Map{
+			"childKind":      "lane",
+			"parentField":    "parentLane",
+			"statusField":    "laneStatus",
+			"swatch":         "   ",
+			"gap":            " ",
+			"maxItems":       10,
+			"overflowFormat": "...%d...",
+			"glyphTone":      "swatch.glyph",
+			"glyphMap":       values.Map{"running": "▶", "review": "◈", "parked": "‖"},
+			"toneMap":        values.Map{"running": "info", "review": "warning", "parked": "accent", "done": "success"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("build swatch-strip: %v", err)
+	}
+	runs, ok := node.Props["runs"].([]ochazukeui.InlineRun)
+	if !ok {
+		t.Fatalf("missing runs: %#v", node.Props["runs"])
+	}
+	// 4 head + 1 overflow (...4...) + 4 tail = 9 tokens + 8 gaps = 17 runs
+	if len(runs) != 17 {
+		t.Fatalf("run count = %d, want 17: %+v", len(runs), runs)
+	}
+	if runs[0].Text != " ▶ " || runs[0].Tone != "swatch.glyph" || runs[0].Bg != "info" {
+		t.Fatalf("running swatch = %+v, want centered ▶ on info with swatch.glyph", runs[0])
+	}
+	if runs[2].Text != " ◈ " || runs[2].Tone != "swatch.glyph" || runs[2].Bg != "warning" {
+		t.Fatalf("review swatch = %+v, want centered ◈ on warning with swatch.glyph", runs[2])
+	}
+	if runs[4].Text != "   " || runs[4].Tone != "" || runs[4].Bg != "success" {
+		t.Fatalf("done swatch = %+v, want 3 spaces on success with no text/tone", runs[4])
+	}
+	if runs[8].Text != "...4..." || runs[8].Tone != "muted" {
+		t.Fatalf("overflow run = %+v, want ...4... muted", runs[8])
+	}
+	if runs[16].Text != " ‖ " || runs[16].Tone != "swatch.glyph" || runs[16].Bg != "accent" {
+		t.Fatalf("parked swatch = %+v, want centered ‖ on accent with swatch.glyph", runs[16])
+	}
+	if node.Facts["swatchCount"] != 12 || node.Facts["shownCount"] != 8 || node.Facts["hiddenCount"] != 4 {
+		t.Fatalf("facts = %+v", node.Facts)
+	}
+
+	// Opt-outs: swatchStripMaxItems=0 shows all 12, swatchStripGlyphs=false uses plain 3-space swatches.
+	unbounded, err := views.Build("swatch-strip", values.ViewInput{
+		Record: &parent,
+		Params: values.Map{
+			"childKind":           "lane",
+			"parentField":         "parentLane",
+			"statusField":         "laneStatus",
+			"swatch":              "   ",
+			"gap":                 " ",
+			"swatchStripMaxItems": 0,
+			"swatchStripGlyphs":   false,
+			"glyphMap":            values.Map{"running": "▶"},
+			"toneMap":             values.Map{"running": "info", "done": "success"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("build unbounded swatch-strip: %v", err)
+	}
+	unboundedRuns := unbounded.Props["runs"].([]ochazukeui.InlineRun)
+	if len(unboundedRuns) != 23 {
+		t.Fatalf("unbounded run count = %d, want 23 (12 swatches + 11 gaps)", len(unboundedRuns))
+	}
+	if unboundedRuns[0].Text != "   " || unboundedRuns[0].Tone != "" {
+		t.Fatalf("glyphs disabled swatch = %+v, want plain 3 spaces", unboundedRuns[0])
 	}
 }

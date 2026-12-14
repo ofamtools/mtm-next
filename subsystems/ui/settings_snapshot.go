@@ -57,6 +57,8 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		"cardColorBy":              s.String("cards.colorBy", "noun"),
 		"cardFlipEnabled":          s.Bool("cards.flipEnabled", true),
 		"distinctFlagStyling":      s.Bool("ui.distinctFlagStyling", true),
+		"swatchStripMaxItems":      s.Int("ui.swatchStripMaxItems", 10),
+		"swatchStripGlyphs":        s.Bool("ui.swatchStripGlyphs", true),
 		"cardPaged":                s.Bool("cards.paged", true),
 		"paintShowGrid":            s.Bool("paint.showGrid", true),
 		"showZeroBadges":           s.Bool("cards.showZeroBadges", false),

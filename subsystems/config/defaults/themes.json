@@ -5,6 +5,7 @@
     "tones": {
       "input.cursor": {"reverse": true},
       "md.strike": {"strikethrough": true},
+      "swatch.glyph": {"fg": "bg", "bold": true},
       "status.flag.pinned": {"fg": "accent", "bold": true},
       "status.flag.marked": {"fg": "info", "bold": true},
       "status.flag.starred": {"fg": "warning", "bold": true},

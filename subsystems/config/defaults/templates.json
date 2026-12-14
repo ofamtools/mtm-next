@@ -52,8 +52,16 @@
         "childKind":"lane",
         "parentField":"parentLane",
         "statusField":"laneStatus",
-        "swatch":"  ",
+        "swatch":"   ",
         "gap":" ",
+        "maxItems":10,
+        "overflowFormat":"...%d...",
+        "glyphTone":"swatch.glyph",
+        "glyphMap":{
+          "running":"▶",
+          "review":"◈",
+          "parked":"‖"
+        },
         "toneMap":{
           "planned":"muted",
           "running":"info",
