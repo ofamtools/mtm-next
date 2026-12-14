@@ -178,6 +178,15 @@ func (p *projector) mergeFields(src data.Schema, served []values.Field) []values
 	return fields
 }
 
+// SchemaProperties projects the declared properties of a stored noun schema.
+func SchemaProperties(schema data.Schema) []values.Field {
+	fields := make([]values.Field, 0, len(schema.Fields))
+	for _, spec := range schema.Fields {
+		fields = append(fields, fieldDef(schema, spec, spec.Name, spec.Name))
+	}
+	return fields
+}
+
 // fieldDef is the values.Field definition of spec under name.
 func fieldDef(schema data.Schema, spec data.FieldSpec, name, label string) values.Field {
 	def := values.Field{Name: name, Label: label, Kind: fieldKind(spec), Choices: choices(schema, spec)}

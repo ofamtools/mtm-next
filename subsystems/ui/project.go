@@ -490,7 +490,7 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	if p.tableQueryHeader(r, view) == "inline" {
 		prefix = append(prefix, inlineQueryHeader(r.Nav(), id))
 	}
-	prefix = append(prefix, collectionFilterChips(r.Nav(), id)...)
+	prefix = append(prefix, collectionFilterChips(r.Nav(), id, p.bare)...)
 	ti, has := r.Input()
 	if has && !ti.AboveTree() && content.Facts["inlineInput"] == true {
 		focusID := content.ID
@@ -566,6 +566,9 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 	node.Box = layout.Constraints{Flex: 1}
 	if label, ok := content.Props["subtitle"].(string); ok && label != "" {
 		node.Badges = append(node.Badges, ochazukeui.Badge{Text: label, Tone: "muted"})
+	}
+	if badge, ok := collectionPresetBadge(r.Nav()); ok {
+		node.Badges = append(slices.Clone(node.Badges), badge)
 	}
 	return node
 }

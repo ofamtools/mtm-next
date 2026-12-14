@@ -272,9 +272,8 @@ func (h *panesHarness) selectUnreadOccurrence(ref values.Ref, glyph string) erro
 	nav := h.region("nav").Nav()
 	for i, row := range h.rail() {
 		gutter := nav.RowGutter(row)
-		if row.Ref() == ref && slices.ContainsFunc(gutter, func(cell values.ChoiceOption) bool {
-			return cell.Label == glyph
-		}) {
+		// The unread marker can share a glyph with a pane identity.
+		if row.Ref() == ref && len(gutter) >= 2 && gutter[len(gutter)-2].Label == glyph {
 			for range len(h.rail()) {
 				switch cursor := h.region("nav").Nav().Window().Cursor; {
 				case cursor < i:

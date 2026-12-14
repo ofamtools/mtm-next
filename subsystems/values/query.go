@@ -54,6 +54,12 @@ type QueryDraft struct {
 	optionCache    map[string][]QueryOption
 	archiveCounts  map[string]int
 
+	editPresetLinks bool
+	linkedPresetIDs []string
+	sharePresets    bool
+	presetIDs       []string
+	presetSelection bool
+
 	groupConfigAfterBadges bool
 }
 
@@ -64,8 +70,13 @@ func (n Nav) QueryDraft(mode QueryMode, defaults []string, showInputBar bool) (Q
 	}
 	fields = n.queryDraftFields(fields)
 	d := QueryDraft{mode: mode, showInputBar: showInputBar, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: fields,
-		rules: n.filter.Rules(), sort: n.SortRules(), groups: n.GroupFields(),
-		defaultRules: n.defaultRules, defaultSort: n.defaultSort, defaultGroups: n.defaultGroups}
+		rules: n.Filter().Rules(), sort: n.SortRules(), groups: n.GroupFields(),
+		defaultRules: n.withLinkedRules(n.defaultRules, n.defaultPresets), defaultSort: n.defaultSort, defaultGroups: n.defaultGroups, editPresetLinks: true}
+	for _, link := range n.presetLinks {
+		if slices.Contains(n.activePresets, link.id) && !slices.ContainsFunc(n.filter.rules, func(rule FilterRule) bool { return rule.Field == link.rule.Field }) {
+			d.linkedPresetIDs = append(d.linkedPresetIDs, link.id)
+		}
+	}
 	if n.collectionQuery != nil && source.TotalItems() > source.Len() {
 		active, err := n.collectionQuery.load((FilterSpec{}).WithRules([]FilterRule{EqualRule("archiveStatus", "active")}), nil, NewPagination(1, 1))
 		if err != nil {

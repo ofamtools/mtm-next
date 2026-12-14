@@ -21,7 +21,9 @@
         "sortBy": "updatedAt",
         "fallbackAll": true,
         "includeArchived": true,
-        "showDeadSetting": "portal.showDeadPanes"
+        "showDeadSetting": "portal.showDeadPanes",
+        "presetDefaults": {"hide-defunct-panes": false},
+        "presetDefaultOffWhen": {"hide-archived": "portal.showDeadPanes"}
       }
     }
   ]

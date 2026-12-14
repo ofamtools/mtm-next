@@ -228,6 +228,8 @@
           {"name": "queryFilter", "label": "Query filter", "kind": "bool"},
           {"name": "filterItemsParam", "label": "Filter items route parameter", "kind": "text"},
           {"name": "includeArchived", "label": "Include archived", "kind": "bool"},
+          {"name": "presetDefaults", "label": "Preset defaults", "kind": "object"},
+          {"name": "presetDefaultOffWhen", "label": "Preset default off when setting", "kind": "object"},
           {"name": "where", "label": "Where", "kind": "object"},
           {"name": "items", "label": "Items", "kind": "list", "itemKind": "object"}
         ],
@@ -482,6 +484,32 @@
         {"name": "description", "label": "Description", "kind": "text"},
         {"name": "options", "label": "Options", "kind": "list"}
       ]
+    }
+  },
+  {
+    "kind": "preset",
+    "file": "presets.json",
+    "idField": "id",
+    "bases": ["config.defaults/presets.json"],
+    "fromNoun": true,
+    "schema": {
+      "fields": [
+        {"name": "kinds", "label": "Applies to kinds", "kind": "list", "itemKind": "text"},
+        {"name": "rules", "label": "Filter rules", "kind": "list", "itemKind": "object", "itemSchemaRef": "preset.rule"}
+      ],
+      "defs": {
+        "preset.rule": [
+          {"name": "field", "label": "Property", "kind": "text"},
+          {"name": "alternatives", "label": "Alternatives", "kind": "list", "itemKind": "object", "itemSchemaRef": "preset.predicate"},
+          {"name": "or", "label": "OR", "kind": "bool"}
+        ],
+        "preset.predicate": [
+          {"name": "field", "label": "Property", "kind": "text"},
+          {"name": "op", "label": "Operator", "kind": "text"},
+          {"name": "value", "label": "Value", "kind": "text"},
+          {"name": "mode", "label": "Match mode", "kind": "text"}
+        ]
+      }
     }
   },
   {

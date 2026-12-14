@@ -133,7 +133,7 @@ func (n Nav) sectionGroups(group Group) []Group {
 	total, page := 0, 0
 	if n.sections {
 		if n.collectionQuery == nil {
-			items = items.Filter(n.filter)
+			items = items.Filter(n.effectiveFilter(n.filter))
 		}
 		total = items.Len()
 		if n.sectionLimit > 0 {
@@ -178,7 +178,10 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	groups := slices.DeleteFunc(slices.Clone(d.groups), func(expr string) bool { return strings.TrimSpace(expr) == "" })
 	sameOrder := slices.Equal(n.groupFields, groups) && slices.Equal(n.sortRules, d.sort)
 	ordered := len(groups) > 0 || len(d.sort) > 0
-	filter := base.WithRules(d.rules).withoutEmptyRules()
+	priorPresets := n.activePresets
+	n, rules := n.applyPresetDraft(d)
+	presetsChanged := !slices.Equal(priorPresets, n.activePresets)
+	filter := base.WithRules(rules).withoutEmptyRules()
 	var sameVisibility bool
 	var nextHidden, nextShown []string
 	if d.sections {
@@ -187,12 +190,12 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 		nextHidden, nextShown = d.columnVisibilityDelta()
 		sameVisibility = slices.Equal(n.hiddenColumns, nextHidden) && slices.Equal(n.shownColumns, nextShown)
 	}
-	if sameOrder && n.queryOrder == ordered && filter.equivalent(n.filter) && sameVisibility {
+	if !presetsChanged && sameOrder && n.queryOrder == ordered && filter.equivalent(n.filter) && sameVisibility {
 		return n
 	}
 	n.groupFields = groups
 	n.sortRules = slices.Clone(d.sort)
-	reload := !sameOrder || ordered != n.queryOrder
+	reload := presetsChanged || !sameOrder || ordered != n.queryOrder
 	n.queryOrder = ordered
 	if d.sections {
 		n.hiddenSections = slices.Clone(d.hidden)

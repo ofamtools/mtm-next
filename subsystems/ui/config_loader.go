@@ -273,7 +273,14 @@ func (a *PageAssembler) populateRegionForLoad(rc values.RegionConfig, spec value
 			return values.Region{}, err
 		}
 	}
-	return a.withRegionTabs(values.NewRegion(spec), rc, shell)
+	region := values.NewRegion(spec)
+	if !region.IsCollectionFollower() {
+		kinds := append(slices.Clone(rc.Source.Kinds), rc.Source.Kind)
+		kinds = append(kinds, values.Args(a.route.Params).String("kind", ""))
+		defaults, _ := a.route.Params["presetDefaults"].(values.Map)
+		region = region.WithCollectionPresets(a.reader, a.settings, kinds, defaults)
+	}
+	return a.withRegionTabs(region, rc, shell)
 }
 
 // resolveRegionSpec resolves rc's settings, references, layout metadata, and

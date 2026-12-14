@@ -1,0 +1,18 @@
+{
+  "kind": "preset",
+  "title": "Preset",
+  "plural": "Presets",
+  "summaryField": "description",
+  "defaultColumns": ["title", "presetKind", "kinds", "group", "defaultOn", "priority"],
+  "fields": [
+    {"name": "id", "type": "string"},
+    {"name": "title", "type": "string"},
+    {"name": "description", "type": "string"},
+    {"name": "presetKind", "type": "string", "default": "query"},
+    {"name": "kinds", "type": "list"},
+    {"name": "rules", "type": "list"},
+    {"name": "defaultOn", "type": "bool"},
+    {"name": "priority", "type": "int"},
+    {"name": "group", "type": "string"}
+  ]
+}

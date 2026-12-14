@@ -264,6 +264,8 @@ type SourceConfig struct {
 	Items                    []Map                 `json:"items,omitempty"`            // items source: rows used when the route supplies none
 	WithoutItems             *SourceConfig         `json:"withoutItems,omitempty"`     // alternative when no route or static items are supplied
 	WithoutRef               *SourceConfig         `json:"withoutRef,omitempty"`       // alternative for a route with no record subject
+	PresetDefaults           Map                   `json:"presetDefaults,omitempty"`
+	PresetDefaultOffWhen     map[string]string     `json:"presetDefaultOffWhen,omitempty"`
 	IncludeArchived          bool                  `json:"includeArchived,omitempty"`
 	Panes                    *PanesNavConfig       `json:"panes,omitempty"`     // panes sources: the Live Panes rail as data
 	PanesFrom                string                `json:"panesFrom,omitempty"` // "page/region" whose panes config this source shares

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Query presets</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;background:#f3f6f7;color:#20313c;max-width:64rem;margin:2rem auto;padding:0 1rem}
+nav,article,section{margin:1rem 0;padding:1rem 1.3rem;background:#fff;border:1px solid #cbd9df}
+h2{font-size:1.2rem;margin-top:0}summary,button{cursor:pointer}details details{margin-left:1rem}li{margin:.3rem 0}
+code,kbd{color:#5e398a}a{color:#145c7d}b{color:#22644e}b[data-cross]{color:#853e0f}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:.4rem;border-bottom:1px solid #cbd9df}
+button,label{margin:.25rem}pre{overflow:auto;background:#f3f6f7;padding:.8rem}article[data-highlight]{outline:2px solid #a76512}
+</style>
+<h1>Query presets on collections</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<details open><summary>subsystems/values/query_presets.go</summary>
+<details open><summary><code>QueryPreset</code> and <code>Nav</code></summary>
+<ul>
+<li><a href="#schema">ID, title, kinds, rules, default, priority and group</a></li>
+<li><a href="#mount">ReadQueryPresets, WithQueryPresets, QueryPresets</a></li>
+<li><a href="#compose">ActivePresets, WithPresets, effectiveFilter</a></li>
+<li><a href="#defaults">Default rules, linked badges, reset and refresh</a></li>
+</ul></details>
+<details open><summary><code>Region</code> and <code>Screen</code></summary>
+<ul><li><a href="#scope">Region.WithPresets, Region.ActivePresets, Screen.ApplyQueryPresets</a></li></ul>
+</details></details>
+<details open><summary>subsystems/query_presets.go</summary><details open><summary><code>Prototype</code></summary>
+<ul><li><a href="#actions">Picker, save and toggle actions</a></li></ul></details></details>
+<details open><summary>subsystems/ui/config_loader.go and subsystems/values/collection_follow.go</summary>
+<ul><li><a href="#mount">PageAssembler.populateRegionForLoad, Region.followCollectionTargets</a></li></ul></details>
+<details open><summary>subsystems/values/panes_nav.go and panes_focus.go</summary>
+<ul><li><a href="#panes">Nav.projectPanes, Nav.renderPanes, panesNavState.unreadGroups</a></li></ul></details>
+<details open><summary>subsystems/ui/project.go</summary><details open><summary><code>RegionProjector</code></summary>
+<ul><li><a href="#projection">WrapContainer, AttachInput</a></li></ul></details></details>
+<details open><summary>subsystems/ui/registry.go</summary>
+<ul><li><a href="#projection">collectionPresetBadge, collectionFilterChips</a></li></ul></details>
+<details open><summary>cmd/mtm-next/config_records.go</summary><ul><li><a href="#cli">runConfigRecords</a></li></ul></details>
+<details open><summary>Schema, defaults and bindings</summary><ul>
+<li><a href="#schema">data/nouns/preset.json, config/kinds.json and config/defaults/presets.json</a></li>
+<li><a href="#actions">catalog/verbs.json, catalog/bindings.json and query.presetsEnabled</a></li></ul></details>
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-boundary calls</label>
+</nav>
+<article id="schema" data-boundary><h2>Preset records <b data-cross>CROSS-SUBSYSTEM</b></h2>
+<p><code>config</code> reads the noun schema, built-in presets, contributions and overrides with the same kind registry and JSON record layers as routes and settings. <code>fromNoun</code> names the schema source for that config kind. The kind declaration supplies container editing metadata for list elements. New records inherit the noun’s declared property defaults. Configs lists the preset kind through its existing noun rail. Presets can be created, edited and inspected as ordinary records. The picker reads the current records through <code>GraphReader.Query</code>.</p>
+<pre>{
+  "id": "hide-archived",
+  "title": "Hide archived",
+  "description": "Show active records",
+  "presetKind": "query",
+  "kinds": ["*"],
+  "rules": [{"field": "archiveStatus",
+             "alternatives": [{"op": "eq", "value": "active"}]}],
+  "defaultOn": true,
+  "priority": 10,
+  "group": "visibility"
+}</pre>
+<p><code>rules</code> uses the existing <code>FilterRule</code> array and <code>PropertyPredicate</code> alternatives. AND composes presets. Alternatives and OR groups within a preset keep their current meaning. Defaults declare archive, unread, pin, star, task and lane status, pane liveness and attention, and open question rules.</p></article>
+<article id="mount" data-boundary><h2>Collection mount <b data-cross>CROSS-SUBSYSTEM</b></h2>
+<p><code>PageAssembler.populateRegionForLoad</code> gives list and navigation regions their preset catalog. <code>Region.followCollectionTargets</code> mounts the same catalog against the follower’s resolved collection. Query sources expose declared output kinds even when empty. Other collections derive member kinds from their source. Presets use the kind of the record being filtered, so a task predicate in a mixed collection applies to its task rows.</p>
+<ul><li><b data-cross>CROSS-SUBSYSTEM</b> <code>PageAssembler.populateRegionForLoad</code> calls the values collection mount and supplies settings plus the existing graph reader.</li>
+<li><b>INTERNAL</b> <code>ReadQueryPresets</code> decodes the query-kind rows, orders by priority and title, and reports invalid explicit rule values through page diagnostics. The record remains editable through Configs.</li>
+<li><b>CROSS-TYPE</b> <code>Region.followCollectionTargets</code> attaches presets through <code>Nav.WithQueryPresets</code>.</li></ul></article>
+<article id="compose"><h2>Filtering <b>PURE</b></h2>
+<p><code>Nav.WithPresets</code> replaces the selected IDs. An empty selection is valid. The effective filter combines independent preset expressions with the existing search/filter query and the saved manual rule expression. The query adapter passes that filter to the reader before pagination. In-memory, outline, grouped and rail views use the same effective filter in their existing projections.</p>
+<ul><li><b>INTERNAL</b> <code>Nav.ActivePresets</code> copies the selected IDs. <code>Nav.WithPresets</code> reloads the current filter source and restores the selected row when present.</li>
+<li><b>CROSS-TYPE</b> <code>Nav.effectiveFilter</code> composes <code>FilterSpec.And</code> expressions. It uses the existing structural rule vocabulary for kind-scoped expressions.</li>
+<li><b>INTERNAL</b> A refresh resolves the existing IDs against the new catalog. Inherited defaults follow config edits. Explicit selections survive refresh, including an empty selection.</li></ul></article>
+<article id="defaults"><h2>Defaults and the query editor <b>PURE</b></h2>
+<p>A preset can own an equivalent editable default rule from the source. The existing filter editor still shows that rule. Removing the badge turns off its linked preset. Editing the badge retains the new rule as a manual filter. Independently authored manual rules and inline text survive picker changes. A default preset whose rule contradicts an explicit source default stays available in the picker and starts unchecked on that source.</p>
+<p>Source <code>presetDefaults</code> sets an initial check by preset ID. A named setting can suppress that check. Route arguments can override either value for a particular collection.</p>
+<p><code>Nav.ClearFilter</code> restores source rules and the matching default preset IDs. <code>Nav.ClearQuery</code> also restores sort, group and visibility. The editor’s filter and full resets restore the same defaults. The opt-out keeps existing collection defaults and disables the preset bindings.</p>
+<ul><li><b>INTERNAL</b> <code>Nav.QueryDraft</code> supplies linked badges alongside manual rules and captures editable defaults.</li>
+<li><b>INTERNAL</b> <code>Nav.WithQuery</code> reconciles the linked rows before applying manually edited rules and the other collection controls.</li></ul></article>
+<article id="scope"><h2>Apply to a mounted collection <b>PURE</b></h2>
+<ul><li><b>CROSS-TYPE</b> <code>Region.ActivePresets</code> and <code>Region.WithPresets</code> delegate to <code>Nav</code>.</li>
+<li><b>INTERNAL</b> <code>Screen.ApplyQueryPresets</code> uses the same declared query scope and region updates as other collection controls.</li></ul></article>
+<article id="panes"><h2>Live Panes <b>PURE</b></h2>
+<p>The rail already reads archived and defunct panes and exposes observed <code>live</code> on the candidate pane. The pane role’s equivalent source rule retains the same meaning when the host reports unavailable liveness. Regular pane indexes can use the declared status fallback when the source supplies no liveness property. The Everywhere rail’s Panes route explicitly opens an all-panes collection with Hide defunct unchecked. Presets evaluate the candidate before it enters a project group. Related unread rows and extras are record candidates too. The projected section header plus Everywhere and Back routes retain their structural roles. Pane collections use the same mounted preset catalog and effective filter as every list and tree.</p>
+<ul><li><b>CROSS-TYPE</b> <code>Nav.projectPanes</code> builds the effective matcher, filters the panes, and lets the existing rail projection produce groups, route rows and focus links.</li>
+<li><b>INTERNAL</b> <code>Nav.renderPanes</code> and <code>panesNavState.unreadGroups</code> use preset filtering on record candidates and preserve structural rows.</li></ul></article>
+<article id="actions" data-boundary><h2>Actions and keys <b data-cross>CROSS-SUBSYSTEM</b></h2>
+<p><kbd>g q</kbd> opens <code>query.presets</code>. Pick any matching preset or clear every check. <kbd>Enter</kbd> applies the selection. <kbd>g Q</kbd> opens the shared title input for <code>query.preset.save</code>. The same verb takes a title for named invocation. <code>query.preset.toggle</code> takes an ID. Bindings declare the opt-out and reuse browse and rail mode isolation.</p>
+<ul><li><b data-cross>CROSS-SUBSYSTEM</b> The picker refreshes the mounted preset catalog and calls <code>values.OpenMultiPicker</code>. Its callback pops the top overlay and calls <code>Screen.ApplyQueryPresets</code> for the captured region ID.</li>
+<li><b data-cross>CROSS-SUBSYSTEM</b> Save invokes the shared <code>input.open</code> or <code>records.create</code> verb with the focus collection’s rules.</li>
+<li><b data-cross>CROSS-SUBSYSTEM</b> Toggle resolves the supplied preset ID against the region’s catalog and calls <code>Screen.ApplyQueryPresets</code>.</li></ul></article>
+<article id="projection" data-boundary><h2>Preset badge and filter chips <b data-cross>CROSS-SUBSYSTEM</b></h2>
+<p>Panel regions show the active preset count in the existing title badge row. Bare regions show the same count after the predicate chips. An empty selection leaves the count absent.</p>
+<ul>
+<li><code>RegionProjector.WrapContainer</code> calls <code>regionScopeProps</code>, <code>showScopeBadge</code>, <code>scopeBadge</code>, and <code>collectionPresetBadge</code> <b>INTERNAL</b>. It uses <code>Region.NounKind</code>, <code>Region.ID</code>, <code>Region.Kind</code>, <code>Region.Title</code>, and <code>Region.Nav</code> <b data-cross>CROSS-SUBSYSTEM</b>. It appends the preset badge to the panel title badges.</li>
+<li><code>RegionProjector.AttachInput</code> calls <code>tableQueryHeader</code>, <code>inlineQueryHeader</code>, <code>collectionFilterChips</code>, <code>coreRef</code>, and <code>queryBar</code> <b>INTERNAL</b>. It reads <code>Region.Nav</code>, <code>Region.Input</code>, and the active input’s properties <b data-cross>CROSS-SUBSYSTEM</b>. It passes the bare-region flag to the chip renderer.</li>
+<li><code>collectionFilterChips</code> calls <code>collectionPresetBadge</code> and <code>textNode</code> <b>INTERNAL</b>. It reads <code>Nav.FilterPredicates</code> and formats each predicate with <code>values.FormatFilterPredicate</code> <b data-cross>CROSS-SUBSYSTEM</b>.</li>
+<li><code>collectionPresetBadge</code> reads <code>Nav.ActivePresets</code> <b data-cross>CROSS-SUBSYSTEM</b> and formats the count as a badge.</li>
+</ul></article>
+<article id="cli" data-boundary><h2>Config noun CLI <b data-cross>CROSS-SUBSYSTEM</b></h2>
+<p><code>runConfigRecords</code> runs after existing commands and recognizes config kinds from the loaded config registry. It supports <code>list</code>, <code>show ID</code>, <code>create</code> and <code>edit ID</code> with the default app config directory or <code>--config-dir</code>. Readable list output shows IDs and names. Show displays properties. JSON output contains the complete records.</p>
+<ul><li><b>INTERNAL</b> <code>defaultNextConfigDir</code>, <code>ignoreHelp</code> and shared JSON or literal field flags.</li>
+<li><b data-cross>CROSS-SUBSYSTEM</b> <code>config.New</code>, <code>Config.Owns</code>, <code>Config.Query</code>, <code>Config.Load</code> and <code>Config.Create</code> use the same config store as the app.</li>
+<li><b data-cross>CROSS-SUBSYSTEM</b> <code>RecordSet.Items</code>, <code>Record.Raw</code> and <code>Record.Patch</code> read and mutate complete records.</li></ul></article>
+<section><h2>Boundary crossings matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody>
+<tr><td>CLI</td><td>Config and Values</td><td>Generic record persistence</td></tr>
+<tr><td>Config</td><td>Values</td><td>Record, GraphReader, schema</td></tr>
+<tr><td>UI assembly</td><td>Values</td><td>Mount a Nav with query presets</td></tr>
+<tr><td>Atomic actions</td><td>Values</td><td>Picker, selected region, apply</td></tr>
+<tr><td>Atomic save</td><td>Record creation</td><td>Preset properties</td></tr>
+<tr><td>Values</td><td>GraphReader</td><td>Effective collection query</td></tr>
+<tr><td>UI projection</td><td>Values</td><td>Active preset count</td></tr>
+</tbody></table></section>
+<script>
+const cards = [...document.querySelectorAll("article")];
+const accordions = [...document.querySelectorAll("details")];
+const filter = document.querySelector("#filter");
+const highlight = document.querySelector("#highlight");
+const boundary = document.querySelector("#boundary");
+function update() {
+  const query = filter.value.trim().toLowerCase();
+  const marker = highlight.value.trim().toLowerCase();
+  for (const card of cards) {
+    const content = card.textContent.toLowerCase();
+    card.hidden = (boundary.checked && !card.hasAttribute("data-boundary")) || (query !== "" && !content.includes(query));
+    card.toggleAttribute("data-highlight", marker !== "" && content.includes(marker));
+  }
+}
+document.querySelector("#expand").addEventListener("click", () => accordions.forEach(item => item.open = true));
+document.querySelector("#collapse").addEventListener("click", () => accordions.forEach(item => item.open = false));
+for (const control of [filter, highlight, boundary]) control.addEventListener("input", update);
+</script>
+</html>

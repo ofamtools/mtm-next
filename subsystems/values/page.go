@@ -148,6 +148,7 @@ func (p Page) Warnings() []string {
 	warnings := slices.Clone(p.warnings)
 	for _, region := range p.regions {
 		warnings = append(warnings, region.nav.warnings...)
+		warnings = append(warnings, region.nav.presetWarnings...)
 	}
 	return warnings
 }

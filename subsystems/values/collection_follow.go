@@ -86,7 +86,7 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 			return p, err
 		}
 	}
-	next, err := follower.followCollectionTargets(selected, p.route, p.reader, rev, targets)
+	next, err := follower.followCollectionTargets(selected, p.route, p.reader, rev, targets, p.settings)
 	if err != nil {
 		return p, err
 	}
@@ -103,12 +103,12 @@ func (s Screen) SyncCollections() (Screen, error) {
 }
 
 func (r Region) followCollection(record Record, route Route, reader GraphReader, rev int64) (Region, error) {
-	return r.followCollectionTargets(record, route, reader, rev, nil)
+	return r.followCollectionTargets(record, route, reader, rev, nil, nil)
 }
 
 const maxScopedNavs = 64
 
-func (r Region) followCollectionTargets(record Record, route Route, reader GraphReader, rev int64, targets []Ref) (Region, error) {
+func (r Region) followCollectionTargets(record Record, route Route, reader GraphReader, rev int64, targets []Ref, settings SettingsReader) (Region, error) {
 	ref := record.Ref()
 	var revision queryRevision
 	if r.source.From == SourceQuery && !ref.IsZero() {
@@ -132,6 +132,10 @@ func (r Region) followCollectionTargets(record Record, route Route, reader Graph
 	if err != nil {
 		return r, fmt.Errorf("region %s: %w", r.ID(), err)
 	}
+	fresh := r
+	fresh.nav = nav
+	defaults, _ := route.Params["presetDefaults"].(Map)
+	nav = fresh.WithCollectionPresets(reader, settings, nil, defaults).Nav()
 	switch {
 	case r.followRef == ref:
 		nav = r.nav.refresh(nav)
@@ -192,7 +196,7 @@ func (r Region) collectionFor(record Record, route Route, reader GraphReader) (N
 
 // LoadCollection resolves a collection follower's fresh Nav off the UI thread
 // for targetRef (falling back to reader.Load when needed).
-func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
+func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, reader GraphReader, targets []Ref, settings SettingsReader) (Nav, error) {
 	if targetRef.IsZero() {
 		selected = Record{}
 	} else if targetRef != selected.Ref() || r.source.From == SourceRecord {
@@ -219,7 +223,9 @@ func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, read
 	if err != nil {
 		return Nav{}, fmt.Errorf("region %s: %w", r.ID(), err)
 	}
-	return nav, nil
+	r.nav = nav
+	defaults, _ := route.Params["presetDefaults"].(Map)
+	return r.WithCollectionPresets(reader, settings, nil, defaults).Nav(), nil
 }
 
 func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {

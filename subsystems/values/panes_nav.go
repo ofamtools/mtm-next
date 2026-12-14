@@ -418,6 +418,7 @@ type panesExtra struct {
 
 // panesNavState is the Live Panes projection a Nav carries between rebuilds.
 type panesNavState struct {
+	presetMatches func(Record) bool
 	panesFocus
 	route           Route
 	config          PanesNavConfig
@@ -638,7 +639,7 @@ func (s *panesNavState) extrasOf(pane Record, top map[Ref]bool) []panesExtra {
 			}
 		}
 		for _, rec := range s.config.Rank.Rank(found) {
-			if seen[rec.Ref()] || top[rec.Ref()] {
+			if seen[rec.Ref()] || top[rec.Ref()] || !s.presetMatches(rec) {
 				continue
 			}
 			seen[rec.Ref()] = true
@@ -714,10 +715,12 @@ func (n Nav) projectPanes() Nav {
 	state := n.panes.clone()
 	state.rows = map[Ref]panesRow{}
 	state.extras = map[Ref][]panesExtra{}
-	state.updateChildren(n.filter)
+	filter := n.effectiveFilter(n.filter)
+	state.presetMatches = n.presetFilter().matcher(state.source.AllFields()...)
+	state.updateChildren(filter)
 	rows := state.source.OrderBy(n.sortRules)
 	var panes []Record
-	matches := n.filter.matcher(state.source.AllFields()...)
+	matches := filter.matcher(state.source.AllFields()...)
 	for _, pane := range rows.items {
 		if state.paneMatches(pane, matches) {
 			if state.paneView != "" {

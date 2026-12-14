@@ -969,10 +969,15 @@ func buildToast(in values.ViewInput) (ochazukeui.ViewNode, error) {
 }
 
 // collectionFilterChips presents the same predicate state for every collection adapter.
-func collectionFilterChips(nav values.Nav, id string) []ochazukeui.ViewNode {
+func collectionFilterChips(nav values.Nav, id string, bare bool) []ochazukeui.ViewNode {
 	var chips []string
 	for _, predicate := range nav.FilterPredicates() {
 		chips = append(chips, "["+values.FormatFilterPredicate(predicate)+"]")
+	}
+	if bare {
+		if badge, ok := collectionPresetBadge(nav); ok {
+			chips = append(chips, "["+badge.Text+"]")
+		}
 	}
 	if len(chips) == 0 {
 		return nil
@@ -980,4 +985,12 @@ func collectionFilterChips(nav values.Nav, id string) []ochazukeui.ViewNode {
 	node := textNode(id+"/filter-chips", strings.Join(chips, " "), "accent")
 	node.Box = layout.Constraints{FixedH: 1}
 	return []ochazukeui.ViewNode{node}
+}
+
+func collectionPresetBadge(nav values.Nav) (ochazukeui.Badge, bool) {
+	count := len(nav.ActivePresets())
+	if count == 0 {
+		return ochazukeui.Badge{}, false
+	}
+	return ochazukeui.Badge{Text: fmt.Sprintf("Presets %d", count), Tone: "accent"}, true
 }

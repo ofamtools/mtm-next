@@ -16,7 +16,7 @@
       "baseMode": "browse",
       "viewKey": "table",
       "columns": ["plural", "count"],
-      "source": {"from": "nouns", "kinds": ["noun", "page", "verb", "binding", "route", "theme", "setting", "handler"]}
+      "source": {"from": "nouns", "kinds": ["noun", "page", "verb", "binding", "route", "theme", "setting", "handler", "preset"]}
     },
     {
       "id": "catalog",
