@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -249,6 +250,20 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 	}
 	scroll.Gap = cardGap
 	scroll.Children = children
+	if line, ok := scroll.Props["cardScrollLine"].(int); ok {
+		// The scroll view uses region coordinates. Translate the focused
+		// card's line using the measured heights of preceding children.
+		offset := 0
+		for _, child := range children {
+			h := max(1, child.Box.FixedH)
+			if child.ID == focusID {
+				scroll.Props = maps.Clone(scroll.Props)
+				scroll.Props["offset"] = offset + min(line, max(0, h-rect.H))
+				break
+			}
+			offset += h + cardGap
+		}
+	}
 	return scroll
 }
 
@@ -404,6 +419,11 @@ func renderCardInterior(card ui.ViewNode, theme ui.Theme, innerW int, isFocused 
 
 	stack := ui.ViewNode{ID: card.ID + "/inner", Kind: ui.KindVStack, Children: rows}
 	maxH := max(len(rows)*4+4, 16)
+	for _, row := range rows {
+		if text, ok := row.Props["text"].(string); ok && row.Kind == ui.KindText && row.Box.FixedH == 0 {
+			maxH += utf8.RuneCountInString(text)/max(1, innerW/2) + 1
+		}
+	}
 	frame, solved := ui.Render(stack, theme, "", innerW, maxH)
 	contentH := 0
 	for _, child := range rows {

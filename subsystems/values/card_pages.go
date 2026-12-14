@@ -45,6 +45,9 @@ func (n Nav) WithCardPage(ref Ref, page int) Nav {
 		next[ref] = page
 	}
 	n.cardPages = next
+	if n.cardScrollRef == ref {
+		n.cardScrollRef, n.cardScrollLine = Ref{}, 0
+	}
 	return n
 }
 
@@ -60,6 +63,20 @@ func (n Nav) StepCardPage(ref Ref, delta, total int) Nav {
 		next += total
 	}
 	return n.WithCardPage(ref, next)
+}
+
+// CardScrollLine is the selected card's offset within its details face.
+func (n Nav) CardScrollLine(ref Ref) int {
+	if n.cardScrollRef == ref {
+		return n.cardScrollLine
+	}
+	return 0
+}
+
+func (n Nav) scrollCardDetails(ref Ref, delta int) Nav {
+	n.cardScrollLine = max(0, n.CardScrollLine(ref)+delta)
+	n.cardScrollRef = ref
+	return n
 }
 
 // CardExpanded reports whether ref is currently unfolded to show all properties inline.
@@ -96,43 +113,45 @@ func (n Nav) ToggleCardExpanded(ref Ref) Nav {
 	return n.WithCardExpanded(ref, !n.CardExpanded(ref))
 }
 
-// CardFaceCount returns how many faces/pages rec exposes (Front + Back/declared faces).
-// A record with declared faces has 1 (Front) + len(Faces); otherwise 2 (Front + Back)
-// whenever it has properties beyond its title.
+// CardFaceCount returns the front plus the declared faces, with a default
+// details face for records without a face declaration.
 func CardFaceCount(rec Record) int {
-	if pres := rec.Schema().Presentation; pres != nil && len(pres.Card.Faces) > 0 {
-		return 1 + len(pres.Card.Faces)
+	if pres := rec.Schema().Presentation; pres != nil {
+		return 1 + max(1, len(pres.Card.Faces))
 	}
-	if len(rec.DetailFields()) > 1 {
-		return 2
-	}
-	return 1
+	return 2
 }
 
-// CardPagingEnabled reports whether this Region exposes per-card flip/paging/expand actions.
+// CardPagingEnabled reports whether the active collection view exposes faces.
 func (r Region) CardPagingEnabled() bool {
-	if r.kind != RegionList && r.kind != RegionNav {
+	if (r.kind != RegionList && r.kind != RegionNav) || r.query != nil || r.input != nil {
 		return false
 	}
-	return (r.viewKey == "cards" || r.viewKey == "rich") && Args(r.viewParams).Bool("cardPaged", true)
+	return r.HasViewTrait(ViewTraitCardPaging) && Args(r.viewParams).Bool("cardPaged", true)
 }
 
 func (r Region) cardPageCapabilities() []Capability {
-	step := func(delta int) func(Region, Args) Region {
-		return func(cur Region, _ Args) Region {
-			rec, ok := cur.nav.Selected()
-			if !ok {
-				return cur
+	step := func(name, hint string, delta int) Capability {
+		cap := r.collectionCapability(name, hint, func(cur Region, _ Args) Region {
+			if rec, ok := cur.nav.Selected(); ok {
+				cur.nav = cur.nav.StepCardPage(rec.Ref(), delta, CardFaceCount(rec))
 			}
-			total := CardFaceCount(rec)
-			cur.nav = cur.nav.StepCardPage(rec.Ref(), delta, total)
 			return cur
+		})
+		apply := cap.Apply
+		cap.Apply = func(rs RunState, args Args) RunState {
+			settings := rs.Screen().Top().Page().Settings()
+			if settings != nil && (!settings.Bool("cards.flipEnabled", true) || !settings.Bool("cards.paged", true)) {
+				return rs
+			}
+			return apply(rs, args)
 		}
+		return cap
 	}
 	return []Capability{
-		r.collectionCapability("card.flip", "flip card face", step(1)),
-		r.collectionCapability("card.nextPage", "next card face", step(1)),
-		r.collectionCapability("card.prevPage", "previous card face", step(-1)),
+		step("card.flip", "flip card face", 1),
+		step("card.nextPage", "next card face", 1),
+		step("card.prevPage", "previous card face", -1),
 		r.collectionCapability("card.toggleExpand", "expand or collapse card properties", func(cur Region, _ Args) Region {
 			rec, ok := cur.nav.Selected()
 			if !ok {

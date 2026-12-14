@@ -812,7 +812,7 @@ func (r Region) interactionCapabilities() []Capability {
 		r.motionCapability("list.bottom", "bottom", DirBottom, UnitEdge),
 	)
 	caps = append(caps, r.collectionCapabilities()...)
-	if r.CardPagingEnabled() || (r.HasViewTrait(ViewTraitCardPaging) && Args(r.viewParams).Bool("cardPaged", true)) {
+	if r.CardPagingEnabled() {
 		caps = append(caps, r.cardPageCapabilities()...)
 	}
 	if record, ok := r.Selected(); ok {

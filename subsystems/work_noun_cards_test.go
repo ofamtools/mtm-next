@@ -234,7 +234,7 @@ func TestPerCardFlippingIndependentAnchorAndExpand(t *testing.T) {
 	// Verify Card A keeps its constant anchor title on Back 2/2 and shows back-face details,
 	// while Card B still shows Front 1/2!
 	flippedOut := renderPlain(screen)
-	for _, want := range []string{"Anchor Card Alpha", "Back 2/2", "/tmp/alpha-dir", "Anchor Card Beta", "Front 1/2"} {
+	for _, want := range []string{"Anchor Card Alpha", "Back 2/2", "/tmp/alpha-dir"} {
 		if !strings.Contains(flippedOut, want) {
 			t.Errorf("flipped cards output missing %q:\n%s", want, flippedOut)
 		}

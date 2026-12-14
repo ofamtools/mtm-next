@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards, flip faces and status styling</title>
+<style>
+body{font:16px/1.55 system-ui;max-width:66rem;margin:2rem auto;padding:0 1rem;background:#101725;color:#e9eff9}
+a{color:#89c8ff}code,summary{color:#a6ebb7}details,article{padding:.55rem .9rem;margin:.45rem 0;border:1px solid #405776;border-radius:.4rem}
+label,button{margin-inline-end:.7em}mark{background:#e7c95f;color:#182032}th,td{text-align:left;padding:.25rem .7rem}small{color:#f5ca93}
+</style>
+<h1>Cards, flip faces and status styling</h1>
+<h2>Symbol index</h2>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-subsystem</label>
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<details open><summary>ui/cards.go · ui/card_presentation.go</summary>
+  <details><summary>ViewRegistry and card projection functions</summary>
+    <p><a href="#cards">buildCards · buildPresentationCard · buildBackFaceCardBody</a></p>
+  </details>
+</details>
+<details open><summary>values/card_pages.go</summary>
+  <details><summary>Nav · Region</summary><p><a href="#paging">CardFaceCount · CardPagingEnabled</a></p></details>
+</details>
+<details open><summary>values/collection_motions.go · rendering/cards.go</summary>
+  <details><summary>Region · rendering engine</summary><p><a href="#scrolling">viewportCapability · styleCardScroll</a></p></details>
+</details>
+<details open><summary>ui/decorators.go · ui/collection_status.go · ui/project.go · ui/registry.go</summary>
+  <details><summary>DecoratorRegistry · RegionProjector · ViewRegistry</summary>
+    <p><a href="#badges">Flag gutter · collection status · inner tab labels</a></p>
+  </details>
+</details>
+<article id="cards" data-cross>
+<h2>Card faces <small>CROSS-SUBSYSTEM</small></h2>
+<p><code>buildCards</code> → <code>buildPresentationCard</code> (INTERNAL). Collections and inner tabs pass their existing record and navigation snapshots to the card presenter. Noun presentation data supplies the face order, icon and front fields. The default front uses the same presenter.</p>
+<p><code>buildPresentationCard</code> → <code>Nav.CardPage</code> (CROSS-SUBSYSTEM), then the front or back builder (INTERNAL). The back honors configured leading fields and follows with every remaining property. It includes immediate edges by direction, kind and endpoint, with position and metadata.</p>
+<p><code>buildBackFaceCardBody</code> → <code>Record.DetailFields</code> and <code>Record.Relations</code> (CROSS-SUBSYSTEM). <kbd>Ctrl+E</kbd> and <kbd>Ctrl+Y</kbd> scroll through the focused back face. The renderer translates the card line into the collection’s measured scroll offset.</p>
+</article>
+<article id="paging">
+<h2>Per-record flip <small>CROSS-TYPE</small></h2>
+<p><code>CardPagingEnabled</code> and the existing card capability govern availability. The <code>card.flip</code> action advances the selected ref via <code>Nav.StepCardPage</code> (CROSS-TYPE). <kbd>f</kbd> remains the flip shortcut. <code>cards.flipEnabled</code> controls face projection and shortcut availability.</p>
+</article>
+<article id="scrolling" data-cross>
+<h2>Card scrolling <small>CROSS-TYPE</small></h2>
+<p><code>Region.viewportCapability</code> → <code>Nav.scrollCardDetails</code> (CROSS-TYPE) for the selected back face. Flipping resets that offset. <code>styleCardScroll</code> applies the offset after measuring the focused card and its predecessors (INTERNAL). The resulting offset uses the scroll node’s existing renderer contract (CROSS-SUBSYSTEM).</p>
+</article>
+<article id="badges" data-cross>
+<h2>Flags and Everywhere status <small>CROSS-SUBSYSTEM</small></h2>
+<p>Rows, cards and inner tabs resolve shared semantic flag glyphs and tones. <code>ui.distinctFlagStyling</code> selects the new styling. Everywhere declares status decoration in its region data. The decorator reads the status field and its configured presentation from <code>Record</code> (CROSS-SUBSYSTEM). <code>panes.everywhereStatusStyling</code> controls that region decoration.</p>
+</article>
+<h2>Boundary crossings</h2>
+<table><tr><th>From</th><th>To</th><th>Contract</th></tr>
+<tr><td>UI</td><td>Values</td><td>Record, property, edge and navigation snapshots</td></tr>
+<tr><td>Values</td><td>Graph reader</td><td>Immediate relations</td></tr>
+<tr><td>UI</td><td>Ochazuke</td><td>Cards, badges and styled runs</td></tr></table>
+<h2>Configuration</h2>
+<ul><li><code>noun_presentations.json</code> defines each noun’s <code>card</code>, its optional <code>statusField</code>, a <code>statusTonePrefix</code>, and noun-specific <code>statusGlyphs</code> for collection badges.</li>
+<li><code>themes.json</code> supplies semantic tones. <code>settings.json</code> supplies glyphs and presentation opt-outs.</li></ul>
+<script>
+const articles = [...document.querySelectorAll('article')];
+function update() {
+  const term = document.querySelector('#filter').value.toLowerCase();
+  const highlight = document.querySelector('#highlight').value.toLowerCase();
+  const cross = document.querySelector('#cross').checked;
+  for (const article of articles) {
+    const text = article.textContent.toLowerCase();
+    article.hidden = !text.includes(term) || (cross && !article.hasAttribute('data-cross'));
+    article.style.outline = highlight && text.includes(highlight) ? '2px solid #e7c95f' : '';
+  }
+}
+for (const id of ['filter', 'highlight', 'cross']) document.querySelector('#'+id).oninput = update;
+for (const id of ['expand', 'collapse']) document.querySelector('#'+id).onclick = () => {
+  for (const section of document.querySelectorAll('details')) section.open = id === 'expand';
+};
+</script>
+</html>

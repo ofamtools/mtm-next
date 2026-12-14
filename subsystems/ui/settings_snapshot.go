@@ -55,6 +55,8 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		"cardLines":                s.Int("cards.lines", 3),
 		"cardGap":                  s.Int("cards.gap", 1),
 		"cardColorBy":              s.String("cards.colorBy", "noun"),
+		"cardFlipEnabled":          s.Bool("cards.flipEnabled", true),
+		"distinctFlagStyling":      s.Bool("ui.distinctFlagStyling", true),
 		"cardPaged":                s.Bool("cards.paged", true),
 		"paintShowGrid":            s.Bool("paint.showGrid", true),
 		"showZeroBadges":           s.Bool("cards.showZeroBadges", false),
@@ -63,6 +65,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		"enumStyle":                s.String("form.enumStyle", "value"),
 	}
 	if objects, ok := s.(interface{ Map(string) values.Map }); ok {
+		base["flagStyles"] = values.CopyJSONMap(objects.Map("ui.flagStyles"))
 		base["statusGlyphs"] = maps.Clone(objects.Map("status.glyphs"))
 	}
 	return &settingsSnapshot{

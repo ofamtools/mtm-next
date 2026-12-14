@@ -21,12 +21,22 @@ type RowDecorator interface {
 type DecoratorFunc struct {
 	Name       string
 	Fn         func(rec values.Record) []ochazukeui.Badge
+	Project    func(rec values.Record, params values.Map) []ochazukeui.Badge
 	ReadsGraph bool
 }
 
 func (d DecoratorFunc) Key() string { return d.Name }
 
-func (d DecoratorFunc) Decorate(rec values.Record) []ochazukeui.Badge { return d.Fn(rec) }
+func (d DecoratorFunc) Decorate(rec values.Record) []ochazukeui.Badge {
+	return d.project(rec, nil)
+}
+
+func (d DecoratorFunc) project(rec values.Record, params values.Map) []ochazukeui.Badge {
+	if d.Project != nil {
+		return d.Project(rec, params)
+	}
+	return d.Fn(rec)
+}
 
 func (d DecoratorFunc) DependsOnGraph() bool { return d.ReadsGraph }
 
@@ -40,7 +50,8 @@ type DecoratorRegistry struct {
 // NewDecoratorRegistry returns a registry holding every built-in decorator.
 func NewDecoratorRegistry() *DecoratorRegistry {
 	r := &DecoratorRegistry{decorators: map[string]RowDecorator{}}
-	r.Register(DecoratorFunc{Name: "flag_gutter", Fn: flagGutter})
+	r.Register(DecoratorFunc{Name: "flag_gutter", Project: flagGutter})
+	r.Register(DecoratorFunc{Name: "status_badge", Project: collectionStatusBadges})
 	r.Register(DecoratorFunc{Name: "lane_strip", Fn: laneStrip})
 	r.Register(DecoratorFunc{Name: "lane_bars", Fn: laneBars})
 	r.Register(DecoratorFunc{Name: "needs_me_strip", Fn: needsMeStrip})
@@ -90,10 +101,20 @@ func (r *DecoratorRegistry) Keys() []string {
 // Decorate runs the named decorators in order and concatenates their badges.
 // A key with no decorator adds nothing.
 func (r *DecoratorRegistry) Decorate(keys []string, rec values.Record) []ochazukeui.Badge {
+	return r.project(keys, rec, nil)
+}
+
+func (r *DecoratorRegistry) project(keys []string, rec values.Record, params values.Map) []ochazukeui.Badge {
 	var out []ochazukeui.Badge
 	for _, k := range keys {
 		if d, ok := r.Lookup(k); ok {
-			out = append(out, d.Decorate(rec)...)
+			if contextual, ok := d.(interface {
+				project(values.Record, values.Map) []ochazukeui.Badge
+			}); ok {
+				out = append(out, contextual.project(rec, params)...)
+			} else {
+				out = append(out, d.Decorate(rec)...)
+			}
 		}
 	}
 	return out
@@ -105,13 +126,6 @@ func badgeText(badges []ochazukeui.Badge) string {
 		parts[i] = b.Text
 	}
 	return strings.Join(parts, " ")
-}
-
-func badgeTone(badges []ochazukeui.Badge) string {
-	if len(badges) == 0 {
-		return ""
-	}
-	return badges[0].Tone
 }
 
 // flagRow is one workspace flag the flag gutter draws when the record's
@@ -134,11 +148,23 @@ func flagOn(f values.Field, on string) bool {
 	return f.DisplayText() == on
 }
 
-func flagGutter(rec values.Record) []ochazukeui.Badge {
+func flagGutter(rec values.Record, params values.Map) []ochazukeui.Badge {
+	args := values.Args(params)
+	styles, _ := params["flagStyles"].(values.Map)
 	var out []ochazukeui.Badge
 	for _, row := range flagRows {
-		if flagOn(rec.Field(row.Field), row.On) {
-			out = append(out, ochazukeui.Badge{Text: row.Text, Tone: row.Tone})
+		rawStyle, _ := styles[row.On].(values.Map)
+		style := values.Args(rawStyle)
+		enabled := flagOn(rec.Field(row.Field), row.On)
+		for _, name := range style.Strings("fields") {
+			enabled = enabled || flagOn(rec.Field(name), row.On)
+		}
+		if enabled {
+			text, tone := row.Text, row.Tone
+			if args.Bool("distinctFlagStyling", true) {
+				text, tone = style.String("glyph", text), style.String("tone", tone)
+			}
+			out = append(out, ochazukeui.Badge{Text: text, Tone: tone})
 		}
 	}
 	if !rec.Field("snoozedUntil").IsZero() {

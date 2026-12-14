@@ -51,6 +51,7 @@
     {
       "id": "lanes",
       "title": "Lanes",
+      "decorators": ["flag_gutter"],
       "kind": "list",
       "mode": "work-lanes",
       "baseMode": "browse",

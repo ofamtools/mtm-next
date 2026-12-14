@@ -812,7 +812,6 @@ func (r *ViewRegistry) renderSurfaceCard(
 	cardTitle := cardAnchorTitle(rec)
 	if comp.root != nil && comp.root.OwnTitle {
 		cardTitle = ""
-		cardBadges = nil
 	}
 	return ochazukeui.ViewNode{
 		ID:        cid,
