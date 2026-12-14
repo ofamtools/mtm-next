@@ -54,6 +54,8 @@ func detailsField(t *testing.T, p *subsystems.Prototype, s values.Screen, name s
 	t.Helper()
 	r, _ := s.Top().Page().FocusedRegion()
 	rec, _ := r.Selected()
+	s = detailsKey(t, p, s, "g", "")
+	s = detailsKey(t, p, s, "g", "")
 	for range len(rec.DetailFields()) + 1 {
 		r, _ = s.Top().Page().FocusedRegion()
 		if rec.DetailFields()[r.FormField()].Name == name {

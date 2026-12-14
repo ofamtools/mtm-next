@@ -149,6 +149,9 @@ func (n Nav) sectionGroups(group Group) []Group {
 		}
 	}
 	items = n.projectItems(items, !n.sections)
+	if n.keepFilterGroups && strings.TrimSpace(n.filter.Query) != "" && items.Empty() && total == 0 {
+		return nil
+	}
 	groups := n.groupItems(items, group.Label, n.groupFields)
 	if len(groups) == 0 && n.sections {
 		groups = []Group{NewGroup(group.Label, items)}

@@ -296,7 +296,9 @@ func TestDefaultBindings(t *testing.T) {
 	)
 	wantBound(t, e.ForNoun("list").Bindings("picker"), "ctrl+t->list.toggleDefaultFilter", "class:graphic->picker.search", "/->list.filter")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
-		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close")
+		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close",
+		"ctrl+w h->page.focusLeft", "ctrl+w left->page.focusLeft", "ctrl+w l->page.focusRight", "ctrl+w right->page.focusRight",
+		"ctrl+w j->page.focusNext", "ctrl+w down->page.focusNext", "ctrl+w k->page.focusPrev", "ctrl+w up->page.focusPrev", "ctrl+w w->page.focusNext")
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
 	wantBound(t, e.ForNoun("screen").Bindings(""),
 		"g E->app.openOfam",
@@ -306,7 +308,7 @@ func TestDefaultBindings(t *testing.T) {
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
 		"g h->hints.content",
 		"g T->screen.prevTab", "g t->screen.nextTab",
-		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
+		"ctrl+w q->screen.closeTab", "ctrl+w c->screen.closeTab", "ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
 		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward", "u->records.confirmUndo", "u->records.undo")
 	wantBound(t, e.ForNoun("file").Bindings(""),
 		"enter->file.open", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
@@ -378,6 +380,7 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"j->form.nextField", "down->form.nextField", "k->form.previousField", "up->form.previousField",
+		"g g->form.firstField", "G->form.lastField",
 		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
 		"enter->property.enter", "l->property.enter", "backspace->property.back", "h->property.back", "esc->property.back",
 		"a->property.add", "d->property.remove", "y->property.duplicate", "K->property.moveUp", "J->property.moveDown", "E->property.editRaw",

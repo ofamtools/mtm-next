@@ -12,65 +12,18 @@ func buildDossierShow(id string, rec values.Record, attachments string, properti
 	plan := rec.PlanShowDossier()
 	var out []ochazukeui.ViewNode
 	out = append(out, buildShowHeroHeader(id+"/hero", rec, attachments))
-
-	if !plan.Tailored {
-		return append(out, buildFallbackDossierBody(id, properties, plan, active, width, inlineInput, display, widgets)...)
-	}
-
-	if plan.HeroTitle >= 0 && plan.HeroTitle < len(properties) {
-		out = append(out, dossierPropNode(id, properties, plan.HeroTitle, active, inlineInput, display, widgets))
-	}
-	for _, idx := range plan.HeroSubtitles {
-		out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
-	}
-	for _, idx := range plan.HeroBadges {
-		out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
-	}
-	if len(plan.HeroToggles) > 0 {
-		out = append(out, buildAlignedToggleGrid(id+"/chips", toggleItemsForIndices(id, properties, plan.HeroToggles, active), width)...)
-	}
-	for _, sec := range plan.Sections {
-		if len(sec.FieldIndices) == 0 {
+	for _, band := range plan.Bands() {
+		if band.Grid {
+			out = append(out, buildAlignedToggleGrid(id+"/"+band.ID, toggleItemsForIndices(id, properties, band.Indices, active), width)...)
 			continue
 		}
-		out = append(out, showSectionHeading(id+"/section/"+sec.ID, sec.Title))
-		for _, idx := range sec.FieldIndices {
+		if band.ID != "" || band.Title != "" {
+			out = append(out, showSectionHeading(id+"/section/"+band.ID, band.Title))
+		}
+		for _, idx := range band.Indices {
 			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
 		}
 	}
-	if len(plan.More) > 0 {
-		out = append(out, showSectionHeading(id+"/section/more", "Additional Properties"))
-		for _, idx := range plan.More {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
-		}
-	}
-	if len(plan.Unset) > 0 {
-		out = append(out, showSectionHeading(id+"/section/unset", "Unset Fields"))
-		for _, idx := range plan.Unset {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
-		}
-	}
-	return out
-}
-
-func buildFallbackDossierBody(id string, properties []values.PropertyPresentation, plan values.ShowDossierPlan, active, width int, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) []ochazukeui.ViewNode {
-	var out []ochazukeui.ViewNode
-	if len(plan.FallbackToggles) > 0 {
-		out = append(out, buildAlignedToggleGrid(id+"/chips", toggleItemsForIndices(id, properties, plan.FallbackToggles, active), width)...)
-	}
-	appendBucket := func(secID, title string, indices []int) {
-		if len(indices) == 0 {
-			return
-		}
-		out = append(out, showSectionHeading(id+"/section/"+secID, title))
-		for _, idx := range indices {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
-		}
-	}
-	appendBucket("core", "Core Fields", plan.FallbackCore)
-	appendBucket("refs", "References & Links", plan.FallbackRefs)
-	appendBucket("meta", "Metadata", plan.FallbackMeta)
-	appendBucket("unset", "Unset Fields", plan.Unset)
 	return out
 }
 

@@ -28,7 +28,7 @@ func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args
 	return p.openCommandPicker(rs, args.String("page", ""), args, true)
 }
 
-func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) (any, error) {
+func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) (values.Map, error) {
 	baseChain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
 	basePath := baseChain.Path()
 	active := make(map[values.Ref][]values.LiveBinding, len(basePath))
@@ -39,13 +39,16 @@ func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) 
 		ref := basePath[binding.Depth].Ref()
 		active[ref] = append(active[ref], binding)
 	}
-	chain := p.actions.ChainForPath(p.actContextPath(basePath))
+	chain := p.actions.ChainForPath(p.actContextPath(values.ContextPath(basePath)))
 	catalog := p.catalog.Open()
 	alphabet := badgeAlphabet(args.String("badgeAlphabet", ""), args.Strings("reservedKeys"))
 	if len(alphabet) < 2 {
 		return nil, fmt.Errorf("context picker needs at least two distinct badge keys")
 	}
+	groups := args.Strings("focusedGroups")
 	var rows []values.Map
+	var focusedChoices []values.Map
+	var filterChoices []values.Map
 	var subjectRef values.Ref
 	for depth, responder := range chain.Path() {
 		if record, ok := responder.(values.Record); ok && record.Kind() != "noun" {
@@ -54,13 +57,20 @@ func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) 
 		bindings := p.actions.SubjectBindings(chain, depth)
 		live, isLive := active[responder.Ref()]
 		if !isLive {
-			// An added noun row names its own scope, without lending its keys
-			// to the dispatch path that brought the user here.
+			// Added inspector scopes show their own eligible bindings.
 			live = bindings
 		}
 		choices := scopedCommandChoices(responder, p.actions.SubjectVerbs(chain, depth), bindings, live, catalog, !isLive)
+		for _, choice := range choices {
+			if spec, ok := catalog.Verb(values.Args(choice).String("verb", "")); ok && spec.Group != "" {
+				choice["group"] = spec.Group
+				cmd := choice["command"].(values.Command)
+				if _, live := active[cmd.Owner]; live && slices.Contains(groups, spec.Group) {
+					focusedChoices = append(focusedChoices, choice)
+				}
+			}
+		}
 		sortScopedChoices(choices, responder.NounKind())
-		assignCommandBadges(choices, alphabet)
 		title, label, icon := p.contextLabel(responder, subjectRef)
 		display := title
 		if title != label {
@@ -70,14 +80,49 @@ func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) 
 			"title": title, "subject": strings.TrimSpace(icon + " " + display),
 			"noun": label, "icon": icon, "ref": responder.Ref(), "actions": choices,
 		})
+		for _, choice := range choices {
+			filterChoice := maps.Clone(choice)
+			filterChoice["description"] = display + " · " + values.Args(choice).String("description", "")
+			filterChoices = append(filterChoices, filterChoice)
+		}
 	}
-	return rows, nil
+	if len(rows) > 0 {
+		first := rows[0]["actions"].([]values.Map)
+		seen := make(map[string]bool, len(first))
+		for _, choice := range first {
+			seen[values.Args(choice).String("id", "")] = true
+		}
+		for _, choice := range focusedChoices {
+			id := values.Args(choice).String("id", "")
+			if !seen[id] {
+				first = append(first, maps.Clone(choice))
+				seen[id] = true
+			}
+		}
+		sortScopedChoices(first, chain.Path()[0].NounKind())
+		rows[0]["actions"] = first
+	}
+	assignCommandBadges(filterChoices, alphabet)
+	filterRows := make([]values.Record, 0, len(filterChoices))
+	for i, choice := range filterChoices {
+		ref := values.Ref{Kind: "verb", ID: fmt.Sprintf("context/filter/%d", i+1)}
+		filterRows = append(filterRows, values.NewRecord(ref, values.Schema{}, choice, nil, nil))
+	}
+	for _, row := range rows {
+		assignCommandBadges(row["actions"].([]values.Map), alphabet)
+	}
+	return values.Map{"items": rows, "filterItems": values.NewRecordSet(filterRows, nil)}, nil
 }
 
 func (p *Prototype) actContextPath(base []values.Capable) []values.Capable {
 	path := make([]values.Capable, 0, len(base)+1)
 	seen := make(map[values.Ref]bool, len(base)+1)
 	for _, responder := range base {
+		if scope, ok := responder.(values.ContextScope); ok {
+			if record, err := p.reader.Load(scope.Ref()); err == nil {
+				responder = record.InMode(scope.LocalMode())
+			}
+		}
 		ref := responder.Ref()
 		if !ref.IsZero() && seen[ref] {
 			continue

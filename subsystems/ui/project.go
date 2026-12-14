@@ -88,7 +88,7 @@ func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 
 func projectContext(screen values.Screen, root ochazukeui.ViewNode, focusID string) []core.ContextFrame {
 	projected := ochazukeui.ContextChain(root, focusID, map[string]any{"z": screen.Top().Z(), "theme": screen.Theme()})
-	path := screen.ResponderPath(nil)
+	path := values.ContextPath(screen.ResponderPath(nil))
 	chain := make([]core.ContextFrame, 0, len(path))
 	for _, responder := range path {
 		chain = append(chain, responderFrame(responder, projected))

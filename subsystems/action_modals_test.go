@@ -29,12 +29,17 @@ func TestActionModalsKeysAndHints(t *testing.T) {
 			}
 			assertModalColumns(t, p, screen, "key", "verb", "label", "desc")
 			region := collectionRegion(t, screen)
+			verbs := p.Catalog().Open()
 			for _, group := range region.Nav().Groups() {
 				for _, row := range group.Items.Items() {
 					verb := row.Field("verb").DisplayText()
 					prefix, _, _ := strings.Cut(verb, ".")
-					if prefix == "" || prefix != group.Label || row.Field("label").DisplayText() == "" || row.Field("description").DisplayText() == "" {
-						t.Fatalf("group %q has malformed action %q", group.Label, verb)
+					wantGroup := prefix
+					if spec, ok := verbs.Verb(verb); ok && modal.page == "act_picker" && spec.Group != "" {
+						wantGroup = spec.Group
+					}
+					if prefix == "" || wantGroup != group.Label || row.Field("label").DisplayText() == "" || row.Field("description").DisplayText() == "" {
+						t.Fatalf("group %q has malformed action %q (expected group %q)", group.Label, verb, wantGroup)
 					}
 				}
 			}

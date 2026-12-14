@@ -226,6 +226,7 @@
           {"name": "pageSize", "label": "Page size", "kind": "number"},
           {"name": "unpaged", "label": "Unpaged", "kind": "bool"},
           {"name": "queryFilter", "label": "Query filter", "kind": "bool"},
+          {"name": "filterItemsParam", "label": "Filter items route parameter", "kind": "text"},
           {"name": "includeArchived", "label": "Include archived", "kind": "bool"},
           {"name": "where", "label": "Where", "kind": "object"},
           {"name": "items", "label": "Items", "kind": "list", "itemKind": "object"}
@@ -379,6 +380,7 @@
         {"name": "method", "label": "Method", "kind": "text"},
         {"name": "description", "label": "Description", "kind": "text"},
         {"name": "params", "label": "Params", "kind": "list", "itemKind": "object", "itemSchemaRef": "verb.param"},
+        {"name": "group", "label": "Action group", "kind": "text"},
         {"name": "subjectParam", "label": "Explicit subject parameter", "kind": "text"},
         {"name": "composedOf", "label": "Composed of", "kind": "list", "itemKind": "object", "itemSchemaRef": "verb.step"}
       ]

@@ -365,8 +365,21 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		DisableUniversalViews:  !a.settings.Bool("region.universalViews", true),
 		DisableUniversalScopes: !a.settings.Bool("region.universalScopes", true),
 	}
-	if c := a.compositions[rc.ID]; c != nil {
+	c := a.compositions[rc.ID]
+	if c != nil {
 		spec.TemplateNavigation = c.navigationFor
+	}
+	if c != nil || rc.ScopeRef != "" {
+		spec.ContextScopes = func(in values.ViewInput) []values.Ref {
+			var refs []values.Ref
+			if c != nil {
+				refs = c.contextScopes(in, rc.ViewRef)
+			}
+			if rc.ScopeRef != "" {
+				refs = append(refs, values.Ref{Kind: "view.scope", ID: strings.TrimPrefix(rc.ScopeRef, "view.scope:")})
+			}
+			return refs
+		}
 	}
 	if name, ok := strings.CutPrefix(rc.ModeFrom, "param."); ok {
 		spec.Mode = values.Args(a.route.Params).String(name, spec.Mode)

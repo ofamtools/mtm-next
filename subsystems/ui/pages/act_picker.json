@@ -27,7 +27,7 @@
       "columns": ["keys", "verb", "label", "description"],
       "viewParams": {"columnLabels": {"keys": "key", "description": "desc"}},
       "follows": "context",
-      "source": {"from": "property", "kind": "verb", "property": "actions", "groupBy": "group"}
+      "source": {"from": "property", "kind": "verb", "property": "actions", "groupBy": "group", "filterItemsParam": "filterItems"}
     }
   ]
 }

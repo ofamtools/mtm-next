@@ -29,6 +29,7 @@ type VerbSpec struct {
 	NounKind     string      `json:"nounKind"`
 	Method       string      `json:"method"`
 	Description  string      `json:"description,omitempty"`
+	Group        string      `json:"group,omitempty"`
 	SubjectParam string      `json:"subjectParam,omitempty"` // explicit target parameter of a global fallback for a subject capability
 	Params       []ParamSpec `json:"params,omitempty"`
 	ComposedOf   []StepSpec  `json:"composedOf,omitempty"`

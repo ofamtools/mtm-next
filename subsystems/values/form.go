@@ -12,29 +12,27 @@ func (r Region) formCapabilities() []Capability {
 	if !ok {
 		return nil
 	}
-	caps, _ := r.fieldCapabilities(rec, rec.Fields(), "field")
+	caps, _ := r.fieldCapabilities(rec, rec.Fields(), "field", nil)
 	return caps
 }
 
-func (r Region) fieldCapabilities(rec Record, fields []Field, label string) ([]Capability, Field) {
+func (r Region) fieldCapabilities(rec Record, fields []Field, label string, fieldOrder func(Screen) []int) ([]Capability, Field) {
 	if len(fields) == 0 {
 		return nil, Field{}
 	}
 	f := fields[min(r.formField, len(fields)-1)]
-	return []Capability{
-		{Name: "form.previousField", Hint: "previous " + label, Owner: r.Ref(), Apply: r.moveField(-1, len(fields))},
-		{Name: "form.nextField", Hint: "next " + label, Owner: r.Ref(), Apply: r.moveField(1, len(fields))},
+	caps := []Capability{
+		{Name: "form.previousField", Hint: "previous " + label, Owner: r.Ref(), Apply: r.moveField(DirUp, len(fields), fieldOrder)},
+		{Name: "form.nextField", Hint: "next " + label, Owner: r.Ref(), Apply: r.moveField(DirDown, len(fields), fieldOrder)},
 		{Name: "form.editField", Hint: "edit " + label, Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
-	}, f
-}
-
-func (r Region) moveField(delta, total int) func(RunState, Args) RunState {
-	return func(rs RunState, _ Args) RunState {
-		return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(region Region) Region {
-			region.formField = (region.formField + total + delta) % total
-			return region
-		}))
 	}
+	if fieldOrder != nil {
+		caps = append(caps,
+			Capability{Name: "form.firstField", Hint: "first " + label, Owner: r.Ref(), Apply: r.moveField(DirTop, len(fields), fieldOrder)},
+			Capability{Name: "form.lastField", Hint: "last " + label, Owner: r.Ref(), Apply: r.moveField(DirBottom, len(fields), fieldOrder)},
+		)
+	}
+	return caps, f
 }
 
 func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunState {

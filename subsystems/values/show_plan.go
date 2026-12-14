@@ -30,6 +30,44 @@ type ShowDossierPlan struct {
 	FallbackMeta    []int
 }
 
+// ShowBand is a row-ordered run of property indices in the dossier.
+type ShowBand struct {
+	ID      string
+	Title   string
+	Indices []int
+	Grid    bool
+}
+
+// Bands is the shared traversal and rendering order. A grid consumes its
+// indices left-to-right, then top-to-bottom at every viewport width.
+func (p ShowDossierPlan) Bands() []ShowBand {
+	bands := make([]ShowBand, 0, len(p.Sections)+6)
+	add := func(id, title string, indices []int, grid bool) {
+		if len(indices) > 0 {
+			bands = append(bands, ShowBand{ID: id, Title: title, Indices: indices, Grid: grid})
+		}
+	}
+	if p.Tailored {
+		if p.HeroTitle >= 0 {
+			add("", "", []int{p.HeroTitle}, false)
+		}
+		add("", "", p.HeroSubtitles, false)
+		add("", "", p.HeroBadges, false)
+		add("chips", "", p.HeroToggles, true)
+		for _, section := range p.Sections {
+			add(section.ID, section.Title, section.FieldIndices, false)
+		}
+		add("more", "Additional Properties", p.More, false)
+	} else {
+		add("chips", "", p.FallbackToggles, true)
+		add("core", "Core Fields", p.FallbackCore, false)
+		add("refs", "References & Links", p.FallbackRefs, false)
+		add("meta", "Metadata", p.FallbackMeta, false)
+	}
+	add("unset", "Unset Fields", p.Unset, false)
+	return bands
+}
+
 func hasShowSpec(s ShowSpec) bool {
 	return s.Hero.TitleField != "" ||
 		len(s.Hero.SubtitleFields) > 0 ||
@@ -41,7 +79,24 @@ func hasShowSpec(s ShowSpec) bool {
 // PlanShowDossier builds a deterministic visual layout plan over r.DetailFields().
 // Every field index appears exactly once across the plan — zero omitted, zero duplicated.
 func (r Record) PlanShowDossier() ShowDossierPlan {
-	fields := r.DetailFields()
+	return r.planShowDossier(r.DetailFields())
+}
+
+func (r Record) showFieldOrder(fields []Field, geometry string) []int {
+	order := make([]int, 0, len(fields))
+	if geometry == "dossier" {
+		for _, band := range r.planShowDossier(fields).Bands() {
+			order = append(order, band.Indices...)
+		}
+		return order
+	}
+	for i := range fields {
+		order = append(order, i)
+	}
+	return order
+}
+
+func (r Record) planShowDossier(fields []Field) ShowDossierPlan {
 	schema := r.Schema()
 	plan := ShowDossierPlan{HeroTitle: -1}
 

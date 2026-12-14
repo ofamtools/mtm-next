@@ -522,6 +522,8 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 func (t *TurnCoordinator) paint(target values.RenderTarget) (values.Frame, error) {
 	tree := t.proto.UI().Project(t.screen)
 	t.frame.projected(tree)
+	subject, order := tree.FocusedPropertyOrder()
+	t.screen = t.screen.WithPropertyOrder(subject, order)
 	return t.proto.Rendering().Paint(tree, target)
 }
 

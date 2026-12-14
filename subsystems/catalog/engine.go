@@ -314,7 +314,7 @@ var (
 		"nounKind", "unbind", "verb", "when",
 	}
 	verbRecordFields = []string{
-		"composedOf", "description", "id", "method", "nounKind", "params", "subjectParam",
+		"composedOf", "description", "group", "id", "method", "nounKind", "params", "subjectParam",
 	}
 )
 
@@ -421,6 +421,7 @@ func verbRecord(v values.VerbSpec) values.Record {
 		"nounKind":     v.NounKind,
 		"method":       v.Method,
 		"description":  v.Description,
+		"group":        v.Group,
 		"subjectParam": v.SubjectParam,
 		"params":       slices.Clone(v.Params),
 		"composedOf":   slices.Clone(v.ComposedOf),

@@ -59,12 +59,12 @@ func (p *Prototype) refreshCommandPicker(screen values.Screen) (values.Screen, e
 	focus, _ := screen.Top().Page().FocusedRegion()
 	selected, _ := focus.Selected()
 	id := selected.Field("id").DisplayText()
-	rows, err := p.commandPickerItems(screen.Pop(), values.Args(source))
+	params, err := p.commandPickerItems(screen.Pop(), values.Args(source))
 	if err != nil {
 		return screen, err
 	}
 	route.Params = maps.Clone(route.Params)
-	route.Params["items"] = rows
+	maps.Copy(route.Params, params)
 	screen, err = screen.ReloadTopRoute(route)
 	if err != nil || id == "" {
 		return screen, err

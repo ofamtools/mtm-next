@@ -256,13 +256,14 @@ type SourceConfig struct {
 	Metadata                 string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
 	Property                 string                `json:"property,omitempty"`
 	Fallback                 string                `json:"fallbackProperty,omitempty"`
-	FilterField              string                `json:"filterField,omitempty"`  // property matched by the inline filter
-	QueryFilter              bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
-	GroupBy                  string                `json:"groupBy,omitempty"`      // static property name or expression to group collection rows by
-	GroupByParam             string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
-	Items                    []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
-	WithoutItems             *SourceConfig         `json:"withoutItems,omitempty"` // alternative when no route or static items are supplied
-	WithoutRef               *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
+	FilterField              string                `json:"filterField,omitempty"`      // property matched by the inline filter
+	FilterItemsParam         string                `json:"filterItemsParam,omitempty"` // alternate record set for a segmented filter
+	QueryFilter              bool                  `json:"queryFilter,omitempty"`      // filter the whole query, across pages
+	GroupBy                  string                `json:"groupBy,omitempty"`          // static property name or expression to group collection rows by
+	GroupByParam             string                `json:"groupByParam,omitempty"`     // query source: a route param naming a field to group by
+	Items                    []Map                 `json:"items,omitempty"`            // items source: rows used when the route supplies none
+	WithoutItems             *SourceConfig         `json:"withoutItems,omitempty"`     // alternative when no route or static items are supplied
+	WithoutRef               *SourceConfig         `json:"withoutRef,omitempty"`       // alternative for a route with no record subject
 	IncludeArchived          bool                  `json:"includeArchived,omitempty"`
 	Panes                    *PanesNavConfig       `json:"panes,omitempty"`     // panes sources: the Live Panes rail as data
 	PanesFrom                string                `json:"panesFrom,omitempty"` // "page/region" whose panes config this source shares

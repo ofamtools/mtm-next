@@ -59,6 +59,7 @@ type RegionSpec struct {
 	TemplateViewKeys       []string
 	TemplateScopes         []ScopeConfig
 	TemplateNavigation     func(Record) TemplateNavigation
+	ContextScopes          func(ViewInput) []Ref
 	DisableUniversalViews  bool
 	DisableUniversalScopes bool
 }
@@ -147,6 +148,7 @@ type Region struct {
 	pendingQueryRevision queryRevision
 
 	navigationScopes regionNavigationScopes
+	contextScopes    func(ViewInput) []Ref
 	markdownScrolled bool
 
 	markdownGeometry *ScrollGeometry
@@ -166,6 +168,7 @@ func NewRegion(spec RegionSpec) Region {
 	}
 	return Region{
 		id:             spec.ID,
+		contextScopes:  spec.ContextScopes,
 		title:          spec.Title,
 		kind:           spec.Kind,
 		nonFocusable:   spec.NonFocusable,
@@ -569,7 +572,8 @@ func (r Region) navCapability(name, hint string, apply func(Nav) Nav) Capability
 	})
 }
 
-func (r Region) filterCollection(args Args) Region {
+func (r Region) filterCollection(args Args, keepGroups bool) Region {
+	r.nav.keepFilterGroups = keepGroups
 	if _, given := args["query"]; given {
 		return r.AcceptFilter(args.String("query", ""))
 	}
@@ -579,15 +583,17 @@ func (r Region) filterCollection(args Args) Region {
 func (r Region) filterCapability() Capability {
 	return Capability{Name: "list.filter", Hint: "filter", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState {
 		screen := rs.Screen()
+		page, _ := screen.Top().Page().FocusedLeaf()
+		settings := page.Settings()
+		keepGroups := settings == nil || settings.Bool("list.filterSegmentedKeepSections", true)
 		if target := args.String("region", ""); target != "" {
-			page, _ := screen.Top().Page().FocusedLeaf()
 			id := page.Route().Key() + "/" + target
 			if _, ok := page.RegionByID(id); ok {
 				next := screen.updateContainingPage(id, func(p Page) Page { return p.Focus(id) })
-				return rs.WithScreen(next.UpdateRegion(id, func(cur Region) Region { return cur.filterCollection(args) }))
+				return rs.WithScreen(next.UpdateRegion(id, func(cur Region) Region { return cur.filterCollection(args, keepGroups) }))
 			}
 		}
-		return rs.WithScreen(screen.UpdateRegion(r.ID(), func(cur Region) Region { return cur.filterCollection(args) }))
+		return rs.WithScreen(screen.UpdateRegion(r.ID(), func(cur Region) Region { return cur.filterCollection(args, keepGroups) }))
 	}}
 }
 

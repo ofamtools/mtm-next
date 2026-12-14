@@ -142,7 +142,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		if inContainer && len(properties) == 0 {
 			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 		}
-		return root, nil
+		return withShowPropertyOrder(root), nil
 	}
 	var toggleItems []alignedToggleItem
 	var body []ochazukeui.ViewNode
@@ -173,7 +173,24 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 	if inContainer && len(properties) == 0 {
 		root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 	}
-	return root, nil
+	return withShowPropertyOrder(root), nil
+}
+
+func withShowPropertyOrder(root ochazukeui.ViewNode) ochazukeui.ViewNode {
+	var names []string
+	var appendProperties func(ochazukeui.ViewNode)
+	appendProperties = func(node ochazukeui.ViewNode) {
+		if name, ok := node.Facts["field"].(string); ok {
+			names = append(names, name)
+			return
+		}
+		for _, child := range node.Children {
+			appendProperties(child)
+		}
+	}
+	appendProperties(root)
+	root.Props["propertyOrder"] = names
+	return root
 }
 
 func emptyContainerNode(id, kind string) ochazukeui.ViewNode {
