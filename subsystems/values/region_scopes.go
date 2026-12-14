@@ -512,9 +512,7 @@ func (r Region) selectScopeTarget(targets []ScopeTarget, index int) Region {
 	if r.kind == RegionMarkdown {
 		return r.markdownAt(r.markdownLinePosition(target.Line))
 	}
-	r.nav.viewportIntent = nil
-	r.nav.window.Cursor = target.RowIndex
-	r.nav = r.nav.normalizeWindow()
+	r.nav = r.nav.atIndex(target.RowIndex)
 	return r
 }
 

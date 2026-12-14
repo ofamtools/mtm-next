@@ -6,6 +6,35 @@ import (
 	"testing"
 )
 
+func TestListEdgeArmResetsOnCollectionChanges(t *testing.T) {
+	rows := motionRows("Alpha", "Beta", "Bravo")
+	step := Motion{Direction: DirDown, Unit: UnitItem}
+	nav, _ := NewNav("rows", rows).atIndex(2).applyMotion(step, true)
+	for _, tc := range []struct {
+		name string
+		nav  Nav
+		want int
+	}{
+		{"filter", nav.WithFilter(FilterSpec{Query: "B", Mode: MatchSubstring}), 1},
+		{"reload", nav.refresh(NewNav("rows", motionRows("Delta", "Echo", "Foxtrot"))), 2},
+		{"checked selection", nav.ToggleChecked(), 2},
+		{"one row", NewNav("rows", motionRows("Alpha")), 0},
+		{"empty", NewNav("rows", RecordSet{}), 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			next, res := tc.nav.applyMotion(step, true)
+			if res.Moved || res.Window.Cursor != tc.want {
+				t.Fatalf("first press moved at the edge: %+v", res)
+			}
+			if next.Window().Total <= 1 {
+				if _, repeated := next.applyMotion(step, true); repeated.Moved {
+					t.Fatalf("repeated press moved in a list with %d rows: %+v", next.Window().Total, repeated)
+				}
+			}
+		})
+	}
+}
+
 func TestViewportMotions(t *testing.T) {
 	initial := Window{Cursor: 35, Offset: 30, Height: 10, Total: 100, ScrollOff: 2}
 	axis := AxisFromWindow(initial)

@@ -12,55 +12,53 @@ func (n Nav) reapplyViewportIntent() Nav {
 	}
 	switch n.viewportIntent.operation {
 	case "anchor":
-		n.window = n.window.AnchorViewport(n.viewportIntent.anchor).Window
+		n = n.withWindow(n.window.AnchorViewport(n.viewportIntent.anchor).Window)
 	case "jump":
-		n.window = n.window.JumpViewport(n.viewportIntent.anchor).Window
+		n = n.withWindow(n.window.JumpViewport(n.viewportIntent.anchor).Window)
 	}
 	return n
 }
 
 // WithViewport sets the collection's viewport dimensions and scroll margin.
 func (n Nav) WithViewport(height, scrollOff int) Nav {
-	n.window.Height, n.window.ScrollOff = height, max(0, scrollOff)
-	n.window.Total = n.visible.Len()
-	if n.window.Total == 0 {
-		n.window.Cursor, n.window.Offset = 0, 0
-		return n
+	window := n.window
+	window.Height, window.ScrollOff = height, max(0, scrollOff)
+	window.Total = n.visible.Len()
+	if window.Total == 0 {
+		window.Cursor, window.Offset = 0, 0
+		return n.withWindow(window)
 	}
-	n.window.Cursor = min(max(0, n.window.Cursor), n.window.Total-1)
+	window.Cursor = min(max(0, window.Cursor), window.Total-1)
 	if height <= 0 {
-		n.window.Offset = 0
-		return n
+		window.Offset = 0
+		return n.withWindow(window)
 	}
-	n.window.Offset = min(max(0, n.window.Offset), max(0, n.window.Total-height))
-	if n.window.Cursor < n.window.Offset {
-		n.window.Offset = n.window.Cursor
+	window.Offset = min(max(0, window.Offset), max(0, window.Total-height))
+	if window.Cursor < window.Offset {
+		window.Offset = window.Cursor
 	}
-	if n.window.Cursor >= n.window.Offset+height {
-		n.window.Offset = n.window.Cursor - height + 1
+	if window.Cursor >= window.Offset+height {
+		window.Offset = window.Cursor - height + 1
 	}
-	return n.reapplyViewportIntent()
+	return n.withWindow(window).reapplyViewportIntent()
 }
 
 // ScrollViewport shifts the viewport while retaining the visible selected item.
 func (n Nav) ScrollViewport(delta int) Nav {
 	n.viewportIntent = nil
-	n.window = n.window.ScrollViewport(delta).Window
-	return n
+	return n.withWindow(n.window.ScrollViewport(delta).Window)
 }
 
 // AnchorViewport places the selected item within the viewport.
 func (n Nav) AnchorViewport(anchor string) Nav {
 	n.viewportIntent = &viewportIntent{operation: "anchor", anchor: anchor}
-	n.window = n.window.AnchorViewport(anchor).Window
-	return n
+	return n.withWindow(n.window.AnchorViewport(anchor).Window)
 }
 
 // JumpViewport selects an item within the visible viewport.
 func (n Nav) JumpViewport(anchor string) Nav {
 	n.viewportIntent = &viewportIntent{operation: "jump", anchor: anchor}
-	n.window = n.window.JumpViewport(anchor).Window
-	return n
+	return n.withWindow(n.window.JumpViewport(anchor).Window)
 }
 
 // FindChar searches visible titles, recording the immutable search descriptor.
@@ -99,8 +97,9 @@ func (n Nav) titles() []string {
 
 func (n Nav) atIndex(index int) Nav {
 	n.viewportIntent = nil
-	n.window.Cursor = index
-	return n.normalizeWindow()
+	window := n.window
+	window.Cursor = index
+	return n.withWindow(window).normalizeWindow()
 }
 
 // LineBoundary selects the first or last sibling, group member, or flat row.

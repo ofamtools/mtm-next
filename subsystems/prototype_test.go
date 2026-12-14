@@ -66,7 +66,7 @@ func seedPrototypeGraph(t *testing.T, proto *subsystems.Prototype) (tasks []valu
 }
 
 // TestPrototypeEndToEndIndexMotionFilterModal proves the full 5-subsystem loop
-// over real SQLite records: Open -> Mount -> j/k/gg/G -> atBottom omission ->
+// over real SQLite records: Open -> Mount -> j/k/gg/G -> stop-then-wrap ->
 // inline filter (child printable beats parent j; down bubbles) -> Z=1 Help modal trapping -> Esc pop -> 4 surfaces.
 func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 	t.Parallel()
@@ -104,13 +104,15 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 		t.Fatalf("expected cursor at index 2, got %d", r.Nav().Window().Cursor)
 	}
 
-	// At bottom, Region omits list.down so another 'j' is Unmatched (no-op).
-	evalBottom := proto.Actions().Evaluate(values.KeyEvent{Key: "j", Text: "j"}, screen)
-	if evalBottom.Ready() {
-		t.Fatalf("expected list.down to be omitted at bottom, got command %+v", evalBottom.Trace())
-	}
+	// At bottom, the first j stays on the last row and the next wraps.
+	screen = edgeKey(t, proto, screen, "j", 2)
+	screen = edgeKey(t, proto, screen, "j", 0)
 
 	// Multi-key sequence 'g' 'g' -> Pending then Matched -> list.top (cursor=0).
+	screen = listKeys(t, proto, screen, "G")
+	if got := collectionRegion(t, screen).Nav().Window().Cursor; got != 2 {
+		t.Fatalf("expected G to jump to bottom (cursor=2), got %d", got)
+	}
 	screen, _, fx, err := proto.Step(screen, values.KeyEvent{Key: "g", Text: "g"}, target)
 	if err != nil {
 		t.Fatalf("step g #1: %v", err)

@@ -35,6 +35,7 @@ type Nav struct {
 	groupSources    []Group
 	collapsed       map[string]bool
 	window          Window
+	edgeArmed       Dir
 	filter          FilterSpec
 	emptyFilter     bool
 	querySource     *RecordSet
@@ -249,10 +250,31 @@ func (n Nav) ActiveRoute() Route {
 }
 
 func (n Nav) ApplyMotion(m Motion) (Nav, MotionResult) {
+	return n.applyMotion(m, false)
+}
+
+func (n Nav) applyMotion(m Motion, wrapAtEdge bool) (Nav, MotionResult) {
 	n.viewportIntent = nil
+	armed := n.edgeArmed
+	n.edgeArmed = ""
+	if wrapAtEdge && m.Unit == UnitItem {
+		atEdge := m.Direction == DirDown && n.window.AtBottom() ||
+			m.Direction == DirUp && n.window.AtTop()
+		if atEdge {
+			m.Wrap = armed == m.Direction && n.window.Total > 1
+			n.edgeArmed = m.Direction
+		}
+	}
 	res := m.Apply(n.window)
-	n.window = res.Window
-	return n, res
+	return n.withWindow(res.Window), res
+}
+
+func (n Nav) withWindow(window Window) Nav {
+	if n.window.Cursor != window.Cursor {
+		n.edgeArmed = ""
+	}
+	n.window = window
+	return n
 }
 
 // WithFilter applies a new Filter and clamps the cursor.
@@ -262,6 +284,9 @@ func (n Nav) WithFilter(f FilterSpec) Nav {
 
 func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 	n.viewportIntent = nil
+	if reload || !f.equivalent(n.filter) {
+		n.edgeArmed = ""
+	}
 	selected, _ := n.Selected()
 	if n.panes != nil {
 		n.filter = f
@@ -341,8 +366,7 @@ func (n Nav) moveToMatch(direction int) Nav {
 	} else if found {
 		index++
 	}
-	n.window.Cursor = n.matches[(index+len(n.matches))%len(n.matches)]
-	return n.normalizeWindow()
+	return n.atIndex(n.matches[(index+len(n.matches))%len(n.matches)])
 }
 
 // GroupBy partitions the visible rows by an expression while keeping the selected record.
@@ -395,6 +419,7 @@ func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
 }
 
 func (n Nav) rebuild() Nav {
+	n.edgeArmed = ""
 	n.visibleGroups = nil
 	switch {
 	case n.outline != nil:
@@ -516,16 +541,16 @@ func flattenGroups(groups []Group) RecordSet {
 
 func (n Nav) normalizeWindow() Nav {
 	n.window.Total = n.visible.Len()
-	n.window = AxisFromWindow(n.window).EnsureVisible().Window()
-	return n.reapplyViewportIntent()
+	return n.withWindow(AxisFromWindow(n.window).EnsureVisible().Window()).reapplyViewportIntent()
 }
 
 func (n Nav) restoreSelection(ref Ref) Nav {
 	if !ref.IsZero() {
 		for i, rec := range n.visible.Items() {
 			if rec.Ref() == ref {
-				n.window.Cursor = i
-				break
+				window := n.window
+				window.Cursor = i
+				return n.withWindow(window).normalizeWindow()
 			}
 		}
 	}
