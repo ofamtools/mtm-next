@@ -490,7 +490,7 @@ func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 	pinned := pane("Pinned", "idle")
 	pane("Asking old", "needs_you")
 	pane("Middle", "running")
-	pane("Asking new", "needs_you")
+	askingNew := pane("Asking new", "needs_you")
 	pane("Newest", "running")
 	mustSet(t, pinned, "pinStatus", "pinned")
 
@@ -532,7 +532,10 @@ func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 
 	// Unread and pinned marks are drawn in the rail gutter.
 	h.selectRow("Asking new")
-	if text := h.frame.String(); !strings.Contains(text, "●   Asking new") || !strings.Contains(text, "⚑ Pinned") {
+	nav := h.region("nav").Nav()
+	unreadMark := "●   " + nav.PaneGlyph(askingNew.Ref()) + " Asking new"
+	pinnedMark := "⚑ " + nav.PaneGlyph(pinned.Ref()) + " Pinned"
+	if text := h.frame.String(); !strings.Contains(text, unreadMark) || !strings.Contains(text, pinnedMark) {
 		t.Fatalf("frame is missing the unread or pinned mark:\n%s", text)
 	}
 }
@@ -704,10 +707,11 @@ func TestPanesBindingsCollideWithNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows []struct {
-		NounKind string   `json:"nounKind"`
-		Mode     string   `json:"mode"`
-		Keys     []string `json:"keys"`
-		Verb     string   `json:"verb"`
+		NounKind    string   `json:"nounKind"`
+		Mode        string   `json:"mode"`
+		Keys        []string `json:"keys"`
+		ExceptModes []string `json:"exceptModes"`
+		Verb        string   `json:"verb"`
 	}
 	if err := json.Unmarshal(raw, &rows); err != nil {
 		t.Fatal(err)
@@ -718,14 +722,14 @@ func TestPanesBindingsCollideWithNothing(t *testing.T) {
 		switch noun {
 		case "list":
 			return mode == "panes-nav" || mode == "browse" || mode == ""
-		case "pane", "*", "screen", "app", "route", "task", "lane", "question", "ui.page", "document", "command":
+		case "pane", "*", "screen", "app", "route", "task", "project", "lane", "question", "ui.page", "document", "command", "artifact", "context":
 			return mode == ""
 		case "page":
 			return mode == "normal" || mode == ""
 		}
 		return false
 	}
-	want := map[string]string{"x": "panes.toggleExtras", "X": "panes.toggleAllExtras", "g l": "app.openPanes", "A": "pane.pickTask"}
+	want := map[string]string{"x": "panes.toggleExtras", "X": "panes.toggleAllExtras", "g l": "app.openPanes", "A": "pane.pickTask", "F": "panes.focusScope", "g F": "panes.pickFocusProject"}
 	seen := map[string]bool{}
 	for _, row := range rows {
 		key := strings.Join(row.Keys, " ")
@@ -733,7 +737,7 @@ func TestPanesBindingsCollideWithNothing(t *testing.T) {
 			t.Fatalf("panes-nav binds %q to %s", key, row.Verb)
 		}
 		verb, ours := want[key]
-		if !ours || !inChain(row.NounKind, row.Mode) {
+		if !ours || !inChain(row.NounKind, row.Mode) || slices.Contains(row.ExceptModes, "panes-nav") {
 			continue
 		}
 		if row.Verb != verb {
@@ -843,10 +847,10 @@ func TestPanesPageGroupsPanesUnderTheirRootTask(t *testing.T) {
 	createPortalRecord(t, proto, "pane", values.Map{"title": "Loose", "runStatus": "idle"})
 
 	h := mountPanes(t, proto)
-	h.wantGroup("v3", "On nested", "On root")
+	h.wantGroup("v3", "v3", "On nested", "On root")
 	h.wantGroup("Alpha", "Alpha", "On project")
 	h.wantGroup("No project", "Loose")
-	if !strings.Contains(h.frame.String(), "V3 (showing 2 of 2)") {
+	if !strings.Contains(h.frame.String(), "◈ V3 (2)") {
 		t.Fatalf("frame has no v3 group:\n%s", h.frame.String())
 	}
 }

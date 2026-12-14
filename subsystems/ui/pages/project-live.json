@@ -149,7 +149,8 @@
             "limitSetting": "panes.projectSectionLimit"
           }
         ],
-        "via": ["turn"],
+        "scopeKinds": ["project", "task", "lane", "pane", "turn"],
+        "scopeFields": ["project", "task", "lane", "parent", "parentPane", "parentLane", "pane", "turn"],
         "includeOtherRelated": true,
         "otherRelatedLimit": 5,
         "otherRelatedLimitSetting": "panes.projectSectionLimit"

@@ -17,18 +17,24 @@ const (
 )
 
 // RankSignal is one property comparison that marks a record unread or pinned.
-// Kinds limits the signal to those nouns; "before" compares the field's time
-// with the time in the field Value names.
+// Kinds limits the signal to those nouns. All lists additional required
+// comparisons. "before" compares the field's time with the field named Value.
 type RankSignal struct {
-	Kinds []string `json:"kinds,omitempty"`
-	Field string   `json:"field"`
-	Op    string   `json:"op"`
-	Value string   `json:"value,omitempty"`
+	Kinds []string            `json:"kinds,omitempty"`
+	Field string              `json:"field"`
+	Op    string              `json:"op"`
+	Value string              `json:"value,omitempty"`
+	All   []PropertyPredicate `json:"all,omitempty"`
 }
 
 func (s RankSignal) matches(rec Record) bool {
 	if len(s.Kinds) > 0 && !slices.Contains(s.Kinds, rec.Kind()) {
 		return false
+	}
+	for _, predicate := range s.All {
+		if !predicate.matches(rec.Field(predicate.Field)) {
+			return false
+		}
 	}
 	if s.Op == "before" {
 		at, hasAt := recordTime(rec, s.Field)
@@ -154,6 +160,9 @@ type PaneGlobalConfig struct {
 // which are children, how panes find their project, what a pane's extras are,
 // the app-wide entries, and the one rank order all of them share.
 type PanesNavConfig struct {
+	Focus                     PaneFocusConfig     `json:"focus,omitzero"`
+	ScopeFields               []string            `json:"scopeFields,omitempty"`
+	ScopeKinds                []string            `json:"scopeKinds,omitempty"`
 	Kind                      string              `json:"kind,omitempty"`
 	LiveWhen                  []PropertyPredicate `json:"liveWhen,omitempty"`
 	ShowDefunctSetting        string              `json:"showDefunctSetting,omitempty"`
@@ -409,6 +418,8 @@ type panesExtra struct {
 
 // panesNavState is the Live Panes projection a Nav carries between rebuilds.
 type panesNavState struct {
+	panesFocus
+	route           Route
 	config          PanesNavConfig
 	source          RecordSet
 	grace           time.Duration
@@ -438,7 +449,8 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 		return Nav{}, err
 	}
 	state := &panesNavState{
-		config: c, reader: reader, source: source, paneView: c.resolvedPaneView(settings),
+		config: c, reader: reader, source: source, route: route, paneView: c.resolvedPaneView(settings),
+		panesFocus:      c.Focus.state(settings),
 		grace:           PaneDeadGrace(settings),
 		extras:          map[Ref][]panesExtra{},
 		extrasByDefault: settingBool(settings, c.ShowExtrasSetting),
@@ -647,7 +659,7 @@ func (s *panesNavState) showsExtras(pane Ref) bool {
 	if s.allExtras != nil {
 		return *s.allExtras
 	}
-	return s.extrasByDefault
+	return s.extrasByDefault || (s.focusKind == paneFocus && s.focusRef == pane)
 }
 
 func (s *panesNavState) topPanes() []Record {
@@ -736,41 +748,27 @@ func (n Nav) projectPanes() Nav {
 		state.projects = groups
 	}
 	n.panes = state
-	top := map[Ref]bool{}
-	for _, pane := range state.topPanes() {
-		top[pane.Ref()] = true
-		state.rows[pane.Ref()] = panesRow{}
+	return n.renderPanes(panes)
+}
+
+func (n Nav) renderPanes(panes []Record) Nav {
+	state := n.panes
+	state.updatePaneGlyphs()
+	groups, globalLabel, entries, err := state.scopePanes(panes)
+	n.warnings = nil
+	if err != nil {
+		n.warnings = []string{fmt.Sprintf("Read pane unread items: %v", err)}
 	}
-	groups := make([]Group, 0, len(state.projects)+1)
-	for _, project := range state.projects {
-		var rows []Record
-		if state.projectView != "" && project.project.Kind() == state.config.projectKind() {
-			record := project.project
-			rows = append(rows, record.WithDefaultRoute(record.Route(state.projectView)))
-			state.rows[record.Ref()] = panesRow{project: true}
-		}
-		for _, pane := range project.panes {
-			rows = append(rows, pane)
-			if !state.showsExtras(pane.Ref()) {
-				continue
-			}
-			for _, extra := range state.extrasOf(pane, top) {
-				rows = append(rows, extra.record)
-				state.rows[extra.record.Ref()] = extra.row
-			}
-		}
-		group := NewGroup(project.label, NewRecordSet(rows, state.reader))
-		group.tone = state.config.ProjectTone
-		groups = append(groups, group)
-	}
-	for _, entry := range state.global {
+	groups = append(groups, state.paneGroups()...)
+	for _, entry := range entries {
 		state.rows[entry.Ref()] = panesRow{global: true}
 	}
-	if len(state.global) > 0 {
-		group := NewGroup(state.config.Global.Label, NewRecordSet(state.global, nil))
+	if len(entries) > 0 {
+		group := NewGroup(globalLabel, NewRecordSet(entries, nil))
 		group.tone = state.config.Global.Tone
 		groups = append(groups, group)
 	}
+	n.leading = state.focusLinks()
 	n.groups, n.groupSources = groups, slices.Clone(groups)
 	n.items = flattenGroups(groups).WithFields(state.source.AllFields())
 	return n.rebuild()
@@ -779,16 +777,19 @@ func (n Nav) projectPanes() Nav {
 // adoptPanes carries the extras the owner opened onto a freshly read rail.
 // A changed default (the setting) starts again from that default.
 func (n Nav) adoptPanes(fresh Nav) Nav {
-	if n.panes == nil || fresh.panes == nil || n.panes.extrasByDefault != fresh.panes.extrasByDefault {
+	if n.panes == nil || fresh.panes == nil {
 		return fresh
 	}
 	state := fresh.panes.clone()
-	state.allExtras = n.panes.allExtras
-	for ref, shown := range n.panes.expanded {
-		state.expanded[ref] = shown
+	state.adoptFocus(n.panes)
+	if state.extrasByDefault == n.panes.extrasByDefault {
+		state.allExtras = n.panes.allExtras
+		for ref, shown := range n.panes.expanded {
+			state.expanded[ref] = shown
+		}
 	}
 	fresh.panes = state
-	return fresh.projectPanes()
+	return fresh
 }
 
 // refreshPanesRecord updates the full source before the rail is projected again.
@@ -810,16 +811,13 @@ func (n Nav) paneAtCursor() (Record, bool) {
 	if n.panes == nil {
 		return Record{}, false
 	}
-	top := map[Ref]Record{}
-	for _, pane := range n.panes.topPanes() {
-		top[pane.Ref()] = pane
+	row, _ := n.Selected()
+	ref, ok := row.Ancestor(paneExtraOwner)
+	if !ok {
+		ref = row.Ref()
 	}
-	rows := n.visible.Items()
-	for i := min(n.window.Cursor, len(rows)-1); i >= 0; i-- {
-		if row, drawn := n.panes.rows[rows[i].Ref()]; !drawn || row.global || row.project {
-			return Record{}, false
-		}
-		if pane, ok := top[rows[i].Ref()]; ok {
+	for _, pane := range n.panes.topPanes() {
+		if pane.Ref() == ref {
 			return pane, true
 		}
 	}
@@ -890,7 +888,7 @@ func (n Nav) RowGutter(rec Record) []ChoiceOption {
 	if n.panes == nil {
 		return nil
 	}
-	row, ok := n.panes.rows[rec.Ref()]
+	row, owner, ok := n.panes.rowGutter(rec)
 	if !ok {
 		return nil
 	}
@@ -913,6 +911,9 @@ func (n Nav) RowGutter(rec Record) []ChoiceOption {
 		}
 		out = append(out, ChoiceOption{Label: glyph, Tone: mark.Tone})
 	}
+	if glyph := n.PaneGlyph(owner); glyph != "" {
+		out = append(out, ChoiceOption{Label: glyph, Tone: "accent"})
+	}
 	if row.glyph != "" {
 		out = append(out, ChoiceOption{Label: row.glyph, Tone: row.tone})
 	}
@@ -933,45 +934,13 @@ func (n Nav) livePaneIDs(ids map[string]bool) {
 }
 
 func (r Region) panesCapabilities() []Capability {
+	caps := r.panesFocusCapabilities()
 	if !r.nav.HasPaneExtras() {
-		return nil
+		return caps
 	}
-	caps := []Capability{r.navCapability("panes.toggleAllExtras", "toggle all extras", Nav.ToggleAllPaneExtras)}
+	caps = append(caps, r.navCapability("panes.toggleAllExtras", "toggle all extras", Nav.ToggleAllPaneExtras))
 	if r.nav.CanTogglePaneExtras() {
 		caps = append(caps, r.navCapability("panes.toggleExtras", "toggle extras", Nav.TogglePaneExtras))
 	}
 	return caps
-}
-
-// CollectionNav lists an app-wide collection with editable default rules.
-func (c PanesNavConfig) CollectionNav(title string, route Route, reader GraphReader, settings SettingsReader) (Nav, error) {
-	if reader == nil {
-		return Nav{}, fmt.Errorf("panes collection needs a graph reader")
-	}
-	params := Args(route.Params)
-	children := params.Bool("children", false)
-	kind := params.String("kind", "")
-	if children {
-		kind = c.paneKind()
-	}
-	if kind == "" {
-		return Nav{}, fmt.Errorf("panes collection needs a kind")
-	}
-	rules := []FilterRule{EqualRule("archiveStatus", "active")}
-	order := []SortRule{{Field: "updatedAt", Desc: true}}
-	if kind != c.paneKind() {
-		spec := QuerySpec{Kind: kind, SortBy: order[0].Field, Desc: order[0].Desc}
-		return (SourceConfig{}).NewQueryNav(title, spec, route, reader, reader.Query)
-	}
-	set, err := c.paneSource(reader, paneExits(reader))
-	if err != nil {
-		return Nav{}, err
-	}
-	if children {
-		if !settingBool(settings, c.ShowDefunctSetting) {
-			rules = append(rules, EqualRule("live", "true"))
-		}
-		rules = append(rules, EqualRule("subpane", "true"))
-	}
-	return NewNav(title, set).WithQueryDefaults(rules, order, nil), nil
 }

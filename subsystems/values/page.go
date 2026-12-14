@@ -140,11 +140,17 @@ func (p Page) Title() string {
 	}
 	return p.title
 }
-func (p Page) Record() Record     { return p.record }
-func (p Page) Route() Route       { return p.route }
-func (p Page) FocusID() string    { return p.focusID }
-func (p Page) Regions() []Region  { return slices.Clone(p.regions) }
-func (p Page) Warnings() []string { return slices.Clone(p.warnings) }
+func (p Page) Record() Record    { return p.record }
+func (p Page) Route() Route      { return p.route }
+func (p Page) FocusID() string   { return p.focusID }
+func (p Page) Regions() []Region { return slices.Clone(p.regions) }
+func (p Page) Warnings() []string {
+	warnings := slices.Clone(p.warnings)
+	for _, region := range p.regions {
+		warnings = append(warnings, region.nav.warnings...)
+	}
+	return warnings
+}
 
 // Live reports whether the page refreshes when the graph changes.
 func (p Page) Live() bool { return p.live }

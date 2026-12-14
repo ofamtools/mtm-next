@@ -13,7 +13,7 @@ func (r Region) openTab(rs RunState, args Args) RunState {
 	if !ok {
 		return rs
 	}
-	if action, ok := record.Field("action").Value.(Command); ok {
+	if action, ok := record.RouteAction(); ok {
 		action.Owner = r.Ref()
 		return rs.Invoke(action)
 	}

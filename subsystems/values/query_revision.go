@@ -218,7 +218,10 @@ func (r Region) sourceQueryKinds(route Route, pageRecord Record) []string {
 }
 
 func (r Region) relatedSourceKinds(route Route, pageRecord Record) []string {
-	var out []string
+	if len(r.source.ScopeKinds) > 0 && r.source.IncludeOtherRelated {
+		return nil // Any noun may gain a link to a scope anchor.
+	}
+	out := slices.Clone(r.source.ScopeKinds)
 	if route.Ref != nil && route.Ref.Kind != "" {
 		out = append(out, route.Ref.Kind)
 	} else if !pageRecord.Ref().IsZero() {
@@ -317,6 +320,12 @@ func (r Region) panesSourceKinds() []string {
 			if extra.Kind != "" {
 				out = append(out, extra.Kind)
 			}
+		}
+	}
+	if r.nav.panes != nil && !r.nav.panes.focusRef.IsZero() {
+		out = append(out, cfg.Focus.TurnKind)
+		for _, entry := range cfg.Focus.UnreadTypes {
+			out = append(out, entry.Kind)
 		}
 	}
 	return out
