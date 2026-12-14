@@ -54,6 +54,7 @@ type AppendTaskNoteInput struct {
 	TaskID      string
 	Title       string
 	Body        string
+	Details     string
 	AuthorKind  string // default "owner"
 	AuthorLabel string
 	PaneID      string
@@ -580,6 +581,9 @@ func (s *Store) AppendTaskNote(in AppendTaskNoteInput, actor core.Actor) (Record
 	if body != "" {
 		fields["body"] = body
 	}
+	if in.Details != "" {
+		fields["details"] = in.Details
+	}
 	if label := strings.TrimSpace(in.AuthorLabel); label != "" {
 		fields["authorLabel"] = label
 	}
@@ -802,7 +806,7 @@ func FormatAgentQueuePrompt(items []AgentQueueItem, extraPrompt string) string {
 	}
 
 	b.WriteString("\n## Progress Updates\n")
-	b.WriteString("- Post thread updates with: `mtm mcp call task.note '{\"task\":\"<task-id>\",\"body\":\"...\",\"authorKind\":\"agent\"}'`\n")
+	writeThreadReplyInstructions(&b, "<task-id>", "")
 	b.WriteString("- Update agent status (`working`, `needs_you`, `done`) with: `mtm mcp call task.flag_agent '{\"task\":\"<task-id>\",\"agentStatus\":\"working|needs_you|done\"}'`\n")
 	return b.String()
 }

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Agent Threads and Follow-Up</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif;--accent:#486ad0}
+body{max-width:72rem;margin:auto;padding:1.5rem;line-height:1.55}
+h1,h2,h3{line-height:1.2}a{color:light-dark(#254aaf,#adc3ff)}
+nav,article,aside{padding:1rem;border:1px solid #8886;border-radius:.5rem;margin-block:1rem}
+header.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
+summary,button{cursor:pointer}input,button{font:inherit;padding:.25rem .5rem}
+mark{background:#ffd76e;color:#211600}code{font-size:.95em}
+small{border:1px solid;padding:.1rem .25rem;border-radius:.25rem;white-space:nowrap}
+.pure{color:light-dark(#21634c,#9be4bd)}.internal{color:light-dark(#625f67,#d6cedc)}
+.peer{color:light-dark(#5235a4,#cbbaff)}.boundary{color:light-dark(#965300,#ffcd89)}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #8886;padding:.4rem;text-align:left}
+aside{border-inline-start:.35rem solid #c87b22}svg{width:100%;height:auto}
+</style>
+</head>
+<body>
+<h1>Task Agent Threads and Follow-Up</h1>
+<section aria-labelledby="symbols">
+<h2 id="symbols">Symbol index</h2>
+<header class="controls">
+<button id="expand" type="button">Expand all</button>
+<button id="collapse" type="button">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight search <input id="highlight" type="search"></label>
+<label><input id="crossings" type="checkbox"> Cross-boundary only</label>
+</header>
+<nav aria-label="Design symbols">
+<details open><summary><code>data/task_defaults.go</code></summary>
+<details><summary><code>Store</code></summary><ul><li><a href="#defaults">ResolveTaskDefaults · ResolveTaskDefaultsWithProfile · taskChain</a></li></ul></details>
+<details><summary><code>TaskDefaults</code></summary><ul><li><a href="#defaults">DefaultDir · DirSource · AgentProfile · ProfileSource · Harness · Model</a></li></ul></details>
+</details>
+<details><summary><code>data/threads.go</code></summary>
+<details><summary><code>Store</code></summary><ul><li><a href="#resolve">ResolveThreadFollowUpTarget · ThreadForDispatch</a></li></ul></details>
+<details><summary><code>FollowUpTarget · ThreadMessage</code></summary><ul><li><a href="#resolve">Task · Pane · Live · Defaults</a></li><li><a href="#prompt">ThreadMessage.Details</a></li></ul></details>
+<ul><li><a href="#prompt">BuildThreadDispatchPrompt · BuildFullThreadDispatchPrompt · writeThreadReplyInstructions</a></li></ul>
+</details>
+<details><summary><code>data/task_queue.go</code></summary>
+<details><summary><code>Store · AppendTaskNoteInput</code></summary><ul><li><a href="#reply">AppendTaskNote · Details</a></li></ul></details>
+<ul><li><a href="#prompt">FormatAgentQueuePrompt</a></li></ul>
+</details>
+<details><summary><code>subsystems/mcp_verbs_tasks.go</code></summary>
+<details><summary><code>Prototype</code></summary><ul><li><a href="#reply">stepTaskNote</a></li></ul></details>
+</details>
+<details><summary><code>subsystems/task_threads_verbs.go</code></summary>
+<details><summary><code>Prototype</code></summary><ul><li><a href="#dispatch">stepTaskSendToAgent · pickThreadDispatchPane · deliverTaskThread</a></li><li><a href="#follow-up">stepTaskReplyFollowUp · pickThreadFollowUpPane · appendOwnerThreadMessage</a></li><li><a href="#setters">stepTaskSetBaseDir · stepTaskSetAgentProfile · setTaskDefault</a></li><li><a href="#host">threadPaneLive · taskLaunchLabel</a></li></ul></details>
+</details>
+<details><summary><code>data/nouns/ · subsystems/catalog/</code></summary>
+<ul><li><a href="#schema">Noun properties · catalog verbs · bindings</a></li></ul>
+</details>
+</nav>
+</section>
+
+<aside>
+<h2>Shared live pane control</h2>
+<p>The live TUI creates its prototype in <code>cmd/mtm-next/database_session.go:41–57</code> and supplies <code>WithPaneHost(term)</code> for observation. The existing <code>pane.spawn</code> and <code>pane.send</code> handlers require <code>WithPaneControl</code> for delivery (<code>subsystems/mcp_verbs_domain.go:328–346,397–407</code>). The command-line MCP entry point already supplies <code>terminalPaneControl</code> (<code>cmd/mtm-next/mcp.go:150–156</code>).</p>
+<p>The TUI also has an asynchronous <code>pty.spawn</code> effect. It uses a separate launcher without the model argument or a task dispatch callback (<code>cmd/mtm-next/terminal.go:314–325,386–444</code>). Wire the existing <code>terminalPaneControl</code> into the live database session so both entry points can use the same pane operations. The orchestrator approved W3A ownership of the database-session wiring.</p>
+</aside>
+
+<section aria-labelledby="flow">
+<h2 id="flow">Dispatch flow</h2>
+<svg aria-label="Task or note selection flows through thread resolution and shared pane delivery to task dispatch state" id="my-svg" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="flowchart" style="max-width: 744px; background-color: transparent;" viewBox="4 4 744 88" role="graphics-document document" aria-roledescription="flowchart-v2"><style>#my-svg{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;fill:#000000;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#my-svg .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#my-svg .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#my-svg .error-icon{fill:#552222;}#my-svg .error-text{fill:#552222;stroke:#552222;}#my-svg .edge-thickness-normal{stroke-width:1px;}#my-svg .edge-thickness-thick{stroke-width:3.5px;}#my-svg .edge-pattern-solid{stroke-dasharray:0;}#my-svg .edge-thickness-invisible{stroke-width:0;fill:none;}#my-svg .edge-pattern-dashed{stroke-dasharray:3;}#my-svg .edge-pattern-dotted{stroke-dasharray:2;}#my-svg .marker{fill:#666;stroke:#666;}#my-svg .marker.cross{stroke:#666;}#my-svg svg{font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:16px;}#my-svg p{margin:0;}#my-svg .label{font-family:"trebuchet ms",verdana,arial,sans-serif;color:#000000;}#my-svg .cluster-label text{fill:#333;}#my-svg .cluster-label span{color:#333;}#my-svg .cluster-label span p{background-color:transparent;}#my-svg .label text,#my-svg span{fill:#000000;color:#000000;}#my-svg .node rect,#my-svg .node circle,#my-svg .node ellipse,#my-svg .node polygon,#my-svg .node path{fill:#eee;stroke:#999;stroke-width:1px;}#my-svg .rough-node .label text,#my-svg .node .label text,#my-svg .image-shape .label,#my-svg .icon-shape .label{text-anchor:middle;}#my-svg .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#my-svg .rough-node .label,#my-svg .node .label,#my-svg .image-shape .label,#my-svg .icon-shape .label{text-align:center;}#my-svg .node.clickable{cursor:pointer;}#my-svg .root .anchor path{fill:#666!important;stroke-width:0;stroke:#666;}#my-svg .arrowheadPath{fill:#333333;}#my-svg .edgePaths .path{stroke:#666;stroke-width:1px;}#my-svg .flowchart-link{stroke:#666;fill:none;}#my-svg .edgeLabel{background-color:white;text-align:center;}#my-svg .edgeLabel p{background-color:white;}#my-svg .edgeLabel rect{opacity:0.5;background-color:white;fill:white;}#my-svg .labelBkg{background-color:rgba(255, 255, 255, 0.5);}#my-svg .cluster rect{fill:hsl(0, 0%, 98.9215686275%);stroke:#707070;stroke-width:1px;}#my-svg .cluster text{fill:#333;}#my-svg .cluster span{color:#333;}#my-svg .node .collapsed-indicator{fill:#707070;stroke:none;opacity:0.6;}#my-svg .node .collapsed-separator{stroke:#707070;stroke-width:0.75px;}#my-svg div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:"trebuchet ms",verdana,arial,sans-serif;font-size:12px;background:hsl(-160, 0%, 93.3333333333%);border:1px solid #707070;border-radius:2px;pointer-events:none;z-index:100;}#my-svg .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#000000;}#my-svg rect.text{fill:none;stroke-width:0;}#my-svg .icon-shape,#my-svg .image-shape{background-color:white;text-align:center;}#my-svg .icon-shape p,#my-svg .image-shape p{background-color:white;padding:2px;}#my-svg .icon-shape .label rect,#my-svg .image-shape .label rect{opacity:0.5;background-color:white;fill:white;}#my-svg .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#my-svg .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#my-svg .node .neo-node{stroke:#999;}#my-svg [data-look="neo"].node rect,#my-svg [data-look="neo"].cluster rect,#my-svg [data-look="neo"].node polygon{stroke:url(#my-svg-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#my-svg [data-look="neo"].swimlane.cluster rect{filter:none;}#my-svg [data-look="neo"].node path{stroke:url(#my-svg-gradient);stroke-width:1px;}#my-svg [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#my-svg [data-look="neo"].node .neo-line path{stroke:#999;filter:none;}#my-svg [data-look="neo"].node circle{stroke:url(#my-svg-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#my-svg [data-look="neo"].node circle .state-start{fill:#000000;}#my-svg [data-look="neo"].icon-shape .icon{fill:url(#my-svg-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#my-svg [data-look="neo"].icon-shape .icon-neo path{stroke:url(#my-svg-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#my-svg :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style><g><marker id="my-svg_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-pointEnd-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="11.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="14" orient="auto"><path d="M 0 0 L 11.5 7 L 0 14 z" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-pointStart-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="1" refY="7" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="14" orient="auto"><polygon points="0,7 11.5,14 11.5,0" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-circleEnd-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refY="5" refX="12.25" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-circleStart-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-2" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto"><circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/></marker><marker id="my-svg_flowchart-v2-crossEnd-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="17.7" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5;"/></marker><marker id="my-svg_flowchart-v2-crossStart-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="-3.5" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto"><path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5; stroke-dasharray: 1, 0;"/></marker><g class="root"><g class="clusters"/><g class="edges edgePaths"><path d="M164,48L200,48" id="my-svg-L_selection_thread_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 32 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_selection_thread_0" data-points="W3sieCI6MTY0LCJ5Ijo0OH0seyJ4IjoyMDQsInkiOjQ4fV0=" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/><path d="M356,48L392,48" id="my-svg-L_thread_delivery_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 32 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_thread_delivery_0" data-points="W3sieCI6MzU2LCJ5Ijo0OH0seyJ4IjozOTYsInkiOjQ4fV0=" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/><path d="M548,48L584,48" id="my-svg-L_delivery_stamp_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 32 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_delivery_stamp_0" data-points="W3sieCI6NTQ4LCJ5Ijo0OH0seyJ4Ijo1ODgsInkiOjQ4fV0=" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/></g><g class="edgeLabels"/><g class="nodes"><g class="node default" id="my-svg-flowchart-selection-0" data-look="neo" transform="translate(88, 48)"><rect class="basic label-container" style="" x="-76" y="-24" width="152" height="48"/><g class="label" style="" transform="translate(-60, -12)"><rect/><foreignObject width="120" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;"><span class="nodeLabel"><p>Task or note</p></span></div></foreignObject></g></g><g class="node default" id="my-svg-flowchart-thread-1" data-look="neo" transform="translate(280, 48)"><rect class="basic label-container" style="" x="-76" y="-24" width="152" height="48"/><g class="label" style="" transform="translate(-60, -12)"><rect/><foreignObject width="120" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;"><span class="nodeLabel"><p>Resolve thread</p></span></div></foreignObject></g></g><g class="node default" id="my-svg-flowchart-delivery-3" data-look="neo" transform="translate(472, 48)"><rect class="basic label-container" style="" x="-76" y="-36" width="152" height="72"/><g class="label" style="" transform="translate(-60, -24)"><rect/><foreignObject width="120" height="48"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;"><span class="nodeLabel"><p>Send or spawn pane</p></span></div></foreignObject></g></g><g class="node default" id="my-svg-flowchart-stamp-5" data-look="neo" transform="translate(664, 48)"><rect class="basic label-container" style="" x="-76" y="-24" width="152" height="48"/><g class="label" style="" transform="translate(-60, -12)"><rect/><foreignObject width="120" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;"><span class="nodeLabel"><p>Stamp the task</p></span></div></foreignObject></g></g></g></g></g><defs><filter id="my-svg-drop-shadow" height="130%" width="130%"><feDropShadow dx="4" dy="4" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/></filter></defs><defs><filter id="my-svg-drop-shadow-small" height="150%" width="150%"><feDropShadow dx="2" dy="2" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/></filter></defs><linearGradient id="my-svg-gradient" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="hsl(0, 0%, 83.3333333333%)" stop-opacity="1"/><stop offset="100%" stop-color="hsl(0, 0%, 88.9215686275%)" stop-opacity="1"/></linearGradient></svg>
+</section>
+
+<main>
+<article id="defaults">
+<h3><code>Store.ResolveTaskDefaults</code></h3>
+<p>Walk from the task through its parents with a visited set. Capture the nearest directory, profile and harness independently. The profile supplies its configured harness and model. Use the task harness when the profile leaves it blank.</p>
+<ul><li><small class="internal">INTERNAL</small> <code>Store.Get</code> reads each task by ref.</li><li><small class="peer">CROSS-TYPE</small> <code>Record.Text</code> and <code>Record.RefField</code> expose field values.</li><li><small class="internal">INTERNAL</small> <code>ResolveTaskDefaults</code> delegates to <code>ResolveTaskDefaultsWithProfile</code>, which calls <code>taskChain</code> and loads the profile via <code>Store.GetCurrent</code>.</li></ul>
+</article>
+<article id="resolve" data-cross>
+<h3><code>Store.ResolveThreadFollowUpTarget</code> <small class="boundary">CROSS-SUBSYSTEM</small></h3>
+<p>Resolve a note through its outgoing <code>about</code> relation to the task. Choose the note pane, task dispatch pane, or latest thread pane in that order. Report whether the selected pane is live and carry the inherited task defaults.</p>
+<ul><li><small class="internal">INTERNAL</small> <code>Store.Get</code>, <code>Store.RelatedRecords</code>, <code>Store.TaskNotes</code> and <code>Store.ResolveTaskDefaults</code>.</li><li><small class="boundary">CROSS-SUBSYSTEM</small> Caller-supplied liveness observes the daemon and verifies the recorded process where applicable.</li></ul>
+</article>
+<article id="prompt">
+<h3><code>BuildThreadDispatchPrompt</code> and <code>FormatAgentQueuePrompt</code> <small class="pure">PURE</small></h3>
+<p>Render task title, description and ancestor path with recent messages for dispatch. A new pane for follow-up receives full chronological history. The reply instructions assign the compact summary to <code>body</code> and detailed analysis or logs to <code>details</code>.</p>
+<ul><li><small class="internal">INTERNAL</small> <code>ThreadForDispatch</code> calls <code>taskChain</code>, <code>taskLineage</code>, <code>Store.TaskNotes</code> and <code>threadMessage</code>.</li><li><small class="internal">INTERNAL</small> Share reply instructions between the dispatch and queue formatters.</li></ul>
+</article>
+<article id="reply" data-cross>
+<h3><code>stepTaskNote</code> and <code>Store.AppendTaskNote</code> <small class="boundary">CROSS-SUBSYSTEM</small></h3>
+<p>Carry optional <code>details</code> through the existing task-note append API. The value is a normal schema property, editable through Show and Edit.</p>
+<ul><li><small class="boundary">CROSS-SUBSYSTEM</small> The task verb calls <code>Records.AppendTaskNote</code>.</li><li><small class="internal">INTERNAL</small> The store creates and relates the note. <code>threadMessage</code> reads <code>details</code> from the record.</li></ul>
+</article>
+<article id="dispatch" data-cross>
+<h3><code>task.sendToAgent</code> <small class="boundary">CROSS-SUBSYSTEM</small></h3>
+<p>Accept any task. The interactive picker starts with “+ New agent pane” and its inherited profile and directory, followed by active live panes with the current binding marked. An explicit existing pane sends there. A programmatic call with no pane spawns one. Explicit launch options override inherited values.</p>
+<ul><li><small class="internal">INTERNAL</small> Open the shared <code>modal.picker</code> with <code>openRecordPicker</code>.</li><li><small class="boundary">CROSS-SUBSYSTEM</small> Resolve defaults, history, and liveness through the existing data and host APIs.</li><li><small class="internal">INTERNAL</small> Reuse <code>pane.send</code> or <code>pane.spawn</code>. After delivery, patch the selected task’s dispatch pane, timestamp and working status. Record optional owner instructions as a thread note.</li></ul>
+</article>
+<article id="follow-up" data-cross>
+<h3><code>task.replyFollowUp</code> <small class="boundary">CROSS-SUBSYSTEM</small></h3>
+<p>Accept a note or task. Prompt for the reply using the shared input when invoked from a binding. A dead or missing pane opens a new one with inherited defaults and full history. A live pane honors an explicit target. In interactive auto mode it offers the existing pane and new pane in the shared picker. Programmatic auto mode uses a live previous pane when available.</p>
+<ul><li><small class="boundary">CROSS-SUBSYSTEM</small> Resolve the target using <code>Store.ResolveThreadFollowUpTarget</code> and the same live process check used by dispatch.</li><li><small class="internal">INTERNAL</small> Invoke the shared picker for the live interactive case, then reuse pane delivery. Write the nonempty follow-up once as an owner note.</li></ul>
+</article>
+<article id="setters" data-cross>
+<h3><code>task.setBaseDir</code> and <code>task.setAgentProfile</code> <small class="boundary">CROSS-SUBSYSTEM</small></h3>
+<p>Use the common property set and picker flows. Clearing a local value resumes inheritance.</p>
+<ul><li><small class="internal">INTERNAL</small> The setters invoke <code>input.open</code> or call <code>Region.PickReference</code> and delegate the write to <code>stepDataUpdate</code>.</li><li><small class="boundary">CROSS-SUBSYSTEM</small> The shared update step calls <code>Records.PatchWithOptions</code>.</li></ul>
+</article>
+<article id="host" data-cross>
+<h3>Pane observation and launch labels <small class="boundary">CROSS-SUBSYSTEM</small></h3>
+<ul><li><small class="internal">INTERNAL</small> <code>threadPaneLive</code> calls <code>Prototype.PaneLive</code> to reuse host and process observations.</li><li><small class="boundary">CROSS-SUBSYSTEM</small> When no host observation is available, it consults <code>PaneControl.PaneStatus</code> and probes a recorded PID through <code>data.ProbeServiceLiveness</code>.</li><li><small class="boundary">CROSS-SUBSYSTEM</small> <code>taskLaunchLabel</code> reads the profile name from the shared record reader.</li></ul>
+</article>
+<article id="schema">
+<h3>Schema and catalog</h3>
+<ul><li><code>task.defaultAgentProfile</code> is a ref to <code>agent.profile</code>.</li><li><code>note.details</code> is a string with Markdown presentation.</li><li><code>task.note</code> accepts an optional string <code>details</code>.</li><li>On a task, <kbd>z</kbd> <kbd>s</kbd> opens Send to agent. On a task or note, <kbd>z</kbd> <kbd>r</kbd> opens Follow up.</li></ul>
+</article>
+<section aria-labelledby="matrix">
+<h2 id="matrix">Boundary crossings matrix</h2>
+<table><thead><tr><th>Caller</th><th>Destination</th><th>Purpose</th></tr></thead><tbody>
+<tr><td>Task thread verbs</td><td>Data and records</td><td>Resolve and save</td></tr>
+<tr><td>Task thread verbs</td><td>Shared picker</td><td>Choose destination</td></tr>
+<tr><td>Pane verbs</td><td>Pane control</td><td>Observe and deliver</td></tr>
+<tr><td>Database session</td><td>Existing adapter</td><td>Provide pane control</td></tr>
+</tbody></table>
+</section>
+</main>
+<script>
+const cards = [...document.querySelectorAll('main article')];
+const sections = [...document.querySelectorAll('nav details')];
+const filter = document.getElementById('filter');
+const highlight = document.getElementById('highlight');
+const crossings = document.getElementById('crossings');
+function display() {
+  const query = filter.value.trim().toLowerCase();
+  const needle = highlight.value.trim().toLowerCase();
+  for (const card of cards) {
+    card.hidden = !card.textContent.toLowerCase().includes(query) ||
+      (crossings.checked && !card.hasAttribute('data-cross'));
+    const heading = card.querySelector('h3');
+    for (const marked of heading.querySelectorAll('mark')) marked.replaceWith(marked.textContent);
+    heading.normalize();
+    if (!needle) continue;
+    const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      const index = node.data.toLowerCase().indexOf(needle);
+      if (index < 0) continue;
+      const match = node.splitText(index);
+      match.splitText(needle.length);
+      const mark = document.createElement('mark');
+      match.replaceWith(mark);
+      mark.append(match);
+    }
+  }
+}
+for (const input of [filter, highlight, crossings]) input.addEventListener('input', display);
+document.getElementById('expand').onclick = () => sections.forEach(item => { item.open = true; });
+document.getElementById('collapse').onclick = () => sections.forEach(item => { item.open = false; });
+</script>
+</body>
+</html>

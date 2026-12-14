@@ -53,6 +53,14 @@
       "description": "default directory; empty uses the parent's"
     },
     {
+      "name": "defaultAgentProfile",
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ],
+      "description": "default agent profile for this task tree; empty inherits from the nearest ancestor task that defines one"
+    },
+    {
       "name": "repo",
       "type": "string",
       "description": "repository; empty uses the parent's"

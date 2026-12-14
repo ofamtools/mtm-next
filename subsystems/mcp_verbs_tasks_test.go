@@ -278,6 +278,7 @@ func TestTaskMCPPhase2FlagNoteThreadDispatch(t *testing.T) {
 	// 2. task.note: appends note with attachments, defaults task & pane from CallContext.
 	n1Res := mustCallTaskMCP(t, proto, meta, "task.note", values.Map{
 		"body":        "Picked up the task and checking tests",
+		"details":     "## Verification\nInvestigating the failing case.",
 		"authorLabel": "worker-a",
 		"attachments": []values.Map{
 			{"kind": "image", "path": "/tmp/shot.png", "label": "shot.png", "mime": "image/png", "source": "agent"},
@@ -285,7 +286,8 @@ func TestTaskMCPPhase2FlagNoteThreadDispatch(t *testing.T) {
 		},
 	})
 	n1Fields := n1Res["note"].(values.Map)["fields"].(values.Map)
-	if n1Fields["authorKind"] != "agent" || n1Fields["authorLabel"] != "worker-a" {
+	if n1Fields["authorKind"] != "agent" || n1Fields["authorLabel"] != "worker-a" ||
+		n1Fields["details"] != "## Verification\nInvestigating the failing case." {
 		t.Fatalf("task.note fields = %+v", n1Fields)
 	}
 	if pRef, _ := n1Fields["pane"].(values.Map); pRef["id"] != pane.Ref().ID {

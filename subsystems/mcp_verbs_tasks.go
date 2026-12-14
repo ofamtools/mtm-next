@@ -30,11 +30,12 @@ func (p *Prototype) registerTaskMCPPhase2Steps(steps map[string]func(values.RunS
 	steps["work.idea.promote"] = p.stepWorkIdeaPromote
 	steps["work.mark_reviewed"] = p.stepWorkMarkReviewed
 
-	// Tasks, threads & dispatch (4).
+	// Tasks, threads & dispatch.
 	steps["task.flag_agent"] = p.stepTaskFlagAgent
 	steps["task.note"] = p.stepTaskNote
 	steps["task.thread"] = p.stepTaskThread
 	steps["task.dispatch"] = p.stepTaskDispatch
+	p.registerTaskThreadSteps(steps)
 
 	// Task lineage (3).
 	steps["task.rewrite"] = p.stepTaskRewrite
@@ -93,6 +94,7 @@ func taskMCPPhase2VerbSpecs() []values.VerbSpec {
 			Params: []values.ParamSpec{
 				{Name: "task", Type: "string", Description: "task ID; default $MTM_TASK_ID"},
 				{Name: "body", Type: "string", Description: "note body text (required unless title is given)"},
+				{Name: "details", Type: "string", Description: "detailed answer or analysis in Markdown"},
 				{Name: "title", Type: "string", Description: "optional note title; derived from the first body line when omitted"},
 				{Name: "authorKind", Type: "string", Enum: []string{"owner", "agent", "system"}, Description: "who authored the note; default agent"},
 				{Name: "authorLabel", Type: "string", Description: "display name of the note author"},
@@ -244,6 +246,7 @@ func (p *Prototype) stepTaskNote(rs values.RunState, args values.Args) values.Ru
 		TaskID:      taskID,
 		Title:       args.String("title", ""),
 		Body:        args.String("body", ""),
+		Details:     args.String("details", ""),
 		AuthorKind:  cmp.Or(strings.TrimSpace(args.String("authorKind", "")), "agent"),
 		AuthorLabel: args.String("authorLabel", ""),
 		PaneID:      callPaneID(rs, args, "pane"),

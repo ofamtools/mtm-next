@@ -241,3 +241,23 @@ func TestAutomaticDatabaseAlignmentRespectsDaemonSelection(t *testing.T) {
 		})
 	}
 }
+
+func TestDatabaseSessionUsesSharedPaneControl(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := config.New(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := records.OpenStore(filepath.Join(dir, "session.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := newDatabaseSession(context.Background(), store, cfg, databaseHostOptions{
+		panes: true, socket: filepath.Join(dir, "missing.sock"),
+	})
+	defer session.close()
+	response := session.proto.Serving().HandleJSON([]byte(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"pane.send","arguments":{"pane":"worker","text":"hello"}}}`))
+	if !strings.Contains(string(response), "terminal: send worker:") {
+		t.Fatalf("live session did not route through terminal pane control: %s", response)
+	}
+}

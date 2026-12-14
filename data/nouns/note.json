@@ -15,6 +15,12 @@
       "showFormat": "markdown"
     },
     {
+      "name": "details",
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Detailed answer, reasoning, or full analysis kept off compact thread rows; always inspectable and editable on Show"
+    },
+    {
       "name": "filePath",
       "type": "path",
       "description": "file on disk",
