@@ -94,6 +94,18 @@ func (r Region) activeTemplateNavigation() TemplateNavigation {
 	return TemplateNavigation{}
 }
 
+// shouldRetainViewKey keeps a manually cycled or picked view across reloads
+// while still honoring setting/variant changes that alter the configured default.
+func (r Region) shouldRetainViewKey(fresh Region) bool {
+	if r.viewKey == "" || r.viewKey == r.navigationScopes.initialView {
+		return false
+	}
+	if r.navigationScopes.initialView != fresh.navigationScopes.initialView {
+		return false
+	}
+	return slices.Contains(fresh.AvailableViews(), r.viewKey)
+}
+
 // AvailableViews returns the ordered union of region, template, and default views.
 func (r Region) AvailableViews() []string {
 	var defaults []string

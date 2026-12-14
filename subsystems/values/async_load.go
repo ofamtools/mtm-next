@@ -224,7 +224,7 @@ func (r Region) hydrateFromShell(fresh Region) Region {
 	if fresh.mode == r.mode && r.modeOverride != "" {
 		fresh.modeOverride = r.modeOverride
 	}
-	if slices.Contains(fresh.AvailableViews(), r.viewKey) {
+	if r.shouldRetainViewKey(fresh) {
 		fresh.viewKey = r.viewKey
 	}
 	fresh.loading = false
