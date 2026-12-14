@@ -33,6 +33,7 @@ func pageLoadCmd(ctx context.Context, proto *subsystems.Prototype, fx values.Eff
 	routeKey := args.String("routeKey", route.Key())
 	hostRegionID := args.String("hostRegionID", "")
 	layerZ := args.Int("layerZ", 0)
+	refresh := args.Bool("refresh", false)
 	rev := int64(args.Int("rev", 0))
 	if rawRev, ok := fx.Payload["rev"].(int64); ok {
 		rev = rawRev
@@ -42,7 +43,15 @@ func pageLoadCmd(ctx context.Context, proto *subsystems.Prototype, fx values.Eff
 		if ctx.Err() != nil {
 			return nil
 		}
-		page, err := proto.UI().Open(route)
+		var (
+			page values.Page
+			err  error
+		)
+		if refresh {
+			page, err = proto.UI().OpenRefresh(route)
+		} else {
+			page, err = proto.UI().Open(route)
+		}
 		if ctx.Err() != nil {
 			return nil
 		}

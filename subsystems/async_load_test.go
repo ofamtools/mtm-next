@@ -69,8 +69,16 @@ func execPageLoad(t *testing.T, proto *subsystems.Prototype, fx values.Effect) v
 	if fx.Route == nil {
 		t.Fatalf("EffectPageLoad missing Route: %+v", fx)
 	}
-	page, err := proto.UI().Open(*fx.Route)
 	args := values.Args(fx.Payload)
+	var (
+		page values.Page
+		err  error
+	)
+	if args.Bool("refresh", false) {
+		page, err = proto.UI().OpenRefresh(*fx.Route)
+	} else {
+		page, err = proto.UI().Open(*fx.Route)
+	}
 	var rev int64
 	if raw, ok := fx.Payload["rev"].(int64); ok {
 		rev = raw
@@ -370,17 +378,23 @@ func TestAsyncLivePageRefreshNonBlocking(t *testing.T) {
 		t.Fatalf("expected 1 async refresh EffectPageLoad, got %+v", refreshes)
 	}
 
-	// Another turn before completion must not emit a duplicate refresh for the same rev.
+	// Another turn before completion must not emit a duplicate refresh, even if
+	// the store advances again while the first refresh is still in flight.
+	firstLoad := execPageLoad(t, proto, refreshes[0])
+	if _, err := proto.Records().Create("task", values.Map{"title": "Second async task", "workStatus": "open"}); err != nil {
+		t.Fatal(err)
+	}
 	screen, _, fxDup, err := proto.Step(screen, values.LayoutEvent{}, target)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if dups := findEffects(fxDup, values.EffectPageLoad); len(dups) != 0 {
-		t.Fatalf("unexpected duplicate refresh effect: %+v", dups)
+		t.Fatalf("unexpected overlapping refresh while one is in flight: %+v", dups)
 	}
 
-	// Deliver refreshed page -> new task appears and cursor stays at 1.
-	screen, frame, _, err = proto.Step(screen, execPageLoad(t, proto, refreshes[0]), target)
+	// Deliver first refresh -> new task appears, cursor stays at 1, and one
+	// catch-up refresh is scheduled for the write that arrived mid-flight.
+	screen, frame, fxCatchup, err := proto.Step(screen, firstLoad, target)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,6 +404,17 @@ func TestAsyncLivePageRefreshNonBlocking(t *testing.T) {
 	r, _ = screen.Top().Page().FocusedRegion()
 	if r.Nav().Window().Cursor != 1 {
 		t.Fatalf("cursor after async refresh = %d, want 1", r.Nav().Window().Cursor)
+	}
+	catchups := findEffects(fxCatchup, values.EffectPageLoad)
+	if len(catchups) != 1 {
+		t.Fatalf("expected 1 catch-up refresh after mid-flight write, got %+v", catchups)
+	}
+	screen, frame, _, err = proto.Step(screen, execPageLoad(t, proto, catchups[0]), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(frame.String(), "Second async task") {
+		t.Fatalf("catch-up task missing after second PageLoadedEvent:\n%s", frame.String())
 	}
 }
 
@@ -664,5 +689,79 @@ func TestAsyncConcurrentLoadRaceSafety(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestAsyncLivePageRefreshSingleFlightAcrossRapidRevs(t *testing.T) {
+	t.Parallel()
+	proto, _ := openAsyncPrototype(t)
+	seedPrototypeGraph(t, proto)
+
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 30}}
+	shell, err := proto.UI().OpenShell(proto.TasksRoute())
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, _, fx, err := proto.Step(proto.UI().Mount(shell), values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, _, _, err = proto.Step(screen, execPageLoad(t, proto, findEffects(fx, values.EffectPageLoad)[0]), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// First external mutation triggers exactly one background refresh.
+	if _, err := proto.Records().Create("task", values.Map{"title": "Burst task 1", "workStatus": "open"}); err != nil {
+		t.Fatal(err)
+	}
+	screen, _, fx1, err := proto.Step(screen, values.StoreRevEvent{Rev: proto.Records().Reader().Rev()}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loads1 := findEffects(fx1, values.EffectPageLoad)
+	if len(loads1) != 1 {
+		t.Fatalf("expected 1 in-flight refresh, got %+v", loads1)
+	}
+	// Simulate the background refresh reading the store BEFORE the second write lands.
+	inFlightLoaded := execPageLoad(t, proto, loads1[0])
+
+	// Subsequent mutations while the first refresh is still in flight must NOT
+	// spawn overlapping EffectPageLoad goroutines or invalidate the in-flight token.
+	for _, title := range []string{"Burst task 2", "Burst task 3"} {
+		if _, err := proto.Records().Create("task", values.Map{"title": title, "workStatus": "open"}); err != nil {
+			t.Fatal(err)
+		}
+		var fxDuring []values.Effect
+		screen, _, fxDuring, err = proto.Step(screen, values.StoreRevEvent{Rev: proto.Records().Reader().Rev()}, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dup := findEffects(fxDuring, values.EffectPageLoad); len(dup) != 0 {
+			t.Fatalf("overlapping refresh emitted while one was already in flight: %+v", dup)
+		}
+	}
+
+	// Completing the first refresh applies it and schedules exactly one catch-up refresh.
+	screen, frame1, fxCatchUp, err := proto.Step(screen, inFlightLoaded, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(frame1.String(), "Burst task 1") {
+		t.Fatalf("first in-flight refresh was dropped instead of hydrated:\n%s", frame1.String())
+	}
+	catchUp := findEffects(fxCatchUp, values.EffectPageLoad)
+	if len(catchUp) != 1 {
+		t.Fatalf("expected 1 catch-up refresh after in-flight completion, got %+v", catchUp)
+	}
+	screen, frame2, fxDone, err := proto.Step(screen, execPageLoad(t, proto, catchUp[0]), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(frame2.String(), "Burst task 3") {
+		t.Fatalf("catch-up refresh missing latest task:\n%s", frame2.String())
+	}
+	if extra := findEffects(fxDone, values.EffectPageLoad); len(extra) != 0 {
+		t.Fatalf("unexpected extra refresh after catching up: %+v", extra)
 	}
 }

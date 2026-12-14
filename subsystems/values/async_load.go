@@ -115,11 +115,11 @@ func (p Page) NeedsRefresh() (int64, bool) {
 }
 
 func (p Page) planRefresh() (Page, int64, bool) {
-	if p.loading || !p.live || p.reader == nil {
+	if p.loading || !p.live || p.reader == nil || p.refreshingRev != 0 {
 		return p, 0, false
 	}
 	rev := p.reader.Rev()
-	if rev == p.revision || rev == p.refreshingRev || rev == p.lastFailedRev {
+	if rev == p.revision || rev == p.lastFailedRev {
 		return p, 0, false
 	}
 	if next, unchanged := p.acceptUnchangedQueries(rev); unchanged {
@@ -574,7 +574,7 @@ func (s Screen) syncPageFollowerAsync(page Page, host Region, rev int64, effects
 		})
 		return s, page, effects, nil
 	}
-	if host.loadToken != 0 && host.pendingFollowRoute == routeKey && host.pendingFollowRev == rev {
+	if host.loadToken != 0 && host.pendingFollowRoute == routeKey {
 		return s, page, effects, nil
 	}
 	if host.failedFollowRoute == routeKey && host.failedFollowRev == rev {
@@ -655,7 +655,7 @@ func (s Screen) syncHostPreviewAsync(page Page, host Region, rev int64, effects 
 	if ok {
 		key = route.Key()
 	}
-	pendingElsewhere := host.loadToken != 0 && host.pendingFollowRev != rev
+	pendingElsewhere := host.loadToken != 0 && host.pendingFollowRoute != key
 	failedEarlier := ok && host.failedFollowRoute == key && host.failedFollowRev != rev
 	if key == host.followedRoute && !pendingElsewhere && !failedEarlier {
 		return s, page, effects, nil
@@ -680,6 +680,9 @@ func (s Screen) syncHostPreviewAsync(page Page, host Region, rev int64, effects 
 		page = page.UpdateRegion(host.ID(), func(cur Region) Region {
 			return cur.clearPendingLoad().withPreviewTab(entry.page).followed(key)
 		})
+		return s, page, effects, nil
+	}
+	if host.loadToken != 0 && host.pendingFollowRoute == key {
 		return s, page, effects, nil
 	}
 	var tok uint64
@@ -746,7 +749,7 @@ func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int6
 		})
 		return s, page, effects
 	}
-	if follower.loadToken != 0 && follower.pendingFollowRef == ref && follower.pendingFollowRev == rev && slices.Equal(follower.pendingFollowTargets, targets) {
+	if follower.loadToken != 0 && follower.pendingFollowRef == ref && slices.Equal(follower.pendingFollowTargets, targets) {
 		return s, page, effects
 	}
 	if follower.failedFollowRef == ref && follower.failedFollowRev == rev {

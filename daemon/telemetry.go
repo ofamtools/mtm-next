@@ -59,12 +59,49 @@ func extractSessionID(payload map[string]any) string {
 	return payloadString(payload, "session_id", "sessionId", "conversationId", "conversation_id", "thread-id", "thread_id")
 }
 
-func updateStickyMetadata(pt *PaneTelemetry, payload map[string]any) {
-	if tp := extractTranscriptPath(payload); tp != "" {
-		pt.TranscriptPath = tp
+func isSubagentMetadataEvent(ev HookEvent) bool {
+	if strings.TrimSpace(ev.SubagentID) != "" {
+		return true
 	}
-	if sid := extractSessionID(payload); sid != "" {
-		pt.SessionID = sid
+	return payloadString(ev.Payload, "agent_id", "subagent_id", "parent_thread_id", "forked_from_id") != ""
+}
+
+// shouldUpdateTranscriptPath preserves a pane's primary transcript path when
+// subagents (such as Codex forked threads) emit hook events sharing the same
+// session_id with a different rollout path, preventing SQLite write storms.
+func shouldUpdateTranscriptPath(existingPath, existingSessionID, nextPath, nextSessionID string) bool {
+	if nextPath == "" || nextPath == existingPath {
+		return false
+	}
+	if existingPath == "" {
+		return true
+	}
+	if existingSessionID != "" && nextSessionID != "" && nextSessionID != existingSessionID {
+		return true
+	}
+	sid := existingSessionID
+	if sid == "" {
+		sid = nextSessionID
+	}
+	if sid != "" {
+		// Same session: only replace an already-recorded path if the new path
+		// matches the primary session id while the recorded path does not.
+		return !strings.Contains(existingPath, sid) && strings.Contains(nextPath, sid)
+	}
+	return false
+}
+
+func updateStickyMetadata(pt *PaneTelemetry, ev HookEvent) {
+	if isSubagentMetadataEvent(ev) {
+		return
+	}
+	nextPath := extractTranscriptPath(ev.Payload)
+	nextSID := extractSessionID(ev.Payload)
+	if shouldUpdateTranscriptPath(pt.TranscriptPath, pt.SessionID, nextPath, nextSID) {
+		pt.TranscriptPath = nextPath
+	}
+	if nextSID != "" && nextSID != pt.SessionID {
+		pt.SessionID = nextSID
 	}
 }
 
@@ -195,7 +232,7 @@ func (ts *telemetryStore) applyEventLocked(ev HookEvent, now time.Time) *AgentDo
 	}
 	if ev.Payload != nil {
 		pt.Payload = cloneMap(ev.Payload)
-		updateStickyMetadata(pt, ev.Payload)
+		updateStickyMetadata(pt, ev)
 		ingestHookChecklist(pt, ev, now)
 	}
 	appendRecentTurn(pt, ev, now)
@@ -318,7 +355,7 @@ func (ts *telemetryStore) markApprovalPaneLocked(ev HookEvent, now time.Time) *A
 	}
 	if ev.Payload != nil {
 		pt.Payload = cloneMap(ev.Payload)
-		updateStickyMetadata(pt, ev.Payload)
+		updateStickyMetadata(pt, ev)
 	}
 	return stateEdgeEvent(pt, prevState, "", now)
 }

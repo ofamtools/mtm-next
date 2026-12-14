@@ -20,6 +20,14 @@ func (p Page) ScopeForRegion(region Region) Ref {
 	return source.ScopeRef()
 }
 
+// SeedInnerTabs builds declared fixed inner tabs without running follower queries.
+func (p Page) SeedInnerTabs() (Page, error) {
+	if p.reader == nil {
+		return p, nil
+	}
+	return p.seedInnerTabs()
+}
+
 // SyncCollections updates declared collection followers before projection.
 func (p Page) SyncCollections() (Page, error) {
 	if p.reader == nil {
