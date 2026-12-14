@@ -140,6 +140,7 @@ func TestContextualSettingsAuthoredReferences(t *testing.T) {
 func TestContextualSettingsShowEditAndOptOut(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	createContextualSetting(t, proto, "custom.feature", "Custom", true)
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "settings.contextualView"}), "value", "show")
 	screen := openContextualSettings(t, proto, "panes")
 
 	ref := values.Ref{Kind: "setting", ID: "settings.contextualFirst"}

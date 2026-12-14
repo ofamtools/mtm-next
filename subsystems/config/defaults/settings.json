@@ -197,6 +197,7 @@
   {"key": "text.registerPaste", "value": true, "description": "In a text input, ctrl+r then a register name types that register. Turn off to leave ctrl+r unbound there."},
   {"key": "ui.asyncLoad", "value": true, "description": "Mount page shells immediately and load data asynchronously off the UI thread."},
   {"key": "settings.contextualFirst", "value": true, "description": "Show settings for the active context first in Contextual Settings. Turn off to use standard setting groups."},
+  {"key": "settings.contextualView", "value": "edit", "options": ["edit", "show"], "description": "View used for the right pane in Contextual Settings (g ,): edit (form) or show (detail)."},
   {"key": "uiPage.view", "value": "rendered", "options": ["rendered", "show"], "description": "Open authored pages as rendered content or every property in Show."},
   {"key": "question.view", "value": "interactive", "options": ["interactive", "show"], "description": "Open questions with answer choices or every property in Show."},
   {"key": "reviewDeck.view", "value": "canvas", "options": ["canvas", "table", "show"], "description": "Open review decks in Canvas cards, table view, or Show."},

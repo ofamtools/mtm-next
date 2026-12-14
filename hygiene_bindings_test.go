@@ -135,6 +135,11 @@ func TestCtrlWWindowPrefixHygiene(t *testing.T) {
 			if rule.NounKind == "text" && rule.Mode == "insert" && rule.Verb == "text.killWordBack" {
 				continue
 			}
+			// An opt-in region capture guarded by the active overlay cannot
+			// claim the window prefix in the workspace outside that overlay.
+			if rule.NounKind == "region" && rule.Mode != "" && rule.Capture && rule.When == "facts.overlay" {
+				continue
+			}
 			if rule.IfSetting != "!"+setting {
 				t.Errorf("bare Ctrl+W for %s competes with the window prefix", rule.Verb)
 			}
