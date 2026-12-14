@@ -3,6 +3,6 @@
   "titleFrom": "region",
   "description": "A record's Markdown field (markdown.field names it) rendered as a document.",
   "regions": [
-    {"id": "markdown", "titleFrom": "record", "kind": "markdown", "viewKey": "markdown", "source": {"from": "record"}}
+    {"id": "markdown", "titleFrom": "record", "kind": "markdown", "viewKey": "markdown", "scopes": [{"id": "lines", "label": "Lines", "kind": "lines"}, {"id": "headings", "label": "Headings", "kind": "headings"}, {"id": "links", "label": "Links", "kind": "links"}, {"id": "blocks", "label": "Blocks", "kind": "blocks"}, {"id": "tasks", "label": "Tasks", "kind": "tasks"}], "source": {"from": "record"}}
   ]
 }

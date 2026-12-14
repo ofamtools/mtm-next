@@ -54,6 +54,13 @@ type RegionSpec struct {
 	FilterSubmit Command
 	Loading      bool
 	LoadingLabel string
+
+	Scopes                 []ScopeConfig
+	TemplateViewKeys       []string
+	TemplateScopes         []ScopeConfig
+	TemplateNavigation     func(Record) TemplateNavigation
+	DisableUniversalViews  bool
+	DisableUniversalScopes bool
 }
 
 // Region is one interactive surface inside a Page (owns its own Cursor, Filter, and per-route Cache).
@@ -139,6 +146,7 @@ type Region struct {
 	followQueryRevision  queryRevision
 	pendingQueryRevision queryRevision
 
+	navigationScopes regionNavigationScopes
 	markdownScrolled bool
 
 	markdownGeometry *ScrollGeometry
@@ -193,6 +201,8 @@ func NewRegion(spec RegionSpec) Region {
 		input:          input,
 		loading:        spec.Loading,
 		loadingLabel:   spec.LoadingLabel,
+
+		navigationScopes: newRegionNavigationScopes(spec),
 	}
 }
 
@@ -281,7 +291,7 @@ func (r Region) refresh(fresh Region) Region {
 	} else {
 		fresh.nav = r.nav.refresh(fresh.nav)
 	}
-	if slices.Contains(fresh.viewKeys, r.viewKey) {
+	if slices.Contains(fresh.AvailableViews(), r.viewKey) {
 		fresh.viewKey = r.viewKey
 	}
 	fresh.detailTrail = slices.Clone(r.detailTrail)
@@ -335,7 +345,7 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.targetPanes = slices.Clone(r.targetPanes)
 		fresh.projectTargetPanes = maps.Clone(r.projectTargetPanes)
 	}
-	return r.retainRuntime(fresh)
+	return r.retainScope(r.retainRuntime(fresh))
 }
 
 func (r Region) refreshRecord(prior Ref, fresh Record) Region {
@@ -360,7 +370,7 @@ func (r Region) refreshRecord(prior Ref, fresh Record) Region {
 			}
 		}
 	}
-	return r
+	return r.restoreScope()
 }
 
 // Input returns the inline TextInput when one is focused inside this Region.
@@ -412,6 +422,9 @@ func (r Region) toggleSearchMode() Region {
 
 // Move applies m to this Region's Nav cursor.
 func (r Region) Move(m Motion) Region {
+	if scopeHandlesMotion(m) && r.HasActiveScope() {
+		return r.MoveInScope(m)
+	}
 	if r.kind == RegionMarkdown {
 		return r.moveMarkdown(m)
 	}
@@ -731,8 +744,12 @@ func (r Region) motionCapability(name, hint string, dir Dir, unit Unit) Capabili
 	}
 }
 
-// Capabilities returns ONLY actions valid for this Region's current state (omits list.down at bottom!).
+// Capabilities returns the actions available in this region’s current state.
 func (r Region) Capabilities() []Capability {
+	return append(r.interactionCapabilities(), r.viewScopeCapabilities()...)
+}
+
+func (r Region) interactionCapabilities() []Capability {
 	if r.query != nil {
 		return r.queryCapabilities()
 	}
@@ -740,7 +757,7 @@ func (r Region) Capabilities() []Capability {
 		return r.terminalCapabilities()
 	}
 	if r.HasViewTrait(ViewTraitDetails) || len(r.detailTrail) > 0 || r.InContainer() {
-		return r.detailCapabilities()
+		return append(r.detailCapabilities(), r.scopeMotionCapabilities()...)
 	}
 	if r.HasViewTrait(ViewTraitRelationGraph) {
 		return r.graphCapabilities()
@@ -768,10 +785,11 @@ func (r Region) Capabilities() []Capability {
 		caps = append(caps, r.multiSelectCapabilities()...)
 	}
 	caps = append(caps, r.markedCapability())
-	if !win.AtBottom() {
+	scoped := r.HasActiveScope()
+	if scoped || !win.AtBottom() {
 		caps = append(caps, r.motionCapability("list.down", "down", DirDown, UnitItem))
 	}
-	if !win.AtTop() {
+	if scoped || !win.AtTop() {
 		caps = append(caps, r.motionCapability("list.up", "up", DirUp, UnitItem))
 	}
 	caps = append(caps, r.pageCapabilities()...)
@@ -800,9 +818,6 @@ func (r Region) Capabilities() []Capability {
 	caps = append(caps, r.motionCapabilities()...)
 	caps = append(caps, r.findCapabilities()...)
 	caps = append(caps, r.horizontalCapabilities()...)
-	if len(r.viewKeys) > 1 {
-		caps = append(caps, r.collectionCapability("view.cycle", "cycle view", Region.cycleView))
-	}
 	if r.nav.outline != nil {
 		caps = append(caps, r.outlineCapabilities()...)
 	}

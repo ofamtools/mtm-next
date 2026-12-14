@@ -1,4 +1,7 @@
 [
+  {"key":"region.universalViews","value":true,"description":"Allow cycling (v) and picking (g V) views on any region, even without explicit viewKeys."},
+  {"key":"region.universalScopes","value":true,"description":"Enable navigation scopes (g z / g Z) such as links, headings, blocks, and sections across regions."},
+  {"key":"region.showScopeBadge","value":true,"description":"Show the active navigation scope and target counter in the region header."},
   {"key":"designer.layout","value":"","description":"Builder Studio layout: split by default (using designer.splitRatio), columns, or rows.","options":["","columns","rows"]},
   {"key":"designer.splitRatio","value":48,"description":"Width, in percent, of the Builder Studio workbench pane when using split layout."},
   {"key":"designer.workbenchLayout","value":"rows","description":"Arrangement of the Catalog and Inspector inside each Builder Studio tab: rows (stacked) or columns.","options":["rows","columns"]},

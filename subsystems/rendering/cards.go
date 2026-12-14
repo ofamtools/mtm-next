@@ -440,11 +440,23 @@ func buildCardHeadRow(card ui.ViewNode, isFocused bool) *ui.ViewNode {
 				out = append(out, run)
 			}
 			plain, _, _ := ui.CompileInlineRuns(out, -1)
+			props := map[string]any{"text": plain, "runs": out}
+			if source, ok := card.Props["titleSpans"].([]ui.ToneSpan); ok {
+				spans := slices.Clone(source)
+				markerRunes := len([]rune(markerText))
+				for i := range spans {
+					spans[i].From += markerRunes
+					if spans[i].To > 0 {
+						spans[i].To += markerRunes
+					}
+				}
+				props["spans"] = spans
+			}
 			return &ui.ViewNode{
 				ID:    card.ID + "/head",
 				Kind:  ui.KindText,
 				Box:   layout.Constraints{FixedH: 1},
-				Props: map[string]any{"text": plain, "runs": out},
+				Props: props,
 			}
 		}
 	}

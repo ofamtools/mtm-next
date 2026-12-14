@@ -94,7 +94,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	composed := AdapterFunc{Name: "composition", Fn: r.buildComposition, prepare: r.prepareComposition, projectionState: r.compositionProjectionState}
 	r.register(composed, composed.Build)
 	r.Register(AdapterFunc{Name: "show", Fn: r.buildShow, prepare: prepareShow, Traits: values.DefaultViewTraits("show")})
-	register("stored_page", r.buildStoredPage)
+	r.Register(storedPageAdapter{AdapterFunc{Name: "stored_page", Fn: r.buildStoredPage}})
 	register("record-markdown", buildRecordMarkdown)
 	register("edit", buildEdit)
 	r.Register(AdapterFunc{Name: "table", Fn: r.buildTable, CollectionInputs: func(in values.ViewInput) any { return tableInputs(in) }})
@@ -500,6 +500,9 @@ func buildMarkdown(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	params := values.Args(in.Params)
 	scrollProps := map[string]any{"offset": params.Int("scroll", 0)}
 	markdownProps := map[string]any{"markdown": text}
+	if in.ScopeTarget != nil && in.ScopeTarget.Field == "" {
+		markdownProps["highlightSpan"] = scopeSpan(*in.ScopeTarget)
+	}
 	if highlight := params.String("highlight", ""); highlight != "" {
 		markdownProps["highlight"] = highlight
 		markdownProps["highlightTone"] = params.String("highlightTone", "")
@@ -611,7 +614,12 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			if hintKeys {
 				cells = append([]any{""}, cells...)
 			}
-			rows = append(rows, ochazukeui.TableRowSpec{Cells: cells, Tone: "accent"})
+			heading := ochazukeui.TableRowSpec{Cells: cells, Tone: "accent"}
+			if spans := sectionHighlight(in.ScopeTarget, rec.Ref(), label); len(spans) > 0 {
+				heading.CellSpans = make([][]ochazukeui.ToneSpan, len(cells))
+				heading.CellSpans[len(cells)-1] = spans
+			}
+			rows = append(rows, heading)
 			refs = append(refs, "")
 			themes = append(themes, "")
 			if i <= table.selected {
@@ -627,7 +635,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				row.Cells[index] = singleLineCell(rec.HumanTitle())
 			}
 		}
+		highlightTableRow(&row, in.ScopeTarget, rec, cols, len(in.Decorators) > 0)
 		if multiSelect {
+			shiftCellSpans(&row)
 			mark, markTone := "[ ]", "muted"
 			if len(table.checked) != 0 && table.checked[i] {
 				mark, markTone = "[x]", "accent"
@@ -636,6 +646,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			row.CellTones = append([]string{markTone}, row.CellTones...)
 		}
 		if hintKeys {
+			shiftCellSpans(&row)
 			row.Cells = append([]any{pickerHintCell(pickerRowHint(rec))}, row.Cells...)
 			row.CellTones = append([]string{"key"}, row.CellTones...)
 		}
@@ -709,6 +720,7 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 	if searchMatch(in, index) {
 		node.Tone = "match"
 	}
+	highlightTreeRow(&node, in.ScopeTarget, rec)
 	return node
 }
 
@@ -784,6 +796,9 @@ func (r *ViewRegistry) groupNodes(in values.ViewInput, groups []values.Group) ([
 	for _, g := range groups {
 		open := in.Nav == nil || in.Nav.GroupExpanded(g.Label)
 		head := ochazukeui.TreeNode{Label: g.Label, Tone: "accent", Expanded: &open, Badge: fmt.Sprint(g.Items.Len())}
+		if first, ok := g.Items.First(); ok {
+			head.LabelSpans = sectionHighlight(in.ScopeTarget, first.Ref(), g.Label)
+		}
 		for _, rec := range g.Items.Items() {
 			index := -1
 			if open {

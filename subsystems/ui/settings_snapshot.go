@@ -21,6 +21,7 @@ type settingsSnapshot struct {
 	hasIndexListWidth   bool
 	tableQueryHeader    string
 	showSystemStats     bool
+	showScopeBadge      bool
 	systemStatsWarnPct  int
 	systemStatsErrorPct int
 	pickerHintKeys      bool
@@ -73,6 +74,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		hasIndexListWidth:   listWidth != math.MinInt,
 		tableQueryHeader:    s.String("table.queryHeader", "inline"),
 		showSystemStats:     s.Bool("chrome.showSystemStats", true),
+		showScopeBadge:      s.Bool("region.showScopeBadge", true),
 		systemStatsWarnPct:  s.Int("chrome.systemStatsWarnPct", 80),
 		systemStatsErrorPct: s.Int("chrome.systemStatsErrorPct", 92),
 		pickerHintKeys:      hintKeys,

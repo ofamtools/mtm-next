@@ -224,13 +224,13 @@ func (r Region) hydrateFromShell(fresh Region) Region {
 	if fresh.mode == r.mode && r.modeOverride != "" {
 		fresh.modeOverride = r.modeOverride
 	}
-	if slices.Contains(fresh.viewKeys, r.viewKey) {
+	if slices.Contains(fresh.AvailableViews(), r.viewKey) {
 		fresh.viewKey = r.viewKey
 	}
 	fresh.loading = false
 	fresh.loadingLabel = ""
 	fresh.loadToken = 0
-	return r.retainRuntime(fresh)
+	return r.retainScope(r.retainRuntime(fresh))
 }
 
 func (r Region) hydratePageFollow(child Page, ref Ref, rev int64) Region {
@@ -291,7 +291,7 @@ func (r Region) hydrateCollectionFollow(nav Nav, ref Ref, rev int64, targets []R
 	r.pendingFollowTargets = nil
 	r.failedFollowRef = Ref{}
 	r.failedFollowRev = 0
-	return r
+	return r.restoreScope()
 }
 
 func (r Region) failRegionLoad(ref Ref, rev int64, routeKey string) Region {

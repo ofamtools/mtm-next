@@ -201,10 +201,12 @@ func (d QueryDraft) modeSuffix() string {
 	}
 }
 
-// BindingFacts describes selection, query controls and canvas at the active focus.
+// BindingFacts describes selection, navigation, query, and visual canvas state
+// at the region's active focus.
 func (r Region) BindingFacts() Map {
+	out := r.Facts()
 	_, selected := r.Selected()
-	out := Map{"hasSelection": selected}
+	out["hasSelection"] = selected
 	if r.onSelect != nil || r.onCommit != nil {
 		out["acceptsSelection"] = true
 	}

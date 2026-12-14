@@ -428,6 +428,10 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
 	in.Params["trail"] = r.DetailTrail()
+	target, scopeIndex, scopeTotal := r.ScopeSelection()
+	if scopeIndex > 0 {
+		in.ScopeTarget = &target
+	}
 	if input, ok := r.Input(); ok && input.InlinePlacement() != "" {
 		in.Input = &input
 	}
@@ -436,7 +440,7 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 		in.Paint = &paintState
 	}
 	in = p.terminalInput(r, in)
-	return p.projectView(r, contentID, in, view, routeKey)
+	return withScopeProps(p.projectView(r, contentID, in, view, routeKey), r, in.ScopeTarget, scopeIndex, scopeTotal)
 }
 
 // AttachInput places a region's active input in front of its content.
@@ -509,6 +513,12 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 		Children: kids,
 	}
 	node.Badges, _ = content.Props["panelBadges"].([]ochazukeui.Badge)
+	if props := regionScopeProps(content); props != nil {
+		node.Props = props
+		if p.showScopeBadge() {
+			node.Badges = append(slices.Clone(node.Badges), scopeBadge(props))
+		}
+	}
 	if p.bare {
 		return node
 	}

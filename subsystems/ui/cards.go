@@ -53,12 +53,13 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			focusTarget = cid
 		}
 		if custom, ok := r.renderSurfaceCard(cid, rec, offset+i, active, in, opts, badges); ok {
-			cards = append(cards, custom)
+			cards = append(cards, highlightScopeCard(custom, in.ScopeTarget, rec))
 			continue
 		}
 		if shouldUsePresentationCard(rec, fields, in.Params) {
 			usedPresentation = true
-			cards = append(cards, buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts))
+			card := buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts)
+			cards = append(cards, highlightScopeCard(card, in.ScopeTarget, rec))
 			continue
 		}
 		for _, count := range relCounts {
@@ -89,7 +90,7 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		}
 		spec := cardSpecFor(rec)
 		accent, bg := cardAccentAndBg(rec, spec, opts.colorBy)
-		cards = append(cards, ochazukeui.ViewNode{
+		card := ochazukeui.ViewNode{
 			ID: cid, Kind: ochazukeui.KindCard, Title: rec.Title(), Ref: coreRef(rec.Ref()),
 			Focusable: true, Badges: badges,
 			Facts: map[string]any{"active": active, "nounKind": rec.Kind()},
@@ -98,7 +99,8 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 				"cardAccent": accent, "cardBg": bg, "cardIndex": offset + i,
 			},
 			Children: body,
-		})
+		}
+		cards = append(cards, highlightScopeCard(card, in.ScopeTarget, rec))
 	}
 	scroll := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll"},

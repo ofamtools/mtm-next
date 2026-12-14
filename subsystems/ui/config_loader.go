@@ -51,13 +51,14 @@ func (e embeddedPages) PageConfig(id string) (values.PageConfig, bool, error) {
 
 // PageAssembler resolves the subject, regions and page metadata for one route.
 type PageAssembler struct {
-	loader   *Loader
-	reader   values.GraphReader
-	settings values.SettingsReader
-	config   values.PageConfig
-	route    values.Route
-	record   *values.Record
-	warnings []string
+	loader       *Loader
+	reader       values.GraphReader
+	settings     values.SettingsReader
+	config       values.PageConfig
+	route        values.Route
+	record       *values.Record
+	warnings     []string
+	compositions map[string]*composition
 }
 
 // source builds the Nav a region draws, given its resolved title.
@@ -254,8 +255,10 @@ func (a *PageAssembler) populateRegion(rc values.RegionConfig, spec values.Regio
 	}
 	spec.Nav = nav
 	a.recordContent(rc, &spec)
-	if spec.Kind == values.RegionMarkdown && spec.Markdown == "" {
-		spec.Markdown = values.Args(a.route.Params).String("markdown", "")
+	if spec.Kind == values.RegionMarkdown {
+		if err := a.prepareMarkdownSource(&spec); err != nil {
+			return values.Region{}, err
+		}
 	}
 	return values.NewRegion(spec), nil
 }
@@ -345,6 +348,12 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		Mode: rc.Mode, BaseMode: rc.BaseMode, BaseModes: rc.BaseModes, HeightPct: a.heightPct(rc), ViewKeys: rc.ViewKeys, Source: rc.Source,
 		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: scopeViews, QueryScope: rc.QueryScope,
 		TrailField: rc.TrailField, ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},
+		Scopes:                 rc.Scopes,
+		DisableUniversalViews:  !a.settings.Bool("region.universalViews", true),
+		DisableUniversalScopes: !a.settings.Bool("region.universalScopes", true),
+	}
+	if c := a.compositions[rc.ID]; c != nil {
+		spec.TemplateNavigation = c.navigationFor
 	}
 	if name, ok := strings.CutPrefix(rc.ModeFrom, "param."); ok {
 		spec.Mode = values.Args(a.route.Params).String(name, spec.Mode)

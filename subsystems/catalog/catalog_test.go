@@ -352,6 +352,7 @@ func TestDefaultBindings(t *testing.T) {
 		"T->text.findChar",
 	)
 	wantBound(t, e.ForNoun("region").Bindings("browse"),
+		"v->view.cycle", "g V->view.pick", "g z->scope.cycle", "g Z->scope.pick",
 		"j->list.down",
 		"down->list.down",
 		"k->list.up",
@@ -390,6 +391,7 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
+		"enter->scope.follow",
 		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
 		"enter->hints.act", "j->list.down", "k->list.up", "/->list.filter", "class:graphic->picker.search",
 		"alt+y->hints.act", "alt+o->hints.act", "alt+i->hints.act", "alt+r->hints.act",
