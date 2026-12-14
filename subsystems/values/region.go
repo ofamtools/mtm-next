@@ -291,7 +291,7 @@ func (r Region) refresh(fresh Region) Region {
 	} else {
 		fresh.nav = r.nav.refresh(fresh.nav)
 	}
-	if slices.Contains(fresh.AvailableViews(), r.viewKey) {
+	if r.shouldRetainViewKey(fresh) {
 		fresh.viewKey = r.viewKey
 	}
 	fresh.detailTrail = slices.Clone(r.detailTrail)
