@@ -103,12 +103,17 @@
       "description": "what the pane is for: a normal pane, a global scratch, or a side pane of parentPane; empty is normal"
     },
     {
+      "name": "paneKind",
+      "type": "string",
+      "description": "Classification of the pane, such as subagent."
+    },
+    {
       "name": "parentPane",
       "type": "ref",
       "refKinds": [
         "pane"
       ],
-      "description": "pane a side pane was opened beside"
+      "description": "Parent pane of a subpane."
     },
     {
       "name": "transcriptPath",

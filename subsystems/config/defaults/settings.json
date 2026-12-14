@@ -72,6 +72,7 @@
   {"key": "portal.targetPanes", "value": {}, "description": "Saved targeted pane refs per Portal scope ref."},
   {"key": "portal.showDeadPanes", "value": false, "description": "Include dead/stopped panes in Portal Target Panes."},
   {"key": "panes.showDefunct", "value": false, "description": "Include exited, dead, done and archived panes on the Live Panes page."},
+  {"key": "panes.spawnInheritsParent", "value": true, "description": "Automatically link pane.spawn children to the caller's $MTM_PANE_ID as subagent subpanes unless topLevel is set."},
   {"key": "panes.deadGraceSeconds", "value": 0, "description": "Seconds an exited pane stays in Live Panes before removal. Zero removes it immediately."},
   {"key": "panes.paneGlyphs", "value": true, "description": "Show a unique glyph per live pane and group unread items by pane glyph in Live Panes Focus Mode."},
   {"key": "panes.focusShowOtherUnread", "value": true, "description": "Show unread items from other projects or panes at the top of Live Panes Focus Mode."},

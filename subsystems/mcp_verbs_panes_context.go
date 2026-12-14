@@ -333,6 +333,7 @@ func (p *Prototype) stepPaneRotate(rs values.RunState, args values.Args) values.
 		"harness": cmp.Or(strings.TrimSpace(args.String("harness", "")), old.Field("harness").DisplayText()),
 		"cwd":     old.Field("cwd").DisplayText(), "noLaunch": args.Bool("noLaunch", false), "by": actor,
 		"cols": args.Int("cols", 0), "rows": args.Int("rows", 0), "onDone": args["onDone"],
+		"topLevel": true,
 	}
 	if taskRef, ok := old.Field("task").AsRef(); ok && taskRef.ID != "" {
 		spawnArgs["task"] = taskRef.ID

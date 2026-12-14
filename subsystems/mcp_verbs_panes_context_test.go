@@ -322,16 +322,20 @@ func TestPaneAgentContextMCPPhase2PaneTools(t *testing.T) {
 		}
 
 		// pane.rotate deprecates old pane, spawns successor, links continues + handoff + open lane only.
-		rot := mustCallPhase2MCP(t, srv, serving.CallContext{}, "pane.rotate", values.Map{
+		rot := mustCallPhase2MCP(t, srv, serving.CallContext{PaneID: pane.Ref().ID}, "pane.rotate", values.Map{
 			"pane": pane.Ref().ID, "prompt": "Focus on tests",
 		})
 		oldMap := rot["oldPane"].(values.Map)
 		if oldMap["fields"].(values.Map)["paneState"] != data.PaneStateDeprecated {
 			t.Fatalf("old pane not deprecated: %+v", oldMap)
 		}
-		newID := rot["newPane"].(values.Map)["id"].(string)
+		newPane := rot["newPane"].(values.Map)
+		newID := newPane["id"].(string)
 		if newID == "" || newID == pane.Ref().ID {
-			t.Fatalf("invalid successor pane: %+v", rot["newPane"])
+			t.Fatalf("invalid successor pane: %+v", newPane)
+		}
+		if fields := newPane["fields"].(values.Map); fields["parentPane"] != nil || fields["paneKind"] != nil {
+			t.Fatalf("successor should be top-level: %+v", fields)
 		}
 		if !strings.Contains(rot["prompt"].(string), "Focus on tests") || rot["continues"] == nil || rot["handoffRelation"] == nil {
 			t.Fatalf("pane.rotate missing prompt/relations: %+v", rot)
