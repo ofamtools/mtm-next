@@ -319,6 +319,36 @@ func TestCaptureAndAppRoot(t *testing.T) {
 	mustCommand(t, eng.Evaluate(key("Q"), s), "text.insert")
 }
 
+func TestPickerOverlayRequiresModeScopedRecordBindings(t *testing.T) {
+	rules := []values.BindingRule{
+		bind("task", "", "test.workspace", "w"),
+		bind("*", "", "test.workspace", "W"),
+		{NounKind: "task", Keys: []string{"ctrl+w"}, Verb: "test.workspace", Capture: true},
+		bind("task", "picker", "test.selection", "s"),
+		{NounKind: "task", Mode: "picker", Keys: []string{"ctrl+s"}, Verb: "test.selection", Capture: true},
+	}
+	step := func(rs values.RunState, _ values.Args) values.RunState { return rs }
+	eng := actions.New(catalogOf(nil, rules...), nil, map[string]actions.StepFunc{
+		"test.workspace": step, "test.selection": step,
+	})
+	r := values.NewRegion(values.RegionSpec{
+		ID: "picker.list", Kind: values.RegionList, Mode: "picker", BaseMode: "browse",
+		ItemMode: "picker", Nav: values.NewNav("Tasks", tasks(1)),
+	})
+	p := values.NewPage(values.PageSpec{ID: "picker", Regions: []values.Region{r}})
+	base := screenOf(p)
+	overlay := base.Push(p)
+	for _, k := range []string{"w", "W", "ctrl+w"} {
+		mustCommand(t, eng.Evaluate(key(k), base), "test.workspace")
+		if ev := eng.Evaluate(key(k), overlay); ev.Outcome() != values.OutcomeUnmatched {
+			t.Errorf("overlay key %q reached a workspace binding: %v", k, ev.Trace())
+		}
+	}
+	for _, k := range []string{"s", "ctrl+s"} {
+		mustCommand(t, eng.Evaluate(key(k), overlay), "test.selection")
+	}
+}
+
 func TestTerminalPassThrough(t *testing.T) {
 	rules := append(listBindings(), bind("app", "", "app.help", "?"))
 	eng := actions.New(catalogOf(nil, rules...), nil, map[string]actions.StepFunc{

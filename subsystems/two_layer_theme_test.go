@@ -140,6 +140,10 @@ func TestTwoLayerThemePickerAppliesLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen = listKeys(t, proto, screen, "/")
+	filterKey := proto.Actions().Evaluate(values.KeyEvent{Key: "f", Text: "f"}, screen)
+	if cmd, ok := filterKey.Command(); !ok || cmd.Verb != "text.insert" {
+		t.Fatalf("f in the theme filter = %s, want text.insert", cmd.Verb)
+	}
 	screen = prototypeKey(t, proto, screen, "paste", "paper-ink")
 	screen = listKeys(t, proto, screen, "enter") // submit filter
 	selected, ok := collectionRegion(t, screen).Nav().Selected()

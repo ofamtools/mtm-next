@@ -85,9 +85,16 @@ func (t BindingTable) build(path []values.Capable, candidate func(values.Binding
 	settings := pathSettings(path)
 	focusMode := focusedMode(path)
 	enabled := bindingAvailabilityWith(path, settings, focusMode, candidate)
-	all := t.captureBindings(path, byName, focusMode, settings, enabled)
+	pickerOverlay := inPickerOverlay(path)
+	all := t.captureBindings(path, byName, focusMode, settings, enabled, pickerOverlay)
 	for depth, obj := range path {
-		all = append(all, t.objectBindings(depth, obj, focusMode, byName, enabled, settings)...)
+		available := enabled
+		// Picker rows participate through their item modes. Their shared
+		// workspace shortcuts otherwise sit inside the layer's key boundary.
+		if _, record := obj.(values.Record); record && pickerOverlay {
+			available = func(rule values.BindingRule) bool { return rule.Mode != "" && enabled(rule) }
+		}
+		all = append(all, t.objectBindings(depth, obj, focusMode, byName, available, settings)...)
 	}
 	maxDepth, scopeOwner := exclusiveKeyScope(path)
 	if len(path) > 0 && passThroughKeys(path[0]) {
@@ -96,6 +103,19 @@ func (t BindingTable) build(path []values.Capable, candidate func(values.Binding
 	sortByPrecedence(all)
 	live, shadowed := partitionShadowed(all, maxDepth, scopeOwner)
 	return values.NewResponderChain(path, byName, live, shadowed)
+}
+
+func inPickerOverlay(path []values.Capable) bool {
+	for depth, obj := range path {
+		region, ok := obj.(values.Region)
+		if ok {
+			return region.IsPicker() && slices.ContainsFunc(path[depth+1:], func(parent values.Capable) bool {
+				layer, ok := parent.(values.Layer)
+				return ok && layer.ExclusiveKeys()
+			})
+		}
+	}
+	return false
 }
 
 func pathSettings(path []values.Capable) values.SettingsReader {
@@ -134,10 +154,10 @@ func (e *engine) open() values.Catalog {
 	return e.catalog.Open()
 }
 
-func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability, focusMode string, settings values.SettingsReader, enabled func(values.BindingRule) bool) []values.LiveBinding {
+func (t BindingTable) captureBindings(path []values.Capable, byName map[string]values.Capability, focusMode string, settings values.SettingsReader, enabled func(values.BindingRule) bool, pickerOverlay bool) []values.LiveBinding {
 	var out []values.LiveBinding
 	for _, rule := range t.catalog.CaptureBindings() {
-		if rule.Unbind || !captureInPath(rule, path) || slices.Contains(rule.ExceptModes, focusMode) || !enabled(rule) {
+		if rule.Unbind || !captureInPath(rule, path, pickerOverlay) || slices.Contains(rule.ExceptModes, focusMode) || !enabled(rule) {
 			continue
 		}
 		c, ok := byName[rule.Verb]
@@ -146,6 +166,11 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 		}
 		if ok {
 			depth := captureDepth(path, c.Owner, rule)
+			if pickerOverlay && rule.Mode == "" && depth >= 0 {
+				if _, record := path[depth].(values.Record); record {
+					continue
+				}
+			}
 			if rule.Mode != "" && (depth < 0 || path[depth].NounKind() != rule.NounKind || !inMode(path[depth], rule.Mode)) {
 				continue
 			}
@@ -159,11 +184,14 @@ func (t BindingTable) captureBindings(path []values.Capable, byName map[string]v
 	return out
 }
 
-func captureInPath(rule values.BindingRule, path []values.Capable) bool {
+func captureInPath(rule values.BindingRule, path []values.Capable, pickerOverlay bool) bool {
 	if rule.NounKind == "" {
 		return true
 	}
 	for _, responder := range path {
+		if _, record := responder.(values.Record); record && pickerOverlay && rule.Mode == "" {
+			continue
+		}
 		if responder.NounKind() == rule.NounKind && (rule.Mode == "" || inMode(responder, rule.Mode)) {
 			return true
 		}

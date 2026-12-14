@@ -2,6 +2,7 @@
   "id": "modal.picker",
   "titleFrom": "region",
   "description": "Choose from the records supplied by the opener.",
+  "presentation": "overlay",
   "regions": [
     {
       "id": "list",

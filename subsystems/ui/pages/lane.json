@@ -17,6 +17,7 @@
       "viewParams": {
         "expandAll": true,
         "markdownFields": true,
+        "customTemplates": false,
         "labelBrackets": false,
         "badgeFields": [
           "laneStatus",

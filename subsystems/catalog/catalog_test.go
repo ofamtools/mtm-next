@@ -320,7 +320,7 @@ func TestDefaultBindings(t *testing.T) {
 		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
 		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
-	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "ctrl+g->theme.apply", "enter->theme.apply", "f->theme.cycleFocus")
+	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "ctrl+g->theme.apply", "enter->theme.apply")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
 
@@ -417,7 +417,7 @@ func TestCaptureBindings(t *testing.T) {
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
 		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
 		"ctrl+n->list.down", "ctrl+p->list.up", "ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
-		"ctrl+a->terminal.leader",
+		"ctrl+a->terminal.leader", "f->theme.cycleFocus",
 		"l->graph.moveRight", "right->graph.moveRight", "h->graph.moveLeft", "left->graph.moveLeft",
 		"j->graph.moveDown", "down->graph.moveDown", "k->graph.moveUp", "up->graph.moveUp",
 		"+->graph.depthInc", "=->graph.depthInc", "-->graph.depthDec", "_->graph.depthDec",

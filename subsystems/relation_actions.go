@@ -33,6 +33,7 @@ func (p *Prototype) registerRelationSteps(steps map[string]func(values.RunState,
 	steps["record.unrelate"] = p.stepRecordUnrelate
 	steps["record.relation.toggle"] = p.stepRecordRelationToggle
 	steps["record.pickRelate"] = p.stepRecordPickRelate
+	steps["pane.pickTask"] = p.stepPanePickTask
 }
 
 // relationEnds reads the from (default: the subject), to and relation

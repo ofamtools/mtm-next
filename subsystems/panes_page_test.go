@@ -728,7 +728,7 @@ func TestPanesBindingsCollideWithNothing(t *testing.T) {
 		}
 		return false
 	}
-	want := map[string]string{"x": "panes.toggleExtras", "X": "panes.toggleAllExtras", "g l": "app.openPanes"}
+	want := map[string]string{"x": "panes.toggleExtras", "X": "panes.toggleAllExtras", "g l": "app.openPanes", "A": "pane.pickTask"}
 	seen := map[string]bool{}
 	for _, row := range rows {
 		key := strings.Join(row.Keys, " ")
