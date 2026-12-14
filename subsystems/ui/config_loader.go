@@ -292,6 +292,12 @@ func (a *PageAssembler) populateRegionForLoad(rc values.RegionConfig, spec value
 	}
 	if rc.Outline != nil {
 		nav = a.routeFocus(rc, nav.WithOutline(*rc.Outline))
+		spec.Decorators = slices.Clone(spec.Decorators)
+		for _, decorator := range rc.Outline.Decorators {
+			if !slices.Contains(spec.Decorators, decorator) {
+				spec.Decorators = append(spec.Decorators, decorator)
+			}
+		}
 	}
 	if nav.Title() != "" {
 		spec.Title = nav.Title()

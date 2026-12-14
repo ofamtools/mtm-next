@@ -593,6 +593,7 @@ func (r Region) Facts() Map {
 		}
 	}
 	return Map{
+		"outlineFocused": r.nav.outline != nil && !r.nav.outline.FocusRef().IsZero(),
 		"hasViews":       len(r.AvailableViews()) > 1,
 		"cardPaging":     r.CardPagingEnabled(),
 		"authoredBlocks": Args(r.viewParams).Bool("authoredBlocks", false),

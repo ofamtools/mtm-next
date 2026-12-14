@@ -451,6 +451,7 @@
   {"id": "outline.moveUp", "description": "Move before the previous sibling", "composedOf": [{"verb": "collection.planHierarchy", "args": {"action": "moveUp"}, "as": "patches"}, {"verb": "records.patchMany", "args": {"patches": "$step.patches"}}]},
   {"id": "outline.moveDown", "description": "Move after the next sibling", "composedOf": [{"verb": "collection.planHierarchy", "args": {"action": "moveDown"}, "as": "patches"}, {"verb": "records.patchMany", "args": {"patches": "$step.patches"}}]},
   {"id": "outline.focus", "description": "Focus the selected subtree", "composedOf": [{"verb": "collection.focus"}]},
+  {"id": "outline.focus.up", "description": "Step outward one nesting level in a focused outline", "composedOf": [{"verb": "collection.focus", "args": {"action": "up"}}]},
   {"id": "outline.focus.exit", "description": "Return to the full outline", "composedOf": [{"verb": "collection.focus", "args": {"exit": true}}]},
   {"id": "outline.rename", "description": "Rename the selected outline row", "composedOf": [
     {"verb": "page.selectRecord", "when": "$subject.ref", "args": {"ref": "$subject.ref"}},

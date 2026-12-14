@@ -39,3 +39,7 @@ For every new concept, noun, subsystem, or feature set, drop an interactive HTML
 - **Call & boundary tracing:** Tag every outgoing call on every method as `INTERNAL` (same struct / private helper), `CROSS-TYPE` (sibling struct via methods only — zero field access), or `CROSS-SUBSYSTEM` (crossing into a peer subsystem or `ext/`).
 - **Controls & summary:** Include Expand All / Collapse All, live Search, a Cross-Boundary filter toggle, a Boundary Crossings Matrix, and any JSON noun bundle / page config schema.
 - **Reference example:** `docs/designs/checklists-design.html`.
+
+## Discoverable page actions
+
+Expose relevant actions on pages and regions as clickable or activatable buttons, links, and badges, following Live Panes’ ← Back link and the reusable View-Switcher Dropdown pill. Include actions such as add/manage context, edit base directory or default agent profile, step out of scoped outlines, and send to agent so capabilities are discoverable without memorizing keybindings.

@@ -503,7 +503,10 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
-	var prefix []ochazukeui.ViewNode
+	prefix := p.richOutlineHeader(r, id)
+	if len(prefix) > 0 {
+		content.Box.MinH = max(1, content.Box.MinH)
+	}
 	view, _ := content.Facts["view"].(string)
 	if p.tableQueryHeader(r, view) == "inline" {
 		prefix = append(prefix, inlineQueryHeader(r.Nav(), id))

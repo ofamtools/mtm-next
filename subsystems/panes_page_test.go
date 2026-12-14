@@ -987,8 +987,29 @@ func TestPanesPageCollectionTreeGapSetting(t *testing.T) {
 	setSetting(t, proto, "panes.collectionTreeGap", false)
 
 	h := mountPanes(t, proto)
-	h.collectionList("Tasks")
-	if top, next := h.frameRow("First root"), h.frameRow("Second root"); top < 0 || next != top+1 {
+	list := h.collectionList("Tasks")
+	var treeRect values.Rect
+	for _, node := range proto.UI().Project(h.screen).Nodes() {
+		if node.Kind == "tree" && strings.HasSuffix(node.ID, list.ID()+"/view") {
+			treeRect, _ = h.frame.Layout().InnerRectOf(node.ID)
+			break
+		}
+	}
+	if treeRect.H <= 0 {
+		t.Fatal("task tree has no rendered viewport")
+	}
+	// The root summary repeats the selected title above the tree. Measure
+	// only rows within the tree's own viewport, keeping the header enabled.
+	treeRow := func(title string) int {
+		lines := strings.Split(h.frame.String(), "\n")
+		for row := treeRect.Y; row < min(treeRect.Y+treeRect.H, len(lines)); row++ {
+			if strings.Contains(lines[row], title) {
+				return row
+			}
+		}
+		return -1
+	}
+	if top, next := treeRow("First root"), treeRow("Second root"); top < 0 || next != top+1 {
 		t.Fatalf("top-level rows at %d and %d, want adjacent rows:\n%s", top, next, h.frame.String())
 	}
 }

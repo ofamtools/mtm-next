@@ -179,3 +179,20 @@ func TestOutlineRootSurvivesQueryReload(t *testing.T) {
 		}
 	}
 }
+
+func TestOutlineFocusUpRetainsPreviousScopeSelection(t *testing.T) {
+	set := NewRecordSet([]Record{outlineRecord("a", "", 1), outlineRecord("b", "a", 1), outlineRecord("c", "b", 1), outlineRecord("d", "c", 1)}, nil)
+	nav := NewNav("Example", set).WithOutline(OutlineConfig{Parent: "above", Order: "rank", InitialCollapsed: true}).FocusOutline(outlineRef("c"))
+	r := NewRegion(RegionSpec{ID: "tree", Kind: RegionList, Nav: nav})
+	for _, step := range []struct{ scope, selected string }{{"b", "c"}, {"a", "b"}, {"", "a"}} {
+		r = r.focusOutline(Args{"action": "up"})
+		outline, _ := r.Nav().Outline()
+		selected, _ := r.Selected()
+		if outline.FocusRef().ID != step.scope || selected.Ref().ID != step.selected {
+			t.Fatalf("scope %v selected %v, want %s/%s", outline.FocusRef(), selected.Ref(), step.scope, step.selected)
+		}
+		if r.Facts()["outlineFocused"] != (step.scope != "") {
+			t.Fatalf("untruthful focus fact: %v", r.Facts())
+		}
+	}
+}
