@@ -243,6 +243,10 @@ func regionID(route values.Route, id string) string { return route.Key() + "/" +
 
 // AssembleRegion builds a region from its declared source and view.
 func (a *PageAssembler) AssembleRegion(rc values.RegionConfig) (values.Region, error) {
+	rc, err := a.configureRegionAdapter(rc)
+	if err != nil {
+		return values.Region{}, err
+	}
 	rc, spec, src, err := a.resolveRegionSpec(rc)
 	if err != nil {
 		return values.Region{}, err
@@ -267,6 +271,9 @@ func (a *PageAssembler) populateRegionForLoad(rc values.RegionConfig, spec value
 		spec.Title = nav.Title()
 	}
 	spec.Nav = nav
+	if !shell {
+		a.mountTextEditor(rc, &spec)
+	}
 	a.recordContent(rc, &spec)
 	if spec.Kind == values.RegionMarkdown {
 		if err := a.prepareMarkdownSource(&spec); err != nil {

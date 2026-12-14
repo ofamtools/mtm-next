@@ -118,6 +118,10 @@ func (r peerReader) Load(ref values.Ref) (values.Record, error) {
 	return rec.WithReader(r), err
 }
 
+func (r peerReader) QueryListingFields(kind string) []string {
+	return values.QueryListingFields(r.reader(kind), kind)
+}
+
 func (r peerReader) Query(spec values.QuerySpec) (values.RecordSet, error) {
 	var live []values.Record
 	for _, peer := range r.subjects {

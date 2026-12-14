@@ -146,6 +146,7 @@
         {"name": "title", "label": "Title", "kind": "text"},
         {"name": "scopes", "label": "Navigation scopes", "kind": "list", "itemKind": "object", "itemSchemaRef": "region.scope"},
         {"name": "viewKeys", "label": "View keys", "kind": "list", "itemKind": "text"},
+        {"name": "scopeRef", "label": "Default scope", "kind": "ref", "refKind": "view.scope"},
         {"name": "root", "label": "Root", "kind": "object", "itemSchemaRef": "template.part"}
       ]
     }
@@ -366,6 +367,7 @@
             {"value": "any", "label": "Any"}
           ]},
           {"name": "required", "label": "Required", "kind": "bool"},
+          {"name": "literalContent", "label": "Literal content", "kind": "bool"},
           {"name": "description", "label": "Description", "kind": "text"},
           {"name": "enum", "label": "Enum values", "kind": "list", "itemKind": "text"},
           {"name": "refKind", "label": "Reference noun", "kind": "text"},

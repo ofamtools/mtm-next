@@ -246,6 +246,8 @@ func classicRoute(doc classicPageDoc) values.Route {
 func TestClassicPackOpensAsTabAndOverlay(t *testing.T) {
 	g, _, loader, proj := setup(t)
 	g.add("queue", "q1", values.Map{"title": "main queue"})
+	g.add("template", "dir.list", values.Map{"scopeRef": "dir.list", "root": values.Map{"leaf": values.Map{"viewKey": "dir.list"}}})
+	g.add("view.scope", "dir.list", values.Map{"source": values.Map{"from": "query", "kind": "file"}})
 	g.add("setting", "theme", values.Map{"key": "theme", "value": "default", "group": "screen"})
 	base, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {

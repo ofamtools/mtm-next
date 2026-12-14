@@ -22,11 +22,9 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 		if d.ShowInputBar() {
 			prefix = "#" + string(d.Mode()) + ":"
 		}
-		input := ui.ViewNode{
-			ID: id + "/input", Kind: ui.KindInput, Focusable: true, Tone: "text",
-			Box:   layout.Constraints{FixedH: 1, Flex: 1},
-			Props: map[string]any{"prefix": prefix, "value": d.Terms(), "cursor": len([]rune(d.Terms()))},
-		}
+		model := values.NewTextInput(id+"/input", prefix, d.Terms(), "insert", nil, nil)
+		input := textInputNode(id+"/input", model, "", 1, 1)
+		input.Tone, input.Box.FixedH, input.Box.Flex = "text", 0, 1
 		focus = input.ID
 		children = append(children, queryRow(id+"/input-row", d.Zone() == values.QueryInput, input))
 	}

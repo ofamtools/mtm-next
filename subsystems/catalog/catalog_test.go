@@ -313,7 +313,7 @@ func TestDefaultBindings(t *testing.T) {
 		"ctrl+w q->screen.closeTab", "ctrl+w c->screen.closeTab", "ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
 		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward", "u->records.confirmUndo", "u->records.undo")
 	wantBound(t, e.ForNoun("file").Bindings(""),
-		"enter->file.open", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
+		"enter->file.open", "g o->record.pickAction", "y->file.yankPath", "l->file.moveRight", "-->filesystem.parentDir", "backspace->filesystem.parentDir",
 		"~->filesystem.homeDir", "g r->filesystem.rootDir", ".->filesystem.toggleHidden",
 		"o->file.open", "O->file.openWith", "e->filesystem.handleFile",
 		"b->files.pickBookmarkDir", "B->files.bookmarkDir")
@@ -383,6 +383,7 @@ func TestDefaultBindings(t *testing.T) {
 		"z z->list.center",
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
+		"g ;->ui.nodeActions",
 		"j->form.nextField", "down->form.nextField", "k->form.previousField", "up->form.previousField",
 		"g g->form.firstField", "G->form.lastField",
 		"enter->details.activate", "e->form.editField", "space->form.editField", "backspace->details.back",
@@ -411,6 +412,7 @@ func TestCaptureBindings(t *testing.T) {
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",
 		"enter->region.openTab",
+		"up->text.completionPrevious", "down->text.completionNext", "tab->text.completionAccept", "enter->text.completionAccept",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
 		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust", "backspace->text.adjust",
 		"from:badgeKeys->picker.chooseHint",

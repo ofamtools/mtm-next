@@ -24,8 +24,10 @@ type AdapterFunc struct {
 	// Traits declares the interaction profile this adapter contributes to regions
 	// and composed templates.
 	Traits          values.ViewTraits
+	prepareInput    func(*values.ViewInput, *values.Region, *viewPreparation)
 	prepare         func(values.ViewInput, *values.Region, *viewPreparation)
 	projectionState func(values.Region) any
+	textEditor      textEditorFactory
 }
 
 func (a AdapterFunc) Key() string { return a.Name }
@@ -39,7 +41,9 @@ func (a AdapterFunc) MountedCollection(in values.ViewInput) (any, bool) {
 
 func (a AdapterFunc) Build(in values.ViewInput) (ochazukeui.ViewNode, error) { return a.Fn(in) }
 
-func (a AdapterFunc) DependsOnGraph() bool { return a.ReadsGraph || a.prepare != nil }
+func (a AdapterFunc) DependsOnGraph() bool {
+	return a.ReadsGraph || a.prepare != nil || a.prepareInput != nil
+}
 
 func (a AdapterFunc) ViewTraits() values.ViewTraits {
 	if !a.Traits.IsZero() {

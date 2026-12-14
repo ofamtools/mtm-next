@@ -1,0 +1,18 @@
+{
+  "id": "file_picker",
+  "titleFrom": "region",
+  "description": "Choose a file or directory from the current filesystem listing.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "list",
+      "title": "Choose a File",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "columns": ["name", "uri"],
+      "templateRef": "dir.list"
+    }
+  ]
+}

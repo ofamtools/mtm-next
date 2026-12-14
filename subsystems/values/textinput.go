@@ -31,6 +31,14 @@ type TextInput struct {
 	aboveTree       bool
 	saveOnEscape    bool
 	lineBreaks      bool
+
+	placement           string
+	completion          *textCompletion
+	choices             []CompletionChoice
+	completionIndex     int
+	completionDismissed bool
+	selectedValue       any
+	onSelect            func(RunState, any) RunState
 }
 
 type textSnapshot struct {
@@ -81,16 +89,18 @@ func (t TextInput) withCommand(args Args) TextInput {
 	return t
 }
 
-func (t TextInput) ID() string          { return t.id }
-func (t TextInput) Label() string       { return t.label }
-func (t TextInput) Value() string       { return t.value }
-func (t TextInput) Title() string       { return t.label }
-func (t TextInput) Mode() string        { return t.mode }
-func (t TextInput) Cursor() int         { return t.cursor }
-func (t TextInput) KillRing() string    { return t.killRing }
-func (t TextInput) NounKind() string    { return "text" }
-func (t TextInput) LocalMode() string   { return t.mode }
-func (t TextInput) ExclusiveKeys() bool { return t.mode == "insert" || t.mode == "normal" }
+func (t TextInput) ID() string        { return t.id }
+func (t TextInput) Label() string     { return t.label }
+func (t TextInput) Value() string     { return t.value }
+func (t TextInput) Title() string     { return t.label }
+func (t TextInput) Mode() string      { return t.mode }
+func (t TextInput) Cursor() int       { return t.cursor }
+func (t TextInput) KillRing() string  { return t.killRing }
+func (t TextInput) NounKind() string  { return "text" }
+func (t TextInput) LocalMode() string { return t.mode }
+func (t TextInput) ExclusiveKeys() bool {
+	return t.mode == "insert" || t.mode == "normal" && t.placement == ""
+}
 func (t TextInput) KeyScope() Ref {
 	if t.mode == "insert" {
 		return t.keyScope
@@ -107,41 +117,47 @@ func (t TextInput) AboveTree() bool         { return t.aboveTree }
 // pure comparable value (excluding callback closures) so projection caching
 // compares active inline editors without reflect.DeepEqual failing on funcs.
 type TextInputFingerprint struct {
-	Present           bool
-	Ref               Ref
-	ID                string
-	Label             string
-	Value             string
-	Cursor            int
-	Mode              string
-	KeyScope          Ref
-	CollectionQuery   bool
-	InlinePlacement   string
-	AboveTree         bool
-	SaveOnEscape      bool
-	LineBreaks        bool
-	HasHierarchyDraft bool
-	DraftRecord       Ref
-	DraftAnchor       Ref
-	DraftPlacement    string
+	Present             bool
+	Ref                 Ref
+	ID                  string
+	Label               string
+	Value               string
+	Cursor              int
+	Mode                string
+	KeyScope            Ref
+	CollectionQuery     bool
+	InlinePlacement     string
+	AboveTree           bool
+	SaveOnEscape        bool
+	LineBreaks          bool
+	HasHierarchyDraft   bool
+	DraftRecord         Ref
+	DraftAnchor         Ref
+	DraftPlacement      string
+	Placement           string
+	CompletionIndex     int
+	CompletionDismissed bool
 }
 
 // Fingerprint returns a comparable value snapshot of t's renderable state.
 func (t TextInput) Fingerprint() TextInputFingerprint {
 	fp := TextInputFingerprint{
-		Present:         true,
-		Ref:             t.Ref(),
-		ID:              t.id,
-		Label:           t.label,
-		Value:           t.value,
-		Cursor:          t.cursor,
-		Mode:            t.mode,
-		KeyScope:        t.keyScope,
-		CollectionQuery: t.collectionQuery,
-		InlinePlacement: t.inlinePlacement,
-		AboveTree:       t.aboveTree,
-		SaveOnEscape:    t.saveOnEscape,
-		LineBreaks:      t.lineBreaks,
+		Present:             true,
+		Ref:                 t.Ref(),
+		ID:                  t.id,
+		Label:               t.label,
+		Value:               t.value,
+		Cursor:              t.cursor,
+		Mode:                t.mode,
+		KeyScope:            t.keyScope,
+		CollectionQuery:     t.collectionQuery,
+		InlinePlacement:     t.inlinePlacement,
+		AboveTree:           t.aboveTree,
+		SaveOnEscape:        t.saveOnEscape,
+		LineBreaks:          t.lineBreaks,
+		Placement:           t.placement,
+		CompletionIndex:     t.completionIndex,
+		CompletionDismissed: t.completionDismissed,
 	}
 	if t.hierarchyDraft != nil {
 		fp.HasHierarchyDraft = true
@@ -195,7 +211,8 @@ func (t TextInput) replace(start, end int, text string) TextInput {
 	}
 	t.undo = append(slices.Clone(t.undo), t.snapshot())
 	t.value = next
-	return t.move(start + len([]rune(text)))
+	t.selectedValue = nil
+	return t.move(start + len([]rune(text))).resetCompletion()
 }
 
 // Insert inserts text at the rune cursor, retaining the prior value for undo.
@@ -205,8 +222,12 @@ func (t TextInput) Backspace() TextInput         { return t.replace(t.cursor-1, 
 func (t TextInput) DeleteForward() TextInput     { return t.replace(t.cursor, t.cursor+1, "") }
 func (t TextInput) LineStart() TextInput         { return t.move(0) }
 func (t TextInput) LineEnd() TextInput           { return t.move(len([]rune(t.value))) }
-func (t TextInput) CharBack() TextInput          { return t.move(t.cursor - 1) }
-func (t TextInput) CharForward() TextInput       { return t.move(t.cursor + 1) }
+
+// WithCursor positions the cursor at a rune offset, clamped to the buffer.
+func (t TextInput) WithCursor(cursor int) TextInput { return t.move(cursor) }
+
+func (t TextInput) CharBack() TextInput    { return t.move(t.cursor - 1) }
+func (t TextInput) CharForward() TextInput { return t.move(t.cursor + 1) }
 
 func (t TextInput) kill(start, end int) TextInput {
 	runes := []rune(t.value)

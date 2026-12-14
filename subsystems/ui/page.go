@@ -29,10 +29,11 @@ const recordPage = "record"
 // user's, is a values.PageConfig its PageSource answers for the route's view;
 // Open builds it through one pipeline (config_loader.go).
 type Loader struct {
-	reader   values.GraphReader
-	settings values.SettingsReader
-	views    *ViewRegistry
-	pages    values.PageSource
+	reader      values.GraphReader
+	settings    values.SettingsReader
+	views       *ViewRegistry
+	pages       values.PageSource
+	textSources map[string]TextCompletionSource
 }
 
 // NewLoader returns a Loader over reader and settings that opens the

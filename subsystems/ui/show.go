@@ -397,16 +397,9 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 	var value ochazukeui.ViewNode
 	if inlineInput != nil {
 		facts["editing"] = true
-		value = ochazukeui.ViewNode{
-			ID:        id + "/input",
-			Kind:      ochazukeui.KindInput,
-			Focusable: true,
-			Scope:     inlineInput.NounKind(),
-			Ref:       coreRef(inlineInput.Ref()),
-			Box:       layout.Constraints{Flex: 1},
-			Props:     map[string]any{"value": inlineInput.Value(), "prefix": "", "cursor": inlineInput.Cursor()},
-			Facts:     map[string]any{"mode": inlineInput.Mode(), "empty": inlineInput.Value() == ""},
-		}
+		value = textInputNode(id+"/input", *inlineInput, "", 1, 1)
+		value.Box.FixedH, value.Box.Flex = 0, 1
+		value.Props["prefix"] = ""
 	} else if widget, ok := widgets.node(id+"/value", f); ok {
 		// One presenter: the widget only replaces how the value cell is drawn.
 		// The row stays the property's single focus stop and edits as before.

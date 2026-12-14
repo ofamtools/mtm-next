@@ -219,6 +219,9 @@ func (c *recordToneCompiler) compileNode(node ui.ViewNode, parent ui.Theme, pare
 	if scope != "" || strings.HasPrefix(node.Tone, "status.") {
 		node.Tone = c.tone(node.Tone, palette, scope)
 	}
+	if node.Kind == ui.KindText {
+		node.Tone = c.textAttributes(node.Tone, values.Args(node.Props))
+	}
 	node.Badges = c.badges(node.Badges, palette, scope)
 	for _, key := range []string{"borderToken", "rowToken", "cardAccent", "cardBg", "tone", "labelTone", "valueTone", "titleTone"} {
 		if token, ok := node.Props[key].(string); ok && token != "" {

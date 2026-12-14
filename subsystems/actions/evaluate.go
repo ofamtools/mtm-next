@@ -754,7 +754,7 @@ func commandFor(lb values.LiveBinding, ev values.KeyEvent, byClass bool) values.
 		text := keyText(ev)
 		args["text"] = text
 		if isReference(text) {
-			args["text"] = literalArg(text)
+			args["text"] = values.LiteralText(text)
 		}
 	}
 	return values.Command{Verb: lb.Rule.Verb, Args: args, Owner: lb.Capability.Owner}

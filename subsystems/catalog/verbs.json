@@ -1,4 +1,7 @@
 [
+  {"id":"ui.nodeActions","description":"Pick an action declared by a focused ViewNode or one of its children","params":[{"name":"node","type":"string"}]},
+  {"id":"markdown.toggleCheckbox","description":"Toggle a checkbox occurrence in a Markdown file","params":[{"name":"path","type":"string","required":true},{"name":"baseDir","type":"string"},{"name":"index","type":"int"}]},
+  {"id":"markdown.followLink","description":"Open or follow a Markdown link to a record, file, or URL","params":[{"name":"target","type":"string","required":true},{"name":"baseDir","type":"string"},{"name":"follow","type":"bool"}]},
   {"id":"designer.subject","description":"Choose a sample record","params":[{"name":"value","type":"string"}]},
   {"id":"designer.open","description":"Open Builder Studio","params":[{"name":"definition","type":"ref"},{"name":"ref","type":"ref"},{"name":"view","type":"string"},{"name":"frame","type":"int"},{"name":"occurrence","type":"string"},{"name":"tab","type":"string"},{"name":"kind","type":"string"},{"name":"new","type":"bool"}]},
   {"id":"designer.frame","description":"Read an earlier or later frame","params":[{"name":"delta","type":"int"}]},
@@ -28,6 +31,9 @@
   {"id": "collection.pickActivityLinks", "description": "Pick the navigation links for this scope", "params": [{"name": "picker", "type": "string"}, {"name": "title", "type": "string"}]},
   {"id": "portal.toggleTypeBadge", "description": "Toggle an independent Portal feed type", "params": [{"name": "index", "type": "int"}, {"name": "type", "type": "string"}], "composedOf": [{"verb": "collection.toggleActivityType"}]},
   {"id": "portal.navSettings", "description": "Choose navigation links for this tab", "composedOf": [{"verb": "collection.pickActivityLinks", "args": {"picker": "portal-nav-settings", "title": "Navigation links"}}]},
+  {"id": "text.completionNext", "description": "Focus the next input suggestion"},
+  {"id": "text.completionPrevious", "description": "Focus the previous input suggestion"},
+  {"id": "text.completionAccept", "description": "Accept the focused input suggestion"},
   {"id": "text.insert", "description": "Insert the typed text at the cursor", "params": [{"name": "text", "type": "string", "description": "The text to insert"}]},
   {"id": "text.backspace", "description": "Delete the character before the cursor"},
   {"id": "text.submit", "description": "Submit the text", "params": [{"name": "continue", "type": "bool", "description": "Request the configured continuation after submitting"}]},
@@ -314,6 +320,10 @@
   {"id": "filesystem.handlers", "description": "List compatible file handlers for a target",
     "params": [{"name": "ref", "type": "ref", "required": true}, {"name": "uri", "type": "string", "required": true}]},
   {"id": "file.open", "description": "Enter a directory or open its preferred file handler", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "type"}, "as": "type"}, {"verb": "record.property", "when": "$step.type == dir", "args": {"record": "$subject", "property": "uri"}, "as": "path"}, {"verb": "filesystem.cd", "when": "$step.type == dir", "args": {"path": "$step.path"}}, {"verb": "filesystem.handleFile", "when": "$step.type == file", "args": {"ref": "$subject"}}]},
+  {"id": "file.cd", "description": "Enter the selected directory", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "uri"}, "as": "path"}, {"verb": "filesystem.cd", "args": {"path": "$step.path"}}]},
+  {"id": "file.yankPath", "description": "Copy the absolute path of the selected entry", "composedOf": [{"verb": "record.property", "args": {"record": "$subject", "property": "uri"}, "as": "path"}, {"verb": "yank.copy", "args": {"text": "$step.path", "valueKind": "path"}}]},
+  {"id": "file.openTarget", "description": "Open the selected entry with its configured handler", "composedOf": [{"verb": "filesystem.handleFile", "args": {"ref": "$subject"}}]},
+  {"id": "file.reveal", "description": "Reveal the selected entry in the system file manager", "composedOf": [{"verb": "filesystem.handleFile", "args": {"ref": "$subject", "handler": "reveal"}}]},
   {"id": "file.moveRight", "description": "Enter a directory or cycle focus to the next region",
     "composedOf": [
       {"verb": "record.property", "args": {"record": "$subject", "property": "type"}, "as": "type"},

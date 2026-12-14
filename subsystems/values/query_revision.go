@@ -32,6 +32,18 @@ func QueryStoreRevisionWeight(reader GraphReader, source QueryChangeReader) int6
 	return 0
 }
 
+// QueryListingFields reports which Where fields select the collection read by
+// a graph source.
+func QueryListingFields(reader GraphReader, kind string) []string {
+	if source, ok := reader.(interface{ QueryListingFields(string) []string }); ok {
+		return source.QueryListingFields(kind)
+	}
+	if source, ok := reader.(interface{ ListsBy() []string }); ok {
+		return source.ListsBy()
+	}
+	return nil
+}
+
 type queryRevision struct {
 	graph, store, schema, other int64
 	known                       bool

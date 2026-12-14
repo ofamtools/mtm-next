@@ -13,11 +13,11 @@
       "mode": "files",
       "baseMode": "browse",
       "trailField": "directory",
+      "templateRef": "dir.list",
       "viewKey": "table",
       "viewKeySetting": "index.view",
       "columns": ["name"],
-      "tabTarget": "file",
-      "source": {"from": "query", "kind": "file"}
+      "tabTarget": "file"
     },
     {
       "id": "file",

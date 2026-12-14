@@ -66,7 +66,7 @@ func (t TextInput) Capabilities() []Capability {
 			t.queryCapability("text.toggleSearchMode", "toggle filter and search", Region.toggleSearchMode),
 		)
 	}
-	return caps
+	return append(caps, t.completionCapabilities()...)
 }
 
 func (t TextInput) editCapability(name, hint string, update func(TextInput) TextInput) Capability {
@@ -78,6 +78,9 @@ func (t TextInput) textCapability(name, hint string, update func(TextInput, Args
 		value := t.Value()
 		screen, fx := rs.Screen().editText(func(cur TextInput) TextInput {
 			next := update(cur, args)
+			if next.Value() != cur.Value() || next.Cursor() != cur.Cursor() || next.Mode() != cur.Mode() {
+				next = next.refreshCompletions()
+			}
 			value = next.Value()
 			return next
 		})

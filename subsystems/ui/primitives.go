@@ -24,6 +24,8 @@ func (r *ViewRegistry) registerPrimitives() {
 	} {
 		r.Register(AdapterFunc{Name: entry.key, Fn: entry.fn})
 	}
+	r.registerInlinePrimitives()
+	r.registerMarkdownPrimitives()
 }
 
 var primitiveTones = map[string]string{

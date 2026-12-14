@@ -95,15 +95,27 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	scopedName := e.scopedThemeWithSnap(snap, tree, target.Theme)
 	choice := "theme"
 	focusBg := false
+	verticalColumns, blockSpacing := true, true
 	if e.settings != nil {
 		choice = e.settings.String("focus.color", choice)
 		focusBg = e.settings.Bool("cards.focusBg", false)
+		verticalColumns = e.settings.Bool("ui.verticalColumns", true)
+		blockSpacing = e.settings.Bool("markdown.blockSpacing", true)
 	}
 	theme := e.resolveCachedTheme(snap, scopedName, choice, true, focusBg)
 	root := e.renderThemeSamples(tree.Root(), snap, scopedName, tree.FocusID(), size, tree.Screen())
 	globalTheme := e.resolveCachedTheme(snap, target.Theme, choice, true, true)
 	root, theme = e.compileRecordThemes(root, snap, theme, globalTheme, &e.recordTones)
 	e.lastThemeVersion = theme.Version
+	if blockSpacing {
+		root, _ = spaceMarkdownBlocks(root)
+	}
+	if hasResponsiveVerticalGrid(root, verticalColumns) {
+		geometry := ui.Measure(root, theme, tree.FocusID(), size.Width, size.Height)
+		root, _ = flowVerticalGrids(root, verticalColumns, geometry)
+	} else {
+		root, _ = flowVerticalGrids(root, verticalColumns, layout.Solved{})
+	}
 	styledTree := viewtree.New(root, tree.FocusID(), tree.ContextChain(), tree.Warnings(), tree.Screen())
 	root = e.renderCardLists(root, theme, tree.FocusID(), size, tree.Screen(), focusBg)
 	paintRoot, _ := projectMarkdownHighlights(root)
