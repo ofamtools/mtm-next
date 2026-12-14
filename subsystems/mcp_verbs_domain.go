@@ -226,6 +226,8 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	cwd := strings.TrimSpace(args.String("cwd", ""))
 	dirPath := strings.TrimSpace(args.String("directory", ""))
 	noLaunch := args.Bool("noLaunch", false)
+	onDone := decodeOnDoneArg(args["onDone"])
+	recID := strings.TrimSpace(args.String("id", ""))
 
 	var (
 		laneRec values.Record
@@ -265,9 +267,27 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	if effectiveTaskID != "" {
 		fields["task"] = values.Ref{Kind: data.KindTask, ID: effectiveTaskID}
 	}
+	paneKind := args.String("paneKind", "")
+	if !args.Bool("topLevel", false) && p.settings.Bool("panes.spawnInheritsParent", true) {
+		parentPaneID := strings.TrimPrefix(strings.TrimSpace(args.String("parentPane", "")), data.KindPane+":")
+		if ref, ok := args.Ref("parentPane"); parentPaneID == "" && ok && ref.Kind == data.KindPane {
+			parentPaneID = strings.TrimSpace(ref.ID)
+		}
+		parentPaneID = cmp.Or(parentPaneID, callPaneID(rs, nil))
+		if parentPaneID == "" && onDone != nil {
+			parentPaneID = strings.TrimPrefix(strings.TrimSpace(onDone.NotifyPane), data.KindPane+":")
+		}
+		if parentPaneID != "" && parentPaneID != recID {
+			fields["parentPane"] = values.Ref{Kind: data.KindPane, ID: parentPaneID}
+			paneKind = cmp.Or(paneKind, "subagent")
+		}
+	}
+	if paneKind != "" {
+		fields["paneKind"] = paneKind
+	}
 	rec, err := p.records.CreateWithOptions(records.CreateSpec{
 		Kind:    data.KindPane,
-		ID:      args.String("id", ""),
+		ID:      recID,
 		Fields:  fields,
 		ActorID: actor,
 	})
@@ -318,7 +338,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 		Cols:          args.Int("cols", 120),
 		Rows:          args.Int("rows", 36),
 		Env:           stringMapArg(args["env"]),
-		OnDone:        decodeOnDoneArg(args["onDone"]),
+		OnDone:        onDone,
 	}
 	outcome, err := p.paneCtrl.SpawnPane(context.Background(), req)
 	if err != nil {
