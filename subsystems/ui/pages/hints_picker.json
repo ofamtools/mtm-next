@@ -1,0 +1,31 @@
+{
+  "id": "hints_picker",
+  "presentation": "overlay",
+  "title": "Hints",
+  "titleFrom": "param.title",
+  "description": "Pick a match from the focused region and preview the surrounding lines.",
+  "splitRatioSetting": "hints.pickerListWidth",
+  "splitRatioMax": 99,
+  "focus": "matches",
+  "regions": [
+    {
+      "id": "matches",
+      "kind": "list",
+      "mode": "hints-picker",
+      "baseMode": "picker",
+      "baseModes": ["browse"],
+      "viewKey": "picker",
+      "columns": ["title", "hintKind", "line"],
+      "viewParams": {"columnLabels": {"title": "match", "hintKind": "kind"}},
+      "source": {"from": "items", "kind": "hint", "filterField": "title"}
+    },
+    {
+      "id": "preview",
+      "kind": "markdown",
+      "title": "Context",
+      "follows": "matches",
+      "viewKey": "markdown"
+    }
+  ],
+  "openWith": "hints.content"
+}

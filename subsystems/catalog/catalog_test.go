@@ -303,6 +303,7 @@ func TestDefaultBindings(t *testing.T) {
 		"|->shell.open",
 		"g !->shell.open",
 		"[->screen.prevTab", "]->screen.nextTab", "H->screen.prevTab", "L->screen.nextTab",
+		"g h->hints.content",
 		"g T->screen.prevTab", "g t->screen.nextTab",
 		"ctrl+w->screen.closeTab", "g w->screen.closeTab", "g x->screen.closeTab",
 		"ctrl+o->screen.jumpBack", "ctrl+i->screen.jumpForward", "u->records.confirmUndo", "u->records.undo")
@@ -390,6 +391,8 @@ func TestCaptureBindings(t *testing.T) {
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
 		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
+		"enter->hints.act", "j->list.down", "k->list.up", "/->list.filter", "class:graphic->picker.search",
+		"alt+y->hints.act", "alt+o->hints.act", "alt+i->hints.act", "alt+r->hints.act",
 		"l->picker.drill", "right->picker.drill", "tab->picker.drill",
 		"esc->picker.back", "h->picker.back", "left->picker.back", "backspace->picker.back", "shift+tab->picker.back",
 		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",

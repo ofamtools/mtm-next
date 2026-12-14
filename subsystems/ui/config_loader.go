@@ -683,6 +683,9 @@ func queryNav(set values.RecordSet, route values.Route, src values.SourceConfig,
 	if src.QueryFilter {
 		nav = nav.WithQueryFilter()
 	}
+	if src.FilterField != "" {
+		nav = nav.WithFilter(values.FilterSpec{Field: src.FilterField})
+	}
 	order := src.Sort
 	if len(order) == 0 && src.SortBy != "" {
 		order = []values.SortRule{{Field: src.SortBy}}

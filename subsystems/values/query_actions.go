@@ -201,36 +201,24 @@ func (d QueryDraft) modeSuffix() string {
 	}
 }
 
-// BindingFacts describes the query controls and visual canvas state at the
-// region's active focus.
+// BindingFacts describes selection, query controls and canvas at the active focus.
 func (r Region) BindingFacts() Map {
-	var out Map
+	_, selected := r.Selected()
+	out := Map{"hasSelection": selected}
 	if r.onSelect != nil || r.onCommit != nil {
-		out = Map{"acceptsSelection": true}
+		out["acceptsSelection"] = true
 	}
 	if r.query != nil {
-		if out == nil {
-			out = Map{}
-		}
 		out["queryTransformAvailable"] = r.query.GroupTransformAvailable()
 		out["queryTransformFocused"] = r.query.GroupTransformFocused()
 	}
 	if canvas, ok := r.viewParams["canvas"].(LayoutCanvas); ok {
-		if out == nil {
-			out = Map{}
-		}
 		out["canvasSplitting"] = canvas.InSplitPreview()
 		out["canvasLeaves"] = len(canvas.LeafPaths())
 	} else if splitting, ok := r.viewParams["canvasSplitting"].(bool); ok {
-		if out == nil {
-			out = Map{}
-		}
 		out["canvasSplitting"] = splitting
 	}
 	if r.nested != nil {
-		if out == nil {
-			out = Map{}
-		}
 		maps.Copy(out, r.nestedFacts())
 	}
 	return out
