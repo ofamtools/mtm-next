@@ -5,17 +5,20 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "short title derived from the captured text"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "captured dictation or composed prompt text",
       "showFormat": "markdown"
     },
     {
       "name": "captureStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "captured",
       "enum": [
@@ -39,6 +42,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -47,6 +51,7 @@
     },
     {
       "name": "project",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -60,6 +65,7 @@
     },
     {
       "name": "error",
+      "shareableAsContext": true,
       "type": "string",
       "description": "delivery error detail when captureStatus is failed"
     },

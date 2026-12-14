@@ -5,6 +5,7 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what happened"
     },
@@ -15,27 +16,32 @@
     },
     {
       "name": "eventKind",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what kind of event it is: mention, review_request, failure"
     },
     {
       "name": "author",
+      "shareableAsContext": true,
       "type": "string",
       "description": "who or what caused it"
     },
     {
       "name": "container",
+      "shareableAsContext": true,
       "type": "string",
       "description": "where it happened: a repository, a channel, a thread"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the text of the event",
       "showFormat": "markdown"
     },
     {
       "name": "url",
+      "shareableAsContext": true,
       "type": "string",
       "description": "link to the event"
     },
@@ -46,6 +52,7 @@
     },
     {
       "name": "triageState",
+      "shareableAsContext": true,
       "type": "string",
       "default": "unreviewed",
       "enum": [
@@ -58,6 +65,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"

@@ -6,6 +6,7 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string"
     }
   ],

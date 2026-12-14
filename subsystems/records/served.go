@@ -26,6 +26,7 @@ type canonicalSource interface {
 type servedSources struct {
 	mu     sync.RWMutex
 	byKind map[string]values.GraphReader
+	store  *data.Store
 }
 
 var (
@@ -58,10 +59,29 @@ func (s *servedSources) kinds() []string {
 // ServesKind reports whether a source answers kind.
 func (s *servedSources) ServesKind(kind string) bool { return s.source(kind) != nil }
 
-// ExternalRecords holds no list: a source is asked for its own query (a
-// directory) or for one record.
-func (s *servedSources) ExternalRecords(string, func(data.Record) bool) ([]data.Record, bool) {
-	return nil, false
+// ExternalRecords lists bounded sources that can answer a complete noun.
+// Other sources retain their existing point and paged query behavior.
+func (s *servedSources) ExternalRecords(kind string, keep func(data.Record) bool) ([]data.Record, bool) {
+	s.mu.RLock()
+	source, store := s.byKind[kind], s.store
+	s.mu.RUnlock()
+	bounded, ok := source.(interface{ ListsExternalRecords() bool })
+	if !ok || !bounded.ListsExternalRecords() || store == nil {
+		return nil, false
+	}
+	set, err := source.Query(values.QuerySpec{Kind: kind, IncludeArchived: true})
+	if err != nil {
+		return nil, false
+	}
+	rows := make([]data.Record, 0, set.Len())
+	for _, rec := range set.Items() {
+		row := servedRecord(rec)
+		if keep == nil || keep(row) {
+			rows = append(rows, row)
+		}
+	}
+	rows, err = store.WithShadows(rows)
+	return rows, err == nil
 }
 
 // ExternalRaw is the record a source holds under exactly this ID.
@@ -94,6 +114,7 @@ func (r *Records) Serve(source values.GraphReader, kinds ...string) { r.engine.s
 
 func (e *engine) serve(source values.GraphReader, kinds []string) {
 	e.served.mu.Lock()
+	e.served.store = e.store
 	for _, kind := range kinds {
 		e.served.byKind[kind] = source
 	}

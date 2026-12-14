@@ -6,12 +6,14 @@
     {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "what the command does"
     },
     {
       "name": "command",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "literal shell command or script invocation",
@@ -19,22 +21,26 @@
     },
     {
       "name": "scriptPath",
+      "shareableAsContext": true,
       "type": "path",
       "description": "optional script file path"
     },
     {
       "name": "cwd",
+      "shareableAsContext": true,
       "type": "path",
       "description": "working directory"
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "details or caveats",
       "showFormat": "markdown"
     },
     {
       "name": "status",
+      "shareableAsContext": true,
       "type": "string",
       "default": "pending",
       "enum": [
@@ -54,6 +60,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -62,6 +69,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"

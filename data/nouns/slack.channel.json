@@ -3,14 +3,14 @@
   "title": "Slack channel",
   "plural": "Slack channels",
   "fields": [
-    {"name": "channelId", "type": "string", "description": "Canonical Slack channel ID, such as C0123ABCD"},
-    {"name": "name", "type": "string", "description": "Slack channel name"},
-    {"name": "isPrivate", "type": "bool", "default": false, "description": "Whether the channel is private in Slack"},
-    {"name": "isOncall", "type": "bool", "default": false, "description": "Whether this channel is used for on-call work"},
-    {"name": "watched", "type": "bool", "default": false, "description": "Whether this channel is watched"},
-    {"name": "topic", "type": "string", "description": "Channel topic from Slack"},
-    {"name": "purpose", "type": "string", "description": "Channel purpose from Slack"},
-    {"name": "url", "type": "string", "description": "Link to the channel in Slack"}
+    {"name": "channelId", "shareableAsContext": true, "type": "string", "description": "Canonical Slack channel ID, such as C0123ABCD"},
+    {"name": "name", "shareableAsContext": true, "type": "string", "description": "Slack channel name"},
+    {"name": "isPrivate", "shareableAsContext": true, "type": "bool", "default": false, "description": "Whether the channel is private in Slack"},
+    {"name": "isOncall", "shareableAsContext": true, "type": "bool", "default": false, "description": "Whether this channel is used for on-call work"},
+    {"name": "watched", "shareableAsContext": true, "type": "bool", "default": false, "description": "Whether this channel is watched"},
+    {"name": "topic", "shareableAsContext": true, "type": "string", "description": "Channel topic from Slack"},
+    {"name": "purpose", "shareableAsContext": true, "type": "string", "description": "Channel purpose from Slack"},
+    {"name": "url", "shareableAsContext": true, "type": "string", "description": "Link to the channel in Slack"}
   ],
   "defaultColumns": ["name", "channelId", "isPrivate", "isOncall", "watched", "topic"],
   "relations": [

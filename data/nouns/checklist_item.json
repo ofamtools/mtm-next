@@ -6,13 +6,13 @@
   "summaryField": "title",
   "defaultColumns": ["checked", "title", "assignee", "notes", "order", "target"],
   "fields": [
-    {"name": "parent", "type": "ref", "refKinds": ["checklist"]},
-    {"name": "parentItem", "type": "ref", "refKinds": ["checklist_item"]},
-    {"name": "title", "type": "string", "required": true},
-    {"name": "checked", "type": "bool", "default": false},
-    {"name": "assignee", "type": "string"},
-    {"name": "notes", "type": "string"},
-    {"name": "target", "type": "ref", "refKinds": ["checklist", "task", "document", "ui.page", "lane", "pane", "note", "context"]},
+    {"name": "parent", "shareableAsContext": true, "type": "ref", "refKinds": ["checklist"]},
+    {"name": "parentItem", "shareableAsContext": true, "type": "ref", "refKinds": ["checklist_item"]},
+    {"name": "title", "shareableAsContext": true, "type": "string", "required": true},
+    {"name": "checked", "shareableAsContext": true, "type": "bool", "default": false},
+    {"name": "assignee", "shareableAsContext": true, "type": "string"},
+    {"name": "notes", "shareableAsContext": true, "type": "string"},
+    {"name": "target", "shareableAsContext": true, "type": "ref", "refKinds": ["checklist", "task", "document", "ui.page", "lane", "pane", "note", "context"]},
     {"name": "order", "type": "int", "default": 0}
   ]
 }

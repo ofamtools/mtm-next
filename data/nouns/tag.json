@@ -5,11 +5,13 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the tag, as a slug (lowercase, dashes for spaces, no leading #)"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the tag means"
     },

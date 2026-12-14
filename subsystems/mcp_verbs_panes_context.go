@@ -639,7 +639,7 @@ func (p *Prototype) stepContextProject(rs values.RunState, args values.Args) val
 		out["all"] = nonNilSlice(all)
 	}
 	if args.Bool("includeMarkdown", true) {
-		if md := data.FormatProjectContextMarkdown(official); md != "" {
+		if md := p.store.FormatProjectContextMarkdown(official); md != "" {
 			out["markdown"] = md
 		}
 	}

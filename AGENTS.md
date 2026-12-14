@@ -43,3 +43,10 @@ For every new concept, noun, subsystem, or feature set, drop an interactive HTML
 ## Discoverable page actions
 
 Expose relevant actions on pages and regions as clickable or activatable buttons, links, and badges, following Live Panes’ ← Back link and the reusable View-Switcher Dropdown pill. Include actions such as add/manage context, edit base directory or default agent profile, step out of scoped outlines, and send to agent so capabilities are discoverable without memorizing keybindings.
+
+## Context-shareable field metadata (`shareableAsContext`)
+
+Every noun field schema supports `shareableAsContext: bool` (and any record supports per-value overrides via `shareableFields: map[string]bool`) to declare which properties belong in compact AI prompts, shared context bundles (`data.share_context`), and exports: include ONLY properties holding unique record content or lookup/reference keys needed to find the record later, and NEVER bookkeeping, timestamp, or UI noise.
+
+- **Hard invariant:** `id`, `recordKind`, and every `uniqueFields` lookup key MUST always be `shareableAsContext: true` and cannot be suppressed — enforced by deterministic tests in `data/context_share_test.go` and `subsystems/config/shareable_context_test.go`.
+- **Law 1 distinction:** `shareableAsContext` governs compact AI/export projection ONLY and NEVER hides fields from Show, Edit, Index, `data.get`, or `data.query`.

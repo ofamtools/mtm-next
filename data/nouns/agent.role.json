@@ -11,16 +11,19 @@
     },
     {
       "name": "start",
+      "shareableAsContext": true,
       "type": "int",
       "description": "first turn the nudge is sent on"
     },
     {
       "name": "every",
+      "shareableAsContext": true,
       "type": "int",
       "description": "turns between nudges"
     },
     {
       "name": "message",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the nudge text",
       "showFormat": "markdown"

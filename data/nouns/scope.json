@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "the scope string a binding row, a view node or a trait frame names (index, show, task, trait.filter, app, ...)"
     },
     {
       "name": "class",
+      "shareableAsContext": true,
       "type": "enum",
       "enum": [
         "app",
@@ -48,6 +50,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

@@ -129,7 +129,7 @@ func (s *Store) PromptContextBlock(projectID, set string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return FormatProjectContextMarkdown(recs), nil
+	return s.FormatProjectContextMarkdown(recs), nil
 }
 
 // HasPromptContext reports whether prompt already carries a context block.

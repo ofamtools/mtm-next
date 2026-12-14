@@ -6,24 +6,28 @@
     {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "what the lane is for"
     },
     {
       "name": "ownerWords",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the owner's own wording of what this lane is for and why it matters",
       "showFormat": "markdown"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "detailed context, scope, and motivation",
       "showFormat": "markdown"
     },
     {
       "name": "laneStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "planned",
       "enum": [
@@ -39,12 +43,14 @@
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what happened so far",
       "showFormat": "markdown"
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -53,6 +59,7 @@
     },
     {
       "name": "parentLane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "lane"
@@ -61,36 +68,43 @@
     },
     {
       "name": "repo",
+      "shareableAsContext": true,
       "type": "string",
       "description": "repository"
     },
     {
       "name": "branch",
+      "shareableAsContext": true,
       "type": "string",
       "description": "branch the work is on"
     },
     {
       "name": "worktree",
+      "shareableAsContext": true,
       "type": "path",
       "description": "worktree directory"
     },
     {
       "name": "baseCommit",
+      "shareableAsContext": true,
       "type": "string",
       "description": "commit the work started from"
     },
     {
       "name": "headCommit",
+      "shareableAsContext": true,
       "type": "string",
       "description": "newest commit of the work"
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness doing the work"
     },
     {
       "name": "agentModel",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model the agent runs",
       "refKinds": [
@@ -99,11 +113,13 @@
     },
     {
       "name": "queueName",
+      "shareableAsContext": true,
       "type": "string",
       "description": "named agent queue this belongs to; empty is \"default\""
     },
     {
       "name": "queue",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "queue"

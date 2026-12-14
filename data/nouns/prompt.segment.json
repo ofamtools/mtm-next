@@ -6,11 +6,13 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "display name"
     },
     {
       "name": "kind",
+      "shareableAsContext": true,
       "type": "enum",
       "enum": [
         "type",
@@ -20,11 +22,13 @@
     },
     {
       "name": "goal",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what a prompt of this type is for"
     },
     {
       "name": "profileId",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "agent.profile"
@@ -33,6 +37,7 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "harness"
@@ -41,11 +46,13 @@
     },
     {
       "name": "model",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model override of the profile's"
     },
     {
       "name": "reasoningLevel",
+      "shareableAsContext": true,
       "type": "enum",
       "enum": [
         "low",
@@ -58,12 +65,14 @@
     },
     {
       "name": "instructions",
+      "shareableAsContext": true,
       "type": "string",
       "description": "instructions added to the prompt",
       "showFormat": "markdown"
     },
     {
       "name": "promptTemplate",
+      "shareableAsContext": true,
       "type": "string",
       "description": "template the prompt is put in ({{prompt}}, {{instructions}}, {{segment}}, {{tags}}, {{budget}})",
       "showFormat": "markdown"
@@ -75,6 +84,7 @@
     },
     {
       "name": "tags",
+      "shareableAsContext": true,
       "type": "list",
       "description": "segment tags from the file (value list)"
     },

@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "field name"
     },
     {
       "name": "noun",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "noun"
@@ -19,6 +21,7 @@
     },
     {
       "name": "type",
+      "shareableAsContext": true,
       "type": "enum",
       "enum": [
         "string",
@@ -37,32 +40,44 @@
     },
     {
       "name": "required",
+      "shareableAsContext": true,
       "type": "bool",
       "default": false,
       "description": "a record needs a value"
     },
     {
       "name": "role",
+      "shareableAsContext": true,
       "type": "string",
       "description": "presentation role (title, body, ...)"
     },
     {
       "name": "refKinds",
+      "shareableAsContext": true,
       "type": "list",
       "description": "kinds a ref field points at"
     },
     {
       "name": "enum",
+      "shareableAsContext": true,
       "type": "list",
       "description": "choices of an enum field"
     },
     {
+      "name": "shareableAsContext",
+      "shareableAsContext": true,
+      "type": "bool",
+      "description": "Include this property when sharing record info with AI prompts, context bundles, or exports (IDs are always shareable)"
+    },
+    {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the field holds"
     },
     {
       "name": "default",
+      "shareableAsContext": true,
       "type": "string",
       "description": "default value"
     },
@@ -83,6 +98,7 @@
     },
     {
       "name": "contentFile",
+      "shareableAsContext": true,
       "type": "bool",
       "description": "the value is kept in a content file"
     },
@@ -113,6 +129,7 @@
     },
     {
       "name": "key",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the property's full key: *.name for a property every record has, noun.name for a field of one noun"
     },
@@ -153,6 +170,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

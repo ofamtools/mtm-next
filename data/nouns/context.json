@@ -6,12 +6,14 @@
     {"name": "unread", "type": "bool", "default": true, "description": "Whether this context item has yet to be read"},
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "display label"
     },
     {
       "name": "value",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "URL, PR reference, file path, or code snippet",
@@ -19,6 +21,7 @@
     },
     {
       "name": "contextKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "url",
       "enum": [
@@ -44,6 +47,7 @@
     },
     {
       "name": "language",
+      "shareableAsContext": true,
       "type": "string",
       "description": "language tag for code blocks/snippets"
     },
@@ -79,17 +83,20 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "why this context item matters to agents and humans",
       "showFormat": "markdown"
     },
     {
       "name": "line",
+      "shareableAsContext": true,
       "type": "int",
       "description": "optional 1-based line number"
     },
     {
       "name": "col",
+      "shareableAsContext": true,
       "type": "int",
       "description": "optional 1-based column number"
     },
@@ -119,6 +126,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -127,6 +135,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"

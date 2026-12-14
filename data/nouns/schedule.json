@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "what the schedule is for"
     },
     {
       "name": "scheduleKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "remind",
       "enum": [
@@ -25,16 +27,19 @@
     },
     {
       "name": "cron",
+      "shareableAsContext": true,
       "type": "string",
       "description": "cron expression"
     },
     {
       "name": "timeOfDay",
+      "shareableAsContext": true,
       "type": "string",
       "description": "optional daily time of day (HH:MM, 24-hour local time) for daily reminders"
     },
     {
       "name": "notifyChannel",
+      "shareableAsContext": true,
       "type": "string",
       "default": "both",
       "enum": [
@@ -63,12 +68,14 @@
     },
     {
       "name": "reminderMessage",
+      "shareableAsContext": true,
       "type": "string",
       "description": "optional details shown in the notification",
       "showFormat": "markdown"
     },
     {
       "name": "command",
+      "shareableAsContext": true,
       "type": "string",
       "description": "command line, for run and check",
       "showFormat": "code"
@@ -86,6 +93,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -94,11 +102,13 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness for agent_queue schedules"
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -107,12 +117,14 @@
     },
     {
       "name": "prompt",
+      "shareableAsContext": true,
       "type": "string",
       "description": "extra prompt instructions for agent_queue schedules",
       "showFormat": "markdown"
     },
     {
       "name": "promptRef",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "prompt"
@@ -120,6 +132,7 @@
     },
     {
       "name": "model",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "model"
@@ -127,6 +140,7 @@
     },
     {
       "name": "agentProfile",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "agent.profile"
@@ -134,6 +148,7 @@
     },
     {
       "name": "channelList",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "list"
@@ -141,18 +156,22 @@
     },
     {
       "name": "searchKinds",
+      "shareableAsContext": true,
       "type": "list"
     },
     {
       "name": "tagAny",
+      "shareableAsContext": true,
       "type": "list"
     },
     {
       "name": "tagAll",
+      "shareableAsContext": true,
       "type": "list"
     },
     {
       "name": "tagCombos",
+      "shareableAsContext": true,
       "type": "list"
     },
     {

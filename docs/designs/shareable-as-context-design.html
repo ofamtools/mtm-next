@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shareable record context</title>
+<style>
+  :root { color-scheme: dark; font: 16px/1.55 system-ui; background: #131b20; color: #e8eff1 }
+  body { margin: auto; max-width: 68rem; padding: 2rem }
+  h1,h2,h3 { line-height: 1.2 }
+  a,code { color: #9ee4d6 }
+  button,input { font: inherit; padding: .35em .55em }
+  label { display: inline-block; margin: .25rem 0 }
+  nav,article,table,pre { background: #1c2a32; border-radius: .45rem; padding: .8rem 1rem; margin: .6rem 0 }
+  nav details { margin: .3rem 0 .3rem .8rem }
+  summary { cursor: pointer; font-family: monospace }
+  article { scroll-margin: 1rem }
+  h3 { margin: .15rem 0 .5rem }
+  small { color: #ffcf8b; font: .75em monospace }
+  th,td { padding: .3rem .6rem; text-align: left }
+  mark { color: #111; background: #ffdf97 }
+  figure { margin: 1rem 0 }
+  figure svg { display: block; max-width: 100%; height: auto }
+</style>
+</head>
+<body>
+<h1>Shareable record context</h1>
+<p>Schema properties and record overrides select the values carried in compact AI prompts and exports. Record views and ordinary reads retain the complete record.</p>
+<h2>Symbol index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-boundary only</label>
+<nav aria-label="Symbols"></nav>
+
+<figure aria-label="Shareable context data flow">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 934.212 192.84" width="934.212" height="192.84" style="--bg:#f5f5f5;--fg:#333333;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="schema" data-to="projector" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="168.647,87.21499999999999 255.77599999999998,87.21499999999999 255.77599999999998,69.49 489.62399999999997,69.49" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="record" data-to="projector" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="441.62399999999997,69.49 477.62399999999997,69.49 477.62399999999997,69.49 489.62399999999997,69.49" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="schema" data-to="fields" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="168.647,87.21499999999999 255.77599999999998,87.21499999999999 255.77599999999998,134.39 342.905,134.39" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="fields" data-to="projector" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="465.62399999999997,134.39 477.62399999999997,134.39 477.62399999999997,69.49 489.62399999999997,69.49" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="projector" data-to="outputs" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="637.537,69.49 685.537,69.49" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="schema" data-label="Noun schemas" data-shape="rectangle">
+  <rect x="40" y="68.76499999999999" width="128.647" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="104.3235" y="87.21499999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Noun schemas</text>
+</g>
+<g class="node" data-id="projector" data-label="Context projection" data-shape="rectangle">
+  <rect x="489.62399999999997" y="51.03999999999999" width="147.913" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="563.5805" y="69.49" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Context projection</text>
+</g>
+<g class="node" data-id="record" data-label="Current records and overrides" data-shape="rectangle">
+  <rect x="216.647" y="51.03999999999999" width="224.97699999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="329.1355" y="69.49" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Current records and overrides</text>
+</g>
+<g class="node" data-id="fields" data-label="Field records" data-shape="rectangle">
+  <rect x="342.905" y="115.94" width="122.71900000000001" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="404.2645" y="134.39" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Field records</text>
+</g>
+<g class="node" data-id="outputs" data-label="Prompts and context exports" data-shape="rectangle">
+  <rect x="685.537" y="51.03999999999999" width="208.67499999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="789.8745" y="69.49" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Prompts and context exports</text>
+</g>
+</svg>
+</figure>
+
+<h2>Boundary crossings</h2>
+<table>
+<thead><tr><th>Source</th><th>Destination</th><th>Contract</th></tr></thead>
+<tbody>
+<tr><td>Noun definitions</td><td>Schema loader</td><td>Ordinary Boolean field metadata</td></tr>
+<tr><td>Registry field source</td><td>Schema registry</td><td>Current field definitions as ordinary records</td></tr>
+<tr><td>MCP verb</td><td>Data store</td><td>Current records and direct neighbors</td></tr>
+<tr><td>Scheduler</td><td>Data projection</td><td>Schema-selected Markdown</td></tr>
+<tr><td>Thread handoff</td><td>Project context formatter</td><td>Projected values in the existing prompt layout</td></tr>
+</tbody>
+</table>
+
+<h2>Data contracts</h2>
+<pre><code>FieldSpec   {"name":"summary","type":"string","shareableAsContext":true}
+Record      {"shareableFields":{"summary":false,"customNotes":true}}
+MCP input   {"refs":["task:123","note:456"],"includeRelated":true,"format":"json"}
+MCP output  {"records":[{"id":"123","recordKind":"task"}],"related":[…]}</code></pre>
+<p>Identity comes first. Explicit Boolean overrides govern the remaining fields, then schema metadata supplies the default. Markdown keeps schema field order and sorts extra overrides. Requested records retain input order. Direct neighbors are unique across the request and sorted by kind and ID. Empty strings and collections are skipped while explicit Boolean and numeric values remain meaningful.</p>
+
+<h2>Calls</h2>
+<main></main>
+<script>
+const symbols = [
+  ['data/schema.go', 'FieldSpec', 'ShareableAsContext', 'PROPERTY', 'Boolean in the common field schema.'],
+  ['data/nouns/field.json', 'Field record', 'shareableAsContext', 'PROPERTY', 'A normal Boolean property sourced from the field definition.'],
+  ['data/fields_source.go', 'Registry', 'FieldDefinition', 'PURE · CROSS-TYPE', 'INTERNAL · Get, UniversalFields, fieldDefinitionRecord. Resolves fully qualified property keys.'],
+  ['data/fields_source.go', 'Registry', 'FieldDefinitions', 'PURE · CROSS-TYPE', 'INTERNAL · List, UniversalFields, fieldDefinitionRecord. Enumerates each live schema property with its Boolean.'],
+  ['data/fields_source.go', 'Projection', 'fieldDefinitionRecord', 'PURE', 'JSON-encodes the field specification and adds its full key and noun reference.'],
+  ['subsystems/fields_source.go', 'registryFieldsReader', 'Load', 'CROSS-SUBSYSTEM', 'CROSS-SUBSYSTEM · Registry.FieldDefinition, values.NewRecord.'],
+  ['subsystems/fields_source.go', 'registryFieldsReader', 'Query', 'CROSS-SUBSYSTEM', 'CROSS-SUBSYSTEM · Registry.FieldDefinitions, values.NewRecord, QuerySpec.SelectRecords.'],
+  ['subsystems/fields_source.go', 'registryFieldsReader', 'Schema · Rev · Related · ListsExternalRecords', 'CROSS-SUBSYSTEM', 'CROSS-SUBSYSTEM · Registry.Revision. The records engine projects the shared schema and owns ordinary links.'],
+  ['subsystems/loop.go', 'Composition root', 'newConfiguredPrototype', 'CROSS-SUBSYSTEM', 'CROSS-SUBSYSTEM · Store.Registry, Registry.List, Records.Serve. CROSS-TYPE · peerReader.serve. Registers kinds by their declared registry source.'],
+  ['subsystems/records/served.go', 'servedSources', 'ExternalRecords', 'CROSS-SUBSYSTEM', 'CROSS-SUBSYSTEM · GraphReader.Query, Store.WithShadows. INTERNAL · servedRecord. Complete registry field lists use the existing current-record query path.'],
+  ['data/context_share.go', 'Projection', 'IsFieldShareableAsContext', 'PURE · CROSS-TYPE', 'INTERNAL · override lookup. CROSS-TYPE · Record.Value, Schema.Field.'],
+  ['data/context_share.go', 'Projection', 'ShareableFieldNames', 'PURE · CROSS-TYPE', 'INTERNAL · IsFieldShareableAsContext, override lookup. CROSS-TYPE · Schema.AllFields. Sorted extra fields follow declared properties.'],
+  ['data/context_share.go', 'Projection', 'ShareableContextMap', 'PURE · CROSS-TYPE', 'INTERNAL · ShareableFieldNames, value selection, emptiness check. CROSS-TYPE · Record.Value.'],
+  ['data/context_share.go', 'Projection', 'FormatShareableContextMarkdown', 'PURE', 'INTERNAL · ShareableContextMap, ShareableFieldNames, Markdown value formatting.'],
+  ['data/context_share.go', 'Store', 'ContextSchema', 'CROSS-TYPE', 'INTERNAL · Registry, Query. CROSS-TYPE · Registry.Get, Schema.AllFields. Reads schema flags with local field-definition edits.'],
+  ['data/context_share.go', 'Store', 'ShareableContextBundle', 'CROSS-TYPE', 'INTERNAL · ShareableContextBundleWithReader, GetCurrent.'],
+  ['data/context_share.go', 'Store', 'ShareableContextBundleWithReader', 'CROSS-TYPE', 'INTERNAL · ContextSchema, Related, contextRecord, ShareableFieldNames, shareableContextValues, formatShareableContextMarkdown. CROSS-TYPE · Record.Ref, Relation.Other.'],
+  ['data/context_share.go', 'Store', 'FormatShareableContextMarkdown', 'CROSS-TYPE', 'INTERNAL · ContextSchema, contextRecord, FormatShareableContextMarkdown.'],
+  ['data/context_share.go', 'ShareableContextBundle', 'records · related', 'VALUE', 'Requested and related records use the same projection.'],
+  ['data/project_context.go', 'Project context', 'FormatProjectContextMarkdown', 'PURE', 'INTERNAL · formatProjectContextMarkdown, defaultContextSchema. Formats against embedded definitions when only records are supplied.'],
+  ['data/project_context.go', 'Store', 'FormatProjectContextMarkdown', 'CROSS-TYPE', 'INTERNAL · formatProjectContextMarkdown, ContextSchema, contextRecord. Uses the store’s live definitions for prompts and exports.'],
+  ['data/project_context.go', 'Project context', 'formatProjectContextMarkdown', 'PURE', 'INTERNAL · ShareableFieldNames, shareableContextValues, code and link Markdown formatting.'],
+  ['data/prompt_context.go', 'Store', 'PromptContextBlock', 'CROSS-TYPE', 'INTERNAL · PromptContextRecords, FormatProjectContextMarkdown.'],
+  ['subsystems/mcp_verbs_panes_context.go', 'Prototype', 'stepContextProject', 'CROSS-SUBSYSTEM', 'INTERNAL · resolveContextProjectID. CROSS-SUBSYSTEM · Store.OfficialProjectContext, ProjectContextAll, ProjectWorktrees, FormatProjectContextMarkdown. JSON retains full records.'],
+  ['data/threads.go', 'Thread handoff', 'buildThreadDispatchPrompt', 'PURE', 'INTERNAL · FormatProjectContextMarkdown. Thread prompts use the same project context formatter.'],
+  ['daemon/scheduler_prompt.go', 'Scheduler', 'promptPayload', 'CROSS-SUBSYSTEM', 'CROSS-SUBSYSTEM · Store.ContextSchema, ShareableContextMap, Store.FormatShareableContextMarkdown. Explicit MCP retrieval hints retain their transport format.'],
+  ['subsystems/mcp_verbs_records.go', 'Prototype', 'stepDataShareContext', 'CROSS-SUBSYSTEM', 'INTERNAL · reference argument parsing. CROSS-SUBSYSTEM · Store.ShareableContextBundleWithReader and RunState result handling.'],
+  ['subsystems/catalog/verbs.json', 'Verb', 'data.share_context', 'CATALOG', 'Reference arguments, optional direct neighbors, and choice of JSON or Markdown.']
+];
+
+const index = document.querySelector('nav');
+const main = document.querySelector('main');
+const files = new Map();
+const details = (title, container) => {
+  const box = document.createElement('details');
+  const heading = document.createElement('summary');
+  heading.textContent = title;
+  box.append(heading);
+  box.open = true;
+  container.append(box);
+  return box;
+};
+const entries = symbols.map(([file, type, name, badges, calls], position) => {
+  if (!files.has(file)) files.set(file, {box: details(file, index), types: new Map()});
+  const group = files.get(file);
+  if (!group.types.has(type)) group.types.set(type, details(type, group.box));
+  const anchor = document.createElement('a');
+  anchor.textContent = name;
+  anchor.href = '#symbol-' + position;
+  const line = document.createElement('div');
+  line.append(anchor);
+  group.types.get(type).append(line);
+  const card = document.createElement('article');
+  card.id = 'symbol-' + position;
+  const heading = document.createElement('h3');
+  const badge = document.createElement('small');
+  badge.textContent = badges;
+  heading.append(type + ' · ' + name + ' ', badge);
+  const description = document.createElement('p');
+  description.textContent = calls;
+  card.append(heading, description);
+  main.append(card);
+  return {card, line, description, calls, badges};
+});
+const filter = document.getElementById('filter');
+const highlight = document.getElementById('highlight');
+const cross = document.getElementById('cross');
+function update() {
+  const query = filter.value.toLowerCase();
+  const term = highlight.value;
+  for (const {card, line, description, calls, badges} of entries) {
+    card.hidden = line.hidden = !card.textContent.toLowerCase().includes(query) ||
+      (cross.checked && !badges.includes('CROSS-'));
+    description.textContent = '';
+    const fragments = term ? calls.split(term) : [calls];
+    fragments.forEach((part, i) => {
+      if (i > 0) {
+        const mark = document.createElement('mark');
+        mark.textContent = term;
+        description.append(mark);
+      }
+      description.append(part);
+    });
+  }
+}
+document.querySelectorAll('input').forEach(input => input.addEventListener('input', update));
+for (const [id, open] of [['expand', true], ['collapse', false]]) {
+  document.getElementById(id).addEventListener('click', () =>
+    index.querySelectorAll('details').forEach(box => { box.open = open; }));
+}
+</script>
+</body>
+</html>

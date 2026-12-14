@@ -5,11 +5,13 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "pane title"
     },
     {
       "name": "cwd",
+      "shareableAsContext": true,
       "type": "path",
       "description": "working directory"
     },
@@ -20,11 +22,13 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness or shell running in the pane"
     },
     {
       "name": "agentModel",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model running in the pane"
     },
@@ -45,6 +49,7 @@
     },
     {
       "name": "runStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "unknown",
       "enum": [
@@ -77,6 +82,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -86,12 +92,14 @@
     },
     {
       "name": "command",
+      "shareableAsContext": true,
       "type": "string",
       "description": "command line a live session of the pane runs; empty runs $SHELL",
       "showFormat": "code"
     },
     {
       "name": "role",
+      "shareableAsContext": true,
       "type": "string",
       "enum": [
         "normal",
@@ -104,11 +112,13 @@
     },
     {
       "name": "paneKind",
+      "shareableAsContext": true,
       "type": "string",
       "description": "Classification of the pane, such as subagent."
     },
     {
       "name": "parentPane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -117,11 +127,13 @@
     },
     {
       "name": "transcriptPath",
+      "shareableAsContext": true,
       "type": "string",
       "description": "path to the agent session transcript log file"
     },
     {
       "name": "sessionId",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness session or conversation identifier"
     },

@@ -5,16 +5,19 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "role": "body",
       "showFormat": "markdown"
     },
     {
       "name": "promptStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "draft",
       "enum": [
@@ -24,6 +27,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -31,6 +35,7 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "harness"
@@ -38,6 +43,7 @@
     },
     {
       "name": "model",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "model"
@@ -45,6 +51,7 @@
     },
     {
       "name": "agentProfile",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "agent.profile"

@@ -6,12 +6,12 @@
   "summaryField": "title",
   "defaultColumns": ["title", "width", "height", "updatedAt"],
   "fields": [
-    {"name": "title", "type": "string", "required": true, "description": "Canvas title"},
+    {"name": "title", "shareableAsContext": true, "type": "string", "required": true, "description": "Canvas title"},
     {"name": "width", "type": "int", "default": 80, "description": "Canvas width in terminal cells"},
     {"name": "height", "type": "int", "default": 28, "description": "Canvas height in terminal cells"},
     {"name": "cells", "type": "object", "description": "Sparse cell storage keyed by x,y coordinates"},
     {"name": "palette", "type": "list", "description": "Custom color swatches for this canvas"},
-    {"name": "notes", "type": "string", "description": "Collaborative notes or legend"}
+    {"name": "notes", "shareableAsContext": true, "type": "string", "description": "Collaborative notes or legend"}
   ],
   "relations": [
     {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"}

@@ -5,35 +5,41 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "concise first-line summary of the prompt"
     },
     {
       "name": "prompt",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the agent was asked",
       "showFormat": "markdown"
     },
     {
       "name": "response",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the agent answered",
       "showFormat": "markdown"
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "short account of the turn",
       "showFormat": "markdown"
     },
     {
       "name": "topic",
+      "shareableAsContext": true,
       "type": "string",
       "description": "primary topic label assigned to this turn"
     },
     {
       "name": "topics",
+      "shareableAsContext": true,
       "type": "list",
       "description": "topic tags assigned to this turn"
     },
@@ -54,6 +60,7 @@
     },
     {
       "name": "turnStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "running",
       "enum": [
@@ -71,6 +78,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -79,6 +87,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -87,6 +96,7 @@
     },
     {
       "name": "lane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "lane"
@@ -95,11 +105,13 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness that ran the turn"
     },
     {
       "name": "agentModel",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model the agent ran",
       "refKinds": [
@@ -108,6 +120,7 @@
     },
     {
       "name": "sessionId",
+      "shareableAsContext": true,
       "type": "string",
       "description": "harness session the turn belongs to"
     },

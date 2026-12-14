@@ -5,11 +5,13 @@
   "fields": [
     {
       "name": "kind",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the node's view kind (table, tree, form, text, ...), or item for a row, entry or field inside one"
     },
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the node's title"
     },
@@ -105,11 +107,13 @@
     },
     {
       "name": "path",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the node's path in the tree, when its ID is synthetic"
     },
     {
       "name": "tweak",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": ["ui.tweak"],
       "description": "the tweak an edit of the node writes to (the active tweak, else working, which the first edit creates); the draft keys on the node's page act on it"
@@ -126,6 +130,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "owner and agent notes about it",
       "showFormat": "markdown"

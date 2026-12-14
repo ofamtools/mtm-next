@@ -20,6 +20,7 @@ func (p *Prototype) registerRecordMCPPhase2Steps(steps map[string]func(values.Ru
 	steps["data.retype"] = p.stepDataRetype
 	steps["data.duplicate"] = p.stepDataDuplicate
 	steps["data.derive"] = p.stepDataDerive
+	steps["data.share_context"] = p.stepDataShareContext
 	steps["record.derive"] = p.stepDataDerive
 	steps["data.relation.move"] = p.stepDataRelationMove
 	steps["data.inherit_from"] = p.stepDataInheritFrom
@@ -171,6 +172,77 @@ func (p *Prototype) stepDataDerive(rs values.RunState, args values.Args) values.
 		return rs.Fail(err)
 	}
 	return rs.WithValue("", out)
+}
+
+func (p *Prototype) stepDataShareContext(rs values.RunState, args values.Args) values.RunState {
+	if p.store == nil {
+		return rs.Fail(errors.New("record store unavailable"))
+	}
+	format := args.String("format", "json")
+	if format != "json" && format != "markdown" {
+		return rs.Fail(fmt.Errorf("format: want json or markdown, got %q", format))
+	}
+	var refs []data.RecordRef
+	addRef := func(ref values.Ref) error {
+		if ref.Kind == "" || ref.ID == "" {
+			return errors.New("reference needs a kind and id")
+		}
+		refs = append(refs, data.RecordRef{Kind: ref.Kind, ID: ref.ID})
+		return nil
+	}
+	ref, err := parseOptionalRefArg(args, "ref")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	if ref != nil {
+		if err := addRef(*ref); err != nil {
+			return rs.Fail(err)
+		}
+	}
+	if raw, ok := args["refs"]; ok {
+		encoded, err := json.Marshal(raw)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		var items []any
+		if err := json.Unmarshal(encoded, &items); err != nil {
+			return rs.Fail(fmt.Errorf("refs: %w", err))
+		}
+		for _, item := range items {
+			ref, err := parseRequiredRefArg(values.Args{"refs": item}, "refs")
+			if err != nil {
+				return rs.Fail(err)
+			}
+			if err := addRef(ref); err != nil {
+				return rs.Fail(err)
+			}
+		}
+	}
+	if len(refs) == 0 {
+		return rs.Fail(errors.New("provide ref or refs"))
+	}
+	bundle, err := p.store.ShareableContextBundleWithReader(refs, args.Bool("includeRelated", false), p.shareableContextRecord)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	if format == "markdown" {
+		return rs.WithValue("", values.Map{"markdown": bundle.Markdown})
+	}
+	return rs.WithValue("", values.Map{"records": bundle.Records, "related": bundle.Related})
+}
+
+func (p *Prototype) shareableContextRecord(ref data.RecordRef) (*data.Record, error) {
+	if !p.config.Owns(ref.Kind) {
+		rec, err := p.store.GetCurrent(ref)
+		if !errors.Is(err, data.ErrNotFound) {
+			return rec, err
+		}
+	}
+	configured, err := p.reader.Load(values.Ref{Kind: ref.Kind, ID: ref.ID})
+	if err != nil {
+		return nil, err
+	}
+	return &data.Record{Kind: configured.Kind(), ID: configured.Ref().ID, Fields: configured.Raw()}, nil
 }
 
 func (p *Prototype) stepDataRelationMove(rs values.RunState, args values.Args) values.RunState {
@@ -434,6 +506,14 @@ func recordMCPPhase2VerbSpecs() []values.VerbSpec {
 
 	return []values.VerbSpec{
 		{ID: "data.derive", NounKind: "data", Method: "derive", Description: "Create a record from ordered source records in one undoable change set.", Params: deriveParams()},
+		{ID: "data.share_context", NounKind: "data", Method: "share_context",
+			Description: "Read compact shareable context for records and optionally their direct neighbors.",
+			Params: []values.ParamSpec{
+				{Name: "ref", Type: "ref", Description: "one record reference"},
+				{Name: "refs", Type: "list", Description: "ordered record references"},
+				{Name: "includeRelated", Type: "bool", Description: "include records one relation away"},
+				{Name: "format", Type: "string", Enum: []string{"json", "markdown"}, Description: "output format, defaults to json"},
+			}},
 		{ID: "record.derive", NounKind: "record", Method: "derive", Description: "Create a record from ordered source records in one undoable change set.", Params: deriveParams()},
 		{
 			ID:          "data.task_tree",

@@ -5,17 +5,20 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "one-line label; derived from content when omitted"
     },
     {
       "name": "content",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the text, path, URL, code or reference that is copied",
       "showFormat": "markdown"
     },
     {
       "name": "clipKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "text",
       "enum": [
@@ -29,6 +32,7 @@
     },
     {
       "name": "authorKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "owner",
       "enum": [
@@ -39,6 +43,7 @@
     },
     {
       "name": "fromPane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -47,6 +52,7 @@
     },
     {
       "name": "project",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"

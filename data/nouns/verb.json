@@ -5,21 +5,25 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "short display name"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the verb does"
     },
     {
       "name": "category",
+      "shareableAsContext": true,
       "type": "string",
       "description": "verb group (navigation, lifecycle, inspection, configuration, ...)"
     },
     {
       "name": "noun",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "noun"
@@ -43,6 +47,7 @@
     },
     {
       "name": "namespace",
+      "shareableAsContext": true,
       "type": "string",
       "description": "group the id starts with, or the noun the verb declares"
     },
@@ -88,6 +93,7 @@
     },
     {
       "name": "mode",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "mode"
@@ -116,6 +122,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

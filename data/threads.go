@@ -17,36 +17,40 @@ const ThreadPromptRecentMessages = 12
 // ThreadMessage is one message of an agent thread: a note of the thread's
 // task, as a value.
 type ThreadMessage struct {
-	ID          string       `json:"id"`
-	AuthorKind  string       `json:"authorKind"` // "owner" | "agent" | "system"
-	AuthorLabel string       `json:"authorLabel"`
-	PaneID      string       `json:"paneId,omitempty"`
-	Title       string       `json:"title,omitempty"`
-	Body        string       `json:"body"`
-	Details     string       `json:"details"`
-	CreatedAt   time.Time    `json:"createdAt"`
-	Unread      bool         `json:"unread"`
-	Attachments []Attachment `json:"attachments,omitempty"`
+	ID           string       `json:"id"`
+	AuthorKind   string       `json:"authorKind"` // "owner" | "agent" | "system"
+	AuthorLabel  string       `json:"authorLabel"`
+	PaneID       string       `json:"paneId,omitempty"`
+	Title        string       `json:"title,omitempty"`
+	Body         string       `json:"body"`
+	Details      string       `json:"details"`
+	CreatedAt    time.Time    `json:"createdAt"`
+	Unread       bool         `json:"unread"`
+	Attachments  []Attachment `json:"attachments,omitempty"`
+	promptValues map[string]any
 }
 
 // AgentThread is one conversation between the owner and agents: a task and
 // its notes, with the pane the conversation is bound to. It is aggregated
 // from the task, note and pane records; nothing of it is stored twice.
 type AgentThread struct {
-	TaskID       string          `json:"taskId"`
-	TaskRef      core.Ref        `json:"taskRef"`
-	Title        string          `json:"title"`
-	Description  string          `json:"description,omitempty"`
-	AncestorPath []string        `json:"ancestorPath,omitempty"`
-	ProjectID    string          `json:"projectId,omitempty"`
-	ProjectTitle string          `json:"projectTitle,omitempty"`
-	PaneID       string          `json:"paneId,omitempty"`
-	PaneTitle    string          `json:"paneTitle,omitempty"`
-	Harness      string          `json:"harness,omitempty"`
-	UnreadCount  int             `json:"unreadCount"`
-	LastAt       time.Time       `json:"lastAt"`
-	Messages     []ThreadMessage `json:"messages"`
-	Flags        RowFlags        `json:"flags"` // the thread task's flags, drawn in the left flag gutter
+	TaskID             string          `json:"taskId"`
+	TaskRef            core.Ref        `json:"taskRef"`
+	Title              string          `json:"title"`
+	Description        string          `json:"description,omitempty"`
+	AncestorPath       []string        `json:"ancestorPath,omitempty"`
+	ProjectID          string          `json:"projectId,omitempty"`
+	ProjectTitle       string          `json:"projectTitle,omitempty"`
+	PaneID             string          `json:"paneId,omitempty"`
+	PaneTitle          string          `json:"paneTitle,omitempty"`
+	Harness            string          `json:"harness,omitempty"`
+	UnreadCount        int             `json:"unreadCount"`
+	LastAt             time.Time       `json:"lastAt"`
+	Messages           []ThreadMessage `json:"messages"`
+	Flags              RowFlags        `json:"flags"` // the thread task's flags, drawn in the left flag gutter
+	promptValues       map[string]any
+	promptProjectTitle string
+	promptAncestorPath []string
 }
 
 // WithoutMessage returns the thread without the message id, with its unread
@@ -305,18 +309,24 @@ func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 		row("Thread ID", "task:"+thread.TaskID)
 	}
 	row("Task ID", thread.TaskID)
-	if title := strings.TrimSpace(thread.Title); title != "" {
+	title, desc := thread.Title, thread.Description
+	projectTitle, path := thread.ProjectTitle, thread.AncestorPath
+	if fields := thread.promptValues; fields != nil {
+		title, desc = Text(fields["title"]), Text(fields["description"])
+		projectTitle, path = thread.promptProjectTitle, thread.promptAncestorPath
+	}
+	if title := strings.TrimSpace(title); title != "" {
 		fmt.Fprintf(&b, "- **Thread:** %s\n", title)
 	}
 	row("Project ID", thread.ProjectID)
-	if title := strings.TrimSpace(thread.ProjectTitle); title != "" {
+	if title := strings.TrimSpace(projectTitle); title != "" {
 		fmt.Fprintf(&b, "- **Project:** %s\n", title)
 	}
-	if len(thread.AncestorPath) > 0 {
-		fmt.Fprintf(&b, "- **Ancestor Tasks:** %s\n", strings.Join(thread.AncestorPath, " / "))
+	if len(path) > 0 {
+		fmt.Fprintf(&b, "- **Ancestor Tasks:** %s\n", strings.Join(path, " / "))
 	}
 	row("Pane ID", thread.PaneID)
-	if desc := strings.TrimSpace(thread.Description); desc != "" {
+	if desc := strings.TrimSpace(desc); desc != "" {
 		fmt.Fprintf(&b, "\n## Task Description\n%s\n", desc)
 	}
 
@@ -346,7 +356,18 @@ func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 		b.WriteString("\n## Recent Messages\n")
 	}
 	for _, m := range msgs {
+		if fields := m.promptValues; fields != nil {
+			m.Title, m.Body, m.Details = Text(fields["title"]), Text(fields["body"]), Text(fields["details"])
+			m.AuthorKind, m.AuthorLabel = Text(fields["authorKind"]), Text(fields["authorLabel"])
+			if _, ok := fields[ColCreatedAt]; !ok {
+				m.CreatedAt = time.Time{}
+			}
+			m.Attachments = DecodeAttachments(fields["attachments"])
+		}
 		tag := m.AuthorKind
+		if tag == "" {
+			tag = "note"
+		}
 		if m.AuthorLabel != "" && !strings.EqualFold(m.AuthorLabel, m.AuthorKind) {
 			tag += ":" + m.AuthorLabel
 		}
@@ -359,6 +380,9 @@ func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 			body = m.Title
 		}
 		fmt.Fprintf(&b, "- [%s]%s %s\n", tag, ts, body)
+		if m.promptValues != nil {
+			fmt.Fprintf(&b, "  Ref: %s\n", FormatInlineCodeMarkdown("note:"+m.ID))
+		}
 		if full && strings.TrimSpace(m.Details) != "" {
 			fmt.Fprintf(&b, "\n%s\n\n", m.Details)
 		}
@@ -454,12 +478,26 @@ func (s *Store) ThreadForDispatch(taskID string) (AgentThread, error) {
 		byID[ancestor.ID] = ancestor
 	}
 	thread.ProjectID, thread.ProjectTitle, thread.AncestorPath = taskLineage(task, byID)
+	taskSchema := s.ContextSchema(task.Kind)
+	thread.promptValues = ShareableContextMap(taskSchema, task)
+	for i := len(chain) - 1; i >= 0; i-- {
+		ancestor := chain[i]
+		title := strings.TrimSpace(Text(ShareableContextMap(taskSchema, ancestor)["title"]))
+		if ancestor.ID == thread.ProjectID {
+			thread.promptProjectTitle = title
+		}
+		if i > 0 && title != "" {
+			thread.promptAncestorPath = append(thread.promptAncestorPath, title)
+		}
+	}
 	notes, err := s.TaskNotes(task.ID)
 	if err != nil {
 		return AgentThread{}, err
 	}
+	noteSchema := s.ContextSchema(KindNote)
 	for _, note := range notes {
 		msg := threadMessage(note)
+		msg.promptValues = ShareableContextMap(noteSchema, note)
 		thread.Messages = append(thread.Messages, msg)
 		if msg.Unread {
 			thread.UnreadCount++

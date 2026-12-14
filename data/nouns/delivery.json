@@ -5,6 +5,7 @@
   "fields": [
     {
       "name": "prompt",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "prompt"
@@ -12,6 +13,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -19,6 +21,7 @@
     },
     {
       "name": "occurrence",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "schedule.occurrence"
@@ -26,6 +29,7 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "harness"
@@ -33,6 +37,7 @@
     },
     {
       "name": "model",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "model"
@@ -40,6 +45,7 @@
     },
     {
       "name": "deliveryStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "queued",
       "enum": [
@@ -56,12 +62,14 @@
     },
     {
       "name": "text",
+      "shareableAsContext": true,
       "type": "string",
       "role": "body",
       "description": "Payload captured at dispatch time; later prompt edits do not rewrite it"
     },
     {
       "name": "retryOf",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "delivery"
@@ -69,6 +77,7 @@
     },
     {
       "name": "error",
+      "shareableAsContext": true,
       "type": "string"
     },
     {

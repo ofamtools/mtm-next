@@ -5,17 +5,20 @@
   "fields": [
     {
       "name": "subject",
+      "shareableAsContext": true,
       "type": "string",
       "description": "one-line subject; derived from body when omitted"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "message body",
       "showFormat": "markdown"
     },
     {
       "name": "msgKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "note",
       "enum": [
@@ -31,6 +34,7 @@
     },
     {
       "name": "fromPane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -39,6 +43,7 @@
     },
     {
       "name": "toPane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -47,6 +52,7 @@
     },
     {
       "name": "lane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "lane"
@@ -55,11 +61,13 @@
     },
     {
       "name": "thread",
+      "shareableAsContext": true,
       "type": "string",
       "description": "thread key; replies share it (empty = this message starts a thread)"
     },
     {
       "name": "artifacts",
+      "shareableAsContext": true,
       "type": "list",
       "description": "paths, URLs or kind:id references the message points at",
       "showFormat": "list"

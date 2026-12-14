@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "name of the concept"
     },
     {
       "name": "conceptKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "feature",
       "enum": [
@@ -28,11 +30,13 @@
     },
     {
       "name": "targetKind",
+      "shareableAsContext": true,
       "type": "string",
       "description": "optional key of the concept's target"
     },
     {
       "name": "conceptStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "idea",
       "enum": [
@@ -46,11 +50,13 @@
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "short description of the concept"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "details of the concept",
       "showFormat": "markdown"

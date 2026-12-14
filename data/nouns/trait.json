@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "trait id (filter, motion, fold, select, ...)"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "behaviour the trait adds to a component"
@@ -22,6 +24,7 @@
     },
     {
       "name": "scope",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "scope"
@@ -52,6 +55,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

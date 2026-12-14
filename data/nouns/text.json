@@ -6,10 +6,12 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string"
     },
     {
       "name": "value",
+      "shareableAsContext": true,
       "type": "string"
     },
     {

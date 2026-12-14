@@ -5,17 +5,20 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "the register's name: default for the default ref list, or \" (last yank or delete), 0 (last yank), a-z, - (small delete), + (clipboard), * (selection), % (focused record), / (last filter), : (last command), . (last insert)"
     },
     {
       "name": "value",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the register's text; setting it sets the register, clearing every property empties it"
     },
     {
       "name": "valueKind",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the value is: text, code, path, refs, field"
     },
@@ -26,6 +29,7 @@
     },
     {
       "name": "yankedField",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the field a yank picked (title, markdown, ...)"
     },
@@ -36,6 +40,7 @@
     },
     {
       "name": "origin",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the scope or screen the value came from"
     },
@@ -51,6 +56,7 @@
     },
     {
       "name": "cycleRefs",
+      "shareableAsContext": true,
       "type": "list",
       "description": "Ordered kind:id references in this register’s navigation slot"
     },
@@ -71,6 +77,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

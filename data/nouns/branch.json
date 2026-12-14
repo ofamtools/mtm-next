@@ -6,22 +6,26 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "branch name (with the repo, the key lanes, worktrees and pull requests link by)"
     },
     {
       "name": "repo",
+      "shareableAsContext": true,
       "type": "string",
       "description": "repository name or path the branch is in (links the repo record)"
     },
     {
       "name": "head",
+      "shareableAsContext": true,
       "type": "string",
       "description": "commit the branch pointed at when last synced"
     },
     {
       "name": "upstream",
+      "shareableAsContext": true,
       "type": "string",
       "description": "remote branch it tracks"
     },

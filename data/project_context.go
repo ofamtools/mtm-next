@@ -669,24 +669,47 @@ func (s *Store) ResolveProjectContextBundle(projectID string, overrides ProjectC
 // Markdown block (PromptContextHeading) for context records. Returns "" when
 // records is empty.
 func FormatProjectContextMarkdown(records []Record) string {
+	return formatProjectContextMarkdown(records, defaultContextSchema, nil)
+}
+
+// FormatProjectContextMarkdown renders project context with the store's current
+// field definitions and workspace properties.
+func (s *Store) FormatProjectContextMarkdown(records []Record) string {
+	return formatProjectContextMarkdown(records, s.ContextSchema, s.contextRecord)
+}
+
+func formatProjectContextMarkdown(records []Record, contextSchema func(string) Schema, prepare func(Schema, Record) Record) string {
 	if len(records) == 0 {
 		return ""
 	}
 	var b strings.Builder
 	b.WriteString(PromptContextHeading + "\n")
+	schemas := map[string]Schema{}
 	for _, rec := range records {
-		rawVal := rec.Text("value")
+		schema, found := schemas[rec.Kind]
+		if !found {
+			schema = contextSchema(rec.Kind)
+			schemas[rec.Kind] = schema
+		}
+		if prepare != nil {
+			rec = prepare(schema, rec)
+		}
+		names := ShareableFieldNames(schema, rec)
+		fields := shareableContextValues(names, rec)
+		rawVal := Text(fields["value"])
 		val := strings.TrimSpace(rawVal)
-		title := strings.TrimSpace(rec.Text("title"))
-		kind := strings.TrimSpace(rec.Text("contextKind"))
-		if kind == "" {
+		title := strings.TrimSpace(Text(fields["title"]))
+		kind := strings.TrimSpace(Text(fields["contextKind"]))
+		if kind == "" && val != "" {
 			kind = ClassifyContextKind(val, "")
+		} else if kind == "" {
+			kind = rec.Kind
 		} else if norm := NormalizeContextKind(kind); norm != "" {
 			kind = norm
 		}
 		if kind == "code" && val != "" {
 			codeBody := strings.Trim(strings.ReplaceAll(rawVal, "\r\n", "\n"), "\n")
-			lang := sanitizeCodeLanguage(rec.Text("language"))
+			lang := sanitizeCodeLanguage(Text(fields["language"]))
 			if strings.Contains(codeBody, "\n") || lang != "" {
 				label := title
 				if label == "" {
@@ -721,7 +744,7 @@ func FormatProjectContextMarkdown(records []Record) string {
 				fmt.Fprintf(&b, "- [%s] %s\n", kind, rec.ID)
 			}
 		}
-		if notes := strings.TrimSpace(rec.Text("notes")); notes != "" {
+		if notes := strings.TrimSpace(Text(fields["notes"])); notes != "" {
 			normalized := strings.ReplaceAll(notes, "\r\n", "\n")
 			lines := strings.Split(normalized, "\n")
 			fmt.Fprintf(&b, "  Notes: %s\n", strings.TrimSpace(lines[0]))
@@ -729,6 +752,26 @@ func FormatProjectContextMarkdown(records []Record) string {
 				if c := strings.TrimSpace(cont); c != "" {
 					fmt.Fprintf(&b, "  %s\n", c)
 				}
+			}
+		}
+		fmt.Fprintf(&b, "  Ref: %s\n", FormatInlineCodeMarkdown(RefText(rec.Ref())))
+		var extra strings.Builder
+		for _, name := range names[2:] {
+			switch name {
+			case "title", "value", "contextKind", "notes":
+				continue
+			case "language":
+				if kind == "code" && val != "" {
+					continue
+				}
+			}
+			if value, ok := fields[name]; ok {
+				writeContextMarkdownField(&extra, name, value)
+			}
+		}
+		for _, line := range strings.Split(strings.TrimSuffix(extra.String(), "\n"), "\n") {
+			if line != "" {
+				fmt.Fprintf(&b, "  %s\n", line)
 			}
 		}
 	}

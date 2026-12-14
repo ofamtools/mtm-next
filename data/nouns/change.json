@@ -6,17 +6,20 @@
   "fields": [
     {
       "name": "number",
+      "shareableAsContext": true,
       "type": "int",
       "description": "change set number (the change's ID)",
       "required": true
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the change did"
     },
     {
       "name": "state",
+      "shareableAsContext": true,
       "type": "enum",
       "description": "undo state: active, undone, partly undone (an undo kept fields a later change wrote) or redone (an undo that was taken back)",
       "enum": [
@@ -43,6 +46,7 @@
     },
     {
       "name": "undoOf",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "change"
@@ -71,6 +75,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "owner and agent notes about it",
       "showFormat": "markdown"

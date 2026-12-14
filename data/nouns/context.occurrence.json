@@ -5,11 +5,13 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the context item's value as it was seen"
     },
     {
       "name": "context",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "context"
@@ -32,6 +34,7 @@
     },
     {
       "name": "of",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "ui.page",
@@ -43,6 +46,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -62,6 +66,7 @@
     },
     {
       "name": "migratedFrom",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "context"
@@ -70,11 +75,13 @@
     },
     {
       "name": "line",
+      "shareableAsContext": true,
       "type": "int",
       "description": "optional 1-based line number"
     },
     {
       "name": "col",
+      "shareableAsContext": true,
       "type": "int",
       "description": "optional 1-based column number"
     }
