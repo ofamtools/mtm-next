@@ -1,0 +1,50 @@
+{
+  "id": "library",
+  "title": "Knowledge Base",
+  "entrySetting": "library.enabled",
+  "openWith": "app.openLibrary",
+  "description": "Browse glyphs, CSS colors, local man pages, and command help.",
+  "regions": [
+    {
+      "id": "shelves",
+      "title": "Reference Library",
+      "kind": "list",
+      "mode": "reference-pages",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "description"
+      ],
+      "source": {
+        "from": "items",
+        "items": [
+          {
+            "id": "library_glyphs",
+            "title": "Glyphs",
+            "description": "Unicode and Nerd Font symbols",
+            "page": "page:library_glyphs"
+          },
+          {
+            "id": "library_colors",
+            "title": "Colors & HTML Color Codes",
+            "description": "Named CSS colors and the active theme palette",
+            "page": "page:library_colors"
+          },
+          {
+            "id": "library_man",
+            "title": "Man Pages",
+            "description": "Search or read local manual pages",
+            "page": "page:library_man"
+          },
+          {
+            "id": "library_cli",
+            "title": "CLI Commands",
+            "description": "Inspect command help for tools on PATH",
+            "page": "page:library_cli"
+          }
+        ]
+      }
+    }
+  ]
+}

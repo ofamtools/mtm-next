@@ -431,7 +431,7 @@ func (a *PageAssembler) pagesSource(_ values.RegionConfig, title string) (values
 	rows := make([]values.Record, 0, set.Len())
 	for _, rec := range set.Items() {
 		cfg, err := values.DecodePageConfig(rec)
-		if err != nil || !cfg.CanOpenStandalone() {
+		if err != nil || !cfg.CanOpenStandalone() || (cfg.EntrySetting != "" && !a.settings.Bool(cfg.EntrySetting, true)) {
 			continue
 		}
 		raw := rec.Raw()
@@ -709,7 +709,7 @@ func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (value
 	if rc.Source.PageSize > 0 {
 		spec.Page = values.NewPagination(spec.Page.PageNumber(), rc.Source.PageSize)
 	}
-	if rc.Outline != nil || len(rc.Source.Groups) > 0 ||
+	if rc.Source.Unpaged || rc.Outline != nil || len(rc.Source.Groups) > 0 ||
 		(rc.Source.GroupByParam != "" && values.Args(a.route.Params).String(rc.Source.GroupByParam, "") != "") {
 		spec.Page = nil
 	}

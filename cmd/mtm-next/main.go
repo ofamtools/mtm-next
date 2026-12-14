@@ -433,20 +433,12 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if ok, asJSON := isVersionSubcommand(args); ok {
 		return printVersion(stdout, false, asJSON)
 	}
+	commands := topLevelCommands(ctx, stdout)
 	if len(args) > 0 {
-		switch args[0] {
-		case "daemon":
-			return runDaemon(ctx, args[1:], stdout)
-		case "mcp":
-			return runMCP(ctx, args[1:], os.Stdin, stdout)
-		case "prime":
-			return runPrime(args[1:], stdout)
-		case "clip":
-			return runClip(args[1:], os.Stdin, stdout, clipboard.New())
-		case "skill":
-			return runSkill(args[1:], stdout)
-		case "setup":
-			return runSetup(args[1:], stdout)
+		for _, command := range commands {
+			if args[0] == command.name {
+				return command.run(args[1:])
+			}
 		}
 		if skillArgs, ok := parseTopLevelSkillFlag(args); ok {
 			return runSkill(skillArgs, stdout)
@@ -471,6 +463,11 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	smoke := flags.Bool("smoke", false, "cycle all 9 pages, command palette, and help non-interactively and exit")
 	flags.Usage = func() {
 		fmt.Fprintln(stdout, "Usage of mtm-next")
+		fmt.Fprintln(stdout, "\nCommands:")
+		for _, command := range commands {
+			fmt.Fprintf(stdout, "  %-10s %s\n", command.name, command.description)
+		}
+		fmt.Fprintln(stdout, "\nOptions:")
 		flags.PrintDefaults()
 		fmt.Fprintln(stdout, "\nConfig records use KIND list, KIND show ID, KIND create or KIND edit ID.")
 	}

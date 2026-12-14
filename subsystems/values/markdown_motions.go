@@ -134,6 +134,20 @@ func (r Region) moveBlock(forward bool) Region {
 
 func (r Region) markdownCapabilities() []Capability {
 	caps := r.motionCapabilities()
+	if r.input == nil {
+		caps = append(caps, r.inputCapability())
+	}
+	caps = append(caps,
+		Capability{Name: "markdown.text", Hint: "read document text", Owner: r.Ref(), Apply: func(rs RunState, _ Args) RunState {
+			return rs.WithValue("", r.Markdown())
+		}},
+		Capability{Name: "markdown.highlight", Hint: "find text", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState {
+			return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
+				cur.markdownScrolled = false
+				return cur.WithViewParams(Map{"highlight": args.String("query", "")})
+			}))
+		}},
+	)
 	return append(caps,
 		r.motionCapability("list.down", "scroll down", DirDown, UnitLine),
 		r.motionCapability("list.up", "scroll up", DirUp, UnitLine),

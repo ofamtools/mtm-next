@@ -1,0 +1,36 @@
+{
+  "id": "library_glyphs",
+  "title": "Glyphs Library",
+  "entrySetting": "library.enabled",
+  "description": "Browse, inspect, and copy Unicode and Nerd Font glyphs.",
+  "regions": [
+    {
+      "id": "glyphs",
+      "title": "Glyphs",
+      "kind": "list",
+      "mode": "reference-items",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "glyph",
+        "codepoint",
+        "title",
+        "category",
+        "tags"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "reference.glyph",
+        "unpaged": true,
+        "groupBy": "category"
+      }
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "glyphs"
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/defaults/reference"
 	"ofam.dev/mtm-next/defaults/routes"
 	"ofam.dev/mtm-next/subsystems/catalog"
 	"ofam.dev/mtm-next/subsystems/filesystem"
@@ -72,6 +73,9 @@ func copyBase(table *KindTable, spec kindSpec) *KindTable {
 }
 
 func baseLayer(name string) ([]values.Map, error) {
+	if file, ok := strings.CutPrefix(name, "defaults.reference/"); ok {
+		return fileRecords(reference.Files, file)
+	}
 	if file, ok := strings.CutPrefix(name, "config.defaults/"); ok {
 		return fileRecords(kindFiles, "defaults/"+file)
 	}

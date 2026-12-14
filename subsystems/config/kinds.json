@@ -1,4 +1,6 @@
 [
+  {"kind": "reference.color", "dir": "library_colors", "idField": "id", "bases": ["defaults.reference/colors.json"], "schema": {"kind": "reference.color", "title": "Reference Color", "plural": "Reference Colors", "summaryField": "title", "defaultColumns": ["swatch", "title", "hex", "rgb", "hue"], "fields": [{"name": "title", "label": "Title", "kind": "text"}, {"name": "swatch", "label": "Swatch", "kind": "text"}, {"name": "hex", "label": "Hex", "kind": "text"}, {"name": "rgb", "label": "RGB", "kind": "text"}, {"name": "hue", "label": "Hue", "kind": "text"}, {"name": "text", "label": "Copy text", "kind": "text"}]}},
+  {"kind": "reference.glyph", "dir": "library_glyphs", "idField": "id", "bases": ["defaults.reference/glyphs.json"], "schema": {"kind": "reference.glyph", "title": "Reference Glyph", "plural": "Reference Glyphs", "summaryField": "title", "defaultColumns": ["glyph", "codepoint", "title", "category", "tags"], "fields": [{"name": "title", "label": "Title", "kind": "text"}, {"name": "glyph", "label": "Glyph", "kind": "text"}, {"name": "codepoint", "label": "Codepoint", "kind": "text"}, {"name": "category", "label": "Category", "kind": "text"}, {"name": "tags", "label": "Tags", "kind": "list", "itemKind": "text"}, {"name": "text", "label": "Copy text", "kind": "text"}]}},
   {
     "kind": "noun", "file": "nouns.json", "idField": "kind", "bases": ["config.kinds", "data.nouns", "records.hierarchy"],
     "schema": {
@@ -344,6 +346,7 @@
         {"name": "splitRatioMax", "label": "Maximum split ratio", "kind": "number"},
         {"name": "splitRatioSetting", "label": "Split ratio setting", "kind": "text"},
         {"name": "live", "label": "Live", "kind": "bool"},
+        {"name": "entrySetting", "label": "Entry setting", "kind": "text"},
         {"name": "regions", "label": "Regions", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.region"}
       ]
     }
