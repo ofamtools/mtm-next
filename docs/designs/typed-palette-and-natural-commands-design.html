@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typed palette and natural commands</title>
+<style>
+body{font:16px/1.55 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#19273c;background:#f4f7fb}
+nav,article{background:white;border:1px solid #cbd6e3;padding:1rem;margin:1rem 0}
+h2,h3{line-height:1.2}a{color:#13568a}code{color:#673999}summary{cursor:pointer}
+.tag{font:.8rem system-ui,sans-serif;font-weight:700;color:#166349}.tag[data-cross]{color:#944210}
+label{display:inline-block;margin:.2rem .6rem .2rem 0}td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Typed palette and natural commands</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<button id="expand" type="button">Expand all</button>
+<button id="collapse" type="button">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>subsystems/palette.go</code></summary>
+  <details open><summary><code>Prototype</code></summary>
+  <ul><li><a href="#arguments"><code>commandArguments</code></a></li>
+  <li><a href="#defaults"><code>commandArgumentDefaults</code></a></li>
+  <li><a href="#submit"><code>invokeWithCommandArguments</code></a></li>
+  <li><a href="#json-arguments"><code>argumentHelp</code> and <code>jsonCommandArguments</code></a></li>
+  <li><a href="#preview">Natural command preview</a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/values/parameters.go</code></summary>
+  <details open><summary><code>ParamSpec</code></summary>
+  <ul><li><a href="#arguments"><code>Field</code></a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/values/draft_record.go</code></summary>
+  <details open><summary><code>Record</code> and <code>draftRecordWriter</code></summary>
+  <ul><li><a href="#draft"><code>NewDraftRecord</code></a></li>
+  <li><a href="#draft"><code>Patch</code></a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/values/form.go</code></summary>
+  <details open><summary><code>Region</code></summary>
+  <ul><li><a href="#edit"><code>formCapabilities</code> and <code>editField</code></a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/ui/form.go</code></summary>
+  <ul><li><a href="#form-view"><code>buildEdit</code> and <code>paramSpec</code></a></li></ul>
+</details>
+<details open><summary><code>subsystems/values/reference_picker.go</code></summary>
+  <details open><summary><code>Region</code></summary>
+  <ul><li><a href="#references"><code>PickReference</code> and <code>pickerKnownKinds</code></a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/values/natural_commands.go</code></summary>
+  <details open><summary><code>NaturalCommandSpec</code></summary>
+  <ul><li><a href="#configuration"><code>Patterns</code>, <code>Query</code>, <code>Single</code>, <code>Multiple</code></a></li>
+  <li><a href="#match"><code>Match</code></a></li><li><a href="#query-for"><code>QueryFor</code></a></li>
+  <li><a href="#command-for"><code>CommandFor</code></a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/natural_commands.go</code></summary>
+  <details open><summary><code>Prototype</code></summary>
+  <ul><li><a href="#resolve"><code>resolveNaturalCommand</code></a></li>
+  <li><a href="#invoke"><code>stepCommandsNatural</code></a></li>
+  <li><a href="#preview"><code>naturalCommandChoice</code></a></li>
+  <li><a href="#preview"><code>naturalPreviewValue</code></a></li></ul></details>
+</details>
+<details open><summary><code>subsystems/values/region.go</code></summary>
+  <details open><summary><code>Region</code></summary>
+  <ul><li><a href="#preview"><code>WithFilterChoiceResolver</code></a></li></ul></details>
+</details>
+<details open><summary>Configuration</summary>
+<ul><li><a href="#configuration">Page, patterns, verb, and settings</a></li></ul></details>
+</nav>
+
+<article id="arguments" data-boundary>
+<h2><code>commandArguments</code> <span class="tag" data-cross>CROSS-SUBSYSTEM</span></h2>
+<p>Use <code>ParamSpec.Field</code> to project each catalog parameter into a field on the shared form schema. Use <code>FieldText</code>, <code>FieldInt</code>, <code>FieldBool</code>, <code>FieldChoice</code>, <code>FieldRef</code>, <code>FieldList</code>, and <code>FieldObject</code> for their corresponding types. Declared choices take precedence. <code>FieldAny</code> preserves unconstrained scalar values. Lists and objects use the structured container editor for their items and keys. A reference field uses its declared kind when supplied and the universal record picker otherwise.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Use <code>commandArgumentDefaults</code> before opening the arguments page. For an explicitly chosen Markdown page, use <code>argumentHelp</code> and the existing text input.</li>
+<li><span class="tag" data-cross>CROSS-SUBSYSTEM</span> Project <code>ParamSpec.Field</code>, create the transient record with <code>NewDraftRecord</code>, and open the configured <code>typed_arguments</code> overlay with the draft in its route items. Wire submission with <code>Region.WithSelection</code>.</li>
+</ul>
+</article>
+
+<article id="defaults" data-boundary>
+<h2><code>commandArgumentDefaults</code> <span class="tag" data-cross>CROSS-SUBSYSTEM</span></h2>
+<p>Keep binding-supplied arguments ahead of catalog defaults. Normalize integer defaults and refs using each field's type.</p>
+<ul><li><span class="tag" data-cross>CROSS-SUBSYSTEM</span> Read <code>ParamSpec.Field</code>, <code>Field.ParseText</code>, and <code>Field.AsRef</code>.</li></ul>
+</article>
+
+<article id="draft" data-boundary>
+<h2><code>NewDraftRecord</code> and <code>draftRecordWriter.Patch</code> <span class="tag" data-cross>CROSS-TYPE</span></h2>
+<p>Create a screen-local record with a writer that returns the next typed draft snapshot. Keep the shared graph reader so reference pickers can query existing records.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Copy the values with <code>CopyJSONMap</code>, apply edits through <code>patchProperties</code>, and retain the draft writer.</li>
+<li><span class="tag" data-cross>CROSS-TYPE</span> Read <code>GraphReader.Rev</code> and return a <code>SaveResult</code>.</li>
+</ul>
+</article>
+
+<article id="edit" data-boundary>
+<h2><code>Region.formCapabilities</code> and <code>Region.editField</code> <span class="tag" data-cross>CROSS-TYPE</span></h2>
+<p>The shared form renders fields and offers the usual scalar, toggle, choice, and reference controls. In <code>submit-form</code>, <kbd>e</kbd> or <kbd>Space</kbd> opens the existing structured editor on a list or object field through <code>property.enter</code>. At the root, the configured Enter binding calls <code>form.submit</code>.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Resolve <code>Selected</code> and <code>ActiveDetailRecord</code>, compose field and container capabilities, and invoke the selected editor or submit callback.</li>
+<li><span class="tag" data-cross>CROSS-TYPE</span> Read the active record's <code>Fields</code>.</li>
+</ul>
+</article>
+
+<article id="form-view" data-boundary>
+<h2><code>buildEdit</code> and <code>paramSpec</code> <span class="tag" data-cross>CROSS-SUBSYSTEM</span></h2>
+<p>The shared renderer projects the active record into a form node, including the configured submit label and collection badges.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Resolve the input record, project fields through <code>paramSpec</code>, and build labels and facts.</li>
+<li><span class="tag" data-cross>CROSS-SUBSYSTEM</span> Read the record's fields and presentation methods, then emit an Ochazuke form node.</li>
+</ul>
+</article>
+
+<article id="references" data-boundary>
+<h2><code>Region.PickReference</code> <span class="tag" data-cross>CROSS-TYPE</span></h2>
+<p>The draft retains the graph reader used by the shared reference picker. Without a declared kind, the picker opens the noun list before loading the chosen kind's records. In <code>submit-form</code>, <kbd>l</kbd> calls <code>property.followReference</code> to open the focused reference through the shared property capability.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> <code>referenceTypeLevel</code> uses <code>pickerKnownKinds</code> to populate the noun list. <code>referenceLevel</code> supplies the chosen kind's records and returns a typed reference.</li>
+<li><span class="tag" data-cross>CROSS-TYPE</span> The query reader provides the noun list through <code>SchemaKinds</code> when it implements that capability. The shared peer and revision readers forward schema kinds to the underlying sources.</li>
+</ul>
+</article>
+
+<article id="submit" data-boundary>
+<h2><code>invokeWithCommandArguments</code> <span class="tag" data-cross>CROSS-TYPE</span></h2>
+<p>The selection callback reads the draft values as typed arguments and passes them to <code>invokeWithCommandArguments</code>. Invoke the catalog command after closing the argument overlay and any picker kept below it. Keep the draft available when validation fails.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Validate required fields through <code>missingArguments</code>.</li>
+<li><span class="tag" data-cross>CROSS-TYPE</span> Use the screen and <code>RunState.Invoke</code> APIs.</li>
+</ul>
+</article>
+
+<article id="json-arguments" data-boundary>
+<h2><code>jsonCommandArguments</code> <span class="tag" data-cross>CROSS-SUBSYSTEM</span></h2>
+<p>With <code>palette.typedArgForms</code> turned off, the configured <code>arguments</code> Markdown overlay hosts the raw argument editor, seeded with existing values. The same overlay continues to serve existing text prompts, including Attach File. The JSON submit callback uses the same command invocation.</p>
+<ul>
+<li><span class="tag" data-cross>CROSS-SUBSYSTEM</span> <code>commandArguments</code> opens the configured Markdown overlay with <code>ui.Open</code>. <code>jsonCommandArguments</code> attaches the shared text input.</li>
+<li><span class="tag">INTERNAL</span> Decode the input into arguments and call <code>invokeWithCommandArguments</code>.</li>
+</ul>
+</article>
+
+<article id="match">
+<h2><code>NaturalCommandSpec.Match</code> <span class="tag">PURE</span></h2>
+<p>Match literal words without regard to case. Capture one word per named slot. A trailing slot captures the remaining phrase. Return a capture map for the first matching pattern.</p>
+<ul><li><span class="tag">INTERNAL</span> <code>matchNaturalPattern</code> matches words and extracts captures.</li></ul>
+</article>
+
+<article id="query-for" data-boundary>
+<h2><code>NaturalCommandSpec.QueryFor</code> <span class="tag">PURE</span></h2>
+<p>Substitute phrase captures into <code>kind</code>, <code>query</code>, <code>where</code>, and <code>filter.query</code>.</p>
+<ul><li><span class="tag">INTERNAL</span> <code>expandIntent</code> and <code>TransformArg</code> replace <code>$intent.&lt;capture&gt;</code> references.</li></ul>
+</article>
+
+<article id="command-for" data-boundary>
+<h2><code>NaturalCommandSpec.CommandFor</code> <span class="tag">PURE</span></h2>
+<p>When results are available, use <code>multiple</code> for more than one match if provided. Otherwise use <code>single</code>.</p>
+<ul>
+<li><span class="tag" data-cross>CROSS-TYPE</span> Read <code>RecordSet.First</code> and <code>Len</code> and use the record's <code>Ref</code>.</li>
+<li><span class="tag">INTERNAL</span> Expand <code>$intent.&lt;capture&gt;</code>, <code>$match.first</code>, and <code>$match.items</code> inside command arguments.</li>
+</ul>
+</article>
+
+<article id="resolve" data-boundary>
+<h2><code>resolveNaturalCommand</code> <span class="tag" data-cross>CROSS-SUBSYSTEM</span></h2>
+<p>Read the configured recipes in descending priority and ascending ID order. Validate the noun and query the shared store. The default link recipe queries context records whose <code>contextKind</code> is <code>url</code>. The default latest-record recipes select the first row sorted by creation time in descending order.</p>
+<ul>
+<li><span class="tag" data-cross>CROSS-SUBSYSTEM</span> Query configuration with <code>config.Query</code>, apply <code>Match</code>, <code>QueryFor</code>, and <code>CommandFor</code>, query records with <code>reader.Query</code>, and validate the verb with <code>catalog.Open().Verb</code>.</li>
+<li><span class="tag">INTERNAL</span> Decode each recipe with the shared <code>as</code> adapter.</li>
+</ul>
+</article>
+
+<article id="preview" data-boundary>
+<h2><code>naturalCommandChoice</code> <span class="tag" data-cross>CROSS-SUBSYSTEM</span></h2>
+<p>Give an exact verb ID precedence. For a matching phrase, use the shared palette query callback to expose the resolved verb and arguments in an ordinary palette choice. Choosing the row invokes the command it shows.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Call <code>resolveNaturalCommand</code>, project fields with <code>commandProperties</code>, and format reference arguments with <code>naturalPreviewValue</code>.</li>
+<li><span class="tag" data-cross>CROSS-SUBSYSTEM</span> Read <code>settings.Bool</code> and <code>catalog.Open().Verb</code>. The picker attaches the callback through <code>Region.WithFilterChoiceResolver</code> and uses the shared choice action.</li>
+</ul>
+</article>
+
+<article id="invoke" data-boundary>
+<h2><code>stepCommandsNatural</code> <span class="tag" data-cross>CROSS-TYPE</span></h2>
+<p>Accept a phrase, resolve it through the same path as the palette, and invoke the concrete command through the ordinary runner.</p>
+<ul>
+<li><span class="tag">INTERNAL</span> Resolve the phrase through <code>resolveNaturalCommand</code>.</li>
+<li><span class="tag" data-cross>CROSS-TYPE</span> Read <code>Args.String</code> and call <code>RunState.Invoke</code> or <code>RunState.Fail</code>.</li>
+</ul>
+</article>
+
+<figure>
+<svg id="palette-command-flow" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="flowchart" style="max-width: 1076px; background-color: transparent;" viewBox="4 4 1076 203.35076904296875" role="graphics-document document" aria-roledescription="flowchart" aria-labelledby="palette-flow-title">
+<title id="palette-flow-title">Typed form and natural command invocation paths</title>
+<style>#palette-command-flow{font-family:Arial,sans-serif;font-size:16px;fill:#19273c;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#palette-command-flow .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#palette-command-flow .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#palette-command-flow .error-icon{fill:hsl(32.3076923077, 68.4210526316%, 100%);}#palette-command-flow .error-text{fill:#000000;stroke:#000000;}#palette-command-flow .edge-thickness-normal{stroke-width:1px;}#palette-command-flow .edge-thickness-thick{stroke-width:3.5px;}#palette-command-flow .edge-pattern-solid{stroke-dasharray:0;}#palette-command-flow .edge-thickness-invisible{stroke-width:0;fill:none;}#palette-command-flow .edge-pattern-dashed{stroke-dasharray:3;}#palette-command-flow .edge-pattern-dotted{stroke-dasharray:2;}#palette-command-flow .marker{fill:#53718e;stroke:#53718e;}#palette-command-flow .marker.cross{stroke:#53718e;}#palette-command-flow svg{font-family:Arial,sans-serif;font-size:16px;}#palette-command-flow p{margin:0;}#palette-command-flow .label{font-family:Arial,sans-serif;color:#19273c;}#palette-command-flow .cluster-label text{fill:#000000;}#palette-command-flow .cluster-label span{color:#000000;}#palette-command-flow .cluster-label span p{background-color:transparent;}#palette-command-flow .label text,#palette-command-flow span{fill:#19273c;color:#19273c;}#palette-command-flow .node rect,#palette-command-flow .node circle,#palette-command-flow .node ellipse,#palette-command-flow .node polygon,#palette-command-flow .node path{fill:#eff5fc;stroke:#53718e;stroke-width:1px;}#palette-command-flow .rough-node .label text,#palette-command-flow .node .label text,#palette-command-flow .image-shape .label,#palette-command-flow .icon-shape .label{text-anchor:middle;}#palette-command-flow .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#palette-command-flow .rough-node .label,#palette-command-flow .node .label,#palette-command-flow .image-shape .label,#palette-command-flow .icon-shape .label{text-align:center;}#palette-command-flow .node.clickable{cursor:pointer;}#palette-command-flow .root .anchor path{fill:#53718e!important;stroke-width:0;stroke:#53718e;}#palette-command-flow .arrowheadPath{fill:#0b0b0b;}#palette-command-flow .edgePaths .path{stroke:#53718e;stroke-width:1px;}#palette-command-flow .flowchart-link{stroke:#53718e;fill:none;}#palette-command-flow .edgeLabel{background-color:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);text-align:center;}#palette-command-flow .edgeLabel p{background-color:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);}#palette-command-flow .edgeLabel rect{opacity:0.5;background-color:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);fill:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);}#palette-command-flow .labelBkg{background-color:rgba(244.9999999999, 252, 238.9999999999, 0.5);}#palette-command-flow .cluster rect{fill:hsl(32.3076923077, 68.4210526316%, 100%);stroke:hsl(32.3076923077, 28.4210526316%, 90%);stroke-width:1px;}#palette-command-flow .cluster text{fill:#000000;}#palette-command-flow .cluster span{color:#000000;}#palette-command-flow .node .collapsed-indicator{fill:hsl(32.3076923077, 28.4210526316%, 90%);stroke:none;opacity:0.6;}#palette-command-flow .node .collapsed-separator{stroke:hsl(32.3076923077, 28.4210526316%, 90%);stroke-width:0.75px;}#palette-command-flow div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:Arial,sans-serif;font-size:12px;background:hsl(32.3076923077, 68.4210526316%, 100%);border:1px solid hsl(32.3076923077, 28.4210526316%, 90%);border-radius:2px;pointer-events:none;z-index:100;}#palette-command-flow .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#19273c;}#palette-command-flow rect.text{fill:none;stroke-width:0;}#palette-command-flow .icon-shape,#palette-command-flow .image-shape{background-color:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);text-align:center;}#palette-command-flow .icon-shape p,#palette-command-flow .image-shape p{background-color:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);padding:2px;}#palette-command-flow .icon-shape .label rect,#palette-command-flow .image-shape .label rect{opacity:0.5;background-color:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);fill:hsl(92.3076923077, 68.4210526316%, 96.2745098039%);}#palette-command-flow .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#palette-command-flow .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#palette-command-flow .node .neo-node{stroke:#53718e;}#palette-command-flow [data-look="neo"].node rect,#palette-command-flow [data-look="neo"].cluster rect,#palette-command-flow [data-look="neo"].node polygon{stroke:url(#palette-command-flow-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#palette-command-flow [data-look="neo"].swimlane.cluster rect{filter:none;}#palette-command-flow [data-look="neo"].node path{stroke:url(#palette-command-flow-gradient);stroke-width:1px;}#palette-command-flow [data-look="neo"].node .outer-path{filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#palette-command-flow [data-look="neo"].node .neo-line path{stroke:#53718e;filter:none;}#palette-command-flow [data-look="neo"].node circle{stroke:url(#palette-command-flow-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#palette-command-flow [data-look="neo"].node circle .state-start{fill:#000000;}#palette-command-flow [data-look="neo"].icon-shape .icon{fill:url(#palette-command-flow-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#palette-command-flow [data-look="neo"].icon-shape .icon-neo path{stroke:url(#palette-command-flow-gradient);filter:drop-shadow( 1px 2px 2px rgba(185,185,185,1));}#palette-command-flow :root{--mermaid-font-family:Arial,sans-serif;}</style>
+<g>
+<marker id="palette-command-flow_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto">
+<path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-pointEnd-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="11.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="14" orient="auto">
+<path d="M 0 0 L 11.5 7 L 0 14 z" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-pointStart-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="1" refY="7" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="14" orient="auto">
+<polygon points="0,7 11.5,14 11.5,0" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-circleEnd-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refY="5" refX="12.25" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-circleStart-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-2" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-crossEnd-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="17.7" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+<path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5;"/>
+</marker>
+<marker id="palette-command-flow_flowchart-v2-crossStart-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="-3.5" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+<path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5; stroke-dasharray: 1, 0;"/>
+</marker>
+<g class="root">
+<g class="clusters"/>
+<g class="edges edgePaths">
+<path d="M632,44.48359298706055L668,44.48359298706055" id="palette-command-flow-L_catalog_form_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_catalog_form_0" data-points="W3sieCI6NjMyLCJ5Ijo0NC40ODM1OTI5ODcwNjA1NX0seyJ4Ijo2NzIsInkiOjQ0LjQ4MzU5Mjk4NzA2MDU1fV0=" data-look="classic" marker-end="url(#palette-command-flow_flowchart-v2-pointEnd)"/>
+<path d="M852,44.48359298706055L864.9289321881345,44.48359298706055Q872,44.48359298706055 872,51.55466079892602L872,85.39611816225562Q872,92.4671859741211 879.0710678118655,92.4671859741211L888,92.4671859741211" id="palette-command-flow-L_form_run_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_form_run_0" data-points="W3sieCI6ODUyLCJ5Ijo0NC40ODM1OTI5ODcwNjA1NX0seyJ4Ijo4NzIsInkiOjQ0LjQ4MzU5Mjk4NzA2MDU1fSx7IngiOjg3MiwieSI6OTIuNDY3MTg1OTc0MTIxMX0seyJ4Ijo4OTIsInkiOjkyLjQ2NzE4NTk3NDEyMTF9XQ==" data-look="classic" marker-end="url(#palette-command-flow_flowchart-v2-pointEnd)"/>
+<path d="M192,149.45077896118164L228,149.45077896118164" id="palette-command-flow-L_phrase_matcher_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_phrase_matcher_0" data-points="W3sieCI6MTkyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9LHsieCI6MjMyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9XQ==" data-look="classic" marker-end="url(#palette-command-flow_flowchart-v2-pointEnd)"/>
+<path d="M412,149.45077896118164L448,149.45077896118164" id="palette-command-flow-L_matcher_query_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_matcher_query_0" data-points="W3sieCI6NDEyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9LHsieCI6NDUyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9XQ==" data-look="classic" marker-end="url(#palette-command-flow_flowchart-v2-pointEnd)"/>
+<path d="M632,149.45077896118164L668,149.45077896118164" id="palette-command-flow-L_query_command_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_query_command_0" data-points="W3sieCI6NjMyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9LHsieCI6NjcyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9XQ==" data-look="classic" marker-end="url(#palette-command-flow_flowchart-v2-pointEnd)"/>
+<path d="M852,149.45077896118164L864.9289321881345,149.45077896118164Q872,149.45077896118164 872,142.37971114931617L872,108.53825378598657Q872,101.4671859741211 879.0710678118655,101.4671859741211L888,101.4671859741211" id="palette-command-flow-L_command_run_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style=";" data-edge="true" data-et="edge" data-id="L_command_run_0" data-points="W3sieCI6ODUyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9LHsieCI6ODcyLCJ5IjoxNDkuNDUwNzc4OTYxMTgxNjR9LHsieCI6ODcyLCJ5IjoxMDEuNDY3MTg1OTc0MTIxMX0seyJ4Ijo4OTIsInkiOjEwMS40NjcxODU5NzQxMjExfV0=" data-look="classic" marker-end="url(#palette-command-flow_flowchart-v2-pointEnd)"/>
+</g>
+<g class="edgeLabels"/>
+<g class="nodes">
+<g class="node default" id="palette-command-flow-flowchart-catalog-0" data-look="classic" transform="translate(542, 44.48359298706055)">
+<rect class="basic label-container" style="" x="-90" y="-32.48359298706055" width="180" height="64.9671859741211"/>
+<g class="label" style="" transform="translate(0, -17.483592987060547)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">ParamSpec</tspan>
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> and</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">supplied</tspan>
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> args</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+<g class="node default" id="palette-command-flow-flowchart-form-1" data-look="classic" transform="translate(762, 44.48359298706055)">
+<rect class="basic label-container" style="" x="-90" y="-32.48359298706055" width="180" height="64.9671859741211"/>
+<g class="label" style="" transform="translate(0, -17.483592987060547)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Shared</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">argument</tspan>
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> form</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+<g class="node default" id="palette-command-flow-flowchart-run-3" data-look="classic" transform="translate(982, 96.9671859741211)">
+<rect class="basic label-container" style="" x="-90" y="-23.5" width="180" height="47"/>
+<g class="label" style="" transform="translate(0, -8.5)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">RunState.Invoke</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+<g class="node default" id="palette-command-flow-flowchart-phrase-4" data-look="classic" transform="translate(102, 149.45077896118164)">
+<rect class="basic label-container" style="" x="-90" y="-49.900001525878906" width="180" height="99.80000305175781"/>
+<g class="label" style="" transform="translate(0, -34.900001525878906)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Palette</tspan>
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> phrase</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">or</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="2.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">commands.natur</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="3.2em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">al</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+<g class="node default" id="palette-command-flow-flowchart-matcher-5" data-look="classic" transform="translate(322, 149.45077896118164)">
+<rect class="basic label-container" style="" x="-90" y="-32.29999923706055" width="180" height="64.5999984741211"/>
+<g class="label" style="" transform="translate(0, -17.299999237060547)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Configured</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">intent</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+<g class="node default" id="palette-command-flow-flowchart-query-7" data-look="classic" transform="translate(542, 149.45077896118164)">
+<rect class="basic label-container" style="" x="-90" y="-32.48359298706055" width="180" height="64.9671859741211"/>
+<g class="label" style="" transform="translate(0, -17.483592987060547)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Shared</tspan>
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal"> record</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">query</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+<g class="node default" id="palette-command-flow-flowchart-command-9" data-look="classic" transform="translate(762, 149.45077896118164)">
+<rect class="basic label-container" style="" x="-90" y="-32.29999923706055" width="180" height="64.5999984741211"/>
+<g class="label" style="" transform="translate(0, -17.299999237060547)">
+<rect/>
+<g>
+<rect class="background" style="stroke: none"/>
+<text y="-10.1" style="">
+<tspan class="text-outer-tspan row" x="0" y="-0.1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">Concrete</tspan>
+</tspan>
+<tspan class="text-outer-tspan row" x="0" y="1em" dy="1.1em">
+<tspan font-style="normal" class="text-inner-tspan" font-weight="normal">command</tspan>
+</tspan>
+</text>
+</g>
+</g>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<filter id="palette-command-flow-drop-shadow" height="130%" width="130%">
+<feDropShadow dx="4" dy="4" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/>
+</filter>
+</defs>
+<defs>
+<filter id="palette-command-flow-drop-shadow-small" height="150%" width="150%">
+<feDropShadow dx="2" dy="2" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/>
+</filter>
+</defs>
+<linearGradient id="palette-command-flow-gradient" gradientUnits="objectBoundingBox" x1="0%" y1="0%" x2="100%" y2="0%">
+<stop offset="0%" stop-color="#53718e" stop-opacity="1"/>
+<stop offset="100%" stop-color="hsl(92.3076923077, 28.4210526316%, 86.2745098039%)" stop-opacity="1"/>
+</linearGradient>
+</svg>
+<figcaption>The form and natural command resolver share the action runner.</figcaption>
+</figure>
+
+<h2>Boundary crossings matrix</h2>
+<table>
+<thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Contract</th></tr></thead>
+<tbody>
+<tr><td>Catalog</td><td>Argument form</td><td>Parameter metadata and supplied values</td></tr>
+<tr><td>Argument form</td><td>Action runner</td><td>Validated typed arguments</td></tr>
+<tr><td>Pattern matcher</td><td>Resolver</td><td>Intent and named captures</td></tr>
+<tr><td>Resolver</td><td>Store query</td><td>Noun, filter, and ordering</td></tr>
+<tr><td>Resolver</td><td>Palette and runner</td><td>Concrete command</td></tr>
+</tbody>
+</table>
+
+<article id="configuration">
+<h2>Configuration</h2>
+<ul>
+<li>The <code>typed_arguments</code> overlay projects a shared <code>form</code> region from the draft record in route <code>items</code>. The <code>submit-form</code> mode inherits browse bindings and maps Enter to <code>form.submit</code> at the root. <code>palette.typedArgForms</code> defaults to <code>true</code>. Turning it off selects the original <code>arguments</code> Markdown overlay.</li>
+<li><code>natural-command</code> records load from <code>natural_commands.json</code>. Default intents cover <code>find &lt;noun&gt; with &lt;pattern&gt;</code>, <code>open last &lt;noun&gt;</code>, <code>yank last &lt;noun&gt;</code>, and <code>copy last &lt;noun&gt;</code>.</li>
+<li>The catalog declares <code>commands.natural</code> with a required phrase parameter. <code>palette.naturalCommands</code> defaults to <code>true</code> and controls phrase resolution in the picker.</li>
+</ul>
+<table>
+<thead><tr><th scope="col">Property</th><th scope="col">Type</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>Text</td><td>Recipe identity and tie break</td></tr>
+<tr><td><code>patterns</code></td><td>List of text</td><td>Ordered phrase templates</td></tr>
+<tr><td><code>priority</code></td><td>Number</td><td>Higher priority checked first</td></tr>
+<tr><td><code>query</code></td><td><code>QuerySpec</code></td><td>Record selection</td></tr>
+<tr><td><code>single</code></td><td><code>Command</code></td><td>Command for the first match</td></tr>
+<tr><td><code>multiple</code></td><td><code>Command</code></td><td>Optional command for multiple matches</td></tr>
+</tbody>
+</table>
+</article>
+
+<script>
+const filter = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const boundary = document.querySelector('#boundary');
+function update() {
+  const query = filter.value.trim().toLowerCase();
+  const emphasis = highlight.value.trim().toLowerCase();
+  for (const card of document.querySelectorAll('article')) {
+    const text = card.textContent.toLowerCase();
+    card.hidden = (boundary.checked && !card.hasAttribute('data-boundary')) || !text.includes(query);
+    card.toggleAttribute('data-highlight', Boolean(emphasis) && text.includes(emphasis));
+  }
+}
+filter.oninput = highlight.oninput = boundary.onchange = update;
+document.querySelector('#expand').onclick = () => document.querySelectorAll('details').forEach(item => item.open = true);
+document.querySelector('#collapse').onclick = () => document.querySelectorAll('details').forEach(item => item.open = false);
+</script>
+</html>

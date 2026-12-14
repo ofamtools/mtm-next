@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -29,6 +30,13 @@ func (p *Prototype) openCommandPicker(rs values.RunState, view string, args valu
 	page, err := p.ui.Open(values.Route{View: view, Params: params})
 	if err != nil {
 		return rs.Fail(err)
+	}
+	if args.Bool("natural", false) {
+		page = page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
+			return region.WithFilterChoiceResolver(func(query string) (values.Record, bool) {
+				return p.naturalCommandChoice(query, region)
+			})
+		})
 	}
 	return rs.WithScreen(rs.Screen().Push(page))
 }
@@ -121,9 +129,10 @@ func (p *Prototype) stepCommandsChoose(rs values.RunState, args values.Args) val
 		return rs.Fail(fmt.Errorf("%s does not contain a command", choice.Ref()))
 	}
 	params, _ := raw["params"].([]values.ParamSpec)
+	cmd.Args = commandArgumentDefaults(cmd.Args, params)
 	if (args.Bool("editArgs", false) && len(params) > 0) || len(missingArguments(cmd.Args, params)) > 0 {
 		closePicker := args.Bool("closeForArgs", false)
-		page, err := p.commandArguments(cmd, params, args.String("argumentsPage", "arguments"), !closePicker)
+		page, err := p.commandArguments(cmd, params, args.String("argumentsPage", ""), !closePicker)
 		if err != nil {
 			return rs.Fail(err)
 		}
@@ -149,43 +158,114 @@ func missingArguments(args values.Args, params []values.ParamSpec) []string {
 	return missing
 }
 
-// commandArguments opens the arguments page (a JSON page config) with the
-// verb's parameters as its Markdown and a regular text input in its focused
-// region, so it uses the same overlay and text editing actions as the
-// chooser. JSON preserves typed verb arguments.
 func (p *Prototype) commandArguments(cmd values.Command, params []values.ParamSpec, view string, popPicker bool) (values.Page, error) {
-	lines := []string{"## " + cmd.Verb, ""}
-	for _, param := range params {
-		lines = append(lines, fmt.Sprintf("- **%s** (%s): %s", param.Name, param.Type, param.Description))
+	if !p.settings.Bool("palette.typedArgForms", true) {
+		page, err := p.ui.Open(values.Route{View: cmp.Or(view, "arguments"), Params: values.Map{"markdown": argumentHelp(cmd, params)}})
+		if err != nil {
+			return values.Page{}, err
+		}
+		return jsonCommandArguments(page, cmd, params, popPicker), nil
 	}
-	lines = append(lines, "", "Enter arguments as a JSON object.")
-	page, err := p.ui.Open(values.Route{View: view, Params: values.Map{"markdown": strings.Join(lines, "\n")}})
+	fields := make([]values.Field, 0, len(params))
+	for _, param := range params {
+		fields = append(fields, param.Field())
+	}
+	ref := values.Ref{Kind: "arguments", ID: cmd.Verb}
+	schema := values.Schema{Kind: ref.Kind, Title: cmd.Verb, Fields: fields}
+	draft := values.NewDraftRecord(ref, schema, values.Map(cmd.Args), p.reader)
+	payload := values.Map{"title": cmd.Verb, "items": draft.AsSet()}
+	if view != "" {
+		payload["markdown"] = argumentHelp(cmd, params)
+	}
+	page, err := p.ui.Open(values.Route{View: cmp.Or(view, "typed_arguments"), Params: payload})
 	if err != nil {
 		return values.Page{}, err
 	}
-	editor := values.NewTextInput(page.FocusID()+"/input", "Arguments", "", "insert",
-		p.submitCommandArguments(cmd, params, popPicker),
-		func(rs values.RunState) values.RunState { return rs.WithScreen(rs.Screen().Pop()) },
-	)
-	return page.UpdateRegion(page.FocusID(), func(r values.Region) values.Region { return r.WithInput(editor) }), nil
+	if region, ok := page.FocusedRegion(); ok && region.Kind() == values.RegionMarkdown {
+		return jsonCommandArguments(page, cmd, params, popPicker), nil
+	}
+	return page.UpdateRegion(page.FocusID(), func(region values.Region) values.Region {
+		return region.WithSelection(func(rs values.RunState, updated values.Record) values.RunState {
+			args := values.Args(updated.Raw())
+			for _, spec := range params {
+				f := updated.Field(spec.Name)
+				if f.Kind == values.FieldRef && f.Value == nil {
+					delete(args, spec.Name)
+				}
+			}
+			return invokeWithCommandArguments(rs, cmd, params, args, popPicker)
+		})
+	}), nil
 }
 
-func (p *Prototype) submitCommandArguments(cmd values.Command, params []values.ParamSpec, popPicker bool) func(values.RunState, string) values.RunState {
-	return func(rs values.RunState, text string) values.RunState {
-		args := make(values.Args)
-		maps.Copy(args, cmd.Args)
-		if err := json.Unmarshal([]byte(text), &args); err != nil || args == nil {
-			return rs.Fail(fmt.Errorf("enter command arguments as a JSON object"))
+// commandArgumentDefaults preserves binding values over catalog defaults.
+func commandArgumentDefaults(bound values.Args, params []values.ParamSpec) values.Args {
+	args := make(values.Args, len(bound))
+	maps.Copy(args, bound)
+	for _, param := range params {
+		value, exists := args[param.Name]
+		if !exists && param.Default != nil {
+			value = param.Default
+			exists = true
 		}
-		if missing := missingArguments(args, params); len(missing) > 0 {
-			return rs.Fail(fmt.Errorf("missing arguments: %s", strings.Join(missing, ", ")))
+		if !exists {
+			continue
 		}
-		next := cmd
-		next.Args = args
-		screen := rs.Screen().Pop()
-		if popPicker {
-			screen = screen.Pop()
+		f := param.Field()
+		f.Value = value
+		switch f.Kind {
+		case values.FieldInt:
+			if n, ok := value.(float64); ok {
+				if integer, err := f.ParseText(strconv.FormatFloat(n, 'f', -1, 64)); err == nil {
+					value = integer
+				}
+			}
+		case values.FieldRef:
+			if ref, ok := f.AsRef(); ok {
+				value = ref
+			}
 		}
-		return rs.WithScreen(screen).Invoke(next)
+		args[param.Name] = value
 	}
+	return args
+}
+
+func argumentHelp(cmd values.Command, params []values.ParamSpec) string {
+	lines := []string{"## " + cmd.Verb, ""}
+	for _, param := range params {
+		lines = append(lines, fmt.Sprintf("- **%s** (%s) — %s", param.Name, param.Type, param.Description))
+	}
+	lines = append(lines, "", "Enter arguments as a JSON object.")
+	return strings.Join(lines, "\n")
+}
+
+func jsonCommandArguments(page values.Page, cmd values.Command, params []values.ParamSpec, popPicker bool) values.Page {
+	var initial []byte
+	if len(cmd.Args) > 0 {
+		initial, _ = json.Marshal(cmd.Args)
+	}
+	editor := values.NewTextInput(page.FocusID()+"/input", "Arguments", string(initial), "insert",
+		func(rs values.RunState, text string) values.RunState {
+			args := make(values.Args)
+			maps.Copy(args, cmd.Args)
+			if err := json.Unmarshal([]byte(text), &args); err != nil || args == nil {
+				return rs.Fail(fmt.Errorf("enter command arguments as a JSON object"))
+			}
+			return invokeWithCommandArguments(rs, cmd, params, args, popPicker)
+		},
+		func(rs values.RunState) values.RunState { return rs.WithScreen(rs.Screen().Pop()) },
+	)
+	return page.UpdateRegion(page.FocusID(), func(r values.Region) values.Region { return r.WithInput(editor) })
+}
+
+func invokeWithCommandArguments(rs values.RunState, cmd values.Command, params []values.ParamSpec, args values.Args, popPicker bool) values.RunState {
+	if missing := missingArguments(args, params); len(missing) > 0 {
+		return rs.Fail(fmt.Errorf("missing arguments: %s", strings.Join(missing, ", ")))
+	}
+	cmd.Args = args
+	screen := rs.Screen().Pop()
+	if popPicker {
+		screen = screen.Pop()
+	}
+	return rs.WithScreen(screen).Invoke(cmd)
 }

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "find-link",
+    "priority": 20,
+    "patterns": ["find link with <pattern>"],
+    "query": {"kind": "context", "where": {"contextKind": "url"}, "filter": {"query": "$intent.pattern"}},
+    "single": {"verb": "route.open", "args": {"ref": "$match.first"}},
+    "multiple": {"verb": "ui.pick", "args": {"items": "$match.items", "title": "Matching links", "onPick": "route.open"}}
+  },
+  {
+    "id": "find",
+    "priority": 10,
+    "patterns": ["find <noun> with <pattern>"],
+    "query": {"kind": "$intent.noun", "filter": {"query": "$intent.pattern"}},
+    "single": {"verb": "route.open", "args": {"ref": "$match.first"}},
+    "multiple": {"verb": "ui.pick", "args": {"items": "$match.items", "title": "Matching records", "onPick": "route.open"}}
+  },
+  {
+    "id": "open-last",
+    "priority": 10,
+    "patterns": ["open last <noun>"],
+    "query": {"kind": "$intent.noun", "sortBy": "createdAt", "desc": true, "page": {"number": 1, "maxSize": 1}},
+    "single": {"verb": "route.open", "args": {"ref": "$match.first"}}
+  },
+  {
+    "id": "yank-last",
+    "priority": 10,
+    "patterns": ["yank last <noun>", "copy last <noun>"],
+    "query": {"kind": "$intent.noun", "sortBy": "createdAt", "desc": true, "page": {"number": 1, "maxSize": 1}},
+    "single": {"verb": "yank.primary", "args": {"record": "$match.first"}}
+  }
+]

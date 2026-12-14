@@ -209,7 +209,8 @@ func TestCommandPaletteAcceptsRequiredArguments(t *testing.T) {
 	if screen.Top().Z() != 2 {
 		t.Fatalf("required arguments did not open a standard overlay: %s", screen.FormatSummary())
 	}
-	screen = prototypeKey(t, proto, screen, "paste", `{"field":"title","value":"Edited by palette"}`)
+	screen = editTypedPaletteText(t, proto, vimStep(t, proto, screen, "down"), "title")
+	screen = editTypedPaletteText(t, proto, vimStep(t, proto, screen, "down"), "Edited by palette")
 	screen = prototypeKey(t, proto, screen, "enter", "")
 	loaded, err := proto.Records().Load(record.Ref())
 	if err != nil || loaded.Title() != "Edited by palette" || screen.Top().Z() != 0 {

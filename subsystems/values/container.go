@@ -75,7 +75,7 @@ func (r Region) ContainerFacts() Map {
 				containerKind = stepContainerKind(root, steps)
 			}
 		}
-		fields := activeRec.DetailFields()
+		fields := r.containerFields(activeRec)
 		if len(fields) > 0 {
 			focused := fields[min(max(0, r.formField), len(fields)-1)]
 			isContainer = focused.IsContainer()
@@ -87,6 +87,13 @@ func (r Region) ContainerFacts() Map {
 		"containerKind":  containerKind,
 		"containerDepth": depth,
 	}
+}
+
+func (r Region) containerFields(record Record) []Field {
+	if r.kind == RegionForm {
+		return record.Fields()
+	}
+	return record.DetailFields()
 }
 
 // ActiveDetailRecord returns the synthetic nested Record when inside a container,
@@ -228,6 +235,18 @@ func projectObjectRecord(root Record, step containerStep, resolved Field, val an
 			for _, k := range extraKeys {
 				declared = append(declared, paramFields[k])
 			}
+		}
+	}
+	if resolved.ItemKind != "" {
+		var extras []string
+		for key := range objMap {
+			if !slices.ContainsFunc(declared, func(field Field) bool { return field.Name == key }) {
+				extras = append(extras, key)
+			}
+		}
+		slices.Sort(extras)
+		for _, key := range extras {
+			declared = append(declared, Field{Name: key, Label: key, Kind: resolved.ItemKind})
 		}
 	}
 	schema := Schema{
@@ -874,9 +893,9 @@ func (r Region) applyContainerChange(rs RunState, rootRec Record, saved SaveResu
 	updatedRoot := saved.Record()
 	var updatedFields []Field
 	if len(steps) > 0 {
-		updatedFields = projectContainerRecord(updatedRoot, steps).DetailFields()
+		updatedFields = r.containerFields(projectContainerRecord(updatedRoot, steps))
 	} else {
-		updatedFields = updatedRoot.DetailFields()
+		updatedFields = r.containerFields(updatedRoot)
 	}
 	return rs.WithScreen(rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
 		if focusFieldName != "" {

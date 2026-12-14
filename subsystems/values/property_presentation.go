@@ -116,7 +116,9 @@ func (f Field) Section() string {
 	}
 	return "Core Fields"
 }
-func (f Field) IsToggle() bool { return f.Kind == FieldBool || len(f.Choices) == 2 }
+func (f Field) IsToggle() bool {
+	return f.Kind == FieldBool || (len(f.Choices) == 2 && Args(f.presentation).String("display", "") != "picker")
+}
 func (f Field) ToggleValue() any {
 	if f.Kind == FieldBool {
 		v, _ := f.AsBool()

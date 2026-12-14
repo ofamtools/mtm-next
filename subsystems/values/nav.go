@@ -80,6 +80,9 @@ type Nav struct {
 	expandedCards  map[Ref]bool
 	panes          *panesNavState
 
+	resolveFilterChoice func(string) (Record, bool)
+	filterChoice        Record
+
 	visible       RecordSet
 	visibleGroups []Group
 }
@@ -308,6 +311,12 @@ func (n Nav) WithFilter(f FilterSpec) Nav {
 
 func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 	n.viewportIntent = nil
+	if n.resolveFilterChoice != nil && (reload || !f.equivalent(n.filter)) {
+		n.filterChoice = Record{}
+		if choice, ok := n.resolveFilterChoice(f.Query); ok {
+			n.filterChoice = choice
+		}
+	}
 	if reload || !f.equivalent(n.filter) {
 		n.edgeArmed = ""
 	}
@@ -316,7 +325,7 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 		n.filter = f
 		return n.projectPanes().restorePanesRow(selected)
 	}
-	if !reload && n.extendsEmptyFilter(f) {
+	if !reload && n.resolveFilterChoice == nil && n.extendsEmptyFilter(f) {
 		n.filter = f
 		return n
 	}
@@ -446,6 +455,10 @@ func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
 func (n Nav) rebuild() Nav {
 	n.edgeArmed = ""
 	n.visibleGroups = nil
+	if !n.filterChoice.Ref().IsZero() {
+		n.visible = NewRecordSet([]Record{n.filterChoice}, nil)
+		return n.updateMatches().normalizeWindow()
+	}
 	items := n.Items()
 	switch {
 	case n.outline != nil:
@@ -637,6 +650,7 @@ func (n Nav) hasViewState() bool {
 func (n Nav) refresh(fresh Nav) Nav {
 	fresh = n.adoptPanes(fresh)
 	fresh.keepFilterGroups = n.keepFilterGroups
+	fresh.resolveFilterChoice = n.resolveFilterChoice
 	orderChanged := !slices.Equal(n.sortRules, n.defaultSort) || !slices.Equal(n.groupFields, n.defaultGroups)
 	if !slices.Equal(n.sortRules, n.defaultSort) {
 		fresh.sortRules = n.sortRules

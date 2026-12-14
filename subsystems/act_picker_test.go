@@ -218,10 +218,11 @@ func TestActPickerFilterAndArguments(t *testing.T) {
 	}
 	set := actPickerAction(t, actions, "record.set")
 	screen = vimStep(t, p, screen, set.Field("badge").DisplayText())
-	if screen.ActiveRoute().View != "arguments" || screen.Top().Z() != 1 {
+	if screen.ActiveRoute().View != "typed_arguments" || screen.Top().Z() != 1 {
 		t.Fatalf("argument overlay did not replace the picker: %s", screen.FormatSummary())
 	}
-	screen = prototypeKey(t, p, screen, "paste", `{"field":"title","value":"Picker verified"}`)
+	screen = editTypedPaletteText(t, p, vimStep(t, p, screen, "down"), "title")
+	screen = editTypedPaletteText(t, p, vimStep(t, p, screen, "down"), "Picker verified")
 	screen = vimStep(t, p, screen, "enter")
 	saved, err := p.Records().Reader().Load(record.Ref())
 	if err != nil || saved.Title() != "Picker verified" || screen.Top().Z() != 0 {

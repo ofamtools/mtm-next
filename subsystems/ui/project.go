@@ -377,7 +377,11 @@ func (p RegionProjector) resolveInput(r values.Region) (values.ViewInput, string
 	if query, ok := r.Query(); ok {
 		in.Query = &query
 	}
-	if rec, ok := nav.Selected(); ok {
+	selected := nav.Selected
+	if r.Kind() == values.RegionForm && r.InContainer() {
+		selected = r.ActiveDetailRecord
+	}
+	if rec, ok := selected(); ok {
 		in.Record = &rec
 	}
 	return in, r.ViewKey(), route, true
@@ -397,6 +401,10 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	params["columns"] = r.Columns()
 	params["scroll"] = r.ScrollOffset(routeKey)
 	params["active"] = r.FormField()
+	if r.Kind() == values.RegionForm {
+		params["containerFacts"] = r.ContainerFacts()
+		params["containerTrail"] = r.ContainerTrail()
+	}
 	params["scopeRef"] = p.page.ScopeForRegion(r)
 	params["hintKeys"] = !hasInput && hintKeys
 	maps.Copy(params, r.ViewParams())

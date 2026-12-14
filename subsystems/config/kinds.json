@@ -367,7 +367,9 @@
           ]},
           {"name": "required", "label": "Required", "kind": "bool"},
           {"name": "description", "label": "Description", "kind": "text"},
-          {"name": "enum", "label": "Enum values", "kind": "list", "itemKind": "text"}
+          {"name": "enum", "label": "Enum values", "kind": "list", "itemKind": "text"},
+          {"name": "refKind", "label": "Reference noun", "kind": "text"},
+          {"name": "default", "label": "Default", "kind": "any"}
         ],
         "verb.step": [
           {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
@@ -483,6 +485,22 @@
         {"name": "value", "label": "Value", "optionsField": "options"},
         {"name": "description", "label": "Description", "kind": "text"},
         {"name": "options", "label": "Options", "kind": "list"}
+      ]
+    }
+  },
+  {
+    "kind": "natural-command", "file": "natural_commands.json", "idField": "id",
+    "bases": ["config.defaults/natural_commands.json"],
+    "schema": {
+      "kind": "natural-command", "title": "Natural Command", "plural": "Natural Commands", "summaryField": "id",
+      "defaultColumns": ["id", "patterns", "priority", "query", "single", "multiple"],
+      "fields": [
+        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "patterns", "label": "Phrases", "kind": "list", "itemKind": "text"},
+        {"name": "priority", "label": "Priority", "kind": "number"},
+        {"name": "query", "label": "Record query", "kind": "object"},
+        {"name": "single", "label": "Command for the first match", "kind": "object"},
+        {"name": "multiple", "label": "Command for multiple matches", "kind": "object"}
       ]
     }
   },

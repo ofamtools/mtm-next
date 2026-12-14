@@ -128,6 +128,8 @@ const (
 	FieldBool   FieldKind = "bool"
 	FieldRef    FieldKind = "ref"
 	FieldNumber FieldKind = "number"
+	FieldInt    FieldKind = "int"
+	FieldAny    FieldKind = "any"
 	FieldTime   FieldKind = "time"
 	FieldDate   FieldKind = "date"
 	FieldList   FieldKind = "list"
@@ -147,6 +149,7 @@ type ChoiceOption struct {
 type Field struct {
 	Name           string             `json:"name"`
 	Label          string             `json:"label"`
+	Description    string             `json:"description,omitempty"`
 	Kind           FieldKind          `json:"kind"`
 	Value          any                `json:"value,omitempty"`
 	Tone           string             `json:"tone,omitempty"`
