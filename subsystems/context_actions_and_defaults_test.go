@@ -113,7 +113,7 @@ func TestConfiguredRecordEnterRouteAndAction(t *testing.T) {
 	if picker.ActiveRoute().View != "modal.picker" {
 		t.Fatalf("configured verb opened %s", picker.FormatSummary())
 	}
-	assertTitles(t, collectionRegion(t, picker).Nav(), "Open", "Yank value", "Yank property…", "Relate…", "Inspect properties (Show)")
+	assertTitles(t, collectionRegion(t, picker).Nav(), "Open", "Yank value", "Yank property…", "Mark read", "Relate…", "Inspect properties (Show)")
 	edit = listKeys(t, p, picker, "enter")
 	if edit.ActiveRoute().View != "edit" {
 		t.Fatalf("Open choice opened %s", edit.FormatSummary())
@@ -184,4 +184,72 @@ func TestMarkAllReadInPaneRecent(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339Nano, read); err != nil {
 		t.Fatalf("recent document readAt = %q: %v", read, err)
 	}
+	// With panes.recentHideRead enabled by default, read items disappear from Recent.
+	assertCollectionHas(t, done, document.Ref(), false)
+
+	// Opting out of panes.recentHideRead shows read items in Recent again.
+	setSetting(t, p, "panes.recentHideRead", false)
+	reloaded, err := p.UI().Open(pane.Route("pane-recent"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertCollectionHas(t, p.UI().Mount(reloaded), document.Ref(), true)
+}
+
+func TestUniversalMarkReadInPaneRecentAndRecordPicker(t *testing.T) {
+	_, p := openPrototypeStore(t)
+	pane := mustCreate(t, p.Records(), "pane", values.Map{"title": "Live worker"})
+	doc := mustCreate(t, p.Records(), "document", values.Map{"title": "Design note", "pane": pane.Ref()})
+	svc := mustCreate(t, p.Records(), "service", values.Map{"title": "Dev server", "url": "http://127.0.0.1:8080", "pane": pane.Ref()})
+
+	page, err := p.UI().Open(pane.Route("pane-recent"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recent := p.UI().Mount(page)
+	assertCollectionHas(t, recent, doc.Ref(), true)
+	assertCollectionHas(t, recent, svc.Ref(), true)
+
+	// Pressing m marks the focused item read and removes it from Recent (even on
+	// nouns like service that do not declare a schema readAt field).
+	firstRef, ok := collectionRegion(t, recent).Nav().Selected()
+	if !ok {
+		t.Fatal("expected selected item in pane-recent")
+	}
+	afterFirst := listKeys(t, p, recent, "m")
+	if values.RecordIsUnread(mustLoadRecord(t, p, firstRef.Ref())) {
+		t.Fatalf("%s remained unread after pressing m", firstRef.Ref())
+	}
+	assertCollectionHas(t, afterFirst, firstRef.Ref(), false)
+
+	// Pressing m on the remaining item removes it too.
+	secondRef, ok := collectionRegion(t, afterFirst).Nav().Selected()
+	if !ok {
+		t.Fatal("expected second item in pane-recent")
+	}
+	afterSecond := listKeys(t, p, afterFirst, "m")
+	if values.RecordIsUnread(mustLoadRecord(t, p, secondRef.Ref())) {
+		t.Fatalf("%s remained unread after pressing m", secondRef.Ref())
+	}
+	assertCollectionHas(t, afterSecond, secondRef.Ref(), false)
+
+	// Marking unread via record-picker brings the item back into Recent.
+	setSetting(t, p, "panes.recentHideRead", false)
+	showAll, err := p.UI().Open(pane.Route("pane-recent"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mountedAll := p.UI().Mount(showAll)
+	picker := commandCollection(t, p, mountedAll, "record.pickAction", nil)
+	foundUnread := slices.ContainsFunc(collectionRegion(t, picker).Nav().VisibleItems().Items(), func(rec values.Record) bool {
+		return rec.Title() == "Mark unread"
+	})
+	if !foundUnread {
+		t.Fatal("universal record-picker missing Mark unread on read item")
+	}
+	restored := listKeys(t, p, mountedAll, "m")
+	if !values.RecordIsUnread(mustLoadRecord(t, p, firstRef.Ref())) && !values.RecordIsUnread(mustLoadRecord(t, p, secondRef.Ref())) {
+		t.Fatal("pressing m on read item did not mark it unread again")
+	}
+	_ = restored
 }

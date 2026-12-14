@@ -11,6 +11,7 @@ type ActivityConfig struct {
 	ShowTurnHeaders  bool                `json:"showTurnHeaders,omitempty"`
 	IncludeUngrouped bool                `json:"includeUngrouped,omitempty"`
 	UngroupedLabel   string              `json:"ungroupedLabel,omitempty"`
+	HideReadSetting  string              `json:"hideReadSetting,omitempty"`
 	Setting          string              `json:"setting"`
 	Value            string              `json:"value"`
 	Parent           ActivityType        `json:"parent"`
@@ -80,6 +81,20 @@ func (s SourceConfig) activityEnabled(reader GraphReader) bool {
 	return err == nil && rec.Field("value").DisplayText() == s.Activity.Value
 }
 
+func activityHideRead(reader GraphReader, key string) bool {
+	if reader == nil || key == "" {
+		return false
+	}
+	rec, err := reader.Load(Ref{Kind: "setting", ID: key})
+	if err != nil {
+		return false
+	}
+	if b, ok := rec.Field("value").AsBool(); ok {
+		return b
+	}
+	return rec.Field("value").DisplayText() == "true"
+}
+
 func activitySelection(reader GraphReader, key string, scope Ref, fallback []string) []string {
 	if reader != nil && key != "" {
 		if rec, err := reader.Load(Ref{Kind: "setting", ID: key}); err == nil {
@@ -127,6 +142,7 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 		return Nav{}, err
 	}
 	recent := s.ActivityView == "recent"
+	hideRead := recent && activityHideRead(reader, cfg.HideReadSetting)
 	parentSort := cfg.SortBy
 	if recent {
 		parentSort = "createdAt"
@@ -185,6 +201,9 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 				if (recent && rec.Ref() == scope) || groupSeen[rec.Ref()] || !typ.matches(rec, required) {
 					continue
 				}
+				if hideRead && !RecordIsUnread(rec) {
+					continue
+				}
 				groupSeen[rec.Ref()] = true
 				seen[rec.Ref()] = true
 				projection.types[rec.Ref()] = typ
@@ -196,7 +215,7 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 			}
 		}
 		children = NewRecordSet(children, reader).SortBy(cfg.SortBy, recent).Items()
-		if len(children) == 0 && !(recent && cfg.ShowTurnHeaders) {
+		if len(children) == 0 && !(recent && cfg.ShowTurnHeaders && !hideRead) {
 			continue
 		}
 		counts[cfg.Parent.ID]++
@@ -225,6 +244,9 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 			for _, typ := range cfg.Types {
 				for _, rec := range activityRelated(records, typ.Kind, artifacts, reader).Items() {
 					if rec.Ref() == scope || seen[rec.Ref()] || !typ.matches(rec, required) {
+						continue
+					}
+					if hideRead && !RecordIsUnread(rec) {
 						continue
 					}
 					seen[rec.Ref()] = true

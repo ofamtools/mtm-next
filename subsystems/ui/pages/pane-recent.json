@@ -124,7 +124,8 @@
           "sortBy": "createdAt",
           "showTurnHeaders": true,
           "includeUngrouped": true,
-          "ungroupedLabel": "Other pane items"
+          "ungroupedLabel": "Other pane items",
+          "hideReadSetting": "panes.recentHideRead"
         }
       }
     }

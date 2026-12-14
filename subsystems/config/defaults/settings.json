@@ -113,6 +113,7 @@
   {"key": "panes.badgeTabStyle", "value": true, "description": "Style pane workspace tabs as badges."},
   {"key": "panes.showWorkspaceHeader", "value": true, "description": "Show two lines of pane metadata above the active workspace tab."},
   {"key": "panes.paneDefaultTab", "value": "live", "description": "Initially selected pane workspace tab.", "options": ["live", "recent", "summaries", "jobs", "artifacts", "context"]},
+  {"key": "panes.recentHideRead", "value": true, "description": "Hide read items in the Live Panes Recent tab so marking an item read clears it from Recent."},
   {"key": "panes.selectableProjects", "value": true, "description": "Make project headings selectable in the Live Panes rail."},
   {"key": "panes.projectView", "value": "project-live", "description": "Page opened by a project heading in Live Panes.", "options": ["project-live", "show"]},
   {"key": "panes.projectRichView", "value": "rich", "description": "Layout for the Live Panes project overview.", "options": ["rich", "cards", "table", "sections"]},

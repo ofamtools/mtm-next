@@ -573,6 +573,24 @@ func (r Record) Capabilities() []Capability {
 				return r.applyRecordChange(rs, saved, err)
 			},
 		},
+		{
+			Name:  "record.markRead",
+			Hint:  "mark read",
+			Owner: r.ref,
+			Apply: r.markRead,
+		},
+		{
+			Name:  "record.markUnread",
+			Hint:  "mark unread",
+			Owner: r.ref,
+			Apply: r.markUnread,
+		},
+		{
+			Name:  "record.toggleRead",
+			Hint:  "toggle read",
+			Owner: r.ref,
+			Apply: r.toggleRead,
+		},
 	}
 	if r.hasTitleProperty() {
 		caps = append(caps, Capability{
