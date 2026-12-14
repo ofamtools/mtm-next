@@ -3,6 +3,7 @@ package subsystems
 import (
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"slices"
 	"strings"
@@ -103,7 +104,7 @@ func NewPrototype(store *data.Store, settings values.SettingsReader, options ...
 // pages, settings and config records come from cfg, and every config change
 // reaches the running catalog, records hierarchy, UI and registry at once.
 func NewConfiguredPrototype(store *data.Store, settings values.SettingsReader, cfg *config.Config, options ...PrototypeOption) *Prototype {
-	return newConfiguredPrototype(store, settings, cfg, aitools.New(aitools.Options{}), options...)
+	return newConfiguredPrototype(store, settings, cfg, nil, options...)
 }
 
 // PrototypeOption configures the host's integration with a prototype.
@@ -121,6 +122,12 @@ type prototypeOptions struct {
 	clipboard      clipboard.Host
 	pageUsageClock func() time.Time
 	databasePath   string
+	aiLaunch       aitools.LaunchResolver
+}
+
+// WithAIToolsLaunchResolver supplies the host's configured harness launcher to AI tools.
+func WithAIToolsLaunchResolver(resolve func(string, string) ([]string, map[string]string, string, error)) PrototypeOption {
+	return func(opts *prototypeOptions) { opts.aiLaunch = resolve }
 }
 
 // WithPaneHost names the terminal host that knows which panes still run.
@@ -147,6 +154,9 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	opts := prototypeOptions{pageUsageClock: time.Now}
 	for _, apply := range options {
 		apply(&opts)
+	}
+	if tools == nil {
+		tools = aitools.New(aitools.Options{ResolveLaunch: opts.aiLaunch})
 	}
 	cat := catalog.New()
 	live := layeredSettings{first: settings, then: cfg.Settings()}
@@ -201,6 +211,13 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.queue = queue.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.refiner = p.newRefiner(rec)
 	p.registerNouns()
+	if store != nil {
+		actor := records.DefaultActor
+		actor.ID, actor.Label = "mtm.seed", "schema seeding"
+		if _, err := store.EnsureSeedRecords(actor); err != nil {
+			log.Printf("seed records: %v", err)
+		}
+	}
 	for _, kind := range aitools.Kinds() {
 		p.registry.RegisterSource(kind, pagedSource(reader.Query, kind))
 	}

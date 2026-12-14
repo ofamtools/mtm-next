@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/harness"
 	"ofam.dev/mtm-next/panehost"
 )
@@ -38,19 +39,31 @@ func ResolveHarnessLaunchWithPrompt(configDir, harnessID, mcpURL, paneID, custom
 		}
 		return "zsh", nil, false, nil
 	}
-	var cfg harness.FileConfig
-	if configDir != "" {
-		if loaded, err := harness.LoadFile(filepath.Join(configDir, "harnesses.json")); err == nil {
-			cfg = loaded
-		}
-	}
-	if entry, ok := harness.ResolveEntry(id, cfg); ok {
+	if entry, ok := harness.ResolveEntry(id, readHarnessConfig(configDir)); ok {
 		argv, env, delivered := harness.BuildLaunchCommandWithPrompt(entry, mcpURL, paneID, prompt)
 		if len(argv) > 0 {
 			return harness.ShellJoin(argv), env, delivered, nil
 		}
 	}
 	return id, nil, false, nil
+}
+
+// ResolveHarnessLaunchWithModel resolves the pane command with current harness
+// and model records, retaining the ordinary shell and prompt delivery paths.
+func ResolveHarnessLaunchWithModel(store *data.Store, configDir, harnessID, modelSelector, mcpURL, paneID, customCmd, prompt string) (string, map[string]string, bool, error) {
+	entry, model, err := resolveHarnessModel(store, configDir, harnessID, modelSelector)
+	if err != nil {
+		return "", nil, false, err
+	}
+	if customCmd = strings.TrimSpace(customCmd); customCmd != "" {
+		return entry.InsertModelInCommand(customCmd, model), entry.Env, false, nil
+	}
+	if len(entry.Command) == 0 {
+		return ResolveHarnessLaunchWithPrompt(configDir, harnessID, mcpURL, paneID, "", prompt)
+	}
+	entry = entry.WithModel(model)
+	argv, env, delivered := harness.BuildLaunchCommandWithPrompt(entry, mcpURL, paneID, prompt)
+	return harness.ShellJoin(argv), env, delivered, nil
 }
 
 // DefaultConfigDir returns the Matomeru config directory (~/.config/matomeru or $MTM_CONFIG_DIR).

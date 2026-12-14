@@ -7,7 +7,7 @@
     {
       "name": "name",
       "type": "string",
-      "description": "display name"
+      "description": "model name supplied to the harness"
     },
     {
       "name": "provider",
@@ -56,6 +56,20 @@
   "summaryField": "name",
   "relations": [
     {
+      "kind": "harness",
+      "title": "Harnesses",
+      "targetKinds": ["harness"],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "harnesses",
+          "match": "id",
+          "extract": "(?:^|,\\s*)(?:harness:)?(?P<harnessId>[^,]+)",
+          "extractGroup": "harnessId"
+        }
+      ]
+    },
+    {
       "kind": "model",
       "title": "Used by",
       "targetKinds": [
@@ -87,6 +101,28 @@
   ],
   "position": 349,
   "seedRecords": [
+    {
+      "id": "omp-glm",
+      "fields": {
+        "name": "glm",
+        "provider": "zai",
+        "family": "glm",
+        "aliases": ["glm"],
+        "harnesses": ["harness:omp"],
+        "notes": "Editable OMP placeholder. Set Name to the GLM model ID used by your provider."
+      }
+    },
+    {
+      "id": "omp-deepseek",
+      "fields": {
+        "name": "deepseek",
+        "provider": "deepseek",
+        "family": "deepseek",
+        "aliases": ["deepseek"],
+        "harnesses": ["harness:omp"],
+        "notes": "Editable OMP placeholder. Set Name to the DeepSeek model ID used by your provider."
+      }
+    },
     {
       "id": "claude-opus-5-5",
       "fields": {

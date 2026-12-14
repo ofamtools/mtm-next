@@ -329,6 +329,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	req := PaneSpawnRequest{
 		PaneID:        rec.Ref().ID,
 		Harness:       harnessID,
+		Model:         strings.TrimSpace(args.String("model", "")),
 		Cwd:           cwd,
 		Cmd:           strings.TrimSpace(args.String("cmd", "")),
 		Prompt:        prompt,

@@ -29,7 +29,13 @@ type Launch struct {
 	Cwd     string
 	Prompt  string
 	Argv    []string
+	Env     map[string]string
+
+	useConfiguredCommand bool
 }
+
+// LaunchResolver supplies the command and selected model from live configuration.
+type LaunchResolver func(harnessID, model string) (argv []string, env map[string]string, modelName string, err error)
 
 // Spawner starts a Launch, in a Matomeru pane or anywhere else, and answers
 // the pane it runs in.
@@ -47,35 +53,37 @@ type ExecRunner interface {
 // embedded skills and rules, ~/bin, $EDITOR (else nvim), this OS, a
 // Matomeru pane spawner and an OS handler.
 type Options struct {
-	Home       string
-	ScanRoots  []ScanRoot
-	Builtin    fs.FS
-	Rules      string
-	NoBuiltin  bool
-	BinDir     string
-	Editor     string
-	GOOS       string
-	Spawner    Spawner
-	ExecRunner ExecRunner
+	Home          string
+	ScanRoots     []ScanRoot
+	Builtin       fs.FS
+	Rules         string
+	NoBuiltin     bool
+	BinDir        string
+	Editor        string
+	GOOS          string
+	Spawner       Spawner
+	ExecRunner    ExecRunner
+	ResolveLaunch LaunchResolver
 }
 
 // settings is Options with every default resolved.
 type settings struct {
-	home    string
-	roots   []ScanRoot
-	builtin fs.FS
-	rules   string
-	binDir  string
-	editor  string
-	goos    string
-	mtm     string
-	spawner Spawner
-	exec    ExecRunner
+	home          string
+	roots         []ScanRoot
+	builtin       fs.FS
+	rules         string
+	binDir        string
+	editor        string
+	goos          string
+	mtm           string
+	spawner       Spawner
+	exec          ExecRunner
+	resolveLaunch LaunchResolver
 }
 
 func resolve(o Options) settings {
 	s := settings{home: o.Home, roots: slices.Clone(o.ScanRoots), builtin: o.Builtin, rules: o.Rules, binDir: o.BinDir,
-		editor: o.Editor, goos: o.GOOS, spawner: o.Spawner, exec: o.ExecRunner}
+		editor: o.Editor, goos: o.GOOS, spawner: o.Spawner, exec: o.ExecRunner, resolveLaunch: o.ResolveLaunch}
 	if s.home == "" {
 		s.home, _ = os.UserHomeDir()
 	}
