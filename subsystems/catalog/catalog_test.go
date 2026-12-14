@@ -322,6 +322,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g a->attachment.list", "g @->attachment.fromFile", "g #->tag.pick", "alt+a->attachment.fromClipboard",
 		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "r->record.rename", "m->record.toggleRead", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
+		"g +->app.quickAdd",
 		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",
 		":->app.palette", ";->app.actPicker", "alt+n->reflist.next", "alt+N->reflist.prev",
 		"g ' a->reflist.add", "g ' r->reflist.remove", "g ' c->reflist.clear", "g ' s->reflist.use", "g ' p->reflist.pick",
@@ -400,6 +401,7 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
+		"ctrl+s->quickAdd.submit", "esc->ui.run",
 		"/->list.filter", "y->yank.copy", "enter->route.open",
 		"enter->library.man.select", "/->library.man.promptSearch",
 		"enter->library.cli.select", "/->markdown.search", "y->markdown.yank",

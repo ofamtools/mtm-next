@@ -1,4 +1,10 @@
 [
+  {"key": "records.autoPurgeArchived", "value": true, "description": "Automatically purge old archived records."},
+  {"key": "records.purgeArchivedAfter", "value": "48h", "description": "Minimum archived age before automatic purge."},
+  {"key": "records.purgeSkipStarred", "value": true, "description": "Preserve starred records during automatic purge."},
+  {"key": "quickAdd.defaultKind", "value": "note", "description": "Default noun kind for Quick Add."},
+  {"key": "quickAdd.autoDetectPaste", "value": true, "description": "Infer the noun kind from pasted URLs, paths and fenced code."},
+
   {"key":"show.focusViews","value":true,"description":"Offer schema-driven Show focus views while retaining every editable property."},
   {"key":"ui.showViewSwitcherDropdown","value":true,"description":"Show the view picker dropdown pill on every region with multiple views."},
   {"key":"ui.viewLabels","value":{"show":{"title":"Overview","description":"Every property of this record"}},"description":"Labels and descriptions for region view choices."},

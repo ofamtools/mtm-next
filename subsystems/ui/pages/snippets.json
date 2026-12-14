@@ -1,0 +1,33 @@
+{
+  "id": "snippets",
+  "title": "Snippets",
+  "routeDefaults": {
+    "kind": "snippet"
+  },
+  "regions": [
+    {
+      "id": "items",
+      "title": "Snippets",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "snippet",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "items",
+      "followMode": "route"
+    }
+  ]
+}

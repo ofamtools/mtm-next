@@ -1,0 +1,33 @@
+{
+  "id": "file_refs",
+  "title": "File References",
+  "routeDefaults": {
+    "kind": "file.ref"
+  },
+  "regions": [
+    {
+      "id": "items",
+      "title": "File References",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "file.ref",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "items",
+      "followMode": "route"
+    }
+  ]
+}

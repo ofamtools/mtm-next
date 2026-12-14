@@ -1,4 +1,11 @@
 [
+  {"nounKind": "app", "keys": ["g", "+"], "verb": "app.quickAdd", "hint": "quick add", "exceptModes": ["insert", "normal", "terminal", "terminal-leader", "query-badges", "query-config"]},
+  {"nounKind": "link", "keys": ["o"], "verb": "link.open", "hint": "open URL"},
+  {"nounKind": "link", "keys": ["enter"], "verb": "link.open", "hint": "open URL"},
+  {"nounKind": "link", "keys": ["g", "="], "verb": "link.yank", "hint": "copy URL", "exceptModes": ["query-badges", "query-config"]},
+  {"nounKind": "region", "mode": "quick-add", "keys": ["ctrl+s"], "verb": "quickAdd.submit", "capture": true, "hint": "create record"},
+  {"nounKind": "region", "mode": "quick-add", "keys": ["esc"], "verb": "ui.run", "args": {"verb":"page.close"}, "capture": true, "when": "facts.overlay", "hint": "close"},
+
   {"nounKind": "list","mode": "reference-colors","keys": ["/"],"verb": "list.filter","hint": "filter","capture": true,"exceptModes": ["insert","normal","query-input","query-pattern","query-badges","query-config"]},
   {"nounKind": "list","mode": "reference-colors","keys": ["y"],"verb": "yank.copy","hint": "yank item","args": {"text": "$subject.text"},"ifSetting": "keys.yankPaste","capture": true,"exceptModes": ["insert","normal","query-input","query-pattern","query-badges","query-config"]},
   {"nounKind": "list","mode": "reference-pages","keys": ["enter"],"verb": "route.open","hint": "open shelf","args": {"page": "$subject.page"},"capture": true,"when": "!facts.overlay","exceptModes": ["insert","normal","query-input","query-pattern","query-badges","query-config"]},

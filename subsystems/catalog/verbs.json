@@ -1,4 +1,9 @@
 [
+  {"id": "app.quickAdd", "description": "Add any record from text, a URL, code or a path"},
+  {"id": "quickAdd.submit", "description": "Create the draft record with tags and scope"},
+  {"id": "link.open", "description": "Open the selected link URL"},
+  {"id": "link.yank", "description": "Copy the selected link URL"},
+
   {"id": "app.openLibrary","description": "Open the Knowledge Base reference library","composedOf": [{"verb": "route.open","args": {"view": "library"},"when": "settings.library.enabled"},{"verb": "ui.notify","args": {"text": "The Knowledge Library is disabled (library.enabled)","tone": "info"},"when": "!settings.library.enabled"}]},
   {"id": "library.colors.tokens","description": "Read color values from the active theme"},
   {"id": "library.colors.open","description": "Open named colors and live theme token values","composedOf": [{"verb": "library.colors.tokens","when": "settings.library.enabled","as": "tokens"},{"verb": "route.open","args": {"view": "library_colors","items": "$step.tokens.items","theme": "$step.tokens.theme"},"when": "settings.library.enabled"}]},

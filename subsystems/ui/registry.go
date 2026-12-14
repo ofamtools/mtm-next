@@ -131,6 +131,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("layout-canvas", r.buildLayoutCanvas)
 	r.registerPrimitives()
 	r.registerTextPrimitives()
+	r.Register(AdapterFunc{Name: "quick-add", Fn: buildQuickAdd, textEditor: newPrimitiveEditor})
 	r.registerFieldWidgets()
 }
 
