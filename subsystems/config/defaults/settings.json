@@ -120,6 +120,8 @@
   {"key": "form.compactCollections", "value": true, "description": "Show collection values as compact text in forms."},
   {"key": "form.boolStyle", "value": "badge", "options": ["badge", "checkbox"], "description": "Boolean and two-state toggle style in Edit forms: badge or checkbox."},
   {"key": "form.enumStyle", "value": "value", "options": ["value", "radio"], "description": "Enum choice style in Edit forms: value (dropdown pill) or radio."},
+  {"key": "input.inPlaceCursor", "value": true, "description": "Style the character under the inline cursor without shifting the text."},
+  {"key": "outline.renderMarkdown", "value": true, "description": "Render inline Markdown in outline labels and text displays."},
   {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
   {"key": "outline.inlineEdit", "value": true, "description": "Enable inline outline editing shortcuts."},
   {"key": "outline.enterContinues", "value": true, "description": "Pressing Enter while editing an outline row commits it and opens a new sibling below."},

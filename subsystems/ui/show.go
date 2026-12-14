@@ -66,6 +66,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 	}
 	args := values.Args(in.Params)
 	display := timestampDisplayFromParams(in.Params)
+	renderMarkdown := args.Bool("renderMarkdown", true)
 	geometry := param(in, "layout", "dossier")
 	switch geometry {
 	case "dossier", "details", "classic", "ledger", "stacked":
@@ -138,7 +139,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		root.Props["focusTarget"] = target
 	}
 	if geometry == "dossier" {
-		root.Children = append(root.Children, buildDossierShow(id, rec, attachments, properties, active, width, inlineInput, display, widgets)...)
+		root.Children = append(root.Children, buildDossierShow(id, rec, attachments, properties, active, width, inlineInput, display, renderMarkdown, widgets)...)
 		if inContainer && len(properties) == 0 {
 			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 		}
@@ -158,7 +159,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		if i == active {
 			fieldInput = inlineInput
 		}
-		node := propertyNode(pid, property, geometry, fieldInput, display, widgets)
+		node := propertyNode(pid, property, geometry, fieldInput, display, renderMarkdown, widgets)
 		node.Facts["selected"] = i == active
 		if geometry == "details" && f.Section() != section {
 			section = f.Section()
@@ -354,7 +355,7 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 	return rows
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) ochazukeui.ViewNode {
 	f := p.Field()
 	isContainer := f.IsContainer()
 	containerKind := f.ContainerKind()
@@ -434,6 +435,9 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 			facts["ref"] = p.Target().String()
 		}
 		value = textNode(id+"/value", text, tone)
+		if f.Kind == values.FieldText && renderMarkdown {
+			value = withInlineMarkdown(value, text)
+		}
 		value.Box = layout.Constraints{Flex: 1}
 	}
 	if geometry == "stacked" {

@@ -614,6 +614,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"ui.commands.openContext": p.stepCommandsOpenContext,
 		"ui.commands.choose":      p.stepCommandsChoose,
 		"bindings.active":         p.stepBindingsActive,
+		"context.ref":             p.stepContextRef,
 		"context.subjects":        p.stepContextSubjects,
 		"context.settings":        p.stepContextSettings,
 		"extension.refresh":       p.stepExtensionRefresh,

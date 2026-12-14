@@ -1,6 +1,10 @@
 package subsystems
 
-import "ofam.dev/mtm-next/subsystems/values"
+import (
+	"slices"
+
+	"ofam.dev/mtm-next/subsystems/values"
+)
 
 // stepContextSubjects returns actual writable records for the active scope.
 // The JSON composition decides which surface displays the result.
@@ -33,4 +37,39 @@ func (p *Prototype) stepContextSubjects(rs values.RunState, _ values.Args) value
 		}
 	}
 	return rs.WithValue("", rows)
+}
+
+// stepContextRef resolves the nearest matching record or one of its properties.
+func (p *Prototype) stepContextRef(rs values.RunState, args values.Args) values.RunState {
+	kinds, via := args.Strings("kinds"), args.Strings("via")
+	for _, responder := range rs.Screen().ResponderPath(nil) {
+		ref := responder.Ref()
+		switch current := responder.(type) {
+		case values.Page:
+			if current.Route().Ref == nil {
+				continue
+			}
+			ref = *current.Route().Ref
+		case values.Record:
+			if slices.Contains(kinds, ref.Kind) {
+				return rs.WithValue("", ref)
+			}
+			for _, field := range via {
+				if viaRef, ok := current.Field(field).AsRef(); ok && slices.Contains(kinds, viaRef.Kind) {
+					return rs.WithValue("", viaRef)
+				}
+			}
+		}
+		if slices.Contains(kinds, ref.Kind) {
+			return rs.WithValue("", ref)
+		}
+	}
+	for _, scope := range []values.Scope{p.records.Scope(), activeProjectScope(p.settings, p.reader)} {
+		for _, kind := range kinds {
+			if ref, ok := scope.Ref(kind); ok {
+				return rs.WithValue("", ref)
+			}
+		}
+	}
+	return rs.WithValue("", nil)
 }

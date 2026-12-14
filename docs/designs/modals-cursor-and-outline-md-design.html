@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checklist and Outline overlays</title>
+<style>
+body{font:1rem/1.55 system-ui;max-width:66rem;margin:2rem auto;padding:0 1rem;color:#e7ebf0;background:#171c24}
+a,code{color:#9cdbff} summary{cursor:pointer} article,nav{background:#202936;padding:1rem;margin:1rem 0;border-radius:.5rem}
+mark{background:#ffdc85} label,button{margin-right:1rem} small{color:#9ce1ba} td,th{text-align:left;padding:.3rem 1rem .3rem 0}
+</style>
+<h1>Checklist and Outline overlays</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<details open><summary>Page and catalog JSON</summary>
+<ul><li><a href="#checklist">modal_checklist → checklist_items</a></li><li><a href="#outline">modal_outline → task tree</a></li><li><a href="#bindings">Composed open verbs and bindings</a></li></ul>
+</details>
+<details open><summary>UI projection</summary>
+<ul>
+<li>outline.go<ul><li><a href="#cursor"><code>outlineDraft</code></a></li><li><a href="#cursor"><code>withTreeInput</code></a></li><li><a href="#cursor"><code>placeTreeInput</code></a></li></ul></li>
+<li>inline_markdown.go<ul><li><a href="#markdown"><code>inlineMarkdownRuns</code></a></li><li><a href="#markdown"><code>withInlineMarkdown</code></a></li></ul></li>
+<li>context_subjects.go<ul><li><a href="#context"><code>stepContextRef</code></a></li></ul></li>
+</ul>
+</details>
+</nav>
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-boundary only</label>
+<article id="checklist" data-cross><h2>Checklist overlay <small>CROSS-SUBSYSTEM</small></h2>
+<details open><summary>Page → regions → calls</summary><p>A checklist rail selects the record. Its route follower mounts the existing Checklist Items page with that record as its route subject. The shell supplies focus traversal and Escape. Editing, adding and toggling stay on the existing checklist and outline actions. Open with <kbd>g N</kbd>, press <kbd>Enter</kbd> to focus items, and use <kbd>Alt+Tab</kbd> to cycle overlay regions.</p></details>
+</article>
+<article id="outline" data-cross><h2>Outline overlay <small>CROSS-SUBSYSTEM</small></h2>
+<details open><summary>Page → task tree → calls</summary><p>The outline uses the existing task tree, hierarchy fields and browse actions. The source scopes to the active task or project through the same route scope rules used by Work. With no scope it shows active tasks.</p></details></article>
+<article id="bindings" data-cross><h2>Open verbs <small>CROSS-SUBSYSTEM</small></h2>
+<details open><summary>Catalog → bindings → route.push</summary><p>Catalog compositions push the overlay page. <kbd>Ctrl+A T</kbd> from terminal input and outside <kbd>T</kbd> both resolve to <code>outline.openModal</code>. Browse reverse-till moves to <kbd>g u</kbd>. Overlay context keeps base-page bindings isolated.</p></details></article>
+<article id="cursor"><h2>Input cursor <small>PURE</small></h2>
+<details open><summary>Outline draft → cursor span</summary><p>The draft keeps the raw text. The cursor tone applies to the character at its rune offset, and the end-of-line cursor adds one cell. <code>input.inPlaceCursor</code> controls the cursor style.</p><ul>
+<li><code>outlineDraft</code> reads <code>TextInput.Value</code> and <code>TextInput.Cursor</code> (CROSS-SUBSYSTEM) and returns an Ochazuke tree label with its cursor span.</li>
+<li><code>withTreeInput</code> calls <code>outlineDraft</code>, <code>placeTreeInput</code> and the node builder (INTERNAL) to apply the edit at the selected row.</li>
+<li><code>placeTreeInput</code> reads visible children and subtree size, then copies the edited branch (INTERNAL).</li>
+</ul></details></article>
+<article id="markdown" data-cross><h2>Inline Markdown <small>PURE</small></h2>
+<details open><summary>Label projection → shared Markdown parser</summary><p>Outline labels and Show text property values consume themed inline runs. Insert mode shows the source. <code>outline.renderMarkdown</code> controls the display.</p><ul>
+<li><code>inlineMarkdownRuns</code> calls <code>MarkdownInlineRuns</code> (CROSS-SUBSYSTEM) and adds strike handling to its runs (INTERNAL).</li>
+<li><code>withInlineMarkdown</code> calls <code>inlineMarkdownRuns</code> (INTERNAL) and <code>CompileInlineRuns</code> (CROSS-SUBSYSTEM) for the node's visible text.</li>
+</ul></details></article>
+<article id="context" data-cross><h2>Context reference <small>CROSS-SUBSYSTEM</small></h2>
+<details open><summary>Action → responder path → route scope</summary><p><code>stepContextRef</code> reads the screen responder path and matching record properties (CROSS-SUBSYSTEM), then looks up an ambient project or task (INTERNAL). The verb requests task and project references in catalog data.</p></details></article>
+<h2>Boundary crossings</h2>
+<table><thead><tr><th>Caller</th><th>Callee</th><th>Boundary</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>route.push</td><td>CROSS-SUBSYSTEM</td></tr>
+<tr><td>Route follower</td><td>Default page loader</td><td>CROSS-SUBSYSTEM</td></tr>
+<tr><td>Context action</td><td>Screen responder path</td><td>CROSS-SUBSYSTEM</td></tr>
+<tr><td>Outline draft</td><td>Cursor span</td><td>INTERNAL</td></tr>
+<tr><td>Label projection</td><td>Ochazuke inline runs</td><td>CROSS-SUBSYSTEM</td></tr>
+</tbody></table>
+<script>
+const byId = id => document.getElementById(id);
+const articles = [...document.querySelectorAll('article')];
+const titles = articles.map(article => article.querySelector('h2').firstChild);
+const original = titles.map(title => title.textContent);
+function refresh() {
+  articles.forEach((article, index) => {
+    article.hidden = !article.textContent.toLowerCase().includes(byId('filter').value.toLowerCase()) ||
+      (byId('cross').checked && !article.hasAttribute('data-cross'));
+    const title = original[index];
+    const term = byId('highlight').value.toLowerCase();
+    const at = term ? title.toLowerCase().indexOf(term) : -1;
+    const heading = article.querySelector('h2');
+    const badge = heading.querySelector('small');
+    heading.replaceChildren();
+    if (at < 0) heading.append(title);
+    else {
+      const mark = document.createElement('mark');
+      mark.textContent = title.slice(at, at + term.length);
+      heading.append(title.slice(0, at), mark, title.slice(at + term.length));
+    }
+    heading.append(badge);
+  });
+}
+['filter', 'highlight', 'cross'].forEach(id => byId(id).addEventListener('input', refresh));
+['expand', 'collapse'].forEach(id => byId(id).onclick = () => {
+  document.querySelectorAll('details').forEach(detail => detail.open = id === 'expand');
+});
+</script>
+</html>

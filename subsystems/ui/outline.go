@@ -40,19 +40,25 @@ func (p *outlineProjection) nodes(depth int) []ochazukeui.TreeNode {
 	return nodes
 }
 
-func renderInlineInputText(ti values.TextInput) string {
-	runes := []rune(ti.Value())
-	cursor := min(max(0, ti.Cursor()), len(runes))
-	return string(runes[:cursor]) + "▌" + string(runes[cursor:])
+func outlineDraft(input values.TextInput, inPlace bool) ochazukeui.TreeNode {
+	runes := []rune(input.Value())
+	cursor := min(max(0, input.Cursor()), len(runes))
+	if !inPlace || cursor == len(runes) {
+		return ochazukeui.TreeNode{Label: string(runes[:cursor]) + "▌" + string(runes[cursor:])}
+	}
+	return ochazukeui.TreeNode{
+		Label:      input.Value(),
+		LabelSpans: []ochazukeui.ToneSpan{{From: cursor, To: cursor + 1, Tone: "input.cursor"}},
+	}
 }
 
-func withTreeInput(tree ochazukeui.ViewNode, input values.TextInput) ochazukeui.ViewNode {
+func withTreeInput(tree ochazukeui.ViewNode, input values.TextInput, inPlace bool) ochazukeui.ViewNode {
 	nodes, ok := tree.Props["nodes"].([]ochazukeui.TreeNode)
 	if !ok {
 		return tree
 	}
 	placement := input.InlinePlacement()
-	draft := ochazukeui.TreeNode{Label: renderInlineInputText(input)}
+	draft := outlineDraft(input, inPlace)
 	selected, _ := tree.Props["selected"].(int)
 	var offset int
 	if len(nodes) == 0 {
@@ -91,7 +97,7 @@ func placeTreeInput(nodes []ochazukeui.TreeNode, row *int, placement string, dra
 			switch placement {
 			case "replace":
 				node.Label = draft.Label
-				node.LabelRuns, node.LabelSpans = nil, nil
+				node.LabelRuns, node.LabelSpans = nil, draft.LabelSpans
 			case "above":
 				return slices.Insert(slices.Clone(nodes), i, draft), 0
 			case "below":

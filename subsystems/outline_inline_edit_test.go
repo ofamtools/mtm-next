@@ -157,8 +157,8 @@ func TestOutlineInlineRenameStaysInScrolledRow(t *testing.T) {
 	for _, edit := range []struct{ key, text, label string }{
 		{"i", "", title + "▌"},
 		{"x", "x", title + "x▌"},
-		{"left", "", title + "▌x"},
-		{"backspace", "", "Résumé ▌x"},
+		{"left", "", title + "x"},
+		{"backspace", "", "Résumé x"},
 	} {
 		var frame values.Frame
 		screen, frame = step(screen, edit.key, edit.text)

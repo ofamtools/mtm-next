@@ -89,7 +89,7 @@ func finalizeView(build viewBuilder) viewBuilder {
 		node, err := build(in)
 		if err == nil {
 			if in.Input != nil && node.Kind == ochazukeui.KindTree {
-				node = withTreeInput(node, *in.Input)
+				node = withTreeInput(node, *in.Input, values.Args(in.Params).Bool("inPlaceCursor", true))
 			}
 			node = withRecordThemes(node, in)
 		}

@@ -126,7 +126,7 @@ func TestPrototypeVimFindAndLineMotions(t *testing.T) {
 	for _, tc := range []struct {
 		keys []string
 		want int
-	}{{[]string{"t", "c"}, 1}, {[]string{"G", "T", "c"}, 5}, {[]string{"G", "T", "c", ","}, 5}, {[]string{"$"}, 6}, {[]string{"G", "^"}, 0}, {[]string{"G", "0"}, 0}} {
+	}{{[]string{"t", "c"}, 1}, {[]string{"G", "g", "u", "c"}, 5}, {[]string{"G", "g", "u", "c", ","}, 5}, {[]string{"$"}, 6}, {[]string{"G", "^"}, 0}, {[]string{"G", "0"}, 0}} {
 		if got := vimWindow(t, vimStep(t, p, base, tc.keys...)).Cursor; got != tc.want {
 			t.Fatalf("%v cursor=%d want %d", tc.keys, got, tc.want)
 		}

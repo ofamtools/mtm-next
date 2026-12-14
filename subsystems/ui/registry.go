@@ -722,6 +722,9 @@ func (r *ViewRegistry) treeNode(in values.ViewInput, rec values.Record, index in
 		node.Tone = "match"
 	}
 	highlightTreeRow(&node, in.ScopeTarget, rec)
+	if len(node.LabelSpans) == 0 && values.Args(in.Params).Bool("renderMarkdown", true) {
+		node.LabelRuns = inlineMarkdownRuns(node.Label)
+	}
 	return node
 }
 
