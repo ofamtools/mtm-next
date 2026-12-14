@@ -589,29 +589,54 @@ func TestLaneCardTemplateEndToEndANSIAndOptOut(t *testing.T) {
 	if count := strings.Count(swatchANSI, "\x1b[48;"); count < 7 {
 		t.Fatalf("expected >=7 solid-background ANSI swatches right below title (row %d), got %d:\nansi: %q\nplain:\n%s", titleRow+1, count, swatchANSI, plain)
 	}
-	// Verify 7 distinct RGB background codes immediately preceding 2-space swatches (never blank/transparent).
-	distinctSwatches := func(line string) int {
+	// Verify 7 distinct RGB background codes on 3-cell swatches (never blank/transparent),
+	// with dark surface foreground (38;2;30;32;48) on active glyphs (▶, ◈, ‖) and plain
+	// 3-space blocks for planned/merged/done/cancelled.
+	distinctSwatches := func(line string) (distinctBg int, darkGlyphs int) {
 		seen := map[string]bool{}
 		for rest := line; ; {
-			idx := strings.Index(rest, "48;2;")
+			idx := strings.Index(rest, "\x1b[")
 			if idx < 0 {
 				break
 			}
-			rest = rest[idx:]
+			rest = rest[idx+2:]
 			end := strings.IndexByte(rest, 'm')
 			if end < 0 {
 				break
 			}
+			sgr := rest[:end]
 			after := rest[end+1:]
-			if strings.HasPrefix(after, "  ") && !strings.HasPrefix(after, "   ") {
-				seen[rest[:end]] = true
-			}
 			rest = after
+			bgIdx := strings.Index(sgr, "48;2;")
+			if bgIdx < 0 {
+				continue
+			}
+			bgCode := sgr[bgIdx:]
+			if semi := strings.IndexByte(bgCode, ';'); semi >= 0 {
+				// 48;2;R;G;B spans 4 semicolons.
+				parts := strings.Split(bgCode, ";")
+				if len(parts) >= 5 {
+					bgCode = strings.Join(parts[:5], ";")
+				}
+			}
+			switch {
+			case strings.HasPrefix(after, "   ") && !strings.HasPrefix(after, "    "):
+				seen[bgCode] = true
+			case strings.HasPrefix(after, " ▶ ") || strings.HasPrefix(after, " ◈ ") || strings.HasPrefix(after, " ‖ "):
+				seen[bgCode] = true
+				if strings.Contains(sgr, "38;2;30;32;48") {
+					darkGlyphs++
+				}
+			}
 		}
-		return len(seen)
+		return len(seen), darkGlyphs
 	}
-	if n := distinctSwatches(swatchANSI); n != 7 {
-		t.Fatalf("expected 7 distinct 2-space swatch background colors, got %d\nansi: %q", n, swatchANSI)
+	nBg, nDarkGlyphs := distinctSwatches(swatchANSI)
+	if nBg != 7 {
+		t.Fatalf("expected 7 distinct 3-cell swatch background colors, got %d\nansi: %q", nBg, swatchANSI)
+	}
+	if nDarkGlyphs != 3 {
+		t.Fatalf("expected 3 active swatches (▶, ◈, ‖) with dark surface fg (38;2;30;32;48), got %d\nansi: %q", nDarkGlyphs, swatchANSI)
 	}
 	// Next row after swatches must close the card (compact 2-line body, no empty spacer rows).
 	if !strings.Contains(plainLines[titleRow+2], "╰") && !strings.Contains(plainLines[titleRow+2], "─") && !strings.Contains(plainLines[titleRow+2], "└") {
@@ -638,8 +663,10 @@ func TestLaneCardTemplateEndToEndANSIAndOptOut(t *testing.T) {
 	for i, line := range offPlain {
 		if strings.Contains(line, "Platform Overhaul") {
 			foundOff = true
-			if i+1 < len(offANSI) && distinctSwatches(offANSI[i+1]) >= 7 {
-				t.Fatalf("ui.customTemplates=false still rendered 7-swatch lane.card strip")
+			if i+1 < len(offANSI) {
+				if offBg, _ := distinctSwatches(offANSI[i+1]); offBg >= 7 {
+					t.Fatalf("ui.customTemplates=false still rendered 7-swatch lane.card strip")
+				}
 			}
 			break
 		}

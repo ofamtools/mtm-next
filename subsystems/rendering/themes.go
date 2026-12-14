@@ -154,7 +154,7 @@ func (e *engine) resolveThemeWithSnap(snap themeSnapshot, name, signalName strin
 		switch {
 		case token == "status" || strings.HasPrefix(token, "status."):
 			theme.Tones[token] = signals.Tone(token)
-		case strings.HasPrefix(token, "md.") || strings.HasPrefix(token, "input."):
+		case strings.HasPrefix(token, "md.") || strings.HasPrefix(token, "input.") || strings.HasPrefix(token, "swatch."):
 			theme.Tones[token] = fallback
 			if tone, ok := signals.Tones[token]; ok {
 				theme.Tones[token] = tone
