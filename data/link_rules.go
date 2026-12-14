@@ -34,10 +34,13 @@ type LinkRule struct {
 	// Values are fixed fields of a created target.
 	Values map[string]any `json:"values,omitempty"`
 	// Extract, when set, is a regular expression run over the field's text:
-	// each match (the whole match) is one value, so a field that names
-	// several things (a note body with three PR URLs) links to each. Named
-	// groups fill the same-named fields of a created target.
+	// each match is one value, so a field that names several things (a
+	// note body with three PR URLs) links to each. Named groups fill the
+	// same-named fields of a created target.
 	Extract string `json:"extract,omitempty"`
+	// ExtractGroup uses the named capture as the identifier instead of the
+	// whole Extract match. Matches without a value for that group are skipped.
+	ExtractGroup string `json:"extractGroup,omitempty"`
 	// Scope names a relation kind the record and the target share a record
 	// through (outgoing from both): a branch name matches only a branch of
 	// the same repo. A record with no such relation matches only targets
@@ -85,21 +88,30 @@ func (s Schema) HasLinkRules() bool {
 	return false
 }
 
-// boundLinkRule is one link rule with the relation it derives.
-type boundLinkRule struct {
-	spec RelationSpec
-	rule LinkRule
+// boundLinkRules are the selected rules of one relation.
+type boundLinkRules struct {
+	spec  RelationSpec
+	rules []LinkRule
 }
 
 // linkRulesFor lists schema's rules on the changed fields (nil: every rule),
-// with the rules whose scope relation one of those fields derives.
-func linkRulesFor(schema Schema, changed []string) []boundLinkRule {
-	var out []boundLinkRule
+// with the rules whose scope relation one of those fields derives. A change
+// to any first-match candidate re-evaluates the whole ordered group.
+func linkRulesFor(schema Schema, changed []string) []boundLinkRules {
+	var out []boundLinkRules
 	for _, spec := range schema.Relations {
+		var rules []LinkRule
 		for _, rule := range spec.LinkFrom {
 			if rule.Field != "" && (changed == nil || slices.Contains(changed, rule.Field) || scopeChanged(schema, rule.Scope, changed)) {
-				out = append(out, boundLinkRule{spec, rule})
+				if spec.FirstMatch {
+					rules = spec.LinkFrom
+					break
+				}
+				rules = append(rules, rule)
 			}
+		}
+		if len(rules) > 0 {
+			out = append(out, boundLinkRules{spec, rules})
 		}
 	}
 	return out
@@ -124,43 +136,88 @@ func (t *txn) deriveLinks(ref core.Ref, changed []string) error {
 		return err
 	}
 	for _, b := range rules {
-		if err := t.applyLinkRule(schema, *rec, b.spec, b.rule); err != nil {
+		if err := t.applyLinkRules(schema, *rec, b); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// applyLinkRule relates rec to the targets its field names and unrelates the
-// targets this rule linked before that the field no longer names.
-func (t *txn) applyLinkRule(schema Schema, rec Record, spec RelationSpec, rule LinkRule) error {
+func (t *txn) applyLinkRules(schema Schema, rec Record, bound boundLinkRules) error {
+	if bound.spec.FirstMatch {
+		return t.applyFirstLinkMatch(schema, rec, bound)
+	}
+	for _, rule := range bound.rules {
+		targets, err := t.resolveLinkTargets(schema, rec, bound.spec, rule)
+		if err != nil {
+			return err
+		}
+		if err := t.syncLinkRelation(rec.Ref(), bound.spec, LinkTag(rec.Kind, rule.Field, rule.Match), targets); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// applyFirstLinkMatch resolves targets only until a rule succeeds. Every
+// rule's tag participates in reconciliation, even when resolution skips it.
+func (t *txn) applyFirstLinkMatch(schema Schema, rec Record, bound boundLinkRules) error {
+	var winner string
+	var targets []core.Ref
+	var tags []string
+	for _, rule := range bound.rules {
+		if rule.Field == "" {
+			continue
+		}
+		tag := LinkTag(rec.Kind, rule.Field, rule.Match)
+		tags = append(tags, tag)
+		if winner != "" {
+			continue
+		}
+		var err error
+		if targets, err = t.resolveLinkTargets(schema, rec, bound.spec, rule); err != nil {
+			return err
+		}
+		if len(targets) > 0 {
+			winner = tag
+		}
+	}
+	return t.syncLinkRelation(rec.Ref(), bound.spec, winner, targets, tags...)
+}
+
+// resolveLinkTargets finds or creates the targets named by rule, stopping at
+// the first resolved value for a first-match relation.
+func (t *txn) resolveLinkTargets(schema Schema, rec Record, spec RelationSpec, rule LinkRule) ([]core.Ref, error) {
 	scope, err := t.linkScope(rec.Ref(), rule)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var targets []core.Ref
 	for _, v := range linkValues(schema, rule, rec.Text(rule.Field)) {
 		want, found, err := t.linkTarget(rec, spec, rule, v.text, scope)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !found && rule.Create && len(spec.TargetKinds) > 0 {
 			if want, err = t.createLinkTarget(rec, spec, rule, v, scope); err != nil {
-				return err
+				return nil, err
 			}
 			found = true
 		}
 		if found && !slices.Contains(targets, want) {
 			targets = append(targets, want)
+			if spec.FirstMatch {
+				break
+			}
 		}
 	}
-	return t.syncLinkRelation(rec.Ref(), spec, LinkTag(rec.Kind, rule.Field, rule.Match), targets)
+	return targets, nil
 }
 
-// syncLinkRelation leaves from related to targets (none: to nothing) through
-// spec's relation: it removes the relations tag derived to anything else and
-// adds one to each target unless some relation to it is already there.
-func (t *txn) syncLinkRelation(from core.Ref, spec RelationSpec, tag string, targets []core.Ref) error {
+// syncLinkRelation removes obsolete edges derived by the given tags and
+// adds edges to the selected targets. When a first-match edge stays on the
+// same target but changes rule, its provenance changes with the winner.
+func (t *txn) syncLinkRelation(from core.Ref, spec RelationSpec, tag string, targets []core.Ref, groupTags ...string) error {
 	incoming := spec.Direction == DirectionIncoming
 	dir := Outgoing
 	if incoming {
@@ -173,12 +230,25 @@ func (t *txn) syncLinkRelation(from core.Ref, spec RelationSpec, tag string, tar
 	have := map[core.Ref]bool{}
 	for _, rel := range rels {
 		other := rel.Other(from)
-		if slices.Contains(targets, other) {
+		derivedBy := Text(rel.Meta[LinkMetaKey])
+		keep := slices.Contains(targets, other)
+		owned := derivedBy != "" && (derivedBy == tag || slices.Contains(groupTags, derivedBy))
+		if keep && (!owned || derivedBy == tag) {
 			have[other] = true
-		} else if Text(rel.Meta[LinkMetaKey]) == tag {
-			if err := t.apply(FieldChange{Ref: rel.From, Op: OpUnrelate, Old: rel}); err != nil {
+			continue
+		}
+		if !owned {
+			continue
+		}
+		if err := t.apply(FieldChange{Ref: rel.From, Op: OpUnrelate, Old: rel}); err != nil {
+			return err
+		}
+		if keep {
+			rel.Meta[LinkMetaKey] = tag
+			if err := t.apply(FieldChange{Ref: rel.From, Op: OpRelate, New: rel}); err != nil {
 				return err
 			}
+			have[other] = true
 		}
 	}
 	for _, target := range targets {

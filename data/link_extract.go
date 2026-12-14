@@ -34,14 +34,22 @@ func linkValues(schema Schema, rule LinkRule, raw string) []linkValue {
 	if re == nil {
 		return nil
 	}
+	group := 0
+	if rule.ExtractGroup != "" {
+		group = re.SubexpIndex(rule.ExtractGroup)
+		if group < 0 {
+			return nil
+		}
+	}
 	var out []linkValue
 	seen := map[string]bool{}
 	for _, m := range re.FindAllStringSubmatch(v, -1) {
-		if seen[m[0]] {
+		value := m[group]
+		if (group != 0 && value == "") || seen[value] {
 			continue
 		}
-		seen[m[0]] = true
-		lv := linkValue{text: m[0], captures: map[string]string{}}
+		seen[value] = true
+		lv := linkValue{text: value, captures: map[string]string{}}
 		for i, name := range re.SubexpNames() {
 			if name != "" && i < len(m) {
 				lv.captures[name] = m[i]

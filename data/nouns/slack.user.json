@@ -1,0 +1,31 @@
+{
+  "kind": "slack.user",
+  "title": "Slack user",
+  "plural": "Slack users",
+  "fields": [
+    {"name": "slackId", "type": "string", "description": "Canonical Slack user ID, such as U0123ABCD"},
+    {"name": "handle", "type": "string", "description": "Slack handle, such as @username"},
+    {"name": "displayName", "type": "string", "description": "Display name from Slack"},
+    {"name": "email", "type": "string", "description": "Email address from Slack"},
+    {"name": "isBot", "type": "bool", "default": false, "description": "Whether the Slack user is a bot"},
+    {"name": "title", "type": "string", "description": "Display label when the display name and handle are empty"}
+  ],
+  "defaultColumns": ["displayName", "handle", "slackId", "email", "isBot"],
+  "relations": [
+    {"kind": "author", "title": "Authored messages and threads", "targetKinds": ["slack.message", "slack.thread"], "direction": "incoming"},
+    {"kind": "mention", "title": "Mentioned in messages", "targetKinds": ["slack.message"], "direction": "incoming"},
+    {"kind": "participant", "title": "Participating threads", "targetKinds": ["slack.thread"], "direction": "incoming"},
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"},
+    {"kind": "context", "title": "Context", "targetKinds": ["context"], "direction": "outgoing"},
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"}
+  ],
+  "summaryField": "displayName",
+  "presentations": {
+    "chip": {"titleFields": ["displayName", "handle", "title", "slackId", "email"]},
+    "inline": {"titleFields": ["displayName", "handle", "title", "slackId", "email"]},
+    "row": {"titleFields": ["displayName", "handle", "title", "slackId", "email"]},
+    "card": {"titleFields": ["displayName", "handle", "title", "slackId", "email"]},
+    "detail": {"titleFields": ["displayName", "handle", "title", "slackId", "email"]}
+  },
+  "position": 112
+}

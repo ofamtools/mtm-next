@@ -1,0 +1,70 @@
+{
+  "kind": "slack.message",
+  "title": "Slack message",
+  "plural": "Slack messages",
+  "fields": [
+    {"name": "messageKey", "type": "string", "description": "Slack message key in channelId:ts form"},
+    {"name": "channelId", "type": "string", "description": "Canonical ID of the Slack channel"},
+    {"name": "threadTs", "type": "string", "description": "Slack timestamp of the thread's root message"},
+    {"name": "ts", "type": "string", "description": "Slack timestamp of this message"},
+    {"name": "threadKey", "type": "string", "description": "Slack thread key in channelId:threadTs form"},
+    {"name": "channel", "type": "ref", "refKinds": ["slack.channel"], "description": "Channel containing the message"},
+    {"name": "thread", "type": "ref", "refKinds": ["slack.thread"], "description": "Thread containing the message"},
+    {"name": "author", "type": "ref", "refKinds": ["slack.user"], "description": "Slack user who sent the message"},
+    {"name": "authorSlackId", "type": "string", "description": "Canonical Slack ID of the author"},
+    {"name": "authorHandle", "type": "string", "description": "Slack handle of the author"},
+    {"name": "authorEmail", "type": "string", "description": "Slack email address of the author"},
+    {"name": "body", "type": "string", "role": "body", "description": "Text of the Slack message"},
+    {"name": "url", "type": "string", "description": "Link to the message in Slack"},
+    {"name": "task", "type": "ref", "refKinds": ["task"], "description": "Action item sourced from this message"},
+    {"name": "taskType", "type": "string", "description": "On-call action category, such as incident, bug, question, access, or follow-up"},
+    {"name": "readAt", "type": "string", "description": "When the message was read, in RFC 3339"},
+    {"name": "dismissedAt", "type": "string", "description": "When the message was dismissed, in RFC 3339"}
+  ],
+  "defaultColumns": ["body", "channelId", "authorSlackId", "ts", "task"],
+  "relations": [
+    {
+      "kind": "channel", "title": "Channel", "targetKinds": ["slack.channel"], "direction": "outgoing",
+      "linkFrom": [{"field": "channelId", "match": "channelId", "create": true}]
+    },
+    {
+      "kind": "thread", "title": "Thread", "targetKinds": ["slack.thread"], "direction": "outgoing",
+      "linkFrom": [
+        {"field": "threadKey", "match": "threadKey", "create": true, "copy": {"channelId": "channelId", "threadTs": "threadTs"}}
+      ]
+    },
+    {
+      "kind": "author", "title": "Author", "targetKinds": ["slack.user"], "direction": "outgoing", "firstMatch": true,
+      "linkFrom": [
+        {"field": "authorSlackId", "match": "slackId", "create": true, "copy": {"handle": "authorHandle", "email": "authorEmail"}},
+        {"field": "authorHandle", "match": "handle"},
+        {"field": "authorEmail", "match": "email"}
+      ]
+    },
+    {
+      "kind": "mention", "title": "Mentioned users", "targetKinds": ["slack.user"], "direction": "outgoing",
+      "linkFrom": [
+        {"field": "body", "match": "slackId", "extract": "<@(?P<slackId>[A-Z0-9]+)>", "extractGroup": "slackId", "create": true}
+      ]
+    },
+    {
+      "kind": "context", "title": "Context", "targetKinds": ["context"], "direction": "outgoing",
+      "linkFrom": [
+        {"field": "body", "match": "value", "extract": "(?P<title>https?://[^\\s<>|]+)", "create": true, "values": {"source": "record"}}
+      ]
+    },
+    {"kind": "task", "title": "Tasks", "targetKinds": ["task"], "direction": "outgoing"},
+    {"kind": "artifact", "title": "Artifacts", "targetKinds": ["artifact"], "direction": "both"},
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"},
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"}
+  ],
+  "summaryField": "body",
+  "presentations": {
+    "chip": {"titleFields": ["body", "messageKey"]},
+    "inline": {"titleFields": ["body", "messageKey"]},
+    "row": {"titleFields": ["body", "messageKey"]},
+    "card": {"titleFields": ["body", "messageKey"]},
+    "detail": {"titleFields": ["body", "messageKey"]}
+  },
+  "position": 114
+}
