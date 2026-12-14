@@ -15,11 +15,15 @@
       "kind": "list",
       "mode": "studio-catalog",
       "baseMode": "studio",
-      "baseModes": ["browse"],
+      "baseModes": [
+        "browse"
+      ],
       "viewKey": "table",
       "heightPct": 35,
       "heightPctSetting": "designer.catalogHeightPct",
-      "decorators": ["dirty_gutter"],
+      "decorators": [
+        "dirty_gutter"
+      ],
       "sourceFrom": "param.sourceFrom",
       "source": {
         "from": "query",
@@ -32,13 +36,33 @@
       "kind": "detail",
       "mode": "studio-inspector",
       "baseMode": "studio",
-      "baseModes": ["browse"],
+      "baseModes": [
+        "browse"
+      ],
       "viewKey": "show",
       "viewKeySetting": "designer.inspectorView",
-      "viewKeys": ["show", "edit", "diff", "code"],
+      "viewKeys": [
+        "show",
+        "edit",
+        "diff",
+        "code"
+      ],
       "follows": "catalog",
       "source": {
         "from": "record"
+      },
+      "viewParams": {
+        "diagnostic": "binding-conflicts",
+        "diagnosticKind": "binding",
+        "diagnosticViews": ["show", "edit"],
+        "diagnosticsEnabled": true,
+        "dependencyKinds": [
+          "binding",
+          "verb"
+        ]
+      },
+      "viewParamSettings": {
+        "diagnosticsEnabled": "bindings.liveConflictPreview"
       }
     }
   ]

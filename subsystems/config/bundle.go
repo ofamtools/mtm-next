@@ -92,6 +92,7 @@ func (s *engine) readLayersWith(contribs []values.ConfigContribution, keepInMemo
 	for _, next := range staged {
 		s.tables[next.Kind()].ReplaceFrom(next)
 	}
+	s.refreshDiscovered()
 	return nil
 }
 

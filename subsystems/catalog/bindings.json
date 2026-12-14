@@ -487,7 +487,7 @@
   {"nounKind": "list", "mode": "browse", "keys": ["enter"], "verb": "list.accept", "hint": "select"},
   {"nounKind": "list", "mode": "multi-select", "keys": ["space"], "verb": "list.toggleSelection", "hint": "toggle selection"},
   {"nounKind": "list", "mode": "multi-select", "keys": ["tab"], "verb": "list.toggleSelection", "hint": "toggle selection"},
-  {"nounKind": "list", "mode": "multi-select", "keys": ["enter"], "verb": "list.setMode", "args": {"mode": "multi-select-browse"}, "hint": "browse options"},
+  {"nounKind": "list", "mode": "multi-select", "keys": ["enter"], "verb": "list.commitSelection", "hint": "save selection"},
   {"nounKind": "list", "mode": "multi-select", "keys": ["ctrl+s"], "verb": "list.commitSelection", "hint": "save selection"},
   {"nounKind": "list", "mode": "multi-select", "keys": ["ctrl+enter"], "verb": "list.commitSelection", "hint": "save selection"},
   {"nounKind": "list", "mode": "multi-select", "keys": ["esc"], "verb": "list.setMode", "args": {"mode": "multi-select-browse"}, "hint": "browse options"},
@@ -902,5 +902,14 @@
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["a"], "verb": "canvas.addLine", "when": "!facts.canvasSplitting", "hint": "add line"},
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["e"], "verb": "canvas.editLine", "when": "!facts.canvasSplitting", "hint": "edit last line"},
   {"nounKind": "region", "mode": "studio-canvas", "keys": ["X"], "verb": "canvas.removeLine", "when": "!facts.canvasSplitting", "hint": "remove last line"},
-  {"nounKind": "region", "mode": "studio-canvas", "keys": ["D"], "verb": "canvas.removeRegion", "hint": "remove region"}
+  {"nounKind": "region", "mode": "studio-canvas", "keys": ["D"], "verb": "canvas.removeRegion", "hint": "remove region"},
+  {"nounKind":"region","keys":["alt+c"],"verb":"form.captureChord","args":{"mode":"chord","exclusiveKeys":true,"hint":"ctrl+s finish · esc cancel; then alt+e for manual text"},"ifSetting":"bindings.chordCapture","hint":"capture key chord"},
+  {"nounKind":"region","keys":["alt+e"],"verb":"form.editText","hint":"edit as text"},
+  {"nounKind":"text","mode":"chord","keys":["ctrl+s"],"verb":"text.submit","capture":true,"hint":"finish chord"},
+  {"nounKind":"text","mode":"chord","keys":["esc"],"verb":"text.cancel","capture":true,"hint":"cancel capture"},
+  {"nounKind":"text","mode":"chord","class":"any","verb":"text.captureKey","capture":true,"hint":"capture key"},
+  {"nounKind":"list","mode":"multi-select","keys":["ctrl+a"],"verb":"list.setSelection","args":{"action":"toggle"},"hint":"toggle all visible"},
+  {"nounKind":"list","mode":"multi-select","keys":["ctrl+x"],"verb":"list.setSelection","args":{"action":"clear"},"hint":"clear selection"},
+  {"nounKind":"list","mode":"multi-select-browse","keys":["ctrl+a"],"verb":"list.setSelection","args":{"action":"toggle"},"hint":"toggle all visible"},
+  {"nounKind":"list","mode":"multi-select-browse","keys":["ctrl+x"],"verb":"list.setSelection","args":{"action":"clear"},"hint":"clear selection"}
 ]

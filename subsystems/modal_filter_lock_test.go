@@ -294,7 +294,17 @@ func TestModalFilterLockMultiPicker(t *testing.T) {
 			}
 			screen := prototypeKey(t, proto, picker, "paste", "terminal")
 
-			// Phase 1: Enter or Esc transitions to multi-select-browse at Z=1 keeping filter.
+			// Enter confirms immediately; Esc keeps the filter and switches to browse.
+			if lockKey == "enter" {
+				committed := listKeys(t, proto, screen, "space", "enter")
+				if committed.Top().Z() != 0 {
+					t.Fatal("Enter did not confirm the filtered selection")
+				}
+				if got := mustLoad(t, proto.Config(), bindingRec.Ref()).Field("exceptModes").DisplayText(); !strings.Contains(got, "terminal") {
+					t.Fatalf("Enter did not save terminal: %q", got)
+				}
+				return
+			}
 			locked := listKeys(t, proto, screen, lockKey)
 			if locked.Top().Z() != 1 || locked.ActiveRoute().View != "multi_picker" {
 				t.Fatalf("%s in multi-select closed modal: Z=%d view=%q", lockKey, locked.Top().Z(), locked.ActiveRoute().View)

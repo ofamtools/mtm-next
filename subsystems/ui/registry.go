@@ -23,6 +23,7 @@ type ViewRegistry struct {
 	mu           sync.RWMutex
 	adapters     map[string]registeredView
 	decorators   *DecoratorRegistry
+	diagnostics  map[string]DiagnosticProvider
 	revision     uint64
 	compositions map[string]*composition
 	compOrder    []string

@@ -432,6 +432,9 @@ func collectInputDeps(r values.Region, view string, in values.ViewInput) []value
 		seen[dep] = struct{}{}
 		deps = append(deps, dep)
 	}
+	for _, kind := range values.Args(in.Params).Strings("dependencyKinds") {
+		add(values.KindDep(kind))
+	}
 	addRecord := func(rec values.Record) {
 		ref := rec.Ref()
 		if ref.IsZero() {

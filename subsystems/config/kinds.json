@@ -33,6 +33,7 @@
           {"name": "itemKind", "label": "Item kind", "kind": "choice", "choices": [
             {"value": "", "label": "Infer"},
             {"value": "text", "label": "Text"},
+            {"value": "keystroke", "label": "Keystroke"},
             {"value": "choice", "label": "Choice"},
             {"value": "bool", "label": "Bool"},
             {"value": "ref", "label": "Reference"},
@@ -86,6 +87,7 @@
         {"name": "styleRules", "label": "Style rules", "kind": "list", "itemKind": "object"},
         {"name": "hierarchy", "label": "Hierarchy", "kind": "object"},
         {"name": "presentations", "label": "Presentations", "kind": "object"},
+        {"name": "referenceDiscovery", "label": "Reference discovery", "kind": "object"},
         {"name": "recordSource", "label": "Record source", "kind": "text"},
         {"name": "orderings", "label": "Orderings", "kind": "object"},
         {"name": "defaultOrdering", "label": "Default ordering", "kind": "text"},
@@ -294,10 +296,10 @@
           {"name": "viewRef", "label": "View ref", "kind": "ref", "refKind": "view"},
           {"name": "templateRef", "label": "Template ref", "kind": "ref", "refKind": "template"},
           {"name": "scopeRef", "label": "Scope ref", "kind": "ref", "refKind": "view.scope"},
-          {"name": "mode", "label": "Mode", "kind": "text"},
-          {"name": "baseMode", "label": "Base mode", "kind": "text"},
-          {"name": "baseModes", "label": "Base modes", "kind": "list", "itemKind": "text"},
-          {"name": "itemMode", "label": "Item mode", "kind": "text"},
+          {"name": "mode", "label": "Mode", "kind": "ref", "refKind": "mode"},
+          {"name": "baseMode", "label": "Base mode", "kind": "ref", "refKind": "mode"},
+          {"name": "baseModes", "label": "Base modes", "kind": "multi", "refKind": "mode"},
+          {"name": "itemMode", "label": "Item mode", "kind": "ref", "refKind": "mode"},
           {"name": "follows", "label": "Follows", "kind": "text"},
           {"name": "followMode", "label": "Follow mode", "kind": "choice", "choices": [
             {"value": "", "label": "Default"},
@@ -396,6 +398,29 @@
     }
   },
   {
+    "kind": "mode", "file": "modes.json", "idField": "id", "bases": [], "fromNoun": true,
+    "referenceDiscovery": {
+      "labelField": "name",
+      "properties": [
+        {"name": "bindingCount", "sourceKind": "binding", "operation": "count"},
+        {"name": "pages", "sourceKind": "page", "operation": "refs"},
+        {"name": "baseMode", "sourceKind": "page", "field": "mode", "operation": "copy", "from": "baseMode"}
+      ]
+    },
+    "schema": {
+      "kind": "mode", "title": "Mode", "plural": "Modes", "summaryField": "name",
+      "defaultColumns": ["name", "baseMode", "bindingCount", "pages", "description"],
+      "fields": [
+        {"name": "id", "label": "ID", "kind": "text"},
+        {"name": "name", "label": "Name", "kind": "text"},
+        {"name": "baseMode", "label": "Base mode", "kind": "ref", "refKind": "mode"},
+        {"name": "bindingCount", "label": "Binding count", "kind": "int"},
+        {"name": "pages", "label": "Pages", "kind": "multi", "refKind": "page"},
+        {"name": "description", "label": "Description", "kind": "text"}
+      ]
+    }
+  },
+  {
     "kind": "binding", "file": "bindings.json", "idField": "id", "bases": ["catalog.bindings"],
     "schema": {
       "kind": "binding", "title": "Binding", "plural": "Bindings", "icon": "⌨", "summaryField": "id",
@@ -404,41 +429,17 @@
       "fields": [
         {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
-        {"name": "mode", "label": "Mode", "kind": "text", "choices": [
-          {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "attachments"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
-          {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
-          {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
-          {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
-          {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
-          {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "portal-panes"},
-          {"value": "portal-tabs"}, {"value": "picker"}, {"value": "portal-project-picker"}, {"value": "query"}, {"value": "query-badges"},
-          {"value": "query-config"}, {"value": "query-input"}, {"value": "query-pattern"},
-          {"value": "relation-graph"}, {"value": "setting-options"},
-          {"value": "studio"}, {"value": "studio-canvas"}, {"value": "studio-catalog"}, {"value": "studio-inspector"}, {"value": "studio-preview"},
-          {"value": "terminal"}, {"value": "terminal-browse"},
-          {"value": "terminal-leader"}, {"value": "theme-picker"}, {"value": "work"}
-        ]},
-        {"name": "keys", "label": "Keys", "kind": "list", "itemKind": "text"},
+        {"name": "mode", "label": "Mode", "kind": "ref", "refKind": "mode"},
+        {"name": "keys", "label": "Keys", "kind": "list", "itemKind": "keystroke"},
         {"name": "keysFrom", "label": "Keys from collection property", "kind": "text"},
         {"name": "class", "label": "Class", "kind": "choice", "choices": [{"value": "", "label": "keys"}, {"value": "digit", "label": "digit"}, {"value": "alpha", "label": "alpha"}, {"value": "graphic", "label": "printable except whitespace"}, {"value": "printable", "label": "printable"}, {"value": "paste", "label": "paste"}, {"value": "any", "label": "any"}]},
         {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
         {"name": "args", "label": "Args", "kind": "object", "keyChoicesFrom": "verb.params"},
         {"name": "capture", "label": "Capture", "kind": "bool"},
         {"name": "awaitChar", "label": "Await character", "kind": "bool"},
-        {"name": "ifSetting", "label": "Enabled by setting", "kind": "text"},
+        {"name": "ifSetting", "label": "Enabled by setting", "kind": "ref", "refKind": "setting"},
         {"name": "when", "label": "When", "kind": "text"},
-        {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "choices": [
-          {"value": "act-context"}, {"value": "act-actions"}, {"value": "approvals"}, {"value": "approvals-detail"}, {"value": "attachments"}, {"value": "browse"}, {"value": "canvas"}, {"value": "checklist-items"},
-          {"value": "checklists"}, {"value": "choose-command"}, {"value": "config-edit"},
-          {"value": "crossref-rows"}, {"value": "files"}, {"value": "help"}, {"value": "inner-tabs"},
-          {"value": "insert"}, {"value": "invoke-command"}, {"value": "multi-select"}, {"value": "multi-select-browse"},
-          {"value": "normal"}, {"value": "noun-schemas"}, {"value": "open-page"},
-          {"value": "outline"}, {"value": "panes-nav"}, {"value": "portal-nav"}, {"value": "portal-tabs"}, {"value": "query"},
-          {"value": "query-badges"}, {"value": "query-config"}, {"value": "query-input"},
-          {"value": "query-pattern"}, {"value": "relation-graph"}, {"value": "setting-options"},
-          {"value": "studio"}, {"value": "studio-canvas"}, {"value": "studio-catalog"}, {"value": "studio-inspector"}, {"value": "studio-preview"},
-          {"value": "terminal"}, {"value": "terminal-browse"}, {"value": "terminal-leader"}, {"value": "work"}
-        ]},
+        {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "refKind": "mode"},
         {"name": "unbind", "label": "Unbind", "kind": "bool"},
         {"name": "hint", "label": "Hint", "kind": "text"}
       ]

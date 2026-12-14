@@ -35,6 +35,10 @@ func (r Region) fieldCapabilities(rec Record, fields []Field, label string, fiel
 		{Name: "form.nextField", Hint: "next " + label, Owner: r.Ref(), Apply: r.moveField(DirDown, len(fields), fieldOrder)},
 		{Name: "form.editField", Hint: "edit " + label, Owner: r.Ref(), Apply: func(rs RunState, a Args) RunState { return r.editField(rs, rec, f, a) }},
 	}
+	caps = append(caps, Capability{Name: "form.editText", Hint: "edit as text", Owner: r.Ref(), Apply: func(rs RunState, _ Args) RunState { return r.editFieldText(rs, rec, f) }})
+	if f.ItemKind == "keystroke" {
+		caps = append(caps, Capability{Name: "form.captureChord", Hint: "capture key chord", Owner: r.Ref(), Apply: func(rs RunState, args Args) RunState { return r.captureChord(rs, rec, f, args) }})
+	}
 	if ref, ok := f.AsRef(); isReferenceField(f) && ok {
 		caps = append(caps, Capability{
 			Name: "property.followReference", Hint: "open reference", Owner: r.Ref(),
@@ -83,7 +87,23 @@ func (r Region) editField(rs RunState, rec Record, field Field, args Args) RunSt
 }
 
 func (r Region) editFieldText(rs RunState, rec Record, field Field) RunState {
-	input := NewTextInput(r.ID()+".field", field.Name, field.DisplayText(), "insert",
+	text := field.DisplayText()
+	if field.IsContainer() {
+		value := field.Value
+		if value == nil {
+			if field.ContainerKind() == "list" {
+				value = []any{}
+			} else {
+				value = Map{}
+			}
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		text = string(encoded)
+	}
+	input := NewTextInput(r.ID()+".field", field.Name, text, "insert",
 		func(state RunState, text string) RunState {
 			value, err := field.ParseText(text)
 			if err != nil {
@@ -113,6 +133,9 @@ func (r Region) pickReference(rs RunState, rec Record, field Field, view string)
 }
 
 func (r Region) saveField(rs RunState, rec Record, field string, value any, closePicker bool) RunState {
+	if ref, ok := value.(Ref); ok && rec.Field(field).RefKind != "" {
+		value = rec.Field(field).RefText(ref)
+	}
 	saved, err := rec.Set(field, value)
 	if err != nil {
 		return rs.Fail(err)

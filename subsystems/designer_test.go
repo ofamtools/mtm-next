@@ -80,6 +80,7 @@ func TestDesignerChecklistSandbox(t *testing.T) {
 	probe := func() { s = commandCollection(t, p, s, "designer.probe", values.Args{"value": "f11"}) }
 	probe()
 	check("f11 · checklist.toggleItem")
+	check("✓ No conflicts")
 	s = listKeys(t, p, s, "d")
 	check("binding:")
 	check("template:checklist.item")
@@ -225,7 +226,7 @@ func TestStudioBindingRebindConflictAndToggleUnbind(t *testing.T) {
 
 	// Rebind to free key "f11" -> conflict clears.
 	s = commandCollection(t, p, s, "designer.rebind", values.Args{"value": "f11"})
-	if out := designText(t, p, s); !strings.Contains(out, "No competing or shadowing rules") {
+	if out := designText(t, p, s); !strings.Contains(out, "✓ No conflicts") {
 		t.Fatalf("expected clean conflict card after rebind to f11:\n%s", out)
 	}
 

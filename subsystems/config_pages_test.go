@@ -135,8 +135,8 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 	if len(regions) != 3 || regions[0].ID() != "configs/types" || regions[1].ID() != "configs/catalog" || regions[2].ID() != "configs/editor" {
 		t.Fatalf("configs regions = %+v", regions)
 	}
-	if types := regions[0].Nav().Items(); types.Len() != 9 {
-		t.Fatalf("configs types = %d, want 9", types.Len())
+	if types := regions[0].Nav().Items(); types.Len() != 10 {
+		t.Fatalf("configs types = %d, want 10", types.Len())
 	}
 	if regions[1].Nav().Items().Empty() {
 		t.Fatal("configs catalog is empty")
@@ -240,7 +240,7 @@ func TestConfigEditsPersistAndReload(t *testing.T) {
 	if !slices.Contains(bound, "f1->app.help") || slices.Contains(bound, "?->app.help") {
 		t.Errorf("app bindings = %v", bound)
 	}
-	if row, ok := rowWith(readRows(t, filepath.Join(dir, "bindings.json")), "verb", "app.help"); !ok || !slices.Equal(anyStrings(row["keys"]), []string{"f1"}) {
+	if row, ok := rowWith(readRows(t, filepath.Join(dir, "bindings.json")), "id", help.Ref().ID); !ok || !slices.Equal(anyStrings(row["keys"]), []string{"f1"}) {
 		t.Errorf("bindings.json app.help = %v", row)
 	}
 
@@ -261,6 +261,9 @@ func TestConfigEditsPersistAndReload(t *testing.T) {
 	fresh, err := config.New(dir)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := mustLoad(t, fresh, help.Ref()).Field("verb").DisplayText(); got != "app.help" {
+		t.Errorf("sparse binding override lost inherited verb: %q", got)
 	}
 	checks := map[values.Ref][2]string{
 		{Kind: "noun", ID: "note"}:          {"parent", "task"},

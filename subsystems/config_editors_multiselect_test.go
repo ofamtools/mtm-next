@@ -55,11 +55,6 @@ func TestConfigEditorMultiSelect(t *testing.T) {
 	}
 	h.pickValue("terminal", "tab")
 	h.key("enter")
-	h.assertView("multi_picker", 1)
-	if mode := h.region().LocalMode(); mode != "multi-select-browse" {
-		t.Fatalf("enter in filter mode moved to %q, want multi-select-browse", mode)
-	}
-	h.key("enter")
 	h.assertView("configs", 0)
 	h.assertSaved(ref, "exceptModes", []any{"extension-mode", "terminal"})
 
@@ -167,7 +162,7 @@ func TestConfigEditorChoiceAndBool(t *testing.T) {
 func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	t.Parallel()
 	h := newConfigEditorHarness(t)
-	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler", "preset"}
+	wantKinds := []string{"noun", "page", "verb", "mode", "binding", "route", "theme", "setting", "handler", "preset"}
 	if h.region().ID() != "configs/types" {
 		t.Fatalf("initial focus = %s, want configs/types", h.region().ID())
 	}
@@ -251,7 +246,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 func TestConfigEditorCreateFromKindPicker(t *testing.T) {
 	t.Parallel()
 	h := newConfigEditorHarness(t)
-	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler", "preset"}
+	wantKinds := []string{"noun", "page", "verb", "mode", "binding", "route", "theme", "setting", "handler", "preset"}
 	h.key("n")
 	h.assertView("modal.picker", 1)
 	var kinds []string
@@ -309,7 +304,7 @@ func TestConfigEditorCreateFromKindPicker(t *testing.T) {
 
 var kindIDFields = map[string]string{
 	"noun": "kind", "page": "id", "verb": "id", "binding": "id",
-	"route": "path", "theme": "name", "setting": "key", "handler": "id", "preset": "id",
+	"mode": "id", "route": "path", "theme": "name", "setting": "key", "handler": "id", "preset": "id",
 }
 
 type configEditorHarness struct {
@@ -509,6 +504,7 @@ func TestConfigsThreePaneNavigationAndLayout(t *testing.T) {
 		{"noun", "Nouns"},
 		{"page", "Pages"},
 		{"verb", "Verbs"},
+		{"mode", "Modes"},
 		{"binding", "Bindings"},
 		{"route", "Routes"},
 		{"theme", "Themes"},

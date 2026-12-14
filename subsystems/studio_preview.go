@@ -305,18 +305,7 @@ func (d *designer) buildBindingPreview(p *Prototype, rec values.Record, size val
 		return studioPreviewResult{notice: err.Error(), noticeTone: "error"}
 	}
 	ruleID := catalog.RuleID(rule)
-	sev, sevLabel := d.sandbox.BindingConflictSeverity(rec.Ref())
-
 	var badges []studioPreviewBadge
-	if sevLabel != "" {
-		tone := "warning"
-		if sev == "reserved" || sev == "collision" || sev == "error" {
-			tone = "error"
-		} else if sev == "unbound" {
-			tone = "muted"
-		}
-		badges = append(badges, studioPreviewBadge{Text: sevLabel, Tone: tone})
-	}
 	if rule.Capture {
 		badges = append(badges, studioPreviewBadge{Text: "capture", Tone: "accent"})
 	}
@@ -357,30 +346,6 @@ func (d *designer) buildBindingPreview(p *Prototype, rec values.Record, size val
 		Badges: badges, Rows: summaryRows,
 	}
 
-	conflicts := collectRuleConflicts(d.sandbox.ConflictMap(), ruleID, rec.Ref().ID)
-	var conflictRows []studioPreviewRow
-	conflictTone := "success"
-	if len(conflicts) == 0 {
-		conflictRows = []studioPreviewRow{{Badge: "✓", Tone: "success", Label: "No competing or shadowing rules"}}
-	} else {
-		conflictTone = "warning"
-		for _, c := range conflicts {
-			cSev, cLbl := conflictSeverityAndLabel([]catalog.BindingConflict{c})
-			rowTone := "warning"
-			if cSev == "reserved" || cSev == "collision" || cSev == "error" {
-				rowTone, conflictTone = "error", "error"
-			} else if cSev == "unbound" {
-				rowTone = "muted"
-			}
-			conflictRows = append(conflictRows, studioPreviewRow{
-				Badge: cLbl, Tone: rowTone, Label: cmp.Or(c.PeerRuleID, c.Verb, c.RuleID), Detail: c.Summary,
-			})
-		}
-	}
-	conflictCard := studioPreviewSection{
-		ID: "binding-conflicts", Title: "Competing & Shadowing Rules", Tone: conflictTone, Rows: conflictRows,
-	}
-
 	var probeRows []studioPreviewRow
 	if d.lastProbe != nil {
 		probeRows = append(probeRows, studioPreviewRow{
@@ -400,7 +365,7 @@ func (d *designer) buildBindingPreview(p *Prototype, rec values.Record, size val
 		ID: "binding-probe", Title: "Live Key Probe", Tone: "info", Rows: probeRows,
 		Empty: "Run designer.probe with a key sequence to test live dispatch.",
 	}
-	return studioPreviewResult{sections: []studioPreviewSection{dispatchCard, conflictCard, probeCard}}
+	return studioPreviewResult{sections: []studioPreviewSection{dispatchCard, probeCard}}
 }
 
 func collectRuleConflicts(cmap map[string][]catalog.BindingConflict, ruleID, refID string) []catalog.BindingConflict {

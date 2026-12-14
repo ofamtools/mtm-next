@@ -33,30 +33,37 @@ var kindFiles embed.FS
 // file per record in a directory) and the base layers under it, merged
 // property by property in order.
 type kindSpec struct {
-	Kind     string        `json:"kind"`
-	File     string        `json:"file,omitempty"`
-	Dir      string        `json:"dir,omitempty"`
-	IDField  string        `json:"idField"`
-	Bases    []string      `json:"bases"`
-	Schema   values.Schema `json:"schema"`
-	FromNoun bool          `json:"fromNoun,omitempty"`
-	defaults values.Map
+	Kind               string              `json:"kind"`
+	File               string              `json:"file,omitempty"`
+	Dir                string              `json:"dir,omitempty"`
+	IDField            string              `json:"idField"`
+	Bases              []string            `json:"bases"`
+	Schema             values.Schema       `json:"schema"`
+	FromNoun           bool                `json:"fromNoun,omitempty"`
+	ReferenceDiscovery *referenceDiscovery `json:"referenceDiscovery,omitempty"`
+	defaults           values.Map
 }
 
 // KindTable holds one kind's records: the base layer and the user's overrides,
 // each keyed by record id. An override's properties lie over the base
 // record's, so a user row need name only what it changes.
 type KindTable struct {
-	spec      kindSpec
-	base      map[string]values.Map
-	order     []string
-	overrides map[string]values.Map
+	spec       kindSpec
+	base       map[string]values.Map
+	order      []string
+	overrides  map[string]values.Map
+	discovered map[string]values.Map
 }
 
 // Merge returns the record id holds: the override's properties over the
 // base record's.
 func (t *KindTable) Merge(id string) (values.Map, bool) {
 	base, inBase := t.base[id]
+	if discovered, ok := t.discovered[id]; ok {
+		next := maps.Clone(discovered)
+		maps.Copy(next, base)
+		base, inBase = next, true
+	}
 	over, inOver := t.overrides[id]
 	if !inOver {
 		return base, inBase
@@ -76,6 +83,13 @@ func (t *KindTable) IDs() []string {
 	for id := range t.overrides {
 		if _, ok := t.base[id]; !ok {
 			added = append(added, id)
+		}
+	}
+	for id := range t.discovered {
+		if _, inBase := t.base[id]; !inBase {
+			if _, inOverrides := t.overrides[id]; !inOverrides {
+				added = append(added, id)
+			}
 		}
 	}
 	sort.Strings(added)
