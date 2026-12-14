@@ -150,10 +150,11 @@ func (PaneLivenessEvent) isInputEvent() {}
 
 // TerminalSpawnEvent delivers the daemon launch and record creation outcome.
 type TerminalSpawnEvent struct {
-	ref       Ref
-	errorText string
-	tabTarget string
-	focusHost bool
+	ref         Ref
+	errorText   string
+	tabTarget   string
+	focusHost   bool
+	originFocus string
 }
 
 func NewTerminalSpawnEvent(ref Ref, errorText string) TerminalSpawnEvent {
@@ -171,11 +172,18 @@ func (e TerminalSpawnEvent) WithFocusedHost() TerminalSpawnEvent {
 	return e
 }
 
-func (e TerminalSpawnEvent) Ref() Ref          { return e.ref }
-func (e TerminalSpawnEvent) Error() string     { return e.errorText }
-func (e TerminalSpawnEvent) TabTarget() string { return e.tabTarget }
-func (e TerminalSpawnEvent) FocusHost() bool   { return e.focusHost }
-func (TerminalSpawnEvent) isInputEvent()       {}
+// WithOriginFocus preserves navigation changes made while a terminal launches.
+func (e TerminalSpawnEvent) WithOriginFocus(id string) TerminalSpawnEvent {
+	e.originFocus = id
+	return e
+}
+
+func (e TerminalSpawnEvent) Ref() Ref            { return e.ref }
+func (e TerminalSpawnEvent) Error() string       { return e.errorText }
+func (e TerminalSpawnEvent) TabTarget() string   { return e.tabTarget }
+func (e TerminalSpawnEvent) FocusHost() bool     { return e.focusHost }
+func (e TerminalSpawnEvent) OriginFocus() string { return e.originFocus }
+func (TerminalSpawnEvent) isInputEvent()         {}
 
 // LayoutEvent requests a paint after mounting or changing the render target.
 type LayoutEvent struct{}

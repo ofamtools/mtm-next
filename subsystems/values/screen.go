@@ -154,11 +154,15 @@ func (t TabBar) Active() int   { return t.active }
 
 // withActivePage replaces the active tab's Page.
 func (t TabBar) withActivePage(page Page) TabBar {
-	if t.active < 0 || t.active >= len(t.pages) {
+	return t.withPage(t.active, page)
+}
+
+func (t TabBar) withPage(index int, page Page) TabBar {
+	if index < 0 || index >= len(t.pages) {
 		return t
 	}
 	pages := slices.Clone(t.pages)
-	pages[t.active] = page
+	pages[index] = page
 	t.pages = pages
 	return t
 }

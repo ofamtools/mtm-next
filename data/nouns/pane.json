@@ -24,6 +24,26 @@
       "description": "agent harness or shell running in the pane"
     },
     {
+      "name": "agentModel",
+      "type": "string",
+      "description": "model running in the pane"
+    },
+    {
+      "name": "thinking",
+      "type": "string",
+      "description": "agent thinking level"
+    },
+    {
+      "name": "mode",
+      "type": "string",
+      "description": "agent operating mode"
+    },
+    {
+      "name": "fast",
+      "type": "bool",
+      "description": "whether the agent uses fast mode"
+    },
+    {
       "name": "runStatus",
       "type": "string",
       "default": "unknown",

@@ -19,13 +19,12 @@ import (
 //   - Bare "?" is reserved strictly for Help (app.help).
 func TestReservedBindingHygiene(t *testing.T) {
 	// TEMPORARY ALLOWLIST — DO NOT ADD NEW ENTRIES.
-	// These 3 rows are pre-existing violations on main prior to Builder Wave 1C.
-	// The remaining terminal-leader and paint entries must be deleted as soon as
+	// These rows are pre-existing violations on main prior to Builder Wave 1C.
+	// The remaining paint entries must be deleted as soon as
 	// those modes rebind off "[" / "]".
 	legacyAllow := map[string]string{
-		"terminal-leader:[": "terminal.scrollBrowse",
-		"paint:[":           "paint.cycleBrush",
-		"paint:]":           "paint.cycleBrush",
+		"paint:[": "paint.cycleBrush",
+		"paint:]": "paint.cycleBrush",
 	}
 
 	rules, err := catalog.DefaultBindings()

@@ -179,7 +179,7 @@
   {"id": "terminal.sendLiteral", "description": "Send the terminal leader literally and resume typing", "composedOf": [{"verb": "terminal.send", "args": {"key": "ctrl+a"}}, {"verb": "terminal.enterInput"}]},
   {"id": "terminal.scroll", "description": "Scroll terminal history", "params": [{"name": "lines", "type": "int"}, {"name": "bottom", "type": "bool"}]},
   {"id": "terminal.close", "description": "Stop the focused pane process and close its daemon PTY", "subjectParam": "ref", "params": [{"name": "ref", "type": "ref"}]},
-  {"id": "terminal.open", "description": "Open a pane terminal in a page tab or inner tab", "params": [{"name": "ref", "type": "ref"}, {"name": "tabTarget", "type": "string"}, {"name": "params", "type": "object"}], "composedOf": [{"verb": "route.open", "args": {"view": "terminal", "fallbackRef": "$subject"}}]},
+  {"id": "terminal.open", "description": "Open a pane terminal in a page tab or inner tab", "params": [{"name": "ref", "type": "ref"}, {"name": "tabTarget", "type": "string"}, {"name": "originFocus", "type": "string"}, {"name": "params", "type": "object"}], "composedOf": [{"verb": "route.open", "args": {"view": "terminal", "fallbackRef": "$subject"}}]},
   {"id": "terminal.zoom", "description": "Toggle full-screen terminal", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "route.open", "args": {"view": "terminal", "ref": "$subject", "toggle": true, "topTab": true}}]},
   {"id": "terminal.focusPrevious", "description": "Exit typing and focus the previous region", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusPrev"}]},
   {"id": "terminal.focusNext", "description": "Exit typing and focus the next region", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusNext"}]},
@@ -187,7 +187,14 @@
   {"id": "terminal.focusRight", "description": "Exit typing and focus right", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "page.focusRight"}]},
   {"id": "terminal.selectTab", "description": "Exit typing and select a tab", "params": [{"name": "number", "type": "int", "required": true}], "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "screen.selectTab"}]},
   {"id": "terminal.scrollBrowse", "description": "Exit typing and scroll terminal history", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "terminal.scroll"}]},
-  {"id": "terminal.spawn", "description": "Start a command, shell or harness in a new terminal", "params": [{"name": "harness", "type": "string"}, {"name": "cwd", "type": "string"}, {"name": "prompt", "type": "string"}, {"name": "title", "type": "string"}, {"name": "command", "type": "list"}, {"name": "tabTarget", "type": "string"}, {"name": "project", "type": "ref"}, {"name": "task", "type": "ref"}]},
+  {"id": "terminal.spawn", "description": "Start a command, shell or harness in a new terminal", "params": [{"name": "harness", "type": "string"}, {"name": "cwd", "type": "string"}, {"name": "prompt", "type": "string"}, {"name": "title", "type": "string"}, {"name": "command", "type": "list"}, {"name": "tabTarget", "type": "string"}, {"name": "project", "type": "ref"}, {"name": "task", "type": "ref"}, {"name": "inheritFromTabHost", "type": "string"}, {"name": "role", "type": "string"}]},
+  {"id": "pane.openSideTerm", "description": "Open a sibling shell in the pane workspace", "composedOf": [
+    {"verb": "terminal.spawn", "args": {"inheritFromTabHost": "pane", "role": "side-term", "title": "Side terminal"}}
+  ]},
+  {"id": "terminal.openSide", "description": "Open a sibling shell and leave terminal input", "composedOf": [
+    {"verb": "pane.openSideTerm"},
+    {"verb": "terminal.exitInput"}
+  ]},
   {"id": "screen.selectTab", "description": "Select a tab by its one-based position", "params": [{"name": "number", "type": "int", "required": true}]},
   {"id": "page.focusDown", "description": "Move focus to the region below"},
   {"id": "app.openTasks", "description": "Open the task index"},

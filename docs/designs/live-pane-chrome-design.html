@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Live pane chrome and side terminals</title>
+<style>
+body{margin:2rem auto;padding:0 1rem;max-width:68rem;font:16px/1.55 system-ui,sans-serif;background:#f4f7fb;color:#1c2d43}
+nav,section,article{background:white;border:1px solid #cbd8e8;border-radius:.5rem;padding:1rem;margin:1rem 0}
+a{color:#145490}code{color:#6b3684;background:#f3ecf7;padding:.1rem .25rem;border-radius:.2rem}
+summary{cursor:pointer;font-weight:650}details{margin:.4rem 0 .4rem .8rem}
+.badge{margin-left:.35rem;font-size:.76rem;font-weight:700;border-radius:.3rem;padding:.15rem .4rem;background:#e5edf7;color:#254e75}
+.cross{background:#fce9da;color:#8a3c21}.pure{background:#e1f3e9;color:#215c41}
+input,button{font:inherit}label{display:inline-block;margin-left:.5rem}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #d9e1ee;text-align:left;padding:.35rem .55rem}
+pre{background:#f1f5fa;padding:.65rem;overflow:auto}article.highlight{outline:2px solid #c0731b} [hidden]{display:none}
+</style>
+<h1>Live pane chrome and side terminals</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input type="search" id="filter"></label>
+<label>Highlight <input type="search" id="highlight"></label>
+<label><input type="checkbox" id="cross"> Cross-boundary only</label>
+<details open><summary>subsystems/ui/project.go · subsystems/ui/pane_chrome.go</summary>
+  <details><summary>RegionProjector</summary><ul><li><a href="#tab-projection">projectInnerTabs</a> <span class="badge pure">PURE</span></li></ul></details>
+  <details><summary>Functions</summary><ul><li><a href="#header-projection">buildRecordHeader</a> <span class="badge pure">PURE</span></li></ul></details>
+</details>
+<details open><summary>subsystems/values/inner_tabs.go · subsystems/values/region_tabs.go</summary>
+  <details><summary>Screen and Region</summary><ul><li><a href="#host">Screen.FocusedRecordTabHost · Screen.OpenOriginTab · Page.openOriginTab · Screen.BindingFacts</a> <span class="badge pure">PURE</span></li><li><a href="#merge">mergeFixedTabs</a> <span class="badge pure">PURE</span></li></ul></details>
+</details>
+<details open><summary>subsystems/loop.go · cmd/mtm-next/terminal.go</summary>
+  <details><summary>Prototype and terminalSpawner</summary><ul><li><a href="#spawn">stepTerminalSpawn and Spawn</a> <span class="badge cross">CROSS-SUBSYSTEM</span></li></ul></details>
+</details>
+</nav>
+<svg viewBox="0 0 820 170" width="100%" role="img" aria-label="Pane workspace tab strip and header above the bordered active view">
+<rect x="1" y="1" width="818" height="168" rx="10" fill="#fff" stroke="#cbd8e8"/>
+<rect x="22" y="17" width="92" height="30" rx="4" fill="#264c79"/><text x="37" y="37" fill="#fff">● Live</text>
+<rect x="124" y="17" width="108" height="30" rx="4" fill="#e5edf7"/><text x="145" y="37" fill="#264c79">Recent</text>
+<text x="250" y="37" fill="#526e93">Turn Summaries · Subagents &amp; Jobs · Artifacts · Context</text>
+<text x="22" y="68" fill="#1c2d43">Build agent   ~/proj/build   |   ▶   ✓</text>
+<text x="22" y="92" fill="#264c79">codex   |   Astra   |   high · normal · fast   |   running</text>
+<rect x="22" y="105" width="776" height="47" rx="4" fill="#eff5fc" stroke="#7492b6"/>
+<text x="40" y="134" fill="#1c2d43">Active inner tab content</text>
+</svg>
+<article id="tab-projection" data-cross="true"><h2>RegionProjector.projectInnerTabs <span class="badge pure">PURE</span></h2>
+<p>A configured tab host draws its strip, its optional header, and the active content frame as siblings. The strip reuses the theme’s accent badge for the active tab and subdued badge for its neighbors. Header projection reads the host page record and the loaded region collection.</p>
+<ul><li><span class="badge">INTERNAL</span> tabStrip, WrapContainer and projectView build the strip, frame and registered header.</li><li><span class="badge cross">CROSS-SUBSYSTEM</span> Region.InnerTabs, Region.Nav, Page.Record and Screen.TerminalBuffer supply prepared values.</li><li><span class="badge">CROSS-TYPE</span> The registered ViewRegistry.Build adapter projects the header.</li></ul></article>
+<article id="header-projection" data-cross="true"><h2>buildRecordHeader <span class="badge pure">PURE</span></h2>
+<p>Use configured property names, badge styles, and status glyphs to create two fixed-height text rows. The lane-status theme tones color the three-cell marks without applying another status glyph. Shell directories under the current home display with a tilde. The related collection starts from the pane and its task and deduplicates records by reference.</p>
+<ul><li><span class="badge">INTERNAL</span> homeRelativePath, headerStatusDots and headerBadges assemble the two rows.</li><li><span class="badge cross">CROSS-SUBSYSTEM</span> Record.Field and RecordSet.Items provide the data.</li></ul></article>
+<article id="host"><h2>Record tab host <span class="badge pure">PURE</span></h2>
+<p>Find the declared inner host along the current focus path. From a navigation rail, start at its configured tab target. Resolve the workspace record independently of an item in the active child page. On completion, compare the captured focus with current focus and add the child in the matching host. A workspace that remains open elsewhere keeps its selected tab.</p>
+<ul><li><span class="badge">CROSS-TYPE</span> Screen calls Page.FocusedRegion, Page.RegionByID, Page.Route and Region.InnerTabs to locate the record and host.</li><li><span class="badge">INTERNAL</span> Page.openOriginTab traverses its child pages and updates the matching host tab bar.</li></ul></article>
+<article id="merge"><h2>Region.mergeFixedTabs <span class="badge pure">PURE</span></h2>
+<p>Take fixed definitions from current configuration and retain dynamic tabs in the same host. Preserve the active route when it remains open. The configured self return keeps detach inside the host.</p>
+<ul><li><span class="badge">INTERNAL</span> Region.activateInnerTab and NewTabBar restore the merged selection.</li></ul></article>
+<article id="spawn" data-cross="true"><h2>Prototype.stepTerminalSpawn and terminalSpawner.Spawn <span class="badge cross">CROSS-SUBSYSTEM</span></h2>
+<p>A catalog action resolves the inner host and sends the shell launch with the workspace record's directory, task and project. Launch completion opens the terminal in the captured host. A failed launch leaves the tab bar intact.</p>
+<ul><li><span class="badge">INTERNAL</span> spawnInRecordTabHost captures the tab destination and terminalScopeRef resolves the pane’s linked scope before scheduling the launch.</li><li><span class="badge cross">CROSS-SUBSYSTEM</span> RecordCreator.Create persists the pane. PaneLauncher.Launch starts the daemon PTY.</li></ul></article>
+<section><h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>Caller</th><th>Boundary</th><th>Data</th></tr></thead><tbody>
+<tr><td>Launch action</td><td>Terminal effect</td><td>Directory, links, destination</td></tr>
+<tr><td>Page assembler</td><td>GraphReader</td><td>Pane and task lanes</td></tr>
+<tr><td>Region projector</td><td>View adapter</td><td>Record and loaded lanes</td></tr>
+</tbody></table></section>
+<section><h2>Page and catalog configuration</h2>
+<pre>{
+  "innerTabs": true,
+  "tabReturn": "workspace",
+  "source": {"from": "related", "kind": "lane", "scopeFields": ["task"]},
+  "viewKey": "record-header",
+  "viewParamSettings": {
+    "badgeTabs": "panes.badgeTabStyle",
+    "showTabHeader": "panes.showWorkspaceHeader"
+  }
+}</pre>
+<p>The pane workspace owns its header recipe and appearance settings. Parentheses keep their existing inner-tab actions. Alt+t opens a side terminal from the rail or workspace. Ctrl+a followed by t opens it from terminal input in a pane workspace. Ctrl+a followed by d or Esc detaches and keeps the inner host focused. Legacy terminal scrolling moves off the page-navigation brackets.</p></section>
+<script>
+const cards=[...document.querySelectorAll('article')];
+const control=id=>document.getElementById(id);
+const allDetails=[...document.querySelectorAll('details')];
+control('expand').onclick=()=>allDetails.forEach(item=>item.open=true);
+control('collapse').onclick=()=>allDetails.forEach(item=>item.open=false);
+function sync(){
+  const filter=control('filter').value.toLowerCase(), highlight=control('highlight').value.toLowerCase();
+  cards.forEach(card=>{
+    const label=card.textContent.toLowerCase();
+    card.hidden=(control('cross').checked&&!card.dataset.cross)||!label.includes(filter);
+    card.classList.toggle('highlight',Boolean(highlight)&&label.includes(highlight));
+  });
+}
+['filter','highlight','cross'].forEach(id=>control(id).addEventListener('input',sync));
+</script>
+</html>
