@@ -8,7 +8,7 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func buildDossierShow(id string, rec values.Record, attachments string, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) []ochazukeui.ViewNode {
+func buildDossierShow(id string, rec values.Record, attachments string, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) []ochazukeui.ViewNode {
 	plan := rec.PlanShowDossier()
 	var out []ochazukeui.ViewNode
 	out = append(out, buildShowHeroHeader(id+"/hero", rec, attachments))
@@ -21,7 +21,7 @@ func buildDossierShow(id string, rec values.Record, attachments string, properti
 			out = append(out, showSectionHeading(id+"/section/"+band.ID, band.Title))
 		}
 		for _, idx := range band.Indices {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, widgets))
+			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, renderMarkdown, widgets))
 		}
 	}
 	return out
@@ -67,13 +67,13 @@ func showSectionHeading(id, title string) ochazukeui.ViewNode {
 	return n
 }
 
-func dossierPropNode(id string, properties []values.PropertyPresentation, idx, active int, inlineInput *values.TextInput, display timestampDisplay, widgets *showWidgets) ochazukeui.ViewNode {
+func dossierPropNode(id string, properties []values.PropertyPresentation, idx, active int, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) ochazukeui.ViewNode {
 	p := properties[idx]
 	var fieldInput *values.TextInput
 	if idx == active {
 		fieldInput = inlineInput
 	}
-	node := propertyNode(id+"/"+p.Field().Name, p, "dossier", fieldInput, display, widgets)
+	node := propertyNode(id+"/"+p.Field().Name, p, "dossier", fieldInput, display, renderMarkdown, widgets)
 	node.Facts["selected"] = idx == active
 	return node
 }

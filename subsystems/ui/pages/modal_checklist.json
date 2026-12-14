@@ -1,0 +1,29 @@
+{
+  "id": "modal_checklist",
+  "title": "Checklists",
+  "description": "Switch between checklists and work on their items.",
+  "presentation": "overlay",
+  "openWith": "checklist.openModal",
+  "live": true,
+  "regions": [
+    {
+      "id": "checklists",
+      "titleFrom": "plural",
+      "kind": "list",
+      "mode": "checklists",
+      "baseMode": "browse",
+      "itemMode": "checklists",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "source": {"from": "query", "kind": "checklist", "queryFilter": true}
+    },
+    {
+      "id": "checklist",
+      "title": "Checklist",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "checklists",
+      "followMode": "route"
+    }
+  ]
+}

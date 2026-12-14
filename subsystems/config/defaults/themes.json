@@ -3,6 +3,8 @@
     "name": "default",
     "description": "The preset's own palette: every tone names a role of ochazuke's token set.",
     "tones": {
+      "input.cursor": {"reverse": true},
+      "md.strike": {"strikethrough": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},

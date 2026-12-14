@@ -149,10 +149,12 @@ func TestOverlayControllerEnterInvariant(t *testing.T) {
 			clipRun(t, p, clipShow(t, p, task), "attachment.create", values.Args{"text": text})
 		}
 	}
+	mustCreate(t, p.Records(), "checklist", values.Map{"title": "Alpha checklist"})
+	mustCreate(t, p.Records(), "checklist", values.Map{"title": "Beta checklist"})
 	base := taskIndexScreen(t, p)
 	openers := overlayOpeners(a, b)
 	pages := overlayControllerPages(t)
-	for _, want := range []string{"act_picker", "contextual_settings", "crossref_picker", "details_modal"} {
+	for _, want := range []string{"act_picker", "contextual_settings", "crossref_picker", "details_modal", "modal_checklist"} {
 		if _, ok := pages[want]; !ok {
 			t.Errorf("discovery missed overlay master-detail page %s", want)
 		}

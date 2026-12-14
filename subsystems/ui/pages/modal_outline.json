@@ -1,0 +1,25 @@
+{
+  "id": "modal_outline",
+  "title": "Task Outline",
+  "description": "Browse and edit the active task hierarchy.",
+  "presentation": "overlay",
+  "openWith": "outline.openModal",
+  "live": true,
+  "regions": [
+    {
+      "id": "tasks",
+      "title": "Tasks",
+      "kind": "list",
+      "mode": "outline",
+      "baseMode": "browse",
+      "viewKey": "tree",
+      "outline": {"parent": "parent", "order": "order", "status": "workStatus"},
+      "decorators": ["flag_gutter"],
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "routeScope": {"task": {"focus": "ref"}, "project": {"where": "project"}}
+      }
+    }
+  ]
+}

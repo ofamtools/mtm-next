@@ -310,7 +310,7 @@ func TestFrameProbeComparesReboundCharacterAction(t *testing.T) {
 	page := must[values.Page](t)(p.UI().Open(values.Route{View: "index", Params: values.Map{"kind": "task"}}))
 	screen := listKeys(t, p, p.UI().Mount(page), "f12")
 	frame := latestFrame(t, p)
-	original, _, err := p.ProbeFrame(frame, nil, nil, []string{"T", "b"})
+	original, _, err := p.ProbeFrame(frame, nil, nil, []string{"t", "b"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +321,7 @@ func TestFrameProbeComparesReboundCharacterAction(t *testing.T) {
 	}
 	binding := values.Ref{}
 	for _, rec := range must[values.RecordSet](t)(p.Config().Query(values.QuerySpec{Kind: "binding"})).Items() {
-		if rec.Raw()["verb"] == rule.Verb && rec.Raw()["nounKind"] == rule.NounKind && rec.Raw()["mode"] == rule.Mode && rec.Field("keys").DisplayText() == "T" {
+		if rec.Raw()["verb"] == rule.Verb && rec.Raw()["nounKind"] == rule.NounKind && rec.Raw()["mode"] == rule.Mode && rec.Field("keys").DisplayText() == "t" {
 			binding = rec.Ref()
 		}
 	}
@@ -331,7 +331,7 @@ func TestFrameProbeComparesReboundCharacterAction(t *testing.T) {
 	if got := designText(t, p, s); !strings.Contains(got, "original unbound · rebound list.findChar b") {
 		t.Fatalf("probe shows\n%s", got)
 	}
-	s = commandCollection(t, p, s, "designer.probe", values.Args{"value": "T b"})
+	s = commandCollection(t, p, s, "designer.probe", values.Args{"value": "t b"})
 	if got := designText(t, p, s); !strings.Contains(got, "original list.findChar b · rebound") || strings.Contains(got, "rebound list.findChar") {
 		t.Fatalf("probe shows\n%s", got)
 	}
@@ -339,7 +339,7 @@ func TestFrameProbeComparesReboundCharacterAction(t *testing.T) {
 	if got := designText(t, p, s); !strings.Contains(got, "binding:") || !strings.Contains(got, "ctrl+f12") {
 		t.Fatalf("diff leaves out the binding:\n%s", got)
 	}
-	if eval := p.Actions().Evaluate(values.KeyEvent{Key: "T", Text: "T"}, screen); !eval.Pending() || eval.Trace().Winner.Rule.Verb != "list.findChar" {
+	if eval := p.Actions().Evaluate(values.KeyEvent{Key: "t", Text: "t"}, screen); !eval.Pending() || eval.Trace().Winner.Rule.Verb != "list.findChar" {
 		t.Fatal("the live dispatch changed")
 	}
 }

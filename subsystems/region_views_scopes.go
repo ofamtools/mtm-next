@@ -73,7 +73,11 @@ func (p *Prototype) stepFollowRegionScope(rs values.RunState, _ values.Args) val
 	}
 	switch target.Kind {
 	case "record":
-		return rs.Invoke(values.Command{Verb: "route.open", Args: values.Args{"ref": target.TargetRef}})
+		verb := "route.open"
+		if screen.Top().Z() > 0 {
+			verb = "route.push"
+		}
+		return rs.Invoke(values.Command{Verb: verb, Args: values.Args{"ref": target.TargetRef}})
 	case "url", "file":
 		return rs.Invoke(values.Command{Verb: "filesystem.handleFile", Args: values.Args{"uri": target.Target}})
 	default:

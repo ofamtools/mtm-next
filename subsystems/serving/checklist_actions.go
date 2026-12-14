@@ -89,7 +89,8 @@ func (s checklistSteps) remove(rs values.RunState, args values.Args) values.RunS
 func (s checklistSteps) open(rs values.RunState, args values.Args) (checklists.Checklist, error) {
 	ref, ok := args.Ref("checklist")
 	if args["checklist"] == nil {
-		if active := rs.Screen().ActiveRoute().Ref; active != nil && active.Kind == checklists.Kind {
+		page, _ := rs.Screen().Top().Page().FocusedLeaf()
+		if active := page.Route().Ref; active != nil && active.Kind == checklists.Kind {
 			ref, ok = *active, true
 		} else if subject, _ := rs.Value("$subject"); subject != nil {
 			ref, ok = (values.Args{"checklist": subject}).Ref("checklist")

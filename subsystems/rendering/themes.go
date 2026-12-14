@@ -147,13 +147,21 @@ func (e *engine) resolveThemeWithSnap(snap themeSnapshot, name, signalName strin
 	global := snap.themes[signalName]
 	signals := mergeTheme(ResolveTheme(signalName), global.theme)
 	theme := mergeTheme(base, definition.theme)
-	for token := range snap.themes["default"].theme.Tones {
-		if token == "status" || strings.HasPrefix(token, "status.") {
-			if _, exists := theme.Tones[token]; !exists {
-				theme.Tones[token] = signals.Tone(token)
+	for token, fallback := range snap.themes["default"].theme.Tones {
+		if _, exists := theme.Tones[token]; exists {
+			continue
+		}
+		switch {
+		case token == "status" || strings.HasPrefix(token, "status."):
+			theme.Tones[token] = signals.Tone(token)
+		case strings.HasPrefix(token, "md.") || strings.HasPrefix(token, "input."):
+			theme.Tones[token] = fallback
+			if tone, ok := signals.Tones[token]; ok {
+				theme.Tones[token] = tone
 			}
 		}
 	}
+
 	// Slot-to-role correspondence is data too. New palettes use the same
 	// semantic slots as the global source, without encoding instances in Go.
 	resolved := make(map[string]string, len(global.palette))

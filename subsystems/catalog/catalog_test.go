@@ -294,11 +294,11 @@ func TestDefaultBindings(t *testing.T) {
 		"z t->list.scrollTop",
 		"z b->list.scrollBottom",
 		"t->list.findChar",
-		"T->list.findChar",
+		"g u->list.findChar",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("picker"), "ctrl+t->list.toggleDefaultFilter", "class:graphic->picker.search", "/->list.filter")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
-		"tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close",
+		"alt+tab->page.focusNext", "tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close",
 		"ctrl+w h->page.focusLeft", "ctrl+w left->page.focusLeft", "ctrl+w l->page.focusRight", "ctrl+w right->page.focusRight",
 		"ctrl+w j->page.focusNext", "ctrl+w down->page.focusNext", "ctrl+w k->page.focusPrev", "ctrl+w up->page.focusPrev", "ctrl+w w->page.focusNext")
 	wantBound(t, e.ForNoun("page").Bindings("open-page"), "enter->page.openEntry")
@@ -323,7 +323,7 @@ func TestDefaultBindings(t *testing.T) {
 		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",
-		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g l->app.openPanes",
+		":->app.palette", ";->app.actPicker", "g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g N->checklist.openModal", "T->outline.openModal", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
 		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "ctrl+g->theme.apply", "enter->theme.apply")
@@ -416,6 +416,7 @@ func TestCaptureBindings(t *testing.T) {
 		"from:badgeKeys->picker.chooseHint",
 		"enter->list.focusFollower",
 		"enter->region.openTab", "t->portal.toggleLive",
+		"enter->scope.follow", "enter->list.focusFollower",
 		"a->checklist.promptAddItem", "space->checklist.toggleItem", "x->checklist.toggleItem",
 		"tab->outline.demote", "shift+tab->outline.promote",
 		"r->outline.rename", "i->outline.rename", "a->outline.rename",
