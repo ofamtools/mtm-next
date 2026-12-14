@@ -58,6 +58,9 @@ func (p Page) followedPageRoute(host Region) (Record, Route, bool, error) {
 	if !selected {
 		return Record{}, Route{}, false, nil
 	}
+	if _, action := record.RouteAction(); action && record.DefaultRoute().View == "" {
+		return Record{}, Route{}, false, nil
+	}
 	route, err := p.DefaultRoute(record)
 	if err != nil {
 		return Record{}, Route{}, false, err

@@ -245,6 +245,7 @@ type SourceConfig struct {
 	Groups                   []GroupConfig         `json:"groups,omitempty"`    // labelled groups over the source
 	ScopeFrom                string                `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
 	PageSize                 int                   `json:"pageSize,omitempty"`
+	ScopeKinds               []string              `json:"scopeKinds,omitempty"` // related groups: traverse these kinds from broader to narrower scope
 	ScopeFields              []string              `json:"scopeFields,omitempty"`
 	Unpaged                  bool                  `json:"unpaged,omitempty"`
 	Selection                string                `json:"selectionProperty,omitempty"`

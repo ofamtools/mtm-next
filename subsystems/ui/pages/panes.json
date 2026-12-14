@@ -43,7 +43,7 @@
           ],
           "projectKind": "project",
           "projectFields": ["project"],
-          "projectVia": ["task", "lane", "parent"],
+          "projectVia": ["task", "lane", "parent", "parentPane"],
           "projectRootKinds": ["task"],
           "projectRootEmpty": "parent",
           "projectTone": "accent",
@@ -78,12 +78,39 @@
               {"id": "subpanes", "kind": "route", "title": "Subpanes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Subpanes", "children": true}}}
             ]
           },
+          "scopeKinds": ["project", "task", "lane", "pane", "turn"],
+          "scopeFields": ["project", "task", "lane", "parent", "parentPane", "parentLane", "pane", "turn"],
+          "focus": {
+            "paneGlyphsSetting": "panes.paneGlyphs",
+            "showOtherUnreadSetting": "panes.focusShowOtherUnread",
+            "palette": ["◈", "◆", "▲", "●", "■", "✦", "❖", "◉", "★", "✚", "♦", "✧", "◐", "◑", "◒", "◓", "✪", "✺", "❂", "✹", "✵", "⬟", "⬢", "⬣"],
+            "turnKind": "turn",
+            "backAll": {"id": "all-projects", "kind": "route", "title": "← Back to all projects", "tone": "accent", "action": {"verb": "panes.clearFocus"}},
+            "backProject": {"id": "parent-project", "kind": "route", "title": "← Back to {title}", "tone": "accent", "action": {"verb": "panes.focusProject"}},
+            "otherProjects": "Unread (other projects)",
+            "otherPanes": "Unread (other panes)",
+            "unreadLabel": "Unread ({title})",
+            "collectionView": "panes_collection",
+            "everywhereLabel": "Everywhere ({title})",
+            "unreadTypes": [
+              {"kind": "artifact", "glyph": "◇", "tone": "accent"},
+              {"kind": "document", "glyph": "▤", "tone": "info"},
+              {"kind": "ui.page", "glyph": "¶", "tone": "success"},
+              {"kind": "question", "glyph": "?", "tone": "warning"},
+              {"kind": "lane", "glyph": "≡", "tone": "accent"},
+              {"kind": "task", "glyph": "☐", "tone": "info"},
+              {"kind": "command", "glyph": "$", "tone": "info"},
+              {"kind": "context", "glyph": "↗", "tone": "info"}
+            ]
+          },
           "rank": {
             "unread": [
               {"field": "unread", "op": "eq", "value": "true"},
+              {"field": "readStatus", "op": "eq", "value": "unread"},
+              {"kinds": ["question"], "field": "status", "op": "eq", "value": "open", "all": [{"field": "readAt", "op": "empty"}]},
               {"kinds": ["ui.page"], "field": "viewedAt", "op": "empty"},
               {"kinds": ["ui.page"], "field": "viewedAt", "op": "before", "value": "updatedAt"},
-              {"kinds": ["task", "lane", "question", "command", "document"], "field": "readAt", "op": "empty"},
+              {"kinds": ["task", "lane", "command", "document"], "field": "readAt", "op": "empty"},
               {"kinds": ["pane"], "field": "runStatus", "op": "eq", "value": "needs_you"}
             ],
             "pinned": [

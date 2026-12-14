@@ -579,6 +579,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"terminal.spawn":          p.stepTerminalSpawn,
 		"terminal.close":          p.stepTerminalClose,
 		"app.pinProject":          p.stepPinProject,
+		"panes.pickFocusProject":  p.stepPickPanesFocusProject,
 		"app.unpinProject":        p.stepUnpinProject,
 		"navigation.jumpBack":     p.stepJumpBack,
 		"navigation.jumpForward":  p.stepJumpForward,
@@ -653,6 +654,15 @@ func (p *Prototype) stepRecordsRelated(rs values.RunState, a values.Args) values
 }
 
 func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunState {
+	if len(a) == 0 {
+		_, region := rs.Screen().Top().Page().FocusedLeaf()
+		if record, ok := region.Selected(); ok {
+			if action, ok := record.RouteAction(); ok {
+				action.Owner = region.Ref()
+				return rs.Invoke(action)
+			}
+		}
+	}
 	named := a
 	if a["page"] != nil {
 		entry, err := p.readStepRecord(a, "page")

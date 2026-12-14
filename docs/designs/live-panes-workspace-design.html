@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Live Panes Workspace: Project Rich Page &amp; Pane Tabs</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:68rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article,section{background:#fff;border:1px solid #d6dfeb;border-radius:8px;padding:1rem 1.2rem;margin:1rem 0}
+a{color:#215783;text-decoration:none}a:hover{text-decoration:underline}
+code{color:#673999;background:#f2eff9;padding:.1rem .3rem;border-radius:4px;font-size:.92em}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:.12rem .45rem;border-radius:4px;margin-left:.4rem;vertical-align:middle}
+.b-data{background:#e7f3ec;color:#1e624b}.b-pure{background:#e9f1fb;color:#1e4f8a}
+.b-cross{background:#fdeee6;color:#9b3e12}.b-io{background:#f5ecfb;color:#673999}
+.b-internal{background:#eef2f7;color:#4a5a75}.b-type{background:#e7f4f8;color:#155e75}
+article[data-highlight]{outline:2px solid #c27803;background:#fffdf5}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}
+td,th{padding:.4rem .7rem;text-align:left;border-bottom:1px solid #e5ebf3;vertical-align:top}
+th{background:#f7f9fc;font-size:.88rem;color:#42526e}
+pre{overflow-x:auto;background:#eef2f8;padding:.8rem;border-radius:6px;font-size:.88rem}
+svg{max-width:100%;height:auto;background:#fff;border:1px solid #d6dfeb;border-radius:8px;padding:.5rem}
+.controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin:.6rem 0 1rem}
+.controls input[type=search]{padding:.25rem .5rem;border:1px solid #c3cfe0;border-radius:4px}
+.controls button{padding:.25rem .65rem;border:1px solid #c3cfe0;border-radius:4px;background:#f7f9fc;cursor:pointer}
+details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
+</style>
+
+<h1>Live Panes Workspace <span class="badge b-data">mtm-next</span></h1>
+<p>Each project with live panes gets a selectable row in Live Panes opening a rich multi-noun overview page in the main panel. Each live pane opens a declarative 6-tab workspace (<code>● Live</code>, <code>Recent</code>, <code>Turn Summaries</code>, <code>Subagents &amp; Jobs</code>, <code>Artifacts</code>, <code>Context</code>) backed by ordinary store records and a configurable headless-harness or direct-API turn summarizer/topic tagger.</p>
+
+<svg viewBox="0 0 980 280" role="img" aria-label="Live Panes Workspace architecture">
+  <defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" fill="#673999"/></marker></defs>
+  <rect x="14" y="20" width="210" height="240" rx="8" fill="#f7faff" stroke="#215783" stroke-width="1.5"/>
+  <text x="119" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#215783">Live Panes Rail (nav)</text>
+  <rect x="28" y="60" width="182" height="34" rx="5" fill="#e9f1fb" stroke="#215783"/>
+  <text x="119" y="81" text-anchor="middle" font-size="12" fill="#24314b">◈ PROJECT (selectable)</text>
+  <rect x="38" y="104" width="172" height="32" rx="5" fill="#fff" stroke="#246553"/>
+  <text x="124" y="124" text-anchor="middle" font-size="12" fill="#24314b">▶ Pane A (live)</text>
+  <rect x="38" y="144" width="172" height="32" rx="5" fill="#fff" stroke="#246553"/>
+  <text x="124" y="164" text-anchor="middle" font-size="12" fill="#24314b">○ Pane B (idle)</text>
+  <rect x="28" y="196" width="182" height="48" rx="5" fill="#f3f5f9" stroke="#7a8aa3"/>
+  <text x="119" y="217" text-anchor="middle" font-size="11" fill="#42526e">EVERYWHERE</text>
+  <text x="119" y="233" text-anchor="middle" font-size="10" fill="#5a6b86">Tasks · Lanes · Pages · ...</text>
+
+  <rect x="275" y="20" width="380" height="104" rx="8" fill="#fff" stroke="#215783" stroke-width="1.5"/>
+  <text x="465" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#215783">project-live.json (Rich Project Page)</text>
+  <text x="465" y="64" text-anchor="middle" font-size="11" fill="#42526e">Most recent N items per noun (panes.projectSectionLimit)</text>
+  <text x="465" y="84" text-anchor="middle" font-size="11" fill="#246553">Panes · Tasks · Lanes · Turns · Pages · Docs · Questions</text>
+  <text x="465" y="102" text-anchor="middle" font-size="11" fill="#246553">Artifacts · Jobs/Services · Commands · Context · Notes · +other</text>
+
+  <rect x="275" y="144" width="380" height="116" rx="8" fill="#fff" stroke="#246553" stroke-width="1.5"/>
+  <text x="465" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#246553">pane-workspace.json (Declarative 6 Tabs)</text>
+  <text x="465" y="188" text-anchor="middle" font-size="11" fill="#24314b">[1 ● Live] [2 Recent] [3 Turn Summaries]</text>
+  <text x="465" y="207" text-anchor="middle" font-size="11" fill="#24314b">[4 Subagents &amp; Jobs] [5 Artifacts] [6 Context]</text>
+  <text x="465" y="230" text-anchor="middle" font-size="10" fill="#5a6b86">Enter on any item opens its Live Panes inner tab in panes/focus</text>
+  <text x="465" y="246" text-anchor="middle" font-size="10" fill="#673999">Tab 3 toggles Recent → Oldest vs By Topic (panes.turnsGroupBy)</text>
+
+  <rect x="705" y="20" width="260" height="104" rx="8" fill="#fcf8ff" stroke="#673999" stroke-width="1.5"/>
+  <text x="835" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#673999">daemon/turn_summarizer.go</text>
+  <text x="835" y="64" text-anchor="middle" font-size="11" fill="#42526e">On turn finish (StateDone) or on-demand</text>
+  <text x="835" y="84" text-anchor="middle" font-size="11" fill="#673999">Harness CLI (harnesses.json + --model)</text>
+  <text x="835" y="102" text-anchor="middle" font-size="11" fill="#673999">or Direct API (OpenAI/Anthropic/Gemini/Ollama)</text>
+
+  <rect x="705" y="144" width="260" height="116" rx="8" fill="#f7fbf9" stroke="#246553" stroke-width="1.5"/>
+  <text x="835" y="166" text-anchor="middle" font-size="13" font-weight="700" fill="#246553">daemon/subagent_runs.go + Store</text>
+  <text x="835" y="188" text-anchor="middle" font-size="11" fill="#42526e">HookKindSubagent → run (runKind=subagent)</text>
+  <text x="835" y="208" text-anchor="middle" font-size="11" fill="#42526e">turn.json: topic, topics, summaryProvider/Model</text>
+  <text x="835" y="228" text-anchor="middle" font-size="11" fill="#42526e">run.json: pane, turn, runKind, subagentId</text>
+  <text x="835" y="246" text-anchor="middle" font-size="10" fill="#5a6b86">Single GraphReader pipeline · zero hidden fields</text>
+
+  <line x1="210" y1="77" x2="273" y2="72" stroke="#673999" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="210" y1="120" x2="273" y2="184" stroke="#673999" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="705" y1="72" x2="657" y2="180" stroke="#673999" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  <line x1="705" y1="202" x2="657" y2="202" stroke="#246553" stroke-width="1.5" marker-end="url(#arr)"/>
+</svg>
+
+<nav aria-label="Symbol Index">
+  <h2>Symbol Index</h2>
+  <div class="controls">
+    <button id="expand">Expand all</button>
+    <button id="collapse">Collapse all</button>
+    <label>Filter <input id="filter" type="search" placeholder="filter cards..."></label>
+    <label>Highlight <input id="highlight" type="search" placeholder="highlight text..."></label>
+    <label><input type="checkbox" id="boundary"> Cross-boundary only</label>
+  </div>
+
+  <details open><summary><code>data/nouns/turn.json</code> &amp; <code>data/nouns/run.json</code></summary>
+    <ul>
+      <li><b>noun</b> <code>turn</code> <a href="#noun-turn">topic · topics · summaryProvider · summaryModel · summarizedAt · tag relation</a></li>
+      <li><b>noun</b> <code>run</code> <a href="#noun-run">pane · turn · runKind · subagentId · pane/turn relations</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>internal/config/turn_summary_settings.go</code></summary>
+    <ul>
+      <li><b>struct</b> <code>TurnSummarySettings</code> <a href="#turn-settings">Enabled · Mode · Harness · Provider · APIBaseURL · Model · APIKeyEnv · TimeoutSeconds</a></li>
+      <li><b>func</b> <code>LoadTurnSummarySettings</code> <a href="#turn-settings">reads settings.json with defaults</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>daemon/turn_summarizer.go</code> &amp; <code>daemon/turn_summarizer_api.go</code></summary>
+    <ul>
+      <li><b>struct</b> <code>TurnSummarizer</code> <a href="#turn-summarizer">NoteTurnDone · SummarizeTurn · Wait</a></li>
+      <li><b>struct</b> <code>TurnSummaryResult</code> <a href="#turn-summarizer">Summary · Topic · Topics · Provider · Model</a></li>
+      <li><b>func</b> <code>runHarnessTurnSummary</code> <a href="#turn-summarizer-runners">headless harness CLI + optional --model</a></li>
+      <li><b>func</b> <code>runAPITurnSummary</code> <a href="#turn-summarizer-runners">OpenAI-compat / Anthropic / Gemini / Ollama HTTP call</a></li>
+      <li><b>func</b> <code>deterministicTurnSummary</code> <a href="#turn-summarizer-runners">zero-dependency fallback summary + topic</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>daemon/subagent_runs.go</code></summary>
+    <ul>
+      <li><b>method</b> <code>Server.recordSubagentRun</code> <a href="#subagent-runs">HookKindSubagent start/stop → persistent run record</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>subsystems/values/pageconfig.go</code> &amp; <code>subsystems/values/region_tabs.go</code></summary>
+    <ul>
+      <li><b>struct</b> <code>RegionTabConfig</code> <a href="#region-tabs">ID · Title · Route · ScopeRef</a></li>
+      <li><b>fields</b> <code>RegionConfig.Tabs</code> <a href="#region-tabs">Tabs · DefaultTab · DefaultTabSetting</a></li>
+      <li><b>fields</b> <code>GroupConfig.Limit</code> <a href="#source-groups">Limit · LimitSetting · SourceConfig.IncludeOtherRelated</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>subsystems/values/panes_nav.go</code> &amp; <code>subsystems/ui/sections.go</code></summary>
+    <ul>
+      <li><b>fields</b> <code>PanesNavConfig</code> <a href="#panes-nav">ProjectView · ProjectViewSetting · SelectableProjectsSetting</a></li>
+      <li><b>method</b> <code>Nav.projectPanes</code> <a href="#panes-nav">selectable project header row + live panes</a></li>
+      <li><b>func</b> <code>buildSections</code> <a href="#sections-render">renders selectable project header without duplicate title</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>subsystems/values/activity.go</code> &amp; <code>subsystems/values/source_groups.go</code></summary>
+    <ul>
+      <li><b>method</b> <code>SourceConfig.activityNav</code> <a href="#pane-recent-source">pane-recent turn-grouped items + ungrouped fallback</a></li>
+      <li><b>method</b> <code>SourceConfig.configuredGroups</code> <a href="#source-groups">per-group limit + includeOtherRelated dynamic noun sections</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>subsystems/ui/config_loader.go</code> &amp; <code>subsystems/domain_tabs.go</code></summary>
+    <ul>
+      <li><b>method</b> <code>PageAssembler.populateRegion</code> <a href="#assembler-tabs">seeds declarative RegionConfig.Tabs into innerTabs</a></li>
+      <li><b>method</b> <code>Prototype.domainTabTarget</code> <a href="#domain-tabs">routes clicks inside nested pane tabs into panes/focus</a></li>
+    </ul>
+  </details>
+
+  <details open><summary><code>subsystems/ui/pages/*.json</code> &amp; <code>subsystems/catalog/bindings.json</code></summary>
+    <ul>
+      <li><b>pages</b> <code>project-live</code> · <code>pane-workspace</code> · <code>pane-recent</code> · <code>pane-turns</code> · <code>pane-jobs</code> · <code>pane-artifacts</code> · <code>pane-context</code> <a href="#pages-json">declarative JSON pages</a></li>
+    </ul>
+  </details>
+</nav>
+
+<article id="noun-turn">
+  <h2>turn.json <span class="badge b-data">DATA SCHEMA</span></h2>
+  <p>Adds first-class editable properties to <code>turn</code>: <code>topic</code> (string), <code>topics</code> (list), <code>summaryProvider</code> (string), <code>summaryModel</code> (string), and <code>summarizedAt</code> (RFC 3339 string), plus outgoing <code>tag</code> relation. Every property renders and edits through the universal property pipeline (Law 1 &amp; 4).</p>
+</article>
+
+<article id="noun-run">
+  <h2>run.json <span class="badge b-data">DATA SCHEMA</span></h2>
+  <p>Adds <code>pane</code> (ref → <code>pane</code>), <code>turn</code> (ref → <code>turn</code>), <code>runKind</code> (enum: <code>command</code>, <code>subagent</code>, <code>bg_job</code>, <code>ai_run</code>), and <code>subagentId</code> (string) plus <code>pane</code>/<code>turn</code> relation definitions so subagents and background jobs are ordinary queryable graph records.</p>
+</article>
+
+<article id="turn-settings">
+  <h2>TurnSummarySettings <span class="badge b-pure">CONFIG</span></h2>
+  <p>Mirrors <code>internal/config/handoff_settings.go</code>. Reads <code>turns.summary.*</code> from <code>settings.json</code> on every turn finish so provider/model changes apply immediately without restarting the daemon.</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>DefaultTurnSummarySettings</code>, <code>TurnSummarySettingDefaults</code></li>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>ochazuke/config.LoadSettings</code></li>
+  </ul>
+</article>
+
+<article id="turn-summarizer" data-boundary>
+  <h2>TurnSummarizer <span class="badge b-cross">DAEMON WORKER</span></h2>
+  <p>Non-blocking background worker hooked into <code>Server.endTurn</code> on <code>StateDone</code>. Uses a per-turn dedupe claim map and bounded concurrency semaphore (max 2 concurrent calls). Passes recent topic labels from the same pane into the prompt so topics converge cleanly rather than fragmenting. Never overwrites a human-edited summary unless explicitly invoked.</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>claim</code>, <code>release</code>, <code>existingPaneTopics</code>, <code>buildTurnSummaryPrompt</code>, <code>parseTurnSummaryJSON</code></li>
+    <li><span class="badge b-type">CROSS-TYPE</span> <code>TurnSummaryRunner.Summarize</code></li>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>data.Store.Get</code>, <code>data.Store.Query</code>, <code>data.Store.Patch</code>, <code>internal/config.LoadTurnSummarySettings</code></li>
+  </ul>
+</article>
+
+<article id="turn-summarizer-runners" data-boundary>
+  <h2>Harness &amp; Direct API Runners <span class="badge b-io">I/O ADAPTER</span></h2>
+  <p>Supports both execution modes selected by <code>turns.summary.mode</code> (<code>auto</code> | <code>harness</code> | <code>api</code> | <code>deterministic</code>):</p>
+  <ul>
+    <li><b>Harness CLI</b>: resolves <code>turns.summary.harness</code> via <code>harness.ResolveEntry</code> + <code>harness.HeadlessCommand</code>, injects <code>modelFlag</code> + <code>turns.summary.model</code> when configured, scrubs <code>MTM_PANE_ID</code>/<code>MTM_TASK_ID</code>/<code>MTM_MCP_URL</code>/<code>TUIOS_PANE_ID</code>, runs in <code>os.TempDir()</code>.</li>
+    <li><b>Direct HTTP API</b>: supports <code>openai</code> / <code>omniroute</code> / <code>ollama</code> / <code>custom</code> (<code>/chat/completions</code>), <code>anthropic</code> (<code>/messages</code>), and <code>gemini</code> (<code>/models/{model}:generateContent</code>). Reads API key strictly from <code>os.Getenv(apiKeyEnv)</code> — never persists secrets in settings.</li>
+    <li><b>Deterministic fallback</b>: extracts concise summary from response/prompt and derives a stable topic label when external providers are disabled, unconfigured, or unreachable.</li>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>harness.ResolveEntry</code>, <code>harness.HeadlessCommand</code>, <code>net/http.Client</code></li>
+  </ul>
+</article>
+
+<article id="subagent-runs" data-boundary>
+  <h2>Server.recordSubagentRun <span class="badge b-cross">DAEMON</span></h2>
+  <p>Hooks into <code>HookKindSubagent</code> alongside telemetry ingestion. On <code>SubagentStart</code>, creates a <code>run</code> record (<code>runKind: "subagent"</code>, <code>runStatus: "running"</code>, <code>pane</code>, <code>turn</code>, <code>subagentId</code>) and links it via <code>data.LinkToTurn</code>. On <code>SubagentStop</code>, patches the matching run to <code>runStatus: "done"</code> with <code>finishedAt</code> and <code>durationMs</code>.</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>telemetry.activeTurn</code>, <code>findSubagentRun</code></li>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>data.Store.Create</code>, <code>data.Store.Patch</code>, <code>data.LinkToTurn</code></li>
+  </ul>
+</article>
+
+<article id="region-tabs">
+  <h2>RegionTabConfig &amp; Fixed Inner Tabs <span class="badge b-pure">VALUES</span></h2>
+  <p>Generic declarative tab strip on any <code>RegionConfig</code>: <code>tabs: [{id, title, route, scopeRef}]</code>, <code>defaultTab</code>, and <code>defaultTabSetting</code>. Fixed tabs carry <code>pinnedTab: true</code> so <code>canCloseInnerTab</code> keeps them intact while allowing <code>region.nextInnerTab</code>, <code>region.prevInnerTab</code>, and <code>region.selectInnerTab</code> (keys <code>1</code>–<code>6</code>, <code>(</code>, <code>)</code>, <code>alt+h</code>, <code>alt+l</code>) to switch seamlessly.</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>Region.canCloseInnerTab</code>, <code>Region.SelectInnerTab</code>, <code>TabBar.open</code></li>
+  </ul>
+</article>
+
+<article id="panes-nav">
+  <h2>Selectable Project Rows in Live Panes <span class="badge b-pure">VALUES</span></h2>
+  <p><code>PanesNavConfig</code> adds <code>projectView</code> (<code>"project-live"</code>), <code>projectViewSetting</code> (<code>"panes.projectView"</code>), and <code>selectableProjectsSetting</code> (<code>"panes.selectableProjects"</code>, default <code>true</code>). For each real project group (not <code>"No project"</code>), <code>projectPanes()</code> prepends the project record (marked <code>panesRow{project: true}</code>) with its default route set to <code>project.Route(projectView)</code>. Toggling <code>panes.selectableProjects=false</code> restores non-selectable headers.</p>
+  <p><b>Focus Mode (<code>F</code> on Project or Pane):</b> Pressing <code>F</code> on a project header focuses the rail on that project (<code>panes.focusProject</code>); pressing <code>F</code> on a pane focuses the rail on that pane (<code>panes.focusPane</code> / unified <code>panes.focusScope</code>):</p>
+  <ul>
+    <li><b>Project Focus:</b> <code>← Back to all projects</code> → <code>Unread (other projects)</code> → <code>Unread (&lt;Project&gt;)</code> → <code>&lt;Project&gt;</code> (all original panes) → <code>Everywhere (&lt;Project&gt;)</code> (all Everywhere collections scoped to the focused project).</li>
+    <li><b>Pane Focus:</b> <code>← Back to all projects</code> → <code>← Back to &lt;Project/Task&gt;</code> (when pane belongs to a project/root task) → <code>Unread (other panes)</code> → <code>Unread (&lt;Pane&gt;)</code> → <code>&lt;Pane&gt;</code> (focused pane + extras) → <code>Everywhere (&lt;Pane&gt;)</code> (scoped to the focused pane).</li>
+    <li><b>Pick Project to Focus (<code>g F</code>):</b> Opens reusable <code>modal.picker</code> listing all non-archived projects &amp; root tasks (only default filter: active / no archived) and enters Project Focus Mode on the chosen project/root task.</li>
+    <li><b>Unread grouping by unique pane glyph:</b> Unread sections collect unread artifacts, pages, docs, questions, commands, lanes, tasks, and links/context without listing the pane row itself; each live pane gets a unique deterministic glyph (<code>◈ ◆ ▲ ● ■ ✦ ❖ ⬢ ...</code>, opt-out <code>panes.paneGlyphs</code>) used to group and badge its unread items and match the pane below.</li>
+    <li><span class="badge b-internal">INTERNAL</span> <code>PanesNavConfig.resolvedProjectView</code>, <code>Nav.projectPanes</code>, <code>Nav.FocusScope</code>, <code>Nav.ClearFocusScope</code>, <code>assignPaneGlyphs</code>, <code>Nav.paneAtCursor</code></li>
+  </ul>
+</article>
+
+<article id="sections-render">
+  <h2>sections.go Selectable Project Header <span class="badge b-pure">UI ADAPTER</span></h2>
+  <p>When a group's first item is flagged <code>IsProjectRow</code>, <code>buildSections</code> renders that selectable row directly as the styled project header (<code>◈ ALPHA (2)</code> in <code>group.Tone()</code>, highlighted when focused) instead of drawing a duplicate non-selectable header above it.</p>
+  <ul>
+    <li><span class="badge b-type">CROSS-TYPE</span> <code>Nav.IsProjectRow</code>, <code>Nav.RowGutter</code></li>
+  </ul>
+</article>
+
+<article id="source-groups">
+  <h2>Per-Section Limits &amp; Dynamic All-Noun Sections <span class="badge b-pure">VALUES</span></h2>
+  <p>Extends <code>GroupConfig</code> with <code>limit</code> and <code>limitSetting</code> (e.g. <code>panes.projectSectionLimit</code>, default <code>5</code>) applied after sorting newest-first, and adds <code>SourceConfig.IncludeOtherRelated</code> so <code>project-live.json</code> automatically includes recent sections for any additional noun kinds related to the project without hiding any noun (Law 1).</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>SourceConfig.configuredGroups</code>, <code>RecordSet.window</code></li>
+    <li><span class="badge b-type">CROSS-TYPE</span> <code>GraphReader.Related</code></li>
+  </ul>
+</article>
+
+<article id="pane-recent-source">
+  <h2>Turn-Grouped Recent Feed (pane-recent) <span class="badge b-pure">VALUES</span></h2>
+  <p>Reuses <code>ActivityConfig</code> with a new declarative flag <code>includeUngrouped: true</code> and <code>showTurnHeaders: true</code> for <code>activityView: "recent"</code>: walks the pane's turns newest → oldest, groups every item spawned/linked to each turn (<code>ui.page</code>, <code>document</code>, <code>question</code>, <code>lane</code>, <code>task</code>, <code>artifact</code>, <code>context</code>, <code>command</code>, <code>note</code>, <code>run</code>, <code>service</code>, child <code>pane</code>, <code>attachment</code>), and appends an <code>Other Pane Items</code> group for recent items linked directly to the pane without a turn.</p>
+  <ul>
+    <li><span class="badge b-internal">INTERNAL</span> <code>SourceConfig.activityNav</code>, <code>ReadRelatedBatch</code></li>
+  </ul>
+</article>
+
+<article id="assembler-tabs" data-boundary>
+  <h2>PageAssembler Declarative Tabs <span class="badge b-cross">UI LOADER</span></h2>
+  <p>When a <code>RegionConfig</code> declares <code>InnerTabs: true</code> and non-empty <code>Tabs</code>, <code>PageAssembler.populateRegion</code> opens each tab route (inheriting <code>a.route.Ref</code> when <code>ScopeRef</code> is true), marks each tab pinned with its configured title, and activates the tab matching <code>defaultTabSetting</code> (falling back to <code>defaultTab</code> or index 0). During shell assembly (<code>AssembleShell</code>), inactive tabs stay shells so opening a pane is instant.</p>
+  <ul>
+    <li><span class="badge b-type">CROSS-TYPE</span> <code>Loader.Open</code>, <code>Loader.OpenShell</code></li>
+    <li><span class="badge b-internal">INTERNAL</span> <code>resolveDefaultTab</code></li>
+  </ul>
+</article>
+
+<article id="domain-tabs" data-boundary>
+  <h2>Nested Tab Routing into panes/focus <span class="badge b-cross">SUBSYSTEMS</span></h2>
+  <p>When pressing <code>Enter</code> on any record inside <code>project-live</code>, <code>pane-recent</code>, <code>pane-turns</code>, <code>pane-jobs</code>, <code>pane-artifacts</code>, or <code>pane-context</code>, <code>domainTabTarget</code> routes the opened record page into the active <code>panes</code> top tab's outer <code>panes/focus</code> inner tab host — opening a real Live Panes inner tab beside the pane without replacing the pane's 6 workspace tabs or spawning an orphan top tab.</p>
+  <ul>
+    <li><span class="badge b-type">CROSS-TYPE</span> <code>Page.InnerTabHostID</code>, <code>Screen.OpenTargetTab</code></li>
+  </ul>
+</article>
+
+<article id="pages-json">
+  <h2>Declarative JSON Pages <span class="badge b-data">INSTANCES AS DATA</span></h2>
+  <table>
+    <thead><tr><th>Page ID</th><th>Domain</th><th>View / Layout</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td><code>project-live</code></td><td><code>panes</code></td><td><code>rich</code> (setting <code>panes.projectRichView</code>)</td><td>Project overview with recent N items of every noun</td></tr>
+      <tr><td><code>pane-workspace</code></td><td><code>panes</code></td><td><code>innerTabs</code> (6 pinned tabs)</td><td>Pane host: <code>● Live</code>, <code>Recent</code>, <code>Turn Summaries</code>, <code>Subagents &amp; Jobs</code>, <code>Artifacts</code>, <code>Context</code></td></tr>
+      <tr><td><code>pane-recent</code></td><td><code>panes</code></td><td><code>sections</code> (turn-grouped)</td><td>Links to live-pane pages for recent items grouped by most recent turn</td></tr>
+      <tr><td><code>pane-turns</code></td><td><code>panes</code></td><td><code>cards</code> / <code>rich</code> (variant on <code>panes.turnsGroupBy</code>)</td><td>Turn summaries: Recent → Oldest or grouped By Topic</td></tr>
+      <tr><td><code>pane-jobs</code></td><td><code>panes</code></td><td><code>rich</code> (grouped)</td><td>Subagent panes, subagent runs, background runs/AI runs, services</td></tr>
+      <tr><td><code>pane-artifacts</code></td><td><code>panes</code></td><td><code>rich</code> (grouped by kind)</td><td>Artifacts, Documents, Pages, Attachments, File links</td></tr>
+      <tr><td><code>pane-context</code></td><td><code>panes</code></td><td><code>rich</code> (grouped by <code>contextKind</code>)</td><td>Files, URLs, PRs, Paths, Commands, Snippets linked to pane/turns</td></tr>
+    </tbody>
+  </table>
+</article>
+
+<section>
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead>
+    <tbody>
+      <tr><td><code>daemon</code></td><td><code>internal/config</code></td><td><code>LoadTurnSummarySettings(configDir)</code></td></tr>
+      <tr><td><code>daemon</code></td><td><code>harness</code></td><td><code>ResolveEntry</code>, <code>HeadlessCommand</code> (headless CLI runner)</td></tr>
+      <tr><td><code>daemon</code></td><td><code>data</code></td><td><code>Store.Patch</code> (turn summary/topic), <code>Store.Create/Patch</code> (subagent runs), <code>LinkToTurn</code></td></tr>
+      <tr><td><code>subsystems/ui</code></td><td><code>subsystems/values</code></td><td><code>RegionTabConfig</code>, <code>PanesNavConfig</code>, <code>ActivityConfig</code>, <code>GroupConfig</code></td></tr>
+      <tr><td><code>subsystems</code></td><td><code>subsystems/ui</code></td><td><code>domainTabTarget</code> routes nested record opens into <code>panes/focus</code></td></tr>
+      <tr><td><code>subsystems/config</code></td><td><code>subsystems/ui</code></td><td>serves <code>project-live</code> and <code>pane-*</code> page definitions + <code>panes.*</code> / <code>turns.summary.*</code> settings</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Settings (All First-Class Editable Records)</h2>
+  <table>
+    <thead><tr><th>Setting</th><th>Default</th><th>Options / Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>panes.paneView</code></td><td><code>pane-workspace</code></td><td><code>pane-workspace</code>, <code>terminal</code>, <code>pane-home</code>, <code>screen</code>, <code>show</code> (opt-out)</td></tr>
+      <tr><td><code>panes.paneDefaultTab</code></td><td><code>live</code></td><td><code>live</code>, <code>recent</code>, <code>summaries</code>, <code>jobs</code>, <code>artifacts</code>, <code>context</code></td></tr>
+      <tr><td><code>panes.selectableProjects</code></td><td><code>true</code></td><td>Selectable project rows in Live Panes rail (opt-out)</td></tr>
+      <tr><td><code>panes.projectFocusMode</code></td><td><code>true</code></td><td>Allow pressing <code>F</code> on a project header or pane in Live Panes to focus the rail on that project or pane (opt-out)</td></tr>
+      <tr><td><code>panes.paneGlyphs</code></td><td><code>true</code></td><td>Assign each live pane a unique deterministic glyph to group unread artifacts/links by pane without listing pane rows (opt-out)</td></tr>
+      <tr><td><code>panes.projectView</code></td><td><code>project-live</code></td><td><code>project-live</code>, <code>show</code></td></tr>
+      <tr><td><code>panes.projectRichView</code></td><td><code>rich</code></td><td><code>rich</code>, <code>cards</code>, <code>table</code>, <code>sections</code></td></tr>
+      <tr><td><code>panes.projectSectionLimit</code></td><td><code>5</code></td><td>Max recent items shown per noun section on <code>project-live</code> (0 = all)</td></tr>
+      <tr><td><code>panes.turnsGroupBy</code></td><td><code>recent</code></td><td><code>recent</code> (newest → oldest) or <code>topic</code> (grouped by AI topic tag)</td></tr>
+      <tr><td><code>turns.summary.enabled</code></td><td><code>true</code></td><td>Auto-summarize and topic-tag finished turns in background</td></tr>
+      <tr><td><code>turns.summary.mode</code></td><td><code>auto</code></td><td><code>auto</code>, <code>harness</code>, <code>api</code>, <code>deterministic</code></td></tr>
+      <tr><td><code>turns.summary.harness</code></td><td><code>claude-fable</code></td><td>Headless harness id from <code>harnesses.json</code></td></tr>
+      <tr><td><code>turns.summary.provider</code></td><td><code>openai</code></td><td><code>openai</code>, <code>anthropic</code>, <code>gemini</code>, <code>ollama</code>, <code>omniroute</code>, <code>custom</code></td></tr>
+      <tr><td><code>turns.summary.apiBaseUrl</code></td><td><code>""</code></td><td>Optional direct API base URL override</td></tr>
+      <tr><td><code>turns.summary.model</code></td><td><code>""</code></td><td>Model name for API calls or <code>--model</code> override for harness CLI</td></tr>
+      <tr><td><code>turns.summary.apiKeyEnv</code></td><td><code>""</code></td><td>Env var name holding API key (never raw secret)</td></tr>
+      <tr><td><code>turns.summary.timeoutSeconds</code></td><td><code>25</code></td><td>Per-turn summarizer timeout in seconds</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Keybindings (Zero Collisions · <code>[</code>/<code>]</code> Untouched)</h2>
+  <table>
+    <thead><tr><th>Mode</th><th>Key</th><th>Verb</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr><td><code>pane-workspace</code></td><td><code>1</code>–<code>6</code></td><td><code>region.selectInnerTab</code></td><td>Jump directly to Live / Recent / Summaries / Jobs / Artifacts / Context (except <code>insert</code>, <code>terminal</code>, <code>terminal-leader</code>)</td></tr>
+      <tr><td><code>pane-workspace</code></td><td><code>(</code> / <code>)</code> · <code>alt+h</code> / <code>alt+l</code></td><td><code>region.prevInnerTab</code> / <code>nextInnerTab</code></td><td>Inherited from <code>inner-tabs</code></td></tr>
+      <tr><td><code>pane-turns</code></td><td><code>T</code></td><td><code>panes.toggleTurnsGroupBy</code></td><td>Toggle Turn Summaries between Recent → Oldest and Grouped by Topic</td></tr>
+      <tr><td><code>panes-nav</code></td><td><code>F</code></td><td><code>panes.focusProject</code></td><td>Focus rail on selected project or pane; press on back link to exit</td></tr>
+      <tr><td><code>panes-nav</code></td><td><code>g F</code></td><td><code>panes.pickFocusProject</code></td><td>Pick any non-archived project or root task from reusable picker and enter Project Focus Mode</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+const filter = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const boundary = document.querySelector('#boundary');
+function update() {
+  const f = filter.value.trim().toLowerCase();
+  const h = highlight.value.trim().toLowerCase();
+  for (const card of document.querySelectorAll('article')) {
+    const text = card.textContent.toLowerCase();
+    card.hidden = (boundary.checked && !card.hasAttribute('data-boundary')) || (Boolean(f) && !text.includes(f));
+    card.toggleAttribute('data-highlight', Boolean(h) && text.includes(h));
+  }
+}
+filter.oninput = highlight.oninput = boundary.onchange = update;
+document.querySelector('#expand').onclick = () => document.querySelectorAll('details').forEach(d => d.open = true);
+document.querySelector('#collapse').onclick = () => document.querySelectorAll('details').forEach(d => d.open = false);
+</script>
+</html>

@@ -28,6 +28,7 @@ type NavSpec struct {
 type Nav struct {
 	activity        *activityProjection
 	title           string
+	warnings        []string
 	items           RecordSet
 	outline         *Outline
 	groups          []Group
@@ -264,7 +265,7 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 	selected, _ := n.Selected()
 	if n.panes != nil {
 		n.filter = f
-		return n.projectPanes().restoreSelection(selected.Ref())
+		return n.projectPanes().restorePanesRow(selected)
 	}
 	if !reload && n.extendsEmptyFilter(f) {
 		n.filter = f
@@ -535,11 +536,10 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 	n.emptyFilter = false
 	selected, _ := n.Selected()
 	if n.panes != nil {
-		ref := selected.Ref()
-		if ref == prior {
-			ref = fresh.Ref()
+		if selected.Ref() == prior {
+			selected.ref = fresh.Ref()
 		}
-		return n.refreshPanesRecord(prior, fresh).restoreSelection(ref)
+		return n.refreshPanesRecord(prior, fresh).restorePanesRow(selected)
 	}
 	n.items = n.items.refreshRecord(prior, fresh)
 	n = n.updateMountedFields()
@@ -633,6 +633,9 @@ func (n Nav) refresh(fresh Nav) Nav {
 		return rec.Ref() == ref
 	}) {
 		return fresh.atIndex(n.window.Cursor - 1)
+	}
+	if fresh.panes != nil {
+		return fresh.restorePanesRow(selected)
 	}
 	return fresh.restoreSelection(ref)
 }

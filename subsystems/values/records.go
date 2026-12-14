@@ -396,6 +396,12 @@ func (r Record) Related(hops ...string) RecordSet {
 	return NewRecordSet([]Record{r}, r.reader).Related(hops...)
 }
 
+// RouteAction returns the command declared by a navigation row.
+func (r Record) RouteAction() (Command, bool) {
+	action, ok := r.Field("action").Value.(Command)
+	return action, ok
+}
+
 // WithDefaultRoute sets the destination of a configured navigation item.
 func (r Record) WithDefaultRoute(route Route) Record {
 	r.defaultRoute = &route

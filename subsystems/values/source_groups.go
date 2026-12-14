@@ -41,8 +41,15 @@ func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphR
 		}
 	}
 	relatedScope := set
+	if len(s.ScopeKinds) > 0 && reader != nil && !set.Empty() {
+		var err error
+		relatedScope, err = relatedScopeGraph(set.WithReader(reader), s.ScopeKinds, s.ScopeFields)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if len(s.Via) > 0 {
-		relatedScope = s.relatedThrough(set)
+		relatedScope = s.relatedThrough(relatedScope)
 	}
 	for i, spec := range specs {
 		scope := set
@@ -157,11 +164,15 @@ func (s SourceConfig) HasRelatedRecords(subject Record, route Route, reader Grap
 	if reader == nil || subject.Ref().IsZero() {
 		return false
 	}
-	set := NewRecordSet(s.scopeRecords(subject, reader), reader)
+	records := []Record{subject}
+	if len(s.ScopeKinds) == 0 {
+		records = s.scopeRecords(subject, reader)
+	}
+	set := NewRecordSet(records, reader)
 	if len(s.Groups) > 0 || s.IncludeOtherRelated {
 		ref := subject.Ref()
 		route.Ref = &ref
-		if len(s.Via) > 0 || s.IncludeOtherRelated {
+		if len(s.ScopeKinds) > 0 || len(s.Via) > 0 || s.IncludeOtherRelated {
 			groups, err := s.configuredGroups(set, route, reader, 1, nil, nil, nil)
 			return err == nil && slices.ContainsFunc(groups, func(group Group) bool { return !group.Items.Empty() })
 		}
@@ -361,7 +372,7 @@ func (s SourceConfig) buildRelatedScope(subject Record, reader GraphReader, targ
 	if subject.Ref().IsZero() || reader == nil {
 		return nil, 1, nil, nil
 	}
-	if subject.Kind() == "pane" && s.ScopeFrom != "" {
+	if len(s.ScopeKinds) > 0 || (subject.Kind() == "pane" && s.ScopeFrom != "") {
 		return []Record{subject}, 1, nil, nil
 	}
 	if subject.Kind() != "project" && (s.ScopeFrom == "" || !isRootScopeSubject(subject)) {

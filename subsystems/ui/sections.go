@@ -99,7 +99,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			continue
 		}
 		first, _ := group.Items.First()
-		project := nav.IsProjectRow(first.Ref())
+		project := nav.IsProjectHeader(first)
 		section := group.Section()
 		if section == "" && !nav.HasSections() {
 			section = group.Label
@@ -150,7 +150,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		if nav.GroupExpanded(group.Label) {
 			sectionExpanded = true
 			for _, record := range group.Items.Items() {
-				if nav.IsProjectRow(record.Ref()) {
+				if nav.IsProjectHeader(record) {
 					rows.add(fmt.Sprintf("◈ %s (%d)", strings.ToUpper(group.Label), nav.ProjectPaneCount(record.Ref())), group.Tone(), true)
 					continue
 				}
