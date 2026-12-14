@@ -1,0 +1,52 @@
+{
+  "kind": "slack.thread",
+  "title": "Slack thread",
+  "plural": "Slack threads",
+  "fields": [
+    {"name": "threadKey", "type": "string", "description": "Slack thread key in channelId:threadTs form"},
+    {"name": "channelId", "type": "string", "description": "Canonical ID of the Slack channel"},
+    {"name": "threadTs", "type": "string", "description": "Slack timestamp of the root message"},
+    {"name": "channel", "type": "ref", "refKinds": ["slack.channel"], "description": "Channel containing the thread"},
+    {"name": "author", "type": "ref", "refKinds": ["slack.user"], "description": "Slack user who started the thread"},
+    {"name": "authorSlackId", "type": "string", "description": "Slack ID of the user who started the thread"},
+    {"name": "rootMessage", "type": "ref", "refKinds": ["slack.message"], "description": "Slack message that started the thread"},
+    {"name": "watchStatus", "type": "enum", "default": "unwatched", "enum": ["unwatched", "watching", "dismissed"], "description": "How this thread is watched"},
+    {"name": "taskType", "type": "string", "description": "On-call action category, such as incident, bug, question, access, or follow-up"},
+    {"name": "summary", "type": "string", "description": "Thread summary"},
+    {"name": "url", "type": "string", "description": "Link to the thread in Slack"},
+    {"name": "lastMessageAt", "type": "string", "description": "When the newest message was sent, in RFC 3339"},
+    {"name": "readAt", "type": "string", "description": "When the thread was read, in RFC 3339"}
+  ],
+  "defaultColumns": ["summary", "channelId", "watchStatus", "taskType", "lastMessageAt"],
+  "relations": [
+    {
+      "kind": "channel", "title": "Channel", "targetKinds": ["slack.channel"], "direction": "outgoing",
+      "linkFrom": [{"field": "channelId", "match": "channelId", "create": true}]
+    },
+    {
+      "kind": "author", "title": "Started by", "targetKinds": ["slack.user"], "direction": "outgoing",
+      "linkFrom": [{"field": "authorSlackId", "match": "slackId", "create": true}]
+    },
+    {"kind": "thread", "title": "Messages", "targetKinds": ["slack.message"], "direction": "incoming"},
+    {"kind": "participant", "title": "Participants", "targetKinds": ["slack.user"], "direction": "outgoing"},
+    {"kind": "source", "title": "Source tasks", "targetKinds": ["task"], "direction": "both"},
+    {"kind": "derived_from", "title": "Related tasks and prompts", "targetKinds": ["task", "prompt"], "direction": "both"},
+    {
+      "kind": "context", "title": "Context", "targetKinds": ["context"], "direction": "outgoing",
+      "linkFrom": [
+        {"field": "summary", "match": "value", "extract": "(?P<title>https?://[^\\s<>|]+)", "create": true, "values": {"source": "record"}}
+      ]
+    },
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"},
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"}
+  ],
+  "summaryField": "summary",
+  "presentations": {
+    "chip": {"titleFields": ["summary", "threadKey"]},
+    "inline": {"titleFields": ["summary", "threadKey"]},
+    "row": {"titleFields": ["summary", "threadKey"]},
+    "card": {"titleFields": ["summary", "threadKey"]},
+    "detail": {"titleFields": ["summary", "threadKey"]}
+  },
+  "position": 113
+}

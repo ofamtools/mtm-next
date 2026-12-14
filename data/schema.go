@@ -296,6 +296,9 @@ type RelationSpec struct {
 	// LinkFrom derives this relation from the record's own fields (see
 	// LinkRule in link_rules.go).
 	LinkFrom []LinkRule `json:"linkFrom,omitempty"`
+	// FirstMatch selects the first target LinkFrom resolves or creates in
+	// declaration order and clears obsolete derived edges for the relation.
+	FirstMatch bool `json:"firstMatch,omitempty"`
 	// Repeat lists the section's records on a Show page even when an earlier
 	// section holds them (a noun's Uses next to its Fields).
 	Repeat bool `json:"repeat,omitempty"`
