@@ -37,7 +37,7 @@ func TestPanePickRootTaskAndClear(t *testing.T) {
 	if got := portalRefs(saved.Related("task").Items()); !slices.Equal(got, []values.Ref{root.Ref()}) {
 		t.Fatalf("pane task graph targets = %v, want %s", got, root.Ref())
 	}
-	h.wantGroup(root.Title(), pane.Title())
+	h.wantGroup(root.Title(), root.Title(), pane.Title())
 	wantToast(t, h.screen, "Assigned Loose pane to root task Root task")
 
 	h.selectRow(pane.Title())

@@ -171,8 +171,8 @@ func TestRelatePickerIsolatesWorkspaceKeys(t *testing.T) {
 
 			panes := mountPanes(t, p)
 			panes.selectRow(pane.Title())
-			if preview := panes.focusPage().Route(); preview.View != "terminal" || preview.Ref == nil || *preview.Ref != pane.Ref() {
-				t.Fatalf("expected Live Panes to preview %s, got %s", pane.Ref(), preview.Key())
+			if preview := panes.focusPage().Route(); preview.View != "pane-workspace" || preview.Ref == nil || *preview.Ref != pane.Ref() {
+				t.Fatalf("expected Live Panes to preview pane-workspace for %s, got %s", pane.Ref(), preview.Key())
 			}
 			terminal, _ := collectionEvent(t, p, panes.screen, values.NewTerminalSpawnEvent(pane.Ref(), ""))
 			if terminal.ActiveRoute().View != "panes" || terminal.TerminalInputPane() != pane.Ref().ID {
