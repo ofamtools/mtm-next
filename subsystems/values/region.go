@@ -349,10 +349,11 @@ func (r Region) refresh(fresh Region) Region {
 		cp := r.paint.Clone()
 		fresh.paint = &cp
 	}
-	if r.HasInnerTabs() && fresh.HasInnerTabs() {
+	if r.HasInnerTabs() && (fresh.HasInnerTabs() || (fresh.Follows() != "" && fresh.FollowMode() == "route" && !fresh.HasFixedTabs())) {
 		if fresh.HasFixedTabs() {
 			fresh = r.mergeFixedTabs(fresh)
 		} else {
+			fresh.hasInnerTabs = true
 			fresh.innerTabs, fresh.innerScope = r.InnerTabs(), r.ScopeRef()
 		}
 		fresh.followedRoute, fresh.previewRoute = r.followedRoute, r.previewRoute

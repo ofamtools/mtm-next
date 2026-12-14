@@ -53,19 +53,23 @@ func (s *Server) indexHookEvent(ev HookEvent) {
 			if t, ok := pane.RefField("task"); ok {
 				taskID = t.ID
 			}
-			patchFields := map[string]any{}
-			if transcriptPath != "" && pane.Text("transcriptPath") != transcriptPath {
-				patchFields["transcriptPath"] = transcriptPath
-			}
-			if sessionID != "" && pane.Text("sessionId") != sessionID {
-				patchFields["sessionId"] = sessionID
-			}
-			if len(patchFields) > 0 {
-				_, _, _ = s.cfg.Store.Patch(data.PatchInput{
-					Ref:     pane.Ref(),
-					Fields:  patchFields,
-					Summary: "record pane session telemetry",
-				}, actor)
+			if !isSubagentMetadataEvent(ev) {
+				existingPath := pane.Text("transcriptPath")
+				existingSID := pane.Text("sessionId")
+				patchFields := map[string]any{}
+				if shouldUpdateTranscriptPath(existingPath, existingSID, transcriptPath, sessionID) {
+					patchFields["transcriptPath"] = transcriptPath
+				}
+				if sessionID != "" && existingSID != sessionID {
+					patchFields["sessionId"] = sessionID
+				}
+				if len(patchFields) > 0 {
+					_, _, _ = s.cfg.Store.Patch(data.PatchInput{
+						Ref:     pane.Ref(),
+						Fields:  patchFields,
+						Summary: "record pane session telemetry",
+					}, actor)
+				}
 			}
 		}
 	}

@@ -68,6 +68,20 @@ func (l *Loader) OpenConfig(cfg values.PageConfig, route values.Route) (values.P
 	return l.build(cfg, cfg.ApplyRouteDefaults(route), false)
 }
 
+// OpenRefresh resolves route for a background live refresh without running
+// synchronous follower assembly (which Hydrate discards and SyncCollectionsAsync
+// refreshes off-thread).
+func (l *Loader) OpenRefresh(route values.Route) (values.Page, error) {
+	if l.reader == nil {
+		return values.Page{}, fmt.Errorf("ui: no graph reader")
+	}
+	cfg, err := l.pageConfig(route)
+	if err != nil {
+		return values.Page{}, err
+	}
+	return l.buildWithMode(cfg, cfg.ApplyRouteDefaults(route), false, true, nil)
+}
+
 // OpenShell builds route's Page shell immediately from PageConfig without
 // running SQLite or disk I/O. Data-backed regions are marked loading.
 func (l *Loader) OpenShell(route values.Route) (values.Page, error) {

@@ -135,3 +135,82 @@ func TestTelemetryStickyTranscriptAndRecentTurnsRing(t *testing.T) {
 		t.Fatalf("bounded RecentTurns len = %d, want %d", got, maxRecentTurns)
 	}
 }
+
+func TestTelemetryIgnoresSubagentAndSharedSessionTranscriptFlap(t *testing.T) {
+	t.Parallel()
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+
+	pane, _, err := store.Create(data.CreateInput{
+		Kind:   data.KindPane,
+		Fields: map[string]any{"title": "codex worker", "harness": "codex"},
+	}, core.Actor{Kind: "user", ID: "owner"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv, err := New(Config{Store: store, DisableMCP: true, SchedulerInterval: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	primaryPath := "/tmp/rollout-2026-12-14T08-09-11-sess-primary.jsonl"
+	forkedPath := "/tmp/rollout-2026-12-14T08-09-38-thread-sub1.jsonl"
+	newSessionPath := "/tmp/rollout-2026-12-14T08-20-00-sess-second.jsonl"
+
+	// 1. Primary session records transcriptPath and sessionId.
+	resp, _ := srv.handleRequest(Request{
+		Op: OpHookEvent, PaneID: pane.ID, Harness: "codex", Kind: HookKindActivity, State: StateRunning,
+		Payload: map[string]any{"transcript_path": primaryPath, "session_id": "sess-primary"},
+	})
+	if !resp.OK {
+		t.Fatalf("primary hook failed: %+v", resp)
+	}
+	afterPrimary, _ := store.Get(pane.Ref())
+	if afterPrimary.Text("transcriptPath") != primaryPath {
+		t.Fatalf("transcriptPath = %q, want %q", afterPrimary.Text("transcriptPath"), primaryPath)
+	}
+	revPrimary := afterPrimary.ChangeSetNumber
+
+	// 2. Forked Codex subagent sharing session_id must NOT flip-flop transcriptPath or write SQLite.
+	resp, _ = srv.handleRequest(Request{
+		Op: OpHookEvent, PaneID: pane.ID, Harness: "codex", Kind: HookKindActivity, State: StateRunning,
+		Payload: map[string]any{"transcript_path": forkedPath, "session_id": "sess-primary"},
+	})
+	if !resp.OK {
+		t.Fatalf("forked hook failed: %+v", resp)
+	}
+	afterFork, _ := store.Get(pane.Ref())
+	if afterFork.Text("transcriptPath") != primaryPath || afterFork.ChangeSetNumber != revPrimary {
+		t.Fatalf("forked subagent clobbered primary transcript: path=%q rev %d->%d", afterFork.Text("transcriptPath"), revPrimary, afterFork.ChangeSetNumber)
+	}
+
+	// 3. Explicit subagent event with a different session_id must also leave primary metadata untouched.
+	resp, _ = srv.handleRequest(Request{
+		Op: OpHookEvent, PaneID: pane.ID, Harness: "codex", Kind: HookKindSubagent, SubagentID: "sub-1", SubagentAction: SubagentStart,
+		Payload: map[string]any{"transcript_path": forkedPath, "session_id": "sess-subagent"},
+	})
+	if !resp.OK {
+		t.Fatalf("subagent hook failed: %+v", resp)
+	}
+	afterSub, _ := store.Get(pane.Ref())
+	if afterSub.Text("transcriptPath") != primaryPath || afterSub.Text("sessionId") != "sess-primary" || afterSub.ChangeSetNumber != revPrimary {
+		t.Fatalf("subagent event mutated pane metadata: path=%q sid=%q rev %d->%d", afterSub.Text("transcriptPath"), afterSub.Text("sessionId"), revPrimary, afterSub.ChangeSetNumber)
+	}
+
+	// 4. A genuinely new main session updates both sessionId and transcriptPath.
+	resp, _ = srv.handleRequest(Request{
+		Op: OpHookEvent, PaneID: pane.ID, Harness: "codex", Kind: HookKindActivity, State: StateRunning,
+		Payload: map[string]any{"transcript_path": newSessionPath, "session_id": "sess-second"},
+	})
+	if !resp.OK {
+		t.Fatalf("new session hook failed: %+v", resp)
+	}
+	afterNew, _ := store.Get(pane.Ref())
+	if afterNew.Text("transcriptPath") != newSessionPath || afterNew.Text("sessionId") != "sess-second" {
+		t.Fatalf("new session did not update metadata: path=%q sid=%q", afterNew.Text("transcriptPath"), afterNew.Text("sessionId"))
+	}
+}

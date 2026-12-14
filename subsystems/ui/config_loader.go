@@ -87,6 +87,10 @@ func (l *Loader) build(cfg values.PageConfig, route values.Route, shell bool) (v
 }
 
 func (l *Loader) buildWithinTabs(cfg values.PageConfig, route values.Route, shell bool, ancestors []string) (values.Page, error) {
+	return l.buildWithMode(cfg, route, shell, false, ancestors)
+}
+
+func (l *Loader) buildWithMode(cfg values.PageConfig, route values.Route, shell, skipFollowers bool, ancestors []string) (values.Page, error) {
 	if slices.Contains(ancestors, route.View) {
 		return values.Page{}, fmt.Errorf("ui: cyclic tab page %q", route.View)
 	}
@@ -115,11 +119,24 @@ func (l *Loader) buildWithinTabs(cfg values.PageConfig, route values.Route, shel
 	if shell {
 		return a.AssembleShell()
 	}
+	if skipFollowers {
+		return a.AssembleWithoutFollowers()
+	}
 	return a.Assemble()
 }
 
 // Assemble loads the subject and assembles the page's regions and metadata.
 func (a *PageAssembler) Assemble() (values.Page, error) {
+	page, err := a.AssembleWithoutFollowers()
+	if err != nil {
+		return values.Page{}, err
+	}
+	return page.SyncCollections()
+}
+
+// AssembleWithoutFollowers loads the subject and regions and seeds fixed tabs
+// without running synchronous follower collection/preview assembly.
+func (a *PageAssembler) AssembleWithoutFollowers() (values.Page, error) {
 	if err := a.LoadSubjectRecord(); err != nil {
 		return values.Page{}, err
 	}
@@ -127,7 +144,7 @@ func (a *PageAssembler) Assemble() (values.Page, error) {
 	if err != nil {
 		return values.Page{}, err
 	}
-	return values.NewPage(a.pageSpec(regions)).SyncCollections()
+	return values.NewPage(a.pageSpec(regions)).SeedInnerTabs()
 }
 
 // LoadSubjectRecord loads the route's record when any region draws it.

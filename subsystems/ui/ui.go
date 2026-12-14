@@ -34,6 +34,13 @@ func newUI(reader values.GraphReader, settings values.SettingsReader, loader *Lo
 // Open loads route into a Page aggregate.
 func (u *UI) Open(route values.Route) (values.Page, error) { return u.loader.Open(route) }
 
+// OpenRefresh loads route for a background refresh without synchronously
+// opening follower regions or preview tabs that Hydrate preserves and
+// SyncCollectionsAsync refreshes independently.
+func (u *UI) OpenRefresh(route values.Route) (values.Page, error) {
+	return u.loader.OpenRefresh(route)
+}
+
 // PageConfig finds the same registered definition Open uses for the route.
 func (u *UI) PageConfig(route values.Route) (values.PageConfig, bool, error) {
 	return u.loader.findPageConfig(route)
