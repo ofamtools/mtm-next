@@ -56,7 +56,7 @@ func (s Screen) OpenTargetTab(target string, child Page) Screen {
 			if i == 0 {
 				s.tabs = s.tabs.withActivePage(next)
 			}
-			return s.RecordJumpFrom(before)
+			return s.withTerminalActivation(before).RecordJumpFrom(before)
 		}
 	}
 	pages := s.tabs.Pages()
@@ -290,36 +290,6 @@ func (r Region) innerTabCapabilities() []Capability {
 func (r Region) activeTabIsPane() bool {
 	active, ok := r.InnerTabs().ActivePage()
 	return ok && active.tabSubject.Kind == "pane"
-}
-
-func (r Region) toggleLiveTab(rs RunState, _ Args) RunState {
-	targetID := r.tabTarget
-	if targetID == "" && r.HasInnerTabs() {
-		targetID = r.ID()
-	}
-	var failed error
-	screen := rs.Screen().updateContainingPage(r.ID(), func(page Page) Page {
-		host, ok := page.RegionByID(targetID)
-		if !ok || !host.HasInnerTabs() {
-			return page
-		}
-		active, ok := host.InnerTabs().ActivePage()
-		if !ok || active.tabSubject.Kind != "pane" {
-			return page
-		}
-		ref := active.tabSubject
-		route := Route{View: host.scopeViewFor("pane"), Ref: &ref}
-		if active.Route().View != "terminal" {
-			route = Route{View: "terminal", Ref: &ref, Params: Map{"mode": TerminalInputMode}}
-		}
-		next, err := page.openScopedTab(host, Record{}, route, false)
-		failed = err
-		return next.Focus(host.ID())
-	})
-	if failed != nil {
-		return rs.Fail(failed)
-	}
-	return rs.WithScreen(screen)
 }
 
 func (r Region) closeActiveInnerTab() Region {

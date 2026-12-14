@@ -1,0 +1,13 @@
+{
+  "kind": "page.usage",
+  "title": "Page Usage",
+  "plural": "Page Usage",
+  "fields": [
+    {"name": "routeKey", "type": "string", "required": true, "description": "Route whose visits are recorded"},
+    {"name": "view", "type": "string", "required": true, "description": "Page definition used by this route"},
+    {"name": "lastAccessed", "type": "string", "showFormat": "time", "bookkeeping": true},
+    {"name": "lastExited", "type": "string", "showFormat": "time", "bookkeeping": true},
+    {"name": "visitCount", "type": "int", "bookkeeping": true}
+  ],
+  "defaultColumns": ["view", "routeKey", "lastAccessed", "lastExited", "visitCount"]
+}

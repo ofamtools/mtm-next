@@ -230,10 +230,95 @@ func (s Screen) TerminalInputPane() string {
 		return ""
 	}
 	r, ok := page.TerminalRegion(focus)
-	if !ok || r.LocalMode() == TerminalBrowseMode {
+	if !ok || !r.terminalInputActive() {
 		return ""
 	}
 	return r.PaneID()
+}
+
+func (r Region) toggleLiveTab(rs RunState, _ Args) RunState {
+	targetID := r.tabTarget
+	if targetID == "" && r.HasInnerTabs() {
+		targetID = r.ID()
+	}
+	var failed error
+	var attach bool
+	screen := rs.Screen().updateContainingPage(r.ID(), func(page Page) Page {
+		host, ok := page.RegionByID(targetID)
+		if !ok || !host.HasInnerTabs() {
+			return page
+		}
+		active, ok := host.InnerTabs().ActivePage()
+		if !ok || active.tabSubject.Kind != "pane" {
+			return page
+		}
+		ref := active.tabSubject
+		route := Route{View: host.scopeViewFor("pane"), Ref: &ref}
+		if active.Route().View != "terminal" {
+			route = Route{View: "terminal", Ref: &ref}
+			attach = true
+		}
+		next, err := page.openScopedTab(host, Record{}, route, false)
+		failed = err
+		return next.Focus(host.ID())
+	})
+	if failed != nil {
+		return rs.Fail(failed)
+	}
+	rs = rs.WithScreen(screen)
+	if attach {
+		return rs.Invoke(Command{Verb: "terminal.enterInput"})
+	}
+	return rs
+}
+
+// withTerminalActivation releases typing when focus arrives at a terminal.
+func (s Screen) withTerminalActivation(before Screen) Screen {
+	top := s.Top()
+	page, focus := top.Page().FocusedLeaf()
+	term, ok := page.TerminalRegion(focus)
+	if !ok || !term.terminalInputActive() {
+		return s
+	}
+	settings := page.Settings()
+	if settings != nil && !settings.Bool("panes.neverAutoLiveOnCycle", true) {
+		return s
+	}
+	priorTop := before.Top()
+	priorPage, priorFocus := priorTop.Page().FocusedLeaf()
+	priorTerm, wasTerminal := priorPage.TerminalRegion(priorFocus)
+	if wasTerminal && term.PaneID() == priorTerm.PaneID() && top.Z() == priorTop.Z() &&
+		top.Page().Route().Key() == priorTop.Page().Route().Key() &&
+		page.Route().Key() == priorPage.Route().Key() &&
+		top.Page().jumpFocusID("") == priorTop.Page().jumpFocusID("") {
+		return s
+	}
+	return s.withFocusedTerminalMode(term.PaneID(), TerminalBrowseMode)
+}
+
+// EnterFocusedTerminal enters live input only when the named pane owns focus.
+func (s Screen) EnterFocusedTerminal(paneID string) Screen {
+	page, focus := s.Top().Page().FocusedLeaf()
+	if terminal, ok := page.TerminalRegion(focus); ok && terminal.PaneID() == paneID {
+		return s.withFocusedTerminalMode(paneID, TerminalInputMode)
+	}
+	return s
+}
+
+func (s Screen) withFocusedTerminalMode(paneID, mode string) Screen {
+	_, focus := s.Top().Page().FocusedLeaf()
+	return s.withTerminalMode(focus.ID(), paneID, mode)
+}
+
+func (s Screen) withTerminalMode(regionID, paneID, mode string) Screen {
+	s = s.UpdateRegion(regionID, func(current Region) Region {
+		current.terminalPane, current.terminalMode = paneID, mode
+		return current
+	})
+	if mode == TerminalInputMode {
+		s = s.UpdateTerminalBuffer(paneID, TerminalBuffer.JumpBottom)
+	}
+	return s.WithChord(s.Chord().Clear())
 }
 
 // TerminalRegion resolves a region displaying a pane directly or through its
@@ -368,6 +453,11 @@ func (r Region) ExclusiveKeys() bool {
 	if r.viewKey == "paint" && (mode == PaintTextMode || mode == PaintPaletteMode) {
 		return true
 	}
+	return r.terminalInputActive()
+}
+
+func (r Region) terminalInputActive() bool {
+	mode := r.LocalMode()
 	return r.kind == RegionTerminal && (mode == TerminalInputMode || mode == TerminalLeaderMode)
 }
 
@@ -383,19 +473,13 @@ func (r Region) terminalModeCapability(name, hint, mode string) Capability {
 			if p, _ := rs.Screen().Top().Page().FocusedLeaf(); p.paneExited(r.PaneID()) {
 				return rs
 			}
-			s := rs.Screen().UpdateRegion(r.ID(), func(current Region) Region {
-				current.terminalPane, current.terminalMode = r.PaneID(), mode
-				return current
-			})
-			if mode == TerminalInputMode {
-				s = s.UpdateTerminalBuffer(r.PaneID(), TerminalBuffer.JumpBottom)
-			}
+			s := rs.Screen().withTerminalMode(r.ID(), r.PaneID(), mode)
 			if mode == TerminalBrowseMode && args.Bool("returnToTabRegion", false) {
 				if page, moved := s.Top().Page().focusTabReturn(); moved {
 					s = s.withTop(page)
 				}
 			}
-			return rs.WithScreen(s.WithChord(s.Chord().Clear()))
+			return rs.WithScreen(s)
 		},
 	}
 }

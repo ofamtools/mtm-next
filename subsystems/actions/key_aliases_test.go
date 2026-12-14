@@ -106,16 +106,19 @@ func TestKeyAliasNeverTypesOrSearches(t *testing.T) {
 
 func TestKeyAliasTerminalPassThroughAndLeader(t *testing.T) {
 	eng := aliasEngine()
-	terminal := func(mode string) values.Screen {
-		region := values.NewRegion(values.RegionSpec{ID: "t.pty", Kind: values.RegionTerminal, PaneID: "p1", Mode: mode})
-		return aliasScreen(values.NewPage(values.PageSpec{ID: "t", Regions: []values.Region{region}}), vimAliases)
-	}
+	region := values.NewRegion(values.RegionSpec{ID: "t.pty", Kind: values.RegionTerminal, PaneID: "p1"})
+	page := values.NewPage(values.PageSpec{ID: "t", Regions: []values.Region{region}})
+	live := aliasScreen(page, vimAliases).EnterFocusedTerminal("p1")
 	for _, k := range []string{"left", "down", "up", "right", "pgdown", "pgup"} {
-		if ev := eng.Evaluate(key(k), terminal(values.TerminalInputMode)); !ev.PassThrough() {
+		if ev := eng.Evaluate(key(k), live); !ev.PassThrough() {
 			t.Fatalf("%s in live terminal = %v, want PassThrough", k, ev.Outcome())
 		}
 	}
-	mustCommand(t, eng.Evaluate(key("left"), terminal(values.TerminalLeaderMode)), "terminal.focusLeft")
+	leader := eng.Execute(eng.Evaluate(values.CommandEvent{Command: values.Command{Verb: "terminal.leader"}}, live))
+	if leader.Failed() {
+		t.Fatalf("enter leader mode: %v", leader.State().Err())
+	}
+	mustCommand(t, eng.Evaluate(key("left"), leader.Screen()), "terminal.focusLeft")
 }
 
 func TestKeyAliasOptOutAndAbsentSettings(t *testing.T) {

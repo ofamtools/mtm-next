@@ -179,11 +179,11 @@ func TestRecordUndoPreservesEditingAndPickerBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	ref := pane.Ref()
-	page, err := proto.UI().Open(values.Route{View: "terminal", Ref: &ref, Params: values.Map{"mode": values.TerminalInputMode}})
+	page, err := proto.UI().Open(values.Route{View: "terminal", Ref: &ref})
 	if err != nil {
 		t.Fatal(err)
 	}
-	terminal := proto.UI().Mount(page)
+	terminal := listKeys(t, proto, proto.UI().Mount(page), "i")
 	if ev := proto.Actions().Evaluate(values.KeyEvent{Key: "u", Text: "u"}, terminal); !ev.PassThrough() {
 		t.Fatalf("terminal u = %s, want pass-through", ev.Outcome())
 	}

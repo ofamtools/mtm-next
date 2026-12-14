@@ -415,6 +415,11 @@ func (a *PageAssembler) pagesSource(_ values.RegionConfig, title string) (values
 	if err != nil {
 		return values.Nav{}, err
 	}
+	mode := a.settings.String("pages.pickerSort", "frecency")
+	usage, latest, err := a.pagePickerUsage()
+	if err != nil {
+		return values.Nav{}, err
+	}
 	shortcuts := a.pageShortcuts()
 	rows := make([]values.Record, 0, set.Len())
 	for _, rec := range set.Items() {
@@ -424,8 +429,10 @@ func (a *PageAssembler) pagesSource(_ values.RegionConfig, title string) (values
 		}
 		raw := rec.Raw()
 		raw["keys"] = pageShortcutKeys(cfg, shortcuts)
+		raw["description"] = pageUsageSummary(rec.Field("description").DisplayText(), usage[rec.Ref().ID])
 		rows = append(rows, values.NewRecord(rec.Ref(), rec.Schema(), raw, a.reader, nil))
 	}
+	orderPagePickerRows(rows, usage, latest, mode)
 	return values.NewNav(title, values.NewRecordSet(rows, a.reader)), nil
 }
 

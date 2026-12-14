@@ -13,5 +13,5 @@ func (s Screen) ReplaceActiveTab(page Page) Screen {
 	before := s
 	s.layers = s.layers.OpenTab(page)
 	s.tabs = s.tabs.withActivePage(s.layers.Base().Page())
-	return s.RecordJumpFrom(before)
+	return s.withTerminalActivation(Screen{}).RecordJumpFrom(before)
 }

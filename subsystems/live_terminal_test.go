@@ -212,6 +212,10 @@ while IFS= read -r line; do printf 'got %s\n' "$line"; done
 			effects = probe.step(t, outcome)
 		}
 		probe.requireViewport(t, probe.requireEffect(t, effects, "pty.attach"))
+		if i == 0 {
+			probe.requireMode(t, values.TerminalBrowseMode)
+			probe.key(t, "i")
+		}
 		probe.requireMode(t, values.TerminalInputMode)
 		page := probe.screen.Top().Page()
 		nav, viewer := page.Regions()[0], page.Regions()[1]

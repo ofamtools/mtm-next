@@ -7,7 +7,7 @@
       "name": "name",
       "type": "string",
       "required": true,
-      "description": "the register's one-character name: \" (last yank or delete), 0 (last yank), a-z, - (small delete), + (clipboard), * (selection), % (focused record), / (last filter), : (last command), . (last insert)"
+      "description": "the register's name: default for the default ref list, or \" (last yank or delete), 0 (last yank), a-z, - (small delete), + (clipboard), * (selection), % (focused record), / (last filter), : (last command), . (last insert)"
     },
     {
       "name": "value",
@@ -50,6 +50,16 @@
       "description": "how many records the value refers to (its holds relations)"
     },
     {
+      "name": "cycleRefs",
+      "type": "list",
+      "description": "Ordered kind:id references in this register’s navigation slot"
+    },
+    {
+      "name": "cycleCurrent",
+      "type": "string",
+      "description": "The current kind:id reference in this register’s navigation slot"
+    },
+    {
       "name": "source",
       "type": "string",
       "description": "where the record comes from (D3 provenance): builtin, or runtime for what lives in this session"
@@ -71,6 +81,8 @@
     "value",
     "valueKind",
     "refCount",
+    "cycleRefs",
+    "cycleCurrent",
     "origin"
   ],
   "relations": [

@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page recency and ref-list cycling</title>
+<style>
+  :root { color-scheme: light dark; font: 16px system-ui; }
+  body { max-width: 72rem; margin: auto; padding: 1.5rem; }
+  h1, h2, h3 { line-height: 1.2; }
+  h2 { margin-top: 2rem; }
+  details, article { border: 1px solid #8886; border-radius: .4rem; padding: .6rem; margin: .4rem 0; }
+  summary, button, label { cursor: pointer; }
+  code { color: light-dark(#154f8e, #9ccaff); }
+  small { color: light-dark(#315a40, #a5d5aa); font: 700 .75rem system-ui; }
+  small.cross { color: light-dark(#834019, #ffb785); }
+  input { margin-left: .3rem; }
+  mark { outline: 2px solid #ca9247; }
+  figure { margin: 1rem 0; }
+  figure svg { max-width: 100%; height: auto; }
+  th, td { text-align: left; padding: .3rem .8rem .3rem 0; }
+</style>
+<main>
+<h1>Page recency and ref-list cycling</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Boundary crossings</label>
+<details><summary><code>values/page_usage.go</code></summary>
+  <details><summary><code>PageUsage</code> <small>PURE</small></summary>
+    <a href="#usage">LastAccessed · LastExited · Visits · Access · Exit · Merge · Frecency · Properties</a>
+  </details>
+  <details><summary><code>Screen</code></summary>
+    <a href="#track">PageUsageTransition</a>
+  </details>
+  <details><summary><code>PageVisit</code> <small>PURE</small></summary>
+    <a href="#usage">Key · View · Ref · ReadPageUsage</a>
+  </details>
+</details>
+<details><summary><code>subsystems/page_usage.go</code></summary>
+  <details><summary><code>TurnCoordinator</code></summary>
+    <a href="#track">trackPageUsage</a>
+  </details>
+  <details><summary><code>Prototype</code></summary>
+    <a href="#track">pageUsageUpdate · WithPageUsageClock</a>
+  </details>
+</details>
+<details><summary><code>ui/config_loader.go</code></summary>
+  <details><summary><code>PageAssembler</code></summary>
+    <a href="#picker">pagesSource</a>
+  </details>
+</details>
+<details><summary><code>ui/page_picker_usage.go</code></summary>
+  <details><summary><code>PageAssembler</code></summary>
+    <a href="#picker">pagePickerUsage · orderPagePickerRows · pageUsageSummary</a>
+  </details>
+</details>
+<details><summary><code>values/ref_lists.go</code></summary>
+  <details><summary><code>RefListRing</code> <small>PURE</small></summary>
+    <a href="#ring">Refs · Current · NewRefListRing · Properties · Add · Remove · Step</a>
+  </details>
+</details>
+<details><summary><code>subsystems/ref_lists.go</code></summary>
+  <details><summary><code>Prototype</code></summary>
+    <a href="#register">reflist.add · reflist.remove · reflist.clear · reflist.next · reflist.prev · reflist.use · reflist.pick</a>
+    <a href="#register">registerRefListSteps · refListRegister · loadRefList · saveRefList · editRefList · stepRefList</a>
+  </details>
+</details>
+<details><summary><code>values/terminal.go</code></summary>
+  <details><summary><code>Screen</code></summary>
+    <a href="#input">withTerminalActivation · EnterFocusedTerminal · withTerminalMode</a>
+  </details>
+</details>
+<details><summary><code>catalog/verbs.json</code></summary>
+  <a href="#open-tab">portal.attachLive</a>
+</details>
+</nav>
+<h2>Behavior and calls</h2>
+<article id="usage">
+  <h3>PageUsage <small>PURE</small></h3>
+  <p>Track visits, access time and exit time per mounted route. The coordinator supplies one clock reading for the transition. Merge sums visits and keeps the latest timestamps across routes of the same page definition.</p>
+  <p><small>INTERNAL</small> Access and Exit use latestUsageTime to preserve the latest timestamp. Merge sums visits and uses the same timestamp comparison. Frecency uses an exponential weight with a 72-hour half-life. Ref derives a stable usage-record key from the route key.</p>
+</article>
+<article id="track" data-cross>
+  <h3>trackPageUsage <small class="cross">CROSS-SUBSYSTEM</small></h3>
+  <p>Compare the previous and settled base and inner routes. A route leaving the chain records an exit. A new route records an access. Overlay activity leaves the base chain intact.</p>
+  <p><small class="cross">CROSS-SUBSYSTEM</small> Screen.CurrentLocation identifies mounted routes. Records.RecordBookkeeping persists the whole transition through the ordinary record property pipeline in one transaction. Its observations leave content revisions, unrelated follower caches, and undo history alone.</p>
+  <p><small>CROSS-TYPE</small> PageUsage.Access and PageUsage.Exit update values.</p>
+</article>
+<article id="picker" data-cross>
+  <h3>pagesSource <small class="cross">CROSS-SUBSYSTEM</small></h3>
+  <p>The existing page picker joins each page definition with its accumulated usage. Frecency weights frequency by recency. Recency uses last access. Default sorts alphabetically. All ties use alphabetic page title then ID.</p>
+  <p><small class="cross">CROSS-SUBSYSTEM</small> GraphReader.Query reads pages, shortcuts and usage. The configured picker shows the last access date and visit count with the description.</p>
+  <p><small>CROSS-TYPE</small> PageUsage.Merge and PageUsage.Frecency provide the rankings.</p>
+</article>
+<article id="ring">
+  <h3>RefListRing <small>PURE</small></h3>
+  <p>Keep refs in insertion order and cycle in either direction, wrapping at the ends. Adding an existing ref preserves its position. Removing the current ref resets the cursor. The next forward or backward step starts at the first or last ref.</p>
+  <p><small>INTERNAL</small> Add and Remove identify refs by equality. Step computes wrapped position.</p>
+</article>
+<article id="register" data-cross>
+  <h3>reflist.* <small class="cross">CROSS-SUBSYSTEM</small></h3>
+  <p>One register name has independent yank and ref-list properties. Use selects the active register. Pick displays register names through the shared modal. Add and Remove can use either the supplied or focused ref. Next and Prev send the selected ref to the normal route resolver.</p>
+  <p><small>INTERNAL</small> registerRefListSteps registers handlers. editRefList and stepRefList use loadRefList, which resolves names through registerRef. The picker lists slots from existing register records and uses openRecordPicker. Missing refs remain in the register and cycling advances past them.</p>
+  <p><small class="cross">CROSS-SUBSYSTEM</small> Records.Load, Record.Patch, the setting record, the shared route opener, and RunState.Invoke persist slots, open the selected ref and dispatch picker choices.</p>
+  <p><small>CROSS-TYPE</small> RefListRing applies order and cursor changes.</p>
+</article>
+<article id="input" data-cross>
+  <h3>withTerminalActivation <small>CROSS-TYPE</small></h3>
+  <p>Compare focused terminal identities across navigation. A newly focused terminal starts in browse mode under the policy. Explicitly entering input on the current terminal keeps that mode. Ref-list next and previous use route.open. Jump restoration, the outer and inner tab activators, Live Panes rail and asynchronous page followers, and route.open all converge on the screen’s focus-transition guard. Portal’s explicit Live action and the existing spawn input setting still request attachment.</p>
+  <p><small>INTERNAL</small> Screen.withTerminalMode applies browse mode and clears the terminal chord on activation. The jump recorder only observes route changes.</p>
+  <p><small>CROSS-TYPE</small> Page.FocusedLeaf, Page.TerminalRegion, Region.LocalMode and SettingsReader.Bool identify the active terminal and policy.</p>
+</article>
+<article id="open-tab" data-cross>
+  <h3>portal.attachLive <small class="cross">CROSS-SUBSYSTEM</small></h3>
+  <p>The Portal’s Live row uses the declarative <code>portal.attachLive</code> composition. It opens the terminal with <code>region.openTab</code>, then calls <code>ui.run</code> to request terminal input on the new responder chain.</p>
+  <p><small class="cross">CROSS-SUBSYSTEM</small> region.openTab mounts and focuses the terminal. ui.run invokes terminal.enterInput against the focused screen.</p>
+</article>
+<figure aria-label="Passive navigation opens browse mode; explicit attachment enters live input.">
+<figcaption>Terminal focus and attachment</figcaption>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 795.356 181.8" width="795.356" height="181.8" style="--bg:#f5f5f5;--fg:#333333;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="Nav" data-to="Screen" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="236.81900000000002,58.45 284.819,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Screen" data-to="Browse" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="463.113,58.45 511.113,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Attach" data-to="Live" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="162.719,123.35000000000001 210.719,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="Nav" data-label="Ref list, history, tabs, or rail" data-shape="rectangle">
+  <rect x="40.00000000000004" y="40" width="196.819" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="138.40950000000004" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Ref list, history, tabs, or rail</text>
+</g>
+<g class="node" data-id="Screen" data-label="Screen focus transition" data-shape="rectangle">
+  <rect x="284.819" y="40" width="178.29399999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="373.966" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Screen focus transition</text>
+</g>
+<g class="node" data-id="Browse" data-label="New terminal starts in browse mode" data-shape="rectangle">
+  <rect x="511.113" y="40" width="244.243" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="633.2345" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">New terminal starts in browse mode</text>
+</g>
+<g class="node" data-id="Attach" data-label="Explicit attach" data-shape="rectangle">
+  <rect x="40" y="104.9" width="122.71900000000001" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="101.3595" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Explicit attach</text>
+</g>
+<g class="node" data-id="Live" data-label="Live input on focused pane" data-shape="rectangle">
+  <rect x="210.719" y="104.9" width="197.56" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="309.499" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Live input on focused pane</text>
+</g>
+</svg>
+</figure>
+<h2>Boundary crossings</h2>
+<table>
+<thead><tr><th>Caller</th><th>Destination</th><th>Data</th></tr></thead>
+<tbody>
+<tr><td>Turn coordinator</td><td>Records</td><td>Route usage</td></tr>
+<tr><td>Records</td><td>Data store</td><td>Bookkeeping batch</td></tr>
+<tr><td>Page assembler</td><td>Graph reader</td><td>Usage records</td></tr>
+<tr><td>Ref-list verbs</td><td>Records and config</td><td>Register slot</td></tr>
+<tr><td>Ref-list cycling</td><td>Route action</td><td>Selected ref</td></tr>
+<tr><td>Screen focus transitions</td><td>Screen</td><td>Focus transition</td></tr>
+</tbody>
+</table>
+<h2>Configuration and properties</h2>
+<ul>
+<li><code>pages.pickerSort</code> defaults to <code>frecency</code>, with <code>recency</code> and <code>default</code> options.</li>
+<li><code>navigation.refListCycling</code> enables the default cycle bindings.</li>
+<li><code>navigation.refListRegister</code> stores the chosen register name.</li>
+<li><code>panes.neverAutoLiveOnCycle</code> makes focused terminals enter in browse mode.</li>
+<li><code>page.usage</code> stores route key, view, access and exit timestamps, and visit count.</li>
+<li><code>register</code> exposes the ref list and its cursor alongside the yank slot.</li>
+</ul>
+</main>
+<script>
+const search = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const boundary = document.querySelector('#boundary');
+const cards = [...document.querySelectorAll('article')];
+const index = [...document.querySelectorAll('nav > details')];
+document.querySelector('#expand').onclick = () => document.querySelectorAll('details').forEach(d => d.open = true);
+document.querySelector('#collapse').onclick = () => document.querySelectorAll('details').forEach(d => d.open = false);
+function filter() {
+  for (const item of [...cards, ...index]) {
+    const card = item.matches('article') ? item : document.querySelector(item.querySelector('a').hash);
+    item.hidden = (boundary.checked && !card.hasAttribute('data-cross')) ||
+      !item.textContent.toLowerCase().includes(search.value.toLowerCase());
+  }
+}
+function mark() {
+  for (const item of [...cards, ...index]) {
+    const active = highlight.value && item.textContent.toLowerCase().includes(highlight.value.toLowerCase());
+    item.style.outline = active ? '2px solid #ca9247' : '';
+  }
+}
+search.oninput = boundary.onchange = filter;
+highlight.oninput = mark;
+</script>
+</html>
