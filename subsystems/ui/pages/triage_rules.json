@@ -1,0 +1,39 @@
+{
+  "id": "triage_rules",
+  "title": "Triage Rules",
+  "description": "Inspect, prioritize and edit rules for detection and promotion.",
+  "defaultContainer": "tab",
+  "splitRatioSetting": "index.listWidth",
+  "live": true,
+  "focus": "rules",
+  "regions": [
+    {
+      "id": "rules",
+      "title": "Rules",
+      "kind": "list",
+      "mode": "triage-rules",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "columns": ["title", "trigger", "action", "priority", "enabled"],
+      "source": {
+        "from": "query",
+        "kind": "triage.rule",
+        "includeArchived": true,
+        "queryFilter": true,
+        "sort": [
+          {"field": "priority", "desc": true},
+          {"field": "title"}
+        ]
+      }
+    },
+    {
+      "id": "rule",
+      "title": "Rule Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "rules",
+      "source": {"from": "record"}
+    }
+  ]
+}

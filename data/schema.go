@@ -283,16 +283,26 @@ func (c StatusColumn) Names() []string {
 	return out
 }
 
+// RollupSpec counts distinct records reached by a relation. EmptyFields
+// requires each named member field to have no value or an empty string.
+type RollupSpec struct {
+	CountField  string   `json:"countField,omitempty"`
+	AnyField    string   `json:"anyField,omitempty"`
+	ActiveOnly  bool     `json:"activeOnly,omitempty"`
+	EmptyFields []string `json:"emptyFields,omitempty"`
+}
+
 // RelationSpec declares a relation kind a noun shows a section for.
 type RelationSpec struct {
-	Kind            string   `json:"kind"`
-	Title           string   `json:"title,omitempty"`
-	TargetKinds     []string `json:"targetKinds,omitempty"`
-	Direction       string   `json:"direction,omitempty"` // outgoing (default), incoming, both
-	InForm          bool     `json:"inForm,omitempty"`
-	FormField       string   `json:"formField,omitempty"`
-	FormAddLabel    string   `json:"formAddLabel,omitempty"`
-	FormDescription string   `json:"formDescription,omitempty"`
+	Kind            string      `json:"kind"`
+	Title           string      `json:"title,omitempty"`
+	TargetKinds     []string    `json:"targetKinds,omitempty"`
+	Direction       string      `json:"direction,omitempty"` // outgoing (default), incoming, both
+	InForm          bool        `json:"inForm,omitempty"`
+	FormField       string      `json:"formField,omitempty"`
+	FormAddLabel    string      `json:"formAddLabel,omitempty"`
+	FormDescription string      `json:"formDescription,omitempty"`
+	Rollup          *RollupSpec `json:"rollup,omitempty"`
 	// LinkFrom derives this relation from the record's own fields (see
 	// LinkRule in link_rules.go).
 	LinkFrom []LinkRule `json:"linkFrom,omitempty"`

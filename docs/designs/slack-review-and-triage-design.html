@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slack review and triage</title>
+<style>
+body{max-width:66rem;margin:2rem auto;padding:0 1rem;background:#f4f7fa;color:#172839;font:16px/1.55 system-ui}
+nav,article,figure{margin:1rem 0;padding:1rem 1.25rem;background:#fff;border:1px solid #cbd7e2;border-radius:.5rem}
+h1,h2{line-height:1.2} a{color:#205783} code{color:#713891} strong{color:#245d49}
+details details{margin-left:1rem} label{display:inline-block;margin:.25rem}
+pre{overflow:auto;background:#f4f7fa;padding:.65rem} figure svg{display:block;width:100%;height:auto}
+article[data-highlight]{outline:3px solid #b2740b} table{width:100%;border-collapse:collapse}
+td,th{text-align:left;padding:.55rem;border-bottom:1px solid #cbd7e2}
+</style>
+<h1>Slack review and triage</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button>
+<button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-boundary calls</label>
+<details open><summary><code>data/schema.go</code> and <code>data/rollup.go</code></summary>
+<details open><summary>RelationSpec · RollupSpec</summary><a href="#rollup">countField, anyField, activeOnly, emptyFields</a></details>
+<details open><summary>txn</summary><a href="#rollup">refreshRelationRollups</a></details></details>
+<details open><summary><code>data/store.go</code></summary>
+<details open><summary>Store</summary><a href="#transaction">write, Open, relation rollup backfill</a></details></details>
+<details open><summary><code>data/slack_ingest.go</code> and <code>data/slack_triage.go</code></summary>
+<details open><summary>Store · TriageOutcome · SlackMessageInput</summary><ul>
+<li><a href="#intake">UpsertSlackMessage, Slack ingest result</a></li>
+<li><a href="#rules">EvaluateTriageRules, matching and actions</a></li>
+<li><a href="#mutations">DismissSlackThread, DismissSlackMessage, PromoteSlackThread</a></li>
+</ul></details></details>
+<details open><summary><code>subsystems/slack_triage_verbs.go</code></summary>
+<details open><summary>Prototype</summary><a href="#verbs">registerSlackTriageVerbs, ingest, dismiss, promote</a></details></details>
+<details open><summary><code>data/nouns/</code> and <code>subsystems/ui/pages/</code></summary>
+<ul><li><a href="#pages">Slack Review, Oncall Actions, Triage Rules</a></li>
+<li><a href="#rollup">slack.thread</a></li><li><a href="#rules">triage.rule</a></li></ul></details>
+</nav>
+<figure aria-label="Flow from Slack input and record changes to the review queue and automation artifacts">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980.443 181.8" width="980.443" height="181.8" style="--bg:#f5f5f5;--fg:#333333;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="Ingest" data-to="Rules" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="146.417,58.45 188.85950000000003,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Rules" data-to="Tx" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="367.1535,58.45 399.48975,58.45 399.48975,90.9 420.711,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Read" data-to="Tx" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="378.2685,123.35000000000001 399.48975,123.35000000000001 399.48975,90.9 420.711,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Tx" data-to="Rollup" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="594.559,90.9 618.559,90.9 618.559,58.45 642.559,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Rollup" data-to="Queue" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="768.242,58.45 816.242,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Tx" data-to="Action" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="594.559,90.9 618.559,90.9 618.559,123.35000000000001 642.559,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="Ingest" data-label="Slack input" data-shape="rectangle">
+  <rect x="40" y="40" width="106.417" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="93.2085" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Slack input</text>
+</g>
+<g class="node" data-id="Rules" data-label="Trigger and predicates" data-shape="rectangle">
+  <rect x="188.85950000000003" y="40" width="178.29399999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="278.0065" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Trigger and predicates</text>
+</g>
+<g class="node" data-id="Tx" data-label="Store write transaction" data-shape="rectangle">
+  <rect x="420.711" y="72.45" width="173.848" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="507.635" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Store write transaction</text>
+</g>
+<g class="node" data-id="Read" data-label="Record read or dismissal" data-shape="rectangle">
+  <rect x="188.85950000000003" y="104.9" width="189.40899999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="283.564" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Record read or dismissal</text>
+</g>
+<g class="node" data-id="Rollup" data-label="Relation rollup" data-shape="rectangle">
+  <rect x="642.559" y="40" width="125.68299999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="705.4005" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Relation rollup</text>
+</g>
+<g class="node" data-id="Queue" data-label="Review queue" data-shape="rectangle">
+  <rect x="816.242" y="40" width="124.20099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="878.3425" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Review queue</text>
+</g>
+<g class="node" data-id="Action" data-label="Task or queued delivery" data-shape="rectangle">
+  <rect x="642.559" y="104.9" width="186.44500000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="735.7814999999999" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Task or queued delivery</text>
+</g>
+</svg>
+</figure>
+<article id="transaction"><h2><code>Store.write</code> <strong>CROSS-TYPE</strong></h2>
+<p>Run the rollup after the operation builds its changes and after the record timestamps are finalized and before the change set is persisted. Manual edge changes, archive and restore, read toggles, ingestion, and undo or redo share this boundary. Open-time backfill brings pre-existing threads into the review queue when the schema changes.</p>
+<p><strong>CROSS-TYPE</strong> <code>Store.write</code> calls <code>txn.refreshRelationRollups</code> and <code>txn.flushTouched</code>. <strong>INTERNAL</strong> <code>Store.Open</code> invokes the store backfill when needed.</p></article>
+<article id="rollup"><h2><code>RollupSpec</code> <strong>CROSS-TYPE</strong></h2>
+<p>Each matching edge contributes at most one related record. Membership changes and changes to the related record refresh the affected owners. The output properties remain ordinary schema properties. The transaction records changed totals with the operation that produced them.</p>
+<pre>{
+  "kind": "thread", "direction": "incoming", "targetKinds": ["slack.message"],
+  "rollup": {
+    "countField": "unreadCount", "anyField": "hasUnread",
+    "activeOnly": true, "emptyFields": ["readAt", "dismissedAt"]
+  }
+}</pre>
+<p><strong>INTERNAL</strong> <code>txn.refreshRelationRollups</code> gathers affected relations from the change stream, reads their current members and writes changed properties. <strong>CROSS-TYPE</strong> The registry supplies relation specifications. Record accessors supply member kind, archive state and field values.</p></article>
+<article id="intake"><h2><code>Store.UpsertSlackMessage</code> <strong>CROSS-TYPE</strong></h2>
+<p>Keep the existing entry point. A structured result also exposes skips and matched rules to <code>slack.ingest</code>. Evaluate detection predicates against the prospective message and the existing or prospective thread before creating any Slack records. A reply counts as unread when its initial read and dismissal values are empty.</p>
+<p><strong>INTERNAL</strong> The entry point delegates to the transaction-based ingest operation. <strong>CROSS-TYPE</strong> The transaction resolves message and thread identities, evaluates rules, and applies the selected actions.</p></article>
+<article id="rules"><h2><code>Store.EvaluateTriageRules</code> <strong>CROSS-TYPE</strong></h2>
+<p>Read active, enabled rules in descending priority. Predicates combine across fields and accept alternative values within channel, author, tag and task type. An ignore or skip decision ends detection before writes. Higher-priority categorization takes precedence. The action plan may watch a thread, ensure a linked task, queue a delivery or record a notification. Existing signal fields and actions remain available.</p>
+<p><strong>CROSS-TYPE</strong> The evaluator reads rule and context record values. <strong>INTERNAL</strong> Predicate evaluation uses the same matcher for detect and promote. Applying the outcome uses ordinary record creates, patches and relations within the invoking transaction.</p></article>
+<article id="mutations"><h2>Dismiss and promote <strong>CROSS-TYPE</strong></h2>
+<p>Dismissal stamps a message or the currently unread messages in a thread. Promotion resolves a message to its thread, sets the watch status, evaluates promotion rules and optionally ensures a task. Tasks and deliveries retain links to their source records.</p>
+<p><strong>INTERNAL</strong> Store entry points run within <code>Store.write</code>. <strong>CROSS-TYPE</strong> The transaction resolves the thread, patches the selected records and runs rule actions.</p></article>
+<article id="verbs" data-boundary><h2>Slack triage steps <strong>CROSS-SUBSYSTEM</strong></h2>
+<p><kbd>Enter</kbd> uses the existing Open action. <kbd>m</kbd> uses Toggle Read. <kbd>x</kbd> dismisses the focused Slack record and <kbd>w</kbd> promotes its thread. The catalog exposes ingest, dismiss and promote through the shared dispatcher.</p>
+<p><strong>INTERNAL</strong> <code>Prototype.registerSlackTriageVerbs</code> installs the four steps. <strong>CROSS-SUBSYSTEM</strong> Steps resolve a subject through <code>RunState</code>, call the store and reload the active screen on success.</p></article>
+<article id="pages" data-boundary><h2>Page declarations <strong>CROSS-SUBSYSTEM</strong></h2>
+<table><thead><tr><th>Page</th><th>Collection</th><th>Follower</th></tr></thead><tbody>
+<tr><td>Slack Review</td><td>Unread threads, newest activity first</td><td>Messages and thread detail</td></tr>
+<tr><td>Oncall Actions</td><td>Active categorized items grouped by task type</td><td>Action detail</td></tr>
+<tr><td>Triage Rules</td><td>Rules ordered by priority, including archived rules</td><td>Editable rule detail</td></tr>
+</tbody></table></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>Caller</th><th>Owner</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Catalog steps</td><td>Store</td><td>Atomic Slack mutations</td></tr>
+<tr><td>Store transaction</td><td>Registry</td><td>Relation and rollup schema</td></tr>
+<tr><td>Page collection</td><td>Record query</td><td>Filter, group, sort</td></tr>
+<tr><td>Rule actions</td><td>Record storage</td><td>Task, delivery, source edges</td></tr>
+</tbody></table>
+<script>
+const filter = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const boundary = document.querySelector('#boundary');
+function refresh() {
+  const query = filter.value.trim().toLowerCase();
+  const term = highlight.value.trim().toLowerCase();
+  for (const card of document.querySelectorAll('article')) {
+    const text = card.textContent.toLowerCase();
+    card.hidden = !text.includes(query) || (boundary.checked && !card.hasAttribute('data-boundary'));
+    card.toggleAttribute('data-highlight', Boolean(term) && text.includes(term));
+  }
+}
+filter.oninput = highlight.oninput = boundary.onchange = refresh;
+document.querySelector('#expand').onclick = () => document.querySelectorAll('details').forEach(item => { item.open = true; });
+document.querySelector('#collapse').onclick = () => document.querySelectorAll('details').forEach(item => { item.open = false; });
+</script>
+</html>

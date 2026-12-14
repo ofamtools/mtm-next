@@ -15,6 +15,8 @@
     {"name": "summary", "type": "string", "description": "Thread summary"},
     {"name": "url", "type": "string", "description": "Link to the thread in Slack"},
     {"name": "lastMessageAt", "type": "string", "description": "When the newest message was sent, in RFC 3339"},
+    {"name": "unreadCount", "type": "int", "default": 0, "bookkeeping": true, "description": "Number of active messages without a read or dismissal time"},
+    {"name": "hasUnread", "type": "bool", "default": false, "bookkeeping": true, "description": "Whether the thread has an active unread, undismissed message"},
     {"name": "readAt", "type": "string", "description": "When the thread was read, in RFC 3339"}
   ],
   "defaultColumns": ["summary", "channelId", "watchStatus", "taskType", "lastMessageAt"],
@@ -27,7 +29,13 @@
       "kind": "author", "title": "Started by", "targetKinds": ["slack.user"], "direction": "outgoing",
       "linkFrom": [{"field": "authorSlackId", "match": "slackId", "create": true}]
     },
-    {"kind": "thread", "title": "Messages", "targetKinds": ["slack.message"], "direction": "incoming"},
+    {
+      "kind": "thread", "title": "Messages", "targetKinds": ["slack.message"], "direction": "incoming",
+      "rollup": {
+        "countField": "unreadCount", "anyField": "hasUnread",
+        "activeOnly": true, "emptyFields": ["readAt", "dismissedAt"]
+      }
+    },
     {"kind": "participant", "title": "Participants", "targetKinds": ["slack.user"], "direction": "outgoing"},
     {"kind": "source", "title": "Source tasks", "targetKinds": ["task"], "direction": "both"},
     {"kind": "derived_from", "title": "Related tasks and prompts", "targetKinds": ["task", "prompt"], "direction": "both"},

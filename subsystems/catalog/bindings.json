@@ -919,5 +919,10 @@
   {"nounKind":"list","mode":"multi-select","keys":["ctrl+a"],"verb":"list.setSelection","args":{"action":"toggle"},"hint":"toggle all visible"},
   {"nounKind":"list","mode":"multi-select","keys":["ctrl+x"],"verb":"list.setSelection","args":{"action":"clear"},"hint":"clear selection"},
   {"nounKind":"list","mode":"multi-select-browse","keys":["ctrl+a"],"verb":"list.setSelection","args":{"action":"toggle"},"hint":"toggle all visible"},
-  {"nounKind":"list","mode":"multi-select-browse","keys":["ctrl+x"],"verb":"list.setSelection","args":{"action":"clear"},"hint":"clear selection"}
+  {"nounKind":"list","mode":"multi-select-browse","keys":["ctrl+x"],"verb":"list.setSelection","args":{"action":"clear"},"hint":"clear selection"},
+  {"nounKind": "slack.thread", "keys": ["x"], "verb": "slack.thread.dismiss", "args": {"ref": "$subject"}, "when": "!facts.overlay", "exceptModes": ["insert", "normal", "query-input", "query-pattern", "query-badges", "query-config"], "hint": "dismiss thread"},
+  {"nounKind": "slack.message", "keys": ["x"], "verb": "slack.message.dismiss", "args": {"ref": "$subject"}, "when": "!facts.overlay", "exceptModes": ["insert", "normal", "query-input", "query-pattern", "query-badges", "query-config"], "hint": "dismiss message"},
+  {"nounKind": "slack.thread", "keys": ["w"], "verb": "slack.thread.promote", "args": {"ref": "$subject"}, "when": "!facts.overlay", "exceptModes": ["insert", "normal", "query-input", "query-pattern", "query-badges", "query-config"], "hint": "watch thread"},
+  {"nounKind": "slack.message", "keys": ["w"], "verb": "slack.thread.promote", "args": {"ref": "$subject"}, "when": "!facts.overlay", "exceptModes": ["insert", "normal", "query-input", "query-pattern", "query-badges", "query-config"], "hint": "watch thread"},
+  {"nounKind": "list", "mode": "triage-rules", "keys": ["g", "c"], "verb": "records.create", "args": {"kind": "triage.rule", "fields": {"title": "New triage rule", "enabled": false}}, "when": "!facts.overlay", "exceptModes": ["insert", "normal", "query-input", "query-pattern", "query-badges", "query-config"], "hint": "create rule draft"}
 ]

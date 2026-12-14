@@ -13,7 +13,8 @@
       "name": "when",
       "type": "string",
       "description": "expression over the signal's fields: source == \"github\" && author == \"dependabot[bot]\"",
-      "showFormat": "code"
+      "showFormat": "code",
+      "default": "false"
     },
     {
       "name": "action",
@@ -24,9 +25,16 @@
         "mark_actionable",
         "snooze",
         "tag",
-        "relate_task"
+        "relate_task",
+        "ignore",
+        "skip",
+        "categorize",
+        "watch",
+        "create_task",
+        "run_prompt",
+        "notify"
       ],
-      "description": "what to do with a signal the rule matches"
+      "description": "Action to take when the rule matches"
     },
     {
       "name": "actionValue",
@@ -44,15 +52,91 @@
       "type": "bool",
       "default": true,
       "description": "a rule that is off is kept and never runs"
+    },
+    {
+      "name": "trigger",
+      "type": "enum",
+      "default": "on_detect",
+      "enum": [
+        "on_detect",
+        "on_promote"
+      ],
+      "description": "When to evaluate this rule"
+    },
+    {
+      "name": "matchChannel",
+      "type": "list",
+      "description": "Slack channel IDs or names that match"
+    },
+    {
+      "name": "matchAuthor",
+      "type": "list",
+      "description": "Slack author IDs, handles or email addresses that match"
+    },
+    {
+      "name": "matchTag",
+      "type": "list",
+      "description": "Tag names that match on the message or thread"
+    },
+    {
+      "name": "matchPattern",
+      "type": "string",
+      "showFormat": "code",
+      "description": "Go regular expression matched against the message body or thread summary"
+    },
+    {
+      "name": "matchThread",
+      "type": "string",
+      "description": "A thread key or watch status such as watching or unwatched"
+    },
+    {
+      "name": "matchTaskType",
+      "type": "list",
+      "description": "Action item categories that match on the message or thread"
+    },
+    {
+      "name": "matchSource",
+      "type": "string",
+      "description": "Source that matches, such as slack, signal or *"
+    },
+    {
+      "name": "taskType",
+      "type": "string",
+      "description": "Action item category applied by categorize or create_task"
+    },
+    {
+      "name": "promptRef",
+      "type": "ref",
+      "refKinds": [
+        "prompt"
+      ],
+      "description": "Prompt queued by run_prompt"
+    },
+    {
+      "name": "harness",
+      "type": "ref",
+      "refKinds": [
+        "harness"
+      ],
+      "description": "Optional harness for run_prompt"
+    },
+    {
+      "name": "model",
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ],
+      "description": "Optional model for run_prompt"
     }
   ],
   "defaultColumns": [
     "title",
-    "when",
+    "trigger",
     "action",
-    "actionValue",
     "priority",
-    "enabled"
+    "enabled",
+    "when",
+    "actionValue"
   ],
   "relations": [
     {

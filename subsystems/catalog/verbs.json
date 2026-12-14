@@ -895,5 +895,9 @@
   {"id":"form.captureChord","description":"Capture a key sequence for a keystroke list","params":[{"name":"mode","type":"string"},{"name":"exclusiveKeys","type":"bool"},{"name":"hint","type":"string"}]},
   {"id":"form.editText","description":"Edit the focused property as text"},
   {"id":"text.captureKey","description":"Append a canonical key to a JSON key sequence","params":[{"name":"key","type":"string"}]},
-  {"id":"list.setSelection","description":"Toggle all visible options or clear every selection","params":[{"name":"action","type":"string","enum":["toggle","clear"]}]}
+  {"id":"list.setSelection","description":"Toggle all visible options or clear every selection","params":[{"name":"action","type":"string","enum":["toggle","clear"]}]},
+  {"id": "slack.thread.dismiss", "description": "Dismiss a Slack thread and its unread messages", "params": [{"name": "ref", "type": "ref", "description": "Slack thread, defaults to the focused thread"}, {"name": "by", "type": "string"}]},
+  {"id": "slack.message.dismiss", "description": "Dismiss a Slack message", "params": [{"name": "ref", "type": "ref", "description": "Slack message, defaults to the focused message"}, {"name": "by", "type": "string"}]},
+  {"id": "slack.thread.promote", "description": "Watch a Slack thread and run its promotion rules", "params": [{"name": "ref", "type": "ref", "description": "Slack thread or message, defaults to focused"}, {"name": "createTask", "type": "bool", "description": "Ensure a linked oncall task"}, {"name": "taskType", "type": "string", "description": "Category for the linked task"}, {"name": "by", "type": "string"}]},
+  {"id": "slack.ingest", "description": "Ingest Slack messages and run detection rules", "params": [{"name": "message", "type": "object", "literalContent": true, "description": "A Slack message object with channelId and ts"}, {"name": "messages", "type": "list", "literalContent": true, "description": "Slack message objects with channelId and ts"}, {"name": "signals", "type": "any", "literalContent": true, "description": "Raw o-slack signals JSON or its decoded object"}, {"name": "by", "type": "string"}]}
 ]
