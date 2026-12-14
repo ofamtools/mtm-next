@@ -302,6 +302,7 @@ type TurnCoordinator struct {
 	frame          *Frame // what this turn, and any turn replaying its event, captures
 	refreshedSnap  refreshSnapshot
 	refreshedReady bool
+	jumpBefore     *values.Screen
 }
 
 type refreshSnapshot struct {
@@ -368,6 +369,8 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 
 func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEvent) bool {
 	if eval.Ready() {
+		before := t.screen
+		t.jumpBefore = &before
 		run := t.proto.Actions().Execute(eval)
 		t.frame.ran(run)
 		t.applyRun(run)
@@ -390,6 +393,7 @@ func (t *TurnCoordinator) applyRun(run values.ActionRun) {
 // Replay evaluates the same event against the action's result and preserves
 // effects emitted before the replay.
 func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
+	t.recordJump()
 	turn := t.proto.newTurn(t.screen, t.frame)
 	screen, frame, effects, err := turn.Run(ev, target)
 	return screen, frame, append(t.effects, effects...), err
@@ -462,6 +466,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 	if err := t.syncCollections(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
+	t.recordJump()
 	t.scheduleAsyncLoads()
 	return t.Render(target)
 }
@@ -681,29 +686,6 @@ func (p *Prototype) stepRoutePush(rs values.RunState, a values.Args) values.RunS
 		return rs.Fail(err)
 	}
 	return rs.WithScreen(rs.Screen().Push(page))
-}
-
-func (p *Prototype) stepJumpBack(rs values.RunState, _ values.Args) values.RunState {
-	return p.stepJump(rs, values.Screen.JumpBack)
-}
-
-func (p *Prototype) stepJumpForward(rs values.RunState, _ values.Args) values.RunState {
-	return p.stepJump(rs, values.Screen.JumpForward)
-}
-
-func (p *Prototype) stepJump(rs values.RunState, move func(values.Screen) (values.Screen, values.Route, bool)) values.RunState {
-	next, route, ok := move(rs.Screen())
-	if !ok {
-		return rs
-	}
-	if tab, exists := next.TabForRoute(route); exists {
-		return p.activateLiveTab(rs, next, tab, false)
-	}
-	page, err := p.openPageForScreen(route)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	return rs.WithScreen(next.ActivateRoutePage(page))
 }
 
 func (p *Prototype) activateLiveTab(rs values.RunState, screen values.Screen, tab values.Page, recordJump bool) values.RunState {

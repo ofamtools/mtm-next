@@ -33,6 +33,7 @@ type RegionLoadedEvent struct {
 	ChildRouteKey string
 	Token         uint64
 	FollowKind    string // "page" | "collection"
+	Navigation    bool
 	Ref           Ref
 	Rev           int64
 	Targets       []Ref
@@ -51,6 +52,7 @@ type RegionLoadRequest struct {
 	RegionID   string
 	PageRoute  Route
 	FollowKind string // "page" | "collection"
+	Navigation bool
 	ChildRoute Route
 	TargetRef  Ref
 	Selected   Record
@@ -72,7 +74,7 @@ type followedPageEntry struct {
 }
 
 func cloneRoute(r Route) Route {
-	out := Route{View: r.View}
+	out := r
 	if r.Ref != nil {
 		ref := *r.Ref
 		out.Ref = &ref
@@ -403,23 +405,35 @@ func (s Screen) ScheduleAsyncLoads() (Screen, []Effect) {
 		effects = append(effects, pageLoadEffect(page.Route(), z, "", tok, false, 0))
 		return s, effects
 	}
-	changed := false
-	for _, host := range page.Regions() {
-		child, ok := host.InnerTabs().ActivePage()
-		if !ok || !child.NeedsInitialLoad() {
-			continue
-		}
-		var tok uint64
-		s, tok = s.nextLoadToken()
-		child = child.StartLoad(tok)
-		page = page.withChildPage(host, child)
-		changed = true
-		effects = append(effects, pageLoadEffect(child.Route(), z, host.ID(), tok, false, 0))
-	}
-	if changed {
+	page, effects = page.scheduleInnerLoads(z, func() uint64 {
+		s.loadSeq++
+		return s.loadSeq
+	}, effects)
+	if len(effects) > 0 {
 		s = s.withTop(page)
 	}
 	return s, effects
+}
+
+func (p Page) scheduleInnerLoads(z int, nextToken func() uint64, effects []Effect) (Page, []Effect) {
+	for _, host := range p.Regions() {
+		child, ok := host.InnerTabs().ActivePage()
+		if !ok {
+			continue
+		}
+		if child.NeedsInitialLoad() {
+			token := nextToken()
+			p = p.withChildPage(host, child.StartLoad(token))
+			effects = append(effects, pageLoadEffect(child.Route(), z, host.ID(), token, false, 0))
+		} else if !child.IsLoading() {
+			prior := len(effects)
+			child, effects = child.scheduleInnerLoads(z, nextToken, effects)
+			if len(effects) != prior {
+				p = p.withChildPage(host, child)
+			}
+		}
+	}
+	return p, effects
 }
 
 // RefreshTopAsync checks whether the active live page (or an active inner tab)
@@ -824,23 +838,43 @@ func (s Screen) ApplyPageLoaded(ev PageLoadedEvent) (Screen, bool) {
 			s = s.withTop(page.FailLoad(ev.Rev)).Notify(ErrorToast(ev.Err))
 			return s, true
 		}
-		s = s.withTop(page.Hydrate(ev.Page))
-		return s, true
+		next := s.withTop(page.Hydrate(ev.Page))
+		if page.IsLoading() {
+			next = next.completeJumpLocation(s)
+		}
+		return next, true
 	}
-	host, ok := page.RegionByID(ev.HostRegionID)
-	if !ok {
+	page, initial, applied := page.applyInnerPageLoaded(ev)
+	if !applied {
 		return s, false
 	}
-	child, ok := host.InnerTabs().ActivePage()
-	if !ok || child.Route().Key() != ev.RouteKey || !child.AcceptsLoad(ev.Token) {
-		return s, false
-	}
+	next := s.withTop(page)
 	if ev.Err != nil {
-		s = s.withTop(page.withChildPage(host, child.FailLoad(ev.Rev))).Notify(ErrorToast(ev.Err))
-		return s, true
+		return next.Notify(ErrorToast(ev.Err)), true
 	}
-	s = s.withTop(page.withChildPage(host, child.Hydrate(ev.Page)))
-	return s, true
+	if initial {
+		next = next.completeJumpLocation(s)
+	}
+	return next, true
+}
+
+func (p Page) applyInnerPageLoaded(ev PageLoadedEvent) (Page, bool, bool) {
+	for _, host := range p.Regions() {
+		child, ok := host.InnerTabs().ActivePage()
+		if !ok {
+			continue
+		}
+		if host.ID() == ev.HostRegionID && child.Route().Key() == ev.RouteKey && child.AcceptsLoad(ev.Token) {
+			if ev.Err != nil {
+				return p.withChildPage(host, child.FailLoad(ev.Rev)), false, true
+			}
+			return p.withChildPage(host, child.Hydrate(ev.Page)), child.IsLoading(), true
+		}
+		if next, initial, ok := child.applyInnerPageLoaded(ev); ok {
+			return p.withChildPage(host, next), initial, true
+		}
+	}
+	return p, false, false
 }
 
 // ApplyRegionLoaded hydrates a matching in-flight follower Region load.
@@ -865,10 +899,13 @@ func (s Screen) ApplyRegionLoaded(ev RegionLoadedEvent) (Screen, bool) {
 	}
 	if ev.FollowKind == "page" && ev.Page != nil {
 		child := *ev.Page
-		s = s.UpdateRegion(ev.RegionID, func(cur Region) Region {
+		next := s.UpdateRegion(ev.RegionID, func(cur Region) Region {
 			return cur.hydratePageFollow(child, ev.Ref, ev.Rev)
 		})
-		return s, true
+		if ev.Navigation {
+			next = next.RecordJumpFrom(s)
+		}
+		return next, true
 	}
 	s = s.UpdateRegion(ev.RegionID, func(cur Region) Region {
 		return cur.hydrateCollectionFollow(ev.Nav, ev.Ref, ev.Rev, ev.Targets)

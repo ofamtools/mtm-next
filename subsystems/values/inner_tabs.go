@@ -42,6 +42,7 @@ func (s Screen) OpenTargetTab(target string, child Page) Screen {
 	if target == "" {
 		return s.OpenTab(child)
 	}
+	before := s
 	open := func(page Page) Page {
 		return page.UpdateRegion(target, func(host Region) Region {
 			return host.keepTab(child.Route().Key()).activateInnerTab(host.InnerTabs().open(child.withDefaultFocus()))
@@ -55,7 +56,7 @@ func (s Screen) OpenTargetTab(target string, child Page) Screen {
 			if i == 0 {
 				s.tabs = s.tabs.withActivePage(next)
 			}
-			return s
+			return s.RecordJumpFrom(before)
 		}
 	}
 	pages := s.tabs.Pages()

@@ -103,6 +103,8 @@
   {"id": "screen.closeTab", "description": "Close the active page tab (or top overlay)"},
   {"id": "screen.jumpBack", "description": "Jump backward in the navigation jump list", "composedOf": [{"verb": "navigation.jumpBack"}]},
   {"id": "screen.jumpForward", "description": "Jump forward in the navigation jump list", "composedOf": [{"verb": "navigation.jumpForward"}]},
+  {"id": "terminal.jumpBack", "description": "Leave terminal input and jump backward", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "navigation.jumpBack"}]},
+  {"id": "terminal.jumpForward", "description": "Leave terminal input and jump forward", "composedOf": [{"verb": "terminal.exitInput"}, {"verb": "navigation.jumpForward"}]},
   {"id": "navigation.jumpBack", "description": "Step backward in Screen JumpList"},
   {"id": "navigation.jumpForward", "description": "Step forward in Screen JumpList"},
   {"id": "app.help", "description": "Show the actions and bindings that apply here", "composedOf": [{"verb": "ui.commands.open", "args": {"page": "help", "liveOnly": true}}]},

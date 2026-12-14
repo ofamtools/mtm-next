@@ -15,6 +15,7 @@ func (p *Prototype) LoadRegion(req values.RegionLoadRequest, token uint64) value
 		ChildRouteKey: req.ChildRoute.Key(),
 		Token:         token,
 		FollowKind:    req.FollowKind,
+		Navigation:    req.Navigation,
 		Ref:           req.TargetRef,
 		Rev:           req.Rev,
 		Targets:       slices.Clone(req.Targets),
