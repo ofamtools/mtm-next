@@ -35,6 +35,7 @@ func (s Screen) OpenOriginTab(target, originFocus string, child Page) Screen {
 	if target == "" {
 		return s
 	}
+	before := s
 	_, focus := s.Top().Page().FocusedLeaf()
 	layers := s.Layers()
 	for i := len(layers) - 1; i >= 0; i-- {
@@ -45,7 +46,7 @@ func (s Screen) OpenOriginTab(target, originFocus string, child Page) Screen {
 			if i == 0 {
 				s.tabs = s.tabs.withActivePage(next)
 			}
-			return s
+			return s.withTerminalActivation(before)
 		}
 	}
 	for i, page := range s.tabs.Pages() {

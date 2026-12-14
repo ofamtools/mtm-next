@@ -6,6 +6,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"ofam.dev/mtm-next/data"
@@ -58,9 +59,11 @@ type Prototype struct {
 	extBundlesDir  string
 	configBindings map[string]values.BindingRule
 
-	store        *data.Store
-	hostSettings values.SettingsReader
-	frames       FrameHistory
+	store          *data.Store
+	hostSettings   values.SettingsReader
+	frames         FrameHistory
+	pageUsageClock func() time.Time
+	refListMu      sync.Mutex
 
 	settings           values.SettingsReader
 	reader             values.GraphReader
@@ -106,15 +109,16 @@ func NewConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 type PrototypeOption func(*prototypeOptions)
 
 type prototypeOptions struct {
-	deckBaseURL  string
-	spawner      decks.Spawner
-	asyncHost    bool
-	extensions   extensions.Options
-	panes        values.PaneLiveness
-	paneCtrl     PaneControl
-	mailNotifier MailNotifier
-	shellRunner  shellio.Runner
-	clipboard    clipboard.Host
+	deckBaseURL    string
+	spawner        decks.Spawner
+	asyncHost      bool
+	extensions     extensions.Options
+	panes          values.PaneLiveness
+	paneCtrl       PaneControl
+	mailNotifier   MailNotifier
+	shellRunner    shellio.Runner
+	clipboard      clipboard.Host
+	pageUsageClock func() time.Time
 }
 
 // WithPaneHost names the terminal host that knows which panes still run.
@@ -138,7 +142,7 @@ func WithAsyncHost() PrototypeOption {
 }
 
 func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, cfg *config.Config, tools *aitools.AITools, options ...PrototypeOption) *Prototype {
-	var opts prototypeOptions
+	opts := prototypeOptions{pageUsageClock: time.Now}
 	for _, apply := range options {
 		apply(&opts)
 	}
@@ -163,8 +167,9 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	reader.serve(rec.Reader(), files.Reader(), filesystem.Kind)
 	reader.serve(rec.Reader(), tools.Reader(), aitools.Kinds()...)
 	p := &Prototype{
-		store:        store,
-		hostSettings: settings,
+		store:          store,
+		hostSettings:   settings,
+		pageUsageClock: opts.pageUsageClock,
 
 		records:      rec,
 		catalog:      cat,
@@ -401,6 +406,7 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 
 // Run evaluates, advances previews, and renders one turn.
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
+	var spawnInput values.Ref
 	switch input := ev.(type) {
 	case values.LayoutEvent, values.StoreRevEvent:
 		t.scheduleAsyncLoads()
@@ -452,7 +458,10 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 			}
 		}
 		if t.proto.settings.Bool("terminal.autoEnterLiveOnSpawn", true) {
-			args["params"] = values.Map{"mode": values.TerminalInputMode}
+			spawnInput = input.Ref()
+			if !t.proto.settings.Bool("panes.neverAutoLiveOnCycle", true) {
+				args["params"] = values.Map{"mode": values.TerminalInputMode}
+			}
 		}
 		ev = values.CommandEvent{Command: values.Command{Verb: "terminal.open", Args: args}}
 	}
@@ -461,6 +470,9 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		return t.result(values.Frame{}, err)
 	} else if replay {
 		return t.Replay(ev, target)
+	}
+	if !spawnInput.IsZero() {
+		t.screen = t.screen.EnterFocusedTerminal(spawnInput.ID)
 	}
 	t.AdvancePreviews(ev)
 	if err := t.syncCollections(); err != nil {
@@ -496,6 +508,7 @@ func (t *TurnCoordinator) Render(target values.RenderTarget) (values.Screen, val
 	if err := t.syncRefreshTop(); err != nil {
 		return t.result(values.Frame{}, err)
 	}
+	t.trackPageUsage()
 	t.screen = t.screen.WithActiveProject(t.proto.activeProjectLabel())
 	t.proto.ui.Runtime().Sync(t.screen)
 	frame, err := t.paint(target)

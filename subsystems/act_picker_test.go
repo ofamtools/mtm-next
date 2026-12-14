@@ -449,11 +449,11 @@ func TestActPickerTerminalAndPaneLevels(t *testing.T) {
 		t.Fatal(err)
 	}
 	paneRef := pane.Ref()
-	termPage, err := p.UI().Open(values.Route{View: "terminal", Ref: &paneRef, Params: values.Map{"mode": values.TerminalInputMode}})
+	termPage, err := p.UI().Open(values.Route{View: "terminal", Ref: &paneRef})
 	if err != nil {
 		t.Fatal(err)
 	}
-	termScreen := p.UI().Mount(termPage)
+	termScreen := listKeys(t, p, p.UI().Mount(termPage), "i")
 
 	// In live terminal input mode (passThroughKeys == true), ordinary keys pass through,
 	// while Ctrl+A enters terminal-leader and `;` opens the Act Picker.
@@ -572,7 +572,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 
 	// 4. App responder: app (exact), app-bound domain verbs, then route (generic).
 	appScreen := vimStep(t, p, regionScreen, "h", "j", "j", "j", "l")
-	wantAppGroups := []string{"app", "binding", "checklist", "clipboard", "outline", "paste", "terminal", "route"}
+	wantAppGroups := []string{"app", "binding", "checklist", "clipboard", "outline", "paste", "reflist", "terminal", "route"}
 	if got := actPickerGroupLabels(actPickerRegion(t, appScreen, "actions")); !slices.Equal(got, wantAppGroups) {
 		t.Fatalf("App prefix groups = %v, want %v", got, wantAppGroups)
 	}

@@ -349,8 +349,8 @@ func TestTerminalPassThrough(t *testing.T) {
 	eng := actions.New(catalogOf(nil, rules...), nil, map[string]actions.StepFunc{
 		"app.help": func(rs values.RunState, _ values.Args) values.RunState { return rs },
 	})
-	page := values.NewPage(values.PageSpec{ID: "t", Regions: []values.Region{values.NewRegion(values.RegionSpec{ID: "t.pty", Kind: values.RegionTerminal, PaneID: "p1", Mode: values.TerminalInputMode})}})
-	ev := eng.Evaluate(key("x"), screenOf(page))
+	page := values.NewPage(values.PageSpec{ID: "t", Regions: []values.Region{values.NewRegion(values.RegionSpec{ID: "t.pty", Kind: values.RegionTerminal, PaneID: "p1"})}})
+	ev := eng.Evaluate(key("x"), screenOf(page).EnterFocusedTerminal("p1"))
 	if !ev.PassThrough() {
 		t.Fatalf("terminal key = %v, want PassThrough", ev.Outcome())
 	}

@@ -225,6 +225,7 @@ type Screen struct {
 	layers        LayerStack
 	tabs          TabBar
 	history       JumpList
+	pageVisits    []PageVisit
 	chord         Chord
 	notifications ToastQueue
 	layout        Layout
@@ -260,7 +261,7 @@ func NewScreen(base Page, theme string, size Size) Screen {
 		size:   size,
 	}
 	s.history = s.history.PushLocation(s.jumpLocation())
-	return s
+	return s.withTerminalActivation(Screen{})
 }
 
 // Top returns the highest-Z layer (ALWAYS owns focus and traps input).
@@ -439,14 +440,16 @@ func (a appScope) Capabilities() []Capability { return slices.Clone(a.capabiliti
 
 // Push opens a modal/overlay page at Z = Top().Z + 1.
 func (s Screen) Push(page Page) Screen {
+	before := s
 	s.layers = s.layers.Push(page)
-	return s
+	return s.withTerminalActivation(before)
 }
 
 // Pop closes the top Z layer (no-op when at Z=0).
 func (s Screen) Pop() Screen {
+	before := s
 	s.layers = s.layers.Pop()
-	return s
+	return s.withTerminalActivation(before)
 }
 
 // OpenTab activates an existing tab matching page.Route.Key() or appends a new tab at Z=0.
@@ -491,6 +494,7 @@ func (s Screen) PrevTab() Screen { return s.stepTab(-1).RecordJumpFrom(s) }
 // CloseTab closes the top overlay if open, or closes the active base tab when
 // more than one tab is open and focuses its neighbor.
 func (s Screen) CloseTab() Screen {
+	before := s
 	if s.layers.HasOverlay() {
 		return s.Pop()
 	}
@@ -504,7 +508,7 @@ func (s Screen) CloseTab() Screen {
 	}
 	s.tabs = tabs
 	s.layers = s.layers.OpenTab(page)
-	return s
+	return s.withTerminalActivation(before)
 }
 
 // SelectTab activates the numbered tab and records the navigation.
@@ -517,6 +521,7 @@ func (s Screen) SelectTab(number int) Screen {
 }
 
 func (s Screen) stepTab(delta int) Screen {
+	before := s
 	tabs, page, ok := s.tabs.step(delta)
 	if !ok {
 		return s
@@ -527,7 +532,7 @@ func (s Screen) stepTab(delta int) Screen {
 	}
 	s.tabs = tabs
 	s.layers = s.layers.OpenTab(page)
-	return s
+	return s.withTerminalActivation(before)
 }
 
 // ActivateRoutePage mounts page at Z=0 and syncs TabBar without mutating JumpList.
@@ -537,16 +542,17 @@ func (s Screen) ActivateRoutePage(page Page) Screen {
 	}
 	s.layers = s.layers.OpenTab(page)
 	s.tabs = s.tabs.open(s.layers.Base().Page())
-	return s
+	return s.withTerminalActivation(Screen{})
 }
 
 // withTop replaces the Page on the highest-Z layer (and syncs active tab when at Z=0).
 func (s Screen) withTop(page Page) Screen {
+	before := s
 	if s.layers.Depth() == 1 {
 		s.tabs = s.tabs.withActivePage(page)
 	}
 	s.layers = s.layers.replaceTop(page)
-	return s
+	return s.withTerminalActivation(before)
 }
 
 // FocusRegion focuses the named region on the top page.
@@ -608,10 +614,11 @@ func (s Screen) UpdateFocusedText(fn func(TextInput) TextInput) Screen {
 }
 
 func (s Screen) refreshRecord(prior Ref, saved SaveResult) Screen {
+	before := s
 	fresh := saved.Record()
 	s.layers = s.layers.refreshRecord(prior, fresh)
 	s.tabs = s.tabs.refreshRecord(prior, fresh)
-	return s.AtRev(saved.Rev())
+	return s.withTerminalActivation(before).AtRev(saved.Rev())
 }
 
 func (s Screen) WithChord(c Chord) Screen { s.chord = c; return s }

@@ -94,20 +94,19 @@ func TestKeyAliasesKeepInsertEditingAndTerminalInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	paneRef := pane.Ref()
-	open := func(mode string) values.Screen {
-		termPage, err := p.UI().Open(values.Route{View: "terminal", Ref: &paneRef, Params: values.Map{"mode": mode}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return p.UI().Mount(termPage)
+	termPage, err := p.UI().Open(values.Route{View: "terminal", Ref: &paneRef})
+	if err != nil {
+		t.Fatal(err)
 	}
+	live := listKeys(t, p, p.UI().Mount(termPage), "i")
+	leader := listKeys(t, p, live, "ctrl+a")
 	for _, pair := range defaultKeyAliases {
-		if ev := p.Actions().Evaluate(aliasKey(pair[0]), open(values.TerminalInputMode)); !ev.PassThrough() {
+		if ev := p.Actions().Evaluate(aliasKey(pair[0]), live); !ev.PassThrough() {
 			t.Errorf("live terminal %s = %v, want PassThrough", pair[0], ev.Outcome())
 		}
-		sameAsTarget(t, p, open(values.TerminalLeaderMode), "terminal leader", pair[0], pair[1])
+		sameAsTarget(t, p, leader, "terminal leader", pair[0], pair[1])
 	}
-	if cmd, ok := p.Actions().Evaluate(aliasKey("left"), open(values.TerminalLeaderMode)).Command(); !ok || cmd.Verb != "terminal.focusLeft" {
+	if cmd, ok := p.Actions().Evaluate(aliasKey("left"), leader).Command(); !ok || cmd.Verb != "terminal.focusLeft" {
 		t.Errorf("leader left ran %q", cmd.Verb)
 	}
 }

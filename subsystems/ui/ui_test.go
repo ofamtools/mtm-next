@@ -516,6 +516,12 @@ func TestTabHostProjectsSelectedChildWithLocalScrollKey(t *testing.T) {
 		t.Fatal("nav did not offer inner tab open")
 	}
 	state := open.Apply(values.NewRunState(screen, nil), nil)
+	next, action, invoked := state.TakeInvocation()
+	if !invoked || action.Verb != "portal.attachLive" {
+		t.Fatalf("selected Live row dispatched %q, want portal.attachLive", action.Verb)
+	}
+	row, _ := nav.Selected()
+	state = open.Apply(next, values.Args{"view": row.DefaultRoute().View})
 	if state.Err() != nil {
 		t.Fatal(state.Err())
 	}

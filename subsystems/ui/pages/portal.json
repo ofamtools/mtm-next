@@ -102,12 +102,8 @@
               ],
               "gapBefore": true,
               "tone": "success",
-              "route": {
-                "view": "terminal",
-                "params": {
-                  "mode": "terminal"
-                }
-              }
+              "route": {"view": "terminal"},
+              "action": {"verb": "portal.attachLive"}
             },
             {
               "id": "home",
@@ -306,12 +302,8 @@
               "title": "● Live",
               "scopeRef": true,
               "tone": "accent",
-              "route": {
-                "view": "terminal",
-                "params": {
-                  "mode": "terminal"
-                }
-              },
+              "route": {"view": "terminal"},
+              "action": {"verb": "portal.attachLive"},
               "scopeKinds": [
                 "pane"
               ]

@@ -79,19 +79,14 @@ func (s *Store) RecordOccurrences(ins []OccurrenceInput) error {
 	if s == nil || len(ins) == 0 {
 		return nil
 	}
-	s.wmu.Lock()
-	defer s.wmu.Unlock()
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback() //nolint:errcheck
-	for _, in := range ins {
-		if err := recordOccurrence(tx, in); err != nil {
-			return err
+	return s.writeBookkeeping(func(tx *sql.Tx) error {
+		for _, in := range ins {
+			if err := recordOccurrence(tx, in); err != nil {
+				return err
+			}
 		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 const occurrenceTallySQL = `UPDATE records SET fields = json_set(fields,
