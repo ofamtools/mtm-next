@@ -204,5 +204,7 @@ func (p *engine) routeEnvironment(rec values.Record, live values.SettingsReader)
 		}
 		at[path[len(path)-1]] = value
 	}
-	return values.Map{"settings": nested, "record": rec.Raw(), "facts": rec.Raw()}, nil
+	facts := values.CopyJSONMap(rec.Raw())
+	facts["isUnread"] = values.RecordIsUnread(rec)
+	return values.Map{"settings": nested, "record": rec.Raw(), "facts": facts}, nil
 }

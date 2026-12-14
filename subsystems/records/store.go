@@ -583,6 +583,8 @@ func (e *engine) storedFields(kind string, fields values.Map) map[string]any {
 
 func storedValue(v any, refField bool) any {
 	switch x := v.(type) {
+	case values.WriteTime:
+		return data.WriteTime{}
 	case values.Ref:
 		return coreRef(x)
 	case *values.Ref:

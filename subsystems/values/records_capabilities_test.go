@@ -36,6 +36,9 @@ func TestRecordCapabilitiesRequireWriter(t *testing.T) {
 		"record.prop.toggle",
 		"record.archive",
 		"record.star",
+		"record.markRead",
+		"record.markUnread",
+		"record.toggleRead",
 	}
 	for _, name := range want {
 		if !slices.Contains(names, name) {

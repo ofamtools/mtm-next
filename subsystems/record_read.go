@@ -3,11 +3,22 @@ package subsystems
 import (
 	"errors"
 	"fmt"
-	"time"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/values"
 )
+
+func (p *Prototype) stepRecordMarkRead(rs values.RunState, args values.Args) values.RunState {
+	return p.stepRecordCapability(rs, args, "record.markRead")
+}
+
+func (p *Prototype) stepRecordMarkUnread(rs values.RunState, args values.Args) values.RunState {
+	return p.stepRecordCapability(rs, args, "record.markUnread")
+}
+
+func (p *Prototype) stepRecordToggleRead(rs values.RunState, args values.Args) values.RunState {
+	return p.stepRecordCapability(rs, args, "record.toggleRead")
+}
 
 func (p *Prototype) stepVisibleUnread(rs values.RunState, _ values.Args) values.RunState {
 	refs := visibleUnreadRefs(rs.Screen())
@@ -76,39 +87,8 @@ func (p *Prototype) stepMarkAllRead(rs values.RunState, args values.Args) values
 	}))
 }
 
-// readFields recognizes read states through record properties, including
-// properties already present on records that predate a schema declaration.
+// readFields delegates to the canonical values.RecordReadFields rule so batch
+// and single-record read actions share one read-state definition.
 func readFields(rec values.Record) values.Map {
-	var fields values.Map
-	for _, prop := range rec.Fields() {
-		var update any
-		switch prop.Name {
-		case "readAt":
-			if prop.IsZero() {
-				update = data.WriteTime{}
-			}
-		case "viewedAt":
-			viewed, _ := time.Parse(time.RFC3339Nano, prop.DisplayText())
-			updated, _ := time.Parse(time.RFC3339Nano, rec.Field("updatedAt").DisplayText())
-			if viewed.IsZero() || viewed.Before(updated) {
-				update = data.WriteTime{}
-			}
-		case "unread":
-			unread, present := prop.AsBool()
-			if unread || !present && prop.Value == nil && prop.Kind == values.FieldBool {
-				update = false
-			}
-		case "readStatus":
-			if prop.DisplayText() == "unread" {
-				update = "read"
-			}
-		}
-		if update != nil {
-			if fields == nil {
-				fields = values.Map{}
-			}
-			fields[prop.Name] = update
-		}
-	}
-	return fields
+	return values.RecordReadFields(rec, data.WriteTime{})
 }
