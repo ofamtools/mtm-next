@@ -393,6 +393,9 @@ func buildMarkdown(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "markdown")
 	params := values.Args(in.Params)
 	scrollProps := map[string]any{"offset": params.Int("scroll", 0)}
+	if params.Bool("plainText", false) && text != "" {
+		text = fencedContent(text, "")
+	}
 	markdownProps := map[string]any{"markdown": text}
 	if in.ScopeTarget != nil && in.ScopeTarget.Field == "" {
 		markdownProps["highlightSpan"] = scopeSpan(*in.ScopeTarget)
@@ -582,10 +585,22 @@ func (r *ViewRegistry) tableRow(in values.ViewInput, rec values.Record, cols []s
 		}
 		row.CellSpans = append(row.CellSpans, spans)
 	}
+	tones := mapArg(in.Params, "columnToneFields")
 	for _, c := range cols {
 		f := rec.Field(c)
-		row.Cells = append(row.Cells, singleLineCell(display.field(f)))
-		row.CellTones = append(row.CellTones, f.Tone)
+		text := singleLineCell(display.field(f))
+		tone := f.Tone
+		if property := tones.String(c, ""); property != "" {
+			tone = rec.Field(property).DisplayText()
+			if tone != "" {
+				for len(row.CellSpans) < len(row.Cells) {
+					row.CellSpans = append(row.CellSpans, nil)
+				}
+				row.CellSpans = append(row.CellSpans, []ochazukeui.ToneSpan{{From: 0, Tone: tone}})
+			}
+		}
+		row.Cells = append(row.Cells, text)
+		row.CellTones = append(row.CellTones, tone)
 	}
 	return row
 }

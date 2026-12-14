@@ -1,0 +1,66 @@
+{
+  "id": "library_colors",
+  "title": "Colors & HTML Color Codes",
+  "entrySetting": "library.enabled",
+  "description": "Find colors by name, hue, or hex. Copy the selected hex value.",
+  "openWith": "library.colors.open",
+  "regions": [
+    {
+      "id": "colors",
+      "title": "CSS named colors",
+      "kind": "list",
+      "mode": "reference-colors",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "swatch",
+        "title",
+        "hex",
+        "rgb",
+        "hue"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "reference.color",
+        "unpaged": true,
+        "sortBy": "title"
+      },
+      "viewParams": {
+        "columnToneFields": {
+          "swatch": "hex"
+        }
+      }
+    },
+    {
+      "id": "theme",
+      "title": "Active theme tokens",
+      "kind": "list",
+      "mode": "reference-items",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "swatch",
+        "title",
+        "hex",
+        "rgb",
+        "hue",
+        "use"
+      ],
+      "source": {
+        "from": "items"
+      },
+      "viewParams": {
+        "columnToneFields": {
+          "swatch": "color"
+        }
+      }
+    },
+    {
+      "id": "theme-detail",
+      "title": "Theme token details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "theme"
+    }
+  ]
+}

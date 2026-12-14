@@ -23,8 +23,9 @@ type PageConfig struct {
 	Slots             []PageSlotConfig `json:"slots,omitempty"`
 	Presentation      string           `json:"presentation,omitempty"` // "overlay" for pages entered with overlay context
 	RouteDefaults     Map              `json:"routeDefaults,omitempty"`
-	OpenWith          string           `json:"openWith,omitempty"` // verb that prepares and opens a standalone route
-	Focus             string           `json:"focus,omitempty"`    // region id; the first region when empty
+	EntrySetting      string           `json:"entrySetting,omitempty"` // boolean setting for page picker discovery
+	OpenWith          string           `json:"openWith,omitempty"`     // verb that prepares and opens a standalone route
+	Focus             string           `json:"focus,omitempty"`        // region id; the first region when empty
 	Layout            string           `json:"layout,omitempty"`
 	LayoutSetting     string           `json:"layoutSetting,omitempty"`
 	SplitRatioMax     int              `json:"splitRatioMax,omitempty"`

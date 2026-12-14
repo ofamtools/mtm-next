@@ -10,7 +10,7 @@ import (
 type localShell struct{}
 
 func (localShell) Run(ctx context.Context, req Request) Result {
-	out := exec.Shell(ctx, exec.ShellCommand{Command: req.Command, Dir: req.Dir, Stdin: req.Stdin, Limit: req.Limit})
+	out := exec.Shell(ctx, exec.ShellCommand{Command: req.Command, Argv: req.Argv, Dir: req.Dir, Stdin: req.Stdin, Limit: req.Limit})
 	res := Result{
 		Stdout: out.Stdout, Stderr: out.Stderr, ExitCode: out.ExitCode,
 		Truncated: out.Truncated, StartedAt: out.StartedAt, FinishedAt: out.FinishedAt,

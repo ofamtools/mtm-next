@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge Library design</title>
+<style>
+:root { color-scheme: dark; font: 17px/1.55 system-ui; background: #121826; color: #edf1fa }
+body { max-width: 58rem; margin: 3rem auto; padding: 0 1rem }
+h1, h2 { line-height: 1.2 }
+a { color: #a8caff } details, section { border-top: 1px solid #3d485f; padding: .65rem 0 }
+summary { cursor: pointer } code { color: #a6e7cc } mark { border-radius: .2rem }
+button, input { font: inherit; margin: .15rem } table { border-collapse: collapse }
+th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid #3d485f }
+small { color: #f3c989 } [hidden] { display: none }
+</style>
+</head>
+<body>
+<h1>Knowledge Library</h1>
+<p>Open a reference shelf from the page picker or Palette. Use the same focus, filtering, details, and clipboard actions as other Matomeru pages.</p>
+<h2>Symbol Index</h2>
+<input id="filter" type="search" placeholder="Filter symbols" aria-label="Filter symbols">
+<input id="highlight" type="search" placeholder="Highlight text" aria-label="Highlight text">
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<label><input id="boundary" type="checkbox"> Cross-boundary calls</label>
+<nav>
+<details open><summary><code>subsystems/ui/pages/library*.json</code></summary><details open><summary>PageConfig</summary><ul>
+<li><a href="#pages">Entry and subpage routes</a></li><li><a href="#catalogs">Sources and columns</a></li>
+</ul></details></details>
+<details open><summary><code>subsystems/catalog/verbs.json</code></summary><details open><summary>VerbSpec</summary><ul>
+<li><a href="#verbs">App entry, requests, and item actions</a></li>
+</ul></details></details>
+<details open><summary><code>subsystems/library_pages.go</code></summary><details open><summary>Prototype</summary><ul>
+<li><a href="#process">Manual and CLI handlers</a></li><li><a href="#theme">Active theme colors</a></li>
+<li><a href="#parsers">Help parsing helpers</a></li>
+</ul></details></details>
+<details open><summary><code>ext/exec</code></summary><details open><summary>Command runner</summary><ul>
+<li><a href="#runner">Context, argv, and optional standard input</a></li>
+</ul></details></details>
+<details open><summary><code>cmd/mtm-next/commands.go</code></summary><ul>
+<li><a href="#native-help">Top-level command dispatch and help</a></li>
+</ul></details>
+</nav>
+<section id="pages"><h2>PageConfig entry and regions</h2>
+<p><code>library</code> lists four subpages. Each uses standard <code>regions</code> with a <code>source</code>, <code>columns</code>, and selection details. <code>entrySetting</code> controls discovery through the page picker. The page definitions remain inspectable as config records.</p></section>
+<section id="catalogs"><h2>Glyph and color records</h2>
+<p><code>defaults/reference</code> supplies the catalog records through the config store’s normal base-layer loader. The rows declare titles, groups, search terms, and copy values. Glyphs have codepoints and tags. Colors have an RGB value, a hex value, and a swatch. Named color values come from CSS Color 4. <a href="https://www.w3.org/TR/css-color-4/#named-colors">W3C named colors</a> A table column may name a property that supplies its tone.</p></section>
+<section id="verbs" data-cross><h2>Catalog verbs</h2>
+<p><code>app.openLibrary</code> checks <code>library.enabled</code> before entering. Bindings compose <code>input.open</code>, <code>route.open</code>, and <code>yank.copy</code>. Manual and CLI requests carry the user's topic, query, or executable and command path.</p></section>
+<section id="process" data-cross><h2>Manual and CLI handlers <small>CROSS-SUBSYSTEM</small></h2>
+<p>Request handlers produce rows or text for the ordinary route loader.</p>
+<dl>
+<dt><code>registerLibrarySteps</code></dt><dd>Registers the atomic handlers by their catalog IDs.</dd>
+<dt><code>referenceCommand</code> <small>CROSS-SUBSYSTEM</small></dt><dd>Passes argv, stdin, and the capture limit to <code>ShellIO.Run</code>.</dd>
+<dt><code>stepManOpen</code> <small>INTERNAL</small></dt><dd>Calls <code>referenceCommand</code> for the manual and formatter, checks <code>referenceError</code>, and sanitizes output with <code>cleanReferenceText</code>.</dd>
+<dt><code>stepManSearch</code> <small>INTERNAL</small></dt><dd>Calls <code>referenceCommand</code> for the manual index, extracts its headings, and uses <code>referenceError</code> on process failure.</dd>
+<dt><code>stepCLIInspect</code> <small>INTERNAL</small></dt><dd>Calls <code>referenceCommand</code> for help, selects an output stream with <code>looksLikeCLIHelp</code>, and uses <code>cliHelpRows</code> and <code>referenceError</code>.</dd>
+<dt><code>stepCLITools</code> <small>CROSS-SUBSYSTEM</small></dt><dd>Reads the existing OFAM tool records and passes starter and installed commands through <code>cliToolRow</code>.</dd>
+</dl></section>
+<section id="parsers"><h2>Help parsing <small>PURE</small></h2>
+<p><code>cliHelpRows</code> sanitizes control sequences, then dispatches to <code>appendJSONHelp</code> or <code>appendTextHelp</code>. Both use <code>appendHelpRow</code> and <code>appendUsageArgs</code>. The text path also calls <code>helpRowParts</code> to split labels from descriptions. JSON command children retain their command path while traversing the help tree.</p></section>
+<section id="theme" data-cross><h2>Theme mappings <small>CROSS-SUBSYSTEM</small></h2>
+<p><code>stepThemeColors</code> calls <code>Rendering.Resolve</code> and reads palette roles, foregrounds, and backgrounds. <code>appendThemeColor</code> uses <code>referenceRGB</code> to express RGB values as hex, channels, and hue. Indexed palette values retain their original token.</p></section>
+<section id="runner" data-cross><h2>Command runner <small>CROSS-SUBSYSTEM</small></h2>
+<p><code>ShellIO.Run</code> forwards its request to the injectable <code>Runner</code>. The local runner calls <code>exec.Shell</code>, which uses the shared command constructor for argv, streams, and cancellation. Manual formatting supplies the captured manual as stdin. Tests inject command output locally.</p></section>
+<section id="native-help"><h2>Top-level command help <small>INTERNAL</small></h2>
+<p><code>topLevelCommands</code> supplies names, descriptions, and handlers to root dispatch and <code>--help</code>. The explorer reads the same help output it uses for other executables.</p></section>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>Caller</th><th>Target</th><th>Exchange</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>Route loader</td><td>Page and items</td></tr>
+<tr><td>Prototype</td><td>Process adapter</td><td>Argv and text</td></tr>
+<tr><td>Prototype</td><td>Rendering</td><td>Active palette</td></tr>
+<tr><td>Page source</td><td>Config graph</td><td>Reference records</td></tr>
+</tbody></table>
+<script>
+const get = id => document.getElementById(id)
+const sections = [...document.querySelectorAll('section')]
+const titles = sections.map(section => section.querySelector('h2').textContent)
+const apply = () => {
+  const filter = get('filter').value.toLowerCase()
+  const highlight = get('highlight').value.toLowerCase()
+  sections.forEach((section, index) => {
+    section.hidden = !section.textContent.toLowerCase().includes(filter) ||
+      (get('boundary').checked && !section.hasAttribute('data-cross'))
+    const title = titles[index]
+    const heading = section.querySelector('h2')
+    const match = highlight ? title.toLowerCase().indexOf(highlight) : -1
+    heading.textContent = title
+    if (match >= 0) {
+      const mark = document.createElement('mark')
+      mark.textContent = title.slice(match, match + highlight.length)
+      heading.replaceChildren(title.slice(0, match), mark, title.slice(match + highlight.length))
+    }
+  })
+}
+get('filter').oninput = get('highlight').oninput = get('boundary').onchange = apply
+for (const [id, open] of [['expand', true], ['collapse', false]]) {
+  get(id).onclick = () => document.querySelectorAll('details').forEach(detail => detail.open = open)
+}
+</script>
+</body>
+</html>

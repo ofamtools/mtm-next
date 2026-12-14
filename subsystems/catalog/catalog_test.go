@@ -400,6 +400,11 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
+		"/->list.filter", "y->yank.copy", "enter->route.open",
+		"enter->library.man.select", "/->library.man.promptSearch",
+		"enter->library.cli.select", "/->markdown.search", "y->markdown.yank",
+		"/->list.filter", "/->list.filter", "/->list.filter",
+		"y->yank.copy", "y->yank.copy", "y->yank.copy", "enter->page.focusFollower",
 		"enter->scope.follow",
 		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
 		"enter->hints.act", "j->list.down", "k->list.up", "/->list.filter", "class:graphic->picker.search",

@@ -11,9 +11,10 @@ import (
 	"time"
 )
 
-// Request is one command line ready for the shell.
+// Request is a command line or an argument vector ready for the host.
 type Request struct {
 	Command string
+	Argv    []string // executed directly when supplied
 	Dir     string
 	Stdin   string
 	// Limit caps each captured stream in bytes; zero keeps everything.

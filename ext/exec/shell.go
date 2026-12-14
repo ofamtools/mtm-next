@@ -9,10 +9,10 @@ import (
 	"time"
 )
 
-// ShellCommand is one command line for the POSIX shell, with the directory
-// it runs in and the text it reads on stdin.
+// ShellCommand is a command line or argv with a working directory and stdin.
 type ShellCommand struct {
 	Command string
+	Argv    []string // bypasses the shell when supplied
 	Dir     string
 	Stdin   string
 	// Limit caps each captured stream in bytes; zero keeps everything.
@@ -30,23 +30,26 @@ type ShellResult struct {
 	FinishedAt time.Time
 }
 
-// Shell runs cmd through /bin/sh -c, feeds it Stdin and captures stdout and
-// stderr apart. A command that exits non-zero reports its code with a nil
+// Shell runs cmd, feeds it Stdin and captures stdout and stderr apart. A command that exits non-zero reports its code with a nil
 // Err; Err is set when the command could not run or ctx ended it.
 func Shell(ctx context.Context, cmd ShellCommand) ShellResult {
 	res := ShellResult{StartedAt: time.Now()}
-	if strings.TrimSpace(cmd.Command) == "" {
-		res.Err, res.ExitCode, res.FinishedAt = errEmptyCommand, -1, res.StartedAt
+	argv := cmd.Argv
+	if len(argv) == 0 && strings.TrimSpace(cmd.Command) != "" {
+		argv = []string{"/bin/sh", "-c", cmd.Command}
+	}
+	proc, err := command(ctx, argv)
+	if err != nil {
+		res.Err, res.ExitCode, res.FinishedAt = err, -1, res.StartedAt
 		return res
 	}
-	proc := osexec.CommandContext(ctx, "/bin/sh", "-c", cmd.Command)
 	proc.Dir = cmd.Dir
 	if cmd.Stdin != "" {
 		proc.Stdin = strings.NewReader(cmd.Stdin)
 	}
 	stdout, stderr := &capBuffer{limit: cmd.Limit}, &capBuffer{limit: cmd.Limit}
 	proc.Stdout, proc.Stderr = stdout, stderr
-	err := proc.Run()
+	err = proc.Run()
 	res.FinishedAt = time.Now()
 	res.Stdout, res.Stderr = stdout.String(), stderr.String()
 	res.Truncated = stdout.truncated || stderr.truncated

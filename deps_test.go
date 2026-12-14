@@ -135,9 +135,9 @@ var policies = map[string]policy{
 		allow: []string{
 			mod + "/subsystems/values", mod + "/subsystems/catalog", mod + "/subsystems/records",
 			mod + "/subsystems/ui", mod + "/subsystems/events", mod + "/subsystems/search",
-			mod + "/subsystems/filesystem",                              // Config reads the canonical handler JSON base.
-			mod + "/subsystems/extensions",                              // Config reads declarative extension bundles.
-			mod + "/defaults/routes", mod + "/data", ochazuke + "/expr", // Config evaluates declarative route guards.
+			mod + "/subsystems/filesystem",                                                           // Config reads the canonical handler JSON base.
+			mod + "/subsystems/extensions",                                                           // Config reads declarative extension bundles.
+			mod + "/defaults/reference", mod + "/defaults/routes", mod + "/data", ochazuke + "/expr", // Config evaluates declarative route guards.
 		},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noTea...),
 	},

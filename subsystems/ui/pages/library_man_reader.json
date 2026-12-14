@@ -1,0 +1,19 @@
+{
+  "id": "library_man_reader",
+  "title": "Manual",
+  "entrySetting": "library.enabled",
+  "titleFrom": "region",
+  "regions": [
+    {
+      "id": "manual",
+      "titleFrom": "param.title",
+      "kind": "markdown",
+      "mode": "reference-man-reader",
+      "baseMode": "browse",
+      "viewKey": "markdown",
+      "viewParams": {
+        "plainText": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "library_cli",
+  "openWith": "library.cli.open",
+  "title": "CLI Commands",
+  "entrySetting": "library.enabled",
+  "description": "Inspect installed command trees, options, and arguments on demand.",
+  "regions": [
+    {
+      "id": "commands",
+      "title": "Commands · o inspect a binary",
+      "kind": "list",
+      "mode": "reference-cli",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "category",
+        "path",
+        "description"
+      ],
+      "source": {
+        "from": "items",
+        "items": [
+          {
+            "id": "mtm-next",
+            "title": "mtm-next",
+            "category": "Command",
+            "description": "Inspect Matomeru Next help",
+            "command": "mtm-next",
+            "text": "mtm-next"
+          },
+          {
+            "id": "path",
+            "title": "Inspect a binary",
+            "category": "Command",
+            "description": "Enter an executable name or a command path",
+            "verb": "library.cli.prompt"
+          }
+        ]
+      },
+      "titleFrom": "param.title"
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "markdown",
+      "viewKey": "markdown",
+      "viewParams": {"field": "help", "plainText": true},
+      "follows": "commands"
+    }
+  ]
+}
