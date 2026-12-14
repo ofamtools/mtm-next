@@ -320,7 +320,7 @@ func TestDefaultBindings(t *testing.T) {
 	wantBound(t, e.ForNoun("*").Bindings("normal"),
 		"a->record.confirmArchive", "a->record.archive", "p->record.pin", "#->record.pin", "p->paste.after", "P->paste.before", "g I->paste.into",
 		"g a->attachment.list", "g @->attachment.fromFile", "g #->tag.pick", "alt+a->attachment.fromClipboard",
-		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
+		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "r->record.rename", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
 		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",
 		":->app.palette", ";->app.actPicker", "alt+n->reflist.next", "alt+N->reflist.prev",

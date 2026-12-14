@@ -574,6 +574,14 @@ func (r Record) Capabilities() []Capability {
 			},
 		},
 	}
+	if r.hasTitleProperty() {
+		caps = append(caps, Capability{
+			Name:  "record.rename",
+			Hint:  "rename record",
+			Owner: r.ref,
+			Apply: r.renameTitle,
+		})
+	}
 	return caps
 }
 

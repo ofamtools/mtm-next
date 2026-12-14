@@ -29,6 +29,37 @@ func (r Record) writeProperty(rs RunState, args Args) RunState {
 	return r.applyRecordChange(rs, saved, err)
 }
 
+func (r Record) hasTitleProperty() bool {
+	_, ok := r.schema.FieldDef("title")
+	return ok
+}
+
+func (r Record) renameTitle(rs RunState, args Args) RunState {
+	target, err := r.propertyTarget(args)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	if title, ok := args["title"]; ok {
+		saved, err := target.Set("title", title)
+		return target.applyRecordChange(rs, saved, err)
+	}
+	if value, ok := args["value"]; ok {
+		saved, err := target.Set("title", value)
+		return target.applyRecordChange(rs, saved, err)
+	}
+	return rs.Invoke(Command{
+		Verb: "input.open",
+		Args: Args{
+			"record":      target.ref,
+			"label":       "Rename",
+			"initial":     target.Field("title").DisplayText(),
+			"submitVerb":  "record.rename",
+			"submitField": "title",
+			"skipBlank":   true,
+		},
+	})
+}
+
 func (r Record) toggleProperty(rs RunState, args Args) RunState {
 	target, err := r.propertyTarget(args)
 	if err != nil {

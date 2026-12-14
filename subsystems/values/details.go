@@ -130,5 +130,8 @@ func (r Region) detailCapabilities() []Capability {
 			}))
 		}})
 	}
+	if r.input == nil {
+		caps = append(caps, r.inputCapability())
+	}
 	return caps
 }
