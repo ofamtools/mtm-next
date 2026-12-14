@@ -28,6 +28,31 @@
       "showFormat": "markdown"
     },
     {
+      "name": "topic",
+      "type": "string",
+      "description": "primary topic label assigned to this turn"
+    },
+    {
+      "name": "topics",
+      "type": "list",
+      "description": "topic tags assigned to this turn"
+    },
+    {
+      "name": "summaryProvider",
+      "type": "string",
+      "description": "provider or harness that generated the turn summary and topic"
+    },
+    {
+      "name": "summaryModel",
+      "type": "string",
+      "description": "model that generated the turn summary and topic"
+    },
+    {
+      "name": "summarizedAt",
+      "type": "string",
+      "description": "when the turn summary and topic were last generated (RFC 3339)"
+    },
+    {
       "name": "turnStatus",
       "type": "string",
       "default": "running",
@@ -150,6 +175,7 @@
   ],
   "defaultColumns": [
     "sequence",
+    "topic",
     "title",
     "turnStatus",
     "pane",
@@ -173,6 +199,14 @@
     {
       "kind": "context",
       "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
       "direction": "outgoing"
     }
   ],
