@@ -3,7 +3,6 @@ package ui
 import (
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -24,7 +23,8 @@ func buildRecordHeader(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 		if field := params.String("headerRelatedStatusField", ""); field != "" && in.Set != nil && !in.Set.Empty() {
 			identity = append(identity, ochazukeui.InlineRun{Text: "  |  ", Tone: "muted"})
-			identity = append(identity, headerStatusDots(*in.Set, field, params.String("headerRelatedTonePrefix", ""), decodeStringMap(params["statusGlyphs"]))...)
+			swatches, _, _ := swatchStripRuns(in.Set.Items(), in, field, params.String("headerRelatedTonePrefix", ""))
+			identity = append(identity, swatches...)
 		}
 		badges = headerBadges(record, in.Terminal, params)
 	}
@@ -51,23 +51,6 @@ func homeRelativePath(path, home string) string {
 		return "~" + string(filepath.Separator) + rest
 	}
 	return path
-}
-
-func headerStatusDots(rows values.RecordSet, field, tonePrefix string, glyphs map[string]string) []ochazukeui.InlineRun {
-	dots := make([]ochazukeui.InlineRun, 0, rows.Len())
-	for _, record := range rows.Items() {
-		status := record.Field(field).DisplayText()
-		glyph := glyphs[status]
-		if displayWidth(glyph) != 1 || strings.ContainsFunc(glyph, unicode.IsControl) {
-			glyph = "•"
-		}
-		tone := "muted"
-		if tonePrefix != "" {
-			tone = tonePrefix + status
-		}
-		dots = append(dots, ochazukeui.InlineRun{Text: "[" + glyph + "]", Tone: tone})
-	}
-	return dots
 }
 
 func headerBadges(record values.Record, terminal *values.TerminalBuffer, params values.Args) []ochazukeui.InlineRun {

@@ -213,21 +213,17 @@ func renderRowItem(id string, item values.ContentItem, rec values.Record, hasRec
 	}
 }
 
-// buildSwatchStrip renders one horizontal line of solid-colored swatches (e.g.
-// 3-space blocks separated by " "), one per child record, colored by each
-// child's statusField through toneMap (never blank/transparent). Statuses in
-// glyphMap center a dark-contrast glyph in the middle cell; strips exceeding
-// maxItems collapse the middle into overflowFormat (default "...%d...").
-func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	id := nodeID(in, "swatch-strip")
+// swatchStripRuns turns a slice of records into a horizontal swatch strip:
+// 3-char solid background blocks separated by gap, centered dark-contrast
+// glyphs for active statuses in glyphMap, and middle "...N..." collapse when
+// the item count exceeds maxItems. Shared by both the swatch-strip primitive
+// and record-header related status strips.
+func swatchStripRuns(items []values.Record, in values.ViewInput, defaultStatusField, tonePrefix string) (runs []ochazukeui.InlineRun, shownCount, hiddenCount int) {
 	args := values.Args(in.Params)
-	rec, hasRec := primitiveRecord(in)
-	childKind := strings.TrimSpace(args.String("childKind", ""))
-	if childKind == "" && hasRec {
-		childKind = rec.Kind()
+	statusField := strings.TrimSpace(args.String("statusField", defaultStatusField))
+	if statusField == "" {
+		statusField = "status"
 	}
-	parentField := strings.TrimSpace(args.String("parentField", ""))
-	statusField := strings.TrimSpace(args.String("statusField", "status"))
 	swatch := args.String("swatch", "   ")
 	if swatch == "" {
 		swatch = "   "
@@ -257,6 +253,86 @@ func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		overflowTone = "muted"
 	}
 
+	makeSwatchRun := func(ch values.Record) ochazukeui.InlineRun {
+		status := strings.ToLower(strings.TrimSpace(ch.Field(statusField).DisplayText()))
+		bg := strings.TrimSpace(toneMap[status])
+		if bg == "" && tonePrefix != "" && status != "" {
+			bg = tonePrefix + status
+		}
+		if bg == "" {
+			if fTone := strings.TrimSpace(ch.Field(statusField).Tone); fTone != "" {
+				bg = fTone
+			} else {
+				bg = fallbackTone
+			}
+		}
+		if showGlyphs {
+			if glyph := strings.TrimSpace(glyphMap[status]); glyph != "" {
+				return ochazukeui.InlineRun{Text: " " + glyph + " ", Tone: glyphTone, Bg: bg}
+			}
+		}
+		return ochazukeui.InlineRun{Text: swatch, Bg: bg}
+	}
+
+	shownCount = len(items)
+	if maxItems > 0 && len(items) > maxItems {
+		edge := max(1, (maxItems-2)/2)
+		if edge*2 >= len(items) {
+			edge = max(1, maxItems/2)
+		}
+		head := items[:edge]
+		tail := items[len(items)-edge:]
+		hiddenCount = len(items) - len(head) - len(tail)
+		shownCount = len(head) + len(tail)
+		runs = make([]ochazukeui.InlineRun, 0, (shownCount+1)*2)
+		for i, ch := range head {
+			if i > 0 && gap != "" {
+				runs = append(runs, ochazukeui.InlineRun{Text: gap})
+			}
+			runs = append(runs, makeSwatchRun(ch))
+		}
+		if gap != "" {
+			runs = append(runs, ochazukeui.InlineRun{Text: gap})
+		}
+		overflowText := overflowFmt
+		if strings.Contains(overflowFmt, "%") {
+			overflowText = fmt.Sprintf(overflowFmt, hiddenCount)
+		}
+		runs = append(runs, ochazukeui.InlineRun{Text: overflowText, Tone: overflowTone})
+		for _, ch := range tail {
+			if gap != "" {
+				runs = append(runs, ochazukeui.InlineRun{Text: gap})
+			}
+			runs = append(runs, makeSwatchRun(ch))
+		}
+		return runs, shownCount, hiddenCount
+	}
+	runs = make([]ochazukeui.InlineRun, 0, max(1, len(items)*2))
+	for i, ch := range items {
+		if i > 0 && gap != "" {
+			runs = append(runs, ochazukeui.InlineRun{Text: gap})
+		}
+		runs = append(runs, makeSwatchRun(ch))
+	}
+	return runs, shownCount, 0
+}
+
+// buildSwatchStrip renders one horizontal line of solid-colored swatches (e.g.
+// 3-space blocks separated by " "), one per child record, colored by each
+// child's statusField through toneMap (never blank/transparent). Statuses in
+// glyphMap center a dark-contrast glyph in the middle cell; strips exceeding
+// maxItems collapse the middle into overflowFormat (default "...%d...").
+func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	id := nodeID(in, "swatch-strip")
+	args := values.Args(in.Params)
+	rec, hasRec := primitiveRecord(in)
+	childKind := strings.TrimSpace(args.String("childKind", ""))
+	if childKind == "" && hasRec {
+		childKind = rec.Kind()
+	}
+	parentField := strings.TrimSpace(args.String("parentField", ""))
+	statusField := strings.TrimSpace(args.String("statusField", "status"))
+
 	var children []values.Record
 	if hasRec && !rec.Ref().IsZero() && childKind != "" {
 		seen := map[values.Ref]bool{rec.Ref(): true}
@@ -281,66 +357,7 @@ func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 
-	makeSwatchRun := func(ch values.Record) ochazukeui.InlineRun {
-		status := strings.ToLower(strings.TrimSpace(ch.Field(statusField).DisplayText()))
-		bg := strings.TrimSpace(toneMap[status])
-		if bg == "" {
-			if fTone := strings.TrimSpace(ch.Field(statusField).Tone); fTone != "" {
-				bg = fTone
-			} else {
-				bg = fallbackTone
-			}
-		}
-		if showGlyphs {
-			if glyph := strings.TrimSpace(glyphMap[status]); glyph != "" {
-				return ochazukeui.InlineRun{Text: " " + glyph + " ", Tone: glyphTone, Bg: bg}
-			}
-		}
-		return ochazukeui.InlineRun{Text: swatch, Bg: bg}
-	}
-
-	shownCount := len(children)
-	hiddenCount := 0
-	var runs []ochazukeui.InlineRun
-	if maxItems > 0 && len(children) > maxItems {
-		edge := max(1, (maxItems-2)/2)
-		if edge*2 >= len(children) {
-			edge = max(1, maxItems/2)
-		}
-		head := children[:edge]
-		tail := children[len(children)-edge:]
-		hiddenCount = len(children) - len(head) - len(tail)
-		shownCount = len(head) + len(tail)
-		runs = make([]ochazukeui.InlineRun, 0, (shownCount+1)*2)
-		for i, ch := range head {
-			if i > 0 && gap != "" {
-				runs = append(runs, ochazukeui.InlineRun{Text: gap})
-			}
-			runs = append(runs, makeSwatchRun(ch))
-		}
-		if gap != "" {
-			runs = append(runs, ochazukeui.InlineRun{Text: gap})
-		}
-		overflowText := overflowFmt
-		if strings.Contains(overflowFmt, "%") {
-			overflowText = fmt.Sprintf(overflowFmt, hiddenCount)
-		}
-		runs = append(runs, ochazukeui.InlineRun{Text: overflowText, Tone: overflowTone})
-		for _, ch := range tail {
-			if gap != "" {
-				runs = append(runs, ochazukeui.InlineRun{Text: gap})
-			}
-			runs = append(runs, makeSwatchRun(ch))
-		}
-	} else {
-		runs = make([]ochazukeui.InlineRun, 0, max(1, len(children)*2))
-		for i, ch := range children {
-			if i > 0 && gap != "" {
-				runs = append(runs, ochazukeui.InlineRun{Text: gap})
-			}
-			runs = append(runs, makeSwatchRun(ch))
-		}
-	}
+	runs, shownCount, hiddenCount := swatchStripRuns(children, in, statusField, "")
 	plain := ""
 	if len(runs) > 0 {
 		plain, _, _ = ochazukeui.CompileInlineRuns(runs, -1)

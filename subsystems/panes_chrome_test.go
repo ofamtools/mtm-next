@@ -239,15 +239,20 @@ func TestPanesChromeHeaderAcrossTabsAndOptOut(t *testing.T) {
 		if !strings.Contains(strip, wantInactive) {
 			t.Errorf("tab strip lacks the inactive background %q: %q", wantInactive, strip)
 		}
-		for _, text := range []string{"Build agent", "~/proj/example", "[▶]", "[✓]"} {
+		for _, text := range []string{"Build agent", "~/proj/example", " ▶ "} {
 			if !strings.Contains(identity, text) || strings.Count(identity, text) != 1 {
 				t.Errorf("tab %q identity row should show %q once: %q", title, text, identity)
 			}
 		}
-		for _, status := range []string{"running", "done"} {
-			wantColor := chromeColor(t, "38", theme.Tone("status.lane."+status).Fg)
-			if !strings.Contains(identity, wantColor) {
-				t.Errorf("tab %q lane %q missing status color %q: %q", title, status, wantColor, identity)
+		if strings.Contains(identity, "[▶]") || strings.Contains(identity, "[✓]") {
+			t.Errorf("tab %q identity row should render solid swatches instead of bracketed glyphs: %q", title, identity)
+		}
+		wantRunningBg := chromeColor(t, "48", theme.Tone("info").Fg)
+		wantDoneBg := chromeColor(t, "48", theme.Tone("success").Fg)
+		wantGlyphFg := chromeColor(t, "38", theme.Tone("swatch.glyph").Fg)
+		for name, code := range map[string]string{"running bg": wantRunningBg, "done bg": wantDoneBg, "dark glyph fg": wantGlyphFg} {
+			if !strings.Contains(identity, code) {
+				t.Errorf("tab %q lane swatch missing %s %q: %q", title, name, code, identity)
 			}
 		}
 		for _, text := range []string{"codex", "Astra", "Thinking high", "Mode workspace", "Fast true", "running"} {

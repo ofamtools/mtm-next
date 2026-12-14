@@ -20,6 +20,26 @@
         "headerPathField": "cwd",
         "headerRelatedStatusField": "laneStatus",
         "headerRelatedTonePrefix": "status.lane.",
+        "swatch": "   ",
+        "gap": " ",
+        "maxItems": 10,
+        "overflowFormat": "...%d...",
+        "glyphTone": "swatch.glyph",
+        "glyphMap": {
+          "running": "▶",
+          "review": "◈",
+          "parked": "‖"
+        },
+        "toneMap": {
+          "planned": "muted",
+          "running": "info",
+          "review": "warning",
+          "merged": "magenta",
+          "done": "success",
+          "parked": "accent",
+          "cancelled": "error"
+        },
+        "fallbackTone": "muted",
         "headerBadgeFields": ["harness", "agentModel", "thinking", "mode", "fast"],
         "headerBadgeFallbacks": {"agentModel": "model", "thinking": "thinkingLevel", "mode": "agentMode", "fast": "fastMode"},
         "headerBadgePrefixes": {"thinking": "Thinking", "mode": "Mode", "fast": "Fast"},
