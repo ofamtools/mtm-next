@@ -21,7 +21,8 @@ func (p *Prototype) stepPickRegionView(rs values.RunState, _ values.Args) values
 	}
 	rows := make([]values.Record, 0, len(views))
 	for _, key := range views {
-		rows = append(rows, regionPickerChoice(key, key, "", key == region.ViewKey()))
+		info := region.ViewDescription(key)
+		rows = append(rows, regionPickerChoice(key, info.Title, info.Description, key == region.ViewKey()))
 	}
 	return p.pickRegionOption(rs, region, "Region view", rows, values.Region.SetViewKey)
 }

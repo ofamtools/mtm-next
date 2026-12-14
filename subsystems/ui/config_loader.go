@@ -109,6 +109,15 @@ func (l *Loader) buildWithMode(cfg values.PageConfig, route values.Route, shell,
 		if rc, err = rc.ForRoute(route); err != nil {
 			return values.Page{}, err
 		}
+		// A detail follower owns the followed record's property interaction state.
+		// Reuse the same record source as explicit record followers.
+		followMode := rc.FollowMode
+		if rc.FollowModeSetting != "" {
+			followMode = a.settings.String(rc.FollowModeSetting, followMode)
+		}
+		if rc.Kind == values.RegionDetail && rc.Follows != "" && followMode == "" && rc.Source.From == values.SourceNone {
+			rc.Source.From = values.SourceRecord
+		}
 		if !shell {
 			if err := a.composeRegion(&rc); err != nil {
 				return values.Page{}, fmt.Errorf("region %q: %w", rc.ID, err)
@@ -395,6 +404,14 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		Scopes:                 rc.Scopes,
 		DisableUniversalViews:  !a.settings.Bool("region.universalViews", true),
 		DisableUniversalScopes: !a.settings.Bool("region.universalScopes", true),
+	}
+	spec.ViewParams = maps.Clone(spec.ViewParams)
+	if spec.ViewParams == nil {
+		spec.ViewParams = values.Map{}
+	}
+	spec.ViewParams["showFocusViews"] = a.settings.Bool("show.focusViews", true)
+	if objects, ok := a.settings.(interface{ Map(string) values.Map }); ok {
+		spec.ViewParams["viewLabels"] = objects.Map("ui.viewLabels")
 	}
 	c := a.compositions[rc.ID]
 	if c != nil {

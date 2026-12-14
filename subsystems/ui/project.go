@@ -383,6 +383,8 @@ func (p RegionProjector) resolveInput(r values.Region) (values.ViewInput, string
 	}
 	if rec, ok := selected(); ok {
 		in.Record = &rec
+	} else if r.Kind() == values.RegionDetail && r.Follows() != "" {
+		return values.ViewInput{}, "", values.Route{}, false
 	}
 	return in, r.ViewKey(), route, true
 }
@@ -574,6 +576,7 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 			node.Badges = append(slices.Clone(node.Badges), scopeBadge(props))
 		}
 	}
+	node = p.viewSwitcherDropdown(node, r)
 	if p.bare {
 		return node
 	}

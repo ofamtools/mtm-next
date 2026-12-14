@@ -1,12 +1,16 @@
 package values
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // propertyOrder is the last projected order for the active property surface.
 // Field names remain stable even though the editor stores a canonical index.
 type propertyOrder struct {
 	owner, subject Ref
 	layout         string
+	view           string
 	revision       int64
 	names          []string
 }
@@ -19,14 +23,14 @@ func (s Screen) WithPropertyOrder(subject Ref, names []string) Screen {
 	}
 	page, region := s.Top().Page().FocusedLeaf()
 	s.propertyOrder = propertyOrder{
-		owner: region.Ref(), subject: subject, layout: region.showMotionLayout(page.Settings()),
+		owner: region.Ref(), subject: subject, layout: region.showMotionLayout(page.Settings()), view: region.ViewKey(),
 		revision: page.Revision(), names: slices.Clone(names),
 	}
 	return s
 }
 
 func (r Region) projectedPropertyOrder(cache propertyOrder, rec Record, fields []Field, geometry string, revision int64) []int {
-	if cache.owner != r.Ref() || cache.subject != rec.Ref() || cache.layout != geometry ||
+	if cache.owner != r.Ref() || cache.subject != rec.Ref() || cache.layout != geometry || cache.view != r.ViewKey() ||
 		cache.revision != revision || len(cache.names) != len(fields) {
 		return nil
 	}
@@ -56,7 +60,13 @@ func (r Region) visualPropertyOrder(screen Screen, rec Record, fields []Field) [
 	if order := r.projectedPropertyOrder(screen.propertyOrder, rec, fields, geometry, page.Revision()); order != nil {
 		return order
 	}
-	return rec.showFieldOrder(fields, geometry)
+	order := rec.showFieldOrder(fields, geometry)
+	if id, ok := strings.CutPrefix(r.ViewKey(), "show."); ok {
+		if focus, ok := rec.ShowFocus(id); ok {
+			return focus.PropertyOrder(fields, order)
+		}
+	}
+	return order
 }
 
 func (r Region) showMotionLayout(settings SettingsReader) string {

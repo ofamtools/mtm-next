@@ -160,3 +160,55 @@ func (s RuntimeSubject) RevisionValue() any {
 	}
 	return s.Properties()
 }
+
+// HasRuntimeKind checks mounted addresses without materializing properties or
+// mutation lenses. Transient rows and editable recordKind values participate.
+func (s Screen) HasRuntimeKind(kind string) bool {
+	if kind == "" || s.Ref().Kind == kind || s.ApplicationRef().Kind == kind {
+		return true
+	}
+	seen := map[Ref]bool{}
+	var visit func(Page) bool
+	visit = func(page Page) bool {
+		if seen[page.Ref()] {
+			return false
+		}
+		seen[page.Ref()] = true
+		if page.Ref().Kind == kind {
+			return true
+		}
+		for _, region := range page.regions {
+			if region.Ref().Kind == kind {
+				return true
+			}
+			if input, ok := region.Input(); ok && input.Ref().Kind == kind {
+				return true
+			}
+			items := region.nav.Items()
+			if items.hasTransient {
+				for _, record := range items.items {
+					if record.transient && record.Ref().Kind == kind {
+						return true
+					}
+				}
+			}
+			for _, child := range region.InnerTabs().Pages() {
+				if visit(child) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, layer := range s.Layers() {
+		if layer.Ref().Kind == kind || visit(layer.Page()) {
+			return true
+		}
+	}
+	for _, page := range s.Tabs().Pages() {
+		if visit(page) {
+			return true
+		}
+	}
+	return false
+}

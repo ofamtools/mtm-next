@@ -211,3 +211,128 @@ func TestRegionNavigationSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestAgentProfilesPageCreateEditAndFocusViews(t *testing.T) {
+	_, p := openPrototypeStore(t)
+	base := mountRegionRoute(t, p, values.Route{View: "agent_profiles"})
+	base = commandCollection(t, p, base, "records.create", values.Args{"kind": "agent.profile", "fields": values.Map{"name": "Review profile", "role": "review", "harness": "codex", "model": "model-x", "reasoningLevel": "high", "systemPrompt": "Review carefully", "notes": "Before"}})
+	refreshed, err := base.RefreshTop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base = refreshed
+	profileSet, err := p.Records().Query(values.QuerySpec{Kind: "agent.profile", Where: values.Map{"name": "Review profile"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile, ok := profileSet.First()
+	if !ok {
+		t.Fatal("universal records.create did not create profile")
+	}
+	if len(profile.Schema().Relations) == 0 {
+		t.Fatal("stored relation schema was not projected")
+	}
+	// Select the created profile through the ordinary list cursor, then follow it.
+	regions := base.Top().Page().Regions()
+	if len(regions) != 2 {
+		t.Fatalf("regions: %d", len(regions))
+	}
+	list := regions[0]
+	for i := 0; i < list.Nav().VisibleItems().Len(); i++ {
+		selected, ok := list.Selected()
+		if ok && selected.Ref() == profile.Ref() {
+			break
+		}
+		list = list.Move(values.Motion{Direction: values.DirDown, Unit: values.UnitItem})
+	}
+	base = base.UpdateRegion(list.ID(), func(values.Region) values.Region { return list })
+	base, _ = base.RefreshTop()
+	// The profile follower uses the same editable Show surface.
+	detail := base.FocusRegion(regions[1].ID())
+	follower := collectionRegion(t, detail)
+	followed, ok := follower.Selected()
+	if !ok || followed.Ref() != profile.Ref() {
+		t.Fatalf("follower selected %s, want %s", followed.Ref(), profile.Ref())
+	}
+	region := collectionRegion(t, detail)
+	if !slices.Contains(region.AvailableViews(), "show.work") {
+		t.Fatalf("profile focus views: %v", region.AvailableViews())
+	}
+	detail = detail.UpdateRegion(region.ID(), func(r values.Region) values.Region { return r.SetViewKey("show.work") })
+	detail, _ = detail.RefreshTop()
+	tree := p.UI().Project(detail)
+	var fields []string
+	for _, node := range tree.Nodes() {
+		if name, ok := node.Facts["field"].(string); ok {
+			fields = append(fields, name)
+		}
+	}
+	for _, field := range profile.DetailFields() {
+		if !slices.Contains(fields, field.Name) {
+			t.Fatalf("focus omits %s", field.Name)
+		}
+	}
+	// Navigate the visual focus order to a known text property and submit its editor.
+	for i := 0; i < len(profile.DetailFields()); i++ {
+		region = collectionRegion(t, detail)
+		selected, _ := region.Selected()
+		if selected.DetailFields()[region.FormField()].Name == "notes" {
+			break
+		}
+		detail = commandCollection(t, p, detail, "form.nextField", nil)
+	}
+	region = collectionRegion(t, detail)
+	selected, _ := region.Selected()
+	if name := selected.DetailFields()[region.FormField()].Name; name != "notes" {
+		t.Fatalf("visual property motion stopped at %s", name)
+	}
+	edited := commandCollection(t, p, detail, "form.editText", nil)
+	_, active := edited.Top().Page().FocusedLeaf()
+	input, ok := active.Input()
+	if !ok || input.Value() != "Before" {
+		t.Fatalf("wrong editor target: %q", input.Value())
+	}
+	edited = listKeys(t, p, edited, "ctrl+u")
+	edited = prototypeKey(t, p, edited, "paste", "After")
+	detail = listKeys(t, p, edited, "enter")
+	current, err := p.Records().Load(profile.Ref())
+	if err != nil || current.Field("notes").DisplayText() != "After" {
+		t.Fatalf("in-place edit did not persist: %v %v", current.Raw(), err)
+	}
+	picker := listKeys(t, p, detail, "g", "V")
+	rows := collectionRegion(t, picker).Nav().VisibleItems().Items()
+	var found bool
+	for _, row := range rows {
+		if row.Ref().ID == "show" && row.Title() != "Overview" {
+			t.Fatalf("overview label: %s", row.Title())
+		}
+		if row.Ref().ID == "show.work" {
+			found = true
+			if row.Title() != "Work & Agents" || row.Field("description").IsZero() || row.Field("badge").DisplayText() != "current" {
+				t.Fatalf("focus choice: %v", row.Raw())
+			}
+		}
+	}
+	if !found {
+		t.Fatal("focus missing from view picker")
+	}
+	setSetting(t, p, "show.focusViews", false)
+	detail, err = detail.ReloadTop()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if views := collectionRegion(t, detail).AvailableViews(); !slices.Equal(views, []string{"show", "cards"}) {
+		t.Fatalf("live opt-out: %v", views)
+	}
+	setSetting(t, p, "ui.showViewSwitcherDropdown", false)
+	tree = p.UI().Project(detail)
+	for _, node := range tree.Nodes() {
+		if node.Props["viewSwitcherDropdown"] == true {
+			t.Fatal("dropdown opt-out still shown")
+		}
+	}
+	detail = listKeys(t, p, detail, "v")
+	if collectionRegion(t, detail).ViewKey() != "cards" {
+		t.Fatal("dropdown opt-out broke cycling")
+	}
+}

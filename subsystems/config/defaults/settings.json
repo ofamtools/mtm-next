@@ -1,4 +1,7 @@
 [
+  {"key":"show.focusViews","value":true,"description":"Offer schema-driven Show focus views while retaining every editable property."},
+  {"key":"ui.showViewSwitcherDropdown","value":true,"description":"Show the view picker dropdown pill on every region with multiple views."},
+  {"key":"ui.viewLabels","value":{"show":{"title":"Overview","description":"Every property of this record"}},"description":"Labels and descriptions for region view choices."},
   {"key":"db.path","value":"","description":"SQLite database path for Matomeru Next. An empty path uses database discovery."},
   {"key":"db.startupPrompt","value":true,"description":"Offer database choices when Matomeru Next discovers a legacy database."},
   {"key":"db.backupBeforeSync","value":true,"description":"Back up the database before synchronization and the retired database before cutover."},

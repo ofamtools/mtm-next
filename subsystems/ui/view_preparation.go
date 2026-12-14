@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"strings"
 	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -53,6 +54,11 @@ func (r *ViewRegistry) Build(key string, in values.ViewInput) (ochazukeui.ViewNo
 func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparation) (ochazukeui.ViewNode, error) {
 	r.mu.RLock()
 	a, ok := r.adapters[key]
+	focusID := ""
+	if !ok && strings.HasPrefix(key, "show.") {
+		a, ok = r.adapters["show"]
+		focusID = strings.TrimPrefix(key, "show.")
+	}
 	r.mu.RUnlock()
 	if !ok {
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)
@@ -60,6 +66,9 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 	in.Params = maps.Clone(in.Params)
 	if in.Params == nil {
 		in.Params = values.Map{}
+	}
+	if focusID != "" {
+		in.Params["showFocus"] = focusID
 	}
 	if _, ok := in.Params["now"].(time.Time); !ok {
 		in.Params["now"] = time.Now()

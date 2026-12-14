@@ -124,7 +124,7 @@ var policies = map[string]policy{
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems/rendering"}, noTea...),
 	},
 	mod + "/subsystems/rendering": {
-		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/viewtree", ochazuke + "/layout", ochazuke + "/ui", ochazuke + "/buffer"},
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/viewtree", ochazuke + "/layout", ochazuke + "/ui", ochazuke + "/buffer", "github.com/charmbracelet/x/ansi"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems/ui", mod + "/data", sqlite}, noTea...),
 	},
 	mod + "/subsystems/registry": {

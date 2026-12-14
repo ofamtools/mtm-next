@@ -127,6 +127,12 @@ func isRuntimeSubjectKind(kind string) bool {
 }
 
 func (r *Runtime) Query(spec values.QuerySpec) (values.RecordSet, error) {
+	r.mu.RLock()
+	hasKind := r.screen.HasRuntimeKind(spec.Kind)
+	r.mu.RUnlock()
+	if !hasKind {
+		return values.NewRecordSet(nil, r), nil
+	}
 	r.ensureSynced()
 	r.mu.RLock()
 	subjects := slices.Clone(r.subjects)

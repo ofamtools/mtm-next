@@ -1,0 +1,44 @@
+{
+  "id": "agent_profiles",
+  "title": "Agent Profiles",
+  "description": "Create and manage agent profiles through the universal record editor.",
+  "regions": [
+    {
+      "id": "profiles",
+      "title": "Agent Profiles",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "name",
+        "role",
+        "harness",
+        "model",
+        "reasoningLevel",
+        "default",
+        "disabled",
+        "source"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "agent.profile",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Profile Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "profiles",
+      "source": {
+        "from": "record"
+      }
+    }
+  ],
+  "live": true
+}

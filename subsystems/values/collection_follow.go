@@ -87,7 +87,7 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 	}
 	if ref.IsZero() {
 		selected = Record{}
-	} else if ref != selected.Ref() || follower.source.From == SourceRecord {
+	} else if ref != selected.Ref() || follower.source.From == SourceRecord && !selected.transient {
 		var err error
 		selected, err = p.reader.Load(ref)
 		if err != nil {
@@ -207,7 +207,7 @@ func (r Region) collectionFor(record Record, route Route, reader GraphReader) (N
 func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, reader GraphReader, targets []Ref, settings SettingsReader) (Nav, error) {
 	if targetRef.IsZero() {
 		selected = Record{}
-	} else if targetRef != selected.Ref() || r.source.From == SourceRecord {
+	} else if targetRef != selected.Ref() || r.source.From == SourceRecord && !selected.transient {
 		if reader == nil {
 			return Nav{}, fmt.Errorf("region %s: no graph reader", r.ID())
 		}

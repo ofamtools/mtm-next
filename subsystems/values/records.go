@@ -176,6 +176,7 @@ type Schema struct {
 	SummaryFields  []string           `json:"summaryFields,omitempty"`
 	DefaultColumns []string           `json:"defaultColumns,omitempty"`
 	Fields         []Field            `json:"fields"`
+	Relations      []RelationSpec     `json:"relations,omitempty"`
 	Defs           map[string][]Field `json:"defs,omitempty"`
 	// Parent, Refs and Paths are the noun's place in the implicit graph
 	// (see HierarchySpec): its immediate parent kind, the 1-to-1 refs it
