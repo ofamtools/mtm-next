@@ -16,6 +16,11 @@ type KeyEvent struct {
 	Text string
 }
 
+// PasteEvent is a paste delivered by the host, before it reaches a widget.
+type PasteEvent struct {
+	Text string
+}
+
 // TimeoutEvent fires when a Pending Chord's PrefixTimeout elapses.
 type TimeoutEvent struct {
 	Token uint64
@@ -44,6 +49,7 @@ type SettleEvent struct {
 
 func (SettleEvent) isInputEvent()       {}
 func (KeyEvent) isInputEvent()          {}
+func (PasteEvent) isInputEvent()        {}
 func (TimeoutEvent) isInputEvent()      {}
 func (EffectResultEvent) isInputEvent() {}
 func (CommandEvent) isInputEvent()      {}

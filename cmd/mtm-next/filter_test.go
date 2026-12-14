@@ -9,6 +9,7 @@ import (
 )
 
 func TestCollectionFilterKeyAndPaste(t *testing.T) {
+	t.Setenv("MTM_ATTACHMENTS_DIR", t.TempDir())
 	m := startupModel(t, map[string]any{"startup.page": "index:task", "filter.delayMs": 1}, subsystems.WithAsyncHost())
 	m = drainCmds(m, m.Init())
 	send := func(msg tea.Msg) tea.Cmd {

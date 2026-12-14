@@ -31,7 +31,9 @@ func attachmentPrototype(t *testing.T) (*subsystems.Prototype, *mediaClipboard) 
 	held := &mediaClipboard{}
 	store := openTestStore(t, "mtm.db")
 	store.SetFilesRoot(t.TempDir())
-	return subsystems.NewPrototype(store, nil, subsystems.WithClipboardHost(held)), held
+	p := subsystems.NewPrototype(store, nil, subsystems.WithClipboardHost(held))
+	clipSet(t, p, "attachments.dir", t.TempDir())
+	return p, held
 }
 
 func attachedTo(t *testing.T, p *subsystems.Prototype, at values.Ref) []values.Record {

@@ -408,6 +408,8 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
 	var spawnInput values.Ref
 	switch input := ev.(type) {
+	case values.PasteEvent:
+		ev = t.preparePaste(input)
 	case values.LayoutEvent, values.StoreRevEvent:
 		t.scheduleAsyncLoads()
 		return t.Render(target)
