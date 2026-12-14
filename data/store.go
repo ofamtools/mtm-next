@@ -154,10 +154,13 @@ func Open(dsn string) (*Store, error) {
 		}
 	}
 	s := &Store{db: db, reg: DefaultSchemas(), dsn: dsn, memory: memory}
-	if s.tryFastOpen() {
-		return s, nil
+	if !s.tryFastOpen() {
+		if err := s.migrateOnOpen(dsn); err != nil {
+			db.Close()
+			return nil, err
+		}
 	}
-	if err := s.migrateOnOpen(dsn); err != nil {
+	if err := s.backfillRelationRollups(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -792,6 +795,9 @@ func (s *Store) write(actor core.Actor, action, summary string, undoOf int64, ch
 		return nil, nil
 	}
 	if err := t.flushTouched(actor); err != nil {
+		return nil, err
+	}
+	if err := t.refreshRelationRollups(); err != nil {
 		return nil, err
 	}
 	cs := &ChangeSet{Number: t.num, Actor: actor, Action: action, Summary: summary, UndoOf: undoOf,

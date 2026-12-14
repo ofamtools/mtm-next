@@ -1,0 +1,37 @@
+{
+  "id": "oncall_actions",
+  "title": "Oncall Actions",
+  "description": "Active Slack threads with an oncall action category.",
+  "defaultContainer": "tab",
+  "splitRatioSetting": "index.listWidth",
+  "live": true,
+  "focus": "actions",
+  "regions": [
+    {
+      "id": "actions",
+      "title": "Categorized Actions",
+      "kind": "list",
+      "viewKey": "rich",
+      "viewKeys": ["rich", "table", "cards"],
+      "columns": ["summary", "taskType", "watchStatus", "lastMessageAt"],
+      "source": {
+        "from": "query",
+        "kind": "slack.thread",
+        "groups": [{
+          "where": {"archiveStatus": "active"},
+          "whereNot": {"taskType": ""},
+          "groupBy": "taskType",
+          "recent": "lastMessageAt"
+        }]
+      }
+    },
+    {
+      "id": "action",
+      "title": "Action Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "actions",
+      "source": {"from": "record"}
+    }
+  ]
+}

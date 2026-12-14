@@ -1,0 +1,56 @@
+{
+  "id": "slack_review",
+  "title": "Slack Review",
+  "description": "Threads with unread Slack messages, ordered by latest activity.",
+  "defaultContainer": "tab",
+  "layout": "nav-stack",
+  "layoutSetting": "slack.review.layout",
+  "splitRatioSetting": "index.listWidth",
+  "live": true,
+  "focus": "threads",
+  "regions": [
+    {
+      "id": "threads",
+      "title": "Unread Threads",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeySetting": "index.view",
+      "decorators": ["flag_gutter"],
+      "columns": ["summary", "channelId", "unreadCount", "lastMessageAt"],
+      "source": {
+        "from": "query",
+        "kind": "slack.thread",
+        "where": {"hasUnread": true, "archiveStatus": "active"},
+        "groups": [
+          {
+            "query": {"kind": "slack.thread", "query": "@sort:-lastMessageAt"},
+            "where": {"hasUnread": true, "archiveStatus": "active"}
+          }
+        ]
+      }
+    },
+    {
+      "id": "messages",
+      "title": "Messages",
+      "kind": "list",
+      "viewKey": "table",
+      "decorators": ["flag_gutter"],
+      "columns": ["body", "author", "ts", "readAt", "dismissedAt"],
+      "follows": "threads",
+      "source": {
+        "from": "related",
+        "kind": "slack.message",
+        "where": {"archiveStatus": "active"},
+        "sortBy": "ts"
+      }
+    },
+    {
+      "id": "thread",
+      "title": "Thread Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "threads",
+      "source": {"from": "record"}
+    }
+  ]
+}
