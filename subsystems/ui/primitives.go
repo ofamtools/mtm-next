@@ -213,9 +213,18 @@ func renderRowItem(id string, item values.ContentItem, rec values.Record, hasRec
 	}
 }
 
+func swatchStripCompactMode(params values.Map) string {
+	args := values.Args(params)
+	mode := strings.ToLower(strings.TrimSpace(args.String("swatchStripCompactMode", args.String("compactMode", "runs"))))
+	if mode == "middle" || mode == "none" {
+		return mode
+	}
+	return "runs"
+}
+
 // swatchStripRuns turns a slice of records into a horizontal swatch strip:
 // 3-char solid background blocks separated by gap, centered dark-contrast
-// glyphs for active statuses in glyphMap, and middle "...N..." collapse when
+// glyphs for active statuses in glyphMap, and configurable compaction when
 // the item count exceeds maxItems. Shared by both the swatch-strip primitive
 // and record-header related status strips.
 func swatchStripRuns(items []values.Record, in values.ViewInput, defaultStatusField, tonePrefix string) (runs []ochazukeui.InlineRun, shownCount, hiddenCount int) {
@@ -240,6 +249,7 @@ func swatchStripRuns(items []values.Record, in values.ViewInput, defaultStatusFi
 	if glyphTone == "" {
 		glyphTone = "swatch.glyph"
 	}
+	compactMode := swatchStripCompactMode(in.Params)
 	maxItems := args.Int("swatchStripMaxItems", args.Int("maxItems", 10))
 	if _, hasExplicit := in.Params["maxItems"]; hasExplicit && in.Params["swatchStripMaxItems"] == nil {
 		maxItems = args.Int("maxItems", 10)
@@ -274,54 +284,88 @@ func swatchStripRuns(items []values.Record, in values.ViewInput, defaultStatusFi
 		return ochazukeui.InlineRun{Text: swatch, Bg: bg}
 	}
 
-	shownCount = len(items)
+	type statusRun struct {
+		start, end int
+		compact    bool
+	}
+	spans := []statusRun{{start: 0, end: len(items)}}
 	if maxItems > 0 && len(items) > maxItems {
-		edge := max(1, (maxItems-2)/2)
-		if edge*2 >= len(items) {
-			edge = max(1, maxItems/2)
-		}
-		head := items[:edge]
-		tail := items[len(items)-edge:]
-		hiddenCount = len(items) - len(head) - len(tail)
-		shownCount = len(head) + len(tail)
-		runs = make([]ochazukeui.InlineRun, 0, (shownCount+1)*2)
-		for i, ch := range head {
-			if i > 0 && gap != "" {
-				runs = append(runs, ochazukeui.InlineRun{Text: gap})
+		switch compactMode {
+		case "middle":
+			edge := max(1, (maxItems-2)/2)
+			if edge*2 >= len(items) {
+				edge = max(1, maxItems/2)
 			}
-			runs = append(runs, makeSwatchRun(ch))
+			spans = []statusRun{{0, edge, false}, {edge, len(items) - edge, true}, {len(items) - edge, len(items), false}}
+		case "runs":
+			spans = nil
+			previous := ""
+			for i, item := range items {
+				status := strings.ToLower(strings.TrimSpace(item.Field(statusField).DisplayText()))
+				if i == 0 || status != previous {
+					spans = append(spans, statusRun{start: i, end: i + 1})
+				} else {
+					spans[len(spans)-1].end = i + 1
+				}
+				previous = status
+			}
+			for slots := len(items); slots > maxItems; {
+				longest, length := -1, 3
+				for i, span := range spans {
+					if n := span.end - span.start; !span.compact && n > length {
+						longest, length = i, n
+					}
+				}
+				if longest < 0 {
+					break
+				}
+				spans[longest].compact = true
+				slots -= length - 3
+			}
 		}
-		if gap != "" {
+	}
+	appendRun := func(run ochazukeui.InlineRun) {
+		if len(runs) > 0 && gap != "" {
 			runs = append(runs, ochazukeui.InlineRun{Text: gap})
 		}
+		runs = append(runs, run)
+	}
+	appendSwatch := func(item values.Record) {
+		appendRun(makeSwatchRun(item))
+		shownCount++
+	}
+	for _, span := range spans {
+		if !span.compact {
+			for _, item := range items[span.start:span.end] {
+				appendSwatch(item)
+			}
+			continue
+		}
+		start, end := span.start, span.end
+		if compactMode == "runs" {
+			appendSwatch(items[start])
+			start++
+			end--
+		}
+		hidden := end - start
+		hiddenCount += hidden
 		overflowText := overflowFmt
 		if strings.Contains(overflowFmt, "%") {
-			overflowText = fmt.Sprintf(overflowFmt, hiddenCount)
+			overflowText = fmt.Sprintf(overflowFmt, hidden)
 		}
-		runs = append(runs, ochazukeui.InlineRun{Text: overflowText, Tone: overflowTone})
-		for _, ch := range tail {
-			if gap != "" {
-				runs = append(runs, ochazukeui.InlineRun{Text: gap})
-			}
-			runs = append(runs, makeSwatchRun(ch))
+		appendRun(ochazukeui.InlineRun{Text: overflowText, Tone: overflowTone})
+		if end < span.end {
+			appendSwatch(items[end])
 		}
-		return runs, shownCount, hiddenCount
 	}
-	runs = make([]ochazukeui.InlineRun, 0, max(1, len(items)*2))
-	for i, ch := range items {
-		if i > 0 && gap != "" {
-			runs = append(runs, ochazukeui.InlineRun{Text: gap})
-		}
-		runs = append(runs, makeSwatchRun(ch))
-	}
-	return runs, shownCount, 0
+	return runs, shownCount, hiddenCount
 }
 
 // buildSwatchStrip renders one horizontal line of solid-colored swatches (e.g.
 // 3-space blocks separated by " "), one per child record, colored by each
 // child's statusField through toneMap (never blank/transparent). Statuses in
 // glyphMap center a dark-contrast glyph in the middle cell; strips exceeding
-// maxItems collapse the middle into overflowFormat (default "...%d...").
+// maxItems compact according to compactMode using overflowFormat (default "...%d...").
 func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "swatch-strip")
 	args := values.Args(in.Params)
@@ -383,6 +427,10 @@ func buildSwatchStrip(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			"swatchCount": len(children),
 			"shownCount":  shownCount,
 			"hiddenCount": hiddenCount,
+			"shown":       shownCount,
+			"hidden":      hiddenCount,
+			"total":       len(children),
+			"compactMode": swatchStripCompactMode(in.Params),
 		},
 	}, nil
 }
