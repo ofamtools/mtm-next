@@ -26,26 +26,28 @@ type NavSpec struct {
 
 // Nav owns a collection's projection and cursor.
 type Nav struct {
-	activity        *activityProjection
-	title           string
-	warnings        []string
-	items           RecordSet
-	outline         *Outline
-	groups          []Group
-	groupSources    []Group
-	collapsed       map[string]bool
-	window          Window
-	edgeArmed       Dir
-	filter          FilterSpec
-	emptyFilter     bool
-	querySource     *RecordSet
-	collectionQuery *collectionQuery
-	mountedFields   []Field
-	defaultRules    []FilterRule
-	defaultSort     []SortRule
-	defaultGroups   []string
-	lastFind        *FindChar
-	viewportIntent  *viewportIntent
+	activity         *activityProjection
+	title            string
+	warnings         []string
+	items            RecordSet
+	outline          *Outline
+	groups           []Group
+	groupSources     []Group
+	collapsed        map[string]bool
+	window           Window
+	edgeArmed        Dir
+	filter           FilterSpec
+	filterItems      *RecordSet
+	keepFilterGroups bool
+	emptyFilter      bool
+	querySource      *RecordSet
+	collectionQuery  *collectionQuery
+	mountedFields    []Field
+	defaultRules     []FilterRule
+	defaultSort      []SortRule
+	defaultGroups    []string
+	lastFind         *FindChar
+	viewportIntent   *viewportIntent
 
 	search         FilterSpec
 	matchMode      MatchMode
@@ -97,8 +99,13 @@ func (n Nav) WithQueryFilter() Nav {
 	return n.rebuild()
 }
 
-func (n Nav) Title() string       { return n.title }
-func (n Nav) Items() RecordSet    { return n.items }
+func (n Nav) Title() string { return n.title }
+func (n Nav) Items() RecordSet {
+	if n.keepFilterGroups && strings.TrimSpace(n.filter.Query) != "" && n.filterItems != nil {
+		return *n.filterItems
+	}
+	return n.items
+}
 func (n Nav) Window() Window      { return n.window }
 func (n Nav) Filter() FilterSpec  { return n.filter }
 func (n Nav) SearchQuery() string { return n.search.Query }
@@ -107,7 +114,9 @@ func (n Nav) SearchQuery() string { return n.search.Query }
 func (n Nav) Groups() []Group { return slices.Clone(n.visibleGroups) }
 
 // GroupExpanded reports whether this group's items participate in navigation.
-func (n Nav) GroupExpanded(label string) bool { return !n.collapsed[label] }
+func (n Nav) GroupExpanded(label string) bool {
+	return n.keepFilterGroups && strings.TrimSpace(n.filter.Query) != "" || !n.collapsed[label]
+}
 
 // CanCollapseGroup reports whether the cursor is on a grouped record.
 func (n Nav) CanCollapseGroup() bool {
@@ -421,6 +430,7 @@ func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
 func (n Nav) rebuild() Nav {
 	n.edgeArmed = ""
 	n.visibleGroups = nil
+	items := n.Items()
 	switch {
 	case n.outline != nil:
 		outline, _ := n.Outline()
@@ -435,9 +445,9 @@ func (n Nav) rebuild() Nav {
 			n.visibleGroups = append(n.visibleGroups, n.sectionGroups(group)...)
 		}
 	case len(n.groupFields) != 0:
-		n.visibleGroups = n.groupItems(n.projectItems(n.items, true), "", n.groupFields)
+		n.visibleGroups = n.groupItems(n.projectItems(items, true), "", n.groupFields)
 	default:
-		n.visible = n.projectItems(n.items, true)
+		n.visible = n.projectItems(items, true)
 		return n.updateMatches().normalizeWindow()
 	}
 	n.visible = n.openGroupItems()
@@ -610,6 +620,7 @@ func (n Nav) hasViewState() bool {
 // refresh applies live collection controls to the records read again.
 func (n Nav) refresh(fresh Nav) Nav {
 	fresh = n.adoptPanes(fresh)
+	fresh.keepFilterGroups = n.keepFilterGroups
 	orderChanged := !slices.Equal(n.sortRules, n.defaultSort) || !slices.Equal(n.groupFields, n.defaultGroups)
 	if !slices.Equal(n.sortRules, n.defaultSort) {
 		fresh.sortRules = n.sortRules

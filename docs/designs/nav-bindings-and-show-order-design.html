@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Navigation, context scopes, and Show property order</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:64rem;margin:2rem auto;padding:0 1rem;color:#24314b;background:#f5f7fb}
+nav,article{background:white;border:1px solid #d6dfeb;padding:1rem;margin:1rem 0}
+a{color:#215783}code{color:#673999}b{color:#246553}
+td,th{padding:.3rem .7rem;text-align:left}article[data-highlight]{outline:2px solid #a76b12}
+</style>
+<h1>Navigation, context scopes, and Show property order</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button> <button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input type="checkbox" id="boundary"> Cross-boundary calls</label>
+<details open><summary><code>catalog/bindings.json</code>, <code>catalog/verbs.json</code></summary>
+<details><summary>Window bindings and motion metadata</summary><ul><li><a href="#prefix">Window chords</a></li><li><a href="#actions">Action groups</a></li></ul></details></details>
+<details open><summary><code>values/context_path.go</code>, <code>act_picker.go</code>, <code>ui/project.go</code></summary>
+<details><summary><code>ContextScope</code> and <code>composition</code></summary><ul><li><a href="#scopes">ContextPath and contextScopes</a></li><li><a href="#actions">contextCommandItems</a></li></ul></details></details>
+<details open><summary><code>values/nav.go</code>, <code>values/collection_follow.go</code></summary>
+<details><summary><code>Nav</code></summary><ul><li><a href="#filtering">rebuild and collectionForTargets</a></li></ul></details></details>
+<details open><summary><code>values/show_plan.go</code>, <code>values/property_motion.go</code>, <code>ui/show_layouts.go</code></summary>
+<details><summary><code>Record</code> and <code>Region</code></summary><ul><li><a href="#show">Bands and visualPropertyOrder</a></li></ul></details></details>
+</nav>
+<article id="prefix" data-boundary>
+<h2>Window chords <b>CROSS-SUBSYSTEM</b></h2>
+<p>The catalog binds two-key Ctrl+W sequences to the page and screen responders. The same setting enables the legacy close binding when off. Text input retains its existing key vocabulary.</p>
+<p><b>CROSS-SUBSYSTEM</b> The catalog provides rules to the chord trie. Selected rules invoke the existing directional, cyclic, and close capabilities.</p>
+</article>
+<article id="scopes" data-boundary>
+<h2>ContextPath <b>PURE</b></h2>
+<p>The inspection path adds the focused responders’ owning page records, mounted view scopes and outline templates, and the view and nested templates in active composition branches. Inspectors share this path. Ordinary key dispatch keeps its existing responder precedence.</p>
+<p><b>INTERNAL</b> Read the screen responder path and add scopes. <b>CROSS-TYPE</b> Read route records and view scopes from Page and Region. <b>CROSS-SUBSYSTEM</b> The Act Picker loads named definitions and resolves scope bindings. The projector publishes context frames.</p>
+</article>
+<article id="actions" data-boundary>
+<h2>contextCommandItems <b>CROSS-SUBSYSTEM</b></h2>
+<p>Catalog metadata identifies motions. The first action list includes the available focused-chain motions while every context scope retains its own actions and bindings. Commands carry their original owner and eligible key sequences.</p>
+<p><b>CROSS-SUBSYSTEM</b> Actions evaluates the origin and provides bindings and verbs. <b>INTERNAL</b> Assemble, order, and assign badges to command rows.</p>
+</article>
+<article id="filtering" data-boundary>
+<h2>Grouped Nav filtering <b>CROSS-TYPE</b></h2>
+<p>Nav filters across all groups in its source. A property follower can provide a route-supplied collection for searching outside the selected scope. Matching sections participate even when collapsed before the query. Clearing the query restores the original scope and its collapse state.</p>
+<p><b>INTERNAL</b> Filter the group sources and restore the selection. <b>CROSS-TYPE</b> Read group members and window offsets. <b>CROSS-SUBSYSTEM</b> Collection adapters draw headers for the rows in the visible window.</p>
+</article>
+<article id="show" data-boundary>
+<h2>Show property order <b>PURE</b></h2>
+<p>Show projects the property order in its view tree, including row-major toggle grids and dossier bands. The active screen caches that order for its current region, record, and layout. The shared dossier bands supply the same order before the first projection. Field actions keep the canonical index for editing, focus trails, and container navigation.</p>
+<p><b>INTERNAL</b> Map the current canonical field to its next visual neighbor or edge. <b>CROSS-TYPE</b> Resolve fields and their dossier bands from the active record. <b>CROSS-SUBSYSTEM</b> The Show projector draws those bands in plan order.</p>
+</article>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>Actions</td><td>Guarded chords and motion groups</td></tr>
+<tr><td>Screen</td><td>Picker and projector</td><td>Focused and owning scopes</td></tr>
+<tr><td>Nav</td><td>Collection adapters</td><td>Filtered rows and group headings</td></tr>
+<tr><td>Show plan</td><td>Show and field actions</td><td>Ordered canonical indices</td></tr>
+</tbody></table>
+<h2>Configuration</h2>
+<p><code>keys.ctrlWWindowPrefix</code>, <code>list.filterSegmentedKeepSections</code>, and <code>show.visualPropertyMotions</code> are boolean settings enabled by default. <code>group</code> on a verb supplies its optional action heading. The picker’s <code>focusedGroups</code> lists headings to show on its initial scope. A property source can read an alternate filter collection from its route’s <code>filterItemsParam</code>.</p>
+<script>
+const filter=document.querySelector('#filter'), highlight=document.querySelector('#highlight'), boundary=document.querySelector('#boundary');
+function update(){
+  for(const card of document.querySelectorAll('article')){
+    const text=card.textContent.toLowerCase();
+    card.hidden=(boundary.checked&&!card.hasAttribute('data-boundary'))||!text.includes(filter.value.toLowerCase());
+    card.toggleAttribute('data-highlight',Boolean(highlight.value)&&text.includes(highlight.value.toLowerCase()));
+  }
+}
+filter.oninput=highlight.oninput=boundary.onchange=update;
+document.querySelector('#expand').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=true);
+document.querySelector('#collapse').onclick=()=>document.querySelectorAll('details').forEach(item=>item.open=false);
+</script>
+</html>

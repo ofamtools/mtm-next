@@ -228,6 +228,7 @@ type Screen struct {
 	chord         Chord
 	notifications ToastQueue
 	layout        Layout
+	propertyOrder propertyOrder
 	theme         string
 	size          Size
 	storeRev      int64

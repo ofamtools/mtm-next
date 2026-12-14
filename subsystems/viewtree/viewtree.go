@@ -2,6 +2,7 @@ package viewtree
 
 import (
 	"slices"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/core"
@@ -33,6 +34,24 @@ func (vt ViewTree) FocusID() string                   { return vt.focusID }
 func (vt ViewTree) ContextChain() []core.ContextFrame { return slices.Clone(vt.contextChain) }
 func (vt ViewTree) Warnings() []string                { return slices.Clone(vt.warnings) }
 func (vt ViewTree) Screen() values.Screen             { return vt.screen }
+
+// FocusedPropertyOrder finds the property list that owns the projected focus.
+func (vt ViewTree) FocusedPropertyOrder() (values.Ref, []string) {
+	var find func(ui.ViewNode) (values.Ref, []string)
+	find = func(node ui.ViewNode) (values.Ref, []string) {
+		names, hasOrder := node.Props["propertyOrder"].([]string)
+		if hasOrder && node.Ref != nil && (vt.focusID == node.ID || strings.HasPrefix(vt.focusID, node.ID+"/")) {
+			return values.Ref{Kind: node.Ref.Kind, ID: node.Ref.ID}, names
+		}
+		for _, child := range node.Children {
+			if ref, order := find(child); !ref.IsZero() {
+				return ref, order
+			}
+		}
+		return values.Ref{}, nil
+	}
+	return find(vt.root)
+}
 
 // Nodes returns a flat slice of every ViewNode in the tree (pre-order).
 func (vt ViewTree) Nodes() []ui.ViewNode {

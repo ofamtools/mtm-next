@@ -120,3 +120,28 @@ func TestEnterNeverRoutesOutOfOverlays(t *testing.T) {
 		t.Fatal("found no enter -> route.open rows; the gate is checking nothing")
 	}
 }
+
+func TestCtrlWWindowPrefixHygiene(t *testing.T) {
+	rules, err := catalog.DefaultBindings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const setting = "keys.ctrlWWindowPrefix"
+	for _, rule := range append(rules, nounBundleBindings(t)...) {
+		if rule.Unbind || len(rule.Keys) == 0 || rule.Keys[0] != "ctrl+w" {
+			continue
+		}
+		if len(rule.Keys) == 1 {
+			if rule.NounKind == "text" && rule.Mode == "insert" && rule.Verb == "text.killWordBack" {
+				continue
+			}
+			if rule.IfSetting != "!"+setting {
+				t.Errorf("bare Ctrl+W for %s competes with the window prefix", rule.Verb)
+			}
+			continue
+		}
+		if rule.IfSetting != setting {
+			t.Errorf("window chord %v for %s bypasses its setting", rule.Keys, rule.Verb)
+		}
+	}
+}

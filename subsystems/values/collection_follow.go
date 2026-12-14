@@ -236,6 +236,9 @@ func (r Region) collectionForTargets(record Record, route Route, reader GraphRea
 		}
 		rows, err := r.source.PropertyRows(record, route, reader, nil)
 		nav := NewNav(r.title, NewRecordSet(rows, reader))
+		if alt, ok := route.Params[r.source.FilterItemsParam].(RecordSet); ok && r.source.FilterItemsParam != "" {
+			nav.filterItems = &alt
+		}
 		if r.source.GroupBy != "" {
 			nav = nav.GroupBy(r.source.GroupBy)
 		}

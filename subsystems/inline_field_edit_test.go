@@ -81,7 +81,7 @@ func TestFieldEditingHappensInPlaceNeverTopOfRegion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			screen := proto.UI().Mount(page)
+			screen := listKeys(t, proto, proto.UI().Mount(page), "g", "g")
 			regionID := screen.Top().Page().FocusID()
 			// Focus description field.
 			for range 20 {
@@ -145,10 +145,10 @@ func TestScreenCloseTabClosesWindowAndPreservesLastTab(t *testing.T) {
 		t.Fatalf("active view = %q, want about", screen.ActiveRoute().View)
 	}
 
-	// ctrl+w closes About and focuses Explorer.
-	screen = listKeys(t, proto, screen, "ctrl+w")
+	// ctrl+w q closes About and focuses Explorer.
+	screen = listKeys(t, proto, screen, "ctrl+w", "q")
 	if got := len(screen.Tabs().Pages()); got != 2 || screen.ActiveRoute().View != "explorer" {
-		t.Fatalf("after ctrl+w: tabs=%d view=%q, want 2 explorer", got, screen.ActiveRoute().View)
+		t.Fatalf("after ctrl+w q: tabs=%d view=%q, want 2 explorer", got, screen.ActiveRoute().View)
 	}
 
 	// g x closes Explorer and focuses Tasks.
@@ -158,7 +158,7 @@ func TestScreenCloseTabClosesWindowAndPreservesLastTab(t *testing.T) {
 	}
 
 	// Closing the last remaining window is a safe no-op.
-	screen = listKeys(t, proto, screen, "ctrl+w")
+	screen = listKeys(t, proto, screen, "ctrl+w", "q")
 	if got := len(screen.Tabs().Pages()); got != 1 {
 		t.Fatalf("closing last tab changed tab count to %d, want 1", got)
 	}

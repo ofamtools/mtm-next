@@ -547,9 +547,9 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	origin := actPickerOrigin(p, record)
 	screen := vimStep(t, p, origin, ";")
 
-	// 1. Task responder: task (exact) -> attachment, graph, paste, tag, yank (domain) -> record (container/record) -> route, ui (generic).
+	// 1. The record's actions include the focused chain's Motions group.
 	taskActions := actPickerRegion(t, screen, "actions")
-	wantTaskGroups := []string{"task", "attachment", "graph", "paste", "tag", "yank", "record", "route", "ui"}
+	wantTaskGroups := []string{"task", "Motions", "attachment", "graph", "paste", "tag", "yank", "record", "route", "ui"}
 	if got := actPickerGroupLabels(taskActions); !slices.Equal(got, wantTaskGroups) {
 		t.Fatalf("Task prefix groups = %v, want %v", got, wantTaskGroups)
 	}
@@ -580,7 +580,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	// 5. Projected table renders visible accent group headers and skips them during cursor navigation.
 	// The picker draws only the rows its measured viewport holds, so the
 	// header count is taken on a screen tall enough for every group.
-	tall, _, _, err := p.Step(screen, values.LayoutEvent{}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 80, Height: 90}})
+	tall, _, _, err := p.Step(screen, values.LayoutEvent{}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 80, Height: 160}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -631,7 +631,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 	}
 
 	// 7. Full render paints visible group headers cleanly without error.
-	frame, err := p.Rendering().Paint(p.UI().Project(tall), values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 110, Height: 90}})
+	frame, err := p.Rendering().Paint(p.UI().Project(tall), values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 110, Height: 160}})
 	if err != nil {
 		t.Fatal(err)
 	}

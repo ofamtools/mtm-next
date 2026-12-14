@@ -77,7 +77,9 @@ func (r Region) detailCapabilities() []Capability {
 	}
 	activeRec, _ := r.ActiveDetailRecord()
 	fields := activeRec.DetailFields()
-	caps, f := r.fieldCapabilities(activeRec, fields, "property")
+	caps, f := r.fieldCapabilities(activeRec, fields, "property", func(screen Screen) []int {
+		return r.visualPropertyOrder(screen, activeRec, fields)
+	})
 	hasFocus := len(fields) > 0
 	inContainer := r.InContainer()
 	if !hasFocus && !inContainer {

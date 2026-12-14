@@ -21,23 +21,24 @@ func (p *Prototype) openCommandPicker(rs values.RunState, view string, args valu
 		source = values.Map{}
 	}
 	source["byContext"] = byContext
-	rows, err := p.commandPickerItems(rs.Screen(), values.Args(source))
+	params, err := p.commandPickerItems(rs.Screen(), values.Args(source))
 	if err != nil {
 		return rs.Fail(err)
 	}
-	page, err := p.ui.Open(values.Route{View: view, Params: values.Map{"items": rows, "commandSource": source}})
+	params["commandSource"] = source
+	page, err := p.ui.Open(values.Route{View: view, Params: params})
 	if err != nil {
 		return rs.Fail(err)
 	}
 	return rs.WithScreen(rs.Screen().Push(page))
 }
 
-func (p *Prototype) commandPickerItems(screen values.Screen, args values.Args) (any, error) {
+func (p *Prototype) commandPickerItems(screen values.Screen, args values.Args) (values.Map, error) {
 	if args.Bool("byContext", false) {
 		return p.contextCommandItems(screen, args)
 	}
 	chain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
-	return p.commandChoices(chain, args.Bool("liveOnly", false)), nil
+	return values.Map{"items": p.commandChoices(chain, args.Bool("liveOnly", false))}, nil
 }
 
 func (p *Prototype) commandChoices(chain values.ResponderChain, liveOnly bool) []values.Record {
