@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "mode id (normal, insert, visual, command, ...)"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what keys do in this mode"
     },
@@ -26,6 +28,7 @@
     },
     {
       "name": "base",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "mode"
@@ -54,6 +57,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

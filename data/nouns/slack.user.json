@@ -3,12 +3,12 @@
   "title": "Slack user",
   "plural": "Slack users",
   "fields": [
-    {"name": "slackId", "type": "string", "description": "Canonical Slack user ID, such as U0123ABCD"},
-    {"name": "handle", "type": "string", "description": "Slack handle, such as @username"},
-    {"name": "displayName", "type": "string", "description": "Display name from Slack"},
-    {"name": "email", "type": "string", "description": "Email address from Slack"},
-    {"name": "isBot", "type": "bool", "default": false, "description": "Whether the Slack user is a bot"},
-    {"name": "title", "type": "string", "description": "Display label when the display name and handle are empty"}
+    {"name": "slackId", "shareableAsContext": true, "type": "string", "description": "Canonical Slack user ID, such as U0123ABCD"},
+    {"name": "handle", "shareableAsContext": true, "type": "string", "description": "Slack handle, such as @username"},
+    {"name": "displayName", "shareableAsContext": true, "type": "string", "description": "Display name from Slack"},
+    {"name": "email", "shareableAsContext": true, "type": "string", "description": "Email address from Slack"},
+    {"name": "isBot", "shareableAsContext": true, "type": "bool", "default": false, "description": "Whether the Slack user is a bot"},
+    {"name": "title", "shareableAsContext": true, "type": "string", "description": "Display label when the display name and handle are empty"}
   ],
   "defaultColumns": ["displayName", "handle", "slackId", "email", "isBot"],
   "relations": [

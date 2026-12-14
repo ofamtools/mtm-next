@@ -6,12 +6,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "human label, such as \"docs dev server\""
     },
     {
       "name": "serviceStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "running",
       "enum": [
@@ -23,17 +25,20 @@
     },
     {
       "name": "url",
+      "shareableAsContext": true,
       "type": "string",
       "description": "address the service is reached at, such as http://127.0.0.1:3000"
     },
     {
       "name": "host",
+      "shareableAsContext": true,
       "type": "string",
       "default": "127.0.0.1",
       "description": "host the liveness probe dials"
     },
     {
       "name": "port",
+      "shareableAsContext": true,
       "type": "int",
       "description": "TCP port the liveness probe dials"
     },
@@ -44,17 +49,20 @@
     },
     {
       "name": "command",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "code",
       "description": "command that started the service"
     },
     {
       "name": "cwd",
+      "shareableAsContext": true,
       "type": "path",
       "description": "directory the service was started in"
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -63,6 +71,7 @@
     },
     {
       "name": "turn",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "turn"
@@ -71,6 +80,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -79,6 +89,7 @@
     },
     {
       "name": "lane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "lane"
@@ -87,6 +98,7 @@
     },
     {
       "name": "repo",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "repo"
@@ -95,6 +107,7 @@
     },
     {
       "name": "worktree",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "worktree"

@@ -5,18 +5,21 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "what to do"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "details",
       "showFormat": "markdown"
     },
     {
       "name": "workStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "todo",
       "enum": [
@@ -29,6 +32,7 @@
     },
     {
       "name": "priority",
+      "shareableAsContext": true,
       "type": "string",
       "enum": [
         "P0",
@@ -41,6 +45,7 @@
     },
     {
       "name": "parent",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -49,11 +54,13 @@
     },
     {
       "name": "defaultDir",
+      "shareableAsContext": true,
       "type": "path",
       "description": "default directory; empty uses the parent's"
     },
     {
       "name": "defaultAgentProfile",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "agent.profile"
@@ -62,11 +69,13 @@
     },
     {
       "name": "repo",
+      "shareableAsContext": true,
       "type": "string",
       "description": "repository; empty uses the parent's"
     },
     {
       "name": "defaultHarness",
+      "shareableAsContext": true,
       "type": "string",
       "description": "default agent harness; empty uses the parent's"
     },
@@ -80,6 +89,7 @@
     },
     {
       "name": "defaultContextMd",
+      "shareableAsContext": true,
       "type": "string",
       "role": "body",
       "description": "editable default context Markdown prose auto-injected into agent panes for this project",
@@ -92,12 +102,14 @@
     },
     {
       "name": "forAgent",
+      "shareableAsContext": true,
       "type": "bool",
       "default": false,
       "description": "flagged for agent queue pickup"
     },
     {
       "name": "agentStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "none",
       "enum": [
@@ -111,6 +123,7 @@
     },
     {
       "name": "agentAssignee",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness or worker assigned to this task"
     },
@@ -121,6 +134,7 @@
     },
     {
       "name": "agentDispatchedPane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -129,6 +143,7 @@
     },
     {
       "name": "attachments",
+      "shareableAsContext": true,
       "type": "list",
       "description": "attached files, images, URLs, or context references",
       "showFormat": "list"
@@ -147,6 +162,7 @@
     },
     {
       "name": "taskType",
+      "shareableAsContext": true,
       "type": "string",
       "default": "human",
       "enum": [
@@ -159,11 +175,13 @@
     },
     {
       "name": "queueName",
+      "shareableAsContext": true,
       "type": "string",
       "description": "named agent queue this belongs to; empty is \"default\""
     },
     {
       "name": "queue",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "queue"
@@ -172,6 +190,7 @@
     },
     {
       "name": "queueItem",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -180,6 +199,7 @@
     },
     {
       "name": "readiness",
+      "shareableAsContext": true,
       "type": "string",
       "enum": [
         "idea",

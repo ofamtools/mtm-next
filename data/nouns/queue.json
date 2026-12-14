@@ -5,18 +5,21 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "queue name; tasks and lanes join it by this name"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the queue is for",
       "showFormat": "markdown"
     },
     {
       "name": "project",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -25,11 +28,13 @@
     },
     {
       "name": "defaultHarness",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent harness a new agent started for this queue runs"
     },
     {
       "name": "defaultCwd",
+      "shareableAsContext": true,
       "type": "path",
       "description": "working directory a new agent started for this queue opens in"
     },
@@ -64,16 +69,19 @@
     },
     {
       "name": "agentProfile",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent_profiles id for a new agent started from this queue"
     },
     {
       "name": "promptSegment",
+      "shareableAsContext": true,
       "type": "string",
       "description": "prompt_segments id for the queue handoff"
     },
     {
       "name": "promptOverride",
+      "shareableAsContext": true,
       "type": "string",
       "description": "text to prepend, or a template containing {{prompt}}",
       "showFormat": "markdown"
@@ -90,6 +98,7 @@
     },
     {
       "name": "defaultWorkerProfile",
+      "shareableAsContext": true,
       "type": "string",
       "description": "agent_profiles id for workers delegated by this queue"
     }

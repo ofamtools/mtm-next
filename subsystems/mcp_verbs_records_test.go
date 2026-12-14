@@ -11,6 +11,7 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/records"
+	"ofam.dev/mtm-next/subsystems/serving"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -83,6 +84,7 @@ func TestRecordMCPPhase2SpecAndRegistration(t *testing.T) {
 		"data.retype",
 		"data.duplicate",
 		"data.derive",
+		"data.share_context",
 		"record.derive",
 		"data.relation.move",
 		"data.inherit_from",
@@ -677,4 +679,150 @@ func TestRecordMCPPhase2GitSyncAndClipboard(t *testing.T) {
 	if _, err := runPhase2Step(t, steps, clipMeta, "clipboard.get", values.Args{"id": "nonexistent"}); err == nil {
 		t.Fatal("clipboard.get nonexistent id should fail")
 	}
+}
+
+func TestMCPDataShareContext(t *testing.T) {
+	t.Parallel()
+	_, proto, _ := newPhase2TestHarness(t)
+	create := func(kind, id string, fields map[string]any) values.Ref {
+		t.Helper()
+		rec, err := proto.Records().CreateWithOptions(records.CreateSpec{Kind: kind, ID: id, Fields: fields, ActorID: "owner"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.Ref()
+	}
+	root := create("task", "sample-task", map[string]any{
+		"title": "Visible task", "description": "private task details",
+		"shareableFields": map[string]any{"description": false, "id": false, "extra": true}, "extra": "shared extra",
+	})
+	note := create("note", "sample-note", map[string]any{"title": "Visible note", "body": "Content"})
+	if _, err := proto.Records().RelateEdge(note, data.RelAbout, root, "owner"); err != nil {
+		t.Fatal(err)
+	}
+
+	call := func(name string, args values.Map) values.Map {
+		t.Helper()
+		return callUIMCP(t, proto, serving.CallContext{}, name, args)
+	}
+	plain := call("data.share_context", values.Map{"ref": "task:sample-task"})
+	rootFields := plain["records"].([]any)[0].(map[string]any)
+	if rootFields["id"] != root.ID || rootFields["recordKind"] != root.Kind || rootFields["title"] != "Visible task" ||
+		rootFields["description"] != nil || rootFields["extra"] != "shared extra" || rootFields["createdAt"] != nil ||
+		len(plain["related"].([]any)) != 0 {
+		t.Fatalf("compact JSON = %v", plain)
+	}
+	related := call("data.share_context", values.Map{"refs": []any{root}, "includeRelated": true})
+	neighbors := related["related"].([]any)
+	if len(neighbors) != 1 || neighbors[0].(map[string]any)["body"] != "Content" {
+		t.Fatalf("related JSON = %v", related)
+	}
+	md := call("data.share_context", values.Map{"refs": []any{root, "task:sample-task"}, "includeRelated": true, "format": "markdown"})["markdown"].(string)
+	if strings.Count(md, "task:sample-task") != 1 || !strings.Contains(md, "note:sample-note") ||
+		!strings.Contains(md, "Visible task") || strings.Contains(md, "private task details") {
+		t.Fatalf("markdown = %s", md)
+	}
+	full := call("data.get", values.Map{"ref": root})
+	if full["fields"].(map[string]any)["description"] != "private task details" {
+		t.Fatalf("ordinary read lost fields: %v", full)
+	}
+	search := call("data.query", values.Map{"kind": "task", "query": "Visible task", "filterField": "title"})
+	items := search["items"].([]any)
+	if len(items) != 1 || items[0].(map[string]any)["fields"].(map[string]any)["description"] != "private task details" {
+		t.Fatalf("ordinary query lost fields: %v", search)
+	}
+}
+
+func TestMCPFieldMetaRecordsExposeShareableAsContext(t *testing.T) {
+	t.Parallel()
+	store, proto, _ := newPhase2TestHarness(t)
+	call := func(name string, args values.Map) values.Map {
+		t.Helper()
+		return callUIMCP(t, proto, serving.CallContext{}, name, args)
+	}
+	want := map[string]bool{"*.id": true, "*.createdAt": false, "task.title": true}
+	for id, value := range want {
+		row := call("data.get", values.Map{"ref": "field:" + id})
+		if fields := row["fields"].(map[string]any); fields["shareableAsContext"] != value {
+			t.Fatalf("field %s = %v, want shareableAsContext %v", id, fields, value)
+		}
+	}
+	rows := call("data.query", values.Map{"kind": "field", "limit": -1})
+	seen := 0
+	for _, item := range rows["items"].([]any) {
+		row := item.(map[string]any)
+		if share, found := want[row["id"].(string)]; found {
+			if got := row["fields"].(map[string]any)["shareableAsContext"]; got != share {
+				t.Fatalf("queried field %v is missing shareableAsContext %v", row, share)
+			}
+			seen++
+		}
+	}
+	if seen != len(want) {
+		t.Fatalf("field query returned %d of %d expected fields (total %v)", seen, len(want), rows["total"])
+	}
+
+	call("data.update", values.Map{"ref": "field:task.title", "fields": values.Map{"shareableAsContext": false}})
+	row := call("data.get", values.Map{"ref": "field:task.title"})
+	if row["fields"].(map[string]any)["shareableAsContext"] != false {
+		t.Fatalf("ordinary field edit did not read through: %v", row)
+	}
+	schema := store.ContextSchema("task")
+	field, _ := schema.Field("title")
+	if field.ShareableAsContext {
+		t.Fatal("field edit did not apply to the effective context schema")
+	}
+}
+
+func TestMCPShareableContextConfiguredNouns(t *testing.T) {
+	t.Parallel()
+	store, _, _ := newPhase2TestHarness(t)
+	for _, tc := range []struct{ kind, field string }{
+		{"checklist", "title"}, {"checklist_item", "title"}, {"ofam.tool", "name"},
+		{"queue", "title"}, {"refinement", "rejectionReason"}, {"reminder", "title"}, {"review_deck", "description"},
+	} {
+		schema, ok := store.Registry().Get(tc.kind)
+		field, found := schema.Field(tc.field)
+		if !ok || !found || !field.ShareableAsContext {
+			t.Errorf("effective %s.%s = %v (schema %v, field %v)", tc.kind, tc.field, field.ShareableAsContext, ok, found)
+		}
+	}
+}
+
+func TestMCPShareableContextLiveProjectMarkdown(t *testing.T) {
+	t.Parallel()
+	store, proto, _ := newPhase2TestHarness(t)
+	call := func(name string, args values.Map) values.Map {
+		t.Helper()
+		return callUIMCP(t, proto, serving.CallContext{}, name, args)
+	}
+	project := call("data.create", values.Map{"kind": "task", "id": "project-test", "fields": values.Map{"title": "Project test"}})
+	projectID := project["id"].(string)
+	contextRecord := call("context.add_official", values.Map{
+		"project": projectID, "title": "Shareable link", "value": "https://example.test/opt-out",
+	})["context"].(map[string]any)
+	contextID := contextRecord["id"].(string)
+	assertMarkdown := func(wantValue bool) {
+		t.Helper()
+		block, err := store.PromptContextBlock(projectID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := call("context.project", values.Map{"project": projectID, "includeAll": true})
+		markdown, _ := out["markdown"].(string)
+		for _, value := range []string{block, markdown} {
+			if strings.Contains(value, "example.test/opt-out") != wantValue || !strings.Contains(value, "context:"+contextID) {
+				t.Fatalf("project document (value wanted %v): %s", wantValue, value)
+			}
+		}
+		for _, key := range []string{"official", "all"} {
+			rows := out[key].([]any)
+			if len(rows) != 1 || rows[0].(map[string]any)["fields"].(map[string]any)["value"] != "https://example.test/opt-out" {
+				t.Fatalf("ordinary %s values = %v", key, rows)
+			}
+		}
+	}
+	assertMarkdown(true)
+	call("data.update", values.Map{"ref": "field:context.value", "fields": values.Map{"shareableAsContext": false}})
+	assertMarkdown(false)
 }

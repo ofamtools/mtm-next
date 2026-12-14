@@ -6,17 +6,20 @@
   "fields": [
     {
       "name": "path",
+      "shareableAsContext": true,
       "type": "path",
       "required": true,
       "description": "worktree directory (the key lanes, tasks and panes link by)"
     },
     {
       "name": "branch",
+      "shareableAsContext": true,
       "type": "string",
       "description": "branch checked out in the worktree"
     },
     {
       "name": "head",
+      "shareableAsContext": true,
       "type": "string",
       "description": "commit the worktree was last seen at"
     },

@@ -5,22 +5,26 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "repository name"
     },
     {
       "name": "path",
+      "shareableAsContext": true,
       "type": "path",
       "description": "local repository root path"
     },
     {
       "name": "remoteUrl",
+      "shareableAsContext": true,
       "type": "string",
       "description": "git origin/remote URL"
     },
     {
       "name": "defaultBranch",
+      "shareableAsContext": true,
       "type": "string",
       "description": "default git branch"
     },

@@ -5,27 +5,32 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "label"
     },
     {
       "name": "command",
+      "shareableAsContext": true,
       "type": "string",
       "description": "command line",
       "showFormat": "code"
     },
     {
       "name": "cwd",
+      "shareableAsContext": true,
       "type": "path",
       "description": "working directory"
     },
     {
       "name": "path",
+      "shareableAsContext": true,
       "type": "path",
       "description": "the file or folder the run is about (o opens it)"
     },
     {
       "name": "runStatus",
+      "shareableAsContext": true,
       "type": "string",
       "default": "queued",
       "enum": [
@@ -44,18 +49,21 @@
     },
     {
       "name": "output",
+      "shareableAsContext": true,
       "type": "string",
       "description": "captured output",
       "showFormat": "code"
     },
     {
       "name": "stderr",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the command wrote to stderr (also the tail of output)",
       "showFormat": "code"
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -64,6 +72,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -72,6 +81,7 @@
     },
     {
       "name": "turn",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "turn"
@@ -80,6 +90,7 @@
     },
     {
       "name": "runKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "command",
       "enum": [
@@ -92,6 +103,7 @@
     },
     {
       "name": "subagentId",
+      "shareableAsContext": true,
       "type": "string",
       "description": "hook-reported subagent identifier when runKind is subagent"
     },

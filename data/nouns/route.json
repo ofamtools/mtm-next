@@ -5,37 +5,44 @@
   "fields": [
     {
       "name": "path",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "route path a page opens at"
     },
     {
       "name": "scope",
+      "shareableAsContext": true,
       "type": "string",
       "description": "record chooses a default page, page-view chooses a page variant, record-action chooses a default Enter verb, and record-picker adds an action choice"
     },
     {
       "name": "verb",
+      "shareableAsContext": true,
       "type": "string",
       "description": "verb invoked with the selected record as subject for an action route"
     },
     {
       "name": "subjectKind",
+      "shareableAsContext": true,
       "type": "string",
       "description": "noun kind this route shows; * means every kind; app means none: a page of the app itself, opened by path"
     },
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "slug unique per subjectKind (show, index, archived, screen, site)"
     },
     {
       "name": "label",
+      "shareableAsContext": true,
       "type": "string",
       "description": "label shown in the jump-to picker (g @)"
     },
     {
       "name": "pageTemplate",
+      "shareableAsContext": true,
       "type": "string",
       "description": "page id to open, with {{ref}}, {{kind}}, {{id}}, {{field.<name>}}, {{project.id}} and {{settings.<key>}} templates"
     },
@@ -68,6 +75,7 @@
     },
     {
       "name": "when",
+      "shareableAsContext": true,
       "type": "string",
       "description": "guard over record facts and settings (facts.archived, facts.has.<field>, settings.<key>), in the bindings when language"
     },
@@ -93,6 +101,7 @@
     },
     {
       "name": "page",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "ui.page"
@@ -106,11 +115,13 @@
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the route shows"
     },
     {
       "name": "subject",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "noun"
@@ -129,6 +140,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"
@@ -150,6 +162,7 @@
     },
     {
       "name": "key",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the route's one-letter key in its menu (empty: a free letter of its label)"
     }

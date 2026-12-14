@@ -7,6 +7,7 @@
   "fields": [
     {
       "name": "database",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "database"
@@ -15,11 +16,13 @@
     },
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "table name"
     },
     {
       "name": "type",
+      "shareableAsContext": true,
       "type": "enum",
       "enum": [
         "table",
@@ -40,6 +43,7 @@
     },
     {
       "name": "sql",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "code",
       "description": "the CREATE statement"

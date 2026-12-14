@@ -1,6 +1,6 @@
 [
-  {"name": "id", "section": "Metadata", "type": "string", "title": "ID", "column": "id", "description": "the record's ID, unique within its noun; changing it re-keys the record and every reference to it"},
-  {"name": "recordKind", "section": "Metadata", "type": "enum", "title": "Kind", "column": "kind", "enumFrom": "nouns", "description": "the noun the record belongs to; changing it retypes the record"},
+  {"name": "id", "shareableAsContext": true, "section": "Metadata", "type": "string", "title": "ID", "column": "id", "description": "the record's ID, unique within its noun; changing it re-keys the record and every reference to it"},
+  {"name": "recordKind", "shareableAsContext": true, "section": "Metadata", "type": "enum", "title": "Kind", "column": "kind", "enumFrom": "nouns", "description": "the noun the record belongs to; changing it retypes the record"},
   {"name": "starStatus", "type": "enum", "enum": ["unstarred", "starred"], "default": "unstarred", "title": "Star", "column": "star_status", "equals": "starred",
    "style": {"display": "badge", "on": "starred", "off": "unstarred", "onLabel": "Starred", "offLabel": "Star"}, "description": "starred or not",
    "status": {"values": [

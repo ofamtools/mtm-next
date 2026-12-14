@@ -6,21 +6,25 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the list's name; empty is an unnamed list, which reads as its presentation's emptyLabel"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the list is for"
     },
     {
       "name": "membersOf",
+      "shareableAsContext": true,
       "type": "ref",
       "description": "when set, the list's members are this record's membersRelation relations instead of its own member relations (Pinned and Marked are the workspace's pinned and marked relations); adding to, removing from and reordering the list write that relation"
     },
     {
       "name": "membersRelation",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the relation of membersOf whose records are the members (pinned, marked, cycle, ...)"
     }

@@ -7,6 +7,7 @@
   "fields": [
     {
       "name": "base",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "theme"
@@ -62,6 +63,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "notes kept in the file",
       "showFormat": "markdown"

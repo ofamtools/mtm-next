@@ -5,29 +5,34 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "note title"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the note",
       "showFormat": "markdown"
     },
     {
       "name": "details",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "Detailed answer, reasoning, or full analysis kept off compact thread rows; always inspectable and editable on Show"
     },
     {
       "name": "filePath",
+      "shareableAsContext": true,
       "type": "path",
       "description": "file on disk",
       "contentFile": true
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"
@@ -36,6 +41,7 @@
     },
     {
       "name": "authorKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "owner",
       "enum": [
@@ -47,11 +53,13 @@
     },
     {
       "name": "authorLabel",
+      "shareableAsContext": true,
       "type": "string",
       "description": "display name of the note author"
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -66,6 +74,7 @@
     },
     {
       "name": "attachments",
+      "shareableAsContext": true,
       "type": "list",
       "description": "attached files, images, URLs, or context references",
       "showFormat": "list"

@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "key",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "key or key sequence"
     },
     {
       "name": "verb",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "verb"
@@ -39,6 +41,7 @@
     },
     {
       "name": "mode",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "mode"
@@ -52,6 +55,7 @@
     },
     {
       "name": "when",
+      "shareableAsContext": true,
       "type": "string",
       "description": "guard expression over Facts"
     },
@@ -72,16 +76,19 @@
     },
     {
       "name": "hint",
+      "shareableAsContext": true,
       "type": "string",
       "description": "short label shown in key hints"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "description": "hint text shown in help and the footer"
     },
     {
       "name": "class",
+      "shareableAsContext": true,
       "type": "string",
       "description": "key class the row matches when it has no keys (digit, alpha, printable, ...)"
     },
@@ -102,6 +109,7 @@
     },
     {
       "name": "trait",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "trait"
@@ -120,6 +128,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

@@ -119,7 +119,8 @@ func (s *Scheduler) evalPromptSchedule(ctx context.Context, rec, occ data.Record
 	fail := func(err error) (string, map[string]any, string) {
 		return "failed", map[string]any{"error": err.Error()}, err.Error()
 	}
-	in := PromptDispatch{Schedule: rec.Ref(), Occurrence: occ.Ref(), Text: rec.Text("prompt")}
+	schedule := data.ShareableContextMap(s.store.ContextSchema(rec.Kind), rec)
+	in := PromptDispatch{Schedule: rec.Ref(), Occurrence: occ.Ref(), Text: data.Text(schedule["prompt"])}
 	in.Prompt = recordDispatchRef(rec, "promptRef", "prompt")
 	var saved data.Record
 	if in.Prompt.ID != "" {
@@ -128,7 +129,7 @@ func (s *Scheduler) evalPromptSchedule(ctx context.Context, rec, occ data.Record
 			return fail(err)
 		}
 		saved = *p
-		if body := saved.Text("body"); strings.TrimSpace(body) != "" {
+		if body := data.Text(data.ShareableContextMap(s.store.ContextSchema(saved.Kind), saved)["body"]); strings.TrimSpace(body) != "" {
 			in.Text = body
 		}
 	}
@@ -220,7 +221,6 @@ func (s *Scheduler) evalPromptSchedule(ctx context.Context, rec, occ data.Record
 
 type promptMatch struct {
 	record data.Record
-	tags   []string
 }
 
 func promptStrings(v any) []string {
@@ -339,20 +339,21 @@ func (s *Scheduler) promptMatches(rec data.Record, now time.Time) ([]promptMatch
 				continue
 			}
 		}
-		names := make([]string, 0, len(tags))
-		for tag := range tags {
-			names = append(names, tag)
-		}
-		sort.Strings(names)
-		out = append(out, promptMatch{record: item, tags: names})
+		out = append(out, promptMatch{record: item})
 	}
 	sort.Slice(out, func(i, j int) bool { return data.RefText(out[i].record.Ref()) < data.RefText(out[j].record.Ref()) })
 	return out, true, nil
 }
 func (s *Scheduler) promptPayload(rec, occ data.Record, matches []promptMatch) (string, error) {
 	var b strings.Builder
-	fmt.Fprintf(&b, "## Schedule info\n- Schedule: %s\n- Title: %s\n- Cron: %s\n- Occurrence: %s\n", data.RefText(rec.Ref()), rec.Text("title"), rec.Text("cron"), data.RefText(occ.Ref()))
-	if list := recordDispatchRef(rec, "channelList", "list"); list.ID != "" {
+	fmt.Fprintf(&b, "## Schedule info\n- Schedule: %s\n- Occurrence: %s\n", data.RefText(rec.Ref()), data.RefText(occ.Ref()))
+	schedule := data.ShareableContextMap(s.store.ContextSchema(rec.Kind), rec)
+	for _, field := range []struct{ name, label string }{{"title", "Title"}, {"cron", "Cron"}} {
+		if value, ok := schedule[field.name]; ok {
+			fmt.Fprintf(&b, "- %s: %s\n", field.label, data.Text(value))
+		}
+	}
+	if list := recordDispatchRef(data.Record{Fields: schedule}, "channelList", "list"); list.ID != "" {
 		members, err := s.store.Members(list, 1)
 		if err != nil {
 			return "", err
@@ -363,12 +364,12 @@ func (s *Scheduler) promptPayload(rec, occ data.Record, matches []promptMatch) (
 			if err != nil {
 				return "", err
 			}
-			fmt.Fprintf(&b, "  - %s — %s\n", data.RefText(ref), data.RecordTitle(*item, s.store.Registry(), s.store.Presentations()))
+			fmt.Fprintf(&b, "\n%s\n", s.store.FormatShareableContextMarkdown(*item))
 		}
 	}
 	b.WriteString("\n## Matched items\n")
 	for _, item := range matches {
-		fmt.Fprintf(&b, "- %s — %s (tags: %s)\n", data.RefText(item.record.Ref()), data.RecordTitle(item.record, s.store.Registry(), s.store.Presentations()), strings.Join(item.tags, ", "))
+		fmt.Fprintf(&b, "\n%s\n", s.store.FormatShareableContextMarkdown(item.record))
 	}
 	b.WriteString("\n## Fetch full details via mtm-next MCP\nCall these tools with the JSON arguments shown:\n")
 	for _, item := range matches {

@@ -6,11 +6,13 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "query name"
     },
     {
       "name": "database",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "database"
@@ -20,6 +22,7 @@
     },
     {
       "name": "sql",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "code",
       "required": true,
@@ -42,11 +45,13 @@
     },
     {
       "name": "lastError",
+      "shareableAsContext": true,
       "type": "string",
       "description": "error of the last run (empty when it worked)"
     },
     {
       "name": "resultPage",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "ui.page"

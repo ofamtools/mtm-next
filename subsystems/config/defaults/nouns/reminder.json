@@ -16,18 +16,21 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "kind": "text",
       "label": "Title"
     },
     {
       "name": "message",
+      "shareableAsContext": true,
       "type": "string",
       "kind": "text",
       "label": "Message"
     },
     {
       "name": "dueAt",
+      "shareableAsContext": true,
       "type": "string",
       "kind": "time",
       "label": "Due",
@@ -36,24 +39,28 @@
     },
     {
       "name": "priority",
+      "shareableAsContext": true,
       "type": "int",
       "kind": "number",
       "label": "Priority"
     },
     {
       "name": "recurring",
+      "shareableAsContext": true,
       "type": "bool",
       "kind": "bool",
       "label": "Recurring"
     },
     {
       "name": "targetRef",
+      "shareableAsContext": true,
       "type": "ref",
       "kind": "ref",
       "label": "Target"
     },
     {
       "name": "followUpOf",
+      "shareableAsContext": true,
       "type": "ref",
       "kind": "ref",
       "label": "Follow-up of",
@@ -64,6 +71,7 @@
     },
     {
       "name": "status",
+      "shareableAsContext": true,
       "type": "enum",
       "kind": "choice",
       "label": "Status",

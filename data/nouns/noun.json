@@ -5,17 +5,20 @@
   "fields": [
     {
       "name": "kind",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "the noun's kind, its key in every ref (task, lane, noun)"
     },
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "singular display name"
     },
     {
       "name": "plural",
+      "shareableAsContext": true,
       "type": "string",
       "description": "plural display name"
     },
@@ -26,6 +29,7 @@
     },
     {
       "name": "summaryField",
+      "shareableAsContext": true,
       "type": "string",
       "description": "field that titles a record"
     },
@@ -51,11 +55,13 @@
     },
     {
       "name": "recordSource",
+      "shareableAsContext": true,
       "type": "string",
       "description": "record source that serves the noun's records (empty: mtm's own store)"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "what the noun is for"
@@ -82,16 +88,19 @@
     },
     {
       "name": "uniqueFields",
+      "shareableAsContext": true,
       "type": "list",
       "description": "natural keys of the noun"
     },
     {
       "name": "idFields",
+      "shareableAsContext": true,
       "type": "list",
       "description": "fields whose first value a create sets names a new record's ID when the create gives none, written to the first of them (normalized: lower case, runs of other characters than a-z, 0-9, '.', '_' and '-' become one '-'); creating an ID a record already has writes nothing and names that record"
     },
     {
       "name": "uniqueScope",
+      "shareableAsContext": true,
       "type": "string",
       "description": "reference field a unique value is unique within"
     },
@@ -167,6 +176,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

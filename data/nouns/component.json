@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "component id (table, tree, form, picker, ...)"
     },
     {
       "name": "description",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "what the component draws"
@@ -69,6 +71,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "markdown",
       "description": "owner and agent notes about it"

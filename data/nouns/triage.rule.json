@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "what the rule is for"
     },
     {
       "name": "when",
+      "shareableAsContext": true,
       "type": "string",
       "description": "expression over the signal's fields: source == \"github\" && author == \"dependabot[bot]\"",
       "showFormat": "code",
@@ -18,6 +20,7 @@
     },
     {
       "name": "action",
+      "shareableAsContext": true,
       "type": "string",
       "default": "mark_noise",
       "enum": [
@@ -38,6 +41,7 @@
     },
     {
       "name": "actionValue",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the tag to add, the task ID to relate, or how long to snooze (24h)"
     },
@@ -55,6 +59,7 @@
     },
     {
       "name": "trigger",
+      "shareableAsContext": true,
       "type": "enum",
       "default": "on_detect",
       "enum": [
@@ -65,47 +70,56 @@
     },
     {
       "name": "matchChannel",
+      "shareableAsContext": true,
       "type": "list",
       "description": "Slack channel IDs or names that match"
     },
     {
       "name": "matchAuthor",
+      "shareableAsContext": true,
       "type": "list",
       "description": "Slack author IDs, handles or email addresses that match"
     },
     {
       "name": "matchTag",
+      "shareableAsContext": true,
       "type": "list",
       "description": "Tag names that match on the message or thread"
     },
     {
       "name": "matchPattern",
+      "shareableAsContext": true,
       "type": "string",
       "showFormat": "code",
       "description": "Go regular expression matched against the message body or thread summary"
     },
     {
       "name": "matchThread",
+      "shareableAsContext": true,
       "type": "string",
       "description": "A thread key or watch status such as watching or unwatched"
     },
     {
       "name": "matchTaskType",
+      "shareableAsContext": true,
       "type": "list",
       "description": "Action item categories that match on the message or thread"
     },
     {
       "name": "matchSource",
+      "shareableAsContext": true,
       "type": "string",
       "description": "Source that matches, such as slack, signal or *"
     },
     {
       "name": "taskType",
+      "shareableAsContext": true,
       "type": "string",
       "description": "Action item category applied by categorize or create_task"
     },
     {
       "name": "promptRef",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "prompt"
@@ -114,6 +128,7 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "harness"
@@ -122,6 +137,7 @@
     },
     {
       "name": "model",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "model"

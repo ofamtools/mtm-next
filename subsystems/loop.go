@@ -178,6 +178,16 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	rec.Serve(tools.Reader(), aitools.Kinds()...)
 	reader.serve(rec.Reader(), files.Reader(), filesystem.Kind)
 	reader.serve(rec.Reader(), tools.Reader(), aitools.Kinds()...)
+	if store != nil {
+		reg := store.Registry()
+		fields := registryFieldsReader{registry: reg}
+		for _, schema := range reg.List() {
+			if schema.RecordSource == data.RegistryFieldsSource {
+				rec.Serve(fields, schema.Kind)
+				reader.serve(rec.Reader(), fields, schema.Kind)
+			}
+		}
+	}
 	p := &Prototype{
 		store:          store,
 		hostSettings:   settings,

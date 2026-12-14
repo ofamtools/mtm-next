@@ -5,12 +5,14 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "extension name"
     },
     {
       "name": "binary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "binary that serves the extension"
     },
@@ -28,12 +30,14 @@
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the extension adds",
       "showFormat": "markdown"
     },
     {
       "name": "capabilities",
+      "shareableAsContext": true,
       "type": "list",
       "description": "what the extension can do (nouns, pages, MCP tools)",
       "showFormat": "list"
@@ -46,16 +50,19 @@
     },
     {
       "name": "version",
+      "shareableAsContext": true,
       "type": "string",
       "description": "version the binary reports"
     },
     {
       "name": "installPkg",
+      "shareableAsContext": true,
       "type": "string",
       "description": "Go module package for go install"
     },
     {
       "name": "category",
+      "shareableAsContext": true,
       "type": "string",
       "description": "catalog group: core or optional"
     }

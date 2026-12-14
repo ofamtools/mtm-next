@@ -7,6 +7,7 @@
   "fields": [
     {
       "name": "dbTable",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "db.table"
@@ -15,6 +16,7 @@
     },
     {
       "name": "database",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "database"
@@ -23,26 +25,31 @@
     },
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "column name"
     },
     {
       "name": "type",
+      "shareableAsContext": true,
       "type": "string",
       "description": "declared type"
     },
     {
       "name": "notnull",
+      "shareableAsContext": true,
       "type": "bool",
       "description": "NOT NULL"
     },
     {
       "name": "pk",
+      "shareableAsContext": true,
       "type": "int",
       "description": "position in the primary key (0: not part of it)"
     },
     {
       "name": "default",
+      "shareableAsContext": true,
       "type": "string",
       "description": "default value expression"
     },

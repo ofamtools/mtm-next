@@ -6,32 +6,38 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "remote name, such as \"origin\""
     },
     {
       "name": "url",
+      "shareableAsContext": true,
       "type": "string",
       "description": "remote URL"
     },
     {
       "name": "fetchUrl",
+      "shareableAsContext": true,
       "type": "string",
       "description": "URL fetched from, when it differs"
     },
     {
       "name": "pushUrl",
+      "shareableAsContext": true,
       "type": "string",
       "description": "URL pushed to, when it differs"
     },
     {
       "name": "defaultBranch",
+      "shareableAsContext": true,
       "type": "string",
       "description": "the remote's default branch"
     },
     {
       "name": "repo",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "repo"

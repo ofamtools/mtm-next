@@ -6,17 +6,20 @@
     {"name": "subPages", "type": "list", "description": "Named sections containing an ordered list of authored ViewNode blocks."},
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "page title"
     },
     {
       "name": "slug",
+      "shareableAsContext": true,
       "type": "string",
       "description": "stable name within the pane's site"
     },
     {
       "name": "pageKind",
+      "shareableAsContext": true,
       "type": "string",
       "default": "custom",
       "enum": [
@@ -57,23 +60,27 @@
     },
     {
       "name": "markdown",
+      "shareableAsContext": true,
       "type": "string",
       "description": "Markdown content for a page without a canvas",
       "showFormat": "markdown"
     },
     {
       "name": "baseDir",
+      "shareableAsContext": true,
       "type": "path",
       "description": "base directory for relative Markdown links; defaults to the document file directory, cwd, linked pane directory, or project directory"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "inline page body",
       "showFormat": "markdown"
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "page summary",
       "showFormat": "markdown"
@@ -85,6 +92,7 @@
     },
     {
       "name": "pane",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "pane"
@@ -93,6 +101,7 @@
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"

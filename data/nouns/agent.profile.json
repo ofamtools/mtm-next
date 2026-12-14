@@ -6,11 +6,13 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "display name"
     },
     {
       "name": "role",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "agent.role"
@@ -19,6 +21,7 @@
     },
     {
       "name": "harness",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "harness"
@@ -27,11 +30,13 @@
     },
     {
       "name": "provider",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model provider"
     },
     {
       "name": "model",
+      "shareableAsContext": true,
       "type": "ref",
       "description": "model argument passed through the harness's modelFlag",
       "refKinds": [
@@ -40,6 +45,7 @@
     },
     {
       "name": "reasoningLevel",
+      "shareableAsContext": true,
       "type": "enum",
       "enum": [
         "low",
@@ -52,34 +58,40 @@
     },
     {
       "name": "systemPrompt",
+      "shareableAsContext": true,
       "type": "string",
       "description": "system prompt the agent is started with",
       "showFormat": "markdown"
     },
     {
       "name": "promptPrefix",
+      "shareableAsContext": true,
       "type": "string",
       "description": "text put before every prompt",
       "showFormat": "markdown"
     },
     {
       "name": "promptSuffix",
+      "shareableAsContext": true,
       "type": "string",
       "description": "text put after every prompt",
       "showFormat": "markdown"
     },
     {
       "name": "tags",
+      "shareableAsContext": true,
       "type": "list",
       "description": "profile tags from the file (value list)"
     },
     {
       "name": "defaultCwd",
+      "shareableAsContext": true,
       "type": "path",
       "description": "working directory when none is given"
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "notes kept in the file",
       "showFormat": "markdown"

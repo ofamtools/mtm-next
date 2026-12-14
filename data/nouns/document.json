@@ -7,34 +7,40 @@
     {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "document title"
     },
     {
       "name": "filePath",
+      "shareableAsContext": true,
       "type": "path",
       "description": "file on disk",
       "contentFile": true
     },
     {
       "name": "summary",
+      "shareableAsContext": true,
       "type": "string",
       "description": "what the document covers",
       "showFormat": "markdown"
     },
     {
       "name": "body",
+      "shareableAsContext": true,
       "type": "string",
       "description": "Markdown body, when the document is kept inline",
       "showFormat": "markdown"
     },
     {
       "name": "baseDir",
+      "shareableAsContext": true,
       "type": "path",
       "description": "base directory for relative Markdown links; defaults to the document file directory, cwd, linked pane directory, or project directory"
     },
     {
       "name": "task",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "task"

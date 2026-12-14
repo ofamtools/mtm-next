@@ -6,8 +6,8 @@
   "summaryField": "rejectionReason",
   "defaultColumns": ["title", "refinementStatus", "snapshot", "archiveStatus"],
   "fields": [
-    {"name": "title", "type": "string", "description": "Refinement proposal title"},
-    {"name": "refinementStatus", "type": "enum", "enum": [
+    {"name": "title", "shareableAsContext": true, "type": "string", "description": "Refinement proposal title"},
+    {"name": "refinementStatus", "shareableAsContext": true, "type": "enum", "enum": [
       "dispatched",
       "dispatch_failed",
       "pending_review",
@@ -15,12 +15,12 @@
       "rejected",
       "restored"
     ]},
-    {"name": "snapshot", "type": "ref", "refKinds": ["document"], "description": "Snapshot dossier containing the selection and agent prompt"},
-    {"name": "originals", "type": "list", "description": "Ordered original record references"},
-    {"name": "rewrites", "type": "list", "description": "Rewritten record references"},
+    {"name": "snapshot", "shareableAsContext": true, "type": "ref", "refKinds": ["document"], "description": "Snapshot dossier containing the selection and agent prompt"},
+    {"name": "originals", "shareableAsContext": true, "type": "list", "description": "Ordered original record references"},
+    {"name": "rewrites", "shareableAsContext": true, "type": "list", "description": "Rewritten record references"},
     {"name": "originalStates", "type": "list", "description": "Original states saved before approval"},
-    {"name": "deliveryError", "type": "string", "description": "Error recorded when agent delivery fails"},
-    {"name": "rejectionReason", "type": "string", "description": "Reason recorded when the draft is rejected"}
+    {"name": "deliveryError", "shareableAsContext": true, "type": "string", "description": "Error recorded when agent delivery fails"},
+    {"name": "rejectionReason", "shareableAsContext": true, "type": "string", "description": "Reason recorded when the draft is rejected"}
   ],
   "relations": [
     {"kind": "snapshot", "title": "Snapshot dossier", "targetKinds": ["document"]},

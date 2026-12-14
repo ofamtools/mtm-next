@@ -6,11 +6,13 @@
   "fields": [
     {
       "name": "label",
+      "shareableAsContext": true,
       "type": "string",
       "description": "display name"
     },
     {
       "name": "command",
+      "shareableAsContext": true,
       "type": "list",
       "description": "argv the harness launches with"
     },
@@ -41,6 +43,7 @@
     },
     {
       "name": "defaultModel",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": ["model"],
       "description": "Default model used when this harness runs without an explicit model override"
@@ -77,6 +80,7 @@
     },
     {
       "name": "executable",
+      "shareableAsContext": true,
       "type": "path",
       "description": "installed executable (from o-ai)"
     },
@@ -112,6 +116,7 @@
     },
     {
       "name": "aliasOf",
+      "shareableAsContext": true,
       "type": "string",
       "description": "harness this id is a second name for"
     },
@@ -142,6 +147,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "owner and agent notes about it",
       "showFormat": "markdown"

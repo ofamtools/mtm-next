@@ -6,16 +6,19 @@
   "fields": [
     {
       "name": "name",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model name supplied to the harness"
     },
     {
       "name": "provider",
+      "shareableAsContext": true,
       "type": "string",
       "description": "who serves the model (anthropic, openai, google, ...): open vocabulary"
     },
     {
       "name": "family",
+      "shareableAsContext": true,
       "type": "string",
       "description": "model family (opus, fable, haiku, sol, astra, ...)"
     },
@@ -26,11 +29,13 @@
     },
     {
       "name": "aliases",
+      "shareableAsContext": true,
       "type": "list",
       "description": "other names the model goes by (a harness's --model value such as opus); link rules match them"
     },
     {
       "name": "harnesses",
+      "shareableAsContext": true,
       "type": "ref",
       "refKinds": [
         "harness"
@@ -41,6 +46,7 @@
     },
     {
       "name": "notes",
+      "shareableAsContext": true,
       "type": "string",
       "description": "notes",
       "showFormat": "markdown"

@@ -6,22 +6,26 @@
   "fields": [
     {
       "name": "url",
+      "shareableAsContext": true,
       "type": "string",
       "required": true,
       "description": "pull request URL (the key context items, notes, lanes and tasks link by)"
     },
     {
       "name": "number",
+      "shareableAsContext": true,
       "type": "int",
       "description": "pull request number"
     },
     {
       "name": "title",
+      "shareableAsContext": true,
       "type": "string",
       "description": "pull request title"
     },
     {
       "name": "state",
+      "shareableAsContext": true,
       "type": "string",
       "enum": [
         "open",
@@ -32,31 +36,37 @@
     },
     {
       "name": "draft",
+      "shareableAsContext": true,
       "type": "bool",
       "description": "a draft pull request"
     },
     {
       "name": "author",
+      "shareableAsContext": true,
       "type": "string",
       "description": "login of the author"
     },
     {
       "name": "headBranch",
+      "shareableAsContext": true,
       "type": "string",
       "description": "branch the changes come from (links the branch record)"
     },
     {
       "name": "baseBranch",
+      "shareableAsContext": true,
       "type": "string",
       "description": "branch the pull request merges into"
     },
     {
       "name": "owner",
+      "shareableAsContext": true,
       "type": "string",
       "description": "GitHub owner of the repository"
     },
     {
       "name": "repo",
+      "shareableAsContext": true,
       "type": "string",
       "description": "repository name (links the repo record)"
     },

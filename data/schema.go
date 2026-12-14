@@ -171,6 +171,8 @@ type FieldSpec struct {
 	// fields moves the record's revision without bumping its UpdatedAt, so
 	// it neither reorders "recent" lists nor marks the record unread.
 	Bookkeeping bool `json:"bookkeeping,omitempty"`
+	// ShareableAsContext selects values for compact prompts and context exports.
+	ShareableAsContext bool `json:"shareableAsContext,omitempty"`
 }
 
 // EffectiveRole returns the field's declared role, falling back cleanly from
