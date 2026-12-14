@@ -168,7 +168,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"collection-count": ochazukeui.KindText,
 		"field-chips":      ochazukeui.KindText, "field-pills": ochazukeui.KindText,
 		"field-items": ochazukeui.KindText, "field-entries": ochazukeui.KindText,
-		"selector.autocomplete": ochazukeui.KindVStack, "primitive.input": ochazukeui.KindVStack,
+		"selector.autocomplete": ochazukeui.KindVStack, "primitive.input": ochazukeui.KindVStack, "quick-add": ochazukeui.KindVStack,
 		"primitive.glyph": ochazukeui.KindText, "primitive.label": ochazukeui.KindText, "primitive.badge": ochazukeui.KindText,
 		"dir.list":   ochazukeui.KindTable,
 		"md.heading": ochazukeui.KindMarkdown, "md.bullet": ochazukeui.KindMarkdown, "md.numbered": ochazukeui.KindMarkdown,

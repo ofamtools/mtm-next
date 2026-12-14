@@ -1,0 +1,29 @@
+{
+  "id": "quick_add",
+  "title": "Quick Add",
+  "description": "Create any record using /type and #tag.",
+  "presentation": "overlay",
+  "openWith": "app.quickAdd",
+  "regions": [
+    {
+      "id": "draft",
+      "title": "Quick Add",
+      "kind": "detail",
+      "viewKey": "quick-add",
+      "mode": "quick-add",
+      "viewParams": {
+        "submitVerb": "quickAdd.submit",
+        "defaultKind": "note",
+        "autoDetect": true,
+        "prefixAutocomplete": false,
+        "placeholder": "/type content #tag",
+        "minHeight": 5,
+        "hint": "/type + space sets type \u00b7 #tag adds tag (e.g. #context) \u00b7 ctrl+s / enter submits \u00b7 esc closes"
+      },
+      "viewParamSettings": {
+        "defaultKind": "quickAdd.defaultKind",
+        "autoDetect": "quickAdd.autoDetectPaste"
+      }
+    }
+  ]
+}

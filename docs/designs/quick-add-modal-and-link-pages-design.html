@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Quick Add and Link Pages</title>
+<style>body{font:16px system-ui;background:#101722;color:#e0e9ef;max-width:1100px;margin:40px auto;padding:20px}a{color:#7cdce8}article,details{padding:16px;border:1px solid #32455a;margin:14px 0}code,b{color:#ffcf83}label,button,input{margin:8px}small{color:#87e0b4}.mark{background:#735423}</style>
+<h1>Quick Add and Link Pages <small>PURE · CROSS-SUBSYSTEM</small>
+</h1>
+<p>Design before implementation. One data-defined modal composes the existing multiline input; parsing projects type and tags without changing the input text. Submission uses the existing records API.</p>
+<nav>
+<h2>Symbol Index</h2>
+<ul>
+<li>
+<a href="#parser">values/quick_add.go</a>
+<ul>
+<li>QuickAddParsed: Kind, Body, CleanBody, Tags, ExplicitType, InferredType, PrefixHint</li>
+<li>ParseQuickAdd</li>
+<li>QuickAddFields</li>
+</ul>
+</li>
+<li>
+<a href="#actions">subsystems/quick_add.go</a>
+<ul>
+<li>app.quickAdd</li>
+<li>quickAdd.submit</li>
+<li>link.open / link.yank</li>
+</ul>
+</li>
+<li>
+<a href="#views">ui/pages and quick_add_view.go</a>
+<ul>
+<li>Quick Add header projection</li>
+<li>Links / Snippets / File References</li>
+</ul>
+</li>
+</ul>
+</nav>
+<label>Filter <input id="filter">
+</label>
+<label>Highlight <input id="highlight">
+</label>
+<label>
+<input type="checkbox" id="boundary">Cross-boundary only</label>
+<button onclick="document.querySelectorAll('details').forEach(x=>x.open=true)">Expand All</button>
+<button onclick="document.querySelectorAll('details').forEach(x=>x.open=false)">Collapse All</button>
+<article id="parser">
+<h2>Parser <small>PURE</small>
+</h2>
+<p>Resolve registered kinds and intuitive aliases. Preserve URL fragments, fenced and inline code, and headings while extracting unique standalone tags. Detect URLs, PRs, local paths and fenced snippets. Schema introspection maps only declared fields, with summary/title/name/value fallback.</p>
+<details>
+<summary>Outgoing calls</summary>
+<p>
+<b>INTERNAL</b>: prefix, tag, content and first-line parsers. <b>CROSS-TYPE</b>: Schema field metadata. No I/O or filesystem checks in parsing; directory inference uses a trailing slash.</p>
+</details>
+</article>
+<article id="actions" data-cross="true">
+<h2>Actions <small>CROSS-SUBSYSTEM</small>
+</h2>
+<p>Open an ordinary modal page with active scope and configured defaults. Submit creates the record, attaches tags and project/task relations, closes the overlay, and confirms the title. Link actions open or copy the focused URL through existing adapters.</p>
+<details>
+<summary>Outgoing calls</summary>
+<p>
+<b>CROSS-SUBSYSTEM</b>: UI route/page opening; values.ParseQuickAdd; values.QuickAddFields; records.CreateWithOptions; records relation API; clipboard and filesystem adapters. <b>INTERNAL</b>: scope/default extraction and result notification.</p>
+</details>
+</article>
+<article id="views" data-cross="true">
+<h2>Data-defined pages <small>PURE · CROSS-SUBSYSTEM</small>
+</h2>
+<p>quick_add.json owns the layout and input command arguments. Existing primitive.input/composer input machinery owns editing, focus and multiline state. A pure header projector may expose parsed type, tag and scope pills. Dedicated collection pages use the shared master-detail and query pipeline.</p>
+<details>
+<summary>JSON vocabulary and boundary trace</summary>
+<p>Page: id, title, regions; region: viewKey, kind, params, queryFilter. Verified region fields: viewParams, viewParamSettings, mode, source and viewKeys. The quick-add adapter uses newPrimitiveEditor for input state and composeTextPrimitive for rendering. <b>CROSS-SUBSYSTEM</b>: values parser and view input; existing ViewNode primitives. No store reads in projection.</p>
+</details>
+</article>
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<tr>
+<th>Caller</th>
+<th>Target</th>
+<th>Purpose</th>
+</tr>
+<tr>
+<td>Quick Add actions</td>
+<td>Records</td>
+<td>Create / relate</td>
+</tr>
+<tr>
+<td>Header projector</td>
+<td>Values</td>
+<td>Pure parsing</td>
+</tr>
+<tr>
+<td>Link actions</td>
+<td>I/O adapters</td>
+<td>Open / copy</td>
+</tr>
+</table>
+<article data-cross="true">
+<h2>Verified call trace <small>CROSS-SUBSYSTEM</small>
+</h2>
+<p>
+<code>stepQuickAdd</code>: <b>CROSS-TYPE</b> Screen.Top, Page.WorkspaceScope, Screen.ActiveRoute, Records.SchemaKinds, Screen.Push; <b>INTERNAL</b> projectScopeRef, openPageForScreen.</p>
+<p>
+<code>stepQuickAddSubmit</code>: <b>CROSS-SUBSYSTEM</b> values.ParseQuickAdd, values.QuickAddFields, Records.CreateWithOptions, GraphReader.Schema/Query, Records.RelateEdge; <b>CROSS-TYPE</b> RunState.Value/WithValue/WithScreen/Fail, Screen.Pop; <b>INTERNAL</b> notify.</p>
+<p>
+<code>quickAddLinkURL</code>: <b>CROSS-SUBSYSTEM</b> GraphReader.Load; <b>CROSS-TYPE</b> Page.FocusedLeaf, Region.Selected, Record.Field, Field.DisplayText.</p>
+<p>
+<code>stepLinkOpen</code>: <b>INTERNAL</b> quickAddLinkURL; <b>CROSS-TYPE</b> RunState.Invoke with filesystem.handleFile and uri.</p>
+<p>
+<code>stepLinkYank</code>: <b>INTERNAL</b> quickAddLinkURL, notify; <b>CROSS-SUBSYSTEM</b> clipboard.NewValue, Clipboard.Copy.</p>
+<p>
+<code>buildQuickAdd</code>: <b>CROSS-SUBSYSTEM</b> values.ParseQuickAdd; <b>INTERNAL</b> nodeID, textNode, composeTextPrimitive; <b>CROSS-TYPE</b> TextInput.Value.</p>
+<p>Keys: g + opens Quick Add; Enter and Ctrl+S create; Esc invokes existing ui.run/page.close. Link o and Enter open, g = copies. y and Y retain universal yank actions. The Links collection uses existing outline.richHeader.actions metadata to expose Open URL, Copy URL and Quick Add buttons across table/cards/rich, with no hierarchy parent configured. Projected action tests verify both link verbs carry the selected record reference.</p>
+<svg viewBox="0 0 800 90" role="img" aria-label="Draft flows through parser and schema mapper to records">
+<g fill="#234657" stroke="#7cdce8">
+<rect x="5" y="15" width="160" height="50"/>
+<rect x="210" y="15" width="160" height="50"/>
+<rect x="415" y="15" width="160" height="50"/>
+<rect x="620" y="15" width="160" height="50"/>
+</g>
+<g fill="#fff" font-size="15" text-anchor="middle">
+<text x="85" y="45">Input primitive</text>
+<text x="290" y="45">Pure parser</text>
+<text x="495" y="45">Schema mapper</text>
+<text x="700" y="45">Records API</text>
+</g>
+<path d="M165 40 H210 M370 40 H415 M575 40 H620" stroke="#7cdce8"/>
+</svg>
+</article>
+<h2>Verification</h2>
+<p>Parser table tests; schema mapping across ordinary nouns; submission and link behavior; existing modal isolation, catalog and configuration gates. All Go checks run serially through heavy. No PR; owner coordinator reviews the branch.</p>
+<script>function apply(){let f=document.querySelector('#filter').value.toLowerCase(),h=document.querySelector('#highlight').value.toLowerCase(),b=document.querySelector('#boundary').checked;document.querySelectorAll('article').forEach(a=>{a.hidden=!a.textContent.toLowerCase().includes(f)||(b&&!a.dataset.cross);a.classList.toggle('mark',!!h&&a.textContent.toLowerCase().includes(h))})}document.querySelectorAll('input').forEach(i=>i.oninput=apply)</script>
+</html>

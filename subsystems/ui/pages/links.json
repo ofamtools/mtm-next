@@ -1,0 +1,61 @@
+{
+  "id": "links",
+  "title": "Links",
+  "routeDefaults": {
+    "kind": "link"
+  },
+  "regions": [
+    {
+      "id": "items",
+      "title": "Links",
+      "kind": "list",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "viewKeySetting": "index.view",
+      "source": {
+        "from": "query",
+        "kind": "link",
+        "queryFilter": true
+      },
+      "outline": {
+        "richHeader": {
+          "actions": [
+            {
+              "label": "Open URL",
+              "key": "o",
+              "command": "link.open",
+              "args": {
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Copy URL",
+              "key": "g =",
+              "command": "link.yank",
+              "args": {
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "+ Quick Add",
+              "key": "g +",
+              "command": "app.quickAdd"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "items",
+      "followMode": "route"
+    }
+  ]
+}

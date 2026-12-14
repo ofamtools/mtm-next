@@ -15,8 +15,9 @@ var expectedWorkUserNouns = []string{
 	"pane", "turn", "run", "question", "message", "signal", "agent.profile", "agent.role",
 	// Knowledge & Context
 	"document", "note", "context", "capture", "clip", "attachment", "artifact", "command", "ui.page", "tag",
+	"link", "snippet", "file.ref", "image", "reference",
 	// Code & Infra
-	"repo", "branch", "worktree", "pr", "service", "schedule",
+	"repo", "branch", "worktree", "pr", "service", "schedule", "commit", "error",
 }
 
 var metaSystemNouns = []string{

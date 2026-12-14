@@ -1,4 +1,12 @@
 {
+  "link": {"card": {"icon": "↗", "color": "noun.link", "subtitleField": "domain", "previewField": "url", "bgColor": "noun.link.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "domain", "url"]}]}, "show": {"hero": {"titleField": "title"}}},
+  "snippet": {"card": {"icon": "⌘", "color": "noun.snippet", "subtitleField": "language", "previewField": "code", "bgColor": "noun.snippet.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "language", "code"]}]}, "show": {"hero": {"titleField": "title"}}},
+  "file.ref": {"card": {"icon": "▤", "color": "noun.file.ref", "subtitleField": "path", "previewField": "path", "bgColor": "noun.file.ref.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "path"]}]}, "show": {"hero": {"titleField": "title"}}},
+  "image": {"card": {"icon": "▧", "color": "noun.image", "subtitleField": "path", "previewField": "url", "bgColor": "noun.image.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "path", "url"]}]}, "show": {"hero": {"titleField": "title"}}},
+  "commit": {"card": {"icon": "◆", "color": "noun.commit", "subtitleField": "hash", "previewField": "message", "bgColor": "noun.commit.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "hash", "message"]}]}, "show": {"hero": {"titleField": "title"}}},
+  "error": {"card": {"icon": "!", "color": "noun.error", "subtitleField": "source", "previewField": "message", "bgColor": "noun.error.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "source", "message"]}]}, "show": {"hero": {"titleField": "title"}}},
+  "reference": {"card": {"icon": "※", "color": "noun.reference", "subtitleField": "url", "previewField": "body", "bgColor": "noun.reference.bg", "faces": [{"id": "back", "label": "Back", "kind": "details", "fields": ["title", "url", "body"]}]}, "show": {"hero": {"titleField": "title"}}},
+
   "artifact": {
     "card": {
       "icon": "◇",
