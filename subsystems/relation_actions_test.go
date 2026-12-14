@@ -2,9 +2,14 @@ package subsystems_test
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/subsystems"
+	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -99,6 +104,128 @@ func wantSelected(t *testing.T, screen values.Screen, want values.Ref) {
 	t.Helper()
 	if got, ok := collectionRegion(t, screen).Selected(); !ok || got.Ref() != want {
 		t.Fatalf("selected %v, want %v", got.Ref(), want)
+	}
+}
+
+func selectRelateRow(t *testing.T, screen values.Screen, want values.Ref) values.Screen {
+	t.Helper()
+	region := collectionRegion(t, screen)
+	nav := region.Nav()
+	index := slices.IndexFunc(nav.VisibleItems().Items(), func(rec values.Record) bool { return rec.Ref() == want })
+	if index < 0 {
+		t.Fatalf("no picker row for %s", want)
+	}
+	delta, dir := index-nav.Window().Cursor, values.DirDown
+	if delta < 0 {
+		delta, dir = -delta, values.DirUp
+	}
+	if delta > 0 {
+		screen = screen.UpdateRegion(region.ID(), func(r values.Region) values.Region {
+			return r.Move(values.Motion{Direction: dir, Unit: values.UnitItem, Count: delta})
+		})
+	}
+	wantSelected(t, screen, want)
+	return screen
+}
+
+func TestRelatePickerIsolatesWorkspaceKeys(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "matrix.txt"), []byte("picker fixture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	files := filesystem.New(root)
+	previous, hadPrevious := filesystem.Get(filesystem.DefaultKey)
+	filesystem.Register(filesystem.DefaultKey, files)
+	t.Cleanup(func() {
+		if hadPrevious {
+			filesystem.Register(filesystem.DefaultKey, previous)
+		} else {
+			filesystem.Remove(filesystem.DefaultKey)
+		}
+	})
+	fileSet, err := files.Reader().Query(values.QuerySpec{Kind: "file"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, ok := fileSet.First()
+	if !ok {
+		t.Fatal("filesystem fixture has no file")
+	}
+
+	for _, hints := range []bool{false, true} {
+		name := "search"
+		if hints {
+			name = "hints"
+		}
+		t.Run(name, func(t *testing.T) {
+			_, p := openPrototypeStore(t)
+			setSetting(t, p, "picker.hintKeys", hints)
+			setSetting(t, p, "tabs.domainSubTabs", true)
+			task := mustCreate(t, p.Records(), "task", values.Map{"title": "Matrix task"})
+			pane := mustCreate(t, p.Records(), "pane", values.Map{"title": "Matrix pane", "runStatus": "running"})
+			targets := []values.Ref{
+				pane.Ref(), task.Ref(), file.Ref(),
+				mustCreate(t, p.Records(), "document", values.Map{"title": "Matrix document"}).Ref(),
+				mustCreate(t, p.Records(), "review_deck", values.Map{"title": "Matrix review deck"}).Ref(),
+			}
+
+			panes := mountPanes(t, p)
+			panes.selectRow(pane.Title())
+			if preview := panes.focusPage().Route(); preview.View != "terminal" || preview.Ref == nil || *preview.Ref != pane.Ref() {
+				t.Fatalf("expected Live Panes to preview %s, got %s", pane.Ref(), preview.Key())
+			}
+			terminal, _ := collectionEvent(t, p, panes.screen, values.NewTerminalSpawnEvent(pane.Ref(), ""))
+			if terminal.ActiveRoute().View != "panes" || terminal.TerminalInputPane() != pane.Ref().ID {
+				t.Fatalf("expected a terminal taking input inside Live Panes, got %s / %s", terminal.ActiveRoute().Key(), terminal.TerminalInputPane())
+			}
+			for _, origin := range []struct {
+				name   string
+				screen values.Screen
+				from   values.Ref
+				open   func(values.Screen) values.Screen
+			}{
+				{"tasks", taskIndexScreen(t, p), task.Ref(), func(s values.Screen) values.Screen { return listKeys(t, p, s, "R") }},
+				{"panes-preview", panes.screen, pane.Ref(), func(s values.Screen) values.Screen { return listKeys(t, p, s, "R") }},
+				{"panes-terminal-input", terminal, pane.Ref(), func(s values.Screen) values.Screen {
+					return relationCommand(t, p, s, "record.pickRelate", values.Args{"from": pane.Ref()})
+				}},
+			} {
+				t.Run(origin.name, func(t *testing.T) {
+					setSetting(t, p, "relate.pickerLayout", "nested")
+					nouns := origin.open(origin.screen)
+					assertViewLayer(t, nouns, "noun_picker", 1)
+					assertPickerKeyIsolation(t, p, nouns)
+					for _, ref := range targets {
+						t.Run(ref.Kind, func(t *testing.T) {
+							chosen := selectRelateRow(t, nouns, values.Ref{Kind: "noun", ID: ref.Kind})
+							records := listKeys(t, p, chosen, "enter")
+							wantSelected(t, records, ref)
+							assertPickerKeyIsolation(t, p, records)
+							kinds := listKeys(t, p, records, "enter")
+							wantSelected(t, kinds, values.Ref{Kind: "relation-kind", ID: "related"})
+							if ref == origin.from {
+								assertPickerKeyIsolation(t, p, kinds)
+							}
+						})
+					}
+
+					setSetting(t, p, "relate.pickerLayout", "split")
+					split := origin.open(origin.screen)
+					assertViewLayer(t, split, "crossref_picker", 1)
+					wantSelected(t, split, origin.from)
+					assertPickerKeyIsolation(t, p, split)
+					splitNouns := listKeys(t, p, split, "tab")
+					region := collectionRegion(t, splitNouns)
+					if path := splitNouns.Top().Page().FocusedPath(); !strings.HasSuffix(region.ID(), "/nouns") || path[0].Ref() != region.Ref() {
+						t.Fatalf("split noun region did not own leaf focus: region %s, leaf %s", region.Ref(), path[0].Ref())
+					}
+					assertPickerKeyIsolation(t, p, splitNouns)
+					kinds := listKeys(t, p, split, "enter")
+					assertViewLayer(t, kinds, "modal.picker", 1)
+					assertPickerKeyIsolation(t, p, kinds)
+				})
+			}
+		})
 	}
 }
 

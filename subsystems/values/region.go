@@ -247,11 +247,26 @@ func (r Region) WithSelection(selectRecord func(RunState, Record) RunState) Regi
 	return r
 }
 
+// IsPicker reports whether this region owns a picker interaction, including
+// picker regions whose rows drive another region instead of being accepted.
+func (r Region) IsPicker() bool {
+	return r.onSelect != nil || r.onCommit != nil || isPickerMode(r.LocalMode()) || isPickerMode(r.BaseMode())
+}
+
+func isPickerMode(mode string) bool {
+	switch mode {
+	case "picker", "open-page", "choose-command", "invoke-command", "theme-picker", "help",
+		"multi-select", "multi-select-browse", "portal-project-picker", "act-context", "act-actions":
+		return true
+	}
+	return false
+}
+
 // ownsLeafFocus reports whether the region itself (a form editing a field or a
 // picker accepting a selection) sits at the top of the focused path ahead of
 // its subject record.
 func (r Region) ownsLeafFocus() bool {
-	return r.HasViewTrait(ViewTraitLeafFocus) || len(r.detailTrail) > 0 || r.InContainer() || r.kind == RegionForm || r.onSelect != nil || r.onCommit != nil || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
+	return r.HasViewTrait(ViewTraitLeafFocus) || len(r.detailTrail) > 0 || r.InContainer() || r.kind == RegionForm || r.IsPicker() || r.mode == "portal-panes" || r.viewParams["multiSelect"] == true
 }
 
 // OwnsLeafFocus reports whether this region owns leaf focus ahead of its subject record.

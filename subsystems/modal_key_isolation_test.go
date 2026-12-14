@@ -5,8 +5,54 @@ import (
 	"strings"
 	"testing"
 
+	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/values"
 )
+
+func assertPickerKeyIsolation(t *testing.T, p *subsystems.Prototype, picker values.Screen) {
+	t.Helper()
+	base := picker.Layers()[0].Page()
+	baseLeaf, baseFocus := base.FocusedLeaf()
+	baseTabs := topViews(picker)
+	rev := p.Records().Reader().Rev()
+	for _, seq := range []string{
+		"o", "O", "e", "Z", "S", "C", "g c", "g S", "g r", "g p", "g l", "g t", "g T",
+		"g w", "g i", "g G", "g a", "g @", "g #", "[", "]", ":", ";", "?", "!", "|",
+		"ctrl+w", "ctrl+o", "ctrl+i", "ctrl+s", "alt+a", "alt+p", "+", "-", "~", ".", "b", "B", "n",
+	} {
+		next := picker
+		for _, key := range strings.Fields(seq) {
+			ev := values.KeyEvent{Key: key}
+			if len(key) == 1 {
+				ev.Text = key
+			}
+			before := next
+			eval := p.Actions().Evaluate(ev, before)
+			command, _ := eval.Command()
+			var effects []values.Effect
+			next, effects = collectionEvent(t, p, before, ev)
+			if eval.PassThrough() || slices.ContainsFunc(effects, func(fx values.Effect) bool {
+				return fx.Kind == "pty.send" || fx.Kind == "pty.spawn"
+			}) {
+				t.Fatalf("%q leaked input: %v, effects %v", seq, eval.Outcome(), effects)
+			}
+			if next.Top().Z() != picker.Top().Z() || next.ActiveRoute().Key() != picker.ActiveRoute().Key() {
+				t.Fatalf("%q escaped picker to %s at Z=%d (verb %s)", seq, next.ActiveRoute().Key(), next.Top().Z(), command.Verb)
+			}
+			got := next.Layers()[0].Page()
+			gotLeaf, gotFocus := got.FocusedLeaf()
+			if !slices.Equal(topViews(next), baseTabs) || next.Tabs().Active() != picker.Tabs().Active() ||
+				next.ActiveProject() != picker.ActiveProject() || got.Route().Key() != base.Route().Key() ||
+				got.FocusID() != base.FocusID() || gotLeaf.Route().Key() != baseLeaf.Route().Key() ||
+				gotFocus.Ref() != baseFocus.Ref() || gotFocus.LocalMode() != baseFocus.LocalMode() ||
+				gotFocus.Nav().Window() != baseFocus.Nav().Window() ||
+				gotFocus.Nav().Filter().Query != baseFocus.Nav().Filter().Query ||
+				next.TerminalInputPane() != "" || p.Records().Reader().Rev() != rev {
+				t.Fatalf("%q mutated the base page, terminal, tabs or store (verb %s)", seq, command.Verb)
+			}
+		}
+	}
+}
 
 func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 	t.Parallel()
