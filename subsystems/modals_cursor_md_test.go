@@ -97,8 +97,9 @@ func TestModalsCursorOutlineKeys(t *testing.T) {
 	mustCreate(t, proto.Records(), "task", values.Map{"title": "Second task", "order": 2})
 	pane := mustCreate(t, proto.Records(), "pane", values.Map{"title": "Terminal pane"})
 	terminal := openInlineOutline(t, proto, values.Route{
-		View: "terminal", Ref: new(pane.Ref()), Params: values.Map{"mode": values.TerminalInputMode},
+		View: "terminal", Ref: new(pane.Ref()),
 	})
+	terminal = listKeys(t, proto, terminal, "i")
 	for _, origin := range []values.Screen{mountPickerOrigin(t, proto), terminal} {
 		input := origin
 		if origin.ActiveRoute().View == "terminal" {
