@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -23,10 +25,11 @@ import (
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/records"
+	"ofam.dev/mtm-next/subsystems/serving"
 	"ofam.dev/mtm-next/subsystems/terminal"
 )
 
-const mcpUsage = "usage: mtm-next mcp serve [--db PATH] [--live|--demo|--snapshot] [--config-dir DIR] [--socket PATH]"
+const mcpUsage = "usage: mtm-next mcp <serve|call> [...]"
 
 func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
@@ -35,12 +38,180 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout io.Write
 	switch name, rest := args[0], args[1:]; name {
 	case "serve":
 		return runMCPServe(ctx, rest, stdin, stdout)
+	case "call":
+		return runMCPCall(ctx, rest, stdout)
 	case "help", "-h", "--help":
 		_, err := fmt.Fprintln(stdout, mcpUsage)
 		return err
 	default:
 		return fmt.Errorf("unknown mcp subcommand %q\n%s", name, mcpUsage)
 	}
+}
+
+func runMCPCall(ctx context.Context, args []string, stdout io.Writer) error {
+	flags := flag.NewFlagSet("mtm-next mcp call", flag.ContinueOnError)
+	flags.SetOutput(stdout)
+	var db databaseFlags
+	db.register(flags)
+	socket := flags.String("socket", "", "daemon socket path for live pane verbs")
+	mcpURL := flags.String("url", "", "MCP HTTP endpoint URL (defaults to $MTM_MCP_URL when no local DB flag is set)")
+	if err := flags.Parse(args); err != nil {
+		return ignoreHelp(err)
+	}
+	pos := flags.Args()
+	if len(pos) < 1 || len(pos) > 2 {
+		return errors.New("usage: mtm-next mcp call [--url URL] [--db PATH] [--socket PATH] TOOL ['JSON']")
+	}
+	toolName := strings.TrimSpace(pos[0])
+	rawArgs := "{}"
+	if len(pos) == 2 && strings.TrimSpace(pos[1]) != "" {
+		rawArgs = pos[1]
+	}
+	if !json.Valid([]byte(rawArgs)) {
+		return fmt.Errorf("mtm-next mcp call: invalid JSON arguments")
+	}
+	reqBody, err := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name":      toolName,
+			"arguments": json.RawMessage(rawArgs),
+		},
+	})
+	if err != nil {
+		return err
+	}
+	explicitLocal := strings.TrimSpace(db.path) != "" || db.demo || db.snapshot || strings.TrimSpace(*socket) != ""
+	targetURL := strings.TrimSpace(*mcpURL)
+	if targetURL == "" && !explicitLocal {
+		targetURL = strings.TrimSpace(os.Getenv(daemon.EnvMCPURL))
+	}
+	var respBody []byte
+	if targetURL != "" {
+		respBody, err = postMCPJSON(ctx, targetURL, reqBody)
+		if err != nil {
+			return err
+		}
+	} else {
+		respBody, err = callMCPLocal(ctx, db, *socket, reqBody)
+		if err != nil {
+			return err
+		}
+	}
+	return writeMCPCallResult(stdout, respBody)
+}
+
+func postMCPJSON(ctx context.Context, endpoint string, body []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("mcp call request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("mcp call %s: %w", endpoint, err)
+	}
+	defer resp.Body.Close()
+	out, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("mcp call read response: %w", err)
+	}
+	if resp.StatusCode >= 400 {
+		return nil, fmt.Errorf("mcp call %s: HTTP %d: %s", endpoint, resp.StatusCode, strings.TrimSpace(string(out)))
+	}
+	return out, nil
+}
+
+func callMCPLocal(ctx context.Context, db databaseFlags, socket string, reqBody []byte) ([]byte, error) {
+	cfgDir := db.configDirectory()
+	cfg, err := config.New(cfgDir)
+	if err != nil {
+		return nil, err
+	}
+	resolution, err := db.resolve(cfg)
+	if err != nil {
+		return nil, err
+	}
+	defer resolution.Cleanup()
+	if err := prepareDatabaseDirectory(resolution); err != nil {
+		return nil, err
+	}
+	store, err := records.OpenStore(resolution.Path)
+	if err != nil {
+		return nil, err
+	}
+	defer store.Close()
+	if store != nil {
+		_, _ = contextitems.LoadRules(cfgDir, store.Registry())
+	}
+	rec := records.New(store)
+	term := terminal.New(terminal.NewDaemonClient(socket), terminal.WithPaneRecords(rec.Reader()))
+	launcher := terminal.NewPaneLauncher(socket).WithPaneRecords(rec.Reader())
+	ctrl := &terminalPaneControl{term: term, launcher: launcher, daemon: daemon.NewClient(socket), store: store, configDir: cfgDir}
+	proto := subsystems.NewConfiguredPrototype(store, nil, cfg,
+		subsystems.WithPaneHost(term),
+		subsystems.WithDatabasePath(resolution.Path),
+		subsystems.WithPaneControl(ctrl),
+		withAIToolsLaunch(store, cfgDir),
+		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(store, nil, nil)),
+		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(cfgDir)),
+		subsystems.WithContextBridge(newHostContextBridge(store, cfgDir, ctrl)),
+	)
+	meta := serving.CallContext{
+		PaneID: strings.TrimSpace(os.Getenv(panehost.EnvPaneID)),
+		TaskID: strings.TrimSpace(os.Getenv(panehost.EnvTaskID)),
+	}
+	return proto.Serving().HandleJSONWithContext(ctx, meta, reqBody), nil
+}
+
+func writeMCPCallResult(stdout io.Writer, raw []byte) error {
+	var env struct {
+		Error *struct {
+			Code    int    `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+		Result *struct {
+			IsError           bool            `json:"isError"`
+			StructuredContent json.RawMessage `json:"structuredContent"`
+			Content           []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return fmt.Errorf("mcp call decode response: %w", err)
+	}
+	if env.Error != nil {
+		return fmt.Errorf("mcp error %d: %s", env.Error.Code, env.Error.Message)
+	}
+	if env.Result == nil {
+		_, err := fmt.Fprintln(stdout, "{}")
+		return err
+	}
+	text := ""
+	if len(env.Result.Content) > 0 {
+		text = env.Result.Content[0].Text
+	}
+	if env.Result.IsError {
+		return errors.New(cmp.Or(strings.TrimSpace(text), "mcp tool returned an error"))
+	}
+	payload := env.Result.StructuredContent
+	if len(payload) == 0 && json.Valid([]byte(text)) {
+		payload = json.RawMessage(text)
+	}
+	if len(payload) > 0 {
+		var buf bytes.Buffer
+		if err := json.Indent(&buf, payload, "", "  "); err == nil {
+			buf.WriteByte('\n')
+			_, err = stdout.Write(buf.Bytes())
+			return err
+		}
+	}
+	_, err := fmt.Fprintln(stdout, text)
+	return err
 }
 
 func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {

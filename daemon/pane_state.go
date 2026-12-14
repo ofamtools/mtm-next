@@ -165,6 +165,10 @@ func (s *Server) notePaneExit(paneID string) {
 	s.markPaneDead(paneID, code, false)
 }
 
+// staleUnheldPaneGrace keeps a pane record that has no PID yet from being
+// marked dead while its spawn/open handshake is still in flight.
+const staleUnheldPaneGrace = 30 * time.Second
+
 // reconcilePaneStates refreshes process state for sessions the daemon holds.
 // Archiving a record is independent of the daemon's process lifecycle.
 func (s *Server) reconcilePaneStates() {
@@ -194,6 +198,54 @@ func (s *Server) reconcilePaneStates() {
 			s.persistPaneState(rec.ID)
 		}
 	}
+}
+
+func (s *Server) reconcileUnheldPanes(grace time.Duration, summary string) {
+	if s.cfg.Store == nil {
+		return
+	}
+	s.mu.Lock()
+	live := make(map[string]bool, len(s.panes))
+	for id := range s.panes {
+		live[id] = true
+	}
+	s.mu.Unlock()
+
+	res, err := s.cfg.Store.Query(data.Query{Kind: data.KindPane, IncludeArchived: false})
+	if err != nil {
+		return
+	}
+	now := time.Now()
+	for i := range res.Items {
+		rec := &res.Items[i]
+		if live[rec.ID] {
+			continue
+		}
+		s.reconcileUnheldPane(rec, now, grace, summary)
+	}
+}
+
+func (s *Server) reconcileUnheldPane(rec *data.Record, now time.Time, grace time.Duration, summary string) {
+	if rec.IsArchived() || !paneRecordLooksLive(rec) {
+		return
+	}
+	pid, _ := strconv.Atoi(rec.Text("pid"))
+	if pid > 0 {
+		if s.paneProcessRuns(rec, pid) {
+			return
+		}
+	} else if grace > 0 && !rec.UpdatedAt.IsZero() && now.Sub(rec.UpdatedAt) < grace {
+		return
+	}
+	fields := map[string]any{"runStatus": "dead"}
+	if pid > 0 {
+		fields["pid"] = 0
+	}
+	_, _, _ = s.cfg.Store.Patch(data.PatchInput{
+		Ref:     core.Ref{Kind: data.KindPane, ID: rec.ID},
+		Fields:  fields,
+		Summary: summary,
+	}, daemonActor)
 }
 
 // paneRecordLooksLive reports whether a pane record claims a process that is
@@ -235,39 +287,7 @@ func (s *Server) paneProcessRuns(rec *data.Record, pid int) bool {
 // the panes of a daemon that ended with the machine. A record whose PID is
 // still its own running process is left alone, and so is every archived pane.
 func (s *Server) reconcileStalePanesOnBoot() {
-	if s.cfg.Store == nil {
-		return
-	}
-	s.mu.Lock()
-	live := make(map[string]bool, len(s.panes))
-	for id := range s.panes {
-		live[id] = true
-	}
-	s.mu.Unlock()
-
-	res, err := s.cfg.Store.Query(data.Query{Kind: data.KindPane, IncludeArchived: false})
-	if err != nil {
-		return
-	}
-	for i := range res.Items {
-		rec := &res.Items[i]
-		if live[rec.ID] || rec.IsArchived() || !paneRecordLooksLive(rec) {
-			continue
-		}
-		pid, _ := strconv.Atoi(rec.Text("pid"))
-		if pid > 0 && s.paneProcessRuns(rec, pid) {
-			continue
-		}
-		fields := map[string]any{"runStatus": "dead"}
-		if pid > 0 {
-			fields["pid"] = 0
-		}
-		_, _, _ = s.cfg.Store.Patch(data.PatchInput{
-			Ref:     core.Ref{Kind: data.KindPane, ID: rec.ID},
-			Fields:  fields,
-			Summary: "pane process gone before daemon start",
-		}, daemonActor)
-	}
+	s.reconcileUnheldPanes(0, "pane process gone before daemon start")
 }
 
 // paneExited reports whether paneID's session is held and its process exited.
@@ -287,5 +307,6 @@ func (s *Server) paneStateDrifted(rec *data.Record) bool {
 // pane state first, so queue dispatch reads true run states.
 func (s *Server) afterSchedulerTick(ctx context.Context, now time.Time) {
 	s.reconcilePaneStates()
+	s.reconcileUnheldPanes(staleUnheldPaneGrace, "pane process no longer running")
 	s.queueWatch.pollScheduled(ctx, now)
 }

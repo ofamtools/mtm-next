@@ -375,3 +375,36 @@ func TestHandoffBootPreservesPanes(t *testing.T) {
 		t.Error("a handoff boot probed recorded PIDs")
 	}
 }
+
+func TestSchedulerTickMarksDeadUnheldPane(t *testing.T) {
+	t.Parallel()
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	alive := processTable{201: "codex"}
+	srv, client := startTestServer(t, Config{
+		Store: store, DisableMCP: true, ConfigDir: t.TempDir(), SchedulerInterval: -1,
+		ProcessProbe: func(pid int) (string, string, bool) {
+			comm, ok := alive[pid]
+			return comm, comm, ok
+		},
+	})
+	f := &paneStateFixture{t: t, store: store, srv: srv, client: client}
+	f.pane("live-ext", map[string]any{"runStatus": "running", "pid": 201, "command": "codex exec work"})
+	f.pane("dead-ext", map[string]any{"runStatus": "running", "pid": 202, "command": "claude -p task"})
+	f.pane("spawning", map[string]any{"runStatus": "running", "command": "codex exec fresh"})
+
+	f.srv.afterSchedulerTick(context.Background(), time.Now())
+
+	if got := f.rec("live-ext"); got.Text("runStatus") != "running" || got.Text("pid") != "201" {
+		t.Fatalf("live-ext mutated: status=%q pid=%q", got.Text("runStatus"), got.Text("pid"))
+	}
+	if got := f.rec("dead-ext"); got.Text("runStatus") != "dead" || got.Text("pid") != "0" {
+		t.Fatalf("dead-ext = status=%q pid=%q, want dead/0", got.Text("runStatus"), got.Text("pid"))
+	}
+	if got := f.rec("spawning"); got.Text("runStatus") != "running" {
+		t.Fatalf("fresh PID-less spawning pane marked %q within grace window", got.Text("runStatus"))
+	}
+}
