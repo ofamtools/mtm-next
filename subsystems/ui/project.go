@@ -181,7 +181,7 @@ func tabStrip(tabs values.TabBar, id string, inner, badges bool) ochazukeui.View
 
 // trailNode draws the breadcrumbs of the base layer (its own focus, not the top's).
 func trailNode(screen values.Screen, layer values.Layer) ochazukeui.ViewNode {
-	crumbs := values.NewScreen(layer.Page(), screen.Theme(), screen.Size()).Trail()
+	crumbs := layer.Page().Trail()
 	labels := make([]string, len(crumbs))
 	for i, c := range crumbs {
 		labels[i] = c.Label

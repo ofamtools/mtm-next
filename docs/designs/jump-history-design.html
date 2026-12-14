@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump history</title>
+<style>
+body{font:1rem/1.55 system-ui;max-width:55rem;margin:2rem auto;padding:0 1rem;color:#172637}
+details{margin:.65rem 0 .65rem 1rem} summary{cursor:pointer} code{color:#174c7b}
+button,input{font:inherit} table{border-collapse:collapse} th,td{padding:.4rem .7rem;border:1px solid #a3b6cc;text-align:left} mark{background:#ffdf80} b{color:#384484}
+</style>
+<h1>Jump history</h1>
+<p>Ctrl+O and Ctrl+I restore a base route, the active route at each nested tab host, and the focused region. History records changes to routes and tab selections.</p>
+<h2>Symbol index</h2>
+<ul>
+<li>subsystems/values/jump_location.go
+  <ul><li><a href="#location">InnerJumpStep and JumpLocation</a></li><li><a href="#history">JumpList</a></li><li><a href="#screen">Screen</a></li></ul>
+</li>
+<li>subsystems <a href="#turn">TurnCoordinator</a></li>
+<li>subsystems <a href="#prototype">Prototype</a></li>
+</ul>
+<button id="expand">Expand all</button>
+<button id="collapse">Collapse all</button>
+<label> Search <input id="search" type="search"></label>
+<label> <input id="boundary" type="checkbox"> Cross-boundary calls</label>
+<details open><summary>subsystems/values/jump_location.go</summary>
+  <details open id="location"><summary><code>JumpLocation</code> <b>PURE</b></summary>
+    <p><code>Base Route</code>, <code>Inner []InnerJumpStep</code> (<code>HostID</code> and <code>Route</code>), <code>FocusID string</code>.</p>
+    <details data-symbol><summary><code>Key</code></summary><ul data-calls><li>CROSS-TYPE · Route.Key for the base and each inner route</li></ul></details>
+  </details>
+  <details open id="history"><summary><code>JumpList</code> <b>PURE</b></summary>
+    <p>Ordered locations and a cursor. The route API projects the base route from each entry.</p>
+    <details data-symbol><summary><code>PushLocation</code>, <code>BackLocation</code>, <code>ForwardLocation</code></summary><ul data-calls><li>CROSS-TYPE · JumpLocation.Key for deduplication</li><li>INTERNAL · Copy entry slices, truncate the forward branch on navigation, and move the cursor on a jump</li></ul></details>
+  </details>
+  <details open id="screen"><summary><code>Screen</code></summary>
+    <details data-symbol><summary><code>CurrentLocation</code>, <code>RecordJumpFrom</code></summary><ul data-calls><li>CROSS-TYPE · Page.FocusedRegion, Page.Regions, Region.InnerTabs, TabBar.ActivePage and JumpList.PushLocation</li><li>INTERNAL · Follow the focused host first, then the first available host. Compare the route chains and preserve the outgoing focus.</li></ul></details>
+    <details data-symbol><summary><code>RestoreJumpLocation</code></summary><ul data-calls><li>CROSS-TYPE · Page.RegionByID, Page.UpdateRegion, Page.Focus and TabBar route matching</li><li>INTERNAL · Walk the chain in order and activate each cached tab. Use the supplied opener for a missing tab.</li></ul></details>
+  </details>
+</details>
+<details open><summary>subsystems/jump_history.go</summary>
+  <details id="turn" open><summary><code>TurnCoordinator</code></summary>
+    <details data-symbol><summary><code>recordJump</code></summary><ul data-calls><li data-cross>CROSS-SUBSYSTEM · Screen.RecordJumpFrom after action and follower updates</li><li data-cross>CROSS-SUBSYSTEM · Page.FollowedRecord identifies an asynchronous load started by a selection change</li></ul></details>
+  </details>
+  <details id="prototype" open><summary><code>Prototype</code></summary>
+    <details data-symbol><summary><code>stepJumpBack</code>, <code>stepJumpForward</code></summary><ul data-calls><li>INTERNAL · Prototype.stepJump</li><li data-cross>CROSS-SUBSYSTEM · Screen.JumpBackLocation or Screen.JumpForwardLocation</li></ul></details>
+    <details data-symbol><summary><code>stepJump</code></summary><ul data-calls><li>INTERNAL · Prototype.activateLiveTab and Prototype.openPageForScreen</li><li data-cross>CROSS-SUBSYSTEM · RunState.Screen, RunState.WithScreen and RunState.Fail</li><li data-cross>CROSS-SUBSYSTEM · Screen.Top, Screen.TabForRoute, Screen.ActivateRoutePage and Screen.RestoreJumpLocation</li></ul></details>
+  </details>
+</details>
+<details open><summary>subsystems/values/async_load.go</summary>
+  <details open><summary><code>Screen</code> and <code>Page</code></summary>
+    <details data-symbol><summary><code>ScheduleAsyncLoads</code>, <code>scheduleInnerLoads</code></summary><ul data-calls><li>INTERNAL · Traverse active inner tabs and allocate load tokens in screen order</li><li>CROSS-TYPE · Page.NeedsInitialLoad, Page.StartLoad, Region.InnerTabs and TabBar.ActivePage</li></ul></details>
+    <details data-symbol><summary><code>ApplyPageLoaded</code>, <code>applyInnerPageLoaded</code></summary><ul data-calls><li>INTERNAL · Match the route and token in the active tree. Update the current history entry when storing the initially seeded route chain.</li><li>CROSS-TYPE · Page.Hydrate, Page.FailLoad and TabBar.ActivePage</li></ul></details>
+  </details>
+</details>
+<h2>Boundary crossings</h2>
+<table><thead><tr><th>Caller</th><th>Owner</th><th>Responsibility</th></tr></thead><tbody>
+<tr><td>subsystems</td><td>values</td><td>Record after input navigation settles</td></tr>
+<tr><td>subsystems</td><td>values</td><td>Move the cursor and restore the mounted chain</td></tr>
+<tr><td>subsystems</td><td>UI loader</td><td>Open a route missing from the mounted chain</td></tr>
+</tbody></table>
+<h2>Setting</h2>
+<p><code>navigation.jumpInnerTabs</code> is a boolean and defaults to <code>true</code>. Turning it off limits jump history to base routes.</p>
+<script>
+const symbols = [...document.querySelectorAll('[data-symbol]')];
+document.querySelector('#expand').onclick = () => document.querySelectorAll('details').forEach(node => node.open = true);
+document.querySelector('#collapse').onclick = () => document.querySelectorAll('details').forEach(node => node.open = false);
+function filter() {
+  const term = document.querySelector('#search').value.toLowerCase();
+  const cross = document.querySelector('#boundary').checked;
+  for (const node of symbols) {
+    node.hidden = !node.textContent.toLowerCase().includes(term) || (cross && !node.querySelector('[data-cross]'));
+    if ((term || cross) && !node.hidden) {
+      for (let parent = node; parent; parent = parent.parentElement) {
+        if (parent.tagName === 'DETAILS') parent.open = true;
+      }
+    }
+  }
+}
+document.querySelector('#search').oninput = filter;
+document.querySelector('#boundary').onchange = filter;
+</script>
+</html>

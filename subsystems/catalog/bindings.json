@@ -561,6 +561,8 @@
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["d"], "verb": "terminal.exitInput", "args": {"returnToTabRegion": true}, "hint": "detach terminal input"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["t"], "verb": "terminal.openSide", "when": "facts.recordTabHostKind == \"pane\"", "hint": "open side terminal"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["q"], "verb": "terminal.exitInput", "hint": "browse"},
+  {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["ctrl+o"], "verb": "terminal.jumpBack", "hint": "jump back"},
+  {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["ctrl+i"], "verb": "terminal.jumpForward", "hint": "jump forward"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["ctrl+a"], "verb": "terminal.sendLiteral", "hint": "send Ctrl+A"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["h"], "verb": "terminal.focusLeft", "hint": "focus left"},
   {"nounKind": "terminal", "mode": "terminal-leader", "keys": ["l"], "verb": "terminal.focusRight", "hint": "focus right"},

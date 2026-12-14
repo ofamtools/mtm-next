@@ -199,10 +199,13 @@ func (t TabBar) close() (TabBar, Page, bool) {
 
 // step moves the active tab by delta, wrapping across open tabs.
 func (t TabBar) step(delta int) (TabBar, Page, bool) {
-	if len(t.pages) <= 1 {
+	if len(t.pages) == 0 || (len(t.pages) == 1 && t.active == 0) {
 		return t, Page{}, false
 	}
 	next := (t.active + delta + len(t.pages)) % len(t.pages)
+	if t.active < 0 && delta < 0 {
+		next = len(t.pages) - 1
+	}
 	t.active = next
 	return t, t.pages[next], true
 }
@@ -213,60 +216,6 @@ func (t TabBar) refreshRecord(prior Ref, fresh Record) TabBar {
 		t.pages[i] = page.refreshRecord(prior, fresh)
 	}
 	return t
-}
-
-// JumpList records navigation history.
-type JumpList struct {
-	entries []Route
-	pos     int
-}
-
-// NewJumpList constructs a JumpList positioned at pos.
-func NewJumpList(entries []Route, pos int) JumpList {
-	return JumpList{entries: slices.Clone(entries), pos: pos}
-}
-
-func (j JumpList) Entries() []Route { return slices.Clone(j.entries) }
-func (j JumpList) Pos() int         { return j.pos }
-
-// Push records route into history, ignoring duplicate consecutive routes.
-func (j JumpList) Push(r Route) JumpList {
-	if r.View == "" {
-		return j
-	}
-	entries := slices.Clone(j.entries)
-	if j.pos >= 0 && j.pos < len(entries) && entries[j.pos].Key() == r.Key() {
-		return j
-	}
-	if j.pos >= 0 && j.pos+1 < len(entries) {
-		entries = entries[:j.pos+1]
-	}
-	entries = append(entries, r)
-	return JumpList{entries: entries, pos: len(entries) - 1}
-}
-
-// CanBack reports whether the jump list has an older route behind pos.
-func (j JumpList) CanBack() bool { return j.pos > 0 && j.pos < len(j.entries) }
-
-// CanForward reports whether the jump list has a newer route ahead of pos.
-func (j JumpList) CanForward() bool { return j.pos >= 0 && j.pos+1 < len(j.entries) }
-
-// Back moves the jump cursor one entry older and returns that route.
-func (j JumpList) Back() (JumpList, Route, bool) {
-	if !j.CanBack() {
-		return j, Route{}, false
-	}
-	j.pos--
-	return j, j.entries[j.pos], true
-}
-
-// Forward moves the jump cursor one entry newer and returns that route.
-func (j JumpList) Forward() (JumpList, Route, bool) {
-	if !j.CanForward() {
-		return j, Route{}, false
-	}
-	j.pos++
-	return j, j.entries[j.pos], true
 }
 
 // Screen is the root Z-index UI aggregate for the entire terminal at one instant.
@@ -303,13 +252,14 @@ func (s Screen) WithActiveProject(label string) Screen {
 func NewScreen(base Page, theme string, size Size) Screen {
 	layers := (LayerStack{}).OpenTab(base)
 	basePage := layers.Base().Page()
-	return Screen{
-		layers:  layers,
-		tabs:    NewTabBar([]Page{basePage}, 0),
-		history: (JumpList{}).Push(basePage.Route()),
-		theme:   theme,
-		size:    size,
+	s := Screen{
+		layers: layers,
+		tabs:   NewTabBar([]Page{basePage}, 0),
+		theme:  theme,
+		size:   size,
 	}
+	s.history = s.history.PushLocation(s.jumpLocation())
+	return s
 }
 
 // Top returns the highest-Z layer (ALWAYS owns focus and traps input).
@@ -409,7 +359,7 @@ func (s Screen) CloseExitedTerminals(fallback Page) Screen {
 		hasPrevious := s.tabs.Active() > 0 && s.tabs.Active() < s.tabs.Len()-1
 		s = s.CloseTab()
 		if hasPrevious {
-			s = s.PrevTab()
+			s = s.stepTab(-1)
 		}
 	}
 	for i, layer := range s.Layers() {
@@ -500,14 +450,7 @@ func (s Screen) Pop() Screen {
 
 // OpenTab activates an existing tab matching page.Route.Key() or appends a new tab at Z=0.
 func (s Screen) OpenTab(page Page) Screen {
-	if page.IsLoading() {
-		page = page.RearmLoad()
-	}
-	s.layers = s.layers.OpenTab(page)
-	base := s.layers.Base().Page()
-	s.tabs = s.tabs.open(base)
-	s.history = s.history.Push(base.Route())
-	return s
+	return s.ActivateRoutePage(page).RecordJumpFrom(s)
 }
 
 // TabForRoute returns the open tab whose Route().Key() and query constraints match route, if any.
@@ -538,11 +481,11 @@ func sameRouteSetSpec(a, b *QuerySpec) bool {
 		maps.Equal(sa.Where, sb.Where)
 }
 
-// NextTab switches to the next open base tab without adding a jump entry.
-func (s Screen) NextTab() Screen { return s.stepTab(1) }
+// NextTab switches to the next open base tab and records the navigation.
+func (s Screen) NextTab() Screen { return s.stepTab(1).RecordJumpFrom(s) }
 
-// PrevTab switches to the previous open base tab without adding a jump entry.
-func (s Screen) PrevTab() Screen { return s.stepTab(-1) }
+// PrevTab switches to the previous open base tab and records the navigation.
+func (s Screen) PrevTab() Screen { return s.stepTab(-1).RecordJumpFrom(s) }
 
 // CloseTab closes the top overlay if open, or closes the active base tab when
 // more than one tab is open and focuses its neighbor.
@@ -584,26 +527,6 @@ func (s Screen) stepTab(delta int) Screen {
 	s.tabs = tabs
 	s.layers = s.layers.OpenTab(page)
 	return s
-}
-
-// JumpBack moves one step older in the jump list and returns the target route.
-func (s Screen) JumpBack() (Screen, Route, bool) {
-	next, route, ok := s.history.Back()
-	if !ok {
-		return s, Route{}, false
-	}
-	s.history = next
-	return s, route, true
-}
-
-// JumpForward moves one step newer in the jump list and returns the target route.
-func (s Screen) JumpForward() (Screen, Route, bool) {
-	next, route, ok := s.history.Forward()
-	if !ok {
-		return s, Route{}, false
-	}
-	s.history = next
-	return s, route, true
 }
 
 // ActivateRoutePage mounts page at Z=0 and syncs TabBar without mutating JumpList.
@@ -830,13 +753,16 @@ func (s Screen) ResourceDiffFrom(previous []ResourceMount) []Effect {
 }
 
 // Trail builds breadcrumbs for the active layer.
-func (s Screen) Trail() []Crumb {
-	top := s.Top().Page()
-	if label, ok := top.TrailOverride(); ok {
+func (s Screen) Trail() []Crumb { return s.Top().Page().Trail() }
+
+// Trail returns breadcrumbs for this page and its focused record.
+func (p Page) Trail() []Crumb {
+	p = p.withDefaultFocus()
+	if label, ok := p.TrailOverride(); ok {
 		return []Crumb{{Label: label}}
 	}
-	out := []Crumb{{Label: top.Title()}}
-	_, region := top.FocusedLeaf()
+	out := []Crumb{{Label: p.Title()}}
+	_, region := p.FocusedLeaf()
 	if rec, ok := region.Selected(); ok {
 		ref := rec.Ref()
 		out = append(out, Crumb{Label: rec.Title(), Ref: &ref})

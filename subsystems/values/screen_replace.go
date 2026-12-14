@@ -10,8 +10,8 @@ func (s Screen) ReplaceActiveTab(page Page) Screen {
 	if page.IsLoading() {
 		page = page.RearmLoad()
 	}
+	before := s
 	s.layers = s.layers.OpenTab(page)
 	s.tabs = s.tabs.withActivePage(s.layers.Base().Page())
-	s.history = s.history.Push(page.Route())
-	return s
+	return s.RecordJumpFrom(before)
 }
