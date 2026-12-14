@@ -408,7 +408,7 @@ func TestAppendTaskNoteThreadsAndMarkRead(t *testing.T) {
 	}
 }
 
-func TestQueryAgentQueueFilteringSortingSubtreeAndPrompt(t *testing.T) {
+func TestTaskQueueFilteringSortingSubtreeAndPrompt(t *testing.T) {
 	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
@@ -625,7 +625,8 @@ func TestQueryAgentQueueFilteringSortingSubtreeAndPrompt(t *testing.T) {
 		"/repo/spec.md",
 		"/repo/diagram.png",
 		"https://github.com/ofam/matomeru/pull/99",
-		"mtm mcp call task.note",
+		"mtm-next mcp call task.note",
+		`"details":"<full detailed answer>"`,
 		"mtm mcp call task.flag_agent",
 	} {
 		if !strings.Contains(prompt1, wantSubstr) {

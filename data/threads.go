@@ -23,6 +23,7 @@ type ThreadMessage struct {
 	PaneID      string       `json:"paneId,omitempty"`
 	Title       string       `json:"title,omitempty"`
 	Body        string       `json:"body"`
+	Details     string       `json:"details"`
 	CreatedAt   time.Time    `json:"createdAt"`
 	Unread      bool         `json:"unread"`
 	Attachments []Attachment `json:"attachments,omitempty"`
@@ -35,6 +36,8 @@ type AgentThread struct {
 	TaskID       string          `json:"taskId"`
 	TaskRef      core.Ref        `json:"taskRef"`
 	Title        string          `json:"title"`
+	Description  string          `json:"description,omitempty"`
+	AncestorPath []string        `json:"ancestorPath,omitempty"`
 	ProjectID    string          `json:"projectId,omitempty"`
 	ProjectTitle string          `json:"projectTitle,omitempty"`
 	PaneID       string          `json:"paneId,omitempty"`
@@ -93,6 +96,7 @@ func threadMessage(note Record) ThreadMessage {
 	msg := ThreadMessage{
 		ID: note.ID, AuthorKind: kind, AuthorLabel: label,
 		Title: strings.TrimSpace(note.Text("title")), Body: note.Text("body"),
+		Details:   note.Text("details"),
 		CreatedAt: note.CreatedAt,
 		Unread:    kind == "agent" && strings.TrimSpace(note.Text("readAt")) == "",
 	}
@@ -173,7 +177,8 @@ func (s *Store) QueryAgentThreads(projectID string) ([]AgentThread, error) {
 		if th.Title == "" {
 			th.Title = "(untitled)"
 		}
-		th.ProjectID, th.ProjectTitle, _ = taskLineage(task, byID)
+		th.ProjectID, th.ProjectTitle, th.AncestorPath = taskLineage(task, byID)
+		th.Description = task.Text("description")
 		th.Messages = make([]ThreadMessage, 0, len(recs))
 		for _, note := range recs {
 			msg := threadMessage(note)
@@ -280,6 +285,15 @@ func (s *Store) LinkThreadPane(taskID string, pane core.Ref, at time.Time, actor
 // messages, and the owner's new reply. Project context is embedded when
 // includeProjectContext is set.
 func BuildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectContext bool, projectCtx []Record) string {
+	return buildThreadDispatchPrompt(thread, reply, includeProjectContext, projectCtx, false)
+}
+
+// BuildFullThreadDispatchPrompt hands a new pane the complete conversation.
+func BuildFullThreadDispatchPrompt(thread AgentThread, reply string) string {
+	return buildThreadDispatchPrompt(thread, reply, false, nil, true)
+}
+
+func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectContext bool, projectCtx []Record, full bool) string {
 	var b strings.Builder
 	b.WriteString("# Thread Handoff\n")
 	row := func(label, value string) {
@@ -298,16 +312,18 @@ func BuildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 	if title := strings.TrimSpace(thread.ProjectTitle); title != "" {
 		fmt.Fprintf(&b, "- **Project:** %s\n", title)
 	}
+	if len(thread.AncestorPath) > 0 {
+		fmt.Fprintf(&b, "- **Ancestor Tasks:** %s\n", strings.Join(thread.AncestorPath, " / "))
+	}
 	row("Pane ID", thread.PaneID)
+	if desc := strings.TrimSpace(thread.Description); desc != "" {
+		fmt.Fprintf(&b, "\n## Task Description\n%s\n", desc)
+	}
 
 	if thread.TaskID != "" {
 		b.WriteString("\n## Reply In This Thread\n")
-		paneArg := ""
-		if thread.PaneID != "" {
-			paneArg = fmt.Sprintf(`,"pane":"%s"`, thread.PaneID)
-		}
-		fmt.Fprintf(&b, "- Reply to this exact thread: `mtm mcp call task.note '{\"task\":\"%s\",\"body\":\"<your reply>\",\"authorKind\":\"agent\"%s}'`\n", thread.TaskID, paneArg)
-		fmt.Fprintf(&b, "- Full thread and task context: `mtm task show %s`\n", thread.TaskID)
+		writeThreadReplyInstructions(&b, thread.TaskID, thread.PaneID)
+		fmt.Fprintf(&b, "- Full thread and task context: `mtm-next mcp call task.thread '{\"task\":%q}'`\n", thread.TaskID)
 		if thread.ProjectID != "" && thread.ProjectID != thread.TaskID {
 			fmt.Fprintf(&b, "- Project context: `mtm task show %s`\n", thread.ProjectID)
 		}
@@ -321,9 +337,11 @@ func BuildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 	}
 
 	msgs := thread.Messages
-	if skipped := len(msgs) - ThreadPromptRecentMessages; skipped > 0 {
+	if skipped := len(msgs) - ThreadPromptRecentMessages; !full && skipped > 0 {
 		msgs = msgs[skipped:]
 		fmt.Fprintf(&b, "\n## Recent Messages (last %d of %d)\n", len(msgs), len(thread.Messages))
+	} else if full && len(msgs) > 0 {
+		b.WriteString("\n## Thread History\n")
 	} else if len(msgs) > 0 {
 		b.WriteString("\n## Recent Messages\n")
 	}
@@ -341,6 +359,9 @@ func BuildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 			body = m.Title
 		}
 		fmt.Fprintf(&b, "- [%s]%s %s\n", tag, ts, body)
+		if full && strings.TrimSpace(m.Details) != "" {
+			fmt.Fprintf(&b, "\n%s\n\n", m.Details)
+		}
 		for _, att := range m.Attachments {
 			fmt.Fprintf(&b, "  - attachment: `%s`\n", att.Path)
 		}
@@ -352,4 +373,107 @@ func BuildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// FollowUpTarget is the prior destination of a task's conversation and the
+// launch settings available for a new pane.
+type FollowUpTarget struct {
+	Task     core.Ref     `json:"task"`
+	Pane     core.Ref     `json:"pane"`
+	Live     bool         `json:"live"`
+	Defaults TaskDefaults `json:"defaults"`
+}
+
+// ResolveThreadFollowUpTarget finds a task and its prior pane from a note or
+// task ref. A dead prior pane remains the prior destination.
+func (s *Store) ResolveThreadFollowUpTarget(ref core.Ref, isLive func(paneID string) bool) (FollowUpTarget, error) {
+	target := FollowUpTarget{Task: ref}
+	switch ref.Kind {
+	case KindNote:
+		note, err := s.GetCurrent(ref)
+		if err != nil {
+			return FollowUpTarget{}, err
+		}
+		target.Pane, _ = note.RefField("pane")
+		links, err := s.Related(ref, RelAbout, Outgoing)
+		if err != nil {
+			return FollowUpTarget{}, err
+		}
+		target.Task, _ = note.RefField("task")
+		for _, link := range links {
+			if link.To.Kind == KindTask {
+				target.Task = link.To
+				break
+			}
+		}
+		if target.Task.Kind != KindTask || target.Task.ID == "" {
+			return FollowUpTarget{}, fmt.Errorf("note %s has no task thread", ref.ID)
+		}
+	case KindTask:
+	default:
+		return FollowUpTarget{}, fmt.Errorf("expected a note or task reference, got %s", RefText(ref))
+	}
+
+	task, err := s.GetCurrent(target.Task)
+	if err != nil {
+		return FollowUpTarget{}, err
+	}
+	if target.Pane.ID == "" {
+		target.Pane, _ = task.RefField("agentDispatchedPane")
+	}
+	if target.Pane.ID == "" {
+		notes, err := s.TaskNotes(task.ID)
+		if err != nil {
+			return FollowUpTarget{}, err
+		}
+		for i := len(notes) - 1; i >= 0; i-- {
+			if pane, ok := notes[i].RefField("pane"); ok {
+				target.Pane = pane
+				break
+			}
+		}
+	}
+	target.Live = target.Pane.ID != "" && isLive != nil && isLive(target.Pane.ID)
+	target.Defaults, err = s.ResolveTaskDefaults(task.ID)
+	return target, err
+}
+
+// ThreadForDispatch loads the task context and chronological history even
+// when the task has yet to receive its first note.
+func (s *Store) ThreadForDispatch(taskID string) (AgentThread, error) {
+	chain, err := s.taskChain(taskID)
+	if err != nil {
+		return AgentThread{}, err
+	}
+	task := chain[0]
+	thread := AgentThread{
+		TaskID: task.ID, TaskRef: task.Ref(), Title: task.Text("title"), Description: task.Text("description"),
+	}
+	byID := make(map[string]Record, len(chain))
+	for _, ancestor := range chain {
+		byID[ancestor.ID] = ancestor
+	}
+	thread.ProjectID, thread.ProjectTitle, thread.AncestorPath = taskLineage(task, byID)
+	notes, err := s.TaskNotes(task.ID)
+	if err != nil {
+		return AgentThread{}, err
+	}
+	for _, note := range notes {
+		msg := threadMessage(note)
+		thread.Messages = append(thread.Messages, msg)
+		if msg.Unread {
+			thread.UnreadCount++
+		}
+		thread.LastAt = msg.CreatedAt
+	}
+	return thread, nil
+}
+
+func writeThreadReplyInstructions(b *strings.Builder, taskID, paneID string) {
+	b.WriteString("- Put the concise reply in `body` and detailed answers, explanations, or logs in `details`.\n")
+	paneArg := ""
+	if paneID != "" {
+		paneArg = fmt.Sprintf(`,"pane":%q`, paneID)
+	}
+	fmt.Fprintf(b, "- Reply to this thread with `mtm-next mcp call task.note '{\"task\":%q,\"body\":\"<concise summary>\",\"details\":\"<full detailed answer>\",\"authorKind\":\"agent\"%s}'`\n", taskID, paneArg)
 }

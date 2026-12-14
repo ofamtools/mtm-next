@@ -8,7 +8,7 @@ import (
 	"ofam.dev/ochazuke/core"
 )
 
-func TestQueryAgentThreadsAggregatesNotesPanesAndUnread(t *testing.T) {
+func TestThreadAggregationIncludesNotesPanesAndUnread(t *testing.T) {
 	t.Parallel()
 	s, err := Open(":memory:")
 	if err != nil {
@@ -130,7 +130,7 @@ func TestQueryAgentThreadsAggregatesNotesPanesAndUnread(t *testing.T) {
 	}
 }
 
-func TestBuildThreadDispatchPromptHandsOffEveryID(t *testing.T) {
+func TestThreadDispatchPromptHandsOffEveryID(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 11, 26, 9, 30, 0, 0, time.UTC)
 	th := AgentThread{
@@ -150,7 +150,7 @@ func TestBuildThreadDispatchPromptHandsOffEveryID(t *testing.T) {
 		"- **Task ID:** `t1`",
 		"- **Project ID:** `p1`",
 		"- **Pane ID:** `pane9`",
-		`mtm mcp call task.note '{"task":"t1","body":"<your reply>","authorKind":"agent","pane":"pane9"}'`,
+		`mtm-next mcp call task.note '{"task":"t1","body":"<concise summary>","details":"<full detailed answer>","authorKind":"agent","pane":"pane9"}'`,
 		"## Recent Messages",
 		"- [owner] (2026-11-26T09:30:00Z) Please fix the lexer",
 		"- [agent:claude] (2026-11-26T09:31:00Z) Fixed",
@@ -176,5 +176,60 @@ func TestBuildThreadDispatchPromptHandsOffEveryID(t *testing.T) {
 	capped := BuildThreadDispatchPrompt(long, "", false, nil)
 	if !strings.Contains(capped, "last 12 of 15") || strings.Contains(capped, "] ma\n") || !strings.Contains(capped, "] mo\n") {
 		t.Fatalf("recent messages are not capped to the latest:\n%s", capped)
+	}
+}
+
+func TestThreadFollowUpTargetPrecedenceAndDetails(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	actor := core.Actor{Kind: "user", ID: "owner"}
+	makeRecord := func(kind string, fields map[string]any) Record {
+		t.Helper()
+		rec, _, err := s.Create(CreateInput{Kind: kind, Fields: fields}, actor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *rec
+	}
+	oldPane := makeRecord(KindPane, map[string]any{"title": "Prior reply"})
+	newPane := makeRecord(KindPane, map[string]any{"title": "Current dispatch"})
+	root := makeRecord(KindTask, map[string]any{"title": "Root", "defaultDir": "/root"})
+	task := makeRecord(KindTask, map[string]any{"title": "Child", "parent": root.Ref(), "agentDispatchedPane": newPane.Ref()})
+	reply := makeRecord(KindNote, map[string]any{
+		"title": "Reply", "body": "Short answer", "details": "Detailed analysis", "pane": oldPane.Ref(), "authorKind": "agent",
+	})
+	if _, _, err := s.Relate(RelateInput{From: reply.Ref(), To: task.Ref(), Kind: RelAbout}, actor); err != nil {
+		t.Fatal(err)
+	}
+	live := func(id string) bool { return id == newPane.ID }
+	for _, tc := range []struct {
+		ref  core.Ref
+		pane core.Ref
+		live bool
+	}{{reply.Ref(), oldPane.Ref(), false}, {task.Ref(), newPane.Ref(), true}} {
+		got, err := s.ResolveThreadFollowUpTarget(tc.ref, live)
+		if err != nil || got.Task != task.Ref() || got.Pane != tc.pane || got.Live != tc.live || got.Defaults.DirSource != root.Ref() {
+			t.Fatalf("resolve %s = %+v, %v", RefText(tc.ref), got, err)
+		}
+	}
+	if _, _, err := s.Patch(PatchInput{Ref: task.Ref(), Fields: map[string]any{"agentDispatchedPane": nil}}, actor); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ResolveThreadFollowUpTarget(task.Ref(), live)
+	if err != nil || got.Pane != oldPane.Ref() || got.Live {
+		t.Fatalf("history fallback = %+v, %v", got, err)
+	}
+	thread, err := s.ThreadForDispatch(task.ID)
+	if err != nil || len(thread.Messages) != 1 || thread.Messages[0].Details != "Detailed analysis" {
+		t.Fatalf("thread = %+v, %v", thread, err)
+	}
+	if compact := BuildThreadDispatchPrompt(thread, "", false, nil); strings.Contains(compact, "Detailed analysis") {
+		t.Fatalf("recent prompt included detailed answer: %s", compact)
+	}
+	if full := BuildFullThreadDispatchPrompt(thread, "Continue"); !strings.Contains(full, "Detailed analysis") {
+		t.Fatalf("full prompt omitted detailed answer: %s", full)
 	}
 }

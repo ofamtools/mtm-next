@@ -49,7 +49,10 @@ func newDatabaseSession(ctx context.Context, store *data.Store, cfg *config.Conf
 		opts = append(opts, subsystems.WithAsyncHost(), subsystems.WithClipboardHost(clipboard.New()))
 	}
 	if host.panes {
-		opts = append(opts, subsystems.WithPaneHost(term))
+		ctrl := &terminalPaneControl{
+			term: term, launcher: launcher, daemon: daemon.NewClient(host.socket), store: store, configDir: cfg.Dir(),
+		}
+		opts = append(opts, subsystems.WithPaneHost(term), subsystems.WithPaneControl(ctrl))
 	}
 	if host.probe {
 		opts = append(opts, subsystems.WithExtensionProbing(true))
