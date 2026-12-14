@@ -37,13 +37,14 @@ func (p *Prototype) stepContextSettings(rs values.RunState, args values.Args) va
 	for _, prefix := range items.Prefixes {
 		prefixes[prefix] = struct{}{}
 	}
+	seenPages := make(map[string]bool)
 	for _, responder := range screen.ResponderPath(nil) {
 		addSettingDomain(prefixes, responder.NounKind())
 		page, ok := responder.(values.Page)
 		if !ok {
 			continue
 		}
-		if err := p.contextPageSettings(page, exact, prefixes); err != nil {
+		if err := p.contextPageSettings(page, exact, prefixes, seenPages); err != nil {
 			return rs.Fail(err)
 		}
 	}
@@ -52,16 +53,29 @@ func (p *Prototype) stepContextSettings(rs values.RunState, args values.Args) va
 	return rs.WithValue("", items)
 }
 
-func (p *Prototype) contextPageSettings(page values.Page, exact, prefixes map[string]struct{}) error {
+func (p *Prototype) contextPageSettings(page values.Page, exact, prefixes map[string]struct{}, seen map[string]bool) error {
 	addSettingDomain(prefixes, page.Route().View)
 	for _, region := range page.Regions() {
 		addSettingDomain(prefixes, region.ViewKey())
-		addSettingDomain(prefixes, region.PaneView(p.settings))
+		if view := region.PaneView(p.settings); view != "" {
+			if err := p.contextPageConfigSettings(values.Route{View: view}, exact, prefixes, seen); err != nil {
+				return err
+			}
+		}
 		for _, mode := range region.BaseModes() {
 			addSettingDomain(prefixes, mode)
 		}
 	}
-	cfg, found, err := p.ui.PageConfig(page.Route())
+	return p.contextPageConfigSettings(page.Route(), exact, prefixes, seen)
+}
+
+func (p *Prototype) contextPageConfigSettings(route values.Route, exact, prefixes map[string]struct{}, seen map[string]bool) error {
+	if route.View == "" || seen[route.View] {
+		return nil
+	}
+	seen[route.View] = true
+	addSettingDomain(prefixes, route.View)
+	cfg, found, err := p.ui.PageConfig(route)
 	if err != nil || !found {
 		return err
 	}
@@ -75,6 +89,22 @@ func (p *Prototype) contextPageSettings(page values.Page, exact, prefixes map[st
 		return err
 	}
 	collectSettingReferences(fields, exact)
+	for _, region := range cfg.Regions {
+		if panes := region.Source.Panes; panes != nil {
+			for _, view := range panes.RecordViews(p.settings) {
+				if err := p.contextPageConfigSettings(values.Route{View: view}, exact, prefixes, seen); err != nil {
+					return err
+				}
+			}
+		}
+		if region.InnerTabs {
+			for _, tab := range region.Tabs {
+				if err := p.contextPageConfigSettings(tab.Route, exact, prefixes, seen); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	return nil
 }
 

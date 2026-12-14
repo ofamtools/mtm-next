@@ -15,10 +15,46 @@ func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphR
 
 func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphReader, subjectCount int, paneFilter map[Ref]bool, targetRecords []Record, settings SettingsReader) ([]Group, error) {
 	var groups []Group
-	for _, spec := range s.Groups {
-		rows, err := s.groupRowsScoped(spec, set, route, reader, subjectCount, paneFilter, targetRecords)
+	specs := slices.Clone(s.Groups)
+	if s.IncludeOtherRelated && reader != nil && !set.Empty() {
+		nouns, err := reader.Query(QuerySpec{Kind: "noun", SortBy: "id"})
+		if err != nil {
+			return nil, err
+		}
+		seen := map[string]bool{}
+		for _, spec := range specs {
+			if len(spec.Related) > 0 {
+				seen[spec.Related[len(spec.Related)-1]] = true
+			}
+		}
+		for _, noun := range nouns.Items() {
+			kind := noun.NamedKind()
+			if kind == "" || seen[kind] {
+				continue
+			}
+			label := noun.Field("plural").DisplayText()
+			if label == "" {
+				label = noun.Title()
+			}
+			specs = append(specs, GroupConfig{Label: label, Related: []string{kind}, Recent: "updatedAt", Limit: s.OtherRelatedLimit, LimitSetting: s.OtherRelatedLimitSetting})
+			seen[kind] = true
+		}
+	}
+	relatedScope := set
+	if len(s.Via) > 0 {
+		relatedScope = s.relatedThrough(set)
+	}
+	for i, spec := range specs {
+		scope := set
+		if !spec.SubjectOnly && len(spec.Related) > 0 {
+			scope = relatedScope
+		}
+		rows, err := s.groupRowsScoped(spec, scope, route, reader, subjectCount, paneFilter, targetRecords)
 		if err != nil {
 			return nil, fmt.Errorf("group %s: %w", spec.Label, err)
+		}
+		if s.IncludeOtherRelated && route.Ref != nil {
+			rows = excludeRef(rows, *route.Ref)
 		}
 		if spec.Recent != "" {
 			rows = rows.SortBy(spec.Recent, true)
@@ -30,12 +66,22 @@ func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphR
 		if dedupe {
 			rows = dedupeConsecutiveTurns(rows)
 		}
+		limit := spec.Limit
+		if settings != nil && spec.LimitSetting != "" {
+			limit = settings.Int(spec.LimitSetting, limit)
+		}
+		if limit > 0 {
+			rows = rows.window(0, limit).WithFields(rows.AllFields())
+		}
 		if spec.GroupBy != "" {
 			for _, group := range rows.GroupBy(spec.GroupBy) {
 				group.tone = spec.Tone
-				groups = append(groups, group.Rename(spec.Label+" · "+group.Label))
+				if group.Label == "(none)" && spec.EmptyGroupLabel != "" {
+					group = group.Rename(spec.EmptyGroupLabel)
+				}
+				groups = append(groups, group.Rename(strings.TrimPrefix(spec.Label+" · "+group.Label, " · ")))
 			}
-		} else if !rows.Empty() || s.From != SourceRelated || s.Sections != nil {
+		} else if !rows.Empty() || (i < len(s.Groups) && (s.From != SourceRelated || s.Sections != nil)) {
 			group := NewGroup(spec.Label, rows)
 			group.tone = spec.Tone
 			groups = append(groups, group)
@@ -51,7 +97,7 @@ func (s SourceConfig) groupRows(spec GroupConfig, set RecordSet, route Route, re
 func (s SourceConfig) groupRowsScoped(spec GroupConfig, set RecordSet, route Route, reader GraphReader, subjectCount int, paneFilter map[Ref]bool, targetRecords []Record) (RecordSet, error) {
 	if len(paneFilter) > 0 && slices.Contains(spec.Related, "pane") && spec.ScopeProperty == "" && spec.Query == nil && len(spec.Items) == 0 {
 		rows := NewRecordSet(targetRecords, reader)
-		rows = refineWhere(rows, spec.Where)
+		rows = spec.refine(rows)
 		if s.From == SourceRelated {
 			rows = s.Refine(rows)
 		}
@@ -112,9 +158,13 @@ func (s SourceConfig) HasRelatedRecords(subject Record, route Route, reader Grap
 		return false
 	}
 	set := NewRecordSet(s.scopeRecords(subject, reader), reader)
-	if len(s.Groups) > 0 {
+	if len(s.Groups) > 0 || s.IncludeOtherRelated {
 		ref := subject.Ref()
 		route.Ref = &ref
+		if len(s.Via) > 0 || s.IncludeOtherRelated {
+			groups, err := s.configuredGroups(set, route, reader, 1, nil, nil, nil)
+			return err == nil && slices.ContainsFunc(groups, func(group Group) bool { return !group.Items.Empty() })
+		}
 		for _, spec := range s.Groups {
 			if len(spec.Related) == 0 {
 				continue
@@ -143,7 +193,35 @@ func (g GroupConfig) rows(set RecordSet, route Route, reader GraphReader) (Recor
 	case len(g.Related) != 0:
 		set = set.Related(g.Related...)
 	}
-	return refineWhere(set, g.Where), err
+	return g.refine(set), err
+}
+
+func (s SourceConfig) relatedThrough(set RecordSet) RecordSet {
+	records := set.Items()
+	seen := make(map[Ref]bool, len(records))
+	for _, rec := range records {
+		seen[rec.Ref()] = true
+	}
+	for _, rec := range set.Related(s.Via...).Items() {
+		if !seen[rec.Ref()] {
+			records = append(records, rec)
+			seen[rec.Ref()] = true
+		}
+	}
+	return NewRecordSet(records, set.reader)
+}
+
+func (g GroupConfig) refine(set RecordSet) RecordSet {
+	set = refineWhere(set, g.Where)
+	if len(g.WhereNot) == 0 {
+		return set
+	}
+	excluded := map[Ref]bool{}
+	for _, rec := range refineWhere(set, g.WhereNot).Items() {
+		excluded[rec.Ref()] = true
+	}
+	rows := slices.DeleteFunc(set.Items(), func(rec Record) bool { return excluded[rec.Ref()] })
+	return NewRecordSet(rows, set.reader).WithFields(set.AllFields())
 }
 
 func (g GroupConfig) routeItems(route Route) []Record {
@@ -196,7 +274,7 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 	}
 	scopeRecords, subjectCount, paneFilter, targetRecords := s.buildRelatedScope(subject, reader, targetPanes)
 	set := NewRecordSet(scopeRecords, reader)
-	if len(s.Groups) > 0 {
+	if len(s.Groups) > 0 || s.IncludeOtherRelated {
 		ref := subject.Ref()
 		route.Ref = &ref
 		groups, err := s.configuredGroups(set, route, reader, subjectCount, paneFilter, targetRecords, settings)
@@ -244,6 +322,8 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 		rows = NewRecordSet(sorted, reader)
 	} else if s.ClosestScope && !subject.Ref().IsZero() && reader != nil {
 		rows = NewRecordSet(s.closestRelated(subject, reader), reader)
+	} else if len(s.Via) > 0 {
+		rows = s.relatedThrough(set).Related(s.Kind)
 	} else if !subject.Ref().IsZero() && len(s.ScopeFields) == 0 {
 		related, err := reader.Related(subject.Ref(), s.Kind)
 		if err != nil {

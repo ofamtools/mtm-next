@@ -12,10 +12,13 @@ import "ofam.dev/mtm-next/subsystems/values"
 // a top tab.
 // The caller opts out with topTab, the owner with tabs.domainSubTabs.
 func (p *Prototype) domainTabTarget(rs values.RunState, page values.Page, a values.Args) (values.RunState, string) {
-	if a.Bool("topTab", false) || !p.settings.Bool("tabs.domainSubTabs", true) || page.InnerTabHostID() != "" {
+	if a.Bool("topTab", false) || !p.settings.Bool("tabs.domainSubTabs", true) || page.DomainTabHostID() != "" {
 		return rs, ""
 	}
 	screen := rs.Screen()
+	if target := p.nestedRecordTabTarget(screen, page.Route(), a); target != "" {
+		return rs, target
+	}
 	domain := page.Domain()
 	if domain == "" {
 		if a["page"] != nil || a.String("view", "") != "" {
@@ -23,13 +26,13 @@ func (p *Prototype) domainTabTarget(rs values.RunState, page values.Page, a valu
 		}
 		return rs, screen.FocusedTabTarget()
 	}
-	hostsDomain := func(tab values.Page) bool { return tab.Domain() == domain && tab.InnerTabHostID() != "" }
+	hostsDomain := func(tab values.Page) bool { return tab.Domain() == domain && tab.DomainTabHostID() != "" }
 	if active := screen.Top().Page(); hostsDomain(active) {
-		return rs, active.InnerTabHostID()
+		return rs, active.DomainTabHostID()
 	}
 	for _, tab := range screen.Tabs().Pages() {
 		if hostsDomain(tab) {
-			return p.activateLiveTab(rs, screen, tab, true), tab.InnerTabHostID()
+			return p.activateLiveTab(rs, screen, tab, true), tab.DomainTabHostID()
 		}
 	}
 	view := p.domainHostView(domain)
@@ -44,10 +47,26 @@ func (p *Prototype) domainTabTarget(rs values.RunState, page values.Page, a valu
 	if err != nil {
 		return rs.Fail(err), ""
 	}
-	if host.InnerTabHostID() == "" {
+	if host.DomainTabHostID() == "" {
 		return rs, ""
 	}
-	return rs.WithScreen(screen.OpenTab(host)), host.InnerTabHostID()
+	target := host.DomainTabHostID()
+	return rs.WithScreen(screen.OpenTab(host.WithoutTabPreview(target))), target
+}
+
+// nestedRecordTabTarget keeps record links inside the active domain even when
+// the destination is also open elsewhere.
+func (p *Prototype) nestedRecordTabTarget(screen values.Screen, route values.Route, args values.Args) string {
+	if route.Ref == nil || args["page"] != nil || args.String("view", "") != "" ||
+		args.Bool("topTab", false) || !p.settings.Bool("tabs.domainSubTabs", true) {
+		return ""
+	}
+	active := screen.Top().Page()
+	leaf, _ := active.FocusedLeaf()
+	if leaf.ID() != active.ID() && leaf.Domain() != "" && leaf.Domain() == active.Domain() {
+		return active.DomainTabHostID()
+	}
+	return ""
 }
 
 // domainHostView reads the domain's default host page from tabs.domainHosts.

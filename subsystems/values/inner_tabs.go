@@ -207,6 +207,14 @@ func (p Page) syncInnerCollections() (Page, error) {
 		if !ok {
 			continue
 		}
+		if child.IsLoading() && host.HasFixedTabs() {
+			loaded, err := p.loader.Open(child.Route())
+			if err != nil {
+				return p, err
+			}
+			p = p.withChildPage(host, child.Hydrate(loaded))
+			continue
+		}
 		next, err := child.Refresh()
 		if err != nil {
 			return p, err
@@ -248,7 +256,7 @@ func (r Region) innerTabCapabilities() []Capability {
 			Apply: r.selectInnerTab,
 		})
 	}
-	if r.canCloseInnerTab() {
+	if r.canCloseInnerTab() || r.HasFixedTabs() {
 		caps = append(caps, Capability{
 			Name: "region.closeInnerTab", Hint: "close inner tab", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState {
@@ -256,6 +264,9 @@ func (r Region) innerTabCapabilities() []Capability {
 				var targets []Ref
 				var closedPane bool
 				screen := rs.Screen().UpdateRegion(r.ID(), func(cur Region) Region {
+					if !cur.canCloseInnerTab() {
+						return cur
+					}
 					closed, ok := cur.InnerTabs().ActivePage()
 					closedPane = ok && closed.tabSubject.Kind == "pane" && slices.Contains(cur.targetPanes, closed.tabSubject)
 					next := cur.closeActiveInnerTab()
@@ -339,7 +350,7 @@ func (r Region) canCloseInnerTab() bool {
 	tabs := r.InnerTabs()
 	page, ok := tabs.ActivePage()
 	isRootScope := !r.projectRef.IsZero() && page.tabSubject == r.projectRef
-	return ok && (tabs.Active() != 0 || r.scopeKind == "" || (!r.handlesScopeKind(page.tabSubject.Kind) && !isRootScope))
+	return ok && page.tabID == "" && (tabs.Active() != 0 || r.scopeKind == "" || (!r.handlesScopeKind(page.tabSubject.Kind) && !isRootScope))
 }
 
 func (r Region) openTabRoute(rs RunState, route Route) RunState {
@@ -883,7 +894,7 @@ func (t TabBar) selectTab(id string, index int, hasIndex bool) (TabBar, bool) {
 	}
 	if id != "" {
 		for i, page := range t.pages {
-			if page.ID() == id || page.Route().Key() == id {
+			if page.tabID == id || page.ID() == id || page.Route().Key() == id {
 				t.active = i
 				return t, true
 			}

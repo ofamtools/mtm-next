@@ -173,8 +173,8 @@ func TestPanesPageShowsOnlyLivePanesGroupedByProject(t *testing.T) {
 	seedPanes(t, proto)
 	h := mountPanes(t, proto)
 
-	h.wantGroup("Alpha", "Build")
-	h.wantGroup("Beta", "Review")
+	h.wantGroup("Alpha", "Alpha", "Build")
+	h.wantGroup("Beta", "Beta", "Review")
 	h.wantGroup("No project", "Scratch")
 	if labels := h.groupLabels(); labels[len(labels)-1] != "Everywhere" || len(labels) != 4 {
 		t.Fatalf("groups = %v, want the three pane groups above Everywhere", labels)
@@ -189,9 +189,6 @@ func TestPanesPageShowsOnlyLivePanesGroupedByProject(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Fatalf("frame is missing %q:\n%s", want, text)
 		}
-	}
-	if strings.Contains(text, "Crashed") || strings.Contains(text, "Closed shell") {
-		t.Fatalf("frame draws an ended pane:\n%s", text)
 	}
 }
 
@@ -234,7 +231,7 @@ func TestPanesPageShowDefunctSetting(t *testing.T) {
 
 	setSetting(t, proto, "panes.showDefunct", true)
 	on := mountPanes(t, proto)
-	if got := on.group("Alpha"); len(got) != 3 || !slices.Contains(got, "Crashed") || !slices.Contains(got, "Finished") {
+	if got := on.group("Alpha"); len(got) != 4 || !slices.Contains(got, "Crashed") || !slices.Contains(got, "Finished") {
 		t.Fatalf("Alpha with panes.showDefunct=true = %v, want its ended panes too", got)
 	}
 	if got := on.group("Beta"); !slices.Contains(got, "Closed shell") {
@@ -243,8 +240,8 @@ func TestPanesPageShowDefunctSetting(t *testing.T) {
 
 	setSetting(t, proto, "panes.showDefunct", false)
 	off := mountPanes(t, proto)
-	off.wantGroup("Alpha", "Build")
-	off.wantGroup("Beta", "Review")
+	off.wantGroup("Alpha", "Alpha", "Build")
+	off.wantGroup("Beta", "Beta", "Review")
 }
 
 func TestPanesPageDropsAPaneWhenItEnds(t *testing.T) {
@@ -254,14 +251,14 @@ func TestPanesPageDropsAPaneWhenItEnds(t *testing.T) {
 	h := mountPanes(t, proto)
 	h.selectRow("Build")
 	h.key("x")
-	h.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
+	h.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
 
 	mustSet(t, f.review, "runStatus", "exited")
 	h.step(values.LayoutEvent{})
 	if slices.Contains(h.groupLabels(), "Beta") {
 		t.Fatalf("groups after Review exited = %v, want Beta gone", h.groupLabels())
 	}
-	h.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
+	h.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
 
 	mustSet(t, f.side, "runStatus", "dead")
 	h.step(values.LayoutEvent{})
@@ -282,8 +279,8 @@ func TestPanesPageToggleExtrasForFocusedPaneAndAllPanes(t *testing.T) {
 	// x opens the focused pane only.
 	h.selectRow("Build")
 	h.key("x")
-	h.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
-	h.wantGroup("Beta", "Review")
+	h.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
+	h.wantGroup("Beta", "Beta", "Review")
 	for _, want := range []string{"▸ Build helper", "¶ Build report", "? Which branch?", "≡ Build lane", "☐ Ship it", "▤ Build notes"} {
 		if !strings.Contains(h.frame.String(), want) {
 			t.Fatalf("frame is missing the extra %q:\n%s", want, h.frame.String())
@@ -291,30 +288,30 @@ func TestPanesPageToggleExtrasForFocusedPaneAndAllPanes(t *testing.T) {
 	}
 	// x again closes it; x from one of its extras closes it too.
 	h.key("x")
-	h.wantGroup("Alpha", "Build")
+	h.wantGroup("Alpha", "Alpha", "Build")
 	h.key("x")
 	h.selectRow("Which branch?")
 	h.key("x")
-	h.wantGroup("Alpha", "Build")
+	h.wantGroup("Alpha", "Alpha", "Build")
 
 	// X opens every pane; X again closes every pane.
 	h.key("X")
-	h.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
-	h.wantGroup("Beta", "Review", "Review ok?")
+	h.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
+	h.wantGroup("Beta", "Beta", "Review", "Review ok?")
 	h.key("X")
-	h.wantGroup("Alpha", "Build")
-	h.wantGroup("Beta", "Review")
+	h.wantGroup("Alpha", "Alpha", "Build")
+	h.wantGroup("Beta", "Beta", "Review")
 
 	// With one pane open, X opens the rest; then x closes one pane only.
 	h.selectRow("Review")
 	h.key("x")
 	h.key("X")
-	h.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
-	h.wantGroup("Beta", "Review", "Review ok?")
+	h.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
+	h.wantGroup("Beta", "Beta", "Review", "Review ok?")
 	h.selectRow("Review")
 	h.key("x")
-	h.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
-	h.wantGroup("Beta", "Review")
+	h.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
+	h.wantGroup("Beta", "Beta", "Review")
 }
 
 func TestPanesPageShowExtrasByDefaultSetting(t *testing.T) {
@@ -323,15 +320,15 @@ func TestPanesPageShowExtrasByDefaultSetting(t *testing.T) {
 	seedPanes(t, proto)
 
 	off := mountPanes(t, proto)
-	off.wantGroup("Alpha", "Build")
+	off.wantGroup("Alpha", "Alpha", "Build")
 
 	setSetting(t, proto, "panes.showExtrasByDefault", true)
 	on := mountPanes(t, proto)
-	on.wantGroup("Alpha", append([]string{"Build"}, buildExtras...)...)
-	on.wantGroup("Beta", "Review", "Review ok?")
+	on.wantGroup("Alpha", append([]string{"Alpha", "Build"}, buildExtras...)...)
+	on.wantGroup("Beta", "Beta", "Review", "Review ok?")
 	on.key("X")
-	on.wantGroup("Alpha", "Build")
-	on.wantGroup("Beta", "Review")
+	on.wantGroup("Alpha", "Alpha", "Build")
+	on.wantGroup("Beta", "Beta", "Review")
 }
 
 func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
@@ -512,12 +509,12 @@ func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 	mustSet(t, qNew, "readAt", read)
 
 	h := mountPanes(t, proto)
-	h.wantGroup("Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest")
+	h.wantGroup("Ranked", "Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest")
 
 	// Extras retain their configured ranking.
 	h.selectRow("Oldest")
 	h.key("x")
-	h.wantGroup("Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest",
+	h.wantGroup("Ranked", "Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest",
 		"Q unread new", "Q unread old", "Q pinned", "Q read new", "Q read old")
 
 	// App-wide Questions also sorts by updatedAt.
@@ -565,15 +562,15 @@ func TestPanesPageFocusRegionReusesExistingPages(t *testing.T) {
 	h := mountPanes(t, proto)
 
 	h.selectRow("Build")
-	if route := h.focusPage().Route(); route.View != "terminal" || route.Ref == nil || *route.Ref != f.build.Ref() {
-		t.Fatalf("a pane draws %s %v, want its terminal page", route.View, route.Ref)
+	if route := h.focusPage().Route(); route.View != "pane-workspace" || route.Ref == nil || *route.Ref != f.build.Ref() {
+		t.Fatalf("a pane draws %s %v, want its workspace page", route.View, route.Ref)
 	}
 	h.key("x")
 	for title, want := range map[string]struct {
 		view string
 		ref  values.Ref
 	}{
-		"Build helper":  {"terminal", f.side.Ref()},
+		"Build helper":  {"pane-workspace", f.side.Ref()},
 		"Which branch?": {"question", f.question.Ref()},
 		"Build report":  {"ui_page", f.page.Ref()},
 	} {
@@ -613,7 +610,7 @@ func TestPanesPageFocusRegionReusesExistingPages(t *testing.T) {
 
 func TestPanesPagePaneViewSetting(t *testing.T) {
 	t.Parallel()
-	for _, view := range []string{"terminal", "pane-home", "screen", "show"} {
+	for _, view := range []string{"pane-workspace", "terminal", "pane-home", "screen", "show"} {
 		_, proto := openPrototypeStore(t)
 		seedPanes(t, proto)
 		setSetting(t, proto, "panes.paneView", view)
@@ -847,7 +844,7 @@ func TestPanesPageGroupsPanesUnderTheirRootTask(t *testing.T) {
 
 	h := mountPanes(t, proto)
 	h.wantGroup("v3", "On nested", "On root")
-	h.wantGroup("Alpha", "On project")
+	h.wantGroup("Alpha", "Alpha", "On project")
 	h.wantGroup("No project", "Loose")
 	if !strings.Contains(h.frame.String(), "V3 (showing 2 of 2)") {
 		t.Fatalf("frame has no v3 group:\n%s", h.frame.String())

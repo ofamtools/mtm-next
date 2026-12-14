@@ -157,6 +157,7 @@ func (n Nav) sectionGroups(group Group) []Group {
 		groups[i].total = total
 		groups[i].page = page
 		groups[i].tone = group.tone
+		groups[i].header = group.header
 		groups[i].section = group.Label
 	}
 	return groups

@@ -195,6 +195,8 @@
   {"id": "app.pinProject", "description": "Choose an active project or root task", "params": [{"name": "ref", "type": "ref", "description": "Project or task to pin directly"}]},
   {"id": "app.unpinProject", "description": "Clear the active project or root task"},
   {"id": "app.openPanes", "description": "Open live panes grouped by project"},
+  {"id": "panes.toggleTurnsGroupBy", "description": "Toggle turn summaries between newest first and by topic", "composedOf": [{"verb": "setting.cycleOption", "args": {"key": "panes.turnsGroupBy"}}, {"verb": "ui.notify", "args": {"text": "Turn summary grouping updated", "tone": "success"}}]},
+  {"id": "setting.cycleOption", "description": "Select the next option of an editable setting and refresh the active page", "params": [{"name": "key", "type": "string", "required": true}]},
   {"id": "panes.toggleExtras", "description": "Show or remove the extras of the focused pane only"},
   {"id": "panes.toggleAllExtras", "description": "Show the extras of every pane, or remove them all when every pane shows them"},
   {"id": "app.openRich", "description": "Open the rich task index"},

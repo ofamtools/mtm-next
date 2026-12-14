@@ -1,0 +1,73 @@
+{
+  "id": "pane-artifacts",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "artifacts",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "rich",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "viewKeys": [
+        "rich",
+        "table",
+        "cards"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Artifacts",
+            "related": [
+              "artifact"
+            ],
+            "recent": "createdAt",
+            "tone": "accent"
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "recent": "updatedAt",
+            "tone": "info"
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ],
+            "recent": "updatedAt",
+            "tone": "success"
+          },
+          {
+            "label": "Attachments",
+            "related": [
+              "attachment"
+            ],
+            "recent": "createdAt",
+            "tone": "warning"
+          },
+          {
+            "label": "Files",
+            "related": [
+              "context"
+            ],
+            "recent": "updatedAt",
+            "where": {
+              "contextKind": "file"
+            },
+            "tone": "info"
+          }
+        ],
+        "via": [
+          "turn"
+        ]
+      }
+    }
+  ]
+}

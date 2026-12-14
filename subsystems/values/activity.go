@@ -8,21 +8,24 @@ import (
 // ActivityConfig describes a chronological parent/artifact collection. All
 // noun names, classifications, status properties and routes are supplied by data.
 type ActivityConfig struct {
-	Setting      string              `json:"setting"`
-	Value        string              `json:"value"`
-	Parent       ActivityType        `json:"parent"`
-	Types        []ActivityType      `json:"types"`
-	SortBy       string              `json:"sortBy"`
-	Leading      []GroupItemConfig   `json:"leading"`
-	LinksSetting string              `json:"linksSetting"`
-	TypesSetting string              `json:"typesSetting"`
-	DefaultLinks []string            `json:"defaultLinks"`
-	DefaultTypes []string            `json:"defaultTypes"`
-	Unread       PropertyPredicate   `json:"unread"`
-	Retain       []PropertyPredicate `json:"retain"`
-	Gutter       []ActivityStatus    `json:"gutter"`
-	ReadField    string              `json:"readField"`
-	Summary      string              `json:"summary"`
+	ShowTurnHeaders  bool                `json:"showTurnHeaders,omitempty"`
+	IncludeUngrouped bool                `json:"includeUngrouped,omitempty"`
+	UngroupedLabel   string              `json:"ungroupedLabel,omitempty"`
+	Setting          string              `json:"setting"`
+	Value            string              `json:"value"`
+	Parent           ActivityType        `json:"parent"`
+	Types            []ActivityType      `json:"types"`
+	SortBy           string              `json:"sortBy"`
+	Leading          []GroupItemConfig   `json:"leading"`
+	LinksSetting     string              `json:"linksSetting"`
+	TypesSetting     string              `json:"typesSetting"`
+	DefaultLinks     []string            `json:"defaultLinks"`
+	DefaultTypes     []string            `json:"defaultTypes"`
+	Unread           PropertyPredicate   `json:"unread"`
+	Retain           []PropertyPredicate `json:"retain"`
+	Gutter           []ActivityStatus    `json:"gutter"`
+	ReadField        string              `json:"readField"`
+	Summary          string              `json:"summary"`
 }
 
 // ActivityType is a declarative classification, also used for count badges.
@@ -123,14 +126,19 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 	if err != nil {
 		return Nav{}, err
 	}
-	parents := activityRelated(records, cfg.Parent.Kind, parentBatch, reader).SortBy(cfg.SortBy, false)
+	recent := s.ActivityView == "recent"
+	parentSort := cfg.SortBy
+	if recent {
+		parentSort = "createdAt"
+	}
+	parents := activityRelated(records, cfg.Parent.Kind, parentBatch, reader).SortBy(parentSort, recent)
 	hops, requiredHops := []string{}, []string{}
 	for _, typ := range cfg.Types {
 		hops = append(hops, typ.Kind)
 		requiredHops = append(requiredHops, typ.RequireRelated...)
 	}
 	from := activityRefs(parents.Items())
-	if s.ActivityView == "home" {
+	if s.ActivityView == "home" || cfg.IncludeUngrouped {
 		from = append(from, activityRefs(records)...)
 	}
 	artifacts, err := ReadRelatedBatch(reader, from, hops)
@@ -168,11 +176,16 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 	unread := 0
 	for _, parent := range parents.Items() {
 		var children []Record
+		groupSeen := seen
+		if recent {
+			groupSeen = make(map[Ref]bool)
+		}
 		for _, typ := range cfg.Types {
 			for _, rec := range activityRelated([]Record{parent}, typ.Kind, artifacts, reader).Items() {
-				if seen[rec.Ref()] || !typ.matches(rec, required) {
+				if (recent && rec.Ref() == scope) || groupSeen[rec.Ref()] || !typ.matches(rec, required) {
 					continue
 				}
+				groupSeen[rec.Ref()] = true
 				seen[rec.Ref()] = true
 				projection.types[rec.Ref()] = typ
 				children = append(children, rec)
@@ -182,17 +195,23 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 				}
 			}
 		}
-		children = NewRecordSet(children, reader).SortBy(cfg.SortBy, false).Items()
-		if len(children) == 0 {
+		children = NewRecordSet(children, reader).SortBy(cfg.SortBy, recent).Items()
+		if len(children) == 0 && !(recent && cfg.ShowTurnHeaders) {
 			continue
 		}
 		counts[cfg.Parent.ID]++
 		parentRows = append(parentRows, parent)
 		projection.types[parent.Ref()] = cfg.Parent
 		all = append(all, children...)
-		groups = append(groups, NewGroup(parent.Ref().String(), NewRecordSet(children, reader)))
+		group := NewGroup(parent.Ref().String(), NewRecordSet(children, reader))
+		if recent && cfg.ShowTurnHeaders {
+			group.header = parent
+		}
+		groups = append(groups, group)
 	}
-	projection.summary = fmt.Sprintf(cfg.Summary, len(groups), unread)
+	if cfg.Summary != "" {
+		projection.summary = fmt.Sprintf(cfg.Summary, len(groups), unread)
+	}
 	for _, typ := range append([]ActivityType{cfg.Parent}, cfg.Types...) {
 		if counts[typ.ID] > 0 {
 			projection.badges = append(projection.badges, ActivityBadge{id: typ.ID, label: typ.Label, tone: typ.Tone, count: counts[typ.ID], selected: slices.Contains(selected, typ.ID)})
@@ -200,6 +219,24 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 	}
 	var nav Nav
 	switch s.ActivityView {
+	case "recent":
+		if cfg.IncludeUngrouped {
+			var loose []Record
+			for _, typ := range cfg.Types {
+				for _, rec := range activityRelated(records, typ.Kind, artifacts, reader).Items() {
+					if rec.Ref() == scope || seen[rec.Ref()] || !typ.matches(rec, required) {
+						continue
+					}
+					seen[rec.Ref()] = true
+					projection.types[rec.Ref()] = typ
+					loose = append(loose, rec)
+				}
+			}
+			if len(loose) > 0 {
+				groups = append(groups, NewGroup(cfg.UngroupedLabel, NewRecordSet(loose, reader).SortBy(cfg.SortBy, true)))
+			}
+		}
+		nav = NewGroupedNav(title, groups...)
 	case "nav":
 		nav = NewGroupedNav(title, groups...)
 		links := activitySelection(reader, cfg.LinksSetting, scope, cfg.DefaultLinks)
@@ -287,6 +324,12 @@ func (n Nav) ActivitySummary() (string, bool) {
 	}
 	return n.activity.summary, true
 }
+
+// ActivityTurnHeaders reports whether the grouped feed displays its turn headings.
+func (n Nav) ActivityTurnHeaders() bool {
+	return n.activity != nil && n.activity.view == "recent" && n.activity.config.ShowTurnHeaders
+}
+
 func (n Nav) ActivityBadges() []ActivityBadge {
 	if n.activity == nil || n.activity.view != "feed" {
 		return nil

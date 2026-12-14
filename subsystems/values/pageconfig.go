@@ -100,6 +100,14 @@ func (p PageConfig) CanOpenStandalone() bool {
 	return true
 }
 
+// RegionTabConfig declares a fixed tab and its route scope.
+type RegionTabConfig struct {
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Route    Route  `json:"route"`
+	ScopeRef *bool  `json:"scopeRef,omitempty"`
+}
+
 // RegionConfig is one region of a PageConfig.
 type RegionConfig struct {
 	ViewRef           string            `json:"viewRef,omitempty"`
@@ -130,6 +138,9 @@ type RegionConfig struct {
 	Decorators        []string          `json:"decorators,omitempty"`
 	Columns           []string          `json:"columns,omitempty"`
 	ItemMode          string            `json:"itemMode,omitempty"` // the binding mode of the region's rows
+	Tabs              []RegionTabConfig `json:"tabs,omitempty"`
+	DefaultTab        string            `json:"defaultTab,omitempty"`
+	DefaultTabSetting string            `json:"defaultTabSetting,omitempty"`
 	InnerTabs         bool              `json:"innerTabs,omitempty"`
 	QueryScope        string            `json:"queryScope,omitempty"`
 	ScopeView         string            `json:"scopeView,omitempty"`
@@ -214,42 +225,46 @@ const (
 // SourceConfig is the collection a region draws: where its records come from
 // and how they are grouped.
 type SourceConfig struct {
-	Activity        *ActivityConfig       `json:"activity,omitempty"`
-	ActivityFrom    string                `json:"activityFrom,omitempty"`
-	ActivityView    string                `json:"activityView,omitempty"`
-	From            string                `json:"from,omitempty"`
-	Kind            string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
-	Kinds           []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
-	Seed            *QuerySpec            `json:"seed,omitempty"`
-	SeedSetting     string                `json:"seedSetting,omitempty"`
-	ShowDeadSetting string                `json:"showDeadSetting,omitempty"`
-	FallbackAll     bool                  `json:"fallbackAll,omitempty"`
-	Sections        *SectionConfig        `json:"sections,omitempty"`
-	GroupsFrom      string                `json:"groupsFrom,omitempty"`
-	RelationCounts  []RelationCountConfig `json:"relationCounts,omitempty"`
-	Groups          []GroupConfig         `json:"groups,omitempty"`    // labelled groups over the source
-	ScopeFrom       string                `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
-	PageSize        int                   `json:"pageSize,omitempty"`
-	ScopeFields     []string              `json:"scopeFields,omitempty"`
-	Unpaged         bool                  `json:"unpaged,omitempty"`
-	Selection       string                `json:"selectionProperty,omitempty"`
-	SortBy          string                `json:"sortBy,omitempty"`
-	Sort            []SortRule            `json:"sort,omitempty"`
-	Where           Map                   `json:"where,omitempty"`
-	Record          string                `json:"record,omitempty"`   // fixed ref for property sources
-	Metadata        string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
-	Property        string                `json:"property,omitempty"`
-	Fallback        string                `json:"fallbackProperty,omitempty"`
-	FilterField     string                `json:"filterField,omitempty"`  // property matched by the inline filter
-	QueryFilter     bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
-	GroupBy         string                `json:"groupBy,omitempty"`      // static property name or expression to group collection rows by
-	GroupByParam    string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
-	Items           []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
-	WithoutItems    *SourceConfig         `json:"withoutItems,omitempty"` // alternative when no route or static items are supplied
-	WithoutRef      *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
-	IncludeArchived bool                  `json:"includeArchived,omitempty"`
-	Panes           *PanesNavConfig       `json:"panes,omitempty"`     // panes sources: the Live Panes rail as data
-	PanesFrom       string                `json:"panesFrom,omitempty"` // "page/region" whose panes config this source shares
+	IncludeOtherRelated      bool                  `json:"includeOtherRelated,omitempty"`
+	OtherRelatedLimit        int                   `json:"otherRelatedLimit,omitempty"`
+	OtherRelatedLimitSetting string                `json:"otherRelatedLimitSetting,omitempty"`
+	Via                      []string              `json:"via,omitempty"`
+	Activity                 *ActivityConfig       `json:"activity,omitempty"`
+	ActivityFrom             string                `json:"activityFrom,omitempty"`
+	ActivityView             string                `json:"activityView,omitempty"`
+	From                     string                `json:"from,omitempty"`
+	Kind                     string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
+	Kinds                    []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
+	Seed                     *QuerySpec            `json:"seed,omitempty"`
+	SeedSetting              string                `json:"seedSetting,omitempty"`
+	ShowDeadSetting          string                `json:"showDeadSetting,omitempty"`
+	FallbackAll              bool                  `json:"fallbackAll,omitempty"`
+	Sections                 *SectionConfig        `json:"sections,omitempty"`
+	GroupsFrom               string                `json:"groupsFrom,omitempty"`
+	RelationCounts           []RelationCountConfig `json:"relationCounts,omitempty"`
+	Groups                   []GroupConfig         `json:"groups,omitempty"`    // labelled groups over the source
+	ScopeFrom                string                `json:"scopeFrom,omitempty"` // sibling region supplying the current scope
+	PageSize                 int                   `json:"pageSize,omitempty"`
+	ScopeFields              []string              `json:"scopeFields,omitempty"`
+	Unpaged                  bool                  `json:"unpaged,omitempty"`
+	Selection                string                `json:"selectionProperty,omitempty"`
+	SortBy                   string                `json:"sortBy,omitempty"`
+	Sort                     []SortRule            `json:"sort,omitempty"`
+	Where                    Map                   `json:"where,omitempty"`
+	Record                   string                `json:"record,omitempty"`   // fixed ref for property sources
+	Metadata                 string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
+	Property                 string                `json:"property,omitempty"`
+	Fallback                 string                `json:"fallbackProperty,omitempty"`
+	FilterField              string                `json:"filterField,omitempty"`  // property matched by the inline filter
+	QueryFilter              bool                  `json:"queryFilter,omitempty"`  // filter the whole query, across pages
+	GroupBy                  string                `json:"groupBy,omitempty"`      // static property name or expression to group collection rows by
+	GroupByParam             string                `json:"groupByParam,omitempty"` // query source: a route param naming a field to group by
+	Items                    []Map                 `json:"items,omitempty"`        // items source: rows used when the route supplies none
+	WithoutItems             *SourceConfig         `json:"withoutItems,omitempty"` // alternative when no route or static items are supplied
+	WithoutRef               *SourceConfig         `json:"withoutRef,omitempty"`   // alternative for a route with no record subject
+	IncludeArchived          bool                  `json:"includeArchived,omitempty"`
+	Panes                    *PanesNavConfig       `json:"panes,omitempty"`     // panes sources: the Live Panes rail as data
+	PanesFrom                string                `json:"panesFrom,omitempty"` // "page/region" whose panes config this source shares
 	// ScopeAncestor walks a related source's subject up its scopeFields to
 	// the first record of this kind, which becomes the subject.
 	ScopeAncestor string `json:"scopeAncestor,omitempty"`
@@ -314,18 +329,22 @@ func (s SourceConfig) KindsForRoute(route Route) []string {
 // GroupConfig describes a labelled collection drawn from a set, related
 // records, an independent query or declared links.
 type GroupConfig struct {
-	Label         string            `json:"label"`
-	Tone          string            `json:"tone,omitempty"`
-	Recent        string            `json:"recent,omitempty"`
-	ScopeProperty string            `json:"scopeProperty,omitempty"`
-	SubjectOnly   bool              `json:"subjectOnly,omitempty"`
-	Related       []string          `json:"related,omitempty"`
-	Query         *QuerySpec        `json:"query,omitempty"`
-	Items         []GroupItemConfig `json:"items,omitempty"`
-	Where         Map               `json:"where,omitempty"`
-	GroupBy       string            `json:"groupBy,omitempty"`
-	Dedupe        bool              `json:"dedupe,omitempty"`
-	DedupeSetting string            `json:"dedupeSetting,omitempty"`
+	EmptyGroupLabel string            `json:"emptyGroupLabel,omitempty"`
+	Limit           int               `json:"limit,omitempty"`
+	LimitSetting    string            `json:"limitSetting,omitempty"`
+	WhereNot        Map               `json:"whereNot,omitempty"`
+	Label           string            `json:"label"`
+	Tone            string            `json:"tone,omitempty"`
+	Recent          string            `json:"recent,omitempty"`
+	ScopeProperty   string            `json:"scopeProperty,omitempty"`
+	SubjectOnly     bool              `json:"subjectOnly,omitempty"`
+	Related         []string          `json:"related,omitempty"`
+	Query           *QuerySpec        `json:"query,omitempty"`
+	Items           []GroupItemConfig `json:"items,omitempty"`
+	Where           Map               `json:"where,omitempty"`
+	GroupBy         string            `json:"groupBy,omitempty"`
+	Dedupe          bool              `json:"dedupe,omitempty"`
+	DedupeSetting   string            `json:"dedupeSetting,omitempty"`
 }
 
 // GroupItemConfig declares a route-bearing item in a collection.

@@ -78,7 +78,7 @@ func shellRegionNeedsIO(rc values.RegionConfig, spec values.RegionSpec, route va
 	}
 	readsSource := rc.Source.From != values.SourceNone &&
 		(rc.Source.From != values.SourceItems || hasPrioritizedItemsQuery(route.Params["items"]))
-	return (rc.Follows == "" && readsSource) || (spec.InnerTabs && spec.ScopeKind != "")
+	return (rc.Follows == "" && readsSource) || (spec.InnerTabs && (spec.ScopeKind != "" || len(rc.Tabs) > 0))
 }
 
 func (a *PageAssembler) buildShellRegion(item resolvedShellRegion, pageLoads bool) (values.Region, error) {
@@ -91,9 +91,9 @@ func (a *PageAssembler) buildShellRegion(item resolvedShellRegion, pageLoads boo
 		spec.Nav = nav
 		spec.Loading = true
 		spec.LoadingLabel = shellLoadingLabel(spec)
-		return values.NewRegion(spec), nil
+		return a.withRegionTabs(values.NewRegion(spec), rc, true)
 	}
-	return a.populateRegion(rc, spec, item.src)
+	return a.populateRegionForLoad(rc, spec, item.src, true)
 }
 
 func shellLoadingLabel(spec values.RegionSpec) string {

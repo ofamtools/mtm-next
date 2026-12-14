@@ -110,6 +110,9 @@ func (r Region) adoptsSelection() bool {
 // keepShellTabs carries the tabs opened on a still-loading host onto its
 // loaded region: they join the loaded tabs and the active one stays active.
 func (r Region) keepShellTabs(fresh Region) Region {
+	if fresh.HasFixedTabs() {
+		return r.mergeFixedTabs(fresh)
+	}
 	opened, ok := r.innerTabs.ActivePage()
 	if !ok || !r.IsInnerTabHost() || !fresh.IsInnerTabHost() {
 		return fresh
@@ -197,4 +200,9 @@ func (r Region) SelectInnerTab(index int) Region {
 		return r
 	}
 	return r.activateInnerTab(NewTabBar(r.innerTabs.Pages(), index))
+}
+
+// WithoutTabPreview leaves only the tabs the caller explicitly opened in host.
+func (p Page) WithoutTabPreview(host string) Page {
+	return p.UpdateRegion(host, Region.withoutPreviewTab)
 }

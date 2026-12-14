@@ -1,0 +1,72 @@
+{
+  "id": "pane-turns",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "turns",
+      "kind": "list",
+      "mode": "pane-turns",
+      "viewKey": "cards",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "baseMode": "browse",
+      "columns": [
+        "topic",
+        "title",
+        "summary",
+        "turnStatus",
+        "summaryProvider",
+        "summaryModel",
+        "createdAt"
+      ],
+      "viewParams": {
+        "cardGap": 1,
+        "expandAll": true,
+        "markdownFields": true,
+        "labelBrackets": false
+      },
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Turns (Recent → Oldest)",
+            "related": [
+              "turn"
+            ],
+            "recent": "createdAt",
+            "subjectOnly": true,
+            "tone": "accent"
+          }
+        ]
+      },
+      "variants": [
+        {
+          "setting": "panes.turnsGroupBy",
+          "value": "topic",
+          "config": {
+            "viewKey": "rich",
+            "source": {
+              "from": "related",
+              "groups": [
+                {
+                  "label": "",
+                  "related": [
+                    "turn"
+                  ],
+                  "recent": "createdAt",
+                  "subjectOnly": true,
+                  "tone": "accent",
+                  "groupBy": "topic",
+                  "emptyGroupLabel": "Untagged"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -72,6 +72,7 @@ type Page struct {
 	tabViews          map[string]Page
 	tabSubject        Ref
 	tabTitle          string
+	tabID             string
 	live              bool
 	domain            string
 	revision          int64
@@ -155,6 +156,16 @@ func (p Page) Domain() string { return p.domain }
 func (p Page) InnerTabHostID() string {
 	for _, region := range p.regions {
 		if region.IsInnerTabHost() {
+			return region.ID()
+		}
+	}
+	return ""
+}
+
+// DomainTabHostID identifies an open-ended host for pages of this domain.
+func (p Page) DomainTabHostID() string {
+	for _, region := range p.regions {
+		if region.IsInnerTabHost() && !region.HasFixedTabs() {
 			return region.ID()
 		}
 	}
@@ -521,7 +532,7 @@ func (p Page) reloadRoute(route Route) (Page, error) {
 		}
 	}
 	next = next.patchRuntime(p.properties)
-	next.tabSubject, next.tabTitle = p.tabSubject, p.tabTitle
+	next.tabSubject, next.tabTitle, next.tabID = p.tabSubject, p.tabTitle, p.tabID
 	next.tabViews = p.tabViews
 	for _, old := range p.regions {
 		next = next.UpdateRegion(old.ID(), func(fresh Region) Region { return old.refreshNested(p.loader, fresh) })

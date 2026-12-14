@@ -1,0 +1,159 @@
+{
+  "id": "project-live",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "sections",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "rich",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "viewKeySetting": "panes.projectRichView",
+      "viewKeys": [
+        "rich",
+        "cards",
+        "table",
+        "sections"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Tasks",
+            "related": [
+              "task"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Turns",
+            "related": [
+              "turn"
+            ],
+            "recent": "createdAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Pages",
+            "related": [
+              "ui.page"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Questions",
+            "related": [
+              "question"
+            ],
+            "recent": "createdAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Artifacts",
+            "related": [
+              "artifact"
+            ],
+            "recent": "createdAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Runs",
+            "related": [
+              "run"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "AI Runs",
+            "related": [
+              "ai_run"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Services",
+            "related": [
+              "service"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Commands",
+            "related": [
+              "command"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Context",
+            "related": [
+              "context"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Notes",
+            "related": [
+              "note"
+            ],
+            "recent": "updatedAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          }
+        ],
+        "via": ["turn"],
+        "includeOtherRelated": true,
+        "otherRelatedLimit": 5,
+        "otherRelatedLimitSetting": "panes.projectSectionLimit"
+      }
+    }
+  ]
+}

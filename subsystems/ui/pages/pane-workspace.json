@@ -1,0 +1,64 @@
+{
+  "id": "pane-workspace",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "workspace",
+      "kind": "detail",
+      "innerTabs": true,
+      "mode": "pane-workspace",
+      "baseMode": "inner-tabs",
+      "defaultTab": "live",
+      "defaultTabSetting": "panes.paneDefaultTab",
+      "tabs": [
+        {
+          "id": "live",
+          "title": "● Live",
+          "route": {
+            "view": "terminal",
+            "params": {
+              "mode": "terminal-browse"
+            }
+          }
+        },
+        {
+          "id": "recent",
+          "title": "Recent",
+          "route": {
+            "view": "pane-recent"
+          }
+        },
+        {
+          "id": "summaries",
+          "title": "Turn Summaries",
+          "route": {
+            "view": "pane-turns"
+          }
+        },
+        {
+          "id": "jobs",
+          "title": "Subagents & Jobs",
+          "route": {
+            "view": "pane-jobs"
+          }
+        },
+        {
+          "id": "artifacts",
+          "title": "Artifacts",
+          "route": {
+            "view": "pane-artifacts"
+          }
+        },
+        {
+          "id": "context",
+          "title": "Context",
+          "route": {
+            "view": "pane-context"
+          }
+        }
+      ]
+    }
+  ]
+}

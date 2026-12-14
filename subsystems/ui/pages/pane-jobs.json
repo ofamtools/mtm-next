@@ -1,0 +1,78 @@
+{
+  "id": "pane-jobs",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "jobs",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "rich",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "viewKeys": [
+        "rich",
+        "table",
+        "cards"
+      ],
+      "source": {
+        "from": "related",
+        "groups": [
+          {
+            "label": "Subagent Panes",
+            "related": [
+              "pane"
+            ],
+            "recent": "updatedAt",
+            "scopeProperty": "parentPane",
+            "subjectOnly": true,
+            "tone": "accent"
+          },
+          {
+            "label": "Subagent Runs",
+            "related": [
+              "run"
+            ],
+            "recent": "updatedAt",
+            "where": {
+              "runKind": "subagent"
+            },
+            "tone": "accent"
+          },
+          {
+            "label": "Background Jobs",
+            "related": [
+              "run"
+            ],
+            "recent": "updatedAt",
+            "whereNot": {
+              "runKind": "subagent"
+            },
+            "tone": "info"
+          },
+          {
+            "label": "AI Runs",
+            "related": [
+              "ai_run"
+            ],
+            "recent": "updatedAt",
+            "tone": "info"
+          },
+          {
+            "label": "Services",
+            "related": [
+              "service"
+            ],
+            "recent": "updatedAt",
+            "tone": "success"
+          }
+        ],
+        "via": [
+          "turn"
+        ]
+      }
+    }
+  ]
+}

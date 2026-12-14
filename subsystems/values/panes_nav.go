@@ -154,25 +154,28 @@ type PaneGlobalConfig struct {
 // which are children, how panes find their project, what a pane's extras are,
 // the app-wide entries, and the one rank order all of them share.
 type PanesNavConfig struct {
-	Kind               string              `json:"kind,omitempty"`
-	LiveWhen           []PropertyPredicate `json:"liveWhen,omitempty"`
-	ShowDefunctSetting string              `json:"showDefunctSetting,omitempty"`
-	ChildFields        []string            `json:"childFields,omitempty"`
-	ChildWhen          []PropertyPredicate `json:"childWhen,omitempty"`
-	ProjectKind        string              `json:"projectKind,omitempty"`
-	ProjectFields      []string            `json:"projectFields,omitempty"`
-	ProjectVia         []string            `json:"projectVia,omitempty"`
-	ProjectRootKinds   []string            `json:"projectRootKinds,omitempty"`
-	ProjectRootEmpty   string              `json:"projectRootEmpty,omitempty"`
-	ProjectTone        string              `json:"projectTone,omitempty"`
-	UngroupedLabel     string              `json:"ungroupedLabel,omitempty"`
-	PaneView           string              `json:"paneView,omitempty"`
-	PaneViewSetting    string              `json:"paneViewSetting,omitempty"`
-	ShowExtrasSetting  string              `json:"showExtrasSetting,omitempty"`
-	Extras             []PaneExtraConfig   `json:"extras,omitempty"`
-	Global             PaneGlobalConfig    `json:"global,omitzero"`
-	Rank               RankConfig          `json:"rank,omitzero"`
-	Gutter             []PaneGutterConfig  `json:"gutter,omitempty"`
+	Kind                      string              `json:"kind,omitempty"`
+	LiveWhen                  []PropertyPredicate `json:"liveWhen,omitempty"`
+	ShowDefunctSetting        string              `json:"showDefunctSetting,omitempty"`
+	ChildFields               []string            `json:"childFields,omitempty"`
+	ChildWhen                 []PropertyPredicate `json:"childWhen,omitempty"`
+	ProjectKind               string              `json:"projectKind,omitempty"`
+	ProjectFields             []string            `json:"projectFields,omitempty"`
+	ProjectVia                []string            `json:"projectVia,omitempty"`
+	ProjectRootKinds          []string            `json:"projectRootKinds,omitempty"`
+	ProjectRootEmpty          string              `json:"projectRootEmpty,omitempty"`
+	ProjectTone               string              `json:"projectTone,omitempty"`
+	UngroupedLabel            string              `json:"ungroupedLabel,omitempty"`
+	ProjectView               string              `json:"projectView,omitempty"`
+	ProjectViewSetting        string              `json:"projectViewSetting,omitempty"`
+	SelectableProjectsSetting string              `json:"selectableProjectsSetting,omitempty"`
+	PaneView                  string              `json:"paneView,omitempty"`
+	PaneViewSetting           string              `json:"paneViewSetting,omitempty"`
+	ShowExtrasSetting         string              `json:"showExtrasSetting,omitempty"`
+	Extras                    []PaneExtraConfig   `json:"extras,omitempty"`
+	Global                    PaneGlobalConfig    `json:"global,omitzero"`
+	Rank                      RankConfig          `json:"rank,omitzero"`
+	Gutter                    []PaneGutterConfig  `json:"gutter,omitempty"`
 }
 
 func (c PanesNavConfig) paneKind() string {
@@ -391,10 +394,11 @@ type panesProject struct {
 // panesRow is how one rail row is drawn: its depth beneath a pane, the glyph
 // of the extra it is, or that it is an app-wide entry.
 type panesRow struct {
-	depth  int
-	glyph  string
-	tone   string
-	global bool
+	depth   int
+	glyph   string
+	tone    string
+	global  bool
+	project bool
 }
 
 // panesExtra is one record beneath a pane and how its row is drawn.
@@ -418,6 +422,7 @@ type panesNavState struct {
 	extrasByDefault bool
 	allExtras       *bool
 	paneView        string
+	projectView     string
 	exits           PaneExitSnapshot
 }
 
@@ -440,6 +445,9 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 		global:          (GroupConfig{Label: c.Global.Label, Items: c.Global.Items}).routeItems(route),
 		exits:           exits,
 	}
+	if settings == nil || settings.Bool(c.SelectableProjectsSetting, true) {
+		state.projectView = c.resolvedProjectView(settings)
+	}
 	var rules []FilterRule
 	if !settingBool(settings, c.ShowDefunctSetting) {
 		rules = append(rules, EqualRule("archiveStatus", "active"), EqualRule("live", "true"))
@@ -454,6 +462,18 @@ func (c PanesNavConfig) resolvedPaneView(settings SettingsReader) string {
 		return settings.String(c.PaneViewSetting, c.PaneView)
 	}
 	return c.PaneView
+}
+
+func (c PanesNavConfig) resolvedProjectView(settings SettingsReader) string {
+	if c.ProjectViewSetting != "" && settings != nil {
+		return settings.String(c.ProjectViewSetting, c.ProjectView)
+	}
+	return c.ProjectView
+}
+
+// RecordViews returns the configured pane and project views for settings discovery.
+func (c PanesNavConfig) RecordViews(settings SettingsReader) []string {
+	return []string{c.resolvedPaneView(settings), c.resolvedProjectView(settings)}
 }
 
 // PaneView is the configured view of a region's pane rows, including while
@@ -705,8 +725,12 @@ func (n Nav) projectPanes() Nav {
 	if len(groupFields) > 0 {
 		var groups []panesProject
 		for _, project := range state.projects {
-			for _, group := range n.groupItems(NewRecordSet(project.panes, state.reader), project.label, groupFields) {
-				groups = append(groups, panesProject{label: group.Label, panes: group.Items.items})
+			for i, group := range n.groupItems(NewRecordSet(project.panes, state.reader), project.label, groupFields) {
+				sub := panesProject{label: group.Label, panes: group.Items.items}
+				if i == 0 {
+					sub.project = project.project
+				}
+				groups = append(groups, sub)
 			}
 		}
 		state.projects = groups
@@ -720,6 +744,11 @@ func (n Nav) projectPanes() Nav {
 	groups := make([]Group, 0, len(state.projects)+1)
 	for _, project := range state.projects {
 		var rows []Record
+		if state.projectView != "" && project.project.Kind() == state.config.projectKind() {
+			record := project.project
+			rows = append(rows, record.WithDefaultRoute(record.Route(state.projectView)))
+			state.rows[record.Ref()] = panesRow{project: true}
+		}
 		for _, pane := range project.panes {
 			rows = append(rows, pane)
 			if !state.showsExtras(pane.Ref()) {
@@ -787,7 +816,7 @@ func (n Nav) paneAtCursor() (Record, bool) {
 	}
 	rows := n.visible.Items()
 	for i := min(n.window.Cursor, len(rows)-1); i >= 0; i-- {
-		if row, drawn := n.panes.rows[rows[i].Ref()]; !drawn || row.global {
+		if row, drawn := n.panes.rows[rows[i].Ref()]; !drawn || row.global || row.project {
 			return Record{}, false
 		}
 		if pane, ok := top[rows[i].Ref()]; ok {
@@ -795,6 +824,23 @@ func (n Nav) paneAtCursor() (Record, bool) {
 		}
 	}
 	return Record{}, false
+}
+
+// IsProjectRow reports whether ref is a selectable project header.
+func (n Nav) IsProjectRow(ref Ref) bool {
+	return n.panes != nil && n.panes.rows[ref].project
+}
+
+// ProjectPaneCount counts the panes in a selectable project group.
+func (n Nav) ProjectPaneCount(ref Ref) int {
+	if n.panes != nil {
+		for _, group := range n.panes.projects {
+			if group.project.Ref() == ref {
+				return len(group.panes)
+			}
+		}
+	}
+	return 0
 }
 
 // CanTogglePaneExtras reports whether the selected row is a pane or an extra.

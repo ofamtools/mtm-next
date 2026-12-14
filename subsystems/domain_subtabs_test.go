@@ -194,6 +194,7 @@ func TestLivePanesPreviewKeepsOpenedSubTabs(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
 	f := seedPanes(t, proto)
+	setSetting(t, proto, "panes.paneView", "terminal")
 	h := mountPanes(t, proto)
 	focusKeys := func() []string { return innerRouteKeys(h.region("focus")) }
 	command := func(verb string, args values.Args) {
@@ -311,13 +312,17 @@ func TestLivePanesAsyncPreviewKeepsOpenedSubTabs(t *testing.T) {
 	}
 	selectPane := func(pane values.Record) {
 		t.Helper()
-		for i := range 24 {
+		nav, _ := screen.Top().Page().RegionByID("panes/nav")
+		rows := nav.Nav().VisibleItems().Items()
+		target := slices.IndexFunc(rows, func(rec values.Record) bool { return rec.Ref() == pane.Ref() })
+		for range len(rows) {
 			nav, _ := screen.Top().Page().RegionByID("panes/nav")
-			if rec, ok := nav.Selected(); ok && rec.Ref() == pane.Ref() {
+			cursor := nav.Nav().Window().Cursor
+			if target == cursor {
 				return
 			}
 			key := "j"
-			if i >= 12 {
+			if cursor > target {
 				key = "k"
 			}
 			settle(values.KeyEvent{Key: key, Text: key})
@@ -328,19 +333,19 @@ func TestLivePanesAsyncPreviewKeepsOpenedSubTabs(t *testing.T) {
 	settle(values.LayoutEvent{})
 	selectPane(f.build)
 	selectPane(f.review)
-	if keys := innerRouteKeys(focus()); !slices.Equal(keys, []string{terminalKey(f.review)}) || focus().IsLoading() {
-		t.Fatalf("async cursor preview = %v (loading %t), want only Review's terminal", keys, focus().IsLoading())
+	if keys := innerRouteKeys(focus()); !slices.Equal(keys, []string{f.review.Route("pane-workspace").Key()}) || focus().IsLoading() {
+		t.Fatalf("async cursor preview = %v (loading %t), want only Review's workspace", keys, focus().IsLoading())
 	}
 	settle(values.CommandEvent{Command: values.Command{Verb: "terminal.open", Args: values.Args{"ref": f.loose.Ref()}}})
 	settle(values.LayoutEvent{})
 	active, _ := focus().InnerTabs().ActivePage()
-	if keys := innerRouteKeys(focus()); screen.Tabs().Len() != 1 || !slices.Equal(keys, []string{terminalKey(f.review), terminalKey(f.loose)}) || active.Route().Key() != terminalKey(f.loose) {
+	if keys := innerRouteKeys(focus()); screen.Tabs().Len() != 1 || !slices.Equal(keys, []string{f.review.Route("pane-workspace").Key(), terminalKey(f.loose)}) || active.Route().Key() != terminalKey(f.loose) {
 		t.Fatalf("async opened terminal: inner tabs %v active %s in %d top tabs", keys, active.Route().Key(), screen.Tabs().Len())
 	}
 	settle(values.CommandEvent{Command: values.Command{Verb: "page.focusLeft"}})
 	selectPane(f.build)
 	active, _ = focus().InnerTabs().ActivePage()
-	if keys := innerRouteKeys(focus()); !slices.Equal(keys, []string{terminalKey(f.build), terminalKey(f.loose)}) || active.Route().Key() != terminalKey(f.build) {
+	if keys := innerRouteKeys(focus()); !slices.Equal(keys, []string{f.build.Route("pane-workspace").Key(), terminalKey(f.loose)}) || active.Route().Key() != f.build.Route("pane-workspace").Key() {
 		t.Fatalf("async cursor on Build: inner tabs %v active %s, want its preview beside the opened Scratch", keys, active.Route().Key())
 	}
 }

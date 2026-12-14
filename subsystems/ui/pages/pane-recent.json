@@ -1,0 +1,132 @@
+{
+  "id": "pane-recent",
+  "domain": "panes",
+  "titleFrom": "record",
+  "live": true,
+  "regions": [
+    {
+      "id": "recent",
+      "kind": "list",
+      "mode": "browse",
+      "viewKey": "sections",
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "related",
+        "activityView": "recent",
+        "activity": {
+          "parent": {
+            "id": "turn",
+            "kind": "turn",
+            "label": "Turns"
+          },
+          "types": [
+            {
+              "id": "pane",
+              "kind": "pane",
+              "label": "Panes",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "task",
+              "kind": "task",
+              "label": "Tasks",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "lane",
+              "kind": "lane",
+              "label": "Lanes",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "ui.page",
+              "kind": "ui.page",
+              "label": "Pages",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "document",
+              "kind": "document",
+              "label": "Documents",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "question",
+              "kind": "question",
+              "label": "Questions",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "artifact",
+              "kind": "artifact",
+              "label": "Artifacts",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "run",
+              "kind": "run",
+              "label": "Runs",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "ai_run",
+              "kind": "ai_run",
+              "label": "AI Runs",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "service",
+              "kind": "service",
+              "label": "Services",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "command",
+              "kind": "command",
+              "label": "Commands",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "context",
+              "kind": "context",
+              "label": "Context",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "note",
+              "kind": "note",
+              "label": "Notes",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
+              "id": "attachment",
+              "kind": "attachment",
+              "label": "Attachments",
+              "glyph": "·",
+              "tone": "info"
+            }
+          ],
+          "sortBy": "createdAt",
+          "showTurnHeaders": true,
+          "includeUngrouped": true,
+          "ungroupedLabel": "Other pane items"
+        }
+      }
+    }
+  ]
+}
