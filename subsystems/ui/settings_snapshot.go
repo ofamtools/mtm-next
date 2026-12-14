@@ -19,6 +19,7 @@ type settingsSnapshot struct {
 	modalHeightPct           int
 	indexListWidth           int
 	hasIndexListWidth        bool
+	outlineRichHeader        bool
 	tableQueryHeader         string
 	showSystemStats          bool
 	showScopeBadge           bool
@@ -81,6 +82,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		modalHeightPct:           s.Int("modal.heightPct", 70),
 		indexListWidth:           listWidth,
 		hasIndexListWidth:        listWidth != math.MinInt,
+		outlineRichHeader:        s.Bool("outline.richHeader", true),
 		tableQueryHeader:         s.String("table.queryHeader", "inline"),
 		showSystemStats:          s.Bool("chrome.showSystemStats", true),
 		showScopeBadge:           s.Bool("region.showScopeBadge", true),

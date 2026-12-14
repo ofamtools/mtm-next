@@ -371,6 +371,11 @@ func (t BindingTable) staticCapability(verb string, owner values.Ref, byName map
 		}
 		return values.Capability{}, false
 	}
+	// A binding belongs to its responder, while its atomic action may be
+	// supplied by any responder on the same live path. Preserve that owner.
+	if capability, ok := byName[verb]; ok {
+		return capability, true
+	}
 	if _, ok := t.globals[verb]; ok {
 		return values.Capability{Name: verb, Owner: owner}, true
 	}

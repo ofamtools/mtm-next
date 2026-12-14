@@ -119,6 +119,14 @@ func (r Region) foldOutline(args Args) Region {
 }
 
 func (r Region) focusOutline(args Args) Region {
+	if args.String("action", "") == "up" {
+		previous := r.nav.outline.FocusRef()
+		if previous.IsZero() {
+			return r
+		}
+		r.nav = r.nav.changeOutline(func(outline Outline, _ Ref) Outline { return outline.FocusUp() }).restoreSelection(previous)
+		return r
+	}
 	r.nav = r.nav.changeOutline(func(outline Outline, selected Ref) Outline {
 		if args.Bool("exit", false) {
 			selected = Ref{}

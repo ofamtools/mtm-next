@@ -9,20 +9,99 @@ import (
 
 // OutlineConfig supplies the properties that describe a collection hierarchy.
 type OutlineConfig struct {
-	RootRef       any            `json:"rootRef,omitempty"`    // "ref" resolves to the route record
-	ScopeField    string         `json:"scopeField,omitempty"` // direct membership, independent of the nesting parent
-	LevelConfigs  []OutlineLevel `json:"levelConfigs,omitempty"`
-	DefaultConfig OutlineLevel   `json:"defaultConfig,omitempty"`
-	Parent        string         `json:"parent"`
-	Order         string         `json:"order"`
-	Status        string         `json:"status,omitempty"`
-	Siblings      string         `json:"siblings,omitempty"` // "" (the order property) | "source" (the collection's own order)
+	RichHeader    *OutlineHeaderConfig `json:"richHeader,omitempty"`
+	Decorators    []string             `json:"decorators,omitempty"`
+	RootRef       any                  `json:"rootRef,omitempty"`    // "ref" resolves to the route record
+	ScopeField    string               `json:"scopeField,omitempty"` // direct membership, independent of the nesting parent
+	LevelConfigs  []OutlineLevel       `json:"levelConfigs,omitempty"`
+	DefaultConfig OutlineLevel         `json:"defaultConfig,omitempty"`
+	Parent        string               `json:"parent"`
+	Order         string               `json:"order"`
+	Status        string               `json:"status,omitempty"`
+	Siblings      string               `json:"siblings,omitempty"` // "" (the order property) | "source" (the collection's own order)
 	// Parents are further reference properties read, in order, when Parent
 	// is empty: a mixed-kind tree nests tasks under projects and panes
 	// under tasks.
 	Parents []string `json:"parents,omitempty"`
 	// InitialCollapsed opens the outline with every fold closed.
 	InitialCollapsed bool `json:"initialCollapsed,omitempty"`
+}
+
+// OutlineHeaderConfig declares a reusable record summary above a hierarchy.
+type OutlineHeaderConfig struct {
+	Badges  []string               `json:"badges,omitempty"`
+	Up      OutlineHeaderAction    `json:"up"`
+	Related []OutlineHeaderRelated `json:"related,omitempty"`
+	Actions []OutlineHeaderAction  `json:"actions,omitempty"`
+}
+
+// OutlineHeaderRelated describes a linked-record strip using schema status metadata.
+type OutlineHeaderRelated struct {
+	Kind   string            `json:"kind"`
+	Status string            `json:"status,omitempty"`
+	Glyphs map[string]string `json:"glyphs,omitempty"`
+	Tones  map[string]string `json:"tones,omitempty"`
+}
+
+// OutlineHeaderAction is a visible command with optional inherited value or count.
+type OutlineHeaderAction struct {
+	Label       string   `json:"label"`
+	Command     string   `json:"command"`
+	Key         string   `json:"key,omitempty"`
+	Args        Map      `json:"args,omitempty"`
+	Fields      []string `json:"fields,omitempty"`
+	RelatedKind string   `json:"relatedKind,omitempty"`
+	UnreadField string   `json:"unreadField,omitempty"`
+	UnreadValue string   `json:"unreadValue,omitempty"`
+	Empty       string   `json:"empty,omitempty"`
+}
+
+// FocusRef reports the scope independently of the selected row.
+func (o Outline) FocusRef() Ref { return o.focus }
+
+// FocusUp steps to the projected parent; a root step restores the full tree.
+func (o Outline) FocusUp() Outline {
+	if o.focus.IsZero() {
+		return o
+	}
+	return o.Focus(o.treeParent[o.focus])
+}
+
+// HeaderConfig supplies the data-defined header for this outline.
+func (o Outline) HeaderConfig() *OutlineHeaderConfig { return o.config.RichHeader }
+
+// HeaderSubject chooses the scoped record or the selected record's visible root.
+func (o Outline) HeaderSubject(selected Ref) (Record, bool) {
+	ref := o.focus
+	if ref.IsZero() {
+		ref = selected
+		for parent := o.treeParent[ref]; !parent.IsZero(); parent = o.treeParent[ref] {
+			ref = parent
+		}
+	}
+	rec, ok := o.items[ref]
+	return rec, ok
+}
+
+// Ancestors returns the record's parents nearest first using the configured parent properties.
+func (o Outline) Ancestors(rec Record) []Record {
+	var records []Record
+	seen := map[Ref]bool{rec.Ref(): true}
+	for ref := o.parentOf(rec); !ref.IsZero() && !seen[ref]; ref = o.parentOf(rec) {
+		seen[ref] = true
+		next, ok := o.items[ref]
+		if !ok && rec.Reader() != nil {
+			var err error
+			next, err = rec.Reader().Load(ref)
+			ok = err == nil
+		}
+		if !ok {
+			break
+		}
+		records = append(records, next)
+		rec = next
+	}
+	return records
 }
 
 // OutlineSiblingsSource keeps siblings in the order their collection lists them.

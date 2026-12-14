@@ -132,7 +132,108 @@
       "outline": {
         "parent": "parent",
         "order": "order",
-        "status": "workStatus"
+        "status": "workStatus",
+        "richHeader": {
+          "badges": [
+            "workStatus",
+            "priority"
+          ],
+          "up": {
+            "label": "← Up (h)",
+            "key": "h",
+            "command": "outline.focus.up"
+          },
+          "related": [
+            {
+              "kind": "lane",
+              "status": "laneStatus",
+              "glyphs": {
+                "running": "●",
+                "active": "●",
+                "blocked": "▲",
+                "planned": "○",
+                "review": "◉",
+                "merged": "✓",
+                "done": "✓",
+                "parked": "○",
+                "cancelled": "✕"
+              },
+              "tones": {
+                "running": "success",
+                "active": "success",
+                "blocked": "warning",
+                "planned": "muted",
+                "review": "accent",
+                "merged": "success",
+                "done": "muted",
+                "parked": "muted",
+                "cancelled": "muted"
+              }
+            }
+          ],
+          "actions": [
+            {
+              "label": "+ Context",
+              "command": "record.pickRelate",
+              "args": {
+                "from": "$ref"
+              }
+            },
+            {
+              "label": "Manage Context",
+              "command": "route.push",
+              "args": {
+                "view": "workspace-collection",
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Base Dir",
+              "fields": [
+                "defaultDir"
+              ],
+              "empty": "unset",
+              "command": "task.setBaseDir",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Agent Profile",
+              "fields": [
+                "defaultAgentProfile",
+                "defaultHarness"
+              ],
+              "empty": "unset",
+              "command": "task.setAgentProfile",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Send to Agent",
+              "command": "task.sendToAgent",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Thread",
+              "relatedKind": "note",
+              "unreadField": "readStatus",
+              "unreadValue": "unread",
+              "command": "route.push",
+              "args": {
+                "view": "classic_task_threads",
+                "ref": "$ref"
+              }
+            }
+          ]
+        },
+        "decorators": [
+          "flag_gutter",
+          "lane_bars"
+        ]
       },
       "decorators": [
         "flag_gutter",
