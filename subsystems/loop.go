@@ -654,6 +654,8 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"terminal.close":          p.stepTerminalClose,
 		"app.pinProject":          p.stepPinProject,
 		"panes.pickFocusProject":  p.stepPickPanesFocusProject,
+		"panes.switches":          p.stepPanesSwitches,
+		"panes.toggleSwitch":      p.stepPanesToggleSwitch,
 		"app.unpinProject":        p.stepUnpinProject,
 		"navigation.jumpBack":     p.stepJumpBack,
 		"navigation.jumpForward":  p.stepJumpForward,

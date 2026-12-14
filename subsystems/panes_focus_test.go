@@ -59,7 +59,7 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	h := mountPanes(t, proto)
 	h.selectRow("Alpha")
 	h.key("F")
-	wantPanesFocus(t, h, []string{"← Back to all projects"}, "Unread (other projects)", "Unread (Alpha)", "Alpha", "Everywhere (Alpha)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects"}, "Unread (other projects)", "Unread (Alpha)", "Alpha", "Everywhere (Alpha)")
 	h.wantGroup("Alpha", "Alpha", "Build")
 	if slices.Contains(h.group("Unread (other projects)"), "Ungrouped notes") {
 		t.Fatal("ungrouped pane's unread item appeared under other projects")
@@ -120,7 +120,7 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	h.key("x")
 	h.selectRow("Build helper")
 	h.key("F")
-	wantPanesFocus(t, h, []string{"← Back to all projects", "← Back to Alpha"}, "Unread (other panes)", "Unread (Build)", "Build", "Everywhere (Build)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects", "← Back to Alpha"}, "Unread (other panes)", "Unread (Build)", "Build", "Everywhere (Build)")
 	h.wantGroup("Build", append([]string{"Build"}, buildExtras...)...)
 	h.wantGroup("Everywhere (Build)", everywhereTitles()...)
 	assertUnread("Unread (Build)", link.Ref(), buildGlyph, "↗")
@@ -131,7 +131,7 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	h.key("h")
 	h.selectRow("← Back to Alpha")
 	h.key("enter")
-	wantPanesFocus(t, h, []string{"← Back to all projects"}, "Unread (other projects)", "Unread (Alpha)", "Alpha", "Everywhere (Alpha)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects"}, "Unread (other projects)", "Unread (Alpha)", "Alpha", "Everywhere (Alpha)")
 	h.selectRow("Alpha")
 	h.key("F")
 	wantUnfocusedPanes(t, h, f.alpha.Ref())
@@ -141,13 +141,13 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.key("F")
-	wantPanesFocus(t, h, []string{"← Back to all projects", "← Back to Alpha"}, "Unread (other panes)", "Unread (Build)", "Build", "Everywhere (Build)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects", "← Back to Alpha"}, "Unread (other panes)", "Unread (Build)", "Build", "Everywhere (Build)")
 	h.selectRow("← Back to all projects")
 	h.key("enter")
 
 	h.selectRow("Scratch")
 	h.key("F")
-	wantPanesFocus(t, h, []string{"← Back to all projects"}, "Unread (other panes)", "Unread (Scratch)", "Scratch", "Everywhere (Scratch)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects"}, "Unread (other panes)", "Unread (Scratch)", "Scratch", "Everywhere (Scratch)")
 	h.selectRow("← Back to all projects")
 	h.key("enter")
 	wantUnfocusedPanes(t, h, f.loose.Ref())
@@ -196,7 +196,7 @@ func TestPanesFocusPickerAndSettings(t *testing.T) {
 		h.key("j")
 	}
 	h.key("enter")
-	wantPanesFocus(t, h, []string{"← Back to all projects"}, "Unread (other projects)", "Root without a pane", "Everywhere (Root without a pane)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects"}, "Unread (other projects)", "Root without a pane", "Everywhere (Root without a pane)")
 	if got := h.focusPage().Route().Key(); got != root.Route("project-live").Key() {
 		t.Fatalf("picker opened %s", got)
 	}
@@ -213,7 +213,7 @@ func TestPanesFocusPickerAndSettings(t *testing.T) {
 	setSetting(t, proto, "panes.paneGlyphs", false)
 	setSetting(t, proto, "panes.focusShowOtherUnread", false)
 	h.step(values.LayoutEvent{})
-	wantPanesFocus(t, h, []string{"← Back to all projects", "← Back to Alpha"}, "Unread (Build)", "Build", "Everywhere (Build)")
+	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects", "← Back to Alpha"}, "Unread (Build)", "Build", "Everywhere (Build)")
 	nav = h.region("nav").Nav()
 	if got := nav.PaneGlyph(f.build.Ref()); got != "" {
 		t.Fatalf("glyph after opt-out: %q", got)

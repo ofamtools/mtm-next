@@ -781,3 +781,28 @@ func TestPanesNavSelectableProjectHeader(t *testing.T) {
 		wantIDs(t, "ungrouped panes", railRows(nav)["No project"], "Scratch")
 	}
 }
+
+func TestPanesNavConfiguredExtraFiltering(t *testing.T) {
+	reader := newPanesTestReader()
+	pane := reader.add("pane", "live", Map{"runStatus": "running"})
+	extra := reader.add("custom-artifact", "attachment", nil)
+	reader.link(pane, extra)
+	cfg := builtinPanesConfig(t)
+	cfg.Extras = []PaneExtraConfig{{ID: "custom-type", Kind: "custom-artifact", Label: "Custom", Glyph: "!"}}
+	cfg.HiddenExtrasSetting = "custom.hidden"
+	for _, hidden := range [][]string{{}, {"custom-type"}} {
+		reader.add("setting", "custom.hidden", Map{"value": hidden})
+		nav, err := cfg.PanesNav("Custom rail", Route{}, reader, panesTestSettings{cfg.ShowExtrasSetting: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := slices.Contains(recordIDs(nav.VisibleItems().Items()), extra.Ref().ID)
+		if found != (len(hidden) == 0) {
+			t.Fatalf("hidden=%v, extra visible=%v", hidden, found)
+		}
+		nav = nav.ToggleAllPaneExtras().ToggleAllPaneExtras()
+		if got := slices.Contains(recordIDs(nav.VisibleItems().Items()), extra.Ref().ID); got != found {
+			t.Fatalf("master changed type filter: hidden=%v visible=%v", hidden, got)
+		}
+	}
+}

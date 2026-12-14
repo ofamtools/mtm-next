@@ -96,6 +96,7 @@
   {"nounKind": "region", "mode": "pane-workspace", "keys": ["6"], "verb": "region.selectInnerTab", "args": {"index": 5}, "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "Context"},
   {"nounKind": "region", "mode": "pane-workspace", "keys": ["alt+t"], "verb": "pane.openSideTerm", "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "open side terminal"},
   {"nounKind": "list", "mode": "pane-turns", "keys": ["T"], "verb": "panes.toggleTurnsGroupBy", "exceptModes": ["insert", "normal"], "hint": "group turn summaries"},
+  {"nounKind": "list", "mode": "panes-nav", "keys": ["g", "e"], "verb": "panes.switches", "exceptModes": ["picker", "open-page", "choose-command", "help", "invoke-command", "theme-picker", "multi-select", "multi-select-browse", "insert", "normal", "query-input", "query-pattern", "paint-text", "query-badges", "query-config"], "hint": "live switches"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["F"], "verb": "panes.focusScope", "hint": "focus project or pane"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["g", "F"], "verb": "panes.pickFocusProject", "exceptModes": ["query-badges", "query-config"], "args": {"picker": "modal.picker", "title": "Pick project to focus"}, "hint": "pick project to focus"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["x"], "verb": "panes.toggleExtras", "hint": "toggle this pane's extras"},

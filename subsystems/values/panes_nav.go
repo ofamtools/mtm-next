@@ -160,6 +160,8 @@ type PaneGlobalConfig struct {
 // which are children, how panes find their project, what a pane's extras are,
 // the app-wide entries, and the one rank order all of them share.
 type PanesNavConfig struct {
+	Switches                  PaneSwitchesConfig  `json:"switches,omitzero"`
+	HiddenExtrasSetting       string              `json:"hiddenExtrasSetting,omitempty"`
 	Focus                     PaneFocusConfig     `json:"focus,omitzero"`
 	ScopeFields               []string            `json:"scopeFields,omitempty"`
 	ScopeKinds                []string            `json:"scopeKinds,omitempty"`
@@ -431,6 +433,7 @@ type panesNavState struct {
 	extras          map[Ref][]panesExtra
 	rows            map[Ref]panesRow
 	expanded        map[Ref]bool
+	hiddenExtras    []string
 	extrasByDefault bool
 	allExtras       *bool
 	paneView        string
@@ -457,6 +460,12 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 		extrasByDefault: settingBool(settings, c.ShowExtrasSetting),
 		global:          (GroupConfig{Label: c.Global.Label, Items: c.Global.Items}).routeItems(route),
 		exits:           exits,
+	}
+	state.showSwitches = c.Switches.Entry.ID != "" && (settings == nil || settings.Bool(c.Switches.ShowSetting, true))
+	if c.HiddenExtrasSetting != "" {
+		if rec, err := reader.Load(Ref{Kind: "setting", ID: c.HiddenExtrasSetting}); err == nil {
+			state.hiddenExtras = Args{"value": rec.Field("value").Value}.Strings("value")
+		}
 	}
 	if settings == nil || settings.Bool(c.SelectableProjectsSetting, true) {
 		state.projectView = c.resolvedProjectView(settings)
@@ -622,6 +631,9 @@ func (s *panesNavState) extrasOf(pane Record, top map[Ref]bool) []panesExtra {
 	var out []panesExtra
 	seen := map[Ref]bool{pane.Ref(): true}
 	for _, extra := range s.config.Extras {
+		if slices.Contains(s.hiddenExtras, extra.ID) {
+			continue
+		}
 		var found []Record
 		if extra.Children {
 			found = append(found, s.children[pane.Ref()]...)

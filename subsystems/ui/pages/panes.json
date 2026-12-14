@@ -29,6 +29,77 @@
         "from": "panes",
         "presetDefaultOffWhen": {"hide-defunct-panes": "panes.showDefunct", "hide-archived": "panes.showDefunct"},
         "panes": {
+          "switches": {
+            "entry": {
+              "id": "switches",
+              "kind": "route",
+              "title": "⚙ Switches",
+              "action": {
+                "verb": "panes.switches"
+              }
+            },
+            "showSetting": "panes.showSwitchesButton",
+            "title": "Live Panes · Switches",
+            "onLabel": "● ON",
+            "offLabel": "○ OFF",
+            "settings": [
+              {
+                "key": "panes.showUnreadSection",
+                "label": "Unread section (unfocused)",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.focusShowOtherUnread",
+                "label": "Other unread (when focused)",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.showStatus",
+                "label": "Pane status badges",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.showWorkspaceHeader",
+                "label": "Workspace header",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.paneGlyphs",
+                "label": "Pane glyphs",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.navSpacing",
+                "label": "Nav section spacing",
+                "group": "UI Elements"
+              },
+              {
+                "key": "ui.showViewSwitcherDropdown",
+                "label": "View-switcher dropdown",
+                "group": "UI Elements"
+              },
+              {
+                "key": "outline.richHeader",
+                "label": "Rich outline header",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.showDefunct",
+                "label": "Show defunct / archived panes",
+                "group": "Filters & Filter Presets"
+              },
+              {
+                "key": "panes.recentHideRead",
+                "label": "Hide read items in Recent",
+                "group": "Filters & Filter Presets"
+              }
+            ],
+            "presetsGroup": "Filters & Filter Presets",
+            "extrasGroup": "Extras",
+            "allExtrasLabel": "All extras expanded",
+            "extraDescription": "Include this extra type beneath expanded panes."
+          },
+          "hiddenExtrasSetting": "panes.hiddenExtras",
           "kind": "pane",
           "liveWhen": [
             {"field": "runStatus", "op": "eq", "value": "needs_you"},
@@ -188,6 +259,8 @@
           "scopeFields": ["project", "task", "lane", "parent", "parentPane", "parentLane", "pane", "turn"],
           "focus": {
             "paneGlyphsSetting": "panes.paneGlyphs",
+            "showUnreadSetting": "panes.showUnreadSection",
+            "unfocusedUnreadLabel": "Unread",
             "showOtherUnreadSetting": "panes.focusShowOtherUnread",
             "palette": ["◈", "◆", "▲", "●", "■", "✦", "❖", "◉", "★", "✚", "♦", "✧", "◐", "◑", "◒", "◓", "✪", "✺", "❂", "✹", "✵", "⬟", "⬢", "⬣"],
             "turnKind": "turn",

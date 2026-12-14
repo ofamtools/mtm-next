@@ -208,7 +208,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	if labels := h.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
 		t.Fatalf("groups with no live pane = %v, want only Everywhere", labels)
 	}
-	if got := h.railTitles(); !slices.Equal(got, everywhereTitles()) {
+	if got := h.railTitles(); !slices.Equal(got, append([]string{"⚙ Switches"}, everywhereTitles()...)) {
 		t.Fatalf("rail with no live pane = %v, want only the app-wide entries", got)
 	}
 	for _, gone := range []string{"Dead one", "Exited one", "Unknown one", "GRAVEYARD"} {
@@ -219,7 +219,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	// Neither toggle brings an ended pane back.
 	h.key("x")
 	h.key("X")
-	if got := h.railTitles(); !slices.Equal(got, everywhereTitles()) {
+	if got := h.railTitles(); !slices.Equal(got, append([]string{"⚙ Switches"}, everywhereTitles()...)) {
 		t.Fatalf("rail after toggles with no live pane = %v", got)
 	}
 }
