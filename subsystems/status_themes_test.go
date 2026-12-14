@@ -344,10 +344,9 @@ func TestRecordThemesOnComposedRecordPagesAndLivePanes(t *testing.T) {
 			}
 		})
 	}
-	page, err := p.UI().Open(values.Route{View: "panes"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	h := mountPanes(t, p)
+	h.selectRow("Assigned pane")
+	page := h.screen.Top().Page()
 	frame, err := p.Rendering().Paint(p.UI().Project(p.UI().Mount(page)), values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 150, Height: 55}})
 	if err != nil {
 		t.Fatal(err)

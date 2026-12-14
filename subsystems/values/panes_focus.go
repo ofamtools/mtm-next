@@ -18,6 +18,8 @@ const (
 
 // PaneFocusConfig describes the scoped sections and the link rows above them.
 type PaneFocusConfig struct {
+	ShowUnreadSetting      string            `json:"showUnreadSetting,omitempty"`
+	UnfocusedUnreadLabel   string            `json:"unfocusedUnreadLabel,omitempty"`
 	PaneGlyphsSetting      string            `json:"paneGlyphsSetting,omitempty"`
 	ShowOtherUnreadSetting string            `json:"showOtherUnreadSetting,omitempty"`
 	Palette                []string          `json:"palette,omitempty"`
@@ -40,6 +42,8 @@ type panesFocus struct {
 	paneGlyphs         map[Ref]string
 	showPaneGlyphs     bool
 	showOtherUnread    bool
+	showUnread         bool
+	showSwitches       bool
 	scopeExpandedLabel string
 }
 
@@ -49,6 +53,7 @@ func (c PaneFocusConfig) state(settings SettingsReader) panesFocus {
 	}
 	return panesFocus{
 		showPaneGlyphs:  enabled(c.PaneGlyphsSetting),
+		showUnread:      settingBool(settings, c.ShowUnreadSetting),
 		showOtherUnread: enabled(c.ShowOtherUnreadSetting),
 	}
 }
@@ -320,11 +325,15 @@ func (n Nav) PanesFocusProjects() ([]Record, error) {
 }
 
 func (s *panesNavState) focusLinks() RecordSet {
+	var items []GroupItemConfig
+	if s.showSwitches {
+		items = append(items, s.config.Switches.Entry)
+	}
 	if s.focusRef.IsZero() {
-		return RecordSet{}
+		return NewRecordSet((GroupConfig{Items: items}).routeItems(s.route), nil)
 	}
 	cfg := s.config.Focus
-	items := []GroupItemConfig{cfg.BackAll}
+	items = append(items, cfg.BackAll)
 	if parent := s.projectRecord(s.focusParentProject); !parent.Ref().IsZero() {
 		back := cfg.BackProject
 		back.Title = focusLabel(back.Title, parent.Title())
@@ -348,7 +357,12 @@ func focusLabel(pattern, title string) string {
 
 func (s *panesNavState) scopePanes(panes []Record) ([]Group, string, []Record, error) {
 	if s.focusRef.IsZero() {
-		return nil, s.config.Global.Label, s.global, nil
+		var unread []Group
+		var err error
+		if s.showUnread {
+			unread, err = s.unreadGroups(s.config.Focus.UnfocusedUnreadLabel, "", func(Record) bool { return true }, func(Record) bool { return false })
+		}
+		return unread, s.config.Global.Label, s.global, err
 	}
 	s.focusParentProject = Ref{}
 	loaded := map[Ref]Record{}
@@ -537,4 +551,64 @@ func (s *panesNavState) rowGutter(rec Record) (panesRow, Ref, bool) {
 	}
 	row, ok := s.rows[rec.Ref()]
 	return row, rec.Ref(), ok
+}
+
+// PaneSwitchSetting declares one boolean setting in the shared switches picker.
+type PaneSwitchSetting struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Group string `json:"group"`
+}
+
+// PaneSwitchesConfig describes the nav action and its data-driven switch groups.
+type PaneSwitchesConfig struct {
+	Entry            GroupItemConfig     `json:"entry"`
+	ShowSetting      string              `json:"showSetting"`
+	Title            string              `json:"title"`
+	OnLabel          string              `json:"onLabel"`
+	OffLabel         string              `json:"offLabel"`
+	Settings         []PaneSwitchSetting `json:"settings"`
+	PresetsGroup     string              `json:"presetsGroup"`
+	ExtrasGroup      string              `json:"extrasGroup"`
+	AllExtrasLabel   string              `json:"allExtrasLabel"`
+	ExtraDescription string              `json:"extraDescription"`
+}
+
+// PanesConfig returns the live rail's declarative source configuration.
+func (r Region) PanesConfig() (PanesNavConfig, bool) {
+	if r.nav.panes != nil {
+		return r.nav.panes.config, true
+	}
+	if r.source.Panes != nil {
+		return *r.source.Panes, true
+	}
+	return PanesNavConfig{}, false
+}
+
+// AllPaneExtras reports the effective master expansion state, including X.
+func (n Nav) AllPaneExtras() bool {
+	if n.panes == nil {
+		return false
+	}
+	if n.panes.allExtras != nil {
+		return *n.panes.allExtras
+	}
+	return n.panes.extrasByDefault
+}
+
+// WithAllPaneExtras sets master expansion while clearing per-pane overrides.
+func (n Nav) WithAllPaneExtras(show bool) Nav {
+	if n.panes == nil {
+		return n
+	}
+	state := n.panes.clone()
+	state.allExtras, state.expanded = &show, map[Ref]bool{}
+	n.panes = state
+	return n.projectPanes()
+}
+
+// WithAllPaneExtras updates the rail through its collection capability.
+func (r Region) WithAllPaneExtras(show bool) Region {
+	r.nav = r.nav.WithAllPaneExtras(show)
+	return r
 }

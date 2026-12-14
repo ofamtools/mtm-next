@@ -312,6 +312,8 @@
   {"id": "panes.toggleTurnsGroupBy", "description": "Toggle turn summaries between newest first and by topic", "composedOf": [{"verb": "setting.cycleOption", "args": {"key": "panes.turnsGroupBy"}}, {"verb": "ui.notify", "args": {"text": "Turn summary grouping updated", "tone": "success"}}]},
   {"id": "setting.cycleOption", "description": "Select the next option of an editable setting and refresh the active page", "params": [{"name": "key", "type": "string", "required": true}]},
   {"id": "panes.focusScope", "description": "Focus the selected project or pane, or return to all projects"},
+  {"id": "panes.switches", "description": "Open live switches for the Live Panes navigation", "params": [{"name": "region", "type": "string"}, {"name": "selected", "type": "string"}]},
+  {"id": "panes.toggleSwitch", "description": "Toggle a Live Panes setting, preset or extra type", "params": [{"name": "region", "type": "string"}, {"name": "type", "type": "string", "enum": ["setting", "preset", "allExtras", "extra"]}, {"name": "id", "type": "string", "required": true}, {"name": "reopen", "type": "bool"}]},
   {"id": "panes.clearFocus", "description": "Return the Live Panes rail to all projects"},
   {"id": "panes.focusProject", "description": "Focus a project or root task in Live Panes", "params": [{"name": "ref", "type": "ref", "description": "Project or root task to focus"}]},
   {"id": "panes.pickFocusProject", "description": "Pick an active project or root task to focus in Live Panes"},
