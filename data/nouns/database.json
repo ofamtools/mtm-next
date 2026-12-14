@@ -15,6 +15,16 @@
       "type": "string",
       "description": "display name (the file's base name when opened)"
     },
+    {"name": "role", "type": "enum", "enum": ["canonical", "legacy", "backup", "custom"], "description": "Role of the database file"},
+    {"name": "active", "type": "bool", "description": "Whether this session is using the database"},
+    {"name": "exists", "type": "bool", "description": "Whether the path exists"},
+    {"name": "sizeBytes", "type": "int", "description": "Size of the database file in bytes"},
+    {"name": "recordCount", "type": "int", "description": "Number of records in the database"},
+    {"name": "turnCount", "type": "int", "description": "Number of turn records in the database"},
+    {"name": "latestChangeSet", "type": "int", "description": "Latest change set in the database"},
+    {"name": "latestUpdatedAt", "type": "string", "description": "Most recent record update"},
+    {"name": "modifiedAt", "type": "string", "description": "File modification time"},
+    {"name": "syncStatus", "type": "enum", "enum": ["active", "in-sync", "out-of-sync", "legacy", "backup"], "description": "Synchronization status"},
     {
       "name": "driver",
       "type": "enum",

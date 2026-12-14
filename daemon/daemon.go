@@ -48,7 +48,9 @@ type Config struct {
 	DisableMCP bool
 	// Store is the shared data.Store for HTTP MCP and the background scheduler.
 	// Optional: if nil, PTY hosting and hook telemetry still run.
-	Store *data.Store
+	Store         *data.Store
+	DBSelection   string
+	DBSettingPath string
 	// RefreshSchemas updates the shared registry from user configuration.
 	RefreshSchemas func() error
 	// NewMCPHandler builds the HTTP MCP handler mounted at "/" on the daemon's
@@ -471,11 +473,19 @@ func (s *Server) serveConn(conn net.Conn) {
 			s.serveWatchEvents(conn, enc, req.PaneID)
 			return
 		}
-		if req.Op == OpUpgrade {
+		if req.Op == OpUpgrade || req.Op == OpSwitchDB {
 			bin, err := resolveUpgradeBinary(req.Binary)
 			if err != nil {
 				_ = enc.Encode(Response{OK: false, Error: err.Error()})
 				continue
+			}
+			argv := os.Args[1:]
+			if req.Op == OpSwitchDB {
+				argv, err = s.databaseSwitchArgs(argv, req)
+				if err != nil {
+					_ = enc.Encode(Response{OK: false, Error: err.Error()})
+					continue
+				}
 			}
 			handoffPath, keepFiles, paneCount, err := s.ExportHandoff()
 			if err != nil {
@@ -490,7 +500,7 @@ func (s *Server) serveConn(conn net.Conn) {
 				PaneCount: paneCount, Generation: s.generation,
 			})
 			_ = conn.Close()
-			go s.execUpgrade(bin, handoffPath, keepFiles)
+			go s.execUpgrade(bin, handoffPath, keepFiles, argv...)
 			return
 		}
 		resp, shouldShutdown := s.handleRequest(req)
@@ -685,6 +695,10 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		if up < 0 {
 			up = 0
 		}
+		dbPath := ""
+		if s.cfg.Store != nil {
+			dbPath = s.cfg.Store.DBPath()
+		}
 		bi := CurrentBuildInfo()
 		return Response{
 			OK:        true,
@@ -700,6 +714,8 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 			Dirty:        bi.Dirty,
 			BuiltAt:      bi.BuiltAt,
 			Binary:       bi.Binary,
+			DBPath:       dbPath, ConfigDir: s.cfg.ConfigDir,
+			DBSelection: s.cfg.DBSelection, DBSettingPath: s.cfg.DBSettingPath,
 		}, false
 
 	case OpOpen:

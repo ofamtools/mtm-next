@@ -1,0 +1,22 @@
+{
+  "id": "db_sync_preview",
+  "title": "Confirm database changes",
+  "titleFrom": "param.title",
+  "description": "Review the projected database changes before applying them.",
+  "presentation": "overlay",
+  "layout": "rows",
+  "focus": "choices",
+  "regions": [
+    {"id": "preview", "title": "Merge preview", "kind": "markdown", "viewKey": "markdown", "focusable": true, "heightPct": 68},
+    {
+      "id": "choices",
+      "title": "Confirm",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "heightPct": 32,
+      "source": {"from": "items", "kind": "choice"}
+    }
+  ]
+}

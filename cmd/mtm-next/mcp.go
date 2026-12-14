@@ -23,7 +23,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/terminal"
 )
 
-const mcpUsage = "usage: mtm-next mcp serve [--db PATH] [--live] [--config-dir DIR] [--socket PATH]"
+const mcpUsage = "usage: mtm-next mcp serve [--db PATH] [--live|--demo|--snapshot] [--config-dir DIR] [--socket PATH]"
 
 func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 0 {
@@ -43,9 +43,8 @@ func runMCP(ctx context.Context, args []string, stdin io.Reader, stdout io.Write
 func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) error {
 	flags := flag.NewFlagSet("mtm-next mcp serve", flag.ContinueOnError)
 	flags.SetOutput(stdout)
-	dbPath := flags.String("db", "", "path to the SQLite DB (defaults to ~/.local/share/matomeru/matomeru.db)")
-	live := flags.Bool("live", false, "open legacy ~/.local/share/matomeru/mtm.db when --db is not given")
-	configDir := flags.String("config-dir", "", "directory for config overrides (defaults to ~/.config/matomeru-next)")
+	var db databaseFlags
+	db.register(flags)
 	socket := flags.String("socket", "", "daemon socket path for live pane verbs")
 	if err := flags.Parse(args); err != nil {
 		return ignoreHelp(err)
@@ -53,29 +52,24 @@ func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.
 	if flags.NArg() != 0 {
 		return fmt.Errorf("mtm-next mcp serve: unexpected argument %q", flags.Arg(0))
 	}
-	db := *dbPath
-	if db == "" {
-		if db = defaultNextDBPath(); *live {
-			db = defaultLiveDBPath()
-		}
-		if db == "" {
-			return errors.New("cannot locate home directory for the default DB; pass --db")
-		}
-	}
-	store, err := records.OpenStore(db)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-
-	cfgDir := *configDir
-	if cfgDir == "" && *dbPath == "" {
-		cfgDir = defaultNextConfigDir()
-	}
+	cfgDir := db.configDirectory()
 	cfg, err := config.New(cfgDir)
 	if err != nil {
 		return err
 	}
+	resolution, err := db.resolve(cfg)
+	if err != nil {
+		return err
+	}
+	defer resolution.Cleanup()
+	if err := prepareDatabaseDirectory(resolution); err != nil {
+		return err
+	}
+	store, err := records.OpenStore(resolution.Path)
+	if err != nil {
+		return err
+	}
+	defer store.Close()
 	if store != nil {
 		_, _ = contextitems.LoadRules(cfgDir, store.Registry())
 	}
@@ -85,6 +79,7 @@ func runMCPServe(ctx context.Context, args []string, stdin io.Reader, stdout io.
 	ctrl := &terminalPaneControl{term: term, launcher: launcher}
 	proto := subsystems.NewConfiguredPrototype(store, nil, cfg,
 		subsystems.WithPaneHost(term),
+		subsystems.WithDatabasePath(resolution.Path),
 		subsystems.WithPaneControl(ctrl),
 		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(store, nil, nil)),
 		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(cfgDir)),
@@ -111,8 +106,13 @@ func newDaemonMCPHandler(deps panehost.MCPHostDeps) http.Handler {
 	if deps.Store != nil {
 		_, _ = contextitems.LoadRules(deps.ConfigDir, deps.Store.Registry())
 	}
+	dbPath := ""
+	if deps.Store != nil {
+		dbPath = deps.Store.DBPath()
+	}
 	ctrl := &hostPaneControl{deps: deps}
 	proto := subsystems.NewConfiguredPrototype(deps.Store, nil, cfg,
+		subsystems.WithDatabasePath(dbPath),
 		subsystems.WithPaneControl(ctrl),
 		subsystems.WithPaneOpsBridge(newHostPaneOpsBridge(deps.Store, deps.PaneSearchLiveData, deps.Handoffs)),
 		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(deps.ConfigDir)),

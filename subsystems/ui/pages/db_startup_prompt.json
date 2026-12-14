@@ -1,0 +1,29 @@
+{
+  "id": "db_startup_prompt",
+  "title": "Choose a database",
+  "titleFrom": "region",
+  "description": "Choose how to work with a discovered legacy database.",
+  "presentation": "overlay",
+  "regions": [
+    {
+      "id": "choices",
+      "title": "Choose a database",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "mode": "picker",
+      "baseMode": "browse",
+      "viewKey": "picker",
+      "source": {
+        "from": "items",
+        "kind": "choice",
+        "items": [
+          {"id": "dismiss", "title": "Decide later", "description": "Continue with the database selected at startup"},
+          {"id": "cutover", "title": "Sync to matomeru.db and cut over", "description": "Preview the merge and retire mtm.db after verification", "command": "db.previewCutover"},
+          {"id": "sync", "title": "Sync to matomeru.db and keep mtm.db", "description": "Preview the merge while keeping both files", "command": "db.previewSync"},
+          {"id": "legacy", "title": "Stay on mtm.db", "description": "Use mtm.db now and in future sessions", "command": "db.switch", "persist": true},
+          {"id": "compare", "title": "Compare both in o-sqlite", "description": "Open the two database files side by side", "command": "db.compareInSqlite"}
+        ]
+      }
+    }
+  ]
+}

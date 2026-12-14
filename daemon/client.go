@@ -191,7 +191,10 @@ func (c *Client) Status(ctx context.Context) (*StatusResult, error) {
 		BuiltAt:      resp.BuiltAt,
 		Binary:       resp.Binary,
 
-		Generation: resp.Generation,
+		Generation:  resp.Generation,
+		DBPath:      resp.DBPath,
+		ConfigDir:   resp.ConfigDir,
+		DBSelection: resp.DBSelection, DBSettingPath: resp.DBSettingPath,
 	}, nil
 }
 
@@ -284,17 +287,27 @@ func (c *Client) Shutdown(ctx context.Context) error {
 // the exec generation to advance past the one that acknowledged. A daemon that
 // predates the handshake (generation 0) gets a short settle delay instead.
 func (c *Client) Upgrade(ctx context.Context, binary string) (*UpgradeResult, error) {
+	return c.upgrade(ctx, Request{Op: OpUpgrade, Binary: binary})
+}
+
+// SwitchDB re-execs a matching daemon on its verified target database.
+func (c *Client) SwitchDB(ctx context.Context, expected, path, configDir string) error {
+	_, err := c.upgrade(ctx, Request{Op: OpSwitchDB, ExpectedDB: expected, DBPath: path, ConfigDir: configDir})
+	return err
+}
+
+func (c *Client) upgrade(ctx context.Context, request Request) (*UpgradeResult, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	resp, err := c.call(ctx, Request{Op: OpUpgrade, Binary: binary}, 0)
+	resp, err := c.call(ctx, request, 0)
 	if err != nil {
 		return nil, err
 	}
 	beforeGen := resp.Generation
 	res := &UpgradeResult{
 		PID:       resp.PID,
-		Binary:    binary,
+		Binary:    request.Binary,
 		Socket:    resp.Socket,
 		MCPURL:    resp.MCPURL,
 		PaneCount: resp.PaneCount,
@@ -310,7 +323,8 @@ func (c *Client) Upgrade(ctx context.Context, binary string) (*UpgradeResult, er
 		// A legacy daemon never reports a generation; after the settle delay
 		// its first Status success is the best signal there is.
 		legacyOK := beforeGen == 0 && !time.Now().Before(settled)
-		if serr == nil && (st.Generation > beforeGen || legacyOK) {
+		if serr == nil && (st.Generation > beforeGen || legacyOK) &&
+			(request.Op != OpSwitchDB || (st.DBPath == request.DBPath && st.ConfigDir == request.ConfigDir)) {
 			res.PID = st.PID
 			res.Socket = st.Socket
 			res.MCPURL = st.MCPURL

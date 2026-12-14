@@ -406,6 +406,8 @@ func TestCaptureBindings(t *testing.T) {
 		"/->list.filter", "/->list.filter", "/->list.filter",
 		"y->yank.copy", "y->yank.copy", "y->yank.copy", "enter->page.focusFollower",
 		"enter->scope.follow",
+		"enter->db.pickSwitch", "s->db.pickSwitch", "e->db.explore", "o->db.openInSqlite",
+		"d->db.pickCompare", "c->db.pickCompare", "m->db.pickMerge",
 		"ctrl+h->picker.toggleHintKeys", "ctrl+h->picker.toggleHintKeys",
 		"enter->hints.act", "j->list.down", "k->list.up", "/->list.filter", "class:graphic->picker.search",
 		"alt+y->hints.act", "alt+o->hints.act", "alt+i->hints.act", "alt+r->hints.act",

@@ -8,13 +8,12 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
 
+	"ofam.dev/mtm-next/daemon"
 	tea "ofam.dev/mtm-next/ext/bubbletea"
-	"ofam.dev/mtm-next/ext/clipboard"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/filesystem"
@@ -39,9 +38,11 @@ type model struct {
 	upgradeReq  *upgradeRequest
 	stats       *statsFeed
 	storeWatch  *storeWatchFeed
+	databases   *databaseManager
+	session     *databaseSession
 }
 
-func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) {
+func newModel(proto *subsystems.Prototype, theme, dbMode string, overlay ...func(values.Screen) (values.Screen, error)) (model, error) {
 	var page values.Page
 	var err error
 	if proto.AsyncLoadEnabled() {
@@ -57,11 +58,22 @@ func newModel(proto *subsystems.Prototype, theme, dbMode string) (model, error) 
 		Theme:   theme,
 		Size:    values.Size{Width: 120, Height: 34},
 	}
-	return mountModel(proto, page, target, dbMode)
+	screen := proto.UI().Mount(page)
+	for _, open := range overlay {
+		screen, err = open(screen)
+		if err != nil {
+			return model{}, err
+		}
+	}
+	return mountScreenModel(proto, screen, target, dbMode)
 }
 
 func mountModel(proto *subsystems.Prototype, page values.Page, target values.RenderTarget, dbMode string) (model, error) {
-	screen, frame, effects, err := proto.Step(proto.UI().Mount(page), values.LayoutEvent{}, target)
+	return mountScreenModel(proto, proto.UI().Mount(page), target, dbMode)
+}
+
+func mountScreenModel(proto *subsystems.Prototype, screen values.Screen, target values.RenderTarget, dbMode string) (model, error) {
+	screen, frame, effects, err := proto.Step(screen, values.LayoutEvent{}, target)
 	if err != nil {
 		return model{}, err
 	}
@@ -89,6 +101,9 @@ func mountModel(proto *subsystems.Prototype, page values.Page, target values.Ren
 
 func (m model) Init() tea.Cmd {
 	cmds := effectCmds(m.context(), m.proto, m.initEffects)
+	for i, cmd := range cmds {
+		cmds[i] = m.session.guard(cmd)
+	}
 	if len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
 		cmds = append(cmds, func() tea.Msg { return terminalStartMsg{} })
 	}
@@ -105,6 +120,12 @@ func (m model) Init() tea.Cmd {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if scoped, ok := msg.(databaseMessage); ok {
+		if scoped.session != m.session {
+			return m, nil
+		}
+		msg = scoped.message
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.target.Size = values.Size{Width: max(1, msg.Width), Height: max(1, msg.Height-1)}
@@ -118,7 +139,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case terminalTickMsg:
 		cmd := m.terminal.readFrames(msg, m.screen)
-		return m, cmd
+		return m, m.session.guard(cmd)
 
 	case terminalFrameMsg:
 		return m.receiveTerminalFrames(msg)
@@ -165,7 +186,7 @@ func (m model) step(ev values.InputEvent, label string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) withCommands(cmds []tea.Cmd) (tea.Model, tea.Cmd) {
-	cmds = append(cmds, m.terminal.effectCmd(), m.terminal.tickCmd(m.screen))
+	cmds = append(cmds, m.session.guard(m.terminal.effectCmd()), m.session.guard(m.terminal.tickCmd(m.screen)))
 	return m, tea.Batch(cmds...)
 }
 
@@ -190,33 +211,45 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 				SkipDaemon: args.Bool("skipDaemon", false),
 			}
 			return cmds, true
+		case subsystems.EffectDatabaseSwitch, subsystems.EffectDatabaseCutover:
+			next, err := m.applyDatabaseEffect(e)
+			cmds = append(cmds, next...)
+			if err != nil {
+				m.screen = m.screen.Notify(values.Toast{Message: err.Error(), Tone: "error"})
+			}
+			refreshed, paint, _, paintErr := m.proto.Step(m.screen, values.LayoutEvent{}, m.target)
+			if paintErr == nil {
+				m.screen, m.frame = refreshed, paint
+			}
+			m.lastEvt = statusHelp(m.dbMode, e.Kind, m.screen, nil)
+			return cmds, false
 		case "pty.attach", "pty.detach", "pty.resize", "pty.send", "pty.spawn":
 			m.terminal.enqueue(e)
 			fxNotes = append(fxNotes, e.Kind)
 		case "timeout":
 			tok := e.Token
-			cmds = append(cmds, tea.Tick(time.Second, func(time.Time) tea.Msg {
+			cmds = append(cmds, m.session.tag(tea.Tick(time.Second, func(time.Time) tea.Msg {
 				return chordTimeoutMsg{token: tok}
-			}))
+			})))
 		case values.EffectPreviewSettle, values.EffectFilterSettle:
 			settle := e.AsSettleEvent()
-			cmds = append(cmds, tea.Tick(e.Delay, func(time.Time) tea.Msg {
+			cmds = append(cmds, m.session.tag(tea.Tick(e.Delay, func(time.Time) tea.Msg {
 				return previewSettleMsg{event: settle}
-			}))
+			})))
 			fxNotes = append(fxNotes, e.Kind)
 		case values.EffectPageLoad:
 			if cmd := pageLoadCmd(m.context(), m.proto, e); cmd != nil {
-				cmds = append(cmds, cmd)
+				cmds = append(cmds, m.session.guard(cmd))
 			}
 			fxNotes = append(fxNotes, e.Kind)
 		case "ofam.install":
-			cmds = append(cmds, installCmd(m.context(), m.proto, e))
+			cmds = append(cmds, m.session.guard(installCmd(m.context(), m.proto, e)))
 		case subsystems.EffectShellRun:
-			cmds = append(cmds, shellCmd(m.context(), m.proto, e))
+			cmds = append(cmds, m.session.guard(shellCmd(m.context(), m.proto, e)))
 			fxNotes = append(fxNotes, e.Kind)
 		case values.EffectRegionLoad:
 			if cmd := regionLoadCmd(m.context(), m.proto, e); cmd != nil {
-				cmds = append(cmds, cmd)
+				cmds = append(cmds, m.session.guard(cmd))
 			}
 			fxNotes = append(fxNotes, e.Kind)
 		default:
@@ -257,67 +290,6 @@ func (m model) View() tea.View {
 	return v
 }
 
-func defaultLiveDBPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".local", "share", "matomeru", "mtm.db")
-}
-
-func defaultNextDBPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".local", "share", "matomeru", "matomeru.db")
-}
-
-func defaultNextConfigDir() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(home, ".config", "matomeru-next")
-}
-
-func copyDBSnapshot(src string) (string, func(), error) {
-	dir, err := os.MkdirTemp("", "mtm-next-snapshot-*")
-	if err != nil {
-		return "", nil, err
-	}
-	cleanup := func() { _ = os.RemoveAll(dir) }
-	dst := filepath.Join(dir, "mtm.db")
-	for _, suffix := range []string{"", "-wal", "-shm"} {
-		inPath := src + suffix
-		in, err := os.Open(inPath)
-		if err != nil {
-			if os.IsNotExist(err) && suffix != "" {
-				continue
-			}
-			cleanup()
-			return "", nil, err
-		}
-		out, err := os.Create(dst + suffix)
-		if err != nil {
-			in.Close()
-			cleanup()
-			return "", nil, err
-		}
-		_, copyErr := io.Copy(out, in)
-		closeErr := out.Close()
-		in.Close()
-		if copyErr != nil || closeErr != nil {
-			cleanup()
-			if copyErr != nil {
-				return "", nil, copyErr
-			}
-			return "", nil, closeErr
-		}
-	}
-	return dst, cleanup, nil
-}
-
 func seedDemo(proto *subsystems.Prototype) {
 	rec := proto.Records()
 	t1, _ := rec.Create("task", values.Map{"title": "Auth token refresh", "workStatus": "active", "priority": "P1", "description": "Rotate OAuth tokens cleanly before expiry"})
@@ -338,45 +310,6 @@ func seedDemo(proto *subsystems.Prototype) {
 	_, _ = l2.Relate("claim", p2.Ref())
 	_, _ = proto.Messaging().Send(p2.Ref().ID, p1.Ref().ID, "note", "mtm-next ready: try g p pages, ; act picker, : palette, / filter, [ ] page tabs, PgUp/PgDn list paging, and ? help.", l2.Ref())
 	_, _ = t3, t4
-}
-
-func resolveDB(dbFlag string, live, snapshot, demo bool) (path, mode string, cleanup func(), err error) {
-	cleanup = func() {}
-	switch {
-	case dbFlag != "":
-		return dbFlag, "custom", cleanup, nil
-	case demo:
-		dir, mkErr := os.MkdirTemp("", "mtm-next-demo-*")
-		if mkErr != nil {
-			return "", "", cleanup, mkErr
-		}
-		return filepath.Join(dir, "matomeru.db"), "demo", func() { _ = os.RemoveAll(dir) }, nil
-	case live:
-		p := defaultLiveDBPath()
-		if p == "" {
-			return "", "", cleanup, fmt.Errorf("cannot locate home directory for --live")
-		}
-		return p, "live", cleanup, nil
-	case snapshot:
-		src := defaultNextDBPath()
-		if _, statErr := os.Stat(src); statErr != nil {
-			src = defaultLiveDBPath()
-		}
-		if _, statErr := os.Stat(src); statErr != nil {
-			return "", "", cleanup, fmt.Errorf("snapshot source %s: %w", src, statErr)
-		}
-		dst, fn, copyErr := copyDBSnapshot(src)
-		return dst, "snapshot", fn, copyErr
-	default:
-		p := defaultNextDBPath()
-		if p == "" {
-			return "", "", cleanup, fmt.Errorf("cannot locate home directory for default matomeru.db")
-		}
-		if mkErr := os.MkdirAll(filepath.Dir(p), 0o755); mkErr != nil {
-			return "", "", cleanup, mkErr
-		}
-		return p, "matomeru", cleanup, nil
-	}
 }
 
 func runSmoke(m model) error {
@@ -449,12 +382,9 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	showVersion := flags.Bool("version", false, "print build version and exit")
 	showVersionShort := flags.Bool("v", false, "print build version and exit")
 	asJSON := flags.Bool("json", false, "emit JSON output for --version")
-	dbPath := flags.String("db", "", "path to a specific SQLite DB (defaults to ~/.local/share/matomeru/matomeru.db)")
-	demo := flags.Bool("demo", false, "open an isolated temporary demo DB")
-	live := flags.Bool("live", false, "open legacy ~/.local/share/matomeru/mtm.db directly")
-	snapshot := flags.Bool("snapshot", false, "open a safe temporary copy of matomeru.db (or mtm.db)")
+	var db databaseFlags
+	db.register(flags)
 	dirFlag := flags.String("dir", "", "root directory for the filesystem browser (defaults to cwd)")
-	configDir := flags.String("config-dir", "", "directory for persisted live config edits (defaults to ~/.config/matomeru-next; empty in --demo/--smoke)")
 	theme := flags.String("theme", "", "ochazuke theme preset name")
 	socket := flags.String("socket", "", "Matomeru daemon socket path for terminal peer")
 	serveMCP := flags.String("serve-mcp", "", "optional HTTP listen address for MCP and Review Decks")
@@ -480,11 +410,8 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if *showVersion || *showVersionShort {
 		return printVersion(stdout, true, *asJSON)
 	}
-	useDemo := *demo || (*smoke && *dbPath == "" && !*live && !*snapshot)
-	cfgDir := *configDir
-	if cfgDir == "" && !useDemo && !*smoke && *dbPath == "" {
-		cfgDir = defaultNextConfigDir()
-	}
+	db.demo = db.demo || (*smoke && db.path == "" && !db.live && !db.snapshot)
+	cfgDir := db.configDirectory()
 	if handled, err := runConfigRecords(flags.Args(), cfgDir, stdout); handled {
 		return err
 	}
@@ -492,26 +419,25 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return fmt.Errorf("--serve-only requires --serve-mcp")
 	}
 
-	path, mode, cleanup, err := resolveDB(*dbPath, *live, *snapshot, useDemo)
+	cfg, err := config.New(cfgDir)
 	if err != nil {
 		return err
 	}
-	defer cleanup()
+	resolution, err := db.resolve(cfg)
+	if err != nil {
+		return err
+	}
+	defer resolution.Cleanup()
+	if err := prepareDatabaseDirectory(resolution); err != nil {
+		return err
+	}
+	path, mode := resolution.Path, resolution.Mode
+	useDemo := mode == "demo"
 
 	if *dirFlag != "" {
 		filesystem.Register(filesystem.DefaultKey, filesystem.New(*dirFlag))
 	}
 
-	store, err := records.OpenStore(path)
-	if err != nil {
-		return err
-	}
-	defer store.Close()
-
-	cfg, err := config.New(cfgDir)
-	if err != nil {
-		return err
-	}
 	var listener net.Listener
 	var listenURL string
 	if *serveMCP != "" {
@@ -526,34 +452,45 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		}
 	}
 
-	absPath, err := filepath.Abs(path)
+	path, err = storeDatabasePath(path)
 	if err != nil {
 		return err
 	}
-	// The daemon answers, and has reconciled its panes, before the first frame.
-	if !useDemo && !*smoke && !*snapshot && !*serveOnly && daemonEnabled(cfg.Settings(), os.Getenv) {
-		if _, err := ensureDaemon(ctx, *socket, absPath, cfgDir); err != nil {
-			fmt.Fprintf(os.Stderr, "mtm-next: continuing without the daemon: %v\n", err)
+	store, err := records.OpenStore(path)
+	if err != nil {
+		return err
+	}
+	var peer *daemon.Client
+	connectDaemon := !useDemo && !*smoke && mode != "snapshot" && !*serveOnly &&
+		isDatabaseFile(path) && daemonEnabled(cfg.Settings(), os.Getenv)
+	if connectDaemon {
+		pinned := db.path != "" || db.live
+		launchPath := ""
+		if pinned {
+			launchPath = path
+		}
+		status, daemonErr := ensureDaemon(ctx, *socket, launchPath, cfgDir)
+		if daemonErr != nil {
+			fmt.Fprintf(os.Stderr, "mtm-next: continuing without the daemon: %v\n", daemonErr)
+		}
+		peer = daemon.NewClient(*socket)
+		if !pinned && shouldAlignDaemonDatabase(status, cfgDir, cfg.Settings().String("db.path", ""), path) {
+			if err := peer.SwitchDB(ctx, status.DBPath, path, status.ConfigDir); err != nil {
+				fmt.Fprintf(os.Stderr, "mtm-next: daemon database handoff failed: %v\n", err)
+			}
 		}
 	}
-	rec := records.New(store)
-	terminal.Register(terminal.DefaultKey, terminal.New(terminal.NewDaemonClient(*socket), terminal.WithPaneRecords(rec.Reader())))
-	launcher := terminal.NewPaneLauncher(*socket).WithPaneRecords(rec.Reader())
-	spawner := deckSpawner{
-		db: absPath, launcher: launcher,
-		records: rec.Reader(), creator: rec.Creator(),
+
+	host := databaseHostOptions{
+		socket: *socket, baseURL: *baseURL, async: !*smoke && !*serveOnly, panes: !useDemo && !*smoke,
+		probe: !useDemo && !*smoke && !*serveOnly && cfg.Settings().Bool("extensions.enabled", true) &&
+			!cfg.HasOverride("setting", "extensions.probeTools"),
 	}
-	opts := []subsystems.PrototypeOption{subsystems.WithDeckHost(*baseURL, spawner)}
-	if !*smoke && !*serveOnly {
-		opts = append(opts, subsystems.WithAsyncHost(), subsystems.WithClipboardHost(clipboard.New()))
-	}
-	if term, ok := terminal.Get(terminal.DefaultKey); ok && !useDemo && !*smoke {
-		opts = append(opts, subsystems.WithPaneHost(term))
-	}
-	if !useDemo && !*smoke && !*serveOnly && cfg.Settings().Bool("extensions.enabled", true) && !cfg.HasOverride("setting", "extensions.probeTools") {
-		opts = append(opts, subsystems.WithExtensionProbing(true))
-	}
-	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, opts...)
+	session := newDatabaseSession(ctx, store, cfg, host)
+	manager := &databaseManager{ctx: ctx, cfg: cfg, host: host, current: session, peer: peer}
+	defer manager.close()
+	terminal.Register(terminal.DefaultKey, session.term)
+	proto := session.proto
 	if mode == "demo" {
 		seedDemo(proto)
 	}
@@ -561,14 +498,14 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		fmt.Fprintln(stdout, "serving mtm-next on "+listenURL)
-		return proto.Serving().Serve(ctx, listener)
+		return manager.serve(ctx, listener)
 	}
 	if listener != nil {
 		serveCtx, cancel := context.WithCancel(ctx)
 		stopped := make(chan struct{})
 		go func() {
 			defer close(stopped)
-			if err := proto.Serving().Serve(serveCtx, listener); err != nil {
+			if err := manager.serve(serveCtx, listener); err != nil {
 				fmt.Fprintf(os.Stderr, "mcp server error: %v\n", err)
 			}
 		}()
@@ -578,31 +515,36 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		}()
 	}
 
-	m, err := newModel(proto, *theme, mode)
+	var overlays []func(values.Screen) (values.Screen, error)
+	switch resolution.State {
+	case records.LegacyOnly, records.BothExist, records.BothOutOfSync:
+		overlays = append(overlays, func(screen values.Screen) (values.Screen, error) {
+			return proto.OpenDatabaseStartupPrompt(screen, resolution.LegacyPath, resolution.CanonicalPath, resolution.State == records.BothOutOfSync)
+		})
+	}
+	m, err := newModel(proto, *theme, mode, overlays...)
 	if err != nil {
 		return err
 	}
 	if *smoke {
 		return runSmoke(m)
 	}
-	hostCtx, cancelHost := context.WithCancel(ctx)
-	defer cancelHost()
-	m.terminal.ctx = hostCtx
-	m.terminal.spawn = terminalSpawner{db: absPath, launcher: launcher, creator: rec.Creator()}.Spawn
+	m.databases, m.session = manager, session
+	m.terminal.ctx = session.ctx
+	m.terminal.spawn = session.spawn
 	m.stats = startStatsFeed(statsInterval(cfg.Settings()))
 	defer m.stats.close()
-	m.storeWatch = startStoreWatchFeed(defaultStoreWatchInterval, proto)
-	defer m.storeWatch.close()
+	session.storeWatch = startStoreWatchFeed(defaultStoreWatchInterval, proto)
+	m.storeWatch = session.storeWatch
 	finalModel, err := tea.Run(m)
 	if err != nil {
 		return err
 	}
 	if fm, ok := finalModel.(model); ok && fm.upgradeReq != nil {
-		cancelHost()
+		manager.current.cancel()
 		if listener != nil {
 			_ = listener.Close()
 		}
-		_ = store.Close()
 		return performUpgradeWithHooks(ctx, *fm.upgradeReq, *socket, os.Args, os.Stderr, defaultUpgradeHooks())
 	}
 	return nil

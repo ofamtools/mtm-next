@@ -11,7 +11,10 @@ import (
 const defaultStoreWatchInterval = 200 * time.Millisecond
 
 // storeRevMsg delivers an external SQLite revision advance from the background watcher.
-type storeRevMsg struct{ rev int64 }
+type storeRevMsg struct {
+	rev  int64
+	feed *storeWatchFeed
+}
 
 // storeWatchFeed polls SyncExternalRev off the UI thread so external writers
 // (daemon, CLI, peer agents) refresh the EntityCache and notify the UI loop
@@ -19,6 +22,7 @@ type storeRevMsg struct{ rev int64 }
 type storeWatchFeed struct {
 	updates chan int64
 	stop    chan struct{}
+	done    chan struct{}
 }
 
 func startStoreWatchFeed(interval time.Duration, proto *subsystems.Prototype) *storeWatchFeed {
@@ -31,8 +35,10 @@ func startStoreWatchFeed(interval time.Duration, proto *subsystems.Prototype) *s
 	feed := &storeWatchFeed{
 		updates: make(chan int64, 1),
 		stop:    make(chan struct{}),
+		done:    make(chan struct{}),
 	}
 	go func() {
+		defer close(feed.done)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()
 		for {
@@ -69,7 +75,7 @@ func (f *storeWatchFeed) next() tea.Cmd {
 	return func() tea.Msg {
 		select {
 		case rev := <-f.updates:
-			return storeRevMsg{rev: rev}
+			return storeRevMsg{rev: rev, feed: f}
 		case <-f.stop:
 			return nil
 		}
@@ -83,10 +89,14 @@ func (f *storeWatchFeed) close() {
 		default:
 			close(f.stop)
 		}
+		<-f.done
 	}
 }
 
 func (m model) receiveStoreRev(msg storeRevMsg) (tea.Model, tea.Cmd) {
+	if msg.feed != nil && msg.feed != m.storeWatch {
+		return m, nil
+	}
 	next, cmd := m.step(values.StoreRevEvent{Rev: msg.rev}, "")
 	return next, tea.Batch(cmd, m.storeWatch.next())
 }

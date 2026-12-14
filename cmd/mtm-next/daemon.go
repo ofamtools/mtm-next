@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/daemon"
+	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/terminal"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -44,18 +45,22 @@ func ensureDaemon(ctx context.Context, socket, dbPath, configDir string) (termin
 
 // daemonStatusOutput is the JSON form of "daemon status", matching mtm's.
 type daemonStatusOutput struct {
-	Running      bool   `json:"running"`
-	PID          int    `json:"pid,omitempty"`
-	Version      string `json:"version,omitempty"`
-	Commit       string `json:"commit,omitempty"`
-	Dirty        bool   `json:"dirty,omitempty"`
-	Socket       string `json:"socket"`
-	MCPURL       string `json:"mcpURL,omitempty"`
-	TailscaleURL string `json:"tailscaleURL,omitempty"`
-	PaneCount    int    `json:"paneCount"`
-	Uptime       string `json:"uptime,omitempty"`
-	Binary       string `json:"binary,omitempty"`
-	Generation   int    `json:"generation,omitempty"`
+	Running       bool   `json:"running"`
+	PID           int    `json:"pid,omitempty"`
+	Version       string `json:"version,omitempty"`
+	Commit        string `json:"commit,omitempty"`
+	Dirty         bool   `json:"dirty,omitempty"`
+	Socket        string `json:"socket"`
+	MCPURL        string `json:"mcpURL,omitempty"`
+	TailscaleURL  string `json:"tailscaleURL,omitempty"`
+	PaneCount     int    `json:"paneCount"`
+	Uptime        string `json:"uptime,omitempty"`
+	Binary        string `json:"binary,omitempty"`
+	Generation    int    `json:"generation,omitempty"`
+	DBPath        string `json:"dbPath,omitempty"`
+	ConfigDir     string `json:"configDir,omitempty"`
+	DBSelection   string `json:"dbSelection,omitempty"`
+	DBSettingPath string `json:"dbSettingPath,omitempty"`
 }
 
 type daemonUpgradeOutput struct {
@@ -140,26 +145,46 @@ func printJSON(w io.Writer, v any) error {
 func runDaemonServe(ctx context.Context, args []string, stdout io.Writer) error {
 	flags := newDaemonFlags("serve", stdout)
 	mcpAddr := flags.String("mcp-addr", "", "TCP listen address for the shared HTTP MCP server")
-	dbPath := flags.String("db", "", "path to the SQLite DB (defaults to ~/.local/share/matomeru/matomeru.db)")
-	live := flags.Bool("live", false, "serve legacy ~/.local/share/matomeru/mtm.db when --db is not given")
-	configDir := flags.String("config-dir", "", "directory holding harnesses.json, hooks.json and settings.json (defaults to $MTM_CONFIG_DIR, then ~/.config/matomeru)")
+	var db databaseFlags
+	db.register(flags.FlagSet)
+	sessionDB := flags.String("session-db", "", "session database override preserved by daemon handoff")
 	disableMCP := flags.Bool("disable-mcp", false, "do not start the HTTP MCP server")
 	if done, err := flags.parse(args); done {
 		return err
 	}
-	db := *dbPath
-	if db == "" {
-		if db = defaultNextDBPath(); *live {
-			db = defaultLiveDBPath()
+	selection := daemon.DBResolved
+	explicit := db.path != "" || db.live || db.demo || db.snapshot
+	switch {
+	case *sessionDB != "":
+		if explicit {
+			return errors.New("--session-db cannot be combined with another database flag")
 		}
-		if db == "" {
-			return errors.New("cannot locate home directory for the default DB; pass --db")
-		}
+		db.path = *sessionDB
+		selection = daemon.DBSession
+	case explicit:
+		selection = daemon.DBExplicit
+	}
+	cfgDir := db.configDirectory()
+	if cfgDir == "" && !db.demo && !db.snapshot {
+		cfgDir = defaultNextConfigDir()
+	}
+	cfg, err := config.New(cfgDir)
+	if err != nil {
+		return err
+	}
+	resolution, err := db.resolve(cfg)
+	if err != nil {
+		return err
+	}
+	defer resolution.Cleanup()
+	if err := prepareDatabaseDirectory(resolution); err != nil {
+		return err
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return daemon.ServeDBWithMCP(ctx, daemon.ServeOptions{
-		SocketPath: *flags.socket, MCPAddr: *mcpAddr, DBPath: db, ConfigDir: *configDir, DisableMCP: *disableMCP,
+		SocketPath: *flags.socket, MCPAddr: *mcpAddr, DBPath: resolution.Path, ConfigDir: cfgDir, DisableMCP: *disableMCP,
+		DBSelection: selection, DBSettingPath: cfg.Settings().String("db.path", ""),
 	}, newDaemonMCPHandler)
 }
 
@@ -189,6 +214,7 @@ func runDaemonStatus(ctx context.Context, args []string, stdout io.Writer) error
 		{"running", "true"}, {"pid", fmt.Sprint(info.PID)}, {"version", strings.TrimSpace(version)},
 		{"binary", info.Binary}, {"socket", info.Socket}, {"mcp", info.MCPURL}, {"tailscale", info.TailscaleURL},
 		{"panes", fmt.Sprint(info.PaneCount)}, {"uptime", info.Uptime}, {"generation", fmt.Sprint(info.Generation)},
+		{"database", info.DBPath}, {"db source", info.DBSelection}, {"db.path", info.DBSettingPath}, {"config", info.ConfigDir},
 	}
 	for _, row := range rows {
 		if row[1] == "" {
@@ -236,4 +262,14 @@ func runDaemonUpgrade(ctx context.Context, args []string, stdout io.Writer) erro
 	_, err = fmt.Fprintf(stdout, "upgraded daemon on %s: pid %d, generation %d, %d live pane(s) kept\n",
 		res.Socket, res.PID, res.Generation, res.PaneCount)
 	return err
+}
+
+func shouldAlignDaemonDatabase(info terminal.DaemonInfo, configDir, configured, path string) bool {
+	if info.DBPath == "" || !samePath(info.ConfigDir, configDir) || samePath(info.DBPath, path) {
+		return false
+	}
+	// Manual flags stay pinned. A deliberate session override stays until
+	// a subsequent change to the persistent setting chooses a new store.
+	return info.DBSelection == daemon.DBResolved ||
+		(info.DBSelection == daemon.DBSession && info.DBSettingPath != configured)
 }
