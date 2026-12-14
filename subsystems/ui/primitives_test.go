@@ -299,6 +299,7 @@ func TestSwatchStripGlyphsAndOverflow(t *testing.T) {
 			"swatch":         "   ",
 			"gap":            " ",
 			"maxItems":       10,
+			"compactMode":    "middle",
 			"overflowFormat": "...%d...",
 			"glyphTone":      "swatch.glyph",
 			"glyphMap":       values.Map{"running": "▶", "review": "◈", "parked": "‖"},
