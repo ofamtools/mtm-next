@@ -382,7 +382,12 @@ func (s *panesNavState) scopePanes(panes []Record) ([]Group, string, []Record, e
 		if !ok {
 			return nil, s.config.Global.Label, s.global, nil
 		}
-		group.label, group.panes = pane.Title(), []Record{pane}
+		group.label = pane.Title()
+		for _, candidate := range panes {
+			if inside(candidate) {
+				group.panes = append(group.panes, candidate)
+			}
+		}
 		if project, ok := s.config.projectOf(pane, s.reader, loaded); ok {
 			s.focusParentProject = project.Ref()
 		}
@@ -476,7 +481,7 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 		for _, source := range sources {
 			for _, kind := range kinds {
 				for _, rec := range items[source][kind] {
-					if rec.Kind() == kind && kind != s.config.paneKind() && s.config.Rank.IsUnread(rec) {
+					if rec.Kind() == kind && kind != s.config.paneKind() && s.config.Rank.IsUnread(rec) && s.presetMatches(rec) {
 						byRef[rec.Ref()] = rec.WithAncestry(paneUnreadOwner, ref)
 					}
 				}

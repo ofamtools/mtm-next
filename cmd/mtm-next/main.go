@@ -469,6 +469,11 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	serveOnly := flags.Bool("serve-only", false, "serve HTTP without starting the terminal UI")
 	baseURL := flags.String("base-url", "", "public base URL for Review Deck links (defaults to the listening URL)")
 	smoke := flags.Bool("smoke", false, "cycle all 9 pages, command palette, and help non-interactively and exit")
+	flags.Usage = func() {
+		fmt.Fprintln(stdout, "Usage of mtm-next")
+		flags.PrintDefaults()
+		fmt.Fprintln(stdout, "\nConfig records use KIND list, KIND show ID, KIND create or KIND edit ID.")
+	}
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
 			return nil
@@ -478,21 +483,23 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	if *showVersion || *showVersionShort {
 		return printVersion(stdout, true, *asJSON)
 	}
+	useDemo := *demo || (*smoke && *dbPath == "" && !*live && !*snapshot)
+	cfgDir := *configDir
+	if cfgDir == "" && !useDemo && !*smoke && *dbPath == "" {
+		cfgDir = defaultNextConfigDir()
+	}
+	if handled, err := runConfigRecords(flags.Args(), cfgDir, stdout); handled {
+		return err
+	}
 	if *serveOnly && *serveMCP == "" {
 		return fmt.Errorf("--serve-only requires --serve-mcp")
 	}
 
-	useDemo := *demo || (*smoke && *dbPath == "" && !*live && !*snapshot)
 	path, mode, cleanup, err := resolveDB(*dbPath, *live, *snapshot, useDemo)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
-
-	cfgDir := *configDir
-	if cfgDir == "" && !useDemo && !*smoke && *dbPath == "" {
-		cfgDir = defaultNextConfigDir()
-	}
 
 	if *dirFlag != "" {
 		filesystem.Register(filesystem.DefaultKey, filesystem.New(*dirFlag))

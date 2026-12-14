@@ -656,7 +656,8 @@ func TestPanesPageNavWidthAndSpacingSettings(t *testing.T) {
 		lines := strings.Split(mountPanes(t, proto).frame.String(), "\n")
 		for i, line := range lines {
 			if strings.Contains(line, "ALPHA (") {
-				return !strings.Contains(lines[i-1], "Review")
+				rail, _, _ := strings.Cut(lines[i-1], "┃ │")
+				return !strings.Contains(rail, "Review")
 			}
 		}
 		t.Fatal("frame has no ALPHA group")

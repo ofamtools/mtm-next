@@ -135,8 +135,8 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 	if len(regions) != 3 || regions[0].ID() != "configs/types" || regions[1].ID() != "configs/catalog" || regions[2].ID() != "configs/editor" {
 		t.Fatalf("configs regions = %+v", regions)
 	}
-	if types := regions[0].Nav().Items(); types.Len() != 8 {
-		t.Fatalf("configs types = %d, want 8", types.Len())
+	if types := regions[0].Nav().Items(); types.Len() != 9 {
+		t.Fatalf("configs types = %d, want 9", types.Len())
 	}
 	if regions[1].Nav().Items().Empty() {
 		t.Fatal("configs catalog is empty")

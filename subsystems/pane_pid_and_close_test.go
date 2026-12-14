@@ -294,7 +294,11 @@ func TestPaneArchiveUsesOrdinaryConfirmationForDeadPaneAndTask(t *testing.T) {
 				fields["runStatus"] = "dead"
 			}
 			createPortalRecord(t, proto, kind, fields)
-			screen := listKeys(t, proto, paneProcessScreen(t, proto, kind), "a")
+			screen := paneProcessScreen(t, proto, kind)
+			if kind == "pane" {
+				screen = commandCollection(t, proto, screen, "query.preset.toggle", values.Args{"id": "hide-defunct-panes"})
+			}
+			screen = listKeys(t, proto, screen, "a")
 			assertPaneArchiveChoices(t, screen, []string{"Cancel", "Archive"})
 		})
 	}

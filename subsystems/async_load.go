@@ -29,7 +29,7 @@ func (p *Prototype) LoadRegion(req values.RegionLoadRequest, token uint64) value
 		ev.Page = &page
 		return ev
 	}
-	nav, err := req.Region.LoadCollection(req.TargetRef, req.Selected, req.PageRoute, p.reader, req.Targets)
+	nav, err := req.Region.LoadCollection(req.TargetRef, req.Selected, req.PageRoute, p.reader, req.Targets, p.settings)
 	if err != nil {
 		ev.Err = err
 		return ev

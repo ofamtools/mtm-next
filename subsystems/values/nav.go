@@ -44,6 +44,14 @@ type Nav struct {
 	collectionQuery  *collectionQuery
 	mountedFields    []Field
 	defaultRules     []FilterRule
+	presets          []QueryPreset
+	presetKinds      []string
+	presetLinks      []presetRuleLink
+	defaultPresets   []string
+	activePresets    []string
+	presetSelection  bool
+	presetCatalog    bool
+	presetWarnings   []string
 	defaultSort      []SortRule
 	defaultGroups    []string
 	lastFind         *FindChar
@@ -106,8 +114,13 @@ func (n Nav) Items() RecordSet {
 	}
 	return n.items
 }
-func (n Nav) Window() Window      { return n.window }
-func (n Nav) Filter() FilterSpec  { return n.filter }
+func (n Nav) Window() Window { return n.window }
+func (n Nav) Filter() FilterSpec {
+	if len(n.presetLinks) == 0 {
+		return n.filter
+	}
+	return n.filter.WithRules(n.withLinkedRules(n.filter.rules, n.activePresets))
+}
 func (n Nav) SearchQuery() string { return n.search.Query }
 
 // Groups returns the groups in display order after filtering and sorting.
@@ -227,8 +240,8 @@ func (n Nav) turnPage(set RecordSet, err error) (Nav, error) {
 	}
 	if n.querySource == nil && n.collectionQuery == nil {
 		source := n.items
-		if n.filter.Active() {
-			filtered, filterErr := source.filterPage(n.filter, set.PageSize())
+		if filter := n.effectiveFilter(n.filter); filter.Active() {
+			filtered, filterErr := source.filterPage(filter, set.PageSize())
 			if filterErr != nil {
 				return n, filterErr
 			}
@@ -322,19 +335,20 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 		}
 		return n.rebuild().restoreSelection(selected.Ref())
 	}
-	if len(n.groupSources) > 0 && !f.equivalent(n.filter) {
+	if len(n.groupSources) > 0 && (reload || !f.equivalent(n.filter)) {
 		groups := slices.Clone(n.groupSources)
 		complete := true
-		if f.Active() {
+		effective := n.effectiveFilter(f)
+		if effective.Active() {
 			// Query results retain the complete candidate vocabulary, even when
 			// a group's initial interpretation produces no matches.
 			for i, group := range groups {
-				if all, err := group.Items.FilterAll(f); err == nil {
+				if all, err := group.Items.FilterAll(effective); err == nil {
 					groups[i] = group.withItems(all)
 				}
 			}
 			fields := flattenGroups(groups).AllFields()
-			resolved := f.resolved(fields)
+			resolved := effective.resolved(fields)
 			for i, group := range n.groupSources {
 				if all, err := group.Items.WithFields(fields).FilterAll(resolved); err == nil {
 					groups[i] = group.withItems(all.WithFields(fields))
@@ -351,7 +365,7 @@ func (n Nav) withFilter(f FilterSpec, reload bool) Nav {
 		if n.queryOrder {
 			order = n.pageOrder()
 		}
-		if found, err := n.querySource.queryPage(f, order, n.items.PageSize()); err == nil {
+		if found, err := n.querySource.queryPage(n.effectiveFilter(f), order, n.items.PageSize()); err == nil {
 			n.items = found
 			n.emptyFilter = found.TotalItems() == 0 && n.readsFilterSource()
 			n.window.Cursor, n.window.Offset = 0, 0
@@ -419,7 +433,7 @@ func (n Nav) ReverseSort() Nav {
 
 func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
 	if filter && n.querySource == nil && (n.collectionQuery == nil || n.rooted()) {
-		set = set.Filter(n.filter)
+		set = set.Filter(n.effectiveFilter(n.filter))
 	}
 	if n.collectionQuery != nil {
 		return set
@@ -601,7 +615,7 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 }
 
 func (n Nav) hasViewState() bool {
-	return !n.filter.equivalent(n.defaultFilter()) ||
+	return n.presetSelection || !n.filter.equivalent(n.defaultFilter()) ||
 		n.search.Active() ||
 		!slices.Equal(n.sortRules, n.defaultSort) ||
 		!slices.Equal(n.groupFields, n.defaultGroups) ||
@@ -632,6 +646,9 @@ func (n Nav) refresh(fresh Nav) Nav {
 	filter := n.filter
 	if slices.EqualFunc(filter.rules, n.defaultRules, sameFilterRule) {
 		filter = filter.WithRules(fresh.defaultRules)
+	}
+	if n.presetSelection {
+		fresh = fresh.withPresetIDs(n.activePresets, true)
 	}
 	fresh = fresh.withFilter(filter, orderChanged || n.queryOrder && fresh.collectionQuery == nil)
 	if page := min(n.items.PageNumber(), fresh.items.TotalPages()); page > 1 {

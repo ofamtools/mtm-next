@@ -649,7 +649,7 @@ func (r Region) collectionCapabilities() []Capability {
 		r.collectionCapability("list.sortBy", "sort by property", Region.sortCollection),
 		r.navCapability("list.reverseSort", "reverse sort", Nav.ReverseSort),
 	}
-	if len(r.nav.defaultRules) > 0 {
+	if len(r.nav.defaultRules) > 0 || len(r.nav.presetLinks) > 0 {
 		caps = append(caps, r.navCapability("list.toggleDefaultFilter", "toggle default filter", Nav.ToggleDefaultFilter))
 	}
 	return caps

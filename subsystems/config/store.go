@@ -15,6 +15,7 @@ import (
 	"sort"
 	"sync"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/events"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/search"
@@ -32,12 +33,14 @@ var kindFiles embed.FS
 // file per record in a directory) and the base layers under it, merged
 // property by property in order.
 type kindSpec struct {
-	Kind    string        `json:"kind"`
-	File    string        `json:"file,omitempty"`
-	Dir     string        `json:"dir,omitempty"`
-	IDField string        `json:"idField"`
-	Bases   []string      `json:"bases"`
-	Schema  values.Schema `json:"schema"`
+	Kind     string        `json:"kind"`
+	File     string        `json:"file,omitempty"`
+	Dir      string        `json:"dir,omitempty"`
+	IDField  string        `json:"idField"`
+	Bases    []string      `json:"bases"`
+	Schema   values.Schema `json:"schema"`
+	FromNoun bool          `json:"fromNoun,omitempty"`
+	defaults values.Map
 }
 
 // KindTable holds one kind's records: the base layer and the user's overrides,
@@ -81,10 +84,9 @@ func (t *KindTable) IDs() []string {
 
 // EnsureID copies fields and assigns a generated id if needed.
 func (t *KindTable) EnsureID(fields values.Map, nextRev int64) values.Map {
-	next := maps.Clone(fields)
-	if next == nil {
-		next = values.Map{}
-	}
+	next := values.Map{}
+	maps.Copy(next, t.spec.defaults)
+	maps.Copy(next, fields)
 	if recordID(t.spec, next) == "" {
 		for {
 			id := fmt.Sprintf("%s-%d", t.Kind(), nextRev)
@@ -177,6 +179,9 @@ func loadKindSpecs() ([]kindSpec, error) {
 	if err := json.Unmarshal(body, &specs); err != nil {
 		return nil, fmt.Errorf("config: kinds.json: %w", err)
 	}
+	if err := applyNounSchema(specs); err != nil {
+		return nil, err
+	}
 	// Project the universal property schema when the declarations are loaded.
 	// Reads then use the table snapshot; reloading declarations rebuilds it.
 	universal := records.UniversalProperties()
@@ -191,6 +196,46 @@ func loadKindSpecs() ([]kindSpec, error) {
 	return specs, nil
 }
 
+// applyNounSchema uses noun declarations as the base of a config kind's
+// schema. Fields refined by the config declaration retain their order and
+// can carry additional container metadata.
+func applyNounSchema(specs []kindSpec) error {
+	nouns, err := data.EmbeddedSchemas()
+	if err != nil {
+		return err
+	}
+	for i := range specs {
+		spec := &specs[i]
+		if !spec.FromNoun {
+			continue
+		}
+		index := slices.IndexFunc(nouns, func(noun data.Schema) bool { return noun.Kind == spec.Kind })
+		if index < 0 {
+			return fmt.Errorf("config: noun schema %q not found", spec.Kind)
+		}
+		noun := nouns[index]
+		schema := spec.Schema
+		schema.Kind, schema.Title, schema.Plural, schema.Icon = noun.Kind, noun.Title, noun.Plural, noun.Icon
+		schema.SummaryField, schema.DefaultColumns = noun.SummaryField, slices.Clone(noun.DefaultColumns)
+		schema.Fields = records.SchemaProperties(noun)
+		for _, field := range spec.Schema.Fields {
+			idx := slices.IndexFunc(schema.Fields, func(current values.Field) bool { return current.Name == field.Name })
+			if idx < 0 {
+				schema.Fields = append(schema.Fields, field)
+			} else {
+				schema.Fields[idx] = field
+			}
+		}
+		spec.Schema, spec.defaults = schema, values.Map{}
+		for _, field := range noun.Fields {
+			if field.Default != nil {
+				spec.defaults[field.Name] = field.Default
+			}
+		}
+	}
+	return nil
+}
+
 func readKindSpecs() ([]kindSpec, error) {
 	specs, err := embeddedKindSpecs()
 	if err != nil {
@@ -199,6 +244,7 @@ func readKindSpecs() ([]kindSpec, error) {
 	out := make([]kindSpec, len(specs))
 	for i, spec := range specs {
 		spec.Bases = slices.Clone(spec.Bases)
+		spec.defaults = values.CopyJSONMap(spec.defaults)
 		spec.Schema.SummaryFields = slices.Clone(spec.Schema.SummaryFields)
 		spec.Schema.DefaultColumns = slices.Clone(spec.Schema.DefaultColumns)
 		spec.Schema.Fields = slices.Clone(spec.Schema.Fields)
@@ -391,6 +437,11 @@ func (t *KindTable) specForFiles() kindSpec { return t.spec }
 
 func (t *KindTable) record(m values.Map, reader values.GraphReader, writer values.RecordWriter) values.Record {
 	ref := values.Ref{Kind: t.Kind(), ID: recordID(t.spec, m)}
+	if len(t.spec.defaults) > 0 {
+		fields := maps.Clone(t.spec.defaults)
+		maps.Copy(fields, m)
+		m = fields
+	}
 	return values.NewRecord(ref, t.Schema(), m, reader, writer)
 }
 

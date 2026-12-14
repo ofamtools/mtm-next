@@ -261,6 +261,8 @@ func TestDefaultBindings(t *testing.T) {
 		"g /->list.search",
 		"n->list.nextMatch",
 		"N->list.prevMatch",
+		"g q->query.presets",
+		"g Q->query.preset.save",
 		"g f->query.filter",
 		"g K->records.confirmMarkAllRead",
 		"g F->list.clearFilter",

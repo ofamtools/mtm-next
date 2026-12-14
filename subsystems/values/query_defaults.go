@@ -16,12 +16,26 @@ func (n Nav) WithQueryDefaults(rules []FilterRule, order []SortRule, groups []st
 func (n Nav) defaultFilter() FilterSpec { return (FilterSpec{}).WithRules(n.defaultRules) }
 
 // ClearFilter clears text and restores the collection's filter rules.
-func (n Nav) ClearFilter() Nav { return n.WithFilter(n.defaultFilter()) }
+func (n Nav) ClearFilter() Nav {
+	changed := !slices.Equal(n.activePresets, n.defaultPresets)
+	n.activePresets, n.presetSelection = n.defaultPresets, false
+	return n.withFilter(n.defaultFilter(), changed)
+}
 
 // ToggleDefaultFilter drops the rules the collection starts with, such as the
 // active-records rule, or restores them. The typed text stays.
 func (n Nav) ToggleDefaultFilter() Nav {
 	rules := n.filter.Rules()
+	oldPresets := n.activePresets
+	for _, link := range n.presetLinks {
+		if slices.Contains(oldPresets, link.id) {
+			n.activePresets = slices.DeleteFunc(slices.Clone(n.activePresets), func(id string) bool { return id == link.id })
+		} else {
+			n.activePresets = append(slices.Clone(n.activePresets), link.id)
+		}
+	}
+	changed := !slices.Equal(oldPresets, n.activePresets)
+	n.presetSelection = n.presetSelection || changed
 	isDefault := func(rule FilterRule) bool {
 		return slices.ContainsFunc(n.defaultRules, func(start FilterRule) bool { return start.Field == rule.Field })
 	}
@@ -29,12 +43,12 @@ func (n Nav) ToggleDefaultFilter() Nav {
 	if len(others) == len(rules) {
 		others = append(slices.Clone(n.defaultRules), others...)
 	}
-	return n.WithFilter(n.filter.WithRules(others))
+	return n.withFilter(n.filter.WithRules(others), changed)
 }
 
 // ClearQuery restores the collection's filters, sort, grouping and visibility.
 func (n Nav) ClearQuery() Nav {
-	d := QueryDraft{sections: n.sections, rules: n.defaultRules, sort: n.defaultSort, groups: n.defaultGroups}
+	d := QueryDraft{sections: n.sections, rules: n.defaultRules, sort: n.defaultSort, groups: n.defaultGroups, resetFilter: true, editPresetLinks: true}
 	return n.withQuery(d, FilterSpec{})
 }
 
@@ -60,11 +74,12 @@ func (f FilterSpec) OnlyEqualRule(field, value string) bool {
 // collectionQuery reads the immutable source scope with the current editable
 // filter and ordering. Configured sections can project that result into groups.
 type collectionQuery struct {
-	base   QuerySpec
-	loaded *queryRevision
-	kinds  []string
-	read   func(QuerySpec) (RecordSet, error)
-	groups func(RecordSet, FilterSpec) ([]Group, error)
+	base        QuerySpec
+	loaded      *queryRevision
+	kinds       []string
+	resultKinds []string
+	read        func(QuerySpec) (RecordSet, error)
+	groups      func(RecordSet, FilterSpec) ([]Group, error)
 }
 
 func (q collectionQuery) load(filter FilterSpec, order []SortRule, page *Pagination) (RecordSet, error) {
@@ -128,7 +143,7 @@ func (s SourceConfig) QueryGroupFields(route Route) []string {
 // available when its default rules are edited.
 func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, reader GraphReader, read func(QuerySpec) (RecordSet, error)) (Nav, error) {
 	base, rules, order := queryDefaults(spec, s.Where)
-	query := &collectionQuery{base: base, kinds: s.queryKinds(base), read: read}
+	query := &collectionQuery{base: base, kinds: s.queryKinds(base), read: read, resultKinds: s.queryKinds(base)}
 	if query.kinds != nil && QueryChangeSource(reader) != nil {
 		loaded := readQueryRevision(reader, reader.Rev())
 		query.loaded = &loaded
@@ -157,7 +172,8 @@ func (n Nav) loadCollectionQuery(filter FilterSpec, page *Pagination) (Nav, erro
 	if page != nil && !slices.Equal(n.groupFields, n.defaultGroups) {
 		order = n.pageOrder()
 	}
-	sourceFilter := filter
+	effective := n.effectiveFilter(filter)
+	sourceFilter := effective
 	if n.rooted() {
 		sourceFilter = FilterSpec{} // projectItems filters after subtree selection
 	}
@@ -166,7 +182,7 @@ func (n Nav) loadCollectionQuery(filter FilterSpec, page *Pagination) (Nav, erro
 		return n, err
 	}
 	if groups := n.collectionQuery.groups; groups != nil {
-		configured, err := groups(set, filter)
+		configured, err := groups(set, effective)
 		if err != nil {
 			return n, err
 		}
@@ -224,7 +240,7 @@ func (n Nav) queryDraftFields(fields []Field) []Field {
 			seen[name] = true
 		}
 	}
-	for _, rules := range [][]FilterRule{n.defaultRules, n.filter.rules} {
+	for _, rules := range [][]FilterRule{n.withLinkedRules(n.defaultRules, n.defaultPresets), n.Filter().rules} {
 		for _, rule := range rules {
 			addField(rule.Field)
 		}

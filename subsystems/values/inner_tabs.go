@@ -459,7 +459,7 @@ func (r Region) pickTab(rs RunState, args Args) RunState {
 		if onlyRelated && relatedKind != "" {
 			field := relatedCountField(relatedKind)
 			page = page.UpdateRegion(page.FocusID(), func(cur Region) Region {
-				cur.nav = cur.nav.WithFilter(cur.nav.Filter().WithPredicate(PropertyPredicate{Field: field, Op: "neq", Value: "0"}))
+				cur.nav = cur.nav.WithFilter(cur.nav.filter.WithPredicate(PropertyPredicate{Field: field, Op: "neq", Value: "0"}))
 				return cur
 			})
 		}

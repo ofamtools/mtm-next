@@ -153,6 +153,24 @@ func TestPropertyFilterAcrossLocalPagesAndGroups(t *testing.T) {
 	}
 }
 
+func TestQueryPresetAcrossLocalPagesAndOutline(t *testing.T) {
+	preset := QueryPreset{ID: "starred", Rules: []FilterRule{EqualRule("starStatus", "starred")}}
+	list := NewNav("Local", propertyFilterRows()).WithPresets([]QueryPreset{preset})
+	for _, nav := range []Nav{list, list.WithOutline(OutlineConfig{})} {
+		if got := nav.VisibleItems().Len(); got != 2 {
+			t.Fatalf("preset should filter the unpaged collection: got %d rows", got)
+		}
+		paged, err := nav.GoToPage(2, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		selected, ok := paged.Selected()
+		if !ok || selected.Ref().ID != "c" || paged.Items().TotalItems() != 2 || paged.HasNextPage() {
+			t.Fatalf("preset lost on page two: row=%v total=%d", selected.Ref(), paged.Items().TotalItems())
+		}
+	}
+}
+
 func TestPropertyValueCountsFollowCaseInsensitiveEquality(t *testing.T) {
 	rows := NewRecordSet([]Record{
 		NewRecord(Ref{Kind: "x", ID: "1"}, Schema{}, Map{"state": "Active"}, nil, nil),

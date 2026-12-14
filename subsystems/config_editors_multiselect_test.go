@@ -167,7 +167,7 @@ func TestConfigEditorChoiceAndBool(t *testing.T) {
 func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 	t.Parallel()
 	h := newConfigEditorHarness(t)
-	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler"}
+	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler", "preset"}
 	if h.region().ID() != "configs/types" {
 		t.Fatalf("initial focus = %s, want configs/types", h.region().ID())
 	}
@@ -251,7 +251,7 @@ func TestConfigEditorAllKindsAndPersistence(t *testing.T) {
 func TestConfigEditorCreateFromKindPicker(t *testing.T) {
 	t.Parallel()
 	h := newConfigEditorHarness(t)
-	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler"}
+	wantKinds := []string{"noun", "page", "verb", "binding", "route", "theme", "setting", "handler", "preset"}
 	h.key("n")
 	h.assertView("modal.picker", 1)
 	var kinds []string
@@ -309,7 +309,7 @@ func TestConfigEditorCreateFromKindPicker(t *testing.T) {
 
 var kindIDFields = map[string]string{
 	"noun": "kind", "page": "id", "verb": "id", "binding": "id",
-	"route": "path", "theme": "name", "setting": "key", "handler": "id",
+	"route": "path", "theme": "name", "setting": "key", "handler": "id", "preset": "id",
 }
 
 type configEditorHarness struct {
@@ -514,6 +514,7 @@ func TestConfigsThreePaneNavigationAndLayout(t *testing.T) {
 		{"theme", "Themes"},
 		{"setting", "Settings"},
 		{"handler", "Handlers"},
+		{"preset", "Presets"},
 	}
 	if h.region().ID() != "configs/types" {
 		t.Fatalf("initial focused region = %s, want configs/types", h.region().ID())
@@ -576,12 +577,14 @@ func TestConfigsThreePaneNavigationAndLayout(t *testing.T) {
 		}
 		checkKindSelected(want.kind)
 	}
-	// Move back up to settings (index 6) using k.
-	h.key("k")
-	if got := h.record().NamedKind(); got != "setting" {
-		t.Fatalf("after k in types, selected = %q, want setting", got)
+	// Move back from presets through handlers to settings.
+	for _, kind := range []string{"handler", "setting"} {
+		h.key("k")
+		if got := h.record().NamedKind(); got != kind {
+			t.Fatalf("after k in types, selected = %q, want %q", got, kind)
+		}
+		checkKindSelected(kind)
 	}
-	checkKindSelected("setting")
 
 	// Move right into catalog with l, filter for configs.navWidth, move right into editor with l, edit value.
 	h.key("l")

@@ -27,6 +27,7 @@
       },
       "source": {
         "from": "panes",
+        "presetDefaultOffWhen": {"hide-defunct-panes": "panes.showDefunct", "hide-archived": "panes.showDefunct"},
         "panes": {
           "kind": "pane",
           "liveWhen": [
@@ -74,7 +75,7 @@
               {"id": "context", "kind": "route", "title": "Context", "route": {"view": "panes_collection", "params": {"kind": "context", "title": "Context"}}},
               {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
               {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},
-              {"id": "panes", "kind": "route", "title": "Panes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Panes"}}},
+              {"id": "panes", "kind": "route", "title": "Panes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Panes", "presetDefaults": {"hide-defunct-panes": false}}}},
               {"id": "subpanes", "kind": "route", "title": "Subpanes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Subpanes", "children": true}}}
             ]
           },

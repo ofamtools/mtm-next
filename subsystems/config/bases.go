@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"strings"
 	"sync"
 
 	"ofam.dev/mtm-next/data"
@@ -71,6 +72,9 @@ func copyBase(table *KindTable, spec kindSpec) *KindTable {
 }
 
 func baseLayer(name string) ([]values.Map, error) {
+	if file, ok := strings.CutPrefix(name, "config.defaults/"); ok {
+		return fileRecords(kindFiles, "defaults/"+file)
+	}
 	read, ok := baseLayers[name]
 	if !ok {
 		return nil, fmt.Errorf("no base layer %q", name)

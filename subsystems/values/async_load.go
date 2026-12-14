@@ -733,7 +733,7 @@ func (s Screen) syncCollectionFollowerAsync(page Page, follower Region, rev int6
 		}
 	}
 	if ref.IsZero() {
-		next, err := follower.followCollectionTargets(Record{}, page.route, page.reader, rev, targets)
+		next, err := follower.followCollectionTargets(Record{}, page.route, page.reader, rev, targets, page.settings)
 		if err == nil {
 			next = next.clearPendingLoad()
 			page = page.UpdateRegion(follower.ID(), func(Region) Region { return next })

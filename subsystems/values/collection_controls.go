@@ -29,7 +29,7 @@ func (n Nav) Outline() (Outline, bool) {
 	if n.outline == nil {
 		return Outline{}, false
 	}
-	if !n.filter.Active() && n.SortField() == "" {
+	if !n.effectiveFilter(n.filter).Active() && n.SortField() == "" {
 		return *n.outline, true
 	}
 	outline := *n.outline
@@ -154,7 +154,7 @@ func (n Nav) queryDraftSource() (RecordSet, []Field, error) {
 		partialGroups := slices.ContainsFunc(n.groupSources, func(group Group) bool {
 			return group.Items.Len() < group.Items.TotalItems()
 		})
-		if partialGroups || n.rooted() || n.filter.withoutEmptyRules().Active() || n.items.Len() < n.items.TotalItems() {
+		if partialGroups || n.rooted() || n.effectiveFilter(n.filter).withoutEmptyRules().Active() || n.items.Len() < n.items.TotalItems() {
 			source, err := n.querySourceCapped()
 			if err != nil {
 				return RecordSet{}, nil, err
@@ -253,11 +253,12 @@ func (n Nav) FilterSource() (RecordSet, error) {
 // FilterValues reads complementary predicates through the collection's query,
 // so option counts use exactly the same candidate scope as selecting the field.
 func (n Nav) FilterValues(field string) (RecordSet, error) {
+	filter := n.effectiveFilter(n.filter)
 	if n.collectionQuery != nil {
-		return n.collectionQuery.readFilterSource(n.filter.resolved(n.items.AllFields()).withoutField(field))
+		return n.collectionQuery.readFilterSource(filter.resolved(n.items.AllFields()).withoutField(field))
 	}
 	if n.panes != nil {
-		return n.panes.source.Filter(n.filter.withoutField(field)), nil
+		return n.panes.source.Filter(filter.withoutField(field)), nil
 	}
 	sources := []RecordSet{n.items}
 	if n.querySource != nil {
@@ -277,7 +278,7 @@ func (n Nav) FilterValues(field string) (RecordSet, error) {
 		}
 		vocabulary = append(vocabulary, all.AllFields()...)
 	}
-	context := n.filter.resolved(vocabulary).withoutField(field)
+	context := filter.resolved(vocabulary).withoutField(field)
 	var rows []Record
 	var fields []Field
 	seen := map[Ref]bool{}
@@ -301,7 +302,7 @@ func (n Nav) FilterValues(field string) (RecordSet, error) {
 
 // FilterPredicates returns the active structured and recognized inline predicates.
 func (n Nav) FilterPredicates() []PropertyPredicate {
-	return n.filter.PropertyPredicates(n.filterFields())
+	return n.Filter().PropertyPredicates(n.filterFields())
 }
 
 // Only inline comparisons need a vocabulary to distinguish field:value
@@ -375,7 +376,7 @@ func (r Region) toggleFilterSetting(rs RunState, args Args) RunState {
 	baseTitle := args.String("title", r.Title())
 	nextTitle := pickerTitleWithFilter(baseTitle, next)
 	page := screen.Top().Page().UpdateRegion(r.ID(), func(cur Region) Region {
-		filter := cur.nav.Filter()
+		filter := cur.nav.filter
 		if next {
 			filter = filter.WithPredicate(pred)
 		} else {
