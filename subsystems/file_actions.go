@@ -17,7 +17,11 @@ func (p *Prototype) globalSteps() map[string]func(values.RunState, values.Args) 
 	steps := p.baseSteps()
 	steps["record.property"] = p.stepRecordProperty
 	steps["filesystem.cd"] = func(rs values.RunState, args values.Args) values.RunState {
-		return rs.Fail(p.filesystem.CD(args.String("path", "")))
+		path := args.String("path", "")
+		if path != "" && args.Bool("parent", false) {
+			path = filepath.Dir(path)
+		}
+		return rs.Fail(p.filesystem.CD(path))
 	}
 	steps["filesystem.parentDir"] = func(rs values.RunState, _ values.Args) values.RunState {
 		return rs.Fail(p.filesystem.ParentDir())

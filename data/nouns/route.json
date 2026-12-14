@@ -10,6 +10,16 @@
       "description": "route path a page opens at"
     },
     {
+      "name": "scope",
+      "type": "string",
+      "description": "record chooses a default page, page-view chooses a page variant, record-action chooses a default Enter verb, and record-picker adds an action choice"
+    },
+    {
+      "name": "verb",
+      "type": "string",
+      "description": "verb invoked with the selected record as subject for an action route"
+    },
+    {
       "name": "subjectKind",
       "type": "string",
       "description": "noun kind this route shows; * means every kind; app means none: a page of the app itself, opened by path"

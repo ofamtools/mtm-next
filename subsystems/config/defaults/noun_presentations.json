@@ -632,7 +632,7 @@
       "subtitleField": "value",
       "previewField": "notes",
       "metaFields": ["occurrences", "pane", "task"],
-      "toggleFields": ["official", "pinned"],
+      "toggleFields": ["unread", "official", "pinned"],
       "relationBadges": ["task", "pane", "lane"],
       "faces": [
         {
@@ -648,7 +648,7 @@
         "titleField": "title",
         "subtitleFields": ["value", "task"],
         "badgeFields": ["contextKind", "source", "language", "occurrences"],
-        "toggleFields": ["official", "pinned", "starStatus"]
+        "toggleFields": ["unread", "official", "pinned", "starStatus"]
       },
       "sections": [
         {"id": "notes", "title": "Value & Notes", "kind": "prose", "fields": ["value", "notes"]},

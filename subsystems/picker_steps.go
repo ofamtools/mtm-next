@@ -8,6 +8,36 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
+func (p *Prototype) stepRecordRouteChoices(rs values.RunState, args values.Args) values.RunState {
+	record, err := p.readStepRecord(args, "record")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	choices, err := p.config.RecordActions(record, p.settings)
+	return withActionResult(rs, choices, err)
+}
+
+func (p *Prototype) stepRunRecordAction(rs values.RunState, args values.Args) values.RunState {
+	record, err := p.readStepRecord(args, "record")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	choices, err := p.config.RecordActions(record, p.settings)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	name := args.String("name", "")
+	for _, choice := range choices.Items() {
+		if choice.Field("name").DisplayText() == name {
+			return rs.Invoke(values.Command{
+				Verb: choice.Field("command").DisplayText(),
+				Args: values.Args{"subject": record},
+			})
+		}
+	}
+	return rs.Fail(fmt.Errorf("record.runAction: no action named %q for %s", name, record.Ref()))
+}
+
 func (p *Prototype) stepUIPick(rs values.RunState, a values.Args) values.RunState {
 	items := a["items"]
 	if prepend, ok := a["prependItems"].([]any); ok && len(prepend) > 0 {

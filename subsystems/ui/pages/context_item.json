@@ -1,7 +1,7 @@
 {
   "id": "context_item",
   "titleFrom": "record",
-  "description": "Context value, source response or local content, and linked records.",
+  "description": "Context target, source response or local content, and linked records. In a collection, Enter uses the configured context action and S opens every property.",
   "live": true,
   "layout": "rows",
   "regions": [

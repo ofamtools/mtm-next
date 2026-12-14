@@ -555,6 +555,10 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"crossref.open":           p.stepCrossRefOpen,
 		"records.related":         p.stepRecordsRelated,
 		"records.query":           p.stepRecordsQuery,
+		"records.visibleUnread":   p.stepVisibleUnread,
+		"records.markAllRead":     p.stepMarkAllRead,
+		"record.runAction":        p.stepRunRecordAction,
+		"record.routeChoices":     p.stepRecordRouteChoices,
 		"records.confirmUndo":     p.stepRecordsConfirmUndo,
 		"records.undo":            p.stepRecordsUndo,
 		"records.load":            p.stepRecordsLoad,
@@ -653,70 +657,6 @@ func (p *Prototype) stepRecordsRelated(rs values.RunState, a values.Args) values
 	return rs.WithValue(a.String("as", ""), set)
 }
 
-func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunState {
-	if len(a) == 0 {
-		_, region := rs.Screen().Top().Page().FocusedLeaf()
-		if record, ok := region.Selected(); ok {
-			if action, ok := record.RouteAction(); ok {
-				action.Owner = region.Ref()
-				return rs.Invoke(action)
-			}
-		}
-	}
-	named := a
-	if a["page"] != nil {
-		entry, err := p.readStepRecord(a, "page")
-		if err != nil {
-			return rs.Fail(err)
-		}
-		if entry.Kind() != "page" {
-			return rs.Fail(fmt.Errorf("route.open: expected a page record, got %s", entry.Ref()))
-		}
-		cfg, err := values.DecodePageConfig(entry)
-		if err != nil {
-			return rs.Fail(err)
-		}
-		a = maps.Clone(a)
-		delete(a, "page")
-		if _, hasRef := a.Ref("ref"); cfg.OpenWith != "" && !hasRef {
-			return rs.Invoke(values.Command{Verb: cfg.OpenWith, Args: a})
-		}
-		a["view"] = entry.Ref().ID
-	}
-	route, err := p.resolveRouteArg(rs, a)
-	if err == nil {
-		route, err = p.defaultPageRoute(withRefKinds(route, a), named)
-	}
-	if err != nil {
-		return rs.Fail(err)
-	}
-	if a.Bool("replaceTab", false) {
-		return p.replaceActiveTab(rs, route)
-	}
-	if a.Bool("toggle", false) && rs.Screen().ActiveRoute().Key() == route.Key() {
-		return p.stepReturnToPreviousRoute(rs)
-	}
-	tabTarget := a.String("tabTarget", "")
-	if tabTarget == "" {
-		tabTarget = p.nestedRecordTabTarget(rs.Screen(), route, named)
-	}
-	if tabTarget == "" {
-		if tab, exists := rs.Screen().TabForRoute(route); exists {
-			return p.activateLiveTab(rs, rs.Screen(), tab, true)
-		}
-	}
-	page, err := p.openPageForScreen(route)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	if tabTarget == "" {
-		if rs, tabTarget = p.domainTabTarget(rs, page, named); rs.Err() != nil {
-			return rs
-		}
-	}
-	return rs.WithScreen(rs.Screen().OpenTargetTab(tabTarget, page))
-}
-
 func (p *Prototype) stepReturnToPreviousRoute(rs values.RunState) values.RunState {
 	return p.stepJumpBack(rs, nil)
 }
@@ -792,7 +732,7 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 func routeWithParams(route values.Route, args values.Args) values.Route {
 	payload := maps.Clone(values.Map(args))
 	nested, _ := argumentMap(payload["params"])
-	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "topTab", "exactPage", "params", "refKinds", "replaceTab"} {
+	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "topTab", "exactPage", "params", "refKinds", "replaceTab", "defaultAction"} {
 		delete(payload, name)
 	}
 	if len(payload) == 0 && len(nested) == 0 {
