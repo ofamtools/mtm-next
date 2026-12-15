@@ -1,6 +1,8 @@
 package subsystems
 
 import (
+	"maps"
+	"slices"
 	"strconv"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -169,6 +171,9 @@ func (r peerReader) Related(from values.Ref, targetKind string) ([]values.Record
 }
 
 func (r peerReader) Schema(kind string) (values.Schema, bool) { return r.reader(kind).Schema(kind) }
+
+// PeerKinds lists the nouns a peer answers instead of the primary reader.
+func (r peerReader) PeerKinds() []string { return slices.Sorted(maps.Keys(r.peers)) }
 
 // SchemaKinds lists known schema kinds from primary and peer readers.
 func (r peerReader) SchemaKinds() []string {

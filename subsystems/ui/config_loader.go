@@ -201,7 +201,7 @@ func (a *PageAssembler) AssembleRegions() ([]values.Region, error) {
 
 func (a *PageAssembler) pageSpec(regions []values.Region) values.PageSpec {
 	spec := values.PageSpec{
-		Layout: a.resolveLayout(), SplitRatioSetting: a.config.SplitRatioSetting, SplitRatioMax: a.config.SplitRatioMax, Live: a.config.Live, Domain: a.config.Domain,
+		Layout: a.resolveLayout(), SplitRatioSetting: a.config.SplitRatioSetting, SplitRatioMax: a.config.SplitRatioMax, Live: a.config.Live, InPlaceParams: a.config.InPlaceParams, Domain: a.config.Domain,
 		ID: a.route.Key(), Title: a.ResolveTitle(regions), Route: a.route,
 		Regions: regions, Warnings: a.warnings, FocusID: a.ResolveFocus(regions),
 		Reader: a.reader, Settings: a.settings, Loader: a.loader,
@@ -612,12 +612,18 @@ func (a *PageAssembler) viewKey(rc values.RegionConfig) string {
 }
 
 func (a *PageAssembler) viewParams(rc values.RegionConfig) values.Map {
-	if len(rc.ViewParamSettings) == 0 {
+	if len(rc.ViewParamSettings)+len(rc.ViewParamsFrom) == 0 {
 		return rc.ViewParams
 	}
 	params := maps.Clone(rc.ViewParams)
 	if params == nil {
 		params = values.Map{}
+	}
+	for name, from := range rc.ViewParamsFrom {
+		key, _ := strings.CutPrefix(from, "param.")
+		if value, ok := a.route.Params[key]; ok {
+			params[name] = value
+		}
 	}
 	for name, key := range rc.ViewParamSettings {
 		switch fallback := params[name].(type) {

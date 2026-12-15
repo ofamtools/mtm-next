@@ -7,10 +7,51 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"ofam.dev/mtm-next/ext/exec"
 )
+
+type detectedContent struct {
+	size     int64
+	modified time.Time
+	mimeType string
+}
+
+// detectedContents keeps each file's detected type while its size and
+// modification time hold. A listing otherwise starts one process per file on
+// every read.
+var detectedContents sync.Map // path -> detectedContent
+
+func contentType(path string, info os.FileInfo) string {
+	if known, ok := detectedContents.Load(path); ok {
+		if seen := known.(detectedContent); seen.size == info.Size() && seen.modified.Equal(info.ModTime()) {
+			return seen.mimeType
+		}
+	}
+	detected := detectContent(path)
+	detectedContents.Store(path, detectedContent{size: info.Size(), modified: info.ModTime(), mimeType: detected})
+	return detected
+}
+
+func detectContent(path string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.RunContext(ctx, []string{"file", "--mime-type", "-b", "--", path})
+	if kind, _, parseErr := mime.ParseMediaType(strings.TrimSpace(string(out))); err == nil && parseErr == nil && strings.Contains(kind, "/") {
+		return kind
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "application/octet-stream"
+	}
+	defer f.Close()
+	buf := make([]byte, 512)
+	n, _ := f.Read(buf)
+	kind, _, _ := mime.ParseMediaType(http.DetectContentType(buf[:n]))
+	return kind
+}
 
 // MIMEType detects content using file(1), refining generic results with
 // configured extension associations. Missing file(1) falls back to sniffing.
@@ -22,17 +63,7 @@ func MIMEType(path string) string {
 	detected := "application/octet-stream"
 	// Avoid opening devices, sockets and FIFOs during a directory listing.
 	if err == nil && info.Mode().IsRegular() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		out, runErr := exec.RunContext(ctx, []string{"file", "--mime-type", "-b", "--", path})
-		if kind, _, parseErr := mime.ParseMediaType(strings.TrimSpace(string(out))); runErr == nil && parseErr == nil && strings.Contains(kind, "/") {
-			detected = kind
-		} else if f, openErr := os.Open(path); openErr == nil {
-			defer f.Close()
-			buf := make([]byte, 512)
-			n, _ := f.Read(buf)
-			detected, _, _ = mime.ParseMediaType(http.DetectContentType(buf[:n]))
-		}
+		detected = contentType(path, info)
 	}
 	if detected == "text/plain" || detected == "application/octet-stream" || detected == "inode/x-empty" || detected == "application/x-empty" {
 		ext := strings.ToLower(filepath.Ext(path))

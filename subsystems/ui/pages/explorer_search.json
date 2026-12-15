@@ -1,0 +1,273 @@
+{
+  "id": "explorer_search",
+  "title": "DB Explorer Search",
+  "openWith": "app.openSearchExplorer",
+  "description": "Search across any combination of nouns without leaving your page.",
+  "defaultContainer": "tab",
+  "layout": "rows",
+  "focus": "search",
+  "live": true,
+  "inPlaceParams": ["query", "queryKinds", "archive", "sort", "group", "searchActive"],
+  "routeDefaults": {
+    "query": "",
+    "queryKinds": [],
+    "archive": "active",
+    "sort": "updatedAt desc",
+    "group": "recordKind",
+    "controls": [
+      {
+        "id": "nouns",
+        "title": "All Nouns",
+        "parameter": "queryKinds",
+        "multiple": true,
+        "query": {
+          "kind": "noun",
+          "sortBy": "kind"
+        },
+        "valueField": "kind",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾",
+        "selectedTitle": "Nouns"
+      },
+      {
+        "id": "status",
+        "title": "Status",
+        "parameter": "archive",
+        "choices": [
+          {
+            "id": "active",
+            "title": "active",
+            "value": "active"
+          },
+          {
+            "id": "archived",
+            "title": "archived",
+            "value": "archived"
+          },
+          {
+            "id": "all",
+            "title": "all",
+            "value": "all"
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "sort",
+        "title": "Sort",
+        "parameter": "sort",
+        "choices": [
+          {
+            "id": "updatedAt desc",
+            "title": "updatedAt desc",
+            "value": "updatedAt desc"
+          },
+          {
+            "id": "updatedAt asc",
+            "title": "updatedAt asc",
+            "value": "updatedAt asc"
+          },
+          {
+            "id": "title asc",
+            "title": "title asc",
+            "value": "title asc"
+          },
+          {
+            "id": "id asc",
+            "title": "id asc",
+            "value": "id asc"
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "group",
+        "title": "Group",
+        "parameter": "group",
+        "choices": [
+          {
+            "id": "kind",
+            "title": "kind",
+            "value": "recordKind"
+          },
+          {
+            "id": "none",
+            "title": "None",
+            "value": ""
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "configure",
+        "title": "⚙ Schema & Fields",
+        "verb": "noun.configureHere",
+        "args": {
+          "kindParameter": "queryKinds"
+        }
+      },
+      {
+        "id": "browse",
+        "title": "Browse Nouns",
+        "verb": "explorer.browse"
+      }
+    ],
+    "searchActive": false,
+    "activityParameter": "searchActive",
+    "activityFields": [
+      "query",
+      "queryKinds"
+    ],
+    "emptyUntilActive": true
+  },
+  "regions": [
+    {
+      "id": "heading",
+      "kind": "detail",
+      "focusable": false,
+      "viewKey": "primitive.label",
+      "heightPct": 22,
+      "viewParams": {
+        "text": "Matomeru DB Explorer",
+        "bold": true,
+        "tone": "title",
+        "regionBorder": false,
+        "contentWidth": 24,
+        "contentAlign": "center",
+        "contentHeight": 1,
+        "contentVerticalAlign": "bottom",
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "search",
+      "kind": "detail",
+      "mode": "explorer-search",
+      "baseMode": "browse",
+      "viewKey": "primitive.input",
+      "heightPct": 12,
+      "viewParamsFrom": {"value": "param.query"},
+      "viewParams": {
+        "label": "⌕ ",
+        "placeholder": "Search across all nouns...  (Space / Enter to type)",
+        "minHeight": 3,
+        "initialHeight": 3,
+        "inactiveMode": "explorer-search",
+        "changeVerb": "query.setParameter",
+        "changeArgs": {
+          "parameter": "query",
+          "value": "$step.input"
+        },
+        "submitVerb": "query.setParameter",
+        "submitArgs": {
+          "parameter": "query",
+          "value": "$step.input",
+          "finish": true,
+          "focus": "results"
+        },
+        "regionBorder": false,
+        "contentWidth": 74,
+        "contentAlign": "center",
+        "border": true,
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "controls",
+      "kind": "list",
+      "mode": "explorer-search-controls",
+      "baseMode": "browse",
+      "viewKey": "chips",
+      "heightPct": 10,
+      "source": {
+        "from": "items",
+        "projection": "query.controls"
+      },
+      "viewParams": {
+        "regionBorder": false,
+        "contentWidth": 74,
+        "chipsPerRow": 3,
+        "contentAlign": "center",
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "results",
+      "title": "Results",
+      "kind": "list",
+      "mode": "explorer-search-results",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "heightPct": 40,
+      "columns": [
+        "title",
+        "recordKind",
+        "updatedAt",
+        "id"
+      ],
+      "source": {
+        "from": "items",
+        "projection": "query.union",
+        "groupByParam": "group"
+      },
+      "viewParams": {
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "variants": [
+        {
+          "param": "searchActive",
+          "value": "false",
+          "config": {
+            "viewKey": "primitive.label",
+            "viewParams": {
+              "text": "",
+              "regionBorder": false,
+              "queryHeader": "none"
+            },
+            "title": "",
+            "focusable": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "preview",
+      "kind": "detail",
+      "viewKey": "show",
+      "heightPct": 16,
+      "follows": "results",
+      "source": {
+        "from": "record"
+      },
+      "viewParams": {
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "variants": [
+        {
+          "param": "searchActive",
+          "value": "false",
+          "config": {
+            "viewKey": "primitive.label",
+            "viewParams": {
+              "text": "",
+              "regionBorder": false,
+              "queryHeader": "none"
+            },
+            "title": "",
+            "focusable": false,
+            "follows": "",
+            "source": {
+              "from": "items"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

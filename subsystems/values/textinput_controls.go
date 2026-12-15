@@ -67,6 +67,11 @@ func (t TextInput) Capabilities() []Capability {
 			t.queryCapability("text.toggleSearchMode", "toggle filter and search", Region.toggleSearchMode),
 		)
 	}
+	if t.onChange.Verb != "" {
+		caps = append(caps, Capability{Name: textChangedVerb, Hint: "apply edit", Owner: t.Ref(), Apply: func(rs RunState, _ Args) RunState {
+			return rs.WithValue("input", t.Value()).Invoke(t.onChange)
+		}})
+	}
 	return append(caps, t.completionCapabilities()...)
 }
 
@@ -88,7 +93,11 @@ func (t TextInput) textCapability(name, hint string, update func(TextInput, Args
 		if fx.Kind != "" {
 			rs = rs.WithEffect(fx)
 		}
-		return rs.WithScreen(screen).WithValue("text", value)
+		rs = rs.WithScreen(screen).WithValue("text", value)
+		if value != t.Value() && fx.Kind == "" && t.onChange.Verb != "" {
+			return rs.WithValue("input", value).Invoke(t.onChange)
+		}
+		return rs
 	}}
 }
 

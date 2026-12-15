@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -26,57 +27,106 @@ type databaseQueries interface {
 	QueryRow(string, ...any) *sql.Row
 }
 
+type databaseFileStamp struct {
+	size, walSize   int64
+	modified, walAt time.Time
+}
+
+type databaseInspection struct {
+	stamp   databaseFileStamp
+	summary databaseSummary
+}
+
+// databaseInspections keeps the last successful summary of each file. Counting
+// a large database takes seconds, and most of the files listed beside the
+// active one never change.
+var databaseInspections sync.Map // path -> databaseInspection
+
+func stampDatabase(path string) databaseFileStamp {
+	var stamp databaseFileStamp
+	if info, err := os.Stat(path); err == nil {
+		stamp.size, stamp.modified = info.Size(), info.ModTime()
+	}
+	if info, err := os.Stat(path + "-wal"); err == nil {
+		stamp.walSize, stamp.walAt = info.Size(), info.ModTime()
+	}
+	return stamp
+}
+
+// inspectDatabase reads a database's summary, or reuses the last one while
+// neither the file nor its write-ahead log has changed.
 func inspectDatabase(row Database) (Database, databaseSummary, error) {
+	stamp := stampDatabase(row.Path)
+	if known, ok := databaseInspections.Load(row.Path); ok && known.(databaseInspection).stamp == stamp {
+		summary := known.(databaseInspection).summary
+		return summary.describe(row), summary, nil
+	}
+	summary, err := readDatabaseSummary(row)
+	if err != nil {
+		return row, summary, err
+	}
+	// The stamp predates the read, so a write during it is read again.
+	databaseInspections.Store(row.Path, databaseInspection{stamp: stamp, summary: summary})
+	return summary.describe(row), summary, nil
+}
+
+func (s databaseSummary) describe(row Database) Database {
+	row.RecordCount, row.TurnCount = s.records, s.turns
+	row.LatestChangeSet, row.LatestUpdatedAt = s.revision, s.updated
+	return row
+}
+
+func readDatabaseSummary(row Database) (databaseSummary, error) {
 	var summary databaseSummary
 	uri, cleanup, err := readDatabaseURI(row.Path)
 	if err != nil {
-		return row, summary, err
+		return summary, err
 	}
 	defer cleanup()
 	conn, err := sql.Open("sqlite", uri)
 	if err != nil {
-		return row, summary, err
+		return summary, err
 	}
 	defer conn.Close()
 	conn.SetMaxOpenConns(1)
 	tx, err := conn.Begin()
 	if err != nil {
-		return row, summary, err
+		return summary, err
 	}
 	defer tx.Rollback()
 	tables, err := databaseTables(tx, "main")
 	if err != nil {
-		return row, summary, err
+		return summary, err
 	}
 	if !tables["records"] {
-		return row, summary, incompatibleDatabase(row.Path, tables)
+		return summary, incompatibleDatabase(row.Path, tables)
 	}
 	columns, err := databaseColumns(tx, "main", "records")
 	if err != nil {
-		return row, summary, err
+		return summary, err
 	}
 	kind, revision, updated := availableColumn(columns, "kind", "''"), availableColumn(columns, "change_set", "0"), availableColumn(columns, "updated_at", "0")
 	var lastUpdate any
 	err = tx.QueryRow("SELECT COUNT(*), COALESCE(SUM("+kind+" = 'turn'), 0), COALESCE(MAX("+revision+"), 0), COALESCE(MAX("+updated+"), 0) FROM records").
 		Scan(&summary.records, &summary.turns, &summary.revision, &lastUpdate)
 	if err != nil {
-		return row, summary, err
+		return summary, err
 	}
 	summary.updated = databaseTimestamp(lastUpdate)
 	if tables["relations"] {
 		if err := tx.QueryRow("SELECT COUNT(*) FROM relations").Scan(&summary.relations); err != nil {
-			return row, summary, err
+			return summary, err
 		}
 	}
 	if tables["change_sets"] {
 		cols, err := databaseColumns(tx, "main", "change_sets")
 		if err != nil {
-			return row, summary, err
+			return summary, err
 		}
 		if cols["number"] {
 			var revision int64
 			if err := tx.QueryRow("SELECT COALESCE(MAX(number), 0) FROM change_sets").Scan(&revision); err != nil {
-				return row, summary, err
+				return summary, err
 			}
 			summary.revision = max(summary.revision, revision)
 			if cols["changes"] {
@@ -86,14 +136,12 @@ func inspectDatabase(row Database) (Database, databaseSummary, error) {
 					(SELECT number, changes FROM change_sets ORDER BY number DESC LIMIT 8)`).
 					Scan(&summary.lastChange)
 				if err != nil {
-					return row, summary, err
+					return summary, err
 				}
 			}
 		}
 	}
-	row.RecordCount, row.TurnCount = summary.records, summary.turns
-	row.LatestChangeSet, row.LatestUpdatedAt = summary.revision, summary.updated
-	return row, summary, nil
+	return summary, nil
 }
 
 func databaseTimestamp(value any) string {

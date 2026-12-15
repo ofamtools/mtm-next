@@ -48,6 +48,15 @@ func (s Screen) editText(fn func(TextInput) TextInput) (Screen, Effect) {
 	gate := s.filterGate
 	var fx Effect
 	s = s.UpdateFocusedRegion(func(r Region) Region {
+		if gate.Delay() > 0 && r.input != nil && r.input.onChange.Verb != "" {
+			before := r.input.Value()
+			if r = r.UpdateInput(fn); r.input != nil && r.input.Value() != before {
+				gate = gate.Arm(r.id, 0)
+				fx = gate.Effect(r.id)
+				fx.Kind = EffectFilterSettle
+			}
+			return r
+		}
 		if gate.Delay() <= 0 || r.input == nil || !r.input.IsCollectionQuery() ||
 			r.nav.queryEdit == nil || r.nav.Searching() || !r.nav.readsFilterSource() {
 			return r.UpdateInput(fn)
@@ -87,4 +96,21 @@ func (s Screen) SettleFilter(ev SettleEvent) Screen {
 		}
 		return r.syncFilter()
 	})
+}
+
+// textChangedVerb runs the focused input's change action on its current text.
+const textChangedVerb = "text.changed"
+
+// SettleChange returns the command a paused edit owes its input. An edit that
+// was superseded, submitted or left behind owes nothing.
+func (s Screen) SettleChange(ev SettleEvent) (Screen, Command, bool) {
+	if !ev.Filter || !s.filterGate.Matches(ev.RegionID, ev.Token) {
+		return s, Command{}, false
+	}
+	_, region := s.Top().Page().FocusedLeaf()
+	if region.ID() != ev.RegionID || region.input == nil || region.input.onChange.Verb == "" {
+		return s, Command{}, false
+	}
+	s.filterGate = s.filterGate.Disarm()
+	return s, Command{Verb: textChangedVerb}, true
 }

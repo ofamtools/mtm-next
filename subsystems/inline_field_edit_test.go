@@ -136,7 +136,7 @@ func TestScreenCloseTabClosesWindowAndPreservesLastTab(t *testing.T) {
 	}
 
 	// Open two more tabs: Explorer and About.
-	screen = commandCollection(t, proto, screen, "app.openExplorer", nil)
+	screen = commandCollection(t, proto, screen, "explorer.browse", nil)
 	screen = commandCollection(t, proto, screen, "app.about", nil)
 	if got := len(screen.Tabs().Pages()); got != 3 {
 		t.Fatalf("tabs after opening 2 windows = %d, want 3", got)

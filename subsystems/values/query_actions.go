@@ -221,6 +221,8 @@ func (r Region) BindingFacts() Map {
 	record, selected := r.ActiveDetailRecord()
 	out["hasVariants"] = selected && record.VariantCount() > 1
 	out["hasSelection"] = selected
+	window := r.nav.Window()
+	out["atTop"], out["atBottom"] = window.AtTop(), window.AtBottom()
 	out["onCollapsedGroup"] = r.nav.OnCollapsedGroup()
 	out["canCollapseGroup"] = r.nav.CanCollapseGroup()
 	out["hasCollapsedGroups"] = r.nav.HasCollapsedGroups()

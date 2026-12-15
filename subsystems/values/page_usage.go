@@ -3,6 +3,7 @@ package values
 import (
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -94,21 +95,36 @@ func (u PageUsage) Properties() Map {
 	return fields
 }
 
+// visit identifies the page without the parameters it edits in place, so
+// refining a search is one visit to one page.
+func (p Page) visit() PageVisit {
+	route := p.route
+	if len(p.inPlaceParams) > 0 {
+		route.Params = maps.Clone(route.Params)
+		for _, name := range p.inPlaceParams {
+			delete(route.Params, name)
+		}
+	}
+	return PageVisit{Key: route.Key(), View: route.View}
+}
+
+// visitChain is the mounted base page and its active inner pages, each once.
+func (s Screen) visitChain() []PageVisit {
+	var chain []PageVisit
+	for page, ok := s.layers.Base().Page(), true; ok; _, page, ok = page.jumpChild() {
+		if visit := page.visit(); visit.View != "" && !slices.Contains(chain, visit) {
+			chain = append(chain, visit)
+		}
+	}
+	return chain
+}
+
 // PageUsageTransition reports the changed routes, then remembers the current
 // chain so repaints, overlays and input on the same pages add no visits.
 func (s Screen) PageUsageTransition(exiting bool) (Screen, []PageVisit, []PageVisit) {
 	var current []PageVisit
 	if !exiting {
-		location := s.CurrentLocation()
-		if location.Base.View != "" {
-			current = append(current, PageVisit{Key: location.Base.Key(), View: location.Base.View})
-		}
-		for _, step := range location.Inner {
-			visit := PageVisit{Key: step.Route.Key(), View: step.Route.View}
-			if visit.View != "" && !slices.Contains(current, visit) {
-				current = append(current, visit)
-			}
-		}
+		current = s.visitChain()
 	}
 	if slices.Equal(s.pageVisits, current) {
 		return s, nil, nil

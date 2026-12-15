@@ -147,7 +147,7 @@ func newPrimitiveEditor(in values.ViewInput, ctx textEditorContext) values.TextI
 			return matchingCompletions(source.options(ctx, q.Text), q.Text)
 		})
 	}
-	return editor
+	return configureInputActivation(editor, args, ctx.settings)
 }
 
 func editorSubmit(args values.Args) func(values.RunState, string) values.RunState {
@@ -185,7 +185,7 @@ func newSelectorEditor(in values.ViewInput, ctx textEditorContext) values.TextIn
 	if command := textSubmitCommand(args); command.Verb != "" {
 		editor = editor.WithSelectionAction(command)
 	}
-	return editor
+	return configureInputActivation(editor, args, ctx.settings)
 }
 
 func selectorItems(in values.ViewInput, source completionRows) []values.CompletionChoice {
@@ -312,6 +312,7 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 	minHeight := max(1, args.Int("minHeight", defaultHeight))
 	height := max(minHeight, args.Int("initialHeight", minHeight))
 	input := textInputNode(id+"/input", editor, args.String("placeholder", ""), height, minHeight)
+	input.Border = args.Bool("border", false)
 	if editor.Placement() != "" {
 		input.Facts["inlineInput"] = true
 		input.Facts["selectedValue"] = editor.SelectedValue()
