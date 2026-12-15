@@ -24,6 +24,7 @@ var entryPoints = map[string]string{
 	"notifications": "Notifications", "navigation": "Navigation", "events": "Events",
 	"search": "Search", "decks": "Decks", "checklists": "Checklists",
 	"refiner": "Refiner", "queue": "Queue", "reminders": "Reminders",
+	"activity": "Activity",
 	"sysstats": "Sysstats", "clipboard": "Clipboard", "pipeline": "Pipeline",
 }
 

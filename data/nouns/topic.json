@@ -1,0 +1,146 @@
+{
+  "kind": "topic",
+  "title": "Topic",
+  "plural": "Topics",
+  "icon": "◇",
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "subject the turns share; a turn joins the topic its topic label names"
+    },
+    {
+      "name": "description",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "what the topic covers"
+    },
+    {
+      "name": "summary",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "where the topic stands now"
+    },
+    {
+      "name": "topicStatus",
+      "shareableAsContext": true,
+      "type": "string",
+      "default": "active",
+      "enum": [
+        "active",
+        "resolved",
+        "parked",
+        "dead"
+      ],
+      "description": "where the topic stands; resolved and dead keep their history"
+    },
+    {
+      "name": "task",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "task"
+      ],
+      "description": "task the topic belongs to"
+    }
+  ],
+  "statusColumns": [
+    {
+      "name": "topicStatus",
+      "title": "Status",
+      "values": [
+        {
+          "name": "active",
+          "label": "Active",
+          "tone": "state.working",
+          "rowTone": "row.active",
+          "icon": "●",
+          "iconTone": "state.working",
+          "position": 0,
+          "starts": true,
+          "open": true
+        },
+        {
+          "name": "parked",
+          "label": "Parked",
+          "tone": "muted",
+          "rowTone": "row.dim",
+          "icon": "○",
+          "iconTone": "muted",
+          "position": 1,
+          "open": true
+        },
+        {
+          "name": "resolved",
+          "label": "Resolved",
+          "tone": "state.done.dim",
+          "rowTone": "row.dim",
+          "icon": "✓",
+          "iconTone": "state.done.dim",
+          "position": 2,
+          "ends": true
+        },
+        {
+          "name": "dead",
+          "label": "Dead",
+          "tone": "state.cancelled",
+          "rowTone": "row.cancelled",
+          "icon": "✕",
+          "iconTone": "state.cancelled",
+          "position": 3,
+          "ends": true
+        }
+      ],
+      "default": "active",
+      "primaryRowStyle": true
+    }
+  ],
+  "uniqueFields": [
+    "title"
+  ],
+  "defaultColumns": [
+    "title",
+    "topicStatus",
+    "task",
+    "summary",
+    "updatedAt"
+  ],
+  "relations": [
+    {
+      "kind": "topic",
+      "title": "Turns",
+      "targetKinds": [
+        "turn"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "title",
+  "position": 398,
+  "showTimeline": true
+}

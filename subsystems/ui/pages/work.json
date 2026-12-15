@@ -225,6 +225,7 @@
       },
       "outline": {
         "parent": "parent",
+        "drawersFrom": "outline/tasks",
         "order": "order",
         "status": "workStatus",
         "richHeader": {

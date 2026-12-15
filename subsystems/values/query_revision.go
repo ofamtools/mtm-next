@@ -118,6 +118,9 @@ func (p Page) queryKinds() []string {
 		if region.IsCollectionFollower() || region.Follows() != "" && region.FollowMode() == "route" {
 			continue
 		}
+		if region.nav.outline != nil {
+			kinds = append(kinds, region.nav.outline.config.drawerKinds()...)
+		}
 		if region.nav.collectionQuery != nil && region.source.From != SourceRelated {
 			deps := region.nav.collectionQuery.kinds
 			if deps == nil {

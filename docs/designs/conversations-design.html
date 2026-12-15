@@ -1,0 +1,798 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conversations design</title>
+<style>
+:root{--bg:#fbfaf7;--card:#fff;--ink:#1d2429;--mut:#5d6a72;--line:#dcdfdc;--acc:#0d6f66;--soft:#e7f1ef;--term:#10191c;--pr:#0f6fb8;--de:#b42318;--ok:#237a3b;--wa:#95600a}
+@media(prefers-color-scheme:dark){:root{--bg:#12181a;--card:#1a2225;--ink:#e6ebea;--mut:#9aa8ac;--line:#2d393d;--acc:#5ecdbf;--soft:#1d3230;--pr:#6cb8f0;--de:#ff8d80;--ok:#7ad08f;--wa:#e8b55c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:70rem;margin:auto;padding:1.5rem 1rem 5rem}
+h1{font-size:1.9rem;line-height:1.2;margin:.2rem 0 .4rem}h2{margin:2.6rem 0 .6rem;font-size:1.35rem}h3{margin:1.6rem 0 .4rem}h4{margin:0 0 .3rem;font:600 1rem ui-monospace,monospace;overflow-wrap:anywhere}p{max-width:44rem;margin:.4rem 0}
+a{color:var(--acc)}code,pre{font-family:ui-monospace,monospace;font-size:.86em}pre{overflow:auto;background:var(--soft);padding:.6rem .8rem;border-radius:6px;margin:.5rem 0}pre i,code i,em{font-style:normal;color:var(--pr)}
+table{width:100%;border-collapse:collapse;margin:.5rem 0}th,td{text-align:left;vertical-align:top;padding:.4rem .6rem .4rem 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{color:var(--mut);font-size:.85rem}
+
+.mx td:nth-child(-n+3),.mx th{white-space:nowrap;overflow-wrap:normal;padding-right:1.2rem}.b.g{min-width:1.4rem}
+kbd{font:600 .82em ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:.05rem .35rem;background:var(--card)}
+.t{font:600 .68rem ui-monospace,monospace;padding:.12rem .4rem;border-radius:4px;background:var(--soft);color:var(--acc);white-space:nowrap;margin-right:.25rem}.t.cross-subsystem{color:var(--de)}.t.cross-type{color:var(--wa)}.t.internal{color:var(--mut)}
+.sym{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;margin:.6rem 0}.calls ul{list-style:none;padding:0;margin:.3rem 0}.file{font-family:ui-monospace,monospace;font-size:1rem}
+#tools{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem 0;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center}#tools input[type=search]{width:11rem}input,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.25rem .5rem}button,summary{cursor:pointer}
+#index{columns:18rem;column-gap:2rem}#index details{break-inside:avoid;margin:0 0 .8rem}#index ul{list-style:none;margin:.1rem 0;padding-left:1rem}#index .f{color:var(--mut);font:.82rem ui-monospace,monospace}
+[hidden]{display:none!important}.hl{outline:2px solid var(--wa)}
+.term{background:var(--term);color:#d5dedd;border-radius:8px;padding:.8rem;overflow:auto;font:.84rem/1.6 ui-monospace,monospace;margin:.6rem 0}.r{display:flex;white-space:nowrap;padding-left:calc(var(--d)*1.6rem)}.m{width:1.2rem}.b{min-width:6.6rem}.b:empty{min-width:0}.pr{color:#6cb8f0}.re{color:#93a1a5}.to{color:#e8b55c}.st{color:#f0a35e}.do{color:#7fd3e0}.ok{color:#7ad08f}.de{color:#ff8d80}
+svg{width:100%;height:auto;margin:.6rem 0}svg rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}svg .ps{stroke:var(--acc)}svg .ui{stroke:var(--pr)}.bt,.bs{text-anchor:middle;fill:var(--ink);font:600 14px system-ui}.bs{fill:var(--mut);font:12px system-ui}.a{stroke:var(--mut);fill:none;stroke-width:1.5}.ah{fill:var(--mut)}
+</style><main>
+<h1>Conversations</h1><p>Read what agents were asked, what they did and what they answered, by topic, by task or in time order. Then write back from the same page.</p>
+<div id="tools"><button id="open">Expand all</button><button id="close">Collapse all</button><label>Filter <input id="filter" type="search"></label><label>Highlight <input id="mark" type="search"></label><label><input id="cross" type="checkbox"> Cross-boundary only</label></div>
+<h2>Symbol Index</h2><nav id="index" aria-label="Symbol Index"><details open><summary><code>data/conversation_prompt.go</code></summary><ul><li><a href="#data-conversation_prompt-go-ConversationTurn"><em>struct</em> ConversationTurn</a><ul><li class="f">Prompt, Response</li></ul></li><li><a href="#data-conversation_prompt-go-ConversationSeed"><em>struct</em> ConversationSeed</a><ul><li class="f">Title</li><li class="f">Summary</li><li class="f">Turns</li><li class="f">Context</li><li><a href="#data-conversation_prompt-go-ConversationSeed-Prompt"><em>method</em> Prompt</a></li></ul></li><li><a href="#data-conversation_prompt-go-seedText"><em>func</em> seedText</a></li></ul></details><details open><summary><code>data/history_match.go</code></summary><ul><li><a href="#data-history_match-go-ChangeMatch"><em>struct</em> ChangeMatch</a><ul><li class="f">Actions</li><li class="f">Statuses</li><li><a href="#data-history_match-go-ChangeMatch-Matched"><em>method</em> Matched</a></li></ul></li><li><a href="#data-history_match-go-Store-HistoryMatching"><em>method</em> Store.HistoryMatching</a></li></ul></details><details open><summary><code>ext/transcripts/shapes.go</code></summary><ul><li><a href="#ext-transcripts-shapes-go-line"><em>struct</em> line</a><ul><li class="f">Type</li><li class="f">Timestamp</li><li class="f">CreatedAt</li><li class="f">IsMeta</li><li class="f">Sidechain</li><li class="f">Message</li><li class="f">Attached</li><li class="f">Payload</li><li class="f">Content</li><li class="f">Thinking</li><li class="f">ToolCalls</li></ul></li><li><a href="#ext-transcripts-shapes-go-message"><em>struct</em> message</a><ul><li class="f">Role</li><li class="f">Content</li><li><a href="#ext-transcripts-shapes-go-message-entries"><em>method</em> entries</a></li></ul></li><li><a href="#ext-transcripts-shapes-go-attachment"><em>struct</em> attachment</a><ul><li class="f">Type</li><li class="f">Prompt</li></ul></li><li><a href="#ext-transcripts-shapes-go-payload"><em>struct</em> payload</a><ul><li class="f">Type</li><li class="f">Role</li><li class="f">Name</li><li class="f">Arguments</li><li class="f">Input</li><li class="f">Content</li><li class="f">Summary</li><li><a href="#ext-transcripts-shapes-go-payload-entries"><em>method</em> entries</a></li></ul></li><li><a href="#ext-transcripts-shapes-go-call"><em>struct</em> call</a><ul><li class="f">Name</li><li class="f">Args</li></ul></li><li><a href="#ext-transcripts-shapes-go-block"><em>struct</em> block</a><ul><li class="f">Type</li><li class="f">Text</li><li class="f">Thinking</li><li class="f">Name</li><li class="f">Input</li><li class="f">Arguments</li></ul></li><li><a href="#ext-transcripts-shapes-go-parseLine"><em>func</em> parseLine</a></li><li><a href="#ext-transcripts-shapes-go-addPrompt"><em>func</em> addPrompt</a></li><li><a href="#ext-transcripts-shapes-go-contentBlocks"><em>func</em> contentBlocks</a></li><li><a href="#ext-transcripts-shapes-go-plainText"><em>func</em> plainText</a></li><li><a href="#ext-transcripts-shapes-go-argumentText"><em>func</em> argumentText</a></li><li><a href="#ext-transcripts-shapes-go-clip"><em>func</em> clip</a></li></ul></details><details open><summary><code>ext/transcripts/transcripts.go</code></summary><ul><li><a href="#ext-transcripts-transcripts-go-Entry"><em>struct</em> Entry</a><ul><li class="f">At</li><li class="f">Kind</li><li class="f">Tool</li><li class="f">Text</li></ul></li><li><a href="#ext-transcripts-transcripts-go-session"><em>struct</em> session</a><ul><li class="f">size</li><li class="f">entries</li><li class="f">used</li><li><a href="#ext-transcripts-transcripts-go-session-extend"><em>method</em> extend</a></li></ul></li><li><a href="#ext-transcripts-transcripts-go-Reader"><em>struct</em> Reader</a><ul><li class="f">mu</li><li class="f">clock</li><li class="f">sessions</li><li><a href="#ext-transcripts-transcripts-go-Reader-Between"><em>method</em> Between</a></li><li><a href="#ext-transcripts-transcripts-go-Reader-read"><em>method</em> read</a></li><li><a href="#ext-transcripts-transcripts-go-Reader-evict"><em>method</em> evict</a></li></ul></li><li><a href="#ext-transcripts-transcripts-go-NewReader"><em>func</em> NewReader</a></li></ul></details><details open><summary><code>activity/activity.go</code></summary><ul><li><a href="#subsystems-activity-activity-go-Activity"><em>struct</em> Activity</a><ul><li class="f">engine</li><li><a href="#subsystems-activity-activity-go-Activity-Reader"><em>method</em> Reader</a></li><li><a href="#subsystems-activity-activity-go-Activity-Ledger"><em>method</em> Ledger</a></li></ul></li><li><a href="#subsystems-activity-activity-go-New"><em>func</em> New</a></li></ul></details><details open><summary><code>activity/engine.go</code></summary><ul><li><a href="#subsystems-activity-engine-go-engine"><em>struct</em> engine</a><ul><li class="f">reader</li><li class="f">changes</li><li class="f">logs</li><li class="f">mu</li><li class="f">events</li><li class="f">live</li><li class="f">revision</li><li class="f">nextProbe</li><li><a href="#subsystems-activity-engine-go-engine-ListsBy"><em>method</em> ListsBy</a></li><li><a href="#subsystems-activity-engine-go-engine-Query"><em>method</em> Query</a></li><li><a href="#subsystems-activity-engine-go-engine-Load"><em>method</em> Load</a></li><li><a href="#subsystems-activity-engine-go-engine-Related"><em>method</em> Related</a></li><li><a href="#subsystems-activity-engine-go-engine-Schema"><em>method</em> Schema</a></li><li><a href="#subsystems-activity-engine-go-engine-Rev"><em>method</em> Rev</a></li><li><a href="#subsystems-activity-engine-go-engine-turnEvents"><em>method</em> turnEvents</a></li><li><a href="#subsystems-activity-engine-go-engine-watch"><em>method</em> watch</a></li><li><a href="#subsystems-activity-engine-go-engine-remember"><em>method</em> remember</a></li><li><a href="#subsystems-activity-engine-go-engine-logPath"><em>method</em> logPath</a></li></ul></li><li><a href="#subsystems-activity-engine-go-newEngine"><em>func</em> newEngine</a></li><li><a href="#subsystems-activity-engine-go-refValue"><em>func</em> refValue</a></li></ul></details><details open><summary><code>activity/event.go</code></summary><ul><li><a href="#subsystems-activity-event-go-Event"><em>struct</em> Event</a><ul><li class="f">id, kind, tool, text, action</li><li class="f">turn, record</li><li class="f">at</li><li><a href="#subsystems-activity-event-go-Event-Record"><em>method</em> Record</a></li></ul></li><li><a href="#subsystems-activity-event-go-turnSpan"><em>struct</em> turnSpan</a><ul><li class="f">ref</li><li class="f">prompt, response</li><li class="f">start, end</li><li><a href="#subsystems-activity-event-go-turnSpan-window"><em>method</em> window</a></li><li><a href="#subsystems-activity-event-go-turnSpan-Events"><em>method</em> Events</a></li><li><a href="#subsystems-activity-event-go-turnSpan-own"><em>method</em> own</a></li></ul></li><li><a href="#subsystems-activity-event-go-stamp"><em>func</em> stamp</a></li><li><a href="#subsystems-activity-event-go-oneLine"><em>func</em> oneLine</a></li><li><a href="#subsystems-activity-event-go-newTurnSpan"><em>func</em> newTurnSpan</a></li><li><a href="#subsystems-activity-event-go-parseTime"><em>func</em> parseTime</a></li></ul></details><details open><summary><code>activity/ledger.go</code></summary><ul><li><a href="#subsystems-activity-ledger-go-Destructive"><em>struct</em> Destructive</a><ul><li class="f">Actions</li><li class="f">Statuses</li></ul></li><li><a href="#subsystems-activity-ledger-go-Milestone"><em>struct</em> Milestone</a><ul><li class="f">Number</li><li class="f">Action</li><li class="f">Actor</li><li class="f">Ref</li><li class="f">Title</li><li class="f">Others</li><li class="f">At</li><li><a href="#subsystems-activity-ledger-go-Milestone-event"><em>method</em> event</a></li></ul></li><li><a href="#subsystems-activity-ledger-go-ChangeSource"><em>iface</em> ChangeSource</a><ul><li class="f">DestructiveChanges</li><li class="f">DestructiveChange</li></ul></li><li><a href="#subsystems-activity-ledger-go-LedgerOptions"><em>struct</em> LedgerOptions</a><ul><li class="f">Limit</li><li class="f">Destructive</li></ul></li><li><a href="#subsystems-activity-ledger-go-destructiveRules"><em>func</em> destructiveRules</a></li><li><a href="#subsystems-activity-ledger-go-engine-milestones"><em>method</em> engine.milestones</a></li><li><a href="#subsystems-activity-ledger-go-engine-milestone"><em>method</em> engine.milestone</a></li><li><a href="#subsystems-activity-ledger-go-engine-ledger"><em>method</em> engine.ledger</a></li><li><a href="#subsystems-activity-ledger-go-engine-turnsAround"><em>method</em> engine.turnsAround</a></li><li><a href="#subsystems-activity-ledger-go-mergeLedger"><em>func</em> mergeLedger</a></li></ul></details><details open><summary><code>conversations.go</code></summary><ul><li><a href="#subsystems-conversations-go-destructiveChanges"><em>struct</em> destructiveChanges</a><ul><li class="f">store</li><li class="f">reader</li><li><a href="#subsystems-conversations-go-destructiveChanges-DestructiveChanges"><em>method</em> DestructiveChanges</a></li><li><a href="#subsystems-conversations-go-destructiveChanges-DestructiveChange"><em>method</em> DestructiveChange</a></li><li><a href="#subsystems-conversations-go-destructiveChanges-change"><em>method</em> change</a></li><li><a href="#subsystems-conversations-go-destructiveChanges-title"><em>method</em> title</a></li></ul></li><li><a href="#subsystems-conversations-go-Prototype-serveActivity"><em>method</em> Prototype.serveActivity</a></li><li><a href="#subsystems-conversations-go-Prototype-projectActivityLedger"><em>method</em> Prototype.projectActivityLedger</a></li><li><a href="#subsystems-conversations-go-Prototype-stepConversationSend"><em>method</em> Prototype.stepConversationSend</a></li><li><a href="#subsystems-conversations-go-Prototype-conversationSubject"><em>method</em> Prototype.conversationSubject</a></li><li><a href="#subsystems-conversations-go-Prototype-conversationPane"><em>method</em> Prototype.conversationPane</a></li><li><a href="#subsystems-conversations-go-Prototype-spawnConversation"><em>method</em> Prototype.spawnConversation</a></li><li><a href="#subsystems-conversations-go-Prototype-conversationSeed"><em>method</em> Prototype.conversationSeed</a></li></ul></details><details open><summary><code>pane_delivery.go</code></summary><ul><li><a href="#subsystems-pane_delivery-go-paneDelivery"><em>struct</em> paneDelivery</a><ul><li class="f">mode</li><li class="f">busyReason</li><li class="f">interrupted</li><li class="f">notified</li><li class="f">message</li><li><a href="#subsystems-pane_delivery-go-paneDelivery-queued"><em>method</em> queued</a></li></ul></li><li><a href="#subsystems-pane_delivery-go-Prototype-deliverPanePrompt"><em>method</em> Prototype.deliverPanePrompt</a></li></ul></details><details open><summary><code>ui/outline_drawers.go</code></summary><ul><li><a href="#subsystems-ui-outline_drawers-go-PageAssembler-shareDrawers"><em>method</em> PageAssembler.shareDrawers</a></li></ul></details><details open><summary><code>values/outline_drawer.go</code></summary><ul><li><a href="#subsystems-values-outline_drawer-go-OutlineRow"><em>struct</em> OutlineRow</a><ul><li class="f">Kind</li><li class="f">Badge</li><li class="f">Tone</li><li class="f">Fields</li></ul></li><li><a href="#subsystems-values-outline_drawer-go-OutlineDrawer"><em>struct</em> OutlineDrawer</a><ul><li class="f">Kind</li><li class="f">Setting</li><li class="f">Branch</li><li class="f">Count</li><li class="f">GroupBy</li><li class="f">SortBy</li><li class="f">Empty</li><li class="f">Sources</li><li><a href="#subsystems-values-outline_drawer-go-OutlineDrawer-read"><em>method</em> read</a></li><li><a href="#subsystems-values-outline_drawer-go-OutlineDrawer-compare"><em>method</em> compare</a></li></ul></li><li><a href="#subsystems-values-outline_drawer-go-OutlineDrawerSource"><em>struct</em> OutlineDrawerSource</a><ul><li class="f"></li><li class="f">Setting</li><li class="f">Source</li></ul></li><li><a href="#subsystems-values-outline_drawer-go-drawerRow"><em>struct</em> drawerRow</a><ul><li class="f">record</li><li class="f">parent</li><li class="f">style</li></ul></li><li><a href="#subsystems-values-outline_drawer-go-outlineDrawers"><em>struct</em> outlineDrawers</a><ul><li class="f">toggled</li><li class="f">openAll</li><li class="f">initial</li><li class="f">rows</li><li class="f">counts</li><li class="f">under</li><li class="f">owners</li><li class="f">styles</li></ul></li><li><a href="#subsystems-values-outline_drawer-go-OutlineConfig-WithSettings"><em>method</em> OutlineConfig.WithSettings</a></li><li><a href="#subsystems-values-outline_drawer-go-OutlineConfig-Sharing"><em>method</em> OutlineConfig.Sharing</a></li><li><a href="#subsystems-values-outline_drawer-go-OutlineConfig-drawerKinds"><em>method</em> OutlineConfig.drawerKinds</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-rowsUnder"><em>method</em> Outline.rowsUnder</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-drawerFor"><em>method</em> Outline.drawerFor</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-DrawerOpen"><em>method</em> Outline.DrawerOpen</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-closedBranch"><em>method</em> Outline.closedBranch</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-InDrawer"><em>method</em> Outline.InDrawer</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-rowOwner"><em>method</em> Outline.rowOwner</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-Row"><em>method</em> Outline.Row</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-BadgeWidth"><em>method</em> Outline.BadgeWidth</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-setDrawer"><em>method</em> Outline.setDrawer</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-ToggleDrawer"><em>method</em> Outline.ToggleDrawer</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-openBranches"><em>method</em> Outline.openBranches</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-readDrawers"><em>method</em> Outline.readDrawers</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-countDrawers"><em>method</em> Outline.countDrawers</a></li><li><a href="#subsystems-values-outline_drawer-go-drawerNote"><em>func</em> drawerNote</a></li><li><a href="#subsystems-values-outline_drawer-go-groupDrawerRows"><em>func</em> groupDrawerRows</a></li><li><a href="#subsystems-values-outline_drawer-go-Outline-attachDrawers"><em>method</em> Outline.attachDrawers</a></li><li><a href="#subsystems-values-outline_drawer-go-repeatedRow"><em>func</em> repeatedRow</a></li><li><a href="#subsystems-values-outline_drawer-go-Region-toggleDrawer"><em>method</em> Region.toggleDrawer</a></li><li><a href="#subsystems-values-outline_drawer-go-Region-drawerKind"><em>method</em> Region.drawerKind</a></li></ul></details></nav>
+<h2>What you see</h2>
+<h3>Activity Ledger</h3><p>One line per prompt, newest first. A row opens to what happened on that turn. Archives, deletes, cancels and merges sit between the prompts at the time they happened.</p><div class="term"><div class="r" style="--d:0"><span class="m">▾</span><span class="b pr">[PROMPT]</span><span class="x">Rework the retry loop</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b re">[REASON]</span><span class="x">The loop never backs off</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b to">[TOOL]</span><span class="x">Bash: go test ./retry</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b st">[STEER]</span><span class="x">Keep the jitter</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b do">[DOC]</span><span class="x">Backoff notes</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b ok">[REPLY]</span><span class="x">Backoff is in place</span></div><div class="r" style="--d:0"><span class="m"></span><span class="b de">[DESTRUCT]</span><span class="x">Archived task “Old spike” · by owner</span></div><div class="r" style="--d:0"><span class="m">▸</span><span class="b pr">[PROMPT]</span><span class="x">Find the retry bug</span></div></div>
+<h3>Topics</h3><p>One line per topic until you open it: topic, then pane, then prompt and reply. The turn summary already names a topic; the <code>topic</code> relation files the turn under it. Read and unread are never touched.</p><div class="term"><div class="r" style="--d:0"><span class="m">▾</span><span class="b pr g">◇</span><span class="x">Retry backoff (2)</span></div><div class="r" style="--d:1"><span class="m">▾</span><span class="b "></span><span class="x">Retry pane (2)</span></div><div class="r" style="--d:2"><span class="m">▸</span><span class="b pr">[PROMPT]</span><span class="x">Find the retry bug</span></div><div class="r" style="--d:2"><span class="m">▸</span><span class="b pr">[PROMPT]</span><span class="x">Rework the retry loop</span></div><div class="r" style="--d:0"><span class="m">▸</span><span class="b pr g">◇</span><span class="x">Release signing (4)</span></div></div>
+<h3>A task's drawer</h3><p><kbd>t</kbd> shows the notes, lanes, questions and turns of the task in place. They are guests in the tree: editing, moving and status keys leave them alone.</p><div class="term"><div class="r" style="--d:0"><span class="m">▾</span><span class="b "></span><span class="x">Retry task</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b pr">[NOTE]</span><span class="x">Check the jitter</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b pr">[PROMPT]</span><span class="x">Rework the retry loop</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b do">[LANE]</span><span class="x">Retry lane</span></div><div class="r" style="--d:1"><span class="m"></span><span class="b st">[ASK]</span><span class="x">Keep the old backoff?</span></div></div>
+<h3>Conversation Portal</h3><p>For a task, topic or turn. Linked records by title at the top, the conversation in the middle with its newest turn open, the prompt box below.</p><svg viewBox="0 0 900 190" role="img" aria-label="Where a prompt goes"><defs/><rect x="10" y="66" width="150" height="56" rx="8" class="ui"/><text x="85.0" y="91.0" class="bt">Prompt box</text><text x="85.0" y="108.0" class="bs">conversation.reply</text><rect x="210" y="66" width="170" height="56" rx="8" class="ps"/><text x="295.0" y="91.0" class="bt">conversation.send</text><text x="295.0" y="108.0" class="bs">task, topic or turn</text><rect x="450" y="4" width="200" height="50" rx="8" class="ps"/><text x="550.0" y="26.0" class="bt">Task or note</text><text x="550.0" y="43.0" class="bs">task.replyFollowUp</text><rect x="450" y="68" width="200" height="50" rx="8" class="ps"/><text x="550.0" y="90.0" class="bt">A live pane</text><text x="550.0" y="107.0" class="bs">newest of its turns</text><rect x="450" y="132" width="200" height="50" rx="8" class="ps"/><text x="550.0" y="154.0" class="bt">No live pane</text><text x="550.0" y="171.0" class="bs">a new agent, seeded</text><rect x="710" y="36" width="180" height="50" rx="8" class="io"/><text x="800.0" y="58.0" class="bt">Idle: sent</text><text x="800.0" y="75.0" class="bs">toast names the pane</text><rect x="710" y="100" width="180" height="50" rx="8" class="io"/><text x="800.0" y="122.0" class="bt">Busy: queued</text><text x="800.0" y="139.0" class="bs">mail, then a notice</text><path d="M160 94 L208 94" class="a" marker-end="url(#h)"/><path d="M380 84 L448 34" class="a" marker-end="url(#h)"/><path d="M380 94 L448 94" class="a" marker-end="url(#h)"/><path d="M380 104 L448 152" class="a" marker-end="url(#h)"/><path d="M650 88 L708 66" class="a" marker-end="url(#h)"/><path d="M650 98 L708 122" class="a" marker-end="url(#h)"/></svg>
+<h2>Keys</h2><table><thead><tr><th>Where</th><th>Key</th><th>Does</th><th>Verb</th></tr></thead><tbody><tr><td>Anywhere</td><td><kbd>z</kbd> <kbd>T</kbd></td><td>Topics page</td><td><code>app.openTopics</code></td></tr><tr><td>Anywhere</td><td><kbd>z</kbd> <kbd>A</kbd></td><td>Activity Ledger</td><td><code>app.openActivity</code></td></tr><tr><td>Task, topic, turn</td><td><kbd>z</kbd> <kbd>C</kbd></td><td>Conversation Portal</td><td><code>conversation.openPortal</code></td></tr><tr><td>Task outlines</td><td><kbd>t</kbd></td><td>Open or close linked records</td><td><code>outline.toggleDrawer</code></td></tr><tr><td>Task outlines</td><td><kbd>enter</kbd></td><td>Open the linked record; a lane opens its pane</td><td><code>route.open</code>, <code>lane.openClaimedPane</code></td></tr><tr><td>Ledger, topics, thread</td><td><kbd>t</kbd></td><td>Open or close a row</td><td><code>outline.toggleDrawer</code></td></tr><tr><td>Ledger, topics, thread</td><td><kbd>z</kbd> <kbd>M</kbd> / <kbd>z</kbd> <kbd>R</kbd></td><td>Close or open everything</td><td><code>outline.fold.closeAll</code>, <code>openAll</code></td></tr><tr><td>A topic</td><td><kbd>space</kbd></td><td>Pick a status from a list</td><td><code>topic.pickStatus</code></td></tr><tr><td>A topic</td><td><kbd>x</kbd> / <kbd>X</kbd></td><td>Resolved / dead, history kept</td><td><code>topic.resolve</code>, <code>topic.markDead</code></td></tr><tr><td>Portal thread</td><td><kbd>r</kbd> / <kbd>i</kbd></td><td>Go to the prompt box</td><td><code>region.focusDown</code></td></tr><tr><td>Portal prompt</td><td><kbd>ctrl+k</kbd></td><td>Back to the conversation</td><td><code>region.focusUp</code></td></tr></tbody></table><h2>Switches and settings</h2><p><kbd>g</kbd> <kbd>e</kbd> lists the switches of the page you are on.</p><table><thead><tr><th>Setting</th><th>Default</th><th>Off does</th></tr></thead><tbody><tr><td><code>tasks.inlineNoteThreads</code></td><td>on</td><td>task rows have no drawer, and t finds a character again</td></tr><tr><td><code>activity.showReasoning</code></td><td>on</td><td>no [REASON] rows</td></tr><tr><td><code>activity.showTools</code></td><td>on</td><td>no [TOOL] rows</td></tr><tr><td><code>activity.showSteering</code></td><td>on</td><td>no [STEER] rows</td></tr><tr><td><code>activity.showArtifacts</code></td><td>on</td><td>no [DOC], [FILE], [LINK] or [CTX] rows</td></tr><tr><td><code>activity.showDestructive</code></td><td>on</td><td>no [DESTRUCT] rows in the ledger</td></tr><tr><td><code>activity.limit</code></td><td>200</td><td>most rows the ledger lists</td></tr><tr><td><code>conversation.layout</code></td><td>rows</td><td>rows, columns or nav-stack</td></tr></tbody></table>
+<h2>How it is put together</h2><svg viewBox="0 0 900 300" role="img" aria-label="How a page reads a conversation"><defs><marker id="h" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8z" class="ah"/></marker></defs><rect x="10" y="20" width="160" height="56" rx="8" class="io"/><text x="90.0" y="45.0" class="bt">Session log</text><text x="90.0" y="62.0" class="bs">JSONL on disk</text><rect x="10" y="122" width="160" height="56" rx="8" class="io"/><text x="90.0" y="147.0" class="bt">Store</text><text x="90.0" y="164.0" class="bs">turns, panes, topics</text><rect x="10" y="224" width="160" height="56" rx="8" class="io"/><text x="90.0" y="249.0" class="bt">Change sets</text><text x="90.0" y="266.0" class="bs">archive, cancel, merge</text><rect x="230" y="20" width="160" height="56" rx="8" class="ps"/><text x="310.0" y="45.0" class="bt">transcripts</text><text x="310.0" y="62.0" class="bs">Entry by time</text><rect x="230" y="224" width="160" height="56" rx="8" class="ps"/><text x="310.0" y="249.0" class="bt">HistoryMatching</text><text x="310.0" y="266.0" class="bs">by action or status</text><rect x="450" y="122" width="170" height="56" rx="8" class="ps"/><text x="535.0" y="147.0" class="bt">activity</text><text x="535.0" y="164.0" class="bs">activity.event, ledger</text><rect x="680" y="60" width="200" height="56" rx="8" class="ui"/><text x="780.0" y="85.0" class="bt">Outline drawers</text><text x="780.0" y="102.0" class="bs">rows read when opened</text><rect x="680" y="184" width="200" height="56" rx="8" class="ui"/><text x="780.0" y="209.0" class="bt">Pages</text><text x="780.0" y="226.0" class="bs">ledger, topics, portal, tasks</text><path d="M170 48 L228 48" class="a" marker-end="url(#h)"/><path d="M170 252 L228 252" class="a" marker-end="url(#h)"/><path d="M390 48 L470 120" class="a" marker-end="url(#h)"/><path d="M390 252 L470 180" class="a" marker-end="url(#h)"/><path d="M170 150 L448 150" class="a" marker-end="url(#h)"/><path d="M620 140 L678 96" class="a" marker-end="url(#h)"/><path d="M780 116 L780 182" class="a" marker-end="url(#h)"/></svg>
+<p><strong>One drawer, defined once.</strong> <code>activity_ledger.json</code> declares what opens beneath a turn. Topics, the portal and the task thread page name it with <code>drawersFrom</code>.</p>
+<p><strong>Nothing new is stored.</strong> <code>activity.event</code> records are read from the session log when a row opens. Text passes the same secret masking as pane search.</p>
+<p><strong>Read only when open.</strong> A closed row costs no query. A topic's count is the one exception.</p>
+<h3>Known edges</h3><ul><li>A destructive change cannot be tied to one turn, because a change records who made it and not on which turn. It sits at the top level by time.</li><li><code>[YANK]</code> and <code>[GATE]</code> are not recorded anywhere yet, so there are no rows or switches for them.</li><li>Turns summarized before this version join a topic when <code>data.derive_links</code> runs.</li></ul>
+<h2>Boundary Crossings Matrix</h2><table class="mx"><thead><tr><th>From</th><th>To</th><th>Calls</th><th>Targets</th></tr></thead><tbody><tr><td><code>subsystems</code></td><td><code>data</code></td><td>8</td><td><code>ChangeMatch.Matched</code>, <code>ConversationSeed.Prompt</code>, <code>Record.IsArchived</code>, <code>Store.ChangeSet</code>, <code>Store.FormatShareableContextMarkdown</code>, <code>Store.HistoryMatching</code>, <code>Store.Registry</code>, <code>Store.RelatedRecords</code></td></tr><tr><td><code>subsystems</code></td><td><code>subsystems/activity</code></td><td>3</td><td><code>Activity.Ledger</code>, <code>Activity.Reader</code>, <code>New</code></td></tr><tr><td><code>subsystems</code></td><td><code>subsystems/messaging</code></td><td>1</td><td><code>Messaging.SendSpec</code></td></tr><tr><td><code>subsystems</code></td><td><code>subsystems/records</code></td><td>2</td><td><code>Records.Reader</code>, <code>Records.Serve</code></td></tr><tr><td><code>subsystems</code></td><td><code>subsystems/ui</code></td><td>1</td><td><code>UI.RegisterCollectionProjection</code></td></tr><tr><td><code>subsystems</code></td><td><code>subsystems/values</code></td><td>22</td><td><code>Args.Ref</code>, <code>Args.String</code>, <code>Field.AsRef</code>, <code>Field.DisplayText</code>, <code>GraphReader.Load</code>, <code>GraphReader.Schema</code>, <code>Record.Field</code>, <code>Record.HumanTitle</code>, <code>Record.Kind</code>, <code>Record.Ref</code>, <code>RecordSet.Items</code>, <code>RecordSet.WithReader</code>, <code>Ref.IsZero</code>, <code>Ref.String</code>, <code>RunState.Err</code>, <code>RunState.Fail</code>, <code>RunState.Screen</code>, <code>RunState.Value</code>, <code>RunState.WithValue</code>, <code>Screen.ActiveRoute</code>, <code>SettingsReader.Bool</code>, <code>SettingsReader.Int</code></td></tr><tr><td><code>subsystems/activity</code></td><td><code>ext/transcripts</code></td><td>2</td><td><code>NewReader</code>, <code>Reader.Between</code></td></tr><tr><td><code>subsystems/activity</code></td><td><code>panesearch</code></td><td>1</td><td><code>MaskSecrets</code></td></tr><tr><td><code>subsystems/activity</code></td><td><code>subsystems/values</code></td><td>14</td><td><code>Field.AsRef</code>, <code>Field.DisplayText</code>, <code>GraphReader.Load</code>, <code>GraphReader.Query</code>, <code>GraphReader.Related</code>, <code>NewRecord</code>, <code>NewRecordSet</code>, <code>QuerySpec.SelectRecords</code>, <code>ReadRelatedBatch</code>, <code>Record.Field</code>, <code>Record.Kind</code>, <code>Record.Ref</code>, <code>RecordSet.Items</code>, <code>Ref.IsZero</code></td></tr><tr><td><code>subsystems/ui</code></td><td><code>subsystems/values</code></td><td>3</td><td><code>OutlineConfig.Sharing</code>, <code>OutlineConfig.WithSettings</code>, <code>PageSource.PageConfig</code></td></tr></tbody></table>
+<h2>Configuration</h2><details><summary><code>data/nouns/topic.json</code></summary><pre>{
+  &quot;kind&quot;: &quot;topic&quot;,
+  &quot;title&quot;: &quot;Topic&quot;,
+  &quot;plural&quot;: &quot;Topics&quot;,
+  &quot;icon&quot;: &quot;◇&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;name&quot;: &quot;title&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;required&quot;: true,
+      &quot;description&quot;: &quot;subject the turns share; a turn joins the topic its topic label names&quot;
+    },
+    {
+      &quot;name&quot;: &quot;description&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;showFormat&quot;: &quot;markdown&quot;,
+      &quot;description&quot;: &quot;what the topic covers&quot;
+    },
+    {
+      &quot;name&quot;: &quot;summary&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;showFormat&quot;: &quot;markdown&quot;,
+      &quot;description&quot;: &quot;where the topic stands now&quot;
+    },
+    {
+      &quot;name&quot;: &quot;topicStatus&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;default&quot;: &quot;active&quot;,
+      &quot;enum&quot;: [
+        &quot;active&quot;,
+        &quot;resolved&quot;,
+        &quot;parked&quot;,
+        &quot;dead&quot;
+      ],
+      &quot;description&quot;: &quot;where the topic stands; resolved and dead keep their history&quot;
+    },
+    {
+      &quot;name&quot;: &quot;task&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;ref&quot;,
+      &quot;refKinds&quot;: [
+        &quot;task&quot;
+      ],
+      &quot;description&quot;: &quot;task the topic belongs to&quot;
+    }
+  ],
+  &quot;statusColumns&quot;: [
+    {
+      &quot;name&quot;: &quot;topicStatus&quot;,
+      &quot;title&quot;: &quot;Status&quot;,
+      &quot;values&quot;: [
+        {
+          &quot;name&quot;: &quot;active&quot;,
+          &quot;label&quot;: &quot;Active&quot;,
+          &quot;tone&quot;: &quot;state.working&quot;,
+          &quot;rowTone&quot;: &quot;row.active&quot;,
+          &quot;icon&quot;: &quot;●&quot;,
+          &quot;iconTone&quot;: &quot;state.working&quot;,
+          &quot;position&quot;: 0,
+          &quot;starts&quot;: true,
+          &quot;open&quot;: true
+        },
+        {
+          &quot;name&quot;: &quot;parked&quot;,
+          &quot;label&quot;: &quot;Parked&quot;,
+          &quot;tone&quot;: &quot;muted&quot;,
+          &quot;rowTone&quot;: &quot;row.dim&quot;,
+          &quot;icon&quot;: &quot;○&quot;,
+          &quot;iconTone&quot;: &quot;muted&quot;,
+          &quot;position&quot;: 1,
+          &quot;open&quot;: true
+        },
+        {
+          &quot;name&quot;: &quot;resolved&quot;,
+          &quot;label&quot;: &quot;Resolved&quot;,
+          &quot;tone&quot;: &quot;state.done.dim&quot;,
+          &quot;rowTone&quot;: &quot;row.dim&quot;,
+          &quot;icon&quot;: &quot;✓&quot;,
+          &quot;iconTone&quot;: &quot;state.done.dim&quot;,
+          &quot;position&quot;: 2,
+          &quot;ends&quot;: true
+        },
+        {
+          &quot;name&quot;: &quot;dead&quot;,
+          &quot;label&quot;: &quot;Dead&quot;,
+          &quot;tone&quot;: &quot;state.cancelled&quot;,
+          &quot;rowTone&quot;: &quot;row.cancelled&quot;,
+          &quot;icon&quot;: &quot;✕&quot;,
+          &quot;iconTone&quot;: &quot;state.cancelled&quot;,
+          &quot;position&quot;: 3,
+          &quot;ends&quot;: true
+        }
+      ],
+      &quot;default&quot;: &quot;active&quot;,
+      &quot;primaryRowStyle&quot;: true
+    }
+  ],
+  &quot;uniqueFields&quot;: [
+    &quot;title&quot;
+  ],
+  &quot;defaultColumns&quot;: [
+    &quot;title&quot;,
+    &quot;topicStatus&quot;,
+    &quot;task&quot;,
+    &quot;summary&quot;,
+    &quot;updatedAt&quot;
+  ],
+  &quot;relations&quot;: [
+    {
+      &quot;kind&quot;: &quot;topic&quot;,
+      &quot;title&quot;: &quot;Turns&quot;,
+      &quot;targetKinds&quot;: [
+        &quot;turn&quot;
+      ],
+      &quot;direction&quot;: &quot;incoming&quot;
+    },
+    {
+      &quot;kind&quot;: &quot;about&quot;,
+      &quot;title&quot;: &quot;Notes&quot;,
+      &quot;targetKinds&quot;: [
+        &quot;note&quot;
+      ],
+      &quot;direction&quot;: &quot;incoming&quot;
+    },
+    {
+      &quot;kind&quot;: &quot;context&quot;,
+      &quot;title&quot;: &quot;Context&quot;,
+      &quot;direction&quot;: &quot;outgoing&quot;
+    },
+    {
+      &quot;kind&quot;: &quot;tag&quot;,
+      &quot;title&quot;: &quot;Tags&quot;,
+      &quot;targetKinds&quot;: [
+        &quot;tag&quot;
+      ],
+      &quot;direction&quot;: &quot;outgoing&quot;
+    }
+  ],
+  &quot;summaryField&quot;: &quot;title&quot;,
+  &quot;position&quot;: 398,
+  &quot;showTimeline&quot;: true
+}</pre></details><details><summary><code>data/nouns/activity.event.json</code></summary><pre>{
+  &quot;kind&quot;: &quot;activity.event&quot;,
+  &quot;title&quot;: &quot;Activity Event&quot;,
+  &quot;plural&quot;: &quot;Activity Events&quot;,
+  &quot;icon&quot;: &quot;·&quot;,
+  &quot;recordSource&quot;: &quot;activity&quot;,
+  &quot;fields&quot;: [
+    {
+      &quot;name&quot;: &quot;title&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;description&quot;: &quot;one line of the event&quot;
+    },
+    {
+      &quot;name&quot;: &quot;eventType&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;enum&quot;,
+      &quot;enum&quot;: [
+        &quot;reason&quot;,
+        &quot;tool&quot;,
+        &quot;steer&quot;,
+        &quot;reply&quot;,
+        &quot;destruct&quot;
+      ],
+      &quot;description&quot;: &quot;what happened: reason (thinking), tool (a call), steer (a prompt sent mid-turn), reply (the answer) or destruct (an archive, delete, cancel or merge)&quot;
+    },
+    {
+      &quot;name&quot;: &quot;text&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;showFormat&quot;: &quot;markdown&quot;,
+      &quot;description&quot;: &quot;the event&#x27;s text, with secrets masked&quot;
+    },
+    {
+      &quot;name&quot;: &quot;tool&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;description&quot;: &quot;tool the agent called&quot;
+    },
+    {
+      &quot;name&quot;: &quot;turn&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;ref&quot;,
+      &quot;refKinds&quot;: [
+        &quot;turn&quot;
+      ],
+      &quot;description&quot;: &quot;turn the event happened on&quot;
+    },
+    {
+      &quot;name&quot;: &quot;record&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;ref&quot;,
+      &quot;description&quot;: &quot;record a destructive action changed&quot;
+    },
+    {
+      &quot;name&quot;: &quot;action&quot;,
+      &quot;shareableAsContext&quot;: true,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;description&quot;: &quot;change set action or status that made the event&quot;
+    },
+    {
+      &quot;name&quot;: &quot;at&quot;,
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;description&quot;: &quot;when it happened (RFC 3339)&quot;
+    }
+  ],
+  &quot;defaultColumns&quot;: [
+    &quot;at&quot;,
+    &quot;eventType&quot;,
+    &quot;title&quot;,
+    &quot;tool&quot;
+  ],
+  &quot;relations&quot;: [
+    {
+      &quot;kind&quot;: &quot;about&quot;,
+      &quot;title&quot;: &quot;Notes&quot;,
+      &quot;targetKinds&quot;: [
+        &quot;note&quot;
+      ],
+      &quot;direction&quot;: &quot;incoming&quot;
+    },
+    {
+      &quot;kind&quot;: &quot;tag&quot;,
+      &quot;title&quot;: &quot;Tags&quot;,
+      &quot;targetKinds&quot;: [
+        &quot;tag&quot;
+      ],
+      &quot;direction&quot;: &quot;outgoing&quot;
+    }
+  ],
+  &quot;summaryField&quot;: &quot;title&quot;,
+  &quot;position&quot;: 399
+}</pre></details>
+<details open><summary>The turn drawer, <code>ui/pages/activity_ledger.json</code></summary><pre>{
+  &quot;parent&quot;: &quot;&quot;,
+  &quot;order&quot;: &quot;&quot;,
+  &quot;siblings&quot;: &quot;source&quot;,
+  &quot;rows&quot;: [
+    {
+      &quot;kind&quot;: &quot;turn&quot;,
+      &quot;badge&quot;: &quot;[PROMPT]&quot;,
+      &quot;tone&quot;: &quot;accent&quot;,
+      &quot;fields&quot;: [
+        &quot;prompt&quot;,
+        &quot;title&quot;
+      ]
+    },
+    {
+      &quot;kind&quot;: &quot;activity.event&quot;,
+      &quot;badge&quot;: &quot;[DESTRUCT]&quot;,
+      &quot;tone&quot;: &quot;error&quot;,
+      &quot;fields&quot;: [
+        &quot;title&quot;
+      ]
+    }
+  ],
+  &quot;drawers&quot;: [
+    {
+      &quot;kind&quot;: &quot;turn&quot;,
+      &quot;branch&quot;: true,
+      &quot;sortBy&quot;: [
+        &quot;at&quot;,
+        &quot;createdAt&quot;
+      ],
+      &quot;empty&quot;: &quot;Nothing recorded for this turn&quot;,
+      &quot;sources&quot;: [
+        {
+          &quot;badge&quot;: &quot;[REASON]&quot;,
+          &quot;tone&quot;: &quot;muted&quot;,
+          &quot;fields&quot;: [
+            &quot;title&quot;
+          ],
+          &quot;setting&quot;: &quot;activity.showReasoning&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;activity.event&quot;,
+            &quot;where&quot;: {
+              &quot;eventType&quot;: &quot;reason&quot;
+            }
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[TOOL]&quot;,
+          &quot;tone&quot;: &quot;state.working&quot;,
+          &quot;fields&quot;: [
+            &quot;title&quot;
+          ],
+          &quot;setting&quot;: &quot;activity.showTools&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;activity.event&quot;,
+            &quot;where&quot;: {
+              &quot;eventType&quot;: &quot;tool&quot;
+            }
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[STEER]&quot;,
+          &quot;tone&quot;: &quot;warning&quot;,
+          &quot;fields&quot;: [
+            &quot;title&quot;
+          ],
+          &quot;setting&quot;: &quot;activity.showSteering&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;activity.event&quot;,
+            &quot;where&quot;: {
+              &quot;eventType&quot;: &quot;steer&quot;
+            }
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[DOC]&quot;,
+          &quot;tone&quot;: &quot;info&quot;,
+          &quot;setting&quot;: &quot;activity.showArtifacts&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;document&quot;
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[FILE]&quot;,
+          &quot;tone&quot;: &quot;info&quot;,
+          &quot;setting&quot;: &quot;activity.showArtifacts&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;file.ref&quot;
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[LINK]&quot;,
+          &quot;tone&quot;: &quot;info&quot;,
+          &quot;setting&quot;: &quot;activity.showArtifacts&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;link&quot;
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[CTX]&quot;,
+          &quot;tone&quot;: &quot;info&quot;,
+          &quot;setting&quot;: &quot;activity.showArtifacts&quot;,
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;context&quot;
+          }
+        },
+        {
+          &quot;badge&quot;: &quot;[REPLY]&quot;,
+          &quot;tone&quot;: &quot;success&quot;,
+          &quot;fields&quot;: [
+            &quot;title&quot;
+          ],
+          &quot;source&quot;: {
+            &quot;from&quot;: &quot;related&quot;,
+            &quot;kind&quot;: &quot;activity.event&quot;,
+            &quot;where&quot;: {
+              &quot;eventType&quot;: &quot;reply&quot;
+            }
+          }
+        }
+      ]
+    }
+  ]
+}</pre></details><details><summary>The task drawer, <code>ui/pages/outline.json</code></summary><pre>[
+  {
+    &quot;kind&quot;: &quot;task&quot;,
+    &quot;sortBy&quot;: [
+      &quot;startedAt&quot;,
+      &quot;createdAt&quot;
+    ],
+    &quot;empty&quot;: &quot;No notes, lanes, questions or turns yet&quot;,
+    &quot;setting&quot;: &quot;tasks.inlineNoteThreads&quot;,
+    &quot;sources&quot;: [
+      {
+        &quot;badge&quot;: &quot;[NOTE]&quot;,
+        &quot;tone&quot;: &quot;accent&quot;,
+        &quot;fields&quot;: [
+          &quot;body&quot;,
+          &quot;title&quot;
+        ],
+        &quot;source&quot;: {
+          &quot;from&quot;: &quot;related&quot;,
+          &quot;kind&quot;: &quot;note&quot;
+        }
+      },
+      {
+        &quot;badge&quot;: &quot;[LANE]&quot;,
+        &quot;tone&quot;: &quot;info&quot;,
+        &quot;source&quot;: {
+          &quot;from&quot;: &quot;related&quot;,
+          &quot;kind&quot;: &quot;lane&quot;
+        }
+      },
+      {
+        &quot;badge&quot;: &quot;[ASK]&quot;,
+        &quot;tone&quot;: &quot;state.needs-input&quot;,
+        &quot;fields&quot;: [
+          &quot;prompt&quot;,
+          &quot;title&quot;
+        ],
+        &quot;source&quot;: {
+          &quot;from&quot;: &quot;related&quot;,
+          &quot;kind&quot;: &quot;question&quot;,
+          &quot;via&quot;: [
+            &quot;pane&quot;
+          ],
+          &quot;viaWhere&quot;: {
+            &quot;task&quot;: &quot;&quot;
+          }
+        }
+      },
+      {
+        &quot;badge&quot;: &quot;[PROMPT]&quot;,
+        &quot;tone&quot;: &quot;accent&quot;,
+        &quot;fields&quot;: [
+          &quot;prompt&quot;,
+          &quot;title&quot;
+        ],
+        &quot;source&quot;: {
+          &quot;from&quot;: &quot;related&quot;,
+          &quot;kind&quot;: &quot;turn&quot;,
+          &quot;via&quot;: [
+            &quot;pane&quot;
+          ],
+          &quot;viaWhere&quot;: {
+            &quot;task&quot;: &quot;&quot;
+          }
+        }
+      }
+    ]
+  }
+]</pre></details><details><summary><code>ui/pages/conversation_portal.json</code></summary><pre>{
+  &quot;id&quot;: &quot;conversation_portal&quot;,
+  &quot;titleFrom&quot;: &quot;record&quot;,
+  &quot;title&quot;: &quot;Conversation&quot;,
+  &quot;description&quot;: &quot;One conversation, of a task, topic or turn: what it is linked to, what was said, and a prompt to its agent.&quot;,
+  &quot;live&quot;: true,
+  &quot;layout&quot;: &quot;rows&quot;,
+  &quot;layoutSetting&quot;: &quot;conversation.layout&quot;,
+  &quot;focus&quot;: &quot;thread&quot;,
+  &quot;regions&quot;: [
+    {
+      &quot;id&quot;: &quot;context&quot;,
+      &quot;title&quot;: &quot;Context&quot;,
+      &quot;kind&quot;: &quot;nav&quot;,
+      &quot;mode&quot;: &quot;browse&quot;,
+      &quot;viewKey&quot;: &quot;grouped&quot;,
+      &quot;heightPct&quot;: 22,
+      &quot;source&quot;: {
+        &quot;from&quot;: &quot;related&quot;,
+        &quot;scopeFields&quot;: [
+          &quot;pane&quot;,
+          &quot;task&quot;
+        ],
+        &quot;via&quot;: [
+          &quot;turn&quot;
+        ],
+        &quot;groups&quot;: [
+          {
+            &quot;label&quot;: &quot;Topic&quot;,
+            &quot;related&quot;: [
+              &quot;topic&quot;
+            ],
+            &quot;where&quot;: {
+              &quot;recordKind&quot;: &quot;topic&quot;
+            }
+          },
+          {
+            &quot;label&quot;: &quot;Task&quot;,
+            &quot;related&quot;: [
+              &quot;task&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Project&quot;,
+            &quot;related&quot;: [
+              &quot;project&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Lanes&quot;,
+            &quot;related&quot;: [
+              &quot;lane&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Panes&quot;,
+            &quot;related&quot;: [
+              &quot;pane&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Documents&quot;,
+            &quot;related&quot;: [
+              &quot;document&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Files&quot;,
+            &quot;related&quot;: [
+              &quot;file.ref&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Links&quot;,
+            &quot;related&quot;: [
+              &quot;link&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Context&quot;,
+            &quot;related&quot;: [
+              &quot;context&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Pull Requests&quot;,
+            &quot;related&quot;: [
+              &quot;pr&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Branches&quot;,
+            &quot;related&quot;: [
+              &quot;branch&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Worktrees&quot;,
+            &quot;related&quot;: [
+              &quot;worktree&quot;
+            ]
+          },
+          {
+            &quot;label&quot;: &quot;Pane Topics&quot;,
+            &quot;related&quot;: [
+              &quot;pane&quot;,
+              &quot;turn&quot;,
+              &quot;topic&quot;
+            ],
+            &quot;where&quot;: {
+              &quot;recordKind&quot;: &quot;topic&quot;
+            }
+          }
+        ]
+      }
+    },
+    {
+      &quot;id&quot;: &quot;thread&quot;,
+      &quot;title&quot;: &quot;Conversation · r Reply · g e Switches&quot;,
+      &quot;kind&quot;: &quot;list&quot;,
+      &quot;mode&quot;: &quot;conversation-thread&quot;,
+      &quot;itemMode&quot;: &quot;conversation-thread&quot;,
+      &quot;baseMode&quot;: &quot;conversation-tree&quot;,
+      &quot;baseModes&quot;: [
+        &quot;browse&quot;
+      ],
+      &quot;viewKey&quot;: &quot;tree&quot;,
+      &quot;heightPct&quot;: 58,
+      &quot;viewParams&quot;: {
+        &quot;dependencyKinds&quot;: [
+          &quot;turn&quot;,
+          &quot;pane&quot;,
+          &quot;topic&quot;,
+          &quot;note&quot;,
+          &quot;question&quot;,
+          &quot;lane&quot;,
+          &quot;document&quot;,
+          &quot;context&quot;
+        ]
+      },
+      &quot;source&quot;: {
+        &quot;from&quot;: &quot;record&quot;
+      },
+      &quot;outline&quot;: {
+        &quot;parent&quot;: &quot;&quot;,
+        &quot;order&quot;: &quot;&quot;,
+        &quot;siblings&quot;: &quot;source&quot;,
+        &quot;openDrawers&quot;: true,
+        &quot;rows&quot;: [
+          {
+            &quot;kind&quot;: &quot;turn&quot;,
+            &quot;badge&quot;: &quot;[PROMPT]&quot;,
+            &quot;tone&quot;: &quot;accent&quot;,
+            &quot;fields&quot;: [
+              &quot;prompt&quot;,
+              &quot;title&quot;
+            ]
+          }
+        ],
+        &quot;drawers&quot;: [
+          {
+            &quot;kind&quot;: &quot;task&quot;,
+            &quot;sortBy&quot;: [
+              &quot;startedAt&quot;,
+              &quot;createdAt&quot;
+            ],
+            &quot;empty&quot;: &quot;No notes, lanes, questions or turns yet&quot;,
+            &quot;sources&quot;: [
+              {
+                &quot;badge&quot;: &quot;[NOTE]&quot;,
+                &quot;tone&quot;: &quot;accent&quot;,
+                &quot;fields&quot;: [
+                  &quot;body&quot;,
+                  &quot;title&quot;
+                ],
+                &quot;source&quot;: {
+                  &quot;from&quot;: &quot;related&quot;,
+                  &quot;kind&quot;: &quot;note&quot;
+                }
+              },
+              {
+                &quot;badge&quot;: &quot;[LANE]&quot;,
+                &quot;tone&quot;: &quot;info&quot;,
+                &quot;source&quot;: {
+                  &quot;from&quot;: &quot;related&quot;,
+                  &quot;kind&quot;: &quot;lane&quot;
+                }
+              },
+              {
+                &quot;badge&quot;: &quot;[ASK]&quot;,
+                &quot;tone&quot;: &quot;state.needs-input&quot;,
+                &quot;fields&quot;: [
+                  &quot;prompt&quot;,
+                  &quot;title&quot;
+                ],
+                &quot;source&quot;: {
+                  &quot;from&quot;: &quot;related&quot;,
+                  &quot;kind&quot;: &quot;question&quot;,
+                  &quot;via&quot;: [
+                    &quot;pane&quot;
+                  ],
+                  &quot;viaWhere&quot;: {
+                    &quot;task&quot;: &quot;&quot;
+                  }
+                }
+              },
+              {
+                &quot;badge&quot;: &quot;[PROMPT]&quot;,
+                &quot;tone&quot;: &quot;accent&quot;,
+                &quot;fields&quot;: [
+                  &quot;prompt&quot;,
+                  &quot;title&quot;
+                ],
+                &quot;source&quot;: {
+                  &quot;from&quot;: &quot;related&quot;,
+                  &quot;kind&quot;: &quot;turn&quot;,
+                  &quot;via&quot;: [
+                    &quot;pane&quot;
+                  ],
+                  &quot;viaWhere&quot;: {
+                    &quot;task&quot;: &quot;&quot;
+                  }
+                }
+              }
+            ]
+          },
+          {
+            &quot;kind&quot;: &quot;topic&quot;,
+            &quot;branch&quot;: true,
+            &quot;count&quot;: &quot;turn&quot;,
+            &quot;groupBy&quot;: &quot;pane&quot;,
+            &quot;sortBy&quot;: [
+              &quot;startedAt&quot;,
+              &quot;createdAt&quot;
+            ],
+            &quot;empty&quot;: &quot;No turns on this topic yet&quot;,
+            &quot;sources&quot;: [
+              {
+                &quot;badge&quot;: &quot;[PROMPT]&quot;,
+                &quot;tone&quot;: &quot;accent&quot;,
+                &quot;fields&quot;: [
+                  &quot;prompt&quot;,
+                  &quot;title&quot;
+                ],
+                &quot;source&quot;: {
+                  &quot;from&quot;: &quot;related&quot;,
+                  &quot;kind&quot;: &quot;turn&quot;
+                }
+              }
+            ]
+          }
+        ],
+        &quot;drawersFrom&quot;: &quot;activity_ledger/ledger&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;prompt&quot;,
+      &quot;title&quot;: &quot;Prompt&quot;,
+      &quot;kind&quot;: &quot;detail&quot;,
+      &quot;viewKey&quot;: &quot;composer&quot;,
+      &quot;mode&quot;: &quot;conversation-prompt&quot;,
+      &quot;heightPct&quot;: 20,
+      &quot;viewParams&quot;: {
+        &quot;submitVerb&quot;: &quot;conversation.reply&quot;,
+        &quot;submitArgs&quot;: {
+          &quot;message&quot;: &quot;$step.input&quot;
+        },
+        &quot;placeholder&quot;: &quot;Write to the agent of this conversation&quot;,
+        &quot;minHeight&quot;: 3,
+        &quot;hint&quot;: &quot;enter sends to its live pane, or starts a new agent told what was said · shift+enter new line · ctrl+k back to the conversation&quot;
+      }
+    }
+  ]
+}</pre></details>
+<h2>Symbols</h2><p><b class="t internal">INTERNAL</b> same type or package function · <b class="t cross-type">CROSS-TYPE</b> a method of another type in the package · <b class="t cross-subsystem">CROSS-SUBSYSTEM</b> another package.</p><h3 class="file">data/conversation_prompt.go</h3><article class="sym" id="data-conversation_prompt-go-ConversationTurn"><h4><em>struct</em> ConversationTurn </h4><p>ConversationTurn is one prompt and its reply.</p><table><tr><td><code>Prompt, Response</code></td><td><code><i>string</i></code></td><td></td></tr></table></article><article class="sym" id="data-conversation_prompt-go-ConversationSeed"><h4><em>struct</em> ConversationSeed </h4><p>ConversationSeed is what an agent that was not there needs to carry a
+conversation on: what it is about, what was said, oldest first, and the
+context linked to it.</p><table><tr><td><code>Title</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Summary</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Turns</code></td><td><code>[]ConversationTurn</code></td><td></td></tr><tr><td><code>Context</code></td><td><code>[]<i>string</i></code></td><td>compact Markdown, one entry per record</td></tr></table></article><article class="sym" id="data-conversation_prompt-go-ConversationSeed-Prompt"><h4><em>method</em> ConversationSeed.Prompt <b class="t pure">PURE</b></h4><p>Prompt writes the seed followed by the owner&#x27;s new message.</p><pre><i>func</i> (s ConversationSeed) Prompt(message <i>string</i>) <i>string</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>seedText</code></li></ul></details></article><article class="sym" id="data-conversation_prompt-go-seedText"><h4><em>func</em> seedText <b class="t pure">PURE</b></h4><pre><i>func</i> seedText(text <i>string</i>) <i>string</i></pre></article><h3 class="file">data/history_match.go</h3><article class="sym" id="data-history_match-go-ChangeMatch"><h4><em>struct</em> ChangeMatch </h4><p>ChangeMatch picks change sets by what they did: those with one of Actions,
+and those that set a status column to one of Statuses.</p><table><tr><td><code>Actions</code></td><td><code>[]<i>string</i></code></td><td></td></tr><tr><td><code>Statuses</code></td><td><code>[]<i>string</i></code></td><td></td></tr></table></article><article class="sym" id="data-history_match-go-ChangeMatch-Matched"><h4><em>method</em> ChangeMatch.Matched <b class="t pure">PURE</b><b class="t cross-type">CROSS-TYPE</b></h4><p>Matched returns the changes of cs that match, and the action or status that
+matched. A change set whose action matches matches with every change.</p><pre><i>func</i> (m ChangeMatch) Matched(registry *Registry, cs ChangeSet) ([]FieldChange, <i>string</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Registry.Get</code></li></ul></details></article><article class="sym" id="data-history_match-go-Store-HistoryMatching"><h4><em>method</em> Store.HistoryMatching <b class="t cross-type">CROSS-TYPE</b></h4><p>HistoryMatching returns up to limit change sets that match, newest first:
+all of them, or the ones that touched ref.</p><pre><i>func</i> (s *Store) HistoryMatching(ref *core.Ref, match ChangeMatch, limit <i>int</i>) ([]ChangeSet, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>scanChangeSet</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>ChangeMatch.Matched</code></li><li><b class="t internal">INTERNAL</b> <code>Store.Registry</code></li></ul></details></article><h3 class="file">ext/transcripts/shapes.go</h3><article class="sym" id="ext-transcripts-shapes-go-line"><h4><em>struct</em> line </h4><p>line holds the fields of every supported shape.</p><table><tr><td><code>Type</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Timestamp</code></td><td><code>time.Time</code></td><td></td></tr><tr><td><code>CreatedAt</code></td><td><code>time.Time</code></td><td></td></tr><tr><td><code>IsMeta</code></td><td><code><i>bool</i></code></td><td></td></tr><tr><td><code>Sidechain</code></td><td><code><i>bool</i></code></td><td></td></tr><tr><td><code>Message</code></td><td><code>*message</code></td><td>Claude, OMP</td></tr><tr><td><code>Attached</code></td><td><code>*attachment</code></td><td>Claude</td></tr><tr><td><code>Payload</code></td><td><code>*payload</code></td><td>Codex</td></tr><tr><td><code>Content</code></td><td><code>json.RawMessage</code></td><td>Antigravity</td></tr><tr><td><code>Thinking</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>ToolCalls</code></td><td><code>[]call</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-shapes-go-message"><h4><em>struct</em> message </h4><table><tr><td><code>Role</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Content</code></td><td><code>json.RawMessage</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-shapes-go-attachment"><h4><em>struct</em> attachment </h4><table><tr><td><code>Type</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Prompt</code></td><td><code>json.RawMessage</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-shapes-go-payload"><h4><em>struct</em> payload </h4><table><tr><td><code>Type</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Role</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Name</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Arguments</code></td><td><code>json.RawMessage</code></td><td></td></tr><tr><td><code>Input</code></td><td><code>json.RawMessage</code></td><td></td></tr><tr><td><code>Content</code></td><td><code>json.RawMessage</code></td><td></td></tr><tr><td><code>Summary</code></td><td><code>[]block</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-shapes-go-call"><h4><em>struct</em> call </h4><table><tr><td><code>Name</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Args</code></td><td><code>json.RawMessage</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-shapes-go-block"><h4><em>struct</em> block </h4><table><tr><td><code>Type</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Text</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Thinking</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Name</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Input</code></td><td><code>json.RawMessage</code></td><td></td></tr><tr><td><code>Arguments</code></td><td><code>json.RawMessage</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-shapes-go-parseLine"><h4><em>func</em> parseLine <b class="t pure">PURE</b><b class="t cross-type">CROSS-TYPE</b></h4><p>parseLine reads one log line. A line of another shape, or that records
+nothing the agent was sent, thought, called or wrote, has no entries.</p><pre><i>func</i> parseLine(raw []byte) []Entry</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>clip</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>payload.entries</code></li><li><b class="t internal">INTERNAL</b> <code>addPrompt</code></li><li><b class="t internal">INTERNAL</b> <code>plainText</code></li><li><b class="t internal">INTERNAL</b> <code>argumentText</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>message.entries</code></li></ul></details></article><article class="sym" id="ext-transcripts-shapes-go-message-entries"><h4><em>method</em> message.entries </h4><pre><i>func</i> (m message) entries(add <i>func</i>(kind, tool, text <i>string</i>))</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>addPrompt</code></li><li><b class="t internal">INTERNAL</b> <code>plainText</code></li><li><b class="t internal">INTERNAL</b> <code>contentBlocks</code></li><li><b class="t internal">INTERNAL</b> <code>argumentText</code></li></ul></details></article><article class="sym" id="ext-transcripts-shapes-go-payload-entries"><h4><em>method</em> payload.entries </h4><pre><i>func</i> (p payload) entries(add <i>func</i>(kind, tool, text <i>string</i>))</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>argumentText</code></li><li><b class="t internal">INTERNAL</b> <code>addPrompt</code></li><li><b class="t internal">INTERNAL</b> <code>plainText</code></li></ul></details></article><article class="sym" id="ext-transcripts-shapes-go-addPrompt"><h4><em>func</em> addPrompt </h4><p>addPrompt leaves out what a harness sends in the user&#x27;s name: instruction
+files and tagged environment blocks.</p><pre><i>func</i> addPrompt(add <i>func</i>(kind, tool, text <i>string</i>), text <i>string</i>)</pre></article><article class="sym" id="ext-transcripts-shapes-go-contentBlocks"><h4><em>func</em> contentBlocks <b class="t pure">PURE</b></h4><pre><i>func</i> contentBlocks(raw json.RawMessage) ([]block, <i>bool</i>)</pre></article><article class="sym" id="ext-transcripts-shapes-go-plainText"><h4><em>func</em> plainText <b class="t pure">PURE</b></h4><p>plainText joins the text of a string or of a list of text blocks.</p><pre><i>func</i> plainText(raw json.RawMessage) <i>string</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>contentBlocks</code></li></ul></details></article><article class="sym" id="ext-transcripts-shapes-go-argumentText"><h4><em>func</em> argumentText <b class="t pure">PURE</b></h4><p>argumentText is the telling argument of a call, or all of them as written.</p><pre><i>func</i> argumentText(raw json.RawMessage) <i>string</i></pre></article><article class="sym" id="ext-transcripts-shapes-go-clip"><h4><em>func</em> clip <b class="t pure">PURE</b></h4><pre><i>func</i> clip(text <i>string</i>) <i>string</i></pre></article><h3 class="file">ext/transcripts/transcripts.go</h3><article class="sym" id="ext-transcripts-transcripts-go-Entry"><h4><em>struct</em> Entry </h4><p>Entry is one thing that happened in a session.</p><table><tr><td><code>At</code></td><td><code>time.Time</code></td><td></td></tr><tr><td><code>Kind</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Tool</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Text</code></td><td><code><i>string</i></code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-transcripts-go-session"><h4><em>struct</em> session <b class="t zero">ZERO EXPORTED FIELDS</b></h4><table><tr><td><code>size</code></td><td><code><i>int64</i></code></td><td>bytes parsed, up to the end of a line</td></tr><tr><td><code>entries</code></td><td><code>[]Entry</code></td><td></td></tr><tr><td><code>used</code></td><td><code><i>int64</i></code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-transcripts-go-Reader"><h4><em>struct</em> Reader <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>Reader keeps the logs it has parsed, so reading one again costs only the
+lines written since.</p><table><tr><td><code>mu</code></td><td><code>sync.Mutex</code></td><td></td></tr><tr><td><code>clock</code></td><td><code><i>int64</i></code></td><td></td></tr><tr><td><code>sessions</code></td><td><code><i>map</i>[<i>string</i>]*session</code></td><td></td></tr></table></article><article class="sym" id="ext-transcripts-transcripts-go-NewReader"><h4><em>func</em> NewReader <b class="t argless">ARGLESS</b></h4><p>NewReader returns a reader with nothing parsed.</p><pre><i>func</i> NewReader() *Reader</pre></article><article class="sym" id="ext-transcripts-transcripts-go-Reader-Between"><h4><em>method</em> Reader.Between </h4><p>Between returns the entries of the log at path from start up to end, in
+file order. A zero end reads to the end of the log.</p><pre><i>func</i> (r *Reader) Between(path <i>string</i>, start, end time.Time) ([]Entry, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Reader.read</code></li></ul></details></article><article class="sym" id="ext-transcripts-transcripts-go-Reader-read"><h4><em>method</em> Reader.read <b class="t cross-type">CROSS-TYPE</b></h4><pre><i>func</i> (r *Reader) read(path <i>string</i>) ([]Entry, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>session.extend</code></li><li><b class="t internal">INTERNAL</b> <code>Reader.evict</code></li></ul></details></article><article class="sym" id="ext-transcripts-transcripts-go-session-extend"><h4><em>method</em> session.extend </h4><pre><i>func</i> (s *session) extend(path <i>string</i>) <i>error</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>parseLine</code></li></ul></details></article><article class="sym" id="ext-transcripts-transcripts-go-Reader-evict"><h4><em>method</em> Reader.evict <b class="t argless">ARGLESS</b></h4><pre><i>func</i> (r *Reader) evict()</pre></article><h3 class="file">subsystems/activity/activity.go</h3><article class="sym" id="subsystems-activity-activity-go-Activity"><h4><em>struct</em> Activity <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>Activity is the entry point for activity events and the ledger over them.</p><table><tr><td><code>engine</code></td><td><code>*engine</code></td><td></td></tr></table></article><article class="sym" id="subsystems-activity-activity-go-New"><h4><em>func</em> New </h4><p>New reads turns and panes through reader and destructive changes through
+changes, which may be nil.</p><pre><i>func</i> New(reader values.GraphReader, changes ChangeSource) *Activity</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>newEngine</code></li></ul></details></article><article class="sym" id="subsystems-activity-activity-go-Activity-Reader"><h4><em>method</em> Activity.Reader <b class="t argless">ARGLESS</b></h4><p>Reader answers activity.event records.</p><pre><i>func</i> (a *Activity) Reader() values.GraphReader</pre></article><article class="sym" id="subsystems-activity-activity-go-Activity-Ledger"><h4><em>method</em> Activity.Ledger <b class="t cross-type">CROSS-TYPE</b></h4><p>Ledger lists turns and destructive changes together, newest first: those
+around subject, or all of them when subject is empty.</p><pre><i>func</i> (a *Activity) Ledger(subject values.Record, options LedgerOptions) (values.RecordSet, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>engine.ledger</code></li></ul></details></article><h3 class="file">subsystems/activity/engine.go</h3><article class="sym" id="subsystems-activity-engine-go-engine"><h4><em>struct</em> engine <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>engine answers activity.event records. Events are told from their turn each
+time they are asked for; those told before are kept by id, so a write that
+looks one up needs no query of its own.</p><table><tr><td><code>reader</code></td><td><code>values.GraphReader</code></td><td></td></tr><tr><td><code>changes</code></td><td><code>ChangeSource</code></td><td></td></tr><tr><td><code>logs</code></td><td><code>*transcripts.Reader</code></td><td></td></tr><tr><td><code>mu</code></td><td><code>sync.Mutex</code></td><td></td></tr><tr><td><code>events</code></td><td><code><i>map</i>[<i>string</i>]values.Record</code></td><td></td></tr><tr><td><code>live</code></td><td><code><i>map</i>[<i>string</i>]<i>int64</i></code></td><td>logs of running turns, by the size last seen</td></tr><tr><td><code>revision</code></td><td><code>atomic.Int64</code></td><td></td></tr><tr><td><code>nextProbe</code></td><td><code>atomic.Int64</code></td><td></td></tr></table></article><article class="sym" id="subsystems-activity-engine-go-newEngine" data-boundary><h4><em>func</em> newEngine <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> newEngine(reader values.GraphReader, changes ChangeSource) *engine</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>transcripts.NewReader</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-engine-ListsBy"><h4><em>method</em> engine.ListsBy <b class="t argless">ARGLESS</b></h4><p>ListsBy names the filters that pick which events are read.</p><pre><i>func</i> (e *engine) ListsBy() []<i>string</i></pre></article><article class="sym" id="subsystems-activity-engine-go-engine-Query" data-boundary><h4><em>method</em> engine.Query <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>Query lists the events of one turn, or those of the latest turns with the
+latest destructive changes.</p><pre><i>func</i> (e *engine) Query(spec values.QuerySpec) (values.RecordSet, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>refValue</code></li><li><b class="t internal">INTERNAL</b> <code>engine.Related</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.QuerySpec.SelectRecords</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Query</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RecordSet.Items</code></li><li><b class="t internal">INTERNAL</b> <code>engine.turnEvents</code></li><li><b class="t internal">INTERNAL</b> <code>engine.milestones</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-refValue" data-boundary><h4><em>func</em> refValue <b class="t pure">PURE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> refValue(value <i>any</i>) (values.Ref, <i>bool</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-engine-Load"><h4><em>method</em> engine.Load </h4><p>Load reads one event by id: &quot;&lt;turn&gt;/&lt;n&gt;&quot;, &quot;&lt;turn&gt;/reply&quot; or &quot;change/&lt;n&gt;&quot;.</p><pre><i>func</i> (e *engine) Load(ref values.Ref) (values.Record, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>engine.Related</code></li><li><b class="t internal">INTERNAL</b> <code>engine.milestone</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-engine-Related" data-boundary><h4><em>method</em> engine.Related <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>Related answers the events of a turn.</p><pre><i>func</i> (e *engine) Related(from values.Ref, kind <i>string</i>) ([]values.Record, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Load</code></li><li><b class="t internal">INTERNAL</b> <code>engine.turnEvents</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-engine-Schema"><h4><em>method</em> engine.Schema </h4><p>Schema declares nothing: the noun file holds the fields, and the store
+answers with them when its source has none to add.</p><pre><i>func</i> (e *engine) Schema(<i>string</i>) (values.Schema, <i>bool</i>)</pre></article><article class="sym" id="subsystems-activity-engine-go-engine-Rev"><h4><em>method</em> engine.Rev <b class="t argless">ARGLESS</b></h4><p>Rev grows when the log of a running turn that was read has grown since.</p><pre><i>func</i> (e *engine) Rev() <i>int64</i></pre></article><article class="sym" id="subsystems-activity-engine-go-engine-turnEvents" data-boundary><h4><em>method</em> engine.turnEvents <b class="t cross-type">CROSS-TYPE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>turnEvents reads a turn&#x27;s events. A turn whose log is gone still has the
+reply the store keeps.</p><pre><i>func</i> (e *engine) turnEvents(turn values.Record) []values.Record</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>newTurnSpan</code></li><li><b class="t internal">INTERNAL</b> <code>engine.logPath</code></li><li><b class="t internal">INTERNAL</b> <code>engine.watch</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>turnSpan.window</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>transcripts.Reader.Between</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>turnSpan.Events</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Event.Record</code></li><li><b class="t internal">INTERNAL</b> <code>engine.remember</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-engine-watch"><h4><em>method</em> engine.watch </h4><pre><i>func</i> (e *engine) watch(path <i>string</i>)</pre></article><article class="sym" id="subsystems-activity-engine-go-engine-remember" data-boundary><h4><em>method</em> engine.remember <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (e *engine) remember(rows []values.Record)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li></ul></details></article><article class="sym" id="subsystems-activity-engine-go-engine-logPath" data-boundary><h4><em>method</em> engine.logPath <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>logPath finds the log of the turn&#x27;s session. A pane names the log of its
+current session; the logs of its earlier ones lie beside it.</p><pre><i>func</i> (e *engine) logPath(turn values.Record) <i>string</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.AsRef</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Load</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.DisplayText</code></li></ul></details></article><h3 class="file">subsystems/activity/event.go</h3><article class="sym" id="subsystems-activity-event-go-Event"><h4><em>struct</em> Event <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>Event is one thing that happened on a turn, or one destructive change.</p><table><tr><td><code>id, kind, tool, text, action</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>turn, record</code></td><td><code>values.Ref</code></td><td></td></tr><tr><td><code>at</code></td><td><code>time.Time</code></td><td></td></tr></table></article><article class="sym" id="subsystems-activity-event-go-Event-Record" data-boundary><h4><em>method</em> Event.Record <b class="t argless">ARGLESS</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>Record is the event as an activity.event record, with secrets masked.</p><pre><i>func</i> (e Event) Record() values.Record</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>panesearch.MaskSecrets</code></li><li><b class="t internal">INTERNAL</b> <code>oneLine</code></li><li><b class="t internal">INTERNAL</b> <code>stamp</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.NewRecord</code></li></ul></details></article><article class="sym" id="subsystems-activity-event-go-stamp"><h4><em>func</em> stamp </h4><pre><i>func</i> stamp(at time.Time) <i>string</i></pre></article><article class="sym" id="subsystems-activity-event-go-oneLine"><h4><em>func</em> oneLine <b class="t pure">PURE</b></h4><pre><i>func</i> oneLine(text <i>string</i>) <i>string</i></pre></article><article class="sym" id="subsystems-activity-event-go-turnSpan"><h4><em>struct</em> turnSpan <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>turnSpan is the part of a turn its events are told from.</p><table><tr><td><code>ref</code></td><td><code>values.Ref</code></td><td></td></tr><tr><td><code>prompt, response</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>start, end</code></td><td><code>time.Time</code></td><td>end is zero while the turn runs</td></tr></table></article><article class="sym" id="subsystems-activity-event-go-newTurnSpan" data-boundary><h4><em>func</em> newTurnSpan <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> newTurnSpan(turn values.Record) turnSpan</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.DisplayText</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li><li><b class="t internal">INTERNAL</b> <code>parseTime</code></li></ul></details></article><article class="sym" id="subsystems-activity-event-go-parseTime" data-boundary><h4><em>func</em> parseTime <b class="t pure">PURE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> parseTime(rec values.Record, fields ...<i>string</i>) time.Time</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.DisplayText</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li></ul></details></article><article class="sym" id="subsystems-activity-event-go-turnSpan-window"><h4><em>method</em> turnSpan.window <b class="t pure">PURE</b><b class="t argless">ARGLESS</b></h4><p>window is the stretch of the log to look for the turn&#x27;s events in. Turn
+times are whole seconds, so the end takes in the second it names.</p><pre><i>func</i> (t turnSpan) window() (start, end time.Time)</pre></article><article class="sym" id="subsystems-activity-event-go-turnSpan-Events"><h4><em>method</em> turnSpan.Events <b class="t pure">PURE</b></h4><p>Events tells the turn from the log entries of its window. Text the agent
+wrote before its last message was said on the way there, so it counts as
+reasoning; the last message is the reply once the turn has ended.</p><pre><i>func</i> (t turnSpan) Events(entries []transcripts.Entry) []Event</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>turnSpan.own</code></li></ul></details></article><article class="sym" id="subsystems-activity-event-go-turnSpan-own"><h4><em>method</em> turnSpan.own <b class="t pure">PURE</b></h4><p>own drops the entries of the turn before and the turn&#x27;s own prompt, which
+the turn&#x27;s row already shows.</p><pre><i>func</i> (t turnSpan) own(entries []transcripts.Entry) []transcripts.Entry</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>oneLine</code></li></ul></details></article><h3 class="file">subsystems/activity/ledger.go</h3><article class="sym" id="subsystems-activity-ledger-go-Destructive"><h4><em>struct</em> Destructive </h4><p>Destructive says which changes count as destructive.</p><table><tr><td><code>Actions</code></td><td><code>[]<i>string</i></code></td><td></td></tr><tr><td><code>Statuses</code></td><td><code>[]<i>string</i></code></td><td></td></tr></table></article><article class="sym" id="subsystems-activity-ledger-go-Milestone"><h4><em>struct</em> Milestone </h4><p>Milestone is one destructive change set: what it did to Ref and to how many
+other records.</p><table><tr><td><code>Number</code></td><td><code><i>int64</i></code></td><td></td></tr><tr><td><code>Action</code></td><td><code><i>string</i></code></td><td>the change set&#x27;s action, or the status it set</td></tr><tr><td><code>Actor</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Ref</code></td><td><code>values.Ref</code></td><td></td></tr><tr><td><code>Title</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Others</code></td><td><code><i>int</i></code></td><td></td></tr><tr><td><code>At</code></td><td><code>time.Time</code></td><td></td></tr></table></article><article class="sym" id="subsystems-activity-ledger-go-ChangeSource"><h4><em>iface</em> ChangeSource </h4><p>ChangeSource reads destructive change sets, newest first: those that
+touched ref, or any when ref is empty.</p><table><tr><td><code>DestructiveChanges</code></td><td><code>(ref values.Ref, rules Destructive, limit <i>int</i>) ([]Milestone, <i>error</i>)</code></td><td></td></tr><tr><td><code>DestructiveChange</code></td><td><code>(number <i>int64</i>, rules Destructive) (Milestone, <i>bool</i>, <i>error</i>)</code></td><td></td></tr></table></article><article class="sym" id="subsystems-activity-ledger-go-LedgerOptions"><h4><em>struct</em> LedgerOptions </h4><p>LedgerOptions bounds a ledger.</p><table><tr><td><code>Limit</code></td><td><code><i>int</i></code></td><td>most rows listed</td></tr><tr><td><code>Destructive</code></td><td><code><i>bool</i></code></td><td>whether destructive changes are listed</td></tr></table></article><article class="sym" id="subsystems-activity-ledger-go-destructiveRules"><h4><em>func</em> destructiveRules <b class="t argless">ARGLESS</b></h4><pre><i>func</i> destructiveRules() (Destructive, <i>error</i>)</pre></article><article class="sym" id="subsystems-activity-ledger-go-Milestone-event"><h4><em>method</em> Milestone.event <b class="t pure">PURE</b><b class="t argless">ARGLESS</b></h4><pre><i>func</i> (c Milestone) event() Event</pre></article><article class="sym" id="subsystems-activity-ledger-go-engine-milestones"><h4><em>method</em> engine.milestones <b class="t cross-type">CROSS-TYPE</b></h4><pre><i>func</i> (e *engine) milestones(ref values.Ref, limit <i>int</i>) ([]values.Record, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>destructiveRules</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>ChangeSource.DestructiveChanges</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Event.Record</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Milestone.event</code></li><li><b class="t internal">INTERNAL</b> <code>engine.remember</code></li></ul></details></article><article class="sym" id="subsystems-activity-ledger-go-engine-milestone"><h4><em>method</em> engine.milestone <b class="t cross-type">CROSS-TYPE</b></h4><pre><i>func</i> (e *engine) milestone(id <i>string</i>) (<i>bool</i>, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>destructiveRules</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>ChangeSource.DestructiveChange</code></li><li><b class="t internal">INTERNAL</b> <code>engine.remember</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Event.Record</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Milestone.event</code></li></ul></details></article><article class="sym" id="subsystems-activity-ledger-go-engine-ledger" data-boundary><h4><em>method</em> engine.ledger <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (e *engine) ledger(subject values.Record, options LedgerOptions) (values.RecordSet, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>engine.turnsAround</code></li><li><b class="t internal">INTERNAL</b> <code>engine.milestones</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.NewRecordSet</code></li><li><b class="t internal">INTERNAL</b> <code>mergeLedger</code></li></ul></details></article><article class="sym" id="subsystems-activity-ledger-go-engine-turnsAround" data-boundary><h4><em>method</em> engine.turnsAround <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>turnsAround lists the turns of subject: its own, and those of its panes.</p><pre><i>func</i> (e *engine) turnsAround(subject values.Record, limit <i>int</i>) ([]values.Record, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Query</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RecordSet.Items</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Related</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.ReadRelatedBatch</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.AsRef</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li></ul></details></article><article class="sym" id="subsystems-activity-ledger-go-mergeLedger" data-boundary><h4><em>func</em> mergeLedger <b class="t pure">PURE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>mergeLedger orders turns and milestones together, newest first, and keeps
+the latest limit rows.</p><pre><i>func</i> mergeLedger(turns, milestones []values.Record, limit <i>int</i>) []values.Record</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Kind</code></li><li><b class="t internal">INTERNAL</b> <code>parseTime</code></li></ul></details></article><h3 class="file">subsystems/conversations.go</h3><article class="sym" id="subsystems-conversations-go-Prototype-serveActivity" data-boundary><h4><em>method</em> Prototype.serveActivity <b class="t cross-type">CROSS-TYPE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>serveActivity answers activity.event records and the ledger over them.</p><pre><i>func</i> (p *Prototype) serveActivity(reader *peerReader)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>records.Records.Reader</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>activity.New</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>records.Records.Serve</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>activity.Activity.Reader</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>peerReader.serve</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>ui.UI.RegisterCollectionProjection</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-Prototype-projectActivityLedger" data-boundary><h4><em>method</em> Prototype.projectActivityLedger <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (p *Prototype) projectActivityLedger(_ values.Route, subject values.Record) (values.RecordSet, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>activity.Activity.Ledger</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.SettingsReader.Int</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.SettingsReader.Bool</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RecordSet.WithReader</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-destructiveChanges"><h4><em>struct</em> destructiveChanges <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>destructiveChanges reads the store&#x27;s change sets for the ledger.</p><table><tr><td><code>store</code></td><td><code>*data.Store</code></td><td></td></tr><tr><td><code>reader</code></td><td><code>values.GraphReader</code></td><td></td></tr></table></article><article class="sym" id="subsystems-conversations-go-destructiveChanges-DestructiveChanges" data-boundary><h4><em>method</em> destructiveChanges.DestructiveChanges <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (c destructiveChanges) DestructiveChanges(ref values.Ref, rules activity.Destructive, limit <i>int</i>) ([]activity.Milestone, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.Store.HistoryMatching</code></li><li><b class="t internal">INTERNAL</b> <code>destructiveChanges.change</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-destructiveChanges-DestructiveChange" data-boundary><h4><em>method</em> destructiveChanges.DestructiveChange <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (c destructiveChanges) DestructiveChange(number <i>int64</i>, rules activity.Destructive) (activity.Milestone, <i>bool</i>, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.Store.ChangeSet</code></li><li><b class="t internal">INTERNAL</b> <code>destructiveChanges.change</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-destructiveChanges-change" data-boundary><h4><em>method</em> destructiveChanges.change <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (c destructiveChanges) change(set data.ChangeSet, match data.ChangeMatch) (activity.Milestone, <i>bool</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.ChangeMatch.Matched</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.Store.Registry</code></li><li><b class="t internal">INTERNAL</b> <code>destructiveChanges.title</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-destructiveChanges-title" data-boundary><h4><em>method</em> destructiveChanges.title <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>title names a record as its noun and its human title, never by its id.</p><pre><i>func</i> (c destructiveChanges) title(ref values.Ref) <i>string</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Schema</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Load</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.HumanTitle</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.String</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-Prototype-stepConversationSend" data-boundary><h4><em>method</em> Prototype.stepConversationSend <b class="t cross-type">CROSS-TYPE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>stepConversationSend sends a message to the agent a conversation is with. A
+task has a thread of its own and replies through it. Any other record&#x27;s
+conversation is its turns: the message goes to the newest of their panes
+that is still live, or to a new agent told what was said.</p><pre><i>func</i> (p *Prototype) stepConversationSend(rs values.RunState, args values.Args) values.RunState</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Prototype.conversationSubject</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Fail</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Args.String</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Kind</code></li><li><b class="t internal">INTERNAL</b> <code>cloneTaskThreadArgs</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.stepTaskReplyFollowUp</code></li><li><b class="t internal">INTERNAL</b> <code>resolveThreadDeliveryMode</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>activity.Activity.Ledger</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.SettingsReader.Int</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RecordSet.Items</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.conversationPane</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.HumanTitle</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.deliverPanePrompt</code></li><li><b class="t internal">INTERNAL</b> <code>shortThreadSummary</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.String</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Err</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>paneDelivery.queued</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.WithValue</code></li><li><b class="t internal">INTERNAL</b> <code>notify</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.spawnConversation</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-Prototype-conversationSubject" data-boundary><h4><em>method</em> Prototype.conversationSubject <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (p *Prototype) conversationSubject(rs values.RunState, args values.Args) (values.Record, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>optionalThreadRef</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Screen.ActiveRoute</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Screen</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Load</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-Prototype-conversationPane" data-boundary><h4><em>method</em> Prototype.conversationPane <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>conversationPane is the newest pane of turns, newest first, that still
+runs. target &quot;new&quot; asks for a new agent instead.</p><pre><i>func</i> (p *Prototype) conversationPane(turns []values.Record, args values.Args) (values.Record, <i>bool</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Args.String</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.AsRef</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.threadPaneLive</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Load</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-Prototype-spawnConversation" data-boundary><h4><em>method</em> Prototype.spawnConversation <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>spawnConversation starts an agent where the last one worked, told what the
+conversation is about and how it went.</p><pre><i>func</i> (p *Prototype) spawnConversation(rs values.RunState, args values.Args, subject values.Record, turns []values.Record, message <i>string</i>) values.RunState</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Prototype.conversationSeed</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Fail</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.HumanTitle</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.ConversationSeed.Prompt</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.AsRef</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Ref.IsZero</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.GraphReader.Load</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.DisplayText</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.stepPaneSpawn</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Err</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Value</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Args.Ref</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.WithValue</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li><li><b class="t internal">INTERNAL</b> <code>notify</code></li></ul></details></article><article class="sym" id="subsystems-conversations-go-Prototype-conversationSeed" data-boundary><h4><em>method</em> Prototype.conversationSeed <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><pre><i>func</i> (p *Prototype) conversationSeed(subject values.Record, turns []values.Record) (data.ConversationSeed, <i>error</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.HumanTitle</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Field.DisplayText</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Field</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.Store.RelatedRecords</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Kind</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.Record.Ref</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.Record.IsArchived</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>data.Store.FormatShareableContextMarkdown</code></li></ul></details></article><h3 class="file">subsystems/pane_delivery.go</h3><article class="sym" id="subsystems-pane_delivery-go-paneDelivery"><h4><em>struct</em> paneDelivery <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>paneDelivery says how a prompt reached a live pane.</p><table><tr><td><code>mode</code></td><td><code><i>string</i></code></td><td>send, queue or interrupt</td></tr><tr><td><code>busyReason</code></td><td><code><i>string</i></code></td><td>why the pane was busy, when it was</td></tr><tr><td><code>interrupted</code></td><td><code><i>bool</i></code></td><td></td></tr><tr><td><code>notified</code></td><td><code><i>bool</i></code></td><td></td></tr><tr><td><code>message</code></td><td><code>values.Map</code></td><td>the queued message</td></tr></table></article><article class="sym" id="subsystems-pane_delivery-go-paneDelivery-queued"><h4><em>method</em> paneDelivery.queued <b class="t pure">PURE</b><b class="t argless">ARGLESS</b></h4><pre><i>func</i> (d paneDelivery) queued() <i>bool</i></pre></article><article class="sym" id="subsystems-pane_delivery-go-Prototype-deliverPanePrompt" data-boundary><h4><em>method</em> Prototype.deliverPanePrompt <b class="t cross-type">CROSS-TYPE</b><b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>deliverPanePrompt sends prompt to a live pane. Without a mode, a busy pane
+gets it as mail it reads when idle; subject and thread label that mail.</p><pre><i>func</i> (p *Prototype) deliverPanePrompt(rs values.RunState, args values.Args, pane values.Ref, mode, prompt, subject, thread <i>string</i>) (values.RunState, paneDelivery)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Prototype.paneBusyReason</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>paneDelivery.queued</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>messaging.Messaging.SendSpec</code></li><li><b class="t internal">INTERNAL</b> <code>callPaneID</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.RunState.Fail</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.notifyMail</code></li><li><b class="t internal">INTERNAL</b> <code>mcpRecord</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>PaneControl.SendPane</code></li><li><b class="t internal">INTERNAL</b> <code>Prototype.stepPaneSend</code></li></ul></details></article><h3 class="file">subsystems/ui/outline_drawers.go</h3><article class="sym" id="subsystems-ui-outline_drawers-go-PageAssembler-shareDrawers" data-boundary><h4><em>method</em> PageAssembler.shareDrawers <b class="t cross-subsystem">CROSS-SUBSYSTEM</b></h4><p>shareDrawers completes a region&#x27;s outline: the rows and drawers of the
+region its drawersFrom names, under its own, without those a setting turns
+off.</p><pre><i>func</i> (a *PageAssembler) shareDrawers(rc *values.RegionConfig) <i>error</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.PageSource.PageConfig</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.OutlineConfig.Sharing</code></li><li><b class="t cross-subsystem">CROSS-SUBSYSTEM</b> <code>values.OutlineConfig.WithSettings</code></li></ul></details></article><h3 class="file">subsystems/values/outline_drawer.go</h3><article class="sym" id="subsystems-values-outline_drawer-go-OutlineRow"><h4><em>struct</em> OutlineRow </h4><p>OutlineRow says how rows read: a badge, then the first of Fields that holds
+text, on one line.</p><table><tr><td><code>Kind</code></td><td><code><i>string</i></code></td><td>rows of this kind; a drawer source names its own rows</td></tr><tr><td><code>Badge</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Tone</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Fields</code></td><td><code>[]<i>string</i></code></td><td></td></tr></table></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineDrawer"><h4><em>struct</em> OutlineDrawer </h4><p>OutlineDrawer attaches related records beneath every row of Kind. A drawer
+is read when it opens, so a long list costs nothing until then, and its
+rows are the related records themselves: they open, yank and archive as
+they do anywhere else, but take no part in the hierarchy&#x27;s order.</p><table><tr><td><code>Kind</code></td><td><code><i>string</i></code></td><td></td></tr><tr><td><code>Setting</code></td><td><code><i>string</i></code></td><td>boolean setting; false removes the drawer</td></tr><tr><td><code>Branch</code></td><td><code><i>bool</i></code></td><td>Branch shows the owner as a closed branch before the drawer is read, so
+the fold keys open it. Without it only collection.toggleDrawer does.</td></tr><tr><td><code>Count</code></td><td><code><i>string</i></code></td><td>relation counted after the owner&#x27;s title</td></tr><tr><td><code>GroupBy</code></td><td><code><i>string</i></code></td><td>reference field that puts rows under a header row</td></tr><tr><td><code>SortBy</code></td><td><code>[]<i>string</i></code></td><td>orders the rows of every source together by the first of these each row holds</td></tr><tr><td><code>Empty</code></td><td><code><i>string</i></code></td><td>the row an open drawer with no records shows</td></tr><tr><td><code>Sources</code></td><td><code>[]OutlineDrawerSource</code></td><td></td></tr></table></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineDrawerSource"><h4><em>struct</em> OutlineDrawerSource </h4><p>OutlineDrawerSource is one collection of a drawer and how its rows read.</p><table><tr><td><code>embedded</code></td><td><code>OutlineRow</code></td><td></td></tr><tr><td><code>Setting</code></td><td><code><i>string</i></code></td><td>boolean setting; false leaves the collection out</td></tr><tr><td><code>Source</code></td><td><code>SourceConfig</code></td><td></td></tr></table></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineConfig-WithSettings"><h4><em>method</em> OutlineConfig.WithSettings <b class="t cross-type">CROSS-TYPE</b></h4><p>WithSettings leaves out the drawers and drawer sources a setting turns off.</p><pre><i>func</i> (c OutlineConfig) WithSettings(settings SettingsReader) OutlineConfig</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>SettingsReader.Bool</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineConfig-Sharing"><h4><em>method</em> OutlineConfig.Sharing <b class="t pure">PURE</b></h4><p>Sharing adds the rows and drawers of other for the kinds c says nothing of.</p><pre><i>func</i> (c OutlineConfig) Sharing(other OutlineConfig) OutlineConfig</pre></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineConfig-drawerKinds"><h4><em>method</em> OutlineConfig.drawerKinds <b class="t pure">PURE</b><b class="t argless">ARGLESS</b></h4><p>drawerKinds lists the kinds the drawers read, so a change of one refreshes
+the outline.</p><pre><i>func</i> (c OutlineConfig) drawerKinds() []<i>string</i></pre></article><article class="sym" id="subsystems-values-outline_drawer-go-drawerRow"><h4><em>struct</em> drawerRow <b class="t zero">ZERO EXPORTED FIELDS</b></h4><table><tr><td><code>record</code></td><td><code>Record</code></td><td></td></tr><tr><td><code>parent</code></td><td><code>Ref</code></td><td>the owner, or the header row it is grouped under</td></tr><tr><td><code>style</code></td><td><code>OutlineRow</code></td><td></td></tr></table></article><article class="sym" id="subsystems-values-outline_drawer-go-outlineDrawers"><h4><em>struct</em> outlineDrawers <b class="t zero">ZERO EXPORTED FIELDS</b></h4><p>outlineDrawers is the drawer state of an Outline: which are open, what the
+open ones read, and where those rows sit in the current projection.</p><table><tr><td><code>toggled</code></td><td><code><i>map</i>[Ref]<i>bool</i></code></td><td></td></tr><tr><td><code>openAll</code></td><td><code><i>bool</i></code></td><td></td></tr><tr><td><code>initial</code></td><td><code><i>map</i>[Ref]<i>bool</i></code></td><td>open without having been toggled</td></tr><tr><td><code>rows</code></td><td><code><i>map</i>[Ref][]drawerRow</code></td><td></td></tr><tr><td><code>counts</code></td><td><code><i>map</i>[Ref]<i>int</i></code></td><td></td></tr><tr><td><code>under</code></td><td><code><i>map</i>[Ref][]Ref</code></td><td></td></tr><tr><td><code>owners</code></td><td><code><i>map</i>[Ref]Ref</code></td><td></td></tr><tr><td><code>styles</code></td><td><code><i>map</i>[Ref]OutlineRow</code></td><td></td></tr></table></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-rowsUnder"><h4><em>method</em> Outline.rowsUnder </h4><pre><i>func</i> (o Outline) rowsUnder(ref Ref) []Ref</pre></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-drawerFor"><h4><em>method</em> Outline.drawerFor </h4><pre><i>func</i> (o Outline) drawerFor(ref Ref) (OutlineDrawer, <i>bool</i>)</pre></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-DrawerOpen"><h4><em>method</em> Outline.DrawerOpen <b class="t pure">PURE</b></h4><p>DrawerOpen reports whether ref has a drawer and it is open.</p><pre><i>func</i> (o Outline) DrawerOpen(ref Ref) <i>bool</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.drawerFor</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-closedBranch"><h4><em>method</em> Outline.closedBranch </h4><p>closedBranch reports whether ref shows as a branch that has not been read.</p><pre><i>func</i> (o Outline) closedBranch(ref Ref) <i>bool</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.drawerFor</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.DrawerOpen</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-InDrawer"><h4><em>method</em> Outline.InDrawer <b class="t pure">PURE</b></h4><p>InDrawer reports whether ref is a drawer&#x27;s row and not one of the
+hierarchy&#x27;s own records.</p><pre><i>func</i> (o Outline) InDrawer(ref Ref) <i>bool</i></pre></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-rowOwner"><h4><em>method</em> Outline.rowOwner </h4><p>rowOwner is the hierarchy&#x27;s own row that ref belongs to.</p><pre><i>func</i> (o Outline) rowOwner(ref Ref) Ref</pre></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-Row"><h4><em>method</em> Outline.Row <b class="t pure">PURE</b><b class="t cross-type">CROSS-TYPE</b></h4><p>Row returns how rec&#x27;s row reads, with its count and on one line. False
+leaves the row to its template.</p><pre><i>func</i> (o Outline) Row(rec Record) (OutlineRow, <i>string</i>, <i>bool</i>)</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Field.DisplayText</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Field</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.HumanTitle</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-BadgeWidth"><h4><em>method</em> Outline.BadgeWidth <b class="t pure">PURE</b><b class="t argless">ARGLESS</b></h4><p>BadgeWidth is the width every badge is padded to, so labels share an edge.</p><pre><i>func</i> (o Outline) BadgeWidth() <i>int</i></pre></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-setDrawer"><h4><em>method</em> Outline.setDrawer </h4><pre><i>func</i> (o Outline) setDrawer(ref Ref, open <i>bool</i>) Outline</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.readDrawers</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-ToggleDrawer"><h4><em>method</em> Outline.ToggleDrawer </h4><p>ToggleDrawer opens or closes ref&#x27;s drawer. On a row inside a drawer with
+none of its own it closes the drawer around it.</p><pre><i>func</i> (o Outline) ToggleDrawer(ref Ref) Outline</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.drawerFor</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.DrawerOpen</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.Folded</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.Fold</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.setDrawer</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-openBranches"><h4><em>method</em> Outline.openBranches <b class="t argless">ARGLESS</b></h4><pre><i>func</i> (o Outline) openBranches() Outline</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.readDrawers</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-readDrawers"><h4><em>method</em> Outline.readDrawers <b class="t argless">ARGLESS</b><b class="t cross-type">CROSS-TYPE</b></h4><p>readDrawers reads the open drawers again, outermost first, and places them.</p><pre><i>func</i> (o Outline) readDrawers() Outline</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.keepFocus</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.InDrawer</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.countDrawers</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.drawerFor</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>OutlineDrawer.read</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.DrawerOpen</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.attachDrawers</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-countDrawers"><h4><em>method</em> Outline.countDrawers <b class="t cross-type">CROSS-TYPE</b></h4><pre><i>func</i> (o Outline) countDrawers(base []Ref) Outline</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Reader</code></li><li><b class="t internal">INTERNAL</b> <code>ReadRelatedBatch</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineDrawer-read"><h4><em>method</em> OutlineDrawer.read <b class="t cross-type">CROSS-TYPE</b></h4><p>read resolves the drawer&#x27;s sources around owner into its rows.</p><pre><i>func</i> (d OutlineDrawer) read(owner Record) []drawerRow</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>SourceConfig.RelatedNav</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Route</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Reader</code></li><li><b class="t internal">INTERNAL</b> <code>drawerNote</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>RecordSet.Items</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Nav.Items</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t internal">INTERNAL</b> <code>OutlineDrawer.compare</code></li><li><b class="t internal">INTERNAL</b> <code>groupDrawerRows</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-OutlineDrawer-compare"><h4><em>method</em> OutlineDrawer.compare <b class="t pure">PURE</b><b class="t cross-type">CROSS-TYPE</b></h4><p>compare orders two rows by when they happened, or by text for a field that
+holds no time.</p><pre><i>func</i> (d OutlineDrawer) compare(a, b Record) <i>int</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Field.DisplayText</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Field</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-drawerNote"><h4><em>func</em> drawerNote <b class="t cross-type">CROSS-TYPE</b></h4><pre><i>func</i> drawerNote(owner Record, text, tone <i>string</i>) drawerRow</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Ref.String</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.WithDefaultRoute</code></li><li><b class="t internal">INTERNAL</b> <code>NewRecord</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.DefaultRoute</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-groupDrawerRows"><h4><em>func</em> groupDrawerRows <b class="t pure">PURE</b><b class="t cross-type">CROSS-TYPE</b></h4><p>groupDrawerRows puts rows under one header per value of field, in the order
+the values first appear. A header opens the record its value names.</p><pre><i>func</i> groupDrawerRows(owner Record, field <i>string</i>, rows []drawerRow) []drawerRow</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>RecordSet.GroupBy</code></li><li><b class="t internal">INTERNAL</b> <code>NewRecordSet</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Reader</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Group.Header</code></li><li><b class="t internal">INTERNAL</b> <code>CollapsedGroupTitle</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Ref.IsZero</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Ref.String</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>RecordSet.Len</code></li><li><b class="t internal">INTERNAL</b> <code>NewRecord</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.WithDefaultRoute</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.DefaultRoute</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>RecordSet.Items</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Outline-attachDrawers"><h4><em>method</em> Outline.attachDrawers <b class="t pure">PURE</b><b class="t argless">ARGLESS</b><b class="t cross-type">CROSS-TYPE</b></h4><p>attachDrawers places the rows already read under the owners this projection
+holds. A record two open drawers share gets a row of its own in each.</p><pre><i>func</i> (o Outline) attachDrawers() Outline</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Outline.InDrawer</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t internal">INTERNAL</b> <code>repeatedRow</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Ref.String</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.buildDepths</code></li><li><b class="t internal">INTERNAL</b> <code>Outline.keepFocus</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-repeatedRow"><h4><em>func</em> repeatedRow <b class="t cross-type">CROSS-TYPE</b></h4><p>repeatedRow stands for a record another row already shows. It reads and
+opens as that record.</p><pre><i>func</i> repeatedRow(owner Ref, rec Record) Record</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Raw</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.HumanTitle</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Ref.String</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.WithDefaultRoute</code></li><li><b class="t internal">INTERNAL</b> <code>NewRecord</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.DefaultRoute</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Region-toggleDrawer"><h4><em>method</em> Region.toggleDrawer <b class="t cross-type">CROSS-TYPE</b></h4><pre><i>func</i> (r Region) toggleDrawer(Args) Region</pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t cross-type">CROSS-TYPE</b> <code>Nav.changeOutline</code></li></ul></details></article><article class="sym" id="subsystems-values-outline_drawer-go-Region-drawerKind"><h4><em>method</em> Region.drawerKind <b class="t argless">ARGLESS</b><b class="t cross-type">CROSS-TYPE</b></h4><p>drawerKind is the kind of the selected row when a drawer holds it.</p><pre><i>func</i> (r Region) drawerKind() <i>string</i></pre><details class="calls" open><summary>Calls</summary><ul><li><b class="t internal">INTERNAL</b> <code>Region.Selected</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Outline.InDrawer</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Ref</code></li><li><b class="t cross-type">CROSS-TYPE</b> <code>Record.Kind</code></li></ul></details></article>
+</main><script>
+const $=s=>[...document.querySelectorAll(s)],q=i=>document.getElementById(i);
+q('open').onclick=()=>$('details').forEach(d=>d.open=true);q('close').onclick=()=>$('details').forEach(d=>d.open=false);
+function f(){const v=q('filter').value.toLowerCase(),c=q('cross').checked;$('.sym').forEach(a=>a.hidden=!(a.textContent.toLowerCase().includes(v)&&(!c||a.hasAttribute('data-boundary'))));$('.file').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.matches('.sym')){any=any||!n.hidden;n=n.nextElementSibling}h.hidden=!any})}
+q('filter').oninput=q('cross').onchange=f;q('mark').oninput=()=>{const v=q('mark').value.toLowerCase();$('.sym').forEach(a=>a.classList.toggle('hl',!!v&&a.textContent.toLowerCase().includes(v)))};
+</script></html>

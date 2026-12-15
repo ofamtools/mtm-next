@@ -595,6 +595,7 @@ func (r Region) Facts() Map {
 	facts := Map{
 		"hasTypeBuffer":  len(r.typeBuffer) > 0,
 		"outlineFocused": r.nav.outline != nil && !r.nav.outline.FocusRef().IsZero(),
+		"drawerKind":     r.drawerKind(),
 		"hasViews":       len(r.AvailableViews()) > 1,
 		"cardPaging":     r.CardPagingEnabled(),
 		"authoredBlocks": Args(r.viewParams).Bool("authoredBlocks", false),

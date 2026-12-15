@@ -334,7 +334,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g a->attachment.list", "g @->attachment.fromFile", "g #->tag.pick", "alt+a->attachment.fromClipboard",
 		"y->yank.primary", "Y->yank.pick", "g X->yank.cut", "s->record.star", "r->record.rename", "m->record.toggleRead", "@->route.open", "enter->route.open", "g i->ui.openDetails", "g G->graph.open", "R->record.pickRelate")
 	wantBound(t, e.ForNoun("app").Bindings("normal"),
-		"g +->app.quickAdd",
+		"g +->app.quickAdd", "z T->app.openTopics", "z A->app.openActivity",
 		"alt+p->paste.pick", "g \"->paste.pick", "g y->clipboard.open", "g Y->clipboard.push",
 		":->app.palette", ";->app.actPicker", "alt+n->reflist.next", "alt+N->reflist.prev",
 		"g ' a->reflist.add", "g ' r->reflist.remove", "g ' c->reflist.clear", "g ' s->reflist.use", "g ' p->reflist.pick",
@@ -463,6 +463,8 @@ func TestCaptureBindings(t *testing.T) {
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
 		"q->ui.run", "ctrl+w->ui.run",
+		"t->outline.toggleDrawer", "enter->route.open", "enter->route.open", "enter->lane.openClaimedPane", "enter->lane.openClaimedPane",
+		"t->outline.toggleDrawer", "r->region.focusDown", "i->region.focusDown", "ctrl+k->region.focusUp",
 		"r->task.replyFollowUp", "a->task.answerThreadQuestion",
 		"alt+a->attachment.fromClipboard", "g @->attachment.fromFile", "o->attachment.open", "y->yank.primary", "t->tag.pick", "x->attachment.remove", "X->attachment.remove",
 		"ctrl+s->yank.share", "alt+y->ui.run",

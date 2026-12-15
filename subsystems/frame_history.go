@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"ofam.dev/mtm-next/subsystems/activity"
 	"ofam.dev/mtm-next/subsystems/aitools"
 	"ofam.dev/mtm-next/subsystems/catalog"
 	"ofam.dev/mtm-next/subsystems/config"
@@ -259,6 +260,7 @@ func (p *Prototype) frameSource(f Frame) (sampleSource, error) {
 	reader.pages = f.revision.config.Pages()
 	reader.serve(p.records.Reader(), p.filesystem.Reader(), filesystem.Kind)
 	reader.serve(p.records.Reader(), p.aiTools.Reader(), aitools.Kinds()...)
+	reader.serve(p.records.Reader(), p.activity.Reader(), activity.Kind)
 	reader.add(p.extensions.OFAMReader(), extensions.ToolKind)
 	mounted := ui.NewRuntime(reader)
 	mounted.Sync(withoutDesigns(f.after))

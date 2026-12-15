@@ -61,6 +61,9 @@ func (o Outline) slot(anchor Ref, placement string) (outlineSlot, bool) {
 
 func (r Region) statusProperty(rs RunState, args Args) RunState {
 	field := args.String("field", r.nav.outline.config.Status)
+	if rec, ok := r.Selected(); ok && r.nav.outline.InDrawer(rec.Ref()) {
+		field = "" // The hierarchy's status belongs to its own rows.
+	}
 	if field == "" {
 		rec, ok := r.Selected()
 		field = args.String("fallback", "")
@@ -78,6 +81,7 @@ func (r Region) planInsert(rs RunState, args Args) RunState {
 		record, _ := r.Selected()
 		anchor = record.Ref()
 	}
+	anchor = r.nav.outline.rowOwner(anchor)
 	route := page.Route()
 	source := r.source.ForRoute(route)
 	kind, fields := insertionDefaults(source, route, args, anchor)
@@ -211,11 +215,19 @@ func (r Region) openHierarchyInput(rs RunState, args Args) RunState {
 		position = page.Settings().String(setting, position)
 	}
 	anchor, _ := args.Ref("anchor")
+	record, _ := args.Ref("record")
+	renamed := region.nav.outline.InDrawer(record)
+	if !renamed {
+		anchor = region.nav.outline.rowOwner(anchor)
+	}
 	source := region.source.ForRoute(page.Route())
 	kind, _ := insertionDefaults(source, page.Route(), args, anchor)
 	outline, err := region.currentHierarchy(page.Reader(), QuerySpec{Kind: kind, IncludeArchived: source.IncludeArchived})
 	if err != nil {
 		return rs.Fail(err)
+	}
+	if renamed {
+		outline.config.Parent = "" // A drawer row has a title to edit, not a place to move to.
 	}
 	placement := args.String("inline", "")
 	slot, ok := outline.slot(anchor, placement)
@@ -223,8 +235,7 @@ func (r Region) openHierarchyInput(rs RunState, args Args) RunState {
 		return rs.Fail(fmt.Errorf("The outline placement is no longer available"))
 	}
 	inOverlay := view != "" && position == overlayValue
-	draft := hierarchyDraft{anchor: anchor, placement: placement}
-	draft.record, _ = args.Ref("record")
+	draft := hierarchyDraft{record: record, anchor: anchor, placement: placement}
 	install := func(region Region, close func(RunState) RunState) Region {
 		input := newCommandTextInput(region.ID()+"/input", args, close)
 		input.aboveTree = position != "" && position == args.String("topValue", "")
@@ -360,8 +371,11 @@ func (n Nav) beforeDraft(input TextInput) (Record, bool) {
 	}
 	draft := input.hierarchyDraft
 	if draft.record.IsZero() && (draft.placement == "below" || draft.placement == "child") {
-		for outline.HasChildren(anchor) && !outline.Folded(anchor) {
-			children := outline.children[anchor]
+		for !outline.Folded(anchor) {
+			children := outline.rowsUnder(anchor)
+			if len(children) == 0 {
+				break
+			}
 			anchor = children[len(children)-1]
 		}
 		row, found := outline.items[anchor]

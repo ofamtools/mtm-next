@@ -1,0 +1,123 @@
+{
+  "id": "topics",
+  "title": "Topics",
+  "description": "Conversations grouped by topic, one line each; open a topic for its panes, prompts and replies.",
+  "live": true,
+  "regions": [
+    {
+      "id": "topics",
+      "title": "Topics · t Open · space Status · z C Conversation",
+      "kind": "list",
+      "mode": "topics",
+      "itemMode": "topics",
+      "baseMode": "conversation-tree",
+      "baseModes": [
+        "browse"
+      ],
+      "viewKey": "tree",
+      "viewParams": {
+        "dependencyKinds": [
+          "turn",
+          "pane",
+          "topic",
+          "note",
+          "question",
+          "lane",
+          "document",
+          "context"
+        ],
+        "emptyText": "No topics yet. A turn joins one when its summary names it; mtm-next mcp call data.derive_links files the turns already summarized."
+      },
+      "decorators": [
+        "flag_gutter"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "topic",
+        "sort": [
+          {
+            "field": "topicStatus"
+          },
+          {
+            "field": "updatedAt",
+            "desc": true
+          }
+        ]
+      },
+      "outline": {
+        "parent": "",
+        "order": "",
+        "siblings": "source",
+        "status": "topicStatus",
+        "drawers": [
+          {
+            "kind": "topic",
+            "branch": true,
+            "count": "turn",
+            "groupBy": "pane",
+            "sortBy": [
+              "startedAt",
+              "createdAt"
+            ],
+            "empty": "No turns on this topic yet",
+            "sources": [
+              {
+                "badge": "[PROMPT]",
+                "tone": "accent",
+                "fields": [
+                  "prompt",
+                  "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "turn"
+                }
+              }
+            ]
+          }
+        ],
+        "drawersFrom": "activity_ledger/ledger",
+        "richHeader": {
+          "badges": [
+            "topicStatus"
+          ],
+          "up": {
+            "label": "← Up (h)",
+            "key": "h",
+            "command": "outline.focus.up"
+          },
+          "actions": [
+            {
+              "label": "Open Conversation",
+              "command": "conversation.openPortal",
+              "args": {
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Status",
+              "command": "topic.pickStatus",
+              "args": {
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Resolve",
+              "command": "topic.resolve",
+              "args": {
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Mark Dead",
+              "command": "topic.markDead",
+              "args": {
+                "ref": "$ref"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

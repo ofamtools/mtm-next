@@ -1,7 +1,7 @@
 {
   "id": "classic_task_threads",
   "title": "Classic · Thread",
-  "description": "Read task messages and linked questions, and see agent pane status.",
+  "description": "Read task messages, agent turns and linked questions, and see agent pane status.",
   "origin": "classic",
   "legacyKind": "modal",
   "defaultContainer": "overlay",
@@ -51,7 +51,36 @@
       },
       "title": "Conversation · r Reply",
       "baseMode": "browse",
-      "heightPct": 60
+      "heightPct": 45
+    },
+    {
+      "id": "threads.turns",
+      "title": "Agent Turns · enter Open",
+      "kind": "list",
+      "mode": "task-thread",
+      "itemMode": "conversation-tree",
+      "baseMode": "conversation-tree",
+      "baseModes": [
+        "browse"
+      ],
+      "viewKey": "tree",
+      "source": {
+        "from": "related",
+        "kind": "turn",
+        "via": [
+          "pane"
+        ],
+        "viaWhere": {
+          "task": ""
+        },
+        "sortBy": "createdAt"
+      },
+      "outline": {
+        "parent": "",
+        "order": "",
+        "siblings": "source",
+        "drawersFrom": "activity_ledger/ledger"
+      }
     },
     {
       "id": "threads.questions",
@@ -69,8 +98,12 @@
         "from": "related",
         "kind": "question",
         "sortBy": "createdAt",
-        "via": ["pane"],
-        "viaWhere": {"task": ""}
+        "via": [
+          "pane"
+        ],
+        "viaWhere": {
+          "task": ""
+        }
       }
     },
     {

@@ -1,0 +1,93 @@
+{
+  "kind": "activity.event",
+  "title": "Activity Event",
+  "plural": "Activity Events",
+  "icon": "·",
+  "recordSource": "activity",
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "one line of the event"
+    },
+    {
+      "name": "eventType",
+      "shareableAsContext": true,
+      "type": "enum",
+      "enum": [
+        "reason",
+        "tool",
+        "steer",
+        "reply",
+        "destruct"
+      ],
+      "description": "what happened: reason (thinking), tool (a call), steer (a prompt sent mid-turn), reply (the answer) or destruct (an archive, delete, cancel or merge)"
+    },
+    {
+      "name": "text",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "the event's text, with secrets masked"
+    },
+    {
+      "name": "tool",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "tool the agent called"
+    },
+    {
+      "name": "turn",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "turn"
+      ],
+      "description": "turn the event happened on"
+    },
+    {
+      "name": "record",
+      "shareableAsContext": true,
+      "type": "ref",
+      "description": "record a destructive action changed"
+    },
+    {
+      "name": "action",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "change set action or status that made the event"
+    },
+    {
+      "name": "at",
+      "type": "string",
+      "description": "when it happened (RFC 3339)"
+    }
+  ],
+  "defaultColumns": [
+    "at",
+    "eventType",
+    "title",
+    "tool"
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "title",
+  "position": 399
+}

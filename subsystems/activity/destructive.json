@@ -1,0 +1,4 @@
+{
+  "actions": ["archive", "delete", "purge", "context.merge.archive"],
+  "statuses": ["cancelled", "merged"]
+}

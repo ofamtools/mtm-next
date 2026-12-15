@@ -25,6 +25,15 @@ type OutlineConfig struct {
 	Parents []string `json:"parents,omitempty"`
 	// InitialCollapsed opens the outline with every fold closed.
 	InitialCollapsed bool `json:"initialCollapsed,omitempty"`
+	// Rows name how rows of a kind read: a badge before a one-line label.
+	Rows []OutlineRow `json:"rows,omitempty"`
+	// Drawers attach related records beneath the rows of a kind.
+	Drawers []OutlineDrawer `json:"drawers,omitempty"`
+	// OpenDrawers starts with the drawers of the outline's own rows open, and
+	// in each the newest row that has a drawer too.
+	OpenDrawers bool `json:"openDrawers,omitempty"`
+	// DrawersFrom names a "page/region" whose rows and drawers this outline shares.
+	DrawersFrom string `json:"drawersFrom,omitempty"`
 }
 
 // OutlineHeaderConfig declares a reusable record summary above a hierarchy.
@@ -154,6 +163,7 @@ type Outline struct {
 	unfoldFocus   bool
 	foldAll       bool
 	folds         map[Ref]bool
+	drawers       outlineDrawers
 }
 
 // NewOutline arranges set using the named parent and order properties.
@@ -187,17 +197,17 @@ func (o Outline) subtree(root Ref) RecordSet {
 func (o Outline) WithRecords(set RecordSet) Outline {
 	root, rooted := (Args{"root": o.config.RootRef}).Ref("root")
 	if rooted && o.config.ScopeField != "" {
-		return o.project(set.Where(o.config.ScopeField, root))
+		return o.project(set.Where(o.config.ScopeField, root)).readDrawers()
 	}
 	o = o.project(set)
 	if rooted && len(o.siblings[root]) < len(o.items) {
 		o = o.project(o.subtree(root))
 	}
-	return o
+	return o.readDrawers()
 }
 
 func (o Outline) project(set RecordSet) Outline {
-	o.source = set
+	o.source, o.drawers.under, o.drawers.owners = set, nil, nil
 	o.items = make(map[Ref]Record, set.Len())
 	o.parents = make(map[Ref]Ref, set.Len())
 	o.siblings = make(map[Ref][]Ref)
@@ -214,6 +224,11 @@ func (o Outline) project(set RecordSet) Outline {
 		o.siblings[parent] = append(o.siblings[parent], ref)
 	}
 	o.buildTree(refs)
+	return o
+}
+
+// keepFocus drops a focus whose record left the outline.
+func (o Outline) keepFocus() Outline {
 	if _, present := o.items[o.focus]; !present {
 		o.focus, o.unfoldFocus = Ref{}, false
 	}
@@ -331,7 +346,7 @@ func (o Outline) walk(roots []Ref, respectFolds bool, visit func(Ref, int)) {
 		for _, ref := range children {
 			visit(ref, depth)
 			if !respectFolds || !o.Folded(ref) {
-				visitChildren(o.children[ref], depth+1)
+				visitChildren(o.rowsUnder(ref), depth+1)
 			}
 		}
 	}
@@ -351,12 +366,16 @@ func (o Outline) Parent(ref Ref) Ref {
 	return o.treeParent[ref]
 }
 
-// HasChildren reports whether the outline has child records of ref.
-func (o Outline) HasChildren(ref Ref) bool { return len(o.children[ref]) > 0 }
+// HasChildren reports whether the outline has child records of ref, or a
+// drawer that shows as a branch before it is read.
+func (o Outline) HasChildren(ref Ref) bool { return len(o.rowsUnder(ref)) > 0 || o.closedBranch(ref) }
 
 // Folded reports whether ref's children are collapsed.
 func (o Outline) Folded(ref Ref) bool {
-	if !o.HasChildren(ref) || (ref == o.focus && o.unfoldFocus) {
+	if len(o.rowsUnder(ref)) == 0 {
+		return o.closedBranch(ref)
+	}
+	if ref == o.focus && o.unfoldFocus {
 		return false
 	}
 	if folded, overridden := o.folds[ref]; overridden {
@@ -370,9 +389,16 @@ func (o Outline) Fold(ref Ref, action string) Outline {
 	switch action {
 	case "openAll", "closeAll":
 		o.foldAll, o.folds, o.unfoldFocus = action == "closeAll", nil, false
+		if action == "openAll" {
+			return o.openBranches()
+		}
 	case "toggle", "open", "close":
 		if !o.HasChildren(ref) {
 			return o
+		}
+		if action != "close" && o.closedBranch(ref) {
+			o = o.setDrawer(ref, true)
+			action = "open"
 		}
 		closed := action == "close" || (action == "toggle" && !o.Folded(ref))
 		if ref == o.focus {
