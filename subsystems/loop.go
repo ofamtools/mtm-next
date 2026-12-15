@@ -70,6 +70,7 @@ type Prototype struct {
 	settings           values.SettingsReader
 	reader             values.GraphReader
 	asyncHost          bool
+	pagePreparers      map[string]pagePreparer
 	terminal           interface{ Close(string) error }
 	stopConfig         func()
 	paneCtrl           PaneControl
@@ -194,19 +195,20 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		hostSettings:   settings,
 		pageUsageClock: opts.pageUsageClock,
 
-		records:      rec,
-		catalog:      cat,
-		ui:           ui.NewConfigured(reader, live, cfg.Pages()),
-		rendering:    rendering.NewWithSettings(live),
-		registry:     registry.New(),
-		config:       cfg,
-		settings:     live,
-		reader:       reader,
-		asyncHost:    opts.asyncHost,
-		terminal:     closer,
-		paneCtrl:     opts.paneCtrl,
-		mailNotifier: opts.mailNotifier,
-		paneLife:     lifecycle,
+		records:       rec,
+		catalog:       cat,
+		ui:            ui.NewConfigured(reader, live, cfg.Pages()),
+		rendering:     rendering.NewWithSettings(live),
+		registry:      registry.New(),
+		config:        cfg,
+		settings:      live,
+		reader:        reader,
+		asyncHost:     opts.asyncHost,
+		pagePreparers: make(map[string]pagePreparer),
+		terminal:      closer,
+		paneCtrl:      opts.paneCtrl,
+		mailNotifier:  opts.mailNotifier,
+		paneLife:      lifecycle,
 
 		messaging:  messaging.New(rec.Reader(), rec.Creator()),
 		shell:      shellio.New(shellio.Options{Runner: opts.shellRunner}),

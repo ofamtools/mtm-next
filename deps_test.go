@@ -161,7 +161,7 @@ var policies = map[string]policy{
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", mod + "/daemon", sqlite, ochazuke}, noUI...),
 	},
 	mod + "/subsystems/filesystem": {
-		allow:      []string{mod + "/subsystems/values", externalDrivers + "git", externalDrivers + "exec"},
+		allow:      []string{mod + "/subsystems/values", externalDrivers + "git", externalDrivers + "exec", "golang.org/x/mod/modfile"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", mod + "/daemon", sqlite, ochazuke}, noUI...),
 	},
 	externalDrivers + "files": {

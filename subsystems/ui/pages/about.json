@@ -1,14 +1,35 @@
 {
   "id": "about",
   "title": "About mtm-next",
-  "description": "Version, commit SHA, ofam dependency versions, and changelog.",
+  "description": "Build metadata, release changes, and commit history.",
   "openWith": "app.about",
+  "layout": "rows",
   "regions": [
     {
       "id": "about",
-      "title": "About mtm-next",
+      "title": "Overview",
+      "heightPct": 50,
       "kind": "markdown",
       "viewKey": "markdown"
+    },
+    {
+      "id": "changes",
+      "title": "Changes",
+      "heightPct": 35,
+      "kind": "list",
+      "mode": "reference-items",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": ["change", "category", "item", "detail"],
+      "source": {"from": "items", "groupBy": "category", "filterField": "text"}
+    },
+    {
+      "id": "details",
+      "title": "Change Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "heightPct": 15,
+      "follows": "changes"
     }
   ]
 }

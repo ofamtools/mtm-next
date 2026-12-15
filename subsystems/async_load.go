@@ -1,10 +1,27 @@
 package subsystems
 
 import (
+	"context"
+	"maps"
 	"slices"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
+
+type pagePreparer func(context.Context) values.Map
+
+// LoadPage resolves any requested content on the page-load worker before
+// passing the prepared route to the standard loader.
+func (p *Prototype) LoadPage(ctx context.Context, route values.Route, refresh bool) (values.Page, error) {
+	if prepare := p.pagePreparers[values.Args(route.Params).String("prepare", "")]; prepare != nil {
+		route.Params = maps.Clone(route.Params)
+		maps.Copy(route.Params, prepare(ctx))
+	}
+	if refresh {
+		return p.ui.OpenRefresh(route)
+	}
+	return p.ui.Open(route)
+}
 
 // LoadRegion executes an EffectRegionLoad request off the UI thread and returns
 // the RegionLoadedEvent to deliver back into Prototype.Step.
@@ -79,7 +96,7 @@ func (t *TurnCoordinator) syncCollections() error {
 }
 
 func (t *TurnCoordinator) scheduleAsyncLoads() {
-	if !t.proto.AsyncLoadEnabled() {
+	if !t.proto.asyncHost {
 		return
 	}
 	next, fx := t.screen.ScheduleAsyncLoads()

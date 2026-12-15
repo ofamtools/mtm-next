@@ -6,6 +6,10 @@ import (
 	"slices"
 )
 
+// MarkdownContent is prepared page content. Like a record set, it does
+// not participate in the identity of the route that displays it.
+type MarkdownContent string
+
 // EffectPageLoad asks the host to load Route off the UI thread and deliver a
 // PageLoadedEvent carrying the matching RouteKey, LayerZ, and Token.
 const EffectPageLoad = "pageLoad"
@@ -93,6 +97,13 @@ func cloneRoute(r Route) Route {
 		out.Params = maps.Clone(r.Params)
 	}
 	return out
+}
+
+// AwaitLoad marks a mounted page for its host to prepare and hydrate.
+func (p Page) AwaitLoad() Page {
+	p.loading = true
+	p.loadToken = 0
+	return p
 }
 
 // IsLoading reports whether this Page is a mounted shell waiting for its initial load.

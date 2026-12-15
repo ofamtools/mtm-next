@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	charm.land/bubbletea/v2 v2.1.0
 	github.com/creack/pty v1.1.24
+	golang.org/x/mod v0.41.0
 	modernc.org/sqlite v1.60.1
 	ofam.dev/ochazuke v1.51.0
 	tuios.dev/vt v0.3.3-0.20261030005101-f3383d2005bd

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About version comparison</title>
+<style>
+body{max-width:60rem;margin:3rem auto;padding:0 1rem;background:#151b22;color:#e8edf2;font:1rem/1.55 system-ui}
+a,summary{color:#92d8ff} code{color:#a8e4bb} section{padding:.9rem 0;border-bottom:1px solid #42515f}
+figure{margin:1rem 0} figure svg{display:block;max-width:100%;height:auto}
+td,th{text-align:left;padding:.4rem .75rem} button,input{font:inherit} label{display:inline-block;margin:.5rem}
+mark{background:#f6d68b;color:#151b22}
+</style>
+<h1>About version comparison</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<details open><summary>subsystems/about.go and about_diff.go</summary><ul><li><a href="#open">Prototype.stepAppAbout</a></li><li><a href="#load">Prototype.LoadPage</a></li><li><a href="#collect">collectAboutDiff</a></li></ul></details>
+<details open><summary>subsystems/values/about_diff.go</summary><ul><li><a href="#values">AboutDiff, AboutBinaryInfo, AboutChangeItem, AboutCommit</a></li><li><a href="#catalog">DiffCatalogJSON, DiffModuleVersions</a></li><li><a href="#markdown">FormatChangelogMarkdown</a></li></ul></details>
+<details open><summary>Host adapters and page data</summary><ul><li><a href="#host">Upgrade resolution and Git comparison</a></li><li><a href="#page">About page and settings</a></li></ul></details>
+</nav>
+<figure aria-label="About loading and data flow"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1132.6370000000002 181.8" width="1132.6370000000002" height="181.8" style="--bg:#f5f5f5;--fg:#333333;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="Open" data-to="Shell" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="139.748,90.9 187.748,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Shell" data-to="Load" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="361.59599999999995,90.9 409.59599999999995,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Load" data-to="Probe" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="556.768,90.9 604.768,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Probe" data-to="Diff" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="740.825,90.9 788.825,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Diff" data-to="Overview" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="882.6450000000001,90.9 906.6450000000001,90.9 906.6450000000001,58.45 930.6450000000002,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="Diff" data-to="Rows" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="882.6450000000001,90.9 906.6450000000001,90.9 906.6450000000001,123.35000000000001 930.6450000000001,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="Open" data-label="app.about" data-shape="rectangle">
+  <rect x="40" y="72.45" width="99.748" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="89.874" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">app.about</text>
+</g>
+<g class="node" data-id="Shell" data-label="Configured About shell" data-shape="rectangle">
+  <rect x="187.748" y="72.45" width="173.84799999999996" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="274.67199999999997" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Configured About shell</text>
+</g>
+<g class="node" data-id="Load" data-label="Page-load worker" data-shape="rectangle">
+  <rect x="409.59599999999995" y="72.45" width="147.17200000000003" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="483.18199999999996" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Page-load worker</text>
+</g>
+<g class="node" data-id="Probe" data-label="Build info and Git" data-shape="rectangle">
+  <rect x="604.768" y="72.45" width="136.05700000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="672.7965" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Build info and Git</text>
+</g>
+<g class="node" data-id="Diff" data-label="AboutDiff" data-shape="rectangle">
+  <rect x="788.825" y="72.45" width="93.82000000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="835.735" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">AboutDiff</text>
+</g>
+<g class="node" data-id="Overview" data-label="Markdown overview" data-shape="rectangle">
+  <rect x="930.6450000000002" y="40" width="161.99200000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1011.6410000000002" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Markdown overview</text>
+</g>
+<g class="node" data-id="Rows" data-label="Changes and Show" data-shape="rectangle">
+  <rect x="930.6450000000001" y="104.9" width="154.582" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1007.9360000000001" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Changes and Show</text>
+</g>
+</svg></figure>
+<div>
+<button type="button" id="expand">Expand all</button>
+<button type="button" id="collapse">Collapse all</button>
+<label>Filter <input type="search" id="filter"></label>
+<label>Highlight <input type="search" id="highlight"></label>
+<label><input type="checkbox" id="cross"> Cross-subsystem only</label>
+</div>
+<main>
+<section id="open" data-cross><h2><code>Prototype.stepAppAbout</code></h2><p>Mount the configured page. The TUI schedules the standard page-load effect, even when synchronous loading is selected for other pages. Reopening About requests a fresh comparison.</p><p><strong>CROSS-SUBSYSTEM</strong> Page shell, screen tab, and scheduled hydration.</p></section>
+<section id="load" data-cross><h2><code>Prototype.LoadPage</code></h2><p>The page-load worker prepares route parameters before opening the view. Existing load tokens protect the active screen from stale results.</p><p><strong>INTERNAL</strong> Route preparation. <strong>CROSS-SUBSYSTEM</strong> UI page loader.</p></section>
+<section id="collect" data-cross><h2><code>collectAboutDiff</code></h2><p>Compare VCS revisions. For matching builds use the preceding release tag. Keep the installed build and dependency comparison when the Git range is unavailable.</p><p><strong>CROSS-SUBSYSTEM</strong> Bounded host probes and pure value projection.</p></section>
+<section id="values"><h2><code>AboutDiff</code> <code>AboutBinaryInfo</code> <code>AboutChangeItem</code> <code>AboutCommit</code> <strong>PURE</strong></h2><p>Store build identity, comparison range, item changes, and commit metadata. Both regions use the same change items.</p></section>
+<section id="catalog"><h2><code>DiffCatalogJSON</code> <code>DiffModuleVersions</code> <strong>PURE</strong></h2><p>Index each catalog by its declared identity. Compare values and emit sorted rows with each changed field's old and new values.</p><p><strong>INTERNAL</strong> Catalog indexing, field comparison, and stable ordering.</p></section>
+<section id="markdown"><h2><code>FormatChangelogMarkdown</code> <strong>PURE</strong></h2><p>Render version status, category headings, fixed commit subjects, and the Git log. The existing build page supplies the embedded changelog as a fallback.</p><p><strong>INTERNAL</strong> Version labels and safe Markdown formatting.</p></section>
+<section id="host" data-cross><h2>Upgrade resolution and Git comparison</h2><p>Share executable resolution with upgrade. Read Go build info directly. When Git revisions are available, use a two-second budget for finding a repository, reading changed catalog blobs and collecting the Git log.</p><p><strong>CROSS-SUBSYSTEM</strong> Filesystem to executable and Git adapters.</p></section>
+<section id="page"><h2>About page and settings</h2><p><code>about.showDiff</code> defaults to true. <code>about.repoPath</code> can select a checkout. The Markdown overview and grouped Changes table use normal page regions. Table fields are <code>change</code>, <code>category</code>, <code>item</code>, and <code>detail</code>.</p></section>
+</main>
+<h2>Boundary crossings</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Data</th></tr></thead><tbody>
+<tr><td>TUI host</td><td>Page load</td><td>Route and token</td></tr>
+<tr><td>Page load</td><td>Filesystem</td><td>Build and revisions</td></tr>
+<tr><td>Page load</td><td>UI</td><td>Markdown and rows</td></tr>
+</tbody></table>
+<script>
+const sections = [...document.querySelectorAll('main section')];
+const filter = document.getElementById('filter');
+const highlight = document.getElementById('highlight');
+const cross = document.getElementById('cross');
+function update() {
+  sections.forEach(section => {
+    section.querySelectorAll('mark').forEach(mark => mark.replaceWith(mark.textContent));
+    section.normalize();
+    section.hidden = !section.textContent.toLowerCase().includes(filter.value.toLowerCase()) ||
+      (cross.checked && !section.hasAttribute('data-cross'));
+    const query = highlight.value.toLowerCase();
+    if (!query) return;
+    const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(node => {
+      const start = node.textContent.toLowerCase().indexOf(query);
+      if (start < 0) return;
+      const range = new Range();
+      range.setStart(node, start);
+      range.setEnd(node, start + query.length);
+      range.surroundContents(document.createElement('mark'));
+    });
+  });
+}
+[filter, highlight, cross].forEach(input => input.addEventListener('input', update));
+for (const id of ['expand', 'collapse']) {
+  document.getElementById(id).onclick = () => {
+    document.querySelectorAll('details').forEach(detail => detail.open = id === 'expand');
+  };
+}
+</script>
