@@ -592,7 +592,7 @@ func (r Region) Facts() Map {
 			}
 		}
 	}
-	return Map{
+	facts := Map{
 		"outlineFocused": r.nav.outline != nil && !r.nav.outline.FocusRef().IsZero(),
 		"hasViews":       len(r.AvailableViews()) > 1,
 		"cardPaging":     r.CardPagingEnabled(),
@@ -601,6 +601,12 @@ func (r Region) Facts() Map {
 		"scope":          scope.ID, "hasScopes": len(scopes) > 1, "scopeActive": active,
 		"scopeFollowable": followable, "scopeIndex": index, "scopeCount": count,
 	}
+	if r.HasViewTrait(ViewTraitGrid) {
+		for key, value := range r.GridGeometry().Facts(r.nav.Window().Cursor) {
+			facts[key] = value
+		}
+	}
+	return facts
 }
 
 func (r Region) viewScopeCapabilities() []Capability {

@@ -66,6 +66,9 @@ type RegionSpec struct {
 
 // Region is one interactive surface inside a Page (owns its own Cursor, Filter, and per-route Cache).
 type Region struct {
+	gridWidth      int
+	gridColumn     int
+	gridLastRef    Ref
 	properties     Map
 	id             string
 	title          string
@@ -325,6 +328,7 @@ func (r Region) refresh(fresh Region) Region {
 	if fresh.ViewKey() == r.ViewKey() && len(r.viewUpdates) > 0 {
 		fresh = fresh.WithViewParams(r.viewUpdates)
 	}
+	fresh.gridWidth, fresh.gridColumn, fresh.gridLastRef = r.gridWidth, r.gridColumn, r.gridLastRef
 	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
 	fresh.onCommit = r.onCommit
 	if fresh.mode == r.mode {
@@ -417,6 +421,7 @@ func (r Region) updateInput(fn func(TextInput) TextInput, sync func(Region) Regi
 
 func (r Region) syncFilter() Region {
 	if r.input != nil && r.input.IsCollectionQuery() {
+		r.gridLastRef = Ref{}
 		r.nav = r.nav.updateQuery(r.input.Value())
 	}
 	return r
@@ -538,6 +543,7 @@ func (r Region) openQuery(search bool) Region {
 
 // AcceptFilter commits query as the filter and closes the inline input.
 func (r Region) AcceptFilter(query string) Region {
+	r.gridLastRef = Ref{}
 	r.nav = r.nav.acceptFilter(query)
 	return r.CloseInput()
 }
@@ -808,6 +814,7 @@ func (r Region) interactionCapabilities() []Capability {
 		}
 		return caps
 	}
+	caps = append(caps, r.gridCapabilities()...)
 	caps = append(caps, r.selectionCapabilities()...)
 	caps = append(caps, r.nestedCapabilities()...)
 	caps = append(caps, r.activityCapabilities()...)

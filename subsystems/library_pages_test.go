@@ -51,12 +51,12 @@ func TestLibraryPagesGlyphs(t *testing.T) {
 	s = listKeys(t, p, s, "enter")
 	assertViewLayer(t, s, "library_glyphs", 0)
 	nav := collectionRegion(t, s).Nav()
-	if len(nav.Groups()) != 8 || nav.Items().Len() < 30 {
+	if len(nav.Groups()) < 10 || nav.Items().Len() < 1400 {
 		t.Fatalf("glyph catalog has %d groups and %d rows", len(nav.Groups()), nav.Items().Len())
 	}
 	s = libraryFilter(t, p, s, "U+2192")
 	nav = collectionRegion(t, s).Nav()
-	assertTitles(t, nav, "Right arrow")
+	assertTitles(t, nav, "RIGHTWARDS ARROW")
 	row, _ := nav.Selected()
 	if row.Field("category").DisplayText() != "Arrows" || !strings.Contains(row.Field("tags").DisplayText(), "direction") {
 		t.Fatalf("glyph metadata: %v", row.Raw())
@@ -66,9 +66,7 @@ func TestLibraryPagesGlyphs(t *testing.T) {
 		t.Fatalf("glyph yank = %q", got)
 	}
 	s = listKeys(t, p, s, "enter")
-	if _, region := s.Top().Page().FocusedLeaf(); region.Kind() != values.RegionDetail {
-		t.Fatalf("inspect focused %s", region.Kind())
-	}
+	assertViewLayer(t, s, "details_modal", 1)
 }
 
 func TestLibraryPagesColors(t *testing.T) {
@@ -81,14 +79,15 @@ func TestLibraryPagesColors(t *testing.T) {
 	}
 	s = libraryFilter(t, p, s, "#F0F8FF")
 	assertTitles(t, collectionRegion(t, s).Nav(), "aliceblue")
-	_, frame, _, err := p.Step(s, values.CommandEvent{}, values.RenderTarget{
+	unfocused := listKeys(t, p, s, "tab")
+	_, frame, _, err := p.Step(unfocused, values.CommandEvent{}, values.RenderTarget{
 		Surface: values.SurfaceTerminal, Size: values.Size{Width: 130, Height: 40},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(frame.String(), "38;2;240;248;255") {
-		t.Fatal("aliceblue swatch did not render with its 24-bit ANSI color")
+	if !strings.Contains(frame.String(), "48;2;240;248;255") {
+		t.Fatal("aliceblue grid tile did not render with its 24-bit background color")
 	}
 	s = listKeys(t, p, s, "y")
 	if got := held.text; got != "#F0F8FF" {

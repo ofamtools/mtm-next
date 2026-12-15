@@ -14,9 +14,10 @@ import (
 )
 
 type themeDefinition struct {
-	theme   ui.Theme
-	palette map[string]string
-	signals []string
+	theme     ui.Theme
+	palette   map[string]string
+	signals   []string
+	fallbacks map[string][]string
 }
 
 // SetThemes replaces the renderer's data snapshot. The host owns store reads;
@@ -50,7 +51,13 @@ func (e *engine) setThemes(records []values.Record, scopePalettes values.Map) er
 				}
 			}
 		}
-		definitions[rec.Ref().ID] = themeDefinition{theme: theme, palette: palette, signals: values.Args(raw).Strings("signals")}
+		var options struct {
+			ToneFallbacks map[string][]string `json:"toneFallbacks"`
+		}
+		if err := json.Unmarshal(encoded, &options); err != nil {
+			return fmt.Errorf("theme %s: %w", rec.Ref().ID, err)
+		}
+		definitions[rec.Ref().ID] = themeDefinition{theme: theme, palette: palette, signals: values.Args(raw).Strings("signals"), fallbacks: options.ToneFallbacks}
 	}
 	palettes := make(map[string]string, len(scopePalettes))
 	for scope, palette := range scopePalettes {
@@ -142,6 +149,7 @@ func (e *engine) resolveThemeWithSnap(snap themeSnapshot, name, signalName strin
 	base := ResolveTheme(name)
 	definition, found := snap.themes[name]
 	if !found {
+		applyToneFallbacks(&base, snap.themes["default"].fallbacks)
 		return e.withStatusColors(base)
 	}
 	global := snap.themes[signalName]
@@ -181,6 +189,11 @@ func (e *engine) resolveThemeWithSnap(snap themeSnapshot, name, signalName strin
 	// mode's base theme unless overridden on the active theme.
 	inheritPaletteRoles(&theme, paletteFallbackWithSnap(snap, theme.Dark, global.theme))
 	synthesizeSemanticTones(&theme)
+	fallbacks := map[string][]string{}
+	for _, layer := range []map[string][]string{snap.themes["default"].fallbacks, global.fallbacks, definition.fallbacks} {
+		maps.Copy(fallbacks, layer)
+	}
+	applyToneFallbacks(&theme, fallbacks)
 	theme.Version += signals.Version
 	return e.withStatusColors(e.withPanelChrome(theme))
 }
