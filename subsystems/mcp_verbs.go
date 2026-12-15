@@ -134,21 +134,69 @@ func (p *Prototype) newRefiner(rec *records.Records) *refiner.Refiner {
 
 type prototypeRefinerSpawner struct{ proto *Prototype }
 
+func (p *Prototype) resolveAgentHarness(agent string) (harness string, profileRef values.Ref, profileTitle string) {
+	trimmed := strings.TrimSpace(agent)
+	if trimmed == "" {
+		return "", values.Ref{}, ""
+	}
+	if ref, ok := values.ParseRef(trimmed); ok {
+		switch ref.Kind {
+		case "harness":
+			return strings.TrimSpace(ref.ID), values.Ref{}, ""
+		case "agent.profile":
+			if p.reader != nil {
+				if prof, err := p.reader.Load(ref); err == nil {
+					h := strings.TrimSpace(prof.Field("harness").DisplayText())
+					if href, ok := values.ParseRef(h); ok && href.Kind == "harness" {
+						h = strings.TrimSpace(href.ID)
+					}
+					return h, prof.Ref(), prof.HumanTitle()
+				}
+			}
+			return "", ref, ""
+		}
+	}
+	if p.reader != nil {
+		if prof, err := p.reader.Load(values.Ref{Kind: "agent.profile", ID: trimmed}); err == nil {
+			h := strings.TrimSpace(prof.Field("harness").DisplayText())
+			if href, ok := values.ParseRef(h); ok && href.Kind == "harness" {
+				h = strings.TrimSpace(href.ID)
+			}
+			if h != "" {
+				return h, prof.Ref(), prof.HumanTitle()
+			}
+		}
+	}
+	return trimmed, values.Ref{}, ""
+}
+
 func (s prototypeRefinerSpawner) Spawn(agent, prompt string) error {
 	if s.proto.paneCtrl == nil {
 		return errors.New("refiner: live daemon runtime not available")
 	}
-	rec, err := s.proto.records.Create("pane", values.Map{
-		"title":     "Refiner",
-		"harness":   cmp.Or(strings.TrimSpace(agent), "zsh"),
+	harness, profileRef, profileTitle := s.proto.resolveAgentHarness(agent)
+	if harness == "" {
+		harness = "claude-fable"
+	}
+	paneTitle := "Refiner"
+	if profileTitle != "" && !strings.EqualFold(profileTitle, "Refiner") {
+		paneTitle = "Refiner · " + profileTitle
+	}
+	fields := values.Map{
+		"title":     paneTitle,
+		"harness":   harness,
 		"runStatus": "running",
-	})
+	}
+	if !profileRef.IsZero() {
+		fields["agentProfile"] = profileRef
+	}
+	rec, err := s.proto.records.Create("pane", fields)
 	if err != nil {
 		return err
 	}
 	_, err = s.proto.paneCtrl.SpawnPane(context.Background(), PaneSpawnRequest{
 		PaneID:  rec.Ref().ID,
-		Harness: cmp.Or(strings.TrimSpace(agent), "zsh"),
+		Harness: harness,
 		Prompt:  prompt,
 	})
 	return err
