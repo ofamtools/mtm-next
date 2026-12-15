@@ -598,12 +598,20 @@ func (t *terminalPaneControl) SnapshotPane(_ context.Context, paneID string, lin
 	}, nil
 }
 
-func (t *terminalPaneControl) SendPane(_ context.Context, paneID, text string, enter bool) (int, error) {
-	payload := text
-	if enter {
-		payload += "\r"
+func (t *terminalPaneControl) SendPane(ctx context.Context, paneID, text string, enter bool) (int, error) {
+	if !enter {
+		return len(text), t.term.Send(paneID, text)
 	}
-	return len(payload), t.term.Send(paneID, payload)
+	harnessID := ""
+	if t.store != nil {
+		if rec, err := t.store.GetCurrent(data.RecordRef{Kind: data.KindPane, ID: paneID}); err == nil {
+			harnessID = strings.TrimSpace(rec.Text("harness"))
+		}
+	}
+	err := daemon.PromptDelivery(t.configDir)(ctx, harnessID, text, func(b []byte) error {
+		return t.term.Send(paneID, string(b))
+	})
+	return len(text) + 1, err
 }
 
 func (t *terminalPaneControl) PaneStatus(_ context.Context, paneID string) (subsystems.PaneLiveInfo, error) {
