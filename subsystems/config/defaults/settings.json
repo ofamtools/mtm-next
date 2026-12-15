@@ -271,5 +271,10 @@
   {"key": "app.inheritActiveProject", "value": true, "description": "Use the pinned project or task as the default scope when creating records or spawning terminals."},
   {"key": "chrome.showActiveProject", "value": true, "description": "Show the pinned project or task in the application chrome."},
   {"key":"bindings.chordCapture","value":true,"description":"Enable alt+c to capture actual key chords in keystroke list fields; alt+e always edits the list as text."},
-  {"key":"bindings.liveConflictPreview","value":true,"description":"Show live binding conflict diagnostics while editing in Configs and Studio."}
+  {"key":"bindings.liveConflictPreview","value":true,"description":"Show live binding conflict diagnostics while editing in Configs and Studio."},
+  {"key": "bindingMatrix.mode", "value": "free-prefix", "options": ["free-prefix", "used", "actions"], "description": "Initial keyboard workbench emphasis."},
+  {"key": "bindingMatrix.showModifiers", "value": true, "description": "Include modifier keycaps in the keyboard workbench."},
+  {"key": "bindingMatrix.layout", "value": "qwerty", "description": "Keyboard layout template suffix; any keyboard.<name> template can be used."},
+  {"key": "bindingMatrix.pageLayout", "value": "nav-stack", "options": ["nav-stack", "rows", "columns"], "description": "Workbench region geometry."},
+  {"key": "bindingMatrix.keyboardWidth", "value": 70, "description": "Keyboard width as a percentage of the workbench."}
 ]

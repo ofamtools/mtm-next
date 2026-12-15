@@ -1,0 +1,54 @@
+{
+  "id": "binding_keyboard",
+  "title": "Keyboard Workbench",
+  "titleFrom": "param.title",
+  "description": "Free and used keys, prefix drilling, action alternatives and key probe. Tab explores actions; f flips; t captures; c creates; p extends a prefix; Backspace returns.",
+  "openWith": "bindingMatrix.open",
+  "focus": "keyboard",
+  "layout": "nav-stack",
+  "layoutSetting": "bindingMatrix.pageLayout",
+  "splitRatioSetting": "bindingMatrix.keyboardWidth",
+  "splitRatioMax": 95,
+  "regions": [
+    {
+      "id": "keyboard",
+      "titleFrom": "param.title",
+      "kind": "detail",
+      "viewKey": "keyboard",
+      "mode": "binding-matrix",
+      "modeFrom": "param.keyboardMode",
+      "follows": "actions",
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "actions",
+      "title": "Actions / all combos",
+      "kind": "list",
+      "mode": "binding-matrix-actions",
+      "modeFrom": "param.actionsMode",
+      "baseMode": "browse",
+      "itemMode": "binding-matrix-actions",
+      "viewKey": "table",
+      "columns": [
+        "keys",
+        "verb",
+        "alternative",
+        "when"
+      ],
+      "source": {
+        "from": "items"
+      },
+      "heightPct": 55
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "actions",
+      "heightPct": 45
+    }
+  ]
+}

@@ -653,6 +653,11 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"record.prop.cycle":       p.stepRecordPropCycle,
 		"record.prop.toggle":      p.stepRecordPropToggle,
 		"binding.set":             p.stepBindingSet,
+		"bindingMatrix.open":      p.stepBindingMatrixOpen,
+		"bindingMatrix.change":    p.stepBindingMatrixChange,
+		"bindingMatrix.enter":     p.stepBindingMatrixEnter,
+		"bindingMatrix.context":   p.stepBindingMatrixContext,
+		"bindingMatrix.create":    p.stepBindingMatrixCreate,
 		"question.submit":         p.stepQuestionSubmit,
 		"approval.allowOnce":      p.stepApprovalAllowOnce,
 		"approval.allowAlways":    p.stepApprovalAllowAlways,
@@ -966,34 +971,4 @@ func routeFor(view, kind string) func() values.Route {
 		}
 		return values.Route{View: view, Params: values.Map{"kind": kind}}
 	}
-}
-
-func (p *Prototype) stepBindingsActive(rs values.RunState, _ values.Args) values.RunState {
-	eval := p.Actions().Evaluate(values.KeyEvent{}, rs.Screen())
-	path := eval.Chain().Path()
-	bindings := eval.Help()
-	rows := make([]values.Record, 0, len(bindings))
-	catalog := p.Catalog().Open()
-	for _, binding := range bindings {
-		verb, _ := catalog.Verb(binding.Rule.Verb)
-		rows = append(rows, bindingRecord(path[binding.Depth].NounKind(), binding, verb.Params))
-	}
-	return rs.WithValue("", rows)
-}
-
-func bindingRecord(scope string, binding values.LiveBinding, params []values.ParamSpec) values.Record {
-	key := binding.Class
-	if len(binding.Keys) > 0 {
-		key = strings.Join(binding.Keys, " ")
-	}
-	hint := binding.Rule.Hint
-	if hint == "" {
-		hint = binding.Capability.Hint
-	}
-	command := values.Command{Verb: binding.Rule.Verb, Owner: binding.Capability.Owner, Args: maps.Clone(binding.Rule.Args)}
-	ref := values.Ref{Kind: "binding", ID: fmt.Sprintf("%d/%s", binding.Depth, key)}
-	return values.NewRecord(ref, values.Schema{}, values.Map{
-		"scope": scope, "key": key, "verb": command.Verb, "owner": command.Owner, "hint": hint,
-		"command": command, "params": params,
-	}, nil, nil)
 }

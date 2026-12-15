@@ -1,0 +1,32 @@
+{
+  "id": "binding_create",
+  "presentation": "overlay",
+  "title": "Create Binding",
+  "description": "Prefilled binding draft with all editable properties, verb picker and live conflict diagnostics.",
+  "regions": [
+    {
+      "id": "editor",
+      "title": "Binding",
+      "kind": "form",
+      "mode": "submit-form",
+      "baseMode": "browse",
+      "viewKey": "edit",
+      "viewParams": {
+        "submitLabel": "Enter to save binding",
+        "diagnostic": "binding-conflicts",
+        "diagnosticKind": "binding",
+        "diagnosticsEnabled": true,
+        "dependencyKinds": [
+          "binding",
+          "verb"
+        ]
+      },
+      "viewParamSettings": {
+        "diagnosticsEnabled": "bindings.liveConflictPreview"
+      },
+      "source": {
+        "from": "items"
+      }
+    }
+  ]
+}

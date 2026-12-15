@@ -4,6 +4,11 @@
     "description": "The preset's own palette: every tone names a role of ochazuke's token set.",
     "toneFallbacks": {"swatch.tile": ["surface.elevated", "muted"]},
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "input.cursor": {"reverse": true},
       "md.strike": {"strikethrough": true},
       "swatch.glyph": {"fg": "surface", "bold": true},
@@ -259,6 +264,11 @@
     "name": "quiet",
     "description": "Underlined headings and an exclusive focus highlight.",
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -344,6 +354,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -413,6 +428,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -482,6 +502,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -551,6 +576,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -620,6 +650,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -689,6 +724,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -758,6 +798,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -827,6 +872,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -896,6 +946,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -965,6 +1020,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -1034,6 +1094,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -1103,6 +1168,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -1242,6 +1312,11 @@
       "noun.worktree.bg": "#e6f4f8"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "status.flag.pinned": {"fg": "accent", "bold": true},
       "status.flag.marked": {"fg": "info", "bold": true},
       "status.flag.starred": {"fg": "warning", "bold": true},
@@ -1357,6 +1432,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -1426,6 +1506,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
@@ -1495,6 +1580,11 @@
       "surface.input": "surface"
     },
     "tones": {
+      "keyboard.normal": {"fg": "text"},
+      "keyboard.dimmed": {"fg": "muted", "dim": true},
+      "keyboard.highlighted": {"fg": "success", "bold": true},
+      "keyboard.prefix": {"fg": "warning", "bold": true},
+      "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "panel.focus.border": {"fg": "focus", "bold": true},
       "panel.focus.title": {"fg": "focus", "bg": "surface.focus", "bold": true},
       "panel.focus.bg": {"bg": "surface.focus"},
