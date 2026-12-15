@@ -710,6 +710,12 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"context.settings":        p.stepContextSettings,
 		"extension.refresh":       p.stepExtensionRefresh,
 	}
+	steps["record.extractContext"] = p.stepExtractContext
+	steps["extractContext.toggleItem"] = p.stepExtractContextToggleItem
+	steps["extractContext.toggleDepth"] = p.stepExtractContextToggleDepth
+	steps["extractContext.toggleTagContext"] = p.stepExtractContextToggleTag
+	steps["extractContext.refresh"] = p.stepExtractContextRefresh
+	steps["extractContext.apply"] = p.stepExtractContextApply
 	p.registerMarkdownSteps(steps)
 	p.registerNounExplorerSteps(steps)
 	p.registerUserPageSteps(steps)

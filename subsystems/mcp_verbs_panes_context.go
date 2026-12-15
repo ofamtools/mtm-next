@@ -33,7 +33,7 @@ func (p *Prototype) registerPaneAgentContextMCPPhase2Steps(steps map[string]func
 	for id, fn := range map[string]func(values.RunState, values.Args) values.RunState{
 		"pane.search": p.stepPaneSearch, "pane.handoff.refresh": p.stepPaneHandoffRefresh, "pane.rotate": p.stepPaneRotate,
 		"agent.profiles": p.stepAgentProfiles, "agent.segments": p.stepAgentSegments, "agent.compose": p.stepAgentCompose,
-		"context.official": p.stepContextOfficial, "context.project": p.stepContextProject, "context.add_official": p.stepContextAddOfficial, "context.extract": p.stepContextExtract,
+		"context.official": p.stepContextOfficial, "context.project": p.stepContextProject, "context.add_official": p.stepContextAddOfficial, "context.extract": p.stepContextExtract, "data.extract": p.stepDataExtract,
 	} {
 		steps[id] = fn
 	}
@@ -74,6 +74,7 @@ func paneAgentContextMCPPhase2VerbSpecs() []values.VerbSpec {
 			p("project", "string", "project or task ID (walked to root)", false), p("pane", "string", "pane ID to resolve task's root project", false), p("value", "string", "URL, Google Doc/Sheet URL, PR ref, file path, or code", true),
 			p("title", "string", "display title", false), p("contextKind", "string", "context kind; inferred when omitted", false, contextKindEnum...), p("language", "string", "language tag for code", false),
 			p("notes", "string", "why this context item matters", false), p("pinned", "bool", "pin on Project Page; default true", false), p("by", "string", "agent ID on the change set", false)),
+		v("data.extract", "Preview or apply schema-driven content extraction", p("target", "string", "record ref kind:id", true), p("dryRun", "bool", "preview without writes; default true", false), p("depth", "int", "recursive depth 1 to 3; default 2", false), p("forceHydrate", "bool", "fetch even when fields are populated", false), p("selectedKeys", "list", "candidate keys; omitted selects all, empty selects none", false), p("tagContext", "bool", "tag applied records as context", false), p("task", "string", "active task", false), p("project", "string", "active project", false), p("pane", "string", "active pane", false), p("preview", "object", "apply a previously displayed preview", false), p("by", "string", "actor", false)),
 		v("context.extract", "Run context extraction rules over a target (clipboard, record ref kind:id, file, directory, or text) and store deduplicated context records.",
 			p("target", "string", "clipboard, record ref (kind:id), or file/dir path", true), p("pane", "string", "pane ID to relate results to", false),
 			p("task", "string", "task ID to relate results to", false), p("dryRun", "bool", "report without writing", false), p("by", "string", "agent ID on the change set", false)),

@@ -64,6 +64,7 @@ type ExtractStore interface {
 
 // ExtractServiceOptions configures an ExtractService.
 type ExtractServiceOptions struct {
+	CommandRunner  CommandRunner
 	ConfigDir      string
 	Rules          *Ruleset
 	Clipboard      func() (string, error)
@@ -75,6 +76,7 @@ type ExtractServiceOptions struct {
 // ExtractService orchestrates target resolution, rule-based extraction,
 // secret masking, canonical-key deduplication, and context record persistence.
 type ExtractService struct {
+	commandRunner  CommandRunner
 	store          ExtractStore
 	configDir      string
 	rules          *Ruleset
@@ -102,6 +104,7 @@ func NewExtractService(store ExtractStore, opts ExtractServiceOptions) *ExtractS
 	}
 	return &ExtractService{
 		store:          store,
+		commandRunner:  opts.CommandRunner,
 		configDir:      opts.ConfigDir,
 		rules:          opts.Rules,
 		clipboard:      clipboard,

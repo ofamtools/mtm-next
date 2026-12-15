@@ -66,5 +66,32 @@
     "card": {"titleFields": ["body", "messageKey"]},
     "detail": {"titleFields": ["body", "messageKey"]}
   },
-  "position": 114
+  "position": 114,
+  "uniqueFields": ["messageKey"],
+  "contentAdapter": {
+    "whenEmptyFields": [
+      "body"
+    ],
+    "command": [
+      "o-slack",
+      "message",
+      "read-thread",
+      "--target",
+      "{{channelId}}/{{ts}}",
+      "--format",
+      "json"
+    ],
+    "format": "json",
+    "propsMap": {
+      "body": "data.text",
+      "authorSlackId": "data.user",
+      "url": "data.permalink"
+    },
+    "select": {
+      "from": "$",
+      "matchFields": {
+        "data.ts": "ts"
+      }
+    }
+  }
 }

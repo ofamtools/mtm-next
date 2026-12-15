@@ -48,15 +48,18 @@ func newDatabaseSession(ctx context.Context, store *data.Store, cfg *config.Conf
 	if host.async {
 		opts = append(opts, subsystems.WithAsyncHost(), subsystems.WithClipboardHost(clipboard.New()))
 	}
+	var contextControl subsystems.PaneControl
 	if host.panes {
 		ctrl := &terminalPaneControl{
 			term: term, launcher: launcher, daemon: daemon.NewClient(host.socket), store: store, configDir: cfg.Dir(),
 		}
+		contextControl = ctrl
 		opts = append(opts, subsystems.WithPaneHost(term), subsystems.WithPaneControl(ctrl))
 	}
 	if host.probe {
 		opts = append(opts, subsystems.WithExtensionProbing(true))
 	}
+	opts = append(opts, subsystems.WithContextBridge(newHostContextBridge(store, cfg.Dir(), contextControl)))
 	proto := subsystems.NewConfiguredPrototype(store, nil, cfg, opts...)
 	workCtx, cancel := context.WithCancel(ctx)
 	return &databaseSession{

@@ -115,6 +115,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("markdown", buildMarkdown)
 	register("screen", buildScreen)
 	register("confirm", buildConfirm)
+	register("extract-context", buildExtractContext)
 	register("help", buildHelp)
 	register("inspect", buildInspect)
 	register("code", buildCode)

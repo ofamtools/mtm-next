@@ -3,6 +3,7 @@
   "title": "Noun",
   "plural": "Nouns",
   "fields": [
+    {"name": "contentAdapter", "type": "object", "description": "Declarative content hydration command, mappings, response selection and recursive child relations"},
     {
       "name": "kind",
       "shareableAsContext": true,

@@ -4,6 +4,7 @@
   "plural": "Pull Requests",
   "icon": "⇅",
   "fields": [
+    {"name":"body","type":"string","role":"body","shareableAsContext":true,"description":"Pull request body"},
     {
       "name": "url",
       "shareableAsContext": true,
@@ -227,5 +228,52 @@
       "target": "checks",
       "tone": "state.errored"
     }
-  ]
+  ],
+  "contentAdapter": {
+    "whenEmptyFields": [
+      "body"
+    ],
+    "command": [
+      "gh",
+      "pr",
+      "view",
+      "{{url}}",
+      "--json",
+      "title,body,state,author,headRefName,baseRefName,commits,files,comments",
+      "--jq", ".state |= ascii_downcase"
+    ],
+    "format": "json",
+    "propsMap": {
+      "title": "title",
+      "body": "body",
+      "state": "state",
+      "author": "author.login",
+      "headBranch": "headRefName",
+      "baseBranch": "baseRefName",
+      "commits": "commits",
+      "files": "files",
+      "comments": "comments"
+    },
+    "children": [
+      {
+        "from": "commits",
+        "relation": "commit",
+        "targetKind": "commit",
+        "propsMap": {
+          "sha": "oid",
+          "title": "messageHeadline"
+        },
+        "recurse": true
+      },
+      {
+        "from": "files",
+        "relation": "file",
+        "targetKind": "file.ref",
+        "propsMap": {
+          "path": "path"
+        },
+        "recurse": true
+      }
+    ]
+  }
 }

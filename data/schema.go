@@ -316,18 +316,44 @@ type RelationSpec struct {
 	Repeat bool `json:"repeat,omitempty"`
 }
 
+// ContentAdapterSpec declares external hydration and child content mappings.
+type ContentAdapterSpec struct {
+	WhenEmptyFields []string              `json:"whenEmptyFields,omitempty"`
+	Command         []string              `json:"command,omitempty"`
+	Format          string                `json:"format,omitempty"`
+	Select          *ContentAdapterSelect `json:"select,omitempty"`
+	PropsMap        map[string]string     `json:"propsMap,omitempty"`
+	Children        []ContentAdapterChild `json:"children,omitempty"`
+}
+
+// ContentAdapterSelect selects one response row by ordinary property equality.
+type ContentAdapterSelect struct {
+	From        string            `json:"from"`
+	MatchFields map[string]string `json:"matchFields"`
+}
+
+// ContentAdapterChild maps a JSON collection into ordinary record properties.
+type ContentAdapterChild struct {
+	From       string            `json:"from"`
+	Relation   string            `json:"relation"`
+	TargetKind string            `json:"targetKind"`
+	PropsMap   map[string]string `json:"propsMap,omitempty"`
+	Recurse    bool              `json:"recurse,omitempty"`
+}
+
 // Schema declares one noun.
 type Schema struct {
-	Kind           string         `json:"kind"`
-	Title          string         `json:"title"`
-	Plural         string         `json:"plural"`
-	Fields         []FieldSpec    `json:"fields"`
-	StatusColumns  []StatusColumn `json:"statusColumns,omitempty"`
-	DefaultColumns []string       `json:"defaultColumns,omitempty"`
-	Relations      []RelationSpec `json:"relations,omitempty"`
-	Progress       *ProgressSpec  `json:"progress,omitempty"`
-	SummaryField   string         `json:"summaryField,omitempty"`
-	Purgeable      bool           `json:"purgeable,omitempty"`
+	ContentAdapter *ContentAdapterSpec `json:"contentAdapter,omitempty"`
+	Kind           string              `json:"kind"`
+	Title          string              `json:"title"`
+	Plural         string              `json:"plural"`
+	Fields         []FieldSpec         `json:"fields"`
+	StatusColumns  []StatusColumn      `json:"statusColumns,omitempty"`
+	DefaultColumns []string            `json:"defaultColumns,omitempty"`
+	Relations      []RelationSpec      `json:"relations,omitempty"`
+	Progress       *ProgressSpec       `json:"progress,omitempty"`
+	SummaryField   string              `json:"summaryField,omitempty"`
+	Purgeable      bool                `json:"purgeable,omitempty"`
 
 	// ColumnsField names a list field each record carries with its own
 	// column keys in order (a SQL row's columns); an index with no column

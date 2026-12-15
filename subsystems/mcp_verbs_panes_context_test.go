@@ -216,7 +216,7 @@ func TestPaneAgentContextMCPPhase2VerbSpecsAndRegistration(t *testing.T) {
 	want := []string{
 		"pane.search", "pane.handoff.refresh", "pane.rotate",
 		"agent.profiles", "agent.segments", "agent.compose",
-		"context.official", "context.project", "context.add_official", "context.extract",
+		"context.official", "context.project", "context.add_official", "context.extract", "data.extract",
 	}
 	if len(specs) != len(want) || len(steps) != len(want) {
 		t.Fatalf("specs=%d steps=%d, want %d", len(specs), len(steps), len(want))
@@ -234,7 +234,7 @@ func TestPaneAgentContextMCPPhase2VerbSpecsAndRegistration(t *testing.T) {
 		}
 	}
 
-	// Verify tools/list advertises all 10 tools.
+	// Verify tools/list advertises every registered tool.
 	raw := srv.HandleJSONWithContext(context.Background(), serving.CallContext{}, []byte(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	var listResp struct {
 		Result struct {

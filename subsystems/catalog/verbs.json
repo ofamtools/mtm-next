@@ -1,4 +1,11 @@
 [
+  {"id":"data.extract","description":"Preview or apply schema-driven content extraction","params":[{"name":"target","type":"string","required":true},{"name":"dryRun","type":"bool"},{"name":"depth","type":"int"},{"name":"forceHydrate","type":"bool"},{"name":"selectedKeys","type":"list"},{"name":"tagContext","type":"bool"},{"name":"pane","type":"string"},{"name":"task","type":"string"},{"name":"project","type":"string"},{"name":"preview","type":"object"},{"name":"by","type":"string"}]},
+  {"id":"record.extractContext","description":"Preview extraction from the focused record","params":[{"name":"ref","type":"ref"}]},
+  {"id":"extractContext.toggleItem","description":"Toggle the selected extraction candidate","params":[{"name":"key","type":"string"}]},
+  {"id":"extractContext.toggleDepth","description":"Toggle one-hop or two-hop extraction"},
+  {"id":"extractContext.toggleTagContext","description":"Toggle tagging applied targets as context"},
+  {"id":"extractContext.refresh","description":"Re-fetch content and refresh extraction preview"},
+  {"id":"extractContext.apply","description":"Apply selected extraction candidates"},
   {"id": "grid.top", "group": "Motions", "description": "Select the top tile in visual order"},
   {"id": "grid.bottom", "group": "Motions", "description": "Select the bottom tile in visual order"},
   {"id": "grid.left", "group": "Motions", "description": "Move one visual grid tile left", "params": [{"name": "count", "type": "int", "description": "How many tiles or visual rows to move"}]},

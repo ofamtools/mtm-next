@@ -56,5 +56,42 @@
     "card": {"titleFields": ["summary", "threadKey"]},
     "detail": {"titleFields": ["summary", "threadKey"]}
   },
-  "position": 113
+  "position": 113,
+  "uniqueFields": ["threadKey"],
+  "contentAdapter": {
+    "whenEmptyFields": [
+      "messages"
+    ],
+    "command": [
+      "o-slack",
+      "message",
+      "read-thread",
+      "--target",
+      "{{channelId}}/{{threadTs}}",
+      "--format",
+      "json"
+    ],
+    "format": "json",
+    "propsMap": {
+      "messages": "$"
+    },
+    "children": [
+      {
+        "from": "messages",
+        "relation": "message",
+        "targetKind": "slack.message",
+        "propsMap": {
+          "messageKey": "data.key",
+          "channelId": "$parent.channelId",
+          "threadTs": "$parent.threadTs",
+          "threadKey": "$parent.threadKey",
+          "body": "data.text",
+          "ts": "data.ts",
+          "authorSlackId": "data.user",
+          "url": "data.permalink"
+        },
+        "recurse": true
+      }
+    ]
+  }
 }

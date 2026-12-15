@@ -141,11 +141,18 @@ type (
 		Warnings      []string         `json:"warnings,omitempty"`
 	}
 	ContextExtractRequest struct {
-		Target  string `json:"target"`
-		Pane    string `json:"pane,omitempty"`
-		Task    string `json:"task,omitempty"`
-		DryRun  bool   `json:"dryRun,omitempty"`
-		ActorID string `json:"by,omitempty"`
+		ContentAdapter bool       `json:"contentAdapter,omitempty"`
+		Project        string     `json:"project,omitempty"`
+		Depth          int        `json:"depth,omitempty"`
+		ForceHydrate   bool       `json:"forceHydrate,omitempty"`
+		TagContext     bool       `json:"tagContext,omitempty"`
+		SelectedKeys   []string   `json:"selectedKeys"`
+		Preview        values.Map `json:"preview,omitempty"`
+		Target         string     `json:"target"`
+		Pane           string     `json:"pane,omitempty"`
+		Task           string     `json:"task,omitempty"`
+		DryRun         bool       `json:"dryRun,omitempty"`
+		ActorID        string     `json:"by,omitempty"`
 	}
 	ContextExtractedItem struct {
 		Kind    string     `json:"kind"`
@@ -157,6 +164,7 @@ type (
 		Created bool       `json:"created,omitempty"`
 	}
 	ContextExtractResult struct {
+		Adapter    values.Map             `json:"adapter,omitempty"`
 		Target     string                 `json:"target"`
 		TargetKind string                 `json:"targetKind"`
 		Source     *values.Ref            `json:"source,omitempty"`

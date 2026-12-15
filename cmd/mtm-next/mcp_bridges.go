@@ -300,6 +300,31 @@ func (b *hostContextBridge) ExtractContext(ctx context.Context, req subsystems.C
 		ConfigDir:    dir,
 		CapturedText: b.capturedText,
 	})
+	if req.ContentAdapter {
+		request := contextitems.AdapterRequest{Target: req.Target, Pane: req.Pane, Task: req.Task, Project: req.Project, Depth: req.Depth, DryRun: req.DryRun, ForceHydrate: req.ForceHydrate, SelectedKeys: req.SelectedKeys, TagContext: req.TagContext}
+		if req.Preview != nil {
+			raw, err := json.Marshal(req.Preview)
+			if err != nil {
+				return subsystems.ContextExtractResult{}, err
+			}
+			if err = json.Unmarshal(raw, &request.Preview); err != nil {
+				return subsystems.ContextExtractResult{}, err
+			}
+		}
+		preview, err := svc.ExtractRecord(ctx, actor, request)
+		if err != nil {
+			return subsystems.ContextExtractResult{}, err
+		}
+		raw, err := json.Marshal(preview)
+		if err != nil {
+			return subsystems.ContextExtractResult{}, err
+		}
+		var output values.Map
+		if err = json.Unmarshal(raw, &output); err != nil {
+			return subsystems.ContextExtractResult{}, err
+		}
+		return subsystems.ContextExtractResult{Target: req.Target, TargetKind: "record", DryRun: req.DryRun, Adapter: output, Task: req.Task, Pane: req.Pane}, nil
+	}
 	res, err := svc.Extract(ctx, actor, contextitems.ExtractRequest{
 		Target: req.Target,
 		Pane:   req.Pane,

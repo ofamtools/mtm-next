@@ -1,0 +1,15 @@
+{
+  "id": "extract_context",
+  "title": "Extract Context",
+  "description": "Preview hydrated properties and recursive relations before applying selected candidates.",
+  "presentation": "overlay",
+  "openWith": "record.extractContext",
+  "regions": [{
+    "id": "candidates",
+    "kind": "list",
+    "mode": "extract-context",
+    "baseMode": "browse",
+    "viewKey": "extract-context",
+    "source": {"from": "items"}
+  }]
+}
