@@ -300,6 +300,7 @@
     "agent.handoffHarness",
     "agent.handoffEveryTurns",
     "agent.handoffOnBudgetWarn",
+    "hooks.captureDesignJourneys",
     "dailyOutline.enabled",
     "dailyOutline.projectTitle",
     "dailyOutline.dateFormat",

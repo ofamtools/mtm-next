@@ -161,6 +161,7 @@
   {"key": "turns.summary.model", "value": "", "description": "Model for direct API requests or the headless harness override."},
   {"key": "turns.summary.apiKeyEnv", "value": "", "description": "Environment variable containing the direct API credential."},
   {"key": "turns.summary.timeoutSeconds", "value": 25, "description": "Timeout in seconds for each turn summary."},
+  {"key": "hooks.captureDesignJourneys", "value": true, "description": "Save design conversations (three or more user turns that change course or state design rules) as one tagged design-journey document per session when an agent stops or its session ends. Off writes nothing."},
   {"key": "panes.collectionView", "value": "collection", "options": ["collection", "table", "cards", "tree"], "description": "View adapter for the app-wide collections of the Live Panes page: collection draws each with the view its Everywhere entry names (Tasks and Lanes as parent-child trees, the rest as tables); table, cards and tree draw them all one way."},
   {"key": "panes.collectionTreeGap", "value": true, "description": "Blank line between top-level rows of a Live Panes collection drawn as a tree."},
   {"key": "panes.collectionTreeGuides", "value": true, "description": "Branch guides on a Live Panes collection drawn as a tree."},

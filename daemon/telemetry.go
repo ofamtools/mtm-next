@@ -51,6 +51,28 @@ func payloadString(m map[string]any, keys ...string) string {
 	return ""
 }
 
+// hookEventFromRequest is the hook event a hook_event request carries.
+func hookEventFromRequest(req Request) HookEvent {
+	return HookEvent{
+		PaneID:         req.PaneID,
+		Harness:        req.Harness,
+		Kind:           req.Kind,
+		State:          req.State,
+		Tool:           req.Tool,
+		Summary:        req.Summary,
+		Files:          req.Files,
+		Prompt:         req.Prompt,
+		Response:       req.Response,
+		FinalResponse:  req.FinalResponse,
+		SubagentID:     req.SubagentID,
+		SubagentAction: req.SubagentAction,
+		RequestID:      req.RequestID,
+		Payload:        req.Payload,
+		TimeoutMs:      req.TimeoutMs,
+		Usage:          req.Usage,
+	}
+}
+
 func extractTranscriptPath(payload map[string]any) string {
 	return payloadString(payload, "transcript_path", "transcriptPath")
 }

@@ -18,6 +18,7 @@ type cliCommand struct {
 func topLevelCommands(ctx context.Context, stdout io.Writer) []cliCommand {
 	return []cliCommand{
 		{"db", "Inspect, sync, cut over, or switch databases", func(args []string) error { return runDatabase(ctx, args, stdout) }},
+		{"launch", "Pick a worktree or trial build and run it in a sandbox", func(args []string) error { return runLaunch(ctx, args, stdout, os.Stderr) }},
 		{"daemon", "Manage the Matomeru daemon", func(args []string) error { return runDaemon(ctx, args, stdout) }},
 		{"mcp", "Serve the Model Context Protocol gateway", func(args []string) error { return runMCP(ctx, args, os.Stdin, stdout) }},
 		{"prime", "Print the agent startup instructions", func(args []string) error { return runPrime(args, stdout) }},

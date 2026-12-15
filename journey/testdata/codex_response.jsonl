@@ -1,0 +1,4 @@
+{"type": "session_meta", "payload": {"cwd": "/work/codex2"}}
+{"type": "response_item", "timestamp": "2026-12-15T08:01:00Z", "payload": {"role": "user", "content": [{"type": "input_text", "text": "Forget the preset, actually."}, {"type": "output_text", "text": "pivot"}]}}
+{"type": "response_item", "timestamp": "2026-12-15T08:02:00Z", "payload": {"role": "user", "content": "Never ever add a special case; single system invariant."}}
+{"type": "response_item", "timestamp": "2026-12-15T08:03:00Z", "payload": {"role": "user", "content": [{"type": "text", "text": "What I actually want is composition."}]}}

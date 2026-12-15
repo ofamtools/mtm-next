@@ -2,6 +2,7 @@
 package bubbletea
 
 import (
+	"context"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -49,3 +50,9 @@ func Quit() Msg { return tea.Quit() }
 
 // Run hosts the model until the program exits.
 func Run(model Model) (Model, error) { return tea.NewProgram(model).Run() }
+
+// RunWith hosts the model until it quits or ctx ends. env replaces the
+// process environment for terminal detection, such as NO_COLOR=1.
+func RunWith(ctx context.Context, model Model, env []string) (Model, error) {
+	return tea.NewProgram(model, tea.WithContext(ctx), tea.WithEnvironment(env)).Run()
+}

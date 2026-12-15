@@ -1,0 +1,37 @@
+{
+  "title": "Launch a trial build",
+  "placeholder": "Filter by target, branch or state",
+  "hints": {
+    "browse": "j/k move   enter launch   / filter   q cancel",
+    "filter": "type to filter   enter done   ctrl+c cancel"
+  },
+  "tones": {"fresh": "success", "stale": "warning", "missing": "info", "unknown": "muted"},
+  "columns": [
+    {"title": "STATE"},
+    {"title": "TARGET", "max": 40},
+    {"title": "BRANCH", "max": 44},
+    {"title": "COMMIT"},
+    {"title": "REASON"}
+  ],
+  "keys": {
+    "browse": {
+      "j": "motion.down", "down": "motion.down", "ctrl+n": "motion.down",
+      "k": "motion.up", "up": "motion.up", "ctrl+p": "motion.up",
+      "g": "motion.top", "home": "motion.top", "G": "motion.bottom", "end": "motion.bottom",
+      "pgdown": "motion.page.down", "ctrl+f": "motion.page.down",
+      "pgup": "motion.page.up", "ctrl+b": "motion.page.up",
+      "ctrl+d": "motion.half.down", "ctrl+u": "motion.half.up",
+      "enter": "picker.confirm",
+      "/": "picker.filter.start", "i": "picker.filter.start",
+      "tab": "picker.mode.cycle",
+      "q": "app.quit", "esc": "app.quit", "ctrl+c": "app.quit"
+    },
+    "filter": {
+      "down": "motion.down", "ctrl+n": "motion.down",
+      "up": "motion.up", "ctrl+p": "motion.up",
+      "enter": "picker.filter.stop", "esc": "picker.filter.stop",
+      "tab": "picker.mode.cycle",
+      "ctrl+c": "app.quit"
+    }
+  }
+}

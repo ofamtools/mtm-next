@@ -263,6 +263,7 @@ var policies = map[string]policy{
 			mod + "/data",
 			mod + "/harness",
 			mod + "/internal/config",
+			mod + "/journey",
 			mod + "/mdweb",
 			mod + "/panehost",
 			mod + "/panesearch",
@@ -270,6 +271,10 @@ var policies = map[string]policy{
 			ochazuke + "/core",
 		},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/subsystems"}, noTea...),
+	},
+	// Transcript analysis is pure: the daemon does its reading and writing.
+	mod + "/journey": {
+		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
 	},
 	mod + "/setup": {
 		forbidDeps: []string{mod, ochazuke, sqlite, bubbletea},
@@ -295,6 +300,9 @@ var policies = map[string]policy{
 			mod + "/subsystems/sysstats",
 			mod + "/subsystems/values",
 			ochazuke + "/core",
+			ochazuke + "/ui", // The trial launcher draws its picker before any app runtime exists.
+			ochazuke + "/widgets/input",
+			ochazuke + "/widgets/picker",
 			externalDrivers + "bubbletea",
 			externalDrivers + "clipboard",
 		},

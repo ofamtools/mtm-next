@@ -207,6 +207,12 @@
     "description": "keep each agent pane's handoff document current in the background with a cheap model (off: only pane.handoff.refresh and pane.rotate write it)"
   },
   {
+    "name": "hooks.captureDesignJourneys",
+    "type": "bool",
+    "default": true,
+    "description": "save design conversations (three or more user turns that change course or state design rules) as one tagged design-journey document per session when an agent stops or its session ends (off: nothing is written)"
+  },
+  {
     "name": "agent.handoffHarness",
     "type": "string",
     "default": "claude-fable",

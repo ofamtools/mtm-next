@@ -1,0 +1,4 @@
+{"type": "USER_INPUT", "created_at": "2026-12-15T07:00:00Z", "content": "<ADDITIONAL_METADATA>x</ADDITIONAL_METADATA><USER_REQUEST>\n  Actually the primitive should never hide fields.\n</USER_REQUEST>"}
+{"role": "user", "created_at": "2026-12-15T07:01:00Z", "content": "Scrap that, pivot to presets."}
+{"role":"user","created_at":"2026-12-15T07:02:00Z","content":"actually this compact role line is ignored"}
+{"type": "USER_INPUT", "created_at": "2026-12-15T07:03:00Z", "content": "I hate the workflow; let us rethink. Lets rethink it."}
