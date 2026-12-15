@@ -7,12 +7,23 @@
   "uniqueFields": [
     "slug"
   ],
+  "refs": [
+    "context",
+    "link",
+    "document",
+    "pr",
+    "worktree",
+    "repo",
+    "file.ref"
+  ],
   "defaultColumns": [
     "title",
     "slug",
-    "contexts",
-    "paths",
-    "description"
+    "directories",
+    "subscribeTags",
+    "officialOnly",
+    "items",
+    "autoTag"
   ],
   "fields": [
     {
@@ -34,6 +45,48 @@
       "type": "string",
       "showFormat": "markdown",
       "description": "What this context bundle provides to pipeline phases"
+    },
+    {
+      "name": "directories",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Curated labeled base directories or repo paths available when launching tasks or pipelines"
+    },
+    {
+      "name": "subscribeTags",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Tags that automatically associate matching context records with this preset"
+    },
+    {
+      "name": "officialOnly",
+      "type": "bool",
+      "default": true,
+      "description": "Inject only explicitly curated items into prompts, keeping tag-subscribed associations separate"
+    },
+    {
+      "name": "items",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "refKinds": [
+        "context",
+        "link",
+        "document",
+        "pr",
+        "worktree",
+        "repo",
+        "file.ref"
+      ],
+      "description": "Curated record references (context, link, document, pr, worktree, repo, file.ref) bundled in this preset"
+    },
+    {
+      "name": "autoTag",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Optional tag automatically inherited by artifacts and panes created under this preset"
     },
     {
       "name": "contexts",
