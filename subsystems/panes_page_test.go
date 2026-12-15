@@ -897,8 +897,8 @@ func TestPanesPageEverywhereTasksAndLanesDrawParentChildTrees(t *testing.T) {
 		mustSet(t, rec, "readAt", read)
 	}
 
-	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane"})
-	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref()})
+	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane", "laneStatus": "running"})
+	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref(), "laneStatus": "planned"})
 	createPortalRecord(t, proto, "question", values.Map{"title": "Which way?", "prompt": "Which way?"})
 
 	h := mountPanes(t, proto)
@@ -957,8 +957,8 @@ func TestPanesPageCollectionViewSettingFlattensTrees(t *testing.T) {
 	parent := createPortalRecord(t, proto, "task", values.Map{"title": "Parent"})
 	createPortalRecord(t, proto, "task", values.Map{"title": "Child", "parent": parent.Ref()})
 	createPortalRecord(t, proto, "task", values.Map{"title": "Newest"})
-	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane"})
-	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref()})
+	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane", "laneStatus": "running"})
+	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref(), "laneStatus": "planned"})
 	// Updating a parent after creating the child moves it ahead in the flat sort.
 	mustSet(t, parent, "readAt", "2026-12-01T00:00:00Z")
 	mustSet(t, rootLane, "readAt", "2026-12-01T00:00:00Z")

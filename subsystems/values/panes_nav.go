@@ -124,7 +124,7 @@ func recordTime(rec Record, field string) (time.Time, bool) {
 		return value, !value.IsZero()
 	case string:
 		at, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(value))
-		return at, err == nil
+		return at, err == nil && !at.IsZero()
 	}
 	return time.Time{}, false
 }
@@ -133,13 +133,14 @@ func recordTime(rec Record, field string) (time.Time, bool) {
 // Children lists the panes whose parent is the pane; Fields adds the records
 // the pane's own reference properties name.
 type PaneExtraConfig struct {
-	ID       string   `json:"id"`
-	Label    string   `json:"label"`
-	Kind     string   `json:"kind,omitempty"`
-	Fields   []string `json:"fields,omitempty"`
-	Children bool     `json:"children,omitempty"`
-	Glyph    string   `json:"glyph,omitempty"`
-	Tone     string   `json:"tone,omitempty"`
+	ID       string            `json:"id"`
+	Label    string            `json:"label"`
+	Kind     string            `json:"kind,omitempty"`
+	Fields   []string          `json:"fields,omitempty"`
+	Children bool              `json:"children,omitempty"`
+	Glyph    string            `json:"glyph,omitempty"`
+	Tone     string            `json:"tone,omitempty"`
+	LiveTree *TreeLivenessSpec `json:"liveTree,omitempty"`
 }
 
 // PaneGutterConfig draws one rank signal ("unread" or "pinned") beside a row.
@@ -427,6 +428,9 @@ type panesNavState struct {
 	source          RecordSet
 	grace           time.Duration
 	reader          GraphReader
+	settings        SettingsReader
+	treeCandidates  map[string][]Record
+	now             time.Time
 	projects        []panesProject
 	children        map[Ref][]Record
 	global          []Record
@@ -453,7 +457,7 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 		return Nav{}, err
 	}
 	state := &panesNavState{
-		config: c, reader: reader, source: source, route: route, paneView: c.resolvedPaneView(settings),
+		config: c, reader: reader, settings: settings, source: source, route: route, paneView: c.resolvedPaneView(settings),
 		panesFocus:      c.Focus.state(settings),
 		grace:           PaneDeadGrace(settings),
 		extras:          map[Ref][]panesExtra{},
@@ -650,7 +654,17 @@ func (s *panesNavState) extrasOf(pane Record, top map[Ref]bool) []panesExtra {
 				}
 			}
 		}
-		for _, rec := range s.config.Rank.Rank(found) {
+		var live TreeLivenessConfig
+		if extra.LiveTree != nil {
+			live = extra.LiveTree.Config(s.settings)
+			found = expandRecordTrees(found, live.ParentFields, s.reader, s.treeCandidates)
+		}
+		if live.Enabled {
+			found = FlattenRecordTrees(FilterLiveTrees(found, live, s.now))
+		} else {
+			found = s.config.Rank.Rank(found)
+		}
+		for _, rec := range found {
 			if seen[rec.Ref()] || top[rec.Ref()] || !s.presetMatches(rec) {
 				continue
 			}
@@ -727,6 +741,8 @@ func (n Nav) projectPanes() Nav {
 	state := n.panes.clone()
 	state.rows = map[Ref]panesRow{}
 	state.extras = map[Ref][]panesExtra{}
+	state.treeCandidates = map[string][]Record{}
+	state.now = time.Now()
 	filter := n.effectiveFilter(n.filter)
 	state.presetMatches = n.presetFilter().matcher(state.source.AllFields()...)
 	state.updateChildren(filter)
@@ -775,6 +791,7 @@ func (n Nav) renderPanes(panes []Record) Nav {
 		n.warnings = []string{fmt.Sprintf("Read pane unread items: %v", err)}
 	}
 	groups = append(groups, state.paneGroups()...)
+	state.treeCandidates = nil
 	for _, entry := range entries {
 		state.rows[entry.Ref()] = panesRow{global: true}
 	}

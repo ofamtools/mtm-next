@@ -248,6 +248,7 @@ type SourceConfig struct {
 	PageSize                 int                   `json:"pageSize,omitempty"`
 	ScopeKinds               []string              `json:"scopeKinds,omitempty"` // related groups: traverse these kinds from broader to narrower scope
 	ScopeFields              []string              `json:"scopeFields,omitempty"`
+	TreeParentFields         []string              `json:"treeParentFields,omitempty"` // expand related rows to their complete record trees
 	Unpaged                  bool                  `json:"unpaged,omitempty"`
 	Selection                string                `json:"selectionProperty,omitempty"`
 	SortBy                   string                `json:"sortBy,omitempty"`

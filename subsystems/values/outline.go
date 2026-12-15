@@ -205,15 +205,7 @@ func (o Outline) project(set RecordSet) Outline {
 
 // parentOf reads the parent property, then each fallback property in order.
 func (o Outline) parentOf(rec Record) Ref {
-	for _, field := range append([]string{o.config.Parent}, o.config.Parents...) {
-		if field == "" {
-			continue
-		}
-		if ref, ok := rec.Field(field).AsRef(); ok && !ref.IsZero() {
-			return ref
-		}
-	}
-	return Ref{}
+	return recordTreeParent(rec, append([]string{o.config.Parent}, o.config.Parents...))
 }
 
 // buildTree gives missing parents and each cycle a visible root while

@@ -89,6 +89,11 @@
                 "group": "Filters & Filter Presets"
               },
               {
+                "key": "panes.liveLanesOnly",
+                "label": "Live lanes only",
+                "group": "Filters & Filter Presets"
+              },
+              {
                 "key": "panes.recentHideRead",
                 "label": "Hide read items in Recent",
                 "group": "Filters & Filter Presets"
@@ -131,7 +136,7 @@
             {"id": "pages", "label": "Pages", "kind": "ui.page", "glyph": "¶", "tone": "success"},
             {"id": "questions", "label": "Questions", "kind": "question", "glyph": "?", "tone": "warning"},
             {"id": "commands", "label": "Commands", "kind": "command", "glyph": "$", "tone": "info"},
-            {"id": "lanes", "label": "Lanes", "kind": "lane", "glyph": "≡", "tone": "accent"},
+            {"id": "lanes", "label": "Lanes", "kind": "lane", "glyph": "≡", "tone": "accent", "liveTree": {"enabledSetting": "panes.liveLanesOnly", "parentFields": ["parentLane", "parent"], "statusField": "laneStatus", "activeStatuses": ["running", "review", "blocked", "parked", "active", "in_progress", "needs_you"], "recentStatuses": ["done", "merged"], "recentWindow": "30m", "recentWindowSetting": "panes.liveLaneRecentWindow"}},
             {"id": "tasks", "label": "Tasks", "kind": "task", "fields": ["task"], "glyph": "☐", "tone": "info"},
             {"id": "documents", "label": "Documents", "kind": "document", "glyph": "▤", "tone": "info"}
           ],
@@ -245,7 +250,7 @@
                   "lane_bars"
                 ]
               }}}},
-              {"id": "lanes", "kind": "route", "title": "Lanes", "route": {"view": "panes_collection", "params": {"kind": "lane", "title": "Lanes", "viewKey": "tree", "outline": {"parent": "parentLane", "order": "rank", "status": "laneStatus", "siblings": "source"}}}},
+              {"id": "lanes", "kind": "route", "title": "Lanes", "route": {"view": "panes_collection", "params": {"kind": "lane", "title": "Lanes", "viewKey": "tree", "outline": {"parent": "parentLane", "parents": ["parent"], "order": "rank", "status": "laneStatus", "siblings": "source"}, "liveTree": {"enabledSetting": "panes.liveLanesOnly", "parentFields": ["parentLane", "parent"], "statusField": "laneStatus", "activeStatuses": ["running", "review", "blocked", "parked", "active", "in_progress", "needs_you"], "recentStatuses": ["done", "merged"], "recentWindow": "30m", "recentWindowSetting": "panes.liveLaneRecentWindow"}}}},
               {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
               {"id": "documents", "kind": "route", "title": "Documents", "route": {"view": "panes_collection", "params": {"kind": "document", "title": "Documents"}}},
               {"id": "context", "kind": "route", "title": "Context", "route": {"view": "panes_collection", "params": {"kind": "context", "title": "Context"}}},

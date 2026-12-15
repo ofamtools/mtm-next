@@ -1,8 +1,10 @@
 package values
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 )
 
 // CollectionNav lists a collection with editable default rules, inside the
@@ -21,12 +23,34 @@ func (c PanesNavConfig) CollectionNav(title string, route Route, reader GraphRea
 		return Nav{}, fmt.Errorf("panes collection needs a kind")
 	}
 	order := []SortRule{{Field: "updatedAt", Desc: true}}
+	var live TreeLivenessConfig
+	if raw := params["liveTree"]; raw != nil {
+		var spec TreeLivenessSpec
+		data, err := json.Marshal(raw)
+		if err != nil {
+			return Nav{}, fmt.Errorf("panes collection liveTree: %w", err)
+		}
+		if err := json.Unmarshal(data, &spec); err != nil {
+			return Nav{}, fmt.Errorf("panes collection liveTree: %w", err)
+		}
+		live = spec.Config(settings)
+	}
 	if params["scopeRef"] != nil {
 		scope, ok := params.Ref("scopeRef")
 		if !ok {
 			return Nav{}, fmt.Errorf("panes collection has an invalid scope ref")
 		}
-		return c.scopedCollectionNav(title, kind, scope, children, route, reader, settings)
+		return c.scopedCollectionNav(title, kind, scope, children, route, reader, settings, live)
+	}
+	if live.Enabled {
+		return (SourceConfig{}).NewQueryNav(title, QuerySpec{Kind: kind}, route, reader, func(query QuerySpec) (RecordSet, error) {
+			set, err := reader.Query(QuerySpec{Kind: kind, IncludeArchived: query.IncludeArchived})
+			if err != nil {
+				return RecordSet{}, err
+			}
+			rows := FlattenRecordTrees(FilterLiveTrees(set.Items(), live, time.Now()))
+			return query.SelectRecords(rows, reader).WithFields(set.AllFields()), nil
+		})
 	}
 	if kind != c.paneKind() {
 		spec := QuerySpec{Kind: kind, SortBy: order[0].Field, Desc: order[0].Desc}
@@ -43,8 +67,11 @@ func (c PanesNavConfig) CollectionNav(title string, route Route, reader GraphRea
 
 // scopedCollectionNav uses the ordinary query defaults for a collection
 // anchored at a record, or the pane projection when drawing pane status.
-func (c PanesNavConfig) scopedCollectionNav(title, kind string, scope Ref, children bool, route Route, reader GraphReader, settings SettingsReader) (Nav, error) {
+func (c PanesNavConfig) scopedCollectionNav(title, kind string, scope Ref, children bool, route Route, reader GraphReader, settings SettingsReader, live TreeLivenessConfig) (Nav, error) {
 	spec := QuerySpec{Kind: kind, SortBy: "updatedAt", Desc: true}
+	if live.Enabled {
+		spec.SortBy, spec.Desc = "", false
+	}
 	if kind == c.paneKind() {
 		spec.Where = c.collectionPaneDefaults(children, settings)
 	}
@@ -53,7 +80,10 @@ func (c PanesNavConfig) scopedCollectionNav(title, kind string, scope Ref, child
 		if err != nil {
 			return RecordSet{}, err
 		}
-		rows := scoped.Items()
+		rows := ExpandRecordTrees(scoped.Items(), live.ParentFields, reader)
+		if live.Enabled {
+			rows = FlattenRecordTrees(FilterLiveTrees(rows, live, time.Now()))
+		}
 		if kind != c.paneKind() {
 			return query.SelectRecords(rows, reader), nil
 		}
