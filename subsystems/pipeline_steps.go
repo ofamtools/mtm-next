@@ -88,8 +88,44 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		}
 	}
 	tasks := refList(args["tasks"])
+	if len(tasks) == 0 {
+		if single, ok := args.Ref("task"); ok && !single.IsZero() && single.Kind == "task" {
+			tasks = []values.Ref{single}
+		} else if len(rs.Screen().Layers()) > 0 {
+			if _, region := rs.Screen().Top().Page().FocusedLeaf(); true {
+				if sel, ok := region.Selected(); ok && sel.Kind() == "task" && !sel.Ref().IsZero() {
+					tasks = []values.Ref{sel.Ref()}
+				}
+			}
+		}
+	}
 	laneRef, _ := args.Ref("lane")
 	projRef, _ := args.Ref("project")
+	repoPath := strings.TrimSpace(args.String("repoPath", ""))
+	if len(tasks) > 0 && p.reader != nil {
+		if taskRec, lerr := p.reader.Load(tasks[0]); lerr == nil {
+			if projRef.IsZero() {
+				if pref, ok := taskRec.Field("project").AsRef(); ok && !pref.IsZero() {
+					projRef = pref
+				}
+			}
+			if repoPath == "" {
+				repoPath = strings.TrimSpace(cmp.Or(
+					taskRec.Field("baseDir").DisplayText(),
+					taskRec.Field("repoPath").DisplayText(),
+				))
+			}
+		}
+	}
+	if repoPath == "" && !projRef.IsZero() && p.reader != nil {
+		if projRec, lerr := p.reader.Load(projRef); lerr == nil {
+			repoPath = strings.TrimSpace(cmp.Or(
+				projRec.Field("defaultDir").DisplayText(),
+				projRec.Field("path").DisplayText(),
+				projRec.Field("baseDir").DisplayText(),
+			))
+		}
+	}
 
 	var requireQA *bool
 	if _, hasExplicit := args["requireQA"]; hasExplicit {
@@ -119,7 +155,7 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		TaskRefs:     tasks,
 		LaneRef:      laneRef,
 		ProjectRef:   projRef,
-		RepoPath:     strings.TrimSpace(args.String("repoPath", "")),
+		RepoPath:     repoPath,
 		BaseBranch:   strings.TrimSpace(args.String("baseBranch", "")),
 		Branch:       strings.TrimSpace(args.String("branch", "")),
 		WorktreePath: strings.TrimSpace(args.String("worktreePath", "")),

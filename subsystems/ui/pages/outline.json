@@ -200,6 +200,15 @@
               }
             },
             {
+              "label": "Start Pipeline",
+              "command": "pipeline.start",
+              "args": {
+                "tasks": [
+                  "$ref"
+                ]
+              }
+            },
+            {
               "label": "Thread",
               "relatedKind": "note",
               "unreadWhere": [
