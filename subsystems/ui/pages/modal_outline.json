@@ -89,7 +89,7 @@
                 "defaultHarness"
               ],
               "empty": "unset",
-              "command": "task.setAgentProfile",
+              "command": "task.pickAgentProfile",
               "args": {
                 "task": "$ref"
               }
@@ -106,10 +106,23 @@
               "relatedKind": "note",
               "unreadField": "readStatus",
               "unreadValue": "unread",
-              "command": "route.push",
+              "command": "task.openThread",
               "args": {
-                "view": "classic_task_threads",
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Reply",
+              "command": "task.replyFollowUp",
+              "args": {
                 "ref": "$ref"
+              }
+            },
+            {
+              "label": "Peek Pane",
+              "command": "task.peekPane",
+              "args": {
+                "task": "$ref"
               }
             }
           ]

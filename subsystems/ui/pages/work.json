@@ -116,6 +116,7 @@
       "title": "Tasks",
       "kind": "list",
       "mode": "work-outline",
+      "itemMode": "work-outline",
       "baseMode": "outline",
       "baseModes": [
         "work",
@@ -129,6 +130,100 @@
         "cards",
         "rich"
       ],
+      "viewParamSettings": {
+        "rowGuttersEnabled": "work.outlineAgentStatus"
+      },
+      "viewParams": {
+        "multiSelect": true,
+        "rowGuttersEnabled": true,
+        "dependencyKinds": ["task", "pane", "note", "question", "agent.profile", "harness"],
+        "rowGutters": [
+          {
+            "width": 1,
+            "sources": [
+              {
+                "path": ["pane"],
+                "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "runStatus",
+                "map": {
+                  "needs_you": {"label": "◆", "tone": "state.needs-input"},
+                  "running": {"label": "▶", "tone": "state.working"},
+                  "waiting": {"label": "◔", "tone": "warning"},
+                  "idle": {"label": "●", "tone": "muted"},
+                  "done": {"label": "✓", "tone": "state.done.dim"},
+                  "unknown": {"label": "·", "tone": "muted"}
+                }
+              },
+              {
+                "field": "agentStatus",
+                "map": {"done": {"label": "✓", "tone": "state.done.dim"}}
+              }
+            ]
+          },
+          {
+            "width": 3,
+            "tone": "accent",
+            "countPrefix": "↩",
+            "sources": [
+              {
+                "path": ["note"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"},
+                  {"field": "authorKind", "op": "eq", "value": "agent"},
+                  {"field": "readAt", "op": "empty"}
+                ]
+              }
+            ]
+          },
+          {
+            "width": 3,
+            "tone": "state.needs-input",
+            "countPrefix": "?",
+            "sources": [
+              {
+                "path": ["question"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"},
+                  {"field": "status", "op": "eq", "value": "open"}
+                ]
+              },
+              {
+                "path": ["pane", "question"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"},
+                  {"field": "status", "op": "eq", "value": "open"},
+                  {"field": "task", "op": "empty"}
+                ]
+              }
+            ]
+          },
+          {
+            "width": 10,
+            "tone": "info",
+            "sources": [
+              {
+                "path": ["pane"],
+                "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "agentProfile",
+                "refTitle": true
+              },
+              {
+                "path": ["pane"],
+                "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "harness"
+              },
+              {"field": "defaultAgentProfile", "ancestors": true, "refTitle": true},
+              {"field": "defaultHarness", "ancestors": true}
+            ]
+          }
+        ]
+      },
       "outline": {
         "parent": "parent",
         "order": "order",
@@ -205,7 +300,7 @@
                 "defaultHarness"
               ],
               "empty": "unset",
-              "command": "task.setAgentProfile",
+              "command": "task.pickAgentProfile",
               "args": {
                 "task": "$ref"
               }
@@ -222,10 +317,23 @@
               "relatedKind": "note",
               "unreadField": "readStatus",
               "unreadValue": "unread",
-              "command": "route.push",
+              "command": "task.openThread",
               "args": {
-                "view": "classic_task_threads",
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Reply",
+              "command": "task.replyFollowUp",
+              "args": {
                 "ref": "$ref"
+              }
+            },
+            {
+              "label": "Peek Pane",
+              "command": "task.peekPane",
+              "args": {
+                "task": "$ref"
               }
             }
           ]
@@ -259,9 +367,6 @@
             "focus": "task"
           }
         }
-      },
-      "viewParams": {
-        "multiSelect": true
       }
     }
   ]

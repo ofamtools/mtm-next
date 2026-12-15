@@ -452,6 +452,7 @@ func TestCaptureBindings(t *testing.T) {
 		"o->outline.createInline", "O->outline.createInline", "A->outline.createInline",
 		"space->outline.cycleStatus", "x->outline.cycleStatus", "D->outline.archive",
 		"q->ui.run", "ctrl+w->ui.run",
+		"r->task.replyFollowUp", "a->task.answerThreadQuestion",
 		"alt+a->attachment.fromClipboard", "g @->attachment.fromFile", "o->attachment.open", "y->yank.primary", "t->tag.pick", "x->attachment.remove", "X->attachment.remove",
 		"ctrl+s->yank.share", "alt+y->ui.run",
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",

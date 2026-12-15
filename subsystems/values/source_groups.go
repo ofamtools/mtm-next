@@ -195,6 +195,9 @@ func (s SourceConfig) HasRelatedRecords(subject Record, route Route, reader Grap
 	if s.Kind == "" {
 		return false
 	}
+	if len(s.Via) > 0 && len(s.ViaWhere) > 0 {
+		return !s.relatedRows(set).Empty()
+	}
 	related, err := reader.Related(subject.Ref(), s.Kind)
 	return err == nil && len(related) > 0
 }
@@ -225,6 +228,25 @@ func (s SourceConfig) relatedThrough(set RecordSet) RecordSet {
 		}
 	}
 	return NewRecordSet(records, set.reader)
+}
+
+func (s SourceConfig) relatedRows(set RecordSet) RecordSet {
+	if len(s.ViaWhere) == 0 {
+		return s.relatedThrough(set).Related(s.Kind)
+	}
+	direct := set.Related(s.Kind)
+	rows := direct.Items()
+	seen := make(map[Ref]bool, len(rows))
+	for _, row := range rows {
+		seen[row.Ref()] = true
+	}
+	through := refineWhere(set.Related(s.Via...).Related(s.Kind), s.ViaWhere)
+	for _, row := range through.Items() {
+		if !seen[row.Ref()] {
+			rows = append(rows, row)
+		}
+	}
+	return NewRecordSet(rows, set.reader)
 }
 
 func (g GroupConfig) refine(set RecordSet) RecordSet {
@@ -339,7 +361,7 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 	} else if s.ClosestScope && !subject.Ref().IsZero() && reader != nil {
 		rows = NewRecordSet(s.closestRelated(subject, reader), reader)
 	} else if len(s.Via) > 0 {
-		rows = s.relatedThrough(set).Related(s.Kind)
+		rows = s.relatedRows(set)
 	} else if !subject.Ref().IsZero() && len(s.ScopeFields) == 0 {
 		related, err := reader.Related(subject.Ref(), s.Kind)
 		if err != nil {

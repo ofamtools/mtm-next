@@ -220,6 +220,10 @@ func (p *Prototype) stepAgentAck(rs values.RunState, args values.Args) values.Ru
 // --- Terminal / Panes (4) ----------------------------------------------------
 
 func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.RunState {
+	profile, hasProfile := args.Ref("agentProfile")
+	if args["agentProfile"] != nil && (!hasProfile || profile.Kind != data.KindAgentProfile) {
+		return rs.Fail(fmt.Errorf("pane.spawn: invalid agent profile reference"))
+	}
 	actor := callActorID(rs, args)
 	harnessID := cmp.Or(strings.TrimSpace(args.String("harness", "")), "zsh")
 	taskID := strings.TrimPrefix(strings.TrimSpace(args.String("task", "")), data.KindTask+":")
@@ -265,6 +269,9 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 		"harness":   harnessID,
 		"cwd":       cwd,
 		"runStatus": runStatus,
+	}
+	if hasProfile {
+		fields["agentProfile"] = profile
 	}
 	if effectiveTaskID != "" {
 		fields["task"] = values.Ref{Kind: data.KindTask, ID: effectiveTaskID}

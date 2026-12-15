@@ -13,6 +13,7 @@ type outlineProjection struct {
 	records []values.Record
 	input   values.ViewInput
 	views   *ViewRegistry
+	gutters map[values.Ref][]ochazukeui.GutterCell
 	cursor  int
 }
 
@@ -26,6 +27,7 @@ func (p *outlineProjection) nodes(depth int) []ochazukeui.TreeNode {
 			break
 		}
 		node := p.views.treeNode(p.input, rec, p.cursor, p.outline.TemplateRef(depth))
+		node.Gutters = p.gutters[ref]
 		p.cursor++
 		if p.outline.Folded(ref) {
 			expanded := false

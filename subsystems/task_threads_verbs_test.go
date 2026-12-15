@@ -163,56 +163,270 @@ func TestFollowUpPaneUsesLivePIDWithoutHostObservation(t *testing.T) {
 
 func TestTaskThreadPickersFromBindings(t *testing.T) {
 	store := openTaskThreadStore(t)
+	ctrl := &taskThreadPaneControl{status: map[string]PaneLiveInfo{
+		"live": {Live: true}, "other": {Live: true},
+	}}
+	proto := NewPrototype(store, nil, WithPaneControl(ctrl))
+	parent := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Parent", "defaultDir": "/work", "defaultHarness": "agent"})
+	task := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Picker task", "parent": parent.Ref()})
+	makeThreadRecord(t, proto, data.KindPane, values.Map{"id": "live", "title": "Live worker", "task": task.Ref(), "runStatus": "running"})
+	makeThreadRecord(t, proto, data.KindPane, values.Map{"id": "other", "title": "Other worker", "runStatus": "idle"})
+	profile := makeThreadRecord(t, proto, data.KindAgentProfile, values.Map{
+		"name": "Test Reviewer", "harness": values.Ref{Kind: "harness", ID: "reviewer"}, "model": values.Ref{Kind: "model", ID: "review-model"},
+	})
+	makeThreadRecord(t, proto, data.KindAgentProfile, values.Map{"name": "Test Disabled", "disabled": true})
+
+	ui := newTaskThreadUI(t, proto, task.Route("show"))
+	ui.keys(t, "z", "s")
+	want := []string{"Send to active pane: Live worker (running)", "+ New agent pane (agent · /work)", "+ New agent with profile…", "Other worker"}
+	if got := ui.pickerTitles(t); !slices.Equal(got, want) {
+		t.Fatalf("dispatch destinations = %q, want %q", got, want)
+	}
+	ui.keys(t, "enter", "x", "enter")
+	if len(ctrl.sends) != 1 || ctrl.sends[0].pane != "live" || !strings.Contains(ctrl.sends[0].prompt, "## New Message From The Owner\nx") {
+		t.Fatalf("active pane picker did not send inline instructions: %+v", ctrl.sends)
+	}
+
+	ui.keys(t, "z", "s")
+	ui.pick(t, "+ New agent with profile…")
+	if slices.Contains(ui.pickerTitles(t), "Test Disabled") {
+		t.Fatal("launch picker included a disabled profile")
+	}
+	ui.pick(t, "Test Reviewer")
+	ui.keys(t, "enter")
+	if len(ctrl.spawned) != 1 || ctrl.spawned[0].Harness != "reviewer" || ctrl.spawned[0].Model != "review-model" || ctrl.spawned[0].Cwd != "/work" {
+		t.Fatalf("profile picker did not launch with selected profile: %+v", ctrl.spawned)
+	}
+	pane := values.Ref{Kind: data.KindPane, ID: ctrl.spawned[0].PaneID}
+	saved, err := proto.records.Load(pane)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := saved.Field("agentProfile").AsRef(); got != profile.Ref() {
+		t.Fatalf("spawned pane profile = %v, want %v", got, profile.Ref())
+	}
+
+	ui.keys(t, "z", "P")
+	ui.pick(t, "Test Reviewer")
+	assertTaskProfile(t, proto, task.Ref(), profile.Ref())
+	ui.keys(t, "z", "P")
+	ui.pick(t, "(inherit from parent/project)")
+	assertTaskProfile(t, proto, task.Ref(), values.Ref{})
+
+	ui.keys(t, "z", "t")
+	ui.requireRoute(t, "classic_task_threads", task.Ref())
+	ui.keys(t, "esc")
+	ui.requireRoute(t, "show", task.Ref())
+}
+
+func TestTaskThreadConversationFromWorkOutline(t *testing.T) {
+	store := openTaskThreadStore(t)
 	ctrl := &taskThreadPaneControl{status: map[string]PaneLiveInfo{"live": {Live: true}}}
 	proto := NewPrototype(store, nil, WithPaneControl(ctrl))
-	pane, err := proto.records.Create(data.KindPane, values.Map{"id": "live", "title": "Live worker"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	task, err := proto.records.Create(data.KindTask, values.Map{
-		"title": "Picker task", "defaultDir": "/work", "defaultHarness": "agent", "agentDispatchedPane": pane.Ref(),
+	profile := makeThreadRecord(t, proto, data.KindAgentProfile, values.Map{
+		"name": "Test Reviewer", "harness": values.Ref{Kind: "harness", ID: "agent"}, "model": values.Ref{Kind: "model", ID: "review-model"},
 	})
-	if err != nil {
+	task := makeThreadRecord(t, proto, data.KindTask, values.Map{
+		"title": "Conversation task", "defaultAgentProfile": profile.Ref(),
+	})
+	pane := makeThreadRecord(t, proto, data.KindPane, values.Map{
+		"id": "live", "title": "Live worker", "task": task.Ref(), "runStatus": "needs_you",
+	})
+	meta := serving.CallContext{PaneID: pane.Ref().ID, TaskID: task.Ref().ID}
+	mustCallTaskMCP(t, proto, meta, "task.note", values.Map{"body": "Latest reply", "authorKind": "agent"})
+	mustCallTaskMCP(t, proto, meta, "ui.ask", values.Map{
+		"title": "Which plan?", "choices": []values.Map{{"id": "first", "label": "First option"}, {"id": "second", "label": "Second option"}},
+	})
+	paneQuestion := makeThreadRecord(t, proto, data.KindQuestion, values.Map{
+		"prompt": "Pane-only question", "pane": pane.Ref(), "status": "answered",
+	})
+	if _, err := paneQuestion.Relate("about", task.Ref()); err != nil {
 		t.Fatal(err)
 	}
-	page, err := proto.UI().Open(task.Route("show"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	size := values.Size{Width: 120, Height: 35}
-	screen := values.NewScreen(page, "", size)
-	key := func(k string) {
-		t.Helper()
-		var err error
-		screen, _, _, err = proto.Step(screen, values.KeyEvent{Key: k, Text: k}, values.RenderTarget{Surface: values.SurfaceText, Size: size})
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	pickerTitles := func(want ...string) {
-		t.Helper()
-		top := screen.Top().Page()
-		region, _ := top.FocusedRegion()
-		var found []string
-		for _, row := range region.Nav().Items().Items() {
-			found = append(found, row.Title())
-		}
-		if top.Route().View != "modal.picker" || !slices.Equal(found, want) {
-			t.Fatalf("picker view %q rows = %q, want %q", top.Route().View, found, want)
-		}
-	}
-	key("z")
-	key("s")
-	pickerTitles("+ New agent pane (agent · /work)", "Live worker · current pane")
-	key("esc")
+	makeThreadRecord(t, proto, data.KindQuestion, values.Map{
+		"prompt": "Pane-only pending question", "pane": pane.Ref(),
+	})
+	other := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Other task", "parent": task.Ref()})
+	makeThreadRecord(t, proto, data.KindQuestion, values.Map{
+		"prompt": "Question for a different task", "pane": pane.Ref(), "task": other.Ref(),
+	})
 
-	key("z")
-	key("r")
-	key("x")
-	key("enter")
-	pickerTitles("Reply in existing pane (Live worker)", "Send to new pane (agent · /work)")
-	key("enter")
-	if len(ctrl.sends) != 1 || ctrl.sends[0].pane != "live" || !strings.Contains(ctrl.sends[0].prompt, "## New Message From The Owner\nx") {
-		t.Fatalf("picker did not submit the follow-up: %+v", ctrl.sends)
+	ui := newTaskThreadUI(t, proto, values.Route{View: "work"})
+	selected, ok := ui.region(t, "").Selected()
+	if !ok || selected.Ref() != task.Ref() {
+		t.Fatalf("work outline selection = %v, want %v", selected.Ref(), task.Ref())
+	}
+	ui.keys(t, "z", "r")
+	input, ok := ui.region(t, "").Input()
+	if !ok || !strings.Contains(input.Label(), "Latest reply") {
+		t.Fatalf("reply prompt lost thread context: %q", input.Label())
+	}
+	ui.keys(t, "x", "enter")
+	if len(ctrl.sends) != 1 || ctrl.sends[0].pane != pane.Ref().ID {
+		t.Fatalf("reply did not send directly to task's linked live pane: %+v", ctrl.sends)
+	}
+
+	ui.keys(t, "z")
+	eval := proto.Actions().Evaluate(values.KeyEvent{Key: "t", Text: "t"}, ui.screen)
+	cmd, _ := eval.Command()
+	if cmd.Verb != "task.openThread" {
+		t.Fatalf("z t dispatched %q on the task row: %+v", cmd.Verb, eval.Trace())
+	}
+	ui.keys(t, "t")
+	ui.requireRoute(t, "classic_task_threads", task.Ref())
+	if region := ui.region(t, "threads.transcript"); region.Nav().Items().Len() != 2 {
+		t.Fatalf("thread omitted agent or owner note: %v", region.Nav().Items().Items())
+	}
+	questions := ui.region(t, "threads.questions").Nav().Items()
+	var labels []string
+	for _, question := range questions.Items() {
+		labels = append(labels, question.Field("prompt").DisplayText())
+	}
+	slices.Sort(labels)
+	want := []string{"Pane-only pending question", "Pane-only question", "Which plan?"}
+	if !slices.Equal(labels, want) {
+		t.Fatalf("thread questions = %q, want %q", labels, want)
+	}
+	currentPane, ok := ui.region(t, "threads.panes").Nav().Items().First()
+	if !ok || currentPane.Ref() != pane.Ref() || currentPane.Field("runStatus").DisplayText() != "needs_you" {
+		t.Fatalf("thread lost agent pane state: %v", currentPane.Raw())
+	}
+	ui.keys(t, "a")
+	if got := ui.pickerTitles(t); len(got) != 2 || !slices.Contains(got, "Pane-only pending question") || !slices.Contains(got, "Which plan?") {
+		t.Fatalf("pending questions in answer picker = %q", got)
+	}
+	ui.pick(t, "Which plan?")
+	if ui.screen.ActiveRoute().View != "question" {
+		t.Fatalf("a did not open the standard question page: %+v", ui.screen.ActiveRoute())
+	}
+	question := *ui.screen.ActiveRoute().Ref
+	ui.keys(t, "enter")
+	record, err := proto.records.Load(question)
+	if err != nil || record.Field("answer").DisplayText() != "first" {
+		t.Fatalf("question answer = %v, error = %v", record.Raw(), err)
+	}
+	ui.keys(t, "esc")
+	ui.requireRoute(t, "classic_task_threads", task.Ref())
+	ui.keys(t, "esc")
+
+	ui.keys(t, "z", "p")
+	ui.requireRoute(t, "terminal", pane.Ref())
+	ui.keys(t, "esc")
+	selected, ok = ui.region(t, "").Selected()
+	if !ok || selected.Ref() != task.Ref() || ui.screen.ActiveRoute().View != "work" {
+		t.Fatalf("peek did not restore the exact outline row: %+v, %v", ui.screen.ActiveRoute(), selected.Ref())
+	}
+
+	ctrl.status[pane.Ref().ID] = PaneLiveInfo{Exited: true}
+	ui.keys(t, "z", "t", "r", "y", "enter")
+	if len(ctrl.spawned) != 1 || ctrl.spawned[0].Model != "review-model" ||
+		!strings.Contains(ctrl.spawned[0].Prompt, "## Thread History") ||
+		!strings.Contains(ctrl.spawned[0].Prompt, "Latest reply") ||
+		strings.Count(ctrl.spawned[0].Prompt, "## New Message From The Owner\ny") != 1 {
+		t.Fatalf("reply from thread did not reopen with inherited profile and history: %+v", ctrl.spawned)
+	}
+	notes, err := store.TaskNotes(task.Ref().ID)
+	if err != nil || len(notes) != 3 || notes[1].Text("body") != "x" || notes[2].Text("body") != "y" ||
+		notes[2].Text("authorKind") != "owner" {
+		t.Fatalf("thread notes = %+v, error = %v", notes, err)
+	}
+}
+
+func makeThreadRecord(t *testing.T, proto *Prototype, kind string, props values.Map) values.Record {
+	t.Helper()
+	record, err := proto.records.Create(kind, props)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return record
+}
+
+func assertTaskProfile(t *testing.T, proto *Prototype, task, want values.Ref) {
+	t.Helper()
+	saved, err := proto.records.Load(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := saved.Field("defaultAgentProfile").AsRef(); got != want {
+		t.Fatalf("task profile = %v, want %v", got, want)
+	}
+}
+
+type taskThreadUI struct {
+	proto  *Prototype
+	screen values.Screen
+	target values.RenderTarget
+}
+
+func newTaskThreadUI(t *testing.T, proto *Prototype, route values.Route) *taskThreadUI {
+	t.Helper()
+	page, err := proto.UI().Open(route)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 120, Height: 40}}
+	screen, _, _, err := proto.Step(proto.UI().Mount(page), values.LayoutEvent{}, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &taskThreadUI{proto: proto, screen: screen, target: target}
+}
+
+func (ui *taskThreadUI) keys(t *testing.T, keys ...string) {
+	t.Helper()
+	for _, key := range keys {
+		next, _, _, err := ui.proto.Step(ui.screen, values.KeyEvent{Key: key, Text: key}, ui.target)
+		if err != nil {
+			t.Fatalf("key %s: %v", key, err)
+		}
+		ui.screen = next
+	}
+}
+
+func (ui *taskThreadUI) region(t *testing.T, id string) values.Region {
+	t.Helper()
+	page := ui.screen.Top().Page()
+	var region values.Region
+	var ok bool
+	if id == "" {
+		region, ok = page.FocusedRegion()
+	} else {
+		region, ok = page.RegionByID(page.Route().Key() + "/" + id)
+	}
+	if !ok {
+		t.Fatalf("route %v has no region %q", page.Route(), id)
+	}
+	return region
+}
+
+func (ui *taskThreadUI) pickerTitles(t *testing.T) []string {
+	t.Helper()
+	if route := ui.screen.ActiveRoute(); route.View != "modal.picker" {
+		t.Fatalf("expected picker, got %+v", route)
+	}
+	var titles []string
+	for _, record := range ui.region(t, "").Nav().Items().Items() {
+		titles = append(titles, record.Title())
+	}
+	return titles
+}
+
+func (ui *taskThreadUI) pick(t *testing.T, title string) {
+	t.Helper()
+	titles := ui.pickerTitles(t)
+	index := slices.Index(titles, title)
+	if index < 0 {
+		t.Fatalf("picker omitted %q from %q", title, titles)
+	}
+	for range index {
+		ui.keys(t, "j")
+	}
+	ui.keys(t, "enter")
+}
+
+func (ui *taskThreadUI) requireRoute(t *testing.T, view string, ref values.Ref) {
+	t.Helper()
+	if route := ui.screen.ActiveRoute(); route.View != view || route.Ref == nil || *route.Ref != ref {
+		t.Fatalf("route = %+v, want %s for %v, notices: %+v", route, view, ref, ui.screen.Notifications())
 	}
 }
