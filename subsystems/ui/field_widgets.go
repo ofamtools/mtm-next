@@ -35,13 +35,62 @@ type fieldWidgetSpec struct {
 
 // showWidgets carries the resolved widget templates of one Show projection.
 type showWidgets struct {
-	specs map[string]fieldWidgetSpec
-	build func(string, values.ViewInput) (ochazukeui.ViewNode, error)
-	rec   values.Record
-	width int
+	specs            map[string]fieldWidgetSpec
+	build            func(string, values.ViewInput) (ochazukeui.ViewNode, error)
+	rec              values.Record
+	width            int
+	inlineOptionsMax int
+	hasInlineMax     bool
 }
 
-const paramFieldWidgets = "fieldWidgetSpecs"
+const (
+	paramFieldWidgets       = "fieldWidgetSpecs"
+	defaultInlineOptionsMax = 6
+)
+
+func intFromAny(raw any) (int, bool) {
+	switch v := raw.(type) {
+	case int:
+		return v, true
+	case int64:
+		return int(v), true
+	case float64:
+		return int(v), true
+	}
+	return 0, false
+}
+
+// resolveInlineOptionsMax reads the field-pills inline collapse threshold from
+// explicit widget/view params or the ui.inlineOptionsMax setting record.
+func resolveInlineOptionsMax(reader values.GraphReader, params values.Map) (int, bool) {
+	for _, key := range []string{"maxInlineOptions", "inlineOptionsMax", "ui.inlineOptionsMax"} {
+		if params == nil {
+			break
+		}
+		if v, ok := intFromAny(params[key]); ok {
+			return v, true
+		}
+	}
+	if reader != nil {
+		if rec, err := reader.Load(values.Ref{Kind: "setting", ID: "ui.inlineOptionsMax"}); err == nil {
+			if v, ok := intFromAny(rec.Field("value").Value); ok {
+				return v, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func inlineOptionsMaxFor(in values.ViewInput) int {
+	var rec values.Record
+	if in.Record != nil {
+		rec = *in.Record
+	}
+	if v, ok := resolveInlineOptionsMax(surfaceReaderFor(in, rec), in.Params); ok {
+		return v
+	}
+	return defaultInlineOptionsMax
+}
 
 // resolveFieldWidgets loads the template record of every widget the
 // properties name. A missing record leaves that property on its plain text.
@@ -96,6 +145,11 @@ func (w *showWidgets) node(id string, f values.Field) (ochazukeui.ViewNode, bool
 	params["field"] = f.Name
 	params["fieldValue"] = f
 	params["width"] = w.width
+	if w.hasInlineMax {
+		if _, explicit := params["maxInlineOptions"]; !explicit {
+			params["maxInlineOptions"] = w.inlineOptionsMax
+		}
+	}
 	rec := w.rec
 	node, err := w.build(spec.viewKey, values.ViewInput{Record: &rec, Params: params})
 	if err != nil {
@@ -237,6 +291,34 @@ func buildFieldOptions(key string) func(values.ViewInput) (ochazukeui.ViewNode, 
 			if option.Selected {
 				selected++
 			}
+		}
+		inlineMax := inlineOptionsMaxFor(in)
+		if key == "field-pills" && inlineMax > 0 && len(options) > inlineMax {
+			selectedLabel := "(none)"
+			selectedTone := offTone
+			shown := 0
+			for _, option := range options {
+				if option.Selected {
+					selectedLabel = option.Label
+					if selectedLabel == "" {
+						selectedLabel = option.Value
+					}
+					selectedTone = onTone
+					if option.Tone != "" && args.Bool("optionTones", true) {
+						selectedTone = option.Tone
+					}
+					shown = 1
+					break
+				}
+			}
+			lines := [][]widgetCell{{
+				badgeCell("▾ "+selectedLabel, selectedTone),
+				textCell(fmt.Sprintf("(%d)", len(options)), "muted"),
+			}}
+			return widgetLinesNode(nodeID(in, key), lines, 1, map[string]any{
+				"widget": key, "widgetField": f.Name, "optionCount": len(options),
+				"selectedCount": selected, "shownCount": shown, "dropdown": true,
+			}), nil
 		}
 		cell := func(option values.FieldOption) widgetCell {
 			glyph, tone := offGlyph, offTone

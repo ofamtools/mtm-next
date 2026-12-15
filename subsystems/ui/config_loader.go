@@ -823,7 +823,11 @@ func (a *PageAssembler) itemsNav(set values.RecordSet, src values.SourceConfig, 
 	if len(order) == 0 && src.SortBy != "" {
 		order = []values.SortRule{{Field: src.SortBy}}
 	}
-	return nav.WithQueryDefaults(nil, order, src.QueryGroupFields(a.route)), nil
+	nav = nav.WithQueryDefaults(nil, order, src.QueryGroupFields(a.route))
+	if src.GroupCollapsed {
+		nav = nav.WithDefaultGroupCollapsed(true)
+	}
+	return nav, nil
 }
 
 func (a *PageAssembler) emptySource(_ values.RegionConfig, title string) (values.Nav, error) {

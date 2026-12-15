@@ -47,6 +47,9 @@ func (p *Prototype) stepPickRegionScope(rs values.RunState, _ values.Args) value
 }
 
 func regionPickerChoice(id, label, description string, current bool) values.Record {
+	if description == "" {
+		description = " "
+	}
 	fields := values.Map{"title": label, "description": description}
 	if current {
 		fields["badge"] = "current"

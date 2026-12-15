@@ -758,6 +758,15 @@ func (p *Prototype) stepRecordCapability(rs values.RunState, args values.Args, v
 			return c.Apply(rs, args)
 		}
 	}
+	if !rec.Ref().IsZero() && p.reader != nil {
+		if loaded, lerr := p.reader.Load(rec.Ref()); lerr == nil {
+			for _, c := range loaded.Capabilities() {
+				if c.Name == verb {
+					return c.Apply(rs, args)
+				}
+			}
+		}
+	}
 	return rs.Fail(fmt.Errorf("%s is unavailable for %s", verb, rec.Ref()))
 }
 

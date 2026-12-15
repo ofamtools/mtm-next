@@ -48,7 +48,15 @@ func (n Nav) ToggleDefaultFilter() Nav {
 
 // ClearQuery restores the collection's filters, sort, grouping and visibility.
 func (n Nav) ClearQuery() Nav {
-	d := QueryDraft{sections: n.sections, rules: n.defaultRules, sort: n.defaultSort, groups: n.defaultGroups, resetFilter: true, editPresetLinks: true}
+	d := QueryDraft{
+		sections:        n.sections,
+		rules:           n.defaultRules,
+		sort:            n.defaultSort,
+		groups:          n.defaultGroups,
+		groupCollapsed:  n.defaultGroupCollapsed,
+		resetFilter:     true,
+		editPresetLinks: true,
+	}
 	return n.withQuery(d, FilterSpec{})
 }
 
@@ -172,6 +180,9 @@ func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, rea
 		}
 	}
 	n := NewNav(title, RecordSet{}).WithQueryDefaults(rules, order, s.QueryGroupFields(route))
+	if s.GroupCollapsed {
+		n = n.WithDefaultGroupCollapsed(true)
+	}
 	n.collectionQuery = query
 	return n.loadCollectionQuery(n.filter, spec.Page)
 }

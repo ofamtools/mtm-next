@@ -274,6 +274,7 @@ type SourceConfig struct {
 	QueryFilter              bool                  `json:"queryFilter,omitempty"`      // filter the whole query, across pages
 	GroupBy                  string                `json:"groupBy,omitempty"`          // static property name or expression to group collection rows by
 	GroupByParam             string                `json:"groupByParam,omitempty"`     // query source: a route param naming a field to group by
+	GroupCollapsed           bool                  `json:"groupCollapsed,omitempty"`   // collapse each group to one summary line by default
 	Items                    []Map                 `json:"items,omitempty"`            // items source: rows used when the route supplies none
 	Projection               string                `json:"projection,omitempty"`       // items source: a registered collection projection
 	WithoutItems             *SourceConfig         `json:"withoutItems,omitempty"`     // alternative when no route or static items are supplied

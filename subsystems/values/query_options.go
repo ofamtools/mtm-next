@@ -51,8 +51,17 @@ func (d QueryDraft) Configuration() []QueryConfigRow {
 			}
 			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, rule.Field), Options: []QueryOption{{Label: direction, action: "direction"}, {Label: "↑", action: "raise"}, {Label: "↓", action: "lower"}}}
 		case QueryGroup:
-			_, field := ParseGroupExpr(d.groups[i])
-			out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, field), Options: d.groupOptions(i)}
+			if i < len(d.groups) {
+				_, field := ParseGroupExpr(d.groups[i])
+				out[i] = QueryConfigRow{Field: fmt.Sprintf("%d. %s", i+1, field), Options: d.groupOptions(i)}
+			} else {
+				out[i] = QueryConfigRow{
+					Field: "Display",
+					Options: []QueryOption{
+						{Label: "Collapse", action: "groupCollapsed", Checked: d.groupCollapsed},
+					},
+				}
+			}
 		default:
 			out[i] = QueryConfigRow{Field: d.rules[i].Field, Options: d.filterOptions(i)}
 		}
@@ -221,6 +230,9 @@ func (d QueryDraft) configure(action, value string) QueryDraft {
 		return d.startPattern()
 	case "groupTransform":
 		return d.cycleGroupTransform()
+	case "groupCollapsed":
+		d.groupCollapsed = !d.groupCollapsed
+		return d
 	case "exitPattern":
 		d.editingPattern = false
 		return d
@@ -279,6 +291,9 @@ func (d QueryDraft) reorder(delta int) QueryDraft {
 		d.sort = slices.Clone(d.sort)
 		d.sort[d.row], d.sort[next] = d.sort[next], d.sort[d.row]
 	case QueryGroup:
+		if d.row >= len(d.groups) || next >= len(d.groups) {
+			return d
+		}
 		d.groups = slices.Clone(d.groups)
 		d.groups[d.row], d.groups[next] = d.groups[next], d.groups[d.row]
 	default:
@@ -330,6 +345,11 @@ func (d QueryDraft) GroupTransformAvailable() bool {
 // GroupTransformFocused reports whether the transform pill is focused.
 func (d QueryDraft) GroupTransformFocused() bool {
 	return d.slot == queryTransformSlot && d.GroupTransformAvailable()
+}
+
+// GroupCollapseFocused reports whether the Collapse toggle row is focused.
+func (d QueryDraft) GroupCollapseFocused() bool {
+	return d.mode == QueryGroup && d.zone == QueryConfig && d.row == len(d.groups)
 }
 
 func (d QueryDraft) cycleGroupTransform() QueryDraft {

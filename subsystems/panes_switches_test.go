@@ -97,22 +97,27 @@ func TestPanesSwitchesUnreadExtrasAndMaster(t *testing.T) {
 	_, p := openPrototypeStore(t)
 	f := seedPanes(t, p)
 	h := mountPanes(t, p)
-	if slices.Contains(h.groupLabels(), "Unread") {
-		t.Fatal("unfocused Unread enabled by default")
+	hasUnread := func() bool {
+		return slices.ContainsFunc(h.groupLabels(), func(label string) bool {
+			return label == "Unread" || strings.HasPrefix(label, "Unread / ")
+		})
+	}
+	if !hasUnread() {
+		t.Fatalf("unfocused collapsed Unread missing by default: %v", h.groupLabels())
 	}
 	h.key("g")
 	h.key("e")
 	pickPanesSwitch(t, h, "setting:panes.showUnreadSection")
 	h.key("esc")
-	if !slices.Contains(h.groupLabels(), "Unread") {
-		t.Fatalf("unfocused Unread missing: %v", h.groupLabels())
+	if hasUnread() {
+		t.Fatalf("unfocused Unread remained after toggle off: %v", h.groupLabels())
 	}
 	h.key("g")
 	h.key("e")
 	pickPanesSwitch(t, h, "setting:panes.showUnreadSection")
 	h.key("esc")
-	if slices.Contains(h.groupLabels(), "Unread") {
-		t.Fatal("unfocused Unread remained after toggle off")
+	if !hasUnread() {
+		t.Fatalf("unfocused Unread missing after toggle back on: %v", h.groupLabels())
 	}
 	h.selectRow("Build")
 	h.key("X")

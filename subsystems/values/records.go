@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // Map is a convenience alias for untyped field maps.
@@ -604,13 +603,15 @@ func (r Record) Capabilities() []Capability {
 
 // Group pairs one label with a flat RecordSet.
 type Group struct {
-	header  Record
-	tone    string
-	total   int
-	page    int
-	section string
-	Label   string
-	Items   RecordSet
+	header    Record
+	tone      string
+	total     int
+	page      int
+	section   string
+	collapsed bool
+	unread    bool
+	Label     string
+	Items     RecordSet
 }
 
 // NewGroup creates a Group value object.
@@ -943,29 +944,6 @@ func (s RecordSet) withEmptyOption(field string, options []ChoiceOption) []Choic
 		options = append(options, ChoiceOption{Value: "", Label: "(empty)", Count: count})
 	}
 	return options
-}
-
-// GroupBy partitions the set by a field or transformed field value in source order.
-func (s RecordSet) GroupBy(expr string) []Group {
-	return s.groupBy(expr, time.Now())
-}
-
-func (s RecordSet) groupBy(expr string, now time.Time) []Group {
-	fn, field := ParseGroupExpr(expr)
-	buckets := map[string][]Record{}
-	var order []string
-	for _, rec := range s.items {
-		label := groupLabel(fn, rec.Field(field), now)
-		if _, ok := buckets[label]; !ok {
-			order = append(order, label)
-		}
-		buckets[label] = append(buckets[label], rec)
-	}
-	out := make([]Group, 0, len(order))
-	for _, label := range order {
-		out = append(out, NewGroup(label, NewRecordSet(buckets[label], s.reader)))
-	}
-	return out
 }
 
 // Sample gives a preview its own resolution context. Only the explicit save

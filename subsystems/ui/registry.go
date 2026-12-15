@@ -194,6 +194,9 @@ func collectionHeadings(in values.ViewInput, offset, count int) map[int]string {
 	start := 0
 	for _, group := range in.Nav.Groups() {
 		if !in.Nav.GroupExpanded(group.Label) {
+			if !group.Items.Empty() {
+				start++
+			}
 			continue
 		}
 		end := start + group.Items.Len()
@@ -539,16 +542,25 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				selection++
 			}
 		}
-		row := r.tableRow(in, rec, cols, display, hasDecorators)
-		if column := params.String("titleColumn", ""); column != "" {
-			if index := slices.Index(cols, column); index >= 0 {
-				if hasDecorators {
-					index++
-				}
-				row.Cells[index] = singleLineCell(rec.HumanTitle())
+		var row ochazukeui.TableRowSpec
+		if label, isCollapsed := values.CollapsedGroupLabel(rec); isCollapsed && in.Nav != nil {
+			if group, found := in.Nav.GroupForLabel(label); found {
+				row = collapsedTableRow(*in.Nav, group, cols, in.Params, hasDecorators)
+			} else {
+				row = r.tableRow(in, rec, cols, display, hasDecorators)
 			}
+		} else {
+			row = r.tableRow(in, rec, cols, display, hasDecorators)
+			if column := params.String("titleColumn", ""); column != "" {
+				if index := slices.Index(cols, column); index >= 0 {
+					if hasDecorators {
+						index++
+					}
+					row.Cells[index] = singleLineCell(rec.HumanTitle())
+				}
+			}
+			highlightTableRow(&row, in.ScopeTarget, rec, cols, hasDecorators)
 		}
-		highlightTableRow(&row, in.ScopeTarget, rec, cols, hasDecorators)
 		if multiSelect {
 			shiftCellSpans(&row)
 			mark, markTone := "[ ]", "muted"
@@ -716,25 +728,39 @@ func inputGroups(in values.ViewInput) []values.Group {
 
 func (r *ViewRegistry) groupNodes(in values.ViewInput, groups []values.Group) ([]ochazukeui.TreeNode, int, int) {
 	nodes := make([]ochazukeui.TreeNode, 0, len(groups))
-	total := 0
+	total, visualRow := 0, 0
 	active := cursor(in)
 	selected := -1
 	for _, g := range groups {
 		open := in.Nav == nil || in.Nav.GroupExpanded(g.Label)
-		head := ochazukeui.TreeNode{Label: g.Label, Tone: "accent", Expanded: &open, Badge: fmt.Sprint(g.Items.Len())}
-		if first, ok := g.Items.First(); ok {
-			head.LabelSpans = sectionHighlight(in.ScopeTarget, first.Ref(), g.Label)
+		label := g.Label
+		badge := fmt.Sprint(g.Items.Len())
+		if !open && in.Nav != nil {
+			label = collapsedGroupLine(*in.Nav, g, in.Params)
+			badge = ""
 		}
-		for _, rec := range g.Items.Items() {
-			index := -1
-			if open {
-				index = total
-				if index == active {
-					selected = len(nodes) + total + 1
+		head := ochazukeui.TreeNode{Label: label, Tone: "accent", Expanded: &open, Badge: badge}
+		if open {
+			if first, ok := g.Items.First(); ok {
+				head.LabelSpans = sectionHighlight(in.ScopeTarget, first.Ref(), g.Label)
+			}
+			visualRow++
+			for _, rec := range g.Items.Items() {
+				if total == active {
+					selected = visualRow
+				}
+				head.Children = append(head.Children, r.treeNode(in, rec, total, ""))
+				total++
+				visualRow++
+			}
+		} else {
+			if !g.Items.Empty() {
+				if total == active {
+					selected = visualRow
 				}
 				total++
 			}
-			head.Children = append(head.Children, r.treeNode(in, rec, index, ""))
+			visualRow++
 		}
 		nodes = append(nodes, head)
 	}

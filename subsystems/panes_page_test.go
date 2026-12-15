@@ -176,8 +176,12 @@ func TestPanesPageShowsOnlyLivePanesGroupedByProject(t *testing.T) {
 	h.wantGroup("Alpha", "Alpha", "Build")
 	h.wantGroup("Beta", "Beta", "Review")
 	h.wantGroup("No project", "Scratch")
-	if labels := h.groupLabels(); labels[len(labels)-1] != "Everywhere" || len(labels) != 4 {
-		t.Fatalf("groups = %v, want the three pane groups above Everywhere", labels)
+	labels := h.groupLabels()
+	if labels[len(labels)-1] != "Everywhere" || !slices.Contains(labels, "Alpha") || !slices.Contains(labels, "Beta") || !slices.Contains(labels, "No project") {
+		t.Fatalf("groups = %v, want unread/project groups above Everywhere", labels)
+	}
+	if nav := h.region("nav").Nav(); nav.GroupExpanded("Unread / Build") || nav.GroupExpanded("Unread / Review") {
+		t.Fatalf("unfocused unread pane groups should start collapsed by default: %v", labels)
 	}
 	for _, gone := range []string{"Crashed", "Finished", "Closed shell", "Ended helper", "Build helper"} {
 		if slices.Contains(h.railTitles(), gone) {

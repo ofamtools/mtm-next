@@ -60,7 +60,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		rows.add("", "", false)
 		rows.add(summary, "muted", false)
 	}
-	activeSection, shown := "", 0
+	activeSection, activeTopCollapsed, shown := "", false, 0
 	sectionPage, sectionTotal, sectionExpanded := 0, 0, false
 	flushPager := func() {
 		if activeSection == "" || !sectionExpanded {
@@ -87,10 +87,15 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 						title += " · " + rows.time.header(stamp.DisplayText())
 					}
 				}
-				rows.add(title, "accent", false)
 				if !nav.GroupExpanded(group.Label) {
+					if !group.Items.Empty() {
+						rows.add(fmt.Sprintf("%s (%d)", title, group.Items.Len()), "accent", true)
+					} else {
+						rows.add(title, "accent", false)
+					}
 					continue
 				}
+				rows.add(title, "accent", false)
 			}
 			for _, record := range group.Items.Items() {
 				rows.addGutter(record.Title(), nav.ActivityGutter(record))
@@ -100,13 +105,17 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		}
 		first, _ := group.Items.First()
 		project := nav.IsProjectHeader(first)
+		expanded := nav.GroupExpanded(group.Label)
 		section := group.Section()
 		if section == "" && !nav.HasSections() {
 			section = group.Label
 		}
+		topCollapsed := !expanded && group.Label == section
 		if section != activeSection {
 			flushPager()
+			prevTopCollapsed := activeTopCollapsed
 			activeSection = section
+			activeTopCollapsed = topCollapsed
 			sectionPage = group.Page()
 			sectionTotal = group.Total()
 			if !nav.HasSections() {
@@ -119,52 +128,59 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 					shown += peer.Items.Len()
 				}
 			}
-			if spacing {
+			if shown > sectionTotal {
+				sectionTotal = shown
+			}
+			if spacing && !(topCollapsed && prevTopCollapsed) {
 				rows.add("", "", false)
 			}
-			title := strings.ToUpper(activeSection)
-			depth := nav.SectionDepth()
-			var count string
-			if depth > 0 && group.Total() > depth && shown > 0 {
-				start := group.Page()*depth + 1
-				end := group.Page()*depth + shown
-				totalPages := (group.Total() + depth - 1) / depth
-				count = fmt.Sprintf("(%d–%d of %d · p%d/%d)", start, end, group.Total(), group.Page()+1, totalPages)
-			} else {
-				count = fmt.Sprintf("(showing %d of %d)", shown, sectionTotal)
-			}
-			if project {
-				if !nav.GroupExpanded(group.Label) {
-					rows.add(fmt.Sprintf("◈ %s (%d)", title, nav.ProjectPaneCount(first.Ref())), group.Tone(), false)
+			if !topCollapsed {
+				title := strings.ToUpper(activeSection)
+				depth := nav.SectionDepth()
+				var count string
+				if depth > 0 && group.Total() > depth && shown > 0 {
+					start := group.Page()*depth + 1
+					end := group.Page()*depth + shown
+					totalPages := (group.Total() + depth - 1) / depth
+					count = fmt.Sprintf("(%d–%d of %d · p%d/%d)", start, end, group.Total(), group.Page()+1, totalPages)
+				} else {
+					count = fmt.Sprintf("(showing %d of %d)", shown, sectionTotal)
 				}
-			} else if width > 0 && len(title)+1+len(count) > width {
-				rows.add(title, group.Tone(), false)
-				rows.add(count, group.Tone(), false)
-			} else {
-				rows.add(title+" "+count, group.Tone(), false)
+				if project {
+					// Selectable project header renders as the first row when expanded.
+				} else if width > 0 && len(title)+1+len(count) > width {
+					rows.add(title, group.Tone(), false)
+					rows.add(count, group.Tone(), false)
+				} else {
+					rows.add(title+" "+count, group.Tone(), false)
+				}
 			}
+		}
+		if !expanded {
+			if !group.Items.Empty() {
+				addCollapsedGroupRow(&rows, *nav, group, in.Params)
+			}
+			continue
 		}
 		if group.Label != activeSection {
 			rows.add(strings.TrimPrefix(group.Label, activeSection+" / "), group.Tone(), false)
 		}
-		if nav.GroupExpanded(group.Label) {
-			sectionExpanded = true
-			for _, record := range group.Items.Items() {
-				if nav.IsProjectHeader(record) {
-					rows.add(fmt.Sprintf("◈ %s (%d)", strings.ToUpper(group.Label), nav.ProjectPaneCount(record.Ref())), group.Tone(), true)
-					continue
-				}
-				tone := "text"
-				if nav.Matches(rows.item) {
-					tone = "match"
-				}
-				if gutter := nav.RowGutter(record); len(gutter) > 0 {
-					rows.addGutter(record.Title(), gutter)
-				} else {
-					rows.add(record.Title(), tone, true)
-				}
-				rows.record(record, summaryFields)
+		sectionExpanded = true
+		for _, record := range group.Items.Items() {
+			if nav.IsProjectHeader(record) {
+				rows.add(fmt.Sprintf("◈ %s (%d)", strings.ToUpper(group.Label), nav.ProjectPaneCount(record.Ref())), group.Tone(), true)
+				continue
 			}
+			tone := "text"
+			if nav.Matches(rows.item) {
+				tone = "match"
+			}
+			if gutter := nav.RowGutter(record); len(gutter) > 0 {
+				rows.addGutter(record.Title(), gutter)
+			} else {
+				rows.add(record.Title(), tone, true)
+			}
+			rows.record(record, summaryFields)
 		}
 	}
 	flushPager()
@@ -206,6 +222,10 @@ func (r *sectionRows) add(label, tone string, selectable bool) {
 }
 
 func (r *sectionRows) addGutter(label string, gutter []values.ChoiceOption) {
+	r.addGutterTone(label, "text", gutter)
+}
+
+func (r *sectionRows) addGutterTone(label, tone string, gutter []values.ChoiceOption) {
 	var runs []ui.InlineRun
 	var prefix strings.Builder
 	for _, part := range gutter {
@@ -216,7 +236,117 @@ func (r *sectionRows) addGutter(label string, gutter []values.ChoiceOption) {
 		prefix.WriteString(glyph + " ")
 		runs = append(runs, ui.InlineRun{Label: glyph + " ", Tone: part.Tone})
 	}
-	r.add(prefix.String()+label, "text", true)
+	r.add(prefix.String()+label, tone, true)
 	runs = append(runs, ui.InlineRun{Label: label, Tone: r.nodes[len(r.nodes)-1].Tone})
 	r.nodes[len(r.nodes)-1].Props["runs"] = runs
+}
+
+func collapsedGroupDisplay(nav values.Nav, group values.Group, params values.Map) ([]values.ChoiceOption, string, string) {
+	gutter := nav.CollapsedGroupGutter(group)
+	if !nav.HasPanes() {
+		if header := group.Header(); !header.Ref().IsZero() {
+			for _, badge := range flagGutter(header, params) {
+				if badge.Text == "" {
+					continue
+				}
+				dup := false
+				for _, existing := range gutter {
+					if existing.Label == badge.Text && existing.Tone == badge.Tone {
+						dup = true
+						break
+					}
+				}
+				if !dup {
+					gutter = append(gutter, values.ChoiceOption{Label: badge.Text, Tone: badge.Tone})
+				}
+			}
+		}
+	}
+	title := values.CollapsedGroupTitle(group)
+	count := group.Items.Len()
+	if first, ok := group.Items.First(); ok && nav.IsProjectHeader(first) {
+		title = strings.ToUpper(group.Label)
+		count = nav.ProjectPaneCount(first.Ref())
+	}
+	tone := group.Tone()
+	if tone == "" {
+		tone = "text"
+	}
+	return gutter, fmt.Sprintf("%s (%d)", title, count), tone
+}
+
+func collapsedGroupLine(nav values.Nav, group values.Group, params values.Map) string {
+	gutter, label, _ := collapsedGroupDisplay(nav, group, params)
+	var parts []string
+	for _, part := range gutter {
+		if text := strings.TrimSpace(part.Label); text != "" {
+			parts = append(parts, text)
+		}
+	}
+	parts = append(parts, label)
+	return strings.Join(parts, " ")
+}
+
+func addCollapsedGroupRow(rows *sectionRows, nav values.Nav, group values.Group, params values.Map) {
+	gutter, label, tone := collapsedGroupDisplay(nav, group, params)
+	if len(gutter) > 0 {
+		rows.addGutterTone(label, tone, gutter)
+	} else {
+		rows.add(label, tone, true)
+	}
+	n := &rows.nodes[len(rows.nodes)-1]
+	if n.Facts == nil {
+		n.Facts = map[string]any{}
+	}
+	n.Facts["groupCollapsed"] = true
+	n.Facts["groupLabel"] = group.Label
+	n.Facts["groupCount"] = group.Items.Len()
+}
+
+func collapsedTableRow(nav values.Nav, group values.Group, cols []string, params values.Map, hasDecorators bool) ui.TableRowSpec {
+	gutter, label, _ := collapsedGroupDisplay(nav, group, params)
+	var row ui.TableRowSpec
+	row.Tone = "accent"
+	if hasDecorators {
+		var parts []string
+		var spans []ui.ToneSpan
+		offset := 0
+		for _, part := range gutter {
+			text := strings.TrimSpace(part.Label)
+			if text == "" {
+				continue
+			}
+			end := offset + len([]rune(text))
+			spans = append(spans, ui.ToneSpan{From: offset, To: end, Tone: part.Tone})
+			parts = append(parts, text)
+			offset = end + 1
+		}
+		row.Cells = append(row.Cells, strings.Join(parts, " "))
+		row.CellTones = append(row.CellTones, "text")
+		if len(spans) > 0 {
+			row.CellSpans = make([][]ui.ToneSpan, len(cols)+1)
+			row.CellSpans[0] = spans
+		}
+		for i := range cols {
+			if i == 0 {
+				row.Cells = append(row.Cells, label)
+				row.CellTones = append(row.CellTones, "accent")
+			} else {
+				row.Cells = append(row.Cells, "")
+				row.CellTones = append(row.CellTones, "")
+			}
+		}
+		return row
+	}
+	line := collapsedGroupLine(nav, group, params)
+	for i := range cols {
+		if i == 0 {
+			row.Cells = append(row.Cells, line)
+			row.CellTones = append(row.CellTones, "accent")
+		} else {
+			row.Cells = append(row.Cells, "")
+			row.CellTones = append(row.CellTones, "")
+		}
+	}
+	return row
 }
