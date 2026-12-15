@@ -38,6 +38,8 @@ var ErrAlreadyRunning = errors.New("daemon: already running on socket")
 type Config struct {
 	// ConfigAccess supplies packaged defaults to read-only MCP tools.
 	ConfigAccess panehost.ConfigAccessProvider
+	// Settings supplies current settings to scheduled work.
+	Settings func() (SettingsReader, error)
 	// SocketPath is the Unix domain socket path. Default: DefaultSocketPath().
 	SocketPath string
 	// MCPAddr is the TCP listen address for the shared HTTP MCP server.
@@ -137,13 +139,14 @@ type Server struct {
 	startedAt  time.Time
 	generation int // exec generation: 1 fresh, handoff+1 after an upgrade
 
-	mu      sync.Mutex
-	panes   map[string]*paneMeta
-	unixLn  net.Listener
-	httpLn  net.Listener
-	httpSrv *http.Server
-	mdWeb   *mdweb.Handler
-	mcpURL  string
+	mu               sync.Mutex
+	lastArchivePurge time.Time // protected by mu
+	panes            map[string]*paneMeta
+	unixLn           net.Listener
+	httpLn           net.Listener
+	httpSrv          *http.Server
+	mdWeb            *mdweb.Handler
+	mcpURL           string
 	// tsSrv serves the web routes on the Tailscale address; nil when off.
 	tsSrv        *http.Server
 	tailscaleURL string

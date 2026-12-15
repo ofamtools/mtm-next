@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/records"
@@ -21,6 +22,9 @@ func (p *Prototype) registerRecordMCPPhase2Steps(steps map[string]func(values.Ru
 	steps["data.duplicate"] = p.stepDataDuplicate
 	steps["data.derive"] = p.stepDataDerive
 	steps["data.share_context"] = p.stepDataShareContext
+	steps["record.purge"] = p.stepRecordPurge
+	steps["data.purge_archived"] = p.stepDataPurgeArchived
+	steps["data.migrate_context"] = p.stepDataMigrateContext
 	steps["record.derive"] = p.stepDataDerive
 	steps["data.relation.move"] = p.stepDataRelationMove
 	steps["data.inherit_from"] = p.stepDataInheritFrom
@@ -81,6 +85,60 @@ func parseOptionalRefArg(args values.Args, key string) (*values.Ref, error) {
 		return nil, fmt.Errorf("%s: invalid ref (want kind:id or {kind, id})", key)
 	}
 	return &ref, nil
+}
+
+func (p *Prototype) stepRecordPurge(rs values.RunState, args values.Args) values.RunState {
+	ref, err := parseRequiredRefArg(args, "ref")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	if p.store == nil {
+		return rs.Fail(errors.New("record.purge: data store is unavailable"))
+	}
+	err = p.store.PurgeRecord(data.RecordRef{Kind: ref.Kind, ID: ref.ID}, data.NewActor("agent", callActorID(rs, args), "mtm"))
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", values.Map{"ref": ref, "purged": true})
+}
+
+func (p *Prototype) stepDataPurgeArchived(rs values.RunState, args values.Args) values.RunState {
+	if p.store == nil {
+		return rs.Fail(errors.New("data.purge_archived: data store is unavailable"))
+	}
+	raw := strings.TrimSpace(args.String("olderThan", ""))
+	age := data.DefaultArchivedPurgeAge
+	if raw != "" {
+		parsed, err := time.ParseDuration(raw)
+		if err != nil {
+			return rs.Fail(fmt.Errorf("olderThan: %w", err))
+		}
+		age = parsed
+	}
+	opts := data.PurgeOptions{SkipStarred: args.Bool("skipStarred", true), DryRun: args.Bool("dryRun", false)}
+	result, err := p.store.PurgeArchivedPurgeable(age, time.Now(), opts, data.NewActor("agent", callActorID(rs, args), "mtm"))
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", toValuesMap(result))
+}
+
+func (p *Prototype) stepDataMigrateContext(rs values.RunState, args values.Args) values.RunState {
+	if p.store == nil {
+		return rs.Fail(errors.New("data.migrate_context: data store is unavailable"))
+	}
+	if args.Bool("dryRun", false) {
+		result, err := p.store.PreviewLegacyContext()
+		if err != nil {
+			return rs.Fail(err)
+		}
+		return rs.WithValue("", toValuesMap(result))
+	}
+	result, err := p.store.MigrateLegacyContext(data.NewActor("agent", callActorID(rs, args), "mtm"))
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", toValuesMap(result))
 }
 
 // --- Records, Graph & History (9) --------------------------------------------

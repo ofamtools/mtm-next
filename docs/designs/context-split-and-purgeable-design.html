@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First-class context and archived-record purge</title>
+<style>
+  body { max-width: 66rem; margin: 2rem auto; padding: 0 1rem; background: #f5f7fa; color: #1e2c42; font: 1rem/1.55 system-ui, sans-serif }
+  nav, article { padding: 1rem 1.25rem; margin: 1rem 0; background: #fff; border: 1px solid #cbd6e3 }
+  summary, button, input[type=checkbox] { cursor: pointer }
+  details details { margin-inline-start: 1rem }
+  a { color: #16549b }
+  code { color: #683481; overflow-wrap: anywhere }
+  h2 { margin-top: 0 }
+  h2 span, b { color: #076148; font-size: .86em }
+  label { display: inline-block; margin: .3rem }
+  table { border-collapse: collapse; width: 100% }
+  td, th { border-bottom: 1px solid #d7dee7; padding: .35rem; text-align: left; vertical-align: top }
+  [data-highlight] { outline: 2px solid #a45e16 }
+  .diagram { overflow: auto }
+</style>
+</head>
+<body>
+<h1>First-class context and archived-record purge</h1>
+<nav aria-label="Symbol Index">
+<h2>Symbol Index</h2>
+<button id="expand">Expand all</button>
+<button id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="boundary" type="checkbox"> Cross-boundary calls</label>
+<details open><summary><code>data/schema.go</code> and <code>data/nouns/*.json</code></summary>
+  <details open><summary><code>Schema</code></summary><a href="#schema"><code>Purgeable</code></a></details>
+</details>
+<details open><summary><code>data/context_migrate.go</code> and <code>data/store.go</code></summary>
+  <details open><summary><code>Store</code></summary><a href="#migration"><code>Open</code>, <code>MigrateLegacyContext</code>, <code>ContextMigrationResult</code></a></details>
+</details>
+<details open><summary><code>data/prompt_context.go</code> and <code>data/project_context.go</code></summary>
+  <details open><summary><code>Store</code></summary><a href="#prompt"><code>PromptContextMarks</code>, <code>PromptContextRecords</code>, <code>PromptContextBlock</code></a></details>
+</details>
+<details open><summary><code>daemon/index.go</code> and <code>contextitems/extract_service.go</code></summary>
+  <details open><summary><code>Server</code> and <code>ExtractService</code></summary><a href="#extraction"><code>upsertHookContext</code>, <code>storeExtracted</code></a></details>
+</details>
+<details open><summary><code>data/purge.go</code></summary>
+  <details open><summary><code>Store</code></summary><a href="#purge"><code>PurgeArchivedPurgeable</code>, <code>PurgeRecord</code>, <code>PurgeOptions</code>, <code>PurgeResult</code></a></details>
+</details>
+<details open><summary><code>daemon/pane_state.go</code> and <code>daemon/purge.go</code></summary>
+  <details open><summary><code>Server</code></summary><a href="#scheduler"><code>afterSchedulerTick</code></a></details>
+</details>
+<details open><summary><code>subsystems/mcp_verbs_records.go</code> and <code>subsystems/catalog/verbs.json</code></summary>
+  <details open><summary><code>Prototype</code></summary><a href="#mcp"><code>record.purge</code>, <code>data.purge_archived</code>, <code>data.migrate_context</code></a></details>
+</details>
+<a href="#boundaries">Boundary crossings</a> · <a href="#ownership">Ownership</a> · <a href="#checks">Verification</a>
+</nav>
+<main>
+<article id="ownership">
+  <h2>Ownership and integration</h2>
+  <ul>
+    <li>W4B supplies the three purge settings in <code>subsystems/config/defaults/settings.json</code> as of <code>405d074</code>.</li>
+    <li><code>deps_test.go</code> keeps daemon independent of <code>subsystems/config</code>. Connect the existing settings reader at daemon composition.</li>
+    <li>The headless, legacy settings, and MCP task defaults reach different entry points. Align <code>internal/config/prompt_context_settings.go</code>, <code>defaults/settings/projects.json</code>, and <code>subsystems/mcp_verbs_tasks.go</code> with the same default mark set.</li>
+    <li>The config editor's <code>noun</code> declaration in <code>subsystems/config/kinds.json</code> also needs review so the editable capability is available when <code>purgeable</code> is false and omitted from the serialized record.</li>
+    <li>Keep an explicitly selected <code>official</code> mark valid. Preserve the existing ordering of pre-migration official context in the default as covered by <code>data/ordering_test.go</code>.</li>
+  </ul>
+</article>
+<article id="schema">
+  <h2>Schema.Purgeable</h2>
+  <p>The <code>noun</code> schema exposes <code>purgeable</code> as a boolean property. Set it on <code>context</code>, <code>context.occurrence</code> and the seven new kinds. The daemon policy reads this capability through the registry.</p>
+  <p>Each new noun declares its presentation, identity, summary and unique content in JSON. Compact context includes identity, content and lookup fields. Task, pane, turn, tag, about, note and context links use the existing relation model.</p>
+  <pre>{ "kind": "link", "purgeable": true, "summaryField": "title" }</pre>
+</article>
+<article id="migration" data-boundary>
+  <h2>Open and MigrateLegacyContext <span>CROSS-SUBSYSTEM</span></h2>
+  <p><b>INTERNAL</b> <code>Open</code> runs migration after schema setup. <code>MigrateLegacyContext</code> first checks indexed legacy-row existence, then selects bounded batches and applies the shared field projection. An empty store returns immediately. Dry runs use the same candidates and report planned counts.</p>
+  <p><b>INTERNAL</b> Reuse the identity rewrite in <code>data/record_retype.go</code> for relations and property references. <b>CROSS-SUBSYSTEM</b> Each SQLite transaction retypes the record, rewrites both relation endpoints, and attaches <code>tag:context</code> for formerly official records. A matching PR URL uses the existing canonical PR. Preserve relation order and metadata, coalesce duplicate edges during merges, and retain record IDs and archive state on retypes. Rerunning after commit or restart converges.</p>
+  <table aria-label="Legacy context mapping">
+    <thead><tr><th>Legacy kind</th><th>Destination</th><th>Mapped properties</th></tr></thead>
+    <tbody>
+      <tr><td>url, gdoc, sheet, issue</td><td>link</td><td>url, linkKind, domain</td></tr>
+      <tr><td>code</td><td>snippet</td><td>code, language</td></tr>
+      <tr><td>file, path, dir</td><td>file.ref</td><td>path, isDir</td></tr>
+      <tr><td>image</td><td>image</td><td>uri</td></tr>
+      <tr><td>commit</td><td>commit</td><td>sha</td></tr>
+      <tr><td>error</td><td>error</td><td>message</td></tr>
+      <tr><td>ref</td><td>reference</td><td>value</td></tr>
+      <tr><td>pr</td><td>pr</td><td>url</td></tr>
+      <tr><td>doc</td><td>document</td><td>filePath or url</td></tr>
+      <tr><td>repo</td><td>repo</td><td>url or name</td></tr>
+      <tr><td>branch</td><td>branch</td><td>name</td></tr>
+      <tr><td>command</td><td>command</td><td>command</td></tr>
+    </tbody>
+  </table>
+</article>
+<article id="prompt">
+  <h2>PromptContextRecords and PromptContextBlock <span>INTERNAL</span></h2>
+  <p><b>INTERNAL</b> Resolve project scope, select active records, and apply <code>PromptContextMarks</code>. The curated mark accepts an outgoing <code>tag:context</code> relation or a <code>context</code> entry in the record's tags. The default includes <code>context</code>, <code>pinned</code> and <code>starred</code>. Preserve explicit <code>official</code> selection for legacy records.</p>
+  <p><b>INTERNAL</b> <code>PromptContextBlock</code> uses <code>FormatShareableContextMarkdown</code> and the schema-aware compact projection for records from all nouns.</p>
+</article>
+<article id="extraction" data-boundary>
+  <h2>Extraction writes the destination noun <span>CROSS-SUBSYSTEM</span></h2>
+  <p><b>CROSS-SUBSYSTEM</b> The daemon hook and Context Items extraction service use the shared context projection at the data boundary, then use the normal record and relation operations. Match duplicates by destination kind and content. Preserve source and task, pane and turn provenance.</p>
+</article>
+<article id="purge" data-boundary>
+  <h2>Archived and explicit purge <span>CROSS-TYPE</span></h2>
+  <p><b>CROSS-TYPE</b> <code>PurgeArchivedPurgeable</code> reads <code>Registry.List</code> and applies <code>Schema.Purgeable</code>. Its candidate query requires archived state and an archive timestamp strictly older than the cutoff. <code>SkipStarred</code> protects starred candidates when enabled.</p>
+  <p><b>INTERNAL</b> <code>PurgeRecord</code> uses the same transactional deletion primitive for any explicit ref. <b>CROSS-SUBSYSTEM</b> SQLite removes incoming and outgoing edges and the matching record together. Dry runs report candidate counts by kind without writes.</p>
+</article>
+<article id="scheduler" data-boundary>
+  <h2>afterSchedulerTick <span>CROSS-SUBSYSTEM</span></h2>
+  <p><b>INTERNAL</b> The scheduler invokes a throttled purge attempt at most once per hour. <b>CROSS-SUBSYSTEM</b> The settings reader resolves <code>records.autoPurgeArchived</code> (true), <code>records.purgeArchivedAfter</code> (48h), and <code>records.purgeSkipStarred</code> (true). The daemon passes the resolved policy and tick time to the store.</p>
+</article>
+<article id="mcp" data-boundary>
+  <h2>Public operations <span>CROSS-SUBSYSTEM</span></h2>
+  <p><b>CROSS-SUBSYSTEM</b> Catalog handlers decode arguments and the actor, then call the corresponding store operation and return its result.</p>
+  <table aria-label="MCP operations">
+    <thead><tr><th>Operation</th><th>Arguments</th><th>Store operation</th></tr></thead>
+    <tbody>
+      <tr><td><code>record.purge</code></td><td>ref, by</td><td>PurgeRecord</td></tr>
+      <tr><td><code>data.purge_archived</code></td><td>olderThan (48h), skipStarred (true), dryRun, by</td><td>PurgeArchivedPurgeable</td></tr>
+      <tr><td><code>data.migrate_context</code></td><td>dryRun, by</td><td>MigrateLegacyContext</td></tr>
+    </tbody>
+  </table>
+</article>
+<article id="boundaries" data-boundary>
+  <h2>Boundary crossings</h2>
+  <div class="diagram">
+    <pre class="mermaid">flowchart LR
+      Hook[Daemon hook] --> Store[Data store]
+      Items[Context Items] --> Store
+      Tick[Scheduler tick] --> Settings[Settings reader]
+      Tick --> Store
+      Tools[MCP record verbs] --> Store
+      Store --> SQLite[(SQLite)]</pre>
+  </div>
+  <table aria-label="Boundary crossings matrix">
+    <thead><tr><th>Caller</th><th>Boundary</th><th>Operation</th></tr></thead>
+    <tbody>
+      <tr><td>Daemon</td><td>Config</td><td>Read purge policy</td></tr>
+      <tr><td>Daemon</td><td>Data</td><td>Extract and purge</td></tr>
+      <tr><td>Context Items</td><td>Data</td><td>Create records and relations</td></tr>
+      <tr><td>MCP</td><td>Data</td><td>Migrate and purge</td></tr>
+      <tr><td>Data</td><td>SQLite</td><td>Read and mutate atomically</td></tr>
+    </tbody>
+  </table>
+</article>
+<article id="checks">
+  <h2>Verification</h2>
+  <ul>
+    <li>Check kind conversion, metadata and both edge directions, same-URL PR reuse, official tagging, open-time migration, dry-run and idempotence.</li>
+    <li>Check prompt output across noun kinds, extracted destination kinds and turn provenance, and explicit <code>official</code> compatibility.</li>
+    <li>Check the strict cutoff, starred option, protection for schemas without the capability, edge cleanup, dry-run and daemon throttling.</li>
+    <li>Run formatting, root hygiene, Data and Context Items race tests, targeted daemon and MCP tests, build, vet and the repository gate serially through <code>heavy</code>.</li>
+  </ul>
+</article>
+</main>
+<script>
+  const get = id => document.getElementById(id)
+  const cards = Array.from(document.querySelectorAll('article'))
+  function refresh() {
+    const filter = get('filter').value.trim().toLowerCase()
+    const highlight = get('highlight').value.trim().toLowerCase()
+    for (const card of cards) {
+      const text = card.textContent.toLowerCase()
+      card.hidden = !text.includes(filter) || (get('boundary').checked && !card.hasAttribute('data-boundary'))
+      card.toggleAttribute('data-highlight', Boolean(highlight) && text.includes(highlight))
+    }
+  }
+  for (const id of ['filter', 'highlight', 'boundary']) get(id).addEventListener('input', refresh)
+  for (const id of ['expand', 'collapse']) {
+    get(id).addEventListener('click', () => {
+      for (const item of document.querySelectorAll('nav details')) item.open = id === 'expand'
+    })
+  }
+  for (const link of document.querySelectorAll('nav a')) {
+    link.addEventListener('click', () => {
+      get('filter').value = ''
+      get('boundary').checked = false
+      refresh()
+    })
+  }
+</script>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
+  mermaid.initialize({ startOnLoad: true, securityLevel: 'strict' })
+</script>
+</body>
+</html>

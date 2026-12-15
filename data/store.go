@@ -160,6 +160,10 @@ func Open(dsn string) (*Store, error) {
 			return nil, err
 		}
 	}
+	if err := s.migrateSpecificContextOnOpen(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	if err := s.backfillRelationRollups(); err != nil {
 		db.Close()
 		return nil, err

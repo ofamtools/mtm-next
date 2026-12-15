@@ -4,17 +4,18 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"ofam.dev/ochazuke/core"
 )
 
 // Prompt context is the block of context items every prompt that starts or
 // hands work to an agent carries. Which items go in is data: a set of context
-// marks joined with "+" ("official+pinned+starred", "official", "pinned",
-// ...), or "none". A mark names a fact of a context record: "official" and
-// "pinned" are its bool fields (pinned also counts a workspace pin),
-// "starred" its star status, and any other mark the bool field of that name.
+// marks joined with "+" ("context+pinned+starred", "official", "pinned",
+// ...), or "none". The context tag marks curated records of any kind.
+// Legacy official records and pinned/starred records can also be selected.
 const (
 	PromptContextNone    = "none"
-	PromptContextDefault = "official+pinned+starred"
+	PromptContextDefault = "context+official+pinned+starred"
 	// PromptContextHeading opens the block; a prompt that already holds it
 	// is not given a second copy.
 	PromptContextHeading = "## Project Context"
@@ -42,7 +43,7 @@ func ParsePromptContextSet(set string) []string {
 }
 
 // PromptContextMarks returns the marks rec carries: its true bool fields,
-// "starred" when starred, and "pinned" when workspacePinned.
+// the inline context tag, "starred" when starred, and "pinned" when workspacePinned.
 func PromptContextMarks(rec Record, workspacePinned bool) map[string]bool {
 	marks := map[string]bool{}
 	for _, fields := range []map[string]any{rec.Fields, rec.Local} {
@@ -51,6 +52,9 @@ func PromptContextMarks(rec Record, workspacePinned bool) map[string]bool {
 				marks[strings.ToLower(k)] = true
 			}
 		}
+	}
+	if tags, ok := rec.Value("tags"); ok && slices.ContainsFunc(contextTagValues(tags), isContextTag) {
+		marks["context"] = true
 	}
 	if rec.IsStarred() {
 		marks["starred"] = true
@@ -61,9 +65,42 @@ func PromptContextMarks(rec Record, workspacePinned bool) map[string]bool {
 	return marks
 }
 
-// PromptContextRecords returns the active context items of projectID's root
-// project (the workspace's unassociated context when projectID is empty)
-// that carry any mark of set, in the context ordering (Store.OrderRecords).
+func isContextTag(tag any) bool {
+	if ref, ok := AsRef(tag); ok {
+		return ref == (core.Ref{Kind: KindTag, ID: "context"})
+	}
+	text, ok := tag.(string)
+	return ok && NormalizeTagName(text) == "context"
+}
+
+func contextTagValues(value any) []any {
+	switch tags := value.(type) {
+	case []any:
+		return tags
+	case []string:
+		out := make([]any, len(tags))
+		for i, tag := range tags {
+			out[i] = tag
+		}
+		return out
+	case []core.Ref:
+		out := make([]any, len(tags))
+		for i, tag := range tags {
+			out[i] = tag
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+// WithoutCuratedContextTag removes the inline form of the context tag.
+func WithoutCuratedContextTag(tags any) []any {
+	return slices.DeleteFunc(slices.Clone(contextTagValues(tags)), isContextTag)
+}
+
+// PromptContextRecords returns active records of the root project that carry
+// any mark in set. An empty project selects unassociated workspace records.
 func (s *Store) PromptContextRecords(projectID, set string) ([]Record, error) {
 	marks := ParsePromptContextSet(set)
 	if len(marks) == 0 {
@@ -73,16 +110,29 @@ func (s *Store) PromptContextRecords(projectID, set string) ([]Record, error) {
 	if err != nil || len(candidates) == 0 {
 		return nil, err
 	}
-	pinned, err := s.workspacePinnedIDs(KindContext)
+	tagged, err := s.Related(core.Ref{Kind: KindTag, ID: "context"}, RelTag, Incoming)
 	if err != nil {
 		return nil, err
+	}
+	curated := make(map[core.Ref]bool, len(tagged))
+	for _, rel := range tagged {
+		curated[rel.From] = true
+	}
+	pinned, err := s.Related(WorkspaceRef, RelPinned, Outgoing)
+	if err != nil {
+		return nil, err
+	}
+	pins := make(map[core.Ref]bool, len(pinned))
+	for _, rel := range pinned {
+		pins[rel.To] = true
 	}
 	var out []Record
 	for _, rec := range candidates {
 		if rec.IsArchived() {
 			continue
 		}
-		have := PromptContextMarks(rec, pinned[rec.ID])
+		have := PromptContextMarks(rec, pins[rec.Ref()])
+		have["context"] = have["context"] || curated[rec.Ref()]
 		if slices.ContainsFunc(marks, func(m string) bool { return have[m] }) {
 			out = append(out, rec)
 		}
@@ -92,16 +142,39 @@ func (s *Store) PromptContextRecords(projectID, set string) ([]Record, error) {
 
 func (s *Store) promptContextCandidates(projectID string) ([]Record, error) {
 	if projectID = strings.TrimSpace(projectID); projectID != "" {
-		return s.projectScopedContext(s.RootProjectID(projectID))
+		scope, err := s.ProjectScope(s.RootProjectID(projectID), nil, false)
+		if err != nil {
+			return nil, err
+		}
+		return s.projectPromptContextCandidates(scope)
 	}
-	res, err := s.Query(Query{Kind: KindContext})
+	res, err := s.Query(Query{})
 	if err != nil {
 		return nil, err
 	}
-	var out []Record
-	for _, rec := range res.Items {
-		if _, scoped := rec.RefField("task"); !scoped {
-			out = append(out, rec)
+	return slices.DeleteFunc(res.Items, func(rec Record) bool {
+		_, task := rec.RefField("task")
+		_, pane := rec.RefField("pane")
+		return task || pane
+	}), nil
+}
+
+func (s *Store) projectPromptContextCandidates(scope ProjectScope) ([]Record, error) {
+	out := append(slices.Clone(scope.Tasks), scope.Panes...)
+	seen := make(map[core.Ref]bool, len(out))
+	for _, rec := range out {
+		seen[rec.Ref()] = true
+	}
+	for _, schema := range s.Registry().List() {
+		items, err := s.ProjectRecords(scope, schema.Kind, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range items {
+			if !seen[rec.Ref()] {
+				seen[rec.Ref()] = true
+				out = append(out, rec)
+			}
 		}
 	}
 	return out, nil

@@ -500,7 +500,7 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 		t.Fatalf("pane RelCreated = %+v, err=%v", rels, err)
 	}
 
-	// 2. Neither prompt nor progress text creates a Context record.
+	// 2. Neither prompt nor progress text creates context records.
 	if _, err := client.HookEvent(ctx, HookEvent{
 		PaneID:  pane.ID,
 		Harness: "claude",
@@ -521,8 +521,8 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("activity HookEvent: %v", err)
 	}
-	if ctxs, err := store.Query(data.Query{Kind: data.KindContext}); err != nil || len(ctxs.Items) != 0 {
-		t.Fatalf("intermediate hook context = %+v, err=%v; want none", ctxs.Items, err)
+	if recs, err := store.RelatedRecords(pane.Ref(), data.RelContext, data.Outgoing); err != nil || len(recs) != 0 {
+		t.Fatalf("intermediate hook context = %+v, err=%v; want none", recs, err)
 	}
 
 	// 3. A final answer arrives on the real daemon socket.
@@ -538,17 +538,17 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 		t.Fatalf("completed HookEvent: %v", err)
 	}
 
-	ctxs, err := store.Query(data.Query{Kind: data.KindContext})
+	ctxs, err := store.RelatedRecords(pane.Ref(), data.RelContext, data.Outgoing)
 	if err != nil {
 		t.Fatalf("query context: %v", err)
 	}
 	const wantContextCount = 7
-	if len(ctxs.Items) != wantContextCount {
-		t.Fatalf("got %d context items, want %d: %+v", len(ctxs.Items), wantContextCount, ctxs.Items)
+	if len(ctxs) != wantContextCount {
+		t.Fatalf("got %d context items, want %d: %+v", len(ctxs), wantContextCount, ctxs)
 	}
 
 	byTitle := map[string]data.Record{}
-	for _, rec := range ctxs.Items {
+	for _, rec := range ctxs {
 		byTitle[rec.Text("title")] = rec
 		if rec.Text("source") != "response" {
 			t.Errorf("context %q source = %q, want response", rec.Text("title"), rec.Text("source"))
@@ -561,27 +561,31 @@ func TestDaemonHookAutoIndexing(t *testing.T) {
 		}
 	}
 	prRec, ok := byTitle["ofam/matomeru#42"]
-	if !ok || prRec.Text("contextKind") != "pr" || prRec.Text("value") != "https://github.com/ofam/matomeru/pull/42" {
+	if !ok || prRec.Kind != "pr" || prRec.Text("url") != "https://github.com/ofam/matomeru/pull/42" {
 		t.Fatalf("PR context record = %+v (ok=%v)", prRec.Fields, ok)
 	}
-	if rec, ok := byTitle["final.go"]; !ok || rec.Text("value") != "app/final.go:17" || rec.Text("line") != "17" {
+	if rec, ok := byTitle["final.go"]; !ok || rec.Kind != "file.ref" || rec.Text("path") != "app/final.go" || rec.Text("line") != "17" {
 		t.Fatalf("final path context record = %+v", rec.Fields)
 	}
-	for _, want := range []struct{ title, value, line, col string }{
+	for _, want := range []struct{ title, path, line, col string }{
 		{"README.md", "README.md", "", ""},
-		{"main.go", "main.go:4:2", "4", "2"},
-		{"Makefile", "Makefile:12", "12", ""},
+		{"main.go", "main.go", "4", "2"},
+		{"Makefile", "Makefile", "12", ""},
 	} {
 		rec := byTitle[want.title]
-		if rec.Text("value") != want.value || rec.Text("line") != want.line || rec.Text("col") != want.col {
+		if rec.Kind != "file.ref" || rec.Text("path") != want.path || rec.Text("line") != want.line || rec.Text("col") != want.col {
 			t.Errorf("%s context record = %+v, want %+v", want.title, rec.Fields, want)
 		}
 	}
-	if _, ok := byTitle["https://docs.example.com/guide"]; !ok {
+	if rec, ok := byTitle["https://docs.example.com/guide"]; !ok || rec.Kind != "link" || rec.Text("domain") != "docs.example.com" {
 		t.Fatalf("missing URL context record: %+v", byTitle)
 	}
-	if rec, ok := byTitle[data.CodeContextTitle(finalResponse, "")]; !ok || rec.Text("contextKind") != "code" || rec.Text("value") != finalResponse {
-		t.Fatalf("inline code context record = %+v (ok=%v), want contextKind=code", rec.Fields, ok)
+	if rec, ok := byTitle[data.CodeContextTitle(finalResponse, "")]; !ok || rec.Kind != "snippet" || rec.Text("code") != finalResponse {
+		t.Fatalf("inline code context record = %+v (ok=%v), want a snippet", rec.Fields, ok)
+	}
+
+	if legacy, err := store.Query(data.Query{Kind: data.KindContext}); err != nil || len(legacy.Items) != 0 {
+		t.Fatalf("legacy context rows = %+v, err=%v", legacy.Items, err)
 	}
 
 	// Both pane and task relate to each final context record.
@@ -635,32 +639,32 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 		}
 	}
 
-	ctxs, err := store.Query(data.Query{Kind: data.KindContext})
+	ctxs, err := store.RelatedRecords(pane.Ref(), data.RelContext, data.Outgoing)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Expect 3 deduplicated items: file app/model.go, fenced go block, the enclosing paragraph.
-	if len(ctxs.Items) != 3 {
-		t.Fatalf("got %d context items, want 3: %+v", len(ctxs.Items), ctxs.Items)
+	if len(ctxs) != 3 {
+		t.Fatalf("got %d context items, want 3: %+v", len(ctxs), ctxs)
 	}
 
 	var goRec, inlineRec, fileRec *data.Record
-	for i := range ctxs.Items {
-		rec := ctxs.Items[i]
+	for i := range ctxs {
+		rec := ctxs[i]
 		switch {
-		case rec.Text("contextKind") == "file":
+		case rec.Kind == "file.ref":
 			fileRec = &rec
-		case rec.Text("contextKind") == "code" && rec.Text("language") == "go":
+		case rec.Kind == "snippet" && rec.Text("language") == "go":
 			goRec = &rec
-		case rec.Text("contextKind") == "code" && rec.Text("value") == paragraph:
+		case rec.Kind == "snippet" && rec.Text("code") == paragraph:
 			inlineRec = &rec
 		}
 	}
-	if fileRec == nil || fileRec.Text("value") != "app/model.go" {
-		t.Fatalf("missing file context for app/model.go: %+v", ctxs.Items)
+	if fileRec == nil || fileRec.Text("path") != "app/model.go" {
+		t.Fatalf("missing file context for app/model.go: %+v", ctxs)
 	}
 	if goRec == nil {
-		t.Fatalf("missing fenced go code block: %+v", ctxs.Items)
+		t.Fatalf("missing fenced go code block: %+v", ctxs)
 	}
 	if goRec.Text("title") != "go: package main" {
 		t.Errorf("goRec title = %q, want %q", goRec.Text("title"), "go: package main")
@@ -668,11 +672,11 @@ func TestDaemonHookCodeBlockExtractionAndDedupe(t *testing.T) {
 	if !strings.HasPrefix(goRec.Text("canonKey"), "code:") || len(goRec.Text("canonKey")) != len("code:")+16 {
 		t.Errorf("goRec canonKey = %q, want hash key", goRec.Text("canonKey"))
 	}
-	if strings.Contains(goRec.Text("value"), "ghp_abcdefghijklmnopqrstuvwxyz1234567890") {
-		t.Errorf("secret was not masked in extracted code block: %q", goRec.Text("value"))
+	if strings.Contains(goRec.Text("code"), "ghp_abcdefghijklmnopqrstuvwxyz1234567890") {
+		t.Errorf("secret was not masked in extracted code block: %q", goRec.Text("code"))
 	}
 	if inlineRec == nil || inlineRec.Text("title") != paragraph {
-		t.Fatalf("missing inline code record: %+v", ctxs.Items)
+		t.Fatalf("missing inline code record: %+v", ctxs)
 	}
 }
 

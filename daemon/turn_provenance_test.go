@@ -95,9 +95,18 @@ func TestHookTurnLifecycleAndProvenance(t *testing.T) {
 	kinds := map[string]bool{}
 	for _, rel := range spawned {
 		kinds[rel.From.Kind] = true
+		if rel.From.Kind == "link" {
+			link, err := store.Get(rel.From)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ref, ok := link.RefField("turn"); !ok || ref != first.Ref() {
+				t.Fatalf("link turn = %v, want %v", ref, first.Ref())
+			}
+		}
 	}
-	if !kinds[data.KindDocument] || !kinds[data.KindContext] {
-		t.Fatalf("spawnedBy sources = %+v, want a document and context", spawned)
+	if !kinds[data.KindDocument] || !kinds["link"] {
+		t.Fatalf("spawnedBy sources = %+v, want a document and link", spawned)
 	}
 
 	hook(Request{State: StateRunning, Prompt: "second prompt for the pane"})

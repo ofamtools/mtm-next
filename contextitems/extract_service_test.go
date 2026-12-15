@@ -77,8 +77,8 @@ func TestExtractServiceDirectoryDryRunAndPaneTask(t *testing.T) {
 	if !slices.ContainsFunc(dry.Notes, func(n string) bool { return strings.Contains(n, "binary, not read") }) {
 		t.Errorf("expected binary file note, got %v", dry.Notes)
 	}
-	if recs, _ := store.FindContextByCanonKey("dir\x00" + dir); len(recs) != 0 {
-		t.Fatalf("dry run should not persist dir record: %+v", recs)
+	if recs, err := store.Query(data.Query{Kind: "file.ref"}); err != nil || len(recs.Items) != 0 {
+		t.Fatalf("dry run should not persist file references: %+v, err=%v", recs.Items, err)
 	}
 
 	// Real run persists dir self-record, items, and relations to source, pane, and resolved task.
@@ -89,13 +89,25 @@ func TestExtractServiceDirectoryDryRunAndPaneTask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("extract dir: %v", err)
 	}
-	if res.Source == nil || res.Created == 0 || res.Related == 0 {
+	if res.Source == nil || res.Source.Kind != "file.ref" || res.Created == 0 || res.Related == 0 {
 		t.Fatalf("dir extract result = %+v", res)
 	}
 	if !slices.ContainsFunc(res.Items, func(it contextitems.ExtractedItem) bool {
-		return it.Value == "https://example.org/spec" && it.Kind == "url" && it.Context != nil
+		return it.Value == "https://example.org/spec" && it.Kind == "url" && it.Context != nil && it.Context.Kind == "link" && it.Context.Text("url") == it.Value
 	}) {
 		t.Errorf("expected url item from directory file, got %+v", res.Items)
+	}
+	source, err := store.Get(*res.Source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.Text("path") != dir || !source.Bool("isDir") {
+		t.Errorf("source directory fields = %+v", source.Fields)
+	}
+	if !slices.ContainsFunc(res.Items, func(it contextitems.ExtractedItem) bool {
+		return it.Context != nil && it.Context.Kind == "commit" && it.Context.Text("sha") == "deadbeef"
+	}) {
+		t.Errorf("expected commit record, got %+v", res.Items)
 	}
 	taskRels, err := store.Related(task.Ref(), data.RelContext, data.Outgoing)
 	if err != nil {
@@ -138,7 +150,7 @@ func TestExtractServiceMasksSecretsBeforePersist(t *testing.T) {
 		if strings.Contains(it.Value, "supersecretvalue12345") {
 			t.Fatalf("secret leaked into extracted value: %q", it.Value)
 		}
-		if it.Context != nil && strings.Contains(it.Context.Text("value"), "supersecretvalue12345") {
+		if it.Context != nil && strings.Contains(it.Context.Text("command"), "supersecretvalue12345") {
 			t.Fatalf("secret leaked into stored record: %+v", it.Context)
 		}
 	}

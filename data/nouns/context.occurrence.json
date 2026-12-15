@@ -1,5 +1,6 @@
 {
   "kind": "context.occurrence",
+  "purgeable": true,
   "title": "Context occurrence",
   "plural": "Context occurrences",
   "fields": [
@@ -13,9 +14,7 @@
       "name": "context",
       "shareableAsContext": true,
       "type": "ref",
-      "refKinds": [
-        "context"
-      ],
+      "refKinds": [],
       "description": "the context item that was seen"
     },
     {
@@ -68,9 +67,7 @@
       "name": "migratedFrom",
       "shareableAsContext": true,
       "type": "ref",
-      "refKinds": [
-        "context"
-      ],
+      "refKinds": [],
       "description": "the context record whose sighting count this row carries over (context merged by value)"
     },
     {

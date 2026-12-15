@@ -1,0 +1,38 @@
+{
+  "kind": "commit",
+  "title": "Commit",
+  "plural": "Commits",
+  "icon": "⎇",
+  "purgeable": true,
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "sha", "type": "string", "shareableAsContext": true},
+    {"name": "repo", "type": "string", "shareableAsContext": true},
+    {"name": "url", "type": "string", "shareableAsContext": true},
+    {"name": "notes", "type": "string", "shareableAsContext": true, "showFormat": "markdown"},
+    {"name": "task", "type": "ref", "shareableAsContext": true, "refKinds": ["task"]},
+    {"name": "pane", "type": "ref", "shareableAsContext": true, "refKinds": ["pane"]},
+    {"name": "turn", "type": "ref", "shareableAsContext": true, "refKinds": ["turn"]},
+    {"name": "canonKey", "type": "string", "shareableAsContext": true, "description": "Canonical context lookup key"},
+    {"name": "source", "type": "string", "description": "Where this item came from"}
+  ],
+  "summaryField": "title",
+  "uniqueFields": ["sha"],
+  "defaultColumns": ["title", "sha", "repo", "url", "task", "pane"],
+  "position": 156,
+  "relations": [
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"},
+    {"kind": "task", "title": "Tasks", "targetKinds": ["task"], "direction": "outgoing"},
+    {"kind": "seenIn", "title": "Seen in", "targetKinds": ["pane"], "direction": "outgoing"},
+    {"kind": "turn", "title": "Turns", "targetKinds": ["turn"], "direction": "outgoing"},
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"},
+    {"kind": "context", "title": "Context", "direction": "both"}
+  ],
+  "presentations": {
+    "chip": {"titleFields": ["title", "sha"]},
+    "inline": {"titleFields": ["title", "sha"]},
+    "row": {"titleFields": ["title", "sha"]},
+    "card": {"titleFields": ["title", "sha"]},
+    "detail": {"titleFields": ["title", "sha"]}
+  }
+}

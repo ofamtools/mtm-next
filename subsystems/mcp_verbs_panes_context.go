@@ -590,27 +590,60 @@ func (p *Prototype) resolveContextProjectID(rs values.RunState, args values.Args
 }
 
 func (p *Prototype) stepContextOfficial(rs values.RunState, args values.Args) values.RunState {
-	id := strings.TrimPrefix(strings.TrimSpace(args.String("id", "")), data.KindContext+":")
+	id := strings.TrimSpace(args.String("id", ""))
 	if id == "" {
 		return rs.Fail(errors.New("id is required"))
 	}
-	ref := values.Ref{Kind: data.KindContext, ID: id}
-	existing, err := p.records.Load(ref)
+	if p.store == nil {
+		return rs.Fail(errors.New("context.official: no store configured"))
+	}
+	existing, err := p.store.GetContextRecord(id)
 	if err != nil {
 		return rs.Fail(err)
 	}
+	ref := values.Ref{Kind: existing.Kind, ID: existing.ID}
 	official := args.Bool("official", true)
-	fields := values.Map{"official": official}
-	if official && strings.TrimSpace(existing.Field("source").DisplayText()) == "" {
+	fields := values.Map{}
+	if _, legacy := existing.Value("official"); legacy || existing.Kind == data.KindContext {
+		fields["official"] = official
+	}
+	if official && strings.TrimSpace(existing.Text("source")) == "" {
 		fields["source"] = "curated"
 	}
 	if pinned, ok := args["pinned"].(bool); ok {
-		fields["pinned"] = pinned
+		status := data.PinUnpinned
+		if pinned {
+			status = data.PinPinned
+		}
+		fields[data.ColPinStatus] = status
+		if _, legacy := existing.Value("pinned"); legacy {
+			fields["pinned"] = pinned
+		}
 	}
 	if notes, ok := args["notes"].(string); ok {
 		fields["notes"] = notes
 	}
-	updated, err := p.records.PatchWithOptions(records.PatchSpec{Ref: ref, Fields: fields, ActorID: callActorID(rs, args)})
+	if !official {
+		if tags, _ := existing.Value("tags"); tags != nil {
+			fields["tags"] = data.WithoutCuratedContextTag(tags)
+		}
+	}
+	actor := callActorID(rs, args)
+	if len(fields) > 0 {
+		if _, err := p.records.PatchWithOptions(records.PatchSpec{Ref: ref, Fields: fields, ActorID: actor}); err != nil {
+			return rs.Fail(err)
+		}
+	}
+	var add, remove []string
+	if official {
+		add = []string{"context"}
+	} else {
+		remove = []string{"context"}
+	}
+	if err := p.records.Retag([]values.Ref{ref}, add, remove, actor); err != nil {
+		return rs.Fail(err)
+	}
+	updated, err := p.records.Load(ref)
 	return rs.WithValue("", values.Map{"context": mcpRecord(updated)}).Fail(err)
 }
 
@@ -666,43 +699,63 @@ func (p *Prototype) stepContextAddOfficial(rs values.RunState, args values.Args)
 	}
 	lang := contextLangStripRe.ReplaceAllString(strings.ToLower(strings.TrimSpace(args.String("language", ""))), "")
 	title, canonKey := data.DeriveContextTitleAndCanon(val, kind, explicitTitle, lang)
-	pinned, notes, actor := args.Bool("pinned", true), strings.TrimSpace(args.String("notes", "")), callActorID(rs, args)
-
-	var existing *data.Record
-	if p.store != nil {
-		if list, lerr := p.store.ProjectContextAll(projectID); lerr == nil {
-			existing = findDuplicateContext(list, kind, val, canonKey)
-		}
+	notes, actor := strings.TrimSpace(args.String("notes", "")), callActorID(rs, args)
+	fields := map[string]any{
+		"title": title, "value": val, "contextKind": kind, "source": "curated", "canonKey": canonKey,
+		"task": data.RecordRef{Kind: rootRef.Kind, ID: rootRef.ID},
+	}
+	if lang != "" {
+		fields["language"] = lang
+	}
+	if notes != "" {
+		fields["notes"] = notes
+	}
+	if args.Bool("pinned", true) {
+		fields[data.ColPinStatus] = data.PinPinned
+	}
+	input, err := data.SpecificContextInput(data.CreateInput{Kind: data.KindContext, Fields: fields})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	if p.store == nil {
+		return rs.Fail(errors.New("context.add_official: no store configured"))
+	}
+	existing, err := p.store.FindSpecificContext(input, true)
+	if err != nil {
+		return rs.Fail(err)
 	}
 	var saved values.Record
 	if existing != nil {
-		patch := values.Map{"official": true, "pinned": existing.Bool("pinned") || pinned}
-		for k, v := range map[string]string{
-			"title": strings.TrimSpace(explicitTitle), "notes": notes,
-			"language":    pickIf(strings.TrimSpace(existing.Text("language")) == "", lang),
-			"source":      pickIf(strings.TrimSpace(existing.Text("source")) == "", "curated"),
-			"canonKey":    pickIf(strings.TrimSpace(existing.Text("canonKey")) == "", canonKey),
-			"contextKind": pickIf(explicitKind != "", kind),
-			"value":       pickIf(kind != "code" && strings.HasPrefix(strings.ToLower(val), "http") && !strings.HasPrefix(strings.ToLower(existing.Text("value")), "http"), val),
-		} {
-			if v != "" {
-				patch[k] = v
+		patch := values.Map{}
+		for field, value := range map[string]string{"title": strings.TrimSpace(explicitTitle), "notes": notes} {
+			if value != "" {
+				patch[field] = value
 			}
 		}
-		saved, err = p.records.PatchWithOptions(records.PatchSpec{Ref: values.Ref{Kind: data.KindContext, ID: existing.ID}, Fields: patch, ActorID: actor})
+		for _, field := range []string{"language", "source", "canonKey"} {
+			if value, ok := input.Fields[field]; ok && existing.Text(field) == "" {
+				patch[field] = value
+			}
+		}
+		if args.Bool("pinned", true) {
+			patch[data.ColPinStatus] = data.PinPinned
+		}
+		ref := values.Ref{Kind: existing.Kind, ID: existing.ID}
+		if len(patch) > 0 {
+			saved, err = p.records.PatchWithOptions(records.PatchSpec{Ref: ref, Fields: patch, ActorID: actor})
+		} else {
+			saved, err = p.records.Load(ref)
+		}
 	} else {
-		fields := values.Map{"title": title, "value": val, "contextKind": kind, "source": "curated", "canonKey": canonKey, "official": true, "pinned": pinned, "task": rootRef}
-		for k, v := range map[string]string{"language": lang, "notes": notes} {
-			if v != "" {
-				fields[k] = v
-			}
-		}
-		saved, err = p.records.CreateWithOptions(records.CreateSpec{Kind: data.KindContext, Fields: fields, ActorID: actor})
+		saved, err = p.records.CreateWithOptions(records.CreateSpec{Kind: input.Kind, Fields: values.Map(input.Fields), ActorID: actor})
 	}
 	if err != nil {
 		return rs.Fail(err)
 	}
 	if _, err := p.records.RelateEdge(rootRef, data.RelContext, saved.Ref(), actor); err != nil {
+		return rs.Fail(err)
+	}
+	if err := p.records.Retag([]values.Ref{saved.Ref()}, []string{"context"}, nil, actor); err != nil {
 		return rs.Fail(err)
 	}
 	out := values.Map{"projectId": projectID, "context": mcpRecord(saved)}
@@ -717,24 +770,6 @@ func pickIf(cond bool, val string) string {
 		return val
 	}
 	return ""
-}
-
-func findDuplicateContext(list []data.Record, kind, val, canonKey string) *data.Record {
-	for i := range list {
-		cand, candCanon := list[i], strings.TrimSpace(list[i].Text("canonKey"))
-		if candCanon == "" {
-			ck, cv := data.ClassifyContextKind(cand.Text("value"), cand.Text("contextKind")), strings.TrimSpace(cand.Text("value"))
-			if ck == "code" {
-				cv = strings.Trim(strings.ReplaceAll(cand.Text("value"), "\r\n", "\n"), "\n")
-			}
-			_, candCanon = data.DeriveContextTitleAndCanon(cv, ck, "", cand.Text("language"))
-		}
-		if candCanon == canonKey || (kind != "code" && strings.EqualFold(strings.TrimRight(strings.TrimSpace(cand.Text("value")), "/"), strings.TrimRight(val, "/"))) {
-			cp := cand
-			return &cp
-		}
-	}
-	return nil
 }
 
 func (p *Prototype) stepContextExtract(rs values.RunState, args values.Args) values.RunState {
@@ -771,13 +806,8 @@ func (p *Prototype) runContextExtract(req ContextExtractRequest) (ContextExtract
 		}
 		return res, nil
 	}
-	existingByCanon := map[string]values.Record{}
-	if set, qerr := p.records.Query(values.QuerySpec{Kind: data.KindContext}); qerr == nil {
-		for _, rec := range set.Items() {
-			if ck := strings.TrimSpace(rec.Field("canonKey").DisplayText()); ck != "" {
-				existingByCanon[ck] = rec
-			}
-		}
+	if p.store == nil {
+		return res, errors.New("context.extract: no store configured")
 	}
 	var linkFrom []values.Ref
 	if sourceRef != nil {
@@ -790,21 +820,33 @@ func (p *Prototype) runContextExtract(req ContextExtractRequest) (ContextExtract
 	}
 	for _, cand := range candidates {
 		item := ContextExtractedItem{Kind: cand.kind, Value: cand.value, Rule: cand.rule}
-		rec, exists := existingByCanon[cand.canonKey]
-		if !exists {
-			fields := values.Map{"title": cand.title, "value": cand.value, "contextKind": cand.kind, "source": targetKind, "canonKey": cand.canonKey}
-			if req.Pane != "" {
-				fields["pane"] = values.Ref{Kind: data.KindPane, ID: req.Pane}
-			}
-			if req.Task != "" {
-				fields["task"] = values.Ref{Kind: data.KindTask, ID: req.Task}
-			}
-			created, cerr := p.records.CreateWithOptions(records.CreateSpec{Kind: data.KindContext, Fields: fields, ActorID: req.ActorID})
-			if cerr != nil {
-				return res, cerr
-			}
-			rec, existingByCanon[cand.canonKey], item.Created, res.Created = created, created, true, res.Created+1
+		fields := map[string]any{"title": cand.title, "value": cand.value, "contextKind": cand.kind, "source": targetKind, "canonKey": cand.canonKey}
+		if req.Pane != "" {
+			fields["pane"] = data.RecordRef{Kind: data.KindPane, ID: req.Pane}
 		}
+		if req.Task != "" {
+			fields["task"] = data.RecordRef{Kind: data.KindTask, ID: req.Task}
+		}
+		input, err := data.SpecificContextInput(data.CreateInput{Kind: data.KindContext, Fields: fields})
+		if err != nil {
+			return res, err
+		}
+		duplicate, err := p.store.FindSpecificContext(input, false)
+		if err != nil {
+			return res, err
+		}
+		var rec values.Record
+		if duplicate == nil {
+			rec, err = p.records.CreateWithOptions(records.CreateSpec{Kind: input.Kind, Fields: values.Map(input.Fields), ActorID: req.ActorID})
+			item.Created = true
+			res.Created++
+		} else {
+			rec, err = p.records.Load(values.Ref{Kind: duplicate.Kind, ID: duplicate.ID})
+		}
+		if err != nil {
+			return res, err
+		}
+
 		item.Context = mcpRecord(rec)
 		for _, from := range linkFrom {
 			if !from.IsZero() && from != rec.Ref() {

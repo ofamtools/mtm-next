@@ -1,0 +1,38 @@
+{
+  "kind": "image",
+  "title": "Image",
+  "plural": "Images",
+  "icon": "▧",
+  "purgeable": true,
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "uri", "type": "string", "shareableAsContext": true},
+    {"name": "filePath", "type": "path", "shareableAsContext": true},
+    {"name": "alt", "type": "string", "shareableAsContext": true},
+    {"name": "notes", "type": "string", "shareableAsContext": true, "showFormat": "markdown"},
+    {"name": "task", "type": "ref", "shareableAsContext": true, "refKinds": ["task"]},
+    {"name": "pane", "type": "ref", "shareableAsContext": true, "refKinds": ["pane"]},
+    {"name": "turn", "type": "ref", "shareableAsContext": true, "refKinds": ["turn"]},
+    {"name": "canonKey", "type": "string", "shareableAsContext": true, "description": "Canonical context lookup key"},
+    {"name": "source", "type": "string", "description": "Where this item came from"}
+  ],
+  "summaryField": "title",
+  "uniqueFields": ["uri"],
+  "defaultColumns": ["title", "uri", "filePath", "alt", "task", "pane"],
+  "position": 155,
+  "relations": [
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"},
+    {"kind": "task", "title": "Tasks", "targetKinds": ["task"], "direction": "outgoing"},
+    {"kind": "seenIn", "title": "Seen in", "targetKinds": ["pane"], "direction": "outgoing"},
+    {"kind": "turn", "title": "Turns", "targetKinds": ["turn"], "direction": "outgoing"},
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"},
+    {"kind": "context", "title": "Context", "direction": "both"}
+  ],
+  "presentations": {
+    "chip": {"titleFields": ["title", "uri"]},
+    "inline": {"titleFields": ["title", "uri"]},
+    "row": {"titleFields": ["title", "uri"]},
+    "card": {"titleFields": ["title", "uri"]},
+    "detail": {"titleFields": ["title", "uri"]}
+  }
+}

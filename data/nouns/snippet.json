@@ -1,0 +1,38 @@
+{
+  "kind": "snippet",
+  "title": "Snippet",
+  "plural": "Snippets",
+  "icon": "⌘",
+  "purgeable": true,
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "code", "type": "string", "shareableAsContext": true, "showFormat": "text"},
+    {"name": "language", "type": "string", "shareableAsContext": true},
+    {"name": "filePath", "type": "path", "shareableAsContext": true},
+    {"name": "notes", "type": "string", "shareableAsContext": true, "showFormat": "markdown"},
+    {"name": "task", "type": "ref", "shareableAsContext": true, "refKinds": ["task"]},
+    {"name": "pane", "type": "ref", "shareableAsContext": true, "refKinds": ["pane"]},
+    {"name": "turn", "type": "ref", "shareableAsContext": true, "refKinds": ["turn"]},
+    {"name": "canonKey", "type": "string", "shareableAsContext": true, "description": "Canonical context lookup key"},
+    {"name": "source", "type": "string", "description": "Where this item came from"}
+  ],
+  "summaryField": "title",
+  "uniqueFields": ["code"],
+  "defaultColumns": ["title", "code", "language", "filePath", "task", "pane"],
+  "position": 153,
+  "relations": [
+    {"kind": "about", "title": "Notes", "targetKinds": ["note"], "direction": "incoming"},
+    {"kind": "task", "title": "Tasks", "targetKinds": ["task"], "direction": "outgoing"},
+    {"kind": "seenIn", "title": "Seen in", "targetKinds": ["pane"], "direction": "outgoing"},
+    {"kind": "turn", "title": "Turns", "targetKinds": ["turn"], "direction": "outgoing"},
+    {"kind": "tag", "title": "Tags", "targetKinds": ["tag"], "direction": "outgoing"},
+    {"kind": "context", "title": "Context", "direction": "both"}
+  ],
+  "presentations": {
+    "chip": {"titleFields": ["title", "code"]},
+    "inline": {"titleFields": ["title", "code"]},
+    "row": {"titleFields": ["title", "code"]},
+    "card": {"titleFields": ["title", "code"]},
+    "detail": {"titleFields": ["title", "code"]}
+  }
+}

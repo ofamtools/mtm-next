@@ -56,7 +56,7 @@ const (
 type ExtractStore interface {
 	Registry() *data.Registry
 	Get(ref core.Ref) (*data.Record, error)
-	FindContextByCanonKey(canonKey string) ([]data.Record, error)
+	FindSpecificContext(in data.CreateInput, scoped bool) (*data.Record, error)
 	Create(in data.CreateInput, actor core.Actor) (*data.Record, *data.ChangeSet, error)
 	Related(ref core.Ref, relKind string, dir data.RelationDir) ([]data.Relation, error)
 	Relate(in data.RelateInput, actor core.Actor) (*data.Relation, *data.ChangeSet, error)
@@ -260,6 +260,9 @@ func (s *ExtractService) Extract(ctx context.Context, actor core.Actor, req Extr
 			if masked := s.maskSecrets(it.Value); masked != it.Value {
 				it.Value, it.Canon = masked, "" // the key is made from the masked value
 			}
+			if it.Path != "" {
+				it.Path = s.maskSecrets(it.Path)
+			}
 		}
 		out := ExtractedItem{Kind: it.Kind, Value: it.Value, Rule: it.Rule, Line: it.Line, Col: it.Col}
 		if !req.DryRun {
@@ -299,33 +302,45 @@ func (s *ExtractService) storeExtracted(actor core.Actor, rs *Ruleset, src extra
 	if canon == "" {
 		canon = rs.CanonKey(it.Kind, it.Value)
 	}
-	var rec *data.Record
-	made := false
-	if recs, err := s.store.FindContextByCanonKey(canon); err == nil && len(recs) > 0 {
-		rec = &recs[0]
-	} else {
-		fields := map[string]any{
-			"title": extractedTitle(it), "value": it.Value, "contextKind": it.Kind,
-			"source": src.kind, "canonKey": canon, data.ContextOccurrencesField: 1,
-		}
-		for k, v := range map[string]any{"language": it.Language, "line": it.Line, "col": it.Col} {
-			if v != "" && v != 0 {
-				fields[k] = v
-			}
-		}
-		if res.Task != "" {
-			fields["task"] = core.Ref{Kind: data.KindTask, ID: res.Task}
-		}
-		if res.Pane != "" {
-			fields["pane"] = core.Ref{Kind: data.KindPane, ID: res.Pane}
-		}
-		created, _, err := s.store.Create(data.CreateInput{Kind: data.KindContext, Fields: fields}, actor)
+	fields := map[string]any{
+		"title": extractedTitle(it), "value": it.Value, "contextKind": it.Kind,
+		"source": src.kind, "canonKey": canon, data.ContextOccurrencesField: 1,
+	}
+	if it.Kind == KindFile && it.Path != "" {
+		fields["value"] = it.Path
+	}
+	if it.Language != "" {
+		fields["language"] = it.Language
+	}
+	if it.Line > 0 {
+		fields["line"] = it.Line
+	}
+	if it.Col > 0 {
+		fields["col"] = it.Col
+	}
+	if res.Task != "" {
+		fields["task"] = core.Ref{Kind: data.KindTask, ID: res.Task}
+	}
+	if res.Pane != "" {
+		fields["pane"] = core.Ref{Kind: data.KindPane, ID: res.Pane}
+	}
+	input, err := data.SpecificContextInput(data.CreateInput{Kind: data.KindContext, Fields: fields})
+	if err != nil {
+		return nil, false, err
+	}
+	rec, err := s.store.FindSpecificContext(input, false)
+	if err != nil {
+		return nil, false, err
+	}
+	made := rec == nil
+	if made {
+		rec, _, err = s.store.Create(input, actor)
 		if err != nil {
 			return nil, false, err
 		}
-		rec, made = created, true
 		res.Created++
 	}
+
 	froms := []*core.Ref{src.ref}
 	if res.Task != "" {
 		t := core.Ref{Kind: data.KindTask, ID: res.Task}
