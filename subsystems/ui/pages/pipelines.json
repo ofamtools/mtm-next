@@ -1,40 +1,48 @@
 {
   "id": "pipelines",
   "title": "Pipelines",
-  "description": "Main pipeline workspace: runs outline, related steps, unrefined ideas with Refiner dispatch, and record details.",
-  "focus": "runs",
-  "layout": "rows",
+  "description": "Main pipeline workspace: browse runs, steps, unrefined ideas, and agent questions with live record details.",
+  "focus": "catalog",
+  "layout": "three-pane",
   "layoutSetting": "pipelines.layout",
   "live": true,
   "regions": [
     {
-      "id": "runs",
-      "title": "Runs",
-      "kind": "list",
-      "baseMode": "outline",
-      "baseModes": [
-        "browse"
+      "id": "types",
+      "title": "Workspace",
+      "kind": "nav",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "plural",
+        "count"
       ],
-      "viewKey": "tree",
-      "viewKeySetting": "outline.view",
+      "source": {
+        "from": "nouns",
+        "kinds": [
+          "pipeline.run",
+          "pipeline.step",
+          "concept",
+          "question"
+        ]
+      }
+    },
+    {
+      "id": "catalog",
+      "title": "Runs & Queues",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
       "viewKeys": [
-        "tree",
         "table",
+        "tree",
         "cards",
         "rich"
       ],
       "decorators": [
         "flag_gutter"
       ],
-      "columns": [
-        "title",
-        "runStatus",
-        "requireQA",
-        "conflictCount",
-        "branch",
-        "tasks"
-      ],
-      "heightPct": 35,
+      "follows": "types",
       "outline": {
         "status": "runStatus",
         "richHeader": {
@@ -55,7 +63,7 @@
               }
             },
             {
-              "label": "Conflicts",
+              "label": "Check Conflicts",
               "command": "pipeline.conflicts"
             },
             {
@@ -66,7 +74,20 @@
               }
             },
             {
-              "label": "Pipeline Config",
+              "label": "Refine Ideas",
+              "command": "pipeline.ideas.refine",
+              "args": {
+                "ideas": [
+                  "$ref"
+                ]
+              }
+            },
+            {
+              "label": "Seed Defaults",
+              "command": "pipeline.presets.seed"
+            },
+            {
+              "label": "Config",
               "command": "route.open",
               "args": {
                 "view": "pipeline_config"
@@ -77,116 +98,7 @@
       },
       "source": {
         "from": "query",
-        "kind": "pipeline.run",
         "queryFilter": true,
-        "sortBy": "updatedAt"
-      }
-    },
-    {
-      "id": "steps",
-      "title": "Steps",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "columns": [
-        "title",
-        "stageSlug",
-        "stepStatus",
-        "attempt",
-        "executor",
-        "checkOverall",
-        "pane"
-      ],
-      "heightPct": 20,
-      "follows": "runs",
-      "source": {
-        "from": "related",
-        "kind": "pipeline.step",
-        "where": {
-          "archiveStatus": "active"
-        },
-        "sortBy": "createdAt"
-      }
-    },
-    {
-      "id": "ideas",
-      "title": "Unrefined Ideas",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "decorators": [
-        "flag_gutter"
-      ],
-      "columns": [
-        "title",
-        "conceptStatus",
-        "summary",
-        "updatedAt"
-      ],
-      "heightPct": 20,
-      "outline": {
-        "status": "conceptStatus",
-        "richHeader": {
-          "actions": [
-            {
-              "label": "Refine Ideas",
-              "command": "pipeline.ideas.refine",
-              "args": {
-                "ideas": [
-                  "$ref"
-                ]
-              }
-            }
-          ]
-        }
-      },
-      "source": {
-        "from": "query",
-        "kind": "concept",
-        "queryFilter": true,
-        "where": {
-          "conceptStatus": "idea",
-          "archiveStatus": "active"
-        },
-        "sortBy": "updatedAt"
-      }
-    },
-    {
-      "id": "questions",
-      "title": "Agent Questions",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "columns": [
-        "prompt",
-        "status",
-        "pane",
-        "updatedAt"
-      ],
-      "heightPct": 15,
-      "source": {
-        "from": "query",
-        "kind": "question",
-        "queryFilter": true,
-        "where": {
-          "status": "open",
-          "archiveStatus": "active"
-        },
         "sortBy": "updatedAt"
       }
     },
@@ -195,8 +107,7 @@
       "title": "Detail",
       "kind": "detail",
       "viewKey": "show",
-      "heightPct": 25,
-      "follows": "runs",
+      "follows": "catalog",
       "source": {
         "from": "record"
       }

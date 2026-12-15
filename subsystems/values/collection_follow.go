@@ -240,6 +240,17 @@ func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, read
 }
 
 func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
+	nav, err := r.rawCollectionForTargets(record, route, reader, targets)
+	if err != nil {
+		return nav, err
+	}
+	if r.nav.outline != nil && nav.outline == nil {
+		nav = nav.WithOutline(r.nav.outline.config)
+	}
+	return nav, nil
+}
+
+func (r Region) rawCollectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
 	if r.projection != nil {
 		rows, err := r.projection(route, record)
 		return NewNav(r.title, r.source.Refine(rows)), err

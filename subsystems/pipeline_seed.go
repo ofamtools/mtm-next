@@ -96,12 +96,20 @@ func (p *Prototype) stepPipelinePresetsSeed(rs values.RunState, args values.Args
 	}
 	recordSection("configs", c)
 
-	return rs.WithValue(args.String("as", ""), values.Map{
+	toastMsg := fmt.Sprintf("Seeded %d presets (%d skipped)", totalCreated, totalSkipped)
+	if totalCreated == 0 && totalUpdated == 0 {
+		toastMsg = fmt.Sprintf("All %d presets already seeded", totalSkipped)
+	} else if totalUpdated > 0 {
+		toastMsg = fmt.Sprintf("Seeded %d presets (%d updated, %d skipped)", totalCreated, totalUpdated, totalSkipped)
+	}
+
+	out := rs.WithValue(args.String("as", ""), values.Map{
 		"created": totalCreated,
 		"skipped": totalSkipped,
 		"updated": totalUpdated,
 		"counts":  counts,
 	})
+	return p.pipelineNotify(out, "success", toastMsg)
 }
 
 func (p *Prototype) seedPresetSection(
@@ -217,7 +225,20 @@ func buildModelPresetFields(entry values.Map) (string, values.Map) {
 	key := cmp.Or(strings.TrimSpace(a.String("id", "")), strings.TrimSpace(a.String("slug", "")), name)
 	fields := values.Map{"name": name}
 	copyStringKeys(fields, entry, "provider", "family", "notes")
+	if _, hasNotes := fields["notes"]; !hasNotes {
+		if desc := strings.TrimSpace(a.String("description", "")); desc != "" {
+			fields["notes"] = desc
+		}
+	}
 	copyListKeys(fields, entry, "aliases", "harnesses")
+	if _, hasHarnesses := fields["harnesses"]; !hasHarnesses {
+		if h := strings.TrimSpace(a.String("harness", "")); h != "" {
+			if !strings.HasPrefix(h, "harness:") {
+				h = "harness:" + h
+			}
+			fields["harnesses"] = []string{h}
+		}
+	}
 	if n := a.Int("contextLimit", 0); n > 0 {
 		fields["contextLimit"] = n
 	}
@@ -240,6 +261,16 @@ func buildContextPresetFields(entry values.Map) (string, values.Map) {
 	}
 	copyStringKeys(fields, entry, "description", "autoTag", "notes")
 	copyListKeys(fields, entry, "directories", "subscribeTags", "items", "contexts", "paths")
+	if _, hasDirs := fields["directories"]; !hasDirs {
+		if paths := stringListArg(a, "paths"); len(paths) > 0 {
+			fields["directories"] = paths
+		}
+	}
+	if _, hasItems := fields["items"]; !hasItems {
+		if contexts := stringListArg(a, "contexts"); len(contexts) > 0 {
+			fields["items"] = contexts
+		}
+	}
 	return key, fields
 }
 

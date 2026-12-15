@@ -23,9 +23,46 @@ func (p RegionProjector) richOutlineHeader(r values.Region, id string) []ochazuk
 	selected, _ := r.Selected()
 	subject, ok := outline.HeaderSubject(selected.Ref())
 	if !ok {
-		return nil
+		node, has := projectEmptyOutlineHeader(id+"/outline-header", r, outline)
+		if !has {
+			return nil
+		}
+		return []ochazukeui.ViewNode{node}
 	}
 	return []ochazukeui.ViewNode{projectOutlineHeader(id+"/outline-header", outline, subject)}
+}
+
+func projectEmptyOutlineHeader(id string, r values.Region, outline values.Outline) (ochazukeui.ViewNode, bool) {
+	config := outline.HeaderConfig()
+	if config == nil || len(config.Actions) == 0 {
+		return ochazukeui.ViewNode{}, false
+	}
+	var runs []ochazukeui.InlineRun
+	var hints []ochazukeui.ActionHint
+	for _, action := range config.Actions {
+		if containsRefPlaceholder(action.Args) {
+			continue
+		}
+		run, hint := outlineHeaderAction(action, values.Record{}, nil)
+		if len(runs) > 0 {
+			runs = append(runs, ochazukeui.InlineRun{Text: "  "})
+		}
+		runs, hints = append(runs, run), append(hints, hint)
+	}
+	if len(runs) == 0 {
+		return ochazukeui.ViewNode{}, false
+	}
+	var kids []ochazukeui.ViewNode
+	if title := r.Title(); title != "" {
+		hero := []ochazukeui.InlineRun{{Text: "# " + title, Tone: "title"}}
+		kids = append(kids, outlineHeaderRow(id+"/hero", hero, nil))
+	}
+	kids = append(kids, outlineHeaderRow(id+"/actions", runs, hints))
+	return ochazukeui.ViewNode{
+		ID: id, Kind: ochazukeui.KindVStack, Scope: r.NounKind(), Children: kids,
+		Box:   layout.Constraints{MaxH: len(kids) + 1, Flex: 1},
+		Facts: map[string]any{"outlineFocused": false, "empty": true},
+	}, true
 }
 
 func projectOutlineHeader(id string, outline values.Outline, subject values.Record) ochazukeui.ViewNode {
@@ -121,12 +158,65 @@ func outlineHeaderAction(spec values.OutlineHeaderAction, subject values.Record,
 		args = map[string]any{}
 	}
 	for key, value := range args {
-		if text, ok := value.(string); ok && text == "$ref" {
-			args[key] = subject.Ref()
-		}
+		args[key] = expandRefArg(value, subject.Ref())
 	}
 	hint := ochazukeui.ActionHint{Label: label, Key: spec.Key, Command: spec.Command, Args: args}
 	return ochazukeui.InlineRun{Kind: "link", Label: label, Tone: "accent", Command: hint.Command, Args: args}, hint
+}
+
+func expandRefArg(v any, ref values.Ref) any {
+	switch typed := v.(type) {
+	case string:
+		if typed == "$ref" {
+			return ref
+		}
+		return typed
+	case []any:
+		out := make([]any, len(typed))
+		for i, elem := range typed {
+			out[i] = expandRefArg(elem, ref)
+		}
+		return out
+	case []string:
+		if !slices.Contains(typed, "$ref") {
+			return slices.Clone(typed)
+		}
+		out := make([]any, len(typed))
+		for i, elem := range typed {
+			out[i] = expandRefArg(elem, ref)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(typed))
+		for k, elem := range typed {
+			out[k] = expandRefArg(elem, ref)
+		}
+		return out
+	default:
+		return v
+	}
+}
+
+func containsRefPlaceholder(v any) bool {
+	switch typed := v.(type) {
+	case string:
+		return typed == "$ref"
+	case []any:
+		for _, elem := range typed {
+			if containsRefPlaceholder(elem) {
+				return true
+			}
+		}
+	case []string:
+		return slices.Contains(typed, "$ref")
+	case map[string]any:
+		for _, elem := range typed {
+			if containsRefPlaceholder(elem) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func outlineRelated(subject values.Record, kind string) []values.Record {
