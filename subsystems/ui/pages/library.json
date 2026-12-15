@@ -3,7 +3,7 @@
   "title": "Knowledge Base",
   "entrySetting": "library.enabled",
   "openWith": "app.openLibrary",
-  "description": "Browse glyphs, CSS colors, local man pages, and command help.",
+  "description": "Browse glyphs, colors, manuals, CLI commands, AI tools, harnesses, and models.",
   "regions": [
     {
       "id": "shelves",
@@ -42,6 +42,24 @@
             "title": "CLI Commands",
             "description": "Inspect command help for tools on PATH",
             "page": "page:library_cli"
+          },
+          {
+            "id": "ai_tools",
+            "title": "Skills & AI Tools",
+            "description": "Installed skills, agents, commands, and tools",
+            "page": "page:ai_tools"
+          },
+          {
+            "id": "library_harnesses",
+            "title": "Harnesses",
+            "description": "Local executables and harness definitions",
+            "page": "page:library_harnesses"
+          },
+          {
+            "id": "library_models",
+            "title": "Models",
+            "description": "Models from records and local harness definitions",
+            "page": "page:library_models"
           }
         ]
       }

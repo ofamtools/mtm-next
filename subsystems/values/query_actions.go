@@ -208,7 +208,8 @@ func (r Region) BindingFacts() Map {
 	if r.kind == RegionForm || r.HasViewTrait(ViewTraitDetails) || r.InContainer() {
 		maps.Copy(out, r.ContainerFacts())
 	}
-	_, selected := r.Selected()
+	record, selected := r.ActiveDetailRecord()
+	out["hasVariants"] = selected && record.VariantCount() > 1
 	out["hasSelection"] = selected
 	if r.onSelect != nil || r.onCommit != nil {
 		out["acceptsSelection"] = true

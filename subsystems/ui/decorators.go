@@ -106,6 +106,9 @@ func (r *DecoratorRegistry) Decorate(keys []string, rec values.Record) []ochazuk
 
 func (r *DecoratorRegistry) project(keys []string, rec values.Record, params values.Map) []ochazukeui.Badge {
 	var out []ochazukeui.Badge
+	if count := rec.VariantCount(); count > 1 {
+		out = append(out, ochazukeui.Badge{Text: fmt.Sprintf("×%d", count), Tone: "accent"})
+	}
 	for _, k := range keys {
 		if d, ok := r.Lookup(k); ok {
 			if contextual, ok := d.(interface {

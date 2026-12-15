@@ -683,7 +683,7 @@ func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (value
 	provided := rc.Source.Items
 	switch items := a.route.Params["items"].(type) {
 	case values.PrioritizedItems:
-		return a.prioritizedItemsSource(items, title)
+		return a.prioritizedItemsSource(items, rc.Source, title)
 	case values.Map:
 		if !hasPrioritizedItemsQuery(items) {
 			break
@@ -696,11 +696,11 @@ func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (value
 		if err := json.Unmarshal(raw, &recipe); err != nil {
 			return values.Nav{}, err
 		}
-		return a.prioritizedItemsSource(recipe, title)
+		return a.prioritizedItemsSource(recipe, rc.Source, title)
 	case values.RecordSet:
-		return queryNav(items, a.route, rc.Source, title, a.reader)
+		return a.itemsNav(items, rc.Source, title)
 	case []values.Record:
-		return queryNav(values.NewRecordSet(items, nil), a.route, rc.Source, title, a.reader)
+		return a.itemsNav(values.NewRecordSet(items, nil), rc.Source, title)
 	case []values.Map:
 		provided = items
 	}
@@ -710,7 +710,7 @@ func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (value
 		ref := values.Ref{Kind: rc.Source.Kind, ID: regionID(a.route, rc.ID+"/"+id)}
 		rows = append(rows, values.NewRecord(ref, values.Schema{}, item, nil, nil))
 	}
-	return queryNav(values.NewRecordSet(rows, nil), a.route, rc.Source, title, a.reader)
+	return a.itemsNav(values.NewRecordSet(rows, nil), rc.Source, title)
 }
 
 func hasPrioritizedItemsQuery(items any) bool {
@@ -722,11 +722,11 @@ func hasPrioritizedItemsQuery(items any) bool {
 	return ok
 }
 
-func (a *PageAssembler) prioritizedItemsSource(recipe values.PrioritizedItems, title string) (values.Nav, error) {
+func (a *PageAssembler) prioritizedItemsSource(recipe values.PrioritizedItems, source values.SourceConfig, title string) (values.Nav, error) {
 	if recipe.Query.Kind == "" || recipe.Field == "" {
 		return values.Nav{}, fmt.Errorf("ui: prioritized items require a query kind and match field")
 	}
-	groups, err := recipe.Groups(a.reader, a.settings)
+	groups, err := recipe.Groups(a.reader, a.settings, source)
 	if err != nil {
 		return values.Nav{}, err
 	}
@@ -764,18 +764,31 @@ func (a *PageAssembler) querySource(rc values.RegionConfig, title string) (value
 		spec.Where = where
 	}
 	return rc.Source.NewQueryNav(title, spec, a.route, a.reader, func(spec values.QuerySpec) (values.RecordSet, error) {
-		set, err := a.queryKinds(spec, rc.Source)
+		query := spec
+		if rc.Source.DedupeEnabled(a.settings) {
+			query.Page = nil
+		}
+		set, err := a.queryKinds(query, rc.Source)
 		if err != nil {
 			return values.RecordSet{}, err
 		}
-		return rc.Source.RollUpRoots(a.routeWhere(rc.Source, set), a.reader, a.settings), nil
-	})
+		set = rc.Source.RollUpRoots(a.routeWhere(rc.Source, set), a.reader, a.settings)
+		if len(rc.Source.Groups) == 0 {
+			set = rc.Source.CollapseDuplicates(set, a.settings)
+			if spec.Page != nil && query.Page == nil {
+				return set.Page(spec.Page.PageNumber(), spec.Page.MaxSize())
+			}
+		}
+		return set, nil
+	}, a.settings)
 }
 
-func queryNav(set values.RecordSet, route values.Route, src values.SourceConfig, title string, reader values.GraphReader) (values.Nav, error) {
-	nav := values.NewNav(title, set)
-	if len(src.Groups) > 0 {
-		groups, err := src.ConfiguredGroups(set, route, reader)
+func (a *PageAssembler) itemsNav(set values.RecordSet, src values.SourceConfig, title string) (values.Nav, error) {
+	var nav values.Nav
+	if len(src.Groups) == 0 {
+		nav = values.NewNav(title, src.CollapseDuplicates(set, a.settings))
+	} else {
+		groups, err := src.ConfiguredGroups(set, a.route, a.reader, a.settings)
 		if err != nil {
 			return values.Nav{}, err
 		}
@@ -791,7 +804,7 @@ func queryNav(set values.RecordSet, route values.Route, src values.SourceConfig,
 	if len(order) == 0 && src.SortBy != "" {
 		order = []values.SortRule{{Field: src.SortBy}}
 	}
-	return nav.WithQueryDefaults(nil, order, src.QueryGroupFields(route)), nil
+	return nav.WithQueryDefaults(nil, order, src.QueryGroupFields(a.route)), nil
 }
 
 func (a *PageAssembler) emptySource(_ values.RegionConfig, title string) (values.Nav, error) {

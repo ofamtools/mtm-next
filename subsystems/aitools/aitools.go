@@ -21,7 +21,7 @@ type AITools struct {
 func New(opts Options) *AITools { return &AITools{engine: newEngine(resolve(opts))} }
 
 // Discover scans every root and the built-in assets again and returns the
-// tools found, one per (toolKind, name).
+// tools found, one per installation.
 func (a *AITools) Discover() (values.RecordSet, error) { return a.engine.Discover() }
 
 // Prepare records spec as a draft ai_run without starting it.

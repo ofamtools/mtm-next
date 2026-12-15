@@ -307,7 +307,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
 			mod + "/subsystems/queue", mod + "/subsystems/refiner", mod + "/subsystems/shellio",
-			mod + "/data",
+			mod + "/data", mod + "/harness", // Local harness and model discovery API.
 		},
 		allowTests: []string{mod + "/daemon", mod + "/subsystems/terminal"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noTea...),

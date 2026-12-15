@@ -2,11 +2,11 @@
   "id": "library_man",
   "title": "Man Pages",
   "entrySetting": "library.enabled",
-  "description": "Search and read the installed system manuals.",
+  "description": "Browse, search, and read installed system manuals.",
   "regions": [
     {
       "id": "manuals",
-      "title": "Man Pages · / search · o open by name",
+      "title": "Man Pages · / search · o open by name · R refresh",
       "kind": "list",
       "mode": "reference-man",
       "baseMode": "browse",
@@ -14,24 +14,14 @@
       "columns": [
         "title",
         "section",
+        "variantSources",
         "description"
       ],
       "source": {
         "from": "items",
-        "items": [
-          {
-            "id": "search",
-            "title": "Search manuals",
-            "description": "Type a name or keyword",
-            "verb": "library.man.promptSearch"
-          },
-          {
-            "id": "open",
-            "title": "Open a manual",
-            "description": "Enter a topic such as printf or 3 printf",
-            "verb": "library.man.promptOpen"
-          }
-        ]
+        "kind": "man_page",
+        "dedupeBy": "topic",
+        "queryFilter": true
       },
       "titleFrom": "param.title"
     },
@@ -42,5 +32,6 @@
       "viewKey": "show",
       "follows": "manuals"
     }
-  ]
+  ],
+  "openWith": "library.man.openIndex"
 }

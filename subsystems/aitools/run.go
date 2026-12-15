@@ -230,11 +230,32 @@ func (e *engine) buildLaunch(ref values.Ref, spec RunSpec, tool values.Record) (
 			argv = append(argv, cli.DirFlag, dir)
 		}
 	}
-	prompt := e.cfg.runPrompt(tool, spec)
+	prompt := e.cfg.runPrompt(e.toolForHarness(tool, spec.Harness), spec)
 	return Launch{
 		RunID: ref.ID, Harness: spec.Harness, Model: model, Cwd: spec.BaseDir, Prompt: prompt, Argv: argv, Env: env,
 		useConfiguredCommand: managed && e.cfg.resolveLaunch == nil && len(argv) == 1,
 	}, nil
+}
+
+// The original name-based ref still resolves to the chosen harness's
+// installation. A ref that names a specific copy retains that copy.
+func (e *engine) toolForHarness(tool values.Record, harness string) values.Record {
+	kind := tool.Field("toolKind").DisplayText()
+	name := strings.ToLower(tool.Field("name").DisplayText())
+	if tool.Ref().ID != kind+"/"+name || tool.Field("harness").DisplayText() == harness {
+		return tool
+	}
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	for _, ref := range e.order[ToolKind] {
+		fields := e.rows[ref]
+		args := values.Args(fields)
+		if args.String("harness", "") == harness && args.String("toolKind", "") == kind &&
+			strings.EqualFold(args.String("name", ""), name) {
+			return e.record(ref, fields)
+		}
+	}
+	return tool
 }
 
 func (s settings) runPrompt(tool values.Record, spec RunSpec) string {

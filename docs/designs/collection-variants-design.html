@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Collection variants and local discovery</title>
+<style>
+body{font:16px system-ui;max-width:65rem;margin:2rem auto;padding:0 1rem;background:#111827;color:#e5e7eb}a{color:#93c5fd}code{color:#a7f3d0}article{background:#1f2937;margin:1rem 0;padding:1rem}td,th{padding:.35rem;text-align:left}
+</style>
+<h1>Collection variants and local discovery</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol Index</h2>
+<ul>
+<li>values/dedupe.go<ul><li>SourceConfig<ul><li><a href="#collapse">CollapseDuplicates</a></li></ul></li></ul></li>
+<li>ui/show.go<ul><li>ViewRegistry<ul><li><a href="#show">buildShow</a></li></ul></li></ul></li>
+<li>variant_compare.go<ul><li>Prototype<ul><li><a href="#compare">stepCompareVariants / stepInspectVariant</a></li></ul></li></ul></li>
+<li>system_discovery.go<ul><li>Prototype<ul><li><a href="#discovery">Library inventory</a></li></ul></li></ul></li>
+</ul>
+</nav>
+<label>Filter <input id="filter"></label>
+<label>Highlight <input id="highlight"></label>
+<label><input id="cross" type="checkbox"> Boundary crossings</label>
+<button id="expand">Expand all</button> <button id="collapse-all">Collapse all</button>
+<article id="collapse"><details open><summary>CollapseDuplicates <code>PURE</code></summary><p>Group source records by the declared property, preserving first occurrence and empty keys. Keep complete variant snapshots on the representative.</p><p><code>INTERNAL</code> Record field access and RecordSet projection.</p></details></article>
+<article id="show" data-cross><details open><summary>buildShow <code>CROSS-SUBSYSTEM</code></summary><p>Project the selected record’s variants into aligned text rows in the existing Show surface. Keep the variant properties in the ordinary property list.</p><p><code>CROSS-SUBSYSTEM</code> values.Record variant access.</p></details></article>
+<article id="compare" data-cross><details open><summary>Variant actions <code>CROSS-SUBSYSTEM</code></summary><p>Choose snapshots with the ordinary picker and show differences in the existing cross-reference overlay. File and manual adapters supply bounded text.</p><p><code>INTERNAL</code> Picker and cross-reference page assembly. <code>CROSS-SUBSYSTEM</code> Record comparison and shell I/O.</p></details></article>
+<article id="discovery" data-cross><details open><summary>Library inventory <code>CROSS-SUBSYSTEM</code></summary><p>Manuals, tool installations, harness definitions, and model declarations keep individual source identities. Page JSON declares which property groups their rows.</p><p><code>CROSS-SUBSYSTEM</code> Harness inventory, record queries, and route parameters.</p></details></article>
+<h2>Boundary Crossings Matrix</h2>
+<table><tr><th>Caller</th><th>Target</th></tr><tr><td>Page assembly</td><td>SourceConfig</td></tr><tr><td>Show</td><td>Record properties</td></tr><tr><td>Variant action</td><td>Picker, crossref, shell I/O</td></tr><tr><td>Library action</td><td>Inventory, records</td></tr></table>
+<h2>Source configuration</h2>
+<pre>{"from":"items","dedupeBy":"name","dedupeSetting":"collection.collapseDuplicates"}</pre>
+<script>
+const articles = [...document.querySelectorAll('article')];
+function update() {
+  const filter = document.querySelector('#filter').value.toLowerCase();
+  const highlight = document.querySelector('#highlight').value.toLowerCase();
+  const cross = document.querySelector('#cross').checked;
+  for (const article of articles) {
+    const text = article.textContent.toLowerCase();
+    article.hidden = !text.includes(filter) || (cross && !article.hasAttribute('data-cross'));
+    article.style.outline = highlight && text.includes(highlight) ? '2px solid #93c5fd' : '';
+  }
+}
+document.addEventListener('input', update);
+for (const [id, open] of [['expand', true], ['collapse-all', false]]) {
+  document.getElementById(id).onclick = () => document.querySelectorAll('details').forEach(detail => detail.open = open);
+}
+</script>
+</html>

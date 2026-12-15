@@ -31,6 +31,8 @@ func newInventory(t *testing.T, home string, opts aitools.Options) *aitools.AITo
 	const skill = "---\nname: subsystems\ndescription: >-\n  Fixture description\n  with two lines\nmodes: [discover, build]\n---\n"
 	putFile(t, home, ".claude/skills/subsystems/SKILL.md", skill, 0o644)
 	putFile(t, home, ".codex/skills/subsystems/SKILL.md", skill, 0o644)
+	putFile(t, home, ".cursor/skills/subsystems/SKILL.md", skill+"\nCursor notes", 0o644)
+	putFile(t, home, ".gemini/antigravity-cli/builtin/skills/subsystems/SKILL.md", skill, 0o644)
 	putFile(t, home, ".claude/agents/subsystem-builder.md", "---\nname: subsystem-builder\n---\n", 0o644)
 	putFile(t, home, ".codex/agents/helpers.toml", "name = \"codex-helpers\"\ndescription = \"Codex helper\"\n", 0o644)
 	putFile(t, home, ".omp/agent/skills/omp-tool/SKILL.md", "---\nname: omp-tool\n---\n", 0o644)
@@ -61,10 +63,9 @@ func TestDiscoverEmbeddedAndInstalledTools(t *testing.T) {
 	}
 	rec := load(t, tools, aitools.ToolKind, "skill/subsystems")
 	want := map[string]string{
-		"toolKind": "skill", "source": "both", "harnesses": "claude, codex, matomeru",
+		"toolKind": "skill", "source": "system", "harnesses": "claude",
 		"description": "Fixture description with two lines",
-		"modes":       "atomic-api, build, discover, refactor-plan, review, spec",
-		"agents":      "architecture-reviewer, subsystem-builder, subsystem-researcher",
+		"modes":       "build, discover",
 	}
 	for field, expected := range want {
 		if got := rec.Field(field).DisplayText(); got != expected {
@@ -72,7 +73,7 @@ func TestDiscoverEmbeddedAndInstalledTools(t *testing.T) {
 		}
 	}
 	for _, test := range []struct{ id, harness, source string }{
-		{"agent/subsystem-builder", "claude, matomeru", "both"},
+		{"agent/subsystem-builder", "claude", "system"},
 		{"agent/architecture-reviewer", "matomeru", "builtin"},
 		{"agent/codex-helpers", "codex", "system"},
 		{"skill/omp-tool", "omp", "system"},
@@ -86,6 +87,20 @@ func TestDiscoverEmbeddedAndInstalledTools(t *testing.T) {
 			t.Errorf("%s: %v", test.id, got.Raw())
 		}
 	}
+	var installations = map[string]values.Record{}
+	for _, tool := range set.Items() {
+		if tool.Field("name").DisplayText() == "subsystems" {
+			installations[tool.Field("harness").DisplayText()] = tool
+		}
+	}
+	if len(installations) != 5 {
+		t.Fatalf("expected five separate installations, got %d", len(installations))
+	}
+	hash := func(harness string) string { return installations[harness].Field("contentHash").DisplayText() }
+	if hash("claude") == "" || hash("claude") != hash("codex") || hash("cursor") == hash("claude") ||
+		installations["cursor"].Field("sizeBytes").DisplayText() == "" {
+		t.Fatal("copy identity or content metadata was lost")
+	}
 	spec := values.QuerySpec{
 		Kind: aitools.ToolKind, Where: values.Map{"source": "system"}, SortBy: "name", Page: values.NewPagination(1, 2),
 	}
@@ -98,7 +113,7 @@ func TestDiscoverEmbeddedAndInstalledTools(t *testing.T) {
 		t.Fatalf("next page: %v %v", second, err)
 	}
 	filtered, err := tools.Reader().Query(values.QuerySpec{Kind: aitools.ToolKind, Query: "fixture description", Page: values.NewPagination(1, 1)})
-	if err != nil || filtered.TotalItems() != 1 {
+	if err != nil || filtered.TotalItems() != 4 {
 		t.Fatalf("filtered: %d %v", filtered.TotalItems(), err)
 	}
 	putFile(t, home, ".claude/skills/fresh/SKILL.md", "", 0o644)
@@ -138,7 +153,8 @@ func TestInvokeRecordsLaunchAndRelatedArtifacts(t *testing.T) {
 	l := launches[0]
 	expectedArgv := []string{"--model", "example", "--add-dir", filepath.Join(home, "one"), "--add-dir", filepath.Join(home, "two, part")}
 	if l.Cwd != home || l.RunID != run.Ref().ID || filepath.Base(l.Argv[0]) != "codex" || !slices.Equal(l.Argv[1:], expectedArgv) ||
-		!strings.Contains(l.Prompt, "mode \"build\"") || !strings.Contains(l.Prompt, spec.Prompt) {
+		!strings.Contains(l.Prompt, "mode \"build\"") || !strings.Contains(l.Prompt, spec.Prompt) ||
+		!strings.Contains(l.Prompt, filepath.Join(home, ".codex/skills/subsystems/SKILL.md")) {
 		t.Fatalf("bad launch: %+v", l)
 	}
 	for _, uri := range []string{"docs/report.md", "https://example.org/report"} {

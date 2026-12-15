@@ -20,12 +20,17 @@ type PrioritizedItems struct {
 }
 
 // Groups reads current records and applies the active grouping.
-func (p PrioritizedItems) Groups(reader GraphReader, settings SettingsReader) ([]Group, error) {
-	set, err := reader.Query(p.Query)
+func (p PrioritizedItems) Groups(reader GraphReader, settings SettingsReader, source SourceConfig) ([]Group, error) {
+	query := p.Query
+	if source.DedupeEnabled(settings) {
+		query.Page = nil
+	}
+	set, err := reader.Query(query)
 	if err != nil {
 		return nil, err
 	}
-	if p.EnabledSetting != "" && !settings.Bool(p.EnabledSetting, true) {
+	set = source.CollapseDuplicates(set, settings)
+	if p.EnabledSetting != "" && settings != nil && !settings.Bool(p.EnabledSetting, true) {
 		return set.GroupBy(p.GroupBy), nil
 	}
 

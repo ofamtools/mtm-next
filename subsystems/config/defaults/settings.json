@@ -3,6 +3,7 @@
   {"key": "library.glyphsDetailMode", "value": "panel", "options": ["panel", "modal"], "description": "Show a fixed right-side details panel alongside the glyph grid (panel) or use a full-width grid and open details on Space/Enter (modal)."},
   {"key": "library.colorsView", "value": "swatch-grid", "options": ["swatch-grid", "table"], "description": "Display mode for the Colors Library: 2D swatch-grid (reusing tileBgField=hex) or table."},
   {"key": "library.glyphsListWidth", "value": 72, "description": "Grid width as a percentage of the Glyphs Library when showing the details panel."},
+  {"key": "collection.collapseDuplicates", "value": true, "description": "Group duplicate collection rows where the source declares a matching property."},
   {"key": "records.autoPurgeArchived", "value": true, "description": "Automatically purge old archived records."},
   {"key": "records.purgeArchivedAfter", "value": "48h", "description": "Minimum archived age before automatic purge."},
   {"key": "records.purgeSkipStarred", "value": true, "description": "Preserve starred records during automatic purge."},

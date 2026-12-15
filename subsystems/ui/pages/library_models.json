@@ -1,0 +1,35 @@
+{
+  "id": "library_models",
+  "title": "Models",
+  "entrySetting": "library.enabled",
+  "openWith": "library.models.open",
+  "description": "Browse model records and model declarations from local harnesses.",
+  "regions": [
+    {
+      "id": "models",
+      "title": "Models",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "name",
+        "provider",
+        "harness",
+        "source",
+        "variantSources"
+      ],
+      "source": {
+        "from": "items",
+        "kind": "model",
+        "dedupeBy": "name",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "models"
+    }
+  ]
+}

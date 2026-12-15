@@ -307,6 +307,12 @@ func (r Record) Raw() Map {
 	return out
 }
 
+// WithProperties replaces a record's property projection without changing its identity.
+func (r Record) WithProperties(properties Map) Record {
+	r.raw = maps.Clone(properties)
+	return r
+}
+
 // Field returns one populated Field (combining schema metadata and live value).
 func (r Record) Field(name string) Field {
 	def, ok := r.schema.FieldDef(name)
@@ -368,7 +374,7 @@ func inferFieldKind(v any) FieldKind {
 		return FieldNumber
 	case Ref:
 		return FieldRef
-	case []string, []any:
+	case []string, []any, []Map:
 		return FieldList
 	case Map:
 		return FieldObject
@@ -500,10 +506,11 @@ func (r Record) InMode(mode string) Record { r.mode = mode; return r }
 
 // BindingFacts exposes runtime facts independently of editable properties.
 func (r Record) BindingFacts() Map {
+	facts := Map{"hasVariants": r.VariantCount() > 1}
 	if source, ok := r.reader.(interface{ RecordBindingFacts(Record) Map }); ok {
-		return source.RecordBindingFacts(r)
+		maps.Copy(facts, source.RecordBindingFacts(r))
 	}
-	return nil
+	return facts
 }
 
 // Capabilities returns live Noun.method actions valid for this Record.

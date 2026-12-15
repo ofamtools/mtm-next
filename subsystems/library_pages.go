@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -15,6 +16,11 @@ import (
 )
 
 func (p *Prototype) registerLibrarySteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
+	steps["record.compareVariants"] = p.stepCompareVariants
+	steps["record.inspectVariant"] = p.stepInspectVariant
+	steps["library.man.index"] = p.stepManIndex
+	steps["library.harnesses.index"] = p.stepHarnessIndex
+	steps["library.models.index"] = p.stepModelIndex
 	steps["library.man.open"] = p.stepManOpen
 	steps["library.man.search"] = p.stepManSearch
 	steps["library.cli.inspect"] = p.stepCLIInspect
@@ -44,32 +50,47 @@ func referenceError(result shellio.Result) error {
 }
 
 func (p *Prototype) stepManOpen(rs values.RunState, args values.Args) values.RunState {
+	title, text, err := p.readManual(args, 2<<20)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", values.Map{"title": title, "text": text})
+}
+
+func (p *Prototype) readManual(args values.Args, limit int) (string, string, error) {
 	words := strings.Fields(args.String("topic", ""))
 	section := args.String("section", "")
 	if len(words) == 2 && section == "" {
 		section, words = words[0], words[1:]
 	}
 	if len(words) != 1 || strings.HasPrefix(words[0], "-") || strings.HasPrefix(section, "-") {
-		return rs.Fail(fmt.Errorf("enter a manual topic, optionally preceded by its section"))
+		return "", "", fmt.Errorf("enter a manual topic, optionally preceded by its section")
 	}
 	topic := words[0]
 	argv := []string{"env", "MANPAGER=cat", "PAGER=cat", "MANWIDTH=100", "man"}
 	title := topic
 	if section != "" {
-		argv = append(argv, section)
 		title += "(" + section + ")"
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	formatted := p.referenceCommand(ctx, "", append(argv, topic)...)
-	if err := referenceError(formatted); err != nil {
-		return rs.Fail(fmt.Errorf("man %s: %w", title, err))
+	if path := args.String("path", ""); filepath.IsAbs(path) {
+		argv = append(argv, path)
+	} else {
+		if section != "" {
+			argv = append(argv, section)
+		}
+		argv = append(argv, topic)
 	}
-	plain := p.referenceCommand(ctx, formatted.Stdout, "col", "-bx")
-	if err := referenceError(plain); err != nil {
-		return rs.Fail(fmt.Errorf("format man %s: %w", title, err))
+	formatted := p.shell.Run(ctx, shellio.Request{Argv: argv, Limit: limit})
+	if err := referenceError(formatted); err != nil && !formatted.Truncated {
+		return "", "", fmt.Errorf("man %s: %w", title, err)
 	}
-	return rs.WithValue("", values.Map{"title": title, "text": strings.TrimRight(cleanReferenceText(plain.Stdout), "\n")})
+	plain := p.shell.Run(ctx, shellio.Request{Argv: []string{"col", "-bx"}, Stdin: formatted.Stdout, Limit: limit})
+	if err := referenceError(plain); err != nil && !plain.Truncated {
+		return "", "", fmt.Errorf("format man %s: %w", title, err)
+	}
+	return title, strings.TrimRight(cleanReferenceText(plain.Stdout), "\n"), nil
 }
 
 // BSD and GNU apropos emit slightly different spacing and may list aliases.
@@ -83,24 +104,7 @@ func (p *Prototype) stepManSearch(rs values.RunState, args values.Args) values.R
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	result := p.referenceCommand(ctx, "", "man", "-k", query)
-	var rows []values.Map
-	seen := make(map[string]bool)
-	for _, line := range strings.Split(result.Stdout, "\n") {
-		head, description, ok := strings.Cut(line, " - ")
-		if !ok {
-			continue
-		}
-		for _, match := range manualHeading.FindAllStringSubmatch(head, -1) {
-			topic, section := match[1], strings.TrimSpace(match[2])
-			title := topic + "(" + section + ")"
-			if seen[title] {
-				continue
-			}
-			seen[title] = true
-			rows = append(rows, values.Map{"id": title, "title": title, "topic": topic, "section": section,
-				"description": strings.TrimSpace(description), "text": "man " + section + " " + topic})
-		}
-	}
+	rows := parseManualIndex(result.Stdout)
 	if result.Error != "" || result.Truncated || (len(rows) == 0 && result.ExitCode > 1) {
 		return rs.Fail(referenceError(result))
 	}
