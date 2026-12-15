@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/values"
@@ -100,6 +101,71 @@ func TestPaneLiveLanesHeader(t *testing.T) {
 	lines = assertHeader(0, 0, 5)
 	if text := lines[0]; !strings.Contains(text, "  |  ") || !strings.Contains(text, "▶") {
 		t.Fatalf("inline opt-out identity = %q", text)
+	}
+}
+
+func TestPaneLiveLanesHeaderTitleColumns(t *testing.T) {
+	_, proto := openPrototypeStore(t)
+	pane := createPortalRecord(t, proto, "pane", values.Map{"title": "Lane owner"})
+	longTitle := strings.Repeat("Long lane ", 7) + "long title"
+	for _, title := range []string{"Fix bug", "Build smart DB switcher", longTitle} {
+		root := createPortalRecord(t, proto, "lane", values.Map{"title": title, "laneStatus": "running"})
+		createPortalRecord(t, proto, "lane", values.Map{"title": title + " child", "parentLane": root.Ref(), "laneStatus": "review"})
+		if _, err := root.Relate("claim", pane.Ref()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tt := range []struct {
+		name         string
+		widthSetting int
+		align        bool
+		widthFact    int
+		longTitle    string
+	}{
+		{"defaults", 48, true, 48, longTitle[:47] + "…"},
+		{"uncapped", 0, true, 80, longTitle},
+		{"opt out", 48, false, 0, longTitle},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.name != "defaults" {
+				setSetting(t, proto, "panes.headerLaneTitleWidth", tt.widthSetting)
+				setSetting(t, proto, "panes.headerLaneAlignColumns", tt.align)
+			}
+			page, err := proto.UI().Open(pane.Route("pane-workspace"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, header := range proto.UI().Project(proto.UI().Mount(page)).Nodes() {
+				if !strings.HasSuffix(header.ID, "/tab-header") {
+					continue
+				}
+				if len(header.Children) != 5 || header.Facts["laneTitleColumnWidth"] != tt.widthFact {
+					t.Fatalf("header has %d lines and facts %v, want 5 lines and title width %d", len(header.Children), header.Facts, tt.widthFact)
+				}
+				wantTitles := map[string]bool{"Fix bug": true, "Build smart DB switcher": true, tt.longTitle: true}
+				for i, row := range header.Children[2:] {
+					runs := decodeFeatureProjection[[]struct{ Text, Bg string }](t, row.Props["runs"])
+					if len(runs) != 4 || runs[0].Bg == "" || runs[3].Bg == "" {
+						t.Fatalf("row %d = %+v, want root swatch, title, gap and child swatch", i, runs)
+					}
+					title := strings.TrimSpace(runs[1].Text)
+					if !wantTitles[title] {
+						t.Fatalf("unexpected title on row %d: %q", i, title)
+					}
+					delete(wantTitles, title)
+					// The fixture titles, swatch glyphs and ellipsis use one cell per rune.
+					wantWidth := tt.widthFact
+					if !tt.align {
+						wantWidth = utf8.RuneCountInString(title)
+					}
+					if got := utf8.RuneCountInString(runs[0].Text + runs[1].Text + runs[2].Text); got != 6+wantWidth {
+						t.Errorf("row %d child swatch starts at cell %d, want %d", i, got, 6+wantWidth)
+					}
+				}
+				return
+			}
+			t.Fatal("workspace header missing")
+		})
 	}
 }
 

@@ -51,16 +51,38 @@ func buildRecordHeader(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 	children := []ochazukeui.ViewNode{line("/identity", identity), line("/badges", badges)}
-	shown, hidden := 0, 0
+	shown, hidden, titleColW := 0, 0, 0
 	if treeRows {
 		shown = len(trees)
 		if maxLines > 0 {
 			shown = min(shown, maxLines)
 		}
 		hidden = len(trees) - shown
+		alignColumns := params.Bool("headerRelatedAlignColumns", true)
+		maxTitleW := params.Int("headerRelatedTitleMaxWidth", 48)
+		var titles []string
+		if alignColumns && shown > 0 {
+			titles = make([]string, shown)
+			for i, tree := range trees[:shown] {
+				title := tree.Root.Title()
+				if maxTitleW > 0 {
+					title = truncDisplay(title, maxTitleW)
+				} else {
+					title = strings.Join(strings.Fields(title), " ")
+				}
+				titles[i] = title
+				titleColW = max(titleColW, displayWidth(title))
+			}
+		}
 		for i, tree := range trees[:shown] {
 			runs, _, _ := swatchStripRuns([]values.Record{tree.Root}, in, field, tonePrefix)
-			runs = append(runs, ochazukeui.InlineRun{Text: " " + strings.TrimSpace(tree.Root.Title()), Tone: "muted"})
+			var title string
+			if alignColumns {
+				title = titles[i] + strings.Repeat(" ", titleColW-displayWidth(titles[i]))
+			} else {
+				title = strings.TrimSpace(tree.Root.Title())
+			}
+			runs = append(runs, ochazukeui.InlineRun{Text: " " + title, Tone: "muted"})
 			if len(tree.Children) > 0 {
 				runs = append(runs, ochazukeui.InlineRun{Text: "  "})
 				swatches, _, _ := swatchStripRuns(tree.Children, in, field, tonePrefix)
@@ -78,7 +100,8 @@ func buildRecordHeader(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		Children: children,
 		Facts: map[string]any{
 			"laneLinesShown": shown, "laneTreesHidden": hidden, "laneTreesTotal": len(trees),
-			"liveOnly": liveOnly, "maxLaneLines": maxLines,
+			"laneTitleColumnWidth": titleColW,
+			"liveOnly":             liveOnly, "maxLaneLines": maxLines,
 		},
 	}, nil
 }
