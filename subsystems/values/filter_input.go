@@ -48,6 +48,20 @@ func (s Screen) editText(fn func(TextInput) TextInput) (Screen, Effect) {
 	gate := s.filterGate
 	var fx Effect
 	s = s.UpdateFocusedRegion(func(r Region) Region {
+		if r.query != nil {
+			draft := r.query.updateTextEditor(fn)
+			r.query = &draft
+			return r
+		}
+		if r.input != nil && r.input.onEdit != nil {
+			before := r.input.Value()
+			return r.updateInput(fn, func(cur Region) Region {
+				if cur.input.Value() != before {
+					cur = cur.input.onEdit(cur, cur.input.Value())
+				}
+				return cur
+			})
+		}
 		if gate.Delay() > 0 && r.input != nil && r.input.onChange.Verb != "" {
 			before := r.input.Value()
 			if r = r.UpdateInput(fn); r.input != nil && r.input.Value() != before {

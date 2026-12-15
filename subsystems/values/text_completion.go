@@ -23,9 +23,10 @@ type CompletionQuery struct {
 }
 
 type textCompletion struct {
-	selector bool
-	prefixes string
-	resolve  func(CompletionQuery) []CompletionChoice
+	selector      bool
+	acceptSubmits bool
+	prefixes      string
+	resolve       func(CompletionQuery) []CompletionChoice
 }
 
 // WithCompletion configures selection or token completions for this editor.
@@ -36,7 +37,24 @@ func (t TextInput) WithCompletion(selector bool, prefixes string, resolve func(C
 
 // WithLineBreaks makes the line-break action available to this input.
 func (t TextInput) WithLineBreaks() TextInput {
-	t.lineBreaks = true
+	return t.WithMultiline(true)
+}
+
+// WithMultiline controls the line-break action. Multiline is enabled by default.
+func (t TextInput) WithMultiline(allow bool) TextInput {
+	t.singleLineOnly = !allow
+	return t
+}
+
+func (t TextInput) AllowsMultiline() bool { return !t.singleLineOnly }
+
+// WithAcceptSubmits makes completion acceptance submit the edited buffer.
+func (t TextInput) WithAcceptSubmits(enabled bool) TextInput {
+	if t.completion != nil {
+		completion := *t.completion
+		completion.acceptSubmits = enabled
+		t.completion = &completion
+	}
 	return t
 }
 
@@ -122,7 +140,11 @@ func (t TextInput) acceptChoice(rs RunState, item CompletionChoice) RunState {
 		screen := rs.Screen().UpdateFocusedText(func(cur TextInput) TextInput {
 			return cur.replace(token.Start, token.End, token.Prefix+fmt.Sprint(item.Value)).dismissCompletion()
 		})
-		return rs.WithScreen(screen).WithValue("text", item.Value)
+		rs = rs.WithScreen(screen).WithValue("text", item.Value)
+		if t.completion.acceptSubmits {
+			return t.submitAccepted(rs)
+		}
+		return rs
 	}
 	screen := rs.Screen().UpdateFocusedText(func(cur TextInput) TextInput {
 		cur = cur.replace(0, len([]rune(cur.value)), item.Label).dismissCompletion()
@@ -132,6 +154,17 @@ func (t TextInput) acceptChoice(rs RunState, item CompletionChoice) RunState {
 	rs = rs.WithScreen(screen).WithValue("input", item.Value)
 	if t.onSelect != nil {
 		return t.onSelect(rs, item.Value)
+	}
+	if t.completion.acceptSubmits {
+		return t.submitAccepted(rs).WithValue("input", item.Value)
+	}
+	return rs
+}
+
+func (t TextInput) submitAccepted(rs RunState) RunState {
+	_, region := rs.Screen().Top().Page().FocusedLeaf()
+	if input, ok := region.Input(); ok {
+		return input.Submit(rs)
 	}
 	return rs
 }

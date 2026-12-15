@@ -14,11 +14,29 @@ func textWordClass(r rune) int {
 
 func (t TextInput) FirstNonBlank() TextInput {
 	runes := []rune(t.value)
-	cursor := 0
-	for cursor < len(runes) && unicode.IsSpace(runes[cursor]) {
+	cursor := t.lineStartIndex()
+	for cursor < len(runes) && runes[cursor] != '\n' && unicode.IsSpace(runes[cursor]) {
 		cursor++
 	}
 	return t.move(cursor)
+}
+
+func (t TextInput) lineStartIndex() int {
+	runes := []rune(t.value)
+	cursor := t.cursor
+	for cursor > 0 && runes[cursor-1] != '\n' {
+		cursor--
+	}
+	return cursor
+}
+
+func (t TextInput) lineEndIndex() int {
+	runes := []rune(t.value)
+	cursor := t.cursor
+	for cursor < len(runes) && runes[cursor] != '\n' {
+		cursor++
+	}
+	return cursor
 }
 
 func readlineWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }

@@ -153,6 +153,10 @@ func (r Region) queryCapabilities() []Capability {
 			return r.editCollectionQuery(Args{"action": "clearFilter"})
 		}))
 	}
+	if r.query.Zone() == QueryInput || r.query.EditingPattern() {
+		editor := r.query.TextEditor(r.ID()+"/input", "", r.query.EditingPattern())
+		caps = append(caps, editor.scopedEditingCapabilities(r.Ref())...)
+	}
 	return caps
 }
 
@@ -230,6 +234,10 @@ func (r Region) BindingFacts() Map {
 		out["acceptsSelection"] = true
 	}
 	if r.query != nil {
+		if r.query.Zone() == QueryInput || r.query.EditingPattern() {
+			editor := r.query.TextEditor("", "", r.query.EditingPattern())
+			out["queryTextAfterCursor"] = editor.Cursor() < editor.lineEndIndex()
+		}
 		out["queryTransformAvailable"] = r.query.GroupTransformAvailable()
 		out["queryTransformFocused"] = r.query.GroupTransformFocused()
 	}

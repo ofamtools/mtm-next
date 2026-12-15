@@ -453,3 +453,102 @@ func TestPrototypeBindingHelpRunsSelectedBinding(t *testing.T) {
 		})
 	}
 }
+
+func TestReadlineQueryDraftAndPattern(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	base := listKeys(t, p, collectionFixture(t, p), "g", "f")
+	terms := typeQueryBadgeFilter(t, p, base, "title")
+	terms = listKeys(t, p, terms, "ctrl+a", "ctrl+f", "ctrl+d", "ctrl+h", "X")
+	if draft := queryDraftAt(t, terms); draft.Terms() != "Xtle" || draft.TextEditor("", "", false).Cursor() != 1 {
+		t.Fatalf("terms = %q @ %d", draft.Terms(), draft.TextEditor("", "", false).Cursor())
+	}
+	pattern := typeQueryBadgeFilter(t, p, base, "title")
+	pattern = listKeys(t, p, pattern, "enter", "space", "ctrl+n", "l", "l", "space")
+	pattern = prototypeKey(t, p, pattern, "paste", "a界 c")
+	pattern = listKeys(t, p, pattern, "home", "ctrl+f", "ctrl+k", "ctrl+y", "home", "ctrl+d")
+	if draft := queryDraftAt(t, pattern); !draft.EditingPattern() || draft.PatternText() != "界 c" || draft.TextEditor("", "", true).Cursor() != 0 {
+		t.Fatalf("pattern = %q @ %d, editing = %v", draft.PatternText(), draft.TextEditor("", "", true).Cursor(), draft.EditingPattern())
+	}
+}
+
+func TestCompletionReadlineNavigationAndAccept(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	var submitted string
+	choices := []values.CompletionChoice{{Value: "Ada", Label: "Ada"}, {Value: "Alba", Label: "Alba"}, {Value: "Alfred", Label: "Alfred"}}
+	input := values.NewTextInput("line", "Line", "@", "insert", func(rs values.RunState, text string) values.RunState {
+		submitted = text
+		return rs
+	}, nil).WithCompletion(false, "@", func(q values.CompletionQuery) []values.CompletionChoice {
+		var matches []values.CompletionChoice
+		for _, choice := range choices {
+			if strings.HasPrefix(choice.Label, q.Text) {
+				matches = append(matches, choice)
+			}
+		}
+		return matches
+	}).WithAcceptSubmits(true)
+	base := vimScreen(values.NewNav("rows", vimRows("alpha"))).UpdateFocusedRegion(func(r values.Region) values.Region { return r.WithInput(input) })
+	screen := vimStep(t, p, base, "ctrl+p")
+	current, _ := collectionRegion(t, screen).Input()
+	if _, active := current.Completions(); active != 2 {
+		t.Fatalf("ctrl+p highlighted %d, want 2", active)
+	}
+	screen = vimStep(t, p, screen, "down", "ctrl+n", "up", "ctrl+n", "A", "l")
+	current, _ = collectionRegion(t, screen).Input()
+	if got, active := current.Completions(); len(got) != 2 || active != 0 {
+		t.Fatalf("filtered completions = %v @ %d", got, active)
+	}
+	screen = vimStep(t, p, screen, "b", "enter")
+	current, _ = collectionRegion(t, screen).Input()
+	if current.Value() != "@Alba" || submitted != "@Alba" {
+		t.Fatalf("value = %q; submitted = %q", current.Value(), submitted)
+	}
+}
+
+func TestTextInputReadlineLineBreakBindings(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	base := vimScreen(values.NewNav("rows", vimRows("alpha"))).UpdateFocusedRegion(func(r values.Region) values.Region {
+		return r.WithInput(values.NewTextInput("line", "Line", "α", "insert", nil, nil))
+	})
+	screen := vimStep(t, p, base, "shift+enter", "b", "alt+enter", "c")
+	current, _ := collectionRegion(t, screen).Input()
+	if current.Value() != "α\nb\nc" {
+		t.Fatalf("multiline = %q", current.Value())
+	}
+}
+
+func TestReadlineMultiSelectInstantFilter(t *testing.T) {
+	t.Parallel()
+	h := newConfigEditorHarness(t)
+	setSetting(t, h.proto, "list.typeBuffer.mode", "instant-filter")
+	ref := values.Ref{Kind: "binding", ID: "readline-multi"}
+	if _, err := h.proto.Config().Create(ref.Kind, values.Map{
+		"id": ref.ID, "nounKind": "app", "keys": []string{"f23"}, "verb": "app.help",
+		"exceptModes": []string{"browse"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.selectRecord(ref)
+	h.edit("exceptModes")
+	h.filter("txr")
+	for _, key := range []string{"ctrl+a", "ctrl+f", "ctrl+d", "e", "end", "m"} {
+		h.key(key)
+	}
+	if got := h.region().Nav().Filter().Query; got != "term" {
+		t.Fatalf("edited filter = %q", got)
+	}
+	h.key("ctrl+w")
+	if got := h.region().Nav().Filter().Query; got != "" {
+		t.Fatalf("killed filter = %q", got)
+	}
+	h.key("ctrl+y")
+	if got := h.region().Nav().Filter().Query; got != "term" {
+		t.Fatalf("yanked filter = %q", got)
+	}
+	h.pickValue("terminal", "tab")
+	h.key("enter")
+	h.assertSaved(ref, "exceptModes", []any{"browse", "terminal"})
+}
