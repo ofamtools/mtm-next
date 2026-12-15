@@ -1,0 +1,15 @@
+{
+  "kind": "nounExplorer.subject",
+  "title": "Explorer Subject",
+  "plural": "Explorer Subjects",
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "targetRef", "type": "ref", "shareableAsContext": true},
+    {"name": "noun", "type": "string", "shareableAsContext": true},
+    {"name": "schema", "type": "bool"},
+    {"name": "liveCount", "type": "int"},
+    {"name": "degree", "type": "int"},
+    {"name": "orphanPercent", "type": "string"},
+    {"name": "overrideCount", "type": "int"}
+  ]
+}

@@ -430,6 +430,8 @@ func TestCaptureBindings(t *testing.T) {
 		"up->text.completionPrevious", "down->text.completionNext", "tab->text.completionAccept", "enter->text.completionAccept",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
 		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust", "backspace->text.adjust",
+		"M->nounExplorer.toggleMode", "T->nounExplorer.pickScope", "enter->nounExplorer.openTarget",
+		"space->nounExplorer.toggleBehavior", "C->nounExplorer.compare", "P->noun.shortestPath", "o->nounExplorer.overrideBehavior",
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",

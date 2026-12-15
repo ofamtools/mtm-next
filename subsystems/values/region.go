@@ -28,6 +28,7 @@ type RegionSpec struct {
 	BaseModes  []string // further inherited modes after BaseMode
 	HeightPct  int      // share of a stacked column; 0 shares the rest
 	Source     SourceConfig
+	Projection CollectionProjection
 	ViewParams Map
 	ViewKey    string // adapter key in ViewRegistry ("table", "tree", "grouped", "show", "edit", "screen", "rich", "cards", "markdown")
 	ViewTraits ViewTraits
@@ -82,6 +83,7 @@ type Region struct {
 	heightPct      int
 	modeOverride   string
 	source         SourceConfig
+	projection     CollectionProjection
 	viewParams     Map
 	viewUpdates    Map
 	viewKey        string
@@ -185,6 +187,7 @@ func NewRegion(spec RegionSpec) Region {
 		baseModes:      slices.Clone(spec.BaseModes),
 		heightPct:      spec.HeightPct,
 		source:         spec.Source,
+		projection:     spec.Projection,
 		follows:        spec.Follows,
 		followMode:     spec.FollowMode,
 		decorators:     slices.Clone(spec.Decorators),

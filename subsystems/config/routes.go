@@ -2,13 +2,11 @@ package config
 
 import (
 	"cmp"
-	"fmt"
 	"iter"
 	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
-	"ofam.dev/ochazuke/expr"
 )
 
 const (
@@ -58,22 +56,31 @@ func (p *engine) declaredDefaultRoute(rec values.Record, live values.SettingsRea
 		if err != nil {
 			return values.Route{}, false, err
 		}
-		fields := values.Args(entry.Raw())
-		template := strings.NewReplacer("{{ref}}", rec.Ref().String(), "{{id}}", rec.Ref().ID, "{{kind}}", rec.Kind()).Replace(fields.String("pageTemplate", ""))
-		view, target, hasTarget := strings.Cut(template, ":")
-		if _, exists, err := p.PageConfig(view); err != nil {
-			return values.Route{}, false, err
-		} else if exists {
-			if !hasTarget {
-				return rec.Route(view), true, nil
-			}
-			if ref, ok := values.ParseRef(target); ok {
-				return values.Route{View: view, Ref: &ref}, true, nil
-			}
-			return values.Route{View: view, SetSpec: &values.QuerySpec{Kind: target}}, true, nil
+		if route, found, err := p.routePage(rec, entry); err != nil || found {
+			return route, found, err
 		}
 	}
 	return values.Route{}, false, nil
+}
+
+// routePage applies a route's declared target template to its subject.
+func (p *engine) routePage(rec, entry values.Record) (values.Route, bool, error) {
+	fields := values.Args(entry.Raw())
+	template := strings.NewReplacer("{{ref}}", rec.Ref().String(), "{{id}}", rec.Ref().ID, "{{kind}}", rec.Kind()).Replace(fields.String("pageTemplate", ""))
+	view, target, hasTarget := strings.Cut(template, ":")
+	if _, exists, err := p.PageConfig(view); err != nil || !exists {
+		return values.Route{}, false, err
+	}
+	params, _ := fields["pageParams"].(values.Map)
+	if !hasTarget {
+		route := rec.Route(view)
+		route.Params = values.CopyJSONMap(params)
+		return route, true, nil
+	}
+	if ref, ok := values.ParseRef(target); ok {
+		return values.Route{View: view, Ref: &ref, Params: values.CopyJSONMap(params)}, true, nil
+	}
+	return values.Route{View: view, SetSpec: &values.QuerySpec{Kind: target}, Params: values.CopyJSONMap(params)}, true, nil
 }
 
 func (p *engine) defaultAction(rec values.Record, live values.SettingsReader) (string, error) {
@@ -87,7 +94,7 @@ func (p *engine) defaultAction(rec values.Record, live values.SettingsReader) (s
 		if err != nil {
 			return "", err
 		}
-		if verb := entry.Field("verb").DisplayText(); verb != "" {
+		if verb := routeVerb(entry); verb != "" {
 			return verb, nil
 		}
 	}
@@ -96,17 +103,13 @@ func (p *engine) defaultAction(rec values.Record, live values.SettingsReader) (s
 
 func (p *engine) recordActions(rec values.Record, live values.SettingsReader) (values.RecordSet, error) {
 	byName := map[string]values.Record{}
-	for _, kind := range []string{rec.Kind(), "*"} {
-		for entry, err := range p.matchingRoutesForKind(rec, live, "record-picker", false, kind) {
-			if err != nil {
-				return values.RecordSet{}, err
-			}
-			verb := entry.Field("verb").DisplayText()
-			name := cmp.Or(entry.Field("name").DisplayText(), entry.Ref().ID)
-			if _, exists := byName[name]; exists || verb == "" {
-				continue
-			}
-			byName[name] = entry
+	for entry, err := range p.matchingRoutes(rec, live, "record-picker", false) {
+		if err != nil {
+			return values.RecordSet{}, err
+		}
+		slot := routeSlot(entry)
+		if _, exists := byName[slot]; !exists && routeVerb(entry) != "" {
+			byName[slot] = entry
 		}
 	}
 	entries := make([]values.Record, 0, len(byName))
@@ -119,11 +122,15 @@ func (p *engine) recordActions(rec values.Record, live values.SettingsReader) (v
 		choices = append(choices, values.NewRecord(values.Ref{Kind: "choice", ID: entry.Ref().ID}, values.Schema{}, values.Map{
 			"title":       entry.Field("label").DisplayText(),
 			"description": entry.Field("description").DisplayText(),
-			"command":     entry.Field("verb").DisplayText(),
-			"name":        cmp.Or(entry.Field("name").DisplayText(), entry.Ref().ID),
+			"command":     routeVerb(entry),
+			"name":        routeSlot(entry),
 		}, nil, nil))
 	}
 	return values.NewRecordSet(choices, nil), nil
+}
+
+func routeVerb(entry values.Record) string {
+	return strings.TrimPrefix(values.Args(entry.Raw()).String("verb", ""), "verb:")
 }
 
 func compareRoutePriority(a, b values.Record) int {
@@ -134,44 +141,30 @@ func compareRoutePriority(a, b values.Record) int {
 }
 
 func (p *engine) matchingRoutes(rec values.Record, live values.SettingsReader, scope string, defaultsOnly bool) iter.Seq2[values.Record, error] {
-	return p.matchingRoutesForKind(rec, live, scope, defaultsOnly, rec.Kind())
-}
-
-func (p *engine) matchingRoutesForKind(rec values.Record, live values.SettingsReader, scope string, defaultsOnly bool, kind string) iter.Seq2[values.Record, error] {
-	return func(yield func(values.Record, error) bool) {
-		where := values.Map{"subjectKind": kind}
-		if defaultsOnly {
-			where["isDefault"] = true
-		}
-		set, err := p.Query(values.QuerySpec{Kind: "route", Where: where})
-		if err != nil {
-			yield(values.Record{}, err)
-			return
-		}
-		routes := slices.DeleteFunc(set.Items(), func(entry values.Record) bool {
-			return cmp.Or(entry.Field("scope").DisplayText(), recordRouteScope) != scope
-		})
-		slices.SortFunc(routes, compareRoutePriority)
-		var env values.Map
-		for _, entry := range routes {
-			if guardText := entry.Field("when").DisplayText(); guardText != "" {
-				guard, err := expr.Parse(guardText)
-				if err == nil && env == nil {
-					env, err = p.routeEnvironment(rec, live)
+	entries := p.indexedRoutes(rec, live, func(routes *subjectRoutes) []values.Record {
+		return routes.scopes[scope]
+	})
+	return p.applicableRoutes(rec, live, func(yield func(values.Record) bool) {
+		for entry := range entries {
+			fields := values.Args(entry.Raw())
+			defaultRoute := fields.Bool("isDefault", false)
+			openSlot := routeSlot(entry) == "open"
+			primaryBehavior := scope == recordRouteScope && openSlot
+			if defaultsOnly {
+				// Legacy wildcard entries supplied chooser actions and raw Show.
+				// Only the universal open slot supplies a primary override.
+				if RouteSubject(entry) == "noun:*" && !openSlot {
+					continue
 				}
-				if err != nil {
-					yield(values.Record{}, fmt.Errorf("route %s: %w", entry.Ref().ID, err))
-					return
-				}
-				if !guard.Eval(env) {
+				if !defaultRoute && !primaryBehavior {
 					continue
 				}
 			}
-			if !yield(entry, nil) {
+			if !yield(entry) {
 				return
 			}
 		}
-	}
+	})
 }
 
 func (p *engine) routeEnvironment(rec values.Record, live values.SettingsReader) (values.Map, error) {

@@ -3,6 +3,7 @@ package subsystems
 import (
 	"fmt"
 	"maps"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -46,7 +47,18 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 		}
 		a["view"] = entry.Ref().ID
 	}
-	route, err := p.resolveRouteArg(rs, a)
+	route, found, command, err := p.resolveRouteBehavior(rs, a)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	if command.Verb != "" {
+		return rs.Invoke(command)
+	}
+	if found {
+		route = routeWithParams(route, a)
+	} else {
+		route, err = p.resolveRouteArg(rs, a)
+	}
 	if err == nil {
 		route, err = p.defaultPageRoute(withRefKinds(route, a), named)
 	}
@@ -81,4 +93,44 @@ func (p *Prototype) stepRouteOpen(rs values.RunState, a values.Args) values.RunS
 		return rs.WithScreen(rs.Screen().OpenOriginTab(tabTarget, origin, page))
 	}
 	return rs.WithScreen(rs.Screen().OpenTargetTab(tabTarget, page))
+}
+
+// resolveRouteBehavior consults the subject's lifecycle route when the caller
+// asks for a slot. Explicit view opens continue through the normal page route.
+func (p *Prototype) resolveRouteBehavior(rs values.RunState, a values.Args) (values.Route, bool, values.Command, error) {
+	slot := a.String("behaviorSlot", "")
+	if slot == "" || a.String("view", "") != "" ||
+		(slot == "open" && p.settings.String("record.openView", "primary") == "show") {
+		return values.Route{}, false, values.Command{}, nil
+	}
+	subject := a["ref"]
+	if subject == nil {
+		subject, _ = rs.Value("$subject")
+	}
+	if subject == nil {
+		_, region := rs.Screen().Top().Page().FocusedLeaf()
+		if selected, ok := region.Selected(); ok {
+			subject = selected
+		}
+	}
+	rec, err := p.readStepRecord(values.Args{"ref": subject}, "ref")
+	if err != nil {
+		return values.Route{}, false, values.Command{}, err
+	}
+	entry, err := p.config.RecordBehavior(rec, p.settings, slot)
+	if err != nil || entry.Ref().IsZero() {
+		return values.Route{}, false, values.Command{}, err
+	}
+	if verb := strings.TrimPrefix(values.Args(entry.Raw()).String("verb", ""), "verb:"); verb != "" {
+		defaults, _ := argumentMap(entry.Raw()["args"])
+		args := values.Args{}
+		maps.Copy(args, defaults)
+		maps.Copy(args, a)
+		delete(args, "behaviorSlot")
+		args["subject"] = rec
+		args["ref"] = rec.Ref()
+		return values.Route{}, false, values.Command{Verb: verb, Args: args}, nil
+	}
+	route, found, err := p.config.BehaviorPage(rec, entry)
+	return route, found, values.Command{}, err
 }

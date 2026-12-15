@@ -77,7 +77,7 @@ func shellRegionNeedsIO(rc values.RegionConfig, spec values.RegionSpec, route va
 		return true
 	}
 	readsSource := rc.Source.From != values.SourceNone &&
-		(rc.Source.From != values.SourceItems || hasPrioritizedItemsQuery(route.Params["items"]))
+		(rc.Source.From != values.SourceItems || rc.Source.Projection != "" || hasPrioritizedItemsQuery(route.Params["items"]))
 	return (rc.Follows == "" && readsSource) || (spec.InnerTabs && (spec.ScopeKind != "" || len(rc.Tabs) > 0))
 }
 

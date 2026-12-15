@@ -25,6 +25,12 @@
       "description": "the keymap reads it; false for a row of bindings.json the keymap left out (binding check names why)"
     },
     {
+      "name": "enabled",
+      "type": "bool",
+      "default": true,
+      "description": "Use this binding in the active keymap"
+    },
+    {
       "name": "overrides",
       "type": "bool",
       "description": "a row of bindings.json replaces the built-in row with this id (its \"id\" key names it); default is the built-in row"
@@ -135,11 +141,13 @@
     }
   ],
   "defaultColumns": [
-    "key",
-    "verb",
+    "nounKind",
     "mode",
+    "keys",
+    "verb",
     "when",
-    "source"
+    "hint",
+    "enabled"
   ],
   "relations": [
     {

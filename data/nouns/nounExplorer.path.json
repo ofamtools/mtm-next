@@ -1,0 +1,12 @@
+{
+  "kind": "nounExplorer.path",
+  "title": "Shortest Path",
+  "plural": "Shortest Paths",
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "targetRef", "type": "ref", "shareableAsContext": true},
+    {"name": "fromRef", "type": "ref", "shareableAsContext": true},
+    {"name": "hops", "type": "int", "shareableAsContext": true},
+    {"name": "text", "type": "string", "shareableAsContext": true}
+  ]
+}

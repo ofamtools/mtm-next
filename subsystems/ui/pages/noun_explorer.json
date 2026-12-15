@@ -1,0 +1,60 @@
+{
+  "id": "noun_explorer",
+  "title": "Noun Explorer & Graph Insights",
+  "description": "Inspect schemas, live records, graph connections, and inherited behavior.",
+  "entrySetting": "nounExplorer.enabled",
+  "openWith": "app.openNounExplorer",
+  "defaultContainer": "tab",
+  "layout": "nav-stack",
+  "splitRatioSetting": "index.listWidth",
+  "live": true,
+  "routeDefaults": {
+    "schema": true,
+    "scope": "xray",
+    "scopeChoices": [
+      {"id": "xray", "title": "X-Ray", "scope": "xray"},
+      {"id": "behaviors", "title": "Behaviors", "scope": "behaviors"},
+      {"id": "insights", "title": "Graph Insights", "scope": "insights"},
+      {"id": "paths", "title": "Shortest Path", "scope": "paths"}
+    ]
+  },
+  "regions": [
+    {
+      "id": "subjects",
+      "title": "Noun Schemas",
+      "kind": "list",
+      "mode": "noun-explorer",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": ["title", "liveCount", "degree", "orphanPercent", "overrideCount"],
+      "source": {"from": "items", "projection": "nounGraph.subjects"},
+      "variants": [
+        {"param": "schema", "value": "false", "config": {"title": "Live Records", "columns": ["title", "noun", "degree", "overrideCount"]}}
+      ]
+    },
+    {
+      "id": "connections",
+      "title": "X-Ray",
+      "kind": "list",
+      "mode": "noun-explorer",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "follows": "subjects",
+      "columns": ["title", "noun", "property", "direction"],
+      "source": {"from": "items", "projection": "nounGraph.connections"},
+      "variants": [
+        {"param": "scope", "value": "behaviors", "config": {"title": "Behaviors", "mode": "noun-explorer-behaviors", "baseMode": "noun-explorer", "baseModes": ["browse"], "columns": ["slot", "origin", "effective", "diffFromDefault"]}},
+        {"param": "scope", "value": "insights", "config": {"title": "Graph Insights", "columns": ["severity", "noun", "signal", "metric"]}},
+        {"param": "scope", "value": "paths", "config": {"title": "Shortest Path", "columns": ["title", "hops"]}}
+      ]
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "connections",
+      "source": {"from": "record"}
+    }
+  ]
+}

@@ -155,6 +155,9 @@ func (e *engine) buildCatalogLocked() values.Catalog {
 	bindingsByKind := make(map[string][]values.BindingRule)
 	var captures []values.BindingRule
 	for _, b := range e.bindings {
+		if !b.IsEnabled() {
+			continue
+		}
 		cloned := cloneRule(b)
 		bindingsByKind[cloned.NounKind] = append(bindingsByKind[cloned.NounKind], cloned)
 		if cloned.Capture {
@@ -270,7 +273,7 @@ func (e *engine) profile(kind string) values.NounProfile {
 	}
 	var bindings []values.BindingRule
 	for _, b := range e.bindings {
-		if b.NounKind == kind {
+		if b.NounKind == kind && b.IsEnabled() {
 			bindings = append(bindings, cloneRule(b))
 		}
 	}
@@ -309,7 +312,7 @@ var (
 	validWhenExpr sync.Map // string -> struct{}
 
 	bindingRecordFields = []string{
-		"args", "awaitChar", "capture", "priority", "class", "exceptModes",
+		"args", "awaitChar", "capture", "priority", "class", "enabled", "exceptModes",
 		"hint", "ifSetting", "keys", "keysFrom", "mode",
 		"nounKind", "unbind", "verb", "when",
 	}
@@ -380,6 +383,10 @@ func ruleID(rule values.BindingRule) string {
 }
 
 func cloneRule(rule values.BindingRule) values.BindingRule {
+	if rule.Enabled != nil {
+		enabled := *rule.Enabled
+		rule.Enabled = &enabled
+	}
 	rule.Keys = slices.Clone(rule.Keys)
 	rule.ExceptModes = slices.Clone(rule.ExceptModes)
 	if rule.Args != nil {
@@ -407,6 +414,7 @@ func ruleRecord(rule values.BindingRule, id string) values.Record {
 		"awaitChar":   rule.AwaitChar,
 		"ifSetting":   rule.IfSetting,
 		"when":        rule.When,
+		"enabled":     rule.IsEnabled(),
 		"exceptModes": slices.Clone(rule.ExceptModes),
 		"unbind":      rule.Unbind,
 		"hint":        rule.Hint,

@@ -18,6 +18,8 @@
   {"key":"db.backupBeforeSync","value":true,"description":"Back up the database before synchronization and the retired database before cutover."},
   {"key":"db.databasesPage","value":true,"description":"Include Databases in the page picker."},
   {"key":"library.enabled","value":true,"description":"Enable Knowledge Base reference library pages (glyphs, colors, man pages, CLI reference)."},
+  {"key":"nounExplorer.enabled","value":true,"description":"Enable the Noun Explorer and Graph Insights page."},
+  {"key":"routes.instanceOverrides","value":true,"description":"Resolve record-specific behavior overrides before noun defaults."},
   {"key":"input.prefixAutocomplete","value":true,"description":"Suggest filesystem paths, skills, tags and commands when typing a prefix in text inputs."},
   {"key":"input.prefixSources","description":"Query and provider settings for prefix completion suggestions.","value":{
     "@":{"source":"filesystem"},

@@ -351,6 +351,44 @@
   {"id": "record.pickRelate", "description": "Pick any record of any noun and relate the focused record to it; relate.defaultKind skips the relation kind picker", "params": [{"name": "from", "type": "ref", "description": "Source record (default: the focused record)"}, {"name": "picker", "type": "string", "description": "Single-level record picker page, such as crossref_picker (default: the layout in relate.pickerLayout)"}, {"name": "includeArchived", "type": "bool", "description": "Also list archived records in the nested record level"}]},
   {"id": "crossref.open", "description": "Compare two records or noun schemas", "params": [{"name": "a", "type": "ref", "required": true}, {"name": "b", "type": "ref", "required": true}, {"name": "view", "type": "string", "required": true}, {"name": "schemas", "type": "bool"}, {"name": "replacePicker", "type": "bool"}]},
   {"id": "app.openExplorer", "description": "Open the noun explorer"},
+  {"id": "app.openNounExplorer", "description": "Open Noun Explorer & Graph Insights", "composedOf": [
+    {"verb": "nounExplorer.open", "args": {"view": "noun_explorer"}, "when": "settings.nounExplorer.enabled"},
+    {"verb": "ui.notify", "args": {"text": "Noun Explorer is disabled (nounExplorer.enabled)", "tone": "info"}, "when": "!settings.nounExplorer.enabled"}
+  ]},
+  {"id": "nounExplorer.openForSubject", "description": "Explore the focused noun schema or live record", "params": [
+    {"name": "subject", "type": "ref"}, {"name": "schema", "type": "bool"}
+  ], "composedOf": [
+    {"verb": "nounExplorer.open", "args": {"view": "noun_explorer", "focused": true}, "when": "settings.nounExplorer.enabled"}
+  ]},
+  {"id": "nounExplorer.open", "description": "Open the configured graph explorer on a subject", "params": [
+    {"name": "view", "type": "string", "required": true}, {"name": "subject", "type": "ref"},
+    {"name": "schema", "type": "bool"}, {"name": "focused", "type": "bool"}
+  ]},
+  {"id": "nounExplorer.toggleMode", "description": "Switch between a noun schema and its live records", "params": [{"name": "picker", "type": "string", "default": "modal.picker"}]},
+  {"id": "nounExplorer.pickScope", "description": "Choose which graph projection is shown", "params": [{"name": "picker", "type": "string", "default": "modal.picker"}]},
+  {"id": "nounExplorer.openTarget", "description": "Open the record referenced by the Explorer row", "params": [{"name": "ref", "type": "ref"}]},
+  {"id": "nounExplorer.compare", "description": "Compare the focused row with another schema or record", "params": [
+    {"name": "picker", "type": "string", "default": "modal.picker"}, {"name": "compareView", "type": "string", "default": "crossref"}
+  ]},
+  {"id": "nounExplorer.overrideBehavior", "description": "Create or edit a route for this subject and behavior slot", "params": [
+    {"name": "subject", "type": "ref"}, {"name": "schema", "type": "bool"}, {"name": "slot", "type": "string"}
+  ]},
+  {"id": "nounExplorer.toggleBehavior", "description": "Toggle the enabled property of the focused route or binding", "params": [{"name": "ref", "type": "ref"}]},
+  {"id": "nounGraph.subjects", "description": "Project graph metrics for noun schemas or live records", "params": [
+    {"name": "schema", "type": "bool"}, {"name": "subjectRef", "type": "ref"}
+  ]},
+  {"id": "nounGraph.connections", "description": "Project X-Ray, effective behavior, insights, or paths for a graph subject", "params": [
+    {"name": "schema", "type": "bool"}, {"name": "subjectRef", "type": "ref"},
+    {"name": "scope", "type": "string"}, {"name": "pathTarget", "type": "ref"}
+  ]},
+  {"id": "noun.shortestPath", "description": "Find all shortest paths between schemas or live records", "params": [
+    {"name": "from", "type": "ref"}, {"name": "to", "type": "ref"}, {"name": "schema", "type": "bool"},
+    {"name": "picker", "type": "string", "default": "modal.picker"}
+  ], "composedOf": [{"verb": "nounGraph.findPaths", "args": {"view": "noun_explorer"}}]},
+  {"id": "nounGraph.findPaths", "description": "Pick endpoints and open the configured graph path projection", "params": [
+    {"name": "from", "type": "ref"}, {"name": "to", "type": "ref"}, {"name": "schema", "type": "bool"},
+    {"name": "picker", "type": "string", "default": "modal.picker"}, {"name": "view", "type": "string"}
+  ]},
   {"id": "app.clearToasts", "description": "Clear notifications"},
   {"id": "record.prop.toggle", "subjectParam": "record", "description": "Toggle a property between two values", "params": [{"name": "record", "type": "ref"}, {"name": "field", "type": "string", "required": true}, {"name": "on", "type": "any", "required": true}, {"name": "off", "type": "any", "required": true}]},
   {"id": "record.prop.cycle", "subjectParam": "record", "description": "Cycle a property through its schema choices or supplied values", "params": [{"name": "record", "type": "ref", "description": "Target record, defaults to the focused record"}, {"name": "field", "type": "string", "required": true}, {"name": "values", "type": "list", "description": "Explicit choice values in cycle order"}]},
@@ -412,7 +450,7 @@
   },
   {"id": "record.routeChoices", "description": "List the configured action choices for a record", "params": [{"name": "record", "type": "ref", "required": true}]},
   {"id": "record.pickAction", "description": "Choose a configured action for the focused record", "composedOf": [{"verb": "record.routeChoices", "args": {"record": "$subject"}, "as": "choices"}, {"verb": "ui.pick", "args": {"title": "$subject.title", "items": "$step.choices", "onPick": "$picked.command", "onPickArgs": {"subject": "$subject"}}, "when": "$step.choices.len > 0"}]},
-  {"id": "record.openPrimary", "description": "Open the focused record at its primary page", "composedOf": [{"verb": "route.open", "args": {"ref": "$subject"}}]},
+  {"id": "record.openPrimary", "description": "Open the focused record at its primary page", "composedOf": [{"verb": "route.open", "args": {"ref": "$subject", "behaviorSlot": "open"}}]},
   {"id": "record.inspect", "description": "Open the raw properties of the focused record", "composedOf": [{"verb": "route.open", "args": {"ref": "$subject", "view": "show"}}]},
   {"id": "record.yankProperty", "description": "Choose a property of this record to copy", "composedOf": [{"verb": "yank.pick", "args": {"record": "$subject"}}]},
   {"id": "context.pickAction", "description": "Choose a configured action for the focused context item", "composedOf": [{"verb": "record.pickAction"}]},

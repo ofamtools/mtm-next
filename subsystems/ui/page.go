@@ -34,6 +34,7 @@ type Loader struct {
 	views       *ViewRegistry
 	pages       values.PageSource
 	textSources map[string]TextCompletionSource
+	collections map[string]values.CollectionProjection
 }
 
 // NewLoader returns a Loader over reader and settings that opens the

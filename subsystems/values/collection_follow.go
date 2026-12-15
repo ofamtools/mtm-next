@@ -7,11 +7,14 @@ import (
 	"slices"
 )
 
+// CollectionProjection supplies the records of a named items source.
+type CollectionProjection func(Route, Record) (RecordSet, error)
+
 // IsCollectionFollower identifies a region whose own collection derives from
 // a sibling's selected record.
 func (r Region) IsCollectionFollower() bool {
 	return (r.source.From == SourceRelated && r.source.ScopeFrom != "") ||
-		(r.Follows() != "" && (r.source.From == SourceRelated || r.source.From == SourceProperty || r.source.From == SourceQuery || r.source.From == SourceRecord))
+		(r.Follows() != "" && (r.projection != nil || r.source.From == SourceRelated || r.source.From == SourceProperty || r.source.From == SourceQuery || r.source.From == SourceRecord))
 }
 
 // ScopeForRegion returns the record scope supplied to a region by its source.
@@ -237,6 +240,10 @@ func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, read
 }
 
 func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
+	if r.projection != nil {
+		rows, err := r.projection(route, record)
+		return NewNav(r.title, r.source.Refine(rows)), err
+	}
 	if r.source.From == SourceRecord {
 		var records []Record
 		if !record.Ref().IsZero() {

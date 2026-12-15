@@ -104,6 +104,9 @@ func AnalyzeRules(rules []values.BindingRule, verbs []values.VerbSpec) map[strin
 	active := make([]indexedRule, 0, len(rules))
 
 	for _, rule := range rules {
+		if !rule.IsEnabled() {
+			continue
+		}
 		id := RuleID(rule)
 		if rule.Unbind {
 			appendConflict(out, BindingConflict{

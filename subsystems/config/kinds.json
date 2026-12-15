@@ -1,4 +1,5 @@
 [
+  {"kind": "nounExplorer.capability", "file": "noun_graph_capabilities.json", "idField": "id", "bases": ["config.defaults/noun_graph_capabilities.json"], "fromNoun": true, "schema": {"kind": "nounExplorer.capability", "title": "Noun Capability Check", "plural": "Noun Capability Checks", "summaryField": "title", "defaultColumns": ["title", "description"]}},
   {"kind": "show.focus", "file": "show_focuses.json", "idField": "id", "bases": ["config.defaults/show_focuses.json"], "schema": {"kind": "show.focus", "title": "Show Focus", "plural": "Show Focuses", "summaryField": "title", "defaultColumns": ["title", "description"], "fields": [{"name": "id", "label": "ID", "kind": "text"}, {"name": "title", "label": "Title", "kind": "text"}, {"name": "label", "label": "Dropdown label", "kind": "text"}, {"name": "description", "label": "Description", "kind": "text"}, {"name": "targetKinds", "label": "Target nouns", "kind": "list", "itemKind": "ref", "refKind": "noun"}, {"name": "propertyHints", "label": "Property hints", "kind": "list", "itemKind": "text"}, {"name": "alwaysForSchemasWithRelations", "label": "All relation schemas", "kind": "bool"}]}},
   {"kind": "reference.color", "dir": "library_colors", "idField": "id", "bases": ["defaults.reference/colors.json"], "schema": {"kind": "reference.color", "title": "Reference Color", "plural": "Reference Colors", "summaryField": "title", "defaultColumns": ["swatch", "title", "hex", "rgb", "hue"], "fields": [{"name": "title", "label": "Title", "kind": "text"}, {"name": "swatch", "label": "Swatch", "kind": "text"}, {"name": "hex", "label": "Hex", "kind": "text"}, {"name": "rgb", "label": "RGB", "kind": "text"}, {"name": "hue", "label": "Hue", "kind": "text"}, {"name": "text", "label": "Copy text", "kind": "text"}]}},
   {"kind": "reference.glyph", "dir": "library_glyphs", "idField": "id", "bases": ["defaults.reference/glyphs.json"], "schema": {"kind": "reference.glyph", "title": "Reference Glyph", "plural": "Reference Glyphs", "summaryField": "title", "defaultColumns": ["glyph", "codepoint", "title", "category", "tags"], "fields": [{"name": "title", "label": "Title", "kind": "text", "shareableAsContext": true}, {"name": "glyph", "label": "Glyph", "kind": "text", "shareableAsContext": true}, {"name": "codepoint", "label": "Codepoint", "kind": "text", "shareableAsContext": true}, {"name": "category", "label": "Category", "kind": "text", "shareableAsContext": true}, {"name": "tags", "label": "Tags", "kind": "list", "itemKind": "text", "shareableAsContext": true}, {"name": "text", "label": "Copy text", "kind": "text", "shareableAsContext": true}, {"name": "goEscape", "label": "Go escape", "kind": "text", "shareableAsContext": true}, {"name": "htmlEntity", "label": "HTML entity", "kind": "text", "shareableAsContext": true}, {"name": "utf8Hex", "label": "UTF-8 bytes", "kind": "text", "shareableAsContext": true}, {"name": "cellWidth", "label": "Terminal cell width", "kind": "number", "shareableAsContext": true}]}},
@@ -233,6 +234,7 @@
           {"name": "unpaged", "label": "Unpaged", "kind": "bool"},
           {"name": "queryFilter", "label": "Query filter", "kind": "bool"},
           {"name": "filterItemsParam", "label": "Filter items route parameter", "kind": "text"},
+          {"name": "projection", "label": "Collection projection", "kind": "text"},
           {"name": "includeArchived", "label": "Include archived", "kind": "bool"},
           {"name": "presetDefaults", "label": "Preset defaults", "kind": "object"},
           {"name": "presetDefaultOffWhen", "label": "Preset default off when setting", "kind": "object"},
@@ -241,6 +243,7 @@
         ],
         "page.regionVariant": [
           {"name": "setting", "label": "Setting", "kind": "text"},
+          {"name": "param", "label": "Route parameter", "kind": "text"},
           {"name": "value", "label": "Value", "kind": "text"},
           {"name": "config", "label": "Config", "kind": "object"}
         ],
@@ -348,7 +351,7 @@
         {"name": "slots", "label": "Slots", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.slot"},
         {"name": "presentation", "label": "Presentation", "kind": "choice", "choices": [{"value": "", "label": "Default"}, {"value": "overlay", "label": "Overlay"}]},
         {"name": "routeDefaults", "label": "Route defaults", "kind": "object"},
-        {"name": "openWith", "label": "Open with", "kind": "text"},
+        {"name": "openWith", "label": "Open with", "kind": "ref", "refKind": "verb"},
         {"name": "focus", "label": "Focus", "kind": "text"},
         {"name": "layout", "label": "Layout", "kind": "choice", "choices": [{"value": "", "label": "Split"}, {"value": "columns", "label": "Columns"}, {"value": "rows", "label": "Rows"}, {"value": "nav-stack", "label": "Nav stack"}, {"value": "three-pane", "label": "Three pane"}]},
         {"name": "layoutSetting", "label": "Layout setting", "kind": "text"},
@@ -383,7 +386,7 @@
           {"name": "literalContent", "label": "Literal content", "kind": "bool"},
           {"name": "description", "label": "Description", "kind": "text"},
           {"name": "enum", "label": "Enum values", "kind": "list", "itemKind": "text"},
-          {"name": "refKind", "label": "Reference noun", "kind": "text"},
+          {"name": "refKind", "label": "Reference noun", "kind": "ref", "refKind": "noun"},
           {"name": "default", "label": "Default", "kind": "any"}
         ],
         "verb.step": [
@@ -429,11 +432,10 @@
     }
   },
   {
-    "kind": "binding", "file": "bindings.json", "idField": "id", "bases": ["catalog.bindings"],
+    "kind": "binding", "file": "bindings.json", "idField": "id", "bases": ["catalog.bindings"], "fromNoun": true,
     "schema": {
       "kind": "binding", "title": "Binding", "plural": "Bindings", "icon": "⌨", "summaryField": "id",
       "summaryFields": ["nounKind", "mode", "keys", "class"],
-      "defaultColumns": ["nounKind", "mode", "keys", "verb", "when", "hint"],
       "fields": [
         {"name": "id", "label": "ID", "kind": "text", "presentation": {"section": "Metadata"}},
         {"name": "nounKind", "label": "Noun kind", "kind": "ref", "refKind": "noun"},
@@ -455,14 +457,12 @@
     }
   },
   {
-    "kind": "route", "file": "routes.json", "idField": "path", "bases": ["defaults.routes", "config.routes"],
+    "kind": "route", "file": "routes.json", "idField": "path", "bases": ["defaults.routes", "config.routes"], "fromNoun": true,
     "schema": {
       "kind": "route", "title": "Route", "plural": "Routes", "icon": "↗", "summaryField": "path",
-      "defaultColumns": ["path", "subjectKind", "scope", "label", "pageTemplate"],
       "fields": [
         {"name": "path", "label": "Path", "kind": "text"},
         {"name": "subjectKind", "label": "Subject", "kind": "ref", "refKind": "noun"},
-        {"name": "scope", "label": "Scope", "kind": "choice", "choices": [{"value": "", "label": "Default (Record)"}, {"value": "record", "label": "Record"}, {"value": "page-view", "label": "Page View"}]},
         {"name": "name", "label": "Name", "kind": "text"},
         {"name": "label", "label": "Label", "kind": "text"},
         {"name": "pageTemplate", "label": "Page template", "kind": "text"},

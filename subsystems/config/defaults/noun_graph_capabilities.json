@@ -1,0 +1,8 @@
+[
+  {"id": "page", "title": "No dedicated page", "description": "No page names this noun in its configuration.", "sourceKinds": ["page", "ui.page"]},
+  {"id": "show", "title": "No Show presentation", "description": "The noun has no dedicated Show presentation.", "propertyPaths": ["presentation.show.sections", "presentation.show.hero.titleField", "presentation.show.hero.subtitleFields", "presentation.show.hero.badgeFields", "presentation.show.hero.toggleFields"]},
+  {"id": "glyphs", "title": "No status glyphs", "description": "The noun has no status glyph mapping.", "propertyPaths": ["presentation.statusGlyphs"]},
+  {"id": "routes", "title": "No custom routes", "description": "No route or behavior names this noun as its subject.", "sourceKinds": ["route"]},
+  {"id": "bindings", "title": "No noun-specific bindings", "description": "No keybinding names this noun.", "sourceKinds": ["binding"]},
+  {"id": "verbs", "title": "No noun-specific verbs", "description": "No verb names this noun.", "sourceKinds": ["verb"]}
+]
