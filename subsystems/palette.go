@@ -17,12 +17,16 @@ func (p *Prototype) stepCommandsOpen(rs values.RunState, args values.Args) value
 }
 
 func (p *Prototype) openCommandPicker(rs values.RunState, view string, args values.Args, byContext bool) values.RunState {
+	screen := rs.Screen()
+	if args.Bool("toggle", false) && screen.Top().Z() > 0 && screen.ActiveRoute().View == view {
+		return rs.WithScreen(screen.Pop())
+	}
 	source := maps.Clone(values.Map(args))
 	if source == nil {
 		source = values.Map{}
 	}
 	source["byContext"] = byContext
-	params, err := p.commandPickerItems(rs.Screen(), values.Args(source))
+	params, err := p.commandPickerItems(screen, values.Args(source))
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -38,18 +42,19 @@ func (p *Prototype) openCommandPicker(rs values.RunState, view string, args valu
 			})
 		})
 	}
-	return rs.WithScreen(rs.Screen().Push(page))
+	return rs.WithScreen(screen.Push(page))
 }
 
 func (p *Prototype) commandPickerItems(screen values.Screen, args values.Args) (values.Map, error) {
+	prefix := values.LayerNodePrefix(screen.Top().Z() + 1)
 	if args.Bool("byContext", false) {
-		return p.contextCommandItems(screen, args)
+		return p.contextCommandItems(screen, args, prefix)
 	}
 	chain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
-	return values.Map{"items": p.commandChoices(chain, args.Bool("liveOnly", false))}, nil
+	return values.Map{"items": p.commandChoices(chain, args.Bool("liveOnly", false), prefix)}, nil
 }
 
-func (p *Prototype) commandChoices(chain values.ResponderChain, liveOnly bool) []values.Record {
+func (p *Prototype) commandChoices(chain values.ResponderChain, liveOnly bool, prefix string) []values.Record {
 	catalog := p.catalog.Open()
 	var rows []values.Record
 	seen := map[string]bool{}
@@ -62,7 +67,7 @@ func (p *Prototype) commandChoices(chain values.ResponderChain, liveOnly bool) [
 		}
 		for _, fields := range scopedCommandChoices(responder, p.actions.SubjectVerbs(chain, depth), bindings[:end], bindings[:end], catalog, false) {
 			verb := values.Args(fields).String("verb", "")
-			id := fmt.Sprintf("%d/%s", depth, values.Args(fields).String("id", verb))
+			id := fmt.Sprintf("%s%d/%s", prefix, depth, values.Args(fields).String("id", verb))
 			fields["title"] = verb
 			fields["description"] = responder.Ref().String() + " · " + values.Args(fields).String("description", "")
 			rows = append(rows, values.NewRecord(values.Ref{Kind: "verb", ID: id}, values.Schema{Kind: "verb"}, fields, nil, nil))

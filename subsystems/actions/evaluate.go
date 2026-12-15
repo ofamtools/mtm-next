@@ -48,10 +48,10 @@ func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Eva
 	if key, ok := ev.(values.KeyEvent); ok {
 		table.event = values.Map{"key": key.Key, "text": key.Text, "bindingReplay": key.BindingReplay}
 	}
-	chain := table.build(screen.ResponderPath(e.appRoot), candidate)
+	chain, order := table.build(screen.ResponderPath(e.appRoot), candidate)
 	switch in := ev.(type) {
 	case values.KeyEvent:
-		return e.evalKey(in, screen, chain)
+		return e.evalKey(in, screen, chain, order)
 	case values.TimeoutEvent:
 		return evalTimeout(in, screen, chain)
 	case values.CommandEvent:
@@ -82,10 +82,11 @@ func newBindingTable(cat values.Catalog, globals map[string]StepFunc) BindingTab
 
 // Build resolves bindings in precedence order against the focused path.
 func (t BindingTable) Build(path []values.Capable) values.ResponderChain {
-	return t.build(path, nil)
+	chain, _ := t.build(path, nil)
+	return chain
 }
 
-func (t BindingTable) build(path []values.Capable, candidate func(values.BindingRule) bool) values.ResponderChain {
+func (t BindingTable) build(path []values.Capable, candidate func(values.BindingRule) bool) (values.ResponderChain, bindingOrder) {
 	byName := capabilities.Mapping(path)
 	settings := pathSettings(path)
 	focusMode := focusedMode(path)
@@ -101,13 +102,14 @@ func (t BindingTable) build(path []values.Capable, candidate func(values.Binding
 		}
 		all = append(all, t.objectBindings(depth, obj, focusMode, byName, available, settings)...)
 	}
-	maxDepth, scopeOwner := exclusiveKeyScope(path)
+	scope := exclusiveKeyScope(path)
 	if len(path) > 0 && passThroughKeys(path[0]) {
-		maxDepth, scopeOwner = -1, path[0].Ref()
+		scope = keyScope{maxDepth: -1, owner: path[0].Ref()}
 	}
-	sortByPrecedence(all)
-	live, shadowed := partitionShadowed(all, maxDepth, scopeOwner)
-	return values.NewResponderChain(path, byName, live, shadowed)
+	order := scope.bindingOrder(all, settings)
+	order.sort(all)
+	live, shadowed := scope.partition(all)
+	return values.NewResponderChain(path, byName, live, shadowed), order
 }
 
 func inPickerOverlay(path []values.Capable) bool {
@@ -134,9 +136,16 @@ func pathSettings(path []values.Capable) values.SettingsReader {
 	return settings
 }
 
+type keyScope struct {
+	maxDepth        int
+	owner           values.Ref
+	overlay         bool
+	overlaySettings map[string]bool
+}
+
 // exclusiveKeyScope bounds ordinary dispatch at the first exclusive responder
 // or its declared enclosing scope. Candidates outside it remain inspectable.
-func exclusiveKeyScope(path []values.Capable) (int, values.Ref) {
+func exclusiveKeyScope(path []values.Capable) keyScope {
 	for depth, obj := range path {
 		if !exclusiveKeys(obj) {
 			continue
@@ -144,12 +153,46 @@ func exclusiveKeyScope(path []values.Capable) (int, values.Ref) {
 		if scoped, ok := obj.(interface{ KeyScope() values.Ref }); ok {
 			scope := scoped.KeyScope()
 			if offset := slices.IndexFunc(path[depth:], func(r values.Capable) bool { return r.Ref() == scope }); offset >= 0 {
-				return depth + offset, obj.Ref()
+				return keyScope{maxDepth: depth + offset, owner: obj.Ref()}
 			}
 		}
-		return depth, obj.Ref()
+		_, overlay := obj.(values.Layer)
+		return keyScope{maxDepth: depth, owner: obj.Ref(), overlay: overlay}
 	}
-	return len(path), values.Ref{}
+	return keyScope{maxDepth: len(path)}
+}
+
+func (s keyScope) admits(binding values.LiveBinding) bool {
+	if s.overlay && binding.Rule.OverlayIfSetting != "" {
+		return s.overlaySettings[binding.Rule.OverlayIfSetting]
+	}
+	return binding.Depth <= s.maxDepth || binding.Capture
+}
+
+// bindingOrder keeps each opted-in exact prefix together with local exact
+// bindings for that prefix. The trie can then resolve both standalone keys
+// and longer chords before the overlay's ordinary printable fallback.
+func (s *keyScope) bindingOrder(bindings []values.LiveBinding, settings values.SettingsReader) bindingOrder {
+	if !s.overlay {
+		return bindingOrder{}
+	}
+	s.overlaySettings = make(map[string]bool)
+	prefixes := make(map[string]bool)
+	for _, binding := range bindings {
+		setting := binding.Rule.OverlayIfSetting
+		if setting == "" {
+			continue
+		}
+		enabled, checked := s.overlaySettings[setting]
+		if !checked {
+			enabled = bindingSettingEnabled(setting, settings)
+			s.overlaySettings[setting] = enabled
+		}
+		if enabled && len(binding.Keys) > 0 {
+			prefixes[binding.Keys[0]] = true
+		}
+	}
+	return bindingOrder{scope: *s, overlayPrefixes: prefixes}
 }
 
 func (e *engine) open() values.Catalog {
@@ -468,18 +511,23 @@ func (c KeyClass) Rank() int {
 	return len(classRank) + 1
 }
 
-func captureRank(lb values.LiveBinding) int {
-	if lb.Capture {
+type bindingOrder struct {
+	scope           keyScope
+	overlayPrefixes map[string]bool
+}
+
+func (o bindingOrder) captureRank(lb values.LiveBinding) int {
+	if lb.Capture || len(lb.Keys) > 0 && o.overlayPrefixes[lb.Keys[0]] && o.scope.admits(lb) {
 		return 0
 	}
 	return 1
 }
 
-// sortByPrecedence orders bindings by capture, priority, depth, then
+// sort orders bindings by capture, priority, depth, then
 // exact keys before classes. Zero priority retains the original depth ordering.
-func sortByPrecedence(all []values.LiveBinding) {
+func (o bindingOrder) sort(all []values.LiveBinding) {
 	slices.SortStableFunc(all, func(a, b values.LiveBinding) int {
-		if d := captureRank(a) - captureRank(b); d != 0 {
+		if d := o.captureRank(a) - o.captureRank(b); d != 0 {
 			return d
 		}
 		if a.Rule.Priority != b.Rule.Priority {
@@ -488,23 +536,23 @@ func sortByPrecedence(all []values.LiveBinding) {
 			}
 			return 1
 		}
-		if d := precedenceDepth(a) - precedenceDepth(b); d != 0 {
+		if d := o.depth(a) - o.depth(b); d != 0 {
 			return d
 		}
 		return specificity(a) - specificity(b)
 	})
 }
 
-func precedenceDepth(binding values.LiveBinding) int {
-	if binding.Capture {
+func (o bindingOrder) depth(binding values.LiveBinding) int {
+	if o.captureRank(binding) == 0 {
 		return 0
 	}
 	return binding.Depth
 }
 
-// partitionShadowed separates live bindings from candidates shadowed by an
+// partition separates live bindings from candidates shadowed by an
 // earlier claim or outside the exclusive key scope.
-func partitionShadowed(all []values.LiveBinding, maxDepth int, scopeOwner values.Ref) (live, shadowed []values.LiveBinding) {
+func (s keyScope) partition(all []values.LiveBinding) (live, shadowed []values.LiveBinding) {
 	claimed := make(map[bindingKey]values.Ref, len(all))
 	live = make([]values.LiveBinding, 0, len(all))
 	var classes []values.LiveBinding
@@ -514,8 +562,8 @@ func partitionShadowed(all []values.LiveBinding, maxDepth int, scopeOwner values
 		if !hit {
 			owner, hit = shadowingClass(classes, lb)
 		}
-		if !hit && !lb.Capture && lb.Depth > maxDepth {
-			owner, hit = scopeOwner, true
+		if !hit && !s.admits(lb) {
+			owner, hit = s.owner, true
 		}
 		if hit {
 			by := owner
@@ -600,7 +648,7 @@ type DispatchLevels struct {
 	levels []level
 }
 
-func compileDispatch(live []values.LiveBinding) DispatchLevels {
+func compileDispatch(live []values.LiveBinding, order bindingOrder) DispatchLevels {
 	var out []level
 	var entries []trie.Entry[values.LiveBinding]
 	var classes []values.LiveBinding
@@ -611,7 +659,7 @@ func compileDispatch(live []values.LiveBinding) DispatchLevels {
 		entries, classes = nil, nil
 	}
 	for i, lb := range live {
-		if i > 0 && (live[i-1].Capture != lb.Capture || precedenceDepth(live[i-1]) != precedenceDepth(lb) || live[i-1].Rule.Priority != lb.Rule.Priority) {
+		if i > 0 && (order.captureRank(live[i-1]) != order.captureRank(lb) || order.depth(live[i-1]) != order.depth(lb) || live[i-1].Rule.Priority != lb.Rule.Priority) {
 			flush()
 		}
 		if len(lb.Keys) > 0 {
@@ -652,7 +700,22 @@ func (d DispatchLevels) Step(chord values.Chord, ev values.KeyEvent) (trie.Resul
 	return trie.Result[values.LiveBinding]{}, nil
 }
 
-func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain) values.Evaluation {
+// classFallback preserves the original input when an overlay introduces a
+// chord prefix where a class would otherwise have handled the key.
+func (d DispatchLevels) classFallback(ev values.KeyEvent) *values.Command {
+	for _, lv := range d.levels {
+		if binding, ok := lv.classMatch(ev); ok {
+			if binding.Rule.AwaitChar {
+				return nil
+			}
+			command := commandFor(binding, ev, true)
+			return &command
+		}
+	}
+	return nil
+}
+
+func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain, order bindingOrder) values.Evaluation {
 	chord := screen.Chord()
 	bindings := chain.Bindings()
 	if ev.Key == "esc" && !chord.Idle() {
@@ -675,14 +738,18 @@ func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.
 		command.Args["char"] = keyText(ev)
 		return finish(values.OutcomeMatched, ev, screen.WithChord(chord.Clear()), &command, chain, nil, "character captured")
 	}
-	dispatch := compileDispatch(bindings)
+	dispatch := compileDispatch(bindings, order)
 	exact, byClass := dispatch.Step(chord, ev)
 	if exact.Kind != trie.None {
-		return stepResult(ev, screen, chain, exact)
+		var fallback *values.Command
+		if exact.Kind == trie.Prefix && chord.Idle() && order.overlayPrefixes[ev.Key] {
+			fallback = dispatch.classFallback(ev)
+		}
+		return stepResult(ev, screen, chain, exact, fallback)
 	}
 	path := chain.Path()
 	if aliased, as := dispatch.StepAlias(chord, ev, pathKeyAliases(path)); aliased.Kind != trie.None {
-		return stepResult(as, screen, chain, aliased)
+		return stepResult(as, screen, chain, aliased, nil)
 	}
 	if byClass != nil {
 		cmd := commandFor(*byClass, ev, true)
@@ -719,7 +786,7 @@ func passThroughKeys(obj values.Capable) bool {
 	return ok && target.PassThroughKeys()
 }
 
-func stepResult(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain, res trie.Result[values.LiveBinding]) values.Evaluation {
+func stepResult(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain, res trie.Result[values.LiveBinding], fallback *values.Command) values.Evaluation {
 	chord := screen.Chord()
 	if res.Value != nil && res.Value.Rule.AwaitChar {
 		return awaitCharacter(ev, screen, chain, *res.Value, commandFor(*res.Value, ev, false))
@@ -728,7 +795,6 @@ func stepResult(ev values.KeyEvent, screen values.Screen, chain values.Responder
 		cmd := commandFor(*res.Value, ev, false)
 		return finish(values.OutcomeMatched, ev, screen.WithChord(chord.Clear()), &cmd, chain, res.Value, "exact")
 	}
-	var fallback *values.Command
 	if res.Kind == trie.Ambiguous {
 		fb := commandFor(*res.Value, ev, false)
 		fallback = &fb

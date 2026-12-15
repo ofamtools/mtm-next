@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universal Modal Motions</title>
+<style>
+*{box-sizing:border-box}
+body{margin:2rem auto;padding:0 1rem;max-width:68rem;background:#f4f6fa;color:#1f293b;font:16px/1.55 system-ui,sans-serif}
+h1,h2,h3{line-height:1.2} h1{margin-bottom:.3rem} h2{font-size:1.35rem}
+nav,article,.matrix,figure{background:white;border:1px solid #cbd6e6;border-radius:.45rem;padding:1rem;margin:1rem 0}
+nav details{margin:.45rem 0} nav details details{margin-left:1.2rem} summary{cursor:pointer}
+nav li{margin:.25rem 0} a{color:#234f89} code{color:#604091} kbd{font-size:.95em;color:#783d24}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;margin-bottom:1rem}
+input,button{font:inherit} button{cursor:pointer} input[type=search]{max-width:14ch}
+b{display:inline-block;border-radius:.25rem;padding:.08rem .4rem;font-size:.7rem;letter-spacing:.035em;vertical-align:middle;white-space:nowrap;color:#273c61;background:#e7effb}
+.internal,.pure{background:#e5f1e7;color:#245735} .type{background:#f0e7f7;color:#593784} .cross{background:#f9ecda;color:#753e12}
+article{scroll-margin-top:1rem} article[data-highlight]{outline:3px solid #9d5a04}
+figure svg{display:block;width:100%;height:auto} figcaption{margin-top:.5rem}
+table{width:100%;border-collapse:collapse;text-align:left} th,td{padding:.45rem .65rem;border-bottom:1px solid #cbd6e6;vertical-align:top}
+pre{overflow:auto;padding:.8rem;background:#f3f6fc;border-radius:.25rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Universal Modal Motions</h1>
+<p>Use Help, Act Picker, Inspect, and list motions on the focused responder inside any overlay. Preserve text entry and the overlay key boundary.</p>
+
+<nav aria-labelledby="symbol-index">
+<h2 id="symbol-index">Symbol Index</h2>
+<div class="controls">
+<button type="button" id="expand">Expand all</button>
+<button type="button" id="collapse">Collapse all</button>
+<label>Filter <input id="filter" type="search" aria-controls="symbols"></label>
+<label>Highlight search <input id="highlight" type="search" aria-controls="symbols"></label>
+<label><input type="checkbox" id="boundary" aria-controls="symbols"> Cross-boundary calls</label>
+</div>
+<details open><summary><code>subsystems/values/catalog.go</code> · <code>subsystems/catalog/bindings.json</code> · <code>subsystems/config/defaults/settings.json</code></summary>
+<details open><summary><code>BindingRule</code> and setting records</summary>
+<ul><li><a href="#catalog"><code>OverlayIfSetting</code>, <code>modal.universalIntrospection</code></a></li></ul>
+</details></details>
+<details open><summary><code>subsystems/actions/evaluate.go</code></summary>
+<details open><summary><code>engine</code> and <code>BindingTable</code></summary>
+<ul>
+<li><a href="#evaluate"><code>engine.Evaluate</code>, <code>BindingTable.build</code></a></li>
+<li><a href="#motions"><code>BindingTable.objectBindings</code>, motion capabilities</a></li>
+</ul></details>
+<details open><summary><code>DispatchLevels</code></summary>
+<ul><li><a href="#typing-fallback"><code>engine.evalKey</code>, <code>DispatchLevels.classFallback</code></a></li></ul>
+</details>
+<details open><summary><code>keyScope</code> and <code>bindingOrder</code></summary>
+<ul><li><a href="#scope"><code>exclusiveKeyScope</code>, <code>keyScope.partition</code>, <code>bindingOrder.sort</code></a></li></ul>
+</details></details>
+<details open><summary><code>subsystems/palette.go</code> · <code>subsystems/act_picker.go</code> · <code>subsystems/context_subjects.go</code></summary>
+<details open><summary><code>Prototype</code></summary>
+<ul>
+<li><a href="#help"><code>stepCommandsOpen</code>, <code>openCommandPicker</code>, <code>commandPickerItems</code></a></li>
+<li><a href="#act"><code>stepCommandsOpenContext</code>, <code>contextCommandItems</code>, <code>commandChoices</code></a></li>
+<li><a href="#inspect"><code>stepContextSubjects</code>, <code>actions.subjectOf</code></a></li>
+</ul></details></details>
+<details open><summary><code>subsystems/values/runtime_subjects.go</code> · <code>subsystems/values/collection_follow.go</code> · <code>subsystems/values/runtime_records.go</code> · <code>subsystems/values/nav.go</code></summary>
+<details open><summary><code>Screen</code>, <code>SourceConfig</code>, <code>Record</code>, and <code>Nav</code></summary>
+<ul><li><a href="#runtime-rows"><code>RuntimeSubjects</code>, <code>HasRuntimeKind</code>, <code>PropertyRows</code>, <code>patchRuntime</code>, <code>refreshRecord</code></a></li></ul>
+</details></details>
+<details open><summary><code>subsystems/modal_universal_test.go</code></summary>
+<details open><summary>Behavioral verification</summary>
+<ul><li><a href="#tests">Motion, introspection, typing, and isolation</a></li></ul>
+</details></details>
+</nav>
+
+<main id="symbols">
+<article id="catalog">
+<h2><code>BindingRule.OverlayIfSetting</code> and setting records</h2>
+<p>Declare <code>"overlayIfSetting": "modal.universalIntrospection"</code> on participating binding records. The setting reference enables the rule within and across an overlay boundary. <code>ifSetting</code> controls ordinary rule eligibility. User rules and packaged rules carry both properties through the catalog, configuration, and binding inspection.</p>
+<pre>{
+  "key": "modal.universalIntrospection",
+  "value": true,
+  "description": "Allow universal ?, ; (Act), g i (Inspect), and Vim list motions inside modals (including Help) outside text-input modes."
+}</pre>
+<p>Turn the setting off to restore legacy overlay key selection, including local bindings defined by each overlay.</p>
+</article>
+
+<article id="evaluate" data-boundary>
+<h2><code>engine.Evaluate</code> and <code>BindingTable.build</code> <b class="cross">CROSS-SUBSYSTEM</b></h2>
+<p>Build from the top layer’s focused path for dispatch, chord continuations, and Help. Apply existing mode exclusions and rule guards.</p>
+<ul>
+<li><b class="cross">CROSS-SUBSYSTEM</b> Get the context through <code>Screen.ResponderPath</code> and <code>capabilities.Mapping</code>.</li>
+<li><b class="type">CROSS-TYPE</b> Resolve the chain through <code>BindingTable.build</code>, <code>keyScope.bindingOrder</code>, <code>bindingOrder.sort</code>, and <code>keyScope.partition</code>.</li>
+<li><b class="internal">INTERNAL</b> Apply <code>bindingCandidate</code>, <code>pathSettings</code>, <code>focusedMode</code>, and <code>bindingAvailabilityWith</code>.</li>
+</ul>
+</article>
+
+<article id="scope" data-boundary>
+<h2><code>exclusiveKeyScope</code> and <code>keyScope.partition</code> <b class="pure">PURE</b></h2>
+<p>Keep ordinary dispatch within the exclusive scope. For an overlay boundary, admit eligible marked rules when the setting is enabled. A nearer input or exclusive responder keeps its own key claims. Candidates withheld by the boundary remain discoverable through binding inspection.</p>
+<p><code>bindingOrder</code> keeps admitted exact rules that share a first key on the same trie level, ahead of the ordinary printable fallback. When a bare <kbd>g</kbd> and an eligible <kbd>g i</kbd> coexist, the trie waits for a continuation. Its normal timeout resolves the bare key.</p>
+<ul>
+<li><b class="cross">CROSS-SUBSYSTEM</b> Read the exclusive-key contract from the values responder path.</li>
+<li><b class="internal">INTERNAL</b> <code>bindingOrder</code> reads each referenced setting and <code>admits</code> checks each candidate. <code>ruleKey</code> and <code>shadowingClass</code> participate in claim ordering.</li>
+</ul>
+</article>
+
+<article id="typing-fallback" data-boundary>
+<h2><code>engine.evalKey</code> and <code>DispatchLevels.classFallback</code> <b class="cross">CROSS-SUBSYSTEM</b></h2>
+<p>When an idle picker receives a chord prefix such as <kbd>g</kbd>, keep the existing graphic-class command as its fallback. A matching continuation invokes the chord. On timeout the fallback types the original key, and an unmatched continuation replays the next key after the fallback. A standalone exact binding has priority over the class fallback.</p>
+<ul>
+<li><b class="type">CROSS-TYPE</b> <code>DispatchLevels.Step</code> resolves the exact prefix. <code>DispatchLevels.classFallback</code> finds the class that would otherwise claim it.</li>
+<li><b class="internal">INTERNAL</b> <code>stepResult</code> records the fallback. <code>brokenChord</code> and <code>evalTimeout</code> resolve the saved command.</li>
+<li><b class="cross">CROSS-SUBSYSTEM</b> <code>Chord.Extend</code> retains the fallback and valid continuations in the existing chord state.</li>
+</ul>
+</article>
+
+<article id="motions" data-boundary>
+<h2><code>BindingTable.objectBindings</code> and motion capabilities <b class="cross">CROSS-SUBSYSTEM</b></h2>
+<p>The existing <code>trait.overlay</code> responder supplies one set of bindings for <kbd>j</kbd>, <kbd>k</kbd>, <kbd>g g</kbd>, <kbd>G</kbd>, <kbd>Ctrl+D</kbd>, <kbd>Ctrl+U</kbd>, arrows, and page keys. When the setting is enabled, each binding invokes the focused region’s existing list or scroll capability. Local exact mappings and active type-buffer capture keep their precedence.</p>
+<ul>
+<li><b class="internal">INTERNAL</b> Resolve the overlay trait’s rules with <code>modeBindings</code> and find their verbs on the focused path with <code>staticCapability</code>.</li>
+<li><b class="cross">CROSS-SUBSYSTEM</b> Invoke the focused region’s existing <code>list.*</code> capability.</li>
+</ul>
+</article>
+
+<article id="help" data-boundary>
+<h2><code>stepCommandsOpen</code> and <code>openCommandPicker</code> <b class="cross">CROSS-SUBSYSTEM</b></h2>
+<p><kbd>?</kbd> shows bindings for the focused context. The composed <code>app.help</code> action supplies the same-view <code>toggle</code> argument. When the requested view is already the top overlay, close it and restore its opener.</p>
+<ul>
+<li><b class="internal">INTERNAL</b> <code>stepCommandsOpen</code> calls <code>openCommandPicker</code>, which projects rows through <code>commandPickerItems</code> and <code>commandChoices</code>.</li>
+<li><b class="cross">CROSS-SUBSYSTEM</b> Open the configured route with <code>UI.Open</code>. Use <code>Screen.Push</code> and <code>Screen.Pop</code> for placement.</li>
+</ul>
+</article>
+
+<article id="act" data-boundary>
+<h2><code>stepCommandsOpenContext</code> and <code>contextCommandItems</code> <b class="cross">CROSS-SUBSYSTEM</b></h2>
+<p><kbd>;</kbd> opens the existing Act Picker on the current context, including Help’s focused binding or verb row.</p>
+<p>Scope generated contextual rows by the mounting layer so nested Act Pickers can each supply their selected record. The same prefix scopes live Help and palette rows. Catalog verbs keep their canonical references.</p>
+<ul>
+<li><b class="internal">INTERNAL</b> <code>stepCommandsOpenContext</code> calls <code>openCommandPicker</code> with contextual choices. <code>contextCommandItems</code> uses <code>actContextPath</code> and <code>scopedCommandChoices</code>.</li>
+<li><b class="cross">CROSS-SUBSYSTEM</b> <code>commandPickerItems</code> uses <code>values.LayerNodePrefix</code> for generated row identity in <code>commandChoices</code> and <code>contextCommandItems</code>.</li>
+<li><b class="cross">CROSS-SUBSYSTEM</b> <code>Actions.Evaluate</code>, <code>ChainForPath</code>, <code>SubjectBindings</code>, and <code>SubjectVerbs</code> supply live context and capabilities.</li>
+</ul>
+</article>
+
+<article id="inspect" data-boundary>
+<h2><code>stepContextSubjects</code> and <code>actions.subjectOf</code> <b class="cross">CROSS-SUBSYSTEM</b></h2>
+<p><kbd>g i</kbd> runs <code>ui.openDetails</code> and opens the configured Details overlay with the shared Show follower.</p>
+<p>The action subject supplies the selected record ahead of the remaining responder path. Picker containers can keep their key priority while Show opens on the row.</p>
+<ul>
+<li><b class="cross">CROSS-SUBSYSTEM</b> <code>actions.subjectOf</code> resolves the nearest record from the invocation context. <code>stepContextSubjects</code> reads <code>$subject</code> before the other responders.</li>
+<li><b class="cross">CROSS-SUBSYSTEM</b> <code>UI.Runtime</code> syncs the screen’s subjects. The record reader loads the focused record, and the configured Show follower receives its <code>SourceRecord</code>.</li>
+</ul>
+</article>
+
+<article id="runtime-rows">
+<h2><code>Screen.RuntimeSubjects</code> and transient collection rows</h2>
+<p>Traverse each mounted page occurrence even when two layers share a page reference. Register each record reference once, and check each occurrence for its runtime record kinds.</p>
+<p>Property-derived collection rows enter the same runtime record pipeline used by other transient rows. Preserve relation reads, keep the scoped record identity on ordinary property patches, and refresh the alternate filtered set alongside the base rows after an edit.</p>
+<ul>
+<li><b class="type">CROSS-TYPE</b> <code>RuntimeSubjects</code> collects mounted regions’ transient records. <code>HasRuntimeKind</code> checks each mounted page occurrence.</li>
+<li><b class="type">CROSS-TYPE</b> <code>SourceConfig.PropertyRows</code> constructs transient <code>Record</code> values for the generated collection.</li>
+<li><b class="internal">INTERNAL</b> <code>Record.patchRuntime</code> applies property edits. <code>Nav.refreshRecord</code> refreshes rows by their record reference.</li>
+</ul>
+</article>
+
+<article id="tests">
+<h2>Behavioral verification</h2>
+<ul>
+<li>Navigate picker, open-page, theme picker, Help, Act actions, command chooser, and cross-reference rows.</li>
+<li>Exercise all three introspection bindings inside overlays. Confirm Help toggles at its own stack level and Show opens transient rows.</li>
+<li>Check literal input in insert, query input, query pattern, and active picker typing. An idle picker’s uncompleted <kbd>g</kbd> still reaches its type buffer.</li>
+<li>Keep isolation coverage for <kbd>g p</kbd>, <kbd>g G</kbd>, <kbd>g f</kbd>, <kbd>g B</kbd>, <kbd>Tab</kbd>, and <kbd>Ctrl+Q</kbd>. Verify legacy blocking with the setting disabled.</li>
+</ul>
+</article>
+
+<section class="matrix" aria-labelledby="matrix">
+<h2 id="matrix">Boundary Crossings Matrix</h2>
+<table>
+<thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Contract</th></tr></thead>
+<tbody>
+<tr><td>Catalog</td><td>Actions</td><td>Rule eligibility</td></tr>
+<tr><td>Config</td><td>Actions</td><td>Effective setting</td></tr>
+<tr><td>Overlay</td><td>Actions</td><td>Path and key scope</td></tr>
+<tr><td>Actions</td><td>Responder</td><td>Focused capability</td></tr>
+<tr><td>Overlay trait</td><td>Focused region</td><td>List motion binding</td></tr>
+<tr><td>Runtime subjects</td><td>Show</td><td>Focused record</td></tr>
+</tbody>
+</table>
+</section>
+
+<figure>
+<svg role="img" aria-label="Focused responder chain selects local motions, introspection, or text input" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 706.1479999999999 246.70000000000002" width="706.1479999999999" height="246.70000000000002" style="--bg:#f5f5f5;--fg:#333333;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="key" data-to="chain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="224.96299999999997,58.45 238.92874999999995,58.45 238.92874999999995,123.35000000000001 248.96299999999997,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="scope" data-to="chain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="197.0315,123.35000000000001 238.92874999999995,123.35000000000001 238.92874999999995,123.35000000000001 248.96299999999997,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="rules" data-to="chain" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="228.89449999999994,188.25 238.92874999999995,188.25 238.92874999999995,123.35000000000001 248.96299999999997,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="chain" data-to="motion" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="445.04099999999994,123.35000000000001 463.04099999999994,123.35000000000001 463.04099999999994,58.45 481.04099999999994,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="chain" data-to="inspect" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="445.04099999999994,123.35000000000001 463.04099999999994,123.35000000000001 463.04099999999994,123.35000000000001 481.04099999999994,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="chain" data-to="text" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="445.04099999999994,123.35000000000001 463.04099999999994,123.35000000000001 463.04099999999994,188.25 481.04099999999994,188.25" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="key" data-label="Key event" data-shape="rectangle">
+  <rect x="124.47399999999996" y="40" width="100.489" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="174.71849999999995" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Key event</text>
+</g>
+<g class="node" data-id="chain" data-label="Focused responder chain" data-shape="rectangle">
+  <rect x="248.96299999999997" y="104.9" width="196.078" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="347.00199999999995" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Focused responder chain</text>
+</g>
+<g class="node" data-id="scope" data-label="Overlay key scope" data-shape="rectangle">
+  <rect x="43.931499999999986" y="104.9" width="153.1" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="120.48149999999998" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Overlay key scope</text>
+</g>
+<g class="node" data-id="rules" data-label="Binding rules and setting" data-shape="rectangle">
+  <rect x="43.931499999999986" y="169.8" width="184.96299999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="136.41299999999995" y="188.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Binding rules and setting</text>
+</g>
+<g class="node" data-id="motion" data-label="Local motion capability" data-shape="rectangle">
+  <rect x="481.04099999999994" y="40" width="173.84799999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="567.9649999999999" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Local motion capability</text>
+</g>
+<g class="node" data-id="inspect" data-label="Help, Act Picker, Show" data-shape="rectangle">
+  <rect x="481.04099999999994" y="104.9" width="173.10699999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="567.5944999999999" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Help, Act Picker, Show</text>
+</g>
+<g class="node" data-id="text" data-label="Text responder" data-shape="rectangle">
+  <rect x="481.04099999999994" y="169.8" width="134.575" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="548.3285" y="188.25" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Text responder</text>
+</g>
+</svg>
+<figcaption>Modal dispatch and introspection use the same focused context.</figcaption>
+</figure>
+</main>
+<script>
+const filter = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const boundary = document.querySelector('#boundary');
+const cards = [...document.querySelectorAll('article')];
+
+function update() {
+  const query = filter.value.trim().toLowerCase();
+  const match = highlight.value.trim().toLowerCase();
+  for (const card of cards) {
+    const terms = card.textContent.toLowerCase();
+    card.hidden = (boundary.checked && !card.hasAttribute('data-boundary')) ||
+      !terms.includes(query);
+    card.toggleAttribute('data-highlight', Boolean(match) && terms.includes(match));
+  }
+}
+
+filter.addEventListener('input', update);
+highlight.addEventListener('input', update);
+boundary.addEventListener('change', update);
+document.querySelector('#expand').addEventListener('click', () => {
+  for (const detail of document.querySelectorAll('nav details')) detail.open = true;
+});
+document.querySelector('#collapse').addEventListener('click', () => {
+  for (const detail of document.querySelectorAll('nav details')) detail.open = false;
+});
+document.querySelector('nav').addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || !document.querySelector(link.hash).hidden) return;
+  filter.value = '';
+  boundary.checked = false;
+  update();
+});
+</script>
+</body>
+</html>

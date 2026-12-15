@@ -68,6 +68,7 @@
   {"key": "list.typeBuffer.autoReplayBindings", "value": false, "description": "When list.typeBuffer.mode is buffer, automatically replay buffered keys as bindings if they match repeated keys or valid binding sequences."},
   {"key": "list.filterSegmentedKeepSections", "value": true, "description": "When filtering segmented collections, show matches in every section with its heading."},
   {"key": "actPicker.enabled", "value": true, "description": "Enable the semicolon shortcut for the Act Picker."},
+  {"key": "modal.universalIntrospection", "value": true, "description": "Allow universal ?, ; (Act), g i (Inspect), and Vim list motions inside modals (including Help) outside text-input modes."},
   {"key": "actPicker.navWidth", "value": 20, "description": "Width, in percent, of the Act Picker Context Chain."},
   {"key": "yank.defaultFormat", "value": "ref", "options": ["ref", "title", "id", "link", "json", "markdown"], "description": "What y copies from a record, and the first row of the yank picker: its reference, its main value (title), ID, Markdown link, JSON or Markdown summary."},
   {"key": "yank.systemClipboard", "value": true, "description": "Also copy each yank to the system clipboard; off keeps yanks in the registers."},

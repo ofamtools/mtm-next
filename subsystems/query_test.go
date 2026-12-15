@@ -20,6 +20,15 @@ func queryDraftAt(t *testing.T, screen values.Screen) values.QueryDraft {
 	return draft
 }
 
+func selectQueryMode(t *testing.T, proto *subsystems.Prototype, screen values.Screen, mode values.QueryMode) values.Screen {
+	t.Helper()
+	screen = listKeys(t, proto, screen, string(mode))
+	if chord := screen.Chord(); !chord.Idle() {
+		screen, _ = collectionEvent(t, proto, screen, values.TimeoutEvent{Token: chord.Token()})
+	}
+	return screen
+}
+
 func typeQueryBadgeFilter(t *testing.T, proto *subsystems.Prototype, screen values.Screen, terms string) values.Screen {
 	t.Helper()
 	screen = listKeys(t, proto, screen, "/")
@@ -75,7 +84,7 @@ func TestQueryOverlayBadgeFirstAndDirectModeKeys(t *testing.T) {
 			if mode == queryDraftAt(t, from).Mode() {
 				from = listKeys(t, proto, from, "v")
 			}
-			next := listKeys(t, proto, from, string(mode))
+			next := selectQueryMode(t, proto, from, mode)
 			if got := queryDraftAt(t, next).Mode(); got != mode {
 				t.Fatalf("%s from %s switched to %s", mode, collectionRegion(t, from).LocalMode(), got)
 			}
@@ -142,7 +151,7 @@ func TestQueryOverlaySwitchesModesAndAppliesTogether(t *testing.T) {
 	screen = listKeys(t, proto, screen, "s")
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "d", "ctrl+k")
-	screen = listKeys(t, proto, screen, "g")
+	screen = selectQueryMode(t, proto, screen, values.QueryGroup)
 	screen = typeQueryBadgeFilter(t, proto, screen, "group")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
 	screen = listKeys(t, proto, screen, "v")
@@ -196,7 +205,7 @@ func TestMainTableRendersLiveInlineQueryHeaderAndHonorsSetting(t *testing.T) {
 	screen = listKeys(t, proto, screen, "s")
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "d", "ctrl+k")
-	screen = listKeys(t, proto, screen, "g")
+	screen = selectQueryMode(t, proto, screen, values.QueryGroup)
 	screen = typeQueryBadgeFilter(t, proto, screen, "group")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
 	screen = listKeys(t, proto, screen, "v")
@@ -458,7 +467,7 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	screen = listKeys(t, proto, screen, "s")
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = listKeys(t, proto, screen, "g")
+	screen = selectQueryMode(t, proto, screen, values.QueryGroup)
 	screen = typeQueryBadgeFilter(t, proto, screen, "b1")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
 	screen = listKeys(t, proto, screen, "v")
@@ -481,7 +490,7 @@ func TestQueryOverlaySpatialVerticalNavigation(t *testing.T) {
 	screen = listKeys(t, proto, screen, "s")
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
-	screen = listKeys(t, proto, screen, "g")
+	screen = selectQueryMode(t, proto, screen, values.QueryGroup)
 	screen = typeQueryBadgeFilter(t, proto, screen, "b1")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+k")
 	screen = listKeys(t, proto, screen, "v")

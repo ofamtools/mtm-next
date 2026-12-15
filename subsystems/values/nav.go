@@ -606,6 +606,13 @@ func (n Nav) refreshRecord(prior Ref, fresh Record) Nav {
 		return n.refreshPanesRecord(prior, fresh).restorePanesRow(selected)
 	}
 	n.items = n.items.refreshRecord(prior, fresh)
+	if n.filterItems != nil {
+		filtered := n.filterItems.refreshRecord(prior, fresh)
+		n.filterItems = &filtered
+	}
+	if n.filterChoice.Ref() == prior {
+		n.filterChoice = fresh.InheritAncestry(n.filterChoice).InMode(n.filterChoice.LocalMode())
+	}
 	n = n.updateMountedFields()
 	if n.querySource != nil {
 		source := n.querySource.refreshRecord(prior, fresh)

@@ -303,7 +303,7 @@ func (s SourceConfig) PropertyRows(record Record, route Route, reader GraphReade
 			raw["title"] = Args(raw).String("label", id)
 		}
 		ref := Ref{Kind: s.Kind, ID: fmt.Sprintf("%s/%s/%d", record.Ref().ID, s.Property, i+1)}
-		out = append(out, NewRecord(ref, Schema{}, raw, reader, nil))
+		out = append(out, NewRecord(ref, Schema{}, raw, reader, nil).withTransient(true))
 	}
 	return out, nil
 }

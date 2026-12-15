@@ -28,7 +28,7 @@ func (p *Prototype) stepCommandsOpenContext(rs values.RunState, args values.Args
 	return p.openCommandPicker(rs, args.String("page", ""), args, true)
 }
 
-func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) (values.Map, error) {
+func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args, prefix string) (values.Map, error) {
 	baseChain := p.actions.Evaluate(values.KeyEvent{}, screen).Chain()
 	basePath := baseChain.Path()
 	active := make(map[values.Ref][]values.LiveBinding, len(basePath))
@@ -77,6 +77,7 @@ func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) 
 			display = label + " · " + title
 		}
 		rows = append(rows, values.Map{
+			"id":    fmt.Sprintf("%s%d", prefix, len(rows)+1),
 			"title": title, "subject": strings.TrimSpace(icon + " " + display),
 			"noun": label, "icon": icon, "ref": responder.Ref(), "actions": choices,
 		})
@@ -105,7 +106,7 @@ func (p *Prototype) contextCommandItems(screen values.Screen, args values.Args) 
 	assignCommandBadges(filterChoices, alphabet)
 	filterRows := make([]values.Record, 0, len(filterChoices))
 	for i, choice := range filterChoices {
-		ref := values.Ref{Kind: "verb", ID: fmt.Sprintf("context/filter/%d", i+1)}
+		ref := values.Ref{Kind: "verb", ID: fmt.Sprintf("%scontext/filter/%d", prefix, i+1)}
 		filterRows = append(filterRows, values.NewRecord(ref, values.Schema{}, choice, nil, nil))
 	}
 	for _, row := range rows {

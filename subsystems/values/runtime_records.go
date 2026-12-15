@@ -13,6 +13,9 @@ func (r Record) runtimeSubject() (RuntimeSubject, bool) {
 	}}, true
 }
 func (r Region) patchRuntimeRecord(ref Ref, patch Map) Region {
+	if choice := r.nav.filterChoice; choice.Ref() == ref {
+		return r.refreshRecord(ref, choice.patchRuntime(patch))
+	}
 	for _, rec := range r.nav.Items().Items() {
 		if rec.Ref() != ref {
 			continue
@@ -26,7 +29,7 @@ func (r Region) patchRuntimeRecord(ref Ref, patch Map) Region {
 func (r Record) patchRuntime(patch Map) Record {
 	raw := patchProperties(r.Raw(), patch)
 	ref := r.Ref()
-	return NewRecord(runtimeRef(raw, ref.Kind, ref.ID), r.Schema(), raw, r.reader, r.writer).withTransient(r.transient)
+	return NewRecord(runtimeRef(patch, ref.Kind, ref.ID), r.Schema(), raw, r.reader, r.writer).withTransient(r.transient)
 }
 
 func (r Record) withTransient(transient bool) Record { r.transient = transient; return r }
@@ -45,10 +48,15 @@ func (s RecordSet) appendTransientSubjects(seen map[Ref]bool, out []RuntimeSubje
 		return out
 	}
 	for _, record := range s.items {
-		if subject, ok := record.runtimeSubject(); ok && !seen[subject.Ref()] {
-			seen[subject.Ref()] = true
-			out = append(out, subject)
-		}
+		out = record.appendRuntimeSubject(seen, out)
+	}
+	return out
+}
+
+func (r Record) appendRuntimeSubject(seen map[Ref]bool, out []RuntimeSubject) []RuntimeSubject {
+	if subject, ok := r.runtimeSubject(); ok && !seen[subject.Ref()] {
+		seen[subject.Ref()] = true
+		return append(out, subject)
 	}
 	return out
 }

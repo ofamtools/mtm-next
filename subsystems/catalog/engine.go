@@ -314,7 +314,7 @@ var (
 	bindingRecordFields = []string{
 		"args", "awaitChar", "capture", "priority", "class", "enabled", "exceptModes",
 		"hint", "ifSetting", "keys", "keysFrom", "mode",
-		"nounKind", "unbind", "verb", "when",
+		"nounKind", "overlayIfSetting", "unbind", "verb", "when",
 	}
 	verbRecordFields = []string{
 		"composedOf", "description", "group", "id", "method", "nounKind", "params", "subjectParam",
@@ -402,22 +402,23 @@ func ruleRecord(rule values.BindingRule, id string) values.Record {
 		args = maps.Clone(rule.Args)
 	}
 	raw := values.Map{
-		"nounKind":    rule.NounKind,
-		"mode":        rule.Mode,
-		"keys":        slices.Clone(rule.Keys),
-		"keysFrom":    rule.KeysFrom,
-		"class":       rule.Class,
-		"verb":        rule.Verb,
-		"args":        args,
-		"capture":     rule.Capture,
-		"priority":    rule.Priority,
-		"awaitChar":   rule.AwaitChar,
-		"ifSetting":   rule.IfSetting,
-		"when":        rule.When,
-		"enabled":     rule.IsEnabled(),
-		"exceptModes": slices.Clone(rule.ExceptModes),
-		"unbind":      rule.Unbind,
-		"hint":        rule.Hint,
+		"nounKind":         rule.NounKind,
+		"mode":             rule.Mode,
+		"keys":             slices.Clone(rule.Keys),
+		"keysFrom":         rule.KeysFrom,
+		"class":            rule.Class,
+		"verb":             rule.Verb,
+		"args":             args,
+		"capture":          rule.Capture,
+		"priority":         rule.Priority,
+		"awaitChar":        rule.AwaitChar,
+		"ifSetting":        rule.IfSetting,
+		"overlayIfSetting": rule.OverlayIfSetting,
+		"when":             rule.When,
+		"enabled":          rule.IsEnabled(),
+		"exceptModes":      slices.Clone(rule.ExceptModes),
+		"unbind":           rule.Unbind,
+		"hint":             rule.Hint,
 	}
 	ref := values.Ref{Kind: BindingKind, ID: id}
 	return values.NewRecord(ref, values.Schema{Kind: BindingKind}, raw, nil, nil)

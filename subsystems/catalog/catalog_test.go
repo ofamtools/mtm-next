@@ -199,6 +199,10 @@ func TestQueryBrowseBindingPrefixes(t *testing.T) {
 		if len(rule.Keys) < 2 || rule.Keys[0] != "g" {
 			continue
 		}
+		if rule.OverlayIfSetting == "modal.universalIntrospection" &&
+			(rule.Verb == "ui.openDetails" || rule.Verb == "list.top") {
+			continue
+		}
 		for _, mode := range []string{"query-badges", "query-config"} {
 			if !slices.Contains(rule.ExceptModes, mode) {
 				t.Errorf("%v for %s can share the g prefix in %s", rule.Keys, rule.Verb, mode)
@@ -330,7 +334,10 @@ func TestDefaultBindings(t *testing.T) {
 		"g ' a->reflist.add", "g ' r->reflist.remove", "g ' c->reflist.clear", "g ' s->reflist.use", "g ' p->reflist.pick",
 		"g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g N->checklist.openModal", "T->outline.openModal", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
-		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
+		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g i->ui.openDetails", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
+	wantBound(t, e.ForNoun("trait.overlay").Bindings(""),
+		"j->list.down", "k->list.up", "down->list.down", "up->list.up", "g g->list.top", "G->list.bottom",
+		"ctrl+d->list.halfDown", "ctrl+u->list.halfUp", "pgup->list.pageUp", "pgdn->list.pageDown", "pgdown->list.pageDown")
 	wantBound(t, e.ForNoun("theme").Bindings("theme-picker"), "ctrl+g->theme.apply", "enter->theme.apply")
 	wantBound(t, e.ForNoun("verb").Bindings("choose-command"), "enter->ui.commands.choose", "tab->ui.commands.choose")
 	wantBound(t, e.ForNoun("verb").Bindings("invoke-command"), "enter->ui.commands.choose")
@@ -489,7 +496,10 @@ func TestBindAndUnbind(t *testing.T) {
 	original := bound(open.Noun("list").Bindings("browse"))
 	wantRules := len(original)
 
-	rule := values.BindingRule{Mode: "browse", Keys: []string{"x"}, Verb: "list.clear", Args: values.Args{"confirm": true}, AwaitChar: true, Priority: 10}
+	rule := values.BindingRule{
+		Mode: "browse", Keys: []string{"x"}, Verb: "list.clear", Args: values.Args{"confirm": true},
+		AwaitChar: true, Priority: 10, OverlayIfSetting: "custom.overlayKeys",
+	}
 	res, err := e.ForNoun("list").Bind(rule) // the profile fills in its own kind
 	if err != nil {
 		t.Fatal(err)
@@ -503,6 +513,9 @@ func TestBindAndUnbind(t *testing.T) {
 	}
 	if !slices.Contains(res.ChangedFields(), "verb") {
 		t.Errorf("changed fields = %v", res.ChangedFields())
+	}
+	if rec.Field("overlayIfSetting").DisplayText() != rule.OverlayIfSetting || !slices.Contains(res.ChangedFields(), "overlayIfSetting") {
+		t.Errorf("overlay setting property = %v, changed fields = %v", rec.Raw()["overlayIfSetting"], res.ChangedFields())
 	}
 
 	last := func(rules []values.BindingRule) values.BindingRule { return rules[len(rules)-1] }
