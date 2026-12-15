@@ -153,11 +153,17 @@ func TestMailWakeLiveModeClaims(t *testing.T) {
 	setWakeTestLive(t, client, "tui2", "live")
 	notifyWakeTestPane(t, client, "live", "before any key")
 	assertWakeHeld(t, srv, "live", capture, "")
+	elapsed.Add(int64(5 * quiet))
+	srv.flushWake("live")
+	assertWakeHeld(t, srv, "live", capture, "")
 	setWakeTestLive(t, client, "tui1", "other")
 	assertWakeHeld(t, srv, "live", capture, "")
 	writeWakeTestInput(t, client, "live", "\x15")
 	assertWakeHeld(t, srv, "live", capture, "\x15")
 	setWakeTestLive(t, client, "tui2", "")
+	if held := srv.wakes.held("live"); held != 0 {
+		t.Fatalf("last LIVE client left with an empty prompt, but %d wakes remain held", held)
+	}
 	waitForMailboxWake(t, capture, "before any key")
 
 	writeWakeTestInput(t, client, "other", "unfinished")
@@ -172,14 +178,52 @@ func TestMailWakeLiveModeClaims(t *testing.T) {
 	setState(t, client, "other", StateRunning)
 	setState(t, client, "other", StateDone)
 	waitForMailboxWake(t, other, "after pending text")
+}
 
-	quietCapture := openCapturePane(t, client, "quiet")
-	setState(t, client, "quiet", StateDone)
-	setWakeTestLive(t, client, "tui2", "quiet")
-	notifyWakeTestPane(t, client, "quiet", "quiet while still live")
-	assertWakeHeld(t, srv, "quiet", quietCapture, "")
-	elapsed.Add(int64(quiet))
-	waitForMailboxWake(t, quietCapture, "quiet while still live")
+func TestMailWakeGuardsMultilineInputWithLiveHoldDisabled(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	settings := []byte("{\"mail.wakeHoldInLiveMode\":false,\"mail.wakeQuietSeconds\":4,\"mail.wakeGuardUnsubmittedInput\":true}")
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), settings, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const quiet = 4 * time.Second
+	var elapsed atomic.Int64
+	base := time.Now()
+	srv, client := startTestServer(t, Config{
+		ConfigDir: dir, Clock: func() time.Time { return base.Add(time.Duration(elapsed.Load())) },
+	})
+	for _, pane := range []string{"submit", "agent done"} {
+		t.Run(pane, func(t *testing.T) {
+			capture := openCapturePane(t, client, pane)
+			setState(t, client, pane, StateDone)
+			setWakeTestLive(t, client, "tui", pane)
+			prompt := "first line"
+			writeWakeTestInput(t, client, pane, prompt)
+			notifyWakeTestPane(t, client, pane, "after multiline")
+			for _, newline := range []string{"\x1b[13;2u", "\n", "\x1b\r"} {
+				writeWakeTestInput(t, client, pane, newline)
+				prompt += newline
+				elapsed.Add(int64(2 * quiet))
+				srv.flushWake(pane)
+				assertWakeHeld(t, srv, pane, capture, prompt)
+			}
+
+			if pane == "submit" {
+				writeWakeTestInput(t, client, pane, "\r")
+				assertWakeHeld(t, srv, pane, capture, prompt+"\r")
+				elapsed.Add(int64(quiet - time.Second))
+				srv.flushWake(pane)
+				assertWakeHeld(t, srv, pane, capture, prompt+"\r")
+				elapsed.Add(int64(time.Second))
+				srv.flushWake(pane)
+			} else {
+				setState(t, client, pane, StateRunning)
+				setState(t, client, pane, StateDone)
+			}
+			waitForMailboxWake(t, capture, "after multiline")
+		})
+	}
 }
 
 func TestMailWakePassesFocusAndBackgroundInput(t *testing.T) {

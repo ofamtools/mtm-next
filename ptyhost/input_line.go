@@ -41,6 +41,13 @@ func (l *InputLine) Record(raw []byte) bool {
 			active = true
 			continue
 		}
+		// Alt+Enter is one key, though the ANSI decoder treats ESC and CR/LF
+		// as separate controls.
+		if strings.HasPrefix(input, "\x1b\r") || strings.HasPrefix(input, "\x1b\n") {
+			l.unsubmitted, active = true, true
+			input = input[2:]
+			continue
+		}
 		seq, _, consumed, _ := ansi.DecodeSequenceWc(input, ansi.NormalState, nil)
 		input = input[consumed:]
 		switch {
@@ -53,8 +60,13 @@ func (l *InputLine) Record(raw []byte) bool {
 		case seq == pasteStart:
 			l.pasting = true
 			l.unsubmitted = true
-		case seq == "\r" || seq == "\n" || seq == "\x03" || seq == "\x15" || seq == "\x04":
+		case seq == "\r" || seq == "\x1b[13u" || seq == "\x03" || seq == "\x15" || seq == "\x04":
 			l.unsubmitted = false
+		case seq == "\n",
+			strings.HasPrefix(seq, "\x1b[13;") && strings.HasSuffix(seq, "u"),
+			strings.HasPrefix(seq, "\x1b[27;") && strings.HasSuffix(seq, ";13~"):
+			// Literal LF, modified CSI-u Enter and modifyOtherKeys Enter.
+			l.unsubmitted = true
 		default:
 			r, _ := utf8.DecodeRuneInString(seq)
 			if r >= ' ' && r != 0x7f {
