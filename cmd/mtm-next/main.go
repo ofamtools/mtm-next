@@ -104,7 +104,7 @@ func (m model) Init() tea.Cmd {
 	for i, cmd := range cmds {
 		cmds[i] = m.session.guard(cmd)
 	}
-	if len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
+	if m.terminal.live != nil || len(m.terminal.queue) > 0 || len(m.screen.MountedResources()) > 0 {
 		cmds = append(cmds, func() tea.Msg { return terminalStartMsg{} })
 	}
 	if next := m.stats.next(); next != nil {
@@ -186,6 +186,7 @@ func (m model) step(ev values.InputEvent, label string) (tea.Model, tea.Cmd) {
 }
 
 func (m model) withCommands(cmds []tea.Cmd) (tea.Model, tea.Cmd) {
+	m.terminal.reportLiveInput(m.screen, false)
 	cmds = append(cmds, m.session.guard(m.terminal.effectCmd()), m.session.guard(m.terminal.tickCmd(m.screen)))
 	return m, tea.Batch(cmds...)
 }
@@ -198,6 +199,7 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 	}
 	m.screen = next
 	m.frame = frame
+	m.terminal.reportLiveInput(m.screen, true)
 
 	var fxNotes []string
 	for _, e := range fx {
@@ -532,11 +534,17 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	m.databases, m.session = manager, session
 	m.terminal.ctx = session.ctx
 	m.terminal.spawn = session.spawn
+	if host.panes {
+		m.terminal.live = newTerminalLiveInput(daemon.NewClient(*socket).SetLiveInput)
+	}
 	m.stats = startStatsFeed(statsInterval(cfg.Settings()))
 	defer m.stats.close()
 	session.storeWatch = startStoreWatchFeed(defaultStoreWatchInterval, proto)
 	m.storeWatch = session.storeWatch
 	finalModel, err := tea.Run(m)
+	if m.terminal.live != nil {
+		m.terminal.live.close()
+	}
 	if err != nil {
 		return err
 	}

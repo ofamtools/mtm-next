@@ -24,6 +24,7 @@ const (
 	OpStatus          = "status"
 	OpOpen            = "open"
 	OpWrite           = "write"
+	OpSetLiveInput    = "set_live_input"
 	OpResize          = "resize"
 	OpSnapshot        = "snapshot"
 	OpList            = "list"
@@ -94,6 +95,8 @@ type Request struct {
 	Rows int               `json:"rows,omitempty"`
 	Env  map[string]string `json:"env,omitempty"`
 	Data []byte            `json:"data,omitempty"`
+	// ClientID identifies a TUI reporting its live-input pane.
+	ClientID string `json:"clientId,omitempty"`
 
 	// Hook event & telemetry operations
 	PaneID         string         `json:"paneId,omitempty"`

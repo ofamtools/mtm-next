@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"path/filepath"
 	"slices"
@@ -121,6 +122,12 @@ func TestTerminalHostOrdersEffectsAndRejectsStaleFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	type liveReport struct{ client, pane string }
+	var liveReports []liveReport
+	m.terminal.live = newTerminalLiveInput(func(_ context.Context, client, pane string) error {
+		liveReports = append(liveReports, liveReport{client, pane})
+		return nil
+	})
 	init := m.Init()
 	if init == nil {
 		t.Fatal("mounted terminal did not schedule its initial attach")
@@ -145,7 +152,10 @@ func TestTerminalHostOrdersEffectsAndRejectsStaleFrames(t *testing.T) {
 		}
 		m = next.(model)
 	}
-	for _, kind := range []string{"pty.attach", "pty.resize", "pty.send", "pty.send"} {
+	if len(liveReports) != 0 {
+		t.Fatal("model update called the daemon synchronously")
+	}
+	for _, kind := range []string{"pty.attach", "pty.resize", terminalLiveInputEffect, "pty.send", "pty.send"} {
 		if attach == nil {
 			t.Fatalf("%s command is missing", kind)
 		}
@@ -224,5 +234,45 @@ func TestTerminalHostOrdersEffectsAndRejectsStaleFrames(t *testing.T) {
 	if cursor := m.View().Cursor; cursor != nil {
 		t.Fatalf("browse mode showed cursor %+v", cursor)
 	}
+	// The leader chord leaves the live claim in place. Only escaping it to
+	// browse queues the release. Run the scheduled command off Update.
+	if len(liveReports) != 1 || liveReports[0] != (liveReport{m.terminal.live.clientID, pane.Ref().ID}) {
+		t.Fatalf("live reports before release = %v", liveReports)
+	}
+	queued := m.terminal.queue
+	if !m.terminal.running || len(queued) != 0 {
+		t.Fatalf("expected one scheduled release, with no queued repeats: %v", queued)
+	}
 	m.terminal.cancelTick()
+}
+
+func TestTerminalLiveInputReportsSwitchAndExit(t *testing.T) {
+	type liveReport struct{ client, pane string }
+	var reports []liveReport
+	live := newTerminalLiveInput(func(_ context.Context, client, pane string) error {
+		reports = append(reports, liveReport{client, pane})
+		return nil
+	})
+	host := terminalHost{ctx: context.Background(), live: live}
+	a := values.NewRegion(values.RegionSpec{ID: "a", PaneID: "pane-a", Kind: values.RegionTerminal})
+	b := values.NewRegion(values.RegionSpec{ID: "b", PaneID: "pane-b", Kind: values.RegionTerminal})
+	page := values.NewPage(values.PageSpec{FocusID: "a", Regions: []values.Region{a, b}})
+	screen := values.NewScreen(page, "", values.Size{})
+	aLive := screen.EnterFocusedTerminal("pane-a")
+	bLive := aLive.FocusRegion("b").EnterFocusedTerminal("pane-b")
+	for _, next := range []values.Screen{screen, aLive, aLive, bLive, screen, bLive} {
+		host.reportLiveInput(next, false)
+		if cmd := host.effectCmd(); cmd != nil {
+			result := cmd().(terminalEffectMsg)
+			if result.err != nil {
+				t.Fatal(result.err)
+			}
+			host.completeEffect(result)
+		}
+	}
+	live.close()
+	want := []liveReport{{live.clientID, "pane-a"}, {live.clientID, "pane-b"}, {live.clientID, ""}, {live.clientID, "pane-b"}, {live.clientID, ""}}
+	if !slices.Equal(reports, want) {
+		t.Fatalf("live input reports = %v, want %v", reports, want)
+	}
 }

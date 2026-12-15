@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/panehost"
@@ -24,13 +25,15 @@ const mailEventBodyRunes = 4000
 type pendingWake struct {
 	count int
 	last  MailNotice
+	timer *time.Timer
 }
 
-// wakeQueue holds wake notices for panes that are mid-turn, so a wake is
-// never typed into an agent's active turn.
+// wakeQueue holds notices until the agent and keyboard are both ready.
 type wakeQueue struct {
-	mu      sync.Mutex
-	pending map[string]*pendingWake
+	mu         sync.Mutex
+	pending    map[string]*pendingWake
+	closed     bool
+	timersDone sync.WaitGroup
 }
 
 func newWakeQueue() *wakeQueue {
@@ -43,6 +46,9 @@ func (q *wakeQueue) hold(n MailNotice) {
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if q.closed {
+		return
+	}
 	w := q.pending[n.ToPane]
 	if w == nil {
 		w = &pendingWake{}
@@ -59,17 +65,57 @@ func (q *wakeQueue) take(pane string) *pendingWake {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	w := q.pending[pane]
+	q.cancelTimer(w)
 	delete(q.pending, pane)
 	return w
 }
 
-func (q *wakeQueue) forget(pane string) {
-	if q == nil {
-		return
-	}
+func (q *wakeQueue) schedule(pane string, wait time.Duration, flush func(string)) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	delete(q.pending, pane)
+	w := q.pending[pane]
+	if w == nil {
+		return
+	}
+	q.cancelTimer(w)
+	if wait <= 0 {
+		return
+	}
+	q.timersDone.Add(1)
+	var timer *time.Timer
+	timer = time.AfterFunc(wait, func() {
+		defer q.timersDone.Done()
+		q.mu.Lock()
+		current := w.timer == timer
+		if current {
+			w.timer = nil
+		}
+		q.mu.Unlock()
+		if current {
+			flush(pane)
+		}
+	})
+	w.timer = timer
+}
+
+// cancelTimer is called with q.mu held. A callback already underway owns Done.
+func (q *wakeQueue) cancelTimer(w *pendingWake) {
+	if w != nil && w.timer != nil {
+		if w.timer.Stop() {
+			q.timersDone.Done()
+		}
+		w.timer = nil
+	}
+}
+
+func (q *wakeQueue) stop() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.closed = true
+	for _, w := range q.pending {
+		q.cancelTimer(w)
+	}
+	clear(q.pending)
 }
 
 // held reports the number of messages waiting to wake pane.
@@ -107,7 +153,8 @@ func (s *Server) wireMailbox() {
 // forgetPaneHooks drops a closed pane's in-memory rules and held wakes.
 func (s *Server) forgetPaneHooks(paneID string) {
 	s.callbacks.forgetPane(paneID)
-	s.wakes.forget(paneID)
+	s.wakes.take(paneID)
+	s.input.forget(paneID)
 }
 
 // onAgentEdge receives telemetry edges: every edge goes to the callback bus;
@@ -118,7 +165,7 @@ func (s *Server) onAgentEdge(ev AgentDoneEvent) {
 		return
 	}
 	s.queueWatch.publish(ev)
-	s.flushWake(ev.PaneID)
+	s.finishInputTurn(ev)
 	// One finished turn: every agent.handoffEveryTurns of them refreshes the
 	// pane's handoff document in the background.
 	s.handoffs.NoteTurn(ev.PaneID)
@@ -135,9 +182,8 @@ func (s *Server) handleMailRequest(req Request) Response {
 	return Response{OK: true}
 }
 
-// handleMailNotify emits mail.received (and agent.blocked for a blocked
-// message) and wakes the recipient now when idle, or holds the wake until
-// its next agent.done.
+// handleMailNotify publishes the mailbox event immediately. Only the PTY
+// wake waits for a safe time to deliver.
 func (s *Server) handleMailNotify(n MailNotice) error {
 	if strings.TrimSpace(n.ToPane) == "" {
 		return errors.New("mail_notify: toPane is required")
@@ -173,7 +219,7 @@ func (s *Server) paneIdleForWake(pane string) bool {
 	if s.host == nil || pane == "" {
 		return false
 	}
-	if f, ok := s.host.Snapshot(pane); !ok || f.Exited {
+	if exited, _, ok := s.host.ExitStatus(pane); !ok || exited {
 		return false
 	}
 	tel, pending := s.telemetry.snapshot(pane)
@@ -181,18 +227,69 @@ func (s *Server) paneIdleForWake(pane string) bool {
 	return pt != nil && isRestState(pt.State) && len(pending) == 0
 }
 
-// flushWake pastes pane's held wake notice when the pane is idle.
+// canFlushWake reads the guard under the pane's input lock.
+func (s *Server) canFlushWake(pane string, input *paneInput) (ready bool, waitFor time.Duration) {
+	if !s.paneIdleForWake(pane) {
+		return false, 0
+	}
+	settings := s.wakeSettings()
+	if settings.GuardUnsubmitted && input.line.Unsubmitted() {
+		return false, 0
+	}
+	if settings.HoldInLiveMode && input.released {
+		return true, 0
+	}
+	activity := input.lastHumanWrite
+	if settings.HoldInLiveMode && input.liveEnteredAt.After(activity) {
+		activity = input.liveEnteredAt
+	}
+	if !activity.IsZero() && settings.QuietWindow > 0 {
+		if remaining := settings.QuietWindow - s.clock().Sub(activity); remaining > 0 {
+			return false, remaining
+		}
+	}
+	return true, 0
+}
+
+// flushWake pastes pane's held wake notice when doing so is safe.
 func (s *Server) flushWake(pane string) {
-	if s.wakes == nil || !s.paneIdleForWake(pane) {
+	if s.wakes.held(pane) == 0 || s.host == nil {
+		return
+	}
+	input := s.input.pane(pane)
+	input.mu.Lock()
+	defer input.mu.Unlock()
+	s.flushWakeLocked(pane, input)
+}
+
+func (s *Server) flushWakeLocked(pane string, input *paneInput) {
+	if s.wakes.held(pane) == 0 {
+		return
+	}
+	ready, wait := s.canFlushWake(pane, input)
+	if !ready {
+		s.wakes.schedule(pane, wait, s.flushWake)
 		return
 	}
 	w := s.wakes.take(pane)
 	if w == nil {
 		return
 	}
+	input.released = false
 	if err := s.deliverPrompt(pane, s.paneHarnessID(pane), wakeText(w)); err != nil {
 		s.wakes.hold(w.last)
 	}
+}
+
+func (s *Server) finishInputTurn(ev AgentDoneEvent) {
+	input := s.input.pane(ev.PaneID)
+	input.mu.Lock()
+	defer input.mu.Unlock()
+	// A hook can be processed after the user already began a new prompt.
+	if !input.lastHumanWrite.After(ev.At) {
+		input.line.Clear()
+	}
+	s.flushWakeLocked(ev.PaneID, input)
 }
 
 // notifyPaneOfEvent delivers a notifyPane hook: it records a mailbox message

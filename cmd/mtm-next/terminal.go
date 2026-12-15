@@ -2,12 +2,14 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	tea "ofam.dev/mtm-next/ext/bubbletea"
@@ -41,9 +43,12 @@ type terminalGeometryRetry struct {
 // terminalHost schedules daemon work from Update. Only one effect runs at a
 // time so keystrokes, resizes, and attachment changes keep their order.
 type terminalHost struct {
-	ctx      context.Context
-	spawn    func(values.Args) (values.Ref, error)
-	liveness func(string) (bool, bool)
+	ctx             context.Context
+	spawn           func(values.Args) (values.Ref, error)
+	liveness        func(string) (bool, bool)
+	live            *terminalLiveInput
+	livePane        string
+	reportLiveAgain bool
 
 	queue      []values.Effect
 	running    bool
@@ -58,6 +63,58 @@ type terminalHost struct {
 	navPollAt  time.Time
 	tickID     uint64
 	stopTick   context.CancelFunc
+}
+
+const terminalLiveInputEffect = "pty.liveInput"
+
+// terminalLiveInput lasts for the TUI process, including any database switch.
+// The lock orders the final release after every in-flight report.
+type terminalLiveInput struct {
+	clientID  string
+	set       func(context.Context, string, string) error
+	mu        sync.Mutex
+	attempted bool
+	closed    bool
+}
+
+func newTerminalLiveInput(set func(context.Context, string, string) error) *terminalLiveInput {
+	return &terminalLiveInput{clientID: "tui-" + rand.Text(), set: set}
+}
+
+func (l *terminalLiveInput) report(pane string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		return nil
+	}
+	l.attempted = true
+	return l.set(context.Background(), l.clientID, pane)
+}
+
+func (l *terminalLiveInput) close() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.closed = true
+	if l.attempted {
+		_ = l.set(context.Background(), l.clientID, "")
+	}
+}
+
+func (h *terminalHost) reportLiveInput(screen values.Screen, beforeKeys bool) {
+	if h.live == nil {
+		return
+	}
+	pane := screen.TerminalInputPane()
+	// Claim a new target before sending its keys. Release after any keys
+	// emitted by the same event so the daemon sees them before trying a wake.
+	if pane == "" && beforeKeys {
+		return
+	}
+	if pane != h.livePane || h.reportLiveAgain {
+		h.reportLiveAgain = false
+		h.livePane = pane
+		h.enqueue(values.Effect{Kind: terminalLiveInputEffect, PaneID: pane})
+	}
 }
 
 func (h *terminalHost) enqueue(effect values.Effect) {
@@ -85,19 +142,22 @@ func (h *terminalHost) effectCmd() tea.Cmd {
 	h.queue[0] = values.Effect{}
 	h.queue = h.queue[1:]
 	h.running = true
-	ctx, spawn := h.ctx, h.spawn
+	ctx, spawn, live := h.ctx, h.spawn, h.live
 	return func() tea.Msg {
 		result := terminalEffectMsg{effect: effect}
 		if result.err = ctx.Err(); result.err != nil {
 			return result
 		}
-		if effect.Kind == "pty.spawn" {
+		switch effect.Kind {
+		case terminalLiveInputEffect:
+			result.err = live.report(effect.PaneID)
+		case "pty.spawn":
 			if spawn == nil {
 				result.err = errors.New("terminal launcher is unavailable")
 			} else {
 				result.pane, result.err = spawn(values.Args(effect.Payload))
 			}
-		} else {
+		default:
 			result.err = runTerminalEffect(effect)
 		}
 		return result
@@ -330,7 +390,7 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 			return m.step(values.PaneLivenessEvent{At: time.Now(), Running: map[string]bool{msg.effect.PaneID: running}}, "")
 		}
 	}
-	if msg.err != nil {
+	if msg.err != nil && msg.effect.Kind != terminalLiveInputEffect {
 		m.lastEvt = statusHelp(m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})
 	}
 	return m.withCommands(nil)
