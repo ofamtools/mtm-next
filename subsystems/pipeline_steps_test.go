@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"ofam.dev/mtm-next/data"
@@ -22,22 +23,23 @@ func newPipelineTestPrototype(t *testing.T) (*Prototype, map[string]func(values.
 	return proto, proto.globalSteps()
 }
 
-func runPipelineStep(
+func runPipelineStepWithState(
 	t *testing.T,
 	steps map[string]func(values.RunState, values.Args) values.RunState,
+	rs values.RunState,
 	verb string,
 	args values.Args,
-) values.Map {
+) (values.RunState, values.Map) {
 	t.Helper()
 	fn, ok := steps[verb]
 	if !ok {
 		t.Fatalf("pipeline step %q not registered", verb)
 	}
-	rs := fn(values.RunState{}, args)
-	if rs.Err() != nil {
-		t.Fatalf("%s failed: %v", verb, rs.Err())
+	next := fn(rs, args)
+	if next.Err() != nil {
+		t.Fatalf("%s failed: %v", verb, next.Err())
 	}
-	raw, ok := rs.Value("$prev")
+	raw, ok := next.Value("$prev")
 	if !ok {
 		t.Fatalf("%s returned no $prev value", verb)
 	}
@@ -45,7 +47,33 @@ func runPipelineStep(
 	if !ok {
 		t.Fatalf("%s returned %T, want values.Map", verb, raw)
 	}
+	return next, out
+}
+
+func runPipelineStep(
+	t *testing.T,
+	steps map[string]func(values.RunState, values.Args) values.RunState,
+	verb string,
+	args values.Args,
+) values.Map {
+	t.Helper()
+	_, out := runPipelineStepWithState(t, steps, values.RunState{}, verb, args)
 	return out
+}
+
+func assertToast(t *testing.T, rs values.RunState, wantTone, wantSubstr string) {
+	t.Helper()
+	toasts := rs.Screen().Notifications()
+	if len(toasts) == 0 {
+		t.Fatalf("expected non-empty toast containing %q, got none", wantSubstr)
+	}
+	last := toasts[len(toasts)-1]
+	if wantTone != "" && last.Tone != wantTone {
+		t.Errorf("toast tone = %q, want %q (message=%q)", last.Tone, wantTone, last.Message)
+	}
+	if wantSubstr != "" && !strings.Contains(last.Message, wantSubstr) {
+		t.Errorf("toast message = %q, want substring %q", last.Message, wantSubstr)
+	}
 }
 
 func makePassingCheckJSON(t *testing.T, required []string, newTasks ...pipeline.NewTaskSpec) string {
@@ -363,7 +391,7 @@ func TestContextPresetsPageLoads(t *testing.T) {
 		t.Errorf("layoutSetting = %q, want context_presets.layout", pageCfg.LayoutSetting)
 	}
 
-	wantRegions := []string{"presets", "browse_context", "browse_docs", "browse_prs", "browse_worktrees", "detail"}
+	wantRegions := []string{"types", "catalog", "detail"}
 	gotRegions := make([]string, 0, len(pageCfg.Regions))
 	for _, r := range pageCfg.Regions {
 		gotRegions = append(gotRegions, r.ID)
@@ -379,4 +407,165 @@ func TestContextPresetsPageLoads(t *testing.T) {
 	if len(opened.Regions()) != len(wantRegions) {
 		t.Errorf("opened regions = %d, want %d", len(opened.Regions()), len(wantRegions))
 	}
+}
+
+func TestPipelinePresetsSeedFieldsToastsAndOGDefaultQA(t *testing.T) {
+	t.Parallel()
+	proto, steps := newPipelineTestPrototype(t)
+
+	firstRS, first := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.presets.seed", values.Args{})
+	assertToast(t, firstRS, "success", "Seeded")
+	if created, _ := first["created"].(int); created == 0 {
+		t.Fatalf("first seed created = 0")
+	}
+
+	// Verify every seeded context.preset populates directories, subscribeTags, officialOnly, items, autoTag.
+	ctxSet, err := proto.Records().Query(values.QuerySpec{Kind: pipeline.KindContextPreset})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ctxSet.Len() == 0 {
+		t.Fatal("expected seeded context.preset records")
+	}
+	for _, rec := range ctxSet.Items() {
+		slug := rec.Field("slug").DisplayText()
+		raw := values.Args(rec.Raw())
+		for _, listField := range []string{"directories", "subscribeTags", "items", "paths", "contexts"} {
+			if vals := stringListArg(raw, listField); len(vals) == 0 {
+				t.Errorf("context.preset %q has empty %s", slug, listField)
+			}
+		}
+		if rec.Field("autoTag").DisplayText() == "" {
+			t.Errorf("context.preset %q has empty autoTag", slug)
+		}
+		if _, ok := rec.Field("officialOnly").AsBool(); !ok {
+			t.Errorf("context.preset %q missing officialOnly bool", slug)
+		}
+	}
+
+	// Verify seeded model presets populate family, provider, harnesses, contextLimit, notes.
+	for _, slug := range []string{"quick-low", "balanced-medium", "deep-high", "neon-architect", "fable-builder", "opus-reviewer"} {
+		rec, err := proto.Records().Load(values.Ref{Kind: "model", ID: slug})
+		if err != nil {
+			t.Fatalf("load seeded model %q: %v", slug, err)
+		}
+		if rec.Field("family").DisplayText() == "" {
+			t.Errorf("model %q missing family", slug)
+		}
+		if rec.Field("provider").DisplayText() == "" {
+			t.Errorf("model %q missing provider", slug)
+		}
+		if rec.Field("harnesses").DisplayText() == "" {
+			t.Errorf("model %q missing harnesses", slug)
+		}
+		if ctxLimit := strings.TrimSpace(rec.Field("contextLimit").DisplayText()); ctxLimit == "" || ctxLimit == "0" {
+			t.Errorf("model %q contextLimit = %q, want non-zero", slug, ctxLimit)
+		}
+		if rec.Field("notes").DisplayText() == "" {
+			t.Errorf("model %q missing notes", slug)
+		}
+	}
+
+	// Verify og-pipeline-default has defaultRequireQA == true.
+	ogCfg, err := proto.Records().Load(values.Ref{Kind: pipeline.KindConfig, ID: "og-pipeline-default"})
+	if err != nil {
+		t.Fatalf("load og-pipeline-default: %v", err)
+	}
+	if reqQA, ok := ogCfg.Field("defaultRequireQA").AsBool(); !ok || !reqQA {
+		t.Fatalf("og-pipeline-default defaultRequireQA = (%v, %v), want (true, true)", reqQA, ok)
+	}
+
+	// Second idempotent seed emits "already seeded" toast.
+	secondRS, _ := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.presets.seed", values.Args{})
+	assertToast(t, secondRS, "success", "already seeded")
+}
+
+func TestPipelineStartArglessAndToasts(t *testing.T) {
+	t.Parallel()
+	proto, steps := newPipelineTestPrototype(t)
+
+	// 1. Argless pipeline.start when no configs exist emits friendly warning toast (no error).
+	emptyRS := steps["pipeline.start"](values.RunState{}, values.Args{})
+	if emptyRS.Err() != nil {
+		t.Fatalf("argless pipeline.start with no configs failed: %v", emptyRS.Err())
+	}
+	assertToast(t, emptyRS, "warning", "No pipeline configs found")
+
+	// Seed defaults, then test argless pipeline.start interactively (opens picker) and headlessly (starts cleanly).
+	runPipelineStep(t, steps, "pipeline.presets.seed", values.Args{})
+
+	page, err := proto.UI().Open(values.Route{View: "pipelines"})
+	if err != nil {
+		t.Fatalf("UI().Open(pipelines): %v", err)
+	}
+	screen := values.NewScreen(page, "default", values.Size{Width: 120, Height: 40})
+	pickerRS := steps["pipeline.start"](values.RunState{}.WithScreen(screen), values.Args{})
+	if pickerRS.Err() != nil {
+		t.Fatalf("interactive argless pipeline.start failed: %v", pickerRS.Err())
+	}
+	if len(pickerRS.Screen().Layers()) != 2 {
+		t.Fatalf("expected modal.picker layer pushed (layers=%d, want 2)", len(pickerRS.Screen().Layers()))
+	}
+	if topView := pickerRS.Screen().Top().Page().Route().View; topView != "modal.picker" {
+		t.Fatalf("top overlay view = %q, want modal.picker", topView)
+	}
+
+	// Headless argless pipeline.start starts cleanly and emits success toast.
+	headlessRS, started := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.start", values.Args{})
+	assertToast(t, headlessRS, "success", "Started pipeline run:")
+	runRef, ok := started["run"].(values.Ref)
+	if !ok || runRef.IsZero() {
+		t.Fatalf("headless argless pipeline.start returned invalid run ref: %+v", started)
+	}
+
+	// pipeline.conflicts emits non-empty toast.
+	conflictsRS, _ := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.conflicts", values.Args{})
+	assertToast(t, conflictsRS, "info", "safe to merge")
+
+	// pipeline.qa.open emits toast AND invokes route.open on active screen (unless noNavigate: true).
+	qaScreenRS, qaOut := runPipelineStepWithState(t, steps, values.RunState{}.WithScreen(screen), "pipeline.qa.open", values.Args{
+		"run": runRef,
+	})
+	assertToast(t, qaScreenRS, "success", "Opened QA checklist")
+	_, navCmd, hasNav := qaScreenRS.TakeInvocation()
+	if !hasNav || navCmd.Verb != "route.open" {
+		t.Fatalf("pipeline.qa.open on active screen invocation = (%v, %+v), want route.open", hasNav, navCmd)
+	}
+	if clRef, _ := qaOut["checklist"].(values.Ref); navCmd.Args["ref"] != clRef {
+		t.Errorf("route.open ref = %v, want %v", navCmd.Args["ref"], clRef)
+	}
+
+	noNavRS, _ := runPipelineStepWithState(t, steps, values.RunState{}.WithScreen(screen), "pipeline.qa.open", values.Args{
+		"run":        runRef,
+		"noNavigate": true,
+	})
+	if _, _, has := noNavRS.TakeInvocation(); has {
+		t.Fatalf("pipeline.qa.open with noNavigate=true must not invoke route.open")
+	}
+
+	// pipeline.qa.complete emits warning toast on unchecked items and success toast when all pass.
+	// Use a second run for the pass check because failing stage 0 without loopBackTo marks the first run failed.
+	failRS, _ := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.qa.complete", values.Args{"run": runRef})
+	assertToast(t, failRS, "warning", "QA punch list")
+
+	_, passStarted := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.start", values.Args{
+		"config":    "generic-repo",
+		"requireQA": true,
+	})
+	passRunRef, _ := passStarted["run"].(values.Ref)
+	_, passQAOut := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.qa.open", values.Args{
+		"run": passRunRef,
+	})
+	passCLRef, _ := passQAOut["checklist"].(values.Ref)
+	cl, err := proto.Checklists().Open(passCLRef)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range cl.Items() {
+		if _, err := item.Check(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	passRS, _ := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.qa.complete", values.Args{"run": passRunRef})
+	assertToast(t, passRS, "success", "QA passed — run ready to merge")
 }

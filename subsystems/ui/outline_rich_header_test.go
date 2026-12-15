@@ -54,3 +54,91 @@ func TestOutlineRichHeaderUsesConfiguredSchemaAndSubjects(t *testing.T) {
 		t.Fatalf("unscoped summary subject = %v", selectedRoot.Ref())
 	}
 }
+
+func TestOutlineRichHeaderExpandsSliceRefAndRendersEmptyCollectionActions(t *testing.T) {
+	g := newFakeGraph()
+	idea := values.Ref{Kind: "concept", ID: "idea-1"}
+	g.schemas["concept"] = values.Schema{Kind: "concept", Icon: "✦"}
+	g.add("concept", "idea-1", values.Map{"title": "Rough Idea", "conceptStatus": "idea"})
+
+	cfg := values.OutlineConfig{RichHeader: &values.OutlineHeaderConfig{
+		Actions: []values.OutlineHeaderAction{
+			{Label: "Seed Defaults", Command: "pipeline.presets.seed"},
+			{Label: "Start Pipeline", Command: "pipeline.start"},
+			{Label: "Refine Ideas", Command: "pipeline.ideas.refine", Args: values.Map{"ideas": []any{"$ref"}}},
+			{Label: "Refine Strings", Command: "pipeline.ideas.refine", Args: values.Map{"ideas": []string{"$ref"}}},
+		},
+	}}
+
+	// Populated list: "$ref" expands inside []any and []string slices.
+	set, _ := g.Query(values.QuerySpec{Kind: "concept"})
+	nav := values.NewNav("Ideas", set).WithOutline(cfg)
+	outline, _ := nav.Outline()
+	subject, ok := outline.HeaderSubject(idea)
+	if !ok {
+		t.Fatal("expected populated header subject")
+	}
+	node := projectOutlineHeader("ideas/outline-header", outline, subject)
+	var gotActions []ochazukeui.ActionHint
+	for _, row := range node.Children {
+		gotActions = append(gotActions, row.Actions...)
+	}
+	if len(gotActions) != 4 {
+		t.Fatalf("got %d actions, want 4", len(gotActions))
+	}
+	for _, idx := range []int{2, 3} {
+		slice, ok := gotActions[idx].Args["ideas"].([]any)
+		if !ok || len(slice) != 1 || slice[0] != idea {
+			t.Fatalf("action[%d] ideas arg = %#v, want []any{%v}", idx, gotActions[idx].Args["ideas"], idea)
+		}
+	}
+
+	// Empty list: collection-level actions without $ref still render and are reachable via ActionsAt.
+	emptySet := values.NewRecordSet(nil, g)
+	emptyRegion := values.NewRegion(values.RegionSpec{
+		ID:    "catalog",
+		Title: "Runs & Queues",
+		Kind:  values.RegionList,
+		Nav:   values.NewNav("Runs & Queues", emptySet).WithOutline(cfg),
+	})
+	page := values.NewPage(values.PageSpec{
+		ID:      "pipelines",
+		Title:   "Pipelines",
+		Regions: []values.Region{emptyRegion},
+	})
+	u := New(g, nil)
+	tree := u.Project(u.Mount(page).WithSize(values.Size{Width: 140, Height: 42}))
+	if _, found := findNode(tree.Root(), values.LayerNodePrefix(0)+"catalog/outline-header"); !found {
+		t.Fatal("empty list with collection-level richHeader actions did not project outline-header")
+	}
+	actions := tree.ActionsAt(tree.FocusID())
+	labels := make([]string, 0, len(actions))
+	for _, a := range actions {
+		labels = append(labels, a.Label)
+	}
+	if len(labels) != 2 || labels[0] != "Seed Defaults" || labels[1] != "Start Pipeline" {
+		t.Fatalf("ActionsAt(%q) = %v, want [Seed Defaults Start Pipeline]", tree.FocusID(), labels)
+	}
+
+	// Empty list where every action requires $ref produces no empty header bar.
+	refOnlyCfg := values.OutlineConfig{RichHeader: &values.OutlineHeaderConfig{
+		Actions: []values.OutlineHeaderAction{
+			{Label: "Refine Ideas", Command: "pipeline.ideas.refine", Args: values.Map{"ideas": []any{"$ref"}}},
+		},
+	}}
+	refOnlyRegion := values.NewRegion(values.RegionSpec{
+		ID:    "ideas",
+		Title: "Ideas",
+		Kind:  values.RegionList,
+		Nav:   values.NewNav("Ideas", emptySet).WithOutline(refOnlyCfg),
+	})
+	refOnlyPage := values.NewPage(values.PageSpec{
+		ID:      "ideas",
+		Title:   "Ideas",
+		Regions: []values.Region{refOnlyRegion},
+	})
+	refOnlyTree := u.Project(u.Mount(refOnlyPage).WithSize(values.Size{Width: 140, Height: 42}))
+	if _, found := findNode(refOnlyTree.Root(), values.LayerNodePrefix(0)+"ideas/outline-header"); found {
+		t.Fatal("empty list with only $ref actions should not render outline-header")
+	}
+}

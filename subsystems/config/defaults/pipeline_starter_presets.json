@@ -68,9 +68,14 @@
       "slug": "quick-low",
       "name": "Quick Low",
       "description": "Fast, crisp responses with low reasoning overhead for simple Q&A and read-only codebase lookups.",
+      "notes": "Fast, crisp responses with low reasoning overhead for simple Q&A and read-only codebase lookups.",
       "model": "claude-haiku-5-5",
+      "family": "haiku",
       "provider": "anthropic",
       "harness": "claude",
+      "harnesses": ["harness:claude"],
+      "contextLimit": 200000,
+      "aliases": ["quick-low", "haiku"],
       "reasoningLevel": "low",
       "tags": ["fast", "low-reasoning", "qa", "lookup"],
       "starred": true
@@ -79,9 +84,14 @@
       "slug": "balanced-medium",
       "name": "Balanced Medium",
       "description": "Balanced medium reasoning for everyday refinement, docs, UX QA walks, and steady feature delivery.",
+      "notes": "Balanced medium reasoning for everyday refinement, docs, UX QA walks, and steady feature delivery.",
       "model": "claude-fable-5-2",
+      "family": "fable",
       "provider": "anthropic",
       "harness": "claude-fable",
+      "harnesses": ["harness:claude-fable"],
+      "contextLimit": 200000,
+      "aliases": ["balanced-medium", "fable"],
       "reasoningLevel": "medium",
       "tags": ["balanced", "medium-reasoning", "general"],
       "starred": true
@@ -90,9 +100,14 @@
       "slug": "deep-high",
       "name": "Deep High",
       "description": "High-reasoning analytical tier for behavioral TDD contracts, root-cause bug hunting, and complex specs.",
+      "notes": "High-reasoning analytical tier for behavioral TDD contracts, root-cause bug hunting, and complex specs.",
       "model": "claude-opus-5-5",
+      "family": "opus",
       "provider": "anthropic",
       "harness": "claude-opus",
+      "harnesses": ["harness:claude-opus"],
+      "contextLimit": 200000,
+      "aliases": ["deep-high", "opus"],
       "reasoningLevel": "high",
       "tags": ["deep", "high-reasoning", "tdd", "debugging"],
       "starred": true
@@ -101,9 +116,14 @@
       "slug": "neon-architect",
       "name": "Neon Architect",
       "description": "High-reasoning Neon tier reserved for single-system architecture, interface design, and adversarial pre-PR review.",
+      "notes": "High-reasoning Neon tier reserved for single-system architecture, interface design, and adversarial pre-PR review.",
       "model": "gemini-4-neon",
+      "family": "neon",
       "provider": "google",
       "harness": "agy",
+      "harnesses": ["harness:agy"],
+      "contextLimit": 1000000,
+      "aliases": ["neon-architect", "neon"],
       "reasoningLevel": "high",
       "tags": ["neon", "high-reasoning", "architecture", "review"],
       "starred": true
@@ -112,9 +132,14 @@
       "slug": "fable-builder",
       "name": "Fable Builder",
       "description": "Primary medium-reasoning worktree builder tuned for focused implementation hill-climbing and safe incremental refactors.",
+      "notes": "Primary medium-reasoning worktree builder tuned for focused implementation hill-climbing and safe incremental refactors.",
       "model": "claude-fable-5-2",
+      "family": "fable",
       "provider": "anthropic",
       "harness": "claude-fable",
+      "harnesses": ["harness:claude-fable"],
+      "contextLimit": 200000,
+      "aliases": ["fable-builder"],
       "reasoningLevel": "medium",
       "tags": ["builder", "medium-reasoning", "implementation"],
       "starred": true
@@ -123,9 +148,14 @@
       "slug": "opus-reviewer",
       "name": "Opus Reviewer",
       "description": "High-rigor Claude Opus review preset for UX audits, punch lists, and architectural checks when conserving Neon quota.",
+      "notes": "High-rigor Claude Opus review preset for UX audits, punch lists, and architectural checks when conserving Neon quota.",
       "model": "claude-opus-5-5",
+      "family": "opus",
       "provider": "anthropic",
       "harness": "claude-opus",
+      "harnesses": ["harness:claude-opus"],
+      "contextLimit": 200000,
+      "aliases": ["opus-reviewer"],
       "reasoningLevel": "high",
       "tags": ["review", "high-reasoning", "ux", "audit"],
       "starred": false
@@ -288,6 +318,24 @@
       "slug": "ofam-laws-and-agents",
       "title": "OFAM Constitutional Laws & Single-System Model",
       "description": "Constitutional Laws #1-#4, the Single-System Mental Model, Data-from-Behavior architecture, and repository AGENTS.md invariants for o-family Go repos.",
+      "directories": [
+        "~/proj/mtm-next",
+        "~/proj/ochazuke",
+        "~/hub"
+      ],
+      "subscribeTags": [
+        "ofam",
+        "laws",
+        "architecture"
+      ],
+      "officialOnly": true,
+      "autoTag": "ofam-laws",
+      "items": [
+        "ofam.constitutional-laws",
+        "ofam.single-system-model",
+        "ofam.data-from-behavior",
+        "ofam.hygiene-gates"
+      ],
       "contexts": [
         "ofam.constitutional-laws",
         "ofam.single-system-model",
@@ -306,6 +354,25 @@
       "slug": "ochazuke-ux-rules",
       "title": "Ochazuke UX Rules & Standing Experience Checks",
       "description": "Keyboard interaction rules, o-story assertions, tui-drive PTY frame capture, and mandatory standing experience checks for Bubble Tea v2 / ochazuke TUIs.",
+      "directories": [
+        "~/proj/ochazuke",
+        "~/proj/mtm-next",
+        "~/hub/tools/tui-drive"
+      ],
+      "subscribeTags": [
+        "ochazuke",
+        "ux",
+        "tui",
+        "qa"
+      ],
+      "officialOnly": true,
+      "autoTag": "ochazuke-ux",
+      "items": [
+        "ochazuke.ux-rules",
+        "ochazuke.o-story",
+        "ochazuke.tui-drive",
+        "ochazuke.standing-experience-checks"
+      ],
       "contexts": [
         "ochazuke.ux-rules",
         "ochazuke.o-story",
@@ -325,6 +392,23 @@
       "slug": "repo-conventions",
       "title": "Repository Conventions & Common-Mistakes Checklist",
       "description": "Repo-agnostic engineering baseline: project guides, common-mistakes pre-flight index, formatting/lint/test commands, and persistence round-trip verification.",
+      "directories": [
+        ".",
+        "docs"
+      ],
+      "subscribeTags": [
+        "conventions",
+        "guides",
+        "common-mistakes"
+      ],
+      "officialOnly": true,
+      "autoTag": "repo-conventions",
+      "items": [
+        "repo.guides",
+        "repo.common-mistakes",
+        "repo.persistence-round-trip",
+        "repo.verification"
+      ],
       "contexts": [
         "repo.guides",
         "repo.common-mistakes",
@@ -344,6 +428,20 @@
       "slug": "minimal-qa-context",
       "title": "Minimal Q&A Context (Zero Bloat)",
       "description": "Ultra-lean context bundle for low-reasoning fast Q&A: concise response rules only, zero heavy architecture or workflow preambles.",
+      "directories": [
+        "."
+      ],
+      "subscribeTags": [
+        "qa",
+        "fast",
+        "minimal"
+      ],
+      "officialOnly": true,
+      "autoTag": "minimal-qa",
+      "items": [
+        "qa.direct-answer",
+        "qa.scannable-brief"
+      ],
       "contexts": [
         "qa.direct-answer",
         "qa.scannable-brief"
@@ -357,6 +455,24 @@
       "slug": "bug-triage-context",
       "title": "Bug Triage & Regression Context",
       "description": "Diagnostic context bundle for root-cause hunting: recent commits, error logs, targeted test commands, and common-mistakes index.",
+      "directories": [
+        ".",
+        "docs",
+        "scripts"
+      ],
+      "subscribeTags": [
+        "bug",
+        "triage",
+        "regression"
+      ],
+      "officialOnly": true,
+      "autoTag": "bug-triage",
+      "items": [
+        "bug.recent-commits",
+        "bug.error-logs",
+        "bug.test-commands",
+        "repo.common-mistakes"
+      ],
       "contexts": [
         "bug.recent-commits",
         "bug.error-logs",
@@ -374,6 +490,23 @@
       "slug": "idea-refinery-context",
       "title": "Idea Refinery & Backlog Context",
       "description": "Product and backlog grounding for turning rough ideas into sharp tasks: project goals, existing tasks, shipped work, and backlog slicing conventions.",
+      "directories": [
+        ".",
+        "docs"
+      ],
+      "subscribeTags": [
+        "ideas",
+        "backlog",
+        "refiner"
+      ],
+      "officialOnly": true,
+      "autoTag": "idea-refinery",
+      "items": [
+        "product.project-goals",
+        "product.existing-tasks",
+        "product.backlog-conventions",
+        "repo.guides"
+      ],
       "contexts": [
         "product.project-goals",
         "product.existing-tasks",
@@ -1220,7 +1353,7 @@
       "defaultModel": "balanced-medium",
       "defaultContexts": ["repo-conventions"],
       "refinerPreset": false,
-      "requireQA": false,
+      "defaultRequireQA": true,
       "starred": true,
       "stageOverrides": {
         "og-discover": {

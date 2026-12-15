@@ -170,19 +170,39 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 	}
 
 	wantPages := []struct {
-		id      string
-		title   string
-		regions []string
+		id         string
+		title      string
+		layout     string
+		regions    []string
+		wantAction string
 	}{
 		{
-			id:      "pipelines",
-			title:   "Pipelines",
-			regions: []string{"runs", "steps", "ideas", "questions", "detail"},
+			id:         "pipelines",
+			title:      "Pipelines",
+			layout:     "three-pane",
+			regions:    []string{"types", "catalog", "detail"},
+			wantAction: "Start Pipeline",
 		},
 		{
-			id:      "pipeline_config",
-			title:   "Pipeline Config",
-			regions: []string{"agents", "models", "contexts", "phases", "pipelines", "configs", "detail"},
+			id:         "pipeline_config",
+			title:      "Pipeline Config",
+			layout:     "three-pane",
+			regions:    []string{"types", "catalog", "detail"},
+			wantAction: "Seed Defaults",
+		},
+		{
+			id:         "context_presets",
+			title:      "Context Presets",
+			layout:     "three-pane",
+			regions:    []string{"types", "catalog", "detail"},
+			wantAction: "Seed Defaults",
+		},
+		{
+			id:         "pipeline_playground",
+			title:      "Playground",
+			layout:     "three-pane",
+			regions:    []string{"types", "catalog", "detail"},
+			wantAction: "Seed Defaults",
 		},
 	}
 
@@ -224,6 +244,9 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 			if pageCfg.ID != tc.id || pageCfg.Title != tc.title {
 				t.Errorf("page identity = (%q, %q), want (%q, %q)", pageCfg.ID, pageCfg.Title, tc.id, tc.title)
 			}
+			if pageCfg.Layout != tc.layout {
+				t.Errorf("page %q layout = %q, want %q", tc.id, pageCfg.Layout, tc.layout)
+			}
 			if !pageCfg.CanOpenStandalone() {
 				t.Errorf("page %q cannot open standalone", tc.id)
 			}
@@ -233,6 +256,9 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 			for _, r := range pageCfg.Regions {
 				gotRegions = append(gotRegions, r.ID)
 				regionSet[r.ID] = true
+				if r.BaseMode == "outline" {
+					t.Errorf("page %q region %q must not use baseMode=outline (Tab trap)", tc.id, r.ID)
+				}
 			}
 			if !slices.Equal(gotRegions, tc.regions) {
 				t.Errorf("page %q regions = %v, want %v", tc.id, gotRegions, tc.regions)
@@ -249,6 +275,24 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 			}
 			if len(opened.Regions()) != len(tc.regions) {
 				t.Errorf("opened %q has %d regions, want %d", tc.id, len(opened.Regions()), len(tc.regions))
+			}
+			synced, err := opened.SyncCollections()
+			if err != nil {
+				t.Fatalf("SyncCollections(%q): %v", tc.id, err)
+			}
+			screen := loader.Mount(synced).WithSize(values.Size{Width: 140, Height: 42})
+			tree := loader.Project(screen)
+			catalogRegionID := synced.Regions()[1].ID()
+			actions := tree.ActionsAt(values.RegionViewID(0, catalogRegionID))
+			foundAction := false
+			for _, action := range actions {
+				if action.Label == tc.wantAction {
+					foundAction = true
+					break
+				}
+			}
+			if !foundAction {
+				t.Errorf("page %q catalog/view ActionsAt missing %q; got %+v", tc.id, tc.wantAction, actions)
 			}
 		})
 	}

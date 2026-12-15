@@ -1088,5 +1088,203 @@
         {"id": "cadence", "title": "Schedule Cadence", "kind": "card-grid", "fields": ["cron", "timeOfDay", "nextDueAt", "notifyChannel", "notifyPersistence", "notifyTTLSeconds", "harness", "pane"]}
       ]
     }
+  },
+  "context.preset": {
+    "card": {
+      "icon": "◈",
+      "color": "noun.context.preset",
+      "bgColor": "noun.context.preset.bg",
+      "eyebrowFields": ["slug", "officialOnly", "autoTag"],
+      "subtitleField": "directories",
+      "previewField": "description",
+      "metaFields": ["subscribeTags", "items", "updatedAt"],
+      "toggleFields": ["officialOnly", "starStatus", "pinStatus"],
+      "relationBadges": ["context", "tag", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["slug", "directories", "subscribeTags", "items", "contexts", "paths", "autoTag", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["slug", "autoTag"],
+        "badgeFields": ["officialOnly"],
+        "toggleFields": ["officialOnly", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "summary", "title": "Description & Notes", "kind": "prose", "fields": ["description", "notes"]},
+        {"id": "bundle", "title": "Bundle Contents", "kind": "card-grid", "fields": ["directories", "subscribeTags", "items", "contexts", "paths", "autoTag"]}
+      ]
+    }
+  },
+  "pipeline.phase": {
+    "card": {
+      "icon": "▸",
+      "color": "noun.pipeline.phase",
+      "bgColor": "noun.pipeline.phase.bg",
+      "eyebrowFields": ["executor", "slug", "timeoutSec"],
+      "subtitleField": "defaultAgent",
+      "previewField": "description",
+      "metaFields": ["recommendedModel", "loopBackTo", "action"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["context", "tag", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["slug", "executor", "defaultAgent", "recommendedModel", "command", "action", "loopBackTo", "timeoutSec", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["slug", "defaultAgent"],
+        "badgeFields": ["executor", "recommendedModel", "loopBackTo"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "prompt", "title": "Description & Prompt", "kind": "prose", "fields": ["description", "basePrompt"]},
+        {"id": "execution", "title": "Execution & Gates", "kind": "card-grid", "fields": ["executor", "defaultAgent", "recommendedModel", "defaultContexts", "command", "action", "checkSchema", "loopBackTo", "lockArtifacts", "timeoutSec"]}
+      ]
+    }
+  },
+  "pipeline": {
+    "card": {
+      "icon": "⟐",
+      "color": "noun.pipeline",
+      "bgColor": "noun.pipeline.bg",
+      "eyebrowFields": ["repoKind", "slug", "defaultRequireQA"],
+      "subtitleField": "slug",
+      "previewField": "description",
+      "metaFields": ["stages", "repoKind", "updatedAt"],
+      "toggleFields": ["defaultRequireQA", "starStatus", "pinStatus"],
+      "relationBadges": ["context", "tag", "note"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["slug", "repoKind", "defaultRequireQA", "stages", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["slug", "repoKind"],
+        "badgeFields": ["repoKind", "defaultRequireQA"],
+        "toggleFields": ["defaultRequireQA", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "summary", "title": "Workflow Overview", "kind": "prose", "fields": ["description"]},
+        {"id": "topology", "title": "Stages & Defaults", "kind": "card-grid", "fields": ["stages", "repoKind", "defaultRequireQA"]}
+      ]
+    }
+  },
+  "pipeline.config": {
+    "card": {
+      "icon": "⚙",
+      "color": "noun.pipeline.config",
+      "bgColor": "noun.pipeline.config.bg",
+      "eyebrowFields": ["pipeline", "defaultRequireQA", "refinerPreset"],
+      "subtitleField": "project",
+      "previewField": "description",
+      "metaFields": ["defaultAgent", "defaultModel", "slug"],
+      "toggleFields": ["defaultRequireQA", "refinerPreset", "starStatus"],
+      "relationBadges": ["pipeline", "project", "context"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["slug", "pipeline", "defaultAgent", "defaultModel", "defaultContexts", "defaultRequireQA", "refinerPreset", "project", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["slug", "pipeline", "project"],
+        "badgeFields": ["defaultAgent", "defaultModel"],
+        "toggleFields": ["defaultRequireQA", "refinerPreset", "starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "summary", "title": "Description", "kind": "prose", "fields": ["description"]},
+        {"id": "defaults", "title": "Bindings & Overrides", "kind": "card-grid", "fields": ["pipeline", "defaultAgent", "defaultModel", "defaultContexts", "stageOverrides", "project"]}
+      ]
+    }
+  },
+  "pipeline.run": {
+    "card": {
+      "icon": "▶",
+      "color": "noun.pipeline.run",
+      "bgColor": "noun.pipeline.run.bg",
+      "eyebrowFields": ["runStatus", "requireQA", "conflictCount"],
+      "subtitleField": "branch",
+      "previewField": "summary",
+      "metaFields": ["pipeline", "config", "currentStageIndex"],
+      "toggleFields": ["requireQA", "starStatus", "pinStatus"],
+      "relationBadges": ["pipeline.step", "lane", "checklist"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["runStatus", "branch", "baseBranch", "worktreePath", "conflictCount", "qaChecklist", "trialBin", "updatedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["branch", "pipeline", "config"],
+        "badgeFields": ["runStatus", "conflictCount", "currentStageIndex"],
+        "toggleFields": ["requireQA", "starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "summary", "title": "Run Summary", "kind": "prose", "fields": ["summary"]},
+        {"id": "workspace", "title": "Branch, Locks & QA", "kind": "card-grid", "fields": ["pipeline", "config", "lane", "project", "tasks", "repoPath", "baseBranch", "branch", "worktreePath", "contractSHA", "lockedFiles", "ownedGlobs", "touchedFiles", "conflictsWith", "qaChecklist", "trialBin"]}
+      ]
+    }
+  },
+  "pipeline.step": {
+    "card": {
+      "icon": "●",
+      "color": "noun.pipeline.step",
+      "bgColor": "noun.pipeline.step.bg",
+      "eyebrowFields": ["stepStatus", "executor", "attempt"],
+      "subtitleField": "stageSlug",
+      "previewField": "summary",
+      "metaFields": ["checkOverall", "agentProfile", "pane"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["pipeline.run", "pipeline.phase", "pane"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["run", "stage", "stageSlug", "attempt", "executor", "checkOverall", "startedAt", "finishedAt"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["run", "stageSlug"],
+        "badgeFields": ["stepStatus", "executor", "attempt", "checkOverall"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "summary", "title": "Step Summary", "kind": "prose", "fields": ["summary"]},
+        {"id": "execution", "title": "Execution & Checks", "kind": "card-grid", "fields": ["run", "stage", "stageSlug", "attempt", "executor", "agentProfile", "model", "pane", "checkOverall", "checkJSON", "newWorkJSON", "startedAt", "finishedAt"]}
+      ]
+    }
   }
 }

@@ -28,6 +28,18 @@ func (p *Prototype) registerPipelineSteps(steps map[string]func(values.RunState,
 	steps["pipeline.presets.seed"] = p.stepPipelinePresetsSeed
 }
 
+func (p *Prototype) pipelineNotify(rs values.RunState, tone, msg string) values.RunState {
+	screen := rs.Screen()
+	if p.reader != nil && len(screen.Layers()) > 0 {
+		if refreshed, err := screen.AtRev(p.reader.Rev()).RefreshTop(); err == nil {
+			screen = refreshed
+		} else {
+			screen = screen.AtRev(p.reader.Rev())
+		}
+	}
+	return rs.WithScreen(screen.Notify(values.Toast{Message: msg, Tone: tone}))
+}
+
 func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) values.RunState {
 	pipeRef, err := p.resolvePipelineRef(args, "pipeline", pipeline.KindPipeline)
 	if err != nil {
@@ -36,6 +48,44 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 	cfgRef, err := p.resolvePipelineRef(args, "config", pipeline.KindConfig)
 	if err != nil {
 		return rs.Fail(err)
+	}
+	hasExplicitStages := len(stringListArg(args, "stages")) > 0 || len(refList(args["stages"])) > 0
+	if !hasExplicitStages {
+		if specs, ok := args["stages"].([]pipeline.StageSpec); ok && len(specs) > 0 {
+			hasExplicitStages = true
+		}
+	}
+	if pipeRef.IsZero() && cfgRef.IsZero() && !hasExplicitStages {
+		configs, qerr := p.reader.Query(values.QuerySpec{Kind: pipeline.KindConfig, SortBy: "title"})
+		if qerr != nil {
+			return rs.Fail(qerr)
+		}
+		if configs.Len() == 0 {
+			return p.pipelineNotify(rs, "warning", "No pipeline configs found — run Seed Defaults (pipeline.presets.seed) first")
+		}
+		if len(rs.Screen().Layers()) > 0 {
+			params := values.Map{
+				"title": "Start Pipeline",
+				"items": configs,
+			}
+			return p.openRecordPicker(rs, "modal.picker", params, func(state values.RunState, picked values.Record) values.RunState {
+				nextArgs := make(values.Args, len(args)+2)
+				for k, v := range args {
+					nextArgs[k] = v
+				}
+				nextArgs["config"] = picked.Ref()
+				if _, hasQA := nextArgs["requireQA"]; !hasQA {
+					nextArgs["requireQA"] = p.settings.Bool("pipeline.qa.defaultRequired", true)
+				}
+				return state.WithScreen(state.Screen().Pop()).Invoke(values.Command{
+					Verb: "pipeline.start",
+					Args: nextArgs,
+				})
+			})
+		}
+		if first, ok := configs.First(); ok {
+			cfgRef = first.Ref()
+		}
 	}
 	tasks := refList(args["tasks"])
 	laneRef, _ := args.Ref("lane")
@@ -93,7 +143,8 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 			}
 		}
 	}
-	return rs.WithValue(args.String("as", ""), runSummaryMap(run))
+	out := rs.WithValue(args.String("as", ""), runSummaryMap(run))
+	return p.pipelineNotify(out, "success", fmt.Sprintf("Started pipeline run: %s", run.Title()))
 }
 
 func (p *Prototype) stepPipelineCheck(rs values.RunState, args values.Args) values.RunState {
@@ -140,7 +191,17 @@ func (p *Prototype) stepPipelineCheck(rs values.RunState, args values.Args) valu
 		summary = violation.Error()
 	}
 
-	return rs.WithValue(args.String("as", ""), values.Map{
+	toastTone := "success"
+	toastMsg := "Pipeline check passed (0 conflicts)"
+	if violation.HasViolations() {
+		toastTone = "warning"
+		toastMsg = fmt.Sprintf("Pipeline check failed: %s", violation.Error())
+	} else if updated.ConflictCount() > 0 {
+		toastTone = "warning"
+		toastMsg = fmt.Sprintf("Pipeline check: %d conflict(s) detected", updated.ConflictCount())
+	}
+
+	out := rs.WithValue(args.String("as", ""), values.Map{
 		"run":           updated.Ref(),
 		"passed":        passed,
 		"dryRun":        dryRun,
@@ -152,6 +213,7 @@ func (p *Prototype) stepPipelineCheck(rs values.RunState, args values.Args) valu
 		"safeToMerge":   safeToMerge,
 		"summary":       summary,
 	})
+	return p.pipelineNotify(out, toastTone, toastMsg)
 }
 
 func (p *Prototype) stepPipelineSubmitCheck(rs values.RunState, args values.Args) values.RunState {
@@ -177,7 +239,20 @@ func (p *Prototype) stepPipelineSubmitCheck(rs values.RunState, args values.Args
 		created := p.createFollowUpTasks(run, check.NewWork.Tasks)
 		out["createdTasks"] = created
 	}
-	return rs.WithValue(args.String("as", ""), out)
+	stageSlug := currentStageSlug(run)
+	toastMsg := fmt.Sprintf("Pipeline run %s", run.Status())
+	if stageSlug != "" {
+		toastMsg = fmt.Sprintf("Pipeline run %s · stage %s", run.Status(), stageSlug)
+	}
+	toastTone := "success"
+	switch run.Status() {
+	case pipeline.RunStatusFailed, pipeline.RunStatusPaused, "qa_failed", "cancelled":
+		toastTone = "warning"
+	}
+	if strings.EqualFold(check.OverallStatus, "fail") || strings.EqualFold(check.OverallStatus, "need_input") {
+		toastTone = "warning"
+	}
+	return p.pipelineNotify(rs.WithValue(args.String("as", ""), out), toastTone, toastMsg)
 }
 
 func (p *Prototype) stepPipelineConflicts(rs values.RunState, args values.Args) values.RunState {
@@ -201,13 +276,26 @@ func (p *Prototype) stepPipelineConflicts(rs values.RunState, args values.Args) 
 		conflicts = report.ConflictsFor(focusRef)
 	}
 
-	return rs.WithValue(args.String("as", ""), values.Map{
+	toastTone := "info"
+	toastMsg := "No active pipeline runs"
+	if len(runs) > 0 {
+		safeCount := len(report.SafeToMerge())
+		if len(conflicts) > 0 {
+			toastTone = "warning"
+			toastMsg = fmt.Sprintf("%d runs safe to merge · %d conflict pair(s)", safeCount, len(conflicts))
+		} else {
+			toastMsg = fmt.Sprintf("%d runs safe to merge · 0 conflicts", safeCount)
+		}
+	}
+
+	out := rs.WithValue(args.String("as", ""), values.Map{
 		"runCount":         len(runs),
 		"hasConflicts":     report.HasConflicts(),
 		"hasFileConflicts": report.HasFileConflicts(),
 		"safeToMerge":      report.SafeToMerge(),
 		"conflicts":        formatConflicts(conflicts),
 	})
+	return p.pipelineNotify(out, toastTone, toastMsg)
 }
 
 func (p *Prototype) resolvePipelineRef(args values.Args, key, kind string) (values.Ref, error) {

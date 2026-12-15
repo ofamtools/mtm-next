@@ -290,5 +290,9 @@
   {"key": "pipeline.resources.minFreeDiskGB", "value": 15, "description": "Gate new pipeline runs/worktrees when free disk space drops below this many gigabytes."},
   {"key": "pipeline.resources.maxCPUPercent", "value": 85, "description": "Gate new heavy workers when host CPU usage reaches or exceeds this percentage."},
   {"key": "pipeline.resources.maxActiveWorktrees", "value": 8, "description": "Gate creating additional worktrees when active worktree count reaches this limit."},
-  {"key": "pipeline.resources.autoPurgeWhenIdle", "value": true, "description": "Automatically purge configured cache directories when disk is low and all workers are idle."}
+  {"key": "pipeline.resources.autoPurgeWhenIdle", "value": true, "description": "Automatically purge configured cache directories when disk is low and all workers are idle."},
+  {"key": "pipelines.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipelines page region layout: default workspace geometry, three-pane, columns, or rows."},
+  {"key": "pipeline_config.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Config page region layout: default workspace geometry, three-pane, columns, or rows."},
+  {"key": "context_presets.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Context Presets page region layout: default workspace geometry, three-pane, columns, or rows."},
+  {"key": "pipeline_playground.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Playground page region layout: default workspace geometry, three-pane, columns, or rows."}
 ]

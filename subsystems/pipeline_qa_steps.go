@@ -31,13 +31,21 @@ func (p *Prototype) stepPipelineQAOpen(rs values.RunState, args values.Args) val
 
 	if existingRef := run.QAChecklistRef(); !existingRef.IsZero() && len(items) == 0 && !args.Bool("recreate", false) {
 		if existing, oerr := p.checklists.Open(existingRef); oerr == nil {
-			return rs.WithValue(args.String("as", ""), values.Map{
+			out := values.Map{
 				"checklist": existing.Ref(),
 				"run":       run.Ref(),
 				"itemCount": len(existing.Items()),
 				"title":     existing.Title(),
 				"existing":  true,
-			})
+			}
+			next := p.pipelineNotify(rs.WithValue(args.String("as", ""), out), "success", fmt.Sprintf("Opened QA checklist (%d items)", len(existing.Items())))
+			if len(next.Screen().Layers()) > 0 && !args.Bool("noNavigate", false) {
+				next = next.Invoke(values.Command{
+					Verb: "route.open",
+					Args: values.Args{"view": "checklist_items", "ref": existing.Ref()},
+				})
+			}
+			return next
 		}
 	}
 
@@ -83,13 +91,21 @@ func (p *Prototype) stepPipelineQAOpen(rs values.RunState, args values.Args) val
 		_, _ = p.records.Writer().Relate("qaChecklist", taskRef, cl.Ref())
 	}
 
-	return rs.WithValue(args.String("as", ""), values.Map{
+	out := values.Map{
 		"checklist":      cl.Ref(),
 		"run":            run.Ref(),
 		"itemCount":      len(cl.Items()),
 		"title":          cl.Title(),
 		"trialLaunchCmd": plan.TrialLaunchCmd,
-	})
+	}
+	next := p.pipelineNotify(rs.WithValue(args.String("as", ""), out), "success", fmt.Sprintf("Opened QA checklist (%d items)", len(cl.Items())))
+	if len(next.Screen().Layers()) > 0 && !args.Bool("noNavigate", false) {
+		next = next.Invoke(values.Command{
+			Verb: "route.open",
+			Args: values.Args{"view": "checklist_items", "ref": cl.Ref()},
+		})
+	}
+	return next
 }
 
 func (p *Prototype) stepPipelineQAComplete(rs values.RunState, args values.Args) values.RunState {
@@ -137,7 +153,7 @@ func (p *Prototype) stepPipelineQAComplete(rs values.RunState, args values.Args)
 		if err != nil {
 			return rs.Fail(err)
 		}
-		return rs.WithValue(args.String("as", ""), values.Map{
+		out := rs.WithValue(args.String("as", ""), values.Map{
 			"run":           updated.Ref(),
 			"checklist":     cl.Ref(),
 			"passed":        true,
@@ -148,6 +164,7 @@ func (p *Prototype) stepPipelineQAComplete(rs values.RunState, args values.Args)
 			"passedCount":   punch.PassedCount,
 			"failedCount":   0,
 		})
+		return p.pipelineNotify(out, "success", "QA passed — run ready to merge")
 	}
 
 	summary := punch.Markdown
@@ -161,7 +178,7 @@ func (p *Prototype) stepPipelineQAComplete(rs values.RunState, args values.Args)
 	}
 	_, _ = p.records.Writer().Patch(runRef, values.Map{"summary": summary})
 
-	return rs.WithValue(args.String("as", ""), values.Map{
+	out := rs.WithValue(args.String("as", ""), values.Map{
 		"run":           updated.Ref(),
 		"checklist":     cl.Ref(),
 		"passed":        false,
@@ -172,6 +189,7 @@ func (p *Prototype) stepPipelineQAComplete(rs values.RunState, args values.Args)
 		"failedCount":   punch.FailedCount,
 		"punchList":     punch,
 	})
+	return p.pipelineNotify(out, "warning", fmt.Sprintf("QA punch list (%d items) sent back to implementation", punch.FailedCount))
 }
 
 func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args) values.RunState {
@@ -232,7 +250,7 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 		out["dispatched"] = true
 		out["config"] = cfgRef
 		out["ideaCount"] = len(ideas)
-		return rs.WithValue(args.String("as", ""), out)
+		return p.pipelineNotify(rs.WithValue(args.String("as", ""), out), "success", fmt.Sprintf("Refining %d idea(s)...", len(ideas)))
 	}
 
 	selection, err := p.refiner.CollectSubtree(ideas...)
@@ -261,7 +279,7 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 	for _, ref := range ideas {
 		_, _ = p.records.Writer().Relate("about", stagedDoc.Ref(), ref)
 	}
-	return rs.WithValue(args.String("as", ""), values.Map{
+	out := rs.WithValue(args.String("as", ""), values.Map{
 		"dispatched": false,
 		"mode":       "staged",
 		"document":   stagedDoc.Ref(),
@@ -271,6 +289,7 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 		"nodeCount":  len(selection.Nodes()),
 		"prompt":     combinedPrompt,
 	})
+	return p.pipelineNotify(out, "success", fmt.Sprintf("Refining %d idea(s)...", len(ideas)))
 }
 
 func (p *Prototype) defaultQAItemsForRun(run pipeline.Run) []pipeline.QAItemSpec {

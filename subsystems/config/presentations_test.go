@@ -11,6 +11,8 @@ import (
 var expectedWorkUserNouns = []string{
 	// Work & Planning
 	"task", "project", "lane", "queue", "checklist", "checklist_item", "reminder", "refinement", "review_deck",
+	// Pipelines & Presets
+	"context.preset", "pipeline.phase", "pipeline", "pipeline.config", "pipeline.run", "pipeline.step",
 	// Agent & Session
 	"pane", "turn", "run", "question", "message", "signal", "agent.profile", "agent.role",
 	// Knowledge & Context

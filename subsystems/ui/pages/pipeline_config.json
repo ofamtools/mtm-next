@@ -2,39 +2,36 @@
   "id": "pipeline_config",
   "title": "Pipeline Config",
   "description": "Preset Workshop: configure agent profiles, models, context presets, pipeline phases, pipelines, and pipeline configs.",
-  "focus": "configs",
-  "layout": "rows",
+  "focus": "types",
+  "layout": "three-pane",
   "layoutSetting": "pipeline_config.layout",
   "live": true,
   "regions": [
     {
-      "id": "agents",
-      "title": "Agent Profiles",
-      "kind": "list",
+      "id": "types",
+      "title": "Preset Types",
+      "kind": "nav",
       "baseMode": "browse",
       "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
       "columns": [
-        "name",
-        "role",
-        "harness",
-        "model",
-        "reasoningLevel",
-        "source"
+        "plural",
+        "count"
       ],
       "source": {
-        "from": "query",
-        "kind": "agent.profile",
-        "queryFilter": true
+        "from": "nouns",
+        "kinds": [
+          "pipeline.config",
+          "pipeline",
+          "pipeline.phase",
+          "agent.profile",
+          "model",
+          "context.preset"
+        ]
       }
     },
     {
-      "id": "models",
-      "title": "Models",
+      "id": "catalog",
+      "title": "Records",
       "kind": "list",
       "baseMode": "browse",
       "viewKey": "table",
@@ -43,85 +40,7 @@
         "cards",
         "rich"
       ],
-      "columns": [
-        "name",
-        "provider",
-        "family",
-        "contextLimit",
-        "harnesses"
-      ],
-      "source": {
-        "from": "query",
-        "kind": "model",
-        "queryFilter": true
-      }
-    },
-    {
-      "id": "contexts",
-      "title": "Context Presets",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "columns": [
-        "title",
-        "slug",
-        "contexts",
-        "paths"
-      ],
-      "source": {
-        "from": "query",
-        "kind": "context.preset",
-        "queryFilter": true
-      }
-    },
-    {
-      "id": "phases",
-      "title": "Pipeline Phases",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "columns": [
-        "title",
-        "slug",
-        "executor",
-        "defaultAgent",
-        "recommendedModel",
-        "loopBackTo"
-      ],
-      "source": {
-        "from": "query",
-        "kind": "pipeline.phase",
-        "queryFilter": true
-      }
-    },
-    {
-      "id": "pipelines",
-      "title": "Pipelines",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "columns": [
-        "title",
-        "slug",
-        "repoKind",
-        "defaultRequireQA",
-        "stages"
-      ],
+      "follows": "types",
       "outline": {
         "richHeader": {
           "actions": [
@@ -129,62 +48,29 @@
               "label": "Seed Defaults",
               "command": "pipeline.presets.seed"
             },
-            {
-              "label": "Open Pipelines",
-              "command": "route.open",
-              "args": {
-                "view": "pipelines"
-              }
-            }
-          ]
-        }
-      },
-      "source": {
-        "from": "query",
-        "kind": "pipeline",
-        "queryFilter": true
-      }
-    },
-    {
-      "id": "configs",
-      "title": "Pipeline Configs",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "cards",
-        "rich"
-      ],
-      "columns": [
-        "title",
-        "slug",
-        "pipeline",
-        "defaultAgent",
-        "defaultModel",
-        "refinerPreset",
-        "defaultRequireQA"
-      ],
-      "outline": {
-        "richHeader": {
-          "actions": [
             {
               "label": "Start Pipeline",
-              "command": "pipeline.start",
+              "command": "pipeline.start"
+            },
+            {
+              "label": "Context Presets",
+              "command": "route.open",
               "args": {
-                "config": "$ref"
+                "view": "context_presets"
               }
             },
             {
-              "label": "Seed Defaults",
-              "command": "pipeline.presets.seed"
+              "label": "Playground",
+              "command": "route.open",
+              "args": {
+                "view": "pipeline_playground"
+              }
             }
           ]
         }
       },
       "source": {
         "from": "query",
-        "kind": "pipeline.config",
         "queryFilter": true
       }
     },
@@ -193,7 +79,7 @@
       "title": "Detail",
       "kind": "detail",
       "viewKey": "show",
-      "follows": "configs",
+      "follows": "catalog",
       "source": {
         "from": "record"
       }
