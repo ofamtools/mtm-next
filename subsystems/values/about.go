@@ -75,38 +75,61 @@ func CurrentAbout() AboutInfo {
 		Changelog: strings.TrimSpace(embeddedChangelog),
 	}
 	if bi, ok := debug.ReadBuildInfo(); ok {
-		if info.Version == "dev" && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
-			info.Version = bi.Main.Version
-		}
-		for _, s := range bi.Settings {
-			switch s.Key {
-			case "vcs.revision":
-				info.Commit = s.Value
-				if len(s.Value) >= 7 {
-					info.ShortSHA = s.Value[:7]
-				} else {
-					info.ShortSHA = s.Value
-				}
-			case "vcs.time":
-				info.BuiltAt = s.Value
-			case "vcs.modified":
-				info.Dirty = s.Value == "true"
-			}
-		}
-		for _, dep := range bi.Deps {
-			mv := ModuleVersion{Path: dep.Path, Version: dep.Version}
-			if dep.Replace != nil {
-				mv.Replaced = strings.TrimSpace(dep.Replace.Path + " " + dep.Replace.Version)
-			}
+		build := BinaryBuildInfo(bi, info.Version, "")
+		info.Version, info.Commit, info.ShortSHA = build.Version, build.Commit, build.ShortSHA
+		info.Dirty, info.BuiltAt = build.Dirty, build.BuiltAt
+		for _, dep := range build.Deps {
 			if strings.HasPrefix(dep.Path, "ofam.dev/") {
-				info.OfamDeps = append(info.OfamDeps, mv)
+				info.OfamDeps = append(info.OfamDeps, dep)
 			} else if isCoreDep(dep.Path) {
-				info.CoreDeps = append(info.CoreDeps, mv)
+				info.CoreDeps = append(info.CoreDeps, dep)
 			}
 		}
 	}
 	sortModuleVersions(info.OfamDeps)
 	sortModuleVersions(info.CoreDeps)
+	return info
+}
+
+// RunningBuild snapshots process build metadata, including all linked modules.
+func RunningBuild(path string) AboutBinaryInfo {
+	bi, _ := debug.ReadBuildInfo()
+	return BinaryBuildInfo(bi, BuildVersion(), path)
+}
+
+// BinaryBuildInfo projects running or installed Go build metadata.
+func BinaryBuildInfo(bi *debug.BuildInfo, version, path string) AboutBinaryInfo {
+	info := AboutBinaryInfo{Version: version, BinaryPath: path}
+	if bi == nil {
+		return info
+	}
+	if (version == "dev" || version == "") && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		info.Version = bi.Main.Version
+	}
+	for _, setting := range bi.Settings {
+		switch setting.Key {
+		case "vcs.revision":
+			info.Commit = setting.Value
+			info.ShortSHA = setting.Value[:min(len(setting.Value), 7)]
+		case "vcs.time":
+			info.BuiltAt = setting.Value
+		case "vcs.modified":
+			info.Dirty = setting.Value == "true"
+		}
+	}
+	// The Go tool annotates module builds from dirty checkouts separately
+	// from the release version injected by the linker.
+	if info.Dirty {
+		info.Version = strings.TrimSuffix(info.Version, "+dirty")
+	}
+	for _, dep := range bi.Deps {
+		mv := ModuleVersion{Path: dep.Path, Version: dep.Version}
+		if dep.Replace != nil {
+			mv.Replaced = strings.TrimSpace(dep.Replace.Path + " " + dep.Replace.Version)
+		}
+		info.Deps = append(info.Deps, mv)
+	}
+	sortModuleVersions(info.Deps)
 	return info
 }
 
@@ -127,6 +150,14 @@ func sortModuleVersions(mods []ModuleVersion) {
 
 // Markdown formats AboutInfo as a clean scannable Markdown page.
 func (a AboutInfo) Markdown() string {
+	if a.Changelog == "" {
+		return a.BuildMarkdown()
+	}
+	return a.BuildMarkdown() + "---\n\n" + a.Changelog + "\n"
+}
+
+// BuildMarkdown formats build identity and dependencies.
+func (a AboutInfo) BuildMarkdown() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s %s\n\n", a.Name, a.Version)
 	commit := a.ShortSHA
@@ -171,10 +202,5 @@ func (a AboutInfo) Markdown() string {
 		b.WriteString("\n")
 	}
 
-	if a.Changelog != "" {
-		b.WriteString("---\n\n")
-		b.WriteString(a.Changelog)
-		b.WriteString("\n")
-	}
 	return b.String()
 }

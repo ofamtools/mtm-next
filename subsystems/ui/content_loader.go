@@ -17,7 +17,11 @@ import (
 // the same source their renderer uses.
 func (a *PageAssembler) prepareMarkdownSource(spec *values.RegionSpec) error {
 	if spec.Markdown == "" {
-		spec.Markdown = values.Args(a.route.Params).String("markdown", "")
+		if prepared, ok := a.route.Params["markdown"].(values.MarkdownContent); ok {
+			spec.Markdown = string(prepared)
+		} else {
+			spec.Markdown = values.Args(a.route.Params).String("markdown", "")
+		}
 	}
 	if a.loader == nil || a.loader.views == nil {
 		return nil

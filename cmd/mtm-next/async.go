@@ -43,15 +43,7 @@ func pageLoadCmd(ctx context.Context, proto *subsystems.Prototype, fx values.Eff
 		if ctx.Err() != nil {
 			return nil
 		}
-		var (
-			page values.Page
-			err  error
-		)
-		if refresh {
-			page, err = proto.UI().OpenRefresh(route)
-		} else {
-			page, err = proto.UI().Open(route)
-		}
+		page, err := proto.LoadPage(ctx, route, refresh)
 		if ctx.Err() != nil {
 			return nil
 		}

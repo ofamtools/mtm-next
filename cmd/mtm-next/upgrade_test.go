@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/terminal"
 )
 
@@ -54,19 +55,19 @@ func TestResolveUpgradeBinaryAndCrossNameSwitch(t *testing.T) {
 	noPath := func(string) (string, error) { return "", errors.New("not in PATH") }
 
 	// 1. Auto stays on mtm-next when installed.
-	got, switched, err := resolveUpgradeBinary("auto", mtmNext, homeBin, noPath, os.Stat)
+	got, switched, err := filesystem.ResolveUpgradeBinary("auto", mtmNext, homeBin, noPath, os.Stat)
 	if err != nil || got != mtmNext || switched {
 		t.Fatalf("auto mtm-next = (%q, %v, %v)", got, switched, err)
 	}
 
 	// 2. Explicit switch mtm-next -> mtm.
-	got, switched, err = resolveUpgradeBinary("mtm", mtmNext, homeBin, noPath, os.Stat)
+	got, switched, err = filesystem.ResolveUpgradeBinary("mtm", mtmNext, homeBin, noPath, os.Stat)
 	if err != nil || got != mtm || !switched {
 		t.Fatalf("switch to mtm = (%q, %v, %v)", got, switched, err)
 	}
 
 	// 3. Explicit switch mtm -> mtm-next.
-	got, switched, err = resolveUpgradeBinary("mtm-next", mtm, homeBin, noPath, os.Stat)
+	got, switched, err = filesystem.ResolveUpgradeBinary("mtm-next", mtm, homeBin, noPath, os.Stat)
 	if err != nil || got != mtmNext || !switched {
 		t.Fatalf("switch to mtm-next = (%q, %v, %v)", got, switched, err)
 	}
@@ -75,7 +76,7 @@ func TestResolveUpgradeBinaryAndCrossNameSwitch(t *testing.T) {
 	if err := os.Remove(mtmNext); err != nil {
 		t.Fatal(err)
 	}
-	got, switched, err = resolveUpgradeBinary("auto", mtmNext, homeBin, noPath, os.Stat)
+	got, switched, err = filesystem.ResolveUpgradeBinary("auto", mtmNext, homeBin, noPath, os.Stat)
 	if err != nil || got != mtm || !switched {
 		t.Fatalf("auto fallback mtm-next->mtm = (%q, %v, %v)", got, switched, err)
 	}
