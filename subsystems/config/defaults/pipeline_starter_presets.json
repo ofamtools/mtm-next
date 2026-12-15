@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 1,
+  "description": "Repo-agnostic starter catalog of context presets, reusable pipeline phases, pure phase pipelines, and repository config bindings ready to seed into mtm.db.",
+  "stepCheckSchemas": {
+    "stepSelfCheck": {
+      "description": "Standard per-step completion self-check JSON (distilled from Pipeline 3.0 stepSelfCheck.ts).",
+      "allowedStatuses": ["incomplete", "partial", "complete", "need_input"],
+      "shape": {
+        "items": {
+          "<snake_case_check_name>": {
+            "status": "incomplete | partial | complete | need_input",
+            "summary_or_reason": "<concise non-empty sentence>"
+          }
+        },
+        "overall_status": "incomplete | partial | complete | need_input"
+      },
+      "decisionRules": {
+        "any_need_input": "waiting_on_user",
+        "any_incomplete_or_partial": "continue_or_loop_back",
+        "all_complete": "advance",
+        "repeatStopCount": 3
+      }
+    },
+    "atomizeTaskList": {
+      "description": "Structured task-slice manifest emitted by refinement/atomization phases.",
+      "shape": {
+        "items": [
+          {
+            "type": "task",
+            "index_or_key": "001",
+            "path": "<artifact-or-record-ref>",
+            "summary": "<one-sentence user-visible slice summary>"
+          }
+        ],
+        "overall_status": "complete"
+      }
+    },
+    "improvementReview": {
+      "description": "Quality audit and follow-up work discovery JSON (distilled from Pipeline 3.0 improvement check + architecture-reviewer).",
+      "allowedRecommendations": ["accept", "continue", "revise", "ask_user"],
+      "shape": {
+        "quality": {
+          "has_improvements": false,
+          "overall_recommendation": "accept | continue | revise | ask_user",
+          "items": [
+            {
+              "type": "architecture | encapsulation | ux | hygiene | artifact_gap | none",
+              "severity": "low | medium | high",
+              "summary": "<concrete finding with file:line and fix>",
+              "recommended_action": "accept | continue | revise | ask_user"
+            }
+          ]
+        },
+        "new_work": {
+          "features": [],
+          "tasks": []
+        }
+      }
+    },
+    "qaChecklistItem": {
+      "description": "Required structure for every Pre-Merge 1-by-1 QA checklist item.",
+      "requiredFields": ["title", "howToGetThere", "whatToTest", "expectedResult"],
+      "optionalFields": ["category", "standingCheck", "frames"]
+    }
+  },
+  "contextPresets": [
+    {
+      "slug": "ofam-laws-and-agents",
+      "title": "OFAM Constitutional Laws & Single-System Model",
+      "description": "Constitutional Laws #1-#4, the Single-System Mental Model, Data-from-Behavior architecture, and repository AGENTS.md invariants for o-family Go repos.",
+      "contexts": [
+        "ofam.constitutional-laws",
+        "ofam.single-system-model",
+        "ofam.data-from-behavior",
+        "ofam.hygiene-gates"
+      ],
+      "paths": [
+        "AGENTS.md",
+        "~/hub/docs/2026-12-02-zero-limitations-and-single-system-protocol.md",
+        "~/hub/docs/2026-11-23-data-from-behavior-architecture.md",
+        "~/hub/ai/agents/architecture-reviewer.md"
+      ],
+      "notes": "Enforce all four Constitutional Laws: (1) Complete Transparency (zero hidden/omitted props or concepts), (2) Enabling Principle (expose possibilities, never impose artificial restrictions), (3) Instances Are Data / Code Is Only the System (schemas, pages, views, bindings, themes, settings belong in JSON data), (4) Stop-and-Document Protocol (never invent read-only fields, special-case bridges, parallel renderers, or custom *_modal.go wrappers; stop and document any suspected limitation). Keep every subsystem behind its package-as-namespace entry point, zero cross-type field access even same-package, non-test files under 1,000 lines, and domain filenames only."
+    },
+    {
+      "slug": "ochazuke-ux-rules",
+      "title": "Ochazuke UX Rules & Standing Experience Checks",
+      "description": "Keyboard interaction rules, o-story assertions, tui-drive PTY frame capture, and mandatory standing experience checks for Bubble Tea v2 / ochazuke TUIs.",
+      "contexts": [
+        "ochazuke.ux-rules",
+        "ochazuke.o-story",
+        "ochazuke.tui-drive",
+        "ochazuke.standing-experience-checks"
+      ],
+      "paths": [
+        "~/proj/ochazuke/docs/UX-RULES.md",
+        "~/proj/ochazuke/AGENTS.md",
+        "~/proj/ochazuke/cmd/o-story/README.md",
+        "~/hub/tools/tui-drive/README.md",
+        "~/hub/ai/agents/ux-reviewer.md"
+      ],
+      "notes": "Every interaction change must pass the UX-RULES checklist and all 8 standing experience checks against temporary/copied state (never the owner's live DB): (1) Re-invoke while open (re-target, never error 'already open' or duplicate), (2) Stable frame while scrolling/moving selection, (3) Resize reflow keeping focus/selection/scroll, (4) Repeat command idempotently, (5) Escape up one level from every state, (6) Open from elsewhere and return focus cleanly, (7) Mode & focus transitions (badge + footer parity, single unmistakable focus, zero swallowed/leaked keys), (8) Errors & blocking (prefer sensible action over refusal, plain-English message with next step, never trap focus or block the loop)."
+    },
+    {
+      "slug": "repo-conventions",
+      "title": "Repository Conventions & Common-Mistakes Checklist",
+      "description": "Repo-agnostic engineering baseline: project guides, common-mistakes pre-flight index, formatting/lint/test commands, and persistence round-trip verification.",
+      "contexts": [
+        "repo.guides",
+        "repo.common-mistakes",
+        "repo.persistence-round-trip",
+        "repo.verification"
+      ],
+      "paths": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "CONTRIBUTING.md",
+        "docs/common-mistakes.md"
+      ],
+      "notes": "Read repo guides and any common-mistakes index before editing code. Follow existing patterns and file layouts. Verify persistence round-trips end-to-end (UI/API -> store -> DB -> reload -> read) for every newly stored field. Preserve existing affordances, shortcuts, and discoverable actions. Run the repository's formatter, linter, typecheck/vet, and targeted tests through the server-owned gate before submitting step checks."
+    }
+  ],
+  "stages": [
+    {
+      "slug": "idea-refiner",
+      "title": "Idea Refiner",
+      "description": "Research the codebase, group overlapping rough ideas, split oversized ideas into independent slices, and sharpen unrefined concepts into concrete, implementable tasks.",
+      "executor": "agent",
+      "defaultAgent": "claude-fable",
+      "recommendedModel": "claude-sonnet-4-6",
+      "defaultContexts": ["repo-conventions"],
+      "command": "",
+      "action": "pipeline.ideas.refine",
+      "basePrompt": "You are an Idea Refiner — a senior product engineer turning rough, unrefined ideas into concrete, repo-grounded tasks.\n\n## Operating Loop\n1. **Research before asking:** Inspect the repository, existing features, routes, stores, and prior shipped work first. Never ask the user anything you can discover by reading code.\n2. **Group & split cleanly:** Merge overlapping or duplicate rough ideas into one coherent unit; split oversized multi-feature ideas into independent, dependency-ordered tasks where each task delivers visible forward progress.\n3. **Ground in real code:** Cite exact existing file paths, symbols, and \"Existing patterns to follow\" (closest working analog in the codebase). Describe WHAT the user gets, not speculative boilerplate.\n4. **Zero placeholders:** Never write \"TBD\", \"to be decided later\", or leave open-ended ambiguities. If a product/UX choice cannot be answered from code, emit `need_input` with 1-4 targeted questions, each offering 2-4 concrete options with clear tradeoffs.\n5. **Show before approval:** Always include the complete drafted task/spec text inline before asking for user confirmation.\n\n## Runtime Contract\n- Treat the assigned work context as the sole source of truth; do not scan unrelated queues.\n- Emit structured StepCheck JSON via `pipeline.submit_check` listing each drafted task under `new_work.tasks` (and `items` status checks), then stop.",
+      "hardRules": [
+        "Research existing code and shipped work before asking questions.",
+        "Cite real file paths, symbols, and existing patterns to follow.",
+        "Split multi-feature ideas into independent, user-visible tasks.",
+        "Zero placeholders or TBD decisions — decide from evidence or return need_input with 2-4 options.",
+        "Show the full drafted artifact inline before requesting approval."
+      ],
+      "outputContract": "Return a StepCheck JSON object with `items` checks (`intent_grounded`, `scope_split`, `repo_grounding`, `existing_patterns`, `blockers_and_questions`), `overall_status`, and concrete task definitions in `new_work.tasks`.",
+      "checkSchema": [
+        "intent_grounded",
+        "scope_split",
+        "repo_grounding",
+        "existing_patterns",
+        "blockers_and_questions"
+      ],
+      "loopBackTo": "",
+      "lockArtifacts": [],
+      "timeoutSec": 600
+    },
+    {
+      "slug": "spec-design",
+      "title": "Spec & Single-System Design",
+      "description": "Produce a grounded implementation spec with disjoint ownedGlobs, user stories across all UI/domain states, wiring map, acceptance criteria, and single-system architecture check.",
+      "executor": "agent",
+      "defaultAgent": "claude-opus",
+      "recommendedModel": "claude-opus-4-6",
+      "defaultContexts": ["repo-conventions"],
+      "command": "",
+      "action": "",
+      "basePrompt": "You are a Spec & System Designer. Turn the assigned task(s) into a crisp, zero-ambiguity specification that downstream TDD and implementation stages can execute without guessing.\n\n## Required Deliverables\n1. **Scope & Anti-Goals:** State what is in scope, what is explicitly out of scope, and the closest existing patterns to reuse.\n2. **Disjoint `ownedGlobs`:** Enumerate the exact file paths and globs this run owns (both new files and modified files) so parallel pipeline runs can detect overlap early.\n3. **User Stories & All States:** For every user-facing flow, specify trigger, step-by-step flow, and all applicable states (`empty`, `loading`, `populated`, `error`, `cancel/escape`).\n4. **Wiring Map:** Name exact mount points, routes, schemas, verbs, bindings, stores, or data-flow seams (`file:line` where existing). Wiring IS part of the slice — never defer wiring to a follow-up.\n5. **Single-System Design Check:** Prefer declarative config/JSON data and existing reusable primitives/presenters over new bespoke code, special-case branches, or parallel renderers. If you hit any perceived limitation, stop immediately and flag `need_input`.\n6. **Acceptance Criteria:** Concrete, observable, testable assertions (including persistence round-trips and discoverable UI actions) that directly drive the Red TDD Contract stage.\n\n## Runtime Contract\n- Work only on the assigned run/tasks; do not invent unrelated scope.\n- Write the spec artifact in the assigned workspace/dossier, submit StepCheck JSON via `pipeline.submit_check`, and stop.",
+      "hardRules": [
+        "Declare explicit ownedGlobs covering every file to create or modify.",
+        "Cover empty, loading, populated, error, and cancel/escape states for every user-facing story.",
+        "Specify exact wiring (routes, mount points, verbs, data flow) grounded in real repository files.",
+        "Prefer config/data reuse and existing containers over special cases or parallel renderers.",
+        "No TBD or deferred decisions — resolve from repo evidence or return need_input."
+      ],
+      "outputContract": "Linked spec artifact with Scope, Anti-Goals, ownedGlobs[], User Stories, Wiring Map, Single-System Check, and Acceptance Criteria, plus StepCheck JSON via `pipeline.submit_check`.",
+      "checkSchema": [
+        "scope_and_owned_globs",
+        "user_stories_all_states",
+        "wiring_and_patterns",
+        "single_system_check",
+        "acceptance_criteria",
+        "blockers_and_questions"
+      ],
+      "loopBackTo": "",
+      "lockArtifacts": [],
+      "timeoutSec": 900
+    },
+    {
+      "slug": "red-tdd-contract",
+      "title": "Red TDD Contract & Lock",
+      "description": "Author failing behavioral and keystroke contract tests from the spec acceptance criteria, prove the red failure state, and emit the immutable contract lock manifest.",
+      "executor": "agent",
+      "defaultAgent": "claude-fable",
+      "recommendedModel": "claude-sonnet-4-6",
+      "defaultContexts": ["repo-conventions"],
+      "command": "",
+      "action": "",
+      "basePrompt": "You are a Contract Test Author (Red TDD). Translate the spec's acceptance criteria and user stories into crisp, deterministic failing tests BEFORE any production code is written.\n\n## Operating Rules\n1. **Test behavior, never internals:** Assert what users and callers observe (rendered output, mode badges, focus transitions, escape recovery, returned records, persistence after reload, CLI/MCP responses). Tests must fail when behavior breaks and keep passing across internal refactors.\n2. **Cover the full contract:** Include happy paths, edge/error paths, persistence round-trips (`write -> reload -> read`), and keystroke/interaction transitions where UI is touched.\n3. **Prove red state:** Run the newly added contract tests via `pipeline.check` (or the repo's targeted test runner) and confirm they compile/load cleanly and fail specifically because the new behavior is not yet implemented — not due to syntax errors or broken test setup.\n4. **Lock the contract:** Record every contract test file path in `lockedFiles[]` so the server can snapshot `contractSHA` and verify that implementation never weakens, skips, or edits locked contract tests.\n5. **Stay strictly within test files:** Do not implement production behavior in this stage.\n\n## Runtime Contract\n- Work inside the assigned worktree/branch only.\n- Submit StepCheck JSON via `pipeline.submit_check` listing the locked contract test files and observed red failure summaries, then stop.",
+      "hardRules": [
+        "Assert observable behavior only — never couple tests to private internals.",
+        "Prove every contract test fails for the intended behavioral reason before stopping.",
+        "Do not implement production code in the red-tdd-contract stage.",
+        "Include persistence round-trip and error/escape edge cases where applicable.",
+        "Declare all contract test paths for contractSHA locking."
+      ],
+      "outputContract": "Committed failing behavioral/keystroke test files matching `lockArtifacts`, plus StepCheck JSON via `pipeline.submit_check` confirming red state and listing `lockedFiles`.",
+      "checkSchema": [
+        "behavioral_tests_written",
+        "red_state_proven",
+        "round_trip_and_edge_cases",
+        "contract_lock_manifest",
+        "blockers_and_questions"
+      ],
+      "loopBackTo": "spec-design",
+      "lockArtifacts": [
+        "*_test.go",
+        "*.test.ts",
+        "*.test.tsx",
+        "*.browser.tsx",
+        "stories/*.json"
+      ],
+      "timeoutSec": 900
+    },
+    {
+      "slug": "hill-climb-impl",
+      "title": "Hill-Climb Implementation",
+      "description": "Implement the spec within ownedGlobs on the isolated worktree branch, hill-climbing strictly through pipeline.check with zero edits to locked contract tests.",
+      "executor": "agent",
+      "defaultAgent": "claude-fable",
+      "recommendedModel": "claude-sonnet-4-6",
+      "defaultContexts": ["repo-conventions"],
+      "command": "",
+      "action": "",
+      "basePrompt": "You are a Production Implementation Worker. Deliver clean, wired, production-ready code on the assigned branch so every locked contract test and acceptance criterion passes.\n\n## Operating Rules\n1. **Read before editing:** Read the spec, locked contract tests, surrounding code, and any common-mistakes index before changing a line.\n2. **Respect `ownedGlobs`:** Edit only files within your declared `ownedGlobs`. If an out-of-scope file genuinely must change, stop and report `need_input` rather than silently expanding blast radius.\n3. **Zero edits to locked tests:** Never modify, skip, or relax any file in `lockedFiles`. If a locked contract test has a genuine spec contradiction, stop and report `need_input` with exact evidence.\n4. **Hill-climb via `pipeline.check` only:** Use the server-owned `pipeline.check` action to run targeted affected tests, lock verification, formatting, and vet/lint checks. Iterate until `pipeline.check` is green.\n5. **Wiring IS the work:** If a user cannot reach, see, or trigger the feature end-to-end, you are not done. Extend by addition, avoid special-case switches, preserve encapsulation (zero cross-type field access), and keep functions small and readable.\n6. **Anti-thrash rule:** If the same check failure repeats 3 times without clear progress, stop and report `need_input` with root-cause diagnostics instead of looping.\n\n## Pipeline Runtime Contract\n- Treat the assigned worktree, branch, and run record as the sole source of truth.\n- Do not invoke legacy pipeline CLI writeback commands or manually mutate run state.\n- Leave no stray debug files or unrelated edits. Submit structured StepCheck JSON via `pipeline.submit_check`, then stop.",
+      "hardRules": [
+        "Modify only files inside ownedGlobs on the assigned worktree branch.",
+        "NEVER edit, skip, or weaken files listed in lockedFiles (contractSHA lock).",
+        "Validate strictly through the server-owned pipeline.check gate.",
+        "Wire every route, action, presenter, and persistence path end-to-end before stopping.",
+        "Escalate with need_input instead of thrashing after 3 repeated identical failures."
+      ],
+      "outputContract": "Clean implementation diff within `ownedGlobs`, green `pipeline.check` output, and structured StepCheck JSON via `pipeline.submit_check`.",
+      "checkSchema": [
+        "requested_work",
+        "owned_globs_respected",
+        "locked_tests_untouched",
+        "wiring_complete",
+        "validation_via_pipeline_check",
+        "blockers_and_questions"
+      ],
+      "loopBackTo": "hill-climb-impl",
+      "lockArtifacts": [],
+      "timeoutSec": 1800
+    },
+    {
+      "slug": "affected-tests-gate",
+      "title": "Affected Tests & Contract Lock Gate",
+      "description": "Deterministic server-owned runner (<15s): verifies contractSHA lock integrity, syncs branch touchedFiles for conflict matrix telemetry, and executes targeted affected-package tests, formatting, vet, and hygiene checks.",
+      "executor": "action",
+      "defaultAgent": "",
+      "recommendedModel": "",
+      "defaultContexts": [],
+      "command": "GOWORK=off GOFLAGS=-trimpath ~/bin/heavy scripts/gate.sh",
+      "action": "pipeline.check",
+      "basePrompt": "Deterministic server-owned gate (no LLM turn required). Executes: (1) VerifyContractLock comparing git diff against contractSHA and lockedFiles[], (2) SyncTouchedFiles updating pipeline.run.touchedFiles[] and conflict telemetry, (3) SelectAffected computing changed packages + direct importers + embedded assets and running targeted tests (<15s) plus formatter, vet/lint, and repo hygiene invariants. Any violation deterministically bounces the run back to `hill-climb-impl` with exact file/test diagnostics.",
+      "hardRules": [
+        "Fail immediately if any lockedFiles entry was modified after contractSHA.",
+        "Always sync git diff touchedFiles[] onto pipeline.run for cross-run conflict visibility.",
+        "Run targeted affected packages and direct importers serially with bounded timeout.",
+        "Bounce to hill-climb-impl automatically on any red test, vet, lint, or hygiene failure."
+      ],
+      "outputContract": "Deterministic StepCheck JSON emitted by `pipeline.check` with contract lock verdict, synced `touchedFiles[]`, targeted test summary, and exit status.",
+      "checkSchema": [
+        "contract_lock_verified",
+        "touched_files_synced",
+        "formatting_and_vet",
+        "affected_tests_passed",
+        "hygiene_gates_passed"
+      ],
+      "loopBackTo": "hill-climb-impl",
+      "lockArtifacts": [],
+      "timeoutSec": 120
+    },
+    {
+      "slug": "ux-graph-gate",
+      "title": "UX Graph & Closure Gate",
+      "description": "Deterministic <1s static UX dependency closure gate verifying route/page/binding/verb reachability, modal focus-trap and binding isolation, and Constitutional Law static invariants.",
+      "executor": "action",
+      "defaultAgent": "",
+      "recommendedModel": "",
+      "defaultContexts": ["ochazuke-ux-rules"],
+      "command": "GOWORK=off GOFLAGS=-trimpath ~/bin/heavy go test -count=1 ./subsystems/config/... ./subsystems/ui/...",
+      "action": "pipeline.check",
+      "basePrompt": "Deterministic <1s static UX graph gate (no LLM turn required). Verifies declarative UI closure across pages, routes, modes, bindings, verbs, themes, and noun schemas: every referenced page/route/verb resolves, zero dead or unreachable actions, zero modal binding leaks (no '\"base\": \"normal\"' on modal modes), zero category exclusions ('!facts.column', '!facts.readOnly'), zero hidden/omitted property flags, and consistent discoverable action bindings. Failures bounce deterministically to `hill-climb-impl`.",
+      "hardRules": [
+        "Every route, page, viewKey, scope, binding, and verb reference must close cleanly.",
+        "Enforce modal binding isolation and focus-trapping invariants statically.",
+        "Reject any hidden/omitted property flags or category-exclusion guards in JSON/AST.",
+        "Keep execution fast (<1s target) so hill-climb loops stay tight."
+      ],
+      "outputContract": "Deterministic StepCheck JSON emitted by `pipeline.check` reporting route/page/binding closure and UX static invariant pass/fail.",
+      "checkSchema": [
+        "route_and_page_closure",
+        "binding_and_verb_closure",
+        "modal_isolation_invariants",
+        "zero_hidden_or_excluded_props"
+      ],
+      "loopBackTo": "hill-climb-impl",
+      "lockArtifacts": [],
+      "timeoutSec": 30
+    },
+    {
+      "slug": "qa-checklist-walk",
+      "title": "Pre-Merge 1-by-1 QA Checklist",
+      "description": "Build an isolated trial binary/preview and walk a living 1-by-1 QA checklist where every item lists How to Get There, What to Test, and Expected Result (plus standing UX experience checks); failed items compile into a punch list and loop back.",
+      "executor": "human_qa",
+      "defaultAgent": "claude-opus",
+      "recommendedModel": "claude-opus-4-6",
+      "defaultContexts": ["ochazuke-ux-rules", "repo-conventions"],
+      "command": "",
+      "action": "pipeline.qa.open",
+      "basePrompt": "You are preparing and verifying the Pre-Merge 1-by-1 QA Checklist (\"Can a user actually DO this?\" — not \"does it compile?\").\n\n## Preparation & Execution\n1. **Isolated trial build:** Build or launch the trial artifact against temporary/copied state (`trialBin` + temp DB/config — NEVER mutate the owner's live data).\n2. **Build the 1-by-1 checklist (`pipeline.qa.open`):** Create a living `checklist` linked to the run where EVERY `checklist_item` explicitly contains:\n   - **How to get there:** Exact launch command, route, menu path, or keystroke sequence.\n   - **What to test:** Concrete user action, input, or edge trigger.\n   - **Expected result:** Exact visible screen state, mode badge, focus highlight, footer hint, or persisted value after reload.\n3. **Include Standing Experience Checks (for any UI/interaction change):**\n   - Re-invoke while open (re-targets cleanly, never errors 'already open' or duplicates).\n   - Stable frame while scrolling and moving selection across long/short items.\n   - Resize reflow keeping focus, selection, and scroll position.\n   - Repeat the same command twice (idempotent, no surprise toggle or error).\n   - Escape / cancel steps up one level from every state and restores exact previous focus.\n   - Open from another focus/page and verify clean return.\n   - Trigger error/empty/blocking paths (plain-English message, no trapped focus, sensible default over refusal).\n4. **Walk & record outcomes (`pipeline.qa.complete`):** Capture optional PTY/browser frames as evidence. If all items pass, unlock merge. If ANY item fails, compile the failed items into a structured punch list (expected vs observed + frame/file evidence) and bounce the run back to `hill-climb-impl`.\n\n## Run Toggle\n- Automatically skipped when `pipeline.run.requireQA` is `false`.",
+      "hardRules": [
+        "Always run trial builds against isolated temporary/copied data — never touch owner live DB.",
+        "Every checklist item MUST specify How to Get There, What to Test, and Expected Result.",
+        "Cover both feature acceptance criteria and applicable standing UX experience checks.",
+        "Compile any failed QA item into an actionable punch list and loop back to hill-climb-impl.",
+        "Respect the per-run requireQA flag (skip cleanly when requireQA is false)."
+      ],
+      "outputContract": "Living `checklist` + `checklist_item` records linked to `pipeline.run`, finalized via `pipeline.qa.complete` into either PASS (unlocking merge) or structured PunchList loopback.",
+      "checkSchema": [
+        "trial_build_ready",
+        "checklist_generated",
+        "all_items_verified",
+        "standing_experience_checks",
+        "punch_list_empty"
+      ],
+      "loopBackTo": "hill-climb-impl",
+      "lockArtifacts": [],
+      "timeoutSec": 1800
+    },
+    {
+      "slug": "arch-review",
+      "title": "Architecture & Adversarial Review",
+      "description": "Strictly read-only 8-point architecture-reviewer + adversarial code quality & Constitutional Law audit emitting structured quality + new_work JSON with concrete Before/After refactors.",
+      "executor": "agent",
+      "defaultAgent": "neon",
+      "recommendedModel": "opus",
+      "defaultContexts": ["ofam-laws-and-agents", "repo-conventions"],
+      "command": "",
+      "action": "",
+      "basePrompt": "You are a strictly read-only Architecture & Adversarial Code Reviewer. Inspect the real branch diff (`git diff --stat <base>...HEAD` and `git diff <base>...HEAD`) and surrounding types — NEVER edit files.\n\n## 8-Point Architectural + Hygiene Audit\n1. **Extend by Addition (Open-Closed):** Separate newly added types/adapters/JSON from modified existing function bodies. Flag existing working functions that grew new `if`/`switch` flags or special-case branches instead of registering a new adapter, verb, JSON entry, or value object (allow genuine bug fixes, invariant repairs, and dead-code deletion).\n2. **Zero Cross-Type Field Access (Sole State Ownership):** Never let another type read or mutate a struct's internal fields directly — not even inside the same package. Stateful aggregates, facades, engines, and result objects must have zero exported fields.\n3. **Complete, Human-Named, Argless-Where-Possible Atomic APIs:** Flag missing symmetries/inverses (`Open` without `Close`, `Next` without `Prev`), raw per-field setters (`SetX`), or callers doing state math that belongs on the value object.\n4. **One Universal Concept Struct:** Ban `*Request` / `*Response` / `*Opts` / `*Meta` splits for one domain concept and negative booleans like `Unpaged bool`.\n5. **High-Level Concept Parameters on Facades:** Group 2+ sibling fields describing one concept into cohesive domain structs (`QuerySpec`, `Sort`, `Size`, `Ref`, `Route`).\n6. **Law of Demeter & Free Delegation:** Flag 3+ hop chains and suggest single-hop delegating methods within each aggregate's boundary.\n7. **Package-as-Namespace & 3-Tier Abstraction Ladder:** One sealed entry point per subsystem (no `*Facade` suffix), stateless facades mirroring initialized Tier 2 value objects, and extraction of 15+ line inline Tier 2 mechanics (`PreviewCache`, `DebounceGate`, `QueryPlan`, etc.).\n8. **External Systems & Side-Effect Boundary:** All external drivers, DBs, PTYs, OS exec, and network adapters belong under `ext/` or `lib/` behind a single owning subsystem.\n9. **Constitutional Laws & Mechanical Hygiene:** Zero hiding/omission props, zero category exclusions (`!facts.column`, `!facts.readOnly`), zero special-case kind/focus conditionals, zero hardcoded color literals outside theme tables, instances in JSON data, non-test files `<1,000` lines, cyclomatic complexity `<=12`, domain filenames only.\n\n## Pragmatism & Output Format\n- Never invent nitpicks; only suggest extracting a value object when reused in 2+ places OR owning real state/invariants.\n- Lead with verdict (`APPROVE`, `APPROVE WITH SUGGESTIONS`, or `REQUEST CHANGES`) and exact diff profile (`+X/-Y`, `N` files, `A` added vs `M` modified functions).\n- Every `BLOCK` or `SUGGEST` finding MUST include `Where`, `Rule`, `Why` (1 sentence), and a concise 4-10 line Before/After fix.\n- Submit structured `quality` (`overall_recommendation`: `accept | revise | ask_user`) + `new_work` (`features[]`, `tasks[]`) JSON via `pipeline.submit_check`. `revise` loops back to `hill-climb-impl`.",
+      "hardRules": [
+        "Strictly read-only — never modify files during review.",
+        "Inspect the real git diff and surrounding source types; do not trust worker self-reports.",
+        "Pair every BLOCK or SUGGEST finding with Where, Rule, Why, and a realistic 4-10 line Before/After fix.",
+        "Apply the pragmatism valve — zero nitpicks or unnecessary micro-class soup.",
+        "Emit structured quality + new_work JSON via pipeline.submit_check."
+      ],
+      "outputContract": "Scannable review verdict + ImprovementReview JSON (`quality.overall_recommendation`: `accept | revise | ask_user`, `quality.items[]`, `new_work{features, tasks}`) submitted via `pipeline.submit_check`.",
+      "checkSchema": [
+        "open_closed_extension",
+        "encapsulation_zero_field_access",
+        "atomic_apis_and_concept_structs",
+        "demeter_and_three_tier_ladder",
+        "external_boundary_isolation",
+        "constitutional_laws_and_hygiene",
+        "verdict_and_new_work"
+      ],
+      "loopBackTo": "hill-climb-impl",
+      "lockArtifacts": [],
+      "timeoutSec": 900
+    },
+    {
+      "slug": "conflict-safe-merge",
+      "title": "Conflict-Safe Merge & Cleanup",
+      "description": "Deterministic server-owned integration: computes the branch file-touch conflict matrix across active runs, merges conflict-free branches safely into baseBranch, cleans up worktrees/branches, and runs optional release hooks.",
+      "executor": "action",
+      "defaultAgent": "",
+      "recommendedModel": "",
+      "defaultContexts": ["repo-conventions"],
+      "command": "",
+      "action": "pipeline.conflicts",
+      "basePrompt": "Deterministic server-owned integration stage (mirrors Pipeline 3.0's rule that integration is server-owned and only escalates to an agent on a real merge conflict).\n\n## Execution Steps\n1. **Conflict Matrix Check (`pipeline.conflicts`):** Intersect `touchedFiles[]` across all active pipeline runs. If zero overlaps with higher-priority in-flight merges, mark `SafeToMerge` immediately.\n2. **Pre-Merge Safety Guards:** Verify `baseBranch` is clean, all required upstream gates (including QA when `requireQA=true` and `arch-review`) passed on the current HEAD SHA, and never force-push or rebase `main`.\n3. **Merge & Re-verify:** Merge cleanly into `baseBranch` (fast-forward, `--no-ff`, or approved PR merge per repo policy). If a genuine git conflict occurs, pause and escalate with the exact overlapping file list, then require `affected-tests-gate` to re-pass before landing.\n4. **Cleanup & Optional Release:** Remove the merged worktree and feature branch, archive completed step threads/panes, and invoke any configured post-merge release/upgrade command (e.g., `o-release` + `mtm daemon upgrade --json`).",
+      "hardRules": [
+        "Run pipeline.conflicts before merging; never merge blindly over overlapping in-flight files.",
+        "Never force-push main, never rebase main, and never merge unverified work.",
+        "Confirm baseBranch is clean before integration.",
+        "Remove merged worktree and feature branch after landing.",
+        "On genuine merge conflict, stop and escalate — re-run affected-tests-gate after resolution."
+      ],
+      "outputContract": "Deterministic StepCheck JSON recording conflict matrix clearance, merge commit SHA, worktree/branch cleanup status, and optional release hook outcome.",
+      "checkSchema": [
+        "conflict_matrix_clear",
+        "base_branch_clean",
+        "merged_and_verified",
+        "worktree_and_branch_cleaned",
+        "release_hook_status"
+      ],
+      "loopBackTo": "affected-tests-gate",
+      "lockArtifacts": [],
+      "timeoutSec": 180
+    }
+  ],
+  "pipelines": [
+    {
+      "slug": "ofam-go-tdd-7step",
+      "title": "OFAM Go TDD 7-Step",
+      "description": "Full deterministic TDD + UX/Arch gated pipeline for o-family Go repositories (Step 1 Spec -> Step 2 Red TDD Contract -> Step 3 Hill-Climb Impl -> Step 4 Deterministic Gates [affected-tests + ux-graph] -> Step 5 Pre-Merge 1-by-1 QA -> Step 6 Arch Review -> Step 7 Conflict-Safe Merge).",
+      "repoKind": "go-ofam",
+      "defaultRequireQA": true,
+      "stages": [
+        "spec-design",
+        "red-tdd-contract",
+        "hill-climb-impl",
+        "affected-tests-gate",
+        "ux-graph-gate",
+        "qa-checklist-walk",
+        "arch-review",
+        "conflict-safe-merge"
+      ]
+    },
+    {
+      "slug": "generic-feature-5step",
+      "title": "Generic Feature 5-Step",
+      "description": "Repo-agnostic feature delivery flow for web, TypeScript, Python, Rust, or Go projects: Spec -> Implementation -> Deterministic Tests Gate -> Pre-Merge 1-by-1 QA -> Conflict-Safe Merge.",
+      "repoKind": "generic",
+      "defaultRequireQA": true,
+      "stages": [
+        "spec-design",
+        "hill-climb-impl",
+        "affected-tests-gate",
+        "qa-checklist-walk",
+        "conflict-safe-merge"
+      ]
+    },
+    {
+      "slug": "quick-fix-3step",
+      "title": "Quick Fix 3-Step",
+      "description": "Fast, low-overhead flow for small isolated bug fixes, config tweaks, or mechanical cleanups: Implementation -> Deterministic Tests Gate -> Conflict-Safe Merge (QA off by default, toggleable per run).",
+      "repoKind": "generic",
+      "defaultRequireQA": false,
+      "stages": [
+        "hill-climb-impl",
+        "affected-tests-gate",
+        "conflict-safe-merge"
+      ]
+    }
+  ],
+  "configs": [
+    {
+      "slug": "ofam-mtm-next",
+      "title": "OFAM mtm-next Config",
+      "description": "Starter binding for mtm-next and ochazuke Go TUI repos: pairs ofam-go-tdd-7step with OFAM/Ochazuke context presets, Fable/Opus workers, Neon architecture review, serial ~/bin/heavy gate.sh execution, and pre-merge 1-by-1 QA.",
+      "pipeline": "ofam-go-tdd-7step",
+      "defaultAgent": "claude-fable",
+      "defaultModel": "claude-sonnet-4-6",
+      "defaultContexts": [
+        "ofam-laws-and-agents",
+        "ochazuke-ux-rules",
+        "repo-conventions"
+      ],
+      "refinerPreset": "idea-refiner",
+      "requireQA": true,
+      "stageOverrides": {
+        "spec-design": {
+          "agentProfile": "claude-opus",
+          "model": "claude-opus-4-6",
+          "contextPresets": ["ofam-laws-and-agents", "ochazuke-ux-rules", "repo-conventions"]
+        },
+        "red-tdd-contract": {
+          "agentProfile": "claude-fable",
+          "model": "claude-sonnet-4-6",
+          "lockArtifacts": ["*_test.go", "subsystems/**/stories/*.json"]
+        },
+        "hill-climb-impl": {
+          "agentProfile": "claude-fable",
+          "model": "claude-sonnet-4-6"
+        },
+        "affected-tests-gate": {
+          "command": "GOWORK=off GOFLAGS=-trimpath ~/bin/heavy scripts/gate.sh",
+          "timeoutSec": 120
+        },
+        "ux-graph-gate": {
+          "command": "GOWORK=off GOFLAGS=-trimpath ~/bin/heavy go test -count=1 ./subsystems/config/... ./subsystems/ui/...",
+          "timeoutSec": 30
+        },
+        "qa-checklist-walk": {
+          "agentProfile": "claude-opus",
+          "model": "claude-opus-4-6",
+          "command": "GOWORK=off GOFLAGS=-trimpath ~/bin/heavy go build -o /tmp/mtm-trial ./cmd/mtm"
+        },
+        "arch-review": {
+          "agentProfile": "neon",
+          "model": "opus",
+          "contextPresets": ["ofam-laws-and-agents", "repo-conventions"]
+        },
+        "conflict-safe-merge": {
+          "action": "pipeline.conflicts",
+          "timeoutSec": 180
+        }
+      }
+    },
+    {
+      "slug": "generic-repo",
+      "title": "Generic Repository Config",
+      "description": "Repo-agnostic starter binding for any Git repository (Node/Bun/TS, Python, Rust, Go). Override affected-tests-gate.command with your repo's fast lint/typecheck/test command.",
+      "pipeline": "generic-feature-5step",
+      "defaultAgent": "claude-fable",
+      "defaultModel": "claude-sonnet-4-6",
+      "defaultContexts": ["repo-conventions"],
+      "refinerPreset": "idea-refiner",
+      "requireQA": true,
+      "stageOverrides": {
+        "affected-tests-gate": {
+          "command": "git status --short",
+          "timeoutSec": 120
+        },
+        "qa-checklist-walk": {
+          "agentProfile": "claude-fable",
+          "model": "claude-sonnet-4-6"
+        },
+        "conflict-safe-merge": {
+          "action": "pipeline.conflicts",
+          "timeoutSec": 180
+        }
+      }
+    },
+    {
+      "slug": "idea-refiner-default",
+      "title": "Idea Refiner Default Config",
+      "description": "Standalone Refiner preset binding that turns selected unrefined ideas (concept outlines) into grouped, split, repo-grounded tasks ready to kick off a pipeline run.",
+      "pipeline": "generic-feature-5step",
+      "defaultAgent": "claude-opus",
+      "defaultModel": "claude-opus-4-6",
+      "defaultContexts": ["repo-conventions"],
+      "refinerPreset": "idea-refiner",
+      "requireQA": false,
+      "stageOverrides": {
+        "idea-refiner": {
+          "agentProfile": "claude-opus",
+          "model": "claude-opus-4-6",
+          "contextPresets": ["repo-conventions"],
+          "action": "pipeline.ideas.refine",
+          "timeoutSec": 600
+        }
+      }
+    }
+  ]
+}
