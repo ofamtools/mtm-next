@@ -315,8 +315,11 @@
             {
               "label": "Thread",
               "relatedKind": "note",
-              "unreadField": "readStatus",
-              "unreadValue": "unread",
+              "unreadWhere": [
+                {"field": "archiveStatus", "op": "eq", "value": "active"},
+                {"field": "authorKind", "op": "eq", "value": "agent"},
+                {"field": "readAt", "op": "empty"}
+              ],
               "command": "task.openThread",
               "args": {
                 "task": "$ref"

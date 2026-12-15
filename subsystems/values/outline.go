@@ -45,15 +45,32 @@ type OutlineHeaderRelated struct {
 
 // OutlineHeaderAction is a visible command with optional inherited value or count.
 type OutlineHeaderAction struct {
-	Label       string   `json:"label"`
-	Command     string   `json:"command"`
-	Key         string   `json:"key,omitempty"`
-	Args        Map      `json:"args,omitempty"`
-	Fields      []string `json:"fields,omitempty"`
-	RelatedKind string   `json:"relatedKind,omitempty"`
-	UnreadField string   `json:"unreadField,omitempty"`
-	UnreadValue string   `json:"unreadValue,omitempty"`
-	Empty       string   `json:"empty,omitempty"`
+	Label       string              `json:"label"`
+	Command     string              `json:"command"`
+	Key         string              `json:"key,omitempty"`
+	Args        Map                 `json:"args,omitempty"`
+	Fields      []string            `json:"fields,omitempty"`
+	RelatedKind string              `json:"relatedKind,omitempty"`
+	UnreadField string              `json:"unreadField,omitempty"`
+	UnreadValue string              `json:"unreadValue,omitempty"`
+	UnreadWhere []PropertyPredicate `json:"unreadWhere,omitempty"`
+	Empty       string              `json:"empty,omitempty"`
+}
+
+// MatchesUnread reports whether rec counts as unread for this action.
+func (a OutlineHeaderAction) MatchesUnread(rec Record) bool {
+	if len(a.UnreadWhere) > 0 {
+		for _, pred := range a.UnreadWhere {
+			if !pred.matches(rec.Field(pred.Field)) {
+				return false
+			}
+		}
+		return true
+	}
+	if a.UnreadField == "" {
+		return false
+	}
+	return rec.Field(a.UnreadField).DisplayText() == a.UnreadValue
 }
 
 // FocusRef reports the scope independently of the selected row.

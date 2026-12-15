@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/subsystems/messaging"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -19,11 +20,24 @@ import (
 func (p *Prototype) registerTaskThreadSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	steps["task.sendToAgent"] = p.stepTaskSendToAgent
 	steps["task.replyFollowUp"] = p.stepTaskReplyFollowUp
+	steps["task.markNotesRead"] = p.stepTaskMarkNotesRead
 	steps["task.setBaseDir"] = p.stepTaskSetBaseDir
 	steps["task.setAgentProfile"] = p.stepTaskSetAgentProfile
 	steps["task.pickAgentProfile"] = p.stepTaskPickAgentProfile
 	steps["task.peekPane"] = p.stepTaskPeekPane
 	steps["task.answerThreadQuestion"] = p.stepTaskAnswerThreadQuestion
+}
+
+func (p *Prototype) stepTaskMarkNotesRead(rs values.RunState, args values.Args) values.RunState {
+	task, err := taskActionRef(rs, args, "task", data.KindTask)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	marked, err := p.records.MarkTaskNotesRead(task.ID, time.Time{}, callActorID(rs, args))
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", values.Map{"task": task, "marked": marked})
 }
 
 func (p *Prototype) stepTaskSendToAgent(rs values.RunState, args values.Args) values.RunState {
@@ -189,7 +203,14 @@ func (p *Prototype) stepTaskReplyFollowUp(rs values.RunState, args values.Args) 
 			}
 		}
 	}
-	return p.deliverTaskThread(rs, args, task, pane, target.Defaults, message, true)
+	rs = p.deliverTaskThread(rs, args, task, pane, target.Defaults, message, true)
+	if rs.Err() != nil {
+		return rs
+	}
+	if _, err := p.records.MarkTaskNotesRead(task.ID, time.Time{}, callActorID(rs, args)); err != nil {
+		return rs.Fail(err)
+	}
+	return rs
 }
 
 func (p *Prototype) threadReplyLabel(taskID string) (string, error) {
@@ -238,17 +259,34 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	if p.paneCtrl == nil {
 		return rs.Fail(errors.New("live daemon runtime not available"))
 	}
+	deliveryMode, err := resolveThreadDeliveryMode(args)
+	if err != nil {
+		return rs.Fail(err)
+	}
 	thread, err := p.store.ThreadForDispatch(task.ID)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	projectCtx, includeProjCtx, err := p.resolveThreadProjectContext(thread.ProjectID, args)
 	if err != nil {
 		return rs.Fail(err)
 	}
 	spawned := pane.IsZero()
 	thread.PaneID = pane.ID
-	prompt := data.BuildThreadDispatchPrompt(thread, message, false, nil)
+	prompt := data.BuildThreadDispatchPrompt(thread, message, includeProjCtx, projectCtx)
 	if spawned && followUp {
-		prompt = data.BuildFullThreadDispatchPrompt(thread, message)
+		prompt = data.BuildFullThreadDispatchPromptWithContext(thread, message, includeProjCtx, projectCtx)
 	}
+	var (
+		queued      bool
+		interrupted bool
+		busyReason  string
+		queuedMsg   values.Map
+		notified    bool
+		effective   = deliveryMode
+	)
 	if spawned {
+		effective = "spawn"
 		parent := callPaneID(rs, nil)
 		if parent == "" {
 			parent = rs.Screen().TerminalInputPane()
@@ -277,9 +315,43 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 			return rs.Fail(errors.New("pane.spawn did not return a pane reference"))
 		}
 	} else {
-		rs = p.stepPaneSend(rs, values.Args{"pane": pane, "text": prompt, "enter": true})
-		if rs.Err() != nil {
-			return rs
+		var busy bool
+		busyReason, busy = p.paneBusyReason(pane.ID)
+		switch {
+		case deliveryMode == "queue" || (deliveryMode == "" && busy):
+			effective = "queue"
+			queued = true
+			mailRec, err := p.messaging.SendSpec(messaging.MessageSpec{
+				FromPane: callPaneID(rs, args),
+				ToPane:   pane.ID,
+				Kind:     data.MsgKindRequest,
+				Subject:  cmp.Or(shortThreadSummary(message), thread.Title, "Task follow-up"),
+				Body:     prompt,
+				Thread:   "task:" + task.ID,
+			})
+			if err != nil {
+				return rs.Fail(err)
+			}
+			notified, _ = p.notifyMail(mailRec)
+			queuedMsg = mcpRecord(mailRec)
+		case deliveryMode == "interrupt":
+			effective = "interrupt"
+			if busy {
+				if _, err := p.paneCtrl.SendPane(context.Background(), pane.ID, "\x03", false); err != nil {
+					return rs.Fail(err)
+				}
+				interrupted = true
+			}
+			rs = p.stepPaneSend(rs, values.Args{"pane": pane, "text": prompt, "enter": true})
+			if rs.Err() != nil {
+				return rs
+			}
+		default:
+			effective = "send"
+			rs = p.stepPaneSend(rs, values.Args{"pane": pane, "text": prompt, "enter": true})
+			if rs.Err() != nil {
+				return rs
+			}
 		}
 	}
 	_, err = p.records.PatchWithOptions(records.PatchSpec{
@@ -297,11 +369,97 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	if err := p.appendOwnerThreadMessage(rs, args, task.ID, pane.ID, message); err != nil {
 		return rs.Fail(err)
 	}
-	rs = rs.WithValue("", values.Map{"task": task, "pane": pane, "spawned": spawned})
+	out := values.Map{"task": task, "pane": pane, "spawned": spawned, "queued": queued, "mode": effective}
+	if busyReason != "" {
+		out["busyReason"] = busyReason
+	}
+	if interrupted {
+		out["interrupted"] = true
+	}
+	if queuedMsg != nil {
+		out["message"] = queuedMsg
+		out["notified"] = notified
+	}
+	rs = rs.WithValue("", out)
 	if taskThreadInteractive(rs) {
-		rs = rs.WithScreen(rs.Screen().Notify(values.Toast{Message: "Sent to pane " + pane.ID, Tone: "success"}))
+		var toast values.Toast
+		switch {
+		case queued && busyReason != "":
+			toast = values.Toast{Message: "Pane " + pane.ID + " is " + busyReason + "; queued follow-up for delivery when idle", Tone: "info"}
+		case queued:
+			toast = values.Toast{Message: "Queued follow-up for pane " + pane.ID, Tone: "info"}
+		case interrupted:
+			toast = values.Toast{Message: "Interrupted and sent to pane " + pane.ID, Tone: "success"}
+		default:
+			toast = values.Toast{Message: "Sent to pane " + pane.ID, Tone: "success"}
+		}
+		rs = rs.WithScreen(rs.Screen().Notify(toast))
 	}
 	return rs
+}
+
+func (p *Prototype) resolveThreadProjectContext(projectID string, args values.Args) ([]data.Record, bool, error) {
+	var incProjCtx *bool
+	if raw, ok := args["includeProjectContext"].(bool); ok {
+		incProjCtx = &raw
+	}
+	ctxIDs := stringListArg(args, "contextIds")
+	ctxSet := p.resolvePromptContextSet(args.String("promptContext", ""), incProjCtx)
+	if len(ctxIDs) == 0 && (ctxSet == data.PromptContextNone || (incProjCtx != nil && !*incProjCtx)) {
+		return nil, false, nil
+	}
+	projectCtx, err := p.store.ResolveProjectContextBundle(projectID, data.ProjectContextOverrides{
+		IncludeProjectContext: incProjCtx,
+		ContextIDs:            ctxIDs,
+		Set:                   ctxSet,
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	return projectCtx, len(projectCtx) > 0, nil
+}
+
+func resolveThreadDeliveryMode(args values.Args) (string, error) {
+	mode := strings.ToLower(strings.TrimSpace(args.String("mode", "")))
+	if mode == "" {
+		switch {
+		case args.Bool("interrupt", false):
+			return "interrupt", nil
+		case args.Bool("force", false):
+			return "send", nil
+		default:
+			return "", nil
+		}
+	}
+	switch mode {
+	case "auto":
+		return "", nil
+	case "send", "queue", "interrupt":
+		return mode, nil
+	default:
+		return "", fmt.Errorf("unknown delivery mode %q (want send, queue, or interrupt)", mode)
+	}
+}
+
+func (p *Prototype) paneBusyReason(paneID string) (string, bool) {
+	if p.paneCtrl == nil || strings.TrimSpace(paneID) == "" {
+		return "", false
+	}
+	info, err := p.paneCtrl.PaneStatus(context.Background(), paneID)
+	if err != nil || !info.Live || info.Exited {
+		return "", false
+	}
+	if info.PendingCount > 0 {
+		return "awaiting approval", true
+	}
+	switch strings.ToLower(strings.TrimSpace(info.HookState)) {
+	case "running", "working", "busy":
+		return "running", true
+	case "needs_you", "waiting", "awaiting_input":
+		return "awaiting input", true
+	default:
+		return "", false
+	}
 }
 
 func (p *Prototype) appendOwnerThreadMessage(rs values.RunState, args values.Args, taskID, paneID, message string) error {

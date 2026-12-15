@@ -142,3 +142,42 @@ func TestOutlineRichHeaderExpandsSliceRefAndRendersEmptyCollectionActions(t *tes
 		t.Fatal("empty list with only $ref actions should not render outline-header")
 	}
 }
+
+func TestOutlineRichHeaderUnreadWhereMatchesReadAtAndAuthorKind(t *testing.T) {
+	g := newFakeGraph()
+	taskRef := values.Ref{Kind: "task", ID: "t1"}
+	g.schemas["task"] = values.Schema{Kind: "task", Icon: "☐"}
+	g.add("task", "t1", values.Map{"title": "Task"})
+	g.add("note", "n-agent-unread", values.Map{"title": "Unread agent", "archiveStatus": "active", "authorKind": "agent"})
+	g.add("note", "n-agent-read", values.Map{"title": "Read agent", "archiveStatus": "active", "authorKind": "agent", "readAt": "2026-12-15T10:00:00Z"})
+	g.add("note", "n-owner", values.Map{"title": "Owner", "archiveStatus": "active", "authorKind": "owner"})
+	g.edges[taskRef] = []values.Ref{
+		{Kind: "note", ID: "n-agent-unread"},
+		{Kind: "note", ID: "n-agent-read"},
+		{Kind: "note", ID: "n-owner"},
+	}
+
+	set, _ := g.Query(values.QuerySpec{Kind: "task"})
+	cfg := values.OutlineConfig{Parent: "parent", RichHeader: &values.OutlineHeaderConfig{
+		Actions: []values.OutlineHeaderAction{{
+			Label:       "Thread",
+			RelatedKind: "note",
+			UnreadWhere: []values.PropertyPredicate{
+				{Field: "archiveStatus", Op: "eq", Value: "active"},
+				{Field: "authorKind", Op: "eq", Value: "agent"},
+				{Field: "readAt", Op: "empty"},
+			},
+			Command: "task.openThread",
+		}},
+	}}
+	outline, _ := values.NewNav("Tasks", set).WithOutline(cfg).Outline()
+	subject, _ := outline.HeaderSubject(taskRef)
+	node := projectOutlineHeader("header", outline, subject)
+	var text strings.Builder
+	for _, row := range node.Children {
+		text.WriteString(row.Props["text"].(string))
+	}
+	if !strings.Contains(text.String(), "Thread (3) · 1 unread") {
+		t.Fatalf("header text = %q, want 'Thread (3) · 1 unread'", text.String())
+	}
+}

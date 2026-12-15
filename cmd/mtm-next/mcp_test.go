@@ -12,6 +12,7 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/panehost"
+	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/ochazuke/core"
 )
@@ -214,5 +215,111 @@ func TestDaemonHTTPPortCoexistence(t *testing.T) {
 	}
 	if paneRef, _ := pageRec.RefField("pane"); paneRef.ID != "p1" {
 		t.Fatalf("HTTP MCP page pane = %v, want p1", paneRef)
+	}
+}
+
+type fakeHostPaneRuntime struct {
+	opened  []panehost.PaneOpenRequest
+	written map[string][]byte
+}
+
+func (f *fakeHostPaneRuntime) Open(_ context.Context, req panehost.PaneOpenRequest) error {
+	f.opened = append(f.opened, req)
+	return nil
+}
+
+func (f *fakeHostPaneRuntime) Write(_ context.Context, paneID string, data []byte) error {
+	if f.written == nil {
+		f.written = map[string][]byte{}
+	}
+	f.written[paneID] = append(f.written[paneID], data...)
+	return nil
+}
+
+func (f *fakeHostPaneRuntime) Snapshot(_ context.Context, _ string) (panehost.PaneSnapshot, bool, error) {
+	return panehost.PaneSnapshot{Plain: []string{"ready>"}}, true, nil
+}
+
+func (f *fakeHostPaneRuntime) Status(_ context.Context, _ string) (panehost.PaneLiveStatus, error) {
+	return panehost.PaneLiveStatus{Live: true}, nil
+}
+
+func (f *fakeHostPaneRuntime) Close(_ context.Context, _ string) error { return nil }
+
+func TestHostPaneControlSpawnHonorsPromptContext(t *testing.T) {
+	t.Parallel()
+	store, err := records.OpenStore(filepath.Join(t.TempDir(), "spawn-ctx.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	owner := core.Actor{Kind: "user", ID: "owner"}
+	proj, _, err := store.Create(data.CreateInput{Kind: data.KindTask, Fields: map[string]any{"title": "Apollo"}}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctxRec, _, err := store.Create(data.CreateInput{
+		Kind:   data.KindContext,
+		Fields: map[string]any{"title": "Runbook", "value": "https://example.test/runbook", "official": true, "task": proj.Ref()},
+	}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Relate(data.RelateInput{From: proj.Ref(), Kind: data.RelContext, To: ctxRec.Ref()}, owner); err != nil {
+		t.Fatal(err)
+	}
+
+	rt := &fakeHostPaneRuntime{}
+	var launchPrompts []string
+	ctrl := &hostPaneControl{deps: panehost.MCPHostDeps{
+		Store:   store,
+		Runtime: rt,
+		ResolveLaunchWithModel: func(harnessID, model, mcpURL, paneID, customCmd, prompt string) (panehost.PaneLaunchSpec, error) {
+			launchPrompts = append(launchPrompts, prompt)
+			return panehost.PaneLaunchSpec{Cmd: harnessID, PromptDeliveredInCmd: true}, nil
+		},
+	}}
+
+	out, err := ctrl.SpawnPane(context.Background(), subsystems.PaneSpawnRequest{
+		PaneID:        "p-ctx",
+		Harness:       "claude",
+		ProjectID:     proj.ID,
+		Prompt:        "Investigate failing build",
+		PromptContext: "official",
+	})
+	if err != nil {
+		t.Fatalf("SpawnPane with PromptContext: %v", err)
+	}
+	for _, want := range []string{"## Project Context", "Runbook", "https://example.test/runbook", "Investigate failing build"} {
+		if !strings.Contains(out.Prompt, want) || !strings.Contains(launchPrompts[0], want) {
+			t.Fatalf("prompt missing %q: out=%q launch=%q", want, out.Prompt, launchPrompts[0])
+		}
+	}
+
+	outNone, err := ctrl.SpawnPane(context.Background(), subsystems.PaneSpawnRequest{
+		PaneID:        "p-none",
+		Harness:       "claude",
+		ProjectID:     proj.ID,
+		Prompt:        "Plain prompt",
+		PromptContext: data.PromptContextNone,
+	})
+	if err != nil {
+		t.Fatalf("SpawnPane with PromptContext=none: %v", err)
+	}
+	if outNone.Prompt != "Plain prompt" {
+		t.Fatalf("PromptContext=none modified prompt: %q", outNone.Prompt)
+	}
+
+	outEmpty, err := ctrl.SpawnPane(context.Background(), subsystems.PaneSpawnRequest{
+		PaneID:    "p-empty",
+		Harness:   "claude",
+		ProjectID: proj.ID,
+		Prompt:    "Unchanged prompt",
+	})
+	if err != nil {
+		t.Fatalf("SpawnPane with empty PromptContext: %v", err)
+	}
+	if outEmpty.Prompt != "Unchanged prompt" {
+		t.Fatalf("empty PromptContext modified prompt: %q", outEmpty.Prompt)
 	}
 }
