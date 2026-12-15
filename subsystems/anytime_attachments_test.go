@@ -268,7 +268,7 @@ func TestAnytimeAttachmentsQueryAndForm(t *testing.T) {
 	}
 
 	clipSet(t, p, "query.showInputBar", true)
-	query := listKeys(t, p, collectionFixture(t, p), "/")
+	query := listKeys(t, p, collectionFixture(t, p), "g", "f")
 	query, _ = hostAttachmentPaste(t, p, query, "three\nfour")
 	for _, rec := range clipAll(t, p, "attachment") {
 		if rec.Field("content").DisplayText() == "three\nfour" {

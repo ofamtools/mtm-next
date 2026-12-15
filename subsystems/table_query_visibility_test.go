@@ -147,9 +147,9 @@ func TestExplorerNounsAndPreviewQueryHiddenAndUniversalProperties(t *testing.T) 
 		t.Fatalf("explorer/preview default columns unexpectedly included hidden fields: %v", defaultPreviewCols)
 	}
 
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	if screen.Top().Z() != 1 || screen.ActiveRoute().View != "query_modal" {
-		t.Fatalf("/ on explorer/preview did not open query_modal: %s", screen.FormatSummary())
+		t.Fatalf("g f on explorer/preview did not open query_modal: %s", screen.FormatSummary())
 	}
 	screen = selectQueryBadge(t, proto, screen, "f", "starStatus")
 	screen = listKeys(t, proto, screen, "space")

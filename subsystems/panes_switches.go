@@ -8,142 +8,70 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-// panesSwitchRegion resolves the captured rail after the picker has closed.
-func panesSwitchRegion(rs values.RunState, args values.Args) (values.Region, values.PanesNavConfig, error) {
-	_, region := rs.Screen().Top().Page().FocusedLeaf()
-	if id := args.String("region", ""); id != "" {
-		if found, ok := rs.Screen().Top().Page().RegionByID(id); ok {
-			region = found
-		}
-	}
-	cfg, ok := region.PanesConfig()
-	if !ok {
-		return region, cfg, fmt.Errorf("switches require a Live Panes collection")
-	}
-	return region, cfg, nil
-}
-
+// The Live Panes button and existing callers use the universal switch actions.
 func (p *Prototype) stepPanesSwitches(rs values.RunState, args values.Args) values.RunState {
-	region, cfg, err := panesSwitchRegion(rs, args)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	rs = rs.WithScreen(rs.Screen().FocusRegion(region.ID()))
-	rs, region = refreshQueryPresets(rs, region)
-	rows, err := p.panesSwitchRows(region, cfg)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	rs = p.openRecordPicker(rs, "modal.picker", values.Map{"title": cfg.Switches.Title, "items": rows}, func(next values.RunState, picked values.Record) values.RunState {
-		return next.WithScreen(next.Screen().Pop()).Invoke(values.Command{Verb: "panes.toggleSwitch", Args: values.Args{
-			"region": region.ID(), "type": picked.Field("switchType").Value, "id": picked.Field("value").Value, "reopen": true,
-		}})
-	})
-	if rs.Err() != nil {
-		return rs
-	}
-	if index := slices.IndexFunc(rows, func(row values.Record) bool { return row.Ref().ID == args.String("selected", "") }); index > 0 {
-		rs = rs.Invoke(values.Command{Verb: "list.down", Args: values.Args{"count": index}})
-	}
-	return rs
+	return p.stepViewSwitches(rs, args)
 }
 
-func (p *Prototype) panesSwitchRows(region values.Region, cfg values.PanesNavConfig) ([]values.Record, error) {
-	var rows []values.Record
-	add := func(kind, id, label, group, description string, on bool) {
-		badge := cfg.Switches.OffLabel
-		if on {
-			badge = cfg.Switches.OnLabel
-		}
-		rows = append(rows, values.NewRecord(values.Ref{Kind: "choice", ID: kind + ":" + id}, values.Schema{}, values.Map{
-			"title": badge + " · " + label, "description": group + " · " + description,
-			"group": group, "switchType": kind, "value": id,
-		}, nil, nil))
-	}
+func (p *Prototype) stepPanesToggleSwitch(rs values.RunState, args values.Args) values.RunState {
+	return p.stepViewToggleSwitch(rs, args)
+}
+
+func (p *Prototype) panesSwitchRows(region values.Region, cfg values.PanesNavConfig) ([]viewSwitch, error) {
+	var rows []viewSwitch
 	for _, item := range cfg.Switches.Settings {
 		rec, err := p.config.Load(values.Ref{Kind: "setting", ID: item.Key})
 		if err != nil {
 			return nil, err
 		}
-		add("setting", item.Key, item.Label, item.Group, rec.Field("description").DisplayText(), values.Args{"v": rec.Field("value").Value}.Bool("v", false))
-	}
-	active := region.ActivePresets()
-	for _, preset := range region.Nav().QueryPresets() {
-		add("preset", preset.ID, preset.Title, cfg.Switches.PresetsGroup, preset.Description, slices.Contains(active, preset.ID))
+		on, _ := rec.Field("value").AsBool()
+		rows = append(rows, newSettingSwitch(rec, item.Label, item.Group, on))
 	}
 	master, err := p.config.Load(values.Ref{Kind: "setting", ID: cfg.ShowExtrasSetting})
 	if err != nil {
 		return nil, err
 	}
-	add("allExtras", cfg.ShowExtrasSetting, cfg.Switches.AllExtrasLabel, cfg.Switches.ExtrasGroup, master.Field("description").DisplayText(), region.Nav().AllPaneExtras())
+	rows = append(rows, viewSwitch{"allExtras", cfg.ShowExtrasSetting, cfg.Switches.AllExtrasLabel,
+		cfg.Switches.ExtrasGroup, master.Field("description").DisplayText(), region.Nav().AllPaneExtras()})
 	hidden, err := p.config.Load(values.Ref{Kind: "setting", ID: cfg.HiddenExtrasSetting})
 	if err != nil {
 		return nil, err
 	}
 	ids := values.Args{"v": hidden.Field("value").Value}.Strings("v")
 	for _, extra := range cfg.Extras {
-		add("extra", extra.ID, strings.TrimSpace(extra.Glyph+" "+extra.Label), cfg.Switches.ExtrasGroup, cfg.Switches.ExtraDescription, !slices.Contains(ids, extra.ID))
+		label := strings.TrimSpace(extra.Glyph + " " + extra.Label)
+		rows = append(rows, viewSwitch{"extra", extra.ID, label, cfg.Switches.ExtrasGroup,
+			cfg.Switches.ExtraDescription, !slices.Contains(ids, extra.ID)})
 	}
 	return rows, nil
 }
 
-func (p *Prototype) stepPanesToggleSwitch(rs values.RunState, args values.Args) values.RunState {
-	region, cfg, err := panesSwitchRegion(rs, args)
-	if err != nil {
-		return rs.Fail(err)
+func (p *Prototype) togglePanesExtra(rs values.RunState, region values.Region, kind, id string) values.RunState {
+	cfg, ok := region.PanesConfig()
+	if !ok {
+		return rs.Fail(fmt.Errorf("pane extras require a Live Panes collection"))
 	}
-	rs = rs.WithScreen(rs.Screen().FocusRegion(region.ID()))
-	id, kind := args.String("id", ""), args.String("type", "setting")
-	switch kind {
-	case "preset":
-		rs = p.stepToggleQueryPreset(rs, values.Args{"id": id})
-	case "setting", "allExtras", "extra":
-		key := id
-		if kind == "extra" {
-			key = cfg.HiddenExtrasSetting
-		}
-		if kind == "allExtras" {
-			key = cfg.ShowExtrasSetting
-		}
-		rec, err := p.config.Load(values.Ref{Kind: "setting", ID: key})
+	if kind == "allExtras" {
+		rec, err := p.config.Load(values.Ref{Kind: "setting", ID: cfg.ShowExtrasSetting})
 		if err != nil {
 			return rs.Fail(err)
 		}
-		var next any
-		switch kind {
-		case "extra":
-			ids := values.Args{"v": rec.Field("value").Value}.Strings("v")
-			if slices.Contains(ids, id) {
-				ids = slices.DeleteFunc(ids, func(value string) bool { return value == id })
-			} else {
-				ids = append(ids, id)
-			}
-			if ids == nil {
-				ids = []string{}
-			}
-			next = ids
-		case "allExtras":
-			next = !region.Nav().AllPaneExtras()
-		default:
-			current, ok := rec.Field("value").Value.(bool)
-			if !ok {
-				return rs.Fail(fmt.Errorf("setting %s is not boolean", key))
-			}
-			next = !current
+		next := !region.Nav().AllPaneExtras()
+		rs = saveSwitchSetting(rs, rec, next)
+		if rs.Err() == nil {
+			rs = rs.WithScreen(rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region { return r.WithAllPaneExtras(next) }))
 		}
-		if _, err = rec.Set("value", next); err != nil {
-			return rs.Fail(err)
-		}
-		screen, err := rs.Screen().ReloadTop()
-		rs = rs.WithScreen(screen).Fail(err)
-		if err == nil && kind == "allExtras" {
-			rs = rs.WithScreen(rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region { return r.WithAllPaneExtras(next.(bool)) }))
-		}
-	default:
-		return rs.Fail(fmt.Errorf("unknown switch type %q", kind))
-	}
-	if rs.Err() != nil || !args.Bool("reopen", false) {
 		return rs
 	}
-	return rs.Invoke(values.Command{Verb: "panes.switches", Args: values.Args{"region": region.ID(), "selected": kind + ":" + id}})
+	rec, err := p.config.Load(values.Ref{Kind: "setting", ID: cfg.HiddenExtrasSetting})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	ids := values.Args{"v": rec.Field("value").Value}.Strings("v")
+	if slices.Contains(ids, id) {
+		ids = slices.DeleteFunc(ids, func(value string) bool { return value == id })
+	} else {
+		ids = append(ids, id)
+	}
+	return saveSwitchSetting(rs, rec, ids)
 }

@@ -111,6 +111,9 @@ func (t TextInput) submitAndAccept(rs RunState, _ Args) RunState {
 		return rs
 	}
 	_, region := rs.Screen().Top().Page().FocusedLeaf()
+	if region.onCommit != nil {
+		return rs.Invoke(Command{Verb: "list.commitSelection"})
+	}
 	if region.onSelect != nil {
 		return rs.Invoke(Command{Verb: "list.accept"})
 	}

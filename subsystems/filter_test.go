@@ -38,12 +38,12 @@ func TestPaletteQueryBar(t *testing.T) {
 	if n := showBar("Filter · substring /", "appqut").VisibleItems().Len(); n != 0 {
 		t.Fatalf("substring kept %d rows for a noncontiguous query", n)
 	}
-	step("tab", "")
+	step("alt+m", "")
 	fuzzy := showBar("Filter · fuzzy /", "appqut")
 	if !slices.ContainsFunc(fuzzy.VisibleItems().Items(), func(r values.Record) bool { return r.Title() == "app.quit" }) {
 		t.Fatal("fuzzy mode did not match app.quit")
 	}
-	step("tab", "")
+	step("alt+m", "")
 	if n := showBar("Filter · regex /", "appqut").VisibleItems().Len(); n != 0 {
 		t.Fatalf("regex kept %d rows for a noncontiguous query", n)
 	}
@@ -79,7 +79,7 @@ func TestPaletteQueryBar(t *testing.T) {
 	}
 	step("shift+tab", "")
 	assertTitles(t, showBar("Filter · regex /", regex), "app.quit")
-	step("tab", "")
+	step("alt+m", "")
 	showBar("Filter · substring /", regex)
 	step("ctrl+u", "")
 	step("backspace", "")
@@ -175,7 +175,7 @@ func TestQueryFilterModesApplyAcrossPages(t *testing.T) {
 	if n := collectionRegion(t, screen).Nav().Items().TotalItems(); n != 0 {
 		t.Fatalf("substring yielded %d rows for btr", n)
 	}
-	screen = listKeys(t, proto, screen, "tab", "enter")
+	screen = listKeys(t, proto, screen, "alt+m", "enter")
 	nav = collectionRegion(t, screen).Nav()
 	assertTitles(t, nav, "Beta Rover")
 	if nav.Items().TotalItems() != 2 || !nav.HasNextPage() {

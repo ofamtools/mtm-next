@@ -26,6 +26,12 @@ func (n Nav) readsFilterSource() bool {
 	return false
 }
 
+// hasQuerySource includes mounted query controls and explicit query-enabled
+// collections whose rows may already be in memory.
+func (n Nav) hasQuerySource() bool {
+	return n.collectionQuery != nil || n.querySource != nil || n.panes != nil || len(n.groupSources) > 0
+}
+
 // An extension can only narrow ordinary substring and subsequence matches.
 // A regex or inline comparison can change meaning as characters are added.
 func (n Nav) extendsEmptyFilter(next FilterSpec) bool {

@@ -133,7 +133,7 @@ func TestTypeBufferAutoReplay(t *testing.T) {
 				}
 				r := bufferRegion(screen)
 				replay := auto && sequence != "jz"
-				if (r.TypeBuffer() == "") != replay {
+				if (r.TypeBuffer() == "") != replay || !replay && r.TypeBuffer() != sequence {
 					t.Fatalf("sequence=%s auto=%v buffer=%q", sequence, auto, r.TypeBuffer())
 				}
 				if replay && sequence == "gg" && r.Nav().Window().Cursor != 0 {
@@ -143,6 +143,22 @@ func TestTypeBufferAutoReplay(t *testing.T) {
 					t.Fatal("jj did not replay motions")
 				}
 			})
+		}
+	}
+}
+
+func TestTypeBufferSwitchesChordPreservesLiteralInput(t *testing.T) {
+	proto, screen := typeBufferFixture(t, "buffer", false, "multi-select")
+	explicit := listKeys(t, proto, screen, "g", "e")
+	assertViewLayer(t, explicit, "modal.picker", 1)
+	if mode := collectionRegion(t, explicit).LocalMode(); mode != "view-switches" {
+		t.Fatalf("g e opened %q, want Switches", mode)
+	}
+
+	for _, letter := range []string{"g", "p", "x"} {
+		buffered := listKeys(t, proto, screen, "g", letter)
+		if got := bufferRegion(buffered).TypeBuffer(); got != "g"+letter || buffered.Top().Z() != 0 {
+			t.Errorf("g %s did not preserve literal input: buffer=%q, Z=%d", letter, got, buffered.Top().Z())
 		}
 	}
 }

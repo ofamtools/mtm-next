@@ -26,6 +26,9 @@ type TextInput struct {
 	onCancel        func(RunState) RunState
 	onAdjust        func(RunState, Args) RunState
 	collectionQuery bool
+	unifiedFilter   bool
+	queryControls   bool
+	actionHint      string
 	inlinePlacement string
 	hierarchyDraft  *hierarchyDraft
 	aboveTree       bool
@@ -114,7 +117,21 @@ func (t TextInput) KeyScope() Ref {
 }
 func (t TextInput) Ref() Ref                { return runtimeRef(t.properties, "text", t.id) }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
-func (t TextInput) BindingFacts() Map       { return Map{"inputEmpty": t.Value() == ""} }
+func (t TextInput) BindingFacts() Map {
+	return Map{"inputEmpty": t.Value() == "", "unifiedFilter": t.unifiedFilter, "filterQueryControls": t.queryControls}
+}
+
+// IsUnifiedFilter reports whether the input owns the unified collection filter.
+func (t TextInput) IsUnifiedFilter() bool { return t.unifiedFilter }
+
+// ActionHint is text describing the active input actions.
+func (t TextInput) ActionHint() string { return t.actionHint }
+
+// WithActionHint attaches a description of the input actions to its presentation.
+func (t TextInput) WithActionHint(hint string) TextInput {
+	t.actionHint = hint
+	return t
+}
 func (t TextInput) InlinePlacement() string { return t.inlinePlacement }
 func (t TextInput) AboveTree() bool         { return t.aboveTree }
 
@@ -131,6 +148,9 @@ type TextInputFingerprint struct {
 	Mode                string
 	KeyScope            Ref
 	CollectionQuery     bool
+	UnifiedFilter       bool
+	QueryControls       bool
+	ActionHint          string
 	InlinePlacement     string
 	AboveTree           bool
 	SaveOnEscape        bool
@@ -157,6 +177,9 @@ func (t TextInput) Fingerprint() TextInputFingerprint {
 		Mode:                t.mode,
 		KeyScope:            t.keyScope,
 		CollectionQuery:     t.collectionQuery,
+		UnifiedFilter:       t.unifiedFilter,
+		QueryControls:       t.queryControls,
+		ActionHint:          t.actionHint,
 		InlinePlacement:     t.inlinePlacement,
 		AboveTree:           t.aboveTree,
 		SaveOnEscape:        t.saveOnEscape,
@@ -187,6 +210,12 @@ func (t TextInput) withKeyScope(scope Ref) TextInput {
 
 func (t TextInput) forCollectionQuery() TextInput {
 	t.collectionQuery = true
+	return t
+}
+
+func (t TextInput) forUnifiedFilter(queryControls bool) TextInput {
+	t.unifiedFilter = true
+	t.queryControls = queryControls
 	return t
 }
 

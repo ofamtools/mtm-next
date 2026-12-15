@@ -129,11 +129,11 @@ func TestPrototypeEndToEndIndexMotionFilterModal(t *testing.T) {
 		t.Fatalf("expected gg to jump to top (cursor=0) and clear chord, got cursor=%d chord=%v", r.Nav().Window().Cursor, screen.Chord().Keys())
 	}
 
-	// Unified query filter: '/' opens query_modal at Z=1; filtering title by 'au' matches 1 task,
+	// Collection query: 'g f' opens query_modal at Z=1; filtering title by 'au' matches 1 task,
 	// and g F restores all 3 tasks cleanly!
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	if screen.Top().Z() != 1 || screen.ActiveRoute().View != "query_modal" {
-		t.Fatalf("expected / to open query_modal at Z=1, got %s", screen.FormatSummary())
+		t.Fatalf("expected g f to open query_modal at Z=1, got %s", screen.FormatSummary())
 	}
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")

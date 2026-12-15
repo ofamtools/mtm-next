@@ -13,7 +13,19 @@
       "baseMode": "browse",
       "modeFrom": "param.mode",
       "viewKey": "picker",
-      "source": {"from": "items"}
+      "source": {"from": "items"},
+      "variants": [
+        {"param": "mode", "value": "view-switches", "config": {
+          "baseMode": "picker",
+          "baseModes": ["browse"],
+          "viewParams": {
+            "columns": ["state", "label", "group", "description"],
+            "columnLabels": {"state": "State", "label": "Label", "group": "Group", "description": "Description"},
+            "columnBadgeTones": {"state": "stateTone"},
+            "columnWidths": {"state": 5, "label": 24, "group": 15}
+          }
+        }}
+      ]
     }
   ]
 }

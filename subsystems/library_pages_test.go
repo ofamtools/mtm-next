@@ -169,7 +169,14 @@ func TestLibraryPagesManual(t *testing.T) {
 	assertViewLayer(t, s, "crossref", 1)
 	assertVariantDiff(t, s, "PRINTF(1)", "PRINTF(3)")
 	s = listKeys(t, p, s, "esc")
-	s = libraryFilter(t, p, s, "format")
+	live := listKeys(t, p, s, "/")
+	live = prototypeKey(t, p, live, "paste", "no-such-manual")
+	if live.Top().Z() != 0 || !collectionRegion(t, live).Nav().VisibleItems().Empty() {
+		t.Fatal("slash did not filter the installed-manual index inline")
+	}
+	s = listKeys(t, p, live, "esc", "g", "/")
+	s = prototypeKey(t, p, s, "paste", "format")
+	s = listKeys(t, p, s, "enter")
 	assertViewLayer(t, s, "library_man", 0)
 	assertTitles(t, collectionRegion(t, s).Nav(), "printf(3)")
 	s = listKeys(t, p, s, "enter")

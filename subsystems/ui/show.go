@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/charmbracelet/x/ansi"
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
 	ochazukeui "ofam.dev/ochazuke/ui"
@@ -27,15 +28,17 @@ func prepareShow(in values.ViewInput, mounted *values.Region, prep *viewPreparat
 		}
 	}
 	prepareAttachmentCount(in, prep)
-	if in.Params["properties"] != nil {
-		return
-	}
 	if nested, ok := in.Params["containerRecord"].(values.Record); ok {
-		in.Params["properties"] = nested.PresentProperties()
+		if in.Params["properties"] == nil {
+			in.Params["properties"] = nested.PresentProperties()
+		}
 		return
 	}
 	if rec, err := inputRecord(in); err == nil {
-		in.Params["properties"] = prepareValue(prep, in, "properties", rec.Ref(), rec, rec.PresentProperties)
+		if in.Params["properties"] == nil {
+			in.Params["properties"] = prepareValue(prep, in, "properties", rec.Ref(), rec, rec.PresentProperties)
+		}
+		prepareShowRelations(in, prep, rec)
 	}
 }
 
@@ -79,12 +82,22 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 	if properties == nil {
 		properties = rec.WithReader(nil).PresentProperties()
 	}
-	active := args.Int("active", 0)
 	width := args.Int("width", 80)
 	if width <= 0 {
 		width = 80
 	}
-	widgets := r.showWidgetsFor(in, rec, properties, width)
+	var inlineInput *values.TextInput
+	if in.Input != nil && in.Input.InlinePlacement() == "replace" {
+		inlineInput = in.Input
+	}
+	fields := rec.DetailFields()
+	hideEmpty := args.Bool("showHideEmpty", false)
+	active := values.VisibleDetailFieldIndex(fields, args.Int("active", 0), hideEmpty && inlineInput == nil)
+	rows := newShowPropertyRows(properties, active, hideEmpty, geometry, width, args.Bool("showAlignColumns", true))
+	rows.inlineInput = inlineInput
+	rows.display = display
+	rows.renderMarkdown = renderMarkdown
+	rows.widgets = r.showWidgetsFor(in, rec, properties, width)
 	inContainer := args.Bool("inContainer", false)
 	containerKind := args.String("containerKind", "")
 	containerDepth := args.Int("containerDepth", 0)
@@ -92,7 +105,6 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 	if active >= 0 && active < len(properties) {
 		focusedIsContainer = properties[active].Field().IsContainer()
 	}
-	fields := rec.DetailFields()
 	root := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Ref: coreRef(rec.Ref()),
 		Title: rec.HumanTitle(), Traits: []string{"scroll"},
@@ -125,10 +137,6 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 	if attachments != "" && geometry != "dossier" && !inContainer {
 		root.Children = append(root.Children, showSectionHeading(id+"/attachments", attachments))
 	}
-	var inlineInput *values.TextInput
-	if in.Input != nil && in.Input.InlinePlacement() == "replace" {
-		inlineInput = in.Input
-	}
 	if active >= 0 && active < len(properties) {
 		target := id + "/" + properties[active].Field().Name
 		if inlineInput != nil && !properties[active].Field().IsToggle() {
@@ -139,42 +147,16 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		root.Props["focusTarget"] = target
 	}
 	if geometry == "dossier" {
-		root.Children = append(root.Children, buildDossierShow(id, rec, attachments, properties, active, width, inlineInput, display, renderMarkdown, widgets)...)
-		if inContainer && len(properties) == 0 {
-			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
-		}
-		return finishVariantShow(root, in, rec, attachments, width), nil
+		root.Children = append(root.Children, buildDossierShow(id, rec, attachments, rows)...)
+	} else {
+		root.Children = append(root.Children, rows.buildBody(id)...)
 	}
-	var toggleItems []alignedToggleItem
-	var body []ochazukeui.ViewNode
-	section := ""
-	for i, property := range properties {
-		f := property.Field()
-		pid := id + "/" + f.Name
-		if f.IsToggle() {
-			toggleItems = append(toggleItems, alignedToggleItem{id: pid, prop: property, selected: i == active})
-			continue
-		}
-		var fieldInput *values.TextInput
-		if i == active {
-			fieldInput = inlineInput
-		}
-		node := propertyNode(pid, property, geometry, fieldInput, display, renderMarkdown, widgets)
-		node.Facts["selected"] = i == active
-		if geometry == "details" && f.Section() != section {
-			section = f.Section()
-			heading := textNode(id+"/section/"+section, section, "accent")
-			heading.Box = layout.Constraints{FixedH: 1}
-			body = append(body, heading)
-		}
-		body = append(body, node)
-	}
-	root.Children = append(root.Children, buildAlignedToggleGrid(id+"/chips", toggleItems, width)...)
-	root.Children = append(root.Children, body...)
 	if inContainer && len(properties) == 0 {
 		root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 	}
-	return finishVariantShow(root, in, rec, attachments, width), nil
+	root = finishVariantShow(root, in, rec, attachments, width)
+	root.Children = withEmptyPropertiesFooter(root.Children, id, rows.hidden)
+	return root, nil
 }
 
 func withShowPropertyOrder(root ochazukeui.ViewNode) ochazukeui.ViewNode {
@@ -355,7 +337,7 @@ func buildAlignedToggleGrid(baseID string, items []alignedToggleItem, width int)
 	return rows
 }
 
-func propertyNode(id string, p values.PropertyPresentation, geometry string, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) ochazukeui.ViewNode {
+func propertyNode(id string, p values.PropertyPresentation, geometry string, labelWidth int, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) ochazukeui.ViewNode {
 	f := p.Field()
 	isContainer := f.IsContainer()
 	containerKind := f.ContainerKind()
@@ -387,13 +369,10 @@ func propertyNode(id string, p values.PropertyPresentation, geometry string, inl
 		n.Box = layout.Constraints{FixedH: 1, FixedW: len([]rune(padded))}
 		return n
 	}
-	label := fieldLabel(f)
-	if geometry == "ledger" {
-		label += " · " + string(f.Kind)
-	}
+	label := ansi.Truncate(showPropertyLabel(f, geometry), labelWidth, "…")
 	n := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Focusable: true, Facts: facts, Gap: 1, Box: layout.Constraints{FixedH: 1}}
 	name := textNode(id+"/label", label, "muted")
-	name.Box = layout.Constraints{FixedW: 20}
+	name.Box = layout.Constraints{FixedW: labelWidth}
 	var value ochazukeui.ViewNode
 	if inlineInput != nil {
 		facts["editing"] = true

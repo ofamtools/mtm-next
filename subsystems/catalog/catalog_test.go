@@ -199,6 +199,9 @@ func TestQueryBrowseBindingPrefixes(t *testing.T) {
 		if len(rule.Keys) < 2 || rule.Keys[0] != "g" {
 			continue
 		}
+		if rule.Verb == "view.switches" && slices.Equal(rule.Keys, []string{"g", "e"}) {
+			continue
+		}
 		if rule.OverlayIfSetting == "modal.universalIntrospection" &&
 			(rule.Verb == "ui.openDetails" || rule.Verb == "list.top") {
 			continue
@@ -411,6 +414,8 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
+		"/->view.filter", "/->view.filter", "g /->library.man.promptSearch", "g e->view.switches",
+		"enter->list.accept", "space->list.accept", "q->ui.run", "esc->ui.run",
 		"g g->grid.top", "G->grid.bottom", "h->grid.left", "left->grid.left", "l->grid.right", "right->grid.right", "j->grid.down", "down->grid.down", "k->grid.up", "up->grid.up", "space->ui.openDetails", "enter->ui.openDetails",
 		"/->list.bufferToFilter", "enter->list.bufferReplay", "esc->list.bufferReplay", "ctrl+[->list.bufferReplay",
 		"backspace->list.bufferBackspace", "ctrl+u->list.bufferClear", "class:graphic->picker.search",
@@ -434,6 +439,8 @@ func TestCaptureBindings(t *testing.T) {
 		"from:badgeKeys->picker.chooseHint",
 		"from:badgeKeys->picker.chooseHint",
 		"enter->region.openTab",
+		"enter->text.submit", "esc->text.cancel", "tab->view.filterControl", "alt+s->view.filterControl",
+		"alt+o->view.filterControl", "alt+g->view.filterControl", "alt+v->view.filterControl", "alt+f->view.filterControl", "alt+m->text.cycleFilterMode",
 		"up->text.completionPrevious", "down->text.completionNext", "tab->text.completionAccept", "enter->text.completionAccept",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
 		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust", "backspace->text.adjust",
@@ -444,6 +451,7 @@ func TestCaptureBindings(t *testing.T) {
 		"from:badgeKeys->picker.chooseHint",
 		"enter->list.focusFollower",
 		"l->list.focusFollower", "right->list.focusFollower",
+		"g->query.edit", "g->query.edit",
 		"enter->region.openTab", "t->portal.toggleLive",
 		"enter->scope.follow", "enter->list.focusFollower",
 		"a->checklist.promptAddItem", "space->checklist.toggleItem", "x->checklist.toggleItem",

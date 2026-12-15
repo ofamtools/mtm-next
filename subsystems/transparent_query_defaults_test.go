@@ -55,7 +55,7 @@ func TestTransparentQueryDefaultsIndexAndArchived(t *testing.T) {
 	mustSet(t, archived, "archiveStatus", "archived")
 	index := values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: "task", Page: values.NewPagination(1, 1)}}
 	screen := openQueryCollection(t, proto, index, "")
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	draft := queryDraftAt(t, screen)
 	assertCheckedQueryRule(t, draft, "archiveStatus", "active")
 	if !slices.ContainsFunc(draft.Configuration()[0].Options, func(o values.QueryOption) bool {
@@ -76,7 +76,7 @@ func TestTransparentQueryDefaultsIndexAndArchived(t *testing.T) {
 		t.Run(strings.Join(reset, " "), func(t *testing.T) {
 			resetScreen := screen
 			if len(reset) == 1 {
-				resetScreen = listKeys(t, proto, resetScreen, "/", reset[0])
+				resetScreen = listKeys(t, proto, resetScreen, "g", "f", reset[0])
 				assertCheckedQueryRule(t, queryDraftAt(t, resetScreen), "archiveStatus", "active")
 				resetScreen = listKeys(t, proto, resetScreen, "ctrl+n", "enter")
 			} else {
@@ -94,7 +94,7 @@ func TestTransparentQueryDefaultsIndexAndArchived(t *testing.T) {
 	route := values.Route{View: "classic_noun_archived", Params: values.Map{"kind": "task"}}
 	screen = openQueryCollection(t, proto, route, "")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Archived task")
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	assertCheckedQueryRule(t, queryDraftAt(t, screen), "archiveStatus", "archived")
 	screen = removeQueryBadge(t, proto, screen, "f", "archiveStatus")
 	if got := collectionRegion(t, screen).Nav().Items().TotalItems(); got != 2 {
@@ -165,7 +165,7 @@ func TestTransparentQueryDefaultsPanes(t *testing.T) {
 			if hasRevealed(nav) {
 				t.Fatalf("default scope already shows %s", tc.revealed.Title())
 			}
-			screen = listKeys(t, proto, screen, "/")
+			screen = listKeys(t, proto, screen, "g", "f")
 			draft := queryDraftAt(t, screen)
 			if draft.Count(values.QueryFilter) != len(tc.rules) {
 				t.Fatalf("unexpected defaults: %+v", draft.Configuration())
@@ -257,7 +257,7 @@ func TestTransparentQueryDefaultsConfiguredWhereSortAndGroup(t *testing.T) {
 	mustSet(t, oldNote, "archiveStatus", "archived")
 	screen = openQueryCollection(t, proto, values.Route{View: "query_default_sections"}, "")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Current note")
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	assertCheckedQueryRule(t, queryDraftAt(t, screen), "archiveStatus", "active")
 	screen = removeQueryBadge(t, proto, screen, "f", "archiveStatus")
 	assertTitles(t, collectionRegion(t, screen).Nav(), "Current note", "Archived note")

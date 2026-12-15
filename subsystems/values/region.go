@@ -524,6 +524,10 @@ func (r Region) pageCapabilities() []Capability {
 func (r Region) OpenFilter() Region { return r.openQuery(false) }
 
 func (r Region) openQuery(search bool) Region {
+	return r.openQueryInput(search, false)
+}
+
+func (r Region) openQueryInput(search, unified bool) Region {
 	r.nav = r.nav.openQuery(search)
 	id := r.id
 	in := NewTextInput(id+".filter", "/", r.nav.queryText(), "insert",
@@ -543,7 +547,11 @@ func (r Region) openQuery(search bool) Region {
 			return st.WithScreen(st.Screen().UpdateRegion(id, Region.CancelFilter))
 		},
 	)
-	return r.WithInput(in.forCollectionQuery())
+	in = in.forCollectionQuery()
+	if unified {
+		in = in.forUnifiedFilter(r.nav.hasQuerySource())
+	}
+	return r.WithInput(in)
 }
 
 // AcceptFilter commits query as the filter and closes the inline input.
@@ -599,7 +607,15 @@ func (r Region) filterCollection(args Args, keepGroups bool) Region {
 	if _, given := args["query"]; given {
 		return r.AcceptFilter(args.String("query", ""))
 	}
-	return r.OpenFilter()
+	if !args.Bool("unified", false) {
+		return r.OpenFilter()
+	}
+	buffer := r.TypeBuffer()
+	r = r.ClearTypeBuffer().openQueryInput(false, true)
+	if buffer != "" {
+		r = r.UpdateInput(func(input TextInput) TextInput { return input.Clear().Insert(buffer) })
+	}
+	return r
 }
 
 func (r Region) filterCapability() Capability {

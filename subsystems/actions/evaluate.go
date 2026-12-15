@@ -40,6 +40,7 @@ func newEngine(cat values.CatalogReader, appRoot values.Capable, globals map[str
 
 // Evaluate resolves one InputEvent against the Screen's top Z layer.
 func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Evaluation {
+	screen = screen.WithVisibleDetailField()
 	var candidate func(values.BindingRule) bool
 	if key, ok := ev.(values.KeyEvent); ok && key.Key != "" {
 		candidate = bindingCandidate(key.Key, screen.Chord().Keys())
@@ -65,7 +66,7 @@ func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Eva
 
 // Chain builds the live ResponderChain for screen.
 func (e *engine) Chain(screen values.Screen, catalog values.Catalog) values.ResponderChain {
-	path := screen.ResponderPath(e.appRoot)
+	path := screen.WithVisibleDetailField().ResponderPath(e.appRoot)
 	return newBindingTable(catalog, e.globals).Build(path)
 }
 
@@ -700,10 +701,18 @@ func (d DispatchLevels) Step(chord values.Chord, ev values.KeyEvent) (trie.Resul
 	return trie.Result[values.LiveBinding]{}, nil
 }
 
-// classFallback preserves the original input when an overlay introduces a
-// chord prefix where a class would otherwise have handled the key.
-func (d DispatchLevels) classFallback(ev values.KeyEvent) *values.Command {
+// classFallback preserves the input when a chord prefix introduces a wait in
+// front of a printable binding. Elsewhere than overlay-promoted keys, an exact
+// binding in the next dispatch level still takes precedence over lower classes.
+func (d DispatchLevels) classFallback(ev values.KeyEvent, overlayPrefix bool) *values.Command {
+	sawPrefix := false
 	for _, lv := range d.levels {
+		if !overlayPrefix && lv.stepExact(nil, ev.Key).Kind != trie.None {
+			if sawPrefix {
+				return nil
+			}
+			sawPrefix = true
+		}
 		if binding, ok := lv.classMatch(ev); ok {
 			if binding.Rule.AwaitChar {
 				return nil
@@ -713,6 +722,22 @@ func (d DispatchLevels) classFallback(ev values.KeyEvent) *values.Command {
 		}
 	}
 	return nil
+}
+
+// admitsContinuation keeps a prefix with a printable fallback within its
+// original dispatch level. A lower chord could otherwise steal input from the
+// class that would have received the first key without the prefix.
+func (o bindingOrder) admitsContinuation(chord values.Chord, key string) bool {
+	fallback, ok := chord.Fallback()
+	if !ok {
+		return true
+	}
+	_, fromClass := fallback.Args["event"].(values.KeyEvent)
+	if !fromClass || o.overlayPrefixes[chord.Keys()[0]] {
+		return true
+	}
+	_, continuation := chord.NextKeys()[key]
+	return continuation
 }
 
 func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.ResponderChain, order bindingOrder) values.Evaluation {
@@ -740,15 +765,15 @@ func (e *engine) evalKey(ev values.KeyEvent, screen values.Screen, chain values.
 	}
 	dispatch := compileDispatch(bindings, order)
 	exact, byClass := dispatch.Step(chord, ev)
-	if exact.Kind != trie.None {
+	if exact.Kind != trie.None && order.admitsContinuation(chord, ev.Key) {
 		var fallback *values.Command
-		if exact.Kind == trie.Prefix && chord.Idle() && order.overlayPrefixes[ev.Key] {
-			fallback = dispatch.classFallback(ev)
+		if exact.Kind == trie.Prefix && chord.Idle() {
+			fallback = dispatch.classFallback(ev, order.overlayPrefixes[ev.Key])
 		}
 		return stepResult(ev, screen, chain, exact, fallback)
 	}
 	path := chain.Path()
-	if aliased, as := dispatch.StepAlias(chord, ev, pathKeyAliases(path)); aliased.Kind != trie.None {
+	if aliased, as := dispatch.StepAlias(chord, ev, pathKeyAliases(path)); aliased.Kind != trie.None && order.admitsContinuation(chord, as.Key) {
 		return stepResult(as, screen, chain, aliased, nil)
 	}
 	if byClass != nil {

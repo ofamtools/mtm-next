@@ -223,7 +223,7 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 	screen := proto.UI().Mount(page)
 
 	// Filter to children (60 rows -> 2 pages), go to Page 2, move cursor down twice.
-	screen = applyTextFieldQuery(t, proto, screen, []string{"/"}, "parent", "nonempty", "")
+	screen = applyTextFieldQuery(t, proto, screen, []string{"g", "f"}, "parent", "nonempty", "")
 	screen = listKeys(t, proto, screen, ">", "j", "j")
 	nav := collectionRegion(t, screen).Nav()
 	if !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 || nav.Window().Cursor != 2 {

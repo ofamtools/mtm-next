@@ -169,6 +169,7 @@ func TestModalFilterLockQueryModalPattern(t *testing.T) {
 func TestModalFilterLockActPicker(t *testing.T) {
 	t.Parallel()
 	proto, origin, alpha, _ := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
@@ -207,6 +208,7 @@ func TestModalFilterLockActPicker(t *testing.T) {
 func TestModalFilterLockPalette(t *testing.T) {
 	t.Parallel()
 	proto, origin, _, _ := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
@@ -233,6 +235,7 @@ func TestModalFilterLockPalette(t *testing.T) {
 func TestModalFilterLockModalPicker(t *testing.T) {
 	t.Parallel()
 	proto, _, alpha, _ := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
@@ -339,6 +342,7 @@ func TestModalFilterLockMultiPicker(t *testing.T) {
 func TestModalFilterLockRefPicker(t *testing.T) {
 	t.Parallel()
 	proto, _, alpha, beta := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
@@ -379,6 +383,7 @@ func TestModalFilterLockRefPicker(t *testing.T) {
 func TestModalFilterLockPagePicker(t *testing.T) {
 	t.Parallel()
 	proto, origin, _, _ := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
@@ -405,6 +410,7 @@ func TestModalFilterLockPagePicker(t *testing.T) {
 func TestModalFilterLockThemePicker(t *testing.T) {
 	t.Parallel()
 	proto, origin, _, _ := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	for _, lockKey := range []string{"enter", "esc"} {
 		t.Run(lockKey, func(t *testing.T) {
@@ -452,6 +458,7 @@ func TestModalFilterLockThemePicker(t *testing.T) {
 func TestModalFilterLockNormalModeAndOtherOverlays(t *testing.T) {
 	t.Parallel()
 	proto, origin, _, _ := modalLockTasksFixture(t)
+	setSetting(t, proto, "filter.unifiedMode", false)
 
 	// Text normal mode (via ctrl+g) inside an overlay filter also locks on Esc/Enter at Z=1.
 	for _, lockKey := range []string{"enter", "esc"} {

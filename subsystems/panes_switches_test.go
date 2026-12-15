@@ -44,12 +44,9 @@ func TestPanesSwitchesButtonSettingsAndPresets(t *testing.T) {
 			t.Fatalf("incomplete switch: %v", row.Raw())
 		}
 	}
-	for _, row := range rows {
-		if row.Field("switchType").DisplayText() != "setting" {
-			continue
-		}
-		id := row.Field("value").DisplayText()
-		before := p.Config().Settings().Bool(id, false)
+	for _, item := range cfg.Switches.Settings {
+		row := findViewSwitch(t, h.screen, "setting:"+item.Key)
+		before := p.Config().Settings().Bool(item.Key, false)
 		for _, want := range []bool{!before, before} {
 			h.screen = relationCommand(t, p, h.screen, "list.top", nil)
 			pickPanesSwitch(t, h, row.Ref().ID)
@@ -58,8 +55,8 @@ func TestPanesSwitchesButtonSettingsAndPresets(t *testing.T) {
 			if selected.Ref() != row.Ref() {
 				t.Fatalf("reopened selection = %v, want %v", selected.Ref(), row.Ref())
 			}
-			if got := p.Config().Settings().Bool(id, !want); got != want {
-				t.Fatalf("%s = %v, want %v", id, got, want)
+			if got := p.Config().Settings().Bool(item.Key, !want); got != want {
+				t.Fatalf("%s = %v, want %v", item.Key, got, want)
 			}
 		}
 	}

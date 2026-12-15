@@ -298,6 +298,7 @@ type RollupSpec struct {
 type RelationSpec struct {
 	Kind            string      `json:"kind"`
 	Title           string      `json:"title,omitempty"`
+	InverseLabel    string      `json:"inverseLabel,omitempty"`
 	TargetKinds     []string    `json:"targetKinds,omitempty"`
 	Direction       string      `json:"direction,omitempty"` // outgoing (default), incoming, both
 	InForm          bool        `json:"inForm,omitempty"`

@@ -13,6 +13,16 @@ func (r Region) Query() (QueryDraft, bool) {
 	return *r.query, true
 }
 
+// WithQueryActionHint attaches the active input's shortcuts to the query draft.
+func (r Region) WithQueryActionHint(hint string) Region {
+	if r.query != nil {
+		draft := *r.query
+		draft.actionHint = hint
+		r.query = &draft
+	}
+	return r
+}
+
 func (r Region) openCollectionQuery(rs RunState, args Args) RunState {
 	loader := rs.Screen().Top().Page().Loader()
 	if loader == nil {
