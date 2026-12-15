@@ -1,0 +1,134 @@
+{
+  "kind": "pipeline.config",
+  "title": "Pipeline Config",
+  "plural": "Pipeline Configs",
+  "icon": "⚙",
+  "summaryField": "title",
+  "uniqueFields": [
+    "slug"
+  ],
+  "refs": [
+    "pipeline",
+    "agent.profile",
+    "model",
+    "project"
+  ],
+  "defaultColumns": [
+    "title",
+    "slug",
+    "pipeline",
+    "defaultAgent",
+    "defaultModel",
+    "refinerPreset",
+    "defaultRequireQA",
+    "project"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Display name of this pipeline configuration preset"
+    },
+    {
+      "name": "slug",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Stable lookup slug for this pipeline config"
+    },
+    {
+      "name": "description",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "When to use this pipeline configuration"
+    },
+    {
+      "name": "pipeline",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pipeline"
+      ],
+      "description": "Base pipeline workflow topology bound by this config"
+    },
+    {
+      "name": "defaultAgent",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ],
+      "description": "Default agent profile layered over phase defaults"
+    },
+    {
+      "name": "defaultModel",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ],
+      "description": "Default model layered over phase defaults"
+    },
+    {
+      "name": "defaultContexts",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Default context.preset refs layered onto every phase"
+    },
+    {
+      "name": "stageOverrides",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "code",
+      "description": "JSON map of per-phase overrides keyed by phase slug"
+    },
+    {
+      "name": "refinerPreset",
+      "type": "bool",
+      "default": false,
+      "description": "Marks this config as a Refiner preset for converting ideas into tasks"
+    },
+    {
+      "name": "defaultRequireQA",
+      "type": "bool",
+      "default": true,
+      "description": "Whether runs using this config require pre-merge QA by default"
+    },
+    {
+      "name": "project",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "project",
+        "task"
+      ],
+      "description": "Optional project this pipeline config belongs to"
+    }
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}

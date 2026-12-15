@@ -1,0 +1,296 @@
+{
+  "kind": "pipeline.step",
+  "title": "Pipeline Step",
+  "plural": "Pipeline Steps",
+  "icon": "●",
+  "summaryField": "title",
+  "parent": "pipeline.run",
+  "refs": [
+    "pipeline.run",
+    "pipeline.phase",
+    "agent.profile",
+    "model",
+    "pane"
+  ],
+  "defaultColumns": [
+    "title",
+    "stageSlug",
+    "stepStatus",
+    "attempt",
+    "executor",
+    "checkOverall",
+    "pane"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Display title of this concrete step execution"
+    },
+    {
+      "name": "run",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pipeline.run"
+      ],
+      "description": "Parent pipeline run that owns this step"
+    },
+    {
+      "name": "stage",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pipeline.phase"
+      ],
+      "description": "Pipeline phase preset executed by this step"
+    },
+    {
+      "name": "stageSlug",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Slug of the phase executed by this step"
+    },
+    {
+      "name": "attempt",
+      "type": "int",
+      "default": 1,
+      "bookkeeping": true,
+      "description": "One-based attempt number for this stage within the run"
+    },
+    {
+      "name": "stepStatus",
+      "shareableAsContext": true,
+      "type": "enum",
+      "default": "pending",
+      "enum": [
+        "pending",
+        "running",
+        "passed",
+        "failed",
+        "skipped",
+        "awaiting_human"
+      ],
+      "description": "Execution status of this pipeline step"
+    },
+    {
+      "name": "executor",
+      "shareableAsContext": true,
+      "type": "enum",
+      "default": "agent",
+      "enum": [
+        "deterministic",
+        "agent",
+        "human"
+      ],
+      "description": "Resolved executor type for this step"
+    },
+    {
+      "name": "agentProfile",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ],
+      "description": "Resolved agent profile running this step"
+    },
+    {
+      "name": "model",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ],
+      "description": "Resolved model running this step"
+    },
+    {
+      "name": "pane",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "Agent pane spawned for this step, if any"
+    },
+    {
+      "name": "checkOverall",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Overall verdict reported by structured StepCheck validation"
+    },
+    {
+      "name": "checkJSON",
+      "type": "string",
+      "showFormat": "code",
+      "description": "Raw structured StepCheck JSON payload submitted for this step"
+    },
+    {
+      "name": "newWorkJSON",
+      "type": "string",
+      "showFormat": "code",
+      "description": "Raw structured new_work JSON emitted by this step"
+    },
+    {
+      "name": "summary",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Concise Markdown summary of step execution and outcomes"
+    },
+    {
+      "name": "startedAt",
+      "type": "string",
+      "showFormat": "time",
+      "bookkeeping": true,
+      "description": "When this step started executing (RFC 3339)"
+    },
+    {
+      "name": "finishedAt",
+      "type": "string",
+      "showFormat": "time",
+      "bookkeeping": true,
+      "description": "When this step finished executing (RFC 3339)"
+    }
+  ],
+  "statusColumns": [
+    {
+      "name": "stepStatus",
+      "title": "Status",
+      "default": "pending",
+      "primaryRowStyle": true,
+      "values": [
+        {
+          "name": "pending",
+          "label": "Pending",
+          "tone": "state.planned",
+          "rowTone": "row.muted",
+          "icon": "○",
+          "iconTone": "state.planned",
+          "position": 0,
+          "open": true
+        },
+        {
+          "name": "running",
+          "label": "Running",
+          "tone": "state.working",
+          "rowTone": "row.active",
+          "icon": "▶",
+          "iconTone": "state.working",
+          "position": 1,
+          "starts": true,
+          "open": true
+        },
+        {
+          "name": "passed",
+          "label": "Passed",
+          "tone": "state.done.dim",
+          "rowTone": "row.dim",
+          "icon": "✓",
+          "iconTone": "state.done.dim",
+          "position": 2,
+          "ends": true
+        },
+        {
+          "name": "failed",
+          "label": "Failed",
+          "tone": "state.errored",
+          "rowTone": "row.error",
+          "icon": "✕",
+          "iconTone": "state.errored",
+          "position": 3,
+          "ends": true
+        },
+        {
+          "name": "skipped",
+          "label": "Skipped",
+          "tone": "muted",
+          "rowTone": "row.muted",
+          "icon": "−",
+          "iconTone": "muted",
+          "position": 4,
+          "ends": true
+        },
+        {
+          "name": "awaiting_human",
+          "label": "Awaiting Human",
+          "tone": "state.needs-input",
+          "rowTone": "row.active",
+          "icon": "◆",
+          "iconTone": "state.needs-input",
+          "position": 5,
+          "open": true
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "step",
+      "title": "Run",
+      "targetKinds": [
+        "pipeline.run"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "run",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "stage",
+      "title": "Phase",
+      "targetKinds": [
+        "pipeline.phase"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "stage",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "pane",
+      "title": "Pane",
+      "targetKinds": [
+        "pane"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "pane",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}
