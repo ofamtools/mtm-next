@@ -23,6 +23,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/messaging"
 	"ofam.dev/mtm-next/subsystems/navigation"
+	"ofam.dev/mtm-next/subsystems/pipeline"
 	"ofam.dev/mtm-next/subsystems/queue"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/refiner"
@@ -48,6 +49,7 @@ type Prototype struct {
 	checklists *checklists.Checklists
 	decks      *decks.Decks
 	queue      *queue.Queue
+	pipeline   *pipeline.Pipeline
 	refiner    *refiner.Refiner
 	messaging  *messaging.Messaging
 	filesystem *filesystem.Filesystem
@@ -226,6 +228,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.queue = queue.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
+	p.pipeline = pipeline.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.refiner = p.newRefiner(rec)
 	p.registerNouns()
 	if store != nil {
@@ -291,6 +294,9 @@ func (p *Prototype) Decks() *decks.Decks { return p.decks }
 
 // Checklists returns the living checklist subsystem shared by HTTP and TUI.
 func (p *Prototype) Checklists() *checklists.Checklists { return p.checklists }
+
+// Pipeline returns the deterministic composable pipeline subsystem.
+func (p *Prototype) Pipeline() *pipeline.Pipeline { return p.pipeline }
 
 // Refiner returns the task refinement subsystem.
 func (p *Prototype) Refiner() *refiner.Refiner { return p.refiner }
@@ -716,6 +722,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 	p.registerMarkdownSteps(steps)
 	p.registerNounExplorerSteps(steps)
 	p.registerUserPageSteps(steps)
+	p.registerPipelineSteps(steps)
 	return steps
 }
 

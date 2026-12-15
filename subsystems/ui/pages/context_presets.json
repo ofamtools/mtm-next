@@ -1,0 +1,166 @@
+{
+  "id": "context_presets",
+  "title": "Context Presets",
+  "description": "Live-searchable workbench for curating context presets, base directories, tag subscriptions, and bundled context items, documents, PRs, and worktrees.",
+  "focus": "presets",
+  "layout": "rows",
+  "layoutSetting": "context_presets.layout",
+  "live": true,
+  "regions": [
+    {
+      "id": "presets",
+      "title": "Context Presets",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "title",
+        "slug",
+        "directories",
+        "subscribeTags",
+        "officialOnly",
+        "items",
+        "autoTag"
+      ],
+      "outline": {
+        "richHeader": {
+          "actions": [
+            {
+              "label": "Seed Defaults",
+              "command": "pipeline.presets.seed"
+            },
+            {
+              "label": "Pipeline Config",
+              "command": "route.open",
+              "args": {
+                "view": "pipeline_config"
+              }
+            },
+            {
+              "label": "Pipelines",
+              "command": "route.open",
+              "args": {
+                "view": "pipelines"
+              }
+            }
+          ]
+        }
+      },
+      "source": {
+        "from": "query",
+        "kind": "context.preset",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "browse_context",
+      "title": "Context Items",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "title",
+        "contextKind",
+        "occurrences",
+        "value",
+        "pane",
+        "task"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "context",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "browse_docs",
+      "title": "Documents",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "title",
+        "filePath",
+        "summary",
+        "task"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "document",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "browse_prs",
+      "title": "Pull Requests",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "number",
+        "title",
+        "state",
+        "checks",
+        "headBranch",
+        "repo"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "pr",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "browse_worktrees",
+      "title": "Worktrees",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "path",
+        "branch",
+        "exists"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "worktree",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "presets",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}
