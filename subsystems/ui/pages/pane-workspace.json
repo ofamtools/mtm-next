@@ -21,6 +21,8 @@
         "headerRelatedStatusField": "laneStatus",
         "headerRelatedTonePrefix": "status.lane.",
         "headerRelatedTree": true,
+        "headerRelatedAlignColumns": true,
+        "headerRelatedTitleMaxWidth": 48,
         "headerRelatedParentFields": ["parentLane", "parent"],
         "headerRelatedMaxLines": 3,
         "headerRelatedLiveOnly": true,
@@ -57,6 +59,8 @@
         "badgeTabs": "panes.badgeTabStyle",
         "showTabHeader": "panes.showWorkspaceHeader",
         "headerRelatedTree": "panes.headerLaneRows",
+        "headerRelatedAlignColumns": "panes.headerLaneAlignColumns",
+        "headerRelatedTitleMaxWidth": "panes.headerLaneTitleWidth",
         "headerRelatedMaxLines": "panes.headerMaxLaneLines",
         "headerRelatedLiveOnly": "panes.liveLanesOnly",
         "headerRelatedRecentWindow": "panes.liveLaneRecentWindow"

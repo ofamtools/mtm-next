@@ -128,6 +128,8 @@
   {"key": "panes.liveLaneRecentWindow", "value": "30m", "description": "How long recently completed (done/merged) lane trees stay visible as live (Go duration such as 30m or 1h)."},
   {"key": "panes.headerMaxLaneLines", "value": 3, "description": "Maximum root-lane lines shown in the pane workspace header (0 shows all; extra live lane trees are summarized with a +N more indicator)."},
   {"key": "panes.headerLaneRows", "value": true, "description": "Show one root lane and its sub-lanes per line in the pane header. Turn off for a single inline swatch strip on the identity line."},
+  {"key": "panes.headerLaneAlignColumns", "value": true, "description": "Align pane-header lane rows onto shared vertical columns so sub-lane swatches start at the same X edge down every row."},
+  {"key": "panes.headerLaneTitleWidth", "value": 48, "description": "Maximum cell width for each root lane title in the pane header before truncating with … (0 pads to the longest shown title without truncating)."},
   {"key": "panes.paneDefaultTab", "value": "live", "description": "Initially selected pane workspace tab.", "options": ["live", "recent", "summaries", "jobs", "artifacts", "context"]},
   {"key": "panes.recentHideRead", "value": true, "description": "Hide read items in the Live Panes Recent tab so marking an item read clears it from Recent."},
   {"key": "panes.selectableProjects", "value": true, "description": "Make project headings selectable in the Live Panes rail."},
