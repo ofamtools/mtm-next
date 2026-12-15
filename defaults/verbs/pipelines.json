@@ -1,0 +1,353 @@
+[
+  {
+    "id": "pipeline.start",
+    "description": "Start a pipeline run from one or more tasks, a pipeline or config preset, QA toggle, and optional overrides",
+    "params": [
+      {
+        "name": "title",
+        "type": "string",
+        "description": "optional run title; defaults to the first task or pipeline title"
+      },
+      {
+        "name": "pipeline",
+        "type": "ref",
+        "refKinds": [
+          "pipeline"
+        ],
+        "description": "pipeline workflow preset to execute"
+      },
+      {
+        "name": "config",
+        "type": "ref",
+        "refKinds": [
+          "pipeline.config"
+        ],
+        "description": "pipeline config preset supplying pipeline, agent, model, contexts, and stage overrides"
+      },
+      {
+        "name": "tasks",
+        "type": "list",
+        "description": "list of task refs this run executes"
+      },
+      {
+        "name": "lane",
+        "type": "ref",
+        "refKinds": [
+          "lane"
+        ],
+        "description": "optional lane tracked by this run"
+      },
+      {
+        "name": "project",
+        "type": "ref",
+        "refKinds": [
+          "project",
+          "task"
+        ],
+        "description": "optional project scope for this run"
+      },
+      {
+        "name": "repoPath",
+        "type": "path",
+        "description": "repository root path"
+      },
+      {
+        "name": "baseBranch",
+        "type": "string",
+        "description": "base git branch for diff and conflict checks"
+      },
+      {
+        "name": "branch",
+        "type": "string",
+        "description": "working git branch for this run"
+      },
+      {
+        "name": "worktreePath",
+        "type": "path",
+        "description": "worktree directory path for isolated execution"
+      },
+      {
+        "name": "requireQA",
+        "type": "bool",
+        "default": true,
+        "description": "require pre-merge 1-by-1 QA checklist before merge"
+      },
+      {
+        "name": "overrides",
+        "type": "string",
+        "description": "optional JSON stage override map applied for this run"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run",
+        "pipeline",
+        "pipeline.config",
+        "task"
+      ]
+    }
+  },
+  {
+    "id": "pipeline.check",
+    "description": "Run deterministic affected-package test, contract-lock, and branch file-touch conflict checks on a pipeline run",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "required": true,
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run to check"
+      },
+      {
+        "name": "baseBranch",
+        "type": "string",
+        "description": "optional base branch override for git diff calculation"
+      },
+      {
+        "name": "dryRun",
+        "type": "bool",
+        "default": false,
+        "description": "compute affected packages and violations without executing tests"
+      }
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.submit_check",
+    "description": "Submit structured StepCheck JSON for the active step and auto-advance or loop back",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "required": true,
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run whose active step is being checked"
+      },
+      {
+        "name": "step",
+        "type": "ref",
+        "refKinds": [
+          "pipeline.step"
+        ],
+        "description": "optional explicit pipeline step ref; defaults to current step"
+      },
+      {
+        "name": "checkJSON",
+        "type": "string",
+        "required": true,
+        "description": "structured StepCheck JSON payload with items, overall_status, and optional new_work"
+      },
+      {
+        "name": "summary",
+        "type": "string",
+        "description": "optional concise Markdown summary for the step"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run",
+        "pipeline.step"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.conflicts",
+    "description": "Compute the branch file-touch and owned-glob conflict matrix across active pipeline runs",
+    "params": [
+      {
+        "name": "project",
+        "type": "ref",
+        "refKinds": [
+          "project",
+          "task"
+        ],
+        "description": "optional project to scope active runs"
+      },
+      {
+        "name": "run",
+        "type": "ref",
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "optional focus run to highlight overlapping runs and files"
+      }
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run"
+      ]
+    }
+  },
+  {
+    "id": "pipeline.qa.open",
+    "description": "Build or open the pre-merge 1-by-1 QA checklist with how-to-get-there steps for a pipeline run",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "required": true,
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run to prepare or open QA for"
+      },
+      {
+        "name": "trialBin",
+        "type": "path",
+        "description": "optional trial binary path for manual verification"
+      },
+      {
+        "name": "items",
+        "type": "list",
+        "description": "optional QA item specs overriding auto-generated items"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run",
+        "checklist"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.qa.complete",
+    "description": "Complete QA on a pipeline run: unlock merge if passed, or compile failed items into a punch list and loop back",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "required": true,
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run completing QA"
+      },
+      {
+        "name": "checklist",
+        "type": "ref",
+        "refKinds": [
+          "checklist"
+        ],
+        "description": "optional QA checklist ref; defaults to run.qaChecklist"
+      },
+      {
+        "name": "notes",
+        "type": "string",
+        "description": "optional summary notes recorded on the QA outcome"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run",
+        "checklist"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.ideas.refine",
+    "description": "Send selected unrefined ideas (concept records) to a Refiner preset to group, split, and emit tasks",
+    "params": [
+      {
+        "name": "ideas",
+        "type": "list",
+        "required": true,
+        "description": "list of concept refs to refine"
+      },
+      {
+        "name": "config",
+        "type": "ref",
+        "refKinds": [
+          "pipeline.config"
+        ],
+        "description": "optional pipeline config preset marked as a refiner preset"
+      },
+      {
+        "name": "project",
+        "type": "ref",
+        "refKinds": [
+          "project",
+          "task"
+        ],
+        "description": "optional target project for emitted tasks"
+      },
+      {
+        "name": "targetPane",
+        "type": "ref",
+        "refKinds": [
+          "pane"
+        ],
+        "description": "optional agent pane to handle the refinement"
+      },
+      {
+        "name": "prompt",
+        "type": "string",
+        "description": "optional extra guidance appended to the refiner prompt"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "concept",
+        "pipeline.config"
+      ]
+    }
+  },
+  {
+    "id": "pipeline.presets.seed",
+    "description": "Seed built-in starter pipeline phases, pipelines, context presets, and pipeline configs if absent",
+    "params": [
+      {
+        "name": "project",
+        "type": "ref",
+        "refKinds": [
+          "project",
+          "task"
+        ],
+        "description": "optional project to associate seeded pipeline configs with"
+      },
+      {
+        "name": "force",
+        "type": "bool",
+        "default": false,
+        "description": "re-seed starter presets even if slugs already exist"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline",
+        "pipeline.phase",
+        "pipeline.config",
+        "context.preset"
+      ]
+    }
+  }
+]

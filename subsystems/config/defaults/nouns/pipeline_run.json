@@ -1,0 +1,401 @@
+{
+  "kind": "pipeline.run",
+  "title": "Pipeline Run",
+  "plural": "Pipeline Runs",
+  "icon": "▶",
+  "summaryField": "title",
+  "refs": [
+    "pipeline",
+    "pipeline.config",
+    "lane",
+    "project",
+    "checklist"
+  ],
+  "defaultColumns": [
+    "title",
+    "runStatus",
+    "requireQA",
+    "conflictCount",
+    "branch",
+    "tasks",
+    "pipeline",
+    "config"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Run title describing the work executing through the pipeline"
+    },
+    {
+      "name": "runStatus",
+      "shareableAsContext": true,
+      "type": "enum",
+      "default": "planned",
+      "enum": [
+        "planned",
+        "running",
+        "awaiting_qa",
+        "qa_failed",
+        "ready_to_merge",
+        "merged",
+        "done",
+        "failed",
+        "cancelled"
+      ],
+      "description": "Current lifecycle state of the pipeline run"
+    },
+    {
+      "name": "pipeline",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pipeline"
+      ],
+      "description": "Pipeline workflow topology executed by this run"
+    },
+    {
+      "name": "config",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pipeline.config"
+      ],
+      "description": "Pipeline config preset resolved for this run"
+    },
+    {
+      "name": "tasks",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Ordered list of task refs carried by this pipeline run"
+    },
+    {
+      "name": "lane",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "lane"
+      ],
+      "description": "Lane tracking this pipeline run"
+    },
+    {
+      "name": "project",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "project",
+        "task"
+      ],
+      "description": "Project scope for this pipeline run"
+    },
+    {
+      "name": "repoPath",
+      "shareableAsContext": true,
+      "type": "path",
+      "description": "Git repository root path"
+    },
+    {
+      "name": "baseBranch",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Base git branch used for diff and conflict calculation"
+    },
+    {
+      "name": "branch",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Working git branch for this run"
+    },
+    {
+      "name": "worktreePath",
+      "shareableAsContext": true,
+      "type": "path",
+      "description": "Isolated worktree directory path for this run"
+    },
+    {
+      "name": "requireQA",
+      "type": "bool",
+      "default": true,
+      "description": "Whether this run requires pre-merge 1-by-1 human QA before merge"
+    },
+    {
+      "name": "currentStageIndex",
+      "type": "int",
+      "default": 0,
+      "bookkeeping": true,
+      "description": "Zero-based index of the currently active pipeline stage"
+    },
+    {
+      "name": "contractSHA",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Commit SHA locking contract artifacts for this run"
+    },
+    {
+      "name": "lockedFiles",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Contract-locked files guarded against unapproved edits"
+    },
+    {
+      "name": "ownedGlobs",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "File globs declared as owned by this run"
+    },
+    {
+      "name": "touchedFiles",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Files modified on this run's branch relative to baseBranch"
+    },
+    {
+      "name": "conflictCount",
+      "type": "int",
+      "default": 0,
+      "bookkeeping": true,
+      "description": "Count of active file-touch overlaps with peer runs"
+    },
+    {
+      "name": "conflictsWith",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Peer pipeline.run refs sharing overlapping touched files"
+    },
+    {
+      "name": "qaChecklist",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "checklist"
+      ],
+      "description": "Pre-merge 1-by-1 QA checklist linked to this run"
+    },
+    {
+      "name": "trialBin",
+      "shareableAsContext": true,
+      "type": "path",
+      "description": "Trial binary path built for manual QA verification"
+    },
+    {
+      "name": "overrides",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "code",
+      "description": "Per-run JSON stage override map layered over config and phase defaults"
+    },
+    {
+      "name": "summary",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Current progress, gate status, and QA summary"
+    }
+  ],
+  "statusColumns": [
+    {
+      "name": "runStatus",
+      "title": "Status",
+      "default": "planned",
+      "primaryRowStyle": true,
+      "values": [
+        {
+          "name": "planned",
+          "label": "Planned",
+          "tone": "state.planned",
+          "rowTone": "row.muted",
+          "icon": "○",
+          "iconTone": "state.planned",
+          "position": 0,
+          "open": true
+        },
+        {
+          "name": "running",
+          "label": "Running",
+          "tone": "state.working",
+          "rowTone": "row.active",
+          "icon": "▶",
+          "iconTone": "state.working",
+          "position": 1,
+          "starts": true,
+          "open": true
+        },
+        {
+          "name": "awaiting_qa",
+          "label": "Awaiting QA",
+          "tone": "state.needs-input",
+          "rowTone": "row.active",
+          "icon": "◆",
+          "iconTone": "state.needs-input",
+          "position": 2,
+          "open": true
+        },
+        {
+          "name": "qa_failed",
+          "label": "QA Failed",
+          "tone": "state.errored",
+          "rowTone": "row.error",
+          "icon": "▲",
+          "iconTone": "state.errored",
+          "position": 3,
+          "open": true
+        },
+        {
+          "name": "ready_to_merge",
+          "label": "Ready to Merge",
+          "tone": "success",
+          "rowTone": "row.active",
+          "icon": "◉",
+          "iconTone": "success",
+          "position": 4,
+          "open": true
+        },
+        {
+          "name": "merged",
+          "label": "Merged",
+          "tone": "state.done.dim",
+          "rowTone": "row.dim",
+          "icon": "✓",
+          "iconTone": "state.done.dim",
+          "position": 5,
+          "ends": true
+        },
+        {
+          "name": "done",
+          "label": "Done",
+          "tone": "state.done.dim",
+          "rowTone": "row.dim",
+          "icon": "✓",
+          "iconTone": "state.done.dim",
+          "position": 6,
+          "ends": true
+        },
+        {
+          "name": "failed",
+          "label": "Failed",
+          "tone": "state.errored",
+          "rowTone": "row.error",
+          "icon": "✕",
+          "iconTone": "state.errored",
+          "position": 7,
+          "ends": true
+        },
+        {
+          "name": "cancelled",
+          "label": "Cancelled",
+          "tone": "state.cancelled",
+          "rowTone": "row.cancelled",
+          "icon": "✕",
+          "iconTone": "state.cancelled",
+          "position": 8,
+          "ends": true
+        }
+      ]
+    }
+  ],
+  "styleRules": [
+    {
+      "when": "fields.conflictCount > 0",
+      "target": "conflictCount",
+      "tone": "warning"
+    }
+  ],
+  "relations": [
+    {
+      "kind": "step",
+      "title": "Steps",
+      "targetKinds": [
+        "pipeline.step"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "pipeline",
+      "title": "Pipeline",
+      "targetKinds": [
+        "pipeline"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "pipeline",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "config",
+      "title": "Config",
+      "targetKinds": [
+        "pipeline.config"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "config",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "lane",
+      "title": "Lane",
+      "targetKinds": [
+        "lane"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "lane",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "qaChecklist",
+      "title": "QA Checklist",
+      "targetKinds": [
+        "checklist"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "qaChecklist",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}

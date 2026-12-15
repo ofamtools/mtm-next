@@ -1,0 +1,83 @@
+{
+  "kind": "context.preset",
+  "title": "Context Preset",
+  "plural": "Context Presets",
+  "icon": "◈",
+  "summaryField": "title",
+  "uniqueFields": [
+    "slug"
+  ],
+  "defaultColumns": [
+    "title",
+    "slug",
+    "contexts",
+    "paths",
+    "description"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Display name of the reusable context bundle"
+    },
+    {
+      "name": "slug",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Stable lookup slug for referencing this context preset"
+    },
+    {
+      "name": "description",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "What this context bundle provides to pipeline phases"
+    },
+    {
+      "name": "contexts",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Context record references or inline entries included in this preset"
+    },
+    {
+      "name": "paths",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "File or directory paths included in this preset"
+    },
+    {
+      "name": "notes",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Usage notes and guidance attached to this context preset"
+    }
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}

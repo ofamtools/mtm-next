@@ -1,0 +1,81 @@
+{
+  "kind": "pipeline",
+  "title": "Pipeline",
+  "plural": "Pipelines",
+  "icon": "⟐",
+  "summaryField": "title",
+  "uniqueFields": [
+    "slug"
+  ],
+  "defaultColumns": [
+    "title",
+    "slug",
+    "repoKind",
+    "defaultRequireQA",
+    "stages"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Display name of the pipeline workflow topology"
+    },
+    {
+      "name": "slug",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Stable lookup slug for this pipeline"
+    },
+    {
+      "name": "description",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Workflow purpose, entry conditions, and exit gates"
+    },
+    {
+      "name": "stages",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Ordered list of pipeline.phase refs or slugs defining the workflow topology"
+    },
+    {
+      "name": "defaultRequireQA",
+      "type": "bool",
+      "default": true,
+      "description": "Whether runs created from this pipeline require pre-merge QA by default"
+    },
+    {
+      "name": "repoKind",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Optional repository archetype hint (e.g. go, ts, generic)"
+    }
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}

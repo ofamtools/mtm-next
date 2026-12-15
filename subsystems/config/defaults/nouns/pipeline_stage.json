@@ -1,0 +1,151 @@
+{
+  "kind": "pipeline.phase",
+  "title": "Pipeline Phase",
+  "plural": "Pipeline Phases",
+  "icon": "▸",
+  "summaryField": "title",
+  "uniqueFields": [
+    "slug"
+  ],
+  "refs": [
+    "agent.profile",
+    "model"
+  ],
+  "defaultColumns": [
+    "title",
+    "slug",
+    "executor",
+    "defaultAgent",
+    "recommendedModel",
+    "loopBackTo",
+    "timeoutSec"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Display name of the reusable pipeline phase"
+    },
+    {
+      "name": "slug",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Stable lookup slug used by pipelines, overrides, and loopBackTo"
+    },
+    {
+      "name": "description",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Purpose and responsibilities of this phase"
+    },
+    {
+      "name": "executor",
+      "shareableAsContext": true,
+      "type": "enum",
+      "default": "agent",
+      "enum": [
+        "deterministic",
+        "agent",
+        "human"
+      ],
+      "description": "Who executes this phase: deterministic command, agent pane, or human review"
+    },
+    {
+      "name": "basePrompt",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Base instruction prompt supplied when an agent executes this phase"
+    },
+    {
+      "name": "defaultAgent",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ],
+      "description": "Default agent profile recommended for this phase"
+    },
+    {
+      "name": "recommendedModel",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "model"
+      ],
+      "description": "Recommended model for executing this phase"
+    },
+    {
+      "name": "defaultContexts",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Default context.preset refs or context entries attached to this phase"
+    },
+    {
+      "name": "command",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "code",
+      "description": "Deterministic command line run when executor is deterministic"
+    },
+    {
+      "name": "action",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Built-in verb or action executed for this phase"
+    },
+    {
+      "name": "checkSchema",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Required StepCheck item names validated before advancing"
+    },
+    {
+      "name": "loopBackTo",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Target phase slug to bounce back to when checks or QA fail"
+    },
+    {
+      "name": "lockArtifacts",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "File paths or globs locked after this phase completes"
+    },
+    {
+      "name": "timeoutSec",
+      "type": "int",
+      "default": 600,
+      "description": "Maximum execution time in seconds for this phase"
+    }
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}
