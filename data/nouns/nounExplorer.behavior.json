@@ -1,0 +1,17 @@
+{
+  "kind": "nounExplorer.behavior",
+  "title": "Effective Behavior",
+  "plural": "Effective Behaviors",
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "slot", "type": "string", "shareableAsContext": true},
+    {"name": "origin", "type": "string", "shareableAsContext": true},
+    {"name": "effective", "type": "string", "shareableAsContext": true},
+    {"name": "diffFromDefault", "type": "string", "shareableAsContext": true},
+    {"name": "targetRef", "type": "ref", "refKinds": ["route"], "shareableAsContext": true},
+    {"name": "subjectRef", "type": "ref", "shareableAsContext": true},
+    {"name": "schema", "type": "bool"},
+    {"name": "scope", "type": "string", "shareableAsContext": true},
+    {"name": "enabled", "type": "bool", "default": true}
+  ]
+}

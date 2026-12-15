@@ -87,3 +87,16 @@ func groupGraphRefs(refs []core.Ref) map[string]map[string]bool {
 	}
 	return out
 }
+
+// GraphRelations reads every stored relation in one scan, then includes the
+// edges contributed by served sources for the supplied live addresses.
+func (s *Store) GraphRelations(refs []core.Ref) ([]Relation, error) {
+	relations, err := queryRelations(s.db, "1")
+	if err != nil {
+		return nil, err
+	}
+	for _, ref := range refs {
+		relations = append(relations, s.servedRelations(ref, "", Both)...)
+	}
+	return relations, nil
+}

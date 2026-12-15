@@ -199,6 +199,9 @@ func (r Region) sourceQueryKinds(route Route, pageRecord Record) []string {
 		}
 		return out
 	case SourceItems:
+		if r.projection != nil {
+			return nil
+		}
 		if recipe, ok := route.Params["items"].(PrioritizedItems); ok {
 			if recipe.Query.Kind != "" && len(recipe.Query.Hops) == 0 && recipe.Query.Query == "" {
 				return []string{recipe.Query.Kind}

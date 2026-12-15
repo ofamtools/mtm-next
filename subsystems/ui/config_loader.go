@@ -416,6 +416,9 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		DisableUniversalViews:  !a.settings.Bool("region.universalViews", true),
 		DisableUniversalScopes: !a.settings.Bool("region.universalScopes", true),
 	}
+	if rc.Source.Projection != "" {
+		spec.Projection = a.loader.collections[rc.Source.Projection]
+	}
 	spec.ViewParams = maps.Clone(spec.ViewParams)
 	if spec.ViewParams == nil {
 		spec.ViewParams = values.Map{}
@@ -505,7 +508,7 @@ func (a *PageAssembler) pageShortcuts() pageBindingIndex {
 	for _, rec := range set.Items() {
 		raw := rec.Raw()
 		args := values.Args(raw)
-		if args.Bool("unbind", false) || args.String("nounKind", "") != "app" || args.String("mode", "") != "" {
+		if !args.Bool("enabled", true) || args.Bool("unbind", false) || args.String("nounKind", "") != "app" || args.String("mode", "") != "" {
 			continue
 		}
 		keys := args.Strings("keys")
@@ -680,6 +683,20 @@ func (a *PageAssembler) recordContent(rc values.RegionConfig, spec *values.Regio
 
 // itemsSource draws route-supplied records or the items defined in the source.
 func (a *PageAssembler) itemsSource(rc values.RegionConfig, title string) (values.Nav, error) {
+	if rc.Source.Projection != "" {
+		project := a.loader.collections[rc.Source.Projection]
+		if project == nil {
+			return values.Nav{}, fmt.Errorf("ui: unknown collection projection %q", rc.Source.Projection)
+		}
+		if rc.Follows != "" {
+			return a.emptySource(rc, title)
+		}
+		items, err := project(a.route, values.Record{})
+		if err != nil {
+			return values.Nav{}, err
+		}
+		return a.itemsNav(items, rc.Source, title)
+	}
 	provided := rc.Source.Items
 	switch items := a.route.Params["items"].(type) {
 	case values.PrioritizedItems:

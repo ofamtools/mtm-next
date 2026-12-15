@@ -1,0 +1,16 @@
+{
+  "kind": "nounExplorer.insight",
+  "title": "Graph Insight",
+  "plural": "Graph Insights",
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "category", "type": "string", "shareableAsContext": true},
+    {"name": "severity", "type": "string", "shareableAsContext": true},
+    {"name": "noun", "type": "string", "shareableAsContext": true},
+    {"name": "signal", "type": "string", "shareableAsContext": true},
+    {"name": "metric", "type": "string", "shareableAsContext": true},
+    {"name": "detail", "type": "string", "shareableAsContext": true},
+    {"name": "targetRef", "type": "ref", "shareableAsContext": true},
+    {"name": "text", "type": "string", "shareableAsContext": true}
+  ]
+}

@@ -60,6 +60,12 @@
             "title": "Models",
             "description": "Models from records and local harness definitions",
             "page": "page:library_models"
+          },
+          {
+            "id": "noun_explorer",
+            "title": "Noun Explorer & Graph Insights",
+            "description": "Schemas, live records, graph paths, and inherited behavior",
+            "page": "page:noun_explorer"
           }
         ]
       }

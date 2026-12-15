@@ -1,0 +1,12 @@
+{
+  "kind": "nounExplorer.capability",
+  "title": "Noun Capability Check",
+  "plural": "Noun Capability Checks",
+  "summaryField": "title",
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "description", "type": "string", "shareableAsContext": true},
+    {"name": "sourceKinds", "type": "list", "refKinds": ["noun"], "description": "Any of these kinds establishes the capability by referencing the noun", "shareableAsContext": true},
+    {"name": "propertyPaths", "type": "list", "description": "Any populated path in the noun schema establishes the capability", "shareableAsContext": true}
+  ]
+}

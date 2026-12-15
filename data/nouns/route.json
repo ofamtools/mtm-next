@@ -19,7 +19,8 @@
     {
       "name": "verb",
       "shareableAsContext": true,
-      "type": "string",
+      "type": "ref",
+      "refKinds": ["verb"],
       "description": "verb invoked with the selected record as subject for an action route"
     },
     {
@@ -33,6 +34,24 @@
       "shareableAsContext": true,
       "type": "string",
       "description": "slug unique per subjectKind (show, index, archived, screen, site)"
+    },
+    {
+      "name": "subjectRef",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Behavior subject (noun:* for a universal default, noun:<kind> for a schema, or <kind>:<id> for a record). Falls back to subjectKind."
+    },
+    {
+      "name": "enabled",
+      "type": "bool",
+      "default": true,
+      "description": "Use this route when resolving its behavior"
+    },
+    {
+      "name": "behaviorSlot",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Behavior resolved for the subject. Falls back to name."
     },
     {
       "name": "label",
@@ -50,6 +69,11 @@
       "name": "pageParams",
       "type": "object",
       "description": "page params written before the page renders, e.g. {\"section\": \"lanes\"}"
+    },
+    {
+      "name": "args",
+      "type": "object",
+      "description": "Default arguments passed to the behavior's verb"
     },
     {
       "name": "component",
@@ -170,6 +194,9 @@
   "defaultColumns": [
     "path",
     "subjectKind",
+    "subjectRef",
+    "enabled",
+    "behaviorSlot",
     "name",
     "pageTemplate",
     "source"

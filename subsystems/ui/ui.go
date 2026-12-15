@@ -80,5 +80,13 @@ func (u *UI) RegisterTextCompletionSource(name string, source TextCompletionSour
 	u.loader.textSources[name] = source
 }
 
+// RegisterCollectionProjection supplies a named items source for configured regions.
+func (u *UI) RegisterCollectionProjection(name string, project values.CollectionProjection) {
+	if u.loader.collections == nil {
+		u.loader.collections = make(map[string]values.CollectionProjection)
+	}
+	u.loader.collections[name] = project
+}
+
 // InvalidateProjection drops derived views after a change to external content.
 func (u *UI) InvalidateProjection() { u.projector.invalidate() }

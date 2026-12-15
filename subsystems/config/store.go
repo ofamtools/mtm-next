@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"sort"
 	"sync"
@@ -53,6 +54,7 @@ type KindTable struct {
 	order      []string
 	overrides  map[string]values.Map
 	discovered map[string]values.Map
+	revision   uint64
 }
 
 // Merge returns the record id holds: the override's properties over the
@@ -133,10 +135,14 @@ func (t *KindTable) StageOverride(oldID string, next values.Map) (string, map[st
 // ReplaceOverrides commits a successfully read or persisted override map.
 func (t *KindTable) ReplaceOverrides(overrides map[string]values.Map) {
 	t.overrides = overrides
+	t.revision++
 }
 
 // ReplaceFrom adopts staged base, order, and overrides atomically.
 func (t *KindTable) ReplaceFrom(staged *KindTable) {
+	if !reflect.DeepEqual(t.base, staged.base) || !reflect.DeepEqual(t.overrides, staged.overrides) || !slices.Equal(t.order, staged.order) {
+		t.revision++
+	}
 	t.base, t.order, t.overrides = staged.base, staged.order, staged.overrides
 }
 
@@ -171,6 +177,7 @@ type engine struct {
 	contributions []values.ConfigContribution
 	rev           int64
 	changes       *events.Events
+	routes        routeIndex
 }
 
 var (

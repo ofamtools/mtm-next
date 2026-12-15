@@ -2,7 +2,7 @@ package config
 
 import (
 	"encoding/json"
-	"maps"
+	"reflect"
 	"slices"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -35,9 +35,20 @@ type referenceOccurrence struct {
 // The caller holds the engine lock. Explicit rows remain above discovery and
 // use the same writable record pipeline as every other config kind.
 func (s *engine) refreshDiscovered() {
+	previous := make(map[string]map[string]values.Map)
 	for _, table := range s.tables {
+		if table.discovered != nil {
+			previous[table.Kind()] = table.discovered
+		}
 		table.discovered = nil
 	}
+	defer func() {
+		for kind, table := range s.tables {
+			if !reflect.DeepEqual(previous[kind], table.discovered) {
+				table.revision++
+			}
+		}
+	}()
 	nouns := s.tables["noun"]
 	if nouns == nil {
 		return
@@ -68,7 +79,7 @@ func (s *engine) refreshDiscovered() {
 		for _, id := range table.IDs() {
 			raw, _ := table.Merge(id)
 			source := values.Ref{Kind: kind, ID: id}
-			walkReferences(raw, schemas[kind].Fields, schemas[kind], func(field values.Field, ref values.Ref, siblings values.Map) {
+			values.WalkReferences(raw, schemas[kind], nil, func(_ string, field values.Field, ref values.Ref, siblings values.Map) {
 				if _, wanted := targets[ref.Kind]; wanted {
 					occurrences = append(occurrences, referenceOccurrence{target: ref, source: source, field: field.Name, siblings: siblings})
 				}
@@ -138,57 +149,5 @@ func (s *engine) refreshDiscovered() {
 			}
 		}
 		table.discovered = rows
-	}
-}
-
-// walkReferences follows the schema alongside the finite JSON value tree.
-// Recursive item schemas are safe because each step consumes a child value.
-func walkReferences(raw values.Map, fields []values.Field, schema values.Schema, visit func(values.Field, values.Ref, values.Map)) {
-	for _, field := range fields {
-		value, exists := raw[field.Name]
-		if field.Name == "" {
-			value, exists = raw, true
-		}
-		if !exists || value == nil {
-			continue
-		}
-		if field.RefKind != "" {
-			for _, item := range referenceItems(value) {
-				candidate := field
-				candidate.Value = item
-				if ref, ok := candidate.AsRef(); ok {
-					visit(field, ref, raw)
-				}
-			}
-		}
-		resolved := values.ResolveItemField(field, schema, nil)
-		for _, item := range referenceItems(value) {
-			object, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			nested := slices.Clone(resolved.ItemFields)
-			if _, variant, matched := values.MatchVariant(resolved.Variants, object); matched {
-				nested = append(nested, variant...)
-			}
-			if len(nested) > 0 {
-				walkReferences(maps.Clone(object), nested, schema, visit)
-			}
-		}
-	}
-}
-
-func referenceItems(value any) []any {
-	switch list := value.(type) {
-	case []any:
-		return list
-	case []string:
-		items := make([]any, len(list))
-		for i, item := range list {
-			items[i] = item
-		}
-		return items
-	default:
-		return []any{value}
 	}
 }

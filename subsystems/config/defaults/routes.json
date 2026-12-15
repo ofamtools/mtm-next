@@ -1,4 +1,10 @@
 [
+  {"path":"behavior.default.open","subjectRef":"noun:*","name":"open","label":"Open","verb":"route.open","description":"Open the configured primary page"},
+  {"path":"behavior.default.preview","subjectRef":"noun:*","name":"preview","label":"Preview","pageTemplate":"show","description":"Preview the record's properties"},
+  {"path":"behavior.default.edit","subjectRef":"noun:*","name":"edit","label":"Edit","pageTemplate":"edit","description":"Edit the record's properties"},
+  {"path":"behavior.default.compare","subjectRef":"noun:*","name":"compare","label":"Compare","verb":"crossref.pick","args":{"onPick":"crossref.open","view":"crossref"},"description":"Pick a record to compare"},
+  {"path":"behavior.default.yank","subjectRef":"noun:*","name":"yank","label":"Yank","verb":"yank.primary","description":"Copy the configured primary value"},
+  {"path":"behavior.default.create","subjectRef":"noun:*","name":"create","label":"Create","verb":"app.quickAdd","description":"Create a record"},
   {"path":"page.databases","subjectKind":"page","name":"databases","label":"Databases","pageTemplate":"databases","description":"Inspect, switch, compare and synchronize databases."},
   {
     "path": "app.crossref",

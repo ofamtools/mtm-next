@@ -49,7 +49,7 @@ func TestLibraryPagesGlyphs(t *testing.T) {
 		t.Fatal("Palette omitted the Knowledge Base command")
 	}
 	s := libraryFromPicker(t, p, origin)
-	assertTitles(t, collectionRegion(t, s).Nav(), "Glyphs", "Colors & HTML Color Codes", "Man Pages", "CLI Commands", "Skills & AI Tools", "Harnesses", "Models")
+	assertTitles(t, collectionRegion(t, s).Nav(), "Glyphs", "Colors & HTML Color Codes", "Man Pages", "CLI Commands", "Skills & AI Tools", "Harnesses", "Models", "Noun Explorer & Graph Insights")
 	s = listKeys(t, p, s, "enter")
 	assertViewLayer(t, s, "library_glyphs", 0)
 	nav := collectionRegion(t, s).Nav()

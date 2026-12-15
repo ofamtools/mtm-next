@@ -94,7 +94,7 @@ func (p PageConfig) CanOpenStandalone() bool {
 				return false
 			}
 		case SourceItems:
-			if len(source.Items) == 0 {
+			if len(source.Items) == 0 && source.Projection == "" {
 				return false
 			}
 		}
@@ -167,10 +167,17 @@ type RegionConfig struct {
 
 // ForRoute resolves a region's source adapter and outline before assembly.
 func (r RegionConfig) ForRoute(route Route) (RegionConfig, error) {
+	r, err := resolveVariants(r, r.Variants, func(variant RegionVariant) bool {
+		value, ok := route.Params[variant.Param]
+		return variant.Param != "" && ok && fmt.Sprint(value) == variant.Value
+	})
+	if err != nil {
+		return r, err
+	}
 	if name, ok := strings.CutPrefix(r.SourceFrom, "param."); ok {
 		r.Source.From = Args(route.Params).String(name, r.Source.From)
 	}
-	r, err := r.routeOutline(route)
+	r, err = r.routeOutline(route)
 	if err != nil || r.Outline == nil || r.Outline.RootRef == nil {
 		return r, err
 	}
@@ -267,6 +274,7 @@ type SourceConfig struct {
 	GroupBy                  string                `json:"groupBy,omitempty"`          // static property name or expression to group collection rows by
 	GroupByParam             string                `json:"groupByParam,omitempty"`     // query source: a route param naming a field to group by
 	Items                    []Map                 `json:"items,omitempty"`            // items source: rows used when the route supplies none
+	Projection               string                `json:"projection,omitempty"`       // items source: a registered collection projection
 	WithoutItems             *SourceConfig         `json:"withoutItems,omitempty"`     // alternative when no route or static items are supplied
 	WithoutRef               *SourceConfig         `json:"withoutRef,omitempty"`       // alternative for a route with no record subject
 	PresetDefaults           Map                   `json:"presetDefaults,omitempty"`
@@ -321,7 +329,7 @@ func (s SourceConfig) ForRoute(route Route) SourceConfig {
 	if route.Ref == nil && s.WithoutRef != nil {
 		return s.WithoutRef.ForRoute(route)
 	}
-	if route.Params["items"] == nil && len(s.Items) == 0 && s.WithoutItems != nil {
+	if route.Params["items"] == nil && len(s.Items) == 0 && s.Projection == "" && s.WithoutItems != nil {
 		return s.WithoutItems.ForRoute(route)
 	}
 	return s
@@ -382,7 +390,8 @@ type PageSource interface {
 
 // RegionVariant overlays declarative page or region values for a setting value.
 type RegionVariant struct {
-	Setting string `json:"setting"`
+	Setting string `json:"setting,omitempty"`
+	Param   string `json:"param,omitempty"`
 	Value   string `json:"value"`
 	Config  Map    `json:"config"`
 }
@@ -399,8 +408,14 @@ func (p PageConfig) ResolveSettings(settings SettingsReader) (PageConfig, error)
 }
 
 func resolveSettingVariants[T any](value T, variants []RegionVariant, settings SettingsReader) (T, error) {
+	return resolveVariants(value, variants, func(variant RegionVariant) bool {
+		return variant.Param == "" && settings.String(variant.Setting, "") == variant.Value
+	})
+}
+
+func resolveVariants[T any](value T, variants []RegionVariant, matches func(RegionVariant) bool) (T, error) {
 	for _, variant := range variants {
-		if settings.String(variant.Setting, "") != variant.Value {
+		if !matches(variant) {
 			continue
 		}
 		raw, err := json.Marshal(value)

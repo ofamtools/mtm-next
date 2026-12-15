@@ -1,0 +1,15 @@
+{
+  "kind": "nounExplorer.connection",
+  "title": "Explorer Connection",
+  "plural": "Explorer Connections",
+  "fields": [
+    {"name": "title", "type": "string", "shareableAsContext": true},
+    {"name": "targetRef", "type": "ref", "shareableAsContext": true},
+    {"name": "noun", "type": "string", "shareableAsContext": true},
+    {"name": "category", "type": "string", "shareableAsContext": true},
+    {"name": "property", "type": "string", "shareableAsContext": true},
+    {"name": "direction", "type": "string", "shareableAsContext": true},
+    {"name": "value", "type": "object", "shareableAsContext": true},
+    {"name": "text", "type": "string", "shareableAsContext": true}
+  ]
+}

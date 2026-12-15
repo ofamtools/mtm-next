@@ -77,6 +77,7 @@ type Prototype struct {
 	mailNotifier       MailNotifier
 	paneLife           *values.PaneLifecycle
 	activeProjectCache activeProjectLabelCache
+	nounGraphCache     nounGraphCache
 }
 
 type paneLifecycleReader struct {
@@ -217,6 +218,8 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		clipboard:  clipboard.New(opts.clipboard),
 	}
 	p.ui.RegisterDiagnostic("binding-conflicts", bindingDiagnostics)
+	p.ui.RegisterCollectionProjection("nounGraph.subjects", p.nounExplorerSubjects)
+	p.ui.RegisterCollectionProjection("nounGraph.connections", p.nounExplorerConnections)
 	p.registerTextCompletionSources()
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
@@ -702,6 +705,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"extension.refresh":       p.stepExtensionRefresh,
 	}
 	p.registerMarkdownSteps(steps)
+	p.registerNounExplorerSteps(steps)
 	p.registerUserPageSteps(steps)
 	return steps
 }
@@ -808,7 +812,7 @@ func (p *Prototype) resolveRouteArg(rs values.RunState, a values.Args) (values.R
 func routeWithParams(route values.Route, args values.Args) values.Route {
 	payload := maps.Clone(values.Map(args))
 	nested, _ := argumentMap(payload["params"])
-	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "originFocus", "topTab", "exactPage", "params", "refKinds", "replaceTab", "defaultAction"} {
+	for _, name := range [...]string{"view", "page", "ref", "fallbackRef", "toggle", "tabTarget", "originFocus", "topTab", "exactPage", "params", "refKinds", "replaceTab", "defaultAction", "behaviorSlot"} {
 		delete(payload, name)
 	}
 	if len(payload) == 0 && len(nested) == 0 {
