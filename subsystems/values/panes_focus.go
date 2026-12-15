@@ -427,7 +427,7 @@ func (s *panesNavState) scopedGlobal() []Record {
 	out := make([]Record, 0, len(s.global))
 	for _, rec := range s.global {
 		route := rec.DefaultRoute()
-		if route.View != s.config.Focus.CollectionView {
+		if route.View != s.config.Focus.CollectionView || !s.scopesToFocus(route) {
 			out = append(out, rec)
 			continue
 		}
@@ -442,6 +442,14 @@ func (s *panesNavState) scopedGlobal() []Record {
 		out = append(out, rec.WithDefaultRoute(route))
 	}
 	return out
+}
+
+// scopesToFocus reports whether a global collection item narrows to the
+// focused project or pane. An item whose route names a scopeSetting narrows
+// only while that setting is on; every other item always narrows.
+func (s *panesNavState) scopesToFocus(route Route) bool {
+	key := Args(route.Params).String("scopeSetting", "")
+	return key == "" || (s.settings != nil && s.settings.Bool(key, false))
 }
 
 func (s *panesNavState) paneGroups() []Group {

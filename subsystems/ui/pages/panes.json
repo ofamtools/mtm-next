@@ -149,7 +149,7 @@
             "label": "Everywhere",
             "tone": "info",
             "items": [
-              {"id": "tasks", "kind": "route", "title": "Tasks", "route": {"view": "panes_collection", "params": {"kind": "task", "title": "Tasks", "mode": "outline", "viewKey": "tree", "source": "query", "outline": {
+              {"id": "tasks", "kind": "route", "title": "Tasks", "route": {"view": "panes_collection", "params": {"kind": "task", "title": "Tasks", "mode": "outline", "viewKey": "tree", "source": "query", "scopeSetting": "panes.tasksScopeToFocus", "outline": {
                 "parent": "parent",
                 "order": "order",
                 "status": "workStatus",
