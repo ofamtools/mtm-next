@@ -314,7 +314,7 @@ var (
 	bindingRecordFields = []string{
 		"args", "awaitChar", "capture", "priority", "class", "enabled", "exceptModes",
 		"hint", "ifSetting", "keys", "keysFrom", "mode",
-		"nounKind", "overlayIfSetting", "unbind", "verb", "when",
+		"nounKind", "overlayIfSetting", "statusHint", "unbind", "verb", "when",
 	}
 	verbRecordFields = []string{
 		"composedOf", "description", "group", "id", "method", "nounKind", "params", "subjectParam",
@@ -419,6 +419,7 @@ func ruleRecord(rule values.BindingRule, id string) values.Record {
 		"exceptModes":      slices.Clone(rule.ExceptModes),
 		"unbind":           rule.Unbind,
 		"hint":             rule.Hint,
+		"statusHint":       rule.StatusHint,
 	}
 	ref := values.Ref{Kind: BindingKind, ID: id}
 	return values.NewRecord(ref, values.Schema{Kind: BindingKind}, raw, nil, nil)

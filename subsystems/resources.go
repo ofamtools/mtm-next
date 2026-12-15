@@ -32,6 +32,12 @@ func (p *Prototype) stepRecordsLoad(rs values.RunState, args values.Args) values
 func (p *Prototype) stepRecordsCreate(rs values.RunState, args values.Args) values.RunState {
 	fields, _ := args["fields"].(values.Map)
 	kind := args.String("kind", "")
+	if kind == "" {
+		kind, fields = rs.Screen().Top().Page().CollectionCreateDraft(fields)
+		if kind == "" {
+			return rs.Fail(fmt.Errorf("records.create: supply a noun kind or focus a noun collection"))
+		}
+	}
 	create := p.records.Create
 	if p.config.Owns(kind) {
 		create = p.config.Create

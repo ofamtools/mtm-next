@@ -76,7 +76,7 @@ func TestDesignerChecklistSandbox(t *testing.T) {
 	binding := findBinding(t, p.Config(), "checklist.toggleItem")
 	stage(binding.Ref(), "keys", `["f11"]`)
 	check("f11")
-	check("Toggle a checklist item")
+	assertPrototypeFrameText(t, p, s, []string{"Toggle a checklist item"}, nil)
 	probe := func() { s = commandCollection(t, p, s, "designer.probe", values.Args{"value": "f11"}) }
 	probe()
 	check("f11 · checklist.toggleItem")

@@ -93,7 +93,7 @@ func mountScreenModel(proto *subsystems.Prototype, screen values.Screen, target 
 		frame:       frame,
 		target:      target,
 		dbMode:      dbMode,
-		lastEvt:     statusHelp(dbMode, "ready", screen, nil),
+		lastEvt:     statusHelp(proto, dbMode, "ready", screen, nil),
 		terminal:    host,
 		initEffects: initEffects,
 	}, nil
@@ -223,7 +223,7 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 			if paintErr == nil {
 				m.screen, m.frame = refreshed, paint
 			}
-			m.lastEvt = statusHelp(m.dbMode, e.Kind, m.screen, nil)
+			m.lastEvt = statusHelp(m.proto, m.dbMode, e.Kind, m.screen, nil)
 			return cmds, false
 		case "pty.attach", "pty.detach", "pty.resize", "pty.send", "pty.spawn":
 			m.terminal.enqueue(e)
@@ -263,18 +263,22 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 		}
 	}
 	if label != "" {
-		m.lastEvt = statusHelp(m.dbMode, label, m.screen, fxNotes)
+		m.lastEvt = statusHelp(m.proto, m.dbMode, label, m.screen, fxNotes)
 	}
 	return cmds, false
 }
 
-func statusHelp(dbMode, keyLabel string, screen values.Screen, fxNotes []string) string {
-	parts := []string{
-		"mtm-next[" + dbMode + "]",
-		"key=" + keyLabel,
-		fmt.Sprintf("Z=%d", screen.Top().Z()),
-		"route=" + screen.ActiveRoute().Key(),
+func statusHelp(proto *subsystems.Prototype, dbMode, keyLabel string, screen values.Screen, fxNotes []string) string {
+	var parts []string
+	for _, hint := range proto.Actions().StatusHints(screen) {
+		parts = append(parts, hint.Key+":"+hint.Label)
 	}
+	parts = append(parts,
+		"mtm-next["+dbMode+"]",
+		"key="+keyLabel,
+		fmt.Sprintf("Z=%d", screen.Top().Z()),
+		"route="+screen.ActiveRoute().Key(),
+	)
 	if !screen.Chord().Idle() {
 		parts = append(parts, "chord="+strings.Join(screen.Chord().Keys(), " "))
 	}

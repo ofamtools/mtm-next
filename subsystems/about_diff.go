@@ -56,9 +56,10 @@ func aboutRepoCandidates(configured, executable, installed string) []string {
 
 func collectAboutDiff(ctx context.Context, running, installed values.AboutBinaryInfo, repos []string) values.AboutDiff {
 	sameRevision := running.Commit != "" && running.Commit == installed.Commit
+	sameVersion := strings.TrimPrefix(running.Version, "v") == strings.TrimPrefix(installed.Version, "v")
 	diff := values.AboutDiff{
 		Running: running, Installed: installed,
-		UpToDate: sameRevision && running.Version == installed.Version &&
+		UpToDate: sameRevision && sameVersion &&
 			running.Dirty == installed.Dirty && running.BuiltAt == installed.BuiltAt,
 	}
 	if installed.Version != "" && !diff.UpToDate {

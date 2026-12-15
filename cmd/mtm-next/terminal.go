@@ -391,7 +391,7 @@ func (m model) finishTerminalEffect(msg terminalEffectMsg) (tea.Model, tea.Cmd) 
 		}
 	}
 	if msg.err != nil && msg.effect.Kind != terminalLiveInputEffect {
-		m.lastEvt = statusHelp(m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})
+		m.lastEvt = statusHelp(m.proto, m.dbMode, msg.effect.Kind, m.screen, []string{msg.err.Error()})
 	}
 	return m.withCommands(nil)
 }

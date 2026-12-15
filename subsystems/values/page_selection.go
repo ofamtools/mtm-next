@@ -1,6 +1,9 @@
 package values
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 func (p Page) collectionKinds(rs RunState, args Args) RunState {
 	region, ok := p.RegionByID(p.route.Key() + "/" + args.String("region", ""))
@@ -51,11 +54,11 @@ func (p Page) selectRecord(rs RunState, args Args) RunState {
 	if fresh, region, ok, err = fresh.syncFollowedKind(region, ref); err != nil {
 		return rs.Fail(err)
 	} else if !ok {
-		return rs.Fail(fmt.Errorf("page.selectRecord: %s is absent from %s", ref, id))
+		return absentSelection(rs, args, ref, id)
 	}
 	nav := selectInNav(region.Nav(), ref)
 	if selected, _ := nav.Selected(); selected.Ref() != ref {
-		return rs.Fail(fmt.Errorf("page.selectRecord: %s is absent from %s", ref, id))
+		return absentSelection(rs, args, ref, id)
 	}
 	fresh = fresh.UpdateRegion(id, func(cur Region) Region {
 		cur.nav = nav
@@ -68,7 +71,39 @@ func (p Page) selectRecord(rs RunState, args Args) RunState {
 	if err != nil {
 		return rs.Fail(err)
 	}
+	focusEditor := args.Bool("focusEditor", false)
+	selected := true
+	if focusEditor {
+		fresh, selected = fresh.focusEditorFollower(region, ref)
+	}
+	if focusEditor || args.Bool("allowAbsent", false) {
+		rs = rs.WithValue("", selected)
+	}
 	return rs.WithScreen(rs.Screen().updateContainingPage(id, func(Page) Page { return fresh }))
+}
+
+func absentSelection(rs RunState, args Args, ref Ref, id string) RunState {
+	if args.Bool("allowAbsent", false) {
+		return rs.WithValue("", false)
+	}
+	return rs.Fail(fmt.Errorf("page.selectRecord: %s is absent from %s", ref, id))
+}
+
+func (p Page) focusEditorFollower(controller Region, ref Ref) (Page, bool) {
+	for _, follower := range p.Regions() {
+		if follower.Follows() != controller.ID() || !follower.Focusable() {
+			continue
+		}
+		next := p.Focus(follower.ID())
+		_, leaf := next.FocusedLeaf()
+		selected, _ := leaf.Selected()
+		if selected.Ref() == ref && slices.ContainsFunc(leaf.Capabilities(), func(c Capability) bool {
+			return c.Name == "form.editField"
+		}) {
+			return next, true
+		}
+	}
+	return p, false
 }
 
 func (p Page) syncFollowedKind(region Region, ref Ref) (Page, Region, bool, error) {

@@ -245,8 +245,9 @@ type SourceConfig struct {
 	ActivityFrom             string                `json:"activityFrom,omitempty"`
 	ActivityView             string                `json:"activityView,omitempty"`
 	From                     string                `json:"from,omitempty"`
-	Kind                     string                `json:"kind,omitempty"`  // a fixed kind; the route's kind when empty
-	Kinds                    []string              `json:"kinds,omitempty"` // nouns/kinds sources; the route's "kinds" param wins
+	Kind                     string                `json:"kind,omitempty"`     // a fixed kind; the route's kind when empty
+	KindFrom                 string                `json:"kindFrom,omitempty"` // param.<key> identifies a projected collection's noun
+	Kinds                    []string              `json:"kinds,omitempty"`    // nouns/kinds sources; the route's "kinds" param wins
 	Seed                     *QuerySpec            `json:"seed,omitempty"`
 	SeedSetting              string                `json:"seedSetting,omitempty"`
 	ShowDeadSetting          string                `json:"showDeadSetting,omitempty"`
@@ -265,8 +266,9 @@ type SourceConfig struct {
 	SortBy                   string                `json:"sortBy,omitempty"`
 	Sort                     []SortRule            `json:"sort,omitempty"`
 	Where                    Map                   `json:"where,omitempty"`
-	Record                   string                `json:"record,omitempty"`   // fixed ref for property sources
-	Metadata                 string                `json:"metadata,omitempty"` // catalog supplying item labels and descriptions
+	CreateFields             Map                   `json:"createFields,omitempty"` // initial properties when creating in this collection
+	Record                   string                `json:"record,omitempty"`       // fixed ref for property sources
+	Metadata                 string                `json:"metadata,omitempty"`     // catalog supplying item labels and descriptions
 	Property                 string                `json:"property,omitempty"`
 	Fallback                 string                `json:"fallbackProperty,omitempty"`
 	FilterField              string                `json:"filterField,omitempty"`      // property matched by the inline filter
@@ -334,6 +336,14 @@ func (s SourceConfig) ForRoute(route Route) SourceConfig {
 		return s.WithoutItems.ForRoute(route)
 	}
 	return s
+}
+
+// ProjectedKind resolves the noun a source declares from a route parameter.
+func (s SourceConfig) ProjectedKind(route Route) string {
+	if name, ok := strings.CutPrefix(s.KindFrom, "param."); ok {
+		return Args(route.Params).String(name, "")
+	}
+	return ""
 }
 
 // KindsForRoute returns the declared kinds with any route override applied.

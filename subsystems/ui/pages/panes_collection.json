@@ -26,7 +26,7 @@
         {"setting": "panes.collectionView", "value": "tree", "config": {"viewKey": "tree", "viewKeyFrom": ""}}
       ],
       "decorators": ["flag_gutter", "status_badge"],
-      "source": {"from": "panes.collection", "panesFrom": "panes/nav", "presetDefaultOffWhen": {"hide-defunct-panes": "panes.showDefunct"}}
+      "source": {"from": "panes.collection", "kindFrom": "param.kind", "panesFrom": "panes/nav", "presetDefaultOffWhen": {"hide-defunct-panes": "panes.showDefunct"}}
     }
   ]
 }

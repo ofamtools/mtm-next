@@ -53,7 +53,14 @@ func (p Page) focusFollower(rs RunState, _ Args) RunState {
 }
 
 // BindingFacts describes the focused region's place among its siblings.
-func (p Page) BindingFacts() Map { return Map{"hasFollower": p.HasFollower()} }
+func (p Page) BindingFacts() Map {
+	return Map{"hasFollower": p.HasFollower(), "collectionCreatable": p.CollectionCreateKind() != ""}
+}
+
+// BindingFactNames advertises the page facts used by binding guards.
+func (p Page) BindingFactNames() ([]string, bool) {
+	return []string{"hasFollower", "collectionCreatable"}, true
+}
 
 // BindingFacts marks keys dispatched inside an overlay layer.
 func (l Layer) BindingFacts() Map { return Map{"overlay": l.z > 0} }
