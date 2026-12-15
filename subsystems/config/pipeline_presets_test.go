@@ -179,9 +179,16 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 		{
 			id:         "pipelines",
 			title:      "Pipelines",
-			layout:     "three-pane",
-			regions:    []string{"types", "catalog", "detail"},
-			wantAction: "Start Pipeline",
+			layout:     "",
+			regions:    []string{"nav", "focus"},
+			wantAction: "+ Launch New Run",
+		},
+		{
+			id:         "pipeline_workspace",
+			title:      "Pipeline Workspace",
+			layout:     "",
+			regions:    []string{"main"},
+			wantAction: "+ Launch New Run",
 		},
 		{
 			id:         "pipeline_config",
@@ -232,6 +239,25 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 	}
 
 	loader := ui.NewConfigured(cfg.Over(records.New(store).Reader()), cfg.Settings(), cfg.Pages())
+	loader.RegisterCollectionProjection("pipeline.nav", func(_ values.Route, _ values.Record) (values.RecordSet, error) {
+		target := values.Route{View: "pipeline_workspace", Params: values.Map{"screen": "runs", "title": "Runs"}}
+		item := values.NewRecord(values.Ref{Kind: "pipeline.nav", ID: "runs"}, values.Schema{}, values.Map{
+			"title":   "Runs (0)",
+			"section": "Operations",
+			"route":   target,
+		}, nil, nil).WithDefaultRoute(target)
+		return values.NewRecordSet([]values.Record{item}, nil), nil
+	})
+	loader.RegisterCollectionProjection("pipeline.screen", func(_ values.Route, _ values.Record) (values.RecordSet, error) {
+		item := values.NewRecord(values.Ref{Kind: "pipeline.screen", ID: "start"}, values.Schema{}, values.Map{
+			"screen":   "runs",
+			"itemKind": "action",
+			"section":  "Actions",
+			"title":    "+ Launch New Run",
+			"action":   values.Command{Verb: "pipeline.start"},
+		}, nil, nil)
+		return values.NewRecordSet([]values.Record{item}, nil), nil
+	})
 	for _, tc := range wantPages {
 		t.Run(tc.id, func(t *testing.T) {
 			pageCfg, ok, err := cfg.Pages().PageConfig(tc.id)
@@ -282,8 +308,14 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 			}
 			screen := loader.Mount(synced).WithSize(values.Size{Width: 140, Height: 42})
 			tree := loader.Project(screen)
-			catalogRegionID := synced.Regions()[1].ID()
-			actions := tree.ActionsAt(values.RegionViewID(0, catalogRegionID))
+			actionRegionID := synced.Regions()[0].ID()
+			if len(synced.Regions()) > 1 {
+				actionRegionID = synced.Regions()[1].ID()
+			}
+			actions := tree.ActionsAt(values.RegionViewID(0, actionRegionID))
+			if len(actions) == 0 {
+				actions = tree.ActionsAt(tree.Root().ID)
+			}
 			foundAction := false
 			for _, action := range actions {
 				if action.Label == tc.wantAction {

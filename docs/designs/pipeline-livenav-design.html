@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Pipeline 2-Pane Live-Nav + 4 Interactive Mockup Views + UI Atoms — Design</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --surface2: #1f2631; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent: #58a6ff;
+    --internal: #3fb950; --crosstype: #d29922; --crosssub: #f85149;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.5; }
+  header { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  header h1 { margin: 0; font-size: 17px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; align-items: center; }
+  input[type=search] { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; min-width: 240px; font-size: 13px; }
+  button { background: var(--surface2); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; cursor: pointer; font-weight: 600; }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.active { background: #1f3b5c; border-color: var(--accent); color: #fff; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .card h3 { margin: 0 0 6px; font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+  .card p, .card li { font-size: 13px; color: var(--muted); margin: 4px 0; }
+  details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+  details details { margin: 8px 12px; background: var(--surface2); }
+  summary { padding: 10px 14px; cursor: pointer; font-weight: 600; font-size: 13.5px; display: flex; align-items: center; gap: 8px; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸"; color: var(--muted); font-family: var(--mono); width: 12px; }
+  details[open] > summary::before { content: "▾"; color: var(--accent); }
+  .body { padding: 6px 14px 12px; border-top: 1px solid var(--border); }
+  .tag { font-family: var(--mono); font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 99px; border: 1px solid; }
+  .tag.INTERNAL { color: var(--internal); border-color: var(--internal); background: rgba(63,185,80,.1); }
+  .tag.CROSS-TYPE { color: var(--crosstype); border-color: var(--crosstype); background: rgba(210,153,34,.1); }
+  .tag.CROSS-SUBSYSTEM { color: var(--crosssub); border-color: var(--crosssub); background: rgba(248,81,73,.1); }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  ul.calls { list-style: none; padding: 0; margin: 6px 0 0; }
+  ul.calls li { padding: 4px 0; font-size: 12.5px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 12.5px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface2); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow: auto; font-family: var(--mono); font-size: 12px; color: #c9d1d9; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pipeline 2-Pane Live-Nav + 4 Interactive Mockup Views + UI Atoms</h1>
+  <div class="controls">
+    <input type="search" id="search" placeholder="Search files, types, methods, calls..." />
+    <button id="toggleCross">Cross-Boundary Only</button>
+    <button id="expandAll">Expand All</button>
+    <button id="collapseAll">Collapse All</button>
+  </div>
+</header>
+<main>
+  <section class="summary-grid">
+    <div class="card">
+      <h3>2-Pane Live-Nav Shell (24/76)</h3>
+      <p>Matches <code>panes.json</code>: left <code>nav</code> region (<code>splitRatioSetting: "pipelines.navWidth"</code>, default 24, max 40) with grouped live-counted links for all 12 screens; right <code>focus</code> region (<code>follows: "nav"</code>, <code>followMode: "route"</code>) swaps only the main content pane.</p>
+    </div>
+    <div class="card">
+      <h3>4 Switchable Mockup Views</h3>
+      <p>Right pane mounts <code>pipeline_workspace.json</code> with <code>viewKeySetting: "pipelines.mockupView"</code> and 4 views via <code>g V</code> / View-Switcher pill: <code>mockup_neon_a</code> (Playbooks), <code>mockup_neon_b</code> (Runbooks), <code>mockup_opus</code> (Blueprints), <code>mockup_fable</code> (Profiles).</p>
+    </div>
+    <div class="card">
+      <h3>Motion-Driven Interactive Atoms</h3>
+      <p>Registers reusable <code>primitive.check</code>, <code>primitive.button</code>, and <code>primitive.link</code> in <code>inline_primitives.go</code>. Every button, checkbox, dropdown trigger, run card, and QA item is a navigable <code>Nav</code> item backed by <code>RouteAction</code> so motions + <code>Enter</code> drive everything directly.</p>
+    </div>
+  </section>
+
+  <h2>Architecture Modules &amp; Call Graph</h2>
+
+  <details open class="searchable">
+    <summary><span class="mono">subsystems/ui/inline_primitives.go</span> — Reusable Interactive Atoms</summary>
+    <div class="body">
+      <details open class="searchable">
+        <summary>Stateless Adapter Facade — <span class="mono">primitive.check · primitive.button · primitive.link</span></summary>
+        <div class="body">
+          <p class="mono">Props: label, checked, glyph, tone, command, args, href, disabled</p>
+          <p><strong>Functions:</strong> <code>registerInlinePrimitives</code>, <code>buildCheck</code>, <code>buildButton</code>, <code>buildLink</code>, <code>inlineActionHint</code></p>
+          <ul class="calls">
+            <li data-boundary="INTERNAL"><span class="tag INTERNAL">INTERNAL</span> <code>buildCheck</code> → <code>primitiveText</code>, <code>inlineActionHint</code> (composes <code>☐</code>/<code>☑</code> + label with <code>Focusable: true</code>)</li>
+            <li data-boundary="INTERNAL"><span class="tag INTERNAL">INTERNAL</span> <code>buildButton</code> → <code>primitiveText</code>, <code>inlineActionHint</code> (renders focusable <code>[ Label ]</code> badge with Enter <code>ActionHint</code>)</li>
+            <li data-boundary="INTERNAL"><span class="tag INTERNAL">INTERNAL</span> <code>buildLink</code> → <code>primitiveText</code>, <code>inlineActionHint</code> (renders <code>InlineRun{Kind:"link"}</code> with Enter <code>ActionHint</code>)</li>
+            <li data-boundary="CROSS-SUBSYSTEM"><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> <code>build*</code> → <code>ochazuke/ui.ViewNode</code>, <code>subsystems/values.Args</code></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details open class="searchable">
+    <summary><span class="mono">subsystems/ui/settings_snapshot.go</span> — Split Ratio Guard</summary>
+    <div class="body">
+      <details class="searchable">
+        <summary>Struct <span class="mono">settingsSnapshot</span></summary>
+        <div class="body">
+          <p><strong>Method:</strong> <code>splitRatio(page values.Page, fallback int) int</code></p>
+          <ul class="calls">
+            <li data-boundary="CROSS-SUBSYSTEM"><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> <code>page.SplitRatioSetting()</code>, <code>page.Layout()</code>, <code>page.SplitRatioMax()</code> — only falls back to <code>index.listWidth</code> when page is an index split (never overrides <code>three-pane</code> or explicit nav pages).</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details open class="searchable">
+    <summary><span class="mono">subsystems/pipeline_workspace_source.go</span> — Live Pipeline Nav &amp; Screen Projections</summary>
+    <div class="body">
+      <details open class="searchable">
+        <summary>Stateless Projection Adapter on <span class="mono">*Prototype</span></summary>
+        <div class="body">
+          <p><strong>Methods:</strong> <code>registerPipelineWorkspaceProjections</code>, <code>projectPipelineNav</code>, <code>projectPipelineScreen</code>, <code>pipelineNavItems</code>, <code>pipelineScreenItems</code></p>
+          <ul class="calls">
+            <li data-boundary="CROSS-SUBSYSTEM"><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> <code>p.reader.Query(values.QuerySpec)</code> — live counts for all 12 screens (runs, QA checklists, ideas/concepts, tasks, queues, schedules, harnesses, models, agents, contexts, phases, pipelines, configs, settings).</li>
+            <li data-boundary="CROSS-TYPE"><span class="tag CROSS-TYPE">CROSS-TYPE</span> <code>pipelineScreenItems</code> → builds navigable <code>values.Record</code> elements (buttons, toggles, run rows, QA steps, conflict rows, override rows) carrying <code>action: {verb, args}</code> or <code>route: {view, ref}</code>.</li>
+            <li data-boundary="CROSS-SUBSYSTEM"><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> <code>p.ui.RegisterCollection("pipeline.nav", ...)</code>, <code>p.ui.RegisterCollection("pipeline.screen", ...)</code></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details open class="searchable">
+    <summary><span class="mono">subsystems/ui/pipeline_mockup_shared.go</span> — Shared Mockup Presentation Helpers</summary>
+    <div class="body">
+      <details open class="searchable">
+        <summary>Pure ViewNode Composers (Zero Store Access)</summary>
+        <div class="body">
+          <p><strong>Functions:</strong> <code>registerPipelineMockupViews</code>, <code>pipelineScreenItems</code>, <code>pipelineHeaderBar</code>, <code>pipelineActionBar</code>, <code>pipelineKPICard</code>, <code>pipelineItemRow</code>, <code>pipelineStepperLine</code>, <code>pipelineScrollRoot</code></p>
+          <ul class="calls">
+            <li data-boundary="INTERNAL"><span class="tag INTERNAL">INTERNAL</span> <code>pipelineActionBar</code> → composes <code>primitive.button</code> / <code>primitive.link</code> / <code>primitive.check</code> styles with cursor focus highlight.</li>
+            <li data-boundary="CROSS-SUBSYSTEM"><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> <code>inputSet(in)</code>, <code>in.Nav.Window().Cursor</code>, <code>ochazuke/ui.ViewNode</code></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details open class="searchable">
+    <summary>4 Parallel Mockup View Adapters (<span class="mono">subsystems/ui/pipeline_mockup_{neon_a,neon_b,opus,fable}.go</span>)</summary>
+    <div class="body">
+      <details class="searchable">
+        <summary><span class="mono">pipeline_mockup_neon_a.go</span> — View <span class="mono">mockup_neon_a</span> ("Neon A · Playbooks")</summary>
+        <div class="body">
+          <p>Dense multi-card ops workbench: 4-card KPI strip, clickable filter pills, stacked Run cards w/ inline steppers + blocking questions + concern banner + bottom Branch File-Touch Conflict Matrix, split QA + sticky Punch List, 2-col Ideas Inbox/Preview, Playbooks override matrix.</p>
+          <ul class="calls">
+            <li data-boundary="CROSS-TYPE"><span class="tag CROSS-TYPE">CROSS-TYPE</span> <code>buildPipelineMockupNeonA</code> → <code>pipelineHeaderBar</code>, <code>pipelineKPICard</code>, <code>pipelineStepperLine</code>, <code>pipelineItemRow</code>, <code>pipelineScrollRoot</code></li>
+          </ul>
+        </div>
+      </details>
+      <details class="searchable">
+        <summary><span class="mono">pipeline_mockup_neon_b.go</span> — View <span class="mono">mockup_neon_b</span> ("Neon B · Runbooks")</summary>
+        <div class="body">
+          <p>Visual flow-canvas studio: horizontal phase-node arrows (<code>Spec → Red-TDD → Impl → Gate → QA</code>) with amber <code>✦ Overridden</code> badges, right-side inspector strip, single-step <code>Step 1 of N</code> QA focus + Merge Gate banner, 3-step Ideas Wizard, strikethrough cascade Playground.</p>
+          <ul class="calls">
+            <li data-boundary="CROSS-TYPE"><span class="tag CROSS-TYPE">CROSS-TYPE</span> <code>buildPipelineMockupNeonB</code> → <code>pipelineHeaderBar</code>, <code>pipelineStepperLine</code>, <code>pipelineItemRow</code>, <code>pipelineScrollRoot</code></li>
+          </ul>
+        </div>
+      </details>
+      <details class="searchable">
+        <summary><span class="mono">pipeline_mockup_opus.go</span> — View <span class="mono">mockup_opus</span> ("Opus 5.5 · Blueprints")</summary>
+        <div class="body">
+          <p>Structured master-detail workbench: <code>Live / Completed</code> tabs, 3-col run metadata grid + embedded 2-col Conflict/Questions + paged Senior-Engineer Walkthrough, <code>One at a time / Show all</code> QA rail, 3-col Ideas board, 4-level <code>✓</code> Cascade table.</p>
+          <ul class="calls">
+            <li data-boundary="CROSS-TYPE"><span class="tag CROSS-TYPE">CROSS-TYPE</span> <code>buildPipelineMockupOpus</code> → <code>pipelineHeaderBar</code>, <code>pipelineItemRow</code>, <code>pipelineScrollRoot</code></li>
+          </ul>
+        </div>
+      </details>
+      <details class="searchable">
+        <summary><span class="mono">pipeline_mockup_fable.go</span> — View <span class="mono">mockup_fable</span> ("Fable 5.2 · Profiles")</summary>
+        <div class="body">
+          <p>Clean stacked cards &amp; numbered drilldown flow: <code>1. Trial Build</code> → <code>2. Items</code> → <code>3. Punch List</code>, vertical Ideas → Preview → Tasks stack, summary table + 2-col Provider cards, numbered Profiles override table + transition simulator.</p>
+          <ul class="calls">
+            <li data-boundary="CROSS-TYPE"><span class="tag CROSS-TYPE">CROSS-TYPE</span> <code>buildPipelineMockupFable</code> → <code>pipelineHeaderBar</code>, <code>pipelineItemRow</code>, <code>pipelineScrollRoot</code></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead>
+      <tr><th>Source Package</th><th>Target Package</th><th>Direction</th><th>Contract</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="mono">subsystems</td><td class="mono">subsystems/values</td><td><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td><td><code>CollectionProjection</code> queries live records &amp; builds action-bearing <code>values.Record</code> items.</td></tr>
+      <tr><td class="mono">subsystems/ui</td><td class="mono">subsystems/values</td><td><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td><td>Reads pure <code>values.ViewInput</code> + <code>in.Nav</code> only — zero store/DB access (<code>TestViewLayerPurity</code>).</td></tr>
+      <tr><td class="mono">subsystems/ui</td><td class="mono">ochazuke/ui</td><td><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td><td>Emits pure <code>ViewNode</code> trees with <code>InlineRun</code>, <code>Badge</code>, <code>ActionHint</code>, and <code>focusTarget</code>.</td></tr>
+      <tr><td class="mono">subsystems/ui/pages/*.json</td><td class="mono">subsystems/config</td><td><span class="tag CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td><td>Declarative 2-pane <code>pipelines.json</code> + <code>pipeline_workspace.json</code> + <code>pipelines.navWidth</code> / <code>pipelines.mockupView</code> settings.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Declarative Page &amp; Setting Schemas</h2>
+  <pre>{
+  "id": "pipelines",
+  "title": "Pipelines",
+  "splitRatioSetting": "pipelines.navWidth",
+  "splitRatioMax": 40,
+  "live": true,
+  "regions": [
+    {
+      "id": "nav",
+      "title": "Pipelines",
+      "kind": "nav",
+      "tabTarget": "focus",
+      "baseMode": "browse",
+      "viewKey": "sections",
+      "source": { "from": "items", "projection": "pipeline.nav", "groupBy": "section" }
+    },
+    {
+      "id": "focus",
+      "title": "Workspace",
+      "kind": "detail",
+      "follows": "nav",
+      "followMode": "route",
+      "innerTabs": true,
+      "mode": "inner-tabs",
+      "tabReturn": "nav"
+    }
+  ]
+}
+
+// pipeline_workspace.json (opened inside right 76% focus pane)
+{
+  "id": "pipeline_workspace",
+  "title": "Pipeline Workspace",
+  "live": true,
+  "regions": [
+    {
+      "id": "main",
+      "titleFrom": "param",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "mockup_neon_a",
+      "viewKeySetting": "pipelines.mockupView",
+      "viewKeys": ["mockup_neon_a", "mockup_neon_b", "mockup_opus", "mockup_fable"],
+      "source": { "from": "items", "projection": "pipeline.screen" }
+    }
+  ]
+}</pre>
+</main>
+<script>
+const search = document.getElementById("search");
+const toggleCross = document.getElementById("toggleCross");
+let crossOnly = false;
+function applyFilters() {
+  const q = search.value.trim().toLowerCase();
+  document.querySelectorAll("ul.calls li").forEach((li) => {
+    const isCross = li.dataset.boundary !== "INTERNAL";
+    const matchText = !q || li.textContent.toLowerCase().includes(q);
+    li.classList.toggle("hidden", (crossOnly && !isCross) || !matchText);
+  });
+  document.querySelectorAll("details.searchable").forEach((d) => {
+    const match = !q || d.textContent.toLowerCase().includes(q);
+    d.classList.toggle("hidden", !match);
+  });
+}
+search.addEventListener("input", applyFilters);
+toggleCross.addEventListener("click", () => {
+  crossOnly = !crossOnly;
+  toggleCross.classList.toggle("active", crossOnly);
+  applyFilters();
+});
+document.getElementById("expandAll").addEventListener("click", () => {
+  document.querySelectorAll("details").forEach((d) => d.open = true);
+});
+document.getElementById("collapseAll").addEventListener("click", () => {
+  document.querySelectorAll("details").forEach((d) => d.open = false);
+});
+</script>
+</body>
+</html>

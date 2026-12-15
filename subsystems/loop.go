@@ -223,6 +223,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.ui.RegisterDiagnostic("binding-conflicts", bindingDiagnostics)
 	p.ui.RegisterCollectionProjection("nounGraph.subjects", p.nounExplorerSubjects)
 	p.ui.RegisterCollectionProjection("nounGraph.connections", p.nounExplorerConnections)
+	p.registerPipelineWorkspaceProjections()
 	p.registerTextCompletionSources()
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)

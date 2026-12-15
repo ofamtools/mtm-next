@@ -171,6 +171,9 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"field-items": ochazukeui.KindText, "field-entries": ochazukeui.KindText,
 		"selector.autocomplete": ochazukeui.KindVStack, "primitive.input": ochazukeui.KindVStack, "quick-add": ochazukeui.KindVStack,
 		"primitive.glyph": ochazukeui.KindText, "primitive.label": ochazukeui.KindText, "primitive.badge": ochazukeui.KindText,
+		"primitive.check": ochazukeui.KindText, "primitive.button": ochazukeui.KindText, "primitive.link": ochazukeui.KindText,
+		"mockup_neon_a": ochazukeui.KindScroll, "mockup_neon_b": ochazukeui.KindScroll,
+		"mockup_opus": ochazukeui.KindScroll, "mockup_fable": ochazukeui.KindScroll,
 		"dir.list":   ochazukeui.KindTable,
 		"md.heading": ochazukeui.KindMarkdown, "md.bullet": ochazukeui.KindMarkdown, "md.numbered": ochazukeui.KindMarkdown,
 		"md.paragraph": ochazukeui.KindMarkdown, "md.checklistItem": ochazukeui.KindMarkdown, "md.link": ochazukeui.KindMarkdown,
@@ -203,6 +206,15 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 			in.Params["symbol"] = "◆"
 		case "primitive.badge":
 			in.Params["label"] = "Ready"
+		case "primitive.check":
+			in.Params["label"] = "Require QA"
+			in.Params["checked"] = true
+		case "primitive.button":
+			in.Params["label"] = "Start Pipeline"
+			in.Params["command"] = "pipeline.start"
+		case "primitive.link":
+			in.Params["label"] = "Back"
+			in.Params["command"] = "route.back"
 		case "md.link":
 			in.Params["href"] = "task:t1"
 			in.Params["text"] = "Open task"
