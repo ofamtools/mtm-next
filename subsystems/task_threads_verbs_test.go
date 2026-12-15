@@ -10,7 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"ofam.dev/mtm-next/daemon"
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/serving"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -715,4 +717,66 @@ func decodeTaskThreadProjection[T any](t *testing.T, value any) T {
 		t.Fatal(err)
 	}
 	return out
+}
+
+func TestTaskOutlineSpawnUsesDefaultHarnessAndTypedPrompt(t *testing.T) {
+	store := openTaskThreadStore(t)
+	cfgDir := t.TempDir()
+	harnessesJSON := `{"default":"claude-fable","harnesses":{"claude-fable":{"label":"Claude (Fable 5.2)","command":["claude","--model","fable","--dangerously-skip-permissions"],"promptMode":"positional"}}}`
+	if err := os.WriteFile(filepath.Join(cfgDir, "harnesses.json"), []byte(harnessesJSON), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.New(cfgDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctrl := &taskThreadPaneControl{status: make(map[string]PaneLiveInfo)}
+	proto := NewConfiguredPrototype(store, nil, cfg, WithPaneControl(ctrl))
+	t.Cleanup(proto.DetachConfig)
+
+	task := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Outline bug"})
+	ui := newTaskThreadUI(t, proto, values.Route{View: "work"})
+	ui.keys(t, "z", "s")
+	titles := ui.pickerTitles(t)
+	if len(titles) == 0 || !strings.Contains(titles[0], "claude-fable") {
+		t.Fatalf("new agent picker label = %q, want resolved default harness claude-fable", titles)
+	}
+	ui.keys(t, "enter")
+	for _, r := range "fix the bug" {
+		key := string(r)
+		if key == " " {
+			key = "space"
+		}
+		next, _, _, err := proto.Step(ui.screen, values.KeyEvent{Key: key, Text: string(r)}, ui.target)
+		if err != nil {
+			t.Fatalf("type %q: %v", string(r), err)
+		}
+		ui.screen = next
+	}
+	ui.keys(t, "enter")
+
+	if len(ctrl.spawned) != 1 {
+		t.Fatalf("expected 1 spawned pane, got %+v", ctrl.spawned)
+	}
+	launch := ctrl.spawned[0]
+	if launch.Harness != "claude-fable" {
+		t.Fatalf("spawned harness = %q, want %q (not zsh)", launch.Harness, "claude-fable")
+	}
+	if !strings.Contains(launch.Prompt, "## New Message From The Owner\nfix the bug") {
+		t.Fatalf("spawned prompt omitted typed text:\n%s", launch.Prompt)
+	}
+	if !strings.Contains(launch.Prompt, "task.note") {
+		t.Fatalf("spawned prompt omitted task.note reply instructions:\n%s", launch.Prompt)
+	}
+	notes, err := store.TaskNotes(task.Ref().ID)
+	if err != nil || len(notes) != 1 || notes[0].Text("body") != "fix the bug" {
+		t.Fatalf("owner note = %+v, err = %v", notes, err)
+	}
+	cmd, _, delivered, err := daemon.ResolveHarnessLaunchWithModel(store, cfgDir, launch.Harness, launch.Model, "", launch.PaneID, "", launch.Prompt)
+	if err != nil {
+		t.Fatalf("ResolveHarnessLaunchWithModel: %v", err)
+	}
+	if !delivered || !strings.HasPrefix(cmd, "claude --model fable") || !strings.Contains(cmd, "fix the bug") {
+		t.Fatalf("resolved launch cmd = %q (delivered=%v), want claude --model fable with prompt", cmd, delivered)
+	}
 }

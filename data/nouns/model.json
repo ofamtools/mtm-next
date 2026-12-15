@@ -8,7 +8,13 @@
       "name": "name",
       "shareableAsContext": true,
       "type": "string",
-      "description": "model name supplied to the harness"
+      "description": "display or CLI model name"
+    },
+    {
+      "name": "cliModel",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "CLI --model selector supplied to the harness (defaults to name, alias, or id when unset)"
     },
     {
       "name": "provider",
@@ -133,6 +139,7 @@
       "id": "claude-opus-5-5",
       "fields": {
         "name": "Claude Opus 5.5",
+        "cliModel": "opus",
         "provider": "anthropic",
         "family": "opus",
         "contextLimit": 200000,
@@ -148,6 +155,7 @@
       "id": "claude-fable-5-2",
       "fields": {
         "name": "Claude Fable 5.2",
+        "cliModel": "fable",
         "provider": "anthropic",
         "family": "fable",
         "contextLimit": 200000,
@@ -163,6 +171,7 @@
       "id": "claude-haiku-5-5",
       "fields": {
         "name": "Claude Haiku 5.5",
+        "cliModel": "haiku",
         "provider": "anthropic",
         "family": "haiku",
         "contextLimit": 200000,
@@ -175,6 +184,7 @@
       "id": "claude-sonnet",
       "fields": {
         "name": "Claude Sonnet",
+        "cliModel": "sonnet",
         "provider": "anthropic",
         "family": "sonnet",
         "contextLimit": 200000,
@@ -187,6 +197,7 @@
       "id": "gpt-6.1-sol",
       "fields": {
         "name": "GPT-6.1 Sol",
+        "cliModel": "gpt-6.1-sol",
         "provider": "openai",
         "family": "sol",
         "contextLimit": 400000,
@@ -197,6 +208,7 @@
       "id": "gpt-6.2-sol",
       "fields": {
         "name": "GPT-6.2 Sol",
+        "cliModel": "gpt-6.2-sol",
         "provider": "openai",
         "family": "sol",
         "contextLimit": 400000,
@@ -212,6 +224,7 @@
       "id": "gpt-6-astra",
       "fields": {
         "name": "GPT-6 Astra",
+        "cliModel": "gpt-6-astra",
         "provider": "openai",
         "family": "astra",
         "contextLimit": 400000,
@@ -227,6 +240,7 @@
       "id": "gemini-4-neon",
       "fields": {
         "name": "Gemini 4 Neon",
+        "cliModel": "gemini-4-neon",
         "provider": "google",
         "family": "neon",
         "contextLimit": 1000000,

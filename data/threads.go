@@ -591,10 +591,11 @@ func threadPromptAttachments(thread AgentThread) []Attachment {
 }
 
 func writeThreadReplyInstructions(b *strings.Builder, taskID, paneID string) {
+	b.WriteString("- **Required:** Record your findings, progress, or answer as a note on this task before finishing so it appears in the owner's task outline.\n")
 	b.WriteString("- Put the concise reply in `body` and detailed answers, explanations, or logs in `details`.\n")
 	paneArg := ""
 	if paneID != "" {
 		paneArg = fmt.Sprintf(`,"pane":%q`, paneID)
 	}
-	fmt.Fprintf(b, "- Reply to this thread with `mtm-next mcp call task.note '{\"task\":%q,\"body\":\"<concise summary>\",\"details\":\"<full detailed answer>\",\"authorKind\":\"agent\"%s}'`\n", taskID, paneArg)
+	fmt.Fprintf(b, "- Reply to this thread via MCP tool `task.note` or CLI `mtm-next mcp call task.note '{\"task\":%q,\"body\":\"<concise summary>\",\"details\":\"<full detailed answer>\",\"authorKind\":\"agent\"%s}'`\n", taskID, paneArg)
 }

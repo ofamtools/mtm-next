@@ -6,12 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/harness"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -54,7 +56,7 @@ func (p *Prototype) stepTaskSendToAgent(rs values.RunState, args values.Args) va
 		return rs.Fail(err)
 	}
 	defaults.DefaultDir = cmp.Or(strings.TrimSpace(args.String("cwd", "")), defaults.DefaultDir)
-	defaults.Harness = cmp.Or(strings.TrimSpace(args.String("harness", "")), defaults.Harness)
+	defaults.Harness = cmp.Or(strings.TrimSpace(args.String("harness", "")), defaults.Harness, p.resolveDefaultAgentHarness())
 	defaults.Model = cmp.Or(strings.TrimSpace(args.String("model", "")), defaults.Model)
 
 	var pane values.Ref
@@ -189,6 +191,7 @@ func (p *Prototype) stepTaskReplyFollowUp(rs values.RunState, args values.Args) 
 			return rs.Fail(err)
 		}
 	}
+	target.Defaults.Harness = cmp.Or(target.Defaults.Harness, p.resolveDefaultAgentHarness())
 	var pane values.Ref
 	if mode != "new" {
 		if target.Live {
@@ -343,6 +346,8 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	if taskThreadInteractive(rs) {
 		var toast values.Toast
 		switch {
+		case spawned:
+			toast = values.Toast{Message: "Spawned " + cmp.Or(defaults.Harness, "agent") + " in pane " + pane.ID, Tone: "success"}
 		case delivery.queued() && delivery.busyReason != "":
 			toast = values.Toast{Message: "Pane " + pane.ID + " is " + delivery.busyReason + "; queued follow-up for delivery when idle", Tone: "info"}
 		case delivery.queued():
@@ -457,7 +462,50 @@ func (p *Prototype) taskLaunchLabel(defaults data.TaskDefaults) string {
 			profile = cmp.Or(rec.Field("name").DisplayText(), rec.Title(), profile)
 		}
 	}
-	return cmp.Or(profile, defaults.Harness, "default harness") + " · " + cmp.Or(defaults.DefaultDir, "default directory")
+	return cmp.Or(profile, defaults.Harness, p.resolveDefaultAgentHarness(), "default harness") + " · " + cmp.Or(defaults.DefaultDir, "default directory")
+}
+
+func (p *Prototype) resolveDefaultAgentHarness() string {
+	if p.config != nil {
+		if dir := strings.TrimSpace(p.config.Dir()); dir != "" {
+			if cfg, err := harness.LoadFile(filepath.Join(dir, "harnesses.json")); err == nil {
+				if id := harness.DefaultAgentID(cfg); id != "" {
+					return id
+				}
+			}
+		}
+	}
+	if p.reader == nil {
+		return ""
+	}
+	res, err := p.reader.Query(values.QuerySpec{Kind: "harness"})
+	if err != nil {
+		return ""
+	}
+	var installed []string
+	for _, rec := range res.Items() {
+		if disabled, _ := rec.Field("disabled").AsBool(); disabled {
+			continue
+		}
+		if shell, _ := rec.Field("shell").AsBool(); shell {
+			continue
+		}
+		id := strings.TrimSpace(rec.Ref().ID)
+		if id == "" {
+			continue
+		}
+		if isDefault, _ := rec.Field("default").AsBool(); isDefault {
+			return id
+		}
+		if ok, _ := rec.Field("installed").AsBool(); ok {
+			installed = append(installed, id)
+		}
+	}
+	if len(installed) > 0 {
+		slices.Sort(installed)
+		return installed[0]
+	}
+	return ""
 }
 
 func (p *Prototype) stepTaskSetBaseDir(rs values.RunState, args values.Args) values.RunState {

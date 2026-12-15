@@ -508,8 +508,10 @@ func (h *hostPaneControl) NotifyMail(ctx context.Context, notice subsystems.Mail
 // terminalPaneControl adapts subsystems/terminal (Unix socket client) to
 // subsystems.PaneControl for `mtm-next mcp serve` stdio runs.
 type terminalPaneControl struct {
-	term      *terminal.Terminal
-	launcher  *terminal.PaneLauncher
+	term     *terminal.Terminal
+	launcher interface {
+		Launch(terminal.PaneLaunch) error
+	}
 	daemon    *daemon.Client
 	store     *data.Store
 	configDir string
@@ -521,8 +523,10 @@ func (t *terminalPaneControl) SpawnPane(ctx context.Context, req subsystems.Pane
 		return subsystems.PaneSpawnOutcome{}, err
 	}
 	mcpURL := ""
-	if status, err := t.daemon.Status(ctx); err == nil && status.MCPURL != "" {
-		mcpURL = status.MCPURL + "/mcp/" + url.PathEscape(req.PaneID)
+	if t.daemon != nil {
+		if status, err := t.daemon.Status(ctx); err == nil && status.MCPURL != "" {
+			mcpURL = status.MCPURL + "/mcp/" + url.PathEscape(req.PaneID)
+		}
 	}
 	cmd, env, delivered, err := daemon.ResolveHarnessLaunchWithModel(t.store, t.configDir, req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, prompt)
 	if err != nil {
@@ -532,6 +536,10 @@ func (t *terminalPaneControl) SpawnPane(ctx context.Context, req subsystems.Pane
 		env = make(map[string]string)
 	}
 	maps.Copy(env, req.Env)
+	env[panehost.EnvPaneID] = req.PaneID
+	if req.TaskID != "" {
+		env[panehost.EnvTaskID] = req.TaskID
+	}
 	spec := terminal.PaneLaunch{
 		ID: req.PaneID, Harness: req.Harness, Cwd: req.Cwd, Env: env,
 	}
@@ -543,11 +551,32 @@ func (t *terminalPaneControl) SpawnPane(ctx context.Context, req subsystems.Pane
 	}
 	out := subsystems.PaneSpawnOutcome{Command: cmd, Prompt: prompt}
 	if !delivered && strings.TrimSpace(prompt) != "" {
-		return out, daemon.PromptDelivery(t.configDir)(ctx, req.Harness, prompt, func(data []byte) error {
-			return t.term.Send(req.PaneID, string(data))
-		})
+		return out, t.deliverInitialPrompt(ctx, req.PaneID, req.Harness, prompt)
 	}
 	return out, nil
+}
+
+func (t *terminalPaneControl) deliverInitialPrompt(ctx context.Context, paneID, harnessID, prompt string) error {
+	deadline := time.Now().Add(500 * time.Millisecond)
+	for {
+		if t.term != nil {
+			if buf, err := t.term.Snapshot(paneID, 0); err == nil && hasNonBlankLine(buf.Lines()) {
+				break
+			}
+		}
+		rem := time.Until(deadline)
+		if rem <= 0 {
+			break
+		}
+		select {
+		case <-time.After(min(25*time.Millisecond, rem)):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return daemon.PromptDelivery(t.configDir)(ctx, harnessID, prompt, func(data []byte) error {
+		return t.term.Send(paneID, string(data))
+	})
 }
 
 // A resolver fallback is a literal executable name. Launching it directly
