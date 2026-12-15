@@ -300,6 +300,9 @@ func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bo
 		headerID := id + "/tab-header"
 		in.Params = p.regionParams(r, headerID, p.page.Route().Key())
 		in.Params["homeDir"] = p.projector.homeDir
+		if values.Args(in.Params).Bool("headerRelatedLiveOnly", false) && in.Params["now"] == nil {
+			in.Params["now"] = p.output.now
+		}
 		if buffer, ok := p.screen.TerminalBuffer(record.Ref().ID); ok {
 			in.Terminal = &buffer
 		}

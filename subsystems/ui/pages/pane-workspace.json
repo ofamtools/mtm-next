@@ -12,7 +12,7 @@
       "baseMode": "inner-tabs",
       "tabReturn": "workspace",
       "viewKey": "record-header",
-      "source": {"from": "related", "kind": "lane", "scopeFields": ["task"], "sortBy": "title"},
+      "source": {"from": "related", "kind": "lane", "scopeFields": ["task"], "sortBy": "title", "treeParentFields": ["parentLane", "parent"]},
       "viewParams": {
         "outsideTabFrame": true,
         "badgeTabs": true,
@@ -20,6 +20,14 @@
         "headerPathField": "cwd",
         "headerRelatedStatusField": "laneStatus",
         "headerRelatedTonePrefix": "status.lane.",
+        "headerRelatedTree": true,
+        "headerRelatedParentFields": ["parentLane", "parent"],
+        "headerRelatedMaxLines": 3,
+        "headerRelatedLiveOnly": true,
+        "headerRelatedActiveStatuses": ["running", "review", "blocked", "parked", "active", "in_progress", "needs_you"],
+        "headerRelatedRecentStatuses": ["done", "merged"],
+        "headerRelatedRecentWindow": "30m",
+        "headerRelatedOverflowFormat": "+%d more",
         "swatch": "   ",
         "gap": " ",
         "maxItems": 10,
@@ -47,7 +55,11 @@
       },
       "viewParamSettings": {
         "badgeTabs": "panes.badgeTabStyle",
-        "showTabHeader": "panes.showWorkspaceHeader"
+        "showTabHeader": "panes.showWorkspaceHeader",
+        "headerRelatedTree": "panes.headerLaneRows",
+        "headerRelatedMaxLines": "panes.headerMaxLaneLines",
+        "headerRelatedLiveOnly": "panes.liveLanesOnly",
+        "headerRelatedRecentWindow": "panes.liveLaneRecentWindow"
       },
       "defaultTab": "live",
       "defaultTabSetting": "panes.paneDefaultTab",

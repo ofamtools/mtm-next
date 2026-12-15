@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
@@ -14,6 +17,12 @@ import (
 func buildRecordHeader(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "record-header")
 	params := values.Args(in.Params)
+	treeRows := params.Bool("headerRelatedTree", false)
+	liveOnly := params.Bool("headerRelatedLiveOnly", false)
+	maxLines := params.Int("headerRelatedMaxLines", 3)
+	field := params.String("headerRelatedStatusField", "")
+	tonePrefix := params.String("headerRelatedTonePrefix", "")
+	var trees []values.RecordTree
 	var identity, badges []ochazukeui.InlineRun
 	if in.Record != nil && !in.Record.Ref().IsZero() {
 		record := *in.Record
@@ -21,10 +30,17 @@ func buildRecordHeader(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		if path := record.Field(params.String("headerPathField", "")).DisplayText(); path != "" {
 			identity = append(identity, ochazukeui.InlineRun{Text: "  " + homeRelativePath(path, params.String("homeDir", "")), Tone: "muted"})
 		}
-		if field := params.String("headerRelatedStatusField", ""); field != "" && in.Set != nil && !in.Set.Empty() {
-			identity = append(identity, ochazukeui.InlineRun{Text: "  |  ", Tone: "muted"})
-			swatches, _, _ := swatchStripRuns(in.Set.Items(), in, field, params.String("headerRelatedTonePrefix", ""))
-			identity = append(identity, swatches...)
+		if field != "" && in.Set != nil && !in.Set.Empty() {
+			related := in.Set.Items()
+			if treeRows || liveOnly {
+				trees = headerRelatedTrees(related, params, field, liveOnly)
+				related = values.FlattenRecordTrees(trees)
+			}
+			if !treeRows && len(related) > 0 {
+				identity = append(identity, ochazukeui.InlineRun{Text: "  |  ", Tone: "muted"})
+				swatches, _, _ := swatchStripRuns(related, in, field, tonePrefix)
+				identity = append(identity, swatches...)
+			}
 		}
 		badges = headerBadges(record, in.Terminal, params)
 	}
@@ -34,10 +50,55 @@ func buildRecordHeader(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			Props: map[string]any{"runs": runs},
 		}
 	}
+	children := []ochazukeui.ViewNode{line("/identity", identity), line("/badges", badges)}
+	shown, hidden := 0, 0
+	if treeRows {
+		shown = len(trees)
+		if maxLines > 0 {
+			shown = min(shown, maxLines)
+		}
+		hidden = len(trees) - shown
+		for i, tree := range trees[:shown] {
+			runs, _, _ := swatchStripRuns([]values.Record{tree.Root}, in, field, tonePrefix)
+			runs = append(runs, ochazukeui.InlineRun{Text: " " + strings.TrimSpace(tree.Root.Title()), Tone: "muted"})
+			if len(tree.Children) > 0 {
+				runs = append(runs, ochazukeui.InlineRun{Text: "  "})
+				swatches, _, _ := swatchStripRuns(tree.Children, in, field, tonePrefix)
+				runs = append(runs, swatches...)
+			}
+			if i == shown-1 && hidden > 0 {
+				format := params.String("headerRelatedOverflowFormat", "+%d more")
+				runs = append(runs, ochazukeui.InlineRun{Text: "  " + fmt.Sprintf(format, hidden), Tone: "muted"})
+			}
+			children = append(children, line("/lanes/"+strconv.Itoa(i), runs))
+		}
+	}
 	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindVStack, Box: layout.Constraints{FixedH: 2},
-		Children: []ochazukeui.ViewNode{line("/identity", identity), line("/badges", badges)},
+		ID: id, Kind: ochazukeui.KindVStack, Box: layout.Constraints{FixedH: len(children)},
+		Children: children,
+		Facts: map[string]any{
+			"laneLinesShown": shown, "laneTreesHidden": hidden, "laneTreesTotal": len(trees),
+			"liveOnly": liveOnly, "maxLaneLines": maxLines,
+		},
 	}, nil
+}
+
+func headerRelatedTrees(records []values.Record, params values.Args, field string, liveOnly bool) []values.RecordTree {
+	spec := values.TreeLivenessSpec{
+		ParentFields:    params.Strings("headerRelatedParentFields"),
+		StatusField:     field,
+		ActiveStatuses:  params.Strings("headerRelatedActiveStatuses"),
+		RecentStatuses:  params.Strings("headerRelatedRecentStatuses"),
+		RecentWindow:    params.String("headerRelatedRecentWindow", "30m"),
+		TimestampFields: params.Strings("headerRelatedTimestampFields"),
+	}
+	cfg := spec.Config(nil)
+	cfg.Enabled = liveOnly
+	now, ok := params["now"].(time.Time)
+	if !ok {
+		now = time.Now()
+	}
+	return values.FilterLiveTrees(records, cfg, now)
 }
 
 func homeRelativePath(path, home string) string {

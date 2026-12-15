@@ -231,7 +231,7 @@ func TestPanesChromeHeaderAcrossTabsAndOptOut(t *testing.T) {
 			t.Fatal(err)
 		}
 		host := workspaceRegion(t, h.focusPage(), "workspace")
-		strip, identity, badges := chromeFrameLines(t, frame, host.ID())
+		strip, identity, badges, laneRows := chromeFrameLines(t, frame, host.ID(), 2)
 		activeBadge := regexp.MustCompile("\x1b\\[[0-9;]*" + wantActive + "(;[0-9]+)*m " + regexp.QuoteMeta(title) + " ")
 		if !activeBadge.MatchString(strip) {
 			t.Errorf("tab %q lacks the active background %q: %q", title, wantActive, strip)
@@ -239,20 +239,21 @@ func TestPanesChromeHeaderAcrossTabsAndOptOut(t *testing.T) {
 		if !strings.Contains(strip, wantInactive) {
 			t.Errorf("tab strip lacks the inactive background %q: %q", wantInactive, strip)
 		}
-		for _, text := range []string{"Build agent", "~/proj/example", " ▶ "} {
+		for _, text := range []string{"Build agent", "~/proj/example"} {
 			if !strings.Contains(identity, text) || strings.Count(identity, text) != 1 {
 				t.Errorf("tab %q identity row should show %q once: %q", title, text, identity)
 			}
 		}
-		if strings.Contains(identity, "[▶]") || strings.Contains(identity, "[✓]") {
-			t.Errorf("tab %q identity row should render solid swatches instead of bracketed glyphs: %q", title, identity)
+		if strings.Contains(identity, " ▶ ") || !strings.Contains(laneRows[0], " ▶ ") ||
+			!strings.Contains(laneRows[0], running.Title()) || !strings.Contains(laneRows[1], "B done lane") {
+			t.Errorf("tab %q should render each lane swatch beside its root title: %q / %q", title, identity, laneRows)
 		}
 		wantRunningBg := chromeColor(t, "48", theme.Tone("info").Fg)
 		wantDoneBg := chromeColor(t, "48", theme.Tone("success").Fg)
 		wantGlyphFg := chromeColor(t, "38", theme.Tone("swatch.glyph").Fg)
 		for name, code := range map[string]string{"running bg": wantRunningBg, "done bg": wantDoneBg, "dark glyph fg": wantGlyphFg} {
-			if !strings.Contains(identity, code) {
-				t.Errorf("tab %q lane swatch missing %s %q: %q", title, name, code, identity)
+			if !strings.Contains(strings.Join(laneRows, "\n"), code) {
+				t.Errorf("tab %q lane swatch missing %s %q: %q", title, name, code, laneRows)
 			}
 		}
 		for _, text := range []string{"codex", "Astra", "Thinking high", "Mode workspace", "Fast true", "running"} {
@@ -284,7 +285,7 @@ func chromeColor(t *testing.T, channel, color string) string {
 	return fmt.Sprintf("%s;2;%d;%d;%d", channel, r, g, b)
 }
 
-func chromeFrameLines(t *testing.T, frame values.Frame, hostID string) (string, string, string) {
+func chromeFrameLines(t *testing.T, frame values.Frame, hostID string, laneLines int) (string, string, string, []string) {
 	t.Helper()
 	rects := frame.Layout().Rects()
 	suffix := func(part string) values.Rect {
@@ -299,9 +300,9 @@ func chromeFrameLines(t *testing.T, frame values.Frame, hostID string) (string, 
 	tab := suffix("/inner-tabs")
 	header := suffix("/tab-header")
 	content := suffix("/content-frame")
-	if tab.H != 1 || header.Y != tab.Y+1 || header.H != 2 || content.Y != header.Y+2 {
+	if tab.H != 1 || header.Y != tab.Y+1 || header.H != 2+laneLines || content.Y != header.Y+header.H {
 		t.Fatalf("chrome geometry: strip %+v header %+v frame %+v", tab, header, content)
 	}
 	lines := frame.Lines()
-	return lines[tab.Y], lines[header.Y], lines[header.Y+1]
+	return lines[tab.Y], lines[header.Y], lines[header.Y+1], lines[header.Y+2 : header.Y+header.H]
 }

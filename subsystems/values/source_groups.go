@@ -354,6 +354,9 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 	if !paneTargetHandled {
 		rows = s.Refine(s.RollUpRoots(rows, reader, settings))
 	}
+	if len(s.TreeParentFields) > 0 {
+		rows = NewRecordSet(ExpandRecordTrees(rows.Items(), s.TreeParentFields, reader), reader).WithFields(rows.AllFields())
+	}
 	if s.PageSize > 0 {
 		var err error
 		rows, err = rows.Page(1, s.PageSize)
