@@ -326,3 +326,50 @@ func TestTerminalPaneControlSpawnInjectsTaskEnvAndResolvesModel(t *testing.T) {
 		t.Fatalf("positional prompt should not duplicate stdin writes: %+v", client.writes)
 	}
 }
+
+func TestTerminalPaneControlSendPaneUsesPromptDelivery(t *testing.T) {
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	cfgDir := t.TempDir()
+	harnessesJSON := `{"harnesses":{"claude-opus":{"command":["claude"],"submitDelayMs":1}}}`
+	if err := os.WriteFile(filepath.Join(cfgDir, "harnesses.json"), []byte(harnessesJSON), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Create(data.CreateInput{Kind: data.KindPane, ID: "agent-1", Fields: map[string]any{"harness": "claude-opus"}}, records.DefaultActor); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Create(data.CreateInput{Kind: data.KindPane, ID: "shell-1", Fields: map[string]any{"harness": "zsh"}}, records.DefaultActor); err != nil {
+		t.Fatal(err)
+	}
+
+	client := &terminalTestClient{}
+	ctrl := &terminalPaneControl{term: terminal.New(client), store: store, configDir: cfgDir}
+
+	if _, err := ctrl.SendPane(context.Background(), "agent-1", "hello\nworld", true); err != nil {
+		t.Fatalf("SendPane(agent): %v", err)
+	}
+	wantAgent := []string{"\x1b[200~hello\nworld\x1b[201~", "\r"}
+	if !slices.Equal(client.writes, wantAgent) {
+		t.Fatalf("agent SendPane writes = %q, want %q (paste frame + separate Enter)", client.writes, wantAgent)
+	}
+
+	client.writes = nil
+	if _, err := ctrl.SendPane(context.Background(), "shell-1", "ls", true); err != nil {
+		t.Fatalf("SendPane(shell): %v", err)
+	}
+	wantShell := []string{"ls\r"}
+	if !slices.Equal(client.writes, wantShell) {
+		t.Fatalf("shell SendPane writes = %q, want %q", client.writes, wantShell)
+	}
+
+	client.writes = nil
+	if _, err := ctrl.SendPane(context.Background(), "agent-1", "\x03", false); err != nil {
+		t.Fatalf("SendPane(raw): %v", err)
+	}
+	if !slices.Equal(client.writes, []string{"\x03"}) {
+		t.Fatalf("raw SendPane writes = %q, want %q", client.writes, []string{"\x03"})
+	}
+}
