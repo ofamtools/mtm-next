@@ -177,7 +177,7 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 		{
 			id:      "pipelines",
 			title:   "Pipelines",
-			regions: []string{"runs", "steps", "ideas", "detail"},
+			regions: []string{"runs", "steps", "ideas", "questions", "detail"},
 		},
 		{
 			id:      "pipeline_config",

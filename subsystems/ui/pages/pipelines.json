@@ -162,6 +162,35 @@
       }
     },
     {
+      "id": "questions",
+      "title": "Agent Questions",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "prompt",
+        "status",
+        "pane",
+        "updatedAt"
+      ],
+      "heightPct": 15,
+      "source": {
+        "from": "query",
+        "kind": "question",
+        "queryFilter": true,
+        "where": {
+          "status": "open",
+          "archiveStatus": "active"
+        },
+        "sortBy": "updatedAt"
+      }
+    },
+    {
       "id": "detail",
       "title": "Detail",
       "kind": "detail",
