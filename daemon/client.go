@@ -235,6 +235,13 @@ func (c *Client) Write(ctx context.Context, id string, data []byte) error {
 	return err
 }
 
+// SetLiveInput reports which pane is receiving live keyboard input from a TUI.
+// An empty paneID releases the client's previous pane.
+func (c *Client) SetLiveInput(ctx context.Context, clientID, paneID string) error {
+	_, err := c.call(ctx, Request{Op: OpSetLiveInput, ClientID: clientID, PaneID: paneID}, 0)
+	return err
+}
+
 // Resize resizes a pane's terminal.
 func (c *Client) Resize(ctx context.Context, id string, cols, rows int) error {
 	_, err := c.call(ctx, Request{Op: OpResize, ID: id, Cols: cols, Rows: rows}, 0)

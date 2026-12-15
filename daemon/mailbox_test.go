@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,6 +35,205 @@ func setState(t *testing.T, client *Client, pane, state string) {
 	t.Helper()
 	if _, err := client.HookEvent(context.Background(), HookEvent{PaneID: pane, Harness: "claude", Kind: HookKindState, State: state}); err != nil {
 		t.Fatalf("state %s %s: %v", pane, state, err)
+	}
+}
+
+func writeWakeTestInput(t *testing.T, client *Client, pane, input string) {
+	t.Helper()
+	if err := client.Write(context.Background(), pane, []byte(input)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func notifyWakeTestPane(t *testing.T, client *Client, pane, subject string) {
+	t.Helper()
+	if err := client.NotifyMail(context.Background(), MailNotice{ToPane: pane, FromPane: "worker", MsgKind: data.MsgKindRequest, Subject: subject}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setWakeTestLive(t *testing.T, client *Client, tui, pane string) {
+	t.Helper()
+	if err := client.SetLiveInput(context.Background(), tui, pane); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func assertWakeHeld(t *testing.T, srv *Server, pane, capture, input string) {
+	t.Helper()
+	if srv.wakes.held(pane) == 0 {
+		t.Fatal("expected a pending wake")
+	}
+	if input != "" {
+		waitFor(t, 3*time.Second, "user input", func() bool { return len(fileText(capture)) >= len(input) })
+	}
+	if got := fileText(capture); got != input {
+		t.Fatalf("held wake capture = %q, want only %q", got, input)
+	}
+}
+
+func waitForMailboxWake(t *testing.T, capture, subject string) {
+	t.Helper()
+	waitFor(t, 3*time.Second, "mail wake with Enter", func() bool {
+		got := fileText(capture)
+		return strings.Contains(got, "[mtm mail]") && strings.Contains(got, subject) && strings.HasSuffix(got, "\r")
+	})
+}
+
+func TestMailWakeRespectsInputAndResetsQuietTimer(t *testing.T) {
+	t.Parallel()
+	quiet := 80 * time.Millisecond
+	var elapsed atomic.Int64
+	base := time.Now()
+	srv, client := startTestServer(t, Config{
+		Clock: func() time.Time { return base.Add(time.Duration(elapsed.Load())) }, WakeQuietWindow: &quiet,
+	})
+	for _, tc := range []struct{ name, clear string }{{"interrupt", "\x03"}, {"clear line", "\x15"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			pane := tc.name
+			capture := openCapturePane(t, client, pane)
+			setState(t, client, pane, StateDone)
+			writeWakeTestInput(t, client, pane, "fix the")
+			notifyWakeTestPane(t, client, pane, tc.name)
+			elapsed.Add(int64(5 * quiet))
+			assertWakeHeld(t, srv, pane, capture, "fix the")
+			writeWakeTestInput(t, client, pane, " bug")
+			assertWakeHeld(t, srv, pane, capture, "fix the bug")
+			writeWakeTestInput(t, client, pane, tc.clear)
+			elapsed.Add(int64(quiet / 2))
+			writeWakeTestInput(t, client, pane, "\x1b[A") // navigation restarts quiet without adding text
+			input := srv.input.pane(pane)
+			input.mu.Lock()
+			ready, wait := srv.canFlushWake(pane, input)
+			input.mu.Unlock()
+			if ready || wait != quiet {
+				t.Fatalf("after a new key: ready=%t quiet remaining=%s, want %s", ready, wait, quiet)
+			}
+			assertWakeHeld(t, srv, pane, capture, "fix the bug"+tc.clear+"\x1b[A")
+			elapsed.Add(int64(quiet))
+			waitForMailboxWake(t, capture, tc.name)
+		})
+	}
+}
+
+func TestMailWakeWaitsForAgentDoneAfterEnter(t *testing.T) {
+	t.Parallel()
+	quiet := 80 * time.Millisecond
+	var elapsed atomic.Int64
+	base := time.Now()
+	srv, client := startTestServer(t, Config{
+		Clock: func() time.Time { return base.Add(time.Duration(elapsed.Load())) }, WakeQuietWindow: &quiet,
+	})
+	capture := openCapturePane(t, client, "agent")
+	setState(t, client, "agent", StateDone)
+	writeWakeTestInput(t, client, "agent", "old\rnext")
+	notifyWakeTestPane(t, client, "agent", "awaited response")
+	assertWakeHeld(t, srv, "agent", capture, "old\rnext")
+	writeWakeTestInput(t, client, "agent", "\r")
+	setState(t, client, "agent", StateRunning)
+	elapsed.Add(int64(quiet))
+	assertWakeHeld(t, srv, "agent", capture, "old\rnext\r")
+	setState(t, client, "agent", StateDone)
+	waitForMailboxWake(t, capture, "awaited response")
+}
+
+func TestMailWakeLiveModeClaims(t *testing.T) {
+	t.Parallel()
+	quiet := 80 * time.Millisecond
+	var elapsed atomic.Int64
+	base := time.Now()
+	srv, client := startTestServer(t, Config{
+		Clock: func() time.Time { return base.Add(time.Duration(elapsed.Load())) }, WakeQuietWindow: &quiet,
+	})
+	capture := openCapturePane(t, client, "live")
+	other := openCapturePane(t, client, "other")
+	setState(t, client, "live", StateDone)
+	setState(t, client, "other", StateDone)
+	setWakeTestLive(t, client, "tui1", "live")
+	setWakeTestLive(t, client, "tui2", "live")
+	notifyWakeTestPane(t, client, "live", "before any key")
+	assertWakeHeld(t, srv, "live", capture, "")
+	setWakeTestLive(t, client, "tui1", "other")
+	assertWakeHeld(t, srv, "live", capture, "")
+	writeWakeTestInput(t, client, "live", "\x15")
+	assertWakeHeld(t, srv, "live", capture, "\x15")
+	setWakeTestLive(t, client, "tui2", "")
+	waitForMailboxWake(t, capture, "before any key")
+
+	writeWakeTestInput(t, client, "other", "unfinished")
+	notifyWakeTestPane(t, client, "other", "after pending text")
+	setWakeTestLive(t, client, "tui1", "")
+	elapsed.Add(int64(time.Minute))
+	assertWakeHeld(t, srv, "other", other, "unfinished")
+	// An app may submit its prompt without a keyboard Enter. A completed
+	// turn clears the guard, while a delayed event from before the write can't.
+	srv.finishInputTurn(AgentDoneEvent{PaneID: "other", At: base.Add(-time.Second)})
+	assertWakeHeld(t, srv, "other", other, "unfinished")
+	setState(t, client, "other", StateRunning)
+	setState(t, client, "other", StateDone)
+	waitForMailboxWake(t, other, "after pending text")
+
+	quietCapture := openCapturePane(t, client, "quiet")
+	setState(t, client, "quiet", StateDone)
+	setWakeTestLive(t, client, "tui2", "quiet")
+	notifyWakeTestPane(t, client, "quiet", "quiet while still live")
+	assertWakeHeld(t, srv, "quiet", quietCapture, "")
+	elapsed.Add(int64(quiet))
+	waitForMailboxWake(t, quietCapture, "quiet while still live")
+}
+
+func TestMailWakePassesFocusAndBackgroundInput(t *testing.T) {
+	t.Parallel()
+	srv, client := startTestServer(t, Config{})
+	capture := openCapturePane(t, client, "background")
+	setState(t, client, "background", StateDone)
+	writeWakeTestInput(t, client, "background", "\x1b[I\x1b[O\x1b[<65;1;2M")
+	notifyWakeTestPane(t, client, "background", "immediate background wake")
+	waitForMailboxWake(t, capture, "immediate background wake")
+	if held := srv.wakes.held("background"); held != 0 {
+		t.Fatalf("background wake left %d pending notices", held)
+	}
+}
+
+func TestMailWakeSettingsOptOuts(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	srv, client := startTestServer(t, Config{ConfigDir: dir})
+	for _, tc := range []struct {
+		pane, settings, input string
+		live                  bool
+	}{
+		{pane: "quiet-off", settings: `{"mail.wakeQuietSeconds":0}`, input: "finish\x04"},
+		{pane: "hold-off", settings: `{"mail.wakeHoldInLiveMode":false}`, live: true},
+		{pane: "guard-off", settings: `{"mail.wakeGuardUnsubmittedInput":false,"mail.wakeQuietSeconds":0}`, input: "unfinished"},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(tc.settings), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		capture := openCapturePane(t, client, tc.pane)
+		setState(t, client, tc.pane, StateDone)
+		if tc.live {
+			setWakeTestLive(t, client, "tui", tc.pane)
+		}
+		writeWakeTestInput(t, client, tc.pane, tc.input)
+		notifyWakeTestPane(t, client, tc.pane, tc.pane)
+		waitForMailboxWake(t, capture, tc.pane)
+		if held := srv.wakes.held(tc.pane); held != 0 {
+			t.Fatalf("%s left %d pending notices", tc.pane, held)
+		}
+	}
+}
+
+func TestMailInputTracksPasteAndIgnoresEscapeSequences(t *testing.T) {
+	var input paneInput
+	if active := input.line.Record([]byte("\x1b[1;5A\x1bOB\x1bOP")); !active || input.line.Unsubmitted() {
+		t.Fatalf("arrow and function keys: active=%t, unsubmitted=%t", active, input.line.Unsubmitted())
+	}
+	if active := input.line.Record([]byte("\x1b[200~λ\n\x1b[201~")); !active || !input.line.Unsubmitted() {
+		t.Fatalf("multiline paste: active=%t, unsubmitted=%t", active, input.line.Unsubmitted())
+	}
+	if active := input.line.Record([]byte("\x04\x1b[O")); !active || input.line.Unsubmitted() {
+		t.Fatalf("Ctrl+D clears pending text: active=%t, unsubmitted=%t", active, input.line.Unsubmitted())
 	}
 }
 

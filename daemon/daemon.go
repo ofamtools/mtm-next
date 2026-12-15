@@ -101,6 +101,10 @@ type Config struct {
 	// ConfigDir holds settings.json, read for the rolling pane handoff
 	// settings (agent.autoHandoff and friends). Empty uses their defaults.
 	ConfigDir string
+	// WakeQuietWindow overrides the configured keyboard quiet period when set.
+	WakeQuietWindow *time.Duration
+	// WakeHoldInLiveMode and WakeGuardUnsubmitted override the wake settings when set.
+	WakeHoldInLiveMode, WakeGuardUnsubmitted *bool
 	// PaneHandoffRunner writes pane handoff documents. Nil writes only the
 	// fallback (the previous handoff plus the raw transcript tail).
 	PaneHandoffRunner panehost.HandoffRunner
@@ -127,6 +131,7 @@ type Server struct {
 	telemetry  *telemetryStore
 	callbacks  *callbackBus
 	wakes      *wakeQueue
+	input      inputGuard
 	scheduler  *Scheduler
 	clock      func() time.Time
 	startedAt  time.Time
@@ -402,6 +407,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			s.stopSched()
 		}
 		s.turnSummarizer.stop()
+		s.wakes.stop()
 		s.telemetry.reset("daemon shutting down")
 
 		s.mu.Lock()
@@ -427,6 +433,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			}
 		}
 		s.host.CloseAll()
+		s.wakes.timersDone.Wait()
 		_ = os.Remove(s.socketPath)
 		s.wg.Wait()
 		s.turnSummarizer.Wait()
@@ -760,10 +767,13 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		if id == "" {
 			return Response{OK: false, Error: "write: id is required"}, false
 		}
-		if err := s.host.Write(id, req.Data); err != nil {
+		if err := s.writeHumanInput(id, req.Data); err != nil {
 			return Response{OK: false, Error: err.Error()}, false
 		}
 		return Response{OK: true}, false
+
+	case OpSetLiveInput:
+		return s.handleLiveInputRequest(req), false
 
 	case OpResize:
 		if id == "" {

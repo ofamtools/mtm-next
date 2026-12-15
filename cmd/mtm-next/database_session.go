@@ -231,6 +231,10 @@ func (m *model) switchDatabase(path string, persist bool, route string) ([]tea.C
 		return nil, err
 	}
 	m.terminal.cancelTick()
+	candidate.terminal.live = m.terminal.live
+	// Force the new session to reconcile the claim even if an old report
+	// was queued and canceled before reaching the daemon.
+	candidate.terminal.reportLiveAgain = m.terminal.live != nil
 	m.terminal = candidate.terminal
 	m.terminal.ctx = session.ctx
 	m.terminal.spawn = session.spawn
