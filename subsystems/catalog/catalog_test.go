@@ -477,7 +477,9 @@ func TestCaptureBindings(t *testing.T) {
 		"P->work.pickScope", "g P->work.toggleLanesScope", "enter->outline.createInline",
 		"ctrl+k->region.focusUp", "ctrl+j->region.focusDown", "ctrl+h->region.focusLeft", "ctrl+l->region.focusRight",
 		"m->collection.toggleSelect", "V->collection.toggleSelectAll", "Q->work.dispatch",
-		"ctrl+s->text.submit", "esc->text.cancel", "class:any->text.captureKey")
+		"ctrl+s->text.submit", "esc->text.cancel", "class:any->text.captureKey",
+		"class:any->bindingMatrix.change", "esc->bindingMatrix.change",
+		"class:any->bindingMatrix.change", "esc->bindingMatrix.change")
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

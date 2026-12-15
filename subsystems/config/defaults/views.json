@@ -4,5 +4,6 @@
   {"id":"record.summary","title":"Record summary","templateRef":"record.title",
     "variants":[{"forKind":"task","when":"workStatus","templateRef":"task.summary"}]},
   {"id":"record.card","title":"Record card","templateRef":"record.card.default","variants":[{"forKind":"lane","templateRef":"lane.card"}]},
-  {"id":"record.chip","title":"Record chip","templateRef":"record.chip.default","variants":[]}
+  {"id":"record.chip","title":"Record chip","templateRef":"record.chip.default","variants":[]},
+  {"id": "keyboard", "title": "Keyboard", "templateRef": "keyboard"}
 ]

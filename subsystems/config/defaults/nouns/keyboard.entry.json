@@ -1,0 +1,215 @@
+{
+  "kind": "keyboard.entry",
+  "title": "Keyboard Entry",
+  "plural": "Keyboard Entries",
+  "summaryField": "verb",
+  "defaultColumns": [
+    "keys",
+    "verb",
+    "alternative",
+    "when"
+  ],
+  "fields": [
+    {
+      "name": "id",
+      "label": "ID",
+      "kind": "text",
+      "presentation": {
+        "section": "Metadata"
+      },
+      "type": "string",
+      "shareableAsContext": true
+    },
+    {
+      "name": "nounKind",
+      "label": "Noun kind",
+      "kind": "ref",
+      "refKind": "noun",
+      "type": "ref",
+      "shareableAsContext": true
+    },
+    {
+      "name": "mode",
+      "label": "Mode",
+      "kind": "ref",
+      "refKind": "mode",
+      "type": "ref",
+      "shareableAsContext": false
+    },
+    {
+      "name": "keys",
+      "label": "Keys",
+      "kind": "list",
+      "itemKind": "keystroke",
+      "type": "list",
+      "shareableAsContext": true
+    },
+    {
+      "name": "keysFrom",
+      "label": "Keys from collection property",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": false
+    },
+    {
+      "name": "class",
+      "label": "Class",
+      "kind": "choice",
+      "choices": [
+        {
+          "value": "",
+          "label": "keys"
+        },
+        {
+          "value": "digit",
+          "label": "digit"
+        },
+        {
+          "value": "alpha",
+          "label": "alpha"
+        },
+        {
+          "value": "graphic",
+          "label": "printable except whitespace"
+        },
+        {
+          "value": "printable",
+          "label": "printable"
+        },
+        {
+          "value": "paste",
+          "label": "paste"
+        },
+        {
+          "value": "any",
+          "label": "any"
+        }
+      ],
+      "type": "string",
+      "shareableAsContext": false
+    },
+    {
+      "name": "verb",
+      "label": "Verb",
+      "kind": "ref",
+      "refKind": "verb",
+      "type": "ref",
+      "shareableAsContext": true
+    },
+    {
+      "name": "args",
+      "label": "Args",
+      "kind": "object",
+      "keyChoicesFrom": "verb.params",
+      "type": "object",
+      "shareableAsContext": true
+    },
+    {
+      "name": "capture",
+      "label": "Capture",
+      "kind": "bool",
+      "type": "bool",
+      "shareableAsContext": false
+    },
+    {
+      "name": "priority",
+      "label": "Priority",
+      "kind": "number",
+      "type": "number",
+      "shareableAsContext": false
+    },
+    {
+      "name": "awaitChar",
+      "label": "Await character",
+      "kind": "bool",
+      "type": "bool",
+      "shareableAsContext": false
+    },
+    {
+      "name": "ifSetting",
+      "label": "Enabled by setting",
+      "kind": "ref",
+      "refKind": "setting",
+      "type": "ref",
+      "shareableAsContext": false
+    },
+    {
+      "name": "when",
+      "label": "When",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": true
+    },
+    {
+      "name": "exceptModes",
+      "label": "Except focused modes",
+      "kind": "multi",
+      "refKind": "mode",
+      "type": "list",
+      "shareableAsContext": false
+    },
+    {
+      "name": "unbind",
+      "label": "Unbind",
+      "kind": "bool",
+      "type": "bool",
+      "shareableAsContext": false
+    },
+    {
+      "name": "hint",
+      "label": "Hint",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": true
+    },
+    {
+      "name": "keyboard",
+      "label": "Keyboard",
+      "kind": "object",
+      "type": "object",
+      "shareableAsContext": false
+    },
+    {
+      "name": "alternative",
+      "label": "Alternative",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": false
+    },
+    {
+      "name": "selectedKey",
+      "label": "Selected key",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": false
+    },
+    {
+      "name": "chord",
+      "label": "Prefix",
+      "kind": "list",
+      "type": "list",
+      "shareableAsContext": false
+    },
+    {
+      "name": "contextNoun",
+      "label": "Context noun",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": true
+    },
+    {
+      "name": "contextMode",
+      "label": "Context mode",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": true
+    },
+    {
+      "name": "description",
+      "label": "Description",
+      "kind": "text",
+      "type": "string",
+      "shareableAsContext": true
+    }
+  ]
+}

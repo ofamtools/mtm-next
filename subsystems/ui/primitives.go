@@ -21,6 +21,7 @@ func (r *ViewRegistry) registerPrimitives() {
 		{values.ContentKindDivider, buildPrimitiveItem(values.ContentKindDivider)},
 		{values.ViewKeyContentStack, buildContentStack},
 		{"swatch-strip", buildSwatchStrip},
+		{"keyboard", buildKeyboard},
 	} {
 		r.Register(AdapterFunc{Name: entry.key, Fn: entry.fn})
 	}
