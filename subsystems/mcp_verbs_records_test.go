@@ -3,11 +3,13 @@ package subsystems
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/records"
@@ -75,7 +77,7 @@ func mustPhase2Step(
 
 func TestRecordMCPPhase2SpecAndRegistration(t *testing.T) {
 	t.Parallel()
-	_, _, steps := newPhase2TestHarness(t)
+	_, proto, steps := newPhase2TestHarness(t)
 
 	expected := []string{
 		"data.task_tree",
@@ -101,8 +103,18 @@ func TestRecordMCPPhase2SpecAndRegistration(t *testing.T) {
 		"clipboard.list",
 		"clipboard.get",
 	}
-	if len(steps) != len(expected) {
-		t.Fatalf("registered %d steps, want %d", len(steps), len(expected))
+	catalogVerbs := []string{"record.purge", "data.purge_archived", "data.migrate_context"}
+	if len(steps) != len(expected)+len(catalogVerbs) {
+		t.Fatalf("registered %d steps, want %d", len(steps), len(expected)+len(catalogVerbs))
+	}
+	cat := proto.Catalog().Open()
+	for _, id := range catalogVerbs {
+		if _, ok := steps[id]; !ok {
+			t.Errorf("missing registered step %q", id)
+		}
+		if _, ok := cat.Verb(id); !ok {
+			t.Errorf("missing catalog verb %q", id)
+		}
 	}
 	for _, name := range expected {
 		if _, ok := steps[name]; !ok {
@@ -681,6 +693,62 @@ func TestRecordMCPPhase2GitSyncAndClipboard(t *testing.T) {
 	}
 }
 
+func TestMCPPurgeAndMigrateContext(t *testing.T) {
+	t.Parallel()
+	store, proto, _ := newPhase2TestHarness(t)
+	call := func(name string, args values.Map) values.Map {
+		t.Helper()
+		return callUIMCP(t, proto, serving.CallContext{}, name, args)
+	}
+	actor := data.NewActor("user", "owner", "")
+	create := func(kind string, fields map[string]any) data.RecordRef {
+		t.Helper()
+		rec, _, err := store.Create(data.CreateInput{Kind: kind, Fields: fields}, actor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.Ref()
+	}
+	legacy := create("context", map[string]any{"title": "example", "contextKind": "url", "value": "https://example.org"})
+	call("data.migrate_context", values.Map{"dryRun": true})
+	if _, err := store.Get(legacy); err != nil {
+		t.Fatalf("migration preview mutated context: %v", err)
+	}
+	call("data.migrate_context", values.Map{})
+	link := data.RecordRef{Kind: "link", ID: legacy.ID}
+	if _, err := store.Get(link); err != nil {
+		t.Fatalf("migration did not create link: %v", err)
+	}
+	if _, _, err := store.Archive(link, actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Patch(data.PatchInput{
+		Ref: link, Fields: map[string]any{"archivedAt": time.Now().Add(-72 * time.Hour).Format(time.RFC3339Nano)},
+	}, actor); err != nil {
+		t.Fatal(err)
+	}
+	preview := call("data.purge_archived", values.Map{"dryRun": true})
+	if preview["total"] != float64(1) {
+		t.Fatalf("purge preview = %v", preview)
+	}
+	if _, err := store.Get(link); err != nil {
+		t.Fatalf("purge preview mutated link: %v", err)
+	}
+	if got := call("data.purge_archived", values.Map{"by": "cleanup"}); got["total"] != float64(1) {
+		t.Fatalf("purge result = %v", got)
+	}
+	if _, err := store.Get(link); !errors.Is(err, data.ErrNotFound) {
+		t.Fatalf("purged link lookup: %v", err)
+	}
+	task := create("task", map[string]any{"title": "Active task"})
+	if got := call("record.purge", values.Map{"ref": data.RefText(task)}); got["purged"] != true {
+		t.Fatalf("explicit purge result = %v", got)
+	}
+	if _, err := store.Get(task); !errors.Is(err, data.ErrNotFound) {
+		t.Fatalf("purged task lookup: %v", err)
+	}
+}
+
 func TestMCPDataShareContext(t *testing.T) {
 	t.Parallel()
 	_, proto, _ := newPhase2TestHarness(t)
@@ -798,11 +866,13 @@ func TestMCPShareableContextLiveProjectMarkdown(t *testing.T) {
 	}
 	project := call("data.create", values.Map{"kind": "task", "id": "project-test", "fields": values.Map{"title": "Project test"}})
 	projectID := project["id"].(string)
+	const url = "https://example.test/opt-out"
+	const notes = "Optional context for the project"
 	contextRecord := call("context.add_official", values.Map{
-		"project": projectID, "title": "Shareable link", "value": "https://example.test/opt-out",
+		"project": projectID, "title": "Shareable link", "value": url, "notes": notes,
 	})["context"].(map[string]any)
 	contextID := contextRecord["id"].(string)
-	assertMarkdown := func(wantValue bool) {
+	assertMarkdown := func(wantNotes bool) {
 		t.Helper()
 		block, err := store.PromptContextBlock(projectID, "")
 		if err != nil {
@@ -811,18 +881,22 @@ func TestMCPShareableContextLiveProjectMarkdown(t *testing.T) {
 		out := call("context.project", values.Map{"project": projectID, "includeAll": true})
 		markdown, _ := out["markdown"].(string)
 		for _, value := range []string{block, markdown} {
-			if strings.Contains(value, "example.test/opt-out") != wantValue || !strings.Contains(value, "context:"+contextID) {
-				t.Fatalf("project document (value wanted %v): %s", wantValue, value)
+			if strings.Contains(value, notes) != wantNotes || !strings.Contains(value, "link:"+contextID) || !strings.Contains(value, url) {
+				t.Fatalf("project document (notes wanted %v): %s", wantNotes, value)
 			}
 		}
 		for _, key := range []string{"official", "all"} {
 			rows := out[key].([]any)
-			if len(rows) != 1 || rows[0].(map[string]any)["fields"].(map[string]any)["value"] != "https://example.test/opt-out" {
-				t.Fatalf("ordinary %s values = %v", key, rows)
+			if len(rows) != 1 {
+				t.Fatalf("ordinary %s rows = %v", key, rows)
+			}
+			fields := rows[0].(map[string]any)["fields"].(map[string]any)
+			if fields["url"] != url || fields["notes"] != notes {
+				t.Fatalf("ordinary %s values = %v", key, fields)
 			}
 		}
 	}
 	assertMarkdown(true)
-	call("data.update", values.Map{"ref": "field:context.value", "fields": values.Map{"shareableAsContext": false}})
+	call("data.update", values.Map{"ref": "field:link.notes", "fields": values.Map{"shareableAsContext": false}})
 	assertMarkdown(false)
 }

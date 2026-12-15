@@ -152,34 +152,54 @@ func (s *Server) upsertHookContext(item extractedContext, paneID, taskID string,
 	if item.value == "" || item.canonKey == "" {
 		return
 	}
-	existing, _ := s.cfg.Store.FindContextInScope(item.canonKey, taskID, paneID)
+	fields := map[string]any{
+		"title":       item.title,
+		"value":       item.value,
+		"contextKind": item.contextKind,
+		"source":      "response",
+		"canonKey":    item.canonKey,
+	}
+	if item.contextKind == "file" {
+		fields["value"] = strings.TrimPrefix(item.canonKey, "file:")
+	}
+	if item.language != "" {
+		fields["language"] = item.language
+	}
+	if item.line > 0 {
+		fields["line"] = item.line
+	}
+	if item.col > 0 {
+		fields["col"] = item.col
+	}
+	if paneID != "" {
+		fields["pane"] = core.Ref{Kind: data.KindPane, ID: paneID}
+	}
+	if taskID != "" {
+		fields["task"] = core.Ref{Kind: data.KindTask, ID: taskID}
+	}
+	if turnID := s.ActiveTurn(paneID); turnID != "" {
+		fields["turn"] = core.Ref{Kind: data.KindTurn, ID: turnID}
+	}
+	input, err := data.SpecificContextInput(data.CreateInput{Kind: data.KindContext, Fields: fields})
+	if err != nil {
+		return
+	}
+	existing, err := s.cfg.Store.FindSpecificContext(input, true)
+	if err != nil {
+		return
+	}
 
 	var ctxRef core.Ref
 	if existing != nil {
 		ctxRef = existing.Ref()
 		patchFields := map[string]any{}
-		if taskID != "" {
-			if _, ok := existing.RefField("task"); !ok {
-				patchFields["task"] = core.Ref{Kind: data.KindTask, ID: taskID}
+		for _, name := range []string{"task", "pane", "turn", "language", "line", "col", "canonKey"} {
+			if value, present := input.Fields[name]; present && (existing.Text(name) == "" || existing.Text(name) == "0") {
+				patchFields[name] = value
 			}
 		}
-		if paneID != "" {
-			if _, ok := existing.RefField("pane"); !ok {
-				patchFields["pane"] = core.Ref{Kind: data.KindPane, ID: paneID}
-			}
-		}
-		if item.contextKind != "code" && strings.HasPrefix(strings.ToLower(item.value), "http") && !strings.HasPrefix(strings.ToLower(existing.Text("value")), "http") {
-			patchFields["value"] = item.value
-		}
-		if item.language != "" && existing.Text("language") == "" {
-			patchFields["language"] = item.language
-		}
-		if line := existing.Text("line"); (line == "" || line == "0") && item.line > 0 {
-			patchFields["value"] = item.value
-			patchFields["line"] = item.line
-			if item.col > 0 {
-				patchFields["col"] = item.col
-			}
+		if url := data.Text(input.Fields["url"]); strings.HasPrefix(strings.ToLower(url), "http") && !strings.HasPrefix(strings.ToLower(existing.Text("url")), "http") {
+			patchFields["url"] = url
 		}
 		if src := existing.Text("source"); src != "response" && src != "curated" {
 			patchFields["source"] = "response"
@@ -192,29 +212,7 @@ func (s *Server) upsertHookContext(item extractedContext, paneID, taskID string,
 			}, actor)
 		}
 	} else {
-		fields := map[string]any{
-			"title":       item.title,
-			"value":       item.value,
-			"contextKind": item.contextKind,
-			"source":      "response",
-			"canonKey":    item.canonKey,
-		}
-		if item.language != "" {
-			fields["language"] = item.language
-		}
-		if item.line > 0 {
-			fields["line"] = item.line
-		}
-		if item.col > 0 {
-			fields["col"] = item.col
-		}
-		if paneID != "" {
-			fields["pane"] = core.Ref{Kind: data.KindPane, ID: paneID}
-		}
-		if taskID != "" {
-			fields["task"] = core.Ref{Kind: data.KindTask, ID: taskID}
-		}
-		rec, _, err := s.cfg.Store.Create(data.CreateInput{Kind: data.KindContext, Fields: fields}, actor)
+		rec, _, err := s.cfg.Store.Create(input, actor)
 		if err != nil {
 			return
 		}

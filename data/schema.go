@@ -327,6 +327,7 @@ type Schema struct {
 	Relations      []RelationSpec `json:"relations,omitempty"`
 	Progress       *ProgressSpec  `json:"progress,omitempty"`
 	SummaryField   string         `json:"summaryField,omitempty"`
+	Purgeable      bool           `json:"purgeable,omitempty"`
 
 	// ColumnsField names a list field each record carries with its own
 	// column keys in order (a SQL row's columns); an index with no column

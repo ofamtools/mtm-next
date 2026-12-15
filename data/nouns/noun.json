@@ -27,6 +27,7 @@
       "type": "string",
       "description": "glyph every presentation form starts from"
     },
+    {"name": "purgeable", "type": "bool", "default": false, "description": "Whether archived records of this noun can be purged automatically"},
     {
       "name": "summaryField",
       "shareableAsContext": true,

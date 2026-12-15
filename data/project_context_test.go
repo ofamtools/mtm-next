@@ -440,3 +440,54 @@ func scopeOf(t *testing.T, s *Store, projectID string) ProjectScope {
 	}
 	return scope
 }
+
+func TestPromptContextIncludesCuratedRecordsOfAnyKind(t *testing.T) {
+	t.Parallel()
+	s := openTest(t)
+	root := create(t, s, KindTask, map[string]any{"title": "Root"})
+	child := create(t, s, KindTask, map[string]any{"title": "Child", "parent": root.Ref()})
+	other := create(t, s, KindTask, map[string]any{"title": "Other"})
+	link := create(t, s, "link", map[string]any{"title": "Design", "url": "https://example.org/design", "task": child.Ref()})
+	snippet := create(t, s, "snippet", map[string]any{"title": "Example", "code": "example()", "tags": []string{"context"}})
+	legacy := create(t, s, KindContext, map[string]any{"title": "Legacy", "value": "https://example.org/legacy", "task": root.Ref(), "official": true})
+	foreign := create(t, s, "link", map[string]any{"title": "Foreign", "url": "https://example.org/other", "task": other.Ref()})
+	archived := create(t, s, "link", map[string]any{"title": "Archived", "url": "https://example.org/old", "task": root.Ref()})
+	if _, _, err := s.Relate(RelateInput{From: child.Ref(), Kind: RelContext, To: snippet.Ref()}, owner); err != nil {
+		t.Fatal(err)
+	}
+	for _, rec := range []*Record{root, link, foreign, archived} {
+		if _, err := s.Tag(rec.Ref(), "context", owner); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, _, err := s.Archive(archived.Ref(), owner); err != nil {
+		t.Fatal(err)
+	}
+
+	recs, err := s.PromptContextRecords(child.ID, "context")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs := []core.Ref{root.Ref(), link.Ref(), snippet.Ref()}
+	if len(recs) != len(refs) {
+		t.Fatalf("curated prompt context = %+v", recs)
+	}
+	for _, ref := range refs {
+		if !slices.ContainsFunc(recs, func(rec Record) bool { return rec.Ref() == ref }) {
+			t.Errorf("curated prompt context missing %s", RefText(ref))
+		}
+	}
+	markdown, err := s.PromptContextBlock(child.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"https://example.org/design", "example()", "Legacy"} {
+		if !strings.Contains(markdown, want) {
+			t.Errorf("default prompt context missing %q:\n%s", want, markdown)
+		}
+	}
+	official, err := s.PromptContextRecords(root.ID, "official")
+	if err != nil || len(official) != 1 || official[0].Ref() != legacy.Ref() {
+		t.Fatalf("explicit official records = %+v, err=%v", official, err)
+	}
+}

@@ -36,6 +36,12 @@ func ServeDB(ctx context.Context, opts ServeOptions) error {
 // ServeDBWithMCP opens opts.DBPath and serves a daemon over it, mounting
 // newMCPHandler (when non-nil) on the loopback HTTP listener.
 func ServeDBWithMCP(ctx context.Context, opts ServeOptions, newMCPHandler func(panehost.MCPHostDeps) http.Handler) error {
+	return ServeDBWithMCPAndSettings(ctx, opts, newMCPHandler, nil)
+}
+
+// ServeDBWithMCPAndSettings serves the daemon with settings supplied to
+// its scheduler.
+func ServeDBWithMCPAndSettings(ctx context.Context, opts ServeOptions, newMCPHandler func(panehost.MCPHostDeps) http.Handler, settings func() (SettingsReader, error)) error {
 	var store *data.Store
 	if opts.DBPath != "" {
 		opened, err := data.Open(opts.DBPath)
@@ -56,6 +62,7 @@ func ServeDBWithMCP(ctx context.Context, opts ServeOptions, newMCPHandler func(p
 		Store:       store,
 		DBSelection: opts.DBSelection, DBSettingPath: opts.DBSettingPath,
 		NewMCPHandler:     newMCPHandler,
+		Settings:          settings,
 		HooksPath:         HooksPath(cfgDir),
 		ConfigDir:         cfgDir,
 		PaneHandoffRunner: NewHarnessHandoffRunner(cfgDir),

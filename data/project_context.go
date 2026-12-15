@@ -316,31 +316,63 @@ func (s *Store) projectScopedContext(projectID string) ([]Record, error) {
 	return s.ProjectRecords(scope, KindContext, false)
 }
 
-// OfficialProjectContext returns active KindContext records explicitly marked
-// official == true scoped to projectID, deduplicated by ID and sorted
-// in the context ordering (Store.OrderRecords).
+// OfficialProjectContext returns active project records carrying the curated
+// context tag or the legacy official mark.
 func (s *Store) OfficialProjectContext(projectID string) ([]Record, error) {
-	scoped, err := s.projectScopedContext(projectID)
+	if strings.TrimSpace(projectID) == "" {
+		return nil, nil
+	}
+	return s.PromptContextRecords(projectID, "context+official")
+}
+
+// FindSpecificContext finds an active record carrying an extracted canonical
+// key. Scoped lookups keep distinct records for separate working contexts.
+func (s *Store) FindSpecificContext(input CreateInput, scoped bool) (*Record, error) {
+	if input.Kind == "pr" {
+		row, err := s.GetByField(input.Kind, "url", Text(input.Fields["url"]))
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return nil, err
+		}
+		if row != nil && !row.IsArchived() {
+			return row, nil
+		}
+	}
+	canon := Text(input.Fields["canonKey"])
+	if canon == "" {
+		return nil, nil
+	}
+	recs, err := byField(s.db, input.Kind, "canonKey", canon, "", nil)
 	if err != nil {
 		return nil, err
 	}
-	var out []Record
-	for _, rec := range scoped {
-		if rec.Bool("official") {
-			out = append(out, rec)
+	task, _ := AsRef(input.Fields["task"])
+	pane, _ := AsRef(input.Fields["pane"])
+	for _, rec := range recs {
+		if rec.IsArchived() {
+			continue
+		}
+		row, err := s.Get(rec.Ref())
+		if err != nil {
+			return nil, err
+		}
+		if !scoped || ContextInScope(*row, task.ID, pane.ID) {
+			return row, nil
 		}
 	}
-	return out, s.OrderRecords(KindContext, out)
+	return nil, nil
 }
 
 // ProjectContextAll returns all active context items in the project, in the
 // context ordering (Store.OrderRecords).
 func (s *Store) ProjectContextAll(projectID string) ([]Record, error) {
-	out, err := s.projectScopedContext(projectID)
-	if err != nil {
-		return out, err
+	if strings.TrimSpace(projectID) == "" {
+		return nil, nil
 	}
-	return out, s.OrderRecords(KindContext, out)
+	scope, err := s.ProjectScope(projectID, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	return s.ProjectContextRecords(scope, false)
 }
 
 // ProjectContextRecords returns the scope's context items in the context
@@ -348,7 +380,27 @@ func (s *Store) ProjectContextAll(projectID string) ([]Record, error) {
 func (s *Store) ProjectContextRecords(scope ProjectScope, includeArchived bool) ([]Record, error) {
 	out, err := s.ProjectRecords(scope, KindContext, includeArchived)
 	if err != nil {
-		return out, err
+		return nil, err
+	}
+	seen := make(map[core.Ref]bool, len(out))
+	for _, rec := range out {
+		seen[rec.Ref()] = true
+	}
+	for _, rel := range scope.Relations {
+		if rel.Kind != RelContext || !scope.contains(rel.From) || seen[rel.To] {
+			continue
+		}
+		seen[rel.To] = true
+		rec, err := s.Get(rel.To)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if includeArchived || !rec.IsArchived() {
+			out = append(out, *rec)
+		}
 	}
 	return out, s.OrderRecords(KindContext, out)
 }
@@ -413,7 +465,7 @@ func (s *Store) AddOfficialProjectContext(in OfficialContextInput, actor core.Ac
 	lang := sanitizeCodeLanguage(in.Language)
 	title, canonKey := DeriveContextTitleAndCanon(val, kind, in.Title, lang)
 
-	existingList, err := s.ProjectContextAll(rootID)
+	existingList, err := s.projectScopedContext(rootID)
 	if err != nil {
 		return Record{}, false, err
 	}
@@ -604,6 +656,45 @@ func (s *Store) ProjectScopeWorktrees(scope ProjectScope, lanes []Record) []Proj
 	return out
 }
 
+// GetContextRecord resolves a typed record ref or an existing bare context ID.
+// An unqualified ID first preserves its legacy context meaning.
+func (s *Store) GetContextRecord(id string) (*Record, error) {
+	if kind, key, ok := strings.Cut(id, ":"); ok && kind != "" && key != "" {
+		return s.Get(core.Ref{Kind: kind, ID: key})
+	}
+	rec, err := s.Get(core.Ref{Kind: KindContext, ID: id})
+	if !errors.Is(err, ErrNotFound) {
+		return rec, err
+	}
+	rows, err := s.db.Query("SELECT kind FROM records WHERE id = ? ORDER BY kind LIMIT 2", id)
+	if err != nil {
+		return nil, err
+	}
+	var kinds []string
+	for rows.Next() {
+		var kind string
+		if err := rows.Scan(&kind); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		kinds = append(kinds, kind)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	switch len(kinds) {
+	case 0:
+		return nil, fmt.Errorf("%w: context record %s", ErrNotFound, id)
+	case 1:
+		return s.Get(core.Ref{Kind: kinds[0], ID: id})
+	default:
+		return nil, fmt.Errorf("ambiguous context record ID %q; give a kind and ID", id)
+	}
+}
+
 // ResolveProjectContextBundle resolves the context records to inject for a
 // project according to opt-out and explicit override settings: explicit IDs
 // win, else the prompt-context set's items (PromptContextRecords; the
@@ -637,11 +728,11 @@ func (s *Store) ResolveProjectContextBundle(projectID string, overrides ProjectC
 			if excluded[id] {
 				continue
 			}
-			rec, err := s.Get(core.Ref{Kind: KindContext, ID: id})
+			rec, err := s.GetContextRecord(id)
 			if err != nil {
 				return nil, err
 			}
-			if rec.IsArchived() {
+			if rec.IsArchived() || excluded[rec.ID] || excluded[RefText(rec.Ref())] {
 				continue
 			}
 			out = append(out, *rec)
@@ -658,7 +749,7 @@ func (s *Store) ResolveProjectContextBundle(projectID string, overrides ProjectC
 	}
 	out := make([]Record, 0, len(matched))
 	for _, rec := range matched {
-		if !excluded[rec.ID] {
+		if !excluded[rec.ID] && !excluded[RefText(rec.Ref())] {
 			out = append(out, rec)
 		}
 	}
@@ -693,6 +784,12 @@ func formatProjectContextMarkdown(records []Record, contextSchema func(string) S
 		}
 		if prepare != nil {
 			rec = prepare(schema, rec)
+		}
+		if rec.Kind != KindContext {
+			b.WriteByte('\n')
+			b.WriteString(FormatShareableContextMarkdown(schema, rec))
+			b.WriteByte('\n')
+			continue
 		}
 		names := ShareableFieldNames(schema, rec)
 		fields := shareableContextValues(names, rec)

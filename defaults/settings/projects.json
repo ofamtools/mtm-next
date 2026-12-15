@@ -21,13 +21,13 @@
     "name": "context.autoInjectProjectContext",
     "type": "bool",
     "default": true,
-    "description": "automatically include curated official project context in prompts and agent task dispatch"
+    "description": "automatically include curated project context in prompts and agent task dispatch"
   },
   {
     "name": "agents.promptContext",
     "type": "string",
-    "default": "official+pinned+starred",
-    "description": "context items every prompt that starts or hands work to an agent carries: marks joined with + (official, pinned, starred) or none"
+    "default": "context+official+pinned+starred",
+    "description": "context items every prompt that starts or hands work to an agent carries: marks joined with + (context for #context tags, official for legacy items, pinned, starred) or none"
   },
   {
     "name": "projects.topNavTab.enabled",

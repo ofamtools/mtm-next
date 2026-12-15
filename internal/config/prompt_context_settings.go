@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/ochazuke/config"
 )
 
@@ -12,12 +13,12 @@ import (
 // settings registry and headless clients (CLI, MCP, daemon) all read.
 //
 // PromptContextKey names the context marks every prompt that starts or hands
-// work to an agent carries, joined with "+": "official", "pinned", "starred"
+// work to an agent carries, joined with "+": "context", "official", "pinned", "starred"
 // (any combination), or "none". AutoInjectProjectContextKey off means "none".
 const (
 	PromptContextKey                = "agents.promptContext"
 	AutoInjectProjectContextKey     = "context.autoInjectProjectContext"
-	DefaultPromptContext            = "official+pinned+starred"
+	DefaultPromptContext            = data.PromptContextDefault
 	PromptContextNone               = "none"
 	DefaultAutoInjectProjectContext = true
 )

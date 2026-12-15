@@ -524,7 +524,16 @@ func TestPaneAgentContextMCPPhase2ContextTools(t *testing.T) {
 		if added["projectId"] != proj.Ref().ID || added["deduplicated"] != nil {
 			t.Fatalf("context.add_official #1 = %+v", added)
 		}
-		ctxID := added["context"].(values.Map)["id"].(string)
+		ctxRec := added["context"].(values.Map)
+		if ctxRec["kind"] != "link" {
+			t.Fatalf("context.add_official created %v, want link", ctxRec["kind"])
+		}
+		ctxID := ctxRec["id"].(string)
+		ctxRef := values.Ref{Kind: "link", ID: ctxID}
+		tags, err := proto.reader.Related(ctxRef, "tag")
+		if err != nil || len(tags) != 1 || tags[0].Ref().ID != "context" {
+			t.Fatalf("curated tags = %+v, err=%v", tags, err)
+		}
 
 		dup := mustCallPhase2MCP(t, srv, meta, "context.add_official", values.Map{
 			"value": "https://docs.google.com/document/d/abc123/",
@@ -553,8 +562,13 @@ func TestPaneAgentContextMCPPhase2ContextTools(t *testing.T) {
 			"id": ctxID, "official": false, "pinned": false, "notes": "Superseded",
 		})
 		demFields := demoted["context"].(values.Map)["fields"].(values.Map)
-		if demFields["official"] != false || demFields["pinned"] != false || demFields["notes"] != "Superseded" {
+		if demFields["pinStatus"] != "unpinned" || demFields["notes"] != "Superseded" {
 			t.Fatalf("context.official = %+v", demoted)
+		}
+
+		tags, err = proto.reader.Related(ctxRef, "tag")
+		if err != nil || len(tags) != 0 {
+			t.Fatalf("curated tags after demotion = %+v, err=%v", tags, err)
 		}
 
 		// context.extract fallback over dryRun, file, and pane record with live snapshot.

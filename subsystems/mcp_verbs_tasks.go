@@ -14,8 +14,6 @@ import (
 )
 
 const (
-	defaultPromptContextSet    = "official+pinned+starred"
-	promptContextNone          = "none"
 	promptContextSettingKey    = "agents.promptContext"
 	autoInjectPromptContextKey = "context.autoInjectProjectContext"
 	lineagePlaceAtSourceKey    = "lineage.placeAtSource"
@@ -303,12 +301,12 @@ func (p *Prototype) resolvePromptContextSet(explicit string, include *bool) stri
 	}
 	autoInject := p.settings == nil || p.settings.Bool(autoInjectPromptContextKey, true)
 	if !autoInject && (include == nil || !*include) {
-		return promptContextNone
+		return data.PromptContextNone
 	}
 	if p.settings == nil {
-		return defaultPromptContextSet
+		return data.PromptContextDefault
 	}
-	return cmp.Or(strings.TrimSpace(p.settings.String(promptContextSettingKey, defaultPromptContextSet)), defaultPromptContextSet)
+	return cmp.Or(strings.TrimSpace(p.settings.String(promptContextSettingKey, data.PromptContextDefault)), data.PromptContextDefault)
 }
 
 // --- Task lineage (3) --------------------------------------------------------

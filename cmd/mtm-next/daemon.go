@@ -182,10 +182,15 @@ func runDaemonServe(ctx context.Context, args []string, stdout io.Writer) error 
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return daemon.ServeDBWithMCP(ctx, daemon.ServeOptions{
+	return daemon.ServeDBWithMCPAndSettings(ctx, daemon.ServeOptions{
 		SocketPath: *flags.socket, MCPAddr: *mcpAddr, DBPath: resolution.Path, ConfigDir: cfgDir, DisableMCP: *disableMCP,
 		DBSelection: selection, DBSettingPath: cfg.Settings().String("db.path", ""),
-	}, newDaemonMCPHandler)
+	}, newDaemonMCPHandler, func() (daemon.SettingsReader, error) {
+		if err := cfg.Reload(); err != nil {
+			return nil, err
+		}
+		return cfg.Settings(), nil
+	})
 }
 
 func runDaemonStatus(ctx context.Context, args []string, stdout io.Writer) error {
