@@ -401,6 +401,7 @@ func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
+		"g g->grid.top", "G->grid.bottom", "h->grid.left", "left->grid.left", "l->grid.right", "right->grid.right", "j->grid.down", "down->grid.down", "k->grid.up", "up->grid.up", "space->ui.openDetails", "enter->ui.openDetails",
 		"ctrl+s->quickAdd.submit", "esc->ui.run",
 		"/->list.filter", "y->yank.copy", "enter->route.open",
 		"enter->library.man.select", "/->library.man.promptSearch",

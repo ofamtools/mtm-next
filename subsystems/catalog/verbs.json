@@ -1,4 +1,10 @@
 [
+  {"id": "grid.top", "group": "Motions", "description": "Select the top tile in visual order"},
+  {"id": "grid.bottom", "group": "Motions", "description": "Select the bottom tile in visual order"},
+  {"id": "grid.left", "group": "Motions", "description": "Move one visual grid tile left", "params": [{"name": "count", "type": "int", "description": "How many tiles or visual rows to move"}]},
+  {"id": "grid.right", "group": "Motions", "description": "Move one visual grid tile right", "params": [{"name": "count", "type": "int", "description": "How many tiles or visual rows to move"}]},
+  {"id": "grid.up", "group": "Motions", "description": "Move one visual grid tile up", "params": [{"name": "count", "type": "int", "description": "How many tiles or visual rows to move"}]},
+  {"id": "grid.down", "group": "Motions", "description": "Move one visual grid tile down", "params": [{"name": "count", "type": "int", "description": "How many tiles or visual rows to move"}]},
   {"id": "app.quickAdd", "description": "Add any record from text, a URL, code or a path"},
   {"id": "quickAdd.submit", "description": "Create the draft record with tags and scope"},
   {"id": "link.open", "description": "Open the selected link URL"},

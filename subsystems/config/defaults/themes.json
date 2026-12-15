@@ -2,6 +2,7 @@
   {
     "name": "default",
     "description": "The preset's own palette: every tone names a role of ochazuke's token set.",
+    "toneFallbacks": {"swatch.tile": ["surface.elevated", "muted"]},
     "tones": {
       "input.cursor": {"reverse": true},
       "md.strike": {"strikethrough": true},

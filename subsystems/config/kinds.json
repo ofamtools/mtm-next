@@ -1,7 +1,7 @@
 [
   {"kind": "show.focus", "file": "show_focuses.json", "idField": "id", "bases": ["config.defaults/show_focuses.json"], "schema": {"kind": "show.focus", "title": "Show Focus", "plural": "Show Focuses", "summaryField": "title", "defaultColumns": ["title", "description"], "fields": [{"name": "id", "label": "ID", "kind": "text"}, {"name": "title", "label": "Title", "kind": "text"}, {"name": "label", "label": "Dropdown label", "kind": "text"}, {"name": "description", "label": "Description", "kind": "text"}, {"name": "targetKinds", "label": "Target nouns", "kind": "list", "itemKind": "ref", "refKind": "noun"}, {"name": "propertyHints", "label": "Property hints", "kind": "list", "itemKind": "text"}, {"name": "alwaysForSchemasWithRelations", "label": "All relation schemas", "kind": "bool"}]}},
   {"kind": "reference.color", "dir": "library_colors", "idField": "id", "bases": ["defaults.reference/colors.json"], "schema": {"kind": "reference.color", "title": "Reference Color", "plural": "Reference Colors", "summaryField": "title", "defaultColumns": ["swatch", "title", "hex", "rgb", "hue"], "fields": [{"name": "title", "label": "Title", "kind": "text"}, {"name": "swatch", "label": "Swatch", "kind": "text"}, {"name": "hex", "label": "Hex", "kind": "text"}, {"name": "rgb", "label": "RGB", "kind": "text"}, {"name": "hue", "label": "Hue", "kind": "text"}, {"name": "text", "label": "Copy text", "kind": "text"}]}},
-  {"kind": "reference.glyph", "dir": "library_glyphs", "idField": "id", "bases": ["defaults.reference/glyphs.json"], "schema": {"kind": "reference.glyph", "title": "Reference Glyph", "plural": "Reference Glyphs", "summaryField": "title", "defaultColumns": ["glyph", "codepoint", "title", "category", "tags"], "fields": [{"name": "title", "label": "Title", "kind": "text"}, {"name": "glyph", "label": "Glyph", "kind": "text"}, {"name": "codepoint", "label": "Codepoint", "kind": "text"}, {"name": "category", "label": "Category", "kind": "text"}, {"name": "tags", "label": "Tags", "kind": "list", "itemKind": "text"}, {"name": "text", "label": "Copy text", "kind": "text"}]}},
+  {"kind": "reference.glyph", "dir": "library_glyphs", "idField": "id", "bases": ["defaults.reference/glyphs.json"], "schema": {"kind": "reference.glyph", "title": "Reference Glyph", "plural": "Reference Glyphs", "summaryField": "title", "defaultColumns": ["glyph", "codepoint", "title", "category", "tags"], "fields": [{"name": "title", "label": "Title", "kind": "text", "shareableAsContext": true}, {"name": "glyph", "label": "Glyph", "kind": "text", "shareableAsContext": true}, {"name": "codepoint", "label": "Codepoint", "kind": "text", "shareableAsContext": true}, {"name": "category", "label": "Category", "kind": "text", "shareableAsContext": true}, {"name": "tags", "label": "Tags", "kind": "list", "itemKind": "text", "shareableAsContext": true}, {"name": "text", "label": "Copy text", "kind": "text", "shareableAsContext": true}, {"name": "goEscape", "label": "Go escape", "kind": "text", "shareableAsContext": true}, {"name": "htmlEntity", "label": "HTML entity", "kind": "text", "shareableAsContext": true}, {"name": "utf8Hex", "label": "UTF-8 bytes", "kind": "text", "shareableAsContext": true}, {"name": "cellWidth", "label": "Terminal cell width", "kind": "number", "shareableAsContext": true}]}},
   {
     "kind": "noun", "file": "nouns.json", "idField": "kind", "bases": ["config.kinds", "data.nouns", "records.hierarchy"],
     "schema": {
@@ -244,6 +244,11 @@
           {"name": "value", "label": "Value", "kind": "text"},
           {"name": "config", "label": "Config", "kind": "object"}
         ],
+        "page.variant": [
+          {"name": "setting", "label": "Setting", "kind": "text"},
+          {"name": "value", "label": "Value", "kind": "text"},
+          {"name": "config", "label": "Config", "kind": "object"}
+        ],
         "page.region": [
           {"name": "id", "label": "ID", "kind": "text"},
           {"name": "title", "label": "Title", "kind": "text"},
@@ -265,6 +270,7 @@
           {"name": "viewKey", "label": "View key", "kind": "choice", "choices": [
             {"value": "", "label": "Default"},
             {"value": "table", "label": "Table"},
+            {"value": "swatch-grid", "label": "Swatch grid"},
             {"value": "tree", "label": "Tree"},
             {"value": "grouped", "label": "Grouped"},
             {"value": "cards", "label": "Cards"},
@@ -350,7 +356,8 @@
         {"name": "splitRatioSetting", "label": "Split ratio setting", "kind": "text"},
         {"name": "live", "label": "Live", "kind": "bool"},
         {"name": "entrySetting", "label": "Entry setting", "kind": "text"},
-        {"name": "regions", "label": "Regions", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.region"}
+        {"name": "regions", "label": "Regions", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.region"},
+        {"name": "variants", "label": "Variants", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.variant"}
       ]
     }
   },
@@ -478,7 +485,8 @@
         {"name": "palette", "label": "Palette", "kind": "object"},
         {"name": "roles", "label": "Roles", "kind": "object"},
         {"name": "signals", "label": "Global signal roles", "kind": "list", "itemKind": "object"},
-        {"name": "tones", "label": "Tones", "kind": "object"}
+        {"name": "tones", "label": "Tones", "kind": "object"},
+        {"name": "toneFallbacks", "label": "Tone fallbacks", "kind": "object"}
       ]
     }
   },

@@ -10,6 +10,7 @@ import (
 type ViewTrait string
 
 const (
+	ViewTraitGrid          ViewTrait = "grid"
 	ViewTraitLeafFocus     ViewTrait = "leafFocus"
 	ViewTraitDetails       ViewTrait = "details"
 	ViewTraitRelationGraph ViewTrait = "relationGraph"
@@ -163,6 +164,7 @@ func ViewTraitsFromMap(raw any) ViewTraits {
 }
 
 var defaultViewTraits = map[string]ViewTraits{
+	"swatch-grid":    {LeafViews: []string{"swatch-grid"}, Traits: []ViewTrait{ViewTraitGrid}, DefaultMode: "swatch-grid", BaseMode: "browse"},
 	"show":           {LeafViews: []string{"show"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitDetails}, OwnsLeafFocus: true},
 	"relation-graph": {LeafViews: []string{"relation-graph"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitRelationGraph}, OwnsLeafFocus: true},
 	"paint":          {LeafViews: []string{"paint"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitPaint}, OwnsLeafFocus: true},

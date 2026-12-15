@@ -152,6 +152,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 	nav := values.NewNav("Tasks", set)
 	wantKinds := map[string]string{
 		"composition": ochazukeui.KindText,
+		"swatch-grid": ochazukeui.KindScroll,
 		"show":        ochazukeui.KindScroll, "edit": ochazukeui.KindForm, "table": ochazukeui.KindTable,
 		"tree": ochazukeui.KindTree, "grouped": ochazukeui.KindTree, "tabs": ochazukeui.KindTabs,
 		"chips": ochazukeui.KindHStack, "picker": ochazukeui.KindTable, "markdown": ochazukeui.KindScroll,

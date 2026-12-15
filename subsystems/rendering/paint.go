@@ -106,6 +106,7 @@ func (e *engine) Paint(tree viewtree.ViewTree, target values.RenderTarget) (valu
 	root := e.renderThemeSamples(tree.Root(), snap, scopedName, tree.FocusID(), size, tree.Screen())
 	globalTheme := e.resolveCachedTheme(snap, target.Theme, choice, true, true)
 	root, theme = e.compileRecordThemes(root, snap, theme, globalTheme, &e.recordTones)
+	root, _ = alignTextNodes(root)
 	e.lastThemeVersion = theme.Version
 	if blockSpacing {
 		root, _ = spaceMarkdownBlocks(root)
@@ -186,7 +187,9 @@ func resolveSize(size values.Size) (values.Size, error) {
 func layoutOf(solved layout.Solved, root ui.ViewNode) values.Layout {
 	rects := frameRects(solved.Rects)
 	indexRegionViewports(root, rects)
-	return values.NewLayout(rects).WithInnerRects(frameRects(solved.InnerRects))
+	innerRects := frameRects(solved.InnerRects)
+	indexRegionViewports(root, innerRects)
+	return values.NewLayout(rects).WithInnerRects(innerRects)
 }
 
 func frameRects(solved map[string]layout.Rect) map[string]values.Rect {

@@ -1,0 +1,190 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Swatch grid and glyph library</title><style>body{font:16px system-ui;background:#111827;color:#e5e7eb;max-width:1120px;margin:32px auto;padding:0 20px;line-height:1.55}a{color:#7dd3fc}code{color:#fde68a}h1{font-size:30px}h2{font-size:22px}.badge{font:11px system-ui;background:#164e63;color:#a5f3fc;padding:3px 6px;margin-left:8px;vertical-align:middle}.card,details{padding:16px;border:1px solid #374151;margin:12px 0;border-radius:8px}input,button{padding:9px;margin:4px;border-radius:5px}table{border-collapse:collapse;width:100%}td,th{padding:9px;text-align:left;border:1px solid #374151}.match{background:#713f12}pre{white-space:pre-wrap;background:#0b1020;padding:16px}svg{max-width:100%;height:auto}.calls{font-size:14px;color:#cbd5e1}.controls{position:sticky;top:0;background:#111827;padding:10px 0}summary{cursor:pointer}li{margin:4px 0}</style></head><body>
+<h1>Swatch grid and glyph library <span class="badge">ONE SHARED SURFACE</span></h1>
+<p>A generic spatial collection for glyphs, colors, themes and arbitrary record properties. Instances live in JSON; the system provides geometry, rendering and navigation.</p>
+<h2>Symbol index</h2><nav><ul>
+<li><a href="#subsystems-values-grid-go"><code>subsystems/values/grid.go</code></a><ul>
+<li><a href="#subsystems-values-grid-gogridrow"><code>GridRow</code></a><ul><li><a href="#subsystems-values-grid-gogridrow">Fields: Label, Start, Count, Indices</a></li></ul></li>
+<li><a href="#subsystems-values-grid-gogrid"><code>Grid</code></a><ul><li><a href="#subsystems-values-grid-gogrid">Fields: columns, rows, positions, order, offsets</a></li><li><a href="#subsystems-values-grid-gogrid-columns">Columns</a></li><li><a href="#subsystems-values-grid-gogrid-rows">Rows</a></li><li><a href="#subsystems-values-grid-gogrid-position">Position</a></li><li><a href="#subsystems-values-grid-gogrid-move">Move</a></li><li><a href="#subsystems-values-grid-gogrid-facts">Facts</a></li></ul></li>
+<li><a href="#subsystems-values-grid-gonewgrid"><code>NewGrid</code></a></li>
+<li><a href="#subsystems-values-grid-gogrid-columns"><code>Grid.Columns</code></a></li>
+<li><a href="#subsystems-values-grid-gogrid-rows"><code>Grid.Rows</code></a></li>
+<li><a href="#subsystems-values-grid-gogrid-position"><code>Grid.Position</code></a></li>
+<li><a href="#subsystems-values-grid-gogrid-move"><code>Grid.Move</code></a></li>
+<li><a href="#subsystems-values-grid-gogrid-facts"><code>Grid.Facts</code></a></li>
+<li><a href="#subsystems-values-grid-goregion-gridgeometry"><code>Region.GridGeometry</code></a></li>
+<li><a href="#subsystems-values-grid-goregion-movegrid"><code>Region.moveGrid</code></a></li>
+<li><a href="#subsystems-values-grid-goregion-gridcapabilities"><code>Region.gridCapabilities</code></a></li>
+</ul></li>
+<li><a href="#subsystems-ui-swatch-grid-go"><code>subsystems/ui/swatch_grid.go</code></a><ul>
+<li><a href="#subsystems-ui-swatch-grid-gobuildswatchgrid"><code>buildSwatchGrid</code></a></li>
+
+</ul></li>
+<li><a href="#subsystems-values-pageconfig-go"><code>subsystems/values/pageconfig.go</code></a><ul>
+<li><a href="#subsystems-values-pageconfig-gopageconfig"><code>PageConfig</code></a></li>
+<li><a href="#subsystems-values-pageconfig-gopageconfig-resolvesettings"><code>PageConfig.ResolveSettings</code></a></li>
+<li><a href="#subsystems-values-pageconfig-goregionconfig-resolvesettings"><code>RegionConfig.ResolveSettings</code></a></li>
+<li><a href="#subsystems-values-pageconfig-goresolvesettingvariants"><code>resolveSettingVariants</code></a></li>
+</ul></li>
+<li><a href="#subsystems-values-region-viewport-go"><code>subsystems/values/region_viewport.go</code></a><ul>
+<li><a href="#subsystems-values-region-viewport-goregion-reflow"><code>Region.Reflow</code></a></li>
+</ul></li>
+<li><a href="#subsystems-rendering-paint-go"><code>subsystems/rendering/paint.go</code></a><ul>
+<li><a href="#subsystems-rendering-paint-golayoutof"><code>layoutOf</code></a></li>
+</ul></li>
+<li><a href="#subsystems-rendering-tone-fallbacks-go"><code>subsystems/rendering/tone_fallbacks.go</code></a><ul>
+<li><a href="#subsystems-rendering-tone-fallbacks-goapplytonefallbacks"><code>applyToneFallbacks</code></a></li>
+</ul></li>
+<li><a href="#subsystems-rendering-themes-go"><code>subsystems/rendering/themes.go</code></a><ul>
+<li><a href="#subsystems-rendering-themes-gothemedefinition"><code>themeDefinition</code></a></li>
+<li><a href="#subsystems-rendering-themes-goengine-setthemes"><code>engine.setThemes</code></a></li>
+<li><a href="#subsystems-rendering-themes-goengine-resolvethemewithsnap"><code>engine.resolveThemeWithSnap</code></a></li>
+</ul></li>
+<li><a href="#subsystems-ui-config-loader-go"><code>subsystems/ui/config_loader.go</code></a><ul>
+<li><a href="#subsystems-ui-config-loader-goloader-buildwithmode"><code>Loader.buildWithMode</code></a></li>
+</ul></li>
+<li><a href="#text-alignment">rendering/text_alignment.go</a><ul><li><a href="#align-text-nodes">alignTextNodes</a></li><li><a href="#align-text-runs">alignTextRuns</a></li></ul></li>
+<li><a href="#instances">JSON instances and schemas</a></li><li><a href="#catalog">Catalog provenance and generation</a></li><li><a href="#verification">Verification</a></li></ul></nav>
+<div class="controls"><input id="filter" placeholder="Filter cards"><input id="highlight" placeholder="Highlight without filtering"><label><input type="checkbox" id="cross">Cross-boundary only</label><button onclick="document.querySelectorAll('details').forEach(x=>x.open=true)">Expand all</button><button onclick="document.querySelectorAll('details').forEach(x=>x.open=false)">Collapse all</button></div>
+<h2>Shared flow</h2>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1897.171 202.95" width="1897.171" height="202.95" style="--bg:#1a1b26;--fg:#a9b1d6;--line:#3d59a1;--accent:#7aa2f7;--muted:#565f89;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="252.37999999999997,76.75 300.38,76.75" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="492.01199999999994,76.75 540.012,76.75" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="753.874,76.75 909.894,76.75 909.894,86.2125 921.894,86.2125" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1077.958,80.0625 1113.958,80.0625 1113.958,58.45 1125.958,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1326.482,58.45 1350.482,58.45 1350.482,79.7125 1374.482,79.7125" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="measured width" points="1554.258,79.7125 1720.97,79.7125 1720.97,83.1375 1732.97,83.1375" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="G" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1732.97,95.4375 1720.97,95.4375 1720.97,151.8 1156.936,151.8 1156.936,92.36250000000001 1077.958,92.36250000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="H" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="897.894,144.5 909.894,144.5 909.894,86.2125 921.894,86.2125" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="source index" points="921.894,86.2125 909.894,86.2125 909.894,87.75 789.874,87.75 789.874,82.9 753.874,82.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="I" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1326.482,123.35000000000001 1350.482,123.35000000000001 1350.482,79.7125 1374.482,79.7125" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="F" data-to="G" data-label="measured width">
+  <rect x="1598.258" y="63.71250000000001" width="90.71200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1643.614" y="78.86250000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">measured width</text>
+</g>
+<g class="edge-label" data-from="D" data-to="C" data-label="source index">
+  <rect x="797.874" y="71.75" width="80.02000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="837.884" y="86.9" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">source index</text>
+</g>
+<g class="node" data-id="A" data-label="Page JSON + setting variants" data-shape="rectangle">
+  <rect x="40" y="58.3" width="212.37999999999997" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="146.19" y="76.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Page JSON + setting variants</text>
+</g>
+<g class="node" data-id="B" data-label="Loader: ordinary regions" data-shape="rectangle">
+  <rect x="300.38" y="58.3" width="191.63199999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="396.19599999999997" y="76.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Loader: ordinary regions</text>
+</g>
+<g class="node" data-id="C" data-label="Nav: visible records + cursor" data-shape="rectangle">
+  <rect x="540.012" y="58.3" width="213.86200000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="646.943" y="76.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Nav: visible records + cursor</text>
+</g>
+<g class="node" data-id="D" data-label="Pure Grid geometry" data-shape="rectangle">
+  <rect x="921.894" y="67.7625" width="156.06400000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="999.926" y="86.2125" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Pure Grid geometry</text>
+</g>
+<g class="node" data-id="E" data-label="Swatch view: inline tile rows" data-shape="rectangle">
+  <rect x="1125.958" y="40" width="200.524" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1226.22" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Swatch view: inline tile rows</text>
+</g>
+<g class="node" data-id="F" data-label="Shared scroll renderer" data-shape="rectangle">
+  <rect x="1374.482" y="61.262499999999996" width="179.776" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1464.37" y="79.7125" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Shared scroll renderer</text>
+</g>
+<g class="node" data-id="G" data-label="Region Reflow" data-shape="rectangle">
+  <rect x="1732.97" y="70.8375" width="124.20099999999998" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1795.0705" y="89.28750000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Region Reflow</text>
+</g>
+<g class="node" data-id="H" data-label="Bindings: grid motions" data-shape="rectangle">
+  <rect x="728.492" y="126.04999999999998" width="169.402" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="813.193" y="144.5" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Bindings: grid motions</text>
+</g>
+<g class="node" data-id="I" data-label="Theme fallback data" data-shape="rectangle">
+  <rect x="1168.936" y="104.9" width="157.54600000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1247.7089999999998" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Theme fallback data</text>
+</g>
+</svg>
+<h2 id="subsystems-values-grid-go">Grid and Region spatial geometry <small><code>subsystems/values/grid.go</code></small></h2>
+<section class="card" id="subsystems-values-grid-gogridrow"><h3><code>GridRow</code><span class="badge">Value DTO</span></h3><p>Label, Start, Count, Indices (source-record indices). Header/spacer rows have Start=-1.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">No outgoing calls.</p></details></section>
+<section class="card" id="subsystems-values-grid-gogrid"><h3><code>Grid</code><span class="badge">PURE · ZERO EXPORTED FIELDS</span></h3><p>columns, rows, positions, order, offsets. Visual ordering stays independent from source cursor indices.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">No outgoing calls.</p></details></section>
+<section class="card" id="subsystems-values-grid-gonewgrid" data-cross><h3><code>NewGrid</code><span class="badge">PURE</span></h3><p>Bucket arbitrary records by first-seen category, then wrap each category. The columns formula uses terminal width, tile width and gap.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">CROSS-TYPE: RecordSet.Len/Items, Record.Field, Field.DisplayText, Args.Int/String. INTERNAL: built-in slice/map construction.</p></details></section>
+<section class="card" id="subsystems-values-grid-gogrid-columns"><h3><code>Grid.Columns</code><span class="badge">PURE · ARGLESS</span></h3><p>Return the measured column count.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: direct own-state read.</p></details></section>
+<section class="card" id="subsystems-values-grid-gogrid-rows"><h3><code>Grid.Rows</code><span class="badge">PURE · ARGLESS</span></h3><p>Return independent copies of visual rows and source-index lists.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: append clones.</p></details></section>
+<section class="card" id="subsystems-values-grid-gogrid-position"><h3><code>Grid.Position</code><span class="badge">PURE</span></h3><p>Translate a source cursor index into its visual row and column. Empty selection reports -1/-1.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: own positions lookup.</p></details></section>
+<section class="card" id="subsystems-values-grid-gogrid-move"><h3><code>Grid.Move</code><span class="badge">PURE</span></h3><p>Horizontal motion follows visual order; vertical motion skips headers/spacers and keeps the preferred column through partial rows. Top/bottom choose visual edges.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: Grid.Position, own row/order/offset tables, min/max.</p></details></section>
+<section class="card" id="subsystems-values-grid-gogrid-facts"><h3><code>Grid.Facts</code><span class="badge">PURE</span></h3><p>Expose gridColumns, gridRows, tileCount, focusedIndex, focusedRow, focusedCol, viewMode.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: Grid.Position.</p></details></section>
+<section class="card" id="subsystems-values-grid-goregion-gridgeometry" data-cross><h3><code>Region.GridGeometry</code><span class="badge">PURE · ARGLESS</span></h3><p>Project current visible records using the measured content width and configured view parameters. No domain names or field-kind gates.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">CROSS-TYPE: Nav.VisibleItems. INTERNAL: NewGrid.</p></details></section>
+<section class="card" id="subsystems-values-grid-goregion-movegrid" data-cross><h3><code>Region.moveGrid</code><span class="badge">PURE</span></h3><p>Apply spatial motion and remember the preferred column. Ordinary table views fall back to list motion. Filtering and resize invalidate the preference.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: Region.HasViewTrait, Region.GridGeometry, Region.Move. CROSS-TYPE: Nav.Selected/Window/atIndex, Record.Ref, Grid.Move.</p></details></section>
+<section class="card" id="subsystems-values-grid-goregion-gridcapabilities" data-cross><h3><code>Region.gridCapabilities</code><span class="badge">ARGLESS</span></h3><p>Expose grid.left/right/up/down/top/bottom as generic region capabilities.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: Region.collectionCapability, Region.moveGrid. CROSS-TYPE: Args.Int.</p></details></section>
+<h2 id="subsystems-ui-swatch-grid-go">Reusable view adapter <small><code>subsystems/ui/swatch_grid.go</code></small></h2>
+<section class="card" id="subsystems-ui-swatch-grid-gobuildswatchgrid" data-cross><h3><code>buildSwatchGrid</code><span class="badge">PURE · CROSS-SUBSYSTEM</span></h3><p>Render standard scroll, HStack rows, and fixed-width text tile ViewNodes. Tiles carry textAlign=center and styled InlineRuns; only the focused tile receives accent background. A focusTarget row delegates scrolling to the shared renderer. tileBgField accepts existing color/swatches through entrySwatch. Arbitrary field values use the same Record.Field projection as table and primitives.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: inputSet, nodeID, textNode, entrySwatch. CROSS-SUBSYSTEM: values.Args/NewGrid; RecordSet.At, Nav.Window, Grid.Rows/Facts, Record.Field, Field.DisplayText; fmt.Sprintf.</p></details></section>
+<h2 id="subsystems-values-pageconfig-go">Shared declarative variants <small><code>subsystems/values/pageconfig.go</code></small></h2>
+<section class="card" id="subsystems-values-pageconfig-gopageconfig"><h3><code>PageConfig</code><span class="badge">DATA</span></h3><p>Variants uses the same setting/value/config vocabulary as region variants. Every property remains inspectable.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">No outgoing calls.</p></details></section>
+<section class="card" id="subsystems-values-pageconfig-gopageconfig-resolvesettings"><h3><code>PageConfig.ResolveSettings</code><span class="badge">PURE</span></h3><p>Resolve page variants before region assembly. An authored regions array is a complete replacement value, not a visibility flag.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: resolveSettingVariants.</p></details></section>
+<section class="card" id="subsystems-values-pageconfig-goregionconfig-resolvesettings"><h3><code>RegionConfig.ResolveSettings</code><span class="badge">PURE</span></h3><p>Preserve the existing region-variant semantics through the same helper.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: resolveSettingVariants.</p></details></section>
+<section class="card" id="subsystems-values-pageconfig-goresolvesettingvariants" data-cross><h3><code>resolveSettingVariants</code><span class="badge">PURE</span></h3><p>Match settings in declaration order and shallow-merge only authored keys through the universal JSON schema.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">CROSS-TYPE: SettingsReader.String. CROSS-SUBSYSTEM: json.Marshal/Unmarshal, maps.Copy.</p></details></section>
+<h2 id="subsystems-values-region-viewport-go">Measured geometry <small><code>subsystems/values/region_viewport.go</code></small></h2>
+<section class="card" id="subsystems-values-region-viewport-goregion-reflow" data-cross><h3><code>Region.Reflow</code><span class="badge">PURE</span></h3><p>For the grid trait, retain measured inner width and invalidate the preferred column after resize. Existing scroll behavior still owns viewport movement.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: Region.Viewport/HasViewTrait/ID/WithScrollGeometry/WithViewport. CROSS-TYPE: Layout.InnerRectOf/ScrollOf/RectOf, Nav.Window.</p></details></section>
+<h2 id="subsystems-rendering-paint-go">Geometry boundary <small><code>subsystems/rendering/paint.go</code></small></h2>
+<section class="card" id="subsystems-rendering-paint-golayoutof" data-cross><h3><code>layoutOf</code><span class="badge">PURE · CROSS-SUBSYSTEM</span></h3><p>Index both outer and inner content rectangles under the same domain region identity. Renderer node IDs remain opaque to values.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: frameRects, indexRegionViewports. CROSS-SUBSYSTEM: values.NewLayout, Layout.WithInnerRects.</p></details></section>
+<h2 id="subsystems-rendering-tone-fallbacks-go">Generic theme fallback resolution <small><code>subsystems/rendering/tone_fallbacks.go</code></small></h2>
+<section class="card" id="subsystems-rendering-tone-fallbacks-goapplytonefallbacks" data-cross><h3><code>applyToneFallbacks</code><span class="badge">PURE · CROSS-SUBSYSTEM</span></h3><p>Resolve ordered data-defined fallback lists after palette inheritance. Concrete existing foreground/background wins. Recursive lists use cycle detection and sorted token iteration.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: resolve closure recursion. CROSS-SUBSYSTEM: ui.Theme.Tone, maps.Keys, slices.Sorted.</p></details></section>
+<h2 id="subsystems-rendering-themes-go">Theme assembly integration <small><code>subsystems/rendering/themes.go</code></small></h2>
+<section class="card" id="subsystems-rendering-themes-gothemedefinition"><h3><code>themeDefinition</code><span class="badge">DATA</span></h3><p>Add fallbacks map[string][]string alongside theme, palette and signals.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">No outgoing calls.</p></details></section>
+<section class="card" id="subsystems-rendering-themes-goengine-setthemes" data-cross><h3><code>engine.setThemes</code><span class="badge">CROSS-SUBSYSTEM</span></h3><p>Decode toneFallbacks as ordinary theme-record data. Hash the complete record so edits invalidate theme caches.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: normalizeThemeRoles, theme lock/unlock and cache reset. CROSS-SUBSYSTEM: Record.Raw/Ref, values.Args/Args.String/Strings, json.Marshal/Unmarshal, fmt.Errorf, fnv.New64a, Hash.Write/Sum64.</p></details></section>
+<section class="card" id="subsystems-rendering-themes-goengine-resolvethemewithsnap" data-cross><h3><code>engine.resolveThemeWithSnap</code><span class="badge">PURE</span></h3><p>Merge default/global/selected theme fallback maps in precedence order, then resolve them after palette roles and semantic tones. No token or noun-specific fallback switch.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: ResolveTheme, mergeTheme, inheritPaletteRoles, paletteFallbackWithSnap, synthesizeSemanticTones, applyToneFallbacks, engine.withStatusColors/withPanelChrome. CROSS-SUBSYSTEM: Theme.Tone/Color, maps.Copy, strings.HasPrefix.</p></details></section>
+<h2 id="subsystems-ui-config-loader-go">Universal page loading <small><code>subsystems/ui/config_loader.go</code></small></h2>
+<section class="card" id="subsystems-ui-config-loader-goloader-buildwithmode" data-cross><h3><code>Loader.buildWithMode</code><span class="badge">CROSS-SUBSYSTEM</span></h3><p>Resolve PageConfig variants before ordinary region variants, route projection, composition, and assembly. Built-in and user pages take the same path.</p><details open><summary>Outgoing calls and boundaries</summary><p class="calls">INTERNAL: PageAssembler.composeRegion/AssembleShell/AssembleWithoutFollowers/Assemble. CROSS-SUBSYSTEM: PageConfig.ResolveSettings, RegionConfig.ResolveSettings/ForRoute, SettingsReader.String, slices.Contains/Clone, fmt.Errorf.</p></details></section>
+<h2 id="text-alignment">Shared text alignment <small><code>subsystems/rendering/text_alignment.go</code></small></h2>
+<section class="card" id="align-text-nodes" data-cross><h3><code>alignTextNodes</code><span class="badge">PURE · CROSS-SUBSYSTEM</span></h3><p>Normalize any fixed-width text node with textAlign=left/center/right in the existing rendering pipeline. Plain text, structured runs, extra spans, and focusedText retain their semantics. The grid only declares geometry and styling; it performs no cell arithmetic. There is one painter.</p><details open><summary>Outgoing calls and boundaries</summary><p>INTERNAL: transformLayoutChildren, alignTextRuns. CROSS-SUBSYSTEM: values.Args/String, ui.DecodeInlineRuns/CompileInlineRuns, maps.Clone, json.Marshal/Unmarshal.</p></details></section>
+<section class="card" id="align-text-runs" data-cross><h3><code>alignTextRuns</code><span class="badge">PURE</span></h3><p>Preserve each run's tone, background and actionable metadata while normalizing line breaks, clipping at terminal-cell boundaries with an ellipsis, and padding left/right according to alignment. Edge padding inherits its run's style, so a swatch occupies the entire tile including spaces.</p><details open><summary>Outgoing calls and boundaries</summary><p>CROSS-SUBSYSTEM: ui.CompileInlineRuns, ansi.StringWidth/Truncate, strings.ReplaceAll/Repeat. INTERNAL: min/max.</p></details></section>
+<section class="card" id="instances"><h2>JSON instances and schemas <span class="badge">DATA</span></h2>
+<p>Reusable text-node presentation: <code>box.fixedW</code> declares cell width; <code>props.textAlign</code> chooses left, center or right. The shared rendering pass owns truncation and cell padding for every noun/widget composition.</p>
+<p><code>viewParams</code>: tileField, tileWidth=3, tileGap=1, tileTone=swatch.tile, tileFgTone=text, tileBgField, focusBgTone=accent, focusFgTone=swatch.glyph, groupBy, columns=0 (responsive).</p>
+<p><code>library_glyphs</code>: swatch-grid mode inherits reference-items and browse; grid/table is chosen by library.glyphsView. The fixed Show follower remains the standard reusable detail view. library.glyphsDetailMode selects panel/modal. library.glyphsListWidth defaults to 72. Both Space and Enter open ui.openDetails. The existing / and y bindings filter and copy subject.text.</p>
+<p><code>library_colors</code>: the same grid uses tileBgField=hex and tileField="" for a full blank color tile. library.colorsView chooses grid/table. Background changes only on the focused tile.</p>
+<pre>{
+ "variants": [{
+   "setting": "library.glyphsDetailMode", "value": "modal",
+   "config": {"regions": [{"id":"glyphs", "kind":"list",
+     "viewKey":"swatch-grid", "viewKeySetting":"library.glyphsView",
+     "mode":"swatch-grid", "baseMode":"reference-items", "baseModes":["browse"],
+     "viewParams":{"tileField":"glyph", "groupBy":"category"},
+     "source":{"from":"query", "kind":"reference.glyph", "unpaged":true, "groupBy":"category"}
+   }]}
+ }]
+}</pre><p>All page and region variants use the same shallow JSON overlay helper. No hiding/omission flags, noun switches, special modal wrappers, or property-kind restrictions are introduced.</p>
+<pre>{"toneFallbacks":{"swatch.tile":["surface.elevated","muted"]}}</pre>
+<p>Fallback lists are ordinary editable theme data; explicit concrete tones win. They are resolved in rendering after theme composition, keeping the UI presenter free of theme/store access.</p></section>
+<section class="card" id="catalog"><h2>Full terminal symbol catalog <span class="badge">GENERATED DATA</span></h2>
+<p>2,469 unique glyphs, including 646 Nerd Font/Powerline icons. All requested assigned printable Unicode blocks plus punctuation highlights are covered. Existing starter IDs survive. Official Unicode titles and canonical Nerd Font names remain searchable.</p>
+<p><code>reference.glyph</code>: glyph, codepoint, title, category, tags, text, goEscape, htmlEntity, utf8Hex, cellWidth. The normal config loader reads the same JSON shape as before.</p>
+<p><code>defaults/reference/generate_glyphs.py</code> pins Unicode 17.0.0 and Nerd Fonts v3.4.0 metadata. <code>generator/widths.go</code> uses the terminal's width library. Source/license notes live in <code>generator/README.md</code>. Runtime never downloads metadata or generates the catalog.</p></section>
+<h2>Boundary crossings matrix</h2><table><tr><th>Caller</th><th>Callee</th><th>Purpose</th></tr><tr><td>View adapter</td><td>values.Grid</td><td>Geometry</td></tr><tr><td>Region</td><td>Nav/Record</td><td>Cursor/fields</td></tr><tr><td>Loader</td><td>PageConfig</td><td>Variants</td></tr><tr><td>Renderer</td><td>Layout/Theme</td><td>Measurement/color</td></tr><tr><td>Generator</td><td>Unicode/Nerd Fonts</td><td>Pinned metadata</td></tr></table>
+<section class="card" id="verification"><h2>Behavioral evidence <span class="badge">TESTED</span></h2><p>Focused values/UI tests passed. Root verification subsequently found an unapproved UI import and two stale adapter/binding inventories; the final fix keeps cell geometry in the rendering subsystem and updates both inventories without widening dependency boundaries. UI emits plain fixed-width tile nodes; no text-geometry dependency enters UI or values. Rendering and subsystem glyph/library tests passed, covering noncontiguous grouping, category transitions, partial-row preferred column, resize reset, filter reflow, table fallback, real panel/modal widths, reusable overlays, copy, full-row scroll geometry, literal CSS background color, and exactly three focus-background cells plus six uniform-background cells in a three-tile painted row.</p><p>Catalog generation tests passed in the catalog lane, with 2,469 unique metadata-complete records and measured parse time below 50ms. Coordinator performs the prescribed vet/tests/build and repository gate serially before commit and push. The branch then waits for Neon review; no PR creation or merge belongs to this worker brief.</p></section>
+<script>function update(){let q=document.querySelector('#filter').value.toLowerCase(),h=document.querySelector('#highlight').value.toLowerCase(),c=document.querySelector('#cross').checked;document.querySelectorAll('.card').forEach(x=>{x.style.display=(!q||x.textContent.toLowerCase().includes(q))&&(!c||x.hasAttribute('data-cross'))?'':'none';x.classList.toggle('match',!!h&&x.textContent.toLowerCase().includes(h))})}document.querySelectorAll('input').forEach(x=>x.oninput=update)</script></body></html>

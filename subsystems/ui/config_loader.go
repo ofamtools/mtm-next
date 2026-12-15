@@ -91,6 +91,11 @@ func (l *Loader) buildWithinTabs(cfg values.PageConfig, route values.Route, shel
 }
 
 func (l *Loader) buildWithMode(cfg values.PageConfig, route values.Route, shell, skipFollowers bool, ancestors []string) (values.Page, error) {
+	var err error
+	cfg, err = cfg.ResolveSettings(l.settings)
+	if err != nil {
+		return values.Page{}, err
+	}
 	if slices.Contains(ancestors, route.View) {
 		return values.Page{}, fmt.Errorf("ui: cyclic tab page %q", route.View)
 	}

@@ -12,6 +12,17 @@ func (r Region) Viewport() Window {
 // require the caller to project again so the returned frame matches its state.
 func (r Region) Reflow(layout Layout) (Region, bool) {
 	before := r.Viewport()
+	if r.HasViewTrait(ViewTraitGrid) {
+		if rect, ok := layout.InnerRectOf(r.ID()); ok && rect.W > 0 {
+			changed := r.gridWidth != rect.W
+			r.gridWidth = rect.W
+			if changed {
+				r.gridLastRef = Ref{}
+			}
+			return r, changed
+		}
+		return r, false
+	}
 	if geometry, ok := layout.ScrollOf(r.ID()); ok && geometry.ViewportHeight > 0 {
 		r = r.WithScrollGeometry(geometry)
 	} else if rect, ok := layout.RectOf(r.ID()); ok && rect.H > 0 {

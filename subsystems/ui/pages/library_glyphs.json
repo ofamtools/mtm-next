@@ -8,9 +8,9 @@
       "id": "glyphs",
       "title": "Glyphs",
       "kind": "list",
-      "mode": "reference-items",
-      "baseMode": "browse",
-      "viewKey": "table",
+      "mode": "swatch-grid",
+      "baseMode": "reference-items",
+      "viewKey": "swatch-grid",
       "columns": [
         "glyph",
         "codepoint",
@@ -23,6 +23,18 @@
         "kind": "reference.glyph",
         "unpaged": true,
         "groupBy": "category"
+      },
+      "baseModes": [
+        "browse"
+      ],
+      "viewKeySetting": "library.glyphsView",
+      "viewKeys": [
+        "swatch-grid",
+        "table"
+      ],
+      "viewParams": {
+        "tileField": "glyph",
+        "groupBy": "category"
       }
     },
     {
@@ -31,6 +43,50 @@
       "kind": "detail",
       "viewKey": "show",
       "follows": "glyphs"
+    }
+  ],
+  "splitRatioSetting": "library.glyphsListWidth",
+  "variants": [
+    {
+      "setting": "library.glyphsDetailMode",
+      "value": "modal",
+      "config": {
+        "regions": [
+          {
+            "id": "glyphs",
+            "title": "Glyphs",
+            "kind": "list",
+            "mode": "swatch-grid",
+            "baseMode": "reference-items",
+            "viewKey": "swatch-grid",
+            "columns": [
+              "glyph",
+              "codepoint",
+              "title",
+              "category",
+              "tags"
+            ],
+            "source": {
+              "from": "query",
+              "kind": "reference.glyph",
+              "unpaged": true,
+              "groupBy": "category"
+            },
+            "baseModes": [
+              "browse"
+            ],
+            "viewKeySetting": "library.glyphsView",
+            "viewKeys": [
+              "swatch-grid",
+              "table"
+            ],
+            "viewParams": {
+              "tileField": "glyph",
+              "groupBy": "category"
+            }
+          }
+        ]
+      }
     }
   ]
 }

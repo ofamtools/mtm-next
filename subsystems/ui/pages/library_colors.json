@@ -9,9 +9,9 @@
       "id": "colors",
       "title": "CSS named colors",
       "kind": "list",
-      "mode": "reference-colors",
-      "baseMode": "browse",
-      "viewKey": "table",
+      "mode": "swatch-grid",
+      "baseMode": "reference-colors",
+      "viewKey": "swatch-grid",
       "columns": [
         "swatch",
         "title",
@@ -28,8 +28,19 @@
       "viewParams": {
         "columnToneFields": {
           "swatch": "hex"
-        }
-      }
+        },
+        "tileField": "",
+        "tileBgField": "hex"
+      },
+      "baseModes": [
+        "reference-items",
+        "browse"
+      ],
+      "viewKeySetting": "library.colorsView",
+      "viewKeys": [
+        "swatch-grid",
+        "table"
+      ]
     },
     {
       "id": "theme",

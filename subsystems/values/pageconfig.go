@@ -13,6 +13,7 @@ import (
 // page, built in or added later, opens through the same loader from one of
 // these; no page has Go code of its own.
 type PageConfig struct {
+	Variants          []RegionVariant  `json:"variants,omitempty"`
 	ID                string           `json:"id"`
 	Title             string           `json:"title,omitempty"`
 	TitleFrom         string           `json:"titleFrom,omitempty"` // "" | "region" (the first region's title) | "record"
@@ -377,7 +378,7 @@ type PageSource interface {
 	PageConfig(id string) (PageConfig, bool, error)
 }
 
-// RegionVariant overlays declarative region values for a setting value.
+// RegionVariant overlays declarative page or region values for a setting value.
 type RegionVariant struct {
 	Setting string `json:"setting"`
 	Value   string `json:"value"`
@@ -386,27 +387,38 @@ type RegionVariant struct {
 
 // ResolveSettings overlays only the keys declared by matching variants.
 func (r RegionConfig) ResolveSettings(settings SettingsReader) (RegionConfig, error) {
-	for _, variant := range r.Variants {
+	return resolveSettingVariants(r, r.Variants, settings)
+}
+
+// ResolveSettings applies page variants with the same shallow overlay semantics
+// as region variants. A regions array is an ordinary replaceable layout value.
+func (p PageConfig) ResolveSettings(settings SettingsReader) (PageConfig, error) {
+	return resolveSettingVariants(p, p.Variants, settings)
+}
+
+func resolveSettingVariants[T any](value T, variants []RegionVariant, settings SettingsReader) (T, error) {
+	for _, variant := range variants {
 		if settings.String(variant.Setting, "") != variant.Value {
 			continue
 		}
-		raw, err := json.Marshal(r)
+		raw, err := json.Marshal(value)
 		if err != nil {
-			return r, err
+			return value, err
 		}
 		var fields Map
 		if err = json.Unmarshal(raw, &fields); err != nil {
-			return r, err
+			return value, err
 		}
 		maps.Copy(fields, variant.Config)
 		raw, err = json.Marshal(fields)
 		if err != nil {
-			return r, err
+			return value, err
 		}
-		r = RegionConfig{}
-		if err = json.Unmarshal(raw, &r); err != nil {
-			return r, err
+		var next T
+		if err = json.Unmarshal(raw, &next); err != nil {
+			return value, err
 		}
+		value = next
 	}
-	return r, nil
+	return value, nil
 }
