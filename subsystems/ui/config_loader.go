@@ -214,7 +214,9 @@ func (a *PageAssembler) pageSpec(regions []values.Region) values.PageSpec {
 
 func (a *PageAssembler) resolveLayout() string {
 	if a.config.LayoutSetting != "" {
-		return a.settings.String(a.config.LayoutSetting, a.config.Layout)
+		if v := strings.TrimSpace(a.settings.String(a.config.LayoutSetting, "")); v != "" {
+			return v
+		}
 	}
 	return a.config.Layout
 }
