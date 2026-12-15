@@ -22,7 +22,15 @@ func (r Region) selectionCapabilities() []Capability {
 	if rec, ok := r.Selected(); ok && r.onSelect != nil {
 		return []Capability{r.searchCapability(Region.searchPicker), {
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
-			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
+			Apply: func(rs RunState, _ Args) RunState {
+				if IsCollapsedGroupRow(rec) {
+					if action, hasAction := rec.RouteAction(); hasAction {
+						action.Owner = r.Ref()
+						return rs.Invoke(action)
+					}
+				}
+				return r.onSelect(rs, rec)
+			},
 		}}
 	}
 	return []Capability{r.searchCapability(Region.searchPicker)}

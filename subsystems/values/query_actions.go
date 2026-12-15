@@ -221,6 +221,9 @@ func (r Region) BindingFacts() Map {
 	record, selected := r.ActiveDetailRecord()
 	out["hasVariants"] = selected && record.VariantCount() > 1
 	out["hasSelection"] = selected
+	out["onCollapsedGroup"] = r.nav.OnCollapsedGroup()
+	out["canCollapseGroup"] = r.nav.CanCollapseGroup()
+	out["hasCollapsedGroups"] = r.nav.HasCollapsedGroups()
 	if r.onSelect != nil || r.onCommit != nil {
 		out["acceptsSelection"] = true
 	}

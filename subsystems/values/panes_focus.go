@@ -1,6 +1,7 @@
 package values
 
 import (
+	"fmt"
 	"hash/fnv"
 	"maps"
 	"slices"
@@ -19,6 +20,7 @@ const (
 // PaneFocusConfig describes the scoped sections and the link rows above them.
 type PaneFocusConfig struct {
 	ShowUnreadSetting      string            `json:"showUnreadSetting,omitempty"`
+	CollapseUnreadSetting  string            `json:"collapseUnreadSetting,omitempty"`
 	UnfocusedUnreadLabel   string            `json:"unfocusedUnreadLabel,omitempty"`
 	PaneGlyphsSetting      string            `json:"paneGlyphsSetting,omitempty"`
 	ShowOtherUnreadSetting string            `json:"showOtherUnreadSetting,omitempty"`
@@ -43,6 +45,7 @@ type panesFocus struct {
 	showPaneGlyphs     bool
 	showOtherUnread    bool
 	showUnread         bool
+	collapseUnread     bool
 	showSwitches       bool
 	scopeExpandedLabel string
 }
@@ -53,10 +56,14 @@ func (c PaneFocusConfig) state(settings SettingsReader) panesFocus {
 	}
 	return panesFocus{
 		showPaneGlyphs:  enabled(c.PaneGlyphsSetting),
-		showUnread:      settingBool(settings, c.ShowUnreadSetting),
+		showUnread:      enabled(c.ShowUnreadSetting),
+		collapseUnread:  enabled(c.CollapseUnreadSetting),
 		showOtherUnread: enabled(c.ShowOtherUnreadSetting),
 	}
 }
+
+// HasPanes reports whether this Nav is backed by a Live Panes rail.
+func (n Nav) HasPanes() bool { return n.panes != nil }
 
 func (s *panesNavState) adoptFocus(prior *panesNavState) {
 	s.focusKind, s.focusRef = prior.focusKind, prior.focusRef
@@ -203,6 +210,11 @@ func (n Nav) focusAtCursor() (string, Ref) {
 	}
 	if owner, ok := rec.Ancestor(paneExtraOwner); ok {
 		return paneFocus, owner
+	}
+	if header, ok := rec.Field("groupHeaderRef").AsRef(); ok {
+		if _, found := n.panes.sourcePane(header); found {
+			return paneFocus, header
+		}
 	}
 	if _, ok := n.panes.sourcePane(rec.Ref()); ok {
 		return paneFocus, rec.Ref()
@@ -487,7 +499,11 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 	if err != nil {
 		return nil, err
 	}
-	var related, others []Record
+	type paneUnreadBucket struct {
+		pane Record
+		rows []Record
+	}
+	var relatedBuckets, otherBuckets []paneUnreadBucket
 	for _, pane := range s.config.Rank.Rank(panes) {
 		ref := pane.Ref()
 		byRef := map[Ref]Record{}
@@ -501,22 +517,52 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 				}
 			}
 		}
+		if len(byRef) == 0 {
+			continue
+		}
 		rows := slices.Collect(maps.Values(byRef))
 		slices.SortFunc(rows, func(a, b Record) int { return strings.Compare(a.Ref().String(), b.Ref().String()) })
 		rows = s.config.Rank.Rank(rows)
 		if inside(pane) {
-			related = append(related, rows...)
+			relatedBuckets = append(relatedBuckets, paneUnreadBucket{pane: pane, rows: rows})
 		} else {
-			others = append(others, rows...)
+			otherBuckets = append(otherBuckets, paneUnreadBucket{pane: pane, rows: rows})
 		}
 	}
 	var groups []Group
-	if len(others) != 0 {
-		groups = append(groups, NewGroup(otherTitle, NewRecordSet(others, s.reader)))
+	appendUnread := func(sectionTitle string, buckets []paneUnreadBucket) {
+		if len(buckets) == 0 {
+			return
+		}
+		if !s.collapseUnread {
+			var flat []Record
+			for _, b := range buckets {
+				flat = append(flat, b.rows...)
+			}
+			groups = append(groups, NewGroup(sectionTitle, NewRecordSet(flat, s.reader)).WithUnread(true))
+			return
+		}
+		used := map[string]int{}
+		for _, b := range buckets {
+			name := b.pane.Title()
+			if name == "" {
+				name = b.pane.Ref().ID
+			}
+			used[name]++
+			label := sectionTitle + " / " + name
+			if used[name] > 1 {
+				label = fmt.Sprintf("%s / %s (%d)", sectionTitle, name, used[name])
+			}
+			group := NewGroup(label, NewRecordSet(b.rows, s.reader)).
+				WithSection(sectionTitle).
+				WithHeader(b.pane).
+				WithCollapsed(true).
+				WithUnread(true)
+			groups = append(groups, group)
+		}
 	}
-	if len(related) != 0 {
-		groups = append(groups, NewGroup(title, NewRecordSet(related, s.reader)))
-	}
+	appendUnread(otherTitle, otherBuckets)
+	appendUnread(title, relatedBuckets)
 	return groups, nil
 }
 

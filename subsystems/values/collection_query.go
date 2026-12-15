@@ -33,6 +33,11 @@ func groupItems(items RecordSet, label string, fields []string, now time.Time) [
 		if label != "" {
 			name = label + " / " + name
 		}
+		if len(fields) == 1 {
+			group.Label = name
+			out = append(out, group)
+			continue
+		}
 		out = append(out, groupItems(group.Items, name, fields[1:], now)...)
 	}
 	return out
@@ -126,7 +131,10 @@ func (n Nav) sectionGroups(group Group) []Group {
 		return nil
 	}
 	if n.panes != nil {
-		group.section, group.total = group.Label, group.Items.Len()
+		if group.section == "" {
+			group.section = group.Label
+		}
+		group.total = group.Items.Len()
 		return []Group{group}
 	}
 	items := group.Items.WithFields(n.items.AllFields())
@@ -160,7 +168,11 @@ func (n Nav) sectionGroups(group Group) []Group {
 		groups[i].total = total
 		groups[i].page = page
 		groups[i].tone = group.tone
-		groups[i].header = group.header
+		if groups[i].header.Ref().IsZero() {
+			groups[i].header = group.header
+		}
+		groups[i].collapsed = group.collapsed
+		groups[i].unread = group.unread
 		groups[i].section = group.Label
 	}
 	return groups
@@ -177,6 +189,7 @@ func (n Nav) WithQuery(d QueryDraft) Nav {
 func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 	groups := slices.DeleteFunc(slices.Clone(d.groups), func(expr string) bool { return strings.TrimSpace(expr) == "" })
 	sameOrder := slices.Equal(n.groupFields, groups) && slices.Equal(n.sortRules, d.sort)
+	sameCollapse := n.groupCollapsed == d.groupCollapsed
 	ordered := len(groups) > 0 || len(d.sort) > 0
 	priorPresets := n.activePresets
 	n, rules := n.applyPresetDraft(d)
@@ -190,11 +203,15 @@ func (n Nav) withQuery(d QueryDraft, base FilterSpec) Nav {
 		nextHidden, nextShown = d.columnVisibilityDelta()
 		sameVisibility = slices.Equal(n.hiddenColumns, nextHidden) && slices.Equal(n.shownColumns, nextShown)
 	}
-	if !presetsChanged && sameOrder && n.queryOrder == ordered && filter.equivalent(n.filter) && sameVisibility {
+	if !presetsChanged && sameOrder && sameCollapse && n.queryOrder == ordered && filter.equivalent(n.filter) && sameVisibility {
 		return n
 	}
 	n.groupFields = groups
 	n.sortRules = slices.Clone(d.sort)
+	if !sameCollapse {
+		n.groupCollapsed = d.groupCollapsed
+		n.collapsed = nil
+	}
 	reload := presetsChanged || !sameOrder || ordered != n.queryOrder
 	n.queryOrder = ordered
 	if d.sections {

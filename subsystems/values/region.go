@@ -866,6 +866,12 @@ func (r Region) interactionCapabilities() []Capability {
 	if r.nav.HasSections() {
 		caps = append(caps, r.collectionCapability("collection.sectionPage", "turn section page", Region.adjustSectionPage))
 	}
+	if r.Nav().CanToggleGroup() {
+		caps = append(caps, r.collectionCapability("list.toggleGroup", "toggle group", func(cur Region, args Args) Region {
+			cur.nav = cur.nav.ToggleGroup(args.String("label", ""))
+			return cur
+		}))
+	}
 	if r.Nav().CanCollapseGroup() {
 		caps = append(caps, r.navCapability("list.collapseGroup", "collapse group", Nav.CollapseGroup))
 	}

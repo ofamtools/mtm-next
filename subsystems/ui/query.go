@@ -239,6 +239,8 @@ func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
 		switch {
 		case d.GroupTransformFocused():
 			text = "Space/Enter/Ctrl+T: transform · i: expression · Tab: badges"
+		case d.GroupCollapseFocused():
+			text = "Space: toggle collapse · Tab: badges · Enter: apply"
 		case d.GroupTransformAvailable():
 			text = "Ctrl+T: transform · i: expression · Tab: badges · Enter: apply"
 		case d.Mode() == values.QueryGroup && d.Zone() == values.QueryConfig:

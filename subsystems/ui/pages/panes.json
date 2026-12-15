@@ -49,6 +49,11 @@
                 "group": "UI Elements"
               },
               {
+                "key": "panes.collapseUnreadGroups",
+                "label": "Collapse unread groups by pane",
+                "group": "UI Elements"
+              },
+              {
                 "key": "panes.focusShowOtherUnread",
                 "label": "Other unread (when focused)",
                 "group": "UI Elements"
@@ -281,6 +286,7 @@
           "focus": {
             "paneGlyphsSetting": "panes.paneGlyphs",
             "showUnreadSetting": "panes.showUnreadSection",
+            "collapseUnreadSetting": "panes.collapseUnreadGroups",
             "unfocusedUnreadLabel": "Unread",
             "showOtherUnreadSetting": "panes.focusShowOtherUnread",
             "palette": ["◈", "◆", "▲", "●", "■", "✦", "❖", "◉", "★", "✚", "♦", "✧", "◐", "◑", "◒", "◓", "✪", "✺", "❂", "✹", "✵", "⬟", "⬢", "⬣"],

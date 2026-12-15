@@ -53,10 +53,10 @@ func (p Page) syncScopedQuery(host Region, child Page) Page {
 func (n Nav) committedQuery() QueryDraft {
 	if n.HasSections() {
 		return QueryDraft{sections: true, hidden: n.HiddenSections(), sort: n.SortRules(),
-			groups: n.GroupFields(), rules: n.filter.Rules(), sharePresets: true, presetIDs: n.ActivePresets(), presetSelection: n.presetSelection}
+			groups: n.GroupFields(), groupCollapsed: n.GroupCollapsed(), rules: n.filter.Rules(), sharePresets: true, presetIDs: n.ActivePresets(), presetSelection: n.presetSelection}
 	}
 	return QueryDraft{hidden: n.HiddenColumns(), shown: n.ShownColumns(), sort: n.SortRules(),
-		groups: n.GroupFields(), rules: n.filter.Rules(), sharePresets: true, presetIDs: n.ActivePresets(), presetSelection: n.presetSelection}
+		groups: n.GroupFields(), groupCollapsed: n.GroupCollapsed(), rules: n.filter.Rules(), sharePresets: true, presetIDs: n.ActivePresets(), presetSelection: n.presetSelection}
 }
 
 // QuerySummary returns the live, human-readable summary for mode.

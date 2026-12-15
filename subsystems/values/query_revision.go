@@ -337,7 +337,7 @@ func (r Region) panesSourceKinds() []string {
 			}
 		}
 	}
-	if r.nav.panes != nil && !r.nav.panes.focusRef.IsZero() {
+	if r.nav.panes != nil && (!r.nav.panes.focusRef.IsZero() || r.nav.panes.showUnread) {
 		out = append(out, cfg.Focus.TurnKind)
 		for _, entry := range cfg.Focus.UnreadTypes {
 			out = append(out, entry.Kind)

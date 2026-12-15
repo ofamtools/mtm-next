@@ -126,28 +126,78 @@ type pwBuilder struct {
 	proto                               *Prototype
 	screen, screenTitle, screenSubtitle string
 	rows                                []values.Record
+	seenRefs                            map[values.Ref]bool
 }
 
 func (p *Prototype) newPWBuilder(screen, title, subtitle string) pwBuilder {
-	return pwBuilder{proto: p, screen: screen, screenTitle: title, screenSubtitle: subtitle}
+	return pwBuilder{proto: p, screen: screen, screenTitle: title, screenSubtitle: subtitle, seenRefs: map[values.Ref]bool{}}
 }
 
 func (b *pwBuilder) add(item pwItem) {
 	id := cmp.Or(strings.TrimSpace(item.id), fmt.Sprintf("%s-%d", b.screen, len(b.rows)+1))
-	props := values.Map{
-		"id": id, "screen": b.screen, "screenTitle": b.screenTitle, "screenSubtitle": b.screenSubtitle,
-		"itemKind": cmp.Or(item.itemKind, "record"), "section": cmp.Or(item.section, "Items"),
-		"title": b.proto.sanitizeText(item.title), "subtitle": b.proto.sanitizeText(item.subtitle),
-		"badge": b.proto.sanitizeText(item.badge), "badgeTone": item.badgeTone,
-		"secondaryBadge": b.proto.sanitizeText(item.secondaryBadge),
-		"checked":        item.checked, "hasCheck": item.hasCheck,
-		"meta": b.proto.sanitizeText(item.meta), "stepper": b.proto.sanitizeText(item.stepper),
-		"detail": b.proto.sanitizeText(item.detail),
+	ref := values.Ref{Kind: pipelineScreenKind, ID: id}
+	schema := values.Schema{}
+	props := values.Map{}
+	if item.itemKind != "action" && item.itemKind != "kpi" && b.proto != nil && b.proto.reader != nil {
+		if targetRef, ok := pwBackingRef(item.verbArgs); ok && !b.seenRefs[targetRef] {
+			if src, err := b.proto.reader.Load(targetRef); err == nil && !src.Ref().IsZero() {
+				ref = src.Ref()
+				schema = src.Schema()
+				props = values.CopyJSONMap(src.Raw())
+				b.seenRefs[targetRef] = true
+			}
+		}
+	}
+	props["screen"] = b.screen
+	props["screenTitle"] = b.screenTitle
+	props["screenSubtitle"] = b.screenSubtitle
+	props["itemKind"] = cmp.Or(item.itemKind, "record")
+	props["section"] = cmp.Or(item.section, "Items")
+	props["title"] = b.proto.sanitizeText(item.title)
+	props["subtitle"] = b.proto.sanitizeText(item.subtitle)
+	props["badge"] = b.proto.sanitizeText(item.badge)
+	props["badgeTone"] = item.badgeTone
+	props["secondaryBadge"] = b.proto.sanitizeText(item.secondaryBadge)
+	props["checked"] = item.checked
+	props["hasCheck"] = item.hasCheck
+	props["meta"] = b.proto.sanitizeText(item.meta)
+	props["stepper"] = b.proto.sanitizeText(item.stepper)
+	props["detail"] = b.proto.sanitizeText(item.detail)
+	if ref.Kind == pipelineScreenKind {
+		props["id"] = id
 	}
 	if item.verb != "" {
 		props["action"] = values.Command{Verb: item.verb, Args: item.verbArgs}
 	}
-	b.rows = append(b.rows, values.NewRecord(values.Ref{Kind: pipelineScreenKind, ID: id}, values.Schema{}, props, nil, nil))
+	var reader values.GraphReader
+	if b.proto != nil {
+		reader = b.proto.reader
+	}
+	b.rows = append(b.rows, values.NewRecord(ref, schema, props, reader, nil))
+}
+
+func pwBackingRef(args values.Args) (values.Ref, bool) {
+	if args == nil {
+		return values.Ref{}, false
+	}
+	for _, key := range []string{"ref", "record", "run", "item"} {
+		if ref, ok := args.Ref(key); ok && !ref.IsZero() && ref.Kind != pipelineScreenKind && ref.Kind != pipelineNavKind {
+			return ref, true
+		}
+	}
+	switch list := args["ideas"].(type) {
+	case []values.Ref:
+		if len(list) == 1 && !list[0].IsZero() {
+			return list[0], true
+		}
+	case []any:
+		if len(list) == 1 {
+			if ref, ok := (values.Args{"ref": list[0]}).Ref("ref"); ok && !ref.IsZero() {
+				return ref, true
+			}
+		}
+	}
+	return values.Ref{}, false
 }
 
 func (b *pwBuilder) addAction(id, title, tone, verb string, args values.Args) {

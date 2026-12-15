@@ -200,6 +200,7 @@
   {"id": "list.nextPage", "description": "Turn the list to its next page of rows"},
   {"id": "list.prevPage", "description": "Turn the list to its previous page of rows"},
   {"id": "list.goToPage", "description": "Turn the list to a page of rows", "params": [{"name": "page", "type": "int", "description": "The page number, from 1"}, {"name": "size", "type": "int", "description": "How many rows to a page"}]},
+  {"id": "list.toggleGroup", "description": "Expand or collapse a single group without affecting peer groups", "params": [{"name": "label", "type": "string", "description": "Group label to toggle (defaults to the focused group)"}]},
   {"id": "list.collapseGroup", "description": "Collapse the group containing the selected row"},
   {"id": "list.expandGroups", "description": "Expand collapsed collection groups"},
   {"id": "collection.sectionDepth", "description": "Adjust the focused collection section limit", "params": [{"name": "by", "type": "int"}, {"name": "value", "type": "int"}]},

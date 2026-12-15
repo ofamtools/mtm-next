@@ -48,14 +48,23 @@ func (r *ViewRegistry) showWidgetsFor(in values.ViewInput, rec values.Record, pr
 	if !values.Args(in.Params).Bool("fieldWidgets", true) {
 		return nil
 	}
+	reader := surfaceReaderFor(in, rec)
 	specs, ok := in.Params[paramFieldWidgets].(map[string]fieldWidgetSpec)
 	if !ok {
-		specs = resolveFieldWidgets(surfaceReaderFor(in, rec), properties)
+		specs = resolveFieldWidgets(reader, properties)
 	}
 	if len(specs) == 0 {
 		return nil
 	}
-	return &showWidgets{specs: specs, build: r.Build, rec: rec, width: width}
+	inlineMax, hasInlineMax := resolveInlineOptionsMax(reader, in.Params)
+	return &showWidgets{
+		specs:            specs,
+		build:            r.Build,
+		rec:              rec,
+		width:            width,
+		inlineOptionsMax: inlineMax,
+		hasInlineMax:     hasInlineMax,
+	}
 }
 
 // buildShow uses one property presenter; layouts only change geometry.

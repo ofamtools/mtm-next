@@ -61,7 +61,7 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	h.key("F")
 	wantPanesFocus(t, h, []string{"⚙ Switches", "← Back to all projects"}, "Unread (other projects)", "Unread (Alpha)", "Alpha", "Everywhere (Alpha)")
 	h.wantGroup("Alpha", "Alpha", "Build")
-	if slices.Contains(h.group("Unread (other projects)"), "Ungrouped notes") {
+	if slices.Contains(h.sectionItems("Unread (other projects)"), "Ungrouped notes") {
 		t.Fatal("ungrouped pane's unread item appeared under other projects")
 	}
 	h.wantGroup("Everywhere (Alpha)", everywhereTitles()...)
@@ -76,11 +76,11 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	assertUnread := func(section string, ref values.Ref, glyph, kindGlyph string) {
 		t.Helper()
 		nav := h.region("nav").Nav()
+		found := false
 		for _, group := range nav.Groups() {
-			if group.Label != section {
+			if group.Section() != section && group.Label != section {
 				continue
 			}
-			found := false
 			for _, row := range group.Items.Items() {
 				if row.Kind() == "pane" {
 					t.Fatalf("%q contains pane %s", section, row.Ref())
@@ -94,14 +94,20 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 					t.Fatalf("%s gutter in %q = %#v, want %q then %q", ref, section, gutter, glyph, kindGlyph)
 				}
 			}
-			if !found {
-				t.Fatalf("%q has no %s", section, ref)
-			}
+		}
+		if !found {
+			t.Fatalf("%q has no %s", section, ref)
 		}
 	}
 	assertUnread("Unread (Alpha)", artifact.Ref(), buildGlyph, "◇")
 	assertUnread("Unread (Alpha)", link.Ref(), buildGlyph, "↗")
 	assertUnread("Unread (other projects)", link.Ref(), reviewGlyph, "↗")
+	// Expand only the Build unread group on demand; peer unread group stays collapsed.
+	h.selectCollapsedGroup("Unread (Alpha) / Build")
+	h.key("enter")
+	if nav := h.region("nav").Nav(); !nav.GroupExpanded("Unread (Alpha) / Build") || nav.GroupExpanded("Unread (other projects) / Review") {
+		t.Fatal("expanding Unread (Alpha) / Build did not keep peer unread group collapsed")
+	}
 	h.selectRow(artifact.Title())
 	h.key("enter")
 	if route := h.focusPage().Route(); route.Ref == nil || *route.Ref != artifact.Ref() {
@@ -207,7 +213,7 @@ func TestPanesFocusPickerAndSettings(t *testing.T) {
 	h.selectRow("Build")
 	h.key("F")
 	nav := h.region("nav").Nav()
-	if nav.PaneGlyph(f.build.Ref()) == "" || len(h.group("Unread (other panes)")) == 0 {
+	if nav.PaneGlyph(f.build.Ref()) == "" || len(h.sectionItems("Unread (other panes)")) == 0 {
 		t.Fatal("focused settings defaults missing")
 	}
 	setSetting(t, proto, "panes.paneGlyphs", false)
@@ -219,7 +225,7 @@ func TestPanesFocusPickerAndSettings(t *testing.T) {
 		t.Fatalf("glyph after opt-out: %q", got)
 	}
 	for _, group := range nav.Groups() {
-		if group.Label == "Unread (Build)" {
+		if group.Section() == "Unread (Build)" || group.Label == "Unread (Build)" {
 			for _, row := range group.Items.Items() {
 				if got := nav.RowGutter(row); len(got) != 3 {
 					t.Fatalf("unread row gutter with pane glyphs disabled: %#v", got)
@@ -290,9 +296,55 @@ func (h *panesHarness) selectUnreadOccurrence(ref values.Ref, glyph string) erro
 	return fmt.Errorf("no occurrence of %s with pane glyph %q", ref, glyph)
 }
 
+func (h *panesHarness) sectionLabels() []string {
+	var out []string
+	for _, group := range h.region("nav").Nav().Groups() {
+		name := group.Section()
+		if name == "" {
+			name = group.Label
+		}
+		if len(out) == 0 || out[len(out)-1] != name {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func (h *panesHarness) sectionItems(section string) []string {
+	var out []string
+	for _, group := range h.region("nav").Nav().Groups() {
+		if group.Section() == section || group.Label == section {
+			for _, rec := range group.Items.Items() {
+				out = append(out, rec.Title())
+			}
+		}
+	}
+	return out
+}
+
+func (h *panesHarness) selectCollapsedGroup(label string) {
+	h.t.Helper()
+	for i, row := range h.rail() {
+		if got, ok := values.CollapsedGroupLabel(row); ok && got == label {
+			for range len(h.rail()) + 1 {
+				switch cursor := h.region("nav").Nav().Window().Cursor; {
+				case cursor < i:
+					h.key("j")
+				case cursor > i:
+					h.key("k")
+				default:
+					return
+				}
+			}
+			h.t.Fatalf("could not reach collapsed group %q at %d", label, i)
+		}
+	}
+	h.t.Fatalf("rail has no collapsed group %q in %v", label, h.railTitles())
+}
+
 func wantPanesFocus(t *testing.T, h *panesHarness, links []string, sections ...string) {
 	t.Helper()
-	if got := h.groupLabels(); !slices.Equal(got, sections) {
+	if got := h.sectionLabels(); !slices.Equal(got, sections) {
 		t.Fatalf("sections = %v, want %v", got, sections)
 	}
 	if got := h.railTitles(); len(got) < len(links) || !slices.Equal(got[:len(links)], links) {

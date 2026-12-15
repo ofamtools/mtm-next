@@ -26,34 +26,36 @@ const (
 
 // QueryDraft holds a detached, editable collection query and its focus.
 type QueryDraft struct {
-	mode           QueryMode
-	showInputBar   bool
-	zone           QueryZone
-	terms          string
-	actionHint     string
-	skipColon      bool
-	badgeCols      int
-	badge          int
-	row            int
-	slot           int
-	editingPattern bool
-	source         RecordSet
-	base           FilterSpec
-	fields         []Field
-	visibility     []ChoiceOption
-	defaultCols    []string
-	resetFilter    bool
-	defaultRules   []FilterRule
-	defaultSort    []SortRule
-	defaultGroups  []string
-	sections       bool
-	rules          []FilterRule
-	sort           []SortRule
-	groups         []string
-	hidden         []string
-	shown          []string
-	optionCache    map[string][]QueryOption
-	archiveCounts  map[string]int
+	mode                  QueryMode
+	showInputBar          bool
+	zone                  QueryZone
+	terms                 string
+	actionHint            string
+	skipColon             bool
+	badgeCols             int
+	badge                 int
+	row                   int
+	slot                  int
+	editingPattern        bool
+	source                RecordSet
+	base                  FilterSpec
+	fields                []Field
+	visibility            []ChoiceOption
+	defaultCols           []string
+	resetFilter           bool
+	defaultRules          []FilterRule
+	defaultSort           []SortRule
+	defaultGroups         []string
+	defaultGroupCollapsed bool
+	sections              bool
+	rules                 []FilterRule
+	sort                  []SortRule
+	groups                []string
+	groupCollapsed        bool
+	hidden                []string
+	shown                 []string
+	optionCache           map[string][]QueryOption
+	archiveCounts         map[string]int
 
 	editPresetLinks bool
 	linkedPresetIDs []string
@@ -71,8 +73,8 @@ func (n Nav) QueryDraft(mode QueryMode, defaults []string, showInputBar bool) (Q
 	}
 	fields = n.queryDraftFields(fields)
 	d := QueryDraft{mode: mode, showInputBar: showInputBar, badgeCols: 4, source: source, base: n.filter.WithRules(nil), fields: fields,
-		rules: n.Filter().Rules(), sort: n.SortRules(), groups: n.GroupFields(),
-		defaultRules: n.withLinkedRules(n.defaultRules, n.defaultPresets), defaultSort: n.defaultSort, defaultGroups: n.defaultGroups, editPresetLinks: true}
+		rules: n.Filter().Rules(), sort: n.SortRules(), groups: n.GroupFields(), groupCollapsed: n.GroupCollapsed(),
+		defaultRules: n.withLinkedRules(n.defaultRules, n.defaultPresets), defaultSort: n.defaultSort, defaultGroups: n.defaultGroups, defaultGroupCollapsed: n.defaultGroupCollapsed, editPresetLinks: true}
 	for _, link := range n.presetLinks {
 		if slices.Contains(n.activePresets, link.id) && !slices.ContainsFunc(n.filter.rules, func(rule FilterRule) bool { return rule.Field == link.rule.Field }) {
 			d.linkedPresetIDs = append(d.linkedPresetIDs, link.id)
@@ -125,6 +127,7 @@ func (d QueryDraft) Filtering() bool         { return d.terms != "" }
 func (d QueryDraft) Terms() string           { return d.terms }
 func (d QueryDraft) BadgeIndex() int         { return d.badge }
 func (d QueryDraft) ConfigIndex() (int, int) { return d.row, d.slot }
+func (d QueryDraft) GroupCollapsed() bool    { return d.groupCollapsed }
 func (d QueryDraft) EditingPattern() bool    { return d.editingPattern && d.PatternFocused() }
 
 // ConfigBeforeBadges reports the visual order of the editor's two browse zones.
@@ -217,7 +220,10 @@ func (d QueryDraft) Summary(mode QueryMode) string {
 			labels = append(labels, label)
 		}
 	case QueryGroup:
-		labels = d.groups
+		labels = slices.Clone(d.groups)
+		if d.groupCollapsed {
+			labels = append(labels, "collapsed")
+		}
 	case QueryShow:
 		labels = d.hidden
 	}
@@ -385,10 +391,14 @@ func (d QueryDraft) configField() string {
 }
 
 func (d QueryDraft) configCount() int {
-	if d.mode == QueryShow {
+	switch d.mode {
+	case QueryShow:
 		return 1
+	case QueryGroup:
+		return len(d.groups) + 1
+	default:
+		return d.Count(d.mode)
 	}
-	return d.Count(d.mode)
 }
 
 func (d QueryDraft) clamp() QueryDraft {
@@ -794,6 +804,7 @@ func (d QueryDraft) resetMode() QueryDraft {
 		d.sort = slices.Clone(d.defaultSort)
 	case QueryGroup:
 		d.groups = slices.Clone(d.defaultGroups)
+		d.groupCollapsed = d.defaultGroupCollapsed
 	case QueryShow:
 		d.hidden = d.defaultHidden()
 	default:
@@ -810,6 +821,7 @@ func (d QueryDraft) resetAll() QueryDraft {
 	d.rules = (FilterSpec{}).WithRules(d.defaultRules).rules
 	d.sort = slices.Clone(d.defaultSort)
 	d.groups = slices.Clone(d.defaultGroups)
+	d.groupCollapsed = d.defaultGroupCollapsed
 	d.hidden = d.defaultHidden()
 	d.row, d.slot, d.editingPattern = 0, 0, false
 	return d.refreshOptionCache().clamp()

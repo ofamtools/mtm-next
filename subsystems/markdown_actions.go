@@ -9,6 +9,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/ui"
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/mtm-next/subsystems/viewtree"
 )
 
 func (p *Prototype) registerMarkdownSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
@@ -63,11 +64,16 @@ func (p *Prototype) stepNodeActions(rs values.RunState, args values.Args) values
 	if len(actions) == 0 {
 		return rs
 	}
+	var cat values.Catalog
+	if p.catalog != nil {
+		cat = p.catalog.Open()
+	}
 	choices := make([]values.Record, 0, len(actions))
 	commands := make(map[string]values.Command, len(actions))
 	for i, action := range actions {
 		id := strconv.Itoa(i)
-		choices = append(choices, regionPickerChoice(id, action.Label, action.Context, false))
+		desc := nodeActionDescription(cat, action)
+		choices = append(choices, regionPickerChoice(id, action.Label, desc, false))
 		commands[id] = action.Command
 	}
 	params := values.Map{"title": "View actions", "items": values.NewRecordSet(choices, nil)}
@@ -75,6 +81,22 @@ func (p *Prototype) stepNodeActions(rs values.RunState, args values.Args) values
 		command := commands[row.Ref().ID]
 		return pick.WithScreen(pick.Screen().Pop()).Invoke(command)
 	})
+}
+
+func nodeActionDescription(cat values.Catalog, action viewtree.Action) string {
+	ctx := strings.TrimSpace(action.Context)
+	if ctx != "" && !strings.EqualFold(ctx, strings.TrimSpace(action.Label)) {
+		return ctx
+	}
+	if verb := strings.TrimSpace(action.Command.Verb); verb != "" {
+		if spec, ok := cat.Verb(verb); ok {
+			if desc := strings.TrimSpace(spec.Description); desc != "" {
+				return desc
+			}
+		}
+		return verb
+	}
+	return ctx
 }
 
 // followPageAnchor is shared by authored Markdown and the region Links scope.

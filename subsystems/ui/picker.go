@@ -77,7 +77,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			}
 		}
 		description := rec.Field("description").DisplayText()
-		if description == "" && !autocomplete {
+		if description == "" && !autocomplete && rec.Ref().Kind != "choice" {
 			description = rec.Ref().String()
 		}
 		cells := []any{pickerTitleCell(rec), description}

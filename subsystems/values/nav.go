@@ -15,47 +15,50 @@ type GroupRule struct {
 
 // NavSpec is the pure JSON recipe of a Nav configuration.
 type NavSpec struct {
-	Name    string      `json:"name"`
-	Scope   string      `json:"scope,omitempty"`
-	Hops    []string    `json:"hops,omitempty"`
-	Filter  string      `json:"filter,omitempty"`
-	Sort    []string    `json:"sort,omitempty"`
-	GroupBy []GroupRule `json:"groupBy,omitempty"`
-	View    string      `json:"view,omitempty"`
+	Name           string      `json:"name"`
+	Scope          string      `json:"scope,omitempty"`
+	Hops           []string    `json:"hops,omitempty"`
+	Filter         string      `json:"filter,omitempty"`
+	Sort           []string    `json:"sort,omitempty"`
+	GroupBy        []GroupRule `json:"groupBy,omitempty"`
+	GroupCollapsed bool        `json:"groupCollapsed,omitempty"`
+	View           string      `json:"view,omitempty"`
 }
 
 // Nav owns a collection's projection and cursor.
 type Nav struct {
-	activity         *activityProjection
-	title            string
-	warnings         []string
-	items            RecordSet
-	outline          *Outline
-	groups           []Group
-	groupSources     []Group
-	collapsed        map[string]bool
-	window           Window
-	edgeArmed        Dir
-	filter           FilterSpec
-	filterItems      *RecordSet
-	keepFilterGroups bool
-	emptyFilter      bool
-	querySource      *RecordSet
-	collectionQuery  *collectionQuery
-	mountedFields    []Field
-	defaultRules     []FilterRule
-	presets          []QueryPreset
-	presetKinds      []string
-	presetLinks      []presetRuleLink
-	defaultPresets   []string
-	activePresets    []string
-	presetSelection  bool
-	presetCatalog    bool
-	presetWarnings   []string
-	defaultSort      []SortRule
-	defaultGroups    []string
-	lastFind         *FindChar
-	viewportIntent   *viewportIntent
+	activity              *activityProjection
+	title                 string
+	warnings              []string
+	items                 RecordSet
+	outline               *Outline
+	groups                []Group
+	groupSources          []Group
+	collapsed             map[string]bool
+	groupCollapsed        bool
+	defaultGroupCollapsed bool
+	window                Window
+	edgeArmed             Dir
+	filter                FilterSpec
+	filterItems           *RecordSet
+	keepFilterGroups      bool
+	emptyFilter           bool
+	querySource           *RecordSet
+	collectionQuery       *collectionQuery
+	mountedFields         []Field
+	defaultRules          []FilterRule
+	presets               []QueryPreset
+	presetKinds           []string
+	presetLinks           []presetRuleLink
+	defaultPresets        []string
+	activePresets         []string
+	presetSelection       bool
+	presetCatalog         bool
+	presetWarnings        []string
+	defaultSort           []SortRule
+	defaultGroups         []string
+	lastFind              *FindChar
+	viewportIntent        *viewportIntent
 
 	search         FilterSpec
 	matchMode      MatchMode
@@ -133,13 +136,27 @@ func (n Nav) Groups() []Group { return slices.Clone(n.visibleGroups) }
 
 // GroupExpanded reports whether this group's items participate in navigation.
 func (n Nav) GroupExpanded(label string) bool {
-	return n.keepFilterGroups && strings.TrimSpace(n.filter.Query) != "" || !n.collapsed[label]
+	if n.keepFilterGroups && strings.TrimSpace(n.filter.Query) != "" {
+		return true
+	}
+	if collapsed, ok := n.collapsed[label]; ok {
+		return !collapsed
+	}
+	if n.groupCollapsed {
+		return false
+	}
+	for _, group := range n.visibleGroups {
+		if group.Label == label {
+			return !group.collapsed
+		}
+	}
+	return true
 }
 
-// CanCollapseGroup reports whether the cursor is on a grouped record.
+// CanCollapseGroup reports whether the cursor is on an expanded grouped record.
 func (n Nav) CanCollapseGroup() bool {
-	_, ok := n.selectedGroup()
-	return ok
+	label, ok := n.selectedGroup()
+	return ok && n.GroupExpanded(label)
 }
 
 // HasCollapsedGroups reports whether the current grouping has a closed branch.
@@ -152,7 +169,7 @@ func (n Nav) HasCollapsedGroups() bool {
 // CollapseGroup closes the group containing the current record.
 func (n Nav) CollapseGroup() Nav {
 	label, ok := n.selectedGroup()
-	if !ok {
+	if !ok || !n.GroupExpanded(label) {
 		return n
 	}
 	if n.collapsed == nil {
@@ -161,17 +178,31 @@ func (n Nav) CollapseGroup() Nav {
 		n.collapsed = maps.Clone(n.collapsed)
 	}
 	n.collapsed[label] = true
-	return n.rebuild()
+	return n.rebuild().restoreSelection(collapsedGroupRef(label))
 }
 
 // ExpandGroups reopens the groups and keeps the current record selected.
 func (n Nav) ExpandGroups() Nav {
 	selected, _ := n.Selected()
-	n.collapsed = nil
-	return n.rebuild().restoreSelection(selected.Ref())
+	target := selected.Ref()
+	if label, ok := CollapsedGroupLabel(selected); ok {
+		if group, found := n.GroupForLabel(label); found {
+			if first, hasFirst := group.Items.First(); hasFirst {
+				target = first.Ref()
+			}
+		}
+	}
+	n.groupCollapsed = false
+	n.collapsed = n.expandAllCollapsedMap()
+	return n.rebuild().restoreSelection(target)
 }
 
 func (n Nav) selectedGroup() (string, bool) {
+	if rec, ok := n.Selected(); ok {
+		if label, isGroup := CollapsedGroupLabel(rec); isGroup {
+			return label, true
+		}
+	}
 	cursor := n.window.Cursor - n.leading.Len()
 	if cursor < 0 {
 		return "", false
@@ -180,6 +211,12 @@ func (n Nav) selectedGroup() (string, bool) {
 		expanded := false
 		for _, group := range sec.groups {
 			if !n.GroupExpanded(group.Label) {
+				if !group.Items.Empty() {
+					if cursor == 0 {
+						return group.Label, true
+					}
+					cursor--
+				}
 				continue
 			}
 			expanded = true
@@ -557,6 +594,8 @@ func (n Nav) openGroupItems() RecordSet {
 			if n.GroupExpanded(group.Label) {
 				expanded = true
 				groups = append(groups, group)
+			} else if !group.Items.Empty() {
+				groups = append(groups, NewGroup("", NewRecordSet([]Record{n.collapsedGroupRecord(group)}, nil)))
 			}
 		}
 		if expanded {
@@ -641,6 +680,7 @@ func (n Nav) hasViewState() bool {
 		n.search.Active() ||
 		!slices.Equal(n.sortRules, n.defaultSort) ||
 		!slices.Equal(n.groupFields, n.defaultGroups) ||
+		n.groupCollapsed != n.defaultGroupCollapsed ||
 		len(n.hiddenColumns) > 0 ||
 		len(n.shownColumns) > 0 ||
 		len(n.hiddenSections) > 0 ||
@@ -665,6 +705,9 @@ func (n Nav) refresh(fresh Nav) Nav {
 	if !slices.Equal(n.groupFields, n.defaultGroups) {
 		fresh.groupFields = n.groupFields
 	}
+	if n.groupCollapsed != n.defaultGroupCollapsed {
+		fresh.groupCollapsed = n.groupCollapsed
+	}
 	fresh.queryOrder = len(fresh.sortRules) > 0 || len(fresh.groupFields) > 0
 	filter := n.filter
 	if slices.EqualFunc(filter.rules, n.defaultRules, sameFilterRule) {
@@ -682,7 +725,7 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh.viewportIntent = n.viewportIntent
 	fresh.cardScrollRef, fresh.cardScrollLine = n.cardScrollRef, n.cardScrollLine
 	fresh.search = n.search
-	fresh.collapsed = n.collapsed
+	fresh.collapsed = maps.Clone(n.collapsed)
 	fresh.matchMode, fresh.queryEdit = n.matchMode, n.queryEdit
 	fresh.hiddenColumns, fresh.shownColumns, fresh.hiddenSections = slices.Clone(n.hiddenColumns), slices.Clone(n.shownColumns), slices.Clone(n.hiddenSections)
 	if n.checked != nil {
