@@ -139,6 +139,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/extensions",                                                           // Config reads declarative extension bundles.
 			mod + "/defaults/reference", mod + "/defaults/routes", mod + "/data", ochazuke + "/expr", // Config evaluates declarative route guards.
 		},
+		allowTests: []string{mod + "/defaults/verbs", ochazuke + "/core"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noTea...),
 	},
 	// The runtime peers exchange values. The terminal daemon adapter uses
@@ -230,6 +231,10 @@ var policies = map[string]policy{
 		allowTests: []string{mod + "/data", mod + "/subsystems", mod + "/subsystems/config", mod + "/subsystems/records"},
 		forbidDeps: horizontalPeerPolicy.forbidDeps,
 	},
+	mod + "/subsystems/pipeline": {
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/events"},
+		forbidDeps: horizontalPeerPolicy.forbidDeps,
+	},
 	mod + "/subsystems/reminders": {
 		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/events"},
 		allowTests: []string{mod + "/data", mod + "/subsystems/config", mod + "/subsystems/records"},
@@ -307,6 +312,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
 			mod + "/subsystems/queue", mod + "/subsystems/refiner", mod + "/subsystems/shellio",
+			mod + "/subsystems/pipeline",
 			mod + "/data", mod + "/harness", // Local harness and model discovery API.
 		},
 		allowTests: []string{mod + "/daemon", mod + "/subsystems/terminal"},

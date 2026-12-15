@@ -1,0 +1,177 @@
+{
+  "id": "pipeline_playground",
+  "title": "Pipeline Playground",
+  "description": "Safe interactive playpen to compose and test-drive pipeline configs, phases, agent profiles, and context presets before launching real runs.",
+  "focus": "configs",
+  "layout": "rows",
+  "layoutSetting": "pipeline_playground.layout",
+  "live": true,
+  "regions": [
+    {
+      "id": "configs",
+      "title": "Pipeline Configs",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "title",
+        "slug",
+        "pipeline",
+        "defaultAgent",
+        "defaultModel",
+        "defaultContexts",
+        "defaultRequireQA"
+      ],
+      "outline": {
+        "richHeader": {
+          "actions": [
+            {
+              "label": "Seed Defaults",
+              "command": "pipeline.presets.seed"
+            },
+            {
+              "label": "Start Pipeline",
+              "command": "pipeline.start",
+              "args": {
+                "config": "$ref"
+              }
+            },
+            {
+              "label": "Check Conflicts",
+              "command": "pipeline.conflicts"
+            },
+            {
+              "label": "Pipelines",
+              "command": "route.open",
+              "args": {
+                "view": "pipelines"
+              }
+            },
+            {
+              "label": "Pipeline Config",
+              "command": "route.open",
+              "args": {
+                "view": "pipeline_config"
+              }
+            },
+            {
+              "label": "Context Presets",
+              "command": "route.open",
+              "args": {
+                "view": "context_presets"
+              }
+            }
+          ]
+        }
+      },
+      "source": {
+        "from": "query",
+        "kind": "pipeline.config",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "phases",
+      "title": "Pipeline Phases",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "title",
+        "slug",
+        "executor",
+        "defaultAgent",
+        "recommendedModel",
+        "defaultContexts",
+        "loopBackTo"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "pipeline.phase",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "agents",
+      "title": "Agent Profiles",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "name",
+        "role",
+        "harness",
+        "model",
+        "reasoningLevel",
+        "source"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "agent.profile",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "contexts",
+      "title": "Context Presets",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "viewKeys": [
+        "table",
+        "cards",
+        "rich"
+      ],
+      "columns": [
+        "title",
+        "slug",
+        "contexts",
+        "paths",
+        "description"
+      ],
+      "outline": {
+        "richHeader": {
+          "actions": [
+            {
+              "label": "Open Context Presets",
+              "command": "route.open",
+              "args": {
+                "view": "context_presets"
+              }
+            }
+          ]
+        }
+      },
+      "source": {
+        "from": "query",
+        "kind": "context.preset",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "configs",
+      "source": {
+        "from": "record"
+      }
+    }
+  ]
+}

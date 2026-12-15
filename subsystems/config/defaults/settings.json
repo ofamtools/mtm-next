@@ -282,5 +282,13 @@
   {"key": "bindingMatrix.showModifiers", "value": true, "description": "Include modifier keycaps in the keyboard workbench."},
   {"key": "bindingMatrix.layout", "value": "qwerty", "description": "Keyboard layout template suffix; any keyboard.<name> template can be used."},
   {"key": "bindingMatrix.pageLayout", "value": "nav-stack", "options": ["nav-stack", "rows", "columns"], "description": "Workbench region geometry."},
-  {"key": "bindingMatrix.keyboardWidth", "value": 70, "description": "Keyboard width as a percentage of the workbench."}
+  {"key": "bindingMatrix.keyboardWidth", "value": 70, "description": "Keyboard width as a percentage of the workbench."},
+  {"key": "pipeline.maxParallelRuns", "value": 3, "description": "Maximum number of pipeline runs executing in parallel before queueing or gating."},
+  {"key": "pipeline.qa.defaultRequired", "value": true, "description": "Default state of the requireQA checkbox when kicking off a new pipeline run."},
+  {"key": "pipeline.review.walkthroughOnConcernOnly", "value": true, "description": "Emit a senior-engineer walkthrough artifact only when review flags genuine concerns."},
+  {"key": "pipeline.resources.warnFreeDiskGB", "value": 30, "description": "Warn when free disk space drops below this many gigabytes."},
+  {"key": "pipeline.resources.minFreeDiskGB", "value": 15, "description": "Gate new pipeline runs/worktrees when free disk space drops below this many gigabytes."},
+  {"key": "pipeline.resources.maxCPUPercent", "value": 85, "description": "Gate new heavy workers when host CPU usage reaches or exceeds this percentage."},
+  {"key": "pipeline.resources.maxActiveWorktrees", "value": 8, "description": "Gate creating additional worktrees when active worktree count reaches this limit."},
+  {"key": "pipeline.resources.autoPurgeWhenIdle", "value": true, "description": "Automatically purge configured cache directories when disk is low and all workers are idle."}
 ]

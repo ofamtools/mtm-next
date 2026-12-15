@@ -1,0 +1,136 @@
+{
+  "kind": "context.preset",
+  "title": "Context Preset",
+  "plural": "Context Presets",
+  "icon": "◈",
+  "summaryField": "title",
+  "uniqueFields": [
+    "slug"
+  ],
+  "refs": [
+    "context",
+    "link",
+    "document",
+    "pr",
+    "worktree",
+    "repo",
+    "file.ref"
+  ],
+  "defaultColumns": [
+    "title",
+    "slug",
+    "directories",
+    "subscribeTags",
+    "officialOnly",
+    "items",
+    "autoTag"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "Display name of the reusable context bundle"
+    },
+    {
+      "name": "slug",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Stable lookup slug for referencing this context preset"
+    },
+    {
+      "name": "description",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "What this context bundle provides to pipeline phases"
+    },
+    {
+      "name": "directories",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Curated labeled base directories or repo paths available when launching tasks or pipelines"
+    },
+    {
+      "name": "subscribeTags",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Tags that automatically associate matching context records with this preset"
+    },
+    {
+      "name": "officialOnly",
+      "type": "bool",
+      "default": true,
+      "description": "Inject only explicitly curated items into prompts, keeping tag-subscribed associations separate"
+    },
+    {
+      "name": "items",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "refKinds": [
+        "context",
+        "link",
+        "document",
+        "pr",
+        "worktree",
+        "repo",
+        "file.ref"
+      ],
+      "description": "Curated record references (context, link, document, pr, worktree, repo, file.ref) bundled in this preset"
+    },
+    {
+      "name": "autoTag",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Optional tag automatically inherited by artifacts and panes created under this preset"
+    },
+    {
+      "name": "contexts",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "Context record references or inline entries included in this preset"
+    },
+    {
+      "name": "paths",
+      "shareableAsContext": true,
+      "type": "list",
+      "showFormat": "list",
+      "description": "File or directory paths included in this preset"
+    },
+    {
+      "name": "notes",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Usage notes and guidance attached to this context preset"
+    }
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}
