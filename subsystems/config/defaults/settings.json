@@ -141,6 +141,7 @@
   {"key": "panes.spawnInheritsParent", "value": true, "description": "Automatically link pane.spawn children to the caller's $MTM_PANE_ID as subagent subpanes unless topLevel is set."},
   {"key": "panes.deadGraceSeconds", "value": 0, "description": "Seconds an exited pane stays in Live Panes before removal. Zero removes it immediately."},
   {"key": "panes.paneGlyphs", "value": true, "description": "Show a unique glyph per live pane and group unread items by pane glyph in Live Panes Focus Mode."},
+  {"key": "panes.tasksScopeToFocus", "value": false, "description": "Narrow the Live Panes Tasks outline to the focused project or pane. Off shows the full task outline wherever the nav cursor or focus is."},
   {"key": "panes.focusShowOtherUnread", "value": true, "description": "Show unread items from other projects or panes at the top of Live Panes Focus Mode."},
   {"key": "panes.showSwitchesButton", "value": true, "description": "Show the Switches action at the top of Live Panes navigation."},
   {"key": "panes.showUnreadSection", "value": true, "description": "Show an Unread section in Live Panes when no project or pane is focused."},

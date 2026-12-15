@@ -27,7 +27,7 @@ func TestContextualSettingsFromPages(t *testing.T) {
 			view: "panes", title: "Live Panes",
 			explicit: []string{"panes.navWidth", "panes.navSpacing", "panes.paneView", "panes.paneDefaultTab", "panes.badgeTabStyle", "panes.showWorkspaceHeader", "panes.projectView", "panes.projectRichView", "panes.projectSectionLimit",
 				"panes.headerLaneRows", "panes.headerLaneAlignColumns", "panes.headerLaneTitleWidth", "panes.headerMaxLaneLines", "panes.liveLanesOnly", "panes.liveLaneRecentWindow",
-				"panes.showSwitchesButton", "panes.showUnreadSection", "panes.collapseUnreadGroups", "panes.hiddenExtras", "panes.selectableProjects", "panes.paneGlyphs", "panes.focusShowOtherUnread", "panes.turnsGroupBy", "panes.showDefunct", "panes.showExtrasByDefault", "panes.showStatus", "panes.recentHideRead"},
+				"panes.showSwitchesButton", "panes.showUnreadSection", "panes.collapseUnreadGroups", "panes.hiddenExtras", "panes.selectableProjects", "panes.paneGlyphs", "panes.focusShowOtherUnread", "panes.tasksScopeToFocus", "panes.turnsGroupBy", "panes.showDefunct", "panes.showExtrasByDefault", "panes.showStatus", "panes.recentHideRead"},
 			prefixExamples: []string{"terminal.badges", "terminal.autoEnterLiveOnSpawn", "focus.color", "modal.fixedSize", "ui.asyncLoad"},
 		},
 		{

@@ -114,10 +114,6 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 		t.Fatalf("unread item opened %s", route.Key())
 	}
 	h.key("h")
-	h.selectRow("Tasks")
-	h.key("enter")
-	wantScopedPaneCollection(t, h, f.alpha.Ref(), []string{"Ship it"}, []string{})
-	h.key("h")
 	h.selectRow("Context")
 	h.key("enter")
 	wantScopedPaneCollection(t, h, f.alpha.Ref(), []string{"Unread link", "Project-only context", "Turn context"}, []string{"Read other context"})
@@ -157,6 +153,31 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	h.selectRow("← Back to all projects")
 	h.key("enter")
 	wantUnfocusedPanes(t, h, f.loose.Ref())
+}
+
+// TestPanesFocusTasksScopeSetting opens Tasks from a focused project: the
+// outline stays whole unless panes.tasksScopeToFocus narrows it.
+func TestPanesFocusTasksScopeSetting(t *testing.T) {
+	t.Parallel()
+	for _, scoped := range []bool{false, true} {
+		t.Run(fmt.Sprint("scoped=", scoped), func(t *testing.T) {
+			t.Parallel()
+			_, proto := openPrototypeStore(t)
+			f := seedPanes(t, proto)
+			createPortalRecord(t, proto, "task", values.Map{"title": "Outside task", "project": f.beta.Ref()})
+			setSetting(t, proto, "panes.tasksScopeToFocus", scoped)
+			h := mountPanes(t, proto)
+			h.selectRow("Alpha")
+			h.key("F")
+			h.selectRow("Tasks")
+			h.key("enter")
+			if scoped {
+				wantScopedPaneCollection(t, h, f.alpha.Ref(), []string{"Ship it"}, []string{"Outside task"})
+				return
+			}
+			wantScopedPaneCollection(t, h, values.Ref{}, []string{"Ship it", "Outside task"}, nil)
+		})
+	}
 }
 
 func TestPanesFocusPickerAndSettings(t *testing.T) {
