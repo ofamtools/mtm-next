@@ -144,3 +144,12 @@ func TestTextInputReadlineAndVimWordBoundaries(t *testing.T) {
 	assertText(t, normal.move(4).WordBack(), "foo-bar", 3)
 	assertText(t, normal.move(0).WordForward(), "foo-bar", 3)
 }
+
+func TestTextInputReadlineMultilineBoundaries(t *testing.T) {
+	base := textBuffer("α\n界 ab\nlast").WithCursor(3)
+	assertText(t, base.LineStart(), base.Value(), 2)
+	assertText(t, base.LineEnd(), base.Value(), 6)
+	assertText(t, base.KillToStart(), "α\n ab\nlast", 2)
+	assertText(t, base.KillToEnd(), "α\n界\nlast", 3)
+	assertText(t, base.KillToEnd().Yank(), base.Value(), 6)
+}

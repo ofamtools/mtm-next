@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universal TextInput and Readline</title>
+<style>
+  body { max-width: 68rem; margin: 2rem auto; padding: 0 1rem; font: 1rem/1.55 system-ui; color: #e9eef4; background: #14212c }
+  a { color: #9fd8ff }
+  nav, article { padding: 1rem 1.4rem; margin: 1rem 0; border: 1px solid #536778; border-radius: .5rem }
+  h1, h2, h3 { line-height: 1.2 }
+  code { color: #ffdc9a }
+  small { background: #2c4a60; padding: .15rem .4rem; border-radius: .25rem; font-size: .72em }
+  label, button { display: inline-block; margin: .3rem .65rem .3rem 0 }
+  th, td { text-align: left; padding: .4rem .8rem; border-bottom: 1px solid #536778 }
+  article.highlight { outline: 2px solid #ffdc9a }
+  .mermaid svg { max-width: 100%; height: auto }
+</style>
+<body>
+<h1>Universal TextInput and Readline</h1>
+<nav aria-labelledby="index">
+  <h2 id="index">Symbol Index</h2>
+  <ul>
+    <li><a href="#editor">values/textinput.go · textinput_motion.go · textinput_controls.go</a>
+      <ul><li><code>TextInput</code><ul><li><a href="#editor">LineStart · LineEnd · KillToStart · KillToEnd · Capabilities</a></li></ul></li></ul>
+    </li>
+    <li><a href="#completion">values/text_completion.go</a>
+      <ul><li><code>TextInput</code><ul><li><a href="#completion">WithCompletion · Completions · refreshCompletions · acceptChoice</a></li></ul></li></ul>
+    </li>
+    <li><a href="#projection">ui/text_primitives.go</a>
+      <ul><li><a href="#projection">newPrimitiveEditor · newSelectorEditor · composeTextPrimitive · textInputNode</a></li></ul>
+    </li>
+    <li><a href="#filters">values/filter_input.go · type_buffer.go · selection.go</a>
+      <ul><li><a href="#filters">Screen.editText · Region.searchCapability · Region.searchOptions</a></li></ul>
+    </li>
+    <li><a href="#query">values/query.go · query_actions.go · ui/query.go</a>
+      <ul><li><a href="#query">QueryDraft.editText · Region.editCollectionQuery · buildQueryEditor</a></li></ul>
+    </li>
+    <li><a href="#bindings">catalog/bindings.json</a></li>
+  </ul>
+</nav>
+<div>
+  <button id="expand" type="button">Expand all</button>
+  <button id="collapse" type="button">Collapse all</button>
+  <label>Filter <input id="filter" type="search"></label>
+  <label>Highlight <input id="highlight" type="search"></label>
+  <label><input id="cross" type="checkbox"> Cross-boundary only</label>
+</div>
+<article id="editor">
+  <h2>TextInput <small>PURE</small> <small>ZERO EXPORTED FIELDS</small></h2>
+  <p>Use the rune-indexed buffer for both initial heights. Multiline defaults on and can be disabled through input configuration. Readline line boundaries follow the cursor's logical line.</p>
+  <details open><summary>Outgoing calls</summary><ul>
+    <li><code>LineStart</code>, <code>LineEnd</code> call line-boundary calculation and <code>move</code> · INTERNAL.</li>
+    <li><code>KillToStart</code>, <code>KillToEnd</code> use the same boundaries and call <code>kill</code> · INTERNAL.</li>
+    <li><code>Capabilities</code> registers the same buffer operations for each mounted editor · INTERNAL.</li>
+  </ul></details>
+</article>
+<article id="completion">
+  <h2>Completion <small>CROSS-TYPE</small></h2>
+  <p>Resolve choices for the new text and highlight the first result after a text edit. Up and Down and Ctrl+P and Ctrl+N cycle through active choices. Enter accepts the highlighted choice. A configured submit-on-accept action receives the accepted value.</p>
+  <details open><summary>Outgoing calls</summary><ul>
+    <li><code>WithCompletion</code> calls <code>refreshCompletions</code> · INTERNAL.</li>
+    <li><code>Completions</code> returns a detached list with a bounded selection · INTERNAL.</li>
+    <li><code>refreshCompletions</code> calls <code>completionQuery</code> and the configured resolver · INTERNAL and CROSS-TYPE.</li>
+    <li><code>acceptChoice</code> replaces the token or selector value and dismisses choices · INTERNAL. It calls <code>Screen.UpdateFocusedText</code>, publishes the selected value, and invokes the configured selection or submit action · CROSS-TYPE.</li>
+  </ul></details>
+</article>
+<article id="projection" data-cross>
+  <h2>Shared input projection <small>CROSS-SUBSYSTEM</small></h2>
+  <p>Project the active editor through the same input node at every minimum height. Grow from the logical line count, cap by the configured maximum, and let layout provide the viewport constraint. Keep the cursor visible when content exceeds the box.</p>
+  <details open><summary>Outgoing calls</summary><ul>
+    <li><code>newPrimitiveEditor</code> and <code>newSelectorEditor</code> call the shared constructor and option methods · CROSS-SUBSYSTEM.</li>
+    <li><code>composeTextPrimitive</code> calls <code>TextInput.Completions</code> · CROSS-SUBSYSTEM. It calls <code>textInputNode</code> and <code>completionList</code> · INTERNAL.</li>
+    <li><code>textInputNode</code> reads the editor value, cursor and mode and returns a layout node · CROSS-SUBSYSTEM.</li>
+  </ul></details>
+</article>
+<article id="filters">
+  <h2>Filter and picker input <small>CROSS-TYPE</small></h2>
+  <p>Keep collection filters on the current editor and deferred filter settlement path. Keep the type buffer's original key events for shortcut replay. An active multi-select filter needs persistent cursor and kill state alongside the existing option filtering and checked-row behavior.</p>
+  <details open><summary>Outgoing calls and ownership</summary><ul>
+    <li><code>Screen.editText</code> calls <code>Region.UpdateInput</code> and the filter gate · CROSS-TYPE.</li>
+    <li><code>Region.searchCapability</code> delegates instant filter to the supplied search function and otherwise dispatches original events to the replay buffer · INTERNAL.</li>
+    <li><code>Region.searchOptions</code> mounts a <code>TextInput</code> with the existing option filtering callback · CROSS-TYPE. <code>Screen.editText</code> invokes this callback when the value changes. The editor inherits the picker key mode so navigation and commit stay available. Ctrl+A moves to the beginning of the active filter. Alt+A toggles all visible choices. Ctrl+A also toggles when the filter is inactive.</li>
+  </ul></details>
+</article>
+<article id="query" data-cross>
+  <h2>Query input and pattern editing <small>CROSS-SUBSYSTEM</small></h2>
+  <p><code>QueryDraft</code> retains separate editor state for badge terms and the selected pattern. The same Readline capabilities edit these buffers and the projector reads their rune cursors. Query mode prefixes, badge focus and predicate configuration remain query draft actions.</p>
+  <details open><summary>Outgoing calls and ownership</summary><ul>
+    <li><code>Region.editCollectionQuery</code> calls <code>QueryDraft.editText</code> · CROSS-TYPE. It owns query editing dispatch in <code>subsystems/values/query_actions.go</code>.</li>
+    <li><code>QueryDraft.editText</code> calls <code>TextEditor</code> and <code>updateTextEditor</code> · INTERNAL. They apply <code>TextInput</code> edits and save the resulting query or predicate value · CROSS-TYPE.</li>
+    <li><code>buildQueryEditor</code> calls <code>QueryDraft.TextEditor</code> · CROSS-SUBSYSTEM. <code>queryInlinePill</code> uses the same editor cursor in the existing pattern chrome.</li>
+  </ul></details>
+  <p>Ctrl+K kills text after the cursor. At the end of a query line, it commits the mode draft as before. Pattern configuration retains presence on Alt+E, match mode on Alt+T and slot movement on Alt+Left and Alt+Right.</p>
+</article>
+<article id="bindings">
+  <h2>Binding catalog <small>DATA</small></h2>
+  <p>Bind completion navigation and accept only while choices are active. Use shared text capabilities for Readline chords. Preserve registered actions and reserve bracket keys for page navigation. Preserve query configuration actions on separate chords when an active editor claims their current chord.</p>
+</article>
+<h2>Input flow</h2>
+<pre class="mermaid">flowchart LR
+  Key["Key event"] --> Binding["Binding rule"]
+  Binding --> Editor["TextInput"]
+  Editor --> Completion["Completion resolver"]
+  Editor --> Projection["Shared input projection"]
+  Editor --> Filter["Query or filter update"]
+</pre>
+<h2>Boundary Crossings Matrix</h2>
+<table>
+  <thead><tr><th>Caller</th><th>Callee</th><th>Responsibility</th></tr></thead>
+  <tbody>
+    <tr><td>Action resolver</td><td>TextInput</td><td>Apply catalog verb</td></tr>
+    <tr><td>TextInput</td><td>RunState and Screen</td><td>Publish selection or submit</td></tr>
+    <tr><td>Query draft and filters</td><td>TextInput</td><td>Persist editor state</td></tr>
+    <tr><td>Input projection</td><td>Values and layout</td><td>Render value, cursor and choices</td></tr>
+  </tbody>
+</table>
+<script>
+  const cards = Array.from(document.querySelectorAll('article'));
+  const filter = document.querySelector('#filter');
+  const highlight = document.querySelector('#highlight');
+  const cross = document.querySelector('#cross');
+  function apply() {
+    const term = filter.value.toLowerCase();
+    const mark = highlight.value.toLowerCase();
+    for (const card of cards) {
+      const contents = card.textContent.toLowerCase();
+      card.hidden = !contents.includes(term) || (cross.checked && !card.hasAttribute('data-cross'));
+      card.classList.toggle('highlight', Boolean(mark) && contents.includes(mark));
+    }
+  }
+  filter.addEventListener('input', apply);
+  highlight.addEventListener('input', apply);
+  cross.addEventListener('change', apply);
+  for (const [id, open] of [['expand', true], ['collapse', false]]) {
+    document.getElementById(id).addEventListener('click', () => {
+      document.querySelectorAll('details').forEach(detail => { detail.open = open; });
+    });
+  }
+</script>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+</script>
+</body>
+</html>

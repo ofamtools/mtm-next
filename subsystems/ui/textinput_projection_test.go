@@ -56,3 +56,27 @@ func TestMarkdownUsesSharedScrollContainer(t *testing.T) {
 		t.Fatal("projection discarded source text")
 	}
 }
+
+func TestTextInputProjectionGrowsAndCapsHeight(t *testing.T) {
+	for _, tc := range []struct {
+		minHeight, maxHeight, want int
+		allow                      bool
+	}{
+		{1, 0, 4, true},
+		{1, 2, 2, true},
+		{3, 2, 2, true},
+		{5, 0, 5, true},
+		{1, 0, 1, false},
+	} {
+		node, err := buildTextPrimitive(values.ViewInput{Params: values.Map{
+			"value": "one\ntwo\nthree\n", "minHeight": tc.minHeight, "maxHeight": tc.maxHeight, "allowMultiline": tc.allow,
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		input := node.Children[0]
+		if input.Kind != ochazukeui.KindInput || input.Box.FixedH != tc.want || input.Props["multiline"] != tc.allow {
+			t.Fatalf("input height = %d, multiline = %v, want %d, %v", input.Box.FixedH, input.Props["multiline"], tc.want, tc.allow)
+		}
+	}
+}

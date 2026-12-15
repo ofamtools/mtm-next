@@ -126,7 +126,7 @@ func newPrimitiveEditor(in values.ViewInput, ctx textEditorContext) values.TextI
 	label := args.String("label", "")
 	submit := editorSubmit(args)
 	editor := values.NewTextInput(ctx.id+ctx.placement+"/input", label, args.String("value", ""), "insert", submit, nil).
-		WithPlacement(ctx.placement).WithLineBreaks()
+		WithPlacement(ctx.placement).WithMultiline(args.Bool("allowMultiline", true))
 	editor = editor.WithCursor(args.Int("cursor", editor.Cursor()))
 	sources := decodeTextConfig[map[string]completionRows](args["prefixSources"])
 	if settings, ok := ctx.settings.(interface{ Map(string) values.Map }); sources == nil && ok {
@@ -145,7 +145,7 @@ func newPrimitiveEditor(in values.ViewInput, ctx textEditorContext) values.TextI
 			}
 			source := sources[q.Prefix]
 			return matchingCompletions(source.options(ctx, q.Text), q.Text)
-		})
+		}).WithAcceptSubmits(args.Bool("submitOnAccept", false))
 	}
 	return configureInputActivation(editor, args, ctx.settings)
 }
@@ -174,7 +174,7 @@ func newSelectorEditor(in values.ViewInput, ctx textEditorContext) values.TextIn
 	}
 	initial := selectorItems(in, source)
 	editor := values.NewTextInput(ctx.id+ctx.placement+"/input", args.String("label", ""), args.String("filter", ""), "insert", nil, nil).
-		WithPlacement(ctx.placement).
+		WithPlacement(ctx.placement).WithMultiline(args.Bool("allowMultiline", true)).
 		WithCompletion(true, "", func(q values.CompletionQuery) []values.CompletionChoice {
 			items := initial
 			if source.Query.Kind != "" || source.Query.Query != "" {
@@ -309,10 +309,16 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 	} else {
 		editor = editor.WithCursor(args.Int("cursor", editor.Cursor()))
 	}
+	editor = editor.WithMultiline(args.Bool("allowMultiline", editor.AllowsMultiline()))
 	minHeight := max(1, args.Int("minHeight", defaultHeight))
 	height := max(minHeight, args.Int("initialHeight", minHeight))
 	input := textInputNode(id+"/input", editor, args.String("placeholder", ""), height, minHeight)
 	input.Border = args.Bool("border", false)
+	if limit := args.Int("maxHeight", 0); limit > 0 {
+		input.Box.MaxH = limit
+		input.Box.MinH = min(input.Box.MinH, limit)
+		input.Box.FixedH = min(input.Box.FixedH, limit)
+	}
 	if editor.Placement() != "" {
 		input.Facts["inlineInput"] = true
 		input.Facts["selectedValue"] = editor.SelectedValue()
@@ -333,10 +339,13 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 }
 
 func textInputNode(id string, input values.TextInput, placeholder string, height, minHeight int) ochazukeui.ViewNode {
+	if input.AllowsMultiline() {
+		height = max(height, 1+strings.Count(input.Value(), "\n"))
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindInput, Focusable: true, Scope: input.NounKind(), Ref: coreRef(input.Ref()),
 		Box:   layout.Constraints{FixedH: height, MinH: minHeight},
-		Props: values.Map{"value": input.Value(), "prefix": input.Label(), "placeholder": placeholder, "cursor": input.Cursor(), "multiline": true},
+		Props: values.Map{"value": input.Value(), "prefix": input.Label(), "placeholder": placeholder, "cursor": input.Cursor(), "multiline": input.AllowsMultiline()},
 		Facts: values.Map{"mode": input.Mode(), "empty": input.Value() == ""},
 	}
 }

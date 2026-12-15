@@ -22,9 +22,9 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 		if d.ShowInputBar() {
 			prefix = "#" + string(d.Mode()) + ":"
 		}
-		model := values.NewTextInput(id+"/input", prefix, d.Terms(), "insert", nil, nil)
+		model := d.TextEditor(id+"/input", prefix, false)
 		input := textInputNode(id+"/input", model, "", 1, 1)
-		input.Tone, input.Box.FixedH, input.Box.Flex = "text", 0, 1
+		input.Tone, input.Box.Flex = "text", 1
 		focus = input.ID
 		children = append(children, queryRow(id+"/input-row", d.Zone() == values.QueryInput, input))
 		if d.Zone() == values.QueryInput {
@@ -158,7 +158,7 @@ func queryConfigRows(id string, d values.QueryDraft) ([]ui.ViewNode, string) {
 				picked := active && j == slot
 				var n ui.ViewNode
 				if picked && d.EditingPattern() {
-					n = queryInlinePill(fmt.Sprintf("%s/%d", rowID, j), choice.InputLabel, d.PatternText(), d.PatternPlaceholder())
+					n = queryInlinePill(fmt.Sprintf("%s/%d", rowID, j), choice.InputLabel, d.TextEditor(rowID+"/input", "", true), d.PatternPlaceholder())
 				} else {
 					n = queryPill(fmt.Sprintf("%s/%d", rowID, j), choice.Label, choice.Tone, choice.Checked, picked, false)
 					if compact {
@@ -207,14 +207,17 @@ func queryPill(id, label, tone string, checked, focused, checkbox bool) ui.ViewN
 	return n
 }
 
-func queryInlinePill(id, label, text, hint string) ui.ViewNode {
-	value := text
-	if value == "" && hint != label {
-		value = hint
+func queryInlinePill(id, label string, editor values.TextInput, hint string) ui.ViewNode {
+	text := editor.Value()
+	runes := []rune(text)
+	cursor := editor.Cursor()
+	value := string(runes[:cursor]) + "▏" + string(runes[cursor:])
+	if text == "" && hint != label {
+		value = hint + "▏"
 	}
-	pill := "[ " + label + ": " + value + "▏ ]"
+	pill := "[ " + label + ": " + value + " ]"
 	n := textNode(id, pill, "focus")
-	n.Box = layout.Constraints{Flex: 1, MinW: len([]rune(pill))}
+	n.Box = layout.Constraints{Flex: 1, MinW: len([]rune(pill)), FixedH: 1 + strings.Count(pill, "\n")}
 	n.Focusable = true
 	n.Facts = map[string]any{"checked": text != "", "editing": true}
 	return n
@@ -228,7 +231,7 @@ func queryFooterHint(id string, d values.QueryDraft) ui.ViewNode {
 		text = "Esc/Enter: done editing expression"
 		tone = "accent"
 	case d.EditingPattern():
-		text = "Esc: exit pattern · Enter: done · Ctrl+T: match · Ctrl+O: logic"
+		text = "Esc: exit pattern · Enter: done · Alt+T: match · Ctrl+O: logic"
 		tone = "accent"
 	case d.Zone() == values.QueryInput:
 		text = "Type to filter badges · Enter: browse · Esc: clear filter"
@@ -267,8 +270,12 @@ func queryRow(id string, focused bool, children ...ui.ViewNode) ui.ViewNode {
 	}
 	gutter := textNode(id+"/gutter", marker, "focus")
 	gutter.Box.FixedW = 1
+	height := 1
+	for _, child := range children {
+		height = max(height, child.Box.FixedH)
+	}
 	return ui.ViewNode{ID: id, Kind: ui.KindHStack, Gap: 1,
-		Box: layout.Constraints{FixedH: 1}, Children: append([]ui.ViewNode{gutter}, children...)}
+		Box: layout.Constraints{FixedH: height}, Children: append([]ui.ViewNode{gutter}, children...)}
 }
 
 var queryHeaderSlots = []struct {

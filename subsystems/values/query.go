@@ -30,6 +30,8 @@ type QueryDraft struct {
 	showInputBar          bool
 	zone                  QueryZone
 	terms                 string
+	termInput             TextInput
+	patternInput          TextInput
 	actionHint            string
 	skipColon             bool
 	badgeCols             int
@@ -173,6 +175,7 @@ func (d QueryDraft) startPattern() QueryDraft {
 		return d
 	}
 	d.slot, d.editingPattern = queryTextSlot, true
+	d.patternInput = TextInput{}
 	if d.mode == QueryFilter {
 		return d.withAlternatives([]PropertyPredicate{d.textPredicate().withOperand()})
 	}
@@ -417,28 +420,64 @@ func (d QueryDraft) clamp() QueryDraft {
 	return d
 }
 
-func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
+// TextEditor projects the same cursor state used by query editing actions.
+func (d QueryDraft) TextEditor(id, label string, pattern bool) TextInput {
+	editor, value := d.termInput, d.terms
+	if pattern {
+		editor, value = d.patternInput, d.PatternText()
+	}
+	if editor.Value() != value {
+		editor = NewTextInput(id, label, value, "insert", nil, nil)
+	}
+	editor.id, editor.label, editor.mode = id, label, "insert"
+	return editor
+}
+
+func (d QueryDraft) updateTextEditor(edit func(TextInput) TextInput) QueryDraft {
 	if d.EditingPattern() {
+		before := d.TextEditor("", "", true)
+		d.patternInput = edit(before)
+		if d.patternInput.Value() == before.Value() {
+			return d
+		}
 		if d.mode == QueryGroup {
-			return d.withGroupExpr(editQueryText(d.groups[d.row], text, backspace))
+			return d.withGroupExpr(d.patternInput.Value())
 		}
 		p := d.textPredicate().withOperand()
-		p.Value = editQueryText(p.Value, text, backspace)
+		p.Value = d.patternInput.Value()
 		return d.withAlternatives([]PropertyPredicate{p})
 	}
 	if d.zone != QueryInput {
 		return d
 	}
-	if backspace {
-		d.terms = editQueryText(d.terms, "", true)
-		d.skipColon = false
+	before := d.TextEditor("", "", false)
+	d.termInput = edit(before)
+	d.terms = d.termInput.Value()
+	if d.terms == before.Value() {
+		return d
 	}
+	d.skipColon = false
+	return d.clamp()
+}
+
+func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
+	if backspace {
+		d.skipColon = false
+		return d.updateTextEditor(TextInput.Backspace)
+	}
+	if d.EditingPattern() {
+		return d.updateTextEditor(func(input TextInput) TextInput { return input.Insert(text) })
+	}
+	if d.zone != QueryInput {
+		return d
+	}
+	editor := d.TextEditor("", "", false)
 	for _, ch := range text {
 		if unicode.IsSpace(ch) {
 			continue
 		}
 		if !d.showInputBar {
-			d.terms += string(ch)
+			editor = editor.Insert(string(ch))
 			continue
 		}
 		if d.skipColon {
@@ -448,26 +487,20 @@ func (d QueryDraft) editText(text string, backspace bool) QueryDraft {
 			}
 		}
 		if ch == '#' {
-			d.terms = "#"
+			editor = editor.Clear().Insert("#")
 			continue
 		}
 		mode := QueryMode(strings.ToLower(string(ch)))
-		if strings.HasSuffix(d.terms, "#") && validQueryMode(mode) {
-			d.mode, d.terms, d.badge, d.row, d.slot, d.skipColon = mode, "", 0, 0, 0, true
+		if strings.HasSuffix(editor.Value(), "#") && editor.Cursor() == len([]rune(editor.Value())) && validQueryMode(mode) {
+			d.mode, d.badge, d.row, d.slot, d.skipColon = mode, 0, 0, 0, true
+			editor = editor.Clear()
 		} else {
-			d.terms += string(ch)
+			editor = editor.Insert(string(ch))
 		}
 	}
+	d.termInput, d.terms = editor, editor.Value()
 	d.editingPattern = false
 	return d.clamp()
-}
-
-func editQueryText(text, addition string, backspace bool) string {
-	if backspace && text != "" {
-		runes := []rune(text)
-		return string(runes[:len(runes)-1])
-	}
-	return text + addition
 }
 
 func (d QueryDraft) switchMode(mode QueryMode) QueryDraft {
@@ -484,7 +517,7 @@ func (d QueryDraft) enterFilter() QueryDraft {
 }
 
 func (d QueryDraft) clearFilter() QueryDraft {
-	d.terms, d.skipColon = "", false
+	d.terms, d.skipColon, d.termInput = "", false, TextInput{}
 	return d.exitInput()
 }
 
@@ -792,6 +825,7 @@ func (d QueryDraft) toggle() QueryDraft {
 
 func (d QueryDraft) commitMode() QueryDraft {
 	d.zone, d.terms, d.badge, d.skipColon, d.editingPattern = QueryBadges, "", 0, false, false
+	d.termInput = TextInput{}
 	if d.showInputBar {
 		d.zone = QueryInput
 	}

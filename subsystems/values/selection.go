@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 )
 
 func (r Region) selectionCapabilities() []Capability {
@@ -16,6 +15,9 @@ func (r Region) selectionCapabilities() []Capability {
 		}
 		if Args(r.viewParams).Bool("autoFilter", false) {
 			caps = append(caps, r.searchCapability(Region.searchOptions))
+			if r.input != nil && r.input.inheritKeyMode {
+				caps = append(caps, r.input.scopedEditingCapabilities(r.Ref())...)
+			}
 		}
 		return caps
 	}
@@ -64,16 +66,24 @@ func (r Region) commitSelection(rs RunState, _ Args) RunState {
 }
 
 func (r Region) searchOptions(args Args) Region {
-	query := r.nav.Filter().Query
+	editor := NewTextInput(r.ID()+"/option-filter", "/", r.nav.Filter().Query, "insert", nil, nil)
+	if r.input != nil && r.input.inheritKeyMode {
+		editor = *r.input
+	}
+	editor.inheritKeyMode = true
+	editor.onEdit = Region.applyOptionFilter
 	switch args.String("action", "type") {
 	case "clear":
-		query = ""
+		editor = editor.Clear()
 	case "backspace":
-		_, size := utf8.DecodeLastRuneInString(query)
-		query = query[:len(query)-size]
+		editor = editor.Backspace()
 	default:
-		query += args.String("text", "")
+		editor = editor.Insert(args.String("text", ""))
 	}
+	return r.WithInput(editor).applyOptionFilter(editor.Value())
+}
+
+func (r Region) applyOptionFilter(query string) Region {
 	r.nav = r.nav.filterOptions(query)
 	return r
 }

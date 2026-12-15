@@ -35,7 +35,9 @@ type TextInput struct {
 	hierarchyDraft  *hierarchyDraft
 	aboveTree       bool
 	saveOnEscape    bool
-	lineBreaks      bool
+	singleLineOnly  bool
+	inheritKeyMode  bool
+	onEdit          func(Region, string) Region
 	exclusiveKeys   bool
 
 	placement           string
@@ -79,7 +81,7 @@ func (t TextInput) withCommand(args Args) TextInput {
 	submitArgs[field] = "$step.input"
 	close := t.onCancel
 	t.saveOnEscape = args.Bool("saveOnEscape", false)
-	t.lineBreaks = args.Bool("lineBreaks", false)
+	t.singleLineOnly = !args.Bool("lineBreaks", true)
 	t.onSubmit = func(rs RunState, text string, options Args) RunState {
 		nonempty := strings.TrimSpace(text) != ""
 		settings := rs.Screen().Top().Page().Settings()
@@ -95,17 +97,22 @@ func (t TextInput) withCommand(args Args) TextInput {
 	return t
 }
 
-func (t TextInput) ID() string        { return t.id }
-func (t TextInput) Label() string     { return t.label }
-func (t TextInput) Value() string     { return t.value }
-func (t TextInput) Title() string     { return t.label }
-func (t TextInput) Mode() string      { return t.mode }
-func (t TextInput) Cursor() int       { return t.cursor }
-func (t TextInput) KillRing() string  { return t.killRing }
-func (t TextInput) NounKind() string  { return "text" }
-func (t TextInput) LocalMode() string { return t.mode }
+func (t TextInput) ID() string       { return t.id }
+func (t TextInput) Label() string    { return t.label }
+func (t TextInput) Value() string    { return t.value }
+func (t TextInput) Title() string    { return t.label }
+func (t TextInput) Mode() string     { return t.mode }
+func (t TextInput) Cursor() int      { return t.cursor }
+func (t TextInput) KillRing() string { return t.killRing }
+func (t TextInput) NounKind() string { return "text" }
+func (t TextInput) LocalMode() string {
+	if t.inheritKeyMode {
+		return ""
+	}
+	return t.mode
+}
 func (t TextInput) ExclusiveKeys() bool {
-	return t.exclusiveKeys || t.mode == "insert" || t.mode == "normal" && t.placement == ""
+	return t.exclusiveKeys || t.LocalMode() == "insert" || t.LocalMode() == "normal" && t.placement == ""
 }
 
 // ExclusiveCaptureKeys also isolates capture bindings when this input explicitly traps keys.
@@ -120,7 +127,13 @@ func (t TextInput) KeyScope() Ref {
 func (t TextInput) Ref() Ref                { return runtimeRef(t.properties, "text", t.id) }
 func (t TextInput) IsCollectionQuery() bool { return t.collectionQuery }
 func (t TextInput) BindingFacts() Map {
-	return Map{"inputEmpty": t.Value() == "", "unifiedFilter": t.unifiedFilter, "filterQueryControls": t.queryControls}
+	return Map{
+		"inputEmpty":          t.Value() == "",
+		"unifiedFilter":       t.unifiedFilter,
+		"filterQueryControls": t.queryControls,
+		"hasCompletions":      len(t.choices) > 0,
+		"inheritsKeyMode":     t.inheritKeyMode,
+	}
 }
 
 // IsUnifiedFilter reports whether the input owns the unified collection filter.
@@ -185,7 +198,7 @@ func (t TextInput) Fingerprint() TextInputFingerprint {
 		InlinePlacement:     t.inlinePlacement,
 		AboveTree:           t.aboveTree,
 		SaveOnEscape:        t.saveOnEscape,
-		LineBreaks:          t.lineBreaks,
+		LineBreaks:          t.AllowsMultiline(),
 		ExclusiveKeys:       t.exclusiveKeys,
 		Placement:           t.placement,
 		CompletionIndex:     t.completionIndex,
@@ -258,8 +271,14 @@ func (t TextInput) Insert(text string) TextInput { return t.replace(t.cursor, t.
 func (t TextInput) Clear() TextInput             { return t.replace(0, len([]rune(t.value)), "") }
 func (t TextInput) Backspace() TextInput         { return t.replace(t.cursor-1, t.cursor, "") }
 func (t TextInput) DeleteForward() TextInput     { return t.replace(t.cursor, t.cursor+1, "") }
-func (t TextInput) LineStart() TextInput         { return t.move(0) }
-func (t TextInput) LineEnd() TextInput           { return t.move(len([]rune(t.value))) }
+func (t TextInput) LineStart() TextInput         { return t.move(t.lineStartIndex()) }
+func (t TextInput) LineEnd() TextInput {
+	cursor := t.lineEndIndex()
+	if t.mode == "normal" {
+		cursor = max(t.lineStartIndex(), cursor-1)
+	}
+	return t.move(cursor)
+}
 
 // WithCursor positions the cursor at a rune offset, clamped to the buffer.
 func (t TextInput) WithCursor(cursor int) TextInput { return t.move(cursor) }
@@ -276,18 +295,19 @@ func (t TextInput) kill(start, end int) TextInput {
 	t.killRing = string(runes[start:end])
 	return t.replace(start, end, "")
 }
-func (t TextInput) KillToStart() TextInput { return t.kill(0, t.cursor) }
-func (t TextInput) KillToEnd() TextInput   { return t.kill(t.cursor, len([]rune(t.value))) }
+func (t TextInput) KillToStart() TextInput { return t.kill(t.lineStartIndex(), t.cursor) }
+func (t TextInput) KillToEnd() TextInput   { return t.kill(t.cursor, t.lineEndIndex()) }
 func (t TextInput) Yank() TextInput        { return t.Insert(t.killRing) }
 
 func (t TextInput) Transpose() TextInput {
 	runes := []rune(t.value)
-	if len(runes) < 2 || t.cursor == 0 {
+	start, end := t.lineStartIndex(), t.lineEndIndex()
+	if end-start < 2 || t.cursor == start {
 		return t
 	}
-	right := min(t.cursor, len(runes)-1)
+	right := min(t.cursor, end-1)
 	runes[right-1], runes[right] = runes[right], runes[right-1]
-	return t.replace(0, len(runes), string(runes)).move(right + 1)
+	return t.replace(right-1, right+1, string(runes[right-1:right+1])).move(right + 1)
 }
 
 func (t TextInput) Undo() TextInput {
@@ -297,7 +317,7 @@ func (t TextInput) Undo() TextInput {
 	prior := t.undo[len(t.undo)-1]
 	t.undo = slices.Clone(t.undo[:len(t.undo)-1])
 	t.value = prior.value
-	return t.move(prior.cursor)
+	return t.move(prior.cursor).resetCompletion()
 }
 
 // WithHistory copies caller-owned history and starts browsing at the draft.

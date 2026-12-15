@@ -223,7 +223,7 @@ func TestDefaultBindings(t *testing.T) {
 		"esc->text.enterNormal",
 		"tab->text.cycleFilterMode",
 		"shift+tab->text.toggleSearchMode",
-		"alt+y->paste.after",
+		"alt+y->text.yank", "alt+y->paste.after",
 		"ctrl+a->text.lineStart",
 		"home->text.lineStart",
 		"ctrl+e->text.lineEnd",
@@ -419,7 +419,16 @@ func TestDefaultBindings(t *testing.T) {
 func TestCaptureBindings(t *testing.T) {
 	e := newEngine(t)
 	captures := e.Open().CaptureBindings()
-	wantBound(t, captures,
+	readline := []string{
+		"ctrl+a->text.lineStart", "home->text.lineStart", "ctrl+e->text.lineEnd", "end->text.lineEnd",
+		"ctrl+b->text.charBack", "left->text.charBack", "ctrl+f->text.charForward", "right->text.charForward",
+		"alt+b->text.wordBack", "ctrl+left->text.wordBack", "alt+f->text.wordForward", "ctrl+right->text.wordForward",
+		"ctrl+h->text.backspace", "ctrl+d->text.deleteForward", "delete->text.deleteForward",
+		"ctrl+w->text.killWordBack", "alt+backspace->text.killWordBack", "alt+d->text.killWordForward",
+		"ctrl+u->text.killToStart", "ctrl+k->text.killToEnd", "ctrl+y->text.yank", "ctrl+t->text.transpose", "ctrl+_->text.undo",
+	}
+	lineBreaks := []string{"shift+enter->text.linebreak", "alt+enter->text.linebreak"}
+	before := []string{
 		"/->view.filter", "/->view.filter", "g /->library.man.promptSearch", "g e->view.switches",
 		"enter->list.accept", "space->list.accept", "q->ui.run", "esc->ui.run",
 		"enter->text.enterInsert", "space->text.enterInsert", "enter->query.activateControl", "space->query.activateControl",
@@ -450,9 +459,12 @@ func TestCaptureBindings(t *testing.T) {
 		"enter->region.openTab",
 		"enter->text.submit", "esc->text.cancel", "tab->view.filterControl", "alt+s->view.filterControl",
 		"alt+o->view.filterControl", "alt+g->view.filterControl", "alt+v->view.filterControl", "alt+f->view.filterControl", "alt+m->text.cycleFilterMode",
-		"up->text.completionPrevious", "down->text.completionNext", "tab->text.completionAccept", "enter->text.completionAccept",
+		"up->text.completionPrevious", "ctrl+p->text.completionPrevious",
+		"down->text.completionNext", "ctrl+n->text.completionNext", "tab->text.completionAccept", "enter->text.completionAccept",
 		"ctrl+c->text.cancel", "ctrl+c->text.cancel", "esc->text.commit",
-		"shift+enter->text.linebreak", "alt+enter->text.linebreak", "tab->text.adjust", "shift+tab->text.adjust", "backspace->text.adjust",
+	}
+	after := []string{
+		"tab->text.adjust", "shift+tab->text.adjust", "backspace->text.adjust",
 		"M->nounExplorer.toggleMode", "T->nounExplorer.pickScope", "enter->nounExplorer.openTarget",
 		"space->nounExplorer.toggleBehavior", "C->nounExplorer.compare", "P->noun.shortestPath", "o->nounExplorer.overrideBehavior",
 		"from:badgeKeys->picker.chooseHint",
@@ -498,7 +510,13 @@ func TestCaptureBindings(t *testing.T) {
 		"m->collection.toggleSelect", "V->collection.toggleSelectAll", "Q->work.dispatch",
 		"ctrl+s->text.submit", "esc->text.cancel", "class:any->text.captureKey",
 		"class:any->bindingMatrix.change", "esc->bindingMatrix.change",
-		"class:any->bindingMatrix.change", "esc->bindingMatrix.change")
+		"class:any->bindingMatrix.change", "esc->bindingMatrix.change",
+	}
+	wantBound(t, captures, slices.Concat(before,
+		readline, lineBreaks, // Query terms.
+		readline, lineBreaks, // Query pattern.
+		readline, []string{"alt+y->text.yank"}, lineBreaks, // Option filter.
+		lineBreaks, after)...)
 	for _, c := range captures {
 		if !c.Capture {
 			t.Errorf("%v is not a capture rule", c.Keys)

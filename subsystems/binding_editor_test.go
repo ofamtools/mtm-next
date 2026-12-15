@@ -174,9 +174,23 @@ func TestBindingEditorLiveReferences(t *testing.T) {
 			if !slices.ContainsFunc(picker.Nav().Items().Items(), func(r values.Record) bool { return r.Field("value").DisplayText() == "browse" }) {
 				t.Fatal("multi-picker lacks live modes")
 			}
+			h.key("ctrl+x")
+			h.key("ctrl+a")
+			_, picker = h.screen.Top().Page().FocusedLeaf()
+			for _, row := range picker.Nav().Items().Items() {
+				if checked, _ := row.Field("selected").AsBool(); !checked {
+					t.Fatalf("Ctrl+A outside the filter did not select %s", row.Title())
+				}
+			}
+			h.key("ctrl+x")
 			h.key("ctrl+u")
 			h.text("query-")
 			h.key("ctrl+a")
+			_, picker = h.screen.Top().Page().FocusedLeaf()
+			if input, ok := picker.Input(); !ok || input.Cursor() != 0 || input.Value() != "query-" {
+				t.Fatalf("Ctrl+A in filter: editor=%v cursor=%d value=%q", ok, input.Cursor(), input.Value())
+			}
+			h.key("alt+a")
 			_, picker = h.screen.Top().Page().FocusedLeaf()
 			for _, row := range picker.Nav().Items().Items() {
 				checked, _ := row.Field("selected").AsBool()
