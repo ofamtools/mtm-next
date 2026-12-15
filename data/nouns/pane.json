@@ -27,6 +27,13 @@
       "description": "agent harness or shell running in the pane"
     },
     {
+      "name": "agentProfile",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": ["agent.profile"],
+      "description": "agent profile selected for the pane launch"
+    },
+    {
       "name": "agentModel",
       "shareableAsContext": true,
       "type": "string",

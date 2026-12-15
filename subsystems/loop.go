@@ -171,6 +171,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	lifecycle := &values.PaneLifecycle{}
 	reader := paneLifecycleReader{newPeerReader(cfg.Over(rec.Reader())), lifecycle}
 	reader.panes, reader.pages = opts.panes, cfg.Pages()
+	reader.paneLifecycle = lifecycle
 	reader.entities = rec.EntityCache()
 	reader.deps = rec.DependencyIndex()
 	if syncer, ok := rec.Reader().(interface{ SyncLocalWrites() }); ok {

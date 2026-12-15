@@ -685,9 +685,7 @@ func (r *ViewRegistry) buildTree(in values.ViewInput) (ochazukeui.ViewNode, erro
 					}
 				}
 			}
-			tree := outlineProjection{outline: outline, records: set.Items(), input: in, views: r}
-			return newNodeBuilder(r.treeView(in, "tree", tree.nodes(0), set.Len())).
-				WithProp("active", selected).WithProp("selected", selected).Node(), nil
+			return r.buildOutlineTree(in, outline, set, selected)
 		}
 	}
 	if in.Nav != nil && len(in.Nav.Groups()) > 0 {

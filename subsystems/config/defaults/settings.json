@@ -194,6 +194,7 @@
   {"key": "work.lanesScope", "value": "scope", "options": ["scope", "project"], "description": "Lanes on the Work page: scope (the lanes closest to the picked project, task, sub-task, or pane) or project (every lane of the owning project)."},
   {"key": "work.rootLanesOnly", "value": true, "description": "Show each matched child lane's root lane (walking its parent lanes to the top), once, instead of the child lane."},
   {"key": "work.dispatchIncludeChildren", "value": true, "description": "Dispatching a parent task from Work also enqueues every descendant task, in outline order."},
+  {"key": "work.outlineAgentStatus", "value": true, "description": "Show live agent thread state, unread replies, and pending question indicators on Task Outline rows."},
   {"key": "canvas.view", "value": "cards", "description": "Template for the review card collection."},
   {"key": "canvas.layout", "value": "", "description": "Canvas region layout: split by default, columns, or rows."},
   {"key": "relate.defaultKind", "value": "", "description": "Default relation kind for R (record.pickRelate). Empty asks with \"related\" first; set e.g. \"related\" to skip the kind picker."},

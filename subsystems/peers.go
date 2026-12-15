@@ -11,15 +11,16 @@ import (
 // peer's kind reads from that peer, every other kind from primary. The UI
 // reads through it, so a peer's records open and page like any other.
 type peerReader struct {
-	primary   values.GraphReader
-	peers     map[string]values.GraphReader
-	readers   []values.GraphReader
-	subjects  []subjectReader
-	panes     values.PaneLiveness
-	pages     values.PageSource
-	entities  *values.EntityCache
-	deps      *values.DependencyIndex
-	syncLocal interface{ SyncLocalWrites() }
+	primary       values.GraphReader
+	peers         map[string]values.GraphReader
+	readers       []values.GraphReader
+	subjects      []subjectReader
+	panes         values.PaneLiveness
+	paneLifecycle *values.PaneLifecycle
+	pages         values.PageSource
+	entities      *values.EntityCache
+	deps          *values.DependencyIndex
+	syncLocal     interface{ SyncLocalWrites() }
 }
 
 var (
@@ -62,6 +63,9 @@ func (r peerReader) RecordBindingFactNames(values.Record) []string { return []st
 func (r peerReader) RecordBindingFacts(record values.Record) values.Map {
 	if record.Kind() != "pane" {
 		return nil
+	}
+	if r.paneLifecycle != nil && r.paneLifecycle.PaneExited(record.Ref().ID) {
+		return values.Map{"liveProcess": false}
 	}
 	var cfg values.PanesNavConfig
 	if r.pages != nil {

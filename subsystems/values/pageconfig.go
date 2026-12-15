@@ -240,6 +240,7 @@ type SourceConfig struct {
 	OtherRelatedLimit        int                   `json:"otherRelatedLimit,omitempty"`
 	OtherRelatedLimitSetting string                `json:"otherRelatedLimitSetting,omitempty"`
 	Via                      []string              `json:"via,omitempty"`
+	ViaWhere                 Map                   `json:"viaWhere,omitempty"` // filters targets reached through Via, keeping direct links
 	Activity                 *ActivityConfig       `json:"activity,omitempty"`
 	ActivityFrom             string                `json:"activityFrom,omitempty"`
 	ActivityView             string                `json:"activityView,omitempty"`

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,9 @@ func (p *Prototype) registerTaskThreadSteps(steps map[string]func(values.RunStat
 	steps["task.replyFollowUp"] = p.stepTaskReplyFollowUp
 	steps["task.setBaseDir"] = p.stepTaskSetBaseDir
 	steps["task.setAgentProfile"] = p.stepTaskSetAgentProfile
+	steps["task.pickAgentProfile"] = p.stepTaskPickAgentProfile
+	steps["task.peekPane"] = p.stepTaskPeekPane
+	steps["task.answerThreadQuestion"] = p.stepTaskAnswerThreadQuestion
 }
 
 func (p *Prototype) stepTaskSendToAgent(rs values.RunState, args values.Args) values.RunState {
@@ -52,41 +56,89 @@ func (p *Prototype) stepTaskSendToAgent(rs values.RunState, args values.Args) va
 			return rs.Fail(fmt.Errorf("pane %s is no longer live", pane))
 		}
 	}
+	if _, provided := args["prompt"]; !provided && taskThreadInteractive(rs) {
+		return taskThreadInput(rs, args, "task", task, "Instructions (optional)", "", "task.sendToAgent", "prompt", false)
+	}
 	return p.deliverTaskThread(rs, args, task, pane, defaults, args.String("prompt", ""), false)
 }
 
 func (p *Prototype) pickThreadDispatchPane(rs values.RunState, args values.Args, task values.Ref, defaults data.TaskDefaults) values.RunState {
-	rec, err := p.reader.Load(task)
+	active, err := p.taskLivePanes(task)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	current, _ := rec.Field("agentDispatchedPane").AsRef()
 	panes, err := p.reader.Query(values.QuerySpec{Kind: data.KindPane})
 	if err != nil {
 		return rs.Fail(err)
 	}
-	rows := []values.Map{{"title": "+ New agent pane (" + p.taskLaunchLabel(defaults) + ")", "newPane": true}}
-	for _, pane := range panes.Items() {
+	onTask := make(map[values.Ref]bool, len(active))
+	var rows []values.Map
+	for _, pane := range active {
 		ref := pane.Ref()
-		if !p.threadPaneLive(ref.ID) {
-			continue
+		onTask[ref] = true
+		state := cmp.Or(pane.Field("runStatus").DisplayText(), "live")
+		if state == "unknown" || state == "dead" || state == "exited" {
+			state = "live"
 		}
-		title := cmp.Or(pane.Title(), ref.ID)
-		if ref == current {
-			title += " · current pane"
-		}
+		title := "Send to active pane: " + cmp.Or(pane.Title(), ref.ID) + " (" + state + ")"
 		rows = append(rows, values.Map{"title": title, "pane": ref})
 	}
-	pickerArgs := make(values.Args, len(args)+1)
-	maps.Copy(pickerArgs, args)
-	pickerArgs["task"] = task
+	rows = append(rows,
+		values.Map{"title": "+ New agent pane (" + p.taskLaunchLabel(defaults) + ")", "newPane": true},
+		values.Map{"title": "+ New agent with profile…", "newPane": true, "chooseProfile": true},
+	)
+	for _, pane := range panes.Items() {
+		ref := pane.Ref()
+		if !onTask[ref] && p.threadPaneLive(ref.ID) {
+			rows = append(rows, values.Map{"title": cmp.Or(pane.Title(), ref.ID), "pane": ref})
+		}
+	}
 	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": "Send task to agent", "items": rows},
 		func(state values.RunState, row values.Record) values.RunState {
-			picked := maps.Clone(pickerArgs)
-			picked["newPane"] = row.Field("newPane").Value
+			picked := cloneTaskThreadArgs(args)
+			picked["task"] = task
+			picked["newPane"], _ = row.Field("newPane").AsBool()
 			picked["pane"], _ = row.Field("pane").AsRef()
-			return state.WithScreen(state.Screen().Pop()).Invoke(values.Command{Verb: "task.sendToAgent", Args: picked})
+			state = state.WithScreen(state.Screen().Pop())
+			if choose, _ := row.Field("chooseProfile").AsBool(); choose {
+				return p.pickTaskThreadProfile(state, false, func(state values.RunState, ref values.Ref) values.RunState {
+					picked["agentProfile"] = ref
+					return state.Invoke(values.Command{Verb: "task.sendToAgent", Args: picked})
+				})
+			}
+			return state.Invoke(values.Command{Verb: "task.sendToAgent", Args: picked})
 		})
+}
+
+func (p *Prototype) taskLivePanes(task values.Ref) ([]values.Record, error) {
+	record, err := p.reader.Load(task)
+	if err != nil {
+		return nil, err
+	}
+	current, _ := record.Field("agentDispatchedPane").AsRef()
+	related, err := p.reader.Related(task, data.KindPane)
+	if err != nil {
+		return nil, err
+	}
+	panes := make([]values.Record, 0, len(related))
+	for _, pane := range related {
+		if pane.Kind() == data.KindPane && p.threadPaneLive(pane.Ref().ID) {
+			panes = append(panes, pane)
+		}
+	}
+	slices.SortStableFunc(panes, func(a, b values.Record) int {
+		if a.Ref() == current {
+			if b.Ref() == current {
+				return 0
+			}
+			return -1
+		}
+		if b.Ref() == current {
+			return 1
+		}
+		return strings.Compare(b.Field("updatedAt").DisplayText(), a.Field("updatedAt").DisplayText())
+	})
+	return panes, nil
 }
 
 func (p *Prototype) stepTaskReplyFollowUp(rs values.RunState, args values.Args) values.RunState {
@@ -100,13 +152,18 @@ func (p *Prototype) stepTaskReplyFollowUp(rs values.RunState, args values.Args) 
 	default:
 		return rs.Fail(fmt.Errorf("unknown follow-up target %q", mode))
 	}
-	message, provided := args["message"].(string)
-	if !provided && taskThreadInteractive(rs) {
-		return taskThreadInput(rs, args, "ref", ref, "Follow-up message", "", "task.replyFollowUp", "message", true)
-	}
 	target, err := p.store.ResolveThreadFollowUpTarget((data.Record{Kind: ref.Kind, ID: ref.ID}).Ref(), p.threadPaneLive)
 	if err != nil {
 		return rs.Fail(err)
+	}
+	task := values.Ref(target.Task)
+	message, provided := args["message"].(string)
+	if !provided && taskThreadInteractive(rs) {
+		label, err := p.threadReplyLabel(task.ID)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		return taskThreadInput(rs, args, "ref", ref, label, "", "task.replyFollowUp", "message", true)
 	}
 	profile, err := optionalThreadRef(args, "agentProfile", data.KindAgentProfile)
 	if err != nil {
@@ -118,32 +175,63 @@ func (p *Prototype) stepTaskReplyFollowUp(rs values.RunState, args values.Args) 
 			return rs.Fail(err)
 		}
 	}
-	if target.Live && mode == "auto" && taskThreadInteractive(rs) {
-		return p.pickThreadFollowUpPane(rs, args, ref, target)
+	var pane values.Ref
+	if mode != "new" {
+		if target.Live {
+			pane = values.Ref(target.Pane)
+		} else {
+			panes, err := p.taskLivePanes(task)
+			if err != nil {
+				return rs.Fail(err)
+			}
+			if len(panes) > 0 {
+				pane = panes[0].Ref()
+			}
+		}
 	}
-	pane := values.Ref{}
-	if target.Live && mode != "new" {
-		pane = values.Ref(target.Pane)
-	}
-	return p.deliverTaskThread(rs, args, values.Ref(target.Task), pane, target.Defaults, message, true)
+	return p.deliverTaskThread(rs, args, task, pane, target.Defaults, message, true)
 }
 
-func (p *Prototype) pickThreadFollowUpPane(rs values.RunState, args values.Args, ref values.Ref, target data.FollowUpTarget) values.RunState {
-	pane, _ := p.reader.Load(values.Ref(target.Pane))
-	title := cmp.Or(pane.Title(), target.Pane.ID)
-	rows := []values.Map{
-		{"title": "Reply in existing pane (" + title + ")", "target": "existing"},
-		{"title": "Send to new pane (" + p.taskLaunchLabel(target.Defaults) + ")", "target": "new"},
+func (p *Prototype) threadReplyLabel(taskID string) (string, error) {
+	thread, err := p.store.ThreadForDispatch(taskID)
+	if err != nil {
+		return "", err
 	}
-	pickerArgs := make(values.Args, len(args)+1)
-	maps.Copy(pickerArgs, args)
-	pickerArgs["ref"] = ref
-	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": "Send follow-up", "items": rows},
-		func(state values.RunState, row values.Record) values.RunState {
-			picked := maps.Clone(pickerArgs)
-			picked["target"] = row.Field("target").DisplayText()
-			return state.WithScreen(state.Screen().Pop()).Invoke(values.Command{Verb: "task.replyFollowUp", Args: picked})
-		})
+	for _, message := range slices.Backward(thread.Messages) {
+		if message.AuthorKind != "agent" {
+			continue
+		}
+		summary := strings.Join(strings.Fields(cmp.Or(message.Body, message.Title, message.Details)), " ")
+		if summary != "" {
+			return "Reply to " + cmp.Or(message.AuthorLabel, "agent") + " · " + shortThreadSummary(summary), nil
+		}
+	}
+	task, err := p.reader.Load(values.Ref{Kind: data.KindTask, ID: taskID})
+	if err != nil {
+		return "", err
+	}
+	source := values.SourceConfig{From: values.SourceRelated, Kind: data.KindTurn, Via: []string{data.KindPane},
+		ViaWhere: values.Map{"task": ""}, SortBy: "createdAt"}
+	nav, err := source.RelatedNav("Turns", task, task.Route(""), p.reader)
+	if err != nil {
+		return "", err
+	}
+	for _, turn := range slices.Backward(nav.Items().Items()) {
+		if summary := shortThreadSummary(turn.Field("summary").DisplayText()); summary != "" {
+			return "Reply to agent · " + summary, nil
+		}
+	}
+	return "Follow-up message", nil
+}
+
+func shortThreadSummary(summary string) string {
+	const maxRunes = 85
+	summary = strings.Join(strings.Fields(summary), " ")
+	runes := []rune(summary)
+	if len(runes) > maxRunes {
+		return string(runes[:maxRunes-1]) + "…"
+	}
+	return summary
 }
 
 func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task, pane values.Ref, defaults data.TaskDefaults, message string, followUp bool) values.RunState {
@@ -153,11 +241,6 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	thread, err := p.store.ThreadForDispatch(task.ID)
 	if err != nil {
 		return rs.Fail(err)
-	}
-	if followUp {
-		if err := p.appendOwnerThreadMessage(rs, args, task.ID, message); err != nil {
-			return rs.Fail(err)
-		}
 	}
 	spawned := pane.IsZero()
 	thread.PaneID = pane.ID
@@ -174,11 +257,15 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 				parent = host.ID
 			}
 		}
-		rs = p.stepPaneSpawn(rs, values.Args{
+		spawnArgs := values.Args{
 			"task": task.ID, "project": thread.ProjectID, "title": thread.Title,
 			"cwd": defaults.DefaultDir, "harness": defaults.Harness, "model": defaults.Model,
 			"prompt": prompt, "by": args["by"], "parentPane": parent,
-		})
+		}
+		if profile := values.Ref(defaults.AgentProfile); !profile.IsZero() {
+			spawnArgs["agentProfile"] = profile
+		}
+		rs = p.stepPaneSpawn(rs, spawnArgs)
 		if rs.Err() != nil {
 			return rs
 		}
@@ -207,10 +294,8 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	if err != nil {
 		return rs.Fail(err)
 	}
-	if !followUp {
-		if err := p.appendOwnerThreadMessage(rs, args, task.ID, message); err != nil {
-			return rs.Fail(err)
-		}
+	if err := p.appendOwnerThreadMessage(rs, args, task.ID, pane.ID, message); err != nil {
+		return rs.Fail(err)
 	}
 	rs = rs.WithValue("", values.Map{"task": task, "pane": pane, "spawned": spawned})
 	if taskThreadInteractive(rs) {
@@ -219,12 +304,12 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	return rs
 }
 
-func (p *Prototype) appendOwnerThreadMessage(rs values.RunState, args values.Args, taskID, message string) error {
+func (p *Prototype) appendOwnerThreadMessage(rs values.RunState, args values.Args, taskID, paneID, message string) error {
 	if strings.TrimSpace(message) == "" {
 		return nil
 	}
 	_, _, err := p.records.AppendTaskNote(data.AppendTaskNoteInput{
-		TaskID: taskID, Body: message, AuthorKind: "owner",
+		TaskID: taskID, Body: message, AuthorKind: "owner", PaneID: paneID,
 	}, callActorID(rs, args))
 	return err
 }
@@ -284,13 +369,7 @@ func (p *Prototype) stepTaskSetAgentProfile(rs values.RunState, args values.Args
 	}
 	if _, provided := args["agentProfile"]; !provided {
 		if taskThreadInteractive(rs) {
-			region, ok := rs.Screen().Top().Page().FocusedRegion()
-			if ok {
-				return region.PickReference(rs, p.reader, "modal.picker", "Default agent profile", data.KindAgentProfile,
-					func(state values.RunState, picked any) values.RunState {
-						return p.setTaskDefault(state, args, task, "defaultAgentProfile", picked)
-					})
-			}
+			return p.stepTaskPickAgentProfile(rs, args)
 		}
 		return rs.Fail(errors.New("agentProfile is required; use null to inherit"))
 	}
@@ -315,10 +394,7 @@ func taskThreadInteractive(rs values.RunState) bool {
 }
 
 func taskThreadInput(rs values.RunState, args values.Args, key string, ref values.Ref, label, initial, verb, field string, skipBlank bool) values.RunState {
-	input := maps.Clone(args)
-	if input == nil {
-		input = values.Args{}
-	}
+	input := cloneTaskThreadArgs(args)
 	input[key] = ref
 	input["label"], input["initial"] = label, initial
 	input["submitVerb"], input["submitField"], input["skipBlank"] = verb, field, skipBlank
@@ -330,16 +406,30 @@ func taskActionRef(rs values.RunState, args values.Args, key, kind string) (valu
 	if err != nil {
 		return values.Ref{}, err
 	}
+	matches := func(ref values.Ref) bool {
+		if ref.IsZero() {
+			return false
+		}
+		if kind == "" {
+			return ref.Kind == data.KindTask || ref.Kind == data.KindNote
+		}
+		return ref.Kind == kind
+	}
 	if ref.IsZero() {
 		subject, _ := rs.Value("$subject")
-		ref, _ = values.Args{"subject": subject}.Ref("subject")
-	}
-	if ref.IsZero() {
-		if id := callTaskID(rs, nil); id != "" {
-			ref = values.Ref{Kind: data.KindTask, ID: id}
+		if picked, _ := (values.Args{"subject": subject}).Ref("subject"); matches(picked) {
+			ref = picked
 		}
 	}
-	if ref.IsZero() || kind != "" && ref.Kind != kind {
+	if ref.IsZero() {
+		if route := rs.Screen().ActiveRoute(); route.Ref != nil && matches(*route.Ref) {
+			ref = *route.Ref
+		}
+	}
+	if ref.IsZero() {
+		ref = values.Ref{Kind: data.KindTask, ID: callTaskID(rs, nil)}
+	}
+	if !matches(ref) {
 		return values.Ref{}, fmt.Errorf("%s requires a %s reference", key, cmp.Or(kind, "note or task"))
 	}
 	return ref, nil
@@ -365,4 +455,10 @@ func optionalThreadRef(args values.Args, key, kind string) (values.Ref, error) {
 		return values.Ref{}, fmt.Errorf("invalid %s reference", key)
 	}
 	return ref, nil
+}
+
+func cloneTaskThreadArgs(args values.Args) values.Args {
+	out := make(values.Args, len(args))
+	maps.Copy(out, args)
+	return out
 }

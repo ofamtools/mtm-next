@@ -113,7 +113,11 @@ func TestConfiguredRecordEnterRouteAndAction(t *testing.T) {
 	if picker.ActiveRoute().View != "modal.picker" {
 		t.Fatalf("configured verb opened %s", picker.FormatSummary())
 	}
-	assertTitles(t, collectionRegion(t, picker).Nav(), "Open", "Yank value", "Yank property…", "Mark read", "Relate…", "Inspect properties (Show)")
+	assertTitles(t, collectionRegion(t, picker).Nav(),
+		"Open", "Yank value", "Yank property…",
+		"Send to agent", "Reply to agent", "Agent conversation", "Peek at live pane", "Choose agent profile",
+		"Mark read", "Relate…", "Inspect properties (Show)",
+	)
 	edit = listKeys(t, p, picker, "enter")
 	if edit.ActiveRoute().View != "edit" {
 		t.Fatalf("Open choice opened %s", edit.FormatSummary())

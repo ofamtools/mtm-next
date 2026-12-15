@@ -1,7 +1,7 @@
 {
   "id": "classic_task_threads",
   "title": "Classic · Thread",
-  "description": "Classic thread chat: the thread's messages as a transcript of cards.",
+  "description": "Read task messages and linked questions, and see agent pane status.",
   "origin": "classic",
   "legacyKind": "modal",
   "defaultContainer": "overlay",
@@ -30,12 +30,13 @@
       "id": "threads.transcript",
       "kind": "list",
       "viewKey": "cards",
-      "titleFrom": "record",
-      "mode": "browse",
+      "mode": "task-thread",
       "columns": [
         "body",
         "authorLabel",
-        "authorKind"
+        "authorKind",
+        "details",
+        "readStatus"
       ],
       "viewParams": {
         "cardGap": 1,
@@ -47,7 +48,51 @@
         "from": "related",
         "kind": "note",
         "sortBy": "createdAt"
+      },
+      "title": "Conversation · r Reply",
+      "baseMode": "browse",
+      "heightPct": 60
+    },
+    {
+      "id": "threads.questions",
+      "title": "Questions · a Answer",
+      "kind": "list",
+      "mode": "task-thread",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "prompt",
+        "status",
+        "answer"
+      ],
+      "source": {
+        "from": "related",
+        "kind": "question",
+        "sortBy": "createdAt",
+        "via": ["pane"],
+        "viaWhere": {"task": ""}
+      }
+    },
+    {
+      "id": "threads.panes",
+      "title": "Agent Panes",
+      "kind": "list",
+      "mode": "task-thread",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "runStatus",
+        "agentProfile",
+        "harness"
+      ],
+      "source": {
+        "from": "related",
+        "kind": "pane",
+        "sortBy": "updatedAt"
       }
     }
-  ]
+  ],
+  "layout": "rows",
+  "focus": "threads.transcript"
 }
