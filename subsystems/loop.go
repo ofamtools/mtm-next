@@ -408,9 +408,11 @@ func (t *TurnCoordinator) ApplyEvaluation(ev values.InputEvent) (bool, error) {
 	if fx, ok := eval.TimeoutEffect(); ok {
 		t.effects = append(t.effects, fx)
 	}
+	_, beforeInput := t.screen.Top().Page().FocusedLeaf()
 	if t.applyInput(eval, ev) {
 		return true, nil
 	}
+	t.autoReplayTypeBuffer(ev, beforeInput)
 	return false, t.syncRefreshTop()
 }
 
@@ -431,7 +433,13 @@ func (t *TurnCoordinator) applyInput(eval values.Evaluation, ev values.InputEven
 
 func (t *TurnCoordinator) applyRun(run values.ActionRun) {
 	t.screen = run.Screen()
-	t.effects = append(t.effects, run.Effects()...)
+	for _, effect := range run.Effects() {
+		if effect.Kind == "key.replay" {
+			t.replayKey(effect.Key)
+		} else {
+			t.effects = append(t.effects, effect)
+		}
+	}
 	if run.Failed() {
 		t.screen = t.screen.Notify(run.ErrorToast())
 	}

@@ -171,7 +171,7 @@ func AnalyzeRules(rules []values.BindingRule, verbs []values.VerbSpec) map[strin
 				if guardsDisjoint(a.rule, b.rule) || modesDisjoint(a.rule, b.rule) {
 					continue
 				}
-				if a.rule.NounKind == b.rule.NounKind && a.rule.Mode == b.rule.Mode && a.rule.Capture == b.rule.Capture {
+				if a.rule.NounKind == b.rule.NounKind && a.rule.Mode == b.rule.Mode && a.rule.Capture == b.rule.Capture && a.rule.Priority == b.rule.Priority {
 					summaryA := fmt.Sprintf("collides with %s (%s) on %s", b.rule.Verb, formatScope(b.rule), formatTrigger(a.rule))
 					summaryB := fmt.Sprintf("collides with %s (%s) on %s", a.rule.Verb, formatScope(a.rule), formatTrigger(b.rule))
 					appendConflict(out, BindingConflict{
@@ -346,6 +346,12 @@ func shadowReason(winner, loser values.BindingRule) (string, bool) {
 		return "capture binding intercepts before non-capture binding", true
 	}
 	if winner.Capture != loser.Capture {
+		return "", false
+	}
+	if winner.Priority != loser.Priority {
+		if winner.Priority > loser.Priority && captureOverlaps(winner, loser) {
+			return fmt.Sprintf("priority %d precedes priority %d", winner.Priority, loser.Priority), true
+		}
 		return "", false
 	}
 

@@ -17,6 +17,7 @@ import (
 func TestConfigEditorMultiSelect(t *testing.T) {
 	t.Parallel()
 	h := newConfigEditorHarness(t)
+	setSetting(t, h.proto, "list.typeBuffer.mode", "instant-filter")
 	ref := values.Ref{Kind: "binding", ID: "multi-test"}
 	_, err := h.proto.Config().Create(ref.Kind, values.Map{
 		"id": ref.ID, "nounKind": "app", "keys": []string{"f23"}, "verb": "app.help",

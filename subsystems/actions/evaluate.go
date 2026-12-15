@@ -44,7 +44,11 @@ func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Eva
 	if key, ok := ev.(values.KeyEvent); ok && key.Key != "" {
 		candidate = bindingCandidate(key.Key, screen.Chord().Keys())
 	}
-	chain := newBindingTable(e.open(), e.globals).build(screen.ResponderPath(e.appRoot), candidate)
+	table := newBindingTable(e.open(), e.globals)
+	if key, ok := ev.(values.KeyEvent); ok {
+		table.event = values.Map{"key": key.Key, "text": key.Text, "bindingReplay": key.BindingReplay}
+	}
+	chain := table.build(screen.ResponderPath(e.appRoot), candidate)
 	switch in := ev.(type) {
 	case values.KeyEvent:
 		return e.evalKey(in, screen, chain)
@@ -67,6 +71,7 @@ func (e *engine) Chain(screen values.Screen, catalog values.Catalog) values.Resp
 
 // BindingTable combines live capabilities with the catalog's binding rules.
 type BindingTable struct {
+	event   values.Map
 	catalog values.Catalog
 	globals map[string]StepFunc
 }
@@ -84,7 +89,7 @@ func (t BindingTable) build(path []values.Capable, candidate func(values.Binding
 	byName := capabilities.Mapping(path)
 	settings := pathSettings(path)
 	focusMode := focusedMode(path)
-	enabled := bindingAvailabilityWith(path, settings, focusMode, candidate)
+	enabled := bindingAvailabilityWith(path, settings, focusMode, candidate, t.event)
 	pickerOverlay := inPickerOverlay(path)
 	all := t.captureBindings(path, byName, focusMode, settings, enabled, pickerOverlay)
 	for depth, obj := range path {
@@ -470,12 +475,18 @@ func captureRank(lb values.LiveBinding) int {
 	return 1
 }
 
-// sortByPrecedence orders bindings: capture first, then depth ascending, then
-// exact keys before classes, from more to less specific.
+// sortByPrecedence orders bindings by capture, priority, depth, then
+// exact keys before classes. Zero priority retains the original depth ordering.
 func sortByPrecedence(all []values.LiveBinding) {
 	slices.SortStableFunc(all, func(a, b values.LiveBinding) int {
 		if d := captureRank(a) - captureRank(b); d != 0 {
 			return d
+		}
+		if a.Rule.Priority != b.Rule.Priority {
+			if a.Rule.Priority > b.Rule.Priority {
+				return -1
+			}
+			return 1
 		}
 		if d := precedenceDepth(a) - precedenceDepth(b); d != 0 {
 			return d
@@ -600,7 +611,7 @@ func compileDispatch(live []values.LiveBinding) DispatchLevels {
 		entries, classes = nil, nil
 	}
 	for i, lb := range live {
-		if i > 0 && (live[i-1].Capture != lb.Capture || precedenceDepth(live[i-1]) != precedenceDepth(lb)) {
+		if i > 0 && (live[i-1].Capture != lb.Capture || precedenceDepth(live[i-1]) != precedenceDepth(lb) || live[i-1].Rule.Priority != lb.Rule.Priority) {
 			flush()
 		}
 		if len(lb.Keys) > 0 {
@@ -767,6 +778,7 @@ func commandFor(lb values.LiveBinding, ev values.KeyEvent, byClass bool) values.
 	maps.Copy(args, lb.Rule.Args)
 	if byClass {
 		text := keyText(ev)
+		args["event"] = ev
 		args["key"] = values.LiteralText(ev.Key)
 		args["text"] = text
 		if isReference(text) {

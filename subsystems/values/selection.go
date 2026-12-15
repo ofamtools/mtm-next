@@ -15,17 +15,17 @@ func (r Region) selectionCapabilities() []Capability {
 			r.collectionCapability("list.setSelection", "select options", Region.setSelection),
 		}
 		if Args(r.viewParams).Bool("autoFilter", false) {
-			caps = append(caps, r.collectionCapability("picker.search", "filter options", Region.searchOptions))
+			caps = append(caps, r.searchCapability(Region.searchOptions))
 		}
 		return caps
 	}
 	if rec, ok := r.Selected(); ok && r.onSelect != nil {
-		return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker), {
+		return []Capability{r.searchCapability(Region.searchPicker), {
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState { return r.onSelect(rs, rec) },
 		}}
 	}
-	return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker)}
+	return []Capability{r.searchCapability(Region.searchPicker)}
 }
 
 func (r Region) searchPicker(args Args) Region {

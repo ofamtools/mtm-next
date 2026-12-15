@@ -332,7 +332,7 @@ func TestNoUnboundedUIQueries(t *testing.T) {
 			t.Errorf("subtitle = %v", table.props["subtitle"])
 		}
 		// list.prevPage is not offered on page 1; > turns the page.
-		if proto.Actions().Evaluate(values.KeyEvent{Key: "<", Text: "<"}, screen).Ready() {
+		if cmd, _ := proto.Actions().Evaluate(values.KeyEvent{Key: "<", Text: "<"}, screen).Command(); cmd.Verb == "list.prevPage" {
 			t.Error("list.prevPage is offered on page 1")
 		}
 		screen, frame, _, err := proto.Step(screen, values.KeyEvent{Key: ">", Text: ">"}, target)

@@ -403,6 +403,9 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	params["paneID"] = r.PaneID()
 	params["title"] = r.Title()
 	params["mode"] = r.LocalMode()
+	if settings := p.page.Settings(); settings != nil && !sameSettingsReader(settings, snap.source) {
+		params["typeBufferMode"] = settings.String("list.typeBuffer.mode", "buffer")
+	}
 	params["columns"] = r.Columns()
 	params["scroll"] = r.ScrollOffset(routeKey)
 	params["active"] = r.FormField()
@@ -507,6 +510,9 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 // AttachInput places a region's active input in front of its content.
 func (p RegionProjector) AttachInput(r values.Region, id string, content ochazukeui.ViewNode) ([]ochazukeui.ViewNode, string) {
 	prefix := p.richOutlineHeader(r, id)
+	if r.TypeBuffer() != "" {
+		prefix = append(prefix, typeBufferBar(r, id))
+	}
 	if len(prefix) > 0 {
 		content.Box.MinH = max(1, content.Box.MinH)
 	}

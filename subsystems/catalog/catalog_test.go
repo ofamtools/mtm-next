@@ -251,6 +251,7 @@ func TestDefaultBindings(t *testing.T) {
 	)
 	wantBound(t, e.ForNoun("list").Bindings("browse"),
 		"alt+d->record.compareVariants", "alt+i->record.inspectVariant",
+		"class:graphic->picker.search",
 		"j->list.down",
 		"down->list.down",
 		"k->list.up",
@@ -404,6 +405,8 @@ func TestCaptureBindings(t *testing.T) {
 	captures := e.Open().CaptureBindings()
 	wantBound(t, captures,
 		"g g->grid.top", "G->grid.bottom", "h->grid.left", "left->grid.left", "l->grid.right", "right->grid.right", "j->grid.down", "down->grid.down", "k->grid.up", "up->grid.up", "space->ui.openDetails", "enter->ui.openDetails",
+		"/->list.bufferToFilter", "enter->list.bufferReplay", "esc->list.bufferReplay", "ctrl+[->list.bufferReplay",
+		"backspace->list.bufferBackspace", "ctrl+u->list.bufferClear", "class:graphic->picker.search",
 		"ctrl+s->quickAdd.submit", "esc->ui.run",
 		"/->list.filter", "y->yank.copy", "enter->route.open",
 		"enter->library.man.select", "/->library.man.promptSearch", "R->library.man.refresh",
@@ -445,7 +448,7 @@ func TestCaptureBindings(t *testing.T) {
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
-		"ctrl+c->app.cancel", "class:graphic->picker.search", "class:paste->picker.search",
+		"ctrl+c->app.cancel", "/->list.filter", "class:graphic->picker.search", "class:paste->picker.search",
 		"ctrl+n->list.down", "ctrl+p->list.up", "ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
 		"ctrl+a->terminal.leader", "f->theme.cycleFocus",
 		"l->graph.moveRight", "right->graph.moveRight", "h->graph.moveLeft", "left->graph.moveLeft",
@@ -484,7 +487,7 @@ func TestBindAndUnbind(t *testing.T) {
 	original := bound(open.Noun("list").Bindings("browse"))
 	wantRules := len(original)
 
-	rule := values.BindingRule{Mode: "browse", Keys: []string{"x"}, Verb: "list.clear", Args: values.Args{"confirm": true}, AwaitChar: true}
+	rule := values.BindingRule{Mode: "browse", Keys: []string{"x"}, Verb: "list.clear", Args: values.Args{"confirm": true}, AwaitChar: true, Priority: 10}
 	res, err := e.ForNoun("list").Bind(rule) // the profile fills in its own kind
 	if err != nil {
 		t.Fatal(err)
@@ -493,7 +496,7 @@ func TestBindAndUnbind(t *testing.T) {
 		t.Errorf("revision after Bind = %d (engine %d), want 1", res.Rev(), e.Rev())
 	}
 	rec := res.Record()
-	if rec.Kind() != BindingKind || rec.Raw()["nounKind"] != "list" || rec.Raw()["verb"] != "list.clear" || rec.Raw()["awaitChar"] != true {
+	if rec.Kind() != BindingKind || rec.Raw()["nounKind"] != "list" || rec.Raw()["verb"] != "list.clear" || rec.Raw()["awaitChar"] != true || rec.Raw()["priority"] != 10 {
 		t.Errorf("saved record = %v %v", rec.Ref(), rec.Raw())
 	}
 	if !slices.Contains(res.ChangedFields(), "verb") {
@@ -501,7 +504,7 @@ func TestBindAndUnbind(t *testing.T) {
 	}
 
 	last := func(rules []values.BindingRule) values.BindingRule { return rules[len(rules)-1] }
-	if got := last(e.ForNoun("list").Bindings("browse")); got.Verb != "list.clear" || got.Args["confirm"] != true || !got.AwaitChar {
+	if got := last(e.ForNoun("list").Bindings("browse")); got.Verb != "list.clear" || got.Args["confirm"] != true || !got.AwaitChar || got.Priority != 10 {
 		t.Errorf("ForNoun does not see the new rule: %+v", got)
 	}
 	if got := last(e.Open().Noun("list").Bindings("browse")); got.Verb != "list.clear" {

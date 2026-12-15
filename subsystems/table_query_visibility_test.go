@@ -194,7 +194,7 @@ func TestIndexTableShowAllHideAllOnlySelectedAndHiddenProperties(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	screen := listKeys(t, proto, proto.UI().Mount(page), "1")
+	screen := proto.UI().Mount(page)
 	region := collectionRegion(t, screen)
 	defaultCols, _ := tableNode(t, proto, screen, region.ID()).props["columns"].([]string)
 
