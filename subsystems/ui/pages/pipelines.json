@@ -1,123 +1,37 @@
 {
   "id": "pipelines",
   "title": "Pipelines",
-  "description": "Main pipeline workspace: browse runs, steps, unrefined ideas, and agent questions with live record details.",
-  "focus": "catalog",
-  "layout": "three-pane",
-  "layoutSetting": "pipelines.layout",
+  "description": "Live-Nav pipeline workspace: browse runs, QA checklists, ideas, queues, launch kits, definitions, providers, playground, and settings.",
+  "splitRatioSetting": "pipelines.navWidth",
+  "splitRatioMax": 40,
   "live": true,
+  "focus": "nav",
   "regions": [
     {
-      "id": "types",
-      "title": "Workspace",
+      "id": "nav",
+      "title": "Pipelines",
       "kind": "nav",
+      "tabTarget": "focus",
       "baseMode": "browse",
-      "viewKey": "table",
-      "columns": [
-        "plural",
-        "count"
-      ],
-      "source": {
-        "from": "nouns",
-        "kinds": [
-          "pipeline.run",
-          "pipeline.step",
-          "concept",
-          "question"
-        ]
-      }
-    },
-    {
-      "id": "catalog",
-      "title": "Runs & Queues",
-      "kind": "list",
-      "baseMode": "browse",
-      "viewKey": "table",
-      "viewKeys": [
-        "table",
-        "tree",
-        "cards",
-        "rich"
-      ],
-      "decorators": [
-        "flag_gutter"
-      ],
-      "follows": "types",
-      "outline": {
-        "status": "runStatus",
-        "richHeader": {
-          "badges": [
-            "runStatus",
-            "requireQA"
-          ],
-          "actions": [
-            {
-              "label": "Start Pipeline",
-              "command": "pipeline.start"
-            },
-            {
-              "label": "Check Run",
-              "command": "pipeline.check",
-              "args": {
-                "run": "$ref"
-              }
-            },
-            {
-              "label": "Check Conflicts",
-              "command": "pipeline.conflicts"
-            },
-            {
-              "label": "Open QA",
-              "command": "pipeline.qa.open",
-              "args": {
-                "run": "$ref"
-              }
-            },
-            {
-              "label": "Complete QA",
-              "command": "pipeline.qa.complete",
-              "args": {
-                "run": "$ref"
-              }
-            },
-            {
-              "label": "Refine Ideas",
-              "command": "pipeline.ideas.refine",
-              "args": {
-                "ideas": [
-                  "$ref"
-                ]
-              }
-            },
-            {
-              "label": "Seed Defaults",
-              "command": "pipeline.presets.seed"
-            },
-            {
-              "label": "Config",
-              "command": "route.open",
-              "args": {
-                "view": "pipeline_config"
-              }
-            }
-          ]
-        }
+      "viewKey": "sections",
+      "viewParams": {
+        "sectionGap": true
       },
       "source": {
-        "from": "query",
-        "queryFilter": true,
-        "sortBy": "updatedAt"
+        "from": "items",
+        "projection": "pipeline.nav",
+        "groupBy": "section"
       }
     },
     {
-      "id": "detail",
-      "title": "Detail",
+      "id": "focus",
+      "title": "Workspace",
       "kind": "detail",
-      "viewKey": "show",
-      "follows": "catalog",
-      "source": {
-        "from": "record"
-      }
+      "follows": "nav",
+      "followMode": "route",
+      "innerTabs": true,
+      "mode": "inner-tabs",
+      "tabReturn": "nav"
     }
   ]
 }

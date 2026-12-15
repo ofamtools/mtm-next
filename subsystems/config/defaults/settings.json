@@ -12,7 +12,7 @@
 
   {"key":"show.focusViews","value":true,"description":"Offer schema-driven Show focus views while retaining every editable property."},
   {"key":"ui.showViewSwitcherDropdown","value":true,"description":"Show the view picker dropdown pill on every region with multiple views.", "switchLabel": "View-Switcher Dropdown","switchGroup": "View","switchContexts": ["*"]},
-  {"key":"ui.viewLabels","value":{"show":{"title":"Overview","description":"Every property of this record"}},"description":"Labels and descriptions for region view choices."},
+  {"key":"ui.viewLabels","value":{"show":{"title":"Overview","description":"Every property of this record"},"mockup_neon_a":{"title":"Neon A · Playbooks","label":"Neon A","description":"Dense ops workbench, KPI strip, stacked run cards, bottom conflict table"},"mockup_neon_b":{"title":"Neon B · Runbooks","label":"Neon B","description":"Visual flow-canvas studio, phase arrows, single-step QA & Ideas wizard"},"mockup_opus":{"title":"Opus 5.5 · Blueprints","label":"Opus 5.5","description":"Master-detail rail, embedded conflict/questions, 3-col Ideas board"},"mockup_fable":{"title":"Fable 5.2 · Profiles","label":"Fable 5.2","description":"Clean stacked cards, numbered QA & Ideas flow, expandable matrices"}},"description":"Labels and descriptions for region view choices."},
   {"key":"db.path","value":"","description":"SQLite database path for Matomeru Next. An empty path uses database discovery."},
   {"key":"db.startupPrompt","value":true,"description":"Offer database choices when Matomeru Next discovers a legacy database."},
   {"key":"db.backupBeforeSync","value":true,"description":"Back up the database before synchronization and the retired database before cutover."},
@@ -292,6 +292,8 @@
   {"key": "pipeline.resources.maxActiveWorktrees", "value": 8, "description": "Gate creating additional worktrees when active worktree count reaches this limit."},
   {"key": "pipeline.resources.autoPurgeWhenIdle", "value": true, "description": "Automatically purge configured cache directories when disk is low and all workers are idle."},
   {"key": "pipelines.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipelines page region layout: default workspace geometry, three-pane, columns, or rows."},
+  {"key": "pipelines.navWidth", "value": 24, "description": "Width, in percent, of the Pipelines Live-Nav rail, up to 40."},
+  {"key": "pipelines.mockupView", "value": "mockup_neon_a", "options": ["mockup_neon_a", "mockup_neon_b", "mockup_opus", "mockup_fable"], "description": "Main content mockup view style on the Pipelines workspace (switch live with g V)."},
   {"key": "pipeline_config.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Config page region layout: default workspace geometry, three-pane, columns, or rows."},
   {"key": "context_presets.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Context Presets page region layout: default workspace geometry, three-pane, columns, or rows."},
   {"key": "pipeline_playground.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Playground page region layout: default workspace geometry, three-pane, columns, or rows."}

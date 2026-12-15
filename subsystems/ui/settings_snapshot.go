@@ -4,6 +4,7 @@ import (
 	"maps"
 	"math"
 	"reflect"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -146,13 +147,21 @@ func (s *settingsSnapshot) splitRatio(page values.Page, fallback int) int {
 				ratio = v
 			}
 		}
-	} else if s.hasIndexListWidth {
+	} else if s.hasIndexListWidth && isIndexSplitPage(page) {
 		ratio = s.indexListWidth
 	}
 	if limit := page.SplitRatioMax(); limit > 0 {
 		ratio = max(1, min(ratio, limit))
 	}
 	return ratio
+}
+
+func isIndexSplitPage(page values.Page) bool {
+	if page.Layout() != "" || page.SplitRatioSetting() != "" {
+		return false
+	}
+	return strings.Contains(strings.ToLower(page.ID()), "index") ||
+		strings.Contains(strings.ToLower(page.Route().View), "index")
 }
 
 func (s *settingsSnapshot) pickerHints(pageSettings values.SettingsReader) (enabled bool, modes, alphabet string) {

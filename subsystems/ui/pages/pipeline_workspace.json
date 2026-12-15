@@ -1,0 +1,53 @@
+{
+  "id": "pipeline_workspace",
+  "title": "Pipeline Workspace",
+  "titleFrom": "param.title",
+  "description": "Main pipeline workspace screen rendered with switchable interactive mockup views.",
+  "live": true,
+  "focus": "main",
+  "regions": [
+    {
+      "id": "main",
+      "title": "Pipeline Workspace",
+      "titleFrom": "param.title",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "mockup_neon_a",
+      "viewKeySetting": "pipelines.mockupView",
+      "viewKeys": [
+        "mockup_neon_a",
+        "mockup_neon_b",
+        "mockup_opus",
+        "mockup_fable"
+      ],
+      "viewParams": {
+        "viewLabels": {
+          "mockup_neon_a": {
+            "title": "Neon A · Playbooks",
+            "label": "Neon A",
+            "description": "Dense ops workbench, KPI strip, stacked run cards, bottom conflict table"
+          },
+          "mockup_neon_b": {
+            "title": "Neon B · Runbooks",
+            "label": "Neon B",
+            "description": "Visual flow-canvas studio, phase arrows, single-step QA & Ideas wizard"
+          },
+          "mockup_opus": {
+            "title": "Opus 5.5 · Blueprints",
+            "label": "Opus 5.5",
+            "description": "Master-detail rail, embedded conflict/questions, 3-col Ideas board"
+          },
+          "mockup_fable": {
+            "title": "Fable 5.2 · Profiles",
+            "label": "Fable 5.2",
+            "description": "Clean stacked cards, numbered QA & Ideas flow, expandable matrices"
+          }
+        }
+      },
+      "source": {
+        "from": "items",
+        "projection": "pipeline.screen"
+      }
+    }
+  ]
+}
