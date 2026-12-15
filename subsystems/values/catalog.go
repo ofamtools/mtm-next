@@ -155,6 +155,7 @@ type BindingRule struct {
 	Args        Args     `json:"args,omitempty"`
 	AwaitChar   bool     `json:"awaitChar,omitempty"`
 	Capture     bool     `json:"capture,omitempty"`
+	Priority    int      `json:"priority,omitempty"`    // higher values win within each capture tier
 	ExceptModes []string `json:"exceptModes,omitempty"` // focused modes in which the rule does not dispatch
 	IfSetting   string   `json:"ifSetting,omitempty"`   // boolean setting that enables the rule
 	When        string   `json:"when,omitempty"`        // guard over responder facts

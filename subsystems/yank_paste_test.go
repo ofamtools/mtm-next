@@ -405,7 +405,11 @@ func TestYankPasteKeysCanBeFreed(t *testing.T) {
 		t.Fatalf("# left the pin %q", pin())
 	}
 	clipSet(t, p, "keys.yankPaste", false)
-	vimStep(t, p, screen, "y", "p")
+	buffered := vimStep(t, p, screen, "y")
+	if collectionRegion(t, buffered).TypeBuffer() != "y" {
+		t.Fatal("freed yank key did not enter the key buffer")
+	}
+	vimStep(t, p, buffered, "ctrl+u", "p")
 	if pin() == "pinned" || held.text != "" {
 		t.Fatalf("freed keys: pin %q, copied %q", pin(), held.text)
 	}

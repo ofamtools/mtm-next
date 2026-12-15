@@ -89,7 +89,8 @@ func TestFilesKeyboardActions(t *testing.T) {
 	if route := screen.ActiveRoute(); route.View != "files" || len(launched) != 4 || !slices.Equal(launched[3], []string{"open", doc}) {
 		t.Fatalf("file default handler route = %+v", route)
 	}
-	press("6", "-")
+	// Clear unmatched numeric input before the next file binding.
+	press("6", "ctrl+u", "-")
 	assertRows(root, "empty", "sub")
 	press("j", "l")
 	assertRows(sub, "report.html")

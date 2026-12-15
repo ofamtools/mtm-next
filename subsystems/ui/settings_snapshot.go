@@ -42,6 +42,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		hintAlphabet = s.String("picker.hintAlphabet", "")
 	}
 	base := values.Map{
+		"typeBufferMode":           s.String("list.typeBuffer.mode", "buffer"),
 		"inPlaceCursor":            s.Bool("input.inPlaceCursor", true),
 		"renderMarkdown":           s.Bool("outline.renderMarkdown", true),
 		"layout":                   s.String("show.layout", "dossier"),

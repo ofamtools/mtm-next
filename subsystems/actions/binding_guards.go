@@ -2,6 +2,7 @@ package actions
 
 import (
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -35,23 +36,35 @@ func bindingAvailability(path []values.Capable, candidate func(values.BindingRul
 	return bindingAvailabilityWith(path, pathSettings(path), focusedMode(path), candidate)
 }
 
-func bindingAvailabilityWith(path []values.Capable, settings values.SettingsReader, mode string, candidate func(values.BindingRule) bool) func(values.BindingRule) bool {
-	var (
-		factsLoaded bool
-		facts       values.Map
-	)
-	loadFacts := func() values.Map {
-		if !factsLoaded {
-			env := values.Map{}
-			for _, subject := range slices.Backward(path) {
-				if source, ok := subject.(interface{ BindingFacts() values.Map }); ok {
-					maps.Copy(env, source.BindingFacts())
+func bindingAvailabilityWith(path []values.Capable, settings values.SettingsReader, mode string, candidate func(values.BindingRule) bool, events ...values.Map) func(values.BindingRule) bool {
+	event := values.Map{"bindingReplay": false, "key": "", "text": ""}
+	for _, fields := range events {
+		maps.Copy(event, fields)
+	}
+	loaded := make(map[int]values.Map)
+	loadFacts := func(expression string) values.Map {
+		env := values.Map{}
+		names, all := guardFactNames(expression)
+		if all || len(names) > 0 {
+			for i := len(path) - 1; i >= 0; i-- {
+				subject := path[i]
+				if described, ok := subject.(interface{ BindingFactNames() ([]string, bool) }); ok && !all {
+					possible, known := described.BindingFactNames()
+					if known && !slices.ContainsFunc(possible, func(name string) bool { return slices.Contains(names, name) }) {
+						continue
+					}
 				}
+				facts, cached := loaded[i]
+				if !cached {
+					if source, ok := subject.(interface{ BindingFacts() values.Map }); ok {
+						facts = source.BindingFacts()
+					}
+					loaded[i] = facts
+				}
+				maps.Copy(env, facts)
 			}
-			facts = values.Map{"facts": env}
-			factsLoaded = true
 		}
-		return facts
+		return values.Map{"facts": env, "event": event}
 	}
 	return func(rule values.BindingRule) bool {
 		if !bindingSettingEnabled(rule.IfSetting, settings) {
@@ -64,7 +77,7 @@ func bindingAvailabilityWith(path []values.Capable, settings values.SettingsRead
 			return false
 		}
 		guard, err := parseBindingGuard(rule.When)
-		return err == nil && guard.Eval(loadFacts())
+		return err == nil && guard.Eval(loadFacts(rule.When))
 	}
 }
 
@@ -87,4 +100,25 @@ func bindingCandidate(key string, prefix []string) func(values.BindingRule) bool
 		return len(rule.Keys) > len(prefix) && slices.Equal(rule.Keys[:len(prefix)], prefix) &&
 			rule.Keys[len(prefix)] == key
 	}
+}
+
+var factReference = regexp.MustCompile(`\bfacts(?:\.([[:alnum:]_]+))?`)
+
+// guardFactNames conservatively includes references inside literals too: extra
+// reads are safe, while every actual identifier must retain its provider.
+func guardFactNames(source string) (names []string, all bool) {
+	// The current expression lexer uses ASCII identifiers. Conservatively read
+	// all providers for non-ASCII syntax rather than truncate a future identifier.
+	if strings.IndexFunc(source, func(r rune) bool { return r > 127 }) >= 0 {
+		return nil, true
+	}
+	for _, match := range factReference.FindAllStringSubmatch(source, -1) {
+		if match[1] == "" {
+			return nil, true
+		}
+		if !slices.Contains(names, match[1]) {
+			names = append(names, match[1])
+		}
+	}
+	return names, false
 }

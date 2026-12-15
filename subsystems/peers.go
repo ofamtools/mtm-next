@@ -57,6 +57,8 @@ func (r peerReader) PaneProcessLive(pid int, command, harness string) bool {
 	return ok && probe.PaneProcessLive(pid, command, harness)
 }
 
+func (r peerReader) RecordBindingFactNames(values.Record) []string { return []string{"liveProcess"} }
+
 func (r peerReader) RecordBindingFacts(record values.Record) values.Map {
 	if record.Kind() != "pane" {
 		return nil

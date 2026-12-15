@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -85,5 +86,54 @@ func TestBindingGuardsCacheParsedExpressions(t *testing.T) {
 	wg.Wait()
 	if got := parses.Load(); got != 2 {
 		t.Fatalf("concurrent evaluations triggered extra parses: got %d, want 2", got)
+	}
+}
+
+type countedFactSubject struct {
+	factSubject
+	reads *int
+}
+
+func (s countedFactSubject) BindingFactNames() ([]string, bool) { return []string{"expensive"}, true }
+func (s countedFactSubject) BindingFacts() values.Map           { *s.reads++; return s.facts }
+
+func TestBindingGuardsReadOnlyRequestedProviders(t *testing.T) {
+	reads := 0
+	subject := countedFactSubject{factSubject: factSubject{facts: values.Map{"expensive": true}}, reads: &reads}
+	available := bindingAvailabilityWith([]values.Capable{subject, factSubject{facts: values.Map{"hasTypeBuffer": false}}}, nil, "", nil, values.Map{"bindingReplay": false})
+	if !available(values.BindingRule{When: "!event.bindingReplay"}) || reads != 0 {
+		t.Fatal("event guard read responder facts")
+	}
+	if available(values.BindingRule{When: "facts.hasTypeBuffer"}) || reads != 0 {
+		t.Fatal("unrelated fact queried expensive provider")
+	}
+	for range 2 {
+		if !available(values.BindingRule{When: "facts.expensive"}) {
+			t.Fatal("requested fact unavailable")
+		}
+	}
+	if reads != 1 {
+		t.Fatalf("provider reads=%d, want one cached read", reads)
+	}
+}
+
+func TestBindingGuardFactDemandIsConservative(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		names  []string
+		all    bool
+	}{
+		{source: "!event.bindingReplay"},
+		{source: "facts.first && facts.second && facts.first", names: []string{"first", "second"}},
+		{source: "facts.outer.inner", names: []string{"outer"}},
+		{source: "facts . first", all: true},
+		{source: `facts["first"]`, all: true},
+		{source: "facts.someÜ", all: true},
+		{source: "facts", all: true},
+	} {
+		names, all := guardFactNames(tc.source)
+		if all != tc.all || !slices.Equal(names, tc.names) {
+			t.Fatalf("%q demand=%v/all:%v, want %v/all:%v", tc.source, names, all, tc.names, tc.all)
+		}
 	}
 }

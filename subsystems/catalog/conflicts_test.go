@@ -273,3 +273,13 @@ func TestAnalyzeConflictsOnCatalogSnapshotAndLiveCatalog(t *testing.T) {
 		t.Error("snapshot AnalyzeConflicts did not flag reserved ? key")
 	}
 }
+
+func TestAnalyzeRulesPriority(t *testing.T) {
+	high := values.BindingRule{NounKind: "list", Mode: "browse", Keys: []string{"j"}, Verb: "list.down", Priority: 10}
+	low := values.BindingRule{NounKind: "list", Mode: "browse", Keys: []string{"j"}, Verb: "list.up", When: "facts.ready"}
+	verbs := []values.VerbSpec{{ID: "list.down"}, {ID: "list.up"}}
+	got := AnalyzeRules([]values.BindingRule{low, high}, verbs)
+	if hasConflict(got[RuleID(low)], ConflictExactCollision, RuleID(high)) || !hasConflict(got[RuleID(low)], ConflictShadowed, RuleID(high)) {
+		t.Fatalf("priority diagnostic=%+v", got)
+	}
+}

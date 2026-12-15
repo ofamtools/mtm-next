@@ -504,15 +504,6 @@ func (r Record) LocalMode() string { return r.mode }
 // InMode supplies the local binding mode of the surface presenting the record.
 func (r Record) InMode(mode string) Record { r.mode = mode; return r }
 
-// BindingFacts exposes runtime facts independently of editable properties.
-func (r Record) BindingFacts() Map {
-	facts := Map{"hasVariants": r.VariantCount() > 1}
-	if source, ok := r.reader.(interface{ RecordBindingFacts(Record) Map }); ok {
-		maps.Copy(facts, source.RecordBindingFacts(r))
-	}
-	return facts
-}
-
 // Capabilities returns live Noun.method actions valid for this Record.
 func (r Record) Capabilities() []Capability {
 	if r.writer == nil {

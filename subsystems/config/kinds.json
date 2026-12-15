@@ -444,6 +444,7 @@
         {"name": "verb", "label": "Verb", "kind": "ref", "refKind": "verb"},
         {"name": "args", "label": "Args", "kind": "object", "keyChoicesFrom": "verb.params"},
         {"name": "capture", "label": "Capture", "kind": "bool"},
+        {"name": "priority", "label": "Priority", "kind": "number"},
         {"name": "awaitChar", "label": "Await character", "kind": "bool"},
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "ref", "refKind": "setting"},
         {"name": "when", "label": "When", "kind": "text"},

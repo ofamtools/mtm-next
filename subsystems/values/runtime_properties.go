@@ -3,7 +3,7 @@ package values
 import "slices"
 
 func (r Region) runtimeProperties() Map {
-	return runtimeProperties(r.properties, Map{"title": runtimeTitle(r.Title(), r.Nav().Title(), string(r.Kind())), "regionKind": string(r.Kind()), "viewKey": r.ViewKey(), "mode": r.LocalMode(), "baseMode": r.BaseMode(), "follows": r.Follows(), "markdown": r.Markdown(), "paneID": r.PaneID(), "cursor": r.Nav().Window().Cursor}, r.Ref())
+	return runtimeProperties(r.properties, Map{"title": runtimeTitle(r.Title(), r.Nav().Title(), string(r.Kind())), "regionKind": string(r.Kind()), "viewKey": r.ViewKey(), "mode": r.LocalMode(), "baseMode": r.BaseMode(), "follows": r.Follows(), "markdown": r.Markdown(), "paneID": r.PaneID(), "cursor": r.Nav().Window().Cursor, "typeBuffer": r.TypeBuffer()}, r.Ref())
 }
 func (r Region) patchRuntime(patch Map) Region {
 	a := Args(patch)
@@ -17,6 +17,12 @@ func (r Region) patchRuntime(patch Map) Region {
 	r.follows = a.String("follows", r.follows)
 	r.markdown = a.String("markdown", r.markdown)
 	r.paneID = a.String("paneID", r.paneID)
+	if _, ok := patch["typeBuffer"]; ok {
+		r = r.ClearTypeBuffer()
+		for _, char := range a.String("typeBuffer", "") {
+			r = r.PushTypeBuffer(KeyEvent{Key: string(char), Text: string(char)})
+		}
+	}
 	if _, ok := patch["cursor"]; ok {
 		r = r.Move(Motion{Direction: DirTop, Unit: UnitEdge})
 		if cursor := a.Int("cursor", 0); cursor > 0 {

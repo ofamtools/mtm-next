@@ -593,6 +593,7 @@ func (r Region) Facts() Map {
 		}
 	}
 	facts := Map{
+		"hasTypeBuffer":  len(r.typeBuffer) > 0,
 		"outlineFocused": r.nav.outline != nil && !r.nav.outline.FocusRef().IsZero(),
 		"hasViews":       len(r.AvailableViews()) > 1,
 		"cardPaging":     r.CardPagingEnabled(),

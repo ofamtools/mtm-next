@@ -309,7 +309,7 @@ var (
 	validWhenExpr sync.Map // string -> struct{}
 
 	bindingRecordFields = []string{
-		"args", "awaitChar", "capture", "class", "exceptModes",
+		"args", "awaitChar", "capture", "priority", "class", "exceptModes",
 		"hint", "ifSetting", "keys", "keysFrom", "mode",
 		"nounKind", "unbind", "verb", "when",
 	}
@@ -403,6 +403,7 @@ func ruleRecord(rule values.BindingRule, id string) values.Record {
 		"verb":        rule.Verb,
 		"args":        args,
 		"capture":     rule.Capture,
+		"priority":    rule.Priority,
 		"awaitChar":   rule.AwaitChar,
 		"ifSetting":   rule.IfSetting,
 		"when":        rule.When,

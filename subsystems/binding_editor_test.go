@@ -167,6 +167,7 @@ func TestBindingEditorLiveReferences(t *testing.T) {
 			if choices := values.ResolveKeyChoices(record.Field("args"), record.Raw(), h.screen.Top().Page().Reader()); len(choices) != 0 {
 				t.Fatalf("args retained stale choices: %v", choices)
 			}
+			setSetting(t, h.proto, "list.typeBuffer.mode", "instant-filter")
 			focusBindingField(t, h, "exceptModes")
 			h.step(values.CommandEvent{Command: values.Command{Verb: "form.editField", Args: values.Args{"multiPicker": "multi_picker"}}})
 			_, picker := h.screen.Top().Page().FocusedLeaf()
