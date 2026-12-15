@@ -41,7 +41,6 @@ type paneInput struct {
 	lastHumanWrite time.Time
 	line           ptyhost.InputLine
 	liveClients    map[string]bool
-	liveEnteredAt  time.Time
 	released       bool // the last client left live mode with a wake already held
 }
 
@@ -118,7 +117,6 @@ func (s *Server) setLiveInput(client, pane string) string {
 		input.mu.Lock()
 		if len(input.liveClients) == 0 {
 			input.liveClients = make(map[string]bool)
-			input.liveEnteredAt = s.clock()
 			input.released = false
 		}
 		input.liveClients[client] = true
@@ -135,8 +133,7 @@ func (s *Server) setLiveInput(client, pane string) string {
 		input.mu.Lock()
 		delete(input.liveClients, client)
 		if len(input.liveClients) == 0 {
-			input.liveEnteredAt = time.Time{}
-			input.released = !input.line.Unsubmitted() && s.wakes.held(prev) > 0
+			input.released = s.wakes.held(prev) > 0
 		}
 		input.mu.Unlock()
 	}

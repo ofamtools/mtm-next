@@ -236,13 +236,15 @@ func (s *Server) canFlushWake(pane string, input *paneInput) (ready bool, waitFo
 	if settings.GuardUnsubmitted && input.line.Unsubmitted() {
 		return false, 0
 	}
-	if settings.HoldInLiveMode && input.released {
-		return true, 0
+	if settings.HoldInLiveMode {
+		if len(input.liveClients) > 0 {
+			return false, 0
+		}
+		if input.released {
+			return true, 0
+		}
 	}
 	activity := input.lastHumanWrite
-	if settings.HoldInLiveMode && input.liveEnteredAt.After(activity) {
-		activity = input.liveEnteredAt
-	}
 	if !activity.IsZero() && settings.QuietWindow > 0 {
 		if remaining := settings.QuietWindow - s.clock().Sub(activity); remaining > 0 {
 			return false, remaining
