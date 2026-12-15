@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -356,10 +357,21 @@ func listeningURL(addr *net.TCPAddr) string {
 }
 
 func main() {
-	if err := run(context.Background(), os.Args[1:], os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+	os.Exit(exitCode(run(context.Background(), os.Args[1:], os.Stdout), os.Stderr))
+}
+
+// exitCode reports err and returns the process's exit code. A trial that ran
+// has already reported its own failure, so only its code is passed on.
+func exitCode(err error, stderr io.Writer) int {
+	var trial trialExit
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &trial):
+		return int(trial)
 	}
+	fmt.Fprintln(stderr, err)
+	return 1
 }
 
 func run(ctx context.Context, args []string, stdout io.Writer) error {

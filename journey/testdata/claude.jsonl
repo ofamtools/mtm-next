@@ -1,0 +1,18 @@
+{"type": "summary", "summary": "x"}
+{"type": "user", "timestamp": "2026-12-15T10:00:00.000Z", "cwd": "/work/demo", "message": {"role": "user", "content": "Actually, let's rethink the modal primitive."}}
+{"type": "user", "timestamp": "2026-12-15T10:00:30Z", "cwd": "/work/demo", "message": {"role": "user", "content": "This is meta: actually pivot"}, "isMeta": true}
+{"type": "user", "timestamp": "2026-12-15T10:01:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "<system-reminder>should never appear</system-reminder>  Every single badge should always compose."}}
+{"type": "user", "timestamp": "2026-12-15T10:02:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "[mtm mail] note from x: actually pivot"}}
+{"type": "assistant", "message": {"role": "assistant", "content": "actually pivot"}}
+{"type": "user", "timestamp": "2026-12-15T10:03:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": [{"type": "tool_result", "content": "actually pivot", "tool_use_id": "t1"}]}}
+{"type": "user", "timestamp": "2026-12-15T10:04:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "You are a worker. Actually pivot now."}}
+{"type": "user", "timestamp": "2026-12-15T10:05:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "Some background first about the drawer and the list rendering so this turn is long enough to need a snippet window. Some background first about the drawer and the list rendering so this turn is long enough to need a snippet window. Actually I hate how the modal duplicates the list; it should always compose the same primitives. api_key=Zz9Yy8Xx7Ww6Vv5 sk-ant-A1b2C3d4E5f6G7h8J9k0 and more trailing words to push it well past the limit of one hundred sixty code points."}}
+{"type": "user", "timestamp": "2026-12-15T10:06:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "éactually not a marker, naïve-actually is one, café pivot too, pivotésimo is not; never mind and hard rule and UX."}}
+{"type": "user", "timestamp": "2026-12-15T10:07:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "sidechain actually pivot"}, "isSidechain": true}
+{"type": "user", "timestamp": "2026-12-15T10:08:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": [{"type": "text", "text": "I hate this."}, {"type": "image"}, {"type": "text", "text": "Tag it. Primitives, presets; encapsulation and delegate do not count."}]}}
+{"type": "user", "timestamp": "2026-12-15T10:09:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "ok note: read with `mtm msg inbox` now, actually"}}
+{"type": "user", "timestamp": "2026-12-15T10:10:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "<pasted_content id=\"1\">actually pivot primitive</pasted_content> keep this </system-reminder> words"}}
+{"type": "user", "timestamp": "2026-12-15T10:11:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "See https://github.com/acme/demo/pull/42 and commit 0a1b2c3d4e and `~/proj/demo/main.go`; no rather, scrap that workflow."}}
+{"type": "user", "timestamp": "2026-12-15T10:12:00Z", "message": {"role": "assistant", "content": "actually pivot"}}
+{"type": "user", "timestamp": "2026-12-15T10:13:00Z", "cwd": "/work/demo", "message": {"role": "user", "content": "plain turn without markers"}}
+{"type":"user","message":{"role":"user","content":"actually half

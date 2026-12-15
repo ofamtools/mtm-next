@@ -28,7 +28,8 @@ func Status(dir string) ([]StatusEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	out, err := run(dir, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".")
+	// Reading a status must not take the index lock from a concurrent commit.
+	out, err := run(dir, "--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".")
 	if err != nil {
 		return nil, err
 	}

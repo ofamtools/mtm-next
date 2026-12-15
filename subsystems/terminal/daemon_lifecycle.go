@@ -69,3 +69,21 @@ func StopDaemon(ctx context.Context, socketPath string) error {
 func ResetDaemon(ctx context.Context, socketPath string) error {
 	return daemon.Reset(ctx, socketPath)
 }
+
+// TrialDaemonConfig describes a daemon run from another build, with its whole
+// environment and every path stated.
+type TrialDaemonConfig struct {
+	Binary                                 string
+	Env                                    []string
+	SocketPath, DBPath, ConfigDir, LogPath string
+}
+
+// StartTrialDaemon starts a daemon from another build on its own socket and a
+// random MCP port, and returns the function that stops it.
+func StartTrialDaemon(ctx context.Context, cfg TrialDaemonConfig) (stop func(context.Context) error, err error) {
+	trial, err := daemon.StartTrial(ctx, daemon.TrialConfig(cfg))
+	if err != nil {
+		return nil, err
+	}
+	return trial.Stop, nil
+}

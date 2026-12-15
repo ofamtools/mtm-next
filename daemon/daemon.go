@@ -160,7 +160,9 @@ type Server struct {
 	// the background; nil without a store.
 	handoffs       *HandoffManager
 	turnSummarizer *TurnSummarizer
-	subagentRuns   sync.Mutex
+	// journeys saves design conversations as documents; nil without a store.
+	journeys     *JourneyCapture
+	subagentRuns sync.Mutex
 	// budget calls handoffs on each pane's budget ok -> warn edge.
 	budget paneBudgetWatch
 
@@ -233,6 +235,8 @@ func New(cfg Config) (*Server, error) {
 	if cfg.Store != nil {
 		srv.handoffs = newPaneHandoffs(cfg, clock)
 		srv.turnSummarizer = newTurnSummarizer(cfg, clock)
+		srv.journeys = newJourneyCapture(cfg, clock)
+		srv.journeys.laneOf = srv.claimedLane
 		srv.callbacks.enrich = srv.enrichAgentDone
 		disp := cfg.QueueDispatcher
 		if disp == nil {
@@ -440,6 +444,9 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		_ = os.Remove(s.socketPath)
 		s.wg.Wait()
 		s.turnSummarizer.Wait()
+		// After the listeners close: waiting captures run now, none is lost.
+		s.journeys.stop()
+		s.journeys.Wait()
 	})
 	return nil
 }
@@ -836,24 +843,7 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		return Response{OK: true}, true
 
 	case OpHookEvent:
-		ev := HookEvent{
-			PaneID:         req.PaneID,
-			Harness:        req.Harness,
-			Kind:           req.Kind,
-			State:          req.State,
-			Tool:           req.Tool,
-			Summary:        req.Summary,
-			Files:          req.Files,
-			Prompt:         req.Prompt,
-			Response:       req.Response,
-			FinalResponse:  req.FinalResponse,
-			SubagentID:     req.SubagentID,
-			SubagentAction: req.SubagentAction,
-			RequestID:      req.RequestID,
-			Payload:        req.Payload,
-			TimeoutMs:      req.TimeoutMs,
-			Usage:          req.Usage,
-		}
+		ev := hookEventFromRequest(req)
 		if ev.PaneID == "" {
 			ev.PaneID = req.ID
 		}
@@ -874,6 +864,7 @@ func (s *Server) handleRequest(req Request) (Response, bool) {
 		if s.cfg.Store != nil {
 			s.recordSubagentRun(ev)
 			s.indexHookEvent(ev)
+			s.journeys.Note(ev)
 		}
 		s.summarizePaneTitle(ev)
 		return Response{OK: true, InjectSteps: s.invocationNudge(ev)}, false

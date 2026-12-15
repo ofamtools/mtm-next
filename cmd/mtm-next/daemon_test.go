@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,11 +23,7 @@ const envRunAsMain = "MTM_NEXT_TEST_RUN_AS_MAIN"
 
 func TestMain(m *testing.M) {
 	if os.Getenv(envRunAsMain) == "1" {
-		if err := run(context.Background(), os.Args[1:], os.Stdout); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			os.Exit(1)
-		}
-		os.Exit(0)
+		os.Exit(exitCode(run(context.Background(), os.Args[1:], os.Stdout), os.Stderr))
 	}
 	os.Exit(m.Run())
 }

@@ -1,0 +1,5 @@
+{"type": "session", "cwd": "/work/omp"}
+{"type": "message", "timestamp": "2026-12-15T06:00:00Z", "message": {"role": "user", "content": [{"type": "text", "text": "Never mind the table, compose a tree."}]}}
+{"type": "message", "timestamp": "2026-12-15T06:01:00Z", "message": {"role": "assistant", "content": "actually"}}
+{"type": "message", "timestamp": "2026-12-15T06:02:00Z", "message": {"role": "user", "content": "Encapsulat should match? encapsulat yes; delegat too."}}
+{"type": "message", "timestamp": "2026-12-15T06:03:00Z", "message": {"role": "user", "content": "Tag it, every single one, should always."}}

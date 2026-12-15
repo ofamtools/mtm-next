@@ -1,0 +1,70 @@
+{
+  "about": "Deterministic design-journey signals, copied term for term from scripts/mine_design_journeys.py. Patterns use Python re syntax: \\s and \\w mean Python's Unicode whitespace and word classes (pythonSpace, pythonWord). Every terms list is matched as Python's \\b(term|term|...)\\b with Unicode word boundaries, trying terms in order at each boundary, like Python's backtracking. Secret patterns keep RE2's ASCII \\b, which redacts at least what Python redacts.",
+  "pythonSpace": "[\\t\\n\\v\\f\\r \\x{1c}-\\x{1f}\\x{85}\\p{Z}]",
+  "pythonWord": "[\\p{L}\\p{N}_]",
+  "pivot": {
+    "ignoreCase": true,
+    "weight": 3,
+    "rankWeight": 5,
+    "terms": [
+      "actually", "never\\s*mind", "change\\s+my\\s+mind", "instead\\s+of",
+      "what\\s+i\\s+actually\\s+want", "not\\s+what\\s+i\\s+meant", "forget\\s+the",
+      "i\\s+hate", "never\\s+ever", "let'?s\\s+rethink", "no,?\\s+rather",
+      "scrap\\s+that", "pivot", "wrong\\s+direction", "stop\\s+doing"
+    ]
+  },
+  "design": {
+    "ignoreCase": true,
+    "weight": 2,
+    "rankWeight": 2,
+    "terms": [
+      "primitive", "primitives", "compose", "composition", "should\\s+always", "should\\s+never",
+      "hard\\s+rule", "invariant", "preset", "presets", "ux", "workflow", "tag\\s+it",
+      "every\\s+single", "single\\s+system", "constitution", "zero\\s+exceptions",
+      "encapsulat", "delegat", "anti-?pattern"
+    ]
+  },
+  "signalTurnWeight": 2,
+  "skipPrefixes": [
+    "[mtm mail]", "[mtm ", "<SYSTEM_MESSAGE>", "<task-notification>", "<local-command-caveat>",
+    "<local-command-stdout>", "<bash-input>", "<bash-stdout>", "<command-name>", "<command-message>",
+    "<command-args>", "<environment_context>", "<user_shell_command>", "<skill>", "<turn_aborted>",
+    "<permissions instructions>", "<collaboration_mode>", "# AGENTS.md instructions",
+    "This session is being continued from a previous conversation", "Read AGENTS.md",
+    "Read ~/hub/AGENTS.md", "Read and execute every requirement in", "READ-ONLY /subsystems",
+    "STAGE 1", "STAGE 2", "STAGE 3", "# Council brief:", "# Relay round", "# Design brief:",
+    "Base directory for this skill:"
+  ],
+  "workerPrompt": "(?i)^(?:You are (?:a |an |the )?(?:Fable|Sol|Astra|Opus|Neon|worker|subagent|one of (?:four|five|three|several)|a member of the council|\\*\\*[^*]+\\*\\* subagent|autonomous|pre-PR|reviewer)|Review the embedded git diff|Neon (?:last |pre-PR )?review|Review:\\s|\\[Message\\]\\s+timestamp=|Implement [^\\n]+ on branch feat/)",
+  "stripBlocks": "(?is)<(?:system-reminder|ADDITIONAL_METADATA|ide_opened_file|ide_selection|pasted_content|environment_context|INSTRUCTIONS|permissions\\s+instructions|collaboration_mode|attached_files|turn_aborted)(?:[^\\w>][^>]*)?>.*?</(?:system-reminder|ADDITIONAL_METADATA|ide_opened_file|ide_selection|pasted_content|environment_context|INSTRUCTIONS|permissions\\s+instructions|collaboration_mode|attached_files|turn_aborted)>",
+  "stripTags": "(?i)</?(?:pasted_content|system-reminder|ide_opened_file|ide_selection)(?:[^\\w>][^>]*)?>",
+  "wakeNoticeHead": 160,
+  "wakeNotices": ["read with `mtm msg inbox`", "agent.done "],
+  "userRequest": "(?s)<USER_REQUEST>\\s*(.*?)\\s*</USER_REQUEST>",
+  "secrets": [
+    {"pattern": "\\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}\\b", "replace": "[REDACTED]"},
+    {"pattern": "\\bgh[pousr]_[A-Za-z0-9]{20,}\\b", "replace": "[REDACTED]"},
+    {"pattern": "\\bgithub_pat_[A-Za-z0-9_]{20,}\\b", "replace": "[REDACTED]"},
+    {"pattern": "\\bxox[baprs]-[A-Za-z0-9-]{12,}\\b", "replace": "[REDACTED]"},
+    {"pattern": "\\bAIza[0-9A-Za-z_-]{20,}\\b", "replace": "[REDACTED]"},
+    {"pattern": "\\bAKIA[0-9A-Z]{16}\\b", "replace": "[REDACTED]"},
+    {"pattern": "(?i)\\bBearer\\s+[A-Za-z0-9._/+=-]{16,}", "replace": "[REDACTED]"},
+    {"pattern": "(?i)\\b(api[_-]?key|access[_-]?token|secret[_-]?key|password|auth[_-]?token)(\\s*[:=]\\s*['\"]?)[A-Za-z0-9._/+=-]{10,}(['\"]?)", "replace": "${1}${2}[REDACTED]${3}"}
+  ],
+  "snippet": {"maxLen": 160, "lead": 45, "snap": 15, "max": 5, "dedupeKey": 80},
+  "topTerms": 8,
+  "titleMax": 60,
+  "themes": [
+    {"name": "Data & Function Composition", "summary": "Composing value objects, templates, and pipelines instead of special-case code", "ignoreCase": true, "terms": ["compos\\w*", "value\\s+object", "pipeline", "primitive", "primitives"]},
+    {"name": "Universal Presets & Property Tagging", "summary": "Tagging every prop, uniform presets, and sort/group/filter without hardcoded views", "ignoreCase": true, "terms": ["preset", "presets", "tag\\s+it", "tags", "every\\s+single", "filterable"]},
+    {"name": "Zero-Exception Invariants & Rules", "summary": "Rejecting special cases, testing rules instead of prose, strict single-system contracts", "ignoreCase": true, "terms": ["should\\s+never", "should\\s+always", "hard\\s+rule", "invariant", "single\\s+system", "constitution", "zero\\s+exceptions", "anti-?pattern"]},
+    {"name": "TUI UX, Focus, Badges & Motion", "summary": "Eliminating visual clutter, badge-first pickers, Vim/nudge motions, instant filtering", "ignoreCase": true, "terms": ["ux", "badge", "badges", "nudge", "vim\\s+motion", "filter\\w*", "focus\\w*", "band", "bands"]},
+    {"name": "Subsystem Boundaries & Naming", "summary": "Strict subdomain ownership, clean facades, and banning awkward/leaky concept names", "ignoreCase": true, "terms": ["subsystem", "subdomain", "encapsulat\\w*", "facade", "nav\\s+component", "callmap"]},
+    {"name": "Agent Workflow & Delegation", "summary": "Daemon-backed resilience, subagent orchestration, checklists, and self-enforcing gates", "ignoreCase": true, "terms": ["workflow", "delegat\\w*", "checklist", "daemon", "sub-?agent", "review"]}
+  ],
+  "evidence": [
+    {"label": "Pull request", "pattern": "https?://[^\\s<>()\\[\\]`'\"]+/pull/[0-9]+", "link": true},
+    {"label": "Commit", "pattern": "(?i)\\bcommit\\s+([0-9a-f]{7,40})\\b", "group": 1, "link": false},
+    {"label": "File", "pattern": "`((?:~|\\.{1,2})?/[^\\s`]+)`", "group": 1, "link": true}
+  ]
+}

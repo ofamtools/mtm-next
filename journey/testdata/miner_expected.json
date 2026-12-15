@@ -1,0 +1,351 @@
+{
+  "antigravity.jsonl": {
+    "shape": "antigravity",
+    "cwd": "",
+    "turns": [
+      "Actually the primitive should never hide fields.",
+      "Scrap that, pivot to presets.",
+      "I hate the workflow; let us rethink. Lets rethink it."
+    ],
+    "userTurns": 3,
+    "pivotHits": 5,
+    "designHits": 4,
+    "distinctSignalTurns": 3,
+    "score": 29,
+    "pivotTerms": [
+      [
+        "actually",
+        1
+      ],
+      [
+        "scrap that",
+        1
+      ],
+      [
+        "pivot",
+        1
+      ],
+      [
+        "i hate",
+        1
+      ],
+      [
+        "lets rethink",
+        1
+      ]
+    ],
+    "designTerms": [
+      [
+        "primitive",
+        1
+      ],
+      [
+        "should never",
+        1
+      ],
+      [
+        "presets",
+        1
+      ],
+      [
+        "workflow",
+        1
+      ]
+    ],
+    "snippets": [
+      "Scrap that, pivot to presets.",
+      "I hate the workflow; let us rethink. Lets rethink it.",
+      "Actually the primitive should never hide fields."
+    ],
+    "themes": [
+      "Data & Function Composition",
+      "Universal Presets & Property Tagging",
+      "Zero-Exception Invariants & Rules",
+      "Agent Workflow & Delegation"
+    ]
+  },
+  "claude.jsonl": {
+    "shape": "claude",
+    "cwd": "/work/demo",
+    "turns": [
+      "Actually, let's rethink the modal primitive.",
+      "Every single badge should always compose.",
+      "Some background first about the drawer and the list rendering so this turn is long enough to need a snippet window. Some background first about the drawer and the list rendering so this turn is long enough to need a snippet window. Actually I hate how the modal duplicates the list; it should always compose the same primitives. api_key=Zz9Yy8Xx7Ww6Vv5 sk-ant-A1b2C3d4E5f6G7h8J9k0 and more trailing words to push it well past the limit of one hundred sixty code points.",
+      "éactually not a marker, naïve-actually is one, café pivot too, pivotésimo is not; never mind and hard rule and UX.",
+      "I hate this.\nTag it. Primitives, presets; encapsulation and delegate do not count.",
+      "keep this   words",
+      "See https://github.com/acme/demo/pull/42 and commit 0a1b2c3d4e and `~/proj/demo/main.go`; no rather, scrap that workflow.",
+      "plain turn without markers"
+    ],
+    "userTurns": 8,
+    "pivotHits": 10,
+    "designHits": 13,
+    "distinctSignalTurns": 6,
+    "score": 68,
+    "pivotTerms": [
+      [
+        "actually",
+        3
+      ],
+      [
+        "i hate",
+        2
+      ],
+      [
+        "let's rethink",
+        1
+      ],
+      [
+        "pivot",
+        1
+      ],
+      [
+        "never mind",
+        1
+      ],
+      [
+        "no rather",
+        1
+      ],
+      [
+        "scrap that",
+        1
+      ]
+    ],
+    "designTerms": [
+      [
+        "should always",
+        2
+      ],
+      [
+        "compose",
+        2
+      ],
+      [
+        "primitives",
+        2
+      ],
+      [
+        "primitive",
+        1
+      ],
+      [
+        "every single",
+        1
+      ],
+      [
+        "hard rule",
+        1
+      ],
+      [
+        "ux",
+        1
+      ],
+      [
+        "tag it",
+        1
+      ]
+    ],
+    "snippets": [
+      "éactually not a marker, naïve-actually is one, café pivot too, pivotésimo is not; never mind and hard rule and UX.",
+      "…is long enough to need a snippet window. Actually I hate how the modal duplicates the list; it should always compose the same primitives. api_key=[REDACTED] […",
+      "Actually, let's rethink the modal primitive.",
+      "See https://github.com/acme/demo/pull/42 and commit 0a1b2c3d4e and `~/proj/demo/main.go`; no rather, scrap that workflow.",
+      "I hate this. Tag it. Primitives, presets; encapsulation and delegate do not count."
+    ],
+    "themes": [
+      "Data & Function Composition",
+      "Universal Presets & Property Tagging",
+      "Zero-Exception Invariants & Rules",
+      "TUI UX, Focus, Badges & Motion",
+      "Subsystem Boundaries & Naming",
+      "Agent Workflow & Delegation"
+    ]
+  },
+  "codex.jsonl": {
+    "shape": "codex",
+    "cwd": "/work/codex",
+    "turns": [
+      "Instead of a new renderer, compose the existing one.",
+      "That is not what I meant. Zero exceptions: a hard rule.",
+      "Wrong direction, stop doing anti-pattern workflow hacks. Change my mind."
+    ],
+    "userTurns": 3,
+    "pivotHits": 5,
+    "designHits": 5,
+    "distinctSignalTurns": 3,
+    "score": 31,
+    "pivotTerms": [
+      [
+        "instead of",
+        1
+      ],
+      [
+        "not what i meant",
+        1
+      ],
+      [
+        "wrong direction",
+        1
+      ],
+      [
+        "stop doing",
+        1
+      ],
+      [
+        "change my mind",
+        1
+      ]
+    ],
+    "designTerms": [
+      [
+        "compose",
+        1
+      ],
+      [
+        "zero exceptions",
+        1
+      ],
+      [
+        "hard rule",
+        1
+      ],
+      [
+        "anti-pattern",
+        1
+      ],
+      [
+        "workflow",
+        1
+      ]
+    ],
+    "snippets": [
+      "Wrong direction, stop doing anti-pattern workflow hacks. Change my mind.",
+      "That is not what I meant. Zero exceptions: a hard rule.",
+      "Instead of a new renderer, compose the existing one."
+    ],
+    "themes": [
+      "Data & Function Composition",
+      "Zero-Exception Invariants & Rules",
+      "Agent Workflow & Delegation"
+    ]
+  },
+  "codex_response.jsonl": {
+    "shape": "codex",
+    "cwd": "/work/codex2",
+    "turns": [
+      "Forget the preset, actually.",
+      "Never ever add a special case; single system invariant.",
+      "What I actually want is composition."
+    ],
+    "userTurns": 3,
+    "pivotHits": 4,
+    "designHits": 4,
+    "distinctSignalTurns": 3,
+    "score": 26,
+    "pivotTerms": [
+      [
+        "forget the",
+        1
+      ],
+      [
+        "actually",
+        1
+      ],
+      [
+        "never ever",
+        1
+      ],
+      [
+        "what i actually want",
+        1
+      ]
+    ],
+    "designTerms": [
+      [
+        "preset",
+        1
+      ],
+      [
+        "single system",
+        1
+      ],
+      [
+        "invariant",
+        1
+      ],
+      [
+        "composition",
+        1
+      ]
+    ],
+    "snippets": [
+      "Forget the preset, actually.",
+      "Never ever add a special case; single system invariant.",
+      "What I actually want is composition."
+    ],
+    "themes": [
+      "Data & Function Composition",
+      "Universal Presets & Property Tagging",
+      "Zero-Exception Invariants & Rules"
+    ]
+  },
+  "omp.jsonl": {
+    "shape": "omp",
+    "cwd": "/work/omp",
+    "turns": [
+      "Never mind the table, compose a tree.",
+      "Encapsulat should match? encapsulat yes; delegat too.",
+      "Tag it, every single one, should always."
+    ],
+    "userTurns": 3,
+    "pivotHits": 1,
+    "designHits": 7,
+    "distinctSignalTurns": 3,
+    "score": 23,
+    "pivotTerms": [
+      [
+        "never mind",
+        1
+      ]
+    ],
+    "designTerms": [
+      [
+        "encapsulat",
+        2
+      ],
+      [
+        "compose",
+        1
+      ],
+      [
+        "delegat",
+        1
+      ],
+      [
+        "tag it",
+        1
+      ],
+      [
+        "every single",
+        1
+      ],
+      [
+        "should always",
+        1
+      ]
+    ],
+    "snippets": [
+      "Never mind the table, compose a tree.",
+      "Encapsulat should match? encapsulat yes; delegat too.",
+      "Tag it, every single one, should always."
+    ],
+    "themes": [
+      "Data & Function Composition",
+      "Universal Presets & Property Tagging",
+      "Zero-Exception Invariants & Rules",
+      "Subsystem Boundaries & Naming",
+      "Agent Workflow & Delegation"
+    ]
+  }
+}
