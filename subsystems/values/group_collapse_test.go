@@ -203,4 +203,24 @@ func TestPanesNavUnreadCollapsedByDefaultWith600Items(t *testing.T) {
 	if flatGroup, found := flatUnread.GroupForLabel("Unread"); !found || !flatUnread.GroupExpanded("Unread") || flatGroup.Items.Len() != 601 {
 		t.Fatalf("panes.collapseUnreadGroups=false expected flat expanded Unread(601), got found=%v expanded=%v len=%d", found, flatUnread.GroupExpanded("Unread"), flatGroup.Items.Len())
 	}
+
+	// Focusing a collapsed unread pane row routes straight to the live pane workspace (never Show).
+	var busyRow Record
+	for _, row := range nav.VisibleItems().Items() {
+		if label, ok := CollapsedGroupLabel(row); ok && label == "Unread / Pane Title" {
+			busyRow = row
+			break
+		}
+	}
+	if busyRow.Ref().IsZero() {
+		t.Fatal("missing collapsed unread row for Busy Pane")
+	}
+	gotRoute := busyRow.DefaultRoute()
+	wantView := cfg.PaneView
+	if wantView == "" {
+		wantView = "terminal"
+	}
+	if gotRoute.View != wantView || gotRoute.Ref == nil || *gotRoute.Ref != busyPane.Ref() {
+		t.Fatalf("collapsed unread pane route = %+v, want view=%q ref=%s", gotRoute, wantView, busyPane.Ref())
+	}
 }

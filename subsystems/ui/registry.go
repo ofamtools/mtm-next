@@ -124,7 +124,6 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("theme-samples", r.buildThemeSamples)
 	r.Register(AdapterFunc{Name: "relation-graph", Fn: BuildRelationGraph, prepare: prepareRelationGraph, projectionState: regionRelationGraphState, Traits: values.DefaultViewTraits("relation-graph")})
 	r.Register(AdapterFunc{Name: "paint", Fn: buildPaint, Traits: values.DefaultViewTraits("paint")})
-	r.Register(AdapterFunc{Name: "rich", Fn: r.buildRich, ReadsGraph: true, Traits: values.DefaultViewTraits("rich")})
 	r.Register(AdapterFunc{Name: "cards", Fn: r.buildCards, ReadsGraph: true, Traits: values.DefaultViewTraits("cards")})
 	r.Register(AdapterFunc{Name: "approval-queue", Fn: r.buildApprovalQueue, prepare: prepareApprovalQueue})
 	r.Register(AdapterFunc{Name: "approval-detail", Fn: buildApprovalDetail, prepare: prepareApprovalDetail})

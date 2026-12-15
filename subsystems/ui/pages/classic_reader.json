@@ -30,7 +30,7 @@
       "mode": "stored-page",
       "baseMode": "browse",
       "viewParams": {
-        "view": "rich",
+        "view": "rendered",
         "fileFields": [
           "path",
           "filePath"

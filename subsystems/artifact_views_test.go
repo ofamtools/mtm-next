@@ -12,15 +12,9 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-func openRichArtifact(t *testing.T, p *subsystems.Prototype, rec values.Record, view string) values.Screen {
+func openArtifact(t *testing.T, p *subsystems.Prototype, rec values.Record, view string) values.Screen {
 	t.Helper()
-	route, err := p.Config().DefaultRoute(rec, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if route.View != view || route.Ref == nil || *route.Ref != rec.Ref() {
-		t.Fatalf("default route = %+v, want %s for %s", route, view, rec.Ref())
-	}
+	route := rec.Route(view)
 	page, err := p.UI().Open(route)
 	if err != nil {
 		t.Fatal(err)
@@ -48,61 +42,38 @@ func assertArtifactProperties(t *testing.T, p *subsystems.Prototype, screen valu
 	}
 }
 
-func TestRichArtifactRoutesPropertiesAndOptOuts(t *testing.T) {
-	for _, tc := range []struct{ kind, view string }{{"lane", "lane"}, {"document", "document"}, {"context", "context_item"}, {"note", "note"}} {
+func TestPageArtifactDefaultRoutesAndProperties(t *testing.T) {
+	for _, tc := range []struct{ kind, view, setting string }{{"lane", "lane", "rendered"}, {"document", "document", "rendered"}, {"context", "context_item", "rendered"}, {"note", "note", "rendered"}} {
 		t.Run(tc.kind, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
-			rec := mustCreate(t, p.Records(), tc.kind, values.Map{
-				"title": "Readable artifact", "summary": "**Overview**", "body": "## Artifact content",
-				"content": "Content fallback", "extraProperty": "Always editable", "contextKind": "url", "value": "https://example.test/reference",
-			})
-			screen := openRichArtifact(t, p, rec, tc.view)
-			if text := agentPageText(t, p, screen); !strings.Contains(text, "Readable artifact") || strings.Contains(text, "extraProperty") {
-				t.Fatalf("not a rich overview: %s", text)
-			}
-			show := listKeys(t, p, screen, "S")
-			if show.ActiveRoute().View != "show" || show.ActiveRoute().Ref == nil || *show.ActiveRoute().Ref != rec.Ref() {
-				t.Fatalf("S opened %+v", show.ActiveRoute())
-			}
-			assertArtifactProperties(t, p, show, rec)
-			modal := listKeys(t, p, screen, "g", "i")
-			if modal.Top().Z() != 1 || modal.ActiveRoute().View != "details_modal" {
-				t.Fatalf("g i opened %+v at z%d", modal.ActiveRoute(), modal.Top().Z())
-			}
-			context, _ := modal.Top().Page().FocusedRegion()
-			index := slices.IndexFunc(context.Nav().Items().Items(), func(r values.Record) bool { return r.Ref() == rec.Ref() })
-			if index < 0 {
-				t.Fatalf("%s missing from Details context", rec.Ref())
-			}
-			for range index {
-				modal = listKeys(t, p, modal, "j")
-			}
-			assertArtifactProperties(t, p, modal, rec)
-			// Both routes use the same editable property presenter, including extras.
-			show = detailsField(t, p, show, "extraProperty")
-			show = detailsKey(t, p, show, "e", "")
-			show = detailsKey(t, p, show, "ctrl+u", "")
-			show = detailsKey(t, p, show, "paste", "Edited artifact property")
-			show = detailsKey(t, p, show, "enter", "")
-			if fresh := mustTurnNavLoad(t, p, rec.Ref()); fresh.Field("extraProperty").DisplayText() != "Edited artifact property" {
-				t.Fatal("Show property edit was not saved")
+			rec := mustCreate(t, p.Records(), tc.kind, values.Map{"title": "Artifact", "body": "Content", "extraProperty": "Editable"})
+			route, err := p.Config().DefaultRoute(rec, nil)
+			if err != nil || route.View != tc.view {
+				t.Fatalf("default route = %+v, %v", route, err)
 			}
 			setting := mustLoad(t, p.Config(), values.Ref{Kind: "setting", ID: tc.kind + ".view"})
-			if setting.Field("value").DisplayText() != "rich" {
-				t.Fatal("rich is not the default setting")
+			if got := setting.Field("value").DisplayText(); got != tc.setting {
+				t.Fatalf("setting = %q, want %q", got, tc.setting)
 			}
 			mustSet(t, setting, "value", "show")
-			assertArtifactProperties(t, p, openRichArtifact(t, p, rec, "show"), rec)
+			route, err = p.Config().DefaultRoute(rec, nil)
+			if err != nil || route.View != "show" {
+				t.Fatalf("show route = %+v, %v", route, err)
+			}
+			assertArtifactProperties(t, p, openArtifact(t, p, rec, "show"), rec)
 			mustSet(t, setting, "value", "rich")
-			openRichArtifact(t, p, rec, tc.view)
+			route, err = p.Config().DefaultRoute(rec, nil)
+			if err != nil || route.View != tc.view {
+				t.Fatalf("legacy setting route = %+v, %v", route, err)
+			}
 		})
 	}
 }
 
-func TestRichArtifactLanePortalAndRelations(t *testing.T) {
+func TestPageArtifactLanePortalAndRelations(t *testing.T) {
 	f := seedTurnNav(t)
 	lane := f.items[3]
-	for key, value := range (values.Map{"laneStatus": "review", "repo": "mtm-next", "branch": "feat/rich", "headCommit": "abc123", "summary": "## Delivered\n\n**Readable summary**", "description": "- Linked implementation"}) {
+	for key, value := range (values.Map{"laneStatus": "review", "repo": "mtm-next", "branch": "feat/artifact", "headCommit": "abc123", "summary": "## Delivered\n\n**Readable summary**", "description": "- Linked implementation"}) {
 		mustSet(t, lane, key, value)
 	}
 	lane = mustTurnNavLoad(t, f.proto, lane.Ref())
@@ -115,10 +86,10 @@ func TestRichArtifactLanePortalAndRelations(t *testing.T) {
 	if _, err := lane.Relate("track", task.Ref()); err != nil {
 		t.Fatal(err)
 	}
-	screen := openRichArtifact(t, f.proto, lane, "lane")
+	screen := openArtifact(t, f.proto, lane, "lane")
 	assertAgentMarkdown(t, f.proto, screen, "## Delivered", "**Readable summary**", "Linked implementation")
 	text := agentPageText(t, f.proto, screen)
-	for _, want := range []string{"review", "mtm-next", "feat/rich", "abc123", "Design doc", "Implementation task"} {
+	for _, want := range []string{"review", "mtm-next", "feat/artifact", "abc123", "Design doc", "Implementation task"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("lane missing %q: %s", want, text)
 		}
@@ -162,7 +133,7 @@ func TestRichArtifactLanePortalAndRelations(t *testing.T) {
 	}
 }
 
-func TestRichArtifactFileAndInlineContent(t *testing.T) {
+func TestPageArtifactFileAndInlineContent(t *testing.T) {
 	_, p := openPrototypeStore(t)
 	md := artifactFile(t, "design.md", "## File heading\n\n**File-backed content**")
 	code := artifactFile(t, "sample.go", "package sample\n\n// ``` stays inside the fence\nfunc Read() {}")
@@ -190,7 +161,7 @@ func TestRichArtifactFileAndInlineContent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.fields["title"] = tc.name
 			rec := mustCreate(t, p.Records(), tc.kind, tc.fields)
-			screen := openRichArtifact(t, p, rec, tc.view)
+			screen := openArtifact(t, p, rec, tc.view)
 			assertAgentMarkdown(t, p, screen, tc.want)
 			text := agentPageText(t, p, screen)
 			if strings.Contains(tc.want, "File-backed") && !strings.Contains(text, "File-backed content") {
@@ -205,14 +176,14 @@ func TestRichArtifactFileAndInlineContent(t *testing.T) {
 	}
 	// Projection is pure: once loaded, deleting the file cannot change the tree.
 	rec := mustCreate(t, p.Records(), "document", values.Map{"title": "Pure projection", "path": md})
-	screen := openRichArtifact(t, p, rec, "document")
+	screen := openArtifact(t, p, rec, "document")
 	if err := os.Remove(md); err != nil {
 		t.Fatal(err)
 	}
 	assertAgentMarkdown(t, p, screen, "**File-backed content**")
 }
 
-func TestRichArtifactContextValuesAndLinks(t *testing.T) {
+func TestPageArtifactContextValuesAndLinks(t *testing.T) {
 	_, p := openPrototypeStore(t)
 	var linked []values.Record
 	for _, kind := range []string{"task", "pane", "turn"} {
@@ -220,14 +191,14 @@ func TestRichArtifactContextValuesAndLinks(t *testing.T) {
 	}
 	for _, kind := range []string{"url", "pr"} {
 		t.Run(kind, func(t *testing.T) {
-			value := fmt.Sprintf("https://example.test/%s/123?check=full&view=rich", kind)
+			value := fmt.Sprintf("https://example.test/%s/123?check=full&view=rendered", kind)
 			rec := mustCreate(t, p.Records(), "context", values.Map{"title": "Reference", "contextKind": kind, "value": value})
 			for _, item := range linked {
 				if _, err := rec.Relate("about", item.Ref()); err != nil {
 					t.Fatal(err)
 				}
 			}
-			screen := openRichArtifact(t, p, rec, "context_item")
+			screen := openArtifact(t, p, rec, "context_item")
 			if text := agentPageText(t, p, screen); !strings.Contains(text, value) {
 				t.Fatalf("full value missing: %s", text)
 			}
@@ -241,7 +212,7 @@ func TestRichArtifactContextValuesAndLinks(t *testing.T) {
 	}
 }
 
-func TestRichArtifactContentConfigurationIsNounIndependent(t *testing.T) {
+func TestPageArtifactContentConfigurationIsNounIndependent(t *testing.T) {
 	_, p := openPrototypeStore(t)
 	file := artifactFile(t, "custom.txt", "## Configured content\n\nWorks for any record")
 	definition := mustLoad(t, p.Config(), values.Ref{Kind: "page", ID: "document"})

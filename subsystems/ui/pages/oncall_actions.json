@@ -11,8 +11,8 @@
       "id": "actions",
       "title": "Categorized Actions",
       "kind": "list",
-      "viewKey": "rich",
-      "viewKeys": ["rich", "table", "cards"],
+      "viewKey": "cards",
+      "viewKeys": ["table", "cards"],
       "columns": ["summary", "taskType", "watchStatus", "lastMessageAt"],
       "source": {
         "from": "query",

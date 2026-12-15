@@ -13,7 +13,7 @@ func TestRegionScopeDeclarationsRespectSettings(t *testing.T) {
 		TemplateScopes: []ScopeConfig{{ID: "items", Label: "Template entries"}, {ID: "templateSections", Kind: "sections"}},
 	}
 	r := NewRegion(spec)
-	if got, want := r.AvailableViews(), []string{"table", "custom", "tree", "cards", "rich"}; !reflect.DeepEqual(got, want) {
+	if got, want := r.AvailableViews(), []string{"table", "custom", "tree", "cards"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("views = %v, want %v", got, want)
 	}
 	scopes := r.AvailableScopes()

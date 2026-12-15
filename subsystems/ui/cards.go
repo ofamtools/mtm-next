@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -184,36 +183,6 @@ func cardFieldLabel(f values.Field) string {
 		}
 	}
 	return b.String()
-}
-
-func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, error) {
-	id := nodeID(in, "rich")
-	nodes, total, selected := r.groupNodes(in, inputGroups(in))
-	treeIn := in
-	treeIn.Params = make(values.Map, len(in.Params)+1)
-	maps.Copy(treeIn.Params, in.Params)
-	treeIn.Params["id"] = id + "/outline"
-	tree := r.treeView(treeIn, "rich", nodes, total)
-	tree.Props["selected"] = selected
-	if in.Nav != nil {
-		if _, ok := in.Nav.Outline(); ok && in.Nav.GroupField() == "" {
-			tree, _ = r.buildTree(treeIn)
-		}
-	}
-	tree.Props["headingLayout"] = "heading"
-	cardsIn := in
-	cardsIn.Params = make(values.Map, len(in.Params)+1)
-	maps.Copy(cardsIn.Params, in.Params)
-	cardsIn.Params["id"] = id + "/cards"
-	cards, err := r.buildCards(cardsIn)
-	if err != nil {
-		return ochazukeui.ViewNode{}, err
-	}
-	return ochazukeui.ViewNode{
-		ID: id, Kind: ochazukeui.KindVStack, Facts: map[string]any{"view": "rich"},
-		Props:    map[string]any{"focusTarget": cards.Props["focusTarget"]},
-		Children: []ochazukeui.ViewNode{tree, cards},
-	}, nil
 }
 
 func cardContents(id string, record values.Record, fields []string, params values.Map) []ochazukeui.ViewNode {

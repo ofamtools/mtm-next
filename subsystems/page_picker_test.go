@@ -75,7 +75,7 @@ func TestPagePickerShortcutsListRegisteredPages(t *testing.T) {
 				return row.Ref() == (values.Ref{Kind: "page", ID: id})
 			})
 		}
-		for _, id := range []string{"portal", "rich", "explorer", "configs", "inbox", "files", "ai_tools",
+		for _, id := range []string{"portal", "explorer", "configs", "inbox", "files", "ai_tools",
 			"skill_runner", "checklists", "review_deck", "index", "custom_board", lastPage} {
 			if !hasPage(id) {
 				t.Errorf("%v did not list page:%s", keys, id)
@@ -329,7 +329,6 @@ func TestPagePickerShowsRealPageShortcuts(t *testing.T) {
 		"page:outline":      "",
 		"page:index":        "",
 		"page:portal":       "",
-		"page:rich":         "",
 		"page:explorer":     "",
 		"page:configs":      "",
 		"page:inbox":        "",

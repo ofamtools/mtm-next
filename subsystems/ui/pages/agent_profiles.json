@@ -10,8 +10,7 @@
       "viewKey": "table",
       "viewKeys": [
         "table",
-        "cards",
-        "rich"
+        "cards"
       ],
       "columns": [
         "name",

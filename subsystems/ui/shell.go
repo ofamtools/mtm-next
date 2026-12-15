@@ -93,7 +93,7 @@ func (a *PageAssembler) buildShellRegion(item resolvedShellRegion, pageLoads boo
 		spec.LoadingLabel = shellLoadingLabel(spec)
 		return a.withRegionTabs(values.NewRegion(spec), rc, true)
 	}
-	return a.populateRegionForLoad(rc, spec, item.src, true)
+	return a.populateRegionForLoad(rc, spec, item.src, pageLoads)
 }
 
 func shellLoadingLabel(spec values.RegionSpec) string {

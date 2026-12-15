@@ -8,13 +8,12 @@
       "id": "sections",
       "kind": "list",
       "mode": "browse",
-      "viewKey": "rich",
+      "viewKey": "cards",
       "decorators": [
         "flag_gutter"
       ],
       "viewKeySetting": "panes.projectRichView",
       "viewKeys": [
-        "rich",
         "cards",
         "table",
         "sections"

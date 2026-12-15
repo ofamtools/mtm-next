@@ -12,8 +12,7 @@
       "viewKey": "table",
       "viewKeys": [
         "table",
-        "cards",
-        "rich"
+        "cards"
       ],
       "viewKeySetting": "index.view",
       "source": {

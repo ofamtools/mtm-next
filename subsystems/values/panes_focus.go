@@ -553,9 +553,13 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 			if used[name] > 1 {
 				label = fmt.Sprintf("%s / %s (%d)", sectionTitle, name, used[name])
 			}
+			header := b.pane
+			if s.paneView != "" {
+				header = header.WithDefaultRoute(header.Route(s.paneView))
+			}
 			group := NewGroup(label, NewRecordSet(b.rows, s.reader)).
 				WithSection(sectionTitle).
-				WithHeader(b.pane).
+				WithHeader(header).
 				WithCollapsed(true).
 				WithUnread(true)
 			groups = append(groups, group)

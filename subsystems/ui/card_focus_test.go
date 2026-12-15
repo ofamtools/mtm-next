@@ -9,12 +9,13 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func TestRichRouteFollowsFocusedCardWithoutColumns(t *testing.T) {
+func TestCardsRouteFollowsFocusedCardWithoutColumns(t *testing.T) {
 	graph, _, loader, projector := setup(t)
+	loader.settings = mapSettings{"index.view": "cards", "index.preview": "none"}
 	for i := range 20 {
 		graph.add("task", fmt.Sprintf("task%d", i), values.Map{"title": fmt.Sprintf("Card %d", i), "status": "open"})
 	}
-	page, err := loader.Open(values.Route{View: "rich"})
+	page, err := loader.Open(values.Route{View: "index"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +112,11 @@ func TestCardsExpandOnlySelectedRecordWithFields(t *testing.T) {
 	}
 }
 
-func TestRichRouteEmptyCardHasNoPlaceholderDot(t *testing.T) {
+func TestCardsRouteEmptyCardHasNoPlaceholderDot(t *testing.T) {
 	graph, _, loader, projector := setup(t)
+	loader.settings = mapSettings{"index.view": "cards", "index.preview": "none"}
 	graph.add("task", "claude", values.Map{"title": "claude code", "status": "open"})
-	page, err := loader.Open(values.Route{View: "rich", Params: values.Map{"kind": "task"}})
+	page, err := loader.Open(values.Route{View: "index", Params: values.Map{"kind": "task"}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,7 +12,7 @@
       "viewParams": {
         "sectionsField": "subPages",
         "presentationEnabled": true,
-        "view": "rich",
+        "view": "rendered",
         "fileFields": [
           "path",
           "filePath"

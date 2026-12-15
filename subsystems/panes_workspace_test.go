@@ -199,7 +199,7 @@ func TestPanesWorkspaceRelatedTabs(t *testing.T) {
 	h.key("T")
 	page, _ := h.screen.Top().Page().FocusedLeaf()
 	turns = workspaceRegion(t, page, "turns")
-	if turns.ViewKey() != "rich" {
+	if turns.ViewKey() != "cards" {
 		setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "panes.turnsGroupBy"})
 		t.Fatalf("after T view=%s, setting=%s", turns.ViewKey(), setting.Field("value").DisplayText())
 	}
@@ -269,5 +269,34 @@ func TestPanesWorkspaceShellPreservesSelectedTabOnLoad(t *testing.T) {
 	active, ok := loaded.ActivePage()
 	if !ok || loaded.Active() != 4 || active.IsLoading() || active.Route().View != "pane-artifacts" {
 		t.Fatalf("hydrated workspace selected index %d on %s", loaded.Active(), active.Route().View)
+	}
+}
+
+func TestPanesUnreadCollapsedRowShowsLivePaneNotShow(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	f := seedPanes(t, proto)
+	doc := createPortalRecord(t, proto, "document", values.Map{"title": "Unread doc", "body": "hello"})
+	if _, err := proto.Records().RelateEdge(f.build.Ref(), data.RelCreated, doc.Ref(), ""); err != nil {
+		t.Fatal(err)
+	}
+	h := mountPanes(t, proto)
+	nav := h.region("nav")
+	selected, ok := nav.Selected()
+	if !ok || !values.IsCollapsedGroupRow(selected) {
+		for i := 0; i < nav.Nav().VisibleItems().Len(); i++ {
+			if cur, has := h.region("nav").Selected(); has && values.IsCollapsedGroupRow(cur) {
+				selected, ok = cur, true
+				break
+			}
+			h.key("j")
+		}
+	}
+	if !ok || !values.IsCollapsedGroupRow(selected) {
+		t.Fatalf("expected collapsed unread pane row in Live Panes nav")
+	}
+	got := h.focusPage().Route()
+	if got.View != "pane-workspace" || got.Ref == nil || *got.Ref != f.build.Ref() {
+		t.Fatalf("focus on collapsed unread pane row opened %+v, want pane-workspace for %s (never show)", got, f.build.Ref())
 	}
 }
