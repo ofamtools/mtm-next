@@ -24,7 +24,11 @@ func (r *ViewRegistry) buildOutlineTree(in values.ViewInput, outline values.Outl
 		}
 		tree.gutters = gutters
 	}
-	node := r.treeView(in, "tree", tree.nodes(0), set.Len())
+	nodes := tree.nodes(0)
+	if empty := values.Args(in.Params).String("emptyText", ""); len(nodes) == 0 && empty != "" {
+		nodes = []ochazukeui.TreeNode{{Label: empty, Tone: "muted"}}
+	}
+	node := r.treeView(in, "tree", nodes, set.Len())
 	if len(tree.gutters) > 0 {
 		node.Props["gutter"] = true
 	}

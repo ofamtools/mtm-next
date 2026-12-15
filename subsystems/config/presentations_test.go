@@ -14,7 +14,7 @@ var expectedWorkUserNouns = []string{
 	// Pipelines & Presets
 	"context.preset", "pipeline.phase", "pipeline", "pipeline.config", "pipeline.run", "pipeline.step",
 	// Agent & Session
-	"pane", "turn", "run", "question", "message", "signal", "agent.profile", "agent.role",
+	"pane", "topic", "turn", "run", "question", "message", "signal", "agent.profile", "agent.role",
 	// Knowledge & Context
 	"document", "note", "context", "capture", "clip", "attachment", "artifact", "command", "ui.page", "tag",
 	"link", "snippet", "file.ref", "image", "reference",

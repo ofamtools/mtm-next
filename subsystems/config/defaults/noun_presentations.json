@@ -386,6 +386,38 @@
       ]
     }
   },
+  "topic": {
+    "card": {
+      "icon": "◇",
+      "color": "noun.topic",
+      "bgColor": "noun.topic.bg",
+      "eyebrowFields": ["topicStatus"],
+      "subtitleField": "task",
+      "previewField": "summary",
+      "metaFields": ["description"],
+      "toggleFields": ["starStatus"],
+      "relationBadges": ["turn", "note", "context"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["description", "summary", "task", "topicStatus"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "title",
+        "subtitleFields": ["task"],
+        "badgeFields": ["topicStatus"],
+        "toggleFields": ["starStatus", "pinStatus"]
+      },
+      "sections": [
+        {"id": "about", "title": "About", "kind": "prose", "fields": ["summary", "description"]}
+      ]
+    }
+  },
   "turn": {
     "card": {
       "icon": "⟳",

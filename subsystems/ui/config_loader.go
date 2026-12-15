@@ -371,6 +371,9 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		}
 		rc.Source.Groups = slices.Concat(rc.Source.Groups, groups)
 	}
+	if err := a.shareDrawers(&rc); err != nil {
+		return values.RegionConfig{}, values.RegionSpec{}, nil, err
+	}
 	src, ok := sources[rc.Source.From]
 	if !ok {
 		return values.RegionConfig{}, values.RegionSpec{}, nil, fmt.Errorf("ui: region %q: no source %q", rc.ID, rc.Source.From)

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -27,6 +28,7 @@ func (p *outlineProjection) nodes(depth int) []ochazukeui.TreeNode {
 			break
 		}
 		node := p.views.treeNode(p.input, rec, p.cursor, p.outline.TemplateRef(depth))
+		p.styleRow(&node, rec)
 		node.Gutters = p.gutters[ref]
 		p.cursor++
 		if p.outline.Folded(ref) {
@@ -40,6 +42,24 @@ func (p *outlineProjection) nodes(depth int) []ochazukeui.TreeNode {
 		nodes = append(nodes, node)
 	}
 	return nodes
+}
+
+// styleRow draws a row the outline configures: its badge in a column every
+// row shares, then one line of text.
+func (p *outlineProjection) styleRow(node *ochazukeui.TreeNode, rec values.Record) {
+	row, label, ok := p.outline.Row(rec)
+	if !ok {
+		return
+	}
+	node.Label, node.LabelRuns = label, nil
+	if row.Badge == "" {
+		if row.Tone != "" {
+			node.Tone = row.Tone
+		}
+		return
+	}
+	width := p.outline.BadgeWidth()
+	node.Icon, node.IconTone = fmt.Sprintf("%-*s", width, row.Badge), row.Tone
 }
 
 func outlineDraft(input values.TextInput, inPlace bool) ochazukeui.TreeNode {

@@ -12,6 +12,7 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/actions"
+	"ofam.dev/mtm-next/subsystems/activity"
 	"ofam.dev/mtm-next/subsystems/aitools"
 	"ofam.dev/mtm-next/subsystems/catalog"
 	"ofam.dev/mtm-next/subsystems/checklists"
@@ -47,6 +48,7 @@ type Prototype struct {
 	config    *config.Config
 
 	checklists *checklists.Checklists
+	activity   *activity.Activity
 	decks      *decks.Decks
 	queue      *queue.Queue
 	pipeline   *pipeline.Pipeline
@@ -225,6 +227,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.ui.RegisterCollectionProjection("nounGraph.connections", p.nounExplorerConnections)
 	p.registerPipelineWorkspaceProjections()
 	p.registerTextCompletionSources()
+	p.serveActivity(reader.peerReader)
 	reader.addSubjects(p.ui.Runtime())
 	p.decks = decks.NewAt(opts.deckBaseURL, rec.Reader(), rec.Writer(), rec.Creator(), p.messaging, events.New(), opts.spawner)
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())

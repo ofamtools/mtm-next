@@ -197,6 +197,21 @@
   ],
   "relations": [
     {
+      "kind": "topic",
+      "title": "Topic",
+      "targetKinds": [
+        "topic"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "topic",
+          "match": "title",
+          "create": true
+        }
+      ]
+    },
+    {
       "kind": "spawnedBy",
       "title": "Spawned on this turn",
       "direction": "incoming"

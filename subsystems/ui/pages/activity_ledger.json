@@ -1,0 +1,166 @@
+{
+  "id": "activity_ledger",
+  "title": "Activity Ledger",
+  "description": "Prompts with the reasoning, tool calls, steering, artifacts and reply beneath each, and destructive changes between them, newest first.",
+  "live": true,
+  "regions": [
+    {
+      "id": "ledger",
+      "title": "Activity · enter Open · z C Conversation · g e Switches",
+      "kind": "list",
+      "mode": "conversation-tree",
+      "itemMode": "conversation-tree",
+      "baseMode": "browse",
+      "viewKey": "tree",
+      "viewParams": {
+        "dependencyKinds": [
+          "turn",
+          "pane",
+          "topic",
+          "note",
+          "question",
+          "lane",
+          "document",
+          "context"
+        ],
+        "emptyText": "No agent turns recorded yet"
+      },
+      "source": {
+        "from": "items",
+        "projection": "activity.ledger"
+      },
+      "outline": {
+        "parent": "",
+        "order": "",
+        "siblings": "source",
+        "rows": [
+          {
+            "kind": "turn",
+            "badge": "[PROMPT]",
+            "tone": "accent",
+            "fields": [
+              "prompt",
+              "title"
+            ]
+          },
+          {
+            "kind": "activity.event",
+            "badge": "[DESTRUCT]",
+            "tone": "error",
+            "fields": [
+              "title"
+            ]
+          }
+        ],
+        "drawers": [
+          {
+            "kind": "turn",
+            "branch": true,
+            "sortBy": [
+              "at",
+              "createdAt"
+            ],
+            "empty": "Nothing recorded for this turn",
+            "sources": [
+              {
+                "badge": "[REASON]",
+                "tone": "muted",
+                "fields": [
+                  "title"
+                ],
+                "setting": "activity.showReasoning",
+                "source": {
+                  "from": "related",
+                  "kind": "activity.event",
+                  "where": {
+                    "eventType": "reason"
+                  }
+                }
+              },
+              {
+                "badge": "[TOOL]",
+                "tone": "state.working",
+                "fields": [
+                  "title"
+                ],
+                "setting": "activity.showTools",
+                "source": {
+                  "from": "related",
+                  "kind": "activity.event",
+                  "where": {
+                    "eventType": "tool"
+                  }
+                }
+              },
+              {
+                "badge": "[STEER]",
+                "tone": "warning",
+                "fields": [
+                  "title"
+                ],
+                "setting": "activity.showSteering",
+                "source": {
+                  "from": "related",
+                  "kind": "activity.event",
+                  "where": {
+                    "eventType": "steer"
+                  }
+                }
+              },
+              {
+                "badge": "[DOC]",
+                "tone": "info",
+                "setting": "activity.showArtifacts",
+                "source": {
+                  "from": "related",
+                  "kind": "document"
+                }
+              },
+              {
+                "badge": "[FILE]",
+                "tone": "info",
+                "setting": "activity.showArtifacts",
+                "source": {
+                  "from": "related",
+                  "kind": "file.ref"
+                }
+              },
+              {
+                "badge": "[LINK]",
+                "tone": "info",
+                "setting": "activity.showArtifacts",
+                "source": {
+                  "from": "related",
+                  "kind": "link"
+                }
+              },
+              {
+                "badge": "[CTX]",
+                "tone": "info",
+                "setting": "activity.showArtifacts",
+                "source": {
+                  "from": "related",
+                  "kind": "context"
+                }
+              },
+              {
+                "badge": "[REPLY]",
+                "tone": "success",
+                "fields": [
+                  "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "activity.event",
+                  "where": {
+                    "eventType": "reply"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

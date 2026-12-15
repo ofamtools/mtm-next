@@ -86,15 +86,16 @@ const externalDrivers = mod + "/ext/"
 
 // Each driver has explicit importers. Ownership is by exact package path.
 var extOwners = map[string][]string{
-	externalDrivers + "files":      {mod + "/subsystems/ui"},
-	externalDrivers + "git":        {mod + "/subsystems/filesystem"},
-	externalDrivers + "exec":       {mod + "/subsystems/filesystem", mod + "/subsystems/aitools", mod + "/subsystems/shellio"},
-	externalDrivers + "extensions": {mod + "/subsystems/extensions"},
-	externalDrivers + "daemon":     {mod + "/subsystems/terminal"},
-	externalDrivers + "sqlite":     {mod + "/subsystems/records"},
-	externalDrivers + "http":       {mod + "/subsystems/serving"},
-	externalDrivers + "bubbletea":  {mod + "/cmd/mtm-next"},
-	externalDrivers + "clipboard":  {mod + "/cmd/mtm-next"},
+	externalDrivers + "files":       {mod + "/subsystems/ui"},
+	externalDrivers + "git":         {mod + "/subsystems/filesystem"},
+	externalDrivers + "exec":        {mod + "/subsystems/filesystem", mod + "/subsystems/aitools", mod + "/subsystems/shellio"},
+	externalDrivers + "extensions":  {mod + "/subsystems/extensions"},
+	externalDrivers + "daemon":      {mod + "/subsystems/terminal"},
+	externalDrivers + "transcripts": {mod + "/subsystems/activity"},
+	externalDrivers + "sqlite":      {mod + "/subsystems/records"},
+	externalDrivers + "http":        {mod + "/subsystems/serving"},
+	externalDrivers + "bubbletea":   {mod + "/cmd/mtm-next"},
+	externalDrivers + "clipboard":   {mod + "/cmd/mtm-next"},
 }
 var policies = map[string]policy{
 	mod + "/subsystems/values": {
@@ -109,6 +110,11 @@ var policies = map[string]policy{
 			mod + "/subsystems/values", mod + "/subsystems/caching", mod + "/subsystems/search",
 			mod + "/data", externalDrivers + "sqlite", ochazuke + "/core", ochazuke + "/query",
 		},
+		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noUI...),
+	},
+	mod + "/subsystems/activity": {
+		// panesearch masks the secrets a session log can hold.
+		allow:      []string{mod + "/subsystems/values", externalDrivers + "transcripts", mod + "/panesearch"},
 		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui"}, noUI...),
 	},
 	mod + "/subsystems/catalog": {
@@ -184,6 +190,9 @@ var policies = map[string]policy{
 	externalDrivers + "daemon": {
 		allow:      []string{mod + "/daemon"},
 		forbidDeps: append([]string{mod + "/app", mod + "/mcpui", mod + "/subsystems"}, noTea...),
+	},
+	externalDrivers + "transcripts": {
+		forbidDeps: append([]string{mod + "/app", mod + "/views", mod + "/mcpui", mod + "/data", mod + "/subsystems"}, noUI...),
 	},
 	externalDrivers + "sqlite": {
 		allow:      []string{mod + "/data"},
@@ -311,7 +320,7 @@ var policies = map[string]policy{
 	mod + "/subsystems": {
 		allow: []string{
 			mod + "/subsystems/values", mod + "/subsystems/viewtree",
-			mod + "/subsystems/records", mod + "/subsystems/catalog",
+			mod + "/subsystems/records", mod + "/subsystems/catalog", mod + "/subsystems/activity",
 			mod + "/subsystems/actions", mod + "/subsystems/ui", mod + "/subsystems/rendering",
 			mod + "/subsystems/registry", mod + "/subsystems/config",
 			mod + "/subsystems/messaging", mod + "/subsystems/filesystem",

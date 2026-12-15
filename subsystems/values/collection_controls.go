@@ -34,17 +34,24 @@ func (n Nav) Outline() (Outline, bool) {
 	}
 	outline := *n.outline
 	outline.preserveOrder = n.SortField() != ""
-	return outline.project(n.projectItems(n.items, true)), true
+	return outline.project(n.projectItems(n.items, true)).attachDrawers(), true
 }
 
 func (n Nav) changeOutline(change func(Outline, Ref) Outline) Nav {
 	n.viewportIntent = nil
 	selected, _ := n.Selected()
-	next := change(*n.outline, selected.Ref())
+	prior := *n.outline
+	next := change(prior, selected.Ref())
+	parentOf := func(ref Ref) Ref {
+		if _, present := next.items[ref]; present {
+			return next.Parent(ref)
+		}
+		return prior.treeParent[ref] // The change closed the drawer that held it.
+	}
 	n.outline = &next
 	n = n.rebuild()
 	visible := n.visible.Items()
-	for ref := selected.Ref(); !ref.IsZero(); ref = next.Parent(ref) {
+	for ref := selected.Ref(); !ref.IsZero(); ref = parentOf(ref) {
 		if slices.ContainsFunc(visible, func(rec Record) bool { return rec.Ref() == ref }) {
 			return n.restoreSelection(ref)
 		}
@@ -70,6 +77,7 @@ func (r Region) outlineCapabilities() []Capability {
 	return []Capability{
 		r.collectionCapability("collection.fold", "fold outline", Region.foldOutline),
 		r.collectionCapability("collection.focus", "focus subtree", Region.focusOutline),
+		r.collectionCapability("collection.toggleDrawer", "open or close the row's drawer", Region.toggleDrawer),
 		{
 			Name: "collection.planHierarchy", Hint: "plan hierarchy edit", Owner: r.Ref(),
 			Apply: func(rs RunState, args Args) RunState {
@@ -87,7 +95,7 @@ func (r Region) outlineCapabilities() []Capability {
 
 func (r Region) hierarchyPatches(reader GraphReader, action string) ([]PropertyPatch, error) {
 	record, ok := r.Selected()
-	if !ok {
+	if !ok || r.nav.outline.InDrawer(record.Ref()) {
 		return nil, nil
 	}
 	outline, err := r.currentHierarchy(reader, QuerySpec{Kind: record.Kind()})

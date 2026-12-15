@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/subsystems/messaging"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -20,6 +19,7 @@ import (
 func (p *Prototype) registerTaskThreadSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	steps["task.sendToAgent"] = p.stepTaskSendToAgent
 	steps["task.replyFollowUp"] = p.stepTaskReplyFollowUp
+	steps["conversation.send"] = p.stepConversationSend
 	steps["task.markNotesRead"] = p.stepTaskMarkNotesRead
 	steps["task.setBaseDir"] = p.stepTaskSetBaseDir
 	steps["task.setAgentProfile"] = p.stepTaskSetAgentProfile
@@ -277,16 +277,8 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	if spawned && followUp {
 		prompt = data.BuildFullThreadDispatchPromptWithContext(thread, message, includeProjCtx, projectCtx)
 	}
-	var (
-		queued      bool
-		interrupted bool
-		busyReason  string
-		queuedMsg   values.Map
-		notified    bool
-		effective   = deliveryMode
-	)
+	delivery := paneDelivery{mode: "spawn"}
 	if spawned {
-		effective = "spawn"
 		parent := callPaneID(rs, nil)
 		if parent == "" {
 			parent = rs.Screen().TerminalInputPane()
@@ -315,43 +307,10 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 			return rs.Fail(errors.New("pane.spawn did not return a pane reference"))
 		}
 	} else {
-		var busy bool
-		busyReason, busy = p.paneBusyReason(pane.ID)
-		switch {
-		case deliveryMode == "queue" || (deliveryMode == "" && busy):
-			effective = "queue"
-			queued = true
-			mailRec, err := p.messaging.SendSpec(messaging.MessageSpec{
-				FromPane: callPaneID(rs, args),
-				ToPane:   pane.ID,
-				Kind:     data.MsgKindRequest,
-				Subject:  cmp.Or(shortThreadSummary(message), thread.Title, "Task follow-up"),
-				Body:     prompt,
-				Thread:   "task:" + task.ID,
-			})
-			if err != nil {
-				return rs.Fail(err)
-			}
-			notified, _ = p.notifyMail(mailRec)
-			queuedMsg = mcpRecord(mailRec)
-		case deliveryMode == "interrupt":
-			effective = "interrupt"
-			if busy {
-				if _, err := p.paneCtrl.SendPane(context.Background(), pane.ID, "\x03", false); err != nil {
-					return rs.Fail(err)
-				}
-				interrupted = true
-			}
-			rs = p.stepPaneSend(rs, values.Args{"pane": pane, "text": prompt, "enter": true})
-			if rs.Err() != nil {
-				return rs
-			}
-		default:
-			effective = "send"
-			rs = p.stepPaneSend(rs, values.Args{"pane": pane, "text": prompt, "enter": true})
-			if rs.Err() != nil {
-				return rs
-			}
+		subject := cmp.Or(shortThreadSummary(message), thread.Title, "Task follow-up")
+		rs, delivery = p.deliverPanePrompt(rs, args, pane, deliveryMode, prompt, subject, "task:"+task.ID)
+		if rs.Err() != nil {
+			return rs
 		}
 	}
 	_, err = p.records.PatchWithOptions(records.PatchSpec{
@@ -369,26 +328,26 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	if err := p.appendOwnerThreadMessage(rs, args, task.ID, pane.ID, message); err != nil {
 		return rs.Fail(err)
 	}
-	out := values.Map{"task": task, "pane": pane, "spawned": spawned, "queued": queued, "mode": effective}
-	if busyReason != "" {
-		out["busyReason"] = busyReason
+	out := values.Map{"task": task, "pane": pane, "spawned": spawned, "queued": delivery.queued(), "mode": delivery.mode}
+	if delivery.busyReason != "" {
+		out["busyReason"] = delivery.busyReason
 	}
-	if interrupted {
+	if delivery.interrupted {
 		out["interrupted"] = true
 	}
-	if queuedMsg != nil {
-		out["message"] = queuedMsg
-		out["notified"] = notified
+	if delivery.message != nil {
+		out["message"] = delivery.message
+		out["notified"] = delivery.notified
 	}
 	rs = rs.WithValue("", out)
 	if taskThreadInteractive(rs) {
 		var toast values.Toast
 		switch {
-		case queued && busyReason != "":
-			toast = values.Toast{Message: "Pane " + pane.ID + " is " + busyReason + "; queued follow-up for delivery when idle", Tone: "info"}
-		case queued:
+		case delivery.queued() && delivery.busyReason != "":
+			toast = values.Toast{Message: "Pane " + pane.ID + " is " + delivery.busyReason + "; queued follow-up for delivery when idle", Tone: "info"}
+		case delivery.queued():
 			toast = values.Toast{Message: "Queued follow-up for pane " + pane.ID, Tone: "info"}
-		case interrupted:
+		case delivery.interrupted:
 			toast = values.Toast{Message: "Interrupted and sent to pane " + pane.ID, Tone: "success"}
 		default:
 			toast = values.Toast{Message: "Sent to pane " + pane.ID, Tone: "success"}

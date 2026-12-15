@@ -1,0 +1,274 @@
+{
+  "id": "conversation_portal",
+  "titleFrom": "record",
+  "title": "Conversation",
+  "description": "One conversation, of a task, topic or turn: what it is linked to, what was said, and a prompt to its agent.",
+  "live": true,
+  "layout": "rows",
+  "layoutSetting": "conversation.layout",
+  "focus": "thread",
+  "regions": [
+    {
+      "id": "context",
+      "title": "Context",
+      "kind": "nav",
+      "mode": "browse",
+      "viewKey": "grouped",
+      "heightPct": 22,
+      "source": {
+        "from": "related",
+        "scopeFields": [
+          "pane",
+          "task"
+        ],
+        "via": [
+          "turn"
+        ],
+        "groups": [
+          {
+            "label": "Topic",
+            "related": [
+              "topic"
+            ],
+            "where": {
+              "recordKind": "topic"
+            }
+          },
+          {
+            "label": "Task",
+            "related": [
+              "task"
+            ]
+          },
+          {
+            "label": "Project",
+            "related": [
+              "project"
+            ]
+          },
+          {
+            "label": "Lanes",
+            "related": [
+              "lane"
+            ]
+          },
+          {
+            "label": "Panes",
+            "related": [
+              "pane"
+            ]
+          },
+          {
+            "label": "Documents",
+            "related": [
+              "document"
+            ]
+          },
+          {
+            "label": "Files",
+            "related": [
+              "file.ref"
+            ]
+          },
+          {
+            "label": "Links",
+            "related": [
+              "link"
+            ]
+          },
+          {
+            "label": "Context",
+            "related": [
+              "context"
+            ]
+          },
+          {
+            "label": "Pull Requests",
+            "related": [
+              "pr"
+            ]
+          },
+          {
+            "label": "Branches",
+            "related": [
+              "branch"
+            ]
+          },
+          {
+            "label": "Worktrees",
+            "related": [
+              "worktree"
+            ]
+          },
+          {
+            "label": "Pane Topics",
+            "related": [
+              "pane",
+              "turn",
+              "topic"
+            ],
+            "where": {
+              "recordKind": "topic"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "thread",
+      "title": "Conversation · r Reply · g e Switches",
+      "kind": "list",
+      "mode": "conversation-thread",
+      "itemMode": "conversation-thread",
+      "baseMode": "conversation-tree",
+      "baseModes": [
+        "browse"
+      ],
+      "viewKey": "tree",
+      "heightPct": 58,
+      "viewParams": {
+        "dependencyKinds": [
+          "turn",
+          "pane",
+          "topic",
+          "note",
+          "question",
+          "lane",
+          "document",
+          "context"
+        ]
+      },
+      "source": {
+        "from": "record"
+      },
+      "outline": {
+        "parent": "",
+        "order": "",
+        "siblings": "source",
+        "openDrawers": true,
+        "rows": [
+          {
+            "kind": "turn",
+            "badge": "[PROMPT]",
+            "tone": "accent",
+            "fields": [
+              "prompt",
+              "title"
+            ]
+          }
+        ],
+        "drawers": [
+          {
+            "kind": "task",
+            "sortBy": [
+              "startedAt",
+              "createdAt"
+            ],
+            "empty": "No notes, lanes, questions or turns yet",
+            "sources": [
+              {
+                "badge": "[NOTE]",
+                "tone": "accent",
+                "fields": [
+                  "body",
+                  "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "note"
+                }
+              },
+              {
+                "badge": "[LANE]",
+                "tone": "info",
+                "source": {
+                  "from": "related",
+                  "kind": "lane"
+                }
+              },
+              {
+                "badge": "[ASK]",
+                "tone": "state.needs-input",
+                "fields": [
+                  "prompt",
+                  "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "question",
+                  "via": [
+                    "pane"
+                  ],
+                  "viaWhere": {
+                    "task": ""
+                  }
+                }
+              },
+              {
+                "badge": "[PROMPT]",
+                "tone": "accent",
+                "fields": [
+                  "prompt",
+                  "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "turn",
+                  "via": [
+                    "pane"
+                  ],
+                  "viaWhere": {
+                    "task": ""
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "kind": "topic",
+            "branch": true,
+            "count": "turn",
+            "groupBy": "pane",
+            "sortBy": [
+              "startedAt",
+              "createdAt"
+            ],
+            "empty": "No turns on this topic yet",
+            "sources": [
+              {
+                "badge": "[PROMPT]",
+                "tone": "accent",
+                "fields": [
+                  "prompt",
+                  "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "turn"
+                }
+              }
+            ]
+          }
+        ],
+        "drawersFrom": "activity_ledger/ledger"
+      }
+    },
+    {
+      "id": "prompt",
+      "title": "Prompt",
+      "kind": "detail",
+      "viewKey": "composer",
+      "mode": "conversation-prompt",
+      "heightPct": 20,
+      "viewParams": {
+        "submitVerb": "conversation.reply",
+        "submitArgs": {
+          "message": "$step.input"
+        },
+        "placeholder": "Write to the agent of this conversation",
+        "minHeight": 3,
+        "hint": "enter sends to its live pane, or starts a new agent told what was said · shift+enter new line · ctrl+k back to the conversation"
+      }
+    }
+  ]
+}
