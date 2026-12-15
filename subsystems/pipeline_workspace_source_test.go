@@ -458,3 +458,70 @@ func TestPipelineLiveNavRenderedFrames(t *testing.T) {
 		t.Logf("=== %s ===\n%s", tc.viewKey, strings.Join(lines, "\n"))
 	}
 }
+
+func TestPipelineStartFromTaskOutlineInheritsTaskProjectAndRepo(t *testing.T) {
+	p := newPipelineWorkspaceTestProto(t)
+	steps := p.globalSteps()
+	rs := values.NewRunState(values.Screen{}, nil)
+	if next := steps["pipeline.presets.seed"](rs, values.Args{}); next.Err() != nil {
+		t.Fatalf("seed presets: %v", next.Err())
+	}
+
+	proj, err := p.Records().Create("project", values.Map{"title": "Matomeru", "defaultDir": "/tmp/mtm-demo"})
+	if err != nil {
+		t.Fatalf("create project: %v", err)
+	}
+	taskRec, err := p.Records().Create("task", values.Map{
+		"title":      "Wire Start Pipeline from outline",
+		"project":    proj.Ref(),
+		"workStatus": "todo",
+	})
+	if err != nil {
+		t.Fatalf("create task: %v", err)
+	}
+
+	out := steps["pipeline.start"](rs, values.Args{
+		"config": values.Ref{Kind: "pipeline.config", ID: "ofam-mtm-next"},
+		"tasks":  []any{taskRec.Ref()},
+	})
+	if out.Err() != nil {
+		t.Fatalf("pipeline.start from task: %v", out.Err())
+	}
+	runs, err := p.reader.Query(values.QuerySpec{Kind: pipeline.KindRun})
+	if err != nil || runs.Len() != 1 {
+		t.Fatalf("expected 1 run, got len=%d err=%v", runs.Len(), err)
+	}
+	run, _ := runs.First()
+	if got := run.Title(); !strings.Contains(got, "Wire Start Pipeline from outline") {
+		t.Errorf("run title = %q, want task title", got)
+	}
+	if gotProj, ok := run.Field("project").AsRef(); !ok || gotProj != proj.Ref() {
+		t.Errorf("run project = %v (%v), want %v", gotProj, ok, proj.Ref())
+	}
+	if gotRepo := run.Field("repoPath").DisplayText(); gotRepo != "/tmp/mtm-demo" {
+		t.Errorf("run repoPath = %q, want /tmp/mtm-demo", gotRepo)
+	}
+
+	// Verify Work and Outline pages expose the Start Pipeline button in richHeader actions.
+	for _, pageID := range []string{"work", "outline"} {
+		opened, err := p.ui.Open(values.Route{View: pageID})
+		if err != nil {
+			t.Fatalf("open %s: %v", pageID, err)
+		}
+		synced, err := opened.SyncCollections()
+		if err != nil {
+			t.Fatalf("sync %s: %v", pageID, err)
+		}
+		tree := p.ui.Project(p.ui.Mount(synced).WithSize(values.Size{Width: 140, Height: 36}))
+		found := false
+		for _, a := range tree.ActionsAt(tree.Root().ID) {
+			if a.Label == "Start Pipeline" && a.Command.Verb == "pipeline.start" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("page %q missing Start Pipeline header action", pageID)
+		}
+	}
+}
