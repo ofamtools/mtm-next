@@ -62,6 +62,7 @@ details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
     <ul>
       <li><b>steps</b> <code>Prototype</code> <a href="#hints-steps">pane.hints · hints.content · hints.act</a></li>
       <li><b>func</b> <code>extractRegionHints</code> <a href="#hints-extract">scans lines newest-first with 5-before / 5-after context</a></li>
+      <li><b>func</b> <code>focusedHintRefs</code> <a href="#hints-refs">collects the focused record and its immediate references</a></li>
     </ul>
   </details>
   <details open><summary><code>subsystems/ui/pages/hints_picker.json</code></summary>
@@ -71,17 +72,25 @@ details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
   </details>
 </nav>
 
-<article id="hints-extract">
-  <h2>extractRegionHints <span class="badge b-pure">PURE</span></h2>
-  <p>Collects lines from the focused region: for a live terminal (`RegionTerminal`), combines `TerminalBuffer.Scrollback()` + `TerminalBuffer.Lines()` (newest at bottom); for any other region (Markdown, Show, List, Code), reads its rendered/content lines. Runs `contextitems` matchers in reverse line order (bottom-to-top = newest first), deduplicating by canonical value while keeping the newest occurrence. Attaches a formatted Markdown preview snippet containing `before` lines (default 5), the highlighted match line, and `after` lines (default 5), with line numbers.</p>
+<article id="hints-extract" data-boundary>
+  <h2>extractRegionHints <span class="badge b-cross">CROSS-SUBSYSTEM</span></h2>
+  <p>Scans terminal scrollback and screen lines or the focused region's projected text, newest first. A qualified match must name a kind registered in the graph reader. Lookup supplies the record title when available. The picker keeps qualified IDs from another database and labels them in the preview. URLs and paths retain precedence over ref syntax within them. An exact backtick-wrapped qualified ID has one ref row.</p>
   <ul>
-    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>contextitems.ExtractText</code> (or line-aware extraction), <code>values.TerminalBuffer</code></li>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>values.GraphReader.Schema</code>, <code>values.GraphReader.Load</code>, <code>rendering.StripEscapes</code></li>
+  </ul>
+</article>
+
+<article id="hints-refs" data-boundary>
+  <h2>focusedHintRefs <span class="badge b-cross">CROSS-SUBSYSTEM</span></h2>
+  <p>Gets the record from the focused page's capability path or loads the active pane by its terminal identity. Lists its own ID first, then direct property and relation targets. Focused refs take precedence over repeated mentions in the source text.</p>
+  <ul>
+    <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>values.Page.FocusedPath</code>, <code>values.WalkReferences</code>, <code>values.Record.Relations</code></li>
   </ul>
 </article>
 
 <article id="hints-steps" data-boundary>
   <h2>pane.hints · hints.content · hints.act <span class="badge b-cross">SUBSYSTEMS</span></h2>
-  <p>Opens <code>hints_picker</code> as a single reusable overlay (`Z = 1`) populated with the extracted hint items (newest first). Supports mode-scoped actions inside the picker (`hints-picker` mode): `enter` (default action from `hints.defaultAction`, default `copy`/yank), `y` (yank to clipboard/register), `o` (open URL/file/ref via existing open/file handler), `p` (insert/paste into the originating terminal PTY or text input), `r` (reveal path).</p>
+  <p>Enter opens qualified refs by default and follows the general hint action for other matches. Alt+Y copies, Alt+O opens, Alt+I pastes into the originating terminal or input, and Alt+R reveals a path. These keys override the configured Enter action.</p>
   <ul>
     <li><span class="badge b-cross">CROSS-SUBSYSTEM</span> <code>clipboard</code>, <code>filesystem</code>, <code>aitools</code>, <code>terminal</code> PTY send</li>
   </ul>
@@ -90,6 +99,7 @@ details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
 <article id="hints-page">
   <h2>hints_picker.json <span class="badge b-data">OVERLAY PAGE</span></h2>
   <p>Declarative split overlay (`presentation: "overlay"`, `splitRatioSetting: "hints.pickerListWidth"`): left region `matches` (`kind: "list"`, `mode: "hints-picker"`, `baseMode: "picker"`, `viewKey: "picker"`, `source: {from: "items"}`), right region `preview` (`kind: "markdown"`, `follows: "matches"`, `viewKey: "markdown"`, rendering the selected hint's 5-before / 5-after context block).</p>
+  <p>The shared picker table aligns Match, Kind, Target and Line. The preview shows the resolved target or its lookup status, followed by source context when available.</p>
 </article>
 
 <section>
@@ -100,6 +110,8 @@ details{margin:.35rem 0}summary{cursor:pointer;font-weight:600}
       <tr><td><code>hints.previewContextLines</code></td><td><code>5</code></td><td>Lines shown before and after the match in preview (5 before + match + 5 after)</td></tr>
       <tr><td><code>hints.pickerListWidth</code></td><td><code>45</code></td><td>Left list width percentage in <code>hints_picker</code></td></tr>
       <tr><td><code>hints.defaultAction</code></td><td><code>copy</code></td><td>Action on <code>Enter</code>: <code>copy</code>, <code>open</code>, <code>paste</code>, <code>reveal</code></td></tr>
+      <tr><td><code>hints.refDefaultAction</code></td><td><code>open</code></td><td>Action on <code>Enter</code> for refs: <code>open</code>, <code>copy</code>, <code>paste</code></td></tr>
+      <tr><td><code>hints.includeFocusedRefs</code></td><td><code>true</code></td><td>Prepend the focused record and its immediate refs.</td></tr>
       <tr><td><code>terminal-leader: f</code> / <code>terminal-browse: f</code></td><td><code>pane.hints</code></td><td>Open Hints Preview Picker for the active live pane</td></tr>
       <tr><td><code>screen: g h</code></td><td><code>hints.content</code></td><td>Open Hints Preview Picker for the focused region anywhere</td></tr>
     </tbody>

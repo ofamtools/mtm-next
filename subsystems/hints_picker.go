@@ -29,21 +29,37 @@ func (p *Prototype) stepRegionHints(rs values.RunState, _ values.Args) values.Ru
 	cwd := p.filesystem.CurrentDir()
 	var lines []string
 	var paneID string
+	var focused values.Record
+	var focusedRef values.Ref
+	includeFocused := p.settings.Bool("hints.includeFocusedRefs", true)
 	if terminal, ok := page.TerminalRegion(region); ok {
 		paneID = terminal.PaneID()
 		if buffer, ok := screen.TerminalBuffer(paneID); ok {
 			lines = append(buffer.Scrollback(), buffer.Lines()...)
 		}
-		if pane, err := p.reader.Load(values.Ref{Kind: "pane", ID: paneID}); err == nil {
+		paneRef := values.Ref{Kind: "pane", ID: paneID}
+		pane, loadErr := p.reader.Load(paneRef)
+		if loadErr == nil {
 			if dir := pane.Field("cwd").DisplayText(); dir != "" {
 				cwd = dir
 			}
+		}
+		if includeFocused {
+			focused, focusedRef = pane, paneRef
 		}
 	} else {
 		var err error
 		lines, err = p.projectedRegionLines(screen, region)
 		if err != nil {
 			return rs.Fail(err)
+		}
+		if includeFocused {
+			for _, scope := range page.FocusedPath() {
+				if record, ok := scope.(values.Record); ok {
+					focused, focusedRef = record, record.Ref()
+					break
+				}
+			}
 		}
 	}
 
@@ -54,7 +70,7 @@ func (p *Prototype) stepRegionHints(rs values.RunState, _ values.Args) values.Ru
 	contextLines := p.settings.Int("hints.previewContextLines", 5)
 	return rs.WithValue("", values.Map{
 		"title": title,
-		"items": extractRegionHints(lines, contextLines),
+		"items": extractRegionHints(p.reader, lines, contextLines, focused, focusedRef),
 		"pane":  paneID,
 		"cwd":   cwd,
 	})
@@ -103,6 +119,7 @@ type hintMatch struct {
 	kind       string
 	value      string
 	start, end int
+	ref        values.Ref
 }
 
 var hintPatterns = []struct {
@@ -116,7 +133,7 @@ var hintPatterns = []struct {
 	{"code", regexp.MustCompile("`[^`]+?`")},
 }
 
-func matchHints(line string) []hintMatch {
+func matchHints(line string, knownKind func(string) bool) []hintMatch {
 	var matches []hintMatch
 	for _, pattern := range hintPatterns {
 		for _, span := range pattern.re.FindAllStringIndex(line, -1) {
@@ -139,7 +156,14 @@ func matchHints(line string) []hintMatch {
 			}) {
 				continue
 			}
-			matches = append(matches, hintMatch{kind: pattern.kind, value: value, start: start, end: end})
+			match := hintMatch{kind: pattern.kind, value: value, start: start, end: end}
+			if pattern.kind == "ref" {
+				match.ref, _ = values.ParseRef(value)
+				if !knownKind(match.ref.Kind) {
+					continue
+				}
+			}
+			matches = append(matches, match)
 		}
 	}
 	slices.SortStableFunc(matches, func(a, b hintMatch) int { return cmp.Compare(b.start, a.start) })
@@ -175,7 +199,38 @@ func normalizedHint(match hintMatch) string {
 	return match.value
 }
 
-func extractRegionHints(lines []string, contextLines int) []values.Map {
+func focusedHintRefs(reader values.GraphReader, focused values.Record, ref values.Ref) []values.Ref {
+	if ref.Kind == "" || ref.ID == "" {
+		return nil
+	}
+	refs := []values.Ref{ref}
+	if focused.Ref().IsZero() {
+		return refs
+	}
+	schema := focused.Schema()
+	schema.Fields = focused.Fields()
+	values.WalkReferences(focused.Raw(), schema, reader, func(_ string, _ values.Field, target values.Ref, _ values.Map) {
+		refs = append(refs, target)
+	})
+	// The graph also stores immediate links, such as a lane's claim on a pane.
+	relations, _ := focused.WithReader(reader).Relations()
+	for _, relation := range relations {
+		refs = append(refs, relation.Target)
+	}
+	return refs
+}
+
+func describeHintRef(row values.Map, ref values.Ref, record values.Record) {
+	description := ref.Kind + " · (not in current DB)"
+	if record.Ref() == ref {
+		title := record.Title()
+		row["recordTitle"] = title
+		description = ref.Kind + " · " + strings.Join(strings.Fields(rendering.StripEscapes(title)), " ")
+	}
+	row["description"] = description
+}
+
+func extractRegionHints(reader values.GraphReader, lines []string, contextLines int, focused values.Record, focusedRef values.Ref) []values.Map {
 	clean := make([]string, len(lines))
 	for i, line := range lines {
 		clean[i] = rendering.StripEscapes(strings.TrimSuffix(line, "\r"))
@@ -183,17 +238,47 @@ func extractRegionHints(lines []string, contextLines int) []values.Map {
 	contextLines = min(max(0, contextLines), len(clean))
 	var items []values.Map
 	seen := make(map[string]bool)
+	kinds := make(map[string]bool)
+	knownKind := func(kind string) bool {
+		if known, ok := kinds[kind]; ok {
+			return known
+		}
+		_, known := reader.Schema(kind)
+		kinds[kind] = known
+		return known
+	}
+	for _, ref := range focusedHintRefs(reader, focused, focusedRef) {
+		text := ref.String()
+		if ref.Kind == "" || ref.ID == "" || seen[text] {
+			continue
+		}
+		seen[text] = true
+		row := values.Map{"title": text, "value": text, "hintKind": "ref", "source": "focused"}
+		record := focused
+		if ref != focusedRef {
+			record, _ = reader.Load(ref)
+		}
+		describeHintRef(row, ref, record)
+		row["body"] = fmt.Sprintf("`%s`\n\n%s", text, row["description"])
+		items = append(items, row)
+	}
 	for line := len(clean) - 1; line >= 0; line-- {
-		for _, match := range matchHints(clean[line]) {
+		for _, match := range matchHints(clean[line], knownKind) {
 			key := normalizedHint(match)
 			if seen[key] {
 				continue
 			}
 			seen[key] = true
-			items = append(items, values.Map{
+			row := values.Map{
 				"title": match.value, "value": match.value, "hintKind": match.kind,
 				"line": line + 1, "body": hintPreview(clean, line, contextLines, match),
-			})
+			}
+			if !match.ref.IsZero() {
+				record, _ := reader.Load(match.ref)
+				describeHintRef(row, match.ref, record)
+				row["body"] = fmt.Sprintf("%s\n\n%s", row["description"], row["body"])
+			}
+			items = append(items, row)
 		}
 	}
 	return items
@@ -230,7 +315,11 @@ func (p *Prototype) stepHintSelection(rs values.RunState, args values.Args) valu
 	if text == "" || kind == "" {
 		return rs.Fail(fmt.Errorf("select a hint"))
 	}
-	action := args.String("action", p.settings.String("hints.defaultAction", "copy"))
+	defaultAction := p.settings.String("hints.defaultAction", "copy")
+	if kind == "ref" {
+		defaultAction = p.settings.String("hints.refDefaultAction", "open")
+	}
+	action := args.String("action", defaultAction)
 	screen := rs.Screen()
 	route := values.Args(screen.Top().Page().Route().Params)
 	selection := values.Map{"action": action, "text": text, "kind": kind}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"ofam.dev/mtm-next/subsystems/catalog"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -138,10 +139,14 @@ func followerIDs(page values.Page, controller values.Region) []string {
 
 // TestOverlayControllerEnterInvariant is the behavioural half of the overlay
 // Enter invariant, over every discovered overlay master-detail page: Enter on
-// a controller region, while browsing and after submitting a filter, keeps the
-// overlay open, leaves the follower on the highlighted row and focuses it.
+// a controller region, while browsing and after submitting a filter, focuses the
+// follower unless a declared selection action closes the overlay.
 func TestOverlayControllerEnterInvariant(t *testing.T) {
 	_, p := openPrototypeStore(t)
+	bindings, err := catalog.DefaultBindings()
+	if err != nil {
+		t.Fatal(err)
+	}
 	a := mustCreate(t, p.Records(), "task", values.Map{"title": "Alpha subject"})
 	b := mustCreate(t, p.Records(), "task", values.Map{"title": "Beta subject"})
 	for _, task := range []values.Record{a, b} {
@@ -202,7 +207,19 @@ func TestOverlayControllerEnterInvariant(t *testing.T) {
 
 				browse := listKeys(t, p, onController, "j")
 				picked, hasPick := collectionRegion(t, browse).Selected()
-				assertOnFollower("browse", listKeys(t, p, browse, "enter"), picked, hasPick)
+				enter := values.KeyEvent{Key: "enter", Text: "enter"}
+				command, _ := p.Actions().Evaluate(enter, browse).Command()
+				after := listKeys(t, p, browse, "enter")
+				leftOverlay := after.Top().Z() != browse.Top().Z() || after.Top().Page().Route().View != id
+				activatedSelection := leftOverlay && hasPick && command.Verb != "" &&
+					slices.ContainsFunc(bindings, func(rule values.BindingRule) bool {
+						return rule.Capture && rule.Mode == region.LocalMode() && rule.NounKind == region.NounKind() &&
+							rule.Verb == command.Verb && slices.Equal(rule.Keys, []string{"enter"}) &&
+							strings.Contains(rule.When, "facts.hasSelection")
+					})
+				if !activatedSelection {
+					assertOnFollower("browse", after, picked, hasPick)
+				}
 
 				title := ""
 				if hasPick {
@@ -213,6 +230,9 @@ func TestOverlayControllerEnterInvariant(t *testing.T) {
 				filtered = listKeys(t, p, filtered, "enter")
 				assertViewLayer(t, filtered, id, 1)
 				if filtered.Top().Page().FocusID() == region.ID() {
+					if activatedSelection {
+						continue
+					}
 					filtered = listKeys(t, p, filtered, "enter")
 				}
 				assertOnFollower("filter", filtered, values.Record{}, false)
