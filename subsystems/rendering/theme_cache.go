@@ -55,7 +55,7 @@ func (e *engine) resolveCachedTheme(snap themeSnapshot, name, focusChoice string
 	effectiveName := e.effectiveThemeName(snap, name)
 	signalName := "default"
 	uiStyle := panelChromeStyle
-	dimUnfocused := true
+	dimUnfocused := false
 	statusColorsEnabled := true
 	var statusColors values.Map
 	if e.settings != nil {

@@ -66,7 +66,7 @@ func wcagContrast(t *testing.T, a, b string) float64 {
 }
 
 func TestWorkbenchThemesKeepFocusAndSelectionLegible(t *testing.T) {
-	r, names := bundledThemes(t, statusThemeSettings{})
+	r, names := bundledThemes(t, statusThemeSettings{"ui.dimUnfocused": true})
 	if len(names) != 18 {
 		t.Fatalf("bundled themes = %d, want 18", len(names))
 	}
@@ -205,9 +205,9 @@ func TestWorkbenchStyleSettingsShapePanelChrome(t *testing.T) {
 		wantPanelTones  int
 		wantUnfocusTone bool
 	}{
-		{name: "workbench default", settings: statusThemeSettings{"theme": "abyssal-teal"}, glow: true, dimmed: true, wantPanelTones: 3, wantUnfocusTone: true},
+		{name: "workbench default", settings: statusThemeSettings{"theme": "abyssal-teal"}, glow: true, dimmed: false, wantPanelTones: 3, wantUnfocusTone: false},
 		{name: "classic", settings: statusThemeSettings{"theme": "abyssal-teal", "ui.style": "classic"}},
-		{name: "no dimming", settings: statusThemeSettings{"theme": "abyssal-teal", "ui.dimUnfocused": false}, glow: true, wantPanelTones: 3},
+		{name: "with dimming", settings: statusThemeSettings{"theme": "abyssal-teal", "ui.dimUnfocused": true}, glow: true, dimmed: true, wantPanelTones: 3, wantUnfocusTone: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, _ := bundledThemes(t, tc.settings)
