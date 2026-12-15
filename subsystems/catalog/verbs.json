@@ -350,7 +350,6 @@
   {"id": "panes.pickFocusProject", "description": "Pick an active project or root task to focus in Live Panes"},
   {"id": "panes.toggleExtras", "description": "Show or remove the extras of the focused pane only"},
   {"id": "panes.toggleAllExtras", "description": "Show the extras of every pane, or remove them all when every pane shows them"},
-  {"id": "app.openRich", "description": "Open the rich task index"},
   {"id": "crossref.pick", "description": "Use the selected row as A and open a picker for B", "params": [{"name": "picker", "type": "string", "description": "Picker page, such as crossref_picker (default: the layout in explorer.crossref.pickerLayout)"}, {"name": "includeArchived", "type": "bool", "description": "Also list archived records in the nested record level"}, {"name": "onPick", "type": "string", "required": true}, {"name": "view", "type": "string", "required": true}, {"name": "schemas", "type": "bool"}]},
   {"id": "crossref.inspectRow", "description": "Focus the complete values for the selected comparison row", "composedOf": [{"verb": "page.focusNext"}]},
   {"id": "record.relate", "description": "Relate two records: from -relation-> to", "params": [{"name": "from", "type": "ref", "description": "Source record (default: the focused record)"}, {"name": "to", "type": "ref", "required": true, "description": "Target record"}, {"name": "relation", "type": "string", "description": "Relation kind (default: related)"}, {"name": "replacePicker", "type": "bool", "description": "Close the picker on top before refreshing"}]},

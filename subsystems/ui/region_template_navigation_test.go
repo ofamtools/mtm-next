@@ -11,7 +11,7 @@ func TestTemplateRegionNavigationDeclarations(t *testing.T) {
 	graph := newFakeGraph()
 	graph.add("template", "navigation", values.Map{
 		"root":     values.Map{"leaf": values.Map{"viewKey": "table"}},
-		"viewKeys": []string{"tree", "rich"},
+		"viewKeys": []string{"tree", "sections"},
 		"scopes": []values.Map{
 			{"id": "links", "label": "Template links", "kind": "links"},
 			{"id": "sections", "label": "Template sections", "kind": "sections"},
@@ -19,7 +19,7 @@ func TestTemplateRegionNavigationDeclarations(t *testing.T) {
 	})
 	graph.add("view", "navigation", values.Map{
 		"templateRef": "navigation",
-		"viewKeys":    []string{"cards", "rich"},
+		"viewKeys":    []string{"cards", "sections"},
 		"scopes":      []values.Map{{"id": "sections", "label": "View sections", "kind": "sections"}},
 	})
 	u := New(graph, mapSettings{"region.universalViews": false, "region.universalScopes": false})
@@ -35,7 +35,7 @@ func TestTemplateRegionNavigationDeclarations(t *testing.T) {
 		t.Fatal(err)
 	}
 	region := page.Regions()[0]
-	if got, want := region.AvailableViews(), []string{"table", "cards", "rich", "tree", "composition"}; !slices.Equal(got, want) {
+	if got, want := region.AvailableViews(), []string{"table", "cards", "sections", "tree", "composition"}; !slices.Equal(got, want) {
 		t.Fatalf("views = %v, want %v", got, want)
 	}
 	scopes := region.AvailableScopes()
@@ -55,7 +55,7 @@ func TestActiveTemplateVariantSuppliesNavigation(t *testing.T) {
 	graph := newFakeGraph()
 	graph.add("template", "base", values.Map{
 		"root":     values.Map{"leaf": values.Map{"viewKey": "table"}},
-		"viewKeys": []string{"rich"},
+		"viewKeys": []string{"sections"},
 		"scopes":   []values.Map{{"id": "sections", "label": "Base sections", "kind": "sections"}},
 	})
 	graph.add("template", "variant", values.Map{
@@ -88,7 +88,7 @@ func TestActiveTemplateVariantSuppliesNavigation(t *testing.T) {
 	region := page.Regions()[0]
 	wantNavigation(region, "cards", "Variant links")
 	region = region.Move(values.Motion{Direction: values.DirDown, Unit: values.UnitItem})
-	wantNavigation(region, "rich", "Base sections")
+	wantNavigation(region, "sections", "Base sections")
 	region = region.Move(values.Motion{Direction: values.DirUp, Unit: values.UnitItem})
 	wantNavigation(region, "cards", "Variant links")
 }

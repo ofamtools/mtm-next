@@ -109,7 +109,7 @@ func TestUserPagesComposeEditAndReorderBlocks(t *testing.T) {
 		t.Fatalf("stored slides = %+v, want one slide with three blocks", slides)
 	}
 	record := mustLoadRecord(t, p, ref)
-	reopened := openRichArtifact(t, p, record, "ui_page")
+	reopened := openArtifact(t, p, record, "ui_page")
 	frame := agentPageText(t, p, reopened)
 	callout, heading := strings.Index(frame, "Editable callout"), strings.Index(frame, "Opening remarks")
 	if callout < 0 || heading < callout {
@@ -159,7 +159,7 @@ func TestUserPagesComposeEditAndReorderBlocks(t *testing.T) {
 		t.Fatalf("nested edit did not persist the new title and preserve the blocks: %+v", saved)
 	}
 
-	reopened = openRichArtifact(t, p, mustLoadRecord(t, p, ref), "ui_page")
+	reopened = openArtifact(t, p, mustLoadRecord(t, p, ref), "ui_page")
 	reopened = commandCollection(t, p, reopened, "userpage.deleteBlock", values.Args{"index": 0})
 	assertPrototypeFrameText(t, p, reopened, []string{"Opening remarks", "Renamed widget task"}, []string{"Editable callout"})
 }
@@ -255,7 +255,7 @@ func TestUserPagesPresentationOptOut(t *testing.T) {
 	assertPrototypeFrameText(t, p, screen, []string{"Available prose"}, []string{"Slide 1/2", "Slide 2/2", "Offscreen prose"})
 
 	record := mustLoadRecord(t, p, ref)
-	screen = openRichArtifact(t, p, record, "ui_page")
+	screen = openArtifact(t, p, record, "ui_page")
 	for _, command := range []values.Command{
 		{Verb: "userpage.togglePresentationMode"},
 		{Verb: "userpage.nextSlide"},

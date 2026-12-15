@@ -8,12 +8,11 @@
       "id": "jobs",
       "kind": "list",
       "mode": "browse",
-      "viewKey": "rich",
+      "viewKey": "cards",
       "decorators": [
         "flag_gutter"
       ],
       "viewKeys": [
-        "rich",
         "table",
         "cards"
       ],

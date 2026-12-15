@@ -59,6 +59,18 @@ func (r *ViewRegistry) build(key string, in values.ViewInput, prep *viewPreparat
 		a, ok = r.adapters["show"]
 		focusID = strings.TrimPrefix(key, "show.")
 	}
+	if !ok {
+		fallback := ""
+		if in.Record != nil {
+			fallback = "show"
+		} else if in.Nav != nil || in.Set != nil {
+			fallback = "cards"
+		}
+		if fallback != "" {
+			key = fallback
+			a, ok = r.adapters[key]
+		}
+	}
 	r.mu.RUnlock()
 	if !ok {
 		return ochazukeui.ViewNode{}, fmt.Errorf("ui: no view adapter %q", key)

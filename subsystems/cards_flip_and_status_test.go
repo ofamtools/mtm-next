@@ -22,13 +22,10 @@ func TestWorkNounCardsWithCollectionColumns(t *testing.T) {
 			}, values.Map{"title": "Card", "extra": "Fallback metadata"}, nil, nil)
 			nav := values.NewNav(kind, values.NewRecordSet([]values.Record{rec}, nil))
 			params := values.Map{"columns": []string{"title", "extra"}}
-			for _, adapter := range []string{"cards", "rich"} {
+			for _, adapter := range []string{"cards"} {
 				node, err := registry.Build(adapter, values.ViewInput{Nav: &nav, Params: params})
 				if err != nil {
 					t.Fatal(err)
-				}
-				if adapter == "rich" {
-					node = node.Children[1]
 				}
 				card := node.Children[0]
 				if card.Facts["cardFace"] != "Front" || len(card.Children) == 0 {

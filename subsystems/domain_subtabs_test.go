@@ -384,7 +384,7 @@ func TestPreferClassicRoutesEveryMappedPage(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	origin := mountTasksIndex(t, proto)
 	classic := map[string]string{
-		"outline": "classic_outline", "index": "classic_noun_index", "portal": "classic_projects", "rich": "classic_rich_view", "explorer": "classic_explorer",
+		"outline": "classic_outline", "index": "classic_noun_index", "portal": "classic_projects", "explorer": "classic_explorer",
 		"work": "classic_work", "files": "classic_files", "queue": "classic_queue", "reminders": "classic_reminders", "refiner": "classic_refiner_review",
 		"about": "classic_about", "arguments": "classic_arguments", "help": "classic_help", "inspect": "classic_inspect", "show": "classic_show",
 		"confirm_quit": "classic_confirm_quit", "page_picker": "classic_page_picker", "ref_picker": "classic_ref_picker",

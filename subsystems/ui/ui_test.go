@@ -156,7 +156,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"show":        ochazukeui.KindScroll, "edit": ochazukeui.KindForm, "table": ochazukeui.KindTable,
 		"tree": ochazukeui.KindTree, "grouped": ochazukeui.KindTree, "tabs": ochazukeui.KindTabs,
 		"chips": ochazukeui.KindHStack, "picker": ochazukeui.KindTable, "markdown": ochazukeui.KindScroll,
-		"rich": ochazukeui.KindVStack, "cards": ochazukeui.KindScroll, "screen": ochazukeui.KindTerminal,
+		"cards": ochazukeui.KindScroll, "screen": ochazukeui.KindTerminal,
 		"confirm": ochazukeui.KindCard, "help": ochazukeui.KindTable, "inspect": ochazukeui.KindTree,
 		"code": ochazukeui.KindMarkdown, "diff": ochazukeui.KindVStack, "composer": ochazukeui.KindVStack,
 		"toast": ochazukeui.KindCard, "theme-samples": ochazukeui.KindHStack,
@@ -313,7 +313,7 @@ func TestTableColumnsRowsDecoratorsAndFilter(t *testing.T) {
 	}
 }
 
-func TestGroupedAndRichUseNavGroups(t *testing.T) {
+func TestGroupedAndCardsUseNavGroups(t *testing.T) {
 	g, views, _, _ := setup(t)
 	set, _ := g.Query(values.QuerySpec{Kind: "task"})
 	nav := values.NewGroupedNav("by status", set.GroupBy("status")...)
@@ -322,11 +322,8 @@ func TestGroupedAndRichUseNavGroups(t *testing.T) {
 	if len(nodes) != 2 || nodes[0].Label != "open" || len(nodes[0].Children) != 1 {
 		t.Errorf("grouped nodes = %+v", nodes)
 	}
-	rich, _ := views.Build("rich", values.ViewInput{Nav: &nav, Params: values.Map{"id": "r"}})
-	if rich.Children[0].Kind != ochazukeui.KindTree || rich.Children[1].Kind != ochazukeui.KindScroll {
-		t.Fatalf("rich children = %s, %s", rich.Children[0].Kind, rich.Children[1].Kind)
-	}
-	card := rich.Children[1].Children[0]
+	cards, _ := views.Build("cards", values.ViewInput{Nav: &nav, Params: values.Map{"id": "r"}})
+	card := cards.Children[0]
 	if card.Kind != ochazukeui.KindCard || card.Props["seam"] != "collapsed" {
 		t.Errorf("cards unit = %+v", card)
 	}
@@ -575,19 +572,6 @@ func TestTabHostProjectsSelectedChildWithLocalScrollKey(t *testing.T) {
 	}
 	if terminal.Props["scrollKey"] == home.Props["scrollKey"] {
 		t.Errorf("scroll key shared across child views: %v", home.Props["scrollKey"])
-	}
-}
-
-func TestOpenRich(t *testing.T) {
-	_, _, loader, proj := setup(t)
-	page, err := loader.Open(values.Route{View: "rich", Params: values.Map{"kind": "task", "groupBy": "status"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tree := proj.Project(loader.Mount(page))
-	n, _ := findNode(tree.Root(), "z0/"+page.Regions()[0].ID()+"/view")
-	if n.Facts["view"] != "rich" || len(n.Children) != 2 {
-		t.Errorf("rich = %+v", n)
 	}
 }
 

@@ -47,7 +47,7 @@
           "setting": "panes.turnsGroupBy",
           "value": "topic",
           "config": {
-            "viewKey": "rich",
+            "viewKey": "cards",
             "source": {
               "from": "related",
               "groups": [

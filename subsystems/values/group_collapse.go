@@ -198,10 +198,14 @@ func (n Nav) collapsedGroupRecord(group Group) Record {
 		"groupUnread":    group.unread,
 		"action":         Command{Verb: "list.toggleGroup", Args: Args{"label": group.Label}},
 	}
+	route := Route{}
 	if header := group.Header(); !header.Ref().IsZero() {
 		fields["groupHeaderRef"] = header.Ref()
+		if r := header.DefaultRoute(); r.View != "" {
+			route = r
+		}
 	}
-	return NewRecord(collapsedGroupRef(group.Label), Schema{Kind: "group"}, fields, nil, nil).WithDefaultRoute(Route{})
+	return NewRecord(collapsedGroupRef(group.Label), Schema{Kind: "group"}, fields, nil, nil).WithDefaultRoute(route)
 }
 
 func recordOwnUnread(rec Record) bool {

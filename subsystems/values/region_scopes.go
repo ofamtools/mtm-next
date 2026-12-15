@@ -112,7 +112,7 @@ func (r Region) AvailableViews() []string {
 	if !r.navigationScopes.disableViews {
 		switch r.kind {
 		case RegionList, RegionNav:
-			defaults = []string{"table", "cards", "rich"}
+			defaults = []string{"table", "cards"}
 			if r.nav.outline != nil {
 				defaults = append(defaults, "tree")
 			}

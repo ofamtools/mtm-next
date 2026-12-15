@@ -327,7 +327,6 @@ func runSmoke(m model) error {
 		{"files", values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "files"}}}},
 		{"ai_tools", values.CommandEvent{Command: values.Command{Verb: "route.open", Args: values.Args{"view": "ai_tools"}}}},
 		{"skill_runner", values.CommandEvent{Command: values.Command{Verb: "app.openSkillRunner"}}},
-		{"rich", values.CommandEvent{Command: values.Command{Verb: "app.openRich"}}},
 		{":", values.KeyEvent{Key: ":", Text: ":"}},
 		{"esc", values.KeyEvent{Key: "esc", Text: "esc"}},
 		{"?", values.KeyEvent{Key: "?", Text: "?"}},

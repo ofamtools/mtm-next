@@ -36,8 +36,7 @@
       "viewKey": "table",
       "viewKeys": [
         "table",
-        "cards",
-        "rich"
+        "cards"
       ],
       "follows": "types",
       "outline": {

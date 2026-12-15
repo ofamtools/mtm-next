@@ -30,7 +30,7 @@ type RegionSpec struct {
 	Source     SourceConfig
 	Projection CollectionProjection
 	ViewParams Map
-	ViewKey    string // adapter key in ViewRegistry ("table", "tree", "grouped", "show", "edit", "screen", "rich", "cards", "markdown")
+	ViewKey    string // adapter key in ViewRegistry ("table", "tree", "grouped", "show", "edit", "screen", "cards", "markdown")
 	ViewTraits ViewTraits
 	Follows    string // optional sibling Region ID (derives from sibling.Selected())
 	FollowMode string // "" follows at once; FollowDebounced previews the selected noun's records after a pause

@@ -37,8 +37,7 @@
       "viewKeys": [
         "tree",
         "table",
-        "cards",
-        "rich"
+        "cards"
       ],
       "outline": {
         "parent": "parent",

@@ -97,7 +97,7 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"index", "explorer", "portal", "rich", "show", "edit", "configs"} {
+	for _, want := range []string{"index", "explorer", "portal", "show", "edit", "configs"} {
 		if !slices.Contains(names, want+".json") {
 			t.Errorf("no built-in page file %s.json", want)
 		}
@@ -108,7 +108,6 @@ func TestBuiltinPagesLoadFromJSON(t *testing.T) {
 		"index":    {View: "index", Params: values.Map{"kind": "task"}},
 		"explorer": {View: "explorer", Params: values.Map{"kinds": []string{"task", "lane", "setting"}}},
 		"portal":   {View: "portal"},
-		"rich":     {View: "rich", Params: values.Map{"kind": "task", "groupBy": "workStatus"}},
 		"show":     {View: "show", Ref: &ref},
 		"edit":     {View: "edit", Ref: &ref},
 		"configs":  {View: "configs"},

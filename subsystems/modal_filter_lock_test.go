@@ -539,7 +539,7 @@ func TestNoHardcodedNumberedPageShortcuts(t *testing.T) {
 
 	// Underlying app.open* verbs and terminal-leader 1-9 bindings remain intact.
 	cat := proto.Catalog().Open()
-	for _, verb := range []string{"app.openTasks", "app.openPortal", "app.openExplorer", "app.openSkillRunner", "app.openRich"} {
+	for _, verb := range []string{"app.openTasks", "app.openPortal", "app.openExplorer", "app.openSkillRunner"} {
 		if _, ok := cat.Verb(verb); !ok {
 			t.Errorf("verb %q missing from catalog", verb)
 		}

@@ -128,7 +128,7 @@ func TestWorkPageCyclesTemplatesAndFollowsLiveExtras(t *testing.T) {
 	assertTitles(t, collectionRegion(t, screen).Nav(), first.Title(), second.Title(), "Finished task")
 	firstExtras := []string{lane.Title(), pane.Title(), doc.Title()}
 	assertPrototypeFrameText(t, proto, screen, firstExtras, nil)
-	for i, template := range []string{"tree", "table", "cards", "rich"} {
+	for i, template := range []string{"tree", "table", "cards"} {
 		if i > 0 {
 			screen = listKeys(t, proto, screen, "g", "v")
 		}

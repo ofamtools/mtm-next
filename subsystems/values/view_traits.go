@@ -170,7 +170,6 @@ var defaultViewTraits = map[string]ViewTraits{
 	"paint":          {LeafViews: []string{"paint"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitPaint}, OwnsLeafFocus: true},
 	"query-editor":   {LeafViews: []string{"query-editor"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitQueryEditor}, OwnsLeafFocus: true},
 	"cards":          {LeafViews: []string{"cards"}, Traits: []ViewTrait{ViewTraitCards, ViewTraitCardPaging}, DefaultMode: "cards", BaseMode: "browse"},
-	"rich":           {LeafViews: []string{"rich"}, Traits: []ViewTrait{ViewTraitCardPaging}},
 }
 
 // DefaultViewTraits returns the built-in interaction profile for direct view keys.

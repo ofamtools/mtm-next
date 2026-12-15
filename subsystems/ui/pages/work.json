@@ -127,8 +127,7 @@
       "viewKeys": [
         "tree",
         "table",
-        "cards",
-        "rich"
+        "cards"
       ],
       "viewParamSettings": {
         "rowGuttersEnabled": "work.outlineAgentStatus"

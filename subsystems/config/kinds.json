@@ -280,7 +280,6 @@
             {"value": "cards", "label": "Cards"},
             {"value": "show", "label": "Show"},
             {"value": "edit", "label": "Edit"},
-            {"value": "rich", "label": "Rich"},
             {"value": "markdown", "label": "Markdown"},
             {"value": "code", "label": "Code"},
             {"value": "diff", "label": "Diff"},

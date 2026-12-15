@@ -27,7 +27,7 @@ var classicPackIDs = []string{
 	"classic_project_pin_picker", "classic_project_section_picker", "classic_projects", "classic_property_add",
 	"classic_queue", "classic_queue_agent_editor", "classic_queue_picker", "classic_queue_preset_picker",
 	"classic_reader", "classic_recents", "classic_record_modal", "classic_ref_picker", "classic_refiner_review",
-	"classic_registers", "classic_reminders", "classic_rich_view", "classic_route_menu", "classic_runs",
+	"classic_registers", "classic_reminders", "classic_route_menu", "classic_runs",
 	"classic_scratch", "classic_sessions", "classic_settings", "classic_show", "classic_table_presets",
 	"classic_tag_picker", "classic_task_lineage", "classic_task_threads", "classic_thread_target_picker",
 	"classic_threads", "classic_undo_picker", "classic_upgrade_preview", "classic_ux_notes", "classic_work",
@@ -42,7 +42,7 @@ var builtinPageIDs = []string{
 	"edit", "explorer", "file_code", "file_record", "file_text", "files", "focus_preview", "help", "inbox", "index",
 	"inspect", "lane", "markdown", "modal.picker", "multi_picker", "note", "noun_picker", "outline_edit_modal", "outline",
 	"page_picker", "paint", "palette", "pane-home", "portal_panes", "portal-nav-settings", "portal", "query_modal",
-	"question", "queue", "record", "record_picker", "ref_picker", "refiner", "relation_graph", "reminders", "review_deck", "rich",
+	"question", "queue", "record", "record_picker", "ref_picker", "refiner", "relation_graph", "reminders", "review_deck",
 	"screen", "show", "skill_runner", "terminal", "text", "theme_picker", "turns-feed", "ui_page", "work",
 	"workspace-collection",
 }
