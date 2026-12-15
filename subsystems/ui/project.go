@@ -558,7 +558,7 @@ func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {
 	if p.z != 0 || r.Kind() != values.RegionList || r.ViewKey() == "picker" || view == "picker" {
 		return ""
 	}
-	return p.projector.activeSettings(p.output).tableQueryHeader
+	return values.Args(r.ViewParams()).String("queryHeader", p.projector.activeSettings(p.output).tableQueryHeader)
 }
 
 func queryBar(nav values.Nav, id string, input ochazukeui.ViewNode) ochazukeui.ViewNode {
@@ -581,11 +581,12 @@ func queryBar(nav values.Nav, id string, input ochazukeui.ViewNode) ochazukeui.V
 // WrapContainer supplies the region context and, outside a single-region
 // overlay, a panel frame with the title and any pagination badge.
 func (p RegionProjector) WrapContainer(r values.Region, id string, content ochazukeui.ViewNode, kids []ochazukeui.ViewNode, focused bool) ochazukeui.ViewNode {
+	rect, _ := p.screen.Layout().RectOf(id)
 	node := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindVStack, Scope: r.NounKind(),
 		Ref:      &core.Ref{Kind: r.NounKind(), ID: r.ID()},
 		Facts:    map[string]any{"focusRegion": true, "regionKind": string(r.Kind()), "focused": focused},
-		Children: kids,
+		Children: regionContentGeometry(r, id, kids, rect.W),
 	}
 	node.Badges, _ = content.Props["panelBadges"].([]ochazukeui.Badge)
 	if props := regionScopeProps(content); props != nil {
@@ -595,7 +596,7 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 		}
 	}
 	node = p.viewSwitcherDropdown(node, r)
-	if p.bare {
+	if !values.Args(r.ViewParams()).Bool("regionBorder", !p.bare) {
 		return node
 	}
 	node.Kind, node.Title, node.Border = ochazukeui.KindPanel, r.Title(), true

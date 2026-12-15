@@ -133,7 +133,7 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	screen := proto.UI().Mount(tasksPage)
 
 	// Open Explorer, select context, focus Preview, apply filter + descending sort.
-	screen = commandCollection(t, proto, screen, "app.openExplorer", nil)
+	screen = commandCollection(t, proto, screen, "explorer.browse", nil)
 	screen = selectExplorerNoun(t, proto, screen, "context")
 	screen = stepAndSettle(t, proto, screen, "tab")
 	screen = applyModalQueryControls(t, proto, screen, "keep", "title", true, "contextKind", "value")
@@ -169,7 +169,7 @@ func TestExplorerPreservesFilterSortFocusAcrossJumpTabAndNounSwitch(t *testing.T
 	if onTasks.ActiveRoute().Key() != proto.TasksRoute().Key() {
 		t.Fatalf("app.openTasks opened %q, want %q", onTasks.ActiveRoute().Key(), proto.TasksRoute().Key())
 	}
-	reopened := commandCollection(t, proto, onTasks, "app.openExplorer", nil)
+	reopened := commandCollection(t, proto, onTasks, "explorer.browse", nil)
 	assertPreviewQueryIntact(t, reopened, "context", "keep", "title", true, "contextKind", "value", "Zeta keep", "Alpha keep")
 
 	// Switch Explorer noun selection to task, then back to context: context filter, sort, group, visibility restore.
@@ -267,7 +267,7 @@ func TestIndexPreservesFilterPageAndCursorAcrossJumpBackAndTabReopen(t *testing.
 	}
 
 	// Re-open via Explorer -> Tasks: filter and Page 2 still hold.
-	reopened := commandCollection(t, proto, backEdited, "app.openExplorer", nil)
+	reopened := commandCollection(t, proto, backEdited, "explorer.browse", nil)
 	reopened = commandCollection(t, proto, reopened, "app.openTasks", nil)
 	reopenedNav := collectionRegion(t, reopened).Nav()
 	if !reopenedNav.Filter().Active() || reopenedNav.Items().TotalItems() != 60 || reopenedNav.Items().PageNumber() != 2 {

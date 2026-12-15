@@ -154,6 +154,19 @@ func TestStartupPageSetting(t *testing.T) {
 	}
 }
 
+func TestCollectionCreateStatusHintFollowsLiveBinding(t *testing.T) {
+	m := startupModel(t, map[string]any{"startup.page": "agent_profiles"})
+	const hint = "g c:create record"
+	if !strings.HasPrefix(m.lastEvt, hint) {
+		t.Fatalf("collection footer did not lead with the live create chord: %s", m.lastEvt)
+	}
+	next, _ := m.step(values.KeyEvent{Key: "?", Text: "?"}, "?")
+	help := next.(model)
+	if help.screen.Top().Z() != 1 || strings.Contains(help.lastEvt, hint) {
+		t.Fatalf("overlay retained the collection's status hint: %s", help.lastEvt)
+	}
+}
+
 // TestPortalOpensOnlyOnRequest keeps app.openPortal registered while
 // startup and the first turns leave the Portal closed.
 func TestPortalOpensOnlyOnRequest(t *testing.T) {

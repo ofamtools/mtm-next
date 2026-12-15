@@ -187,20 +187,35 @@ func (rc ResponderChain) Help() []LiveBinding {
 func (rc ResponderChain) Hints() []Hint {
 	out := make([]Hint, 0, len(rc.bindings))
 	for _, lb := range rc.bindings {
-		label := lb.Rule.Hint
-		if label == "" {
-			label = lb.Capability.Hint
-		}
-		if label == "" {
-			label = lb.Capability.Name
-		}
-		keyLabel := lb.Class
-		if len(lb.Keys) > 0 {
-			keyLabel = joinKeys(lb.Keys)
-		}
-		out = append(out, Hint{Key: keyLabel, Label: label, Target: lb.Capability.Owner})
+		out = append(out, lb.hint())
 	}
 	return out
+}
+
+// StatusHints returns the live bindings configured for the status footer.
+func (rc ResponderChain) StatusHints() []Hint {
+	var out []Hint
+	for _, lb := range rc.bindings {
+		if lb.Rule.StatusHint {
+			out = append(out, lb.hint())
+		}
+	}
+	return out
+}
+
+func (lb LiveBinding) hint() Hint {
+	label := lb.Rule.Hint
+	if label == "" {
+		label = lb.Capability.Hint
+	}
+	if label == "" {
+		label = lb.Capability.Name
+	}
+	keyLabel := lb.Class
+	if len(lb.Keys) > 0 {
+		keyLabel = joinKeys(lb.Keys)
+	}
+	return Hint{Key: keyLabel, Label: label, Target: lb.Capability.Owner}
 }
 
 func joinKeys(keys []string) string {

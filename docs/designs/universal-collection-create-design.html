@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create from a noun collection</title>
+<style>
+body{max-width:55rem;margin:2rem auto;padding:0 1rem;background:#0d1117;color:#e6edf3;font:1rem/1.5 system-ui}
+h1,h2{line-height:1.2}a,summary{color:#8fc7ff}code{color:#9fe4b0}strong{color:#e9bf82;font-size:.8em}
+section{padding:.7rem 0;border-bottom:1px solid #354150}figure{margin:1rem 0}svg{max-width:100%;height:auto}
+button,input{font:inherit}label{display:inline-block;margin:.4rem}td,th{text-align:left;padding:.35rem 1rem .35rem 0}
+mark{background:#ffdf8c;color:#101820}
+</style>
+<h1>Create from a noun collection</h1>
+<nav aria-label="Symbol index">
+<h2>Symbol index</h2>
+<details open><summary>Catalog and page data</summary>
+  <ul><li><a href="#binding">bindings.json · g c</a></li><li><a href="#composition">verbs.json · collection.create</a></li><li><a href="#page">SourceConfig · createFields</a></li></ul>
+</details>
+<details open><summary>subsystems/resources.go</summary>
+  <details open><summary>Prototype</summary><ul><li><a href="#create">stepRecordsCreate</a></li></ul></details>
+</details>
+<details open><summary>subsystems/values</summary>
+  <details open><summary>Page</summary><ul><li><a href="#draft">CollectionCreateKind / CollectionCreateDraft</a></li><li><a href="#select">selectRecord</a></li><li><a href="#focus">focusEditorFollower</a></li></ul></details>
+</details>
+<details open><summary>cmd/mtm-next/main.go</summary>
+  <ul><li><a href="#footer">statusHelp</a></li></ul>
+</details>
+</nav>
+<figure aria-label="Create, reveal, and edit flow">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760.0769999999999 181.8" width="760.0769999999999" height="181.8" style="--bg:#0d1117;--fg:#e6edf3;--line:#3d444d;--accent:#4493f8;--muted:#9198a1;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="B" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="144.19400000000002,90.9 192.19400000000002,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="317.877,90.9 365.877,90.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="520.4590000000001,90.9 544.4590000000001,90.9 544.4590000000001,58.45 568.459,58.45" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="520.4590000000001,90.9 544.4590000000001,90.9 544.4590000000001,123.35000000000001 568.459,123.35000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="B" data-label="g c binding" data-shape="rectangle">
+  <rect x="40" y="72.45" width="104.194" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="92.09700000000001" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">g c binding</text>
+</g>
+<g class="node" data-id="C" data-label="Create record" data-shape="rectangle">
+  <rect x="192.19400000000002" y="72.45" width="125.68299999999999" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="255.0355" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Create record</text>
+</g>
+<g class="node" data-id="S" data-label="Reveal in collection" data-shape="rectangle">
+  <rect x="365.877" y="72.45" width="154.582" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="443.168" y="90.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Reveal in collection</text>
+</g>
+<g class="node" data-id="F" data-label="Editable follower" data-shape="rectangle">
+  <rect x="568.459" y="40" width="137.539" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="637.2284999999999" y="58.45" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Editable follower</text>
+</g>
+<g class="node" data-id="E" data-label="Universal edit view" data-shape="rectangle">
+  <rect x="568.459" y="104.9" width="151.618" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="644.2679999999999" y="123.35000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Universal edit view</text>
+</g>
+</svg></figure>
+<div>
+<button id="expand">Expand index</button>
+<button id="collapse">Collapse index</button>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-subsystem only</label>
+</div>
+<main>
+<section id="binding" data-cross><h2><code>g c</code> <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>One list binding uses the registered kind of the focused collection. It respects overlay, text, query and terminal modes. The normal binding consumers supply Help, Act Picker, and the footer.</p></section>
+<section id="composition" data-cross><h2><code>collection.create</code> <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>Compose <code>records.create</code> and <code>page.selectRecord</code>. When no mounted follower exposes property editing for the new ref, <code>route.push</code> opens the existing universal Edit page.</p></section>
+<section id="page"><h2><code>SourceConfig.createFields</code> <strong>PURE</strong></h2>
+<p>Declares initial editable values for the collection. Triage rules keep their disabled draft defaults in page data. Other initial values derive from the collection's declared equality scope or caller fields.</p></section>
+<section id="create" data-cross><h2><code>Prototype.stepRecordsCreate</code> <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>Resolve omitted kind and draft values from the focused page. Explicit-kind callers use their existing write path. Return the created record for composition.</p>
+<p><strong>INTERNAL</strong> <code>decodePropertyPatches</code>, <code>withActionResult</code>. <strong>CROSS-TYPE</strong> <code>Args.String</code>. <strong>CROSS-SUBSYSTEM</strong> <code>Page.CollectionCreateDraft</code>, <code>Config.Owns</code>, <code>Config.Create</code>, <code>Records.Create</code>, <code>Records.CreateWithPatches</code>, <code>RunState.Screen</code>, <code>GraphReader.Rev</code>, <code>Screen.AtRev</code>, <code>RunState.WithScreen</code>, <code>RunState.Fail</code>.</p></section>
+<section id="draft"><h2><code>Page.CollectionCreateKind</code> <code>Page.CollectionCreateDraft</code> <strong>PURE</strong></h2>
+<p>Derive kind from the leaf source or query context and validate against the reader schema. Use the same lookup for binding availability and creation.</p>
+<p><strong>INTERNAL</strong> <code>FocusedLeaf</code>, <code>Route</code>, <code>Reader</code>, <code>RegionByID</code>, <code>collectionCreateKind</code>. <strong>CROSS-TYPE</strong> <code>SourceConfig.ForRoute</code>, <code>Region.NounKind</code>, <code>Region.Follows</code>, <code>Region.Selected</code>, <code>Record.NamedKind</code>, <code>Args.String</code>, <code>GraphReader.Schema</code>.</p></section>
+<section id="select"><h2><code>Page.selectRecord</code></h2>
+<p>Refresh and select the created ref through the existing collection cursor. A caller may continue to Edit when the current scope cannot show this record.</p>
+<p><strong>INTERNAL</strong> <code>reload</code>, <code>FocusID</code>, <code>RegionByID</code>, <code>syncFollowedKind</code>, <code>selectInNav</code>, <code>absentSelection</code>, <code>UpdateRegion</code>, <code>Focus</code>, <code>SyncCollections</code>, <code>focusEditorFollower</code>. <strong>CROSS-TYPE</strong> <code>Args.Ref</code>, <code>Args.String</code>, <code>Args.Bool</code>, <code>GraphReader.Rev</code>, <code>Region.Nav</code>, <code>Nav.Selected</code>, <code>Record.Ref</code>, <code>Screen.updateContainingPage</code>, <code>RunState.WithValue</code>, <code>RunState.WithScreen</code>, <code>RunState.Fail</code>.</p></section>
+<section id="focus"><h2><code>Page.focusEditorFollower</code> <strong>PURE</strong></h2>
+<p>A follower qualifies when its active leaf is showing the new ref and provides the shared property editor capability. Preserve the collection cursor while transferring focus.</p>
+<p><strong>INTERNAL</strong> <code>Regions</code>, <code>Focus</code>, <code>FocusedLeaf</code>. <strong>CROSS-TYPE</strong> <code>Region.Follows</code>, <code>Region.ID</code>, <code>Region.Focusable</code>, <code>Region.Selected</code>, <code>Region.Capabilities</code>, <code>Record.Ref</code>.</p></section>
+<section id="footer" data-cross><h2><code>statusHelp</code> <strong>CROSS-SUBSYSTEM</strong></h2>
+<p>Append dynamically available status hints from inspectable binding metadata. A binding edit can opt out or change the displayed chord.</p>
+<p><strong>CROSS-SUBSYSTEM</strong> Live binding lookup. <strong>INTERNAL</strong> Status-line formatting.</p></section>
+</main>
+<h2>Boundary crossings</h2>
+<table>
+<thead><tr><th>From</th><th>To</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>Bindings</td><td>Actions</td><td>Resolve live chord</td></tr>
+<tr><td>Actions</td><td>Records and Config</td><td>Store draft</td></tr>
+<tr><td>Actions</td><td>Values / UI</td><td>Reveal and edit</td></tr>
+<tr><td>Terminal footer</td><td>Actions</td><td>Live hint</td></tr>
+</tbody>
+</table>
+<script>
+const sections = [...document.querySelectorAll('main section')];
+const index = [...document.querySelectorAll('nav details')];
+const filter = document.querySelector('#filter');
+const highlight = document.querySelector('#highlight');
+const cross = document.querySelector('#cross');
+document.querySelector('#expand').onclick = () => index.forEach(item => item.open = true);
+document.querySelector('#collapse').onclick = () => index.forEach(item => item.open = false);
+function render() {
+  const query = filter.value.toLowerCase();
+  const mark = highlight.value.toLowerCase();
+  for (const section of sections) {
+    section.hidden = (cross.checked && !section.hasAttribute('data-cross')) || !section.textContent.toLowerCase().includes(query);
+    const existing = section.querySelector('mark');
+    if (existing) existing.replaceWith(document.createTextNode(existing.textContent));
+    section.normalize();
+    if (!mark) continue;
+    const walker = document.createTreeWalker(section.querySelector('h2'), NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const start = node.data.toLowerCase().indexOf(mark);
+      if (start < 0) continue;
+      const range = new Range();
+      range.setStart(node, start);
+      range.setEnd(node, start + mark.length);
+      range.surroundContents(document.createElement('mark'));
+      break;
+    }
+  }
+}
+for (const input of [filter, highlight, cross]) input.addEventListener('input', render);
+</script>
+</html>

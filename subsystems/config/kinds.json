@@ -327,6 +327,7 @@
           {"name": "source", "label": "Source", "kind": "object", "itemSchemaRef": "page.source"},
           {"name": "viewParams", "label": "View params", "kind": "object"},
           {"name": "viewParamSettings", "label": "View param settings", "kind": "object"},
+          {"name": "viewParamsFrom", "label": "View params from route", "kind": "object"},
           {"name": "variants", "label": "Variants", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.regionVariant"}
         ],
         "page.slot": [
@@ -352,6 +353,7 @@
         {"name": "presentation", "label": "Presentation", "kind": "choice", "choices": [{"value": "", "label": "Default"}, {"value": "overlay", "label": "Overlay"}]},
         {"name": "routeDefaults", "label": "Route defaults", "kind": "object"},
         {"name": "openWith", "label": "Open with", "kind": "ref", "refKind": "verb"},
+        {"name": "inPlaceParams", "label": "In-place parameters", "kind": "list", "itemKind": "text"},
         {"name": "focus", "label": "Focus", "kind": "text"},
         {"name": "layout", "label": "Layout", "kind": "choice", "choices": [{"value": "", "label": "Split"}, {"value": "columns", "label": "Columns"}, {"value": "rows", "label": "Rows"}, {"value": "nav-stack", "label": "Nav stack"}, {"value": "three-pane", "label": "Three pane"}]},
         {"name": "layoutSetting", "label": "Layout setting", "kind": "text"},
@@ -453,7 +455,8 @@
         {"name": "when", "label": "When", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "refKind": "mode"},
         {"name": "unbind", "label": "Unbind", "kind": "bool"},
-        {"name": "hint", "label": "Hint", "kind": "text"}
+        {"name": "hint", "label": "Hint", "kind": "text"},
+        {"name": "statusHint", "label": "Show in status footer", "kind": "bool"}
       ]
     }
   },

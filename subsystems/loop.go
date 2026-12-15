@@ -223,6 +223,8 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		clipboard:  clipboard.New(opts.clipboard),
 	}
 	p.ui.RegisterDiagnostic("binding-conflicts", bindingDiagnostics)
+	p.ui.RegisterCollectionProjection("query.union", p.queryUnion)
+	p.ui.RegisterCollectionProjection("query.controls", p.queryControls)
 	p.ui.RegisterCollectionProjection("nounGraph.subjects", p.nounExplorerSubjects)
 	p.ui.RegisterCollectionProjection("nounGraph.connections", p.nounExplorerConnections)
 	p.registerPipelineWorkspaceProjections()
@@ -498,6 +500,11 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 		}
 		t.scheduleAsyncLoads()
 		return t.Render(target)
+	case values.SettleEvent:
+		if screen, command, ok := t.screen.SettleChange(input); ok {
+			t.screen = screen
+			ev = values.CommandEvent{Command: command}
+		}
 	case values.TerminalFrameEvent:
 		buffer := input.TerminalBuffer()
 		t.screen = t.screen.WithTerminalBuffer(buffer)
@@ -725,6 +732,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 	}
 	p.registerMarkdownSteps(steps)
 	p.registerNounExplorerSteps(steps)
+	p.registerSearchSteps(steps)
 	p.registerUserPageSteps(steps)
 	p.registerPipelineSteps(steps)
 	return steps
@@ -946,7 +954,6 @@ func (a prototypeAppRoot) Capabilities() []values.Capability {
 		a.openTabCap("app.openTasks", "tasks", a.proto.tasksRoute),
 		a.openTabCap("app.openPortal", "project portal", routeFor("portal", "")),
 		a.openTabCap("app.openPanes", "live panes", routeFor("panes", "")),
-		a.openTabCap("app.openExplorer", "noun explorer", a.explorerRoute),
 		a.screenCap("app.clearToasts", "clear toasts", values.Screen.ClearToasts),
 		a.capability("app.quit", "quit", func(rs values.RunState, _ values.Args) values.RunState {
 			return rs.WithEffect(values.Effect{Kind: "quit"})
@@ -980,10 +987,6 @@ func (a prototypeAppRoot) openTabCap(name, hint string, route func() values.Rout
 
 func (a prototypeAppRoot) capability(name, hint string, apply func(values.RunState, values.Args) values.RunState) values.Capability {
 	return values.Capability{Name: name, Hint: hint, Owner: a.Ref(), Apply: apply}
-}
-
-func (a prototypeAppRoot) explorerRoute() values.Route {
-	return values.Route{View: "explorer", Params: values.Map{"kinds": a.proto.explorerKinds()}}
 }
 
 func routeFor(view, kind string) func() values.Route {

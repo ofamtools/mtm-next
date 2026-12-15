@@ -119,7 +119,7 @@ func TestExtensionBundleDirContributesDeclarativePageAndNoun(t *testing.T) {
 	}
 
 	origin := mountPickerOrigin(t, proto)
-	explorer := commandCollection(t, proto, origin, "app.openExplorer", nil)
+	explorer := commandCollection(t, proto, origin, "explorer.browse", nil)
 	if !slices.ContainsFunc(collectionRegion(t, explorer).Nav().Items().Items(), func(rec values.Record) bool {
 		return rec.NamedKind() == "deploy"
 	}) {

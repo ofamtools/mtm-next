@@ -15,6 +15,8 @@ type TextInput struct {
 	value           string
 	cursor          int
 	mode            string
+	inactiveMode    string
+	onChange        Command
 	keyScope        Ref
 	killRing        string
 	undo            []textSnapshot
@@ -335,6 +337,10 @@ func (t TextInput) HistoryNext() TextInput {
 }
 
 func (t TextInput) EnterNormal() TextInput {
+	if t.inactiveMode != "" {
+		t.mode = t.inactiveMode
+		return t
+	}
 	if t.mode == "insert" && t.cursor > 0 {
 		t.cursor--
 	}

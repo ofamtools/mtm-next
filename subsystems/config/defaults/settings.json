@@ -1,4 +1,7 @@
 [
+  {"key": "explorer.googleStyleEntrance", "value": true, "description": "Use the clean search page as the default DB Explorer entrance."},
+  {"key": "input.explicitActivation", "value": true, "description": "Require Enter or Space on search/filter input controls before entering insert typing mode; focusing alone never changes mode."},
+  {"key": "ui.configureHereOverlay", "value": true, "description": "Open noun schema configuration over the current page."},
   {"key": "library.glyphsView", "value": "swatch-grid", "options": ["swatch-grid", "table"], "description": "Display mode for the Glyphs Library: 2D swatch-grid (default) or table."},
   {"key": "library.glyphsDetailMode", "value": "panel", "options": ["panel", "modal"], "description": "Show a fixed right-side details panel alongside the glyph grid (panel) or use a full-width grid and open details on Space/Enter (modal)."},
   {"key": "library.colorsView", "value": "swatch-grid", "options": ["swatch-grid", "table"], "description": "Display mode for the Colors Library: 2D swatch-grid (reusing tileBgField=hex) or table."},

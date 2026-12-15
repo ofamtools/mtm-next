@@ -910,5 +910,27 @@ func (r *ViewRegistry) buildChips(in values.ViewInput) (ochazukeui.ViewNode, err
 			kids = append(kids, chip)
 		}
 	}
+	if perRow := values.Args(in.Params).Int("chipsPerRow", 0); perRow > 0 {
+		return chipRows(id, kids, perRow), nil
+	}
 	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Gap: 1, Children: kids}, nil
+}
+
+// chipRows lays chips out in reading order, perRow to a line, with the same
+// column edges on every line.
+func chipRows(id string, chips []ochazukeui.ViewNode, perRow int) ochazukeui.ViewNode {
+	rows := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack}
+	for line := range slices.Chunk(chips, perRow) {
+		row := ochazukeui.ViewNode{ID: fmt.Sprintf("%s/row-%d", id, len(rows.Children)), Kind: ochazukeui.KindHStack, Gap: 1, Box: layout.Constraints{FixedH: 1}}
+		for i := range perRow {
+			cell := ochazukeui.ViewNode{ID: fmt.Sprintf("%s/space-%d", row.ID, i), Kind: ochazukeui.KindVStack}
+			if i < len(line) {
+				cell = line[i]
+			}
+			cell.Box.Flex = 1
+			row.Children = append(row.Children, cell)
+		}
+		rows.Children = append(rows.Children, row)
+	}
+	return rows
 }

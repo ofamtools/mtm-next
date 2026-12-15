@@ -93,6 +93,11 @@
       "description": "hint text shown in help and the footer"
     },
     {
+      "name": "statusHint",
+      "type": "bool",
+      "description": "show this binding's live key and hint in the status footer"
+    },
+    {
       "name": "class",
       "shareableAsContext": true,
       "type": "string",

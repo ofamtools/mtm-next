@@ -99,6 +99,11 @@ func (s Screen) RecordJumpFrom(before Screen) Screen {
 	if prior.Key() == current.Key() {
 		return s
 	}
+	if slices.Equal(before.visitChain(), s.visitChain()) {
+		// The same pages with an in-place parameter edited: going back leaves them.
+		s.history = s.history.replaceCurrent(prior, current)
+		return s
+	}
 	s.history = s.history.replaceCurrent(prior, prior).PushLocation(current)
 	return s
 }

@@ -49,6 +49,7 @@ type PageSpec struct {
 	SplitRatioSetting string
 	SplitRatioMax     int
 	Live              bool
+	InPlaceParams     []string
 	Domain            string
 	Loading           bool
 	Record            Record
@@ -69,6 +70,7 @@ type Page struct {
 	layout            string
 	splitRatioSetting string
 	splitRatioMax     int
+	inPlaceParams     []string
 	tabViews          map[string]Page
 	tabSubject        Ref
 	tabTitle          string
@@ -103,6 +105,7 @@ func NewPage(spec PageSpec) Page {
 		layout:            spec.Layout,
 		splitRatioSetting: spec.SplitRatioSetting,
 		splitRatioMax:     spec.SplitRatioMax,
+		inPlaceParams:     spec.InPlaceParams,
 		live:              spec.Live,
 		domain:            spec.Domain,
 		revision:          rev,
