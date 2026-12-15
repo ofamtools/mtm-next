@@ -449,6 +449,7 @@
         {"name": "priority", "label": "Priority", "kind": "number"},
         {"name": "awaitChar", "label": "Await character", "kind": "bool"},
         {"name": "ifSetting", "label": "Enabled by setting", "kind": "ref", "refKind": "setting"},
+        {"name": "overlayIfSetting", "label": "Enabled in overlays by setting", "kind": "ref", "refKind": "setting"},
         {"name": "when", "label": "When", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "refKind": "mode"},
         {"name": "unbind", "label": "Unbind", "kind": "bool"},

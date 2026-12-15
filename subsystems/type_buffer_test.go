@@ -151,6 +151,19 @@ func TestTypeBufferRuntimePropertyAndOverlay(t *testing.T) {
 	proto, screen := typeBufferFixture(t, "buffer", false, "picker")
 	parent := screen.Top().Page()
 	screen = screen.Push(values.NewPage(values.PageSpec{ID: "overlay", Regions: []values.Region{values.NewRegion(values.RegionSpec{ID: "overlay/list", Kind: values.RegionList, Mode: "picker", BaseMode: "browse", ViewKey: "picker", Nav: bufferRegion(screen).Nav()})}, Settings: parent.Settings(), Loader: proto.UI()}))
+
+	pending := listKeys(t, proto, screen, "g")
+	if pending.Chord().Idle() {
+		t.Fatal("g did not offer overlay chord continuations")
+	}
+	timedOut, _ := collectionEvent(t, proto, pending, values.TimeoutEvent{Token: pending.Chord().Token()})
+	if got := bufferRegion(timedOut).TypeBuffer(); got != "g" {
+		t.Fatalf("chord timeout buffered %q, want g", got)
+	}
+	if broken := listKeys(t, proto, pending, "x"); bufferRegion(broken).TypeBuffer() != "gx" {
+		t.Fatalf("broken chord buffered %q, want gx", bufferRegion(broken).TypeBuffer())
+	}
+
 	screen = listKeys(t, proto, screen, "a", "j")
 	r := bufferRegion(screen)
 	if r.TypeBuffer() != "aj" || r.Nav().Window().Cursor != 0 {

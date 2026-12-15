@@ -17,8 +17,8 @@ func assertPickerKeyIsolation(t *testing.T, p *subsystems.Prototype, picker valu
 	rev := p.Records().Reader().Rev()
 	for _, seq := range []string{
 		"o", "O", "e", "Z", "S", "C", "g c", "g S", "g r", "g p", "g l", "g t", "g T",
-		"g w", "g i", "g G", "g a", "g @", "g #", "[", "]", ":", ";", "?", "!", "|",
-		"ctrl+w", "ctrl+o", "ctrl+i", "ctrl+s", "alt+a", "alt+p", "+", "-", "~", ".", "b", "B", "n",
+		"g w", "g G", "g f", "g B", "g a", "g @", "g #", "[", "]", ":", "!", "|",
+		"ctrl+w", "ctrl+o", "ctrl+i", "ctrl+s", "ctrl+q", "alt+a", "alt+p", "+", "-", "~", ".", "b", "B", "n",
 	} {
 		next := picker
 		for _, key := range strings.Fields(seq) {
@@ -94,7 +94,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 
 	for _, tc := range typingCases {
 		t.Run("typing/"+tc.name, func(t *testing.T) {
-			for _, key := range []string{"g", "p", "a", "s", "q", ":", ";", "?"} {
+			for _, key := range []string{"g", "i", "j", "k", "p", "a", "s", "q", ":", ";", "?"} {
 				ev := proto.Actions().Evaluate(values.KeyEvent{Key: key, Text: key}, tc.screen)
 				cmd, ok := ev.Command()
 				if ev.Outcome() != values.OutcomeMatched || !ok || cmd.Verb != tc.verb || !ev.Screen().Chord().Idle() {
@@ -117,7 +117,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 	})
 
 	// 3. Picker browse modes (page_picker, palette, multi_picker-browse, modal.picker, ref_picker):
-	// g G / g i / g f / g b / g s / g v / g p MUST NOT escape the modal or stack overlays!
+	// Background chords must leave the active picker on top.
 	browseCases := []struct {
 		name   string
 		screen values.Screen
@@ -132,7 +132,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 
 	for _, tc := range browseCases {
 		t.Run("picker-browse/"+tc.name, func(t *testing.T) {
-			for _, seq := range [][]string{{"g", "G"}, {"g", "i"}, {"g", "f"}, {"g", "b"}, {"g", "s"}, {"g", "v"}, {"g", "p"}, {"g", "U"}} {
+			for _, seq := range [][]string{{"g", "G"}, {"g", "f"}, {"g", "B"}, {"g", "b"}, {"g", "s"}, {"g", "v"}, {"g", "p"}, {"g", "U"}, {"ctrl+q"}} {
 				next := listKeys(t, proto, tc.screen, seq...)
 				if next.Top().Z() != 1 || next.ActiveRoute().View != tc.view {
 					t.Fatalf("%s browse leaked %v -> view=%s Z=%d", tc.name, seq, next.ActiveRoute().View, next.Top().Z())
@@ -154,17 +154,28 @@ func TestModalKeyIsolation(t *testing.T) {
 		if mode := collectionRegion(t, tc.screen).LocalMode(); mode != tc.mode {
 			t.Fatalf("test setup opened in %q, want %q", mode, tc.mode)
 		}
-		ev := proto.Actions().Evaluate(values.KeyEvent{Key: "g", Text: "g"}, tc.screen)
-		cmd, ok := ev.Command()
-		if ev.Outcome() != values.OutcomeMatched || !ok || cmd.Verb != "query.edit" ||
-			cmd.Args.String("action", "") != "mode" || cmd.Args.String("text", "") != "g" || !ev.Screen().Chord().Idle() {
-			t.Fatalf("bare g in %s: outcome=%v command=%+v chord=%v", tc.mode, ev.Outcome(), cmd, ev.Screen().Chord().Keys())
+		pending := proto.Actions().Evaluate(values.KeyEvent{Key: "g", Text: "g"}, tc.screen)
+		if pending.Outcome() != values.OutcomePending || !slices.Equal(pending.Screen().Chord().Keys(), []string{"g"}) {
+			t.Fatalf("g in %s: outcome=%v chord=%v", tc.mode, pending.Outcome(), pending.Screen().Chord().Keys())
 		}
-		for _, binding := range ev.Chain().Bindings() {
-			if len(binding.Keys) > 1 && binding.Keys[0] == "g" {
-				t.Errorf("%s still has live g prefix %v for %s", tc.mode, binding.Keys, binding.Rule.Verb)
+		for _, binding := range pending.Chain().Bindings() {
+			if len(binding.Keys) > 1 && binding.Keys[0] == "g" && !slices.Equal(binding.Keys, []string{"g", "i"}) {
+				t.Errorf("%s has a background g prefix %v for %s", tc.mode, binding.Keys, binding.Rule.Verb)
 			}
 		}
+		if inspected := listKeys(t, proto, tc.screen, "g", "i"); inspected.Top().Z() != 2 || inspected.ActiveRoute().View != "details_modal" {
+			t.Errorf("g i in %s reached %s at Z=%d", tc.mode, inspected.ActiveRoute().View, inspected.Top().Z())
+		}
+		timedOut := values.TimeoutEvent{Token: pending.Screen().Chord().Token()}
+		grouped, _ := collectionEvent(t, proto, pending.Screen(), timedOut)
+		if !grouped.Chord().Idle() || queryDraftAt(t, grouped).Mode() != values.QueryGroup {
+			t.Errorf("g fallback in %s did not group: outcome mode=%v chord=%v", tc.mode, queryDraftAt(t, grouped).Mode(), grouped.Chord().Keys())
+		}
+	}
+	setSetting(t, proto, "modal.universalIntrospection", false)
+	grouped := listKeys(t, proto, badges, "g")
+	if !grouped.Chord().Idle() || queryDraftAt(t, grouped).Mode() != values.QueryGroup {
+		t.Fatal("bare g did not immediately group after opting out")
 	}
 }
 

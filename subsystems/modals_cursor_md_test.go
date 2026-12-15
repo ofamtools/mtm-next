@@ -147,7 +147,7 @@ func assertFeatureModalIsolation(t *testing.T, proto *subsystems.Prototype, moda
 	t.Helper()
 	base := modal.Layers()[0].Page()
 	baseRegion, _ := base.FocusedRegion()
-	for _, keys := range [][]string{{"]"}, {"["}, {"g", "p"}, {"g", "N"}, {"T"}, {"?"}} {
+	for _, keys := range [][]string{{"]"}, {"["}, {"g", "p"}, {"g", "N"}, {"g", "B"}, {"T"}, {"ctrl+q"}} {
 		next := listKeys(t, proto, modal, keys...)
 		assertRouteLayer(t, next, modal.ActiveRoute().Key(), 1)
 		under := next.Layers()[0].Page()

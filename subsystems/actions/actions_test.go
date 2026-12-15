@@ -344,6 +344,43 @@ func TestPickerOverlayRequiresModeScopedRecordBindings(t *testing.T) {
 	}
 }
 
+func TestOverlayOptInSharesExactPrefixesWithLocalBindings(t *testing.T) {
+	const setting = "test.overlayKeys"
+	rules := []values.BindingRule{
+		{NounKind: "app", Keys: []string{"g", "i"}, Verb: "test.inspect", OverlayIfSetting: setting},
+		{NounKind: "app", Keys: []string{"j"}, Verb: "test.inspect", OverlayIfSetting: setting},
+		bind("app", "", "test.background", "g", "p"),
+		bind("list", "", "test.local", "g"),
+		bind("list", "", "test.local", "j"),
+		{NounKind: "list", Class: "graphic", Verb: "test.graphic", Capture: true},
+		{NounKind: "list", Keys: []string{"k"}, Verb: "test.priority", Capture: true, Priority: 1},
+		{NounKind: "app", Keys: []string{"k"}, Verb: "test.inspect", OverlayIfSetting: setting},
+	}
+	steps := make(map[string]actions.StepFunc)
+	for _, rule := range rules {
+		steps[rule.Verb] = func(rs values.RunState, _ values.Args) values.RunState { return rs }
+	}
+	eng := actions.New(catalogOf(nil, rules...), nil, steps)
+	page := listPage("modal", 3).WithSettings(values.Args{setting: true})
+	base := screenOf(listPage("base", 3))
+	overlay := base.Push(page)
+	mustCommand(t, eng.Evaluate(key("j"), overlay), "test.local")
+	mustCommand(t, eng.Evaluate(key("k"), overlay), "test.priority")
+	mustCommand(t, eng.Evaluate(key("x"), overlay), "test.graphic")
+
+	pending := eng.Evaluate(key("g"), overlay)
+	if !pending.Pending() || slices.ContainsFunc(pending.Help(), func(binding values.LiveBinding) bool {
+		return binding.Rule.Verb == "test.background"
+	}) {
+		t.Fatalf("g did not share its local prefix safely: %+v", pending.Trace())
+	}
+	mustCommand(t, eng.Evaluate(key("i"), pending.Screen()), "test.inspect")
+	mustCommand(t, eng.Evaluate(values.TimeoutEvent{Token: pending.Screen().Chord().Token()}, pending.Screen()), "test.local")
+
+	strict := base.Push(page.WithSettings(values.Args{setting: false}))
+	mustCommand(t, eng.Evaluate(key("g"), strict), "test.graphic")
+}
+
 func TestTerminalPassThrough(t *testing.T) {
 	rules := append(listBindings(), bind("app", "", "app.help", "?"))
 	eng := actions.New(catalogOf(nil, rules...), nil, map[string]actions.StepFunc{

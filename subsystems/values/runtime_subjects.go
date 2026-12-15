@@ -45,7 +45,14 @@ func runtimeRef(props Map, kind, id string) Ref {
 // RuntimeSubjects enumerates mounted values, including inactive layers and nested pages.
 func (s Screen) RuntimeSubjects() []RuntimeSubject {
 	var out []RuntimeSubject
-	out = append(out, RuntimeSubject{s.Ref(), func() Map {
+	seen := map[Ref]bool{}
+	add := func(subject RuntimeSubject) {
+		if !seen[subject.Ref()] {
+			seen[subject.Ref()] = true
+			out = append(out, subject)
+		}
+	}
+	add(RuntimeSubject{s.Ref(), func() Map {
 		return runtimeProperties(s.properties, Map{"title": s.Title(), "theme": s.Theme(), "width": s.Size().Width, "height": s.Size().Height}, s.Ref())
 	}, false, nil, func(cur Screen, patch Map) Screen {
 		a := Args(patch)
@@ -55,21 +62,16 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 		return cur
 	}})
 	app := s.ApplicationRef()
-	out = append(out, RuntimeSubject{app, func() Map {
+	add(RuntimeSubject{app, func() Map {
 		return runtimeProperties(s.application, Map{"title": Args(s.application).String("title", "Matomeru"), "live": Args(s.application).Bool("live", true)}, app)
 	}, false, nil, func(cur Screen, patch Map) Screen {
 		cur.application = patchProperties(cur.application, patch)
 		return cur
 	}})
-	seen := map[Ref]bool{}
 	var visit func(Page)
 	visit = func(page Page) {
-		if seen[page.Ref()] {
-			return
-		}
-		seen[page.Ref()] = true
 		ref := page.Ref()
-		out = append(out, RuntimeSubject{ref, page.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
+		add(RuntimeSubject{ref, page.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 			return cur.mapRuntimePages(func(p Page) Page {
 				if p.Ref() != ref {
 					return p
@@ -78,9 +80,10 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 			})
 		}})
 		for _, region := range page.Regions() {
+			out = region.nav.filterChoice.appendRuntimeSubject(seen, out)
 			out = region.Nav().Items().appendTransientSubjects(seen, out)
 			ref := region.Ref()
-			out = append(out, RuntimeSubject{ref, region.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
+			add(RuntimeSubject{ref, region.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 				return cur.mapRuntimeRegions(func(r Region) Region {
 					if r.Ref() != ref {
 						return r
@@ -90,7 +93,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 			}})
 			if input, ok := region.Input(); ok {
 				ref := input.Ref()
-				out = append(out, RuntimeSubject{ref, input.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
+				add(RuntimeSubject{ref, input.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen {
 					return cur.mapRuntimeRegions(func(r Region) Region { return r.mapRuntimeInput(ref, patch) })
 				}})
 			}
@@ -102,7 +105,7 @@ func (s Screen) RuntimeSubjects() []RuntimeSubject {
 	for _, layer := range s.Layers() {
 		visit(layer.Page())
 		ref := layer.Ref()
-		out = append(out, RuntimeSubject{ref, layer.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen { cur.layers = cur.layers.patchRuntime(ref, patch); return cur }})
+		add(RuntimeSubject{ref, layer.runtimeProperties, false, nil, func(cur Screen, patch Map) Screen { cur.layers = cur.layers.patchRuntime(ref, patch); return cur }})
 	}
 	for _, page := range s.Tabs().Pages() {
 		visit(page)
@@ -167,13 +170,8 @@ func (s Screen) HasRuntimeKind(kind string) bool {
 	if kind == "" || s.Ref().Kind == kind || s.ApplicationRef().Kind == kind {
 		return true
 	}
-	seen := map[Ref]bool{}
 	var visit func(Page) bool
 	visit = func(page Page) bool {
-		if seen[page.Ref()] {
-			return false
-		}
-		seen[page.Ref()] = true
 		if page.Ref().Kind == kind {
 			return true
 		}
@@ -182,6 +180,9 @@ func (s Screen) HasRuntimeKind(kind string) bool {
 				return true
 			}
 			if input, ok := region.Input(); ok && input.Ref().Kind == kind {
+				return true
+			}
+			if choice := region.nav.filterChoice; choice.transient && choice.Kind() == kind {
 				return true
 			}
 			items := region.nav.Items()

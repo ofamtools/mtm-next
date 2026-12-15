@@ -25,7 +25,7 @@ func (p *Prototype) stepContextSubjects(rs values.RunState, _ values.Args) value
 		return nil
 	}
 	if subject, ok := rs.Value("$subject"); ok {
-		if rec, isRec := subject.(values.Record); isRec && rec.Kind() == "noun" {
+		if rec, isRec := subject.(values.Record); isRec {
 			if err := add(rec.Ref()); err != nil {
 				return rs.Fail(err)
 			}
