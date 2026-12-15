@@ -1,0 +1,35 @@
+{
+  "id": "library_harnesses",
+  "title": "Harnesses",
+  "entrySetting": "library.enabled",
+  "openWith": "library.harnesses.open",
+  "description": "Browse all local harness definitions and executable installations.",
+  "regions": [
+    {
+      "id": "harnesses",
+      "title": "Harnesses",
+      "kind": "list",
+      "viewKey": "table",
+      "columns": [
+        "name",
+        "label",
+        "executable",
+        "source",
+        "variantSources"
+      ],
+      "source": {
+        "from": "items",
+        "kind": "harness",
+        "dedupeBy": "name",
+        "queryFilter": true
+      }
+    },
+    {
+      "id": "details",
+      "title": "Details",
+      "kind": "detail",
+      "viewKey": "show",
+      "follows": "harnesses"
+    }
+  ]
+}

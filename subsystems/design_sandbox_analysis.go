@@ -589,6 +589,9 @@ func formatUnifiedDiff(oldLabel, newLabel, beforeText, afterText string) string 
 
 func diffLines(a, b []string) []diffOp {
 	m, n := len(a), len(b)
+	if int64(m+1)*int64(n+1) > 1_000_000 {
+		return diffLargeText(a, b)
+	}
 	dp := make([][]int, m+1)
 	for i := range dp {
 		dp[i] = make([]int, n+1)
@@ -616,6 +619,34 @@ func diffLines(a, b []string) []diffOp {
 			ops = append(ops, diffOp{'+', b[j], i + 1, j + 1})
 			j++
 		}
+	}
+	return ops
+}
+
+// diffLargeText preserves common edges and groups the intervening replacement.
+// It keeps a unified diff available without a quadratic work table.
+func diffLargeText(a, b []string) []diffOp {
+	prefix := 0
+	for prefix < min(len(a), len(b)) && a[prefix] == b[prefix] {
+		prefix++
+	}
+	left, right := len(a), len(b)
+	for left > prefix && right > prefix && a[left-1] == b[right-1] {
+		left--
+		right--
+	}
+	ops := make([]diffOp, 0, len(a)+right-prefix)
+	for i := 0; i < prefix; i++ {
+		ops = append(ops, diffOp{' ', a[i], i + 1, i + 1})
+	}
+	for i := prefix; i < left; i++ {
+		ops = append(ops, diffOp{'-', a[i], i + 1, prefix + 1})
+	}
+	for i := prefix; i < right; i++ {
+		ops = append(ops, diffOp{'+', b[i], left + 1, i + 1})
+	}
+	for i := left; i < len(a); i++ {
+		ops = append(ops, diffOp{' ', a[i], i + 1, right + i - left + 1})
 	}
 	return ops
 }

@@ -9,8 +9,12 @@ import (
 // ConfiguredGroups assembles labelled groups over the set and independently
 // configured collections. Related sources provide their current subject as
 // the route ref so relative items can use that subject.
-func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphReader) ([]Group, error) {
-	return s.configuredGroups(set, route, reader, 1, nil, nil, nil)
+func (s SourceConfig) ConfiguredGroups(set RecordSet, route Route, reader GraphReader, settings ...SettingsReader) ([]Group, error) {
+	var current SettingsReader
+	if len(settings) > 0 {
+		current = settings[0]
+	}
+	return s.configuredGroups(set, route, reader, 1, nil, nil, current)
 }
 
 func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphReader, subjectCount int, paneFilter map[Ref]bool, targetRecords []Record, settings SettingsReader) ([]Group, error) {
@@ -66,6 +70,7 @@ func (s SourceConfig) configuredGroups(set RecordSet, route Route, reader GraphR
 		if spec.Recent != "" {
 			rows = rows.SortBy(spec.Recent, true)
 		}
+		rows = s.CollapseDuplicates(rows, settings)
 		dedupe := spec.Dedupe
 		if spec.DedupeSetting != "" && settings != nil {
 			dedupe = settings.Bool(spec.DedupeSetting, spec.Dedupe)
@@ -354,6 +359,7 @@ func (s SourceConfig) RelatedNavWithSettings(title string, subject Record, route
 	if !paneTargetHandled {
 		rows = s.Refine(s.RollUpRoots(rows, reader, settings))
 	}
+	rows = s.CollapseDuplicates(rows, settings)
 	if len(s.TreeParentFields) > 0 {
 		rows = NewRecordSet(ExpandRecordTrees(rows.Items(), s.TreeParentFields, reader), reader).WithFields(rows.AllFields())
 	}

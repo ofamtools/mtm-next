@@ -144,7 +144,7 @@ func (s SourceConfig) QueryGroupFields(route Route) []string {
 
 // NewQueryNav reads a configured collection and keeps the wider source
 // available when its default rules are edited.
-func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, reader GraphReader, read func(QuerySpec) (RecordSet, error)) (Nav, error) {
+func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, reader GraphReader, read func(QuerySpec) (RecordSet, error), settings ...SettingsReader) (Nav, error) {
 	listingFields := slices.Clone(QueryListingFields(reader, spec.Kind))
 	if spec.Kind == "" {
 		for _, kind := range s.Kinds {
@@ -168,7 +168,7 @@ func (s SourceConfig) NewQueryNav(title string, spec QuerySpec, route Route, rea
 					group.Query = &spec
 				}
 			}
-			return source.ConfiguredGroups(set, route, reader)
+			return source.ConfiguredGroups(set, route, reader, settings...)
 		}
 	}
 	n := NewNav(title, RecordSet{}).WithQueryDefaults(rules, order, s.QueryGroupFields(route))

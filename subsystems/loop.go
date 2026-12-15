@@ -55,6 +55,7 @@ type Prototype struct {
 	aiTools    *aitools.AITools
 	extensions *extensions.Extensions
 	shell      *shellio.ShellIO
+	manuals    manualIndex
 	clipboard  *clipboard.Clipboard
 
 	extBundlesDir  string

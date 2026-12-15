@@ -327,7 +327,7 @@ func fieldNames(fields []values.Field) []string {
 }
 
 func recordFacts(rec values.Record, extra values.Map) map[string]any {
-	facts := map[string]any{"nounKind": rec.Kind(), "fields": len(rec.Fields())}
+	facts := map[string]any{"nounKind": rec.Kind(), "fields": len(rec.Fields()), "hasVariants": rec.VariantCount() > 1}
 	for k, v := range extra {
 		facts[k] = v
 	}
@@ -491,9 +491,17 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	set, cols := table.viewport, table.columns
 	multiSelect := params.Bool("multiSelect", false)
 	hintKeys := hasPickerHints(set)
+	hasDecorators := len(in.Decorators) > 0
+	if !hasDecorators {
+		all := set
+		if in.Nav != nil {
+			all = in.Nav.Items()
+		}
+		hasDecorators = all.HasVariants()
+	}
 	headers := cols
 	props := map[string]any{}
-	if len(in.Decorators) > 0 {
+	if hasDecorators {
 		headers = append([]string{"flags"}, headers...)
 	}
 	if multiSelect {
@@ -509,7 +517,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	for i, rec := range set.Items() {
 		if label, exists := table.headings[i]; exists {
 			cells := []any{label}
-			if len(in.Decorators) > 0 {
+			if hasDecorators {
 				cells = append([]any{""}, cells...)
 			}
 			if multiSelect {
@@ -530,16 +538,16 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 				selection++
 			}
 		}
-		row := r.tableRow(in, rec, cols, display)
+		row := r.tableRow(in, rec, cols, display, hasDecorators)
 		if column := params.String("titleColumn", ""); column != "" {
 			if index := slices.Index(cols, column); index >= 0 {
-				if len(in.Decorators) > 0 {
+				if hasDecorators {
 					index++
 				}
 				row.Cells[index] = singleLineCell(rec.HumanTitle())
 			}
 		}
-		highlightTableRow(&row, in.ScopeTarget, rec, cols, len(in.Decorators) > 0)
+		highlightTableRow(&row, in.ScopeTarget, rec, cols, hasDecorators)
 		if multiSelect {
 			shiftCellSpans(&row)
 			mark, markTone := "[ ]", "muted"
@@ -577,9 +585,9 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 	}, table.pageFacts, table.pageLabel), nil
 }
 
-func (r *ViewRegistry) tableRow(in values.ViewInput, rec values.Record, cols []string, display timestampDisplay) ochazukeui.TableRowSpec {
+func (r *ViewRegistry) tableRow(in values.ViewInput, rec values.Record, cols []string, display timestampDisplay, hasDecorators bool) ochazukeui.TableRowSpec {
 	var row ochazukeui.TableRowSpec
-	if len(in.Decorators) > 0 {
+	if hasDecorators {
 		badges := r.decorators.project(in.Decorators, rec, in.Params)
 		row.Cells = append(row.Cells, badgeText(badges))
 		row.CellTones = append(row.CellTones, "text")

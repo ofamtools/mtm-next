@@ -227,6 +227,8 @@ const (
 // SourceConfig is the collection a region draws: where its records come from
 // and how they are grouped.
 type SourceConfig struct {
+	DedupeBy                 string                `json:"dedupeBy,omitempty"`
+	DedupeSetting            string                `json:"dedupeSetting,omitempty"`
 	IncludeOtherRelated      bool                  `json:"includeOtherRelated,omitempty"`
 	OtherRelatedLimit        int                   `json:"otherRelatedLimit,omitempty"`
 	OtherRelatedLimitSetting string                `json:"otherRelatedLimitSetting,omitempty"`

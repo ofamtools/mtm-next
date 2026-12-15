@@ -2,6 +2,8 @@ package subsystems_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -47,7 +49,7 @@ func TestLibraryPagesGlyphs(t *testing.T) {
 		t.Fatal("Palette omitted the Knowledge Base command")
 	}
 	s := libraryFromPicker(t, p, origin)
-	assertTitles(t, collectionRegion(t, s).Nav(), "Glyphs", "Colors & HTML Color Codes", "Man Pages", "CLI Commands")
+	assertTitles(t, collectionRegion(t, s).Nav(), "Glyphs", "Colors & HTML Color Codes", "Man Pages", "CLI Commands", "Skills & AI Tools", "Harnesses", "Models")
 	s = listKeys(t, p, s, "enter")
 	assertViewLayer(t, s, "library_glyphs", 0)
 	nav := collectionRegion(t, s).Nav()
@@ -102,18 +104,34 @@ func TestLibraryPagesColors(t *testing.T) {
 func TestLibraryPagesManual(t *testing.T) {
 	held := &heldClipboard{}
 	var calls []string
+	root := t.TempDir()
+	t.Setenv("MANPATH", root)
+	for _, section := range []string{"1", "3", "3tcl"} {
+		dir := filepath.Join(root, "man"+section[:1])
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "printf."+section), nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	runner := shellio.RunnerFunc(func(_ context.Context, req shellio.Request) shellio.Result {
 		invocation := strings.Join(req.Argv, " ")
 		calls = append(calls, invocation)
 		switch invocation {
+		case "manpath":
+			return shellio.Result{Stdout: root}
+		case "man -k .":
+			return shellio.Result{Stdout: "printf(3) - formatted output conversion\nprintf(1) - format and print data\n"}
 		case "man -k format":
 			return shellio.Result{Stdout: "printf(3) - formatted output conversion\nprintf(1) - format and print data\n"}
+		case "env MANPAGER=cat PAGER=cat MANWIDTH=100 man " + filepath.Join(root, "man1", "printf.1"):
+			return shellio.Result{Stdout: "PRINTF(1)\n  format and print data\n"}
+		case "env MANPAGER=cat PAGER=cat MANWIDTH=100 man " + filepath.Join(root, "man3", "printf.3"):
+			return shellio.Result{Stdout: "PRINTF(3)\n  formatted output conversion\n"}
 		case "env MANPAGER=cat PAGER=cat MANWIDTH=100 man 3 printf":
 			return shellio.Result{Stdout: "PRINTF(3)\n\n  formatted output conversion\n"}
 		case "col -bx":
-			if req.Stdin != "PRINTF(3)\n\n  formatted output conversion\n" {
-				t.Fatalf("col stdin = %q", req.Stdin)
-			}
 			return shellio.Result{Stdout: req.Stdin}
 		default:
 			t.Fatalf("unexpected man runner request: %+v", req)
@@ -121,15 +139,39 @@ func TestLibraryPagesManual(t *testing.T) {
 		}
 	})
 	p := subsystems.NewPrototype(openTestStore(t, "mtm.db"), nil, subsystems.WithClipboardHost(held), subsystems.WithShellRunner(runner))
-	s := libraryFromPicker(t, p, mountPickerOrigin(t, p))
+	origin := mountPickerOrigin(t, p)
+	if len(calls) != 0 {
+		t.Fatalf("manual discovery ran at startup: %v", calls)
+	}
+	s := libraryFromPicker(t, p, origin)
 	s = listKeys(t, p, s, "j", "j", "enter")
 	assertViewLayer(t, s, "library_man", 0)
-	if len(calls) != 0 {
-		t.Fatalf("opening the shelf ran commands: %v", calls)
+	nav := collectionRegion(t, s).Nav()
+	if row, _ := nav.Selected(); nav.Items().Len() != 1 || row.VariantCount() != 3 || row.Field("variantSources").DisplayText() != "1, 3, 3tcl" {
+		t.Fatalf("index projection: %v", row.Raw())
 	}
+	if len(calls) != 2 {
+		t.Fatalf("initial discovery: %v", calls)
+	}
+	s = libraryEvent(t, p, s, "library.man.openIndex", nil)
+	if len(calls) != 2 {
+		t.Fatalf("cached index re-scanned: %v", calls)
+	}
+	s = listKeys(t, p, s, "R")
+	if len(calls) != 4 {
+		t.Fatalf("refresh calls: %v", calls)
+	}
+	s = listKeys(t, p, s, "alt+d")
+	assertViewLayer(t, s, "modal.picker", 1)
+	s = listKeys(t, p, s, "enter")
+	assertViewLayer(t, s, "modal.picker", 1)
+	s = listKeys(t, p, s, "enter")
+	assertViewLayer(t, s, "crossref", 1)
+	assertVariantDiff(t, s, "PRINTF(1)", "PRINTF(3)")
+	s = listKeys(t, p, s, "esc")
 	s = libraryFilter(t, p, s, "format")
 	assertViewLayer(t, s, "library_man", 0)
-	assertTitles(t, collectionRegion(t, s).Nav(), "printf(3)", "printf(1)")
+	assertTitles(t, collectionRegion(t, s).Nav(), "printf(3)")
 	s = listKeys(t, p, s, "enter")
 	assertViewLayer(t, s, "library_man_reader", 0)
 	if got := collectionRegion(t, s).Markdown(); got != "PRINTF(3)\n\n  formatted output conversion" {
@@ -140,7 +182,7 @@ func TestLibraryPagesManual(t *testing.T) {
 		t.Fatalf("manual search highlight = %v", got)
 	}
 	s = listKeys(t, p, s, "y")
-	if held.text != "PRINTF(3)\n\n  formatted output conversion" || len(calls) != 3 {
+	if held.text != "PRINTF(3)\n\n  formatted output conversion" || len(calls) != 11 {
 		t.Fatalf("manual yank = %q, process calls = %v", held.text, calls)
 	}
 }

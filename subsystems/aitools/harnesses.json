@@ -29,6 +29,17 @@
     {"dir": "hub/ai/skills", "harness": "hub", "toolKind": "skill"},
     {"dir": "hub/ai/agents", "harness": "hub", "toolKind": "agent"},
     {"dir": "hub/ai/commands", "harness": "hub", "toolKind": "command"},
-    {"dir": "hub/ai/tools", "harness": "hub", "toolKind": "tool"}
+    {"dir": "hub/ai/tools", "harness": "hub", "toolKind": "tool"},
+    {"dir": ".gemini/antigravity-cli/builtin/skills", "harness": "agy-builtin", "toolKind": "skill"},
+    {"dir": "proj/ai-tools/catalog/skills", "harness": "catalog", "toolKind": "skill"},
+    {"dir": ".cursor/skills", "harness": "cursor", "toolKind": "skill"},
+    {"dir": ".cursor/agents", "harness": "cursor", "toolKind": "agent"},
+    {"dir": ".config/opencode/skills", "harness": "opencode", "toolKind": "skill"},
+    {"dir": ".config/opencode/agents", "harness": "opencode", "toolKind": "agent"},
+    {"dir": ".pi/agent/skills", "harness": "pi", "toolKind": "skill"},
+    {"dir": ".pi/agent/agents", "harness": "pi", "toolKind": "agent"},
+    {"dir": ".gemini/antigravity-cli/skills", "harness": "agy", "toolKind": "skill"},
+    {"dir": ".pi/agent/prompts", "harness": "pi", "toolKind": "command"},
+    {"dir": ".codex/skills/.system", "harness": "codex", "toolKind": "skill"}
   ]
 }

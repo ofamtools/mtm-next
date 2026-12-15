@@ -143,7 +143,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 		if inContainer && len(properties) == 0 {
 			root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 		}
-		return withShowPropertyOrder(focusShowProperties(root, in, rec, attachments)), nil
+		return finishVariantShow(root, in, rec, attachments, width), nil
 	}
 	var toggleItems []alignedToggleItem
 	var body []ochazukeui.ViewNode
@@ -174,7 +174,7 @@ func (r *ViewRegistry) buildShow(in values.ViewInput) (ochazukeui.ViewNode, erro
 	if inContainer && len(properties) == 0 {
 		root.Children = append(root.Children, emptyContainerNode(id, containerKind))
 	}
-	return withShowPropertyOrder(focusShowProperties(root, in, rec, attachments)), nil
+	return finishVariantShow(root, in, rec, attachments, width), nil
 }
 
 func withShowPropertyOrder(root ochazukeui.ViewNode) ochazukeui.ViewNode {

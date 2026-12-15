@@ -1,0 +1,9 @@
+{
+  "id": "record_variant",
+  "title": "Inspect Variant",
+  "titleFrom": "param.title",
+  "presentation": "overlay",
+  "regions": [
+    {"id": "details", "kind": "detail", "viewKey": "show", "source": {"from": "items"}}
+  ]
+}

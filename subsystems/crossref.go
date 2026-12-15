@@ -90,9 +90,13 @@ func (p *Prototype) stepCrossRefOpen(rs values.RunState, args values.Args) value
 	if err != nil {
 		return rs.Fail(err)
 	}
+	rows := comparisonRows(diff)
+	if content, ok := args["contentDiff"].(values.Map); ok && content != nil {
+		rows = append([]values.Map{content}, rows...)
+	}
 	page, err := p.UI().Open(values.Route{View: args.String("view", ""), Params: values.Map{
-		"title":   fmt.Sprintf("Compare A %s with B %s", a.Ref(), b.Ref()),
-		"summary": comparisonSummary(diff), "items": comparisonRows(diff),
+		"title":   args.String("title", fmt.Sprintf("Compare A %s with B %s", a.Ref(), b.Ref())),
+		"summary": comparisonSummary(diff), "items": rows,
 	}})
 	if err != nil {
 		return rs.Fail(err)

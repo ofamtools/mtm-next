@@ -250,6 +250,7 @@ func TestDefaultBindings(t *testing.T) {
 		"alt+esc->text.enterNormal",
 	)
 	wantBound(t, e.ForNoun("list").Bindings("browse"),
+		"alt+d->record.compareVariants", "alt+i->record.inspectVariant",
 		"j->list.down",
 		"down->list.down",
 		"k->list.up",
@@ -360,6 +361,7 @@ func TestDefaultBindings(t *testing.T) {
 		"T->text.findChar",
 	)
 	wantBound(t, e.ForNoun("region").Bindings("browse"),
+		"alt+d->record.compareVariants", "alt+i->record.inspectVariant",
 		"v->view.cycle", "g V->view.pick", "g z->scope.cycle", "g Z->scope.pick",
 		"j->list.down",
 		"down->list.down",
@@ -404,7 +406,7 @@ func TestCaptureBindings(t *testing.T) {
 		"g g->grid.top", "G->grid.bottom", "h->grid.left", "left->grid.left", "l->grid.right", "right->grid.right", "j->grid.down", "down->grid.down", "k->grid.up", "up->grid.up", "space->ui.openDetails", "enter->ui.openDetails",
 		"ctrl+s->quickAdd.submit", "esc->ui.run",
 		"/->list.filter", "y->yank.copy", "enter->route.open",
-		"enter->library.man.select", "/->library.man.promptSearch",
+		"enter->library.man.select", "/->library.man.promptSearch", "R->library.man.refresh",
 		"enter->library.cli.select", "/->markdown.search", "y->markdown.yank",
 		"/->list.filter", "/->list.filter", "/->list.filter",
 		"y->yank.copy", "y->yank.copy", "y->yank.copy", "enter->page.focusFollower",

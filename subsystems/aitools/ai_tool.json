@@ -18,6 +18,9 @@
       {"value": "both", "label": "Both"}
     ]},
     {"name": "harnesses", "label": "Harnesses", "kind": "text"},
+    {"name": "harness", "label": "Harness", "kind": "text"},
+    {"name": "contentHash", "label": "Content Hash", "kind": "text"},
+    {"name": "sizeBytes", "label": "Size (Bytes)", "kind": "number"},
     {"name": "path", "label": "Path", "kind": "text"},
     {"name": "locations", "label": "Installations", "kind": "list"},
     {"name": "description", "label": "Description", "kind": "text"},

@@ -1,6 +1,7 @@
 package aitools
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -17,8 +18,9 @@ import (
 type discoveredTool struct {
 	name, kind, location, description string
 	modes, agents                     []string
-	harnesses, locations              []string
-	system, builtin                   bool
+	harness, contentHash              string
+	sizeBytes                         int
+	builtin                           bool
 }
 
 type toolInventory map[values.Ref]discoveredTool
@@ -46,6 +48,7 @@ func (e *engine) scanTools() (values.RecordSet, error) {
 		for _, tool := range builtinTools {
 			inventory.add(discoveredTool{
 				name: tool.Name, kind: toolTool, location: tool.Location, description: tool.Description,
+				contentHash: contentHash([]byte(e.cfg.rules)), sizeBytes: len(e.cfg.rules),
 			}, harnessBuiltin, true)
 		}
 	}
@@ -54,7 +57,7 @@ func (e *engine) scanTools() (values.RecordSet, error) {
 
 func (e *engine) storeInventory(inventory toolInventory) values.RecordSet {
 	order := slices.SortedFunc(maps.Keys(inventory), func(a, b values.Ref) int {
-		return strings.Compare(inventory[a].name+"\x00"+inventory[a].kind, inventory[b].name+"\x00"+inventory[b].kind)
+		return strings.Compare(a.ID, b.ID)
 	})
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -62,6 +65,9 @@ func (e *engine) storeInventory(inventory toolInventory) values.RecordSet {
 		delete(e.rows, ref)
 	}
 	e.order[ToolKind] = nil
+	slices.SortStableFunc(order, func(a, b values.Ref) int {
+		return strings.Compare(strings.ToLower(inventory[a].name), strings.ToLower(inventory[b].name))
+	})
 	out := make([]values.Record, 0, len(order))
 	for _, ref := range order {
 		fields := inventory[ref].fields()
@@ -131,7 +137,7 @@ func (i toolInventory) scanSkill(fsys fs.FS, location, dir, harness string, buil
 	tool := discoveredTool{
 		name: firstText(metadata["name"], dir), kind: toolSkill, location: joinLocation(location, filename),
 		description: firstText(metadata["description"], definitionSummary(string(raw))), modes: listMetadata(metadata["modes"]),
-		agents: listMetadata(metadata["agents"]),
+		agents: listMetadata(metadata["agents"]), contentHash: contentHash(raw), sizeBytes: len(raw),
 	}
 	refFiles, err := optionalDir(fsys, path.Join(dir, "references"))
 	if err != nil {
@@ -202,7 +208,7 @@ func readDefinition(fsys fs.FS, location, filename, kind string) (discoveredTool
 	return discoveredTool{
 		name: firstText(metadata["name"], strings.TrimSuffix(filename, path.Ext(filename))),
 		kind: kind, location: joinLocation(location, filename), description: firstText(metadata["description"], definitionSummary(string(raw))),
-		modes: listMetadata(metadata["modes"]), agents: listMetadata(metadata["agents"]),
+		modes: listMetadata(metadata["modes"]), agents: listMetadata(metadata["agents"]), contentHash: contentHash(raw), sizeBytes: len(raw),
 	}, true, nil
 }
 
@@ -217,39 +223,20 @@ func (i toolInventory) add(tool discoveredTool, harness string, builtin bool) {
 	if tool.name == "" {
 		return
 	}
+	tool.harness, tool.builtin = harness, builtin
 	ref := values.Ref{Kind: ToolKind, ID: tool.kind + "/" + strings.ToLower(tool.name)}
-	prev := i[ref]
-	if prev.name == "" {
-		prev = tool
-	} else {
-		prev.description = firstText(prev.description, tool.description)
-		prev.modes = append(prev.modes, tool.modes...)
-		prev.agents = append(prev.agents, tool.agents...)
+	if existing, ok := i[ref]; ok {
+		if existing.location == tool.location && existing.harness == harness {
+			return
+		}
+		ref.ID += "/" + contentHash([]byte(harness+"\x00"+tool.location))
 	}
-	if harness != "" {
-		prev.harnesses = append(prev.harnesses, harness)
-	}
-	location := tool.location
-	if harness != "" {
-		location = harness + "=" + location
-	}
-	if location != "" {
-		prev.locations = append(prev.locations, location)
-	}
-	prev.system = prev.system || !builtin
-	prev.builtin = prev.builtin || builtin
-	i[ref] = prev
+	i[ref] = tool
 }
 
-func orderedHarnesses(ids []string) []string {
-	ids = slices.Clone(ids)
-	slices.SortFunc(ids, func(a, b string) int {
-		if d := harnesses.rank(a) - harnesses.rank(b); d != 0 {
-			return d
-		}
-		return strings.Compare(a, b)
-	})
-	return slices.Compact(ids)
+func contentHash(raw []byte) string {
+	hash := sha256.Sum256(raw)
+	return fmt.Sprintf("%x", hash[:8])
 }
 
 func joinedNames(items []string) string {
@@ -260,14 +247,16 @@ func joinedNames(items []string) string {
 
 func (t discoveredTool) fields() values.Map {
 	source := sourceSystem
-	if t.builtin && t.system {
-		source = sourceBoth
-	} else if t.builtin {
+	if t.builtin {
 		source = sourceBuiltin
+	}
+	location := t.location
+	if t.harness != "" {
+		location = t.harness + "=" + location
 	}
 	return values.Map{
 		"name": t.name, "toolKind": t.kind, "source": source, "path": t.location,
-		"harnesses": strings.Join(orderedHarnesses(t.harnesses), ", "), "description": t.description,
-		"modes": joinedNames(t.modes), "agents": joinedNames(t.agents), "locations": slices.Compact(t.locations),
+		"harness": t.harness, "harnesses": t.harness, "description": t.description,
+		"modes": joinedNames(t.modes), "agents": joinedNames(t.agents), "locations": []string{location}, "contentHash": t.contentHash, "sizeBytes": t.sizeBytes,
 	}
 }

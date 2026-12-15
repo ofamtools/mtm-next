@@ -1,0 +1,8 @@
+[
+  {"harness":"codex","path":".codex/config.toml","format":"toml"},
+  {"harness":"claude","path":".claude/settings.json","format":"json"},
+  {"harness":"gemini","path":".gemini/settings.json","format":"json"},
+  {"harness":"omp","path":".omp/agent/settings.json","format":"json"},
+  {"harness":"opencode","path":".config/opencode/opencode.json","format":"json","providers":true},
+  {"harness":"opencode","path":".config/opencode/opencode.jsonc","format":"json","providers":true}
+]

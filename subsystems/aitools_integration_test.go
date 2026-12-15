@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/aitools"
@@ -218,4 +219,59 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 	if got, _ := focusRecord().Field("tool").AsRef(); got != tool.Ref() {
 		t.Fatalf("reference picker set %v", got)
 	}
+}
+
+func TestAIToolsCompareLocalAndEmbeddedSkill(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".cursor", "skills", "example")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const header = "---\nname: example\n---\n"
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(header+"local copy\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := data.OpenTestDB(filepath.Join(home, "mtm.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	cfg, err := config.New("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := newConfiguredPrototype(store, nil, cfg, aitools.New(aitools.Options{
+		Home: home,
+		Builtin: fstest.MapFS{
+			"example/SKILL.md": {Data: []byte(header + "embedded copy\n")},
+		},
+	}))
+	page, err := p.UI().Open(values.Route{View: "ai_tools"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, region := page.FocusedLeaf()
+	rec, _ := region.Selected()
+	if rec.VariantCount() != 2 || region.Nav().Items().Len() < 1 {
+		t.Fatalf("AI Tools duplicate group missing: %v", rec.Raw())
+	}
+	screen, _, _, err := p.Step(p.UI().Mount(page), values.KeyEvent{Key: "alt+d"},
+		values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 140, Height: 44}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if screen.Top().Page().Route().View != "crossref" {
+		t.Fatalf("variant compare opened %s", screen.Top().Page().Route().View)
+	}
+	_, region = screen.Top().Page().FocusedLeaf()
+	for _, row := range region.Nav().Items().Items() {
+		if row.Field("Name").DisplayText() == "contentDiff" {
+			diff := row.Field("Details").DisplayText()
+			if !strings.Contains(diff, "-local copy") || !strings.Contains(diff, "+embedded copy") {
+				t.Fatalf("missing skill text in unified diff: %q", diff)
+			}
+			return
+		}
+	}
+	t.Fatal("skill comparison omitted its content diff")
 }
