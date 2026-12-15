@@ -147,8 +147,57 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 	return p.pipelineNotify(out, "success", fmt.Sprintf("Started pipeline run: %s", run.Title()))
 }
 
+func (p *Prototype) resolvePipelineRunRef(rs values.RunState, args values.Args) (values.Ref, bool) {
+	if ref, ok := args.Ref("run"); ok && !ref.IsZero() {
+		return p.coercePipelineRunRef(ref)
+	}
+	if ref, ok := args.Ref("subject"); ok && !ref.IsZero() {
+		if coerced, ok := p.coercePipelineRunRef(ref); ok {
+			return coerced, true
+		}
+	}
+	if len(rs.Screen().Layers()) > 0 {
+		top := rs.Screen().Top()
+		if _, region := top.Page().FocusedLeaf(); region.ID() != "" {
+			if sel, ok := region.Selected(); ok && !sel.Ref().IsZero() {
+				if ref, ok := p.coercePipelineRunRef(sel.Ref()); ok {
+					return ref, true
+				}
+			}
+		}
+		if rref := top.Page().Route().Ref; rref != nil && !rref.IsZero() {
+			if ref, ok := p.coercePipelineRunRef(*rref); ok {
+				return ref, true
+			}
+		}
+	}
+	return values.Ref{}, false
+}
+
+func (p *Prototype) coercePipelineRunRef(ref values.Ref) (values.Ref, bool) {
+	switch ref.Kind {
+	case pipeline.KindRun:
+		return ref, true
+	case pipeline.KindStep:
+		if rec, err := p.reader.Load(ref); err == nil {
+			if runRef, ok := rec.Field("run").AsRef(); ok && !runRef.IsZero() {
+				return runRef, true
+			}
+		}
+	case "checklist":
+		if runs, err := p.pipeline.ActiveRuns(); err == nil {
+			for _, run := range runs {
+				if run.QAChecklistRef() == ref {
+					return run.Ref(), true
+				}
+			}
+		}
+	}
+	return values.Ref{}, false
+}
+
 func (p *Prototype) stepPipelineCheck(rs values.RunState, args values.Args) values.RunState {
-	runRef, ok := args.Ref("run")
+	runRef, ok := p.resolvePipelineRunRef(rs, args)
 	if !ok || runRef.IsZero() {
 		return rs.Fail(errors.New("pipeline.check: run ref is required"))
 	}
@@ -217,7 +266,7 @@ func (p *Prototype) stepPipelineCheck(rs values.RunState, args values.Args) valu
 }
 
 func (p *Prototype) stepPipelineSubmitCheck(rs values.RunState, args values.Args) values.RunState {
-	runRef, ok := args.Ref("run")
+	runRef, ok := p.resolvePipelineRunRef(rs, args)
 	if !ok || runRef.IsZero() {
 		return rs.Fail(errors.New("pipeline.submit_check: run ref is required"))
 	}

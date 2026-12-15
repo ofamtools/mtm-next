@@ -15,7 +15,7 @@ import (
 )
 
 func (p *Prototype) stepPipelineQAOpen(rs values.RunState, args values.Args) values.RunState {
-	runRef, ok := args.Ref("run")
+	runRef, ok := p.resolvePipelineRunRef(rs, args)
 	if !ok || runRef.IsZero() {
 		return rs.Fail(errors.New("pipeline.qa.open: run ref is required"))
 	}
@@ -109,7 +109,7 @@ func (p *Prototype) stepPipelineQAOpen(rs values.RunState, args values.Args) val
 }
 
 func (p *Prototype) stepPipelineQAComplete(rs values.RunState, args values.Args) values.RunState {
-	runRef, ok := args.Ref("run")
+	runRef, ok := p.resolvePipelineRunRef(rs, args)
 	if !ok || runRef.IsZero() {
 		return rs.Fail(errors.New("pipeline.qa.complete: run ref is required"))
 	}

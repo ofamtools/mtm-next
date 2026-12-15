@@ -24,7 +24,7 @@ func (e *engine) withPanelChrome(theme ui.Theme) ui.Theme {
 		return theme
 	}
 	styled := e.settings.String("ui.style", panelChromeStyle) == panelChromeStyle
-	dimmed := e.settings.Bool("ui.dimUnfocused", true)
+	dimmed := e.settings.Bool("ui.dimUnfocused", false)
 	if styled && dimmed {
 		return theme
 	}

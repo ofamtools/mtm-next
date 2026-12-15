@@ -97,11 +97,11 @@
       {
         "name": "run",
         "type": "ref",
-        "required": true,
+        "default": "$subject",
         "refKinds": [
           "pipeline.run"
         ],
-        "description": "pipeline run to check"
+        "description": "pipeline run to check (defaults to focused run)"
       },
       {
         "name": "baseBranch",
@@ -129,11 +129,11 @@
       {
         "name": "run",
         "type": "ref",
-        "required": true,
+        "default": "$subject",
         "refKinds": [
           "pipeline.run"
         ],
-        "description": "pipeline run whose active step is being checked"
+        "description": "pipeline run whose active step is being checked (defaults to focused run)"
       },
       {
         "name": "step",
@@ -201,11 +201,11 @@
       {
         "name": "run",
         "type": "ref",
-        "required": true,
+        "default": "$subject",
         "refKinds": [
           "pipeline.run"
         ],
-        "description": "pipeline run to prepare or open QA for"
+        "description": "pipeline run to prepare or open QA for (defaults to focused run)"
       },
       {
         "name": "trialBin",
@@ -236,11 +236,11 @@
       {
         "name": "run",
         "type": "ref",
-        "required": true,
+        "default": "$subject",
         "refKinds": [
           "pipeline.run"
         ],
-        "description": "pipeline run completing QA"
+        "description": "pipeline run completing QA (defaults to focused run)"
       },
       {
         "name": "checklist",

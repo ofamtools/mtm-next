@@ -74,6 +74,13 @@
               }
             },
             {
+              "label": "Complete QA",
+              "command": "pipeline.qa.complete",
+              "args": {
+                "run": "$ref"
+              }
+            },
+            {
               "label": "Refine Ideas",
               "command": "pipeline.ideas.refine",
               "args": {
