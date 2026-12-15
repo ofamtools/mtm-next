@@ -567,6 +567,24 @@ func BuildLaunchCommandWithPrompt(entry Entry, mcpURL, paneID, prompt string) ([
 	}
 }
 
+// DefaultAgentID returns the configured default non-shell harness ID from cfg,
+// or "" when none is configured or the default is disabled or a plain shell.
+func DefaultAgentID(cfg FileConfig) string {
+	id := normalizeID(cfg.Default)
+	if id == "" {
+		return ""
+	}
+	user := normalizedUserConfig(cfg)
+	if u, ok := user[id]; ok && u.Disabled {
+		return ""
+	}
+	entry, ok := ResolveEntry(id, cfg)
+	if !ok || entry.Shell {
+		return ""
+	}
+	return id
+}
+
 // ResolveEntry resolves a single harness ID (including aliases such as
 // "antigravity" <-> "agy") against built-in defaults overlaid with cfg.
 func ResolveEntry(harnessID string, cfg FileConfig) (Entry, bool) {

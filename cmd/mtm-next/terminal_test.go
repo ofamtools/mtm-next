@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"ofam.dev/mtm-next/data"
 	tea "ofam.dev/mtm-next/ext/bubbletea"
+	"ofam.dev/mtm-next/panehost"
 	"ofam.dev/mtm-next/subsystems"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/terminal"
@@ -274,5 +277,52 @@ func TestTerminalLiveInputReportsSwitchAndExit(t *testing.T) {
 	want := []liveReport{{live.clientID, "pane-a"}, {live.clientID, "pane-b"}, {live.clientID, ""}, {live.clientID, "pane-b"}, {live.clientID, ""}}
 	if !slices.Equal(reports, want) {
 		t.Fatalf("live input reports = %v, want %v", reports, want)
+	}
+}
+
+func TestTerminalPaneControlSpawnInjectsTaskEnvAndResolvesModel(t *testing.T) {
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := store.EnsureSeedRecords(records.DefaultActor); err != nil {
+		t.Fatal(err)
+	}
+	cfgDir := t.TempDir()
+	harnessesJSON := `{"default":"claude-fable","harnesses":{"claude-opus":{"command":["claude","--model","opus","--dangerously-skip-permissions"],"promptMode":"positional"}}}`
+	if err := os.WriteFile(filepath.Join(cfgDir, "harnesses.json"), []byte(harnessesJSON), 0600); err != nil {
+		t.Fatal(err)
+	}
+	launcher := &terminalLaunchProbe{}
+	client := &terminalTestClient{}
+	ctrl := &terminalPaneControl{
+		term:      terminal.New(client),
+		launcher:  launcher,
+		store:     store,
+		configDir: cfgDir,
+	}
+	outcome, err := ctrl.SpawnPane(context.Background(), subsystems.PaneSpawnRequest{
+		PaneID:  "pane-1",
+		Harness: "claude-opus",
+		Model:   "claude-opus-5-5",
+		TaskID:  "task-42",
+		Cwd:     cfgDir,
+		Prompt:  "fix the outline bug",
+	})
+	if err != nil {
+		t.Fatalf("SpawnPane: %v", err)
+	}
+	if launcher.spec.Env[panehost.EnvPaneID] != "pane-1" || launcher.spec.Env[panehost.EnvTaskID] != "task-42" {
+		t.Fatalf("spawn env missing MTM_PANE_ID/MTM_TASK_ID: %+v", launcher.spec.Env)
+	}
+	if !strings.Contains(outcome.Command, "--model opus") || strings.Contains(outcome.Command, "Claude Opus 5.5") {
+		t.Fatalf("resolved command = %q, want --model opus without display name", outcome.Command)
+	}
+	if !strings.Contains(outcome.Command, "fix the outline bug") {
+		t.Fatalf("resolved command omitted prompt: %q", outcome.Command)
+	}
+	if len(client.writes) != 0 {
+		t.Fatalf("positional prompt should not duplicate stdin writes: %+v", client.writes)
 	}
 }

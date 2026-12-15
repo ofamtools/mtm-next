@@ -225,7 +225,31 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 		return rs.Fail(fmt.Errorf("pane.spawn: invalid agent profile reference"))
 	}
 	actor := callActorID(rs, args)
-	harnessID := cmp.Or(strings.TrimSpace(args.String("harness", "")), "zsh")
+	harnessID := strings.TrimSpace(args.String("harness", ""))
+	modelID := strings.TrimSpace(args.String("model", ""))
+	prompt := args.String("prompt", "")
+	if hasProfile && (harnessID == "" || modelID == "") {
+		if profRec, err := p.reader.Load(profile); err == nil {
+			if harnessID == "" {
+				if href, ok := profRec.Field("harness").AsRef(); ok {
+					harnessID = strings.TrimSpace(href.ID)
+				} else {
+					harnessID = strings.TrimSpace(profRec.Field("harness").DisplayText())
+				}
+			}
+			if modelID == "" {
+				if mref, ok := profRec.Field("model").AsRef(); ok {
+					modelID = strings.TrimSpace(mref.ID)
+				} else {
+					modelID = strings.TrimSpace(profRec.Field("model").DisplayText())
+				}
+			}
+		}
+	}
+	if harnessID == "" && strings.TrimSpace(prompt) != "" {
+		harnessID = p.resolveDefaultAgentHarness()
+	}
+	harnessID = cmp.Or(harnessID, "zsh")
 	taskID := strings.TrimPrefix(strings.TrimSpace(args.String("task", "")), data.KindTask+":")
 	projectID := strings.TrimPrefix(strings.TrimSpace(args.String("project", "")), data.KindTask+":")
 	laneID := strings.TrimPrefix(strings.TrimSpace(args.String("lane", "")), data.KindLane+":")
@@ -303,7 +327,6 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	if err != nil {
 		return rs.Fail(err)
 	}
-	prompt := args.String("prompt", "")
 	out := values.Map{"pane": mcpRecord(rec), "cwd": cwd, "spawned": false}
 	if prompt != "" {
 		out["prompt"] = prompt
@@ -338,7 +361,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	req := PaneSpawnRequest{
 		PaneID:        rec.Ref().ID,
 		Harness:       harnessID,
-		Model:         strings.TrimSpace(args.String("model", "")),
+		Model:         modelID,
 		Cwd:           cwd,
 		Cmd:           strings.TrimSpace(args.String("cmd", "")),
 		Prompt:        prompt,
