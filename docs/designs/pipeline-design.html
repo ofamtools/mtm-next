@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deterministic Composable Pipeline System — Design</title>
+<style>
+  :root {
+    --bg: #12171e;
+    --surface: #1a212b;
+    --surface-2: #222c38;
+    --border: #2f3d4d;
+    --text: #e8edf2;
+    --muted: #98a6b5;
+    --accent: #7cc4fa;
+    --green: #7ee787;
+    --amber: #f2cc60;
+    --rose: #ff7b72;
+    --purple: #d2a8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    max-width: 72rem;
+    margin: 2rem auto 4rem;
+    padding: 0 1.25rem;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, sans-serif;
+  }
+  h1, h2, h3 { line-height: 1.25; margin: 1.5rem 0 .6rem; }
+  h1 { font-size: 1.85rem; }
+  h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: .35rem; }
+  p { margin: .45rem 0; }
+  code {
+    background: var(--surface-2);
+    color: #a8e4bb;
+    padding: .1rem .35rem;
+    border-radius: 4px;
+    font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .9rem 1rem;
+    overflow-x: auto;
+    font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #d6e2ef;
+  }
+  .subtitle { color: var(--muted); margin-top: -.25rem; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    align-items: center;
+    padding: .75rem 1rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 1rem 0 1.25rem;
+    position: sticky;
+    top: .5rem;
+    z-index: 10;
+  }
+  button {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .35rem .7rem;
+    cursor: pointer;
+    font: inherit;
+  }
+  button:hover { border-color: var(--accent); }
+  input[type="search"] {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: .35rem .65rem;
+    min-width: 15rem;
+    font: inherit;
+  }
+  label.toggle { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); cursor: pointer; }
+  .pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    padding: .1rem .45rem;
+    border-radius: 999px;
+    vertical-align: middle;
+    margin-right: .3rem;
+  }
+  .tag-internal { background: #1c2e24; color: var(--green); border: 1px solid #2f5b41; }
+  .tag-crosstype { background: #2c2614; color: var(--amber); border: 1px solid #5d4d1d; }
+  .tag-crosssub { background: #2e1d26; color: var(--rose); border: 1px solid #6b3044; }
+  .tag-pure { background: #1d2638; color: var(--accent); border: 1px solid #354c73; }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: .55rem .85rem;
+    margin: .55rem 0;
+  }
+  details details {
+    background: var(--surface-2);
+    margin: .45rem 0;
+  }
+  details details details {
+    background: #17202b;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--accent);
+    list-style: revert;
+  }
+  details details > summary { color: var(--purple); }
+  details details details > summary { color: var(--text); font-weight: 500; }
+  ul.calls { margin: .35rem 0 .25rem 1.25rem; padding: 0; }
+  ul.calls li { margin: .25rem 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: .75rem 0 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    padding: .5rem .75rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { background: var(--surface-2); color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .flow {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    overflow-x: auto;
+  }
+  mark { background: var(--amber); color: #12171e; border-radius: 2px; padding: 0 2px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Deterministic Composable Pipeline System</h1>
+<p class="subtitle">Repo-agnostic orchestration engine (<code>subsystems/pipeline</code>), multi-level presets, Refiner bridge, branch file-touch conflict matrix, and Pre-Merge 1-by-1 QA checklists.</p>
+
+<div class="flow">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 175" width="100%" height="175">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#7cc4fa"/>
+    </marker>
+  </defs>
+  <g font-family="system-ui, sans-serif" font-size="12.5" fill="#e8edf2" text-anchor="middle">
+    <rect x="12" y="24" width="132" height="50" rx="6" fill="#1a212b" stroke="#7cc4fa"/>
+    <text x="78" y="46" font-weight="600">Unrefined Ideas</text>
+    <text x="78" y="63" font-size="11" fill="#98a6b5">concept outline</text>
+
+    <line x1="144" y1="49" x2="180" y2="49" stroke="#7cc4fa" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="184" y="24" width="144" height="50" rx="6" fill="#1a212b" stroke="#d2a8ff"/>
+    <text x="256" y="46" font-weight="600">Refiner Preset</text>
+    <text x="256" y="63" font-size="11" fill="#98a6b5">group · split · refine</text>
+
+    <line x1="328" y1="49" x2="364" y2="49" stroke="#7cc4fa" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="368" y="24" width="128" height="50" rx="6" fill="#1a212b" stroke="#7ee787"/>
+    <text x="432" y="46" font-weight="600">Tasks (1+)</text>
+    <text x="432" y="63" font-size="11" fill="#98a6b5">work units</text>
+
+    <line x1="496" y1="49" x2="532" y2="49" stroke="#7cc4fa" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="536" y="14" width="184" height="70" rx="6" fill="#222c38" stroke="#f2cc60" stroke-width="1.5"/>
+    <text x="628" y="36" font-weight="600">Pipeline Run</text>
+    <text x="628" y="53" font-size="11" fill="#f2cc60">Pipeline + Config + Overrides</text>
+    <text x="628" y="69" font-size="11" fill="#98a6b5">[x] requireQA · touchedFiles[]</text>
+
+    <line x1="720" y1="49" x2="756" y2="49" stroke="#7cc4fa" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="760" y="18" width="150" height="62" rx="6" fill="#1a212b" stroke="#ff7b72"/>
+    <text x="835" y="41" font-weight="600">1-by-1 QA Checklist</text>
+    <text x="835" y="58" font-size="11" fill="#98a6b5">how-to-get-there + ticks</text>
+    <text x="835" y="72" font-size="10.5" fill="#ff7b72">fail → punch list loop</text>
+
+    <line x1="910" y1="49" x2="946" y2="49" stroke="#7cc4fa" stroke-width="1.5" marker-end="url(#arr)"/>
+
+    <rect x="950" y="24" width="118" height="50" rx="6" fill="#1c2e24" stroke="#7ee787"/>
+    <text x="1009" y="46" font-weight="600">Conflict-Safe</text>
+    <text x="1009" y="63" font-size="11" fill="#7ee787">Merge &amp; Release</text>
+
+    <rect x="260" y="112" width="560" height="44" rx="6" fill="#1a212b" stroke="#2f3d4d"/>
+    <text x="540" y="131" font-weight="600" fill="#7cc4fa">Preset Cascade: model → agent.profile → context.preset → pipeline.phase → pipeline → pipeline.config → pipeline.run</text>
+    <text x="540" y="147" font-size="11" fill="#98a6b5">Every level is a first-class inspectable/editable noun in mtm.db (Constitutional Laws #1–#5)</text>
+    <line x1="628" y1="112" x2="628" y2="86" stroke="#f2cc60" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button type="button" id="expandAll">Expand All</button>
+  <button type="button" id="collapseAll">Collapse All</button>
+  <input type="search" id="searchBox" placeholder="Search files, structs, methods, nouns…">
+  <label class="toggle"><input type="checkbox" id="crossOnly"> Cross-Boundary Only</label>
+</div>
+
+<h2>1. Package &amp; Symbol Architecture (Nested Accordions)</h2>
+<div id="archTree">
+
+<details open class="file-node">
+  <summary>subsystems/pipeline/pipeline.go — Package-as-Namespace Entry Point</summary>
+  <details open class="type-node">
+    <summary><code>type Pipeline struct</code> <span class="pill tag-pure">SEALED ENTRY POINT</span></summary>
+    <p><strong>Fields:</strong> <code>engine *engine</code> (unexported; zero exported fields)</p>
+    <p><strong>Constructors:</strong> <code>New(reader values.GraphReader, writer values.RecordWriter, creator values.RecordCreator, bus *events.Events) *Pipeline</code></p>
+    <details class="method-node" data-boundary="cross-type">
+      <summary><code>StartRun(spec RunSpec) (Run, error)</code> — Creates a <code>pipeline.run</code> from 1+ tasks, a config/pipeline preset, <code>requireQA</code>, and per-run overrides; seeds initial step.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>engine.startRun(spec)</code></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="cross-type">
+      <summary><code>OpenRun(ref values.Ref) (Run, error)</code> — Loads a run aggregate with its ordered step attempts and linked QA checklist ref.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>engine.openRun(ref)</code></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="cross-type">
+      <summary><code>Advance(ref values.Ref, check StepCheck) (Run, error)</code> — Validates structured step check JSON, runs lock/gate assertions, and auto-advances or loops back.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>engine.advance(ref, check)</code></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="cross-type">
+      <summary><code>SyncTouchedFiles(ref values.Ref, files []string) (Run, error)</code> — Records branch-touched files on the run and emits conflict telemetry.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>engine.syncTouchedFiles(ref, files)</code></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="cross-type">
+      <summary><code>ActiveRuns() ([]Run, error)</code> — Queries non-archived runs for conflict matrix and dashboard inspection.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>engine.activeRuns()</code></li>
+      </ul>
+    </details>
+    <p><strong>Stateless Pure Helpers:</strong> <code>Resolve(stage, config, run)</code> · <code>CheckConflicts(runs)</code> · <code>VerifyContractLock(locked, changed)</code> · <code>SelectAffected(packages, changed)</code> · <code>BuildQASpec(run, items)</code></p>
+  </details>
+</details>
+
+<details open class="file-node">
+  <summary>subsystems/pipeline/engine.go — Record Graph Persistence &amp; Auto-Advance State Machine</summary>
+  <details open class="type-node">
+    <summary><code>type engine struct</code> <span class="pill tag-pure">INTERNAL ENGINE</span></summary>
+    <p><strong>Fields:</strong> <code>reader values.GraphReader</code>, <code>writer values.RecordWriter</code>, <code>creator values.RecordCreator</code>, <code>bus *events.Events</code>, <code>hooks *HookRegistry</code></p>
+    <details class="method-node" data-boundary="cross-sub">
+      <summary><code>startRun(spec RunSpec) (Run, error)</code> — Resolves pipeline + config preset, creates <code>pipeline.run</code>, relates tasks/lane/config, emits <code>pipeline.run.started</code>.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>reader.Load(ref)</code> (<code>subsystems/values</code>)</li>
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>ResolvePlan(blueprint, cfg, spec.Overrides)</code></li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>creator.Create(kind, fields)</code> (<code>subsystems/values</code>)</li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>bus.Emit(topic, payload)</code> (<code>subsystems/events</code>)</li>
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>hooks.Fire(LifecycleEvent)</code></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="cross-sub">
+      <summary><code>advance(ref values.Ref, check StepCheck) (Run, error)</code> — Persists step check JSON, checks <code>overall_status</code> &amp; <code>new_work</code>, bounces to <code>loopBackTo</code> on failure, skips QA if <code>!requireQA</code>, advances to next stage or completes.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-internal">INTERNAL</span> <code>openRun(ref)</code></li>
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>check.Validate(stage.CheckSchema())</code></li>
+        <li><span class="pill tag-crosstype">CROSS-TYPE</span> <code>run.NextTransition(check)</code></li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>writer.SetField(...)</code> (<code>subsystems/values</code>)</li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>bus.Emit(topic, payload)</code> (<code>subsystems/events</code>)</li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details open class="file-node">
+  <summary>subsystems/pipeline/preset.go — Multi-Level Preset Resolution &amp; Override Cascade</summary>
+  <details open class="type-node">
+    <summary><code>type ResolvedStage struct</code> &amp; <code>type StageOverride struct</code> <span class="pill tag-pure">PURE VALUE OBJECTS</span></summary>
+    <p><strong>Fields (unexported on <code>ResolvedStage</code>):</strong> <code>stageRef</code>, <code>slug</code>, <code>title</code>, <code>executor</code>, <code>agentProfile</code>, <code>model</code>, <code>basePrompt</code>, <code>contextPresets</code>, <code>command</code>, <code>action</code>, <code>loopBackTo</code>, <code>requiredChecks</code>, <code>enabled</code>, <code>timeoutSec</code></p>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>ResolveStage(base Stage, cfgOverride StageOverride, runOverride StageOverride) ResolvedStage</code> — Deterministically layers <code>stage → pipeline → config → run</code> overrides without mutating base presets.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-internal">INTERNAL</span> <code>mergeStrings / mergeRefs / mergeLists</code></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details open class="file-node">
+  <summary>subsystems/pipeline/conflicts.go — Worktree Branch File-Touch &amp; Merge-Conflict Matrix</summary>
+  <details open class="type-node">
+    <summary><code>type ConflictReport struct</code> &amp; <code>type RunConflict struct</code> <span class="pill tag-pure">PURE VALUE OBJECTS</span></summary>
+    <p><strong>Methods:</strong> <code>CheckConflicts(runs []Run) ConflictReport</code>, <code>SafeToMerge() []values.Ref</code>, <code>ConflictsFor(ref values.Ref) []RunConflict</code>, <code>HasConflicts() bool</code>, <code>OverlappingFiles(a, b values.Ref) []string</code></p>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>CheckConflicts(runs []Run) ConflictReport</code> — Computes exact file-level intersection across every pair of active runs' <code>touchedFiles</code> (and warns on <code>ownedGlobs</code> overlap) so conflict-free branches can merge immediately without waiting.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-internal">INTERNAL</span> <code>normalizePath</code>, <code>intersectSorted</code></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details open class="file-node">
+  <summary>subsystems/pipeline/gate.go — Contract Lock Guard &amp; Affected-Package Test Selector</summary>
+  <details open class="type-node">
+    <summary><code>type ContractLock struct</code> &amp; <code>type AffectedPlan struct</code> <span class="pill tag-pure">PURE VALUE OBJECTS</span></summary>
+    <p><strong>Methods:</strong> <code>VerifyContractLock(lock ContractLock, changedFiles []string) LockViolation</code>, <code>SelectAffected(graph []PackageInfo, changed []string, lock ContractLock) AffectedPlan</code></p>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>SelectAffected(...) AffectedPlan</code> — Ports <code>scripts/gate.sh</code> direct-importer + <code>EmbedFiles</code> logic into pure Go and adds targeted <code>-run</code> regexes for locked TDD tests + changed test functions so <code>subsystems</code> stays &lt;15s.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-internal">INTERNAL</span> <code>mapOwners</code>, <code>directDependents</code>, <code>buildTargetedRunExpr</code></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details open class="file-node">
+  <summary>subsystems/pipeline/check.go &amp; qa.go — Structured Step-Check JSON &amp; 1-by-1 QA Checklist Builder</summary>
+  <details open class="type-node">
+    <summary><code>type StepCheck struct</code>, <code>type NewWorkSpec struct</code>, <code>type QAChecklistPlan struct</code> <span class="pill tag-pure">PURE VALUE OBJECTS</span></summary>
+    <p>Mirrors <code>~/work/ch/vid/*-check.json</code>: <code>items[name]{status, summary_or_reason}</code>, <code>overall_status</code>, <code>new_work{features, tasks}</code>.</p>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>BuildQAChecklistPlan(run Run, trialLaunchCmd string, items []QAItemSpec) QAChecklistPlan</code> — Produces a <code>checklist</code> + <code>checklist_item</code> specs where every item embeds <strong>How to get there</strong>, <strong>What to test</strong>, <strong>Expected result</strong>, and optional frame screenshot paths.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-internal">INTERNAL</span> <code>formatQAItemNotes</code></li>
+      </ul>
+    </details>
+    <details class="method-node" data-boundary="internal">
+      <summary><code>CompilePunchList(items []QAOutcome) PunchList</code> — Compiles any failed QA checklist items into structured feedback routed back to the implementation stage.</summary>
+      <ul class="calls">
+        <li><span class="pill tag-internal">INTERNAL</span> <code>formatPunchListMarkdown</code></li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+<details open class="file-node">
+  <summary>subsystems/pipeline_steps.go &amp; subsystems/mcp_verbs_domain.go — Runtime &amp; MCP Orchestration Adapter</summary>
+  <details open class="type-node">
+    <summary><code>Prototype</code> step handlers <span class="pill tag-crosssub">CROSS-SUBSYSTEM ADAPTER</span></summary>
+    <p>Wires <code>subsystems/pipeline</code> with peer subsystems (<code>filesystem</code> for git/worktrees/diff, <code>shellio</code> for deterministic commands, <code>checklists</code> for QA checklists, <code>refiner</code> for Ideas → Tasks, <code>terminal</code> for agent panes) without violating <code>deps_test.go</code>.</p>
+    <details class="method-node" data-boundary="cross-sub">
+      <summary><code>stepPipelineStart</code>, <code>stepPipelineCheck</code>, <code>stepPipelineSubmitCheck</code>, <code>stepPipelineConflicts</code>, <code>stepPipelineBuildQA</code>, <code>stepPipelineCompleteQA</code>, <code>stepPipelineRefineIdeas</code></summary>
+      <ul class="calls">
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>p.pipeline.StartRun / Advance / SyncTouchedFiles</code></li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>p.checklists.Create / Open</code> (Step 5 QA)</li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>p.refiner.Dispatch</code> (Ideas → Tasks)</li>
+        <li><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span> <code>p.filesystem / p.shellio</code> (Git touched files &amp; targeted tests)</li>
+      </ul>
+    </details>
+  </details>
+</details>
+
+</div>
+
+<h2>2. Boundary Crossings Matrix</h2>
+<table>
+  <thead>
+    <tr><th>From</th><th>To</th><th>Boundary Tag</th><th>Contract / Data Exchanged</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>subsystems/pipeline</code></td><td><code>subsystems/values</code></td><td><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span></td><td><code>Ref</code>, <code>Record</code>, <code>QuerySpec</code>, <code>GraphReader</code>, <code>RecordWriter</code>, <code>RecordCreator</code></td></tr>
+    <tr><td><code>subsystems/pipeline</code></td><td><code>subsystems/events</code></td><td><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span></td><td>Lifecycle events (<code>pipeline.run.*</code>, <code>pipeline.step.*</code>, <code>pipeline.conflicts.*</code>)</td></tr>
+    <tr><td><code>subsystems</code> (adapter)</td><td><code>subsystems/pipeline</code></td><td><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span></td><td><code>RunSpec</code>, <code>StepCheck</code>, <code>ConflictReport</code>, <code>AffectedPlan</code>, <code>QAChecklistPlan</code></td></tr>
+    <tr><td><code>subsystems</code> (adapter)</td><td><code>subsystems/checklists</code></td><td><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span></td><td>Creates/reads living QA <code>checklist</code> + <code>checklist_item</code> records</td></tr>
+    <tr><td><code>subsystems</code> (adapter)</td><td><code>subsystems/refiner</code></td><td><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span></td><td>Dispatches selected unrefined ideas with Refiner Preset → staged <code>task</code> rewrites</td></tr>
+    <tr><td><code>subsystems</code> (adapter)</td><td><code>subsystems/filesystem</code> &amp; <code>shellio</code></td><td><span class="pill tag-crosssub">CROSS-SUBSYSTEM</span></td><td>Git diff file lists (for conflict matrix &amp; contract locks) and bounded deterministic commands</td></tr>
+  </tbody>
+</table>
+
+<h2>3. Declarative JSON Schemas (Nouns, Presets &amp; Pages)</h2>
+<pre>{
+  "nouns (subsystems/config/defaults/nouns/*.json)": [
+    "context_preset.json   → kind: context.preset   (title, slug, description, contexts[], paths[], notes)",
+    "pipeline_stage.json   → kind: pipeline.phase   (title, slug, executor, basePrompt, defaultAgent, recommendedModel, defaultContexts[], command, action, checkSchema[], loopBackTo, lockArtifacts[], timeoutSec)",
+    "pipeline.json         → kind: pipeline         (title, slug, description, stages[], defaultRequireQA, repoKind)",
+    "pipeline_config.json  → kind: pipeline.config  (title, slug, pipeline, defaultAgent, defaultModel, defaultContexts[], stageOverrides, refinerPreset, requireQA)",
+    "pipeline_run.json     → kind: pipeline.run     (title, runStatus, pipeline, config, tasks[], lane, project, repoPath, baseBranch, branch, worktreePath, requireQA, currentStageIndex, contractSHA, lockedFiles[], ownedGlobs[], touchedFiles[], conflictCount, conflictsWith[], qaChecklist, trialBin, overrides)",
+    "pipeline_step.json    → kind: pipeline.step    (title, run, stage, stageSlug, attempt, stepStatus, executor, agentProfile, model, pane, checkOverall, checkJSON, newWorkJSON, summary, startedAt, finishedAt)"
+  ],
+  "pages (subsystems/ui/pages/*.json)": [
+    "pipelines.json        → Main Outline Workspace: Runs (running/awaiting_qa/done) → Steps → QA Checklist + Unrefined Ideas (concept) → Refine + Tasks Kick-off",
+    "pipeline_config.json  → Preset Workshop: Agents (agent.profile) · Models (model) · Contexts (context.preset) · Phases (pipeline.phase) · Pipelines (pipeline) · Configs (pipeline.config)"
+  ],
+  "verbs (defaults/verbs/pipelines.json)": [
+    "pipeline.start        — Kick off a run from 1+ tasks + config preset + requireQA + overrides",
+    "pipeline.check        — Run deterministic affected-test + lock + conflict check on a run",
+    "pipeline.submit_check — Submit structured StepCheck JSON and auto-advance or loop back",
+    "pipeline.conflicts    — Compute branch file-touch conflict matrix across active runs",
+    "pipeline.qa.open      — Build/open the Pre-Merge 1-by-1 QA Checklist with how-to-get-there steps",
+    "pipeline.qa.complete  — Complete QA (pass → unlock merge; failed items → compile punch list & loop back)",
+    "pipeline.ideas.refine — Send selected unrefined ideas to a Refiner preset to emit tasks"
+  ]
+}</pre>
+
+<script>
+const allDetails = () => [...document.querySelectorAll('#archTree details')];
+document.getElementById('expandAll').onclick = () => allDetails().forEach(d => d.open = true);
+document.getElementById('collapseAll').onclick = () => allDetails().forEach(d => d.open = false);
+const searchBox = document.getElementById('searchBox');
+const crossOnly = document.getElementById('crossOnly');
+function applyFilters() {
+  const q = searchBox.value.trim().toLowerCase();
+  const cross = crossOnly.checked;
+  document.querySelectorAll('#archTree .method-node').forEach(node => {
+    const isCross = node.dataset.boundary === 'cross-sub' || node.dataset.boundary === 'cross-type';
+    const textMatch = !q || node.textContent.toLowerCase().includes(q);
+    node.classList.toggle('hidden', (cross && !isCross) || !textMatch);
+  });
+  document.querySelectorAll('#archTree .file-node').forEach(file => {
+    const textMatch = !q || file.textContent.toLowerCase().includes(q);
+    const hasVisibleMethod = [...file.querySelectorAll('.method-node')].some(m => !m.classList.contains('hidden'));
+    file.classList.toggle('hidden', (!textMatch && !hasVisibleMethod) || (cross && !hasVisibleMethod));
+    if ((q || cross) && !file.classList.contains('hidden')) file.open = true;
+  });
+}
+searchBox.addEventListener('input', applyFilters);
+crossOnly.addEventListener('change', applyFilters);
+</script>
+</body>
+</html>
