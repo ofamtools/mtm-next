@@ -24,6 +24,11 @@ func (a *Actions) ChainForPath(path []values.Capable) values.ResponderChain {
 	return newBindingTable(a.engine.open(), a.engine.globals).Build(path)
 }
 
+// StatusHints projects configured footer hints from the live responder chain.
+func (a *Actions) StatusHints(screen values.Screen) []values.Hint {
+	return a.engine.Chain(screen, a.engine.open()).StatusHints()
+}
+
 // SubjectBindings returns a responder's available binding candidates, including
 // actions whose keys are shadowed during keyboard dispatch.
 func (a *Actions) SubjectBindings(chain values.ResponderChain, depth int) []values.LiveBinding {

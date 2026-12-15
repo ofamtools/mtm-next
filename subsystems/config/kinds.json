@@ -453,7 +453,8 @@
         {"name": "when", "label": "When", "kind": "text"},
         {"name": "exceptModes", "label": "Except focused modes", "kind": "multi", "refKind": "mode"},
         {"name": "unbind", "label": "Unbind", "kind": "bool"},
-        {"name": "hint", "label": "Hint", "kind": "text"}
+        {"name": "hint", "label": "Hint", "kind": "text"},
+        {"name": "statusHint", "label": "Show in status footer", "kind": "bool"}
       ]
     }
   },

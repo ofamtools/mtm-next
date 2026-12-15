@@ -163,6 +163,7 @@ type BindingRule struct {
 	Enabled          *bool    `json:"enabled,omitempty"`
 	Unbind           bool     `json:"unbind,omitempty"`
 	Hint             string   `json:"hint,omitempty"`
+	StatusHint       bool     `json:"statusHint,omitempty"` // also show the live key in the status footer
 }
 
 // IsEnabled reports whether this rule participates in binding resolution.

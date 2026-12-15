@@ -86,6 +86,20 @@ func TestAboutGitComparison(t *testing.T) {
 	}
 }
 
+func TestAboutVersionPrefixDoesNotChangeBuildIdentity(t *testing.T) {
+	t.Parallel()
+	running := values.AboutBinaryInfo{
+		Version: "0.3.74", Commit: "0123456789abcdef",
+		BuiltAt: "2026-12-15T00:00:00Z", BinaryPath: "/bin/mtm",
+	}
+	installed := running
+	installed.Version = "v0.3.74"
+	diff := collectAboutDiff(t.Context(), running, installed, nil)
+	if !diff.UpToDate {
+		t.Fatalf("same build with differently formatted versions: %+v", diff)
+	}
+}
+
 func TestAboutWithoutGitUsesBuildDependencies(t *testing.T) {
 	t.Parallel()
 	before := values.AboutBinaryInfo{Version: "v1.0.0", Deps: []values.ModuleVersion{{Path: "example.org/lib", Version: "v1.0.0"}}}

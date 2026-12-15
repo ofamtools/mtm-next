@@ -307,8 +307,9 @@ func TestDefaultBindings(t *testing.T) {
 		"z o->list.expandGroups",
 		"t->list.findChar",
 		"g u->list.findChar",
+		"g c->collection.create",
 	)
-	wantBound(t, e.ForNoun("list").Bindings("picker"), "ctrl+t->list.toggleDefaultFilter", "class:graphic->picker.search", "/->list.filter")
+	wantBound(t, e.ForNoun("list").Bindings("picker"), "ctrl+t->list.toggleDefaultFilter", "class:graphic->picker.search", "/->list.filter", "g c->collection.create")
 	wantBound(t, e.ForNoun("page").Bindings("normal"),
 		"alt+tab->page.focusNext", "tab->page.focusNext", "shift+tab->page.focusPrev", "h->page.focusLeft", "l->page.focusRight", "esc->page.close",
 		"ctrl+w h->page.focusLeft", "ctrl+w left->page.focusLeft", "ctrl+w l->page.focusRight", "ctrl+w right->page.focusRight",
@@ -407,7 +408,9 @@ func TestDefaultBindings(t *testing.T) {
 		"enter->property.enter", "l->property.enter", "backspace->property.back", "h->property.back", "esc->property.back",
 		"a->property.add", "d->property.remove", "y->property.duplicate", "K->property.moveUp", "J->property.moveDown", "E->property.editRaw", "f->card.flip", "alt+c->form.captureChord", "alt+e->form.editText",
 	)
-	wantBound(t, e.ForNoun("list").Bindings("insert"))
+	// Catalog enumeration includes mode-independent declarations. Dispatch
+	// applies the binding's guard and exceptModes to the focused surface.
+	wantBound(t, e.ForNoun("list").Bindings("insert"), "g c->collection.create")
 	if e.ForNoun("text").Kind() != "text" {
 		t.Errorf("kind = %q", e.ForNoun("text").Kind())
 	}
