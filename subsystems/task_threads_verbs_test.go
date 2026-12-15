@@ -430,3 +430,289 @@ func (ui *taskThreadUI) requireRoute(t *testing.T, view string, ref values.Ref) 
 		t.Fatalf("route = %+v, want %s for %v, notices: %+v", route, view, ref, ui.screen.Notifications())
 	}
 }
+
+type busyThreadPaneControl struct {
+	stubPhase2PaneCtrl
+	status map[string]PaneLiveInfo
+	sends  []struct {
+		pane, text string
+		enter      bool
+	}
+	notified []MailNoticeData
+}
+
+func (c *busyThreadPaneControl) PaneStatus(_ context.Context, id string) (PaneLiveInfo, error) {
+	return c.status[id], nil
+}
+
+func (c *busyThreadPaneControl) SendPane(_ context.Context, id, text string, enter bool) (int, error) {
+	c.sends = append(c.sends, struct {
+		pane, text string
+		enter      bool
+	}{id, text, enter})
+	if enter {
+		return len(text) + 1, nil
+	}
+	return len(text), nil
+}
+
+func (c *busyThreadPaneControl) NotifyMail(_ context.Context, notice MailNoticeData) error {
+	c.notified = append(c.notified, notice)
+	return nil
+}
+
+func TestTaskThreadDispatchCarriesProjectAndTaskContext(t *testing.T) {
+	store := openTaskThreadStore(t)
+	ctrl := &taskThreadPaneControl{status: make(map[string]PaneLiveInfo)}
+	proto := NewPrototype(store, nil, WithPaneControl(ctrl))
+
+	root := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Apollo"})
+	task := makeThreadRecord(t, proto, data.KindTask, values.Map{
+		"title":       "Fix parser",
+		"description": "Handle nested expressions",
+		"parent":      root.Ref(),
+		"attachments": []any{map[string]any{"kind": "file", "path": "/tmp/spec.md", "label": "Spec"}},
+	})
+	projCtx := makeThreadRecord(t, proto, data.KindContext, values.Map{
+		"title": "Architecture doc", "value": "https://example.test/arch", "official": true, "task": root.Ref(),
+	})
+	if _, err := root.Relate(data.RelContext, projCtx.Ref()); err != nil {
+		t.Fatal(err)
+	}
+	taskCtx := makeThreadRecord(t, proto, data.KindContext, values.Map{
+		"title": "Repro trace", "value": "/tmp/repro.log",
+	})
+	if _, err := task.Relate(data.RelContext, taskCtx.Ref()); err != nil {
+		t.Fatal(err)
+	}
+	archivedCtx := makeThreadRecord(t, proto, data.KindContext, values.Map{
+		"title": "Stale note", "value": "/tmp/stale.log", "archiveStatus": "archived",
+	})
+	if _, err := task.Relate(data.RelContext, archivedCtx.Ref()); err != nil {
+		t.Fatal(err)
+	}
+	pane := makeThreadRecord(t, proto, data.KindPane, values.Map{"title": "Live worker"})
+	ctrl.status[pane.Ref().ID] = PaneLiveInfo{Live: true, HookState: "idle"}
+	meta := serving.CallContext{PaneID: pane.Ref().ID, TaskID: task.Ref().ID}
+
+	mustCallTaskMCP(t, proto, meta, "task.sendToAgent", values.Map{"pane": pane.Ref(), "prompt": "Start work."})
+	if len(ctrl.sends) != 1 {
+		t.Fatalf("expected 1 send, got %+v", ctrl.sends)
+	}
+	sentPrompt := ctrl.sends[0].prompt
+	for _, want := range []string{
+		"## Project Context", "Architecture doc", "https://example.test/arch",
+		"## Task Context", "Repro trace", "/tmp/repro.log",
+		"## Attachments", "/tmp/spec.md", "(Spec)",
+	} {
+		if !strings.Contains(sentPrompt, want) {
+			t.Errorf("dispatch prompt omitted %q:\n%s", want, sentPrompt)
+		}
+	}
+	if strings.Contains(sentPrompt, "Stale note") {
+		t.Errorf("dispatch prompt included archived context:\n%s", sentPrompt)
+	}
+
+	// Opt-out via includeProjectContext: false omits Project Context while keeping Task Context and Attachments.
+	mustCallTaskMCP(t, proto, meta, "task.sendToAgent", values.Map{
+		"pane": pane.Ref(), "prompt": "Without project ctx.", "includeProjectContext": false,
+	})
+	if len(ctrl.sends) != 2 {
+		t.Fatalf("expected 2 sends, got %+v", ctrl.sends)
+	}
+	noProj := ctrl.sends[1].prompt
+	if strings.Contains(noProj, "## Project Context") || strings.Contains(noProj, "Architecture doc") {
+		t.Errorf("includeProjectContext=false still embedded project context:\n%s", noProj)
+	}
+	for _, want := range []string{"## Task Context", "Repro trace", "## Attachments", "/tmp/spec.md"} {
+		if !strings.Contains(noProj, want) {
+			t.Errorf("includeProjectContext=false omitted %q:\n%s", want, noProj)
+		}
+	}
+
+	// Dead pane follow-up spawns a new pane with full history AND project/task context + attachments.
+	ctrl.status[pane.Ref().ID] = PaneLiveInfo{Exited: true}
+	mustCallTaskMCP(t, proto, meta, "task.replyFollowUp", values.Map{"ref": task.Ref(), "message": "Resume work."})
+	if len(ctrl.spawned) != 1 {
+		t.Fatalf("expected 1 spawned pane, got %+v", ctrl.spawned)
+	}
+	respawnPrompt := ctrl.spawned[0].Prompt
+	for _, want := range []string{"## Project Context", "Architecture doc", "## Task Context", "Repro trace", "## Attachments", "/tmp/spec.md", "## Thread History"} {
+		if !strings.Contains(respawnPrompt, want) {
+			t.Errorf("respawn prompt omitted %q:\n%s", want, respawnPrompt)
+		}
+	}
+}
+
+func TestTaskThreadOpenAndReplyMarkNotesReadAcrossHeaderAndGutter(t *testing.T) {
+	store := openTaskThreadStore(t)
+	ctrl := &taskThreadPaneControl{status: map[string]PaneLiveInfo{"live": {Live: true, HookState: "idle"}}}
+	proto := NewPrototype(store, nil, WithPaneControl(ctrl))
+
+	task := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Read state task"})
+	pane := makeThreadRecord(t, proto, data.KindPane, values.Map{"id": "live", "title": "Worker", "task": task.Ref(), "runStatus": "idle"})
+	meta := serving.CallContext{PaneID: pane.Ref().ID, TaskID: task.Ref().ID}
+	mustCallTaskMCP(t, proto, meta, "task.note", values.Map{"body": "Agent update 1", "authorKind": "agent"})
+	mustCallTaskMCP(t, proto, meta, "task.note", values.Map{"body": "Agent update 2", "authorKind": "agent"})
+	mustCallTaskMCP(t, proto, meta, "task.note", values.Map{"body": "Owner note", "authorKind": "owner"})
+
+	headerText := func(ui *taskThreadUI) string {
+		t.Helper()
+		proj := proto.UI().Project(ui.screen)
+		var out strings.Builder
+		for _, n := range proj.Nodes() {
+			if strings.Contains(n.ID, "outline-header") {
+				if txt, ok := n.Props["text"].(string); ok {
+					out.WriteString(txt)
+					out.WriteString("\n")
+				}
+			}
+		}
+		return out.String()
+	}
+	unreadGutter := func(ui *taskThreadUI) string {
+		t.Helper()
+		proj := proto.UI().Project(ui.screen)
+		for _, n := range proj.Nodes() {
+			if n.Kind != "tree" {
+				continue
+			}
+			type cell struct{ Glyph string }
+			type row struct {
+				Label   string
+				Gutters []cell
+			}
+			if rows, ok := n.Props["nodes"]; ok {
+				for _, r := range decodeTaskThreadProjection[[]row](t, rows) {
+					if r.Label == "Read state task" && len(r.Gutters) >= 5 {
+						var b strings.Builder
+						for _, c := range r.Gutters[2:5] {
+							b.WriteString(c.Glyph)
+						}
+						return b.String()
+					}
+				}
+			}
+		}
+		return ""
+	}
+
+	ui := newTaskThreadUI(t, proto, values.Route{View: "work"})
+	if got := headerText(ui); !strings.Contains(got, "Thread (3) · 2 unread") {
+		t.Fatalf("header before open = %q, want 'Thread (3) · 2 unread'", got)
+	}
+	if got := unreadGutter(ui); got != "↩2" {
+		t.Fatalf("gutter before open = %q, want ↩2", got)
+	}
+
+	// Opening the thread via z t marks unread agent notes read and refreshes the live outline on Esc.
+	ui.keys(t, "z", "t")
+	ui.requireRoute(t, "classic_task_threads", task.Ref())
+	ui.keys(t, "esc")
+	notes, err := store.TaskNotes(task.Ref().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range notes {
+		if n.Text("authorKind") == "agent" && strings.TrimSpace(n.Text("readAt")) == "" {
+			t.Fatalf("agent note %s still missing readAt after task.openThread", n.ID)
+		}
+	}
+	if got := headerText(ui); !strings.Contains(got, "Thread (3)") || strings.Contains(got, "unread") {
+		t.Fatalf("header after open = %q, want 'Thread (3)' with no unread", got)
+	}
+	if got := unreadGutter(ui); got != "" {
+		t.Fatalf("gutter after open = %q, want empty", got)
+	}
+
+	// New unread agent note appears in both header and gutter, then clears on task.replyFollowUp (z r).
+	mustCallTaskMCP(t, proto, meta, "task.note", values.Map{"body": "Agent update 3", "authorKind": "agent"})
+	ui = newTaskThreadUI(t, proto, values.Route{View: "work"})
+	if got := headerText(ui); !strings.Contains(got, "Thread (4) · 1 unread") {
+		t.Fatalf("header before reply = %q, want 'Thread (4) · 1 unread'", got)
+	}
+	if got := unreadGutter(ui); got != "↩1" {
+		t.Fatalf("gutter before reply = %q, want ↩1", got)
+	}
+	ui.keys(t, "z", "r", "o", "k", "enter")
+	if got := headerText(ui); !strings.Contains(got, "Thread (5)") || strings.Contains(got, "unread") {
+		t.Fatalf("header after reply = %q, want 'Thread (5)' with no unread", got)
+	}
+	if got := unreadGutter(ui); got != "" {
+		t.Fatalf("gutter after reply = %q, want empty", got)
+	}
+}
+
+func TestTaskThreadBusyPaneDeliveryModes(t *testing.T) {
+	store := openTaskThreadStore(t)
+	ctrl := &busyThreadPaneControl{status: map[string]PaneLiveInfo{
+		"busy": {Live: true, HookState: "running"},
+	}}
+	proto := NewPrototype(store, nil, WithPaneControl(ctrl))
+
+	task := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Busy pane task"})
+	pane := makeThreadRecord(t, proto, data.KindPane, values.Map{"id": "busy", "title": "Busy worker", "task": task.Ref(), "runStatus": "running"})
+	meta := serving.CallContext{PaneID: "orch", TaskID: task.Ref().ID}
+
+	// Default follow-up against a busy (running) pane queues via mailbox instead of colliding with active turn.
+	res := mustCallTaskMCP(t, proto, meta, "task.replyFollowUp", values.Map{"ref": task.Ref(), "message": "Please also check edge cases."})
+	if len(ctrl.sends) != 0 {
+		t.Fatalf("busy pane default follow-up called SendPane directly: %+v", ctrl.sends)
+	}
+	if res["queued"] != true || res["mode"] != "queue" || res["busyReason"] != "running" {
+		t.Fatalf("busy pane default result = %+v", res)
+	}
+	if len(ctrl.notified) != 1 || ctrl.notified[0].ToPane != pane.Ref().ID {
+		t.Fatalf("expected mailbox wake notification for busy pane, got %+v", ctrl.notified)
+	}
+
+	// Interactive follow-up against a busy pane also queues and surfaces a clear toast.
+	ui := newTaskThreadUI(t, proto, values.Route{View: "work"})
+	ui.keys(t, "z", "r", "w", "a", "i", "t", "enter")
+	if len(ctrl.sends) != 0 {
+		t.Fatalf("interactive busy pane follow-up sent directly: %+v", ctrl.sends)
+	}
+	notices := ui.screen.Notifications()
+	if len(notices) == 0 || !strings.Contains(notices[len(notices)-1].Message, "queued follow-up for delivery when idle") {
+		t.Fatalf("interactive busy pane toast = %+v, want queued notice", notices)
+	}
+
+	// Pending approval also counts as busy.
+	ctrl.status["busy"] = PaneLiveInfo{Live: true, HookState: "idle", PendingCount: 1}
+	resPending := mustCallTaskMCP(t, proto, meta, "task.replyFollowUp", values.Map{"ref": task.Ref(), "message": "After approval."})
+	if len(ctrl.sends) != 0 || resPending["queued"] != true || resPending["busyReason"] != "awaiting approval" {
+		t.Fatalf("pending approval result = %+v, sends = %+v", resPending, ctrl.sends)
+	}
+
+	// mode: "send" (and force: true) bypasses the busy check and sends immediately.
+	ctrl.status["busy"] = PaneLiveInfo{Live: true, HookState: "running"}
+	resForce := mustCallTaskMCP(t, proto, meta, "task.replyFollowUp", values.Map{"ref": task.Ref(), "message": "Urgent override.", "mode": "send"})
+	if len(ctrl.sends) != 1 || !ctrl.sends[0].enter || resForce["queued"] != false || resForce["mode"] != "send" {
+		t.Fatalf("mode=send result = %+v, sends = %+v", resForce, ctrl.sends)
+	}
+
+	// mode: "interrupt" sends Ctrl-C (enter=false) before delivering the prompt.
+	resInterrupt := mustCallTaskMCP(t, proto, meta, "task.replyFollowUp", values.Map{"ref": task.Ref(), "message": "Stop and pivot.", "mode": "interrupt"})
+	if len(ctrl.sends) != 3 || ctrl.sends[1].text != "\x03" || ctrl.sends[1].enter || !ctrl.sends[2].enter || !strings.Contains(ctrl.sends[2].text, "Stop and pivot.") {
+		t.Fatalf("mode=interrupt sends = %+v", ctrl.sends)
+	}
+	if resInterrupt["interrupted"] != true || resInterrupt["mode"] != "interrupt" {
+		t.Fatalf("mode=interrupt result = %+v", resInterrupt)
+	}
+
+	// Explicit mode: "queue" queues even when the pane is idle.
+	ctrl.status["busy"] = PaneLiveInfo{Live: true, HookState: "idle"}
+	resExplicitQueue := mustCallTaskMCP(t, proto, meta, "task.replyFollowUp", values.Map{"ref": task.Ref(), "message": "Queue for later.", "mode": "queue"})
+	if len(ctrl.sends) != 3 || resExplicitQueue["queued"] != true || resExplicitQueue["mode"] != "queue" {
+		t.Fatalf("explicit mode=queue result = %+v, sends = %+v", resExplicitQueue, ctrl.sends)
+	}
+}
+
+func decodeTaskThreadProjection[T any](t *testing.T, value any) T {
+	t.Helper()
+	var out T
+	if err := decodeJSONValue(value, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

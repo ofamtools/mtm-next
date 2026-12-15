@@ -42,6 +42,11 @@ func (r *Records) AppendTaskNote(in data.AppendTaskNoteInput, actorID string) (d
 	return r.engine.AppendTaskNote(in, actorID)
 }
 
+// MarkTaskNotesRead stamps unread agent notes on taskID with readAt and syncs local writes.
+func (r *Records) MarkTaskNotesRead(taskID string, readAt time.Time, actorID string) (int, error) {
+	return r.engine.MarkTaskNotesRead(taskID, readAt, actorID)
+}
+
 // TaskThread reads a task with its chronological note thread, deduplicated
 // attachments (across the task and its notes), and active outgoing context.
 func (r *Records) TaskThread(taskID string) (values.Map, error) {
@@ -178,6 +183,21 @@ func (e *engine) AppendTaskNote(in data.AppendTaskNoteInput, actorID string) (da
 		return data.Record{}, nil, err
 	}
 	return note, taskRec, nil
+}
+
+func (e *engine) MarkTaskNotesRead(taskID string, readAt time.Time, actorID string) (int, error) {
+	id := stripTaskPrefix(taskID)
+	if id == "" {
+		return 0, errors.New("task is required")
+	}
+	marked, err := e.store.MarkTaskNotesRead(id, readAt, actorOf(actorID, e.actor))
+	if err != nil {
+		return 0, err
+	}
+	if marked > 0 {
+		e.SyncLocalWrites()
+	}
+	return marked, nil
 }
 
 func (e *engine) TaskThread(taskID string) (values.Map, error) {

@@ -18,6 +18,99 @@
       "baseMode": "browse",
       "viewKey": "tree",
       "viewKeySetting": "outline.view",
+      "viewParamSettings": {
+        "rowGuttersEnabled": "work.outlineAgentStatus"
+      },
+      "viewParams": {
+        "rowGuttersEnabled": true,
+        "dependencyKinds": ["task", "pane", "note", "question", "agent.profile", "harness"],
+        "rowGutters": [
+          {
+            "width": 1,
+            "sources": [
+              {
+                "path": ["pane"],
+                "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "runStatus",
+                "map": {
+                  "needs_you": {"label": "◆", "tone": "state.needs-input"},
+                  "running": {"label": "▶", "tone": "state.working"},
+                  "waiting": {"label": "◔", "tone": "warning"},
+                  "idle": {"label": "●", "tone": "muted"},
+                  "done": {"label": "✓", "tone": "state.done.dim"},
+                  "unknown": {"label": "·", "tone": "muted"}
+                }
+              },
+              {
+                "field": "agentStatus",
+                "map": {"done": {"label": "✓", "tone": "state.done.dim"}}
+              }
+            ]
+          },
+          {
+            "width": 3,
+            "tone": "accent",
+            "countPrefix": "↩",
+            "sources": [
+              {
+                "path": ["note"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"},
+                  {"field": "authorKind", "op": "eq", "value": "agent"},
+                  {"field": "readAt", "op": "empty"}
+                ]
+              }
+            ]
+          },
+          {
+            "width": 3,
+            "tone": "state.needs-input",
+            "countPrefix": "?",
+            "sources": [
+              {
+                "path": ["question"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"},
+                  {"field": "status", "op": "eq", "value": "open"}
+                ]
+              },
+              {
+                "path": ["pane", "question"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"},
+                  {"field": "status", "op": "eq", "value": "open"},
+                  {"field": "task", "op": "empty"}
+                ]
+              }
+            ]
+          },
+          {
+            "width": 10,
+            "tone": "info",
+            "sources": [
+              {
+                "path": ["pane"],
+                "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "agentProfile",
+                "refTitle": true
+              },
+              {
+                "path": ["pane"],
+                "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "harness"
+              },
+              {"field": "defaultAgentProfile", "ancestors": true, "refTitle": true},
+              {"field": "defaultHarness", "ancestors": true}
+            ]
+          }
+        ]
+      },
       "outline": {
         "parent": "parent",
         "order": "order",
@@ -109,8 +202,11 @@
             {
               "label": "Thread",
               "relatedKind": "note",
-              "unreadField": "readStatus",
-              "unreadValue": "unread",
+              "unreadWhere": [
+                {"field": "archiveStatus", "op": "eq", "value": "active"},
+                {"field": "authorKind", "op": "eq", "value": "agent"},
+                {"field": "readAt", "op": "empty"}
+              ],
               "command": "task.openThread",
               "args": {
                 "task": "$ref"

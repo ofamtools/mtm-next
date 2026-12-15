@@ -88,6 +88,68 @@ func TestWorkOutlineAgentGutters(t *testing.T) {
 	}
 }
 
+func TestOutlineAndModalOutlineRowGuttersParity(t *testing.T) {
+	host := &paneHost{panes: map[string]bool{}}
+	proto := subsystems.NewPrototype(openTestStore(t, "mtm.db"), nil, subsystems.WithPaneHost(host))
+	records := proto.Records()
+	profile := mustCreate(t, records, "agent.profile", values.Map{"name": "Inherited"})
+	activeProfile := mustCreate(t, records, "agent.profile", values.Map{"name": "Sol"})
+	root := mustCreate(t, records, "task", values.Map{"title": "Root", "defaultAgentProfile": profile.Ref()})
+	child := mustCreate(t, records, "task", values.Map{"title": "Child", "parent": root.Ref()})
+	pane := mustCreate(t, records, "pane", values.Map{
+		"title": "Live agent", "task": child.Ref(), "runStatus": "running", "agentProfile": activeProfile.Ref(),
+	})
+	host.panes[pane.Ref().ID] = true
+	mustCreate(t, records, "note", values.Map{"title": "Agent reply", "task": child.Ref(), "authorKind": "agent"})
+	mustCreate(t, records, "question", values.Map{"prompt": "Open question", "task": child.Ref(), "status": "open"})
+
+	openView := func(view string) values.Screen {
+		t.Helper()
+		page, err := proto.UI().Open(values.Route{View: view})
+		if err != nil {
+			t.Fatal(err)
+		}
+		target := values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 100, Height: 30}}
+		screen, _, _, err := proto.Step(proto.UI().Mount(page), values.LayoutEvent{}, target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return screen
+	}
+	assertCols := func(view string, screen values.Screen, title string, expected ...string) {
+		t.Helper()
+		gutters := workOutlineGutters(t, proto, screen)[title]
+		if len(gutters) != 20 {
+			t.Fatalf("%s %q has %d gutter cells, want 20", view, title, len(gutters))
+		}
+		for i, col := range [][2]int{{0, 1}, {2, 5}, {6, 9}, {10, 20}} {
+			var label strings.Builder
+			for _, cell := range gutters[col[0]:col[1]] {
+				label.WriteString(cell.Glyph)
+			}
+			if got := label.String(); got != expected[i] {
+				t.Errorf("%s %q column %d = %q, want %q", view, title, i, got, expected[i])
+			}
+		}
+	}
+
+	for _, view := range []string{"outline", "modal_outline"} {
+		screen := openView(view)
+		assertCols(view, screen, "Root", "", "", "", "Inherited")
+		assertCols(view, screen, "Child", "▶", "↩1", "?1", "Sol")
+	}
+
+	setWorkSetting(t, proto, "work.outlineAgentStatus", false)
+	for _, view := range []string{"outline", "modal_outline"} {
+		screen := openView(view)
+		for title, cells := range workOutlineGutters(t, proto, screen) {
+			if len(cells) != 0 {
+				t.Errorf("%s opt-out row %q still has cells %v", view, title, cells)
+			}
+		}
+	}
+}
+
 type workGutterCell struct {
 	Glyph string
 	Tone  string

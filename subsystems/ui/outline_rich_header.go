@@ -144,7 +144,7 @@ func outlineHeaderAction(spec values.OutlineHeaderAction, subject values.Record,
 		related := outlineRelated(subject, spec.RelatedKind)
 		unread := 0
 		for _, rec := range related {
-			if spec.UnreadField != "" && rec.Field(spec.UnreadField).DisplayText() == spec.UnreadValue {
+			if spec.MatchesUnread(rec) {
 				unread++
 			}
 		}

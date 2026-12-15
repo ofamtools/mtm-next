@@ -770,11 +770,15 @@ func (s *Store) FormatProjectContextMarkdown(records []Record) string {
 }
 
 func formatProjectContextMarkdown(records []Record, contextSchema func(string) Schema, prepare func(Schema, Record) Record) string {
+	return formatContextRecordsMarkdown(PromptContextHeading, records, contextSchema, prepare)
+}
+
+func formatContextRecordsMarkdown(heading string, records []Record, contextSchema func(string) Schema, prepare func(Schema, Record) Record) string {
 	if len(records) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(PromptContextHeading + "\n")
+	b.WriteString(heading + "\n")
 	schemas := map[string]Schema{}
 	for _, rec := range records {
 		schema, found := schemas[rec.Kind]

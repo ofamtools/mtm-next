@@ -47,6 +47,8 @@ type AgentThread struct {
 	UnreadCount        int             `json:"unreadCount"`
 	LastAt             time.Time       `json:"lastAt"`
 	Messages           []ThreadMessage `json:"messages"`
+	Context            []Record        `json:"context,omitempty"`
+	Attachments        []Attachment    `json:"attachments,omitempty"`
 	Flags              RowFlags        `json:"flags"` // the thread task's flags, drawn in the left flag gutter
 	promptValues       map[string]any
 	promptProjectTitle string
@@ -297,6 +299,12 @@ func BuildFullThreadDispatchPrompt(thread AgentThread, reply string) string {
 	return buildThreadDispatchPrompt(thread, reply, false, nil, true)
 }
 
+// BuildFullThreadDispatchPromptWithContext hands a new pane the complete
+// conversation along with optional project context.
+func BuildFullThreadDispatchPromptWithContext(thread AgentThread, reply string, includeProjectContext bool, projectCtx []Record) string {
+	return buildThreadDispatchPrompt(thread, reply, includeProjectContext, projectCtx, true)
+}
+
 func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectContext bool, projectCtx []Record, full bool) string {
 	var b strings.Builder
 	b.WriteString("# Thread Handoff\n")
@@ -339,10 +347,47 @@ func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 		}
 	}
 
+	projectCtxSeen := map[string]bool{}
 	if includeProjectContext {
+		for _, pc := range projectCtx {
+			projectCtxSeen[RefText(pc.Ref())] = true
+		}
 		if block := FormatProjectContextMarkdown(projectCtx); block != "" {
 			b.WriteString("\n")
 			b.WriteString(block)
+		}
+	}
+
+	if len(thread.Context) > 0 {
+		var perTaskCtx []Record
+		for _, cr := range thread.Context {
+			if projectCtxSeen[RefText(cr.Ref())] {
+				continue
+			}
+			perTaskCtx = append(perTaskCtx, cr)
+		}
+		if block := formatContextRecordsMarkdown("## Task Context", perTaskCtx, defaultContextSchema, nil); block != "" {
+			b.WriteString("\n")
+			b.WriteString(block)
+		}
+	}
+
+	attachments := threadPromptAttachments(thread)
+	if len(attachments) > 0 {
+		b.WriteString("\n## Attachments\n")
+		for _, att := range attachments {
+			kind := att.Kind
+			if kind == "" {
+				kind = "file"
+			}
+			fmt.Fprintf(&b, "- [%s] `%s`", kind, att.Path)
+			if att.Label != "" && att.Label != att.Path {
+				fmt.Fprintf(&b, " (%s)", att.Label)
+			}
+			if att.Ref != "" {
+				fmt.Fprintf(&b, " [%s]", att.Ref)
+			}
+			b.WriteString("\n")
 		}
 	}
 
@@ -504,7 +549,45 @@ func (s *Store) ThreadForDispatch(taskID string) (AgentThread, error) {
 		}
 		thread.LastAt = msg.CreatedAt
 	}
+	ctxRecs, err := s.RelatedRecords(task.Ref(), RelContext, Outgoing)
+	if err != nil {
+		return AgentThread{}, err
+	}
+	for _, cr := range ctxRecs {
+		if !cr.IsArchived() {
+			thread.Context = append(thread.Context, cr)
+		}
+	}
+	thread.Attachments = mergeTaskAttachments(task, notes)
 	return thread, nil
+}
+
+func threadPromptAttachments(thread AgentThread) []Attachment {
+	if thread.promptValues == nil {
+		return thread.Attachments
+	}
+	type attKey struct{ kind, path, ref string }
+	seen := map[attKey]bool{}
+	var out []Attachment
+	add := func(list []Attachment) {
+		for _, a := range list {
+			k := attKey{a.Kind, a.Path, a.Ref}
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			out = append(out, a)
+		}
+	}
+	add(DecodeAttachments(thread.promptValues["attachments"]))
+	for _, m := range thread.Messages {
+		if m.promptValues != nil {
+			add(DecodeAttachments(m.promptValues["attachments"]))
+		} else {
+			add(m.Attachments)
+		}
+	}
+	return out
 }
 
 func writeThreadReplyInstructions(b *strings.Builder, taskID, paneID string) {

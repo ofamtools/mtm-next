@@ -309,15 +309,27 @@ type hostPaneControl struct {
 	deps panehost.MCPHostDeps
 }
 
+func applySpawnPromptContext(store *data.Store, req subsystems.PaneSpawnRequest) (string, error) {
+	prompt := req.Prompt
+	if store == nil || strings.TrimSpace(prompt) == "" || strings.TrimSpace(req.PromptContext) == "" {
+		return prompt, nil
+	}
+	return store.WithPromptContext(prompt, cmp.Or(req.ProjectID, req.TaskID), req.PromptContext)
+}
+
 func (h *hostPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpawnRequest) (subsystems.PaneSpawnOutcome, error) {
 	if h.deps.Runtime == nil {
 		return subsystems.PaneSpawnOutcome{}, errors.New("live daemon runtime not available")
+	}
+	prompt, err := applySpawnPromptContext(h.deps.Store, req)
+	if err != nil {
+		return subsystems.PaneSpawnOutcome{}, err
 	}
 	mcpURL := ""
 	if h.deps.MCPURL != nil {
 		mcpURL = h.deps.MCPURL(req.PaneID)
 	}
-	cmdStr, launchEnv, promptInCmd, err := h.resolveLaunch(req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, req.Prompt)
+	cmdStr, launchEnv, promptInCmd, err := h.resolveLaunch(req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, prompt)
 	if err != nil {
 		return subsystems.PaneSpawnOutcome{}, err
 	}
@@ -337,7 +349,7 @@ func (h *hostPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpaw
 	if err := h.deps.Runtime.Open(ctx, openReq); err != nil {
 		return subsystems.PaneSpawnOutcome{}, err
 	}
-	out := subsystems.PaneSpawnOutcome{Command: cmdStr, Prompt: req.Prompt}
+	out := subsystems.PaneSpawnOutcome{Command: cmdStr, Prompt: prompt}
 	if !req.OnDone.Empty() {
 		cb, ok := h.deps.Runtime.(panehost.PaneCallbackRuntime)
 		if !ok {
@@ -356,8 +368,8 @@ func (h *hostPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpaw
 		}
 		out.OnDoneRegistered = true
 	}
-	if strings.TrimSpace(req.Prompt) != "" && !promptInCmd {
-		return out, h.deliverInitialPrompt(ctx, req.PaneID, req.Harness, req.Prompt)
+	if strings.TrimSpace(prompt) != "" && !promptInCmd {
+		return out, h.deliverInitialPrompt(ctx, req.PaneID, req.Harness, prompt)
 	}
 	return out, nil
 }
@@ -504,11 +516,15 @@ type terminalPaneControl struct {
 }
 
 func (t *terminalPaneControl) SpawnPane(ctx context.Context, req subsystems.PaneSpawnRequest) (subsystems.PaneSpawnOutcome, error) {
+	prompt, err := applySpawnPromptContext(t.store, req)
+	if err != nil {
+		return subsystems.PaneSpawnOutcome{}, err
+	}
 	mcpURL := ""
 	if status, err := t.daemon.Status(ctx); err == nil && status.MCPURL != "" {
 		mcpURL = status.MCPURL + "/mcp/" + url.PathEscape(req.PaneID)
 	}
-	cmd, env, delivered, err := daemon.ResolveHarnessLaunchWithModel(t.store, t.configDir, req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, req.Prompt)
+	cmd, env, delivered, err := daemon.ResolveHarnessLaunchWithModel(t.store, t.configDir, req.Harness, req.Model, mcpURL, req.PaneID, req.Cmd, prompt)
 	if err != nil {
 		return subsystems.PaneSpawnOutcome{}, err
 	}
@@ -525,9 +541,9 @@ func (t *terminalPaneControl) SpawnPane(ctx context.Context, req subsystems.Pane
 	if err := t.launcher.Launch(spec); err != nil {
 		return subsystems.PaneSpawnOutcome{}, err
 	}
-	out := subsystems.PaneSpawnOutcome{Command: cmd, Prompt: req.Prompt}
-	if !delivered && strings.TrimSpace(req.Prompt) != "" {
-		return out, daemon.PromptDelivery(t.configDir)(ctx, req.Harness, req.Prompt, func(data []byte) error {
+	out := subsystems.PaneSpawnOutcome{Command: cmd, Prompt: prompt}
+	if !delivered && strings.TrimSpace(prompt) != "" {
+		return out, daemon.PromptDelivery(t.configDir)(ctx, req.Harness, prompt, func(data []byte) error {
 			return t.term.Send(req.PaneID, string(data))
 		})
 	}
