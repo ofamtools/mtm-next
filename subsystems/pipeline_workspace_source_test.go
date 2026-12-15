@@ -525,3 +525,30 @@ func TestPipelineStartFromTaskOutlineInheritsTaskProjectAndRepo(t *testing.T) {
 		}
 	}
 }
+
+func TestRefinerResolvesAgentProfileRefToHarness(t *testing.T) {
+	p := newPipelineWorkspaceTestProto(t)
+	steps := p.globalSteps()
+	rs := values.NewRunState(values.Screen{}, nil)
+	if next := steps["pipeline.presets.seed"](rs, values.Args{}); next.Err() != nil {
+		t.Fatalf("seed presets: %v", next.Err())
+	}
+
+	harness, profRef, title := p.resolveAgentHarness("agent.profile:idea-refiner")
+	if harness != "claude-fable" {
+		t.Fatalf("resolveAgentHarness(agent.profile:idea-refiner) harness = %q, want claude-fable", harness)
+	}
+	if profRef != (values.Ref{Kind: "agent.profile", ID: "idea-refiner"}) {
+		t.Fatalf("resolveAgentHarness profileRef = %v, want agent.profile:idea-refiner", profRef)
+	}
+	if title != "Idea Refiner" {
+		t.Fatalf("resolveAgentHarness title = %q, want Idea Refiner", title)
+	}
+
+	if h, _, _ := p.resolveAgentHarness("harness:codex-sol"); h != "codex-sol" {
+		t.Fatalf("resolveAgentHarness(harness:codex-sol) = %q, want codex-sol", h)
+	}
+	if h, _, _ := p.resolveAgentHarness("claude-opus"); h != "claude-opus" {
+		t.Fatalf("resolveAgentHarness(claude-opus) = %q, want claude-opus", h)
+	}
+}
