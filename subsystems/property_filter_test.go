@@ -117,8 +117,8 @@ func applyTextFieldQuery(t *testing.T, proto *subsystems.Prototype, screen value
 func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	t.Parallel()
 	proto, screen, daily := propertyFilterFixture(t)
-	// '/' opens the unified query_modal filter.
-	screen = applyTextFieldQuery(t, proto, screen, []string{"/"}, "parent", "empty", "")
+	// Alt+F opens the query editor from the inline filter.
+	screen = applyTextFieldQuery(t, proto, screen, []string{"/", "alt+f"}, "parent", "empty", "")
 	nav := collectionRegion(t, screen).Nav()
 	if nav.Items().TotalItems() != 2 {
 		t.Fatalf("top-level matches %d, want 2", nav.Items().TotalItems())
@@ -130,7 +130,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 		}
 	}
 
-	// 'g f' opens the same unified query_modal filter.
+	// g f opens the same query editor directly.
 	screen = applyTextFieldQuery(t, proto, screen, []string{"g", "f"}, "parent", "nonempty", "")
 	if nav = collectionRegion(t, screen).Nav(); nav.Items().TotalItems() != 60 || !nav.HasNextPage() {
 		t.Fatal("nonempty predicate lost pages")
@@ -141,7 +141,7 @@ func TestPropertyFilterIndexAcrossSQLitePages(t *testing.T) {
 	}
 
 	// Canceling an edit in query_modal preserves the active rule and page 2.
-	screen = listKeys(t, proto, screen, "/", "ctrl+r", "esc")
+	screen = listKeys(t, proto, screen, "g", "f", "ctrl+r", "esc")
 	if nav = collectionRegion(t, screen).Nav(); !nav.Filter().Active() || nav.Items().TotalItems() != 60 || nav.Items().PageNumber() != 2 {
 		t.Fatalf("cancel lost predicate or page: filter=%+v total=%d page=%d", nav.Filter(), nav.Items().TotalItems(), nav.Items().PageNumber())
 	}
@@ -225,7 +225,7 @@ func TestPropertyFilterQueryModalFieldsCountsChipsAndClear(t *testing.T) {
 	}
 
 	// Combine workStatus=active with hidden extra property extraLate=yes.
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	screen = selectQueryBadge(t, proto, screen, "f", "workStatus")
 	screen = listKeys(t, proto, screen, "space")
 	screen = toggleQueryChoiceOption(t, proto, screen, "workStatus", "active")

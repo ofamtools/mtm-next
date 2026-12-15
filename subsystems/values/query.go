@@ -30,6 +30,7 @@ type QueryDraft struct {
 	showInputBar   bool
 	zone           QueryZone
 	terms          string
+	actionHint     string
 	skipColon      bool
 	badgeCols      int
 	badge          int
@@ -113,8 +114,12 @@ func validQueryMode(mode QueryMode) bool {
 	return mode == QueryFilter || mode == QuerySort || mode == QueryGroup || mode == QueryShow
 }
 
-func (d QueryDraft) Mode() QueryMode         { return d.mode }
-func (d QueryDraft) Zone() QueryZone         { return d.zone }
+func (d QueryDraft) Mode() QueryMode { return d.mode }
+func (d QueryDraft) Zone() QueryZone { return d.zone }
+
+// ActionHint describes the actions available while editing badge filter text.
+func (d QueryDraft) ActionHint() string { return d.actionHint }
+
 func (d QueryDraft) ShowInputBar() bool      { return d.showInputBar }
 func (d QueryDraft) Filtering() bool         { return d.terms != "" }
 func (d QueryDraft) Terms() string           { return d.terms }

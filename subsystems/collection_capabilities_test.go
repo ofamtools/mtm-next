@@ -55,12 +55,12 @@ func TestHelpCollectionScrollAndLiveFilter(t *testing.T) {
 	if row, ok := rows.First(); !ok || rows.Len() != 1 || row.Field("keys").DisplayText() != "?" {
 		t.Fatalf("live help filter returned %d rows: %v", rows.Len(), row.Raw())
 	}
-	help = listKeys(t, proto, help, "esc")
+	help = listKeys(t, proto, help, "enter")
 	if help.Top().Z() != 1 || collectionRegion(t, help).Nav().VisibleItems().Len() != 1 {
-		t.Fatalf("Esc in modal filter should lock filter and stay in browse mode: Z=%d rows=%d", help.Top().Z(), collectionRegion(t, help).Nav().VisibleItems().Len())
+		t.Fatalf("Enter in modal filter should lock filter and stay in browse mode: Z=%d rows=%d", help.Top().Z(), collectionRegion(t, help).Nav().VisibleItems().Len())
 	}
 	if _, hasInput := collectionRegion(t, help).Input(); hasInput {
-		t.Fatal("Esc in modal filter left input open")
+		t.Fatal("Enter in modal filter left input open")
 	}
 	help = listKeys(t, proto, help, "g", "F")
 	if n := collectionRegion(t, help).Nav().VisibleItems().Len(); n != nav.VisibleItems().Len() {
@@ -194,7 +194,7 @@ func TestCollectionSearchKeepsNonMatchesAndWraps(t *testing.T) {
 		t.Fatalf("unexpected projected search tones: %+v", rows)
 	}
 
-	screen = listKeys(t, proto, screen, "/")
+	screen = listKeys(t, proto, screen, "g", "f")
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "apple")

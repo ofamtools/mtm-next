@@ -612,8 +612,7 @@ func (h *portalV2Harness) filterContext(text string) {
 		h.keys("g", "F")
 		return
 	}
-	h.key("/")
-	h.key("/")
+	h.keys("g", "f", "/")
 	h.step(values.KeyEvent{Key: "paste", Text: "title"})
 	h.keys("ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	h.step(values.KeyEvent{Key: "paste", Text: text})

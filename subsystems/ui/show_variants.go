@@ -11,6 +11,9 @@ import (
 
 func finishVariantShow(root ochazukeui.ViewNode, in values.ViewInput, rec values.Record, attachments string, width int) ochazukeui.ViewNode {
 	root = focusShowProperties(root, in, rec, attachments)
+	if root.Facts["showFocus"] == nil {
+		root.Children = append(root.Children, buildShowRelations(root.ID, in, rec)...)
+	}
 	members := rec.Variants()
 	if rec.VariantCount() > 1 && len(members) > 0 {
 		id := root.ID + "/section/variants"

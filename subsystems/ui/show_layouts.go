@@ -8,20 +8,23 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
-func buildDossierShow(id string, rec values.Record, attachments string, properties []values.PropertyPresentation, active, width int, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) []ochazukeui.ViewNode {
+func buildDossierShow(id string, rec values.Record, attachments string, rows showPropertyRows) []ochazukeui.ViewNode {
 	plan := rec.PlanShowDossier()
-	var out []ochazukeui.ViewNode
-	out = append(out, buildShowHeroHeader(id+"/hero", rec, attachments))
+	out := []ochazukeui.ViewNode{buildShowHeroHeader(id+"/hero", rec, attachments)}
 	for _, band := range plan.Bands() {
+		indices := rows.visibleBand(band.Indices)
+		if len(indices) == 0 {
+			continue
+		}
 		if band.Grid {
-			out = append(out, buildAlignedToggleGrid(id+"/"+band.ID, toggleItemsForIndices(id, properties, band.Indices, active), width)...)
+			out = append(out, buildAlignedToggleGrid(id+"/"+band.ID, rows.toggleItems(id, indices), rows.width)...)
 			continue
 		}
 		if band.ID != "" || band.Title != "" {
 			out = append(out, showSectionHeading(id+"/section/"+band.ID, band.Title))
 		}
-		for _, idx := range band.Indices {
-			out = append(out, dossierPropNode(id, properties, idx, active, inlineInput, display, renderMarkdown, widgets))
+		for _, idx := range indices {
+			out = append(out, rows.node(id, idx))
 		}
 	}
 	return out
@@ -65,28 +68,4 @@ func showSectionHeading(id, title string) ochazukeui.ViewNode {
 	n := textNode(id, title, "accent")
 	n.Box = layout.Constraints{FixedH: 1}
 	return n
-}
-
-func dossierPropNode(id string, properties []values.PropertyPresentation, idx, active int, inlineInput *values.TextInput, display timestampDisplay, renderMarkdown bool, widgets *showWidgets) ochazukeui.ViewNode {
-	p := properties[idx]
-	var fieldInput *values.TextInput
-	if idx == active {
-		fieldInput = inlineInput
-	}
-	node := propertyNode(id+"/"+p.Field().Name, p, "dossier", fieldInput, display, renderMarkdown, widgets)
-	node.Facts["selected"] = idx == active
-	return node
-}
-
-func toggleItemsForIndices(id string, properties []values.PropertyPresentation, indices []int, active int) []alignedToggleItem {
-	items := make([]alignedToggleItem, 0, len(indices))
-	for _, idx := range indices {
-		p := properties[idx]
-		items = append(items, alignedToggleItem{
-			id:       id + "/" + p.Field().Name,
-			prop:     p,
-			selected: idx == active,
-		})
-	}
-	return items
 }

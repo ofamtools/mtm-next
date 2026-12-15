@@ -10,6 +10,8 @@
       "keyboard.prefix": {"fg": "warning", "bold": true},
       "keyboard.depressed": {"fg": "accent", "bold": true, "reverse": true},
       "input.cursor": {"reverse": true},
+      "switch.on": {"fg": "success", "bold": true},
+      "switch.off": {"fg": "muted"},
       "md.strike": {"strikethrough": true},
       "swatch.glyph": {"fg": "surface", "bold": true},
       "status.flag.pinned": {"fg": "accent", "bold": true},

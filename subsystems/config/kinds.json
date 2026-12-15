@@ -51,6 +51,7 @@
         "noun.relation": [
           {"name": "kind", "label": "Relation kind", "kind": "text"},
           {"name": "title", "label": "Title", "kind": "text"},
+          {"name": "inverseLabel", "label": "Inverse label", "kind": "text"},
           {"name": "targetKinds", "label": "Target nouns", "kind": "list", "itemKind": "ref", "refKind": "noun"},
           {"name": "direction", "label": "Direction", "kind": "choice", "choices": [
             {"value": "", "label": "Default"},
@@ -496,12 +497,16 @@
     "kind": "setting", "file": "settings.json", "idField": "key", "bases": ["config.settings"],
     "schema": {
       "kind": "setting", "title": "Setting", "plural": "Settings", "icon": "⚙", "summaryField": "key",
-      "defaultColumns": ["key", "value", "description", "options"],
+      "defaultColumns": ["key", "value", "description", "options", "switchLabel", "switchGroup", "switchContexts"],
       "fields": [
         {"name": "key", "label": "Key", "kind": "text"},
         {"name": "value", "label": "Value", "optionsField": "options"},
         {"name": "description", "label": "Description", "kind": "text"},
-        {"name": "options", "label": "Options", "kind": "list"}
+        {"name": "options", "label": "Options", "kind": "list"},
+        {"name": "switchLabel", "label": "Switch label", "kind": "text"},
+        {"name": "switchGroup", "label": "Switch group", "kind": "text"},
+        {"name": "switchContexts", "label": "Switch contexts", "kind": "list", "itemKind": "text",
+          "description": "Focused surfaces that expose this setting in Switches. Use * or a page:, view:, trait:, mode:, noun:, or region: selector."}
       ]
     }
   },

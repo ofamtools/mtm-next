@@ -317,17 +317,29 @@ func TestNestedPickerKeys(t *testing.T) {
 		wantSelected(t, back, values.Ref{Kind: "noun", ID: "task"})
 	}
 
-	// While filtering, tab and right drill into the match; left and backspace
-	// step out only once the query is empty.
+	// Right still drills into the match. Tab commits the pattern and opens
+	// Switches over the same picker so closing it returns to the matches.
 	typing := prototypeKey(t, p, listKeys(t, p, nouns, "/"), "paste", "note")
-	for _, key := range []string{"right", "tab"} {
-		wantPicker(t, listKeys(t, p, typing, key), "noun_picker", "Relate Keys source › Notes")
+	switches := listKeys(t, p, typing, "tab")
+	assertViewLayer(t, switches, "modal.picker", 2)
+	if mode := collectionRegion(t, switches).LocalMode(); mode != "view-switches" {
+		t.Fatalf("Tab opened %q, want Switches", mode)
 	}
+	filtered := listKeys(t, p, switches, "esc")
+	wantPicker(t, filtered, "noun_picker", root)
+	if got := collectionRegion(t, filtered).Nav().Filter().Query; got != "note" {
+		t.Fatalf("returning from Switches left pattern %q, want note", got)
+	}
+	wantPicker(t, listKeys(t, p, typing, "right"), "noun_picker", "Relate Keys source › Notes")
 	typing = listKeys(t, p, inside, "/", "x", "backspace")
 	wantPicker(t, typing, "noun_picker", records)
 	for _, key := range []string{"left", "backspace"} {
 		wantPicker(t, listKeys(t, p, typing, key), "noun_picker", root)
 	}
+
+	setSetting(t, p, "filter.unifiedMode", false)
+	legacy := prototypeKey(t, p, listKeys(t, p, nouns, "/"), "paste", "note")
+	wantPicker(t, listKeys(t, p, legacy, "tab"), "noun_picker", "Relate Keys source › Notes")
 }
 
 func TestNestedPickerKeepsItsLevelAcrossRefresh(t *testing.T) {

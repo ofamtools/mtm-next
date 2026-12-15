@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unified Slash and Switches</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px/1.55 system-ui,sans-serif;max-width:62rem;margin:2rem auto;padding:0 1rem}
+nav,article{padding:1rem 1.25rem;margin:1rem 0;border:1px solid #8996ab;border-radius:.4rem}
+h2{margin-top:0} summary{cursor:pointer} code{color:light-dark(#673ba0,#d9b4ff)}
+.badge{font:600 .72rem system-ui;background:#214c58;color:#fff;padding:.23em .5em;border-radius:.25rem;white-space:nowrap}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem}
+td,th{padding:.25rem .6rem;text-align:left}th{border-bottom:1px solid #8996ab}
+article.match{outline:3px solid #ae7100} .diagram{background:white;padding:.75rem;border-radius:.4rem}
+.diagram svg{width:100%;height:auto}pre{white-space:pre-wrap}
+</style>
+<h1>Unified Slash and Switches</h1>
+<nav aria-label="Symbol Index"><h2>Symbol Index</h2>
+<div class="controls">
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="search" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-boundary only</label>
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+</div>
+<details open><summary><code>subsystems/unified_filter.go</code></summary>
+<ul><li><a href="#slash"><code>list</code> pattern entry and query transitions</a></li></ul></details>
+<details open><summary><code>subsystems/switches.go</code></summary>
+<ul><li><a href="#switches"><code>view.switches</code></a></li><li><a href="#toggle"><code>view.toggleSwitch</code></a></li></ul></details>
+<details open><summary><code>subsystems/ui/card_presentation.go</code> and Show presentation</summary>
+<ul><li><a href="#empty"><code>isEmptyFieldValue</code>, <code>buildBackFaceCardBody</code>, <code>buildExpandedCardBody</code></a></li><li><a href="#inverse">Shared relation caption</a></li></ul></details>
+</nav>
+<article id="slash" data-cross><h2>Unified pattern entry <span class="badge">CROSS-SUBSYSTEM</span></h2>
+<p><code>/</code> immediately activates the region's pattern input. Enter commits the pattern, Esc cancels the draft, and the hint bar shows Tab / Alt+S for Switches. Query-backed regions also show Alt+O / Alt+G / Alt+V / Alt+F for Sort / Group / Visible / Query. The manual index filters its rows immediately and offers keyword search on <code>g /</code>. <code>g f</code> opens the query editor.</p>
+<details><summary>Outgoing calls</summary><ul>
+<li><b>INTERNAL</b> Reuse input-session capture, text editing, commit and cancel.</li>
+<li><b>CROSS-SUBSYSTEM</b> Catalog binding guards select unified or legacy behavior via <code>filter.unifiedMode</code>. <code>view.filterControl</code> commits the current pattern and calls the existing query or Switches action against the originating region.</li></ul></details></article>
+<article id="switches" data-cross><h2>Switches <span class="badge">CROSS-SUBSYSTEM</span></h2>
+<p><code>g e</code> opens the configured overlay for the focused region. Its rows combine setting definitions, schema bool and enum filters, query presets and registered controls. The existing Live Panes actions resolve through the same overlay and retain their presets, toggles and extra actions. Four consistently aligned columns show State, Label, Group and Description. Studio and stored-page edit actions use <code>g Alt+E</code>.</p>
+<details><summary>Outgoing calls</summary><ul>
+<li><b>INTERNAL</b> Resolve the source region, gather options and project refreshed rows.</li>
+<li><b>CROSS-TYPE</b> Read region scope and query, and activate the ordinary modal page.</li>
+<li><b>CROSS-SUBSYSTEM</b> Read settings and schema metadata, then pass nodes to the shared overlay renderer.</li></ul></details></article>
+<article id="toggle" data-cross><h2>Toggle and reproject <span class="badge">CROSS-TYPE</span></h2>
+<p>Enter and Space toggle the focused row while preserving focus. Esc and q close the overlay. Setting choices use the settings pipeline. Schema filters operate on the source collection and preserve other query clauses.</p>
+<details><summary>Outgoing calls</summary><ul>
+<li><b>INTERNAL</b> Resolve the selected option and reproject the same overlay.</li>
+<li><b>CROSS-TYPE</b> Update the source region or configured setting through its action path.</li></ul></details></article>
+<article id="empty" data-cross><h2>Empty property filter <span class="badge">PURE</span></h2>
+<p>The shared display predicate identifies nil, empty strings, empty lists and maps, and zero refs. False and numeric zero remain visible. Card Back defaults to an active filter and Show defaults to an unfiltered view. A count and Switches shortcut explain every filtered projection. Forms retain access to every property.</p>
+<details><summary>Outgoing calls</summary><ul>
+<li><b>INTERNAL</b> Filter the property projection before measuring columns. Use the existing presenters and append one count row.</li>
+<li><b>CROSS-SUBSYSTEM</b> Read the current settings and prepare ordinary ViewNodes.</li></ul></details></article>
+<article id="inverse"><h2>Inverse relation captions <span class="badge">PURE</span></h2>
+<p>An incoming relation caption includes the original edge kind and the schema's inverse meaning. The hierarchy relation label identifies incoming sources as children.</p>
+<details><summary>Outgoing calls</summary><ul><li><b>INTERNAL</b> Format the direction and configured inverse label in the shared caption.</li></ul></details></article>
+<h2>Configuration</h2>
+<table><thead><tr><th>Setting</th><th>Default</th><th>Surface</th></tr></thead><tbody>
+<tr><td><code>cards.back.hideEmpty</code></td><td>true</td><td>Card Back</td></tr>
+<tr><td><code>show.hideEmpty</code></td><td>false</td><td>Show</td></tr>
+<tr><td><code>show.alignColumns</code></td><td>true</td><td>Show labels use a fixed width or one fitted column</td></tr>
+<tr><td><code>filter.unifiedMode</code></td><td>true</td><td>Pattern input</td></tr>
+</tbody></table>
+<pre>{
+  "key": "cards.back.hideEmpty",
+  "value": true,
+  "switchLabel": "Hide Empty on Card Back",
+  "switchContexts": ["view:cards"],
+  "switchGroup": "View"
+}</pre>
+<p>Setting scope matches the focused leaf using declared view, trait, mode, page, noun and region selectors. Setting options supply enum values. Incoming relation captions read optional <code>inverseLabel</code> metadata from the same relation declaration that supplies the edge kind.</p>
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>Caller</th><th>Boundary</th><th>Contract</th></tr></thead><tbody>
+<tr><td>Catalog</td><td>Actions</td><td>Input bindings</td></tr>
+<tr><td>Actions</td><td>Region state</td><td>Pattern and query</td></tr>
+<tr><td>Switches</td><td>Config and values</td><td>Options and state</td></tr>
+<tr><td>Presenters</td><td>ViewTree</td><td>Aligned rows</td></tr>
+</tbody></table>
+<h2>Input and projection flow</h2>
+<div class="diagram" role="img" aria-label="Slash opens pattern input and routes to query controls and Switches. Setting, query, and pattern changes refresh the shared projection.">
+<svg id="my-svg" width="100%" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="flowchart" style="max-width: 956px; background-color: transparent;" viewBox="4 4 956 191.1666717529297" role="graphics-document document" aria-roledescription="flowchart-v2">
+<style>#my-svg{font-family:system-ui,arial,sans-serif;font-size:14px;fill:#28253D;}@keyframes edge-animation-frame{from{stroke-dashoffset:0;}}@keyframes dash{to{stroke-dashoffset:0;}}#my-svg .edge-animation-slow{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 50s linear infinite;stroke-linecap:round;}#my-svg .edge-animation-fast{stroke-dasharray:9,5!important;stroke-dashoffset:900;animation:dash 20s linear infinite;stroke-linecap:round;}#my-svg .error-icon{fill:#ffffff;}#my-svg .error-text{fill:#000000;stroke:#000000;}#my-svg .edge-thickness-normal{stroke-width:2px;}#my-svg .edge-thickness-thick{stroke-width:3.5px;}#my-svg .edge-pattern-solid{stroke-dasharray:0;}#my-svg .edge-thickness-invisible{stroke-width:0;fill:none;}#my-svg .edge-pattern-dashed{stroke-dasharray:3;}#my-svg .edge-pattern-dotted{stroke-dasharray:2;}#my-svg .marker{fill:#000000;stroke:#000000;}#my-svg .marker.cross{stroke:#000000;}#my-svg svg{font-family:system-ui,arial,sans-serif;font-size:14px;}#my-svg p{margin:0;}#my-svg [data-look="neo"][data-color-id="color-0"].cluster:not(.swimlane) rect{stroke:#E879F9;fill:#FDF4FF;}#my-svg [data-look="neo"][data-color-id="color-0"].cluster:not(.swimlane) path{stroke:#E879F9;fill:#FDF4FF;}#my-svg [data-look="neo"][data-color-id="color-0"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-0"].swimlane.cluster rect.swimlane-body{stroke:#E879F9;fill:#FDF4FF;}#my-svg [data-look="neo"][data-color-id="color-0"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-0"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#E879F9;}#my-svg [data-look="neo"][data-color-id="color-0"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-0"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#FDF4FF;}#my-svg [data-look="neo"][data-color-id="color-0"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-0"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-0"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-0"].rough-node .collapsed-group path{stroke:#E879F9;fill:#FDF4FF;}#my-svg [data-look="neo"][data-color-id="color-0"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-0"].rough-node .collapsed-indicator{fill:#E879F9;}#my-svg [data-look="neo"][data-color-id="color-0"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-0"].rough-node .collapsed-separator{stroke:#E879F9;}#my-svg [data-look="neo"][data-color-id="color-1"].cluster:not(.swimlane) rect{stroke:#2DD4BF;fill:#F0FDFA;}#my-svg [data-look="neo"][data-color-id="color-1"].cluster:not(.swimlane) path{stroke:#2DD4BF;fill:#F0FDFA;}#my-svg [data-look="neo"][data-color-id="color-1"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-1"].swimlane.cluster rect.swimlane-body{stroke:#2DD4BF;fill:#F0FDFA;}#my-svg [data-look="neo"][data-color-id="color-1"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-1"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#2DD4BF;}#my-svg [data-look="neo"][data-color-id="color-1"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-1"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#F0FDFA;}#my-svg [data-look="neo"][data-color-id="color-1"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-1"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-1"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-1"].rough-node .collapsed-group path{stroke:#2DD4BF;fill:#F0FDFA;}#my-svg [data-look="neo"][data-color-id="color-1"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-1"].rough-node .collapsed-indicator{fill:#2DD4BF;}#my-svg [data-look="neo"][data-color-id="color-1"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-1"].rough-node .collapsed-separator{stroke:#2DD4BF;}#my-svg [data-look="neo"][data-color-id="color-2"].cluster:not(.swimlane) rect{stroke:#FB923C;fill:#FFF7ED;}#my-svg [data-look="neo"][data-color-id="color-2"].cluster:not(.swimlane) path{stroke:#FB923C;fill:#FFF7ED;}#my-svg [data-look="neo"][data-color-id="color-2"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-2"].swimlane.cluster rect.swimlane-body{stroke:#FB923C;fill:#FFF7ED;}#my-svg [data-look="neo"][data-color-id="color-2"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-2"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#FB923C;}#my-svg [data-look="neo"][data-color-id="color-2"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-2"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#FFF7ED;}#my-svg [data-look="neo"][data-color-id="color-2"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-2"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-2"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-2"].rough-node .collapsed-group path{stroke:#FB923C;fill:#FFF7ED;}#my-svg [data-look="neo"][data-color-id="color-2"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-2"].rough-node .collapsed-indicator{fill:#FB923C;}#my-svg [data-look="neo"][data-color-id="color-2"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-2"].rough-node .collapsed-separator{stroke:#FB923C;}#my-svg [data-look="neo"][data-color-id="color-3"].cluster:not(.swimlane) rect{stroke:#22D3EE;fill:#ECFEFF;}#my-svg [data-look="neo"][data-color-id="color-3"].cluster:not(.swimlane) path{stroke:#22D3EE;fill:#ECFEFF;}#my-svg [data-look="neo"][data-color-id="color-3"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-3"].swimlane.cluster rect.swimlane-body{stroke:#22D3EE;fill:#ECFEFF;}#my-svg [data-look="neo"][data-color-id="color-3"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-3"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#22D3EE;}#my-svg [data-look="neo"][data-color-id="color-3"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-3"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#ECFEFF;}#my-svg [data-look="neo"][data-color-id="color-3"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-3"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-3"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-3"].rough-node .collapsed-group path{stroke:#22D3EE;fill:#ECFEFF;}#my-svg [data-look="neo"][data-color-id="color-3"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-3"].rough-node .collapsed-indicator{fill:#22D3EE;}#my-svg [data-look="neo"][data-color-id="color-3"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-3"].rough-node .collapsed-separator{stroke:#22D3EE;}#my-svg [data-look="neo"][data-color-id="color-4"].cluster:not(.swimlane) rect{stroke:#4ADE80;fill:#F0FDF4;}#my-svg [data-look="neo"][data-color-id="color-4"].cluster:not(.swimlane) path{stroke:#4ADE80;fill:#F0FDF4;}#my-svg [data-look="neo"][data-color-id="color-4"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-4"].swimlane.cluster rect.swimlane-body{stroke:#4ADE80;fill:#F0FDF4;}#my-svg [data-look="neo"][data-color-id="color-4"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-4"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#4ADE80;}#my-svg [data-look="neo"][data-color-id="color-4"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-4"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#F0FDF4;}#my-svg [data-look="neo"][data-color-id="color-4"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-4"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-4"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-4"].rough-node .collapsed-group path{stroke:#4ADE80;fill:#F0FDF4;}#my-svg [data-look="neo"][data-color-id="color-4"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-4"].rough-node .collapsed-indicator{fill:#4ADE80;}#my-svg [data-look="neo"][data-color-id="color-4"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-4"].rough-node .collapsed-separator{stroke:#4ADE80;}#my-svg [data-look="neo"][data-color-id="color-5"].cluster:not(.swimlane) rect{stroke:#A78BFA;fill:#F5F3FF;}#my-svg [data-look="neo"][data-color-id="color-5"].cluster:not(.swimlane) path{stroke:#A78BFA;fill:#F5F3FF;}#my-svg [data-look="neo"][data-color-id="color-5"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-5"].swimlane.cluster rect.swimlane-body{stroke:#A78BFA;fill:#F5F3FF;}#my-svg [data-look="neo"][data-color-id="color-5"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-5"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#A78BFA;}#my-svg [data-look="neo"][data-color-id="color-5"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-5"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#F5F3FF;}#my-svg [data-look="neo"][data-color-id="color-5"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-5"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-5"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-5"].rough-node .collapsed-group path{stroke:#A78BFA;fill:#F5F3FF;}#my-svg [data-look="neo"][data-color-id="color-5"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-5"].rough-node .collapsed-indicator{fill:#A78BFA;}#my-svg [data-look="neo"][data-color-id="color-5"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-5"].rough-node .collapsed-separator{stroke:#A78BFA;}#my-svg [data-look="neo"][data-color-id="color-6"].cluster:not(.swimlane) rect{stroke:#F87171;fill:#FEF2F2;}#my-svg [data-look="neo"][data-color-id="color-6"].cluster:not(.swimlane) path{stroke:#F87171;fill:#FEF2F2;}#my-svg [data-look="neo"][data-color-id="color-6"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-6"].swimlane.cluster rect.swimlane-body{stroke:#F87171;fill:#FEF2F2;}#my-svg [data-look="neo"][data-color-id="color-6"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-6"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#F87171;}#my-svg [data-look="neo"][data-color-id="color-6"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-6"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#FEF2F2;}#my-svg [data-look="neo"][data-color-id="color-6"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-6"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-6"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-6"].rough-node .collapsed-group path{stroke:#F87171;fill:#FEF2F2;}#my-svg [data-look="neo"][data-color-id="color-6"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-6"].rough-node .collapsed-indicator{fill:#F87171;}#my-svg [data-look="neo"][data-color-id="color-6"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-6"].rough-node .collapsed-separator{stroke:#F87171;}#my-svg [data-look="neo"][data-color-id="color-7"].cluster:not(.swimlane) rect{stroke:#FACC15;fill:#FEFCE8;}#my-svg [data-look="neo"][data-color-id="color-7"].cluster:not(.swimlane) path{stroke:#FACC15;fill:#FEFCE8;}#my-svg [data-look="neo"][data-color-id="color-7"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-7"].swimlane.cluster rect.swimlane-body{stroke:#FACC15;fill:#FEFCE8;}#my-svg [data-look="neo"][data-color-id="color-7"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-7"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#FACC15;}#my-svg [data-look="neo"][data-color-id="color-7"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-7"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#FEFCE8;}#my-svg [data-look="neo"][data-color-id="color-7"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-7"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-7"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-7"].rough-node .collapsed-group path{stroke:#FACC15;fill:#FEFCE8;}#my-svg [data-look="neo"][data-color-id="color-7"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-7"].rough-node .collapsed-indicator{fill:#FACC15;}#my-svg [data-look="neo"][data-color-id="color-7"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-7"].rough-node .collapsed-separator{stroke:#FACC15;}#my-svg [data-look="neo"][data-color-id="color-8"].cluster:not(.swimlane) rect{stroke:#818CF8;fill:#EEF2FF;}#my-svg [data-look="neo"][data-color-id="color-8"].cluster:not(.swimlane) path{stroke:#818CF8;fill:#EEF2FF;}#my-svg [data-look="neo"][data-color-id="color-8"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-8"].swimlane.cluster rect.swimlane-body{stroke:#818CF8;fill:#EEF2FF;}#my-svg [data-look="neo"][data-color-id="color-8"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-8"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#818CF8;}#my-svg [data-look="neo"][data-color-id="color-8"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-8"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#EEF2FF;}#my-svg [data-look="neo"][data-color-id="color-8"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-8"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-8"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-8"].rough-node .collapsed-group path{stroke:#818CF8;fill:#EEF2FF;}#my-svg [data-look="neo"][data-color-id="color-8"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-8"].rough-node .collapsed-indicator{fill:#818CF8;}#my-svg [data-look="neo"][data-color-id="color-8"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-8"].rough-node .collapsed-separator{stroke:#818CF8;}#my-svg [data-look="neo"][data-color-id="color-9"].cluster:not(.swimlane) rect{stroke:#A3E635;fill:#F7FEE7;}#my-svg [data-look="neo"][data-color-id="color-9"].cluster:not(.swimlane) path{stroke:#A3E635;fill:#F7FEE7;}#my-svg [data-look="neo"][data-color-id="color-9"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-9"].swimlane.cluster rect.swimlane-body{stroke:#A3E635;fill:#F7FEE7;}#my-svg [data-look="neo"][data-color-id="color-9"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-9"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#A3E635;}#my-svg [data-look="neo"][data-color-id="color-9"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-9"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#F7FEE7;}#my-svg [data-look="neo"][data-color-id="color-9"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-9"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-9"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-9"].rough-node .collapsed-group path{stroke:#A3E635;fill:#F7FEE7;}#my-svg [data-look="neo"][data-color-id="color-9"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-9"].rough-node .collapsed-indicator{fill:#A3E635;}#my-svg [data-look="neo"][data-color-id="color-9"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-9"].rough-node .collapsed-separator{stroke:#A3E635;}#my-svg [data-look="neo"][data-color-id="color-10"].cluster:not(.swimlane) rect{stroke:#38BDF8;fill:#F0F9FF;}#my-svg [data-look="neo"][data-color-id="color-10"].cluster:not(.swimlane) path{stroke:#38BDF8;fill:#F0F9FF;}#my-svg [data-look="neo"][data-color-id="color-10"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-10"].swimlane.cluster rect.swimlane-body{stroke:#38BDF8;fill:#F0F9FF;}#my-svg [data-look="neo"][data-color-id="color-10"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-10"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#38BDF8;}#my-svg [data-look="neo"][data-color-id="color-10"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-10"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#F0F9FF;}#my-svg [data-look="neo"][data-color-id="color-10"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-10"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-10"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-10"].rough-node .collapsed-group path{stroke:#38BDF8;fill:#F0F9FF;}#my-svg [data-look="neo"][data-color-id="color-10"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-10"].rough-node .collapsed-indicator{fill:#38BDF8;}#my-svg [data-look="neo"][data-color-id="color-10"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-10"].rough-node .collapsed-separator{stroke:#38BDF8;}#my-svg [data-look="neo"][data-color-id="color-11"].cluster:not(.swimlane) rect{stroke:#FB7185;fill:#FFF1F2;}#my-svg [data-look="neo"][data-color-id="color-11"].cluster:not(.swimlane) path{stroke:#FB7185;fill:#FFF1F2;}#my-svg [data-look="neo"][data-color-id="color-11"].swimlane.cluster rect.swimlane-title,#my-svg [data-look="neo"][data-color-id="color-11"].swimlane.cluster rect.swimlane-body{stroke:#FB7185;fill:#FFF1F2;}#my-svg [data-look="neo"][data-color-id="color-11"].swimlane.cluster .swimlane-title path:nth-of-type(2),#my-svg [data-look="neo"][data-color-id="color-11"].swimlane.cluster .swimlane-body path:nth-of-type(2){stroke:#FB7185;}#my-svg [data-look="neo"][data-color-id="color-11"].swimlane.cluster .swimlane-title path:first-of-type,#my-svg [data-look="neo"][data-color-id="color-11"].swimlane.cluster .swimlane-body path:first-of-type{stroke:#FFF1F2;}#my-svg [data-look="neo"][data-color-id="color-11"].node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-11"].rough-node .collapsed-group,#my-svg [data-look="neo"][data-color-id="color-11"].node .collapsed-group path,#my-svg [data-look="neo"][data-color-id="color-11"].rough-node .collapsed-group path{stroke:#FB7185;fill:#FFF1F2;}#my-svg [data-look="neo"][data-color-id="color-11"].node .collapsed-indicator,#my-svg [data-look="neo"][data-color-id="color-11"].rough-node .collapsed-indicator{fill:#FB7185;}#my-svg [data-look="neo"][data-color-id="color-11"].node .collapsed-separator,#my-svg [data-look="neo"][data-color-id="color-11"].rough-node .collapsed-separator{stroke:#FB7185;}#my-svg .label{font-family:system-ui,arial,sans-serif;color:#28253D;}#my-svg .cluster-label text{fill:#000000;}#my-svg .cluster-label span{color:#000000;}#my-svg .cluster-label span p{background-color:transparent;}#my-svg .label text,#my-svg span{fill:#28253D;color:#28253D;}#my-svg .node rect,#my-svg .node circle,#my-svg .node ellipse,#my-svg .node polygon,#my-svg .node path{fill:#ffffff;stroke:#28253D;stroke-width:2px;}#my-svg .rough-node .label text,#my-svg .node .label text,#my-svg .image-shape .label,#my-svg .icon-shape .label{text-anchor:middle;}#my-svg .node .katex path{fill:#000;stroke:#000;stroke-width:1px;}#my-svg .rough-node .label,#my-svg .node .label,#my-svg .image-shape .label,#my-svg .icon-shape .label{text-align:center;}#my-svg .node.clickable{cursor:pointer;}#my-svg .root .anchor path{fill:#000000!important;stroke-width:0;stroke:#000000;}#my-svg .arrowheadPath{fill:#000000;}#my-svg .edgePaths .path{stroke:#000000;stroke-width:2px;}#my-svg .flowchart-link{stroke:#000000;fill:none;}#my-svg .edgeLabel{background-color:hsl(-120, 0%, 80%);text-align:center;}#my-svg .edgeLabel p{background-color:hsl(-120, 0%, 80%);}#my-svg .edgeLabel rect{opacity:0.5;background-color:hsl(-120, 0%, 80%);fill:hsl(-120, 0%, 80%);}#my-svg .labelBkg{background-color:rgba(204, 204, 204, 0.5);}#my-svg .cluster rect{fill:#F9F9FB;stroke:#BDBCCC;stroke-width:1px;}#my-svg .cluster text{fill:#000000;}#my-svg .cluster span{color:#000000;}#my-svg .node .collapsed-indicator{fill:#BDBCCC;stroke:none;opacity:0.6;}#my-svg .node .collapsed-separator{stroke:#BDBCCC;stroke-width:0.75px;}#my-svg div.mermaidTooltip{position:absolute;text-align:center;max-width:200px;padding:2px;font-family:system-ui,arial,sans-serif;font-size:12px;background:#ffffff;border:1px solid hsl(0, 0%, 90%);border-radius:2px;pointer-events:none;z-index:100;}#my-svg .flowchartTitleText{text-anchor:middle;font-size:18px;fill:#28253D;}#my-svg rect.text{fill:none;stroke-width:0;}#my-svg .icon-shape,#my-svg .image-shape{background-color:hsl(-120, 0%, 80%);text-align:center;}#my-svg .icon-shape p,#my-svg .image-shape p{background-color:hsl(-120, 0%, 80%);padding:2px;}#my-svg .icon-shape .label rect,#my-svg .image-shape .label rect{opacity:0.5;background-color:hsl(-120, 0%, 80%);fill:hsl(-120, 0%, 80%);}#my-svg .label-icon{display:inline-block;height:1em;overflow:visible;vertical-align:-0.125em;}#my-svg .node .label-icon path{fill:currentColor;stroke:revert;stroke-width:revert;}#my-svg .node .neo-node{stroke:#28253D;}#my-svg [data-look="neo"].node rect,#my-svg [data-look="neo"].cluster rect,#my-svg [data-look="neo"].node polygon{stroke:#28253D;filter:url(#my-svg-drop-shadow);}#my-svg [data-look="neo"].swimlane.cluster rect{filter:none;}#my-svg [data-look="neo"].node path{stroke:#28253D;stroke-width:2px;}#my-svg [data-look="neo"].node .outer-path{filter:url(#my-svg-drop-shadow);}#my-svg [data-look="neo"].node .neo-line path{stroke:#28253D;filter:none;}#my-svg [data-look="neo"].node circle{stroke:#28253D;filter:url(#my-svg-drop-shadow);}#my-svg [data-look="neo"].node circle .state-start{fill:#000000;}#my-svg [data-look="neo"].icon-shape .icon{fill:#28253D;filter:url(#my-svg-drop-shadow);}#my-svg [data-look="neo"].icon-shape .icon-neo path{stroke:#28253D;filter:url(#my-svg-drop-shadow);}#my-svg :root{--mermaid-font-family:"trebuchet ms",verdana,arial,sans-serif;}</style>
+<g>
+<marker id="my-svg_flowchart-v2-pointEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto">
+<path d="M 0 0 L 10 5 L 0 10 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-pointStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="4.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto">
+<path d="M 0 5 L 10 10 L 10 0 z" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-pointEnd-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="11.5" refY="7" markerUnits="userSpaceOnUse" markerWidth="10.5" markerHeight="14" orient="auto">
+<path d="M 0 0 L 11.5 7 L 0 14 z" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-pointStart-margin" class="marker flowchart-v2" viewBox="0 0 11.5 14" refX="1" refY="7" markerUnits="userSpaceOnUse" markerWidth="11.5" markerHeight="14" orient="auto">
+<polygon points="0,7 11.5,14 11.5,0" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-circleEnd" class="marker flowchart-v2" viewBox="0 0 10 10" refX="11" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-circleStart" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-1" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 1; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-circleEnd-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refY="5" refX="12.25" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-circleStart-margin" class="marker flowchart-v2" viewBox="0 0 10 10" refX="-2" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto">
+<circle cx="5" cy="5" r="5" class="arrowMarkerPath" style="stroke-width: 0; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-crossEnd" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="12" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-crossStart" class="marker cross flowchart-v2" viewBox="0 0 11 11" refX="-1" refY="5.2" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto">
+<path d="M 1,1 l 9,9 M 10,1 l -9,9" class="arrowMarkerPath" style="stroke-width: 2; stroke-dasharray: 1, 0;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-crossEnd-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="17.7" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+<path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5;"/>
+</marker>
+<marker id="my-svg_flowchart-v2-crossStart-margin" class="marker cross flowchart-v2" viewBox="0 0 15 15" refX="-3.5" refY="7.5" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" orient="auto">
+<path d="M 1,1 L 14,14 M 1,14 L 14,1" class="arrowMarkerPath" style="stroke-width: 2.5; stroke-dasharray: 1, 0;"/>
+</marker>
+<g class="root">
+<g class="clusters"/>
+<g class="edges edgePaths">
+<path d="M164,140.16666666666666L200,140.16666666666666" id="my-svg-L_Slash_Filter_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 32 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Slash_Filter_0" data-points="W3sieCI6MTY0LCJ5IjoxNDAuMTY2NjY2NjY2NjY2NjZ9LHsieCI6MjA0LCJ5IjoxNDAuMTY2NjY2NjY2NjY2NjZ9XQ==" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M356,140.16666666666666L393,140.16666666666666Q396,140.16666666666666 396,137.16666666666666L396,137.16666666666666Q396,134.16666666666666 399,134.16666666666666L412,134.16666666666666" id="my-svg-L_Filter_Editor_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 55.739418029785156 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Filter_Editor_0" data-points="W3sieCI6MzU2LCJ5IjoxNDAuMTY2NjY2NjY2NjY2NjZ9LHsieCI6Mzk2LCJ5IjoxNDAuMTY2NjY2NjY2NjY2NjZ9LHsieCI6Mzk2LCJ5IjoxMzQuMTY2NjY2NjY2NjY2NjZ9LHsieCI6NDE2LCJ5IjoxMzQuMTY2NjY2NjY2NjY2NjZ9XQ==" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M356,128.66666666666666L368.9289321881345,128.66666666666666Q376,128.66666666666666 376,121.59559885480118L376,49.904401145198804Q376,42.83333333333333 383.0710678118655,42.83333333333333L412,42.83333333333333" id="my-svg-L_Filter_Switches_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 132.50506591796875 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Filter_Switches_0" data-points="W3sieCI6MzU2LCJ5IjoxMjguNjY2NjY2NjY2NjY2NjZ9LHsieCI6Mzc2LCJ5IjoxMjguNjY2NjY2NjY2NjY2NjZ9LHsieCI6Mzc2LCJ5Ijo0Mi44MzMzMzMzMzMzMzMzM30seyJ4Ijo0MTYsInkiOjQyLjgzMzMzMzMzMzMzMzMzfV0=" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M356,34.5L412,34.5" id="my-svg-L_Chord_Switches_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 52 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Chord_Switches_0" data-points="W3sieCI6MzU2LCJ5IjozNC41fSx7IngiOjQxNiwieSI6MzQuNX1d" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M568,34.5L604,34.5" id="my-svg-L_Switches_Settings_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 32 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Switches_Settings_0" data-points="W3sieCI6NTY4LCJ5IjozNC41fSx7IngiOjYwOCwieSI6MzQuNX1d" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M568,42.83333333333333L580.9289321881345,42.83333333333333Q588,42.83333333333333 588,49.904401145198804L588,118.76226552146784Q588,125.83333333333331 595.0710678118655,125.83333333333331L604,125.83333333333331" id="my-svg-L_Switches_Query_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 109.67172241210938 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Switches_Query_0" data-points="W3sieCI6NTY4LCJ5Ijo0Mi44MzMzMzMzMzMzMzMzM30seyJ4Ijo1ODgsInkiOjQyLjgzMzMzMzMzMzMzMzMzfSx7IngiOjU4OCwieSI6MTI1LjgzMzMzMzMzMzMzMzMxfSx7IngiOjYwOCwieSI6MTI1LjgzMzMzMzMzMzMzMzMxfV0=" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M760,34.5L772.9289321881345,34.5Q780,34.5 780,41.571067811865476L780,98.67893218813451Q780,105.74999999999999 787.0710678118655,105.74999999999999L796,105.74999999999999" id="my-svg-L_Settings_Projection_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 97.92172241210938 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Settings_Projection_0" data-points="W3sieCI6NzYwLCJ5IjozNC41fSx7IngiOjc4MCwieSI6MzQuNX0seyJ4Ijo3ODAsInkiOjEwNS43NDk5OTk5OTk5OTk5OX0seyJ4Ijo4MDAsInkiOjEwNS43NDk5OTk5OTk5OTk5OX1d" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M760,130L777.875,130Q780,130 780,127.875L780,127.875Q780,125.74999999999999 782.125,125.74999999999999L796,125.74999999999999" id="my-svg-L_Query_Projection_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 34.64887237548828 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Query_Projection_0" data-points="W3sieCI6NzYwLCJ5IjoxMzB9LHsieCI6NzgwLCJ5IjoxMzB9LHsieCI6NzgwLCJ5IjoxMjUuNzQ5OTk5OTk5OTk5OTl9LHsieCI6ODAwLCJ5IjoxMjUuNzQ5OTk5OTk5OTk5OTl9XQ==" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M568,134.16666666666666L604,134.16666666666666" id="my-svg-L_Editor_Query_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 32 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Editor_Query_0" data-points="W3sieCI6NTY4LCJ5IjoxMzQuMTY2NjY2NjY2NjY2NjZ9LHsieCI6NjA4LCJ5IjoxMzQuMTY2NjY2NjY2NjY2NjZ9XQ==" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+<path d="M356,151.66666666666666L368.9289321881345,151.66666666666666Q376,151.66666666666666 376,158.73773447853213L376,180.09559885480118Q376,187.16666666666666 383.0710678118655,187.16666666666666L492,187.16666666666666L684,187.16666666666666L772.9289321881345,187.16666666666666Q780,187.16666666666666 780,180.09559885480118L780,152.82106781186548Q780,145.75 787.0710678118655,145.75L796,145.75" id="my-svg-L_Filter_Projection_0" class="edge-thickness-normal edge-pattern-solid edge-thickness-normal edge-pattern-solid flowchart-link" style="stroke-dasharray: 0 0 502.2601318359375 4; stroke-dashoffset: 0;;" data-edge="true" data-et="edge" data-id="L_Filter_Projection_0" data-points="W3sieCI6MzU2LCJ5IjoxNTEuNjY2NjY2NjY2NjY2NjZ9LHsieCI6Mzc2LCJ5IjoxNTEuNjY2NjY2NjY2NjY2NjZ9LHsieCI6Mzc2LCJ5IjoxODcuMTY2NjY2NjY2NjY2NjZ9LHsieCI6NDkyLCJ5IjoxODcuMTY2NjY2NjY2NjY2NjZ9LHsieCI6Njg0LCJ5IjoxODcuMTY2NjY2NjY2NjY2NjZ9LHsieCI6NzgwLCJ5IjoxODcuMTY2NjY2NjY2NjY2NjZ9LHsieCI6NzgwLCJ5IjoxNDUuNzV9LHsieCI6ODAwLCJ5IjoxNDUuNzV9XQ==" data-look="neo" marker-end="url(#my-svg_flowchart-v2-pointEnd-margin)"/>
+</g>
+<g class="edgeLabels"/>
+<g class="nodes">
+<g class="node default" id="my-svg-flowchart-Slash-0" data-look="neo" transform="translate(88, 140.16666666666666)">
+<rect class="basic label-container" style="" x="-76" y="-22.5" width="152" height="45"/>
+<g class="label" style="" transform="translate(-60, -10.5)">
+<rect/>
+<foreignObject width="120" height="21">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>/</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Filter-1" data-look="neo" transform="translate(280, 140.16666666666666)">
+<rect class="basic label-container" style="" x="-76" y="-33" width="152" height="66"/>
+<g class="label" style="" transform="translate(-60, -21)">
+<rect/>
+<foreignObject width="120" height="42">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>Region pattern input</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Editor-3" data-look="neo" transform="translate(492, 134.16666666666666)">
+<rect class="basic label-container" style="" x="-76" y="-33" width="152" height="66"/>
+<g class="label" style="" transform="translate(-60, -21)">
+<rect/>
+<foreignObject width="120" height="42">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>Query editor and sections</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Switches-5" data-look="neo" transform="translate(492, 38.66666666666666)">
+<rect class="basic label-container" style="" x="-76" y="-22.5" width="152" height="45"/>
+<g class="label" style="" transform="translate(-60, -10.5)">
+<rect/>
+<foreignObject width="120" height="21">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>Switches overlay</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Chord-6" data-look="neo" transform="translate(280, 34.5)">
+<rect class="basic label-container" style="" x="-76" y="-22.5" width="152" height="45"/>
+<g class="label" style="" transform="translate(-60, -10.5)">
+<rect/>
+<foreignObject width="120" height="21">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>g e</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Settings-9" data-look="neo" transform="translate(684, 34.5)">
+<rect class="basic label-container" style="" x="-76" y="-22.5" width="152" height="45"/>
+<g class="label" style="" transform="translate(-60, -10.5)">
+<rect/>
+<foreignObject width="120" height="21">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>Setting records</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Query-11" data-look="neo" transform="translate(684, 130)">
+<rect class="basic label-container" style="" x="-76" y="-22.5" width="152" height="45"/>
+<g class="label" style="" transform="translate(-60, -10.5)">
+<rect/>
+<foreignObject width="120" height="21">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: nowrap; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>Region query</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+<g class="node default" id="my-svg-flowchart-Projection-13" data-look="neo" transform="translate(876, 125.74999999999999)">
+<rect class="basic label-container" style="" x="-76" y="-33" width="152" height="66"/>
+<g class="label" style="" transform="translate(-60, -21)">
+<rect/>
+<foreignObject width="120" height="42">
+<div xmlns="http://www.w3.org/1999/xhtml" style="display: table; white-space: break-spaces; line-height: 1.5; max-width: 120px; text-align: center; width: 120px;">
+<span class="nodeLabel">
+<p>Shared projection</p>
+</span>
+</div>
+</foreignObject>
+</g>
+</g>
+</g>
+</g>
+</g>
+<defs>
+<filter id="my-svg-drop-shadow" height="130%" width="130%">
+<feDropShadow dx="4" dy="4" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/>
+</filter>
+</defs>
+<defs>
+<filter id="my-svg-drop-shadow-small" height="150%" width="150%">
+<feDropShadow dx="2" dy="2" stdDeviation="0" flood-opacity="0.06" flood-color="#000000"/>
+</filter>
+</defs>
+</svg>
+</div>
+<script>
+const cards = [...document.querySelectorAll('article')];
+const get = id => document.getElementById(id);
+function update() {
+  const filter = get('filter').value.toLowerCase();
+  const highlight = get('search').value.toLowerCase();
+  for (const card of cards) {
+    const text = card.textContent.toLowerCase();
+    card.hidden = !text.includes(filter) || (get('cross').checked && !card.hasAttribute('data-cross'));
+    card.classList.toggle('match', highlight !== '' && text.includes(highlight));
+  }
+}
+for (const id of ['filter','search','cross']) get(id).addEventListener('input',update);
+for (const id of ['expand','collapse']) get(id).addEventListener('click', () => {
+  for (const details of document.querySelectorAll('details')) details.open = id === 'expand';
+});
+</script>
+</html>

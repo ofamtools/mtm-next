@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -94,21 +93,9 @@ func showRelationBand(id string, rec values.Record, rel values.ShowRelation, foc
 		id += "/fields"
 	}
 	id += "/relations/" + rel.Direction + "/" + rel.Kind
-	band := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Facts: map[string]any{"relation": rel.Kind, "single": rel.Single, "count": len(rows)}}
-	band.Children = append(band.Children, showSectionHeading(id+"/heading", fmt.Sprintf("%s (%d)", rel.Title, len(rows))))
-	if err != nil {
-		band.Children = append(band.Children, textNode(id+"/error", err.Error(), "error"))
-		return band
-	}
+	resolved := make([]showRelationRow, 0, len(rows))
 	for _, row := range rows {
-		target := row.Ref().String()
-		link := textNode(id+"/"+target, "↗ "+row.HumanTitle(), "accent")
-		link.Ref = coreRef(row.Ref())
-		link.Focusable = true
-		link.Facts = map[string]any{"ref": target, "relatedRecord": true}
-		link.Props["runs"] = []ochazukeui.InlineRun{{Kind: "link", Label: row.HumanTitle(), Ref: coreRef(row.Ref()), Command: "route.open", Args: map[string]any{"ref": target}}}
-		link.Actions = []ochazukeui.ActionHint{{Label: "Open", Key: "enter", Command: "route.open", Args: map[string]any{"ref": target}}}
-		band.Children = append(band.Children, link)
+		resolved = append(resolved, showRelationRow{ref: row.Ref(), title: row.HumanTitle()})
 	}
-	return band
+	return buildShowRelationBand(id, rel.Title, rel.Kind, rel.Direction, rel.Single, resolved, err)
 }

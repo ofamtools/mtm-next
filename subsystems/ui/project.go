@@ -543,7 +543,13 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 	}
 	input := textInputNode(id+"/input", ti, "", 1, 1)
 	if ti.IsCollectionQuery() {
-		return append(prefix, queryBar(r.Nav(), id, input), content), input.ID
+		prefix = append(prefix, queryBar(r.Nav(), id, input))
+		width := min(64, p.screen.Size().Width)
+		if rect, ok := p.screen.Layout().InnerRectOf(id); ok && rect.W > 0 {
+			width = rect.W
+		}
+		prefix = append(prefix, inputActionNodes(id+"/query-actions", ti.ActionHint(), width)...)
+		return append(prefix, content), input.ID
 	}
 	return append(prefix, input, content), input.ID
 }

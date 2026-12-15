@@ -77,6 +77,9 @@ func (r Region) detailCapabilities() []Capability {
 	}
 	activeRec, _ := r.ActiveDetailRecord()
 	fields := activeRec.DetailFields()
+	if r.formField < 0 {
+		fields = nil
+	}
 	caps, f := r.fieldCapabilities(activeRec, fields, "property", func(screen Screen) []int {
 		return r.visualPropertyOrder(screen, activeRec, fields)
 	})

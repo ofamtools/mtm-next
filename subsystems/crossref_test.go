@@ -83,7 +83,7 @@ func TestExplorerCrossReference(t *testing.T) {
 		t.Fatalf("shared edge = %v", edge.Raw())
 	}
 
-	diff = listKeys(t, proto, diff, "/")
+	diff = listKeys(t, proto, diff, "g", "f")
 	diff = typeQueryBadgeFilter(t, proto, diff, "A")
 	diff = listKeys(t, proto, diff, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	diff = prototypeKey(t, proto, diff, "paste", "Alpha task")

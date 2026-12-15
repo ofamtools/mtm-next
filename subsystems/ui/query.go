@@ -27,6 +27,10 @@ func buildQueryEditor(in values.ViewInput) (ui.ViewNode, error) {
 		input.Tone, input.Box.FixedH, input.Box.Flex = "text", 0, 1
 		focus = input.ID
 		children = append(children, queryRow(id+"/input-row", d.Zone() == values.QueryInput, input))
+		if d.Zone() == values.QueryInput {
+			width := values.Args(in.Params).Int("width", 64)
+			children = append(children, inputActionNodes(id+"/input-actions", d.ActionHint(), width)...)
+		}
 	}
 	children = append(children, querySummary(id, d, in.Params))
 	badges, badgeFocus := queryBadgeRows(id, d, in.Params)

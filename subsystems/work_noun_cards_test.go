@@ -180,6 +180,7 @@ func TestPerCardFlippingIndependentAnchorAndExpand(t *testing.T) {
 	}
 
 	// Switch index view to cards so index opens with real configured records in cards mode.
+	setSetting(t, proto, "cards.back.hideEmpty", false)
 	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "index.view"}), "value", "cards")
 	page, err := proto.UI().Open(values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: "task"}})
 	if err != nil {

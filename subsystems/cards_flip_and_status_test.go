@@ -93,7 +93,7 @@ func TestCardsFlipPresentsAllPropertiesAndEdges(t *testing.T) {
 				Fields: []values.Field{{Name: "title"}, {Name: "defaultDir"}, {Name: "unset"}},
 			}, values.Map{"title": "Anchor", "defaultDir": "/tmp/project", "extensionField": []any{"one", 2}}, cardRelationReader{}, nil)
 			nav := values.NewNav(kind, values.NewRecordSet([]values.Record{rec}, nil)).WithCardPage(rec.Ref(), 1)
-			in := values.ViewInput{Nav: &nav, Params: values.Map{"cardLines": 1, "customTemplates": false}}
+			in := values.ViewInput{Nav: &nav, Params: values.Map{"cardLines": 1, "customTemplates": false, "cardBackHideEmpty": false}}
 			root, err := registry.Build("cards", in)
 			if err != nil {
 				t.Fatal(err)
@@ -104,11 +104,41 @@ func TestCardsFlipPresentsAllPropertiesAndEdges(t *testing.T) {
 			}
 			var lines []string
 			for _, child := range card.Children {
-				lines = append(lines, fmt.Sprint(child.Props["text"]))
+				lines = append(lines, strings.Join(strings.Fields(fmt.Sprint(child.Props["text"])), " "))
 			}
 			for _, want := range []string{"title: Anchor", "defaultDir: /tmp/project", "unset: —", `extensionField: ["one",2]`, `out links: note:outgoing (position 2) {"weight":3}`, "in tracks: lane:incoming (position 1)"} {
 				if !strings.Contains(strings.Join(lines, "\n"), want) {
 					t.Errorf("back face missing %q: %v", want, lines)
+				}
+			}
+		})
+	}
+}
+
+func TestCardsAndShowLabelIncomingHierarchyEdges(t *testing.T) {
+	p, _ := openConfiguredPrototype(t, t.TempDir())
+	views := ui.NewViewRegistry(nil)
+	for _, tc := range []struct{ noun, edge string }{{"lane", "parentLane"}, {"task", "parent"}} {
+		t.Run(tc.noun, func(t *testing.T) {
+			parent := createPortalRecord(t, p, tc.noun, values.Map{"title": "Parent"})
+			child := createPortalRecord(t, p, tc.noun, values.Map{"title": "Child"})
+			if _, err := child.Relate(tc.edge, parent.Ref()); err != nil {
+				t.Fatal(err)
+			}
+			label := "← " + tc.edge + " (children)"
+			nav := values.NewNav("Parent", parent.AsSet()).WithCardPage(parent.Ref(), 1)
+			input := values.ViewInput{Record: &parent, Nav: &nav, Params: values.Map{"width": 150}}
+			for _, view := range []string{"cards", "show"} {
+				node, err := views.Build(view, input)
+				if err != nil {
+					t.Fatal(err)
+				}
+				body, err := json.Marshal(node)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !strings.Contains(string(body), label) || !strings.Contains(string(body), child.Ref().String()) {
+					t.Fatalf("%s must display the child and true edge kind %q", view, label)
 				}
 			}
 		})
@@ -144,7 +174,8 @@ func TestCardsFlipFromEverywhereAndOptOut(t *testing.T) {
 		if enabled {
 			var related bool
 			for _, node := range p.UI().Project(s).Nodes() {
-				related = related || strings.Contains(fmt.Sprint(node.Props["text"]), "incoming about: "+note.Ref().String())
+				text := strings.Join(strings.Fields(fmt.Sprint(node.Props["text"])), " ")
+				related = related || strings.Contains(text, "incoming about: "+note.Ref().String())
 			}
 			if !related {
 				t.Fatal("Everywhere card lost the store's relation")

@@ -103,9 +103,9 @@ func TestOFAMPageCatalogFiltersInstallAndRefresh(t *testing.T) {
 	if !slices.ContainsFunc(paletteRegion(t, palette).Nav().Items().Items(), func(r values.Record) bool { return r.Title() == "app.openOfam" }) {
 		t.Fatal("palette omitted app.openOfam")
 	}
-	// The real '/' query editor uses the ordinary schema choice property.
+	// The query editor uses the ordinary schema choice property.
 	for _, status := range []string{"available", "installed"} {
-		screen = listKeys(t, proto, screen, "g", "F", "/")
+		screen = listKeys(t, proto, screen, "g", "F", "g", "f")
 		screen = selectQueryBadge(t, proto, screen, "f", "installStatus")
 		screen = listKeys(t, proto, screen, "space")
 		screen = toggleQueryChoiceOption(t, proto, screen, "installStatus", status)
@@ -116,7 +116,7 @@ func TestOFAMPageCatalogFiltersInstallAndRefresh(t *testing.T) {
 			count = 2
 		}
 		if items.Len() != count {
-			t.Fatalf("/ %s rows %d", status, items.Len())
+			t.Fatalf("query for %s returned %d rows", status, items.Len())
 		}
 		for _, rec := range items.Items() {
 			if rec.Field("installStatus").DisplayText() != status {

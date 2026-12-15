@@ -89,8 +89,8 @@ func TestTasksDefaultViewOutlineAndTableOptOut(t *testing.T) {
 	}
 	screen = listKeys(t, proto, screen, "z", "a")
 
-	// Browse controls (/, g f, g s, g b, g v, enter) work smoothly on Outline.
-	screen = listKeys(t, proto, screen, "/")
+	// Browse controls (g f, g s, g b, g v, enter) work smoothly on Outline.
+	screen = listKeys(t, proto, screen, "g", "f")
 	screen = typeQueryBadgeFilter(t, proto, screen, "title")
 	screen = listKeys(t, proto, screen, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 	screen = prototypeKey(t, proto, screen, "paste", "Outline Child")

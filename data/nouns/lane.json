@@ -217,6 +217,11 @@
   ],
   "relations": [
     {
+      "kind": "parentLane",
+      "inverseLabel": "children",
+      "direction": "incoming"
+    },
+    {
       "kind": "repo",
       "title": "Repos",
       "targetKinds": [

@@ -102,12 +102,13 @@ func TestRelativeTimestampSurfacesPreserveRawValues(t *testing.T) {
 				t.Errorf("%s relative=%t missing %q: %s", view, enabled, want, timestampNodeText(node))
 			}
 		}
-		display := timestampDisplayFromParams(params)
+		opts := cardOptionsFromParams(params)
+		display := opts.time
 		spec := values.CardSpec{MetaFields: []string{"customTime"}}
 		for name, nodes := range map[string][]ochazukeui.ViewNode{
 			"front":    buildFrontFaceCardBody("card", rec, spec, "accent", 4, nil, false, display),
-			"back":     buildBackFaceCardBody("card", rec, spec, 1, display),
-			"expanded": buildExpandedCardBody("card", rec, display),
+			"back":     buildBackFaceCardBody("card", rec, spec, 1, opts),
+			"expanded": buildExpandedCardBody("card", rec, opts),
 		} {
 			if text := timestampNodeText(ochazukeui.ViewNode{Children: nodes}); !strings.Contains(text, want) {
 				t.Errorf("%s relative=%t missing %q: %s", name, enabled, want, text)

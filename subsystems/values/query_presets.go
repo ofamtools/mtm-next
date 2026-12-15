@@ -129,6 +129,10 @@ func (n Nav) CollectionKinds() []string {
 
 // WithQueryPresets installs the matching catalog and adopts its defaults.
 func (n Nav) WithQueryPresets(presets []QueryPreset, kinds []string, defaults Map) Nav {
+	return n.withQueryPresets(presets, kinds, defaults, true)
+}
+
+func (n Nav) withQueryPresets(presets []QueryPreset, kinds []string, defaults Map, linkDefaults bool) Nav {
 	previous := n.effectiveFilter(n.filter)
 	sourceDefaults := n.withLinkedRules(n.defaultRules, presetIDs(n.presets))
 	manualDefaults := slices.Clone(sourceDefaults)
@@ -143,7 +147,7 @@ func (n Nav) WithQueryPresets(presets []QueryPreset, kinds []string, defaults Ma
 		}
 	}
 	for _, preset := range n.presets {
-		if rule, ok := preset.leadingRule(); ok {
+		if rule, ok := preset.leadingRule(); ok && linkDefaults {
 			index := slices.IndexFunc(manualDefaults, func(current FilterRule) bool { return current.Field == rule.Field })
 			if index >= 0 {
 				if !sameFilterRule(manualDefaults[index], rule) {
@@ -329,7 +333,20 @@ func (s Screen) ApplyQueryPresets(target string, selected []QueryPreset) Screen 
 
 // WithCollectionPresets mounts the catalog on a list or navigation collection.
 func (r Region) WithCollectionPresets(reader GraphReader, settings SettingsReader, kinds []string, defaults Map) Region {
-	if (r.kind != RegionList && r.kind != RegionNav) || r.IsPicker() ||
+	if r.IsPicker() {
+		return r
+	}
+	return r.withCollectionPresets(reader, settings, kinds, defaults, true)
+}
+
+// WithQuerySwitchPresets makes configured presets available when Switches is
+// opened on a picker, without applying preset defaults to the picker's source.
+func (r Region) WithQuerySwitchPresets(reader GraphReader, settings SettingsReader, defaults Map) Region {
+	return r.withCollectionPresets(reader, settings, nil, defaults, !r.IsPicker())
+}
+
+func (r Region) withCollectionPresets(reader GraphReader, settings SettingsReader, kinds []string, defaults Map, applyDefaults bool) Region {
+	if (r.kind != RegionList && r.kind != RegionNav) ||
 		settings != nil && !settings.Bool("query.presetsEnabled", true) {
 		return r
 	}
@@ -346,7 +363,13 @@ func (r Region) WithCollectionPresets(reader GraphReader, settings SettingsReade
 		}
 	}
 	maps.Copy(overrides, defaults)
-	r.nav = r.nav.WithQueryPresets(presets, kinds, overrides)
+	if !applyDefaults {
+		for _, preset := range presets {
+			overrides[preset.ID] = false
+		}
+		r.nav.presetSelection = true
+	}
+	r.nav = r.nav.withQueryPresets(presets, kinds, overrides, applyDefaults)
 	return r
 }
 

@@ -411,7 +411,8 @@ func (h *configEditorHarness) filter(query string) {
 		return
 	}
 	if h.region().LocalMode() == "config-edit" {
-		h.key("/")
+		h.key("g")
+		h.key("f")
 		h.screen = selectQueryBadge(h.t, h.proto, h.screen, "f", "key")
 		for _, k := range []string{"space", "ctrl+n", "l", "l", "space"} {
 			h.key(k)

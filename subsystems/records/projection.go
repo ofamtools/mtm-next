@@ -147,7 +147,7 @@ func (p *projector) baseSchema(kind string) (values.Schema, data.Schema, bool) {
 		Presentation: p.owner.presentationOf(kind).Clone(),
 	}
 	for _, rel := range src.Relations {
-		out.Relations = append(out.Relations, values.RelationSpec{Kind: rel.Kind, Title: rel.Title, TargetKinds: append([]string(nil), rel.TargetKinds...), Direction: rel.Direction, FirstMatch: rel.FirstMatch})
+		out.Relations = append(out.Relations, values.RelationSpec{Kind: rel.Kind, Title: rel.Title, InverseLabel: rel.InverseLabel, TargetKinds: append([]string(nil), rel.TargetKinds...), Direction: rel.Direction, FirstMatch: rel.FirstMatch})
 	}
 	if !found {
 		out.Kind, out.Title, out.Plural = kind, kind, kind

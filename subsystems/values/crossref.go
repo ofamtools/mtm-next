@@ -51,6 +51,26 @@ type RelativeRelation struct {
 	Meta      Map    `json:"meta,omitempty"`
 }
 
+// RelationCaption names an edge from the record's perspective, preserving its kind.
+func (r Record) RelationCaption(edge RelativeRelation) string {
+	title := edge.Direction + " " + edge.Kind
+	if edge.Direction == "incoming" {
+		for _, spec := range r.schema.Relations {
+			if spec.Kind == edge.Kind && spec.InverseLabel != "" && (len(spec.TargetKinds) == 0 || slices.Contains(spec.TargetKinds, edge.Target.Kind)) {
+				return relationCaption(edge.Kind, edge.Direction, spec.InverseLabel, title)
+			}
+		}
+	}
+	return title
+}
+
+func relationCaption(kind, direction, inverse, title string) string {
+	if direction == "incoming" && inverse != "" {
+		return "← " + kind + " (" + inverse + ")"
+	}
+	return title
+}
+
 type relationReader interface {
 	Relations(Ref) ([]RelativeRelation, error)
 }

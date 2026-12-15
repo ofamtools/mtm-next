@@ -63,8 +63,11 @@ func (p *Prototype) stepToggleQueryPreset(rs values.RunState, args values.Args) 
 		return rs.Fail(err)
 	}
 	rs, region = refreshQueryPresets(rs, region)
+	return toggleQueryPreset(rs, region, args.String("id", ""))
+}
+
+func toggleQueryPreset(rs values.RunState, region values.Region, id string) values.RunState {
 	presets := region.Nav().QueryPresets()
-	id := args.String("id", "")
 	if !slices.ContainsFunc(presets, func(preset values.QueryPreset) bool { return preset.ID == id }) {
 		return rs.Fail(fmt.Errorf("query preset %q does not match this collection", id))
 	}

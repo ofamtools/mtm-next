@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
 	ochazukeui "ofam.dev/ochazuke/ui"
@@ -30,6 +32,8 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	fields := params.Strings("columns")
 	labels, _ := params["columnLabels"].(values.Map)
 	columnLabels := values.Args(labels)
+	widths, _ := params["columnWidths"].(values.Map)
+	badgeTones, _ := params["columnBadgeTones"].(values.Map)
 	includeBadge := len(fields) == 0 && (badgeField != "" || showHints || hintKeys || hasPickerBadgeField(inputSet(in), defaultPickerBadgeFields))
 	separateHint := hintKeys && (len(fields) > 0 || badgeField != "" && badgeField != "badge" && badgeField != "badgeKeys" || distinctPickerBadges(set, badgeField))
 	configuredLeadingBadge := includeBadge && params.String("badgePlacement", "") == "leading"
@@ -80,7 +84,14 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		if len(fields) > 0 {
 			cells = make([]any, len(fields))
 			for fieldIndex, field := range fields {
-				cells[fieldIndex] = rec.Field(field).DisplayText()
+				text := rec.Field(field).DisplayText()
+				if width := values.Args(widths).Int(field, 0); width > 0 {
+					text = ansi.Truncate(text, width, "…")
+				}
+				cells[fieldIndex] = text
+				if toneField := values.Args(badgeTones).String(field, ""); toneField != "" {
+					cells[fieldIndex] = []ochazukeui.InlineRun{{Kind: "badge", Label: text, Tone: rec.Field(toneField).DisplayText()}}
+				}
 			}
 		}
 		if checkField != "" {
@@ -121,13 +132,17 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		rows = append(rows, row)
 		refs = append(refs, rec.Ref().String())
 	}
+	var tableColumns any = columns
+	if len(fields) > 0 && len(widths) > 0 {
+		tableColumns = constrainedPickerColumns(columns, fields, values.Args(widths), checkField != "", separateHint)
+	}
 	id := nodeID(in, "picker")
 	table := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindTable, Focusable: true, Title: param(in, "title", ""),
 		// scroll marks the list as its region's viewport, so the region's
 		// window takes the solved height instead of keeping its default.
 		Traits: []string{"nav", "scroll", "filter"}, Filter: &ochazukeui.FilterSpec{ID: id, Fields: columns},
-		Props: map[string]any{"columns": columns, "rows": rows, "rowRefs": refs, "selected": selection},
+		Props: map[string]any{"columns": tableColumns, "rows": rows, "rowRefs": refs, "selected": selection},
 	}
 	if !autocomplete {
 		return table, nil
@@ -174,6 +189,26 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		ID: id, Kind: ochazukeui.KindVStack, Children: children,
 		Box: layout.Constraints{Flex: 1}, Props: map[string]any{"focusTarget": table.ID},
 	}, nil
+}
+
+func constrainedPickerColumns(labels, fields []string, widths values.Args, checked, hinted bool) []any {
+	out := make([]any, len(labels))
+	for i, label := range labels {
+		out[i] = label
+	}
+	offset := 0
+	if checked {
+		offset++
+	}
+	if hinted {
+		offset++
+	}
+	for i, field := range fields {
+		if width := widths.Int(field, 0); width > 0 {
+			out[offset+i] = values.Map{"title": labels[offset+i], "key": field, "width": width}
+		}
+	}
+	return out
 }
 
 func hasPickerBadgeField(set values.RecordSet, candidates []string) bool {

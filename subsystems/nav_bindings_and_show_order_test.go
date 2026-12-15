@@ -371,3 +371,35 @@ func TestShowMotionsFollowVisualPropertyRows(t *testing.T) {
 		t.Fatalf("visual-order opt-out follows index %d, want canonical index 1", got)
 	}
 }
+
+func TestShowFilteredPropertyMotionsKeepCanonicalFocus(t *testing.T) {
+	p, record, _, screen := detailsFixture(t)
+	fields := record.DetailFields()
+	screen = detailsField(t, p, screen, "description")
+	setSetting(t, p, "show.hideEmpty", true)
+	setSetting(t, p, "show.visualPropertyMotions", false)
+
+	var visible []int
+	for i, field := range fields {
+		if !field.IsEmptyValue() {
+			visible = append(visible, i)
+		}
+	}
+	for _, step := range []struct {
+		keys []string
+		want int
+	}{
+		{[]string{"g", "g"}, visible[0]},
+		{[]string{"j"}, visible[1]},
+		{[]string{"G"}, visible[len(visible)-1]},
+		{[]string{"k"}, visible[len(visible)-2]},
+	} {
+		screen = vimStep(t, p, screen, step.keys...)
+		if got := collectionRegion(t, screen).FormField(); got != step.want {
+			t.Fatalf("keys %v selected canonical property index %d, want %d", step.keys, got, step.want)
+		}
+		if focus := p.UI().Project(screen).FocusID(); !strings.HasSuffix(focus, "/"+fields[step.want].Name) {
+			t.Fatalf("keys %v rendered focus %q, want %q", step.keys, focus, fields[step.want].Name)
+		}
+	}
+}

@@ -129,7 +129,8 @@ func TestAIToolsRunnerKeyboardWorkflow(t *testing.T) {
 	if focusRecord().Title() == "subsystems" {
 		t.Fatal("fixture should require filtering beyond page one")
 	}
-	key("/")
+	key("g")
+	key("f")
 	key("/")
 	typeText("name")
 	key("ctrl+n")

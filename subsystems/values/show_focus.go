@@ -9,11 +9,12 @@ import (
 
 // RelationSpec preserves the noun's declarative relation contract.
 type RelationSpec struct {
-	Kind        string   `json:"kind"`
-	Title       string   `json:"title,omitempty"`
-	TargetKinds []string `json:"targetKinds,omitempty"`
-	Direction   string   `json:"direction,omitempty"`
-	FirstMatch  bool     `json:"firstMatch,omitempty"`
+	Kind         string   `json:"kind"`
+	Title        string   `json:"title,omitempty"`
+	InverseLabel string   `json:"inverseLabel,omitempty"`
+	TargetKinds  []string `json:"targetKinds,omitempty"`
+	Direction    string   `json:"direction,omitempty"`
+	FirstMatch   bool     `json:"firstMatch,omitempty"`
 }
 
 // ShowFocus is an editable show.focus record projected into a view definition.
@@ -63,7 +64,12 @@ func (r Record) ShowRelations() []ShowRelation {
 	}
 	for _, rel := range r.schema.Relations {
 		direction := cmp.Or(rel.Direction, "outgoing")
-		out = append(out, ShowRelation{Kind: rel.Kind, Title: cmp.Or(rel.Title, rel.Kind), TargetKinds: slices.Clone(rel.TargetKinds), Direction: direction, Single: direction == "outgoing" && rel.FirstMatch})
+		title := cmp.Or(rel.Title, rel.Kind)
+		if direction == "both" && rel.InverseLabel != "" {
+			out = append(out, ShowRelation{Kind: rel.Kind, Title: title, TargetKinds: slices.Clone(rel.TargetKinds), Direction: "outgoing", Single: rel.FirstMatch})
+			direction = "incoming"
+		}
+		out = append(out, ShowRelation{Kind: rel.Kind, Title: relationCaption(rel.Kind, direction, rel.InverseLabel, title), TargetKinds: slices.Clone(rel.TargetKinds), Direction: direction, Single: direction == "outgoing" && rel.FirstMatch})
 	}
 	return out
 }

@@ -56,7 +56,7 @@ func TestQueryOverlayBadgeFirstAndDirectModeKeys(t *testing.T) {
 	t.Parallel()
 	proto, _ := openConfiguredPrototype(t, t.TempDir())
 	origin := collectionFixture(t, proto)
-	screen := listKeys(t, proto, origin, "/")
+	screen := listKeys(t, proto, origin, "g", "f")
 	draft := queryDraftAt(t, screen)
 	if draft.Zone() != values.QueryBadges || collectionRegion(t, screen).LocalMode() != "query-badges" {
 		t.Fatalf("query opened in zone=%v mode=%q", draft.Zone(), collectionRegion(t, screen).LocalMode())
@@ -100,7 +100,7 @@ func TestQueryOverlayAlwaysOnInputBarSetting(t *testing.T) {
 	if err := proto.Config().Reload(); err != nil {
 		t.Fatal(err)
 	}
-	screen := listKeys(t, proto, collectionFixture(t, proto), "/")
+	screen := listKeys(t, proto, collectionFixture(t, proto), "g", "f")
 	if mode := collectionRegion(t, screen).LocalMode(); mode != "query-input" {
 		t.Fatalf("query.showInputBar=true opened in %q, want query-input", mode)
 	}

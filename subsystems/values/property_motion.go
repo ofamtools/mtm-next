@@ -29,16 +29,20 @@ func (s Screen) WithPropertyOrder(subject Ref, names []string) Screen {
 	return s
 }
 
-func (r Region) projectedPropertyOrder(cache propertyOrder, rec Record, fields []Field, geometry string, revision int64) []int {
-	if cache.owner != r.Ref() || cache.subject != rec.Ref() || cache.layout != geometry || cache.view != r.ViewKey() ||
-		cache.revision != revision || len(cache.names) != len(fields) {
+func (r Region) projectedPropertyOrder(cache propertyOrder, rec Record, fields []Field, geometry string, revision int64, hideEmpty bool) []int {
+	if cache.owner != r.Ref() || cache.subject != rec.Ref() || cache.layout != geometry || cache.view != r.ViewKey() || cache.revision != revision {
 		return nil
 	}
 	indices := make(map[string]int, len(fields))
 	for i, field := range fields {
-		indices[field.Name] = i
+		if !hideEmpty || !field.IsEmptyValue() {
+			indices[field.Name] = i
+		}
 	}
-	order := make([]int, 0, len(fields))
+	if len(cache.names) != len(indices) {
+		return nil
+	}
+	order := make([]int, 0, len(indices))
 	for _, name := range cache.names {
 		index, found := indices[name]
 		if !found {
@@ -53,18 +57,27 @@ func (r Region) projectedPropertyOrder(cache propertyOrder, rec Record, fields [
 func (r Region) visualPropertyOrder(screen Screen, rec Record, fields []Field) []int {
 	page, _ := screen.Top().Page().FocusedLeaf()
 	settings := page.Settings()
-	if settings != nil && !settings.Bool("show.visualPropertyMotions", true) {
+	hideEmpty := r.hideEmptyDetails(settings)
+	visual := settings == nil || settings.Bool("show.visualPropertyMotions", true)
+	if !visual && !hideEmpty {
 		return nil
 	}
 	geometry := r.showMotionLayout(settings)
-	if order := r.projectedPropertyOrder(screen.propertyOrder, rec, fields, geometry, page.Revision()); order != nil {
-		return order
+	if visual {
+		if order := r.projectedPropertyOrder(screen.propertyOrder, rec, fields, geometry, page.Revision(), hideEmpty); order != nil {
+			return order
+		}
+	} else {
+		geometry = ""
 	}
 	order := rec.showFieldOrder(fields, geometry)
-	if id, ok := strings.CutPrefix(r.ViewKey(), "show."); ok {
+	if id, ok := strings.CutPrefix(r.ViewKey(), "show."); visual && ok {
 		if focus, ok := rec.ShowFocus(id); ok {
-			return focus.PropertyOrder(fields, order)
+			order = focus.PropertyOrder(fields, order)
 		}
+	}
+	if hideEmpty {
+		order = slices.DeleteFunc(order, func(i int) bool { return fields[i].IsEmptyValue() })
 	}
 	return order
 }
@@ -85,22 +98,27 @@ func (r Region) moveField(dir Dir, total int, fieldOrder func(Screen) []int) fun
 			order = fieldOrder(screen)
 		}
 		return rs.WithScreen(screen.UpdateRegion(r.ID(), func(region Region) Region {
+			if order != nil && len(order) == 0 {
+				return region
+			}
 			pos := max(0, min(region.formField, total-1))
+			last := total - 1
 			if order != nil {
 				pos = max(0, slices.Index(order, pos))
+				last = len(order) - 1
 			}
 			switch dir {
 			case DirTop:
 				pos = 0
 			case DirBottom:
-				pos = total - 1
+				pos = last
 			case DirUp:
 				pos--
 			case DirDown:
 				pos++
 			}
 			if order != nil {
-				pos = order[max(0, min(pos, total-1))]
+				pos = order[max(0, min(pos, last))]
 			} else {
 				pos = (pos + total) % total
 			}

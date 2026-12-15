@@ -330,6 +330,11 @@
   ],
   "relations": [
     {
+      "kind": "parent",
+      "inverseLabel": "children",
+      "direction": "incoming"
+    },
+    {
       "kind": "claim",
       "title": "Worked by",
       "targetKinds": [

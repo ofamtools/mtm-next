@@ -9,6 +9,9 @@
     "doneCount": "doneCount", "totalCount": "totalCount", "status": "status",
     "active": "active", "done": "done", "archived": "archived"
   },
+  "relations": [
+    {"kind": "parent", "inverseLabel": "children", "direction": "incoming"}
+  ],
   "defaultColumns": ["title", "ownerKind", "doneCount", "totalCount", "status"],
   "fields": [
     {"name": "title", "shareableAsContext": true, "type": "string", "required": true},

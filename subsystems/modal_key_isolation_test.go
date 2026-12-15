@@ -65,7 +65,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 
 	// 1. Typing modes: pressing 'g' (and every other printable char) must be
 	// consumed directly by the input/filter — never starting a chord or escaping.
-	qmPattern := listKeys(t, proto, origin, "/")
+	qmPattern := listKeys(t, proto, origin, "g", "f")
 	qmPattern = typeQueryBadgeFilter(t, proto, qmPattern, "title")
 	qmPattern = listKeys(t, proto, qmPattern, "ctrl+n", "space", "ctrl+n", "l", "l", "space")
 
@@ -87,14 +87,13 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 		{"details_modal/filter", listKeys(t, proto, origin, "g", "i", "/"), "text.insert"},
 		{"modal.picker/filter", listKeys(t, proto, openEditField(t, proto, alpha, "workStatus"), "/"), "text.insert"},
 		{"ref_picker/filter", listKeys(t, proto, openEditField(t, proto, alpha, "parent"), "/"), "text.insert"},
-		{"multi_picker/multi-select", openEditField(t, proto, bindingRec, "exceptModes"), "picker.search"},
 		{"edit-text/insert", openEditField(t, proto, alpha, "title"), "text.insert"},
 		{"paint/paint-text", paintText, "paint.typeChar"},
 	}
 
 	for _, tc := range typingCases {
 		t.Run("typing/"+tc.name, func(t *testing.T) {
-			for _, key := range []string{"g", "i", "j", "k", "p", "a", "s", "q", ":", ";", "?"} {
+			for _, key := range []string{"g", "e", "i", "j", "k", "p", "a", "s", "q", ":", ";", "?"} {
 				ev := proto.Actions().Evaluate(values.KeyEvent{Key: key, Text: key}, tc.screen)
 				cmd, ok := ev.Command()
 				if ev.Outcome() != values.OutcomeMatched || !ok || cmd.Verb != tc.verb || !ev.Screen().Chord().Idle() {
@@ -104,11 +103,45 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 		})
 	}
 
+	// Multi-select starts in list key buffer mode. Switches can take the
+	// complete chord, and other printable keys stay with that picker.
+	t.Run("typing/multi_picker/multi-select", func(t *testing.T) {
+		multi := openEditField(t, proto, bindingRec, "exceptModes")
+		for _, key := range []string{"e", "i", "j", "k", "p", "a", "s", "q", ":", ";", "?"} {
+			ev := proto.Actions().Evaluate(values.KeyEvent{Key: key, Text: key}, multi)
+			cmd, ok := ev.Command()
+			if ev.Outcome() != values.OutcomeMatched || !ok || cmd.Verb != "picker.search" || !ev.Screen().Chord().Idle() {
+				t.Fatalf("multi-select key %q leaked: outcome=%v cmd=%+v chord=%v", key, ev.Outcome(), cmd, ev.Screen().Chord().Keys())
+			}
+		}
+
+		pending := listKeys(t, proto, multi, "g")
+		if !slices.Equal(pending.Chord().Keys(), []string{"g"}) {
+			t.Fatalf("g started chord %v, want [g]", pending.Chord().Keys())
+		}
+		switched := listKeys(t, proto, pending, "e")
+		assertViewLayer(t, switched, "modal.picker", 2)
+		if mode := collectionRegion(t, switched).LocalMode(); mode != "view-switches" {
+			t.Fatalf("g e opened %q, want Switches", mode)
+		}
+
+		timedOut, _ := collectionEvent(t, proto, pending, values.TimeoutEvent{Token: pending.Chord().Token()})
+		assertViewLayer(t, timedOut, "multi_picker", 1)
+		if got := collectionRegion(t, timedOut).TypeBuffer(); got != "g" || !timedOut.Chord().Idle() {
+			t.Fatalf("timeout retained buffer %q and chord %v, want literal g and no chord", got, timedOut.Chord().Keys())
+		}
+		unmatched := listKeys(t, proto, pending, "p")
+		assertViewLayer(t, unmatched, "multi_picker", 1)
+		if got := collectionRegion(t, unmatched).TypeBuffer(); got != "gp" || !unmatched.Chord().Idle() {
+			t.Fatalf("unmatched g p left buffer %q and chord %v, want literal gp and no chord", got, unmatched.Chord().Keys())
+		}
+	})
+
 	// 2. TextInput normal mode (after Esc inside an edit field): MUST NOT leak
 	// g p / g n / g t / g i / g G / : / ; to app, screen, page, or record!
 	t.Run("textinput-normal-never-leaks-to-app", func(t *testing.T) {
 		editNormal := listKeys(t, proto, openEditField(t, proto, alpha, "title"), "esc")
-		for _, seq := range [][]string{{"g", "p"}, {"g", "n"}, {"g", "C"}, {"g", "A"}, {"g", "U"}, {"g", "t"}, {"g", "i"}, {"g", "G"}, {":"}, {";"}} {
+		for _, seq := range [][]string{{"g", "e"}, {"g", "p"}, {"g", "n"}, {"g", "C"}, {"g", "A"}, {"g", "U"}, {"g", "t"}, {"g", "i"}, {"g", "G"}, {":"}, {";"}} {
 			next := listKeys(t, proto, editNormal, seq...)
 			if next.Top().Z() != 0 || next.ActiveRoute().View != "edit" {
 				t.Fatalf("TextInput normal leaked %v -> view=%s Z=%d", seq, next.ActiveRoute().View, next.Top().Z())
@@ -145,7 +178,7 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 func TestModalKeyIsolation(t *testing.T) {
 	t.Parallel()
 	proto, origin, _, _ := modalLockTasksFixture(t)
-	badges := listKeys(t, proto, origin, "/", "f")
+	badges := listKeys(t, proto, origin, "g", "f", "f")
 	config := listKeys(t, proto, badges, "tab")
 	for _, tc := range []struct {
 		screen values.Screen
@@ -159,12 +192,17 @@ func TestModalKeyIsolation(t *testing.T) {
 			t.Fatalf("g in %s: outcome=%v chord=%v", tc.mode, pending.Outcome(), pending.Screen().Chord().Keys())
 		}
 		for _, binding := range pending.Chain().Bindings() {
-			if len(binding.Keys) > 1 && binding.Keys[0] == "g" && !slices.Equal(binding.Keys, []string{"g", "i"}) {
+			if len(binding.Keys) > 1 && binding.Keys[0] == "g" && !slices.Equal(binding.Keys, []string{"g", "i"}) && !slices.Equal(binding.Keys, []string{"g", "e"}) {
 				t.Errorf("%s has a background g prefix %v for %s", tc.mode, binding.Keys, binding.Rule.Verb)
 			}
 		}
 		if inspected := listKeys(t, proto, tc.screen, "g", "i"); inspected.Top().Z() != 2 || inspected.ActiveRoute().View != "details_modal" {
 			t.Errorf("g i in %s reached %s at Z=%d", tc.mode, inspected.ActiveRoute().View, inspected.Top().Z())
+		}
+		switches := listKeys(t, proto, tc.screen, "g", "e")
+		assertViewLayer(t, switches, "modal.picker", 2)
+		if mode := collectionRegion(t, switches).LocalMode(); mode != "view-switches" {
+			t.Errorf("g e in %s opened %q, want Switches", tc.mode, mode)
 		}
 		timedOut := values.TimeoutEvent{Token: pending.Screen().Chord().Token()}
 		grouped, _ := collectionEvent(t, proto, pending.Screen(), timedOut)
@@ -173,9 +211,18 @@ func TestModalKeyIsolation(t *testing.T) {
 		}
 	}
 	setSetting(t, proto, "modal.universalIntrospection", false)
-	grouped := listKeys(t, proto, badges, "g")
+	pending := proto.Actions().Evaluate(values.KeyEvent{Key: "g", Text: "g"}, badges)
+	if pending.Outcome() != values.OutcomePending {
+		t.Fatalf("expected g to offer the Switches chord, got %v", pending.Outcome())
+	}
+	for _, binding := range pending.Chain().Bindings() {
+		if len(binding.Keys) > 1 && binding.Keys[0] == "g" && !slices.Equal(binding.Keys, []string{"g", "e"}) {
+			t.Errorf("opting out retained background chord %v for %s", binding.Keys, binding.Rule.Verb)
+		}
+	}
+	grouped, _ := collectionEvent(t, proto, pending.Screen(), values.TimeoutEvent{Token: pending.Screen().Chord().Token()})
 	if !grouped.Chord().Idle() || queryDraftAt(t, grouped).Mode() != values.QueryGroup {
-		t.Fatal("bare g did not immediately group after opting out")
+		t.Fatal("bare g did not group after the remaining Switches chord timed out")
 	}
 }
 
