@@ -230,6 +230,10 @@ var policies = map[string]policy{
 		allowTests: []string{mod + "/data", mod + "/subsystems", mod + "/subsystems/config", mod + "/subsystems/records"},
 		forbidDeps: horizontalPeerPolicy.forbidDeps,
 	},
+	mod + "/subsystems/pipeline": {
+		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/events"},
+		forbidDeps: horizontalPeerPolicy.forbidDeps,
+	},
 	mod + "/subsystems/reminders": {
 		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/events"},
 		allowTests: []string{mod + "/data", mod + "/subsystems/config", mod + "/subsystems/records"},
