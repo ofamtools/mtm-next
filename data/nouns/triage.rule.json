@@ -14,9 +14,8 @@
       "name": "when",
       "shareableAsContext": true,
       "type": "string",
-      "description": "expression over the signal's fields: source == \"github\" && author == \"dependabot[bot]\"",
-      "showFormat": "code",
-      "default": "false"
+      "description": "expression over the subject's fields, for a signal from any source or a Slack message: source == \"github\" && eventKind == \"pr.review_requested\" && directReviewRequested. Empty means no expression: the match lists alone decide",
+      "showFormat": "code"
     },
     {
       "name": "action",
@@ -37,13 +36,13 @@
         "run_prompt",
         "notify"
       ],
-      "description": "Action to take when the rule matches"
+      "description": "What to do on a match: ignore or skip resolve it as noise and stop; mark_noise resolves it as noise; categorize sets taskType; watch follows it; create_task links an oncall task; notify sends a message with the change summary; run_prompt queues promptRef with the subject's fields ({{field}} placeholders)"
     },
     {
       "name": "actionValue",
       "shareableAsContext": true,
       "type": "string",
-      "description": "the tag to add, the task ID to relate, or how long to snooze (24h)"
+      "description": "the tag to add, the task ID to relate, how long to snooze (24h), or the notify text ({{field}} placeholders)"
     },
     {
       "name": "priority",

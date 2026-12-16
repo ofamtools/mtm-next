@@ -25,6 +25,8 @@ var validTaskQueueStatuses = []string{
 
 func (p *Prototype) registerMCPDomainVerbs(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	p.registerSlackTriageVerbs(steps)
+	p.registerSignalVerbs(steps)
+	p.registerOncallVerbs(steps)
 
 	// Messaging (4).
 	steps["agent.send"] = p.stepAgentSend

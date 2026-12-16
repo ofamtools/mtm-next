@@ -3,14 +3,10 @@ package data
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"ofam.dev/ochazuke/core"
@@ -25,7 +21,7 @@ const (
 )
 
 // TriageOutcome reports the matching decision and any resulting artifacts.
-// Evaluation returns the decision. A Slack write also returns the artifact refs.
+// Evaluation returns the decision. A write also returns the artifact refs.
 type TriageOutcome struct {
 	Skipped       bool       `json:"skipped"`
 	MatchedRule   core.Ref   `json:"matchedRule,omitempty"`
@@ -46,12 +42,6 @@ type triageContext struct {
 	tags        []string
 }
 
-type triagePlan struct {
-	trigger string
-	outcome TriageOutcome
-	effects []Record
-}
-
 // EvaluateTriageRules reads the matching decision without writing records.
 // Slack ingestion and promotion evaluate the same plan in their transaction.
 func (s *Store) EvaluateTriageRules(trigger string, msg, thread *Record, _ core.Actor) (TriageOutcome, error) {
@@ -60,144 +50,84 @@ func (s *Store) EvaluateTriageRules(trigger string, msg, thread *Record, _ core.
 		return TriageOutcome{}, err
 	}
 	defer tx.Rollback()
-	plan, err := s.planTriageRules(tx, trigger, triageContext{message: msg, thread: thread})
+	plan, err := s.planSlackTriage(tx, trigger, triageContext{message: msg, thread: thread})
 	return plan.outcome, err
 }
 
-func (s *Store) planTriageRules(q querier, trigger string, target triageContext) (triagePlan, error) {
-	plan := triagePlan{trigger: trigger}
-	if trigger != TriageOnDetect && trigger != TriageOnPromote {
-		return plan, fmt.Errorf("triage: unknown trigger %q", trigger)
-	}
-	rules, err := recordsOfKind(q, KindTriageRule)
+func (s *Store) planSlackTriage(q querier, trigger string, target triageContext) (triagePlan, error) {
+	subject, err := s.slackTriageSubject(q, target)
 	if err != nil {
-		return plan, err
+		return triagePlan{trigger: trigger}, err
 	}
-	var eligible []Record
-	for _, row := range rules {
-		if row.IsArchived() {
-			continue
-		}
-		rule, err := s.loadRecord(q, row.Ref())
-		if err != nil {
-			return plan, err
-		}
-		if enabled, ok := rule.Value("enabled"); ok && enabled != nil && !rule.Bool("enabled") {
-			continue
-		}
-		if cmp.Or(rule.Text("trigger"), TriageOnDetect) != trigger ||
-			!slackRuleAction(trigger, rule.Text("action")) {
-			continue
-		}
-		eligible = append(eligible, *rule)
-	}
-	if len(eligible) == 0 {
-		return plan, nil
-	}
-	slices.SortStableFunc(eligible, func(a, b Record) int {
-		pa, _ := strconv.ParseInt(a.Text("priority"), 10, 64)
-		pb, _ := strconv.ParseInt(b.Text("priority"), 10, 64)
-		return cmp.Compare(pb, pa)
-	})
-	keys, err := s.triageKeys(q, target)
-	if err != nil {
-		return plan, err
-	}
-	for _, rule := range eligible {
-		matched, err := keys.matches(rule)
-		if err != nil {
-			plan.outcome.Problems = append(plan.outcome.Problems, fmt.Sprintf("rule %s: %v", RefText(rule.Ref()), err))
-			continue
-		}
-		if matched && plan.add(rule) {
-			break
-		}
-	}
-	return plan, nil
+	return s.planTriageRules(q, trigger, subject)
 }
 
-func slackRuleAction(trigger, action string) bool {
-	switch action {
-	case "ignore", "skip":
-		return trigger == TriageOnDetect
-	case "categorize", "watch", "create_task", "run_prompt", "notify":
-		return true
-	default:
-		return false
-	}
-}
-
-// add records actionable matches in priority order. A detection veto
-// cancels every planned write, including actions from earlier rules.
-func (p *triagePlan) add(rule Record) bool {
-	action := rule.Text("action")
-	if action == "ignore" || action == "skip" {
-		p.outcome = TriageOutcome{Skipped: true, MatchedRule: rule.Ref(), Problems: p.outcome.Problems}
-		p.effects = nil
-		return true
-	}
-	if p.outcome.MatchedRule.ID == "" {
-		p.outcome.MatchedRule = rule.Ref()
-	}
-	switch action {
-	case "categorize", "create_task":
-		p.outcome.TaskType = cmp.Or(p.outcome.TaskType, strings.TrimSpace(rule.Text("taskType")))
-		p.outcome.CreateTask = p.outcome.CreateTask || action == "create_task"
-	case "watch":
-		p.outcome.Watching = true
-	case "run_prompt", "notify":
-		p.effects = append(p.effects, rule)
-	}
-	return false
-}
-
-type slackTriageKeys struct {
-	channels, authors, tags, taskTypes []string
-	threadKey, watchStatus, source     string
-	body, summary                      string
-	hasMessage                         bool
-}
-
-func (s *Store) triageKeys(q querier, target triageContext) (slackTriageKeys, error) {
-	var keys slackTriageKeys
+// slackTriageSubject reads a Slack message and thread as a triage subject:
+// the same keys a signal carries (source, channel, author, body, title,
+// tags, taskType) plus every stored field of the message.
+func (s *Store) slackTriageSubject(q querier, target triageContext) (triageSubject, error) {
+	var subject triageSubject
 	message, thread := triageRecord(target.message), triageRecord(target.thread)
+	subject.env = map[string]any{}
+	for _, rec := range []Record{thread, message} {
+		for k, v := range rec.MergedFields() {
+			subject.env[k] = v
+		}
+	}
 	channelID := cmp.Or(message.Text("channelId"), thread.Text("channelId"))
 	channel, err := s.slackRecordByKey(q, "slack.channel", "channelId", channelID)
 	if err != nil {
-		return keys, err
+		return subject, err
 	}
-	keys.channels = []string{channelID, target.channelName, triageRecord(channel).Text("name")}
 	author := cmp.Or(message.Text("authorSlackId"), thread.Text("authorSlackId"))
 	user, err := s.slackRecordByKey(q, "slack.user", "slackId", author)
 	if err != nil {
-		return keys, err
+		return subject, err
 	}
 	userRecord := triageRecord(user)
-	keys.authors = []string{author, message.Text("authorHandle"), message.Text("authorEmail"), userRecord.Text("handle"), userRecord.Text("email")}
-	keys.threadKey = cmp.Or(thread.Text("threadKey"), message.Text("threadKey"))
-	keys.watchStatus = cmp.Or(thread.Text("watchStatus"), "unwatched")
-	keys.source = cmp.Or(target.source, message.Text("source"), thread.Text("source"), "slack")
-	keys.taskTypes = []string{message.Text("taskType"), thread.Text("taskType")}
-	keys.body, keys.summary = message.Text("body"), thread.Text("summary")
-	keys.hasMessage = target.message != nil
-	keys.tags = slices.Clone(target.tags)
+	source := cmp.Or(target.source, message.Text("source"), thread.Text("source"), "slack")
+	subject.env["source"] = source
+	subject.set("source", source)
+	subject.set("channel", target.channelName, triageRecord(channel).Text("name"), channelID)
+	subject.set("author", message.Text("authorHandle"), userRecord.Text("handle"), author, message.Text("authorEmail"), userRecord.Text("email"))
+	threadKey := cmp.Or(thread.Text("threadKey"), message.Text("threadKey"))
+	watchStatus := cmp.Or(thread.Text("watchStatus"), "unwatched")
+	subject.set("thread", threadKey, watchStatus)
+	subject.env["watchStatus"] = watchStatus
+	subject.set("taskType", message.Text("taskType"), thread.Text("taskType"))
+	subject.env["title"] = cmp.Or(thread.Text("summary"), slackTriageTitle(message.Text("body")))
+	if target.message != nil {
+		subject.texts = append(subject.texts, message.Text("body"))
+	}
+	subject.texts = append(subject.texts, thread.Text("summary"))
+	tags := slices.Clone(target.tags)
 	for _, rec := range []Record{message, thread} {
 		if rec.ID == "" {
 			continue
 		}
 		rels, err := relationsOf(q, rec.Ref(), RelTag, Outgoing)
 		if err != nil {
-			return keys, err
+			return subject, err
 		}
 		for _, rel := range rels {
 			tag, err := s.loadRecord(q, rel.To)
 			if err != nil && !errors.Is(err, ErrNotFound) {
-				return keys, err
+				return subject, err
 			}
-			keys.tags = append(keys.tags, cmp.Or(triageRecord(tag).Text("name"), rel.To.ID))
+			tags = append(tags, cmp.Or(triageRecord(tag).Text("name"), rel.To.ID))
 		}
 	}
-	return keys, nil
+	subject.set("tag", tags...)
+	subject.env["tags"] = triageAnyList(subject.keys["tag"])
+	return subject, nil
+}
+
+func triageAnyList(values []string) []any {
+	out := make([]any, len(values))
+	for i, v := range values {
+		out[i] = v
+	}
+	return out
 }
 
 func triageRecord(rec *Record) Record {
@@ -205,46 +135,6 @@ func triageRecord(rec *Record) Record {
 		return Record{}
 	}
 	return *rec
-}
-
-func (k slackTriageKeys) matches(rule Record) (bool, error) {
-	if !matchesTriageValues(rule.Text("matchChannel"), k.channels, "#") ||
-		!matchesTriageValues(rule.Text("matchAuthor"), k.authors, "@") ||
-		!matchesTriageValues(rule.Text("matchTag"), k.tags, "#") ||
-		!matchesTriageValues(rule.Text("matchTaskType"), k.taskTypes, "") ||
-		!matchesTriageValues(rule.Text("matchThread"), []string{k.threadKey, k.watchStatus}, "") ||
-		!matchesTriageValues(rule.Text("matchSource"), []string{k.source}, "") {
-		return false, nil
-	}
-	pattern := rule.Text("matchPattern")
-	if pattern == "" {
-		return true, nil
-	}
-	re, err := regexp.Compile(pattern)
-	if err != nil {
-		return false, fmt.Errorf("matchPattern: %w", err)
-	}
-	return (k.hasMessage && re.MatchString(k.body)) || (k.summary != "" && re.MatchString(k.summary)), nil
-}
-
-// matchesTriageValues accepts strings and lists. Record.Text joins stored
-// lists with commas, the same delimiter accepted for string input.
-func matchesTriageValues(wanted string, actual []string, prefix string) bool {
-	for _, val := range strings.Split(wanted, ",") {
-		val = strings.TrimPrefix(strings.TrimSpace(val), prefix)
-		if val == "" {
-			continue
-		}
-		if val == "*" {
-			return true
-		}
-		for _, candidate := range actual {
-			if strings.EqualFold(val, strings.TrimPrefix(strings.TrimSpace(candidate), prefix)) {
-				return true
-			}
-		}
-	}
-	return strings.TrimSpace(wanted) == ""
 }
 
 func (t *txn) slackThreadOf(message *Record) (*Record, error) {
@@ -373,7 +263,7 @@ func (s *Store) PromoteSlackThread(ref core.Ref, createTask bool, taskType strin
 				}
 			}
 		}
-		plan, err := s.planTriageRules(t.tx, TriageOnPromote, triageContext{message: message, thread: thread})
+		plan, err := s.planSlackTriage(t.tx, TriageOnPromote, triageContext{message: message, thread: thread})
 		if err != nil {
 			return err
 		}
@@ -419,7 +309,34 @@ func (t *txn) applyTriagePlan(plan triagePlan, message, thread *Record, createTa
 		}
 		out.Task = task
 	}
-	return t.applyTriageEffects(plan, message, thread, out)
+	target := slackTriageTarget(plan.trigger, message, thread)
+	if err := t.applyTriageState(plan, target, out); err != nil {
+		return err
+	}
+	return t.applyTriageEffects(plan, target, out)
+}
+
+// slackTriageTarget derives detection effects from the message and
+// promotion effects from the thread, linking both.
+func slackTriageTarget(trigger string, message, thread *Record) triageTarget {
+	msg := triageRecord(message)
+	target := triageTarget{
+		state: thread.Ref(), source: thread.Ref(),
+		links: []core.Ref{thread.Ref(), msg.Ref()},
+		title: cmp.Or(thread.Text("summary"), thread.Text("threadKey"), "Slack triage"),
+		body:  msg.Text("body"),
+		env:   thread.MergedFields(),
+	}
+	for k, v := range msg.MergedFields() {
+		target.env[k] = v
+	}
+	if message != nil {
+		target.state = message.Ref()
+		if trigger == TriageOnDetect {
+			target.source = message.Ref()
+		}
+	}
+	return target
 }
 
 func (t *txn) ensureSlackTask(message, thread *Record, category string, reuseThreadTask bool) (core.Ref, error) {
@@ -489,118 +406,6 @@ func (t *txn) ensureSlackLink(from core.Ref, kind string, to core.Ref) error {
 		return err
 	}
 	return t.apply(FieldChange{Ref: from, Op: OpRelate, New: Relation{From: from, Kind: kind, To: to}})
-}
-
-func (t *txn) applyTriageEffects(plan triagePlan, message, thread *Record, out *TriageOutcome) error {
-	source := thread.Ref()
-	if message != nil && plan.trigger == TriageOnDetect {
-		source = message.Ref()
-	}
-	for _, rule := range plan.effects {
-		kind := "message"
-		var fields map[string]any
-		if rule.Text("action") == "run_prompt" {
-			kind = "delivery"
-			var problem string
-			var err error
-			fields, problem, err = t.slackDeliveryFields(rule)
-			if err != nil {
-				return err
-			}
-			if problem != "" {
-				out.Problems = append(out.Problems, fmt.Sprintf("rule %s: %s", RefText(rule.Ref()), problem))
-				continue
-			}
-		} else {
-			title := cmp.Or(thread.Text("summary"), thread.Text("threadKey"), "Slack triage")
-			fields = map[string]any{
-				"subject":   title,
-				"body":      cmp.Or(rule.Text("actionValue"), triageRecord(message).Text("body"), title),
-				"msgKind":   "note",
-				"artifacts": []string{RefText(source)},
-			}
-		}
-		artifact, err := t.ensureSlackEffect(source, thread.Ref(), triageRecord(message).Ref(), rule.Ref(), plan.trigger, kind, fields)
-		if err != nil {
-			return err
-		}
-		if kind == "delivery" {
-			out.Deliveries = append(out.Deliveries, artifact)
-		} else {
-			out.Notifications = append(out.Notifications, artifact)
-		}
-	}
-	return nil
-}
-
-func (t *txn) slackDeliveryFields(rule Record) (map[string]any, string, error) {
-	promptRef := slackTypedRef(rule, "promptRef", "prompt")
-	if promptRef.ID == "" {
-		return nil, "run_prompt needs a promptRef", nil
-	}
-	prompt, err := t.s.loadRecord(t.tx, promptRef)
-	if errors.Is(err, ErrNotFound) {
-		return nil, fmt.Sprintf("prompt %s was not found", RefText(promptRef)), nil
-	}
-	if err != nil {
-		return nil, "", err
-	}
-	fields := map[string]any{
-		"prompt": promptRef, "deliveryStatus": "queued", "text": prompt.Text("body"), "actor": t.actor.ID,
-	}
-	for _, name := range []string{"harness", "model"} {
-		ref := slackTypedRef(rule, name, name)
-		if ref.ID == "" {
-			ref = slackTypedRef(*prompt, name, name)
-		}
-		if ref.ID != "" {
-			fields[name] = ref
-		}
-	}
-	return fields, "", nil
-}
-
-func slackTypedRef(rec Record, field, kind string) core.Ref {
-	if ref, ok := rec.RefField(field); ok {
-		if ref.Kind == kind {
-			return ref
-		}
-		return core.Ref{}
-	}
-	text := strings.TrimSpace(rec.Text(field))
-	if prefix, id, ok := strings.Cut(text, ":"); ok && prefix == kind {
-		return core.Ref{Kind: kind, ID: id}
-	} else if !ok && text != "" {
-		return core.Ref{Kind: kind, ID: text}
-	}
-	return core.Ref{}
-}
-
-func (t *txn) ensureSlackEffect(source, thread, message, rule core.Ref, trigger, kind string, fields map[string]any) (core.Ref, error) {
-	// A stable identity makes retry safe even when the caller missed the
-	// response from the committed transaction.
-	ref := core.Ref{Kind: kind, ID: slackEffectID(source, rule, trigger)}
-	if _, err := t.s.loadRecord(t.tx, ref); err == nil {
-		return ref, nil
-	} else if !errors.Is(err, ErrNotFound) {
-		return core.Ref{}, err
-	}
-	if err := t.createRouted(ref, CreateInput{Kind: kind, Fields: fields}, t.actor); err != nil {
-		return core.Ref{}, err
-	}
-	refs := []core.Ref{source, rule}
-	if thread != source {
-		refs = append(refs, thread)
-	}
-	if message.ID != "" && message != source {
-		refs = append(refs, message)
-	}
-	return ref, t.relateDerivedFrom(ref, refs)
-}
-
-func slackEffectID(source, rule core.Ref, trigger string) string {
-	digest := sha256.Sum256([]byte(RefText(source) + "\x00" + RefText(rule) + "\x00" + trigger))
-	return hex.EncodeToString(digest[:12])
 }
 
 func slackTriageTitle(text string) string {
