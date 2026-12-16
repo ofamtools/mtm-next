@@ -63,7 +63,7 @@ func TestPipelineNounBundlesLoadAndShareableInvariants(t *testing.T) {
 		{
 			kind: "pipeline.run",
 			requiredFields: []string{
-				"title", "runStatus", "pipeline", "config", "tasks", "lane", "project",
+				"title", "runStatus", "pipeline", "config", "tasks", "lane", "kickoffPane", "project",
 				"repoPath", "baseBranch", "branch", "worktreePath", "requireQA",
 				"currentStageIndex", "contractSHA", "lockedFiles", "ownedGlobs",
 				"touchedFiles", "conflictCount", "conflictsWith", "qaChecklist",
@@ -75,7 +75,7 @@ func TestPipelineNounBundlesLoadAndShareableInvariants(t *testing.T) {
 			kind: "pipeline.step",
 			requiredFields: []string{
 				"title", "run", "stage", "stageSlug", "attempt", "stepStatus",
-				"executor", "agentProfile", "model", "pane", "checkOverall",
+				"executor", "agentProfile", "model", "lane", "pane", "checkOverall",
 				"checkJSON", "newWorkJSON", "summary", "startedAt", "finishedAt",
 			},
 			notShareable: []string{"attempt", "checkJSON", "newWorkJSON", "startedAt", "finishedAt"},
@@ -328,6 +328,91 @@ func TestPipelinePagesParseAndOpen(t *testing.T) {
 			}
 		})
 	}
+	t.Run("pipeline_run", func(t *testing.T) {
+		create := func(kind, title string, fields values.Map) values.Ref {
+			t.Helper()
+			if fields == nil {
+				fields = values.Map{}
+			}
+			fields["title"] = title
+			rec, _, err := store.Create(data.CreateInput{Kind: kind, Fields: fields}, records.DefaultActor)
+			if err != nil {
+				t.Fatalf("create %s: %v", kind, err)
+			}
+			return values.Ref{Kind: kind, ID: rec.ID}
+		}
+		pane := create("pane", "Build Agent", values.Map{"runStatus": "running"})
+		lane := create("lane", "Build Lane", nil)
+		checklist := create("checklist", "Release QA", nil)
+		run := create("pipeline.run", "Release Build", values.Map{"runStatus": "running", "qaChecklist": checklist.String()})
+		document := create("document", "Release Notes", nil)
+		if _, _, err := store.Relate(data.RelateInput{
+			Kind: "document", From: core.Ref(run), To: core.Ref(document),
+		}, records.DefaultActor); err != nil {
+			t.Fatal(err)
+		}
+		other := create("pipeline.run", "Other Release", nil)
+		create("pipeline.step", "Unrelated Step", values.Map{"run": other.String()})
+		second := create("pipeline.step", "Review", values.Map{"run": run.String(), "stepSeq": 2})
+		first := create("pipeline.step", "Build", values.Map{
+			"run": run.String(), "stepSeq": 1, "stepStatus": "running", "pane": pane.String(), "lane": lane.String(),
+		})
+
+		route := values.Route{View: "pipeline_run", Ref: &run}
+		page, err := loader.Open(route)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if page.Title() != "Release Build" {
+			t.Errorf("run page title = %q", page.Title())
+		}
+		steps, ok := page.RegionByID(route.Key() + "/steps")
+		if !ok {
+			t.Fatal("missing step timeline")
+		}
+		var order []values.Ref
+		for _, row := range steps.Nav().Items().Items() {
+			order = append(order, row.Ref())
+		}
+		if !slices.Equal(order, []values.Ref{first, second}) {
+			t.Errorf("step timeline = %v, want %v", order, []values.Ref{first, second})
+		}
+		related, ok := page.RegionByID(route.Key() + "/related")
+		if !ok {
+			t.Fatal("missing run context")
+		}
+		want := map[string]values.Ref{"Panes": pane, "Lanes": lane, "Documents": document, "QA Checklist": checklist}
+		for _, group := range related.Nav().Groups() {
+			if ref, exists := want[group.Label]; exists {
+				rows := group.Items.Items()
+				if len(rows) != 1 || rows[0].Ref() != ref {
+					t.Errorf("group %q = %v, want %v", group.Label, rows, ref)
+				}
+				delete(want, group.Label)
+			}
+		}
+		if len(want) != 0 {
+			t.Errorf("missing linked groups: %v", want)
+		}
+		tree := loader.Project(loader.Mount(page).WithSize(values.Size{Width: 60, Height: 24}))
+		actions := tree.ActionsAt(values.RegionViewID(0, route.Key()+"/run"))
+		wantVerbs := map[string]bool{
+			"pipeline.step.dispatch": true, "pipeline.run.pause": true, "pipeline.run.cancel": true,
+			"pipeline.check": true, "pipeline.qa.open": true, "pipeline.conflicts": true,
+		}
+		var hasProperties bool
+		for _, action := range actions {
+			if ref, _ := action.Command.Args.Ref("run"); ref == run {
+				delete(wantVerbs, action.Command.Verb)
+			}
+			if ref, _ := action.Command.Args.Ref("ref"); ref == run && action.Command.Verb == "record.inspect" {
+				hasProperties = true
+			}
+		}
+		if len(wantVerbs) != 0 || !hasProperties {
+			t.Errorf("run header missing scoped verbs %v or Show access (present: %t)", wantVerbs, hasProperties)
+		}
+	})
 }
 
 func TestPipelineVerbsCatalogLoadsWithRefKinds(t *testing.T) {

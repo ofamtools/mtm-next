@@ -10,7 +10,8 @@
     "pipeline.phase",
     "agent.profile",
     "model",
-    "pane"
+    "pane",
+    "lane"
   ],
   "defaultColumns": [
     "title",
@@ -104,6 +105,15 @@
         "model"
       ],
       "description": "Resolved model running this step"
+    },
+    {
+      "name": "lane",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "lane"
+      ],
+      "description": "Lane tracking this pipeline step"
     },
     {
       "name": "pane",
@@ -251,6 +261,21 @@
       "linkFrom": [
         {
           "field": "stage",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "lane",
+      "title": "Lane",
+      "targetKinds": [
+        "lane"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "lane",
           "match": "id",
           "extract": "[^:]+$"
         }

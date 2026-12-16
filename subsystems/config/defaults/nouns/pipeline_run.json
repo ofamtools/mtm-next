@@ -2,14 +2,19 @@
   "kind": "pipeline.run",
   "title": "Pipeline Run",
   "plural": "Pipeline Runs",
-  "icon": "▶",
+  "icon": "\u25b6",
   "summaryField": "title",
   "refs": [
     "pipeline",
     "pipeline.config",
     "lane",
     "project",
-    "checklist"
+    "checklist",
+    "task",
+    "pane",
+    "pipeline.step",
+    "document",
+    "kickoffPane"
   ],
   "defaultColumns": [
     "title",
@@ -81,6 +86,15 @@
         "lane"
       ],
       "description": "Lane tracking this pipeline run"
+    },
+    {
+      "name": "kickoffPane",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "Pane that started this pipeline run"
     },
     {
       "name": "project",
@@ -198,6 +212,12 @@
       "type": "string",
       "showFormat": "markdown",
       "description": "Current progress, gate status, and QA summary"
+    },
+    {
+      "name": "stageSlugs",
+      "shareableAsContext": true,
+      "type": "list",
+      "description": "Ordered stage slugs resolved for this pipeline run"
     }
   ],
   "statusColumns": [
@@ -212,7 +232,7 @@
           "label": "Planned",
           "tone": "state.planned",
           "rowTone": "row.muted",
-          "icon": "○",
+          "icon": "\u25cb",
           "iconTone": "state.planned",
           "position": 0,
           "open": true
@@ -222,7 +242,7 @@
           "label": "Running",
           "tone": "state.working",
           "rowTone": "row.active",
-          "icon": "▶",
+          "icon": "\u25b6",
           "iconTone": "state.working",
           "position": 1,
           "starts": true,
@@ -233,7 +253,7 @@
           "label": "Paused",
           "tone": "muted",
           "rowTone": "row.muted",
-          "icon": "⏸",
+          "icon": "\u23f8",
           "iconTone": "muted",
           "position": 2,
           "open": true
@@ -243,7 +263,7 @@
           "label": "Awaiting QA",
           "tone": "state.needs-input",
           "rowTone": "row.active",
-          "icon": "◆",
+          "icon": "\u25c6",
           "iconTone": "state.needs-input",
           "position": 3,
           "open": true
@@ -253,7 +273,7 @@
           "label": "QA Failed",
           "tone": "state.errored",
           "rowTone": "row.error",
-          "icon": "▲",
+          "icon": "\u25b2",
           "iconTone": "state.errored",
           "position": 4,
           "open": true
@@ -263,7 +283,7 @@
           "label": "Ready to Merge",
           "tone": "success",
           "rowTone": "row.active",
-          "icon": "◉",
+          "icon": "\u25c9",
           "iconTone": "success",
           "position": 5,
           "open": true
@@ -273,7 +293,7 @@
           "label": "Merged",
           "tone": "state.done.dim",
           "rowTone": "row.dim",
-          "icon": "✓",
+          "icon": "\u2713",
           "iconTone": "state.done.dim",
           "position": 6,
           "ends": true
@@ -283,7 +303,7 @@
           "label": "Done",
           "tone": "state.done.dim",
           "rowTone": "row.dim",
-          "icon": "✓",
+          "icon": "\u2713",
           "iconTone": "state.done.dim",
           "position": 7,
           "ends": true
@@ -293,7 +313,7 @@
           "label": "Failed",
           "tone": "state.errored",
           "rowTone": "row.error",
-          "icon": "✕",
+          "icon": "\u2715",
           "iconTone": "state.errored",
           "position": 8,
           "ends": true
@@ -303,7 +323,7 @@
           "label": "Cancelled",
           "tone": "state.cancelled",
           "rowTone": "row.cancelled",
-          "icon": "✕",
+          "icon": "\u2715",
           "iconTone": "state.cancelled",
           "position": 9,
           "ends": true
@@ -367,6 +387,21 @@
       "linkFrom": [
         {
           "field": "lane",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "kickoffPane",
+      "title": "Kickoff Pane",
+      "targetKinds": [
+        "pane"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "kickoffPane",
           "match": "id",
           "extract": "[^:]+$"
         }
