@@ -1,6 +1,7 @@
 package values
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -56,6 +57,8 @@ func (p Page) SyncCollections() (Page, error) {
 		if err != nil {
 			return p, err
 		}
+		reader := p.reader
+		p = p.UpdateRegion(follower.ID(), func(cur Region) Region { return cur.addressDraft(reader) })
 	}
 	return p.syncInnerCollections()
 }
@@ -139,7 +142,7 @@ func (r Region) followCollectionTargets(record Record, route Route, reader Graph
 		r.detailTrail = nil
 		r.formField = 0
 	}
-	nav, err := r.collectionForTargets(record, route, reader, targets)
+	nav, err := r.collectionForTargets(record, route, reader, targets, settings)
 	if err != nil {
 		return r, fmt.Errorf("region %s: %w", r.ID(), err)
 	}
@@ -171,19 +174,193 @@ func (r Region) swapScopedNav(next Ref, fresh Nav, refresh bool) (Region, Nav) {
 			rev:      r.followRev,
 			revision: r.followQueryRevision,
 			targets:  slices.Clone(r.followTargets),
+			draft:    r.addressedDraft(),
 		}
-		order = touchScopedCacheOrder(order, r.followRef, maxScopedNavs, cache)
+		order = touchScopedNavOrder(order, r.followRef, cache)
 	}
+	var draft *TextInput
 	if prior, ok := cache[next]; ok {
 		if refresh {
 			fresh = prior.nav.refresh(fresh)
 		}
+		draft = prior.draft
 		delete(cache, next)
 		order = removeScopedCacheOrder(order, next)
 	}
+	r.input = r.nextDraft(next, draft)
 	r.scopedNav = cache
 	r.scopedNavOrder = order
 	return r, fresh
+}
+
+// touchScopedNavOrder marks key as the newest cached record and evicts the
+// oldest entries past maxScopedNavs, keeping every entry that holds unsent text.
+func touchScopedNavOrder(order []Ref, key Ref, cache map[Ref]scopedNavEntry) []Ref {
+	order = append(removeScopedCacheOrder(order, key), key)
+	for i := 0; len(order) > maxScopedNavs && i < len(order); {
+		if cache[order[i]].holdsDraft() {
+			i++
+			continue
+		}
+		delete(cache, order[i])
+		order = slices.Delete(order, i, i+1)
+	}
+	return order
+}
+
+func (e scopedNavEntry) holdsDraft() bool { return e.draft != nil && e.draft.Value() != "" }
+
+// Draft properties: the record an addressed input writes to, the line that
+// names it, and the view parameters that phrase that line.
+const (
+	draftRecipient      = "recipient"
+	draftRecipientLabel = "recipientLabel"
+)
+
+// RecipientOptions are the view parameters an addressed input keeps to name
+// its recipient: recipientFormat, recipientNewAgent, recipientAgentField,
+// recipientAgentStatusField and recipientAgentDeadValues.
+var RecipientOptions = []string{"recipientFormat", "recipientNewAgent", "recipientAgentField", "recipientAgentStatusField", "recipientAgentDeadValues"}
+
+// Addressable marks t as a draft written to one record, keeping the view
+// parameters that phrase its recipient line. A follower keeps one such draft
+// per followed record.
+func (t TextInput) Addressable(options Map) TextInput {
+	patch := Map{draftRecipient: "", draftRecipientLabel: ""}
+	for _, name := range RecipientOptions {
+		if value, ok := options[name]; ok {
+			patch[name] = value
+		}
+	}
+	t.properties = patchProperties(t.properties, patch)
+	return t
+}
+
+// IsAddressable reports whether t is a draft written to one record.
+func (t TextInput) IsAddressable() bool {
+	_, ok := t.properties[draftRecipient]
+	return ok
+}
+
+// Recipient is the record this draft is written to, fixed when the draft was
+// mounted for it.
+func (t TextInput) Recipient() Ref {
+	ref, _ := ParseRef(Args(t.properties).String(draftRecipient, ""))
+	return ref
+}
+
+// RecipientLabel names the recipient, as "To <agent> on <record>".
+func (t TextInput) RecipientLabel() string {
+	return Args(t.properties).String(draftRecipientLabel, "")
+}
+
+// AddressedTo writes t to record and names its agent: the live record its
+// recipientAgentField refers to, or a new agent. reader may be nil.
+func (t TextInput) AddressedTo(record Record, reader GraphReader) TextInput {
+	if !t.IsAddressable() || record.Ref().IsZero() {
+		return t
+	}
+	opts := Args(t.properties)
+	agent := cmp.Or(recipientAgent(record, reader, opts), opts.String("recipientNewAgent", "a new agent"))
+	label := fmt.Sprintf(opts.String("recipientFormat", "To %s on %s"), agent, record.HumanTitle())
+	t.properties = patchProperties(t.properties, Map{draftRecipient: record.Ref().String(), draftRecipientLabel: label})
+	return t
+}
+
+func recipientAgent(record Record, reader GraphReader, opts Args) string {
+	field := opts.String("recipientAgentField", "")
+	if field == "" || reader == nil {
+		return ""
+	}
+	ref, ok := record.Field(field).AsRef()
+	if !ok || ref.IsZero() {
+		return ""
+	}
+	agent, err := reader.Load(ref)
+	if err != nil {
+		return ""
+	}
+	if status := opts.String("recipientAgentStatusField", ""); status != "" &&
+		slices.Contains(opts.Strings("recipientAgentDeadValues"), agent.Field(status).DisplayText()) {
+		return ""
+	}
+	return agent.HumanTitle()
+}
+
+// addressedTo returns t with no text, written to ref. Its line is named by
+// addressDraft once the record is at hand.
+func (t TextInput) addressedTo(ref Ref) TextInput {
+	t.value, t.cursor, t.undo = "", 0, nil
+	t.selectedValue = nil
+	t.properties = patchProperties(t.properties, Map{draftRecipient: ref.String(), draftRecipientLabel: ""})
+	return t.resetCompletion()
+}
+
+func (r Region) addressedDraft() *TextInput {
+	if r.input == nil || !r.input.IsAddressable() {
+		return nil
+	}
+	draft := *r.input
+	return &draft
+}
+
+// nextDraft is the input shown when the follower moves to next: the draft
+// left there before, or an empty one written to next. Text typed before any
+// record was followed is written to the first one.
+func (r Region) nextDraft(next Ref, cached *TextInput) *TextInput {
+	if r.input == nil || !r.input.IsAddressable() {
+		return r.input
+	}
+	if cached != nil {
+		draft := *cached
+		return &draft
+	}
+	if r.input.Recipient() == next {
+		return r.input
+	}
+	draft := r.input.addressedTo(next)
+	if r.followRef.IsZero() && r.input.Recipient().IsZero() {
+		draft.value, draft.cursor, draft.undo = r.input.value, r.input.cursor, r.input.undo
+	}
+	return &draft
+}
+
+// addressDraft names the recipient of the region's draft. It writes a draft
+// with no recipient to the followed record, and reads only when the draft's
+// line has not been named yet.
+func (r Region) addressDraft(reader GraphReader) Region {
+	if r.input == nil || !r.input.IsAddressable() || r.input.RecipientLabel() != "" {
+		return r
+	}
+	ref := r.input.Recipient()
+	if ref.IsZero() {
+		ref = r.followRef
+	}
+	if ref.IsZero() || reader == nil {
+		return r
+	}
+	record, ok := r.Selected()
+	if !ok || record.Ref() != ref {
+		loaded, err := reader.Load(ref)
+		if err != nil {
+			return r
+		}
+		record = loaded
+	}
+	draft := r.input.AddressedTo(record, reader)
+	r.input = &draft
+	return r
+}
+
+// FocusedRecipient is the record the focused input's draft is written to.
+func (s Screen) FocusedRecipient() (Ref, bool) {
+	_, region := s.Top().Page().FocusedLeaf()
+	input, ok := region.Input()
+	if !ok {
+		return Ref{}, false
+	}
+	ref := input.Recipient()
+	return ref, !ref.IsZero()
 }
 
 func touchScopedCacheOrder[K comparable, V any](order []K, key K, limit int, cache map[K]V) []K {
@@ -202,7 +379,7 @@ func removeScopedCacheOrder[K comparable](order []K, key K) []K {
 }
 
 func (r Region) collectionFor(record Record, route Route, reader GraphReader) (Nav, error) {
-	return r.collectionForTargets(record, route, reader, nil)
+	return r.collectionForTargets(record, route, reader, nil, nil)
 }
 
 // LoadCollection resolves a collection follower's fresh Nav off the UI thread
@@ -230,7 +407,7 @@ func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, read
 			return NewNav(r.title, NewRecordSet([]Record{fresh}, reader)), nil
 		}
 	}
-	nav, err := r.collectionForTargets(selected, route, reader, targets)
+	nav, err := r.collectionForTargets(selected, route, reader, targets, settings)
 	if err != nil {
 		return Nav{}, fmt.Errorf("region %s: %w", r.ID(), err)
 	}
@@ -239,8 +416,8 @@ func (r Region) LoadCollection(targetRef Ref, selected Record, route Route, read
 	return r.WithCollectionPresets(reader, settings, nil, defaults).Nav(), nil
 }
 
-func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
-	nav, err := r.rawCollectionForTargets(record, route, reader, targets)
+func (r Region) collectionForTargets(record Record, route Route, reader GraphReader, targets []Ref, settings SettingsReader) (Nav, error) {
+	nav, err := r.rawCollectionForTargets(record, route, reader, targets, settings)
 	if err != nil {
 		return nav, err
 	}
@@ -250,7 +427,7 @@ func (r Region) collectionForTargets(record Record, route Route, reader GraphRea
 	return nav, nil
 }
 
-func (r Region) rawCollectionForTargets(record Record, route Route, reader GraphReader, targets []Ref) (Nav, error) {
+func (r Region) rawCollectionForTargets(record Record, route Route, reader GraphReader, targets []Ref, settings SettingsReader) (Nav, error) {
 	if r.projection != nil {
 		rows, err := r.projection(route, record)
 		return NewNav(r.title, r.source.Refine(rows)), err
@@ -279,7 +456,7 @@ func (r Region) rawCollectionForTargets(record Record, route Route, reader Graph
 	if r.source.From == SourceQuery {
 		return r.source.followQuery(r.title, record, reader)
 	}
-	return r.source.RelatedNavForTargets(r.title, record, route, reader, targets)
+	return r.source.RelatedNavWithSettings(r.title, record, route, reader, targets, settings)
 }
 
 // PropertyRows projects the items of a record property as collection rows.

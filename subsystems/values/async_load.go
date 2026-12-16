@@ -70,6 +70,7 @@ type scopedNavEntry struct {
 	rev      int64
 	revision queryRevision
 	targets  []Ref
+	draft    *TextInput // the follower's unsent text for this record
 }
 
 type followedPageEntry struct {
@@ -523,6 +524,7 @@ func (s Screen) SyncCollectionsAsync() (Screen, []Effect, error) {
 			continue
 		}
 		s, page, effects = s.syncCollectionFollowerAsync(page, follower, rev, effects)
+		page = page.UpdateRegion(follower.ID(), func(cur Region) Region { return cur.addressDraft(page.reader) })
 	}
 	for _, host := range page.Regions() {
 		child, ok := host.InnerTabs().ActivePage()
@@ -922,7 +924,7 @@ func (s Screen) ApplyRegionLoaded(ev RegionLoadedEvent) (Screen, bool) {
 		return next, true
 	}
 	s = s.UpdateRegion(ev.RegionID, func(cur Region) Region {
-		return cur.hydrateCollectionFollow(ev.Nav, ev.Ref, ev.Rev, ev.Targets)
+		return cur.hydrateCollectionFollow(ev.Nav, ev.Ref, ev.Rev, ev.Targets).addressDraft(page.reader)
 	})
 	return s, true
 }

@@ -147,13 +147,24 @@ func newPrimitiveEditor(in values.ViewInput, ctx textEditorContext) values.TextI
 			return matchingCompletions(source.options(ctx, q.Text), q.Text)
 		}).WithAcceptSubmits(args.Bool("submitOnAccept", false))
 	}
+	editor = editor.Addressable(values.Map(args))
+	if in.Record != nil {
+		editor = editor.AddressedTo(*in.Record, ctx.reader)
+	}
 	return configureInputActivation(editor, args, ctx.settings)
 }
 
+// editorSubmit runs the configured verb with $step.input, the text, and
+// $step.recipient, the record the draft was mounted for.
 func editorSubmit(args values.Args) func(values.RunState, string) values.RunState {
 	command := textSubmitCommand(args)
 	return func(rs values.RunState, text string) values.RunState {
-		rs = rs.WithValue("input", text)
+		recipient, _ := rs.Screen().FocusedRecipient()
+		var addressed any
+		if !recipient.IsZero() {
+			addressed = recipient
+		}
+		rs = rs.WithValue("recipient", addressed).WithValue("input", text)
 		if command.Verb != "" {
 			return rs.Invoke(command)
 		}
@@ -324,6 +335,9 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 		input.Facts["selectedValue"] = editor.SelectedValue()
 	}
 	kids := []ochazukeui.ViewNode{input}
+	if label := editor.RecipientLabel(); label != "" && args.Bool("showRecipient", false) {
+		kids = append([]ochazukeui.ViewNode{textNode(id+"/recipient", label, args.String("recipientTone", "muted"))}, kids...)
+	}
 	if len(choices) > 0 {
 		kids = append(kids, completionList(id, choices, active, args))
 	}
