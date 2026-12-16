@@ -9,7 +9,12 @@
     "pipeline.config",
     "lane",
     "project",
-    "checklist"
+    "checklist",
+    "task",
+    "pane",
+    "pipeline.step",
+    "document",
+    "kickoffPane"
   ],
   "defaultColumns": [
     "title",
@@ -81,6 +86,15 @@
         "lane"
       ],
       "description": "Lane tracking this pipeline run"
+    },
+    {
+      "name": "kickoffPane",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "Pane that started this pipeline run"
     },
     {
       "name": "project",
@@ -367,6 +381,21 @@
       "linkFrom": [
         {
           "field": "lane",
+          "match": "id",
+          "extract": "[^:]+$"
+        }
+      ]
+    },
+    {
+      "kind": "kickoffPane",
+      "title": "Kickoff Pane",
+      "targetKinds": [
+        "pane"
+      ],
+      "direction": "outgoing",
+      "linkFrom": [
+        {
+          "field": "kickoffPane",
           "match": "id",
           "extract": "[^:]+$"
         }

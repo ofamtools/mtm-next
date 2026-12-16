@@ -1,0 +1,66 @@
+{
+  "id": "pipeline_run",
+  "title": "Pipeline Run",
+  "titleFrom": "record",
+  "description": "Follow a pipeline run, its step attempts, and the records connected to it.",
+  "layout": "rows",
+  "live": true,
+  "focus": "run",
+  "regions": [
+    {
+      "id": "run",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "heightPct": 25,
+      "columns": ["title"],
+      "source": {"from": "record"},
+      "outline": {
+        "richHeader": {
+          "badges": ["runStatus"],
+          "related": [
+            {"kind": "pipeline.step", "status": "stepStatus"}
+          ],
+          "actions": [
+            {"label": "Dispatch", "command": "pipeline.step.dispatch", "args": {"run": "$ref"}},
+            {"label": "Pause", "command": "pipeline.run.pause", "args": {"run": "$ref"}},
+            {"label": "Cancel", "command": "pipeline.run.cancel", "args": {"run": "$ref"}},
+            {"label": "Check", "command": "pipeline.check", "args": {"run": "$ref"}},
+            {"label": "QA", "command": "pipeline.qa.open", "args": {"run": "$ref"}},
+            {"label": "Conflicts", "command": "pipeline.conflicts", "args": {"run": "$ref"}},
+            {"label": "All Properties", "command": "record.inspect", "args": {"ref": "$ref"}}
+          ]
+        }
+      }
+    },
+    {
+      "id": "steps",
+      "title": "Step Timeline",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "heightPct": 35,
+      "columns": ["title", "stepStatus", "attempt"],
+      "source": {"from": "related", "kind": "pipeline.step", "sortBy": "stepSeq"}
+    },
+    {
+      "id": "related",
+      "title": "Run Context",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "columns": ["title", "laneStatus", "runStatus"],
+      "source": {
+        "from": "related",
+        "via": ["pipeline.step"],
+        "groups": [
+          {"label": "Lanes", "related": ["lane"]},
+          {"label": "Panes", "related": ["pane"]},
+          {"label": "Documents", "related": ["document"]},
+          {"label": "Artifacts", "related": ["artifact"]},
+          {"label": "QA Checklist", "related": ["qaChecklist"], "subjectOnly": true}
+        ]
+      }
+    }
+  ]
+}
