@@ -284,7 +284,7 @@ func resolveRunInputs(reader values.GraphReader, spec RunSpec) ([]ResolvedStage,
 			return nil, values.Ref{}, false, fmt.Errorf("pipeline: load config %s: %w", spec.ConfigRef, err)
 		}
 		if pipelineRef.IsZero() {
-			pipelineRef = refField(cfgRec, "pipeline")
+			pipelineRef = resolveKindRef(reader, cfgRec, "pipeline", KindPipeline)
 		}
 		cfgDefaults = StageOverride{
 			AgentProfile:   stringField(cfgRec, "defaultAgent"),
@@ -342,6 +342,25 @@ func configRequireQA(cfgRec values.Record) *bool {
 	return nil
 }
 
+func resolveKindRef(reader values.GraphReader, rec values.Record, name, kind string) values.Ref {
+	if ref := refField(rec, name); !ref.IsZero() {
+		return ref
+	}
+	raw := strings.TrimSpace(rec.Field(name).DisplayText())
+	if raw == "" || reader == nil {
+		return values.Ref{}
+	}
+	if set, err := reader.Query(values.QuerySpec{Kind: kind, Where: values.Map{"slug": raw}}); err == nil {
+		if found, ok := set.First(); ok {
+			return found.Ref()
+		}
+	}
+	if found, err := reader.Load(values.Ref{Kind: kind, ID: raw}); err == nil {
+		return found.Ref()
+	}
+	return values.Ref{}
+}
+
 func loadStageEntry(reader values.GraphReader, entry string) (StageSpec, bool, error) {
 	if ref, ok := values.ParseRef(entry); ok {
 		rec, err := reader.Load(ref)
@@ -355,6 +374,9 @@ func loadStageEntry(reader values.GraphReader, entry string) (StageSpec, bool, e
 		return StageSpec{}, false, err
 	}
 	if rec, ok := set.First(); ok {
+		return stageSpecFromRecord(rec), true, nil
+	}
+	if rec, err := reader.Load(values.Ref{Kind: KindStage, ID: entry}); err == nil {
 		return stageSpecFromRecord(rec), true, nil
 	}
 	return StageSpec{}, false, nil

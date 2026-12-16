@@ -751,6 +751,60 @@ func TestRefineDocProjectField(t *testing.T) {
 	}
 }
 
+func TestPipelineStartResolvesBareSlugPipelineAndFocusedConfig(t *testing.T) {
+	t.Parallel()
+	proto, steps := newPipelineTestPrototype(t)
+	runPipelineStep(t, steps, "pipeline.presets.seed", values.Args{})
+
+	proj, err := proto.Records().Create("project", values.Map{
+		"title":      "Demo Repo",
+		"defaultDir": "/tmp/demo-repo",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := proto.Records().Create(pipeline.KindConfig, values.Map{
+		"title":            "Custom Bare Slug Config",
+		"slug":             "custom-bare-slug",
+		"pipeline":         "og-pipeline-3-7step",
+		"defaultModel":     "neon-architect",
+		"project":          proj.Ref().ID,
+		"defaultRequireQA": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Direct pipeline.start with a config storing a bare pipeline slug & bare project ID.
+	rs, started := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.start", values.Args{
+		"config": cfg.Ref(),
+	})
+	assertToast(t, rs, "success", "Started pipeline run:")
+	runRef, _ := started["run"].(values.Ref)
+	runRec := mustLoadPipelineRecord(t, proto, runRef)
+	if got, _ := runRec.Field("pipeline").AsRef(); got.ID != "og-pipeline-3-7step" {
+		t.Fatalf("run pipeline = %v, want pipeline:og-pipeline-3-7step", got)
+	}
+	if got, _ := runRec.Field("project").AsRef(); got != proj.Ref() {
+		t.Fatalf("run project = %v, want %v", got, proj.Ref())
+	}
+	if got := runRec.Field("repoPath").DisplayText(); got != "/tmp/demo-repo" {
+		t.Fatalf("run repoPath = %q, want /tmp/demo-repo", got)
+	}
+
+	// 2. Starting argless while focused on a pipeline.config record uses that config directly.
+	indexPage, err := proto.UI().Open(values.Route{View: "index", Params: values.Map{"kind": pipeline.KindConfig}})
+	if err != nil {
+		t.Fatalf("open pipeline.config index: %v", err)
+	}
+	screen := values.NewScreen(indexPage, "default", values.Size{Width: 120, Height: 40})
+	focusedRS, focusedOut := runPipelineStepWithState(t, steps, values.RunState{}.WithScreen(screen), "pipeline.start", values.Args{})
+	assertToast(t, focusedRS, "success", "Started pipeline run:")
+	if r, ok := focusedOut["run"].(values.Ref); !ok || r.IsZero() {
+		t.Fatalf("argless pipeline.start on focused pipeline.config did not start run: %+v", focusedOut)
+	}
+}
+
 func mustLoadPipelineRecord(t *testing.T, proto *Prototype, ref values.Ref) values.Record {
 	t.Helper()
 	rec, err := proto.Records().Load(ref)

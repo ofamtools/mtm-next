@@ -57,33 +57,59 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 	if err != nil {
 		return rs.Fail(fmt.Errorf("pipeline.start: %w", err))
 	}
+	if pipeRef.IsZero() && cfgRef.IsZero() && len(stages) == 0 && len(rs.Screen().Layers()) > 0 {
+		if _, region := rs.Screen().Top().Page().FocusedLeaf(); true {
+			if sel, ok := region.Selected(); ok && !sel.Ref().IsZero() {
+				switch sel.Kind() {
+				case pipeline.KindConfig:
+					cfgRef = sel.Ref()
+				case pipeline.KindPipeline:
+					pipeRef = sel.Ref()
+				}
+			}
+		}
+	}
 	if pipeRef.IsZero() && cfgRef.IsZero() && len(stages) == 0 {
-		configs, qerr := p.reader.Query(values.QuerySpec{Kind: pipeline.KindConfig, SortBy: "title"})
+		choices, qerr := p.reader.Query(values.QuerySpec{Kind: pipeline.KindConfig, SortBy: "title"})
 		if qerr != nil {
 			return rs.Fail(qerr)
 		}
-		if configs.Len() == 0 {
+		if choices.Len() == 0 {
+			choices, qerr = p.reader.Query(values.QuerySpec{Kind: pipeline.KindPipeline, SortBy: "title"})
+			if qerr != nil {
+				return rs.Fail(qerr)
+			}
+		}
+		if choices.Len() == 0 {
 			return p.pipelineNotify(rs, "warning", "No pipeline configs found — run Seed Defaults (pipeline.presets.seed) first")
 		}
 		if len(rs.Screen().Layers()) > 0 {
 			params := values.Map{
 				"title": "Start Pipeline",
-				"items": configs,
+				"items": choices,
 			}
 			return p.openRecordPicker(rs, "modal.picker", params, func(state values.RunState, picked values.Record) values.RunState {
 				nextArgs := make(values.Args, len(args)+1)
 				for k, v := range args {
 					nextArgs[k] = v
 				}
-				nextArgs["config"] = picked.Ref()
+				if picked.Kind() == pipeline.KindPipeline {
+					nextArgs["pipeline"] = picked.Ref()
+				} else {
+					nextArgs["config"] = picked.Ref()
+				}
 				return state.WithScreen(state.Screen().Pop()).Invoke(values.Command{
 					Verb: "pipeline.start",
 					Args: nextArgs,
 				})
 			})
 		}
-		if first, ok := configs.First(); ok {
-			cfgRef = first.Ref()
+		if first, ok := choices.First(); ok {
+			if first.Kind() == pipeline.KindPipeline {
+				pipeRef = first.Ref()
+			} else {
+				cfgRef = first.Ref()
+			}
 		}
 	}
 	tasks := refList(args["tasks"])
@@ -125,6 +151,19 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 					taskRec.Field("baseDir").DisplayText(),
 					taskRec.Field("repoPath").DisplayText(),
 				))
+			}
+		}
+	}
+	if projRef.IsZero() && !cfgRef.IsZero() && p.reader != nil {
+		if cfgRec, lerr := p.reader.Load(cfgRef); lerr == nil {
+			if pref, ok := cfgRec.Field("project").AsRef(); ok && !pref.IsZero() {
+				projRef = pref
+			} else if raw := strings.TrimSpace(cfgRec.Field("project").DisplayText()); raw != "" {
+				if parsed, ok := values.ParseRef(raw); ok {
+					projRef = parsed
+				} else if loaded, err := p.reader.Load(values.Ref{Kind: "project", ID: raw}); err == nil {
+					projRef = loaded.Ref()
+				}
 			}
 		}
 	}
