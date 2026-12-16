@@ -7,14 +7,22 @@ import (
 	"strings"
 )
 
-// OutlineGutterColumn describes a fixed-width row cell. A nonempty CountPrefix
-// presents the number of distinct matches across Sources, otherwise the first
-// source that supplies a value wins.
+// OutlineGutterColumn describes a fixed-width row cell. Present picks how the
+// matches across Sources show (see work_dots.go): "first" (the default) is the
+// first source that supplies a value, "count" (the default when CountPrefix
+// is set) the number of distinct matches, "dots" one glyph per match and
+// "parts" toned numeric segments summed over the matches.
 type OutlineGutterColumn struct {
 	Width       int                   `json:"width"`
 	Tone        string                `json:"tone,omitempty"`
 	CountPrefix string                `json:"countPrefix,omitempty"`
 	Sources     []OutlineGutterSource `json:"sources"`
+	// Enabled false drops the column from the row; nil keeps it.
+	Enabled *bool `json:"enabled,omitempty"`
+	// CollapseEmpty drops the column when it is empty on every row, so a
+	// tree without matches does not reserve its width.
+	CollapseEmpty bool `json:"collapseEmpty,omitempty"`
+	WorkDots
 }
 
 // OutlineGutterSource selects properties from the row, its outline ancestors,
@@ -32,8 +40,10 @@ type OutlineGutterSource struct {
 
 // ProjectGutters projects value cells without coupling the graph to a widget.
 // Read each distinct path in batches across the outline, including shared
-// prefixes. Counts deduplicate a record reachable by more than one path.
-func (o Outline) ProjectGutters(rows []Record, columns []OutlineGutterColumn) (map[Ref][]ChoiceOption, error) {
+// prefixes. Counts and dots deduplicate a record reachable by more than one
+// path. Each column yields toned runs: one for first and count, several for
+// dots and parts.
+func (o Outline) ProjectGutters(rows []Record, columns []OutlineGutterColumn) (map[Ref][][]ChoiceOption, error) {
 	if len(rows) == 0 || len(columns) == 0 {
 		return nil, nil
 	}
@@ -61,9 +71,9 @@ func (o Outline) ProjectGutters(rows []Record, columns []OutlineGutterColumn) (m
 			}
 		}
 	}
-	result := make(map[Ref][]ChoiceOption, len(rows))
+	result := make(map[Ref][][]ChoiceOption, len(rows))
 	for _, record := range rows {
-		cells := make([]ChoiceOption, len(columns))
+		cells := make([][]ChoiceOption, len(columns))
 		for i, column := range columns {
 			cells[i] = graph.cell(record, column)
 		}
@@ -119,8 +129,40 @@ func (g gutterGraph) load(path []string) error {
 	return nil
 }
 
-func (g gutterGraph) cell(row Record, column OutlineGutterColumn) ChoiceOption {
+func (g gutterGraph) cell(row Record, column OutlineGutterColumn) []ChoiceOption {
+	present := column.presentation()
+	matches := g.matched(row, column, present != GutterPresentFirst)
+	switch present {
+	case GutterPresentCount:
+		if len(matches) == 0 {
+			return nil
+		}
+		return []ChoiceOption{{Label: column.CountPrefix + strconv.Itoa(len(matches)), Tone: column.Tone}}
+	case GutterPresentDots:
+		return column.dots(row, matches)
+	case GutterPresentParts:
+		return column.parts(matches)
+	}
+	for _, match := range matches {
+		if value := match.source.value(match.record, column.Tone); value.Label != "" {
+			return []ChoiceOption{value}
+		}
+	}
+	return nil
+}
+
+// gutterMatch is one record a column source matched, with that source.
+type gutterMatch struct {
+	record Record
+	source OutlineGutterSource
+}
+
+// matched lists the records the column's sources match for row, in source
+// order. With distinct, a record reachable through several sources or paths
+// counts once; without it each source tries the record for its own field.
+func (g gutterGraph) matched(row Record, column OutlineGutterColumn, distinct bool) []gutterMatch {
 	seen := map[Ref]bool{}
+	var out []gutterMatch
 	for _, source := range column.Sources {
 		path := g.paths[strings.Join(source.Path, "\x00")]
 		candidates := path[row.Ref()]
@@ -134,22 +176,14 @@ func (g gutterGraph) cell(row Record, column OutlineGutterColumn) ChoiceOption {
 			candidates = preferGutterRecord(candidates, prefer)
 		}
 		for _, candidate := range candidates {
-			if !g.matches(source, candidate) {
+			if (distinct && seen[candidate.Ref()]) || !g.matches(source, candidate) {
 				continue
 			}
-			if column.CountPrefix != "" {
-				seen[candidate.Ref()] = true
-				continue
-			}
-			if value := source.value(candidate, column.Tone); value.Label != "" {
-				return value
-			}
+			seen[candidate.Ref()] = true
+			out = append(out, gutterMatch{record: candidate, source: source})
 		}
 	}
-	if len(seen) > 0 {
-		return ChoiceOption{Label: column.CountPrefix + strconv.Itoa(len(seen)), Tone: column.Tone}
-	}
-	return ChoiceOption{}
+	return out
 }
 
 func preferGutterRecord(records []Record, ref Ref) []Record {

@@ -3,7 +3,8 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
+	"maps"
+	"slices"
 	"unicode"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -42,7 +43,7 @@ func prepareOutlineGutters(in values.ViewInput, _ *values.Region, prep *viewPrep
 		}
 	}
 	records := set.Items()
-	encoded, err := json.Marshal(in.Params["rowGutters"])
+	encoded, err := outlineGutterConfig(in)
 	if err != nil {
 		return
 	}
@@ -68,7 +69,7 @@ func (r *ViewRegistry) buildOutlineTree(in values.ViewInput, outline values.Outl
 		if prepared, ok := in.Params[paramOutlineGutters].(preparedOutlineGutters); ok {
 			gutters, err = prepared.cells, prepared.err
 		} else {
-			gutters, err = projectOutlineGutters(outline, records, in.Params["rowGutters"])
+			gutters, err = projectOutlineGutters(outline, records, in)
 		}
 		if err != nil {
 			return ochazukeui.ViewNode{}, err
@@ -87,69 +88,137 @@ func (r *ViewRegistry) buildOutlineTree(in values.ViewInput, outline values.Outl
 	return node, nil
 }
 
-func projectOutlineGutters(outline values.Outline, rows []values.Record, config any) (map[values.Ref][]ochazukeui.GutterCell, error) {
-	encoded, err := json.Marshal(config)
+func projectOutlineGutters(outline values.Outline, rows []values.Record, in values.ViewInput) (map[values.Ref][]ochazukeui.GutterCell, error) {
+	encoded, err := outlineGutterConfig(in)
 	if err != nil {
-		return nil, fmt.Errorf("outline row gutters: %w", err)
+		return nil, err
 	}
 	return projectOutlineGuttersEncoded(outline, rows, encoded)
 }
 
+// outlineGutterConfig encodes the region's rowGutters. A column's
+// "fromParams" map fills any of its options from a view param of the region
+// (and so from a setting through viewParamSettings). The encoding is also the
+// prepared cells' cache key, so a changed param reprojects.
+func outlineGutterConfig(in values.ViewInput) ([]byte, error) {
+	raw, isList := in.Params["rowGutters"].([]any)
+	if !isList {
+		encoded, err := json.Marshal(in.Params["rowGutters"])
+		if err != nil {
+			return nil, fmt.Errorf("outline row gutters: %w", err)
+		}
+		return encoded, nil
+	}
+	resolved := make([]any, 0, len(raw))
+	for _, entry := range raw {
+		column, ok := entry.(map[string]any)
+		from, hasFrom := column["fromParams"].(map[string]any)
+		if !ok || !hasFrom {
+			resolved = append(resolved, entry)
+			continue
+		}
+		column = maps.Clone(column)
+		for option, param := range from {
+			if name, ok := param.(string); ok {
+				if value, set := in.Params[name]; set {
+					column[option] = value
+				}
+			}
+		}
+		resolved = append(resolved, column)
+	}
+	encoded, err := json.Marshal(resolved)
+	if err != nil {
+		return nil, fmt.Errorf("outline row gutters: %w", err)
+	}
+	return encoded, nil
+}
+
+// projectOutlineGuttersEncoded drops columns whose enabled option is false,
+// and a collapseEmpty column that is empty on every row.
 func projectOutlineGuttersEncoded(outline values.Outline, rows []values.Record, encoded []byte) (map[values.Ref][]ochazukeui.GutterCell, error) {
 	var columns []values.OutlineGutterColumn
 	if err := json.Unmarshal(encoded, &columns); err != nil {
 		return nil, fmt.Errorf("outline row gutters: %w", err)
 	}
+	columns = slices.DeleteFunc(columns, func(column values.OutlineGutterColumn) bool { return !column.On() })
 	projected, err := outline.ProjectGutters(rows, columns)
 	if err != nil {
 		return nil, err
 	}
+	shown := make([]bool, len(columns))
+	for _, runsByColumn := range projected {
+		for i, runs := range runsByColumn {
+			shown[i] = shown[i] || slices.ContainsFunc(runs, func(run values.ChoiceOption) bool { return run.Label != "" })
+		}
+	}
+	if !slices.Contains(shown, true) {
+		return nil, nil
+	}
 	gutters := make(map[values.Ref][]ochazukeui.GutterCell, len(projected))
-	visible := false
-	for ref, valuesByColumn := range projected {
+	for ref, runsByColumn := range projected {
 		var cells []ochazukeui.GutterCell
-		for i, value := range valuesByColumn {
-			visible = visible || value.Label != ""
-			if i > 0 {
+		placed := false
+		for i, runs := range runsByColumn {
+			if columns[i].CollapseEmpty && !shown[i] {
+				continue
+			}
+			if placed {
 				cells = append(cells, ochazukeui.GutterCell{})
 			}
-			cells = append(cells, outlineGutterCells(value, columns[i].Width)...)
+			placed = true
+			cells = append(cells, outlineGutterCells(runs, columns[i].Width)...)
 		}
 		gutters[ref] = cells
-	}
-	if !visible {
-		return nil, nil
 	}
 	return gutters, nil
 }
 
 // The tree reserves one display cell per glyph. Pad every configured column
-// to its exact width, and use an ellipsis when a glyph cannot fit its cell.
-func outlineGutterCells(value values.ChoiceOption, width int) []ochazukeui.GutterCell {
+// to its exact width, keep each run's tone on its glyphs, and end with an
+// ellipsis when the runs cannot fit.
+func outlineGutterCells(runs []values.ChoiceOption, width int) []ochazukeui.GutterCell {
 	if width <= 0 {
 		return nil
 	}
-	label := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) && !unicode.IsSpace(r) {
-			return -1
+	type glyph struct {
+		r    rune
+		tone string
+	}
+	var glyphs []glyph
+	used := 0
+	for _, run := range runs {
+		for _, r := range run.Label {
+			switch {
+			case unicode.IsSpace(r):
+				r = ' '
+			case unicode.IsControl(r):
+				continue
+			}
+			glyphs = append(glyphs, glyph{r, run.Tone})
+			used += graphRuneWidth(r)
 		}
-		return r
-	}, value.Label)
+	}
+	limit := width
+	if used > width {
+		limit = width - 1
+	}
 	cells := make([]ochazukeui.GutterCell, width)
 	i := 0
-	for _, r := range truncDisplay(label, width) {
-		switch graphRuneWidth(r) {
-		case 0:
-			if i > 0 && unicode.IsMark(r) {
-				cells[i-1].Glyph += string(r)
+	for _, g := range glyphs {
+		w := graphRuneWidth(g.r)
+		switch {
+		case w == 0:
+			if i > 0 && unicode.IsMark(g.r) {
+				cells[i-1].Glyph += string(g.r)
 			}
-		case 1:
-			cells[i] = ochazukeui.GutterCell{Glyph: string(r), Tone: value.Tone}
-			i++
-		default:
-			cells[i] = ochazukeui.GutterCell{Glyph: "…", Tone: value.Tone}
+			continue
+		case w > 1 || i+w > limit:
+			cells[i] = ochazukeui.GutterCell{Glyph: "…", Tone: g.tone}
 			return cells
 		}
+		cells[i] = ochazukeui.GutterCell{Glyph: string(g.r), Tone: g.tone}
+		i++
 	}
 	return cells
 }

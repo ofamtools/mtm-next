@@ -28,6 +28,9 @@ func regionTemplateRefs(rc values.RegionConfig) []string {
 			refs = append(refs, level.TemplateRef)
 		}
 	}
+	if caption := values.Args(rc.ViewParams).String("captionTemplateRef", ""); caption != "" {
+		refs = append(refs, caption)
+	}
 	return refs
 }
 

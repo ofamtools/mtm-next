@@ -686,7 +686,11 @@ func TestStartIncludesSubtasks(t *testing.T) {
 	assertEdge(run.Ref(), "task", child)
 
 	for key, value := range map[string]bool{"pipeline.lane.autoCreate": false, "pipeline.start.includeSubtasks": false} {
-		if _, err := proto.Config().Create("setting", values.Map{"id": key, "key": key, "value": value}); err != nil {
+		setting, err := proto.Config().Load(values.Ref{Kind: "setting", ID: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := setting.Set("value", value); err != nil {
 			t.Fatal(err)
 		}
 	}

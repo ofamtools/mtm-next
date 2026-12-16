@@ -103,7 +103,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("record-header", buildRecordHeader)
 	register("edit", buildEdit)
 	r.registerTableViews()
-	r.Register(AdapterFunc{Name: "swatch-grid", Fn: buildSwatchGrid, Traits: values.DefaultViewTraits("swatch-grid")})
+	r.Register(AdapterFunc{Name: "swatch-grid", Fn: buildSwatchGrid, prepare: r.prepareSwatchCaption, Traits: values.DefaultViewTraits("swatch-grid")})
 	register("collection-count", buildCollectionCount)
 	r.Register(AdapterFunc{Name: "tree", Fn: r.buildTree, prepare: prepareOutlineGutters})
 	r.Register(AdapterFunc{Name: "rich", Fn: r.buildRich, prepare: r.prepareRich})
