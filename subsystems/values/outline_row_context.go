@@ -15,7 +15,10 @@ func (o Outline) RowContext(rec Record) map[string]any {
 	if parent := o.Parent(ref); !parent.IsZero() {
 		parentKind = parent.Kind
 	}
+	style, _, _ := o.Row(rec)
+	_, drawer := o.drawers.owners[ref]
 	return map[string]any{
+		"drawer": drawer, "badge": style.Badge, "tone": style.Tone, "fields": style.Fields,
 		"depth":      o.Depth(ref) + 1,
 		"leaf":       !o.HasChildren(ref),
 		"folded":     o.Folded(ref),

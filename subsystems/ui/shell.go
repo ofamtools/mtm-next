@@ -73,7 +73,7 @@ func shellRegionNeedsIO(rc values.RegionConfig, spec values.RegionSpec, route va
 			return true
 		}
 	}
-	if rc.ScopeRef != "" || rc.ViewRef != "" || rc.TemplateRef != "" || (rc.Outline != nil && len(rc.Outline.TemplateRefs()) > 0) {
+	if rc.ScopeRef != "" || rc.ViewRef != "" || rc.TemplateRef != "" || len(regionTemplateRefs(rc)) > 0 {
 		return true
 	}
 	readsSource := rc.Source.From != values.SourceNone &&

@@ -380,10 +380,7 @@ func (a *PageAssembler) composeRegion(rc *values.RegionConfig) error {
 	if err := a.loadRegionScope(rc, rc.ScopeRef); err != nil {
 		return err
 	}
-	var outlineRefs []string
-	if rc.Outline != nil {
-		outlineRefs = rc.Outline.TemplateRefs()
-	}
+	outlineRefs := regionTemplateRefs(*rc)
 	if len(outlineRefs) == 0 && rc.ViewRef == "" && rc.TemplateRef == "" {
 		return nil
 	}
