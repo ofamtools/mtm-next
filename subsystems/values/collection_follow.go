@@ -69,7 +69,7 @@ func (p Page) syncCollectionFollower(follower Region, rev int64) (Page, error) {
 		sourceID = follower.source.ScopeFrom
 	}
 	source, _ := p.RegionByID(sourceID)
-	selected, _ := source.Selected()
+	selected, _ := source.followedBy(follower)
 	ref := selected.Ref()
 	var targets []Ref
 	if follower.source.ScopeFrom != "" {
@@ -219,8 +219,8 @@ const (
 
 // RecipientOptions are the view parameters an addressed input keeps to name
 // its recipient: recipientFormat, recipientNewAgent, recipientAgentField,
-// recipientAgentStatusField and recipientAgentDeadValues.
-var RecipientOptions = []string{"recipientFormat", "recipientNewAgent", "recipientAgentField", "recipientAgentStatusField", "recipientAgentDeadValues"}
+// recipientAgentFields, recipientAgentStatusField and recipientAgentDeadValues.
+var RecipientOptions = []string{"recipientFormat", "recipientNewAgent", "recipientAgentField", "recipientAgentFields", "recipientAgentStatusField", "recipientAgentDeadValues"}
 
 // Addressable marks t as a draft written to one record, keeping the view
 // parameters that phrase its recipient line. A follower keeps one such draft
@@ -267,24 +267,49 @@ func (t TextInput) AddressedTo(record Record, reader GraphReader) TextInput {
 	return t
 }
 
+// recipientSelf, in recipientAgentFields, names the record itself as its
+// agent: a pane row is written to that pane.
+const recipientSelf = "$self"
+
+// recipientAgentFieldsFor lists the fields that may name record's agent:
+// recipientAgentField, then recipientAgentFields for the record's kind (a
+// map of kind to fields, "*" for any kind).
+func recipientAgentFieldsFor(record Record, opts Args) []string {
+	var fields []string
+	if field := opts.String("recipientAgentField", ""); field != "" {
+		fields = append(fields, field)
+	}
+	byKind, _ := opts["recipientAgentFields"].(Map)
+	for _, key := range []string{record.Kind(), "*"} {
+		fields = append(fields, Args(Map{"f": byKind[key]}).Strings("f")...)
+	}
+	return fields
+}
+
+// recipientAgent names the first live agent record's agent fields refer to.
 func recipientAgent(record Record, reader GraphReader, opts Args) string {
-	field := opts.String("recipientAgentField", "")
-	if field == "" || reader == nil {
+	if reader == nil {
 		return ""
 	}
-	ref, ok := record.Field(field).AsRef()
-	if !ok || ref.IsZero() {
-		return ""
+	for _, field := range recipientAgentFieldsFor(record, opts) {
+		ref, ok := record.Ref(), field == recipientSelf
+		if !ok {
+			ref, ok = record.Field(field).AsRef()
+		}
+		if !ok || ref.IsZero() {
+			continue
+		}
+		agent, err := reader.Load(ref)
+		if err != nil {
+			continue
+		}
+		if status := opts.String("recipientAgentStatusField", ""); status != "" &&
+			slices.Contains(opts.Strings("recipientAgentDeadValues"), agent.Field(status).DisplayText()) {
+			continue
+		}
+		return agent.HumanTitle()
 	}
-	agent, err := reader.Load(ref)
-	if err != nil {
-		return ""
-	}
-	if status := opts.String("recipientAgentStatusField", ""); status != "" &&
-		slices.Contains(opts.Strings("recipientAgentDeadValues"), agent.Field(status).DisplayText()) {
-		return ""
-	}
-	return agent.HumanTitle()
+	return ""
 }
 
 // addressedTo returns t with no text, written to ref. Its line is named by

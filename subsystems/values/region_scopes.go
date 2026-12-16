@@ -607,6 +607,9 @@ func (r Region) Facts() Map {
 			facts[key] = value
 		}
 	}
+	for key, value := range r.dotFacts() {
+		facts[key] = value
+	}
 	return facts
 }
 

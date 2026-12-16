@@ -1,0 +1,159 @@
+{
+  "id": "overview",
+  "domain": "work",
+  "title": "Overview",
+  "description": "Newest turns, tasks, lanes, projects, panes or runs as dot rows: a one-cell schema glyph for every associated record, a pipeline phase strip when the row has a run, a pinned inspector of the focused row or dot, and a prompt that always writes to the row's pane.",
+  "layout": "rows",
+  "focus": "main",
+  "live": true,
+  "routeDefaults": {
+    "kind": "turn"
+  },
+  "routeDefaultSettings": {
+    "kind": "overview.defaultKind"
+  },
+  "inPlaceParams": [
+    "kind",
+    "chat"
+  ],
+  "regions": [
+    {
+      "id": "inspector-top",
+      "title": "Inspector",
+      "kind": "detail",
+      "mode": "overview-inspector",
+      "viewKey": "record-inspector",
+      "focusable": false,
+      "follows": "main",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 7,
+        "max": 7
+      },
+      "collapseWhen": "settings.overview.inspectorPosition != \"top\"",
+      "source": {
+        "from": "record"
+      },
+      "viewParams": {
+        "sourceFields": ["parent", "task", "pane", "lane", "project", "run"],
+        "bodyFields": ["summary", "body", "description", "prompt", "question", "text"],
+        "bodyLines": 2,
+        "hints": "h/l dots · enter open · i prompt the row's pane · y yank · g i inspect",
+        "emptyText": "Nothing focused."
+      }
+    },
+    {
+      "id": "main",
+      "titleFrom": "plural",
+      "kind": "list",
+      "mode": "overview",
+      "itemMode": "overview",
+      "baseMode": "dot-rows",
+      "baseModes": [
+        "browse"
+      ],
+      "viewKey": "dot-rows",
+      "viewParamSettings": {
+        "showPhases": "overview.showPipelinePhases"
+      },
+      "viewParams": {
+        "queryHeader": "off",
+        "showPhases": true,
+        "metaFields": ["pane", "createdAt"],
+        "emptyText": "Nothing here yet.",
+        "segments": {
+          "param": "kind",
+          "default": "turn",
+          "items": [
+            {"value": "turn", "label": "Turns", "key": "1"},
+            {"value": "task", "label": "Tasks", "key": "2"},
+            {"value": "lane", "label": "Lanes", "key": "3"},
+            {"value": "project", "label": "Projects", "key": "4"},
+            {"value": "pane", "label": "Panes", "key": "5"},
+            {"value": "pipeline.run", "label": "Runs", "key": "6"}
+          ],
+          "more": {"label": "More ▾", "key": "m", "command": "overview.pickKind"}
+        },
+        "dotRows": {
+          "kinds": ["lane", "decision", "question", "document", "ui.page", "checklist", "review_deck", "command", "context", "attachment", "note"],
+          "where": [
+            {"field": "archiveStatus", "op": "neq", "value": "archived"}
+          ],
+          "max": 16,
+          "phases": {
+            "runKind": "pipeline.run",
+            "stepKind": "pipeline.step",
+            "field": "stepStatus",
+            "universeField": "stageSlugs",
+            "distinctBy": "stageSlug",
+            "latestBy": "attempt",
+            "pending": {"label": "○", "tone": "muted"},
+            "cellWidth": 1,
+            "dotGap": 0
+          }
+        }
+      },
+      "source": {
+        "from": "query",
+        "sort": [
+          {"field": "createdAt", "desc": true}
+        ]
+      }
+    },
+    {
+      "id": "inspector",
+      "title": "Inspector",
+      "kind": "detail",
+      "mode": "overview-inspector",
+      "viewKey": "record-inspector",
+      "focusable": false,
+      "follows": "main",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 7,
+        "max": 7
+      },
+      "collapseWhen": "settings.overview.inspectorPosition != \"bottom\"",
+      "source": {
+        "from": "record"
+      },
+      "viewParams": {
+        "sourceFields": ["parent", "task", "pane", "lane", "project", "run"],
+        "bodyFields": ["summary", "body", "description", "prompt", "question", "text"],
+        "bodyLines": 2,
+        "hints": "h/l dots · enter open · i prompt the row's pane · y yank · g i inspect",
+        "emptyText": "Nothing focused."
+      }
+    },
+    {
+      "id": "prompt",
+      "title": "Prompt",
+      "kind": "detail",
+      "mode": "conversation-prompt",
+      "viewKey": "composer",
+      "follows": "main",
+      "followFocus": "row",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 6,
+        "max": 8
+      },
+      "collapseWhen": "params.chat == \"closed\" || (settings.overview.promptBar == false && params.chat != \"open\")",
+      "source": {
+        "from": "record"
+      },
+      "viewParams": {
+        "submitVerb": "conversation.reply",
+        "submitArgs": {
+          "message": "$step.input",
+          "ref": "$step.recipient"
+        },
+        "showRecipient": true,
+        "recipientAgentFields": {"turn": ["pane"], "task": ["agentDispatchedPane"], "pane": ["$self"], "lane": ["pane", "agentDispatchedPane"], "pipeline.run": ["pane"], "project": ["pane"]},
+        "placeholder": "Write to the pane of the selected row",
+        "minHeight": 3,
+        "hint": "enter sends to the row's pane (the same pane from its title or any dot), or starts a new agent · shift+enter new line · esc back to the rows · z i close"
+      }
+    }
+  ]
+}

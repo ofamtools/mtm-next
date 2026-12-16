@@ -745,16 +745,25 @@ func edgeStructuralRank(e discoveredEdge) int {
 }
 
 func recordStatusInfo(rec Record) (status, tone string) {
+	if f, ok := recordStatusField(rec); ok {
+		return fieldStatusDisplay(f)
+	}
+	return "", ""
+}
+
+// recordStatusField finds the property that states a record's status: the
+// one its schema gives the status role, a conventional status name, or any
+// other set choice property named *Status (the bookkeeping flags excepted).
+func recordStatusField(rec Record) (Field, bool) {
 	fields := rec.Fields()
 	for _, f := range fields {
 		if f.DisplayRole() == "status" && !f.IsZero() {
-			return fieldStatusDisplay(f)
+			return f, true
 		}
 	}
 	for _, name := range []string{"workStatus", "laneStatus", "agentState", "status", "state", "phase"} {
-		f := rec.Field(name)
-		if !f.IsZero() {
-			return fieldStatusDisplay(f)
+		if f := rec.Field(name); !f.IsZero() {
+			return f, true
 		}
 	}
 	for _, f := range fields {
@@ -766,10 +775,10 @@ func recordStatusInfo(rec Record) (status, tone string) {
 			continue
 		}
 		if strings.HasSuffix(f.Name, "Status") {
-			return fieldStatusDisplay(f)
+			return f, true
 		}
 	}
-	return "", ""
+	return Field{}, false
 }
 
 func fieldStatusDisplay(f Field) (string, string) {

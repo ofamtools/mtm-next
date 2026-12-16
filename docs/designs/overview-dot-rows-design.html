@@ -1,0 +1,168 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Overview dot rows design</title>
+<style>
+:root{--bg:#fbfaf7;--card:#fff;--ink:#1d2429;--mut:#5d6a72;--line:#dcdfdc;--acc:#0d6f66;--soft:#e7f1ef;--term:#10191c;--pr:#0f6fb8;--de:#b42318;--ok:#237a3b;--wa:#95600a}
+@media(prefers-color-scheme:dark){:root{--bg:#12181a;--card:#1a2225;--ink:#e6ebea;--mut:#9aa8ac;--line:#2d393d;--acc:#5ecdbf;--soft:#1d3230;--pr:#6cb8f0;--de:#ff8d80;--ok:#7ad08f;--wa:#e8b55c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:70rem;margin:auto;padding:1.5rem 1rem 5rem}
+h1{font-size:1.9rem;margin:.2rem 0 .4rem}h2{margin:2.4rem 0 .6rem;font-size:1.35rem}h4{margin:0 0 .3rem;font:600 1rem ui-monospace,monospace;overflow-wrap:anywhere}
+a{color:var(--acc)}code,pre{font-family:ui-monospace,monospace;font-size:.86em}pre{overflow:auto;background:var(--soft);padding:.6rem .8rem;border-radius:6px}
+table{width:100%;border-collapse:collapse;margin:.5rem 0}th,td{text-align:left;vertical-align:top;padding:.4rem .6rem .4rem 0;border-bottom:1px solid var(--line)}th{color:var(--mut);font-size:.85rem}
+kbd{font:600 .82em ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:.05rem .35rem;background:var(--card)}
+.kw{color:var(--pr);font-weight:600}.t{font:600 .68rem ui-monospace,monospace;padding:.12rem .4rem;border-radius:4px;background:var(--soft);color:var(--acc);white-space:nowrap;margin-left:.35rem}
+.t.cross-subsystem{color:var(--de)}.t.cross-type{color:var(--wa)}.t.badge{color:var(--ok)}
+.sym{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.8rem 1rem;margin:.6rem 0}.calls ul{list-style:none;padding:0;margin:.3rem 0}.file{font:600 1.05rem ui-monospace,monospace;margin-top:1.6rem}
+#tools{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem 0;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center}
+#index{columns:18rem;column-gap:2rem}#index details{break-inside:avoid;margin:0 0 .8rem}#index ul{list-style:none;margin:.1rem 0;padding-left:1rem}
+[hidden]{display:none!important}.hl{outline:2px solid var(--wa)}
+.term{background:var(--term);color:#d5dedd;border-radius:8px;padding:.8rem;overflow:auto;font:.84rem/1.5 ui-monospace,monospace;white-space:pre}
+</style><main>
+<h1>Overview: dot rows, segments, pinned inspector, row-scoped prompt</h1>
+<p>One page (<code>g o</code>, <code>--view overview</code>, <code>--view overview:task</code>) lists the newest turns, tasks, lanes, projects, panes or runs. Each row ends in one-cell schema glyphs for its associated records; a row with a pipeline run gets a phase strip above it. <kbd>h</kbd>/<kbd>l</kbd> focus the dots, the pinned inspector follows the focus, and the prompt always writes to the row's pane.</p>
+<div id="tools"><button id="open">Expand all</button><button id="close">Collapse all</button><label>Filter <input id="filter" type="search"></label><label>Highlight <input id="mark" type="search"></label><label><input id="cross" type="checkbox"> Cross-boundary calls only</label></div>
+
+<h2>What you see</h2>
+<div class="term">┏━ Turns ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ [ ● Turns │ Tasks │ Lanes │ Projects │ Panes │ Runs ]  More ▾          ┃
+┃   ✓▶○○○                                    ← phase strip (only with a run)
+┃ ▌ Rework the retry loop  Retry pane · 2m ago                   ▶◆•☑  ┃
+┃   Find the retry bug     Retry pane · 9m ago                          ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+╭─ Inspector (pinned, fixed height) ───────────────────────────────────╮
+│ Document  Retry spec                                                 │
+│ updated just now · task: Retry task                                  │
+│ Back off on every retry.                                             │
+│ h/l dots · enter open · i prompt the row's pane · y yank             │
+╰──────────────────────────────────────────────────────────────────────╯
+╭─ Prompt ─────────────────────────────────────────────────────────────╮
+│ To Retry pane on Rework the retry loop   ← same with row or any dot  │
+╰──────────────────────────────────────────────────────────────────────╯</div>
+
+<h2>Keys</h2>
+<table><thead><tr><th>Where</th><th>Key</th><th>Does</th><th>Verb</th></tr></thead><tbody>
+<tr><td>Anywhere</td><td><kbd>g</kbd> <kbd>o</kbd></td><td>Open Overview</td><td><code>app.openOverview</code></td></tr>
+<tr><td>dot-rows</td><td><kbd>l</kbd>/<kbd>h</kbd></td><td>Next / previous dot; left of dot 1 is the row</td><td><code>dots.next</code> <code>dots.prev</code></td></tr>
+<tr><td>dot-rows</td><td><kbd>esc</kbd></td><td>Back to the row (only while a dot is focused)</td><td><code>dots.row</code></td></tr>
+<tr><td>overview</td><td><kbd>1</kbd>..<kbd>6</kbd>, <kbd>7</kbd></td><td>Segment in place; 7 picks any noun</td><td><code>query.setParameter</code> <code>overview.pickKind</code></td></tr>
+<tr><td>overview</td><td><kbd>&lt;</kbd>/<kbd>&gt;</kbd></td><td>Previous / next segment (wraps)</td><td><code>segments.cycle</code></td></tr>
+<tr><td>overview</td><td><kbd>i</kbd>, <kbd>c</kbd>, <kbd>z</kbd> <kbd>i</kbd></td><td>Focus prompt; toggle prompt</td><td><code>overview.prompt</code> <code>overview.chat.toggle</code></td></tr>
+<tr><td>Mouse</td><td>click</td><td>Segment, row title or a dot</td><td><code>query.setParameter</code> <code>dots.focus</code></td></tr>
+</tbody></table>
+
+<h2>How it is put together</h2>
+<pre class="mermaid">flowchart LR
+  subgraph data[data store]
+    S[(records + relations)]
+  end
+  subgraph values[subsystems/values]
+    P[ProjectDotRows] -->|strip| W[OutlineGutterColumn.strip]
+    R[Region dot focus] --> P
+    R -->|Selected| F[Page.FollowedRecord / followedBy]
+    C[SegmentedControl]
+  end
+  subgraph ui[subsystems/ui]
+    PR[prepareDotRows] --> P
+    B[buildDotRows] -. pure .-> V((ViewNode))
+    I[record-inspector] -. pure .-> V
+    SC[segmentedControl header] --> C
+  end
+  S -->|ReadRelatedBatch| P
+  F -->|followFocus=row| Prompt[composer: row's pane]
+  F -->|follows main| I
+</pre>
+<p><strong>Instances are data.</strong> <code>overview.json</code> declares the kinds, the phase strip, the segments, the inspector regions (one per position) and the prompt. Any page can use <code>dot-rows</code>, <code>segments</code>, <code>record-inspector</code> or <code>followFocus</code>.</p>
+<p><strong>Zero store reads at paint.</strong> <code>prepareDotRows</code> and <code>prepareRecordInspector</code> resolve every dot, meta line and source title before <code>Build</code>.</p>
+<p><strong>Same pane from anywhere on the line.</strong> The prompt follows the main list with <code>followFocus: "row"</code>, so a focused dot never changes its recipient.</p>
+
+<h2>Symbol Index</h2>
+<nav id="index">
+<details open><summary><code>subsystems/values/dot_rows.go</code></summary><ul>
+<li><a href="#DotRowsConfig"><span class="kw">struct</span> DotRowsConfig</a></li><li><a href="#DotPhases"><span class="kw">struct</span> DotPhases</a></li>
+<li><a href="#Dot"><span class="kw">struct</span> Dot · DotRow</a></li><li><a href="#ProjectDotRows"><span class="kw">func</span> ProjectDotRows</a></li>
+<li><a href="#recordDot"><span class="kw">func</span> recordDot · oneCellGlyph</a></li></ul></details>
+<details open><summary><code>subsystems/values/region_dots.go</code></summary><ul>
+<li><a href="#dotFocusState"><span class="kw">struct</span> dotFocusState</a></li><li><a href="#stepDot"><span class="kw">method</span> Region.stepDot · focusDot · focusRowDot</a></li>
+<li><a href="#followedBy"><span class="kw">method</span> Region.followedBy · SelectedRow</a></li><li><a href="#dotCapabilities"><span class="kw">method</span> Region.dotCapabilities · dotFacts</a></li></ul></details>
+<details open><summary><code>subsystems/values/segmented_control.go</code></summary><ul>
+<li><a href="#SegmentedControl"><span class="kw">struct</span> SegmentedControl · Segment · SegmentAction</a></li><li><a href="#Cycle"><span class="kw">method</span> Active · Command · Cycle</a></li></ul></details>
+<details open><summary><code>subsystems/values/pageconfig.go</code> (extended)</summary><ul>
+<li><a href="#RouteDefaultSettings"><span class="kw">field</span> PageConfig.RouteDefaultSettings · ApplyRouteDefaultsWith</a></li><li><a href="#FollowFocus"><span class="kw">field</span> RegionConfig.FollowFocus</a></li></ul></details>
+<details open><summary><code>subsystems/ui/dot_rows.go</code></summary><ul>
+<li><a href="#prepareDotRows"><span class="kw">func</span> prepareDotRows</a></li><li><a href="#buildDotRows"><span class="kw">func</span> buildDotRows · dotRowPaint</a></li></ul></details>
+<details open><summary><code>subsystems/ui/record_inspector.go</code></summary><ul>
+<li><a href="#buildRecordInspector"><span class="kw">func</span> prepareRecordInspector · buildRecordInspector</a></li></ul></details>
+<details open><summary><code>subsystems/ui/segmented_control.go</code> · <code>subsystems/segmented_control.go</code></summary><ul>
+<li><a href="#projectSegmentedControl"><span class="kw">func</span> projectSegmentedControl</a></li><li><a href="#stepCycleSegments"><span class="kw">method</span> Prototype.stepCycleSegments</a></li></ul></details>
+<details open><summary><code>subsystems/values/collection_follow.go</code> (extended)</summary><ul>
+<li><a href="#recipientAgent"><span class="kw">func</span> recipientAgentFieldsFor · recipientAgent</a></li></ul></details>
+</nav>
+
+<h2>Detail cards</h2>
+<div id="cards">
+<div class="file">subsystems/values/dot_rows.go</div>
+<div class="sym" id="DotRowsConfig"><h4>struct DotRowsConfig<span class="t badge">PURE DATA</span></h4><p><code>kinds</code> (one-hop relations), <code>where</code>, <code>max</code>, <code>phases</code>. Read from the <code>dotRows</code> view param; <code>showPhases</code> (a setting through <code>viewParamSettings</code>) switches the strip.</p></div>
+<div class="sym" id="DotPhases"><h4>struct DotPhases<span class="t badge">PURE DATA</span></h4><p>Run kind, step kind, status field, and an embedded <code>WorkDots</code> (universe, distinct/latest, pending, cell width 1, gap 0).</p></div>
+<div class="sym" id="Dot"><h4>struct Dot · DotRow<span class="t badge">ZERO BEHAVIOR</span></h4><p>Real <code>Ref</code>, one-cell glyph, tone, label, phase/pending marks. <code>DotRow.Dots()</code> is the h/l order: phases then related.</p></div>
+<div class="sym" id="ProjectDotRows"><h4>func ProjectDotRows</h4><div class="calls"><ul>
+<li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>ReadRelatedBatch</code> (graph reader, batched per hop)</li>
+<li><span class="t">INTERNAL</span> <code>recordDot</code>, <code>matchesAll</code>, <code>projectPhaseDots</code>, <code>newestRecord</code></li>
+<li><span class="t cross-type">CROSS-TYPE</span> <code>OutlineGutterColumn.strip</code> (shared with gutter dots columns)</li></ul></div></div>
+<div class="sym" id="recordDot"><h4>func recordDot · oneCellGlyph<span class="t badge">PURE</span></h4><div class="calls"><ul>
+<li><span class="t cross-type">CROSS-TYPE</span> <code>Record.StatusField</code>, <code>Field.Choice</code>, <code>Record.Schema</code></li></ul></div><p>Status choice icon + tone when the noun is stateful, else the noun's icon; any glyph wider than one cell falls back to its first narrow rune or <code>•</code>.</p></div>
+
+<div class="file">subsystems/values/region_dots.go</div>
+<div class="sym" id="dotFocusState"><h4>struct dotFocusState<span class="t badge">ZERO EXPORTED FIELDS</span></h4><p>Row ref, one-based index, count, focused record. Cleared by any row motion; kept across live refresh.</p></div>
+<div class="sym" id="stepDot"><h4>method Region.stepDot · focusDot · focusRowDot</h4><div class="calls"><ul>
+<li><span class="t">INTERNAL</span> <code>RowDots</code>, <code>loadDotRecord</code></li><li><span class="t cross-type">CROSS-TYPE</span> <code>Nav.Selected</code>, <code>Nav.atIndex</code></li><li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>GraphReader.Load</code> (key time, never paint)</li></ul></div></div>
+<div class="sym" id="followedBy"><h4>method Region.followedBy · SelectedRow</h4><div class="calls"><ul><li><span class="t">INTERNAL</span> <code>Selected</code>, <code>SelectedRow</code></li></ul></div><p>Used by <code>Page.FollowedRecord</code> and <code>syncCollectionFollower</code>: <code>followFocus: "row"</code> sees the row; any other follower sees the focused dot.</p></div>
+<div class="sym" id="dotCapabilities"><h4>method Region.dotCapabilities · dotFacts</h4><div class="calls"><ul><li><span class="t">INTERNAL</span> <code>collectionCapability</code>, <code>stepDot</code>, <code>focusDot</code>, <code>focusRowDot</code></li></ul></div><p>Facts <code>dotFocused</code>, <code>dotIndex</code>, <code>dotCount</code> guard <kbd>esc</kbd>.</p></div>
+
+<div class="file">subsystems/values/segmented_control.go</div>
+<div class="sym" id="SegmentedControl"><h4>struct SegmentedControl · Segment · SegmentAction<span class="t badge">PURE DATA</span></h4><p>Any region's <code>segments</code> view param: <code>param</code>, <code>items</code>, <code>default</code>, <code>more</code>.</p></div>
+<div class="sym" id="Cycle"><h4>method Active · Command · Cycle<span class="t badge">PURE</span></h4><div class="calls"><ul><li><span class="t">INTERNAL</span> <code>cycleIndex</code></li></ul></div></div>
+
+<div class="file">subsystems/values/pageconfig.go</div>
+<div class="sym" id="RouteDefaultSettings"><h4>field RouteDefaultSettings · ApplyRouteDefaultsWith</h4><p>Unset route params read from settings ahead of <code>routeDefaults</code>; the loader applies it on every open, so <code>overview.defaultKind</code> picks the rows.</p></div>
+<div class="sym" id="FollowFocus"><h4>field RegionConfig.FollowFocus<span class="t badge">ARGLESS</span></h4><p><code>""</code> follows the focus, <code>"row"</code> the selected row.</p></div>
+
+<div class="file">subsystems/ui/dot_rows.go</div>
+<div class="sym" id="prepareDotRows"><h4>func prepareDotRows</h4><div class="calls"><ul>
+<li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>values.ProjectDotRows</code>, <code>values.DecodeDotRowsConfig</code>, <code>Region.DotFocus</code></li>
+<li><span class="t">INTERNAL</span> <code>prepareValue</code> (cached by refs, config and reader revision), <code>dotRowMeta</code></li></ul></div></div>
+<div class="sym" id="buildDotRows"><h4>func buildDotRows · dotRowPaint<span class="t badge">PURE</span></h4><div class="calls"><ul><li><span class="t">INTERNAL</span> <code>phaseLine</code>, <code>mainLine</code>, <code>dotRun</code>, <code>inlineRunsNode</code></li></ul></div><p>Phase line only when the row has phases; glyph strip right-aligned on the main line; every dot a clickable link to <code>dots.focus</code>.</p></div>
+
+<div class="file">subsystems/ui/record_inspector.go</div>
+<div class="sym" id="buildRecordInspector"><h4>func prepareRecordInspector · buildRecordInspector<span class="t badge">PURE BUILD</span></h4><div class="calls"><ul><li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>GraphReader.Load</code> (prepare only)</li><li><span class="t cross-type">CROSS-TYPE</span> <code>Record.StatusField</code>, <code>Field.Choice</code></li></ul></div></div>
+
+<div class="file">subsystems/ui/segmented_control.go · subsystems/segmented_control.go</div>
+<div class="sym" id="projectSegmentedControl"><h4>func projectSegmentedControl<span class="t badge">PURE</span></h4><div class="calls"><ul><li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>values.SegmentedControl.Active/Command</code></li><li><span class="t">INTERNAL</span> <code>outlineHeaderRow</code></li></ul></div></div>
+<div class="sym" id="stepCycleSegments"><h4>method Prototype.stepCycleSegments</h4><div class="calls"><ul><li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>Page.PageSegments</code>, <code>SegmentedControl.Cycle</code>, <code>RunState.Invoke</code></li></ul></div></div>
+
+<div class="file">subsystems/values/collection_follow.go</div>
+<div class="sym" id="recipientAgent"><h4>func recipientAgentFieldsFor · recipientAgent</h4><div class="calls"><ul><li><span class="t cross-subsystem">CROSS-SUBSYSTEM</span> <code>GraphReader.Load</code></li></ul></div><p><code>recipientAgentFields</code> maps a row kind to the fields naming its agent (<code>$self</code> = the record): turn→pane, task→agentDispatchedPane, pane→itself.</p></div>
+</div>
+
+<h2>Boundary Crossings Matrix</h2>
+<table><thead><tr><th>From</th><th>To</th><th>Calls</th></tr></thead><tbody>
+<tr><td><code>ui</code></td><td><code>values</code></td><td>ProjectDotRows, DecodeDotRowsConfig, DecodeSegmentedControl, Region.DotFocus</td></tr>
+<tr><td><code>subsystems</code></td><td><code>values</code></td><td>Page.PageSegments, SegmentedControl.Cycle</td></tr>
+<tr><td><code>values</code></td><td>graph reader</td><td>ReadRelatedBatch, Load (prepare/key time only)</td></tr>
+</tbody></table>
+
+<h2>Settings</h2>
+<table><thead><tr><th>Key</th><th>Default</th><th>Effect</th></tr></thead><tbody>
+<tr><td><code>overview.defaultKind</code></td><td>turn</td><td>Rows when no kind is given</td></tr>
+<tr><td><code>overview.inspectorPosition</code></td><td>bottom</td><td>bottom · top · off</td></tr>
+<tr><td><code>overview.showPipelinePhases</code></td><td>true</td><td>Phase strip on rows with a run</td></tr>
+<tr><td><code>overview.promptBar</code></td><td>true</td><td>Prompt shown by default; off until i / z i</td></tr>
+</tbody></table>
+</main>
+<script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";mermaid.initialize({startOnLoad:true,theme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"default"});</script>
+<script>
+const cards=[...document.querySelectorAll('.sym')],idx=document.getElementById('index');
+document.getElementById('open').onclick=()=>idx.querySelectorAll('details').forEach(d=>d.open=true);
+document.getElementById('close').onclick=()=>idx.querySelectorAll('details').forEach(d=>d.open=false);
+function apply(){const q=document.getElementById('filter').value.toLowerCase(),x=document.getElementById('cross').checked;
+cards.forEach(c=>{const t=c.textContent.toLowerCase();c.hidden=(q&&!t.includes(q))||(x&&!c.querySelector('.cross-subsystem,.cross-type'))});}
+document.getElementById('filter').oninput=apply;document.getElementById('cross').onchange=apply;
+document.getElementById('mark').oninput=e=>{const q=e.target.value.toLowerCase();cards.forEach(c=>c.classList.toggle('hl',!!q&&c.textContent.toLowerCase().includes(q)))};
+</script>
+</html>

@@ -42,6 +42,9 @@ type RegionSpec struct {
 
 	NonFocusable bool
 	InnerTabs    bool
+	// FollowFocus "row" follows the sibling's selected row, not a dot or node
+	// focused inside it.
+	FollowFocus  string
 	QueryScope   string
 	ScopeView    string
 	ScopeViews   map[string]string
@@ -103,6 +106,7 @@ type Region struct {
 	containerPath  []containerStep
 	containerRoot  Ref
 	graph          *graphWalkState
+	dots           *dotFocusState
 	onSelect       func(RunState, Record) RunState
 	nested         *nestedPicker
 	onCommit       func(RunState, []Record, string) RunState
@@ -117,6 +121,7 @@ type Region struct {
 	followRef      Ref
 	followRev      int64
 	followMode     string
+	followFocus    string
 	preview        PreviewSlot // the debounced preview this Region shows (see preview.go)
 
 	hasInnerTabs       bool
@@ -197,6 +202,7 @@ func NewRegion(spec RegionSpec) Region {
 		projection:     spec.Projection,
 		follows:        spec.Follows,
 		followMode:     spec.FollowMode,
+		followFocus:    spec.FollowFocus,
 		decorators:     slices.Clone(spec.Decorators),
 		columns:        slices.Clone(spec.Columns),
 		nav:            spec.Nav,
@@ -341,7 +347,7 @@ func (r Region) refresh(fresh Region) Region {
 			}
 		}
 	}
-	fresh.graph = cloneGraphWalk(r.graph)
+	fresh.graph, fresh.dots = cloneGraphWalk(r.graph), r.dots
 	if r.graph != nil && len(r.graph.history) > 0 {
 		fresh.nav = r.nav
 	}
@@ -477,6 +483,7 @@ func (r Region) move(m Motion, wrapAtEdge bool) Region {
 		return r.moveMarkdown(m)
 	}
 	r.nav, _ = r.nav.applyMotion(m, wrapAtEdge)
+	r.dots = nil
 	return r
 }
 
@@ -779,6 +786,9 @@ func (r Region) Ref() Ref { return runtimeRef(r.properties, r.NounKind(), r.id) 
 
 // Selected returns the focused Record inside this Region (for list/nav regions).
 func (r Region) Selected() (Record, bool) {
+	if rec, ok := r.focusedDotRecord(); ok {
+		return rec, true
+	}
 	if r.HasViewTrait(ViewTraitRelationGraph) && r.graph != nil && r.graph.focusedRecord != nil {
 		rec := *r.graph.focusedRecord
 		if r.itemMode != "" {
@@ -847,6 +857,7 @@ func (r Region) interactionCapabilities() []Capability {
 		return caps
 	}
 	caps = append(caps, r.gridCapabilities()...)
+	caps = append(caps, r.dotCapabilities()...)
 	caps = append(caps, r.selectionCapabilities()...)
 	caps = append(caps, r.nestedCapabilities()...)
 	caps = append(caps, r.activityCapabilities()...)

@@ -34,7 +34,7 @@ func (a *PageAssembler) withRegionTabs(region values.Region, cfg values.RegionCo
 		if err != nil {
 			return region, fmt.Errorf("region %s tab %s: %w", cfg.ID, tab.ID, err)
 		}
-		page, err := a.loader.buildWithinTabs(pageConfig, pageConfig.ApplyRouteDefaults(route), shell, a.tabAncestors)
+		page, err := a.loader.buildWithinTabs(pageConfig, pageConfig.ApplyRouteDefaultsWith(route, a.loader.settings), shell, a.tabAncestors)
 		if err != nil {
 			return region, fmt.Errorf("region %s tab %s: %w", cfg.ID, tab.ID, err)
 		}

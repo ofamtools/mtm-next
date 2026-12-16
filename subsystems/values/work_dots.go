@@ -107,16 +107,7 @@ type workDot struct {
 }
 
 func (column OutlineGutterColumn) dots(row Record, matches []gutterMatch) []ChoiceOption {
-	matches = column.distinct(matches)
-	dots := make([]workDot, 0, len(matches))
-	for _, match := range matches {
-		dots = append(dots, column.workDot(match))
-	}
-	if column.UniverseField != "" {
-		dots = column.universe(row, dots)
-	} else {
-		column.sortDots(dots)
-	}
+	dots := column.strip(row, matches)
 	if len(dots) == 0 {
 		return nil
 	}
@@ -133,6 +124,21 @@ func (column OutlineGutterColumn) dots(row Record, matches []gutterMatch) []Choi
 		out = append(out, ChoiceOption{Label: " " + label, Tone: cmp.Or(column.OverflowTone, "muted")})
 	}
 	return out
+}
+
+// strip orders the matches as the column draws them, one dot each: by the
+// row's universe list, or by the column's order.
+func (column OutlineGutterColumn) strip(row Record, matches []gutterMatch) []workDot {
+	matches = column.distinct(matches)
+	dots := make([]workDot, 0, len(matches))
+	for _, match := range matches {
+		dots = append(dots, column.workDot(match))
+	}
+	if column.UniverseField != "" {
+		return column.universe(row, dots)
+	}
+	column.sortDots(dots)
+	return dots
 }
 
 // universe lays the dots out in the order of the row's UniverseField list:

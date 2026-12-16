@@ -37,6 +37,10 @@ type PageConfig struct {
 	Live              bool             `json:"live,omitempty"`
 	Domain            string           `json:"domain,omitempty"` // app domain whose host page keeps this page in its inner tabs
 	Regions           []RegionConfig   `json:"regions"`
+
+	// RouteDefaultSettings fills a route parameter the caller left unset from
+	// a setting (parameter -> setting key), ahead of RouteDefaults.
+	RouteDefaultSettings map[string]string `json:"routeDefaultSettings,omitempty"`
 }
 
 // PageSlotConfig identifies a region that can be rebound when installing a template.
@@ -69,6 +73,26 @@ func (p PageConfig) ApplyRouteDefaults(route Route) Route {
 		route.Params = params
 	}
 	return route
+}
+
+// ApplyRouteDefaultsWith fills unset inputs from RouteDefaultSettings read
+// through settings, then from RouteDefaults.
+func (p PageConfig) ApplyRouteDefaultsWith(route Route, settings SettingsReader) Route {
+	if len(p.RouteDefaultSettings) > 0 && settings != nil {
+		params := maps.Clone(route.Params)
+		if params == nil {
+			params = Map{}
+		}
+		for param, key := range p.RouteDefaultSettings {
+			if _, set := params[param]; !set {
+				if value := settings.String(key, ""); value != "" {
+					params[param] = value
+				}
+			}
+		}
+		route.Params = params
+	}
+	return p.ApplyRouteDefaults(route)
 }
 
 // CanOpenStandalone reports whether the page can be entered without context
@@ -152,6 +176,7 @@ type RegionConfig struct {
 	Follows           string            `json:"follows,omitempty"`        // a sibling region id
 	FollowMode        string            `json:"followMode,omitempty"`
 	FollowModeSetting string            `json:"followModeSetting,omitempty"`
+	FollowFocus       string            `json:"followFocus,omitempty"` // "" (what the sibling focuses) | "row" (its selected row)
 	Decorators        []string          `json:"decorators,omitempty"`
 	Columns           []string          `json:"columns,omitempty"`
 	ItemMode          string            `json:"itemMode,omitempty"` // the binding mode of the region's rows

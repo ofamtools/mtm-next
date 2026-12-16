@@ -428,7 +428,7 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
 		Fit:          rc.Fit,
 		NonFocusable: rc.Focusable != nil && !*rc.Focusable,
-		ViewKey:      a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
+		ViewKey:      a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, FollowFocus: rc.FollowFocus, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, BaseModes: rc.BaseModes, HeightPct: a.heightPct(rc), ViewKeys: rc.ViewKeys, Source: rc.Source,
 		InnerTabs: rc.InnerTabs, ScopeKind: scopeKind, ScopeKinds: rc.ScopeKinds, ScopeView: rc.ScopeView, ScopeViews: scopeViews, QueryScope: rc.QueryScope,
 		TrailField: rc.TrailField, ItemMode: rc.ItemMode, FilterSubmit: values.Command{Verb: rc.FilterSubmit},

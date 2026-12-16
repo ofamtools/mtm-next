@@ -18,6 +18,9 @@ const (
 	ViewTraitCards         ViewTrait = "cards"
 	ViewTraitCardPaging    ViewTrait = "cardPaging"
 	ViewTraitQueryEditor   ViewTrait = "queryEditor"
+	// ViewTraitDotRows lets h/l focus the dots of the selected row; the
+	// focused dot's record is the region's selection.
+	ViewTraitDotRows ViewTrait = "dotRows"
 )
 
 // ViewTraits is the pure-data interaction descriptor for a view adapter or
@@ -169,6 +172,7 @@ var defaultViewTraits = map[string]ViewTraits{
 	"relation-graph": {LeafViews: []string{"relation-graph"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitRelationGraph}, OwnsLeafFocus: true},
 	"paint":          {LeafViews: []string{"paint"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitPaint}, OwnsLeafFocus: true},
 	"query-editor":   {LeafViews: []string{"query-editor"}, Traits: []ViewTrait{ViewTraitLeafFocus, ViewTraitQueryEditor}, OwnsLeafFocus: true},
+	"dot-rows":       {LeafViews: []string{"dot-rows"}, Traits: []ViewTrait{ViewTraitDotRows}, DefaultMode: "dot-rows", BaseMode: "browse"},
 	"cards":          {LeafViews: []string{"cards"}, Traits: []ViewTrait{ViewTraitCards, ViewTraitCardPaging}, DefaultMode: "cards", BaseMode: "browse"},
 }
 

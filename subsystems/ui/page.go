@@ -66,7 +66,7 @@ func (l *Loader) Open(route values.Route) (values.Page, error) {
 
 // OpenConfig opens an in-memory definition through the normal route pipeline.
 func (l *Loader) OpenConfig(cfg values.PageConfig, route values.Route) (values.Page, error) {
-	return l.build(cfg, cfg.ApplyRouteDefaults(route), false)
+	return l.build(cfg, cfg.ApplyRouteDefaultsWith(route, l.settings), false)
 }
 
 // OpenRefresh resolves route for a background live refresh without running
@@ -80,7 +80,7 @@ func (l *Loader) OpenRefresh(route values.Route) (values.Page, error) {
 	if err != nil {
 		return values.Page{}, err
 	}
-	return l.buildWithMode(cfg, cfg.ApplyRouteDefaults(route), false, true, nil)
+	return l.buildWithMode(cfg, cfg.ApplyRouteDefaultsWith(route, l.settings), false, true, nil)
 }
 
 // OpenShell builds route's Page shell immediately from PageConfig without
@@ -93,7 +93,7 @@ func (l *Loader) OpenShell(route values.Route) (values.Page, error) {
 	if err != nil {
 		return values.Page{}, err
 	}
-	return l.build(cfg, cfg.ApplyRouteDefaults(route), true)
+	return l.build(cfg, cfg.ApplyRouteDefaultsWith(route, l.settings), true)
 }
 
 // DefaultRoute resolves the record against this loader's pages and settings.

@@ -175,6 +175,8 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"mockup_neon_a": ochazukeui.KindScroll, "mockup_neon_b": ochazukeui.KindScroll,
 		"mockup_opus": ochazukeui.KindScroll, "mockup_fable": ochazukeui.KindScroll,
 		"rich":               ochazukeui.KindScroll,
+		"dot-rows":           ochazukeui.KindScroll,
+		"record-inspector":   ochazukeui.KindVStack,
 		"dir.list":           ochazukeui.KindTable,
 		"spotlight-composer": ochazukeui.KindVStack,
 		"md.heading":         ochazukeui.KindMarkdown, "md.bullet": ochazukeui.KindMarkdown, "md.numbered": ochazukeui.KindMarkdown,

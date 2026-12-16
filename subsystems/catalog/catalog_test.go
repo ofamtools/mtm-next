@@ -340,7 +340,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g ' a->reflist.add", "g ' r->reflist.remove", "g ' c->reflist.clear", "g ' s->reflist.use", "g ' p->reflist.pick",
 		"g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g N->checklist.openModal", "T->outline.openModal", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
-		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g i->ui.openDetails", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
+		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g i->ui.openDetails", "g A->route.open", "g o->app.openOverview", "g W->app.openWork", "g D->app.openStudio")
 	wantBound(t, e.ForNoun("trait.overlay").Bindings(""),
 		"j->list.down", "k->list.up", "down->list.down", "up->list.up", "g g->list.top", "G->list.bottom",
 		"ctrl+d->list.halfDown", "ctrl+u->list.halfUp", "pgup->list.pageUp", "pgdn->list.pageDown", "pgdown->list.pageDown")
@@ -503,6 +503,9 @@ func TestCaptureBindings(t *testing.T) {
 		"1->approval.chooseOption", "2->approval.chooseOption", "3->approval.chooseOption", "4->approval.chooseOption",
 		"o->approval.jumpPane", "H->approval.cycleScope",
 		"P->work.pickScope", "g P->work.toggleLanesScope", "enter->outline.createInline",
+		"l->dots.next", "right->dots.next", "h->dots.prev", "left->dots.prev", "esc->dots.row",
+		"1->query.setParameter", "2->query.setParameter", "3->query.setParameter", "4->query.setParameter", "5->query.setParameter", "6->query.setParameter",
+		"7->overview.pickKind", ">->segments.cycle", "<->segments.cycle", "i->overview.prompt", "c->overview.prompt",
 		"ctrl+k->region.focusUp", "ctrl+j->region.focusDown", "ctrl+h->region.focusLeft", "ctrl+l->region.focusRight",
 		"m->collection.toggleSelect", "V->collection.toggleSelectAll", "Q->work.dispatch",
 		"ctrl+s->text.submit", "esc->text.cancel", "class:any->text.captureKey",

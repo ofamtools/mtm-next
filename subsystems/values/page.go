@@ -396,7 +396,7 @@ func (p Page) FollowedRecord(region Region) (Record, bool) {
 	if !ok {
 		return Record{}, false
 	}
-	return source.Selected()
+	return source.followedBy(region)
 }
 
 // DataSets returns every bound RecordSet across the page's regions.
