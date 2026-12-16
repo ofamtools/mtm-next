@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Keymap Binding Sets — Interactive Architecture & Design Doc (mtm-next)</title>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --surface: #131722;
+    --surface-2: #191f2e;
+    --border: #263047;
+    --border-bright: #3a4a6e;
+    --text: #e6ecf7;
+    --muted: #8b9bb8;
+    --accent: #f5b942;
+    --cyan: #4cd4e0;
+    --green: #4ade80;
+    --purple: #c084fc;
+    --rose: #fb7185;
+    --tag-int-bg: rgba(74, 222, 128, 0.14);
+    --tag-int-fg: #4ade80;
+    --tag-xt-bg: rgba(76, 212, 224, 0.14);
+    --tag-xt-fg: #4cd4e0;
+    --tag-xs-bg: rgba(251, 113, 133, 0.16);
+    --tag-xs-fg: #fb7185;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 32px 72px;
+    background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.55;
+    max-width: 1220px; margin-inline: auto;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px; margin-bottom: 24px;
+  }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
+  }
+  h1 { margin: 0 0 8px; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); margin: 0; max-width: 860px; font-size: 15px; }
+  .kpi-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px; margin: 20px 0 26px;
+  }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+  }
+  .kpi .k-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-family: var(--mono); }
+  .kpi .k-val { font-size: 18px; font-weight: 700; margin-top: 3px; color: var(--text); }
+  .kpi .k-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .toolbar {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(12, 14, 19, 0.92); backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 22px;
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  }
+  .toolbar input[type="search"] {
+    flex: 1 1 260px; min-width: 200px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border-bright); border-radius: 8px;
+    padding: 7px 12px; font-size: 13px; font-family: var(--mono);
+    outline: none;
+  }
+  .toolbar input[type="search"]:focus { border-color: var(--accent); }
+  .btn {
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border-bright); border-radius: 8px;
+    padding: 7px 12px; font-size: 12px; font-family: var(--mono);
+    cursor: pointer; transition: 0.15s border-color, 0.15s background;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.active {
+    background: rgba(245, 185, 66, 0.16);
+    border-color: var(--accent); color: var(--accent);
+  }
+
+  section { margin-bottom: 32px; }
+  h2 {
+    font-size: 18px; margin: 0 0 12px; font-weight: 650;
+    display: flex; align-items: center; gap: 8px;
+  }
+  h2 .pill {
+    font-family: var(--mono); font-size: 11px; padding: 2px 8px;
+    border-radius: 999px; background: var(--surface-2); color: var(--cyan);
+    border: 1px solid var(--border-bright);
+  }
+
+  .law-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 14px; color: var(--accent); }
+  .card p { margin: 0; font-size: 13px; color: var(--muted); }
+
+  /* Interactive Switcher Simulator */
+  .sim-box {
+    background: var(--surface); border: 1px solid var(--border-bright);
+    border-radius: 12px; padding: 18px;
+  }
+  .sim-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .sim-pill {
+    padding: 6px 14px; border-radius: 999px; font-family: var(--mono); font-size: 12px;
+    background: var(--surface-2); border: 1px solid var(--border-bright); color: var(--text);
+    cursor: pointer;
+  }
+  .sim-pill.active {
+    background: rgba(245, 185, 66, 0.18); border-color: var(--accent); color: var(--accent); font-weight: 600;
+  }
+  .sim-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+  }
+  @media (max-width: 780px) { .sim-grid { grid-template-columns: 1fr; } }
+  .sim-panel {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+    font-family: var(--mono); font-size: 12px;
+  }
+  .sim-panel .sp-title { color: var(--cyan); font-weight: 600; margin-bottom: 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .sim-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.06); gap: 12px; }
+  .sim-row:last-child { border-bottom: none; }
+  .sim-key { color: var(--accent); font-weight: 600; }
+  .sim-verb { color: var(--text); }
+  .sim-note { color: var(--muted); font-size: 11px; }
+
+  /* Nested Accordions */
+  details {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 10px; overflow: hidden;
+  }
+  details details {
+    background: var(--surface-2); margin: 8px 12px; border-color: var(--border);
+  }
+  details details details {
+    background: var(--bg); margin: 6px 10px; border-color: rgba(58, 74, 110, 0.6);
+  }
+  summary {
+    cursor: pointer; list-style: none; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 13px; user-select: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { background: rgba(255,255,255,0.025); }
+  .sum-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chev { color: var(--muted); transition: transform 0.15s; display: inline-block; width: 12px; }
+  details[open] > summary .chev { transform: rotate(90deg); color: var(--accent); }
+  .kind-badge {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 2px 6px; border-radius: 5px; font-weight: 600;
+  }
+  .kb-file { background: rgba(192, 132, 252, 0.16); color: var(--purple); }
+  .kb-type { background: rgba(245, 185, 66, 0.16); color: var(--accent); }
+  .kb-fn   { background: rgba(76, 212, 224, 0.16); color: var(--cyan); }
+  .kb-new  { background: rgba(74, 222, 128, 0.16); color: var(--green); }
+  .kb-mod  { background: rgba(245, 185, 66, 0.14); color: var(--accent); }
+
+  .acc-body { padding: 8px 14px 12px; font-size: 13px; }
+  .prop-list { list-style: none; padding: 0; margin: 4px 0 8px; font-family: var(--mono); font-size: 12px; }
+  .prop-list li { padding: 3px 0; color: var(--muted); }
+  .prop-list li strong { color: var(--text); }
+
+  .call-item {
+    display: flex; align-items: baseline; gap: 8px; padding: 5px 8px;
+    border-radius: 6px; margin-bottom: 4px; font-family: var(--mono); font-size: 12px;
+    background: rgba(255,255,255,0.02);
+  }
+  .tag {
+    font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 4px;
+    white-space: nowrap; letter-spacing: 0.04em;
+  }
+  .tag-INTERNAL { background: var(--tag-int-bg); color: var(--tag-int-fg); }
+  .tag-CROSS-TYPE { background: var(--tag-xt-bg); color: var(--tag-xt-fg); }
+  .tag-CROSS-SUBSYSTEM { background: var(--tag-xs-bg); color: var(--tag-xs-fg); }
+  .call-target { color: var(--text); font-weight: 600; }
+  .call-why { color: var(--muted); font-family: var(--sans); font-size: 12px; }
+
+  table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+  th { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--surface-2); }
+  td code { font-family: var(--mono); font-size: 12px; color: var(--cyan); }
+  tr:last-child td { border-bottom: none; }
+
+  pre {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: 12px;
+    color: #d6e2f8; margin: 8px 0 0; line-height: 1.5;
+  }
+  .schema-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">mtm-next · Architecture &amp; Design Doc · Pure-Data Binding Sets</div>
+  <h1>Keymap Binding Sets (Hot-Swappable Keybinding Paradigms)</h1>
+  <p class="subtitle">
+    Introduce <code>keymap</code> as a first-class inspectable config noun + a single <code>keymap</code> setting so the owner can switch entire binding paradigms live at runtime — from modal Vim-style defaults to radical typing-first / modeless / modifier-driven sets — with zero restart, zero hidden logic, and an unbreakable escape hatch.
+  </p>
+  <div class="kpi-row">
+    <div class="kpi"><div class="k-label">New Go Code</div><div class="k-val">~75 lines</div><div class="k-sub">Reuses existing readLayersWith + syncCatalog</div></div>
+    <div class="kpi"><div class="k-label">New Noun</div><div class="k-val">keymap</div><div class="k-sub">keymaps/*.json (built-in + user)</div></div>
+    <div class="kpi"><div class="k-label">Switch Latency</div><div class="k-val">Instant (live)</div><div class="k-sub">Zero restart via notifyReloadAll</div></div>
+    <div class="kpi"><div class="k-label">Safety Net</div><div class="k-val">--keymap default</div><div class="k-sub">+ always-active escape chord</div></div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <input id="searchBox" type="search" placeholder="Search files, structs, methods, calls, or tags..." />
+  <button class="btn" id="expandAllBtn">Expand All</button>
+  <button class="btn" id="collapseAllBtn">Collapse All</button>
+  <button class="btn" id="crossOnlyBtn">Cross-Boundary Only</button>
+</div>
+
+<section>
+  <h2>Constitutional Alignment <span class="pill">Laws 1–4</span></h2>
+  <div class="law-grid">
+    <div class="card">
+      <h3>1. Complete Transparency</h3>
+      <p>Every keymap is a first-class inspectable <code>keymap</code> noun record (<code>id</code>, <code>title</code>, <code>base</code>, <code>bindings</code>, <code>safetyBindings</code>, <code>settings</code>). No hidden built-in presets or opaque mode overrides.</p>
+    </div>
+    <div class="card">
+      <h3>2. The Enabling Principle</h3>
+      <p><code>base: "none"</code> enables a 100% clean-slate binding paradigm (e.g. typing-first / modeless), while <code>base: "default"</code> or <code>base: "&lt;parent-id&gt;"</code> lets sets inherit and layer cleanly.</p>
+    </div>
+    <div class="card">
+      <h3>3. Instances Are Data, Code Is Only the System</h3>
+      <p>Zero per-keymap Go switches. Built-in keymaps (<code>defaults/keymaps/*.json</code>) and user keymaps (<code>~/.config/matomeru-next/keymaps/*.json</code>) pass through the exact same loader and <code>KindTable</code> pipeline.</p>
+    </div>
+    <div class="card">
+      <h3>4. Single Reusable Surface</h3>
+      <p>The Keymap Picker (<code>keymap_picker.json</code>) is a pure-data overlay page identical to <code>theme_picker.json</code>. The Keyboard Workbench (<code>binding_keyboard.json</code>) automatically reflects whichever keymap is active.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Interactive Preview · Live Keymap Swap Pipeline <span class="pill">Simulator</span></h2>
+  <div class="sim-box">
+    <div class="sim-pills" id="simPills">
+      <button class="sim-pill active" data-km="default">default (Modal Vim)</button>
+      <button class="sim-pill" data-km="typing-first">typing-first (Modeless · base: none)</button>
+      <button class="sim-pill" data-km="leader-compact">leader-compact (base: default)</button>
+    </div>
+    <div class="sim-grid">
+      <div class="sim-panel">
+        <div class="sp-title">Effective Layer Stack (<span id="simBase">base: default</span>)</div>
+        <div id="simLayers"></div>
+      </div>
+      <div class="sim-panel">
+        <div class="sp-title">Live Catalog Diff on Switch (syncCatalog)</div>
+        <div id="simBindings"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="archSection">
+  <h2>Code Architecture · Nested Accordions &amp; Outgoing Call Graph <span class="pill">File → Type → Method → Calls</span></h2>
+
+  <!-- FILE 1 -->
+  <details class="acc-file" open>
+    <summary>
+      <span class="sum-left">
+        <span class="chev">▶</span>
+        <span class="kind-badge kb-file">FILE</span>
+        <span class="kind-badge kb-new">NEW</span>
+        <strong>subsystems/config/keymaps.go</strong>
+      </span>
+      <span class="sim-note">Keymap base resolution, inheritance cycle guard, &amp; binding layer assembly</span>
+    </summary>
+    <div class="acc-body">
+      <details open>
+        <summary>
+          <span class="sum-left">
+            <span class="chev">▶</span>
+            <span class="kind-badge kb-type">STATELESS FACADE</span>
+            <strong>keymapResolver (package config)</strong>
+          </span>
+          <span class="sim-note">Resolves active keymap inheritance chain into []values.Map binding rows</span>
+        </summary>
+        <div class="acc-body">
+          <ul class="prop-list">
+            <li><strong>keymapBaseNone</strong> = <code>"none"</code> — start from empty binding table (100% clean slate)</li>
+            <li><strong>keymapBaseDefault</strong> = <code>"default"</code> — start from embedded <code>catalog.bindings</code></li>
+            <li><strong>keymapSettingKey</strong> = <code>"keymap"</code> — active setting ID (default <code>"default"</code>)</li>
+          </ul>
+
+          <details open>
+            <summary>
+              <span class="sum-left">
+                <span class="chev">▶</span>
+                <span class="kind-badge kb-fn">FUNC</span>
+                <strong>resolveKeymapBindings(activeID string, keymaps *KindTable, defaultBindings *KindTable) ([]values.Map, bool, error)</strong>
+              </span>
+            </summary>
+            <div class="acc-body">
+              <div class="call-item" data-boundary="CROSS-TYPE">
+                <span class="tag tag-CROSS-TYPE">CROSS-TYPE</span>
+                <span class="call-target">keymaps.Merge(activeID)</span>
+                <span class="call-why">Reads merged keymap record (built-in + user override); falls back cleanly to <code>"default"</code> if missing.</span>
+              </div>
+              <div class="call-item" data-boundary="INTERNAL">
+                <span class="tag tag-INTERNAL">INTERNAL</span>
+                <span class="call-target">walkKeymapChain(id, keymaps, visited)</span>
+                <span class="call-why">Collects ancestor keymaps root-first with cycle detection (returns error if cyclic).</span>
+              </div>
+              <div class="call-item" data-boundary="INTERNAL">
+                <span class="tag tag-INTERNAL">INTERNAL</span>
+                <span class="call-target">normalizeKeymapBindings(row)</span>
+                <span class="call-why">Extracts <code>bindings</code> + <code>safetyBindings</code> arrays and assigns canonical <code>RuleID</code>s via <code>fileRecordID</code>.</span>
+              </div>
+              <div class="call-item" data-boundary="CROSS-TYPE">
+                <span class="tag tag-CROSS-TYPE">CROSS-TYPE</span>
+                <span class="call-target">defaultBindings.OrderedRows()</span>
+                <span class="call-why">Included as layer 0 only when the root of the inheritance chain has <code>base == "default"</code>.</span>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <span class="sum-left">
+                <span class="chev">▶</span>
+                <span class="kind-badge kb-fn">FUNC</span>
+                <strong>effectiveStringSetting(base *KindTable, overrides map[string]values.Map, key, fallback string) string</strong>
+              </span>
+            </summary>
+            <div class="acc-body">
+              <div class="call-item" data-boundary="CROSS-TYPE">
+                <span class="tag tag-CROSS-TYPE">CROSS-TYPE</span>
+                <span class="call-target">values.Args(overrides[key]).String("value", ...)</span>
+                <span class="call-why">Mirrors existing <code>effectiveBoolSetting</code> so active <code>keymap</code> is known before staging <code>binding</code>.</span>
+              </div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 2 -->
+  <details class="acc-file" open>
+    <summary>
+      <span class="sum-left">
+        <span class="chev">▶</span>
+        <span class="kind-badge kb-file">FILE</span>
+        <span class="kind-badge kb-mod">MODIFIED</span>
+        <strong>subsystems/config/bundle.go &amp; subsystems/config/write.go</strong>
+      </span>
+      <span class="sim-note">Layer staging in readLayersWith + live reload trigger on setting:keymap &amp; keymap edits</span>
+    </summary>
+    <div class="acc-body">
+      <details open>
+        <summary>
+          <span class="sum-left">
+            <span class="chev">▶</span>
+            <span class="kind-badge kb-type">STRUCT</span>
+            <strong>engine (*config.engine)</strong>
+          </span>
+          <span class="sim-note">Owns KindTables, file overrides, and reload notifications</span>
+        </summary>
+        <div class="acc-body">
+          <ul class="prop-list">
+            <li><strong>tables</strong>: <code>map[string]*KindTable</code> — now includes <code>"keymap"</code> alongside <code>"binding"</code> &amp; <code>"setting"</code></li>
+            <li><strong>keymapOverride</strong>: <code>string</code> — optional CLI rescue override (<code>--keymap default</code>) taking precedence over persisted setting</li>
+          </ul>
+
+          <details open>
+            <summary>
+              <span class="sum-left">
+                <span class="chev">▶</span>
+                <span class="kind-badge kb-fn">METHOD</span>
+                <strong>(*engine).readLayersWith(contribs []values.ConfigContribution, keepInMemory bool) error</strong>
+              </span>
+            </summary>
+            <div class="acc-body">
+              <div class="call-item" data-boundary="INTERNAL">
+                <span class="tag tag-INTERNAL">INTERNAL</span>
+                <span class="call-target">s.stageKind("keymap", ...)</span>
+                <span class="call-why">Stages the <code>keymap</code> KindTable before <code>binding</code> so user keymaps in <code>keymaps/*.json</code> are visible during binding assembly.</span>
+              </div>
+              <div class="call-item" data-boundary="INTERNAL">
+                <span class="tag tag-INTERNAL">INTERNAL</span>
+                <span class="call-target">effectiveStringSetting(..., "keymap", "default")</span>
+                <span class="call-why">Reads active keymap ID (unless overridden by <code>s.keymapOverride</code> from <code>--keymap</code>).</span>
+              </div>
+              <div class="call-item" data-boundary="CROSS-TYPE">
+                <span class="tag tag-CROSS-TYPE">CROSS-TYPE</span>
+                <span class="call-target">resolveKeymapBindings(activeID, stagedKeymaps, base["binding"])</span>
+                <span class="call-why">Builds the active binding base (either <code>default</code> + overlays, or clean-slate <code>none</code> + keymap bindings + safety escape).</span>
+              </div>
+              <div class="call-item" data-boundary="CROSS-TYPE">
+                <span class="tag tag-CROSS-TYPE">CROSS-TYPE</span>
+                <span class="call-target">next.Lay(extRows["binding"]); next.Lay(bundles["binding"]); next.ReplaceOverrides(overridesByKind["binding"])</span>
+                <span class="call-why">Preserves extension &amp; per-binding user overrides on top of the active keymap (or scopes overrides cleanly).</span>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <span class="sum-left">
+                <span class="chev">▶</span>
+                <span class="kind-badge kb-fn">METHOD</span>
+                <strong>(*engine).Patch(ref values.Ref, fields values.Map) (values.SaveResult, error)</strong>
+              </span>
+            </summary>
+            <div class="acc-body">
+              <div class="call-item" data-boundary="INTERNAL">
+                <span class="tag tag-INTERNAL">INTERNAL</span>
+                <span class="call-target">s.readLayersWith(s.contributions, s.Dir() == "")</span>
+                <span class="call-why">Triggered live whenever <code>ref == setting:keymap</code> OR <code>ref.Kind == "keymap"</code> (exact same pattern as <code>setting:extensions.enabled</code>).</span>
+              </div>
+              <div class="call-item" data-boundary="INTERNAL">
+                <span class="tag tag-INTERNAL">INTERNAL</span>
+                <span class="call-target">s.notifyReloadAll()</span>
+                <span class="call-why">Publishes reload event so <code>Prototype</code> swaps the entire live binding catalog immediately.</span>
+              </div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 3 -->
+  <details class="acc-file" open>
+    <summary>
+      <span class="sum-left">
+        <span class="chev">▶</span>
+        <span class="kind-badge kb-file">FILE</span>
+        <span class="kind-badge kb-mod">MODIFIED (MINIMAL)</span>
+        <strong>subsystems/configs.go</strong>
+      </span>
+      <span class="sim-note">Existing live catalog diff — already handles full binding set swaps!</span>
+    </summary>
+    <div class="acc-body">
+      <details open>
+        <summary>
+          <span class="sum-left">
+            <span class="chev">▶</span>
+            <span class="kind-badge kb-type">STRUCT</span>
+            <strong>Prototype (*subsystems.Prototype)</strong>
+          </span>
+        </summary>
+        <div class="acc-body">
+          <details open>
+            <summary>
+              <span class="sum-left">
+                <span class="chev">▶</span>
+                <span class="kind-badge kb-fn">METHOD</span>
+                <strong>(*Prototype).syncCatalog(kinds ...string)</strong>
+              </span>
+            </summary>
+            <div class="acc-body">
+              <div class="call-item" data-boundary="CROSS-SUBSYSTEM">
+                <span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span>
+                <span class="call-target">p.config.Query(values.QuerySpec{Kind: "binding"})</span>
+                <span class="call-why">Reads the newly staged binding table for the active keymap.</span>
+              </div>
+              <div class="call-item" data-boundary="CROSS-SUBSYSTEM">
+                <span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span>
+                <span class="call-target">p.catalog.Writer().Bind(rule) / Unbind(oldRule)</span>
+                <span class="call-why">Diffs <code>next</code> vs <code>p.configBindings</code>: cleanly unbinds every rule from the old keymap and binds every rule from the new keymap in one pass.</span>
+              </div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 4 -->
+  <details class="acc-file">
+    <summary>
+      <span class="sum-left">
+        <span class="chev">▶</span>
+        <span class="kind-badge kb-file">FILE</span>
+        <span class="kind-badge kb-mod">MODIFIED</span>
+        <strong>cmd/mtm-next/database.go &amp; cmd/mtm-next/main.go</strong>
+      </span>
+      <span class="sim-note">CLI rescue flag --keymap &lt;id&gt; so an experiment can never lock out the owner</span>
+    </summary>
+    <div class="acc-body">
+      <details open>
+        <summary>
+          <span class="sum-left">
+            <span class="chev">▶</span>
+            <span class="kind-badge kb-type">STRUCT</span>
+            <strong>databaseFlags</strong>
+          </span>
+        </summary>
+        <div class="acc-body">
+          <ul class="prop-list">
+            <li><strong>keymap</strong>: <code>string</code> — CLI flag <code>--keymap</code> (e.g. <code>mtm-next --keymap default</code>)</li>
+          </ul>
+          <details open>
+            <summary>
+              <span class="sum-left">
+                <span class="chev">▶</span>
+                <span class="kind-badge kb-fn">METHOD</span>
+                <strong>databaseFlags.register / config.WithKeymapOverride</strong>
+              </span>
+            </summary>
+            <div class="acc-body">
+              <div class="call-item" data-boundary="CROSS-SUBSYSTEM">
+                <span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span>
+                <span class="call-target">config.NewWithOptions(dir, config.WithKeymapOverride(flags.keymap))</span>
+                <span class="call-why">Overrides active keymap in memory without mutating the user's persisted <code>settings.json</code>.</span>
+              </div>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 5 -->
+  <details class="acc-file">
+    <summary>
+      <span class="sum-left">
+        <span class="chev">▶</span>
+        <span class="kind-badge kb-file">DATA FILES</span>
+        <span class="kind-badge kb-new">PURE DATA</span>
+        <strong>kinds.json · settings.json · defaults/keymaps/*.json · keymap_picker.json</strong>
+      </span>
+      <span class="sim-note">Zero custom UI Go code — reuses existing picker, settings, and keyboard workbench</span>
+    </summary>
+    <div class="acc-body">
+      <ul class="prop-list">
+        <li><strong>subsystems/config/kinds.json</strong> — declares <code>keymap</code> config kind (<code>dir: "keymaps"</code>, <code>bases: ["config.keymaps"]</code>)</li>
+        <li><strong>subsystems/config/bases.go</strong> — registers <code>"config.keymaps"</code> embedded layer reader</li>
+        <li><strong>subsystems/config/defaults/settings.json</strong> — adds <code>{"key": "keymap", "value": "default", ...}</code></li>
+        <li><strong>subsystems/config/defaults/keymaps/default.json</strong> — ships the default modal keymap record</li>
+        <li><strong>subsystems/ui/pages/keymap_picker.json</strong> — reusable overlay picker (identical to <code>theme_picker.json</code>) + verb <code>app.pickKeymap</code></li>
+      </ul>
+    </div>
+  </details>
+</section>
+
+<section>
+  <h2>Boundary Crossings Matrix <span class="pill">Architecture Guard</span></h2>
+  <table>
+    <thead>
+      <tr>
+        <th>From</th>
+        <th>To</th>
+        <th>Boundary</th>
+        <th>Contract / Invariant</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>subsystems/config</code> (<code>engine.readLayersWith</code>)</td>
+        <td><code>subsystems/values</code> (<code>BindingRule</code>, <code>Map</code>, <code>Args</code>)</td>
+        <td><span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td>
+        <td>Pure value objects only; zero direct dependency on <code>actions</code> or <code>ui</code>.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/config</code> (<code>engine.Patch</code>)</td>
+        <td><code>subsystems</code> (<code>Prototype.applyConfigChange</code>)</td>
+        <td><span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td>
+        <td>Reload callback via existing <code>OnReload</code> event channel; no new event type needed.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems</code> (<code>Prototype.syncCatalog</code>)</td>
+        <td><code>subsystems/catalog</code> (<code>Writer().Bind/Unbind</code>)</td>
+        <td><span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td>
+        <td>Idempotent set diff over <code>catalog.RuleID</code>; unbinds every removed rule atomically.</td>
+      </tr>
+      <tr>
+        <td><code>cmd/mtm-next</code> (CLI flags)</td>
+        <td><code>subsystems/config</code> (<code>WithKeymapOverride</code>)</td>
+        <td><span class="tag tag-CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></td>
+        <td>In-memory launch override; never corrupts disk settings on rescue launch.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/ui/pages/keymap_picker.json</code></td>
+        <td><code>subsystems/catalog/verbs.json</code> (<code>record.prop.set</code>)</td>
+        <td><span class="tag tag-INTERNAL">PURE DATA</span></td>
+        <td>Zero Go UI code — standard picker overlay setting <code>setting:keymap</code>.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>JSON Schemas &amp; Example Clean-Slate Keymap <span class="pill">Pure Data</span></h2>
+  <div class="schema-grid">
+    <div class="card">
+      <h3>1. <code>kinds.json</code> entry (<code>keymap</code> noun)</h3>
+      <pre>{
+  "kind": "keymap",
+  "dir": "keymaps",
+  "idField": "id",
+  "bases": ["config.keymaps"],
+  "schema": {
+    "kind": "keymap",
+    "title": "Keymap",
+    "plural": "Keymaps",
+    "icon": "⌨",
+    "summaryField": "title",
+    "fields": [
+      {"name": "id", "type": "string", "required": true},
+      {"name": "title", "type": "string", "required": true},
+      {"name": "description", "type": "string"},
+      {"name": "base", "type": "string", "default": "default"},
+      {"name": "bindings", "type": "list", "itemKind": "object"},
+      {"name": "safetyBindings", "type": "list", "itemKind": "object"},
+      {"name": "settings", "type": "object"}
+    ]
+  }
+}</pre>
+    </div>
+
+    <div class="card">
+      <h3>2. Example User Keymap (<code>~/.config/matomeru-next/keymaps/typing-first.json</code>)</h3>
+      <pre>{
+  "id": "typing-first",
+  "title": "Typing-First (Modeless Experiment)",
+  "description": "Printable keys type/filter directly; Ctrl/Alt/Super control navigation & actions.",
+  "base": "none",
+  "settings": {
+    "input.explicitActivation": false
+  },
+  "safetyBindings": [
+    {
+      "nounKind": "app",
+      "keys": ["ctrl+alt+k"],
+      "verb": "app.pickKeymap",
+      "capture": true,
+      "priority": 999,
+      "hint": "switch keymap"
+    }
+  ],
+  "bindings": [
+    {"nounKind": "list", "keys": ["ctrl+n"], "verb": "list.down", "hint": "down"},
+    {"nounKind": "list", "keys": ["ctrl+p"], "verb": "list.up", "hint": "up"},
+    {"nounKind": "app", "keys": ["ctrl+k"], "verb": "app.commands", "capture": true, "hint": "commands"},
+    {"nounKind": "app", "keys": ["ctrl+q"], "verb": "app.quit", "hint": "quit"}
+  ]
+}</pre>
+    </div>
+
+    <div class="card">
+      <h3>3. <code>keymap_picker.json</code> (Pure-Data Overlay)</h3>
+      <pre>{
+  "id": "keymap_picker",
+  "title": "Switch Keymap",
+  "description": "Switch the active keybinding set live.",
+  "presentation": "overlay",
+  "openWith": "app.pickKeymap",
+  "regions": [
+    {
+      "id": "keymaps",
+      "title": "Keymaps · Enter to activate",
+      "kind": "list",
+      "mode": "picker",
+      "viewKey": "picker",
+      "source": {"from": "query", "kind": "keymap"},
+      "viewParams": {
+        "badgeField": "base",
+        "onPick": "record.prop.set",
+        "onPickArgs": {
+          "ref": "setting:keymap",
+          "field": "value",
+          "value": "$picked.id"
+        }
+      }
+    }
+  ]
+}</pre>
+    </div>
+
+    <div class="card">
+      <h3>4. Safety &amp; Test Invariants</h3>
+      <pre>• TestKeymapSwitchHotReloadsCatalog:
+  Patch setting:keymap -> "clean-slate" (base: "none"):
+    old default keys (j/k/?) no longer match;
+    clean-slate keys + safetyBindings match immediately.
+  Patch setting:keymap -> "default":
+    all default bindings restored without restart.
+
+• TestKeymapCycleDetection:
+  A -> B -> A fails reload cleanly and keeps prior live
+  tables intact (atomic staging in readLayersWith).
+
+• TestKeymapCLIOverride:
+  --keymap default boots with default bindings without
+  overwriting ~/.config/matomeru-next/settings.json.</pre>
+    </div>
+  </div>
+</section>
+
+<script>
+  const SIM_DATA = {
+    "default": {
+      base: "base: default (catalog.bindings)",
+      layers: [
+        ["Layer 0", "catalog.bindings (embedded ~900 rules)"],
+        ["Layer 1", "extensions/*/bindings.json"],
+        ["Layer 2", "~/.config/matomeru-next/bindings.json"]
+      ],
+      bindings: [
+        ["j / k", "list.down / list.up", "browse mode"],
+        ["/", "view.filter", "opens filter input"],
+        ["enter / space", "text.enterInsert", "explicit typing"],
+        ["g K", "app.pickKeymap", "switch keymap"]
+      ]
+    },
+    "typing-first": {
+      base: "base: none (100% clean slate!)",
+      layers: [
+        ["Layer 0", "(EMPTY — catalog.bindings skipped)"],
+        ["Layer 1", "keymaps/typing-first.json bindings + safetyBindings"],
+        ["Layer 2", "optional user bindings.json overrides"]
+      ],
+      bindings: [
+        ["a..z (printable)", "text.insert / live filter", "always ready to type"],
+        ["ctrl+n / ctrl+p", "list.down / list.up", "works while typing"],
+        ["ctrl+k", "app.commands", "command palette"],
+        ["ctrl+alt+k", "app.pickKeymap", "always-on rescue chord"]
+      ]
+    },
+    "leader-compact": {
+      base: "base: default + keymap overlay",
+      layers: [
+        ["Layer 0", "catalog.bindings (inherited)"],
+        ["Layer 1", "keymaps/leader-compact.json overrides & unbinds"],
+        ["Layer 2", "~/.config/matomeru-next/bindings.json"]
+      ],
+      bindings: [
+        ["space", "leader layer", "replaces g prefix"],
+        ["g", "(unbound)", "freed for motion"],
+        ["space k", "app.pickKeymap", "switch keymap"],
+        ["ctrl+alt+k", "app.pickKeymap", "rescue chord"]
+      ]
+    }
+  };
+
+  function renderSim(id) {
+    const d = SIM_DATA[id];
+    document.getElementById("simBase").textContent = d.base;
+    document.getElementById("simLayers").innerHTML = d.layers.map(([k, v]) =>
+      `<div class="sim-row"><span class="sim-key">${k}</span><span class="sim-verb">${v}</span></div>`
+    ).join("");
+    document.getElementById("simBindings").innerHTML = d.bindings.map(([k, v, n]) =>
+      `<div class="sim-row"><span class="sim-key">${k}</span><span class="sim-verb">${v}</span><span class="sim-note">${n}</span></div>`
+    ).join("");
+  }
+  renderSim("default");
+
+  document.querySelectorAll(".sim-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".sim-pill").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderSim(btn.dataset.km);
+    });
+  });
+
+  const allDetails = () => Array.from(document.querySelectorAll("#archSection details"));
+  document.getElementById("expandAllBtn").onclick = () => allDetails().forEach(d => d.open = true);
+  document.getElementById("collapseAllBtn").onclick = () => allDetails().forEach(d => d.open = false);
+
+  let crossOnly = false;
+  const crossBtn = document.getElementById("crossOnlyBtn");
+  const searchBox = document.getElementById("searchBox");
+
+  function applyFilters() {
+    const q = searchBox.value.trim().toLowerCase();
+    document.querySelectorAll(".call-item").forEach(el => {
+      const b = el.dataset.boundary;
+      const crossMatch = !crossOnly || b === "CROSS-TYPE" || b === "CROSS-SUBSYSTEM";
+      const textMatch = !q || el.textContent.toLowerCase().includes(q);
+      el.classList.toggle("hidden", !(crossMatch && textMatch));
+    });
+    document.querySelectorAll("#archSection details.acc-file").forEach(fileDet => {
+      const textMatch = !q || fileDet.textContent.toLowerCase().includes(q);
+      const hasVisibleCalls = Array.from(fileDet.querySelectorAll(".call-item")).some(c => !c.classList.contains("hidden"));
+      const hasAnyCalls = fileDet.querySelectorAll(".call-item").length > 0;
+      const show = textMatch && (!crossOnly || !hasAnyCalls || hasVisibleCalls);
+      fileDet.classList.toggle("hidden", !show);
+      if (q && show) fileDet.open = true;
+    });
+  }
+
+  crossBtn.onclick = () => {
+    crossOnly = !crossOnly;
+    crossBtn.classList.toggle("active", crossOnly);
+    applyFilters();
+  };
+  searchBox.addEventListener("input", applyFilters);
+</script>
+</body>
+</html>
