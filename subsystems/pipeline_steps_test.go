@@ -188,7 +188,7 @@ func TestPipelineStartCheckSubmitAdvanceAndQA(t *testing.T) {
 	}
 
 	// Advance through spec-design -> hill-climb-impl -> affected-tests-gate -> awaiting_qa (qa-checklist-walk).
-	for _, wantNext := range []string{"hill-climb-impl", "affected-tests-gate", "qa-checklist-walk"} {
+	for _, wantNext := range []string{"hill-climb-impl", "qa-checklist-walk"} {
 		curRun, err := proto.Pipeline().OpenRun(runRef)
 		if err != nil {
 			t.Fatal(err)
@@ -272,7 +272,7 @@ func TestPipelineStartCheckSubmitAdvanceAndQA(t *testing.T) {
 	}
 
 	// Fix and advance back to awaiting_qa.
-	for _, wantNext := range []string{"affected-tests-gate", "qa-checklist-walk"} {
+	for _, wantNext := range []string{"qa-checklist-walk"} {
 		curRun, err := proto.Pipeline().OpenRun(runRef)
 		if err != nil {
 			t.Fatal(err)

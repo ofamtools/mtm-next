@@ -448,6 +448,9 @@ func (p *Prototype) stepPipelineSubmitCheck(rs values.RunState, args values.Args
 	if err != nil {
 		return rs.Fail(err)
 	}
+	if reloaded, oerr := p.pipeline.OpenRun(runRef); oerr == nil {
+		run = reloaded // dispatch hooks may have advanced the run further
+	}
 
 	out := runSummaryMap(run)
 	if args.Bool("createNewWork", false) && check.HasNewWork() && len(check.NewWork.Tasks) > 0 {
