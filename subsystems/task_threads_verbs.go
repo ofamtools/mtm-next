@@ -96,7 +96,7 @@ func (p *Prototype) pickThreadDispatchPane(rs values.RunState, args values.Args,
 		if state == "unknown" || state == "dead" || state == "exited" {
 			state = "live"
 		}
-		title := "Send to active pane: " + cmp.Or(pane.Title(), ref.ID) + " (" + state + ")"
+		title := "Send to active pane: " + pane.HumanTitle() + " (" + state + ")"
 		rows = append(rows, values.Map{"title": title, "pane": ref})
 	}
 	rows = append(rows,
@@ -106,7 +106,7 @@ func (p *Prototype) pickThreadDispatchPane(rs values.RunState, args values.Args,
 	for _, pane := range panes.Items() {
 		ref := pane.Ref()
 		if !onTask[ref] && p.threadPaneLive(ref.ID) {
-			rows = append(rows, values.Map{"title": cmp.Or(pane.Title(), ref.ID), "pane": ref})
+			rows = append(rows, values.Map{"title": pane.HumanTitle(), "pane": ref})
 		}
 	}
 	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": "Send task to agent", "items": rows},
@@ -345,21 +345,30 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	rs = rs.WithValue("", out)
 	if taskThreadInteractive(rs) {
 		var toast values.Toast
+		name := p.threadPaneTitle(pane)
 		switch {
 		case spawned:
-			toast = values.Toast{Message: "Spawned " + cmp.Or(defaults.Harness, "agent") + " in pane " + pane.ID, Tone: "success"}
+			toast = values.Toast{Message: "Started " + cmp.Or(defaults.Harness, "an agent") + " as " + name, Tone: "success"}
 		case delivery.queued() && delivery.busyReason != "":
-			toast = values.Toast{Message: "Pane " + pane.ID + " is " + delivery.busyReason + "; queued follow-up for delivery when idle", Tone: "info"}
+			toast = values.Toast{Message: name + " is " + delivery.busyReason + "; queued follow-up for delivery when idle", Tone: "info"}
 		case delivery.queued():
-			toast = values.Toast{Message: "Queued follow-up for pane " + pane.ID, Tone: "info"}
+			toast = values.Toast{Message: "Queued follow-up for " + name, Tone: "info"}
 		case delivery.interrupted:
-			toast = values.Toast{Message: "Interrupted and sent to pane " + pane.ID, Tone: "success"}
+			toast = values.Toast{Message: "Interrupted and sent to " + name, Tone: "success"}
 		default:
-			toast = values.Toast{Message: "Sent to pane " + pane.ID, Tone: "success"}
+			toast = values.Toast{Message: "Sent to " + name, Tone: "success"}
 		}
 		rs = rs.WithScreen(rs.Screen().Notify(toast))
 	}
 	return rs
+}
+
+// threadPaneTitle names a pane by its human title, never by its id.
+func (p *Prototype) threadPaneTitle(pane values.Ref) string {
+	if rec, err := p.reader.Load(pane); err == nil {
+		return rec.HumanTitle()
+	}
+	return "the agent's pane"
 }
 
 func (p *Prototype) resolveThreadProjectContext(projectID string, args values.Args) ([]data.Record, bool, error) {
