@@ -1,0 +1,676 @@
+{
+  "id": "work_bands",
+  "domain": "work",
+  "title": "Work",
+  "description": "A pipeline band and a lanes band for the selected task above its spacious rich outline, with an inline agent chat under it (z i).",
+  "layout": "rows",
+  "focus": "tasks",
+  "live": true,
+  "inPlaceParams": [
+    "chat"
+  ],
+  "regions": [
+    {
+      "id": "pipeline",
+      "title": "Pipeline",
+      "kind": "list",
+      "mode": "browse",
+      "itemMode": "browse",
+      "baseModes": [
+        "work"
+      ],
+      "follows": "tasks",
+      "viewKey": "rich",
+      "viewParams": {
+        "rich": {
+          "columns": [
+            {
+              "id": "title",
+              "flex": 1,
+              "minWidth": 20
+            },
+            {
+              "id": "stages",
+              "width": 21,
+              "gutter": 0
+            },
+            {
+              "id": "status",
+              "width": 13,
+              "field": "runStatus"
+            }
+          ],
+          "levels": [
+            {
+              "when": "true",
+              "templateRef": "band.pipeline"
+            }
+          ]
+        },
+        "rowGutters": [
+          {
+            "width": 21,
+            "present": "dots",
+            "distinctBy": "stageSlug",
+            "latestBy": "attempt",
+            "universeField": "stageSlugs",
+            "pending": {
+              "label": "○",
+              "tone": "muted"
+            },
+            "cellWidth": 2,
+            "max": 7,
+            "sources": [
+              {
+                "path": [
+                  "pipeline.step"
+                ],
+                "field": "stepStatus"
+              }
+            ]
+          }
+        ],
+        "queryHeader": "off",
+        "regionBorder": false
+      },
+      "outline": {
+        "parent": ""
+      },
+      "fit": {
+        "rowsPerItem": 2,
+        "chrome": 1,
+        "max": 7,
+        "compactBelow": 30,
+        "compactRows": 2,
+        "compactTemplateRef": "band.pipeline.compact"
+      },
+      "collapseWhen": "settings.work.bands.mode != \"always\" && rows == 0",
+      "source": {
+        "from": "related",
+        "kind": "pipeline.run",
+        "scopeFields": [
+          "parent"
+        ],
+        "closestScope": true,
+        "where": {
+          "runStatus": [
+            "planned",
+            "running",
+            "paused",
+            "awaiting_qa",
+            "qa_failed",
+            "failed",
+            "ready_to_merge"
+          ]
+        }
+      }
+    },
+    {
+      "id": "lanes",
+      "title": "Lanes",
+      "kind": "list",
+      "mode": "work-lanes",
+      "itemMode": "work-lanes",
+      "baseMode": "browse",
+      "baseModes": [
+        "work"
+      ],
+      "follows": "tasks",
+      "viewKey": "swatch-grid",
+      "viewParams": {
+        "tileWidth": 2,
+        "tileGap": 1,
+        "tileGlyphField": "laneStatus",
+        "captionTemplateRef": "band.lane.caption",
+        "queryHeader": "off",
+        "regionBorder": false
+      },
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 3,
+        "max": 4,
+        "compactBelow": 30,
+        "compactRows": 2
+      },
+      "collapseWhen": "settings.work.bands.mode != \"always\" && (rows == 0 || (settings.work.bands.mode == \"exclusive\" && siblings.pipeline.rows > 0))",
+      "source": {
+        "from": "related",
+        "kind": "lane",
+        "scopeFields": [
+          "task",
+          "parent",
+          "project"
+        ],
+        "closestScope": true
+      }
+    },
+    {
+      "id": "tasks",
+      "title": "Tasks",
+      "kind": "list",
+      "mode": "work-outline",
+      "itemMode": "work-outline",
+      "baseMode": "outline",
+      "baseModes": [
+        "work",
+        "browse"
+      ],
+      "viewKey": "rich",
+      "viewKeySetting": "work.bands.view",
+      "viewKeys": [
+        "rich",
+        "tree",
+        "table",
+        "cards"
+      ],
+      "viewParamSettings": {
+        "rowGuttersEnabled": "work.outlineAgentStatus",
+        "bodyLines": "work.bands.bodyLines"
+      },
+      "viewParams": {
+        "multiSelect": true,
+        "rowGuttersEnabled": true,
+        "dependencyKinds": [
+          "task",
+          "pane",
+          "note",
+          "question",
+          "agent.profile",
+          "harness"
+        ],
+        "rowGutters": [
+          {
+            "width": 1,
+            "sources": [
+              {
+                "path": [
+                  "pane"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  }
+                ],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "runStatus",
+                "map": {
+                  "needs_you": {
+                    "label": "◆",
+                    "tone": "state.needs-input"
+                  },
+                  "running": {
+                    "label": "▶",
+                    "tone": "state.working"
+                  },
+                  "waiting": {
+                    "label": "◔",
+                    "tone": "warning"
+                  },
+                  "idle": {
+                    "label": "●",
+                    "tone": "muted"
+                  },
+                  "done": {
+                    "label": "✓",
+                    "tone": "state.done.dim"
+                  },
+                  "unknown": {
+                    "label": "·",
+                    "tone": "muted"
+                  }
+                }
+              },
+              {
+                "field": "agentStatus",
+                "map": {
+                  "done": {
+                    "label": "✓",
+                    "tone": "state.done.dim"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "width": 3,
+            "tone": "accent",
+            "countPrefix": "↩",
+            "sources": [
+              {
+                "path": [
+                  "note"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  },
+                  {
+                    "field": "authorKind",
+                    "op": "eq",
+                    "value": "agent"
+                  },
+                  {
+                    "field": "readAt",
+                    "op": "empty"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 3,
+            "tone": "state.needs-input",
+            "countPrefix": "?",
+            "sources": [
+              {
+                "path": [
+                  "question"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  },
+                  {
+                    "field": "status",
+                    "op": "eq",
+                    "value": "open"
+                  }
+                ]
+              },
+              {
+                "path": [
+                  "pane",
+                  "question"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  },
+                  {
+                    "field": "status",
+                    "op": "eq",
+                    "value": "open"
+                  },
+                  {
+                    "field": "task",
+                    "op": "empty"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "width": 10,
+            "tone": "info",
+            "sources": [
+              {
+                "path": [
+                  "pane"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  }
+                ],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "agentProfile",
+                "refTitle": true
+              },
+              {
+                "path": [
+                  "pane"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  }
+                ],
+                "fact": "liveProcess",
+                "preferRef": "agentDispatchedPane",
+                "field": "harness"
+              },
+              {
+                "field": "defaultAgentProfile",
+                "ancestors": true,
+                "refTitle": true
+              },
+              {
+                "field": "defaultHarness",
+                "ancestors": true
+              }
+            ]
+          },
+          {
+            "width": 14,
+            "present": "dots",
+            "cellWidth": 2,
+            "max": 5,
+            "order": "progress",
+            "collapseEmpty": true,
+            "sources": [
+              {
+                "path": [
+                  "lane"
+                ],
+                "field": "laneStatus"
+              }
+            ]
+          }
+        ],
+        "bodyLines": 3,
+        "rich": {
+          "indent": 2,
+          "columns": [
+            {
+              "id": "title",
+              "flex": 1,
+              "minWidth": 24
+            },
+            {
+              "id": "live",
+              "width": 2,
+              "gutter": 0
+            },
+            {
+              "id": "dots",
+              "width": 15,
+              "gutter": 4
+            },
+            {
+              "id": "asks",
+              "width": 4,
+              "gutter": 2,
+              "minPageWidth": 100
+            },
+            {
+              "id": "agent",
+              "width": 11,
+              "gutter": 3,
+              "minPageWidth": 100
+            },
+            {
+              "id": "status",
+              "width": 10,
+              "field": "workStatus"
+            }
+          ],
+          "levels": [
+            {
+              "when": "row.drawer",
+              "templateRef": "outline.artifact"
+            },
+            {
+              "when": "row.depth == 1",
+              "templateRef": "outline.heading",
+              "spaceBefore": 1,
+              "spaceAfter": 1
+            },
+            {
+              "when": "row.depth == 2",
+              "templateRef": "outline.section",
+              "spaceBefore": 1,
+              "spaceAfter": 1
+            },
+            {
+              "when": "true",
+              "templateRef": "outline.item"
+            }
+          ],
+          "modifiers": [
+            {
+              "when": "workStatus == \"done\"",
+              "tone": "md.done"
+            }
+          ]
+        },
+        "queryHeader": "off"
+      },
+      "outline": {
+        "parent": "parent",
+        "drawersFrom": "outline/tasks",
+        "order": "order",
+        "status": "workStatus",
+        "richHeader": {
+          "badges": [
+            "workStatus",
+            "priority"
+          ],
+          "up": {
+            "label": "← Up (h)",
+            "key": "h",
+            "command": "outline.focus.up"
+          },
+          "related": [
+            {
+              "kind": "lane",
+              "status": "laneStatus"
+            }
+          ],
+          "actions": [
+            {
+              "label": "+ Context",
+              "command": "record.pickRelate",
+              "args": {
+                "from": "$ref"
+              }
+            },
+            {
+              "label": "Manage Context",
+              "command": "route.push",
+              "args": {
+                "view": "workspace-collection",
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Base Dir",
+              "fields": [
+                "defaultDir"
+              ],
+              "empty": "unset",
+              "command": "task.setBaseDir",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Agent Profile",
+              "fields": [
+                "defaultAgentProfile",
+                "defaultHarness"
+              ],
+              "empty": "unset",
+              "command": "task.pickAgentProfile",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Send to Agent",
+              "command": "task.sendToAgent",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Start Pipeline",
+              "command": "pipeline.start",
+              "args": {
+                "tasks": [
+                  "$ref"
+                ]
+              }
+            },
+            {
+              "label": "Refine",
+              "command": "pipeline.ideas.refine",
+              "args": {
+                "ideas": [
+                  "$ref"
+                ]
+              }
+            },
+            {
+              "label": "Pipelines",
+              "command": "route.open",
+              "args": {
+                "view": "pipelines",
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Thread",
+              "relatedKind": "note",
+              "unreadWhere": [
+                {
+                  "field": "archiveStatus",
+                  "op": "eq",
+                  "value": "active"
+                },
+                {
+                  "field": "authorKind",
+                  "op": "eq",
+                  "value": "agent"
+                },
+                {
+                  "field": "readAt",
+                  "op": "empty"
+                }
+              ],
+              "command": "task.openThread",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
+              "label": "Reply",
+              "command": "task.replyFollowUp",
+              "args": {
+                "ref": "$ref"
+              }
+            },
+            {
+              "label": "Peek Pane",
+              "command": "task.peekPane",
+              "args": {
+                "task": "$ref"
+              }
+            }
+          ]
+        },
+        "decorators": [
+          "flag_gutter",
+          "lane_bars"
+        ]
+      },
+      "decorators": [
+        "flag_gutter",
+        "lane_bars"
+      ],
+      "columns": [
+        "title",
+        "workStatus",
+        "priority"
+      ],
+      "source": {
+        "from": "query",
+        "kind": "task",
+        "routeScope": {
+          "project": {
+            "where": "project"
+          },
+          "task": {
+            "focus": "ref"
+          },
+          "pane": {
+            "focus": "task"
+          }
+        }
+      }
+    },
+    {
+      "id": "thread",
+      "title": "Conversation",
+      "kind": "list",
+      "mode": "conversation-thread",
+      "itemMode": "conversation-thread",
+      "baseMode": "conversation-tree",
+      "baseModes": [
+        "browse"
+      ],
+      "viewKey": "tree",
+      "follows": "tasks",
+      "heightPct": 35,
+      "collapseWhen": "params.chat != \"open\"",
+      "viewParams": {
+        "dependencyKinds": [
+          "turn",
+          "pane",
+          "topic",
+          "note",
+          "question",
+          "lane",
+          "document",
+          "context"
+        ],
+        "queryHeader": "off"
+      },
+      "source": {
+        "from": "record"
+      },
+      "outline": {
+        "parent": "",
+        "order": "",
+        "siblings": "source",
+        "openDrawers": true,
+        "drawersFrom": [
+          "outline/tasks",
+          "activity_ledger/ledger"
+        ]
+      }
+    },
+    {
+      "id": "prompt",
+      "title": "Prompt",
+      "kind": "detail",
+      "mode": "conversation-prompt",
+      "viewKey": "composer",
+      "follows": "tasks",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 6,
+        "max": 8
+      },
+      "collapseWhen": "params.chat != \"open\"",
+      "source": {
+        "from": "record"
+      },
+      "viewParams": {
+        "submitVerb": "conversation.reply",
+        "submitArgs": {
+          "message": "$step.input",
+          "ref": "$step.recipient"
+        },
+        "showRecipient": true,
+        "recipientAgentField": "agentDispatchedPane",
+        "placeholder": "Write to the agent of the selected task",
+        "minHeight": 3,
+        "hint": "enter sends to its live pane, or starts a new agent told what was said · shift+enter new line · ctrl+k back to the conversation · z i close"
+      }
+    }
+  ]
+}

@@ -312,7 +312,8 @@
               "label": "Pipelines",
               "command": "route.open",
               "args": {
-                "view": "pipelines"
+                "view": "pipelines",
+                "task": "$ref"
               }
             },
             {

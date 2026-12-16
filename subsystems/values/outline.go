@@ -32,8 +32,9 @@ type OutlineConfig struct {
 	// OpenDrawers starts with the drawers of the outline's own rows open, and
 	// in each the newest row that has a drawer too.
 	OpenDrawers bool `json:"openDrawers,omitempty"`
-	// DrawersFrom names a "page/region" whose rows and drawers this outline shares.
-	DrawersFrom string `json:"drawersFrom,omitempty"`
+	// DrawersFrom names the "page/region" origins whose rows and drawers this
+	// outline shares, in order: one string or a list of them.
+	DrawersFrom OutlineOrigins `json:"drawersFrom,omitempty"`
 }
 
 // OutlineHeaderConfig declares a reusable record summary above a hierarchy.
