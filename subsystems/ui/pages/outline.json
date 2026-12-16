@@ -295,6 +295,22 @@
               }
             },
             {
+              "label": "Refine",
+              "command": "pipeline.ideas.refine",
+              "args": {
+                "ideas": [
+                  "$ref"
+                ]
+              }
+            },
+            {
+              "label": "Pipelines",
+              "command": "route.open",
+              "args": {
+                "view": "pipelines"
+              }
+            },
+            {
               "label": "Thread",
               "relatedKind": "note",
               "unreadWhere": [

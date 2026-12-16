@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Components, Run Controls, Work Dots &amp; Effective Agent Chips — Design</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root { --bg:#12171e; --surface:#1a212b; --surface-2:#222c38; --border:#2f3d4d; --text:#e8edf2; --muted:#98a6b5;
+          --accent:#7cc4fa; --green:#7ee787; --amber:#f2cc60; --rose:#ff7b72; --purple:#d2a8ff; }
+  * { box-sizing: border-box; }
+  body { max-width: 74rem; margin: 2rem auto 4rem; padding: 0 1.25rem; background: var(--bg); color: var(--text);
+         font: 15px/1.6 system-ui, -apple-system, sans-serif; }
+  h1,h2,h3 { line-height:1.25; margin:1.5rem 0 .6rem; }
+  h2 { font-size:1.3rem; border-bottom:1px solid var(--border); padding-bottom:.35rem; }
+  code { background:var(--surface-2); color:#a8e4bb; padding:.1rem .35rem; border-radius:4px; font:13px/1.4 ui-monospace,Menlo,monospace; }
+  pre { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.9rem 1rem; overflow-x:auto;
+        font:12.5px/1.45 ui-monospace,Menlo,monospace; color:#d6e2ef; }
+  .subtitle { color:var(--muted); margin-top:-.25rem; }
+  .controls { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; padding:.75rem 1rem; background:var(--surface);
+              border:1px solid var(--border); border-radius:8px; margin:1rem 0 1.25rem; position:sticky; top:.5rem; z-index:10; }
+  input[type=search] { background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:.35rem .65rem; min-width:15rem; font:inherit; }
+  label.toggle { display:inline-flex; gap:.35rem; color:var(--muted); cursor:pointer; align-items:center; }
+  .pill { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; padding:.1rem .45rem; border-radius:999px; margin-left:.35rem; vertical-align:middle; }
+  .INTERNAL { background:#1f3a2a; color:var(--green); }
+  .CROSS-TYPE { background:#3a321a; color:var(--amber); }
+  .CROSS-SUBSYSTEM { background:#3a1f24; color:var(--rose); }
+  .NEW { background:#2a2440; color:var(--purple); }
+  .EXISTS { background:#1d2f40; color:var(--accent); }
+  .CONFIG { background:#283039; color:var(--muted); }
+  .kw-file { color:var(--accent); font-weight:600; }
+  .kw-type { color:var(--purple); font-weight:600; }
+  .kw-func { color:var(--green); font-weight:600; }
+  .kw-field { color:var(--amber); }
+  .index ul { list-style:none; padding-left:1.1rem; margin:.15rem 0; }
+  .index > ul { padding-left:0; }
+  .index a { color:var(--text); text-decoration:none; }
+  .index a:hover { color:var(--accent); }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.8rem 1rem; margin:.7rem 0; }
+  .card h3 { margin:.1rem 0 .4rem; font-size:1.02rem; }
+  .card .path { color:var(--muted); font-size:12.5px; }
+  .calls li { margin:.1rem 0; }
+  table { border-collapse:collapse; width:100%; margin:.5rem 0 1rem; font-size:13.5px; }
+  th,td { border:1px solid var(--border); padding:.35rem .55rem; text-align:left; vertical-align:top; }
+  th { background:var(--surface-2); }
+  mark { background:#5a4a12; color:inherit; }
+  .hidden { display:none; }
+  .dots { font:14px ui-monospace,Menlo,monospace; }
+  .g{color:var(--green)} .a{color:var(--accent)} .m{color:var(--muted)} .r{color:var(--rose)} .y{color:var(--amber)} .p{color:var(--purple)}
+</style>
+</head>
+<body>
+<h1>Pipeline Components, Run Controls, Work Dots &amp; Effective Agent Chips</h1>
+<p class="subtitle">mtm-next (+ optional ochazuke) · approved with owner decisions 2026-12-15 · lane <code>lane:4360ab3a5605</code> · plan <code>~/hub/o-plans/2026-12-15-pipeline-components-and-work-dots.md</code></p>
+
+<div class="controls">
+  <input type="search" id="filter" placeholder="Filter cards…">
+  <input type="search" id="hl" placeholder="Highlight (no filter)…">
+  <label class="toggle"><input type="checkbox" id="xonly"> Cross-boundary only</label>
+</div>
+
+<h2>One task row, everything at a glance</h2>
+<pre class="dots"><span class="a">▶</span>  <span class="m">✓✓</span><span class="p">◉</span><span class="a">▶</span><span class="m">○○</span> <span class="m">+2</span>   <span class="m">✓✓✓</span><span class="a">▶</span><span class="m">○○○</span>   <span class="y">●3</span> <span class="m">12f</span> <span class="g">+223</span>/<span class="r">−234</span>   Refactor pane chrome
+│  │                │            │
+│  sublanes         phases       git chip (sum over lanes)
+agent state (exists)
+
+<b>Header of the focused task</b>
+# Refactor pane chrome
+<span class="a">⌂ ~/proj/mtm-next</span> <span class="m">↑Project</span>   <span class="a">◇ Opus 5.5 implementer</span> <span class="m">↑default</span>   <span class="a">⚙ claude</span> <span class="m">↑profile</span>   <span class="a">✦ opus-5.5</span> <span class="m">↑profile</span>
+[Refine] [Start Pipeline] [Pause] [Pause!] [Stop] [Stop!] [Open Run]   [Pipelines]</pre>
+
+<h2>Flow</h2>
+<pre class="mermaid">
+flowchart LR
+  G[git repo / worktree] -->|SliceStats, probe on head/fingerprint change| SL[(git.slice<br/>key repo+kind+base+head<br/>files ins del dirty commits)]
+  L[lane / pr / commit / run / step] -->|gitSlice mapping, slice rel| SL
+  SL --> ST{{styles: chip · bar/spark · files · diff}}
+  R[pipeline.run] -->|seeds pending steps| S[(pipeline.step)]
+  T[task] -->|lane rel| L
+  T -->|run rel NEW| R
+  SL --> P{{values.ProjectGutters<br/>present: dots / parts}}
+  S --> P
+  P --> O[Outline / Work / Live Panes rows]
+  P --> H[Rich header runs]
+  P --> C[Cards decorator]
+  T --> I{{ResolveInherited}} --> H
+</pre>
+
+<h2>Symbol Index</h2>
+<div class="index">
+<ul>
+ <li><span class="kw-file">subsystems/values/work_dots.go</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-type">OutlineGutterColumn</span> + <span class="kw-field">Present, Max, Overflow, Order, DistinctBy, LatestBy, Glyphs, Parts</span> → <a href="#c-dots">dots cell</a>, <a href="#c-parts">parts cell</a></li></ul></li>
+ <li><span class="kw-file">subsystems/values/outline_gutters.go</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-func">ProjectGutters</span>, <span class="kw-func">gutterGraph.cell</span> → <a href="#c-cell">returns []ChoiceOption</a></li></ul></li>
+ <li><span class="kw-file">subsystems/ui/outline_gutters.go</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-func">projectOutlineGutters</span> → <a href="#c-uicells">multi-cell</a></li></ul></li>
+ <li><span class="kw-file">subsystems/ui/outline_rich_header.go</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-func">outlineHeaderAction</span> + <span class="kw-field">effective</span> → <a href="#c-chips">effective chips</a></li></ul></li>
+ <li><span class="kw-file">subsystems/pipeline/control.go</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-func">Pause, Resume, Stop, Retry</span> → <a href="#c-control">run control</a></li></ul></li>
+ <li><span class="kw-file">subsystems/pipeline/transitions.go</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-func">seedPendingSteps</span> <span class="pill NEW">NEW</span> → <a href="#c-seed">phase records</a></li></ul></li>
+ <li><span class="kw-file">ext/git/slice.go</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-func">SliceStats</span>, <span class="kw-func">SliceDiff</span> → <a href="#c-numstat">slice compute</a></li></ul></li>
+ <li><span class="kw-file">data/git_slices.go</span> + <span class="kw-file">nouns/git_slice.json</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-type">git.slice</span> noun; <span class="kw-func">Store.EnsureSlice</span>, <span class="kw-func">RefreshSlice</span> → <a href="#c-sync">slice cache</a></li></ul></li>
+ <li><span class="kw-file">daemon/git_slice_probe.go</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-type">gitSliceProbe</span>.<span class="kw-func">start</span> → <a href="#c-probe">probe</a></li></ul></li>
+ <li><span class="kw-file">subsystems/ui/git_slice_views.go</span> <span class="pill NEW">NEW</span>
+  <ul><li>view keys <span class="kw-func">git.chip, git.bar, git.spark, git.files, git.diff</span> → <a href="#c-styles">styles</a></li></ul></li>
+ <li><span class="kw-file">data/inherited_values.go</span> + <span class="kw-file">resolve_levels.json</span> → <a href="#c-inherit">resolver</a></li>
+ <li><span class="kw-file">data/inherited_values.go</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-func">Store.ResolveInherited</span>; <span class="kw-func">ResolveTaskDefaults</span> rebuilt → <a href="#c-inherit">resolver</a></li></ul></li>
+ <li><span class="kw-file">subsystems/record_pick_field.go</span> <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-func">record.pickField</span> → <a href="#c-pick">picker</a></li></ul></li>
+ <li><span class="kw-file">JSON instances</span> <span class="pill CONFIG">CONFIG</span>
+  <ul><li>bindings.json, outline/work/panes/pipelines/pipeline_config pages, task/lane/pipeline_run/pipeline/pipeline_config nouns, pipelines verbs, settings → <a href="#c-config">config rows</a></li></ul></li>
+</ul>
+</div>
+
+<h2>Detail cards</h2>
+
+<div class="card" id="c-dots" data-x="0"><h3><span class="kw-func">dotsCell</span><span class="pill NEW">NEW</span><span class="pill INTERNAL">PURE</span></h3>
+<div class="path">subsystems/values/work_dots.go</div>
+<p>One glyph per matched record; tone from the record's primary statusColumn (<code>icon</code>/<code>iconTone</code>) unless the column gives a <code>map</code>. Orders by <code>progress</code> (done first) or <code>seq</code>; <code>distinctBy</code>+<code>latestBy</code> keep the latest attempt per stage; <code>max</code> then <code>+N</code>.</p>
+<ul class="calls"><li><code>Record.Schema().StatusColumns</code> <span class="pill CROSS-TYPE">CROSS-TYPE</span></li><li><code>gutterGraph.matches</code> <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-parts" data-x="0"><h3><span class="kw-func">partsCell</span><span class="pill NEW">NEW</span><span class="pill INTERNAL">PURE</span></h3>
+<div class="path">subsystems/values/work_dots.go</div>
+<p>Sums numeric fields across the source path into toned segments: <code>●3 12f +223/−234</code>; <code>hideZero</code> drops clean parts.</p>
+<ul class="calls"><li><code>Record.Field().Value</code> <span class="pill CROSS-TYPE">CROSS-TYPE</span></li></ul></div>
+
+<div class="card" id="c-cell" data-x="0"><h3><span class="kw-func">gutterGraph.cell</span><span class="pill EXISTS">EXISTS</span></h3>
+<div class="path">subsystems/values/outline_gutters.go:122</div>
+<p>Dispatches on <code>present</code> (first | count | dots | parts); returns a slice of options so one column can carry several tones.</p>
+<ul class="calls"><li><code>dotsCell</code>, <code>partsCell</code> <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-uicells" data-x="1"><h3><span class="kw-func">projectOutlineGutters</span><span class="pill EXISTS">EXISTS</span></h3>
+<div class="path">subsystems/ui/outline_gutters.go:39</div>
+<p>Maps each option to <code>ochazukeui.GutterCell</code>s padded to the column width (shared vertical edge). Option B <code>placement: meta</code> sends the column to <code>TreeMeta{Width,Runs}</code> (ochazuke lane L10).</p>
+<ul class="calls"><li><code>Outline.ProjectGutters</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li><li><code>ochazukeui.GutterCell / TreeMeta</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-chips" data-x="1"><h3><span class="kw-func">outlineHeaderAction</span> (effective)<span class="pill EXISTS">EXISTS</span></h3>
+<div class="path">subsystems/ui/outline_rich_header.go:125</div>
+<p>With <code>"effective": true</code> the chip reads the resolved value + source: own value bright, inherited dim with <code>↑source</code>. Related rows use the dots projector and schema glyphs (three copied maps removed).</p>
+<ul class="calls"><li><code>Store.ResolveInherited</code> (via reader) <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-control" data-x="1"><h3><span class="kw-func">Pause / Resume / Stop / Retry</span><span class="pill NEW">NEW</span></h3>
+<div class="path">subsystems/pipeline/control.go</div>
+<p><code>pause</code>: step finishes, then paused; <code>pause!</code> (<code>force</code>) interrupts the agent now. <code>stop</code>: step finishes, then cancelled; <code>stop!</code> kills the worker now. <code>resume</code>: re-seed current stage. Worktree and branch always kept (owner decision 3). Param <code>run | task</code> in one handler (task → newest open run via new relation).</p>
+<ul class="calls"><li><code>engine.createStep</code> <span class="pill INTERNAL">INTERNAL</span></li><li><code>writer.Patch</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li><li><code>agent.send</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-seed" data-x="0"><h3><span class="kw-func">seedPendingSteps</span><span class="pill NEW">NEW</span></h3>
+<div class="path">subsystems/pipeline/transitions.go</div>
+<p>At run start create one <code>pending</code> step per stage (seq order) so future phases are visible; advancing flips pending → running instead of creating.</p>
+<ul class="calls"><li><code>engine.createStep</code> <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-numstat" data-x="0"><h3><span class="kw-func">SliceStats / SliceDiff</span><span class="pill NEW">NEW</span></h3>
+<div class="path">ext/git/slice.go</div>
+<p>Slice kinds: <code>commit</code> (head^..head), <code>range</code> (base...head or base..head), <code>here</code> (working tree vs HEAD), <code>rangeHere</code> (base..working tree). Metrics: filesTouched, insertions, deletions, dirtyCount, commitCount, per-file list. <code>SliceDiff</code> returns the patch on demand (never stored).</p>
+<ul class="calls"><li><code>revisionCommand</code> (revisions.go:137), <code>Status</code> (git.go:26), <code>diff</code> (git.go:71) <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-sync" data-x="1"><h3><span class="kw-type">git.slice</span> + <span class="kw-func">Store.EnsureSlice / RefreshSlice</span><span class="pill NEW">NEW</span></h3>
+<div class="path">data/git_slices.go · subsystems/config/defaults/nouns/git_slice.json</div>
+<p>The slice record is the cache, unique on <code>sliceKey = repo|kind|base|head|paths</code>. Owners name a slice through <code>gitSlice</code> schema mapping (lane, pr, commit, pipeline.run, pipeline.step, worktree, branch); task rolls up over <code>lane→slice</code>. Immutable slices compute once; moving ones only when <code>resolvedHead</code> or <code>dirtyFingerprint</code> changes; writes are change-only.</p>
+<ul class="calls"><li><code>ext/git.SliceStats</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li><li><code>txn.patchChangedFields</code> (git_sync.go:289) <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-styles" data-x="1"><h3>Slice styles<span class="pill NEW">NEW</span></h3>
+<div class="path">subsystems/ui/git_slice_views.go</div>
+<table><tr><th>Style</th><th>Shows</th><th>Reuses</th></tr>
+<tr><td>git.chip</td><td>●3 12f +223/−234</td><td>parts cell</td></tr>
+<tr><td>git.bar / git.spark</td><td>+/− bar, per-commit cells</td><td>ochazuke progress.go:187</td></tr>
+<tr><td>git.files</td><td>per-file table</td><td>table view</td></tr>
+<tr><td>git.diff</td><td>full diff, hunk nav</td><td>registry.go:864 buildDiff, code.hunk.*</td></tr></table>
+<ul class="calls"><li><code>buildDiff</code> <span class="pill INTERNAL">INTERNAL</span></li><li><code>ochazukeui progress</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-probe" data-x="1"><h3><span class="kw-type">gitSliceProbe</span>.<span class="kw-func">start</span><span class="pill NEW">NEW</span></h3>
+<div class="path">daemon/git_slice_probe.go</div>
+<p>Copy of <code>serviceProbe</code> (daemon/service_probe.go:34). Refreshes moving slices of open owners every <code>git.slices.interval</code> (30s; 0 = off), cap <code>git.slices.maxPerSweep</code> 16.</p>
+<ul class="calls"><li><code>Store.RefreshSlice</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-inherit" data-x="0"><h3><span class="kw-func">Store.ResolveInherited</span><span class="pill NEW">NEW</span></h3>
+<div class="path">data/inherited_values.go</div>
+<p>Closest to the reader wins (owner decision 2). Order is data: <code>resolve.&lt;property&gt;</code> = ordered levels, e.g. <code>["task","parentTasks","lane","project","agentProfile","harnessDefault","global"]</code>; levels defined in <code>resolve_levels.json</code>. One resolver for baseDir, harness, agentProfile, model; returns value + winning level + source. <code>ResolveTaskDefaults</code> keeps its API, adds <code>HarnessSource</code>, <code>ModelSource</code>.</p>
+<ul class="calls"><li><code>Store.taskChain</code> <span class="pill INTERNAL">INTERNAL</span></li><li><code>agent_defaults.json default</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-pick" data-x="1"><h3><span class="kw-func">record.pickField</span><span class="pill NEW">NEW</span></h3>
+<div class="path">subsystems/record_pick_field.go</div>
+<p>One picker for any field: type decides the widget (path → dir, ref → record, enum → dropdown). First row <code>Inherit (clear)</code>. Reuse <code>property.enter</code> if it already takes a field (unverified).</p>
+<ul class="calls"><li><code>record.set</code> <span class="pill CROSS-TYPE">CROSS-TYPE</span></li></ul></div>
+
+<div class="card" id="c-config" data-x="0"><h3>Config rows<span class="pill CONFIG">CONFIG</span></h3>
+<table>
+<tr><th>Keys</th><th>Verb</th></tr>
+<tr><td><code>z S</code></td><td>pipeline.start</td></tr>
+<tr><td><code>z e</code></td><td>pipeline.ideas.refine</td></tr>
+<tr><td><code>z w</code></td><td>pause / resume (when)</td></tr>
+<tr><td><code>z W</code></td><td>pause! (force)</td></tr>
+<tr><td><code>z q</code></td><td>pipeline.run.stop</td></tr>
+<tr><td><code>z Q</code></td><td>stop! (force)</td></tr>
+<tr><td><code>z ;</code></td><td>pipeline.run.open</td></tr>
+<tr><td><code>z g</code></td><td>git.slice.open (diff)</td></tr>
+<tr><td><code>z B</code></td><td>pick base dir</td></tr>
+<tr><td><code>z h</code></td><td>pick harness</td></tr>
+<tr><td><code>z L</code></td><td>pick model</td></tr>
+</table>
+<p>Settings: <code>work.dots.enabled|placement|max|order|lanes|phases</code>, <code>work.gitChip.enabled|format</code>, <code>work.agentChips.enabled|showSource|rowGlyphs</code>, <code>git.stats.enabled|chipFormat|defaultStyle</code>, <code>git.slices.interval|maxPerSweep</code>, <code>resolve.baseDir|agentProfile|agentHarness|agentModel</code>.</p></div>
+
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<tr><th>From \ To</th><th>values</th><th>ui</th><th>pipeline</th><th>data</th><th>ext/git</th><th>daemon</th><th>ochazuke</th></tr>
+<tr><td>values</td><td>—</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td>ui</td><td>ProjectGutters</td><td>—</td><td></td><td>ResolveInherited (reader)</td><td></td><td></td><td>GutterCell, TreeMeta, InlineRun</td></tr>
+<tr><td>pipeline</td><td></td><td></td><td>—</td><td>Patch, Create</td><td></td><td></td><td></td></tr>
+<tr><td>data</td><td></td><td></td><td></td><td>—</td><td>SliceStats</td><td></td><td></td></tr>
+<tr><td>daemon</td><td></td><td></td><td></td><td>RefreshSlice</td><td></td><td>—</td><td></td></tr>
+</table>
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  const cards = [...document.querySelectorAll('.card')];
+  const f = document.getElementById('filter'), h = document.getElementById('hl'), x = document.getElementById('xonly');
+  function apply() {
+    const q = f.value.toLowerCase();
+    cards.forEach(c => {
+      const hit = !q || c.textContent.toLowerCase().includes(q);
+      const cross = c.dataset.x === '1';
+      c.classList.toggle('hidden', !hit || (x.checked && !cross));
+    });
+  }
+  function highlight() {
+    cards.forEach(c => c.querySelectorAll('mark').forEach(m => m.replaceWith(m.textContent)));
+    const q = h.value.trim(); if (!q) return;
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    cards.forEach(c => c.querySelectorAll('p, li, td').forEach(el => {
+      if (el.children.length === 0) el.innerHTML = el.textContent.replace(re, m => '<mark>' + m + '</mark>');
+    }));
+  }
+  f.addEventListener('input', apply); x.addEventListener('change', apply); h.addEventListener('input', highlight);
+</script>
+</body>
+</html>

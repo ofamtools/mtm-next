@@ -24,6 +24,7 @@
           "pipeline",
           "pipeline.phase",
           "agent.profile",
+          "harness",
           "model",
           "context.preset"
         ]
