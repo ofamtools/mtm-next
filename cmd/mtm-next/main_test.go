@@ -297,3 +297,32 @@ func createHeadlessDeck(t *testing.T, address string) (id, webURL string) {
 	}
 	return deck.ID, deck.WebURL
 }
+
+func TestViewSpecOpensPageWithoutChangingStartup(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		spec     string
+		settings map[string]any
+		route    string
+	}{
+		{"pipeline_config", nil, "pipeline_config"},
+		{"index:model", nil, "index:model"},
+		{"outline", map[string]any{"pages.preferClassic": true}, "classic_outline"},
+	} {
+		m := startupModel(t, tc.settings)
+		opened, err := newModelAt(m.proto, m.proto.RouteForSpec(tc.spec), "", "demo")
+		if err != nil {
+			t.Fatalf("--view %s: %v", tc.spec, err)
+		}
+		if got := opened.screen.ActiveRoute().Key(); got != tc.route {
+			t.Errorf("--view %s opened %s, want %s", tc.spec, got, tc.route)
+		}
+		if got := m.proto.StartupRoute().View; got != "panes" {
+			t.Errorf("--view %s changed the startup page to %s", tc.spec, got)
+		}
+	}
+	m := startupModel(t, nil)
+	if _, err := newModelAt(m.proto, m.proto.RouteForSpec("no_such_page"), "", "demo"); err == nil {
+		t.Error("an unknown --view page opened")
+	}
+}

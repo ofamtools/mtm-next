@@ -27,6 +27,9 @@ func (p *Prototype) registerPipelineSteps(steps map[string]func(values.RunState,
 	steps["pipeline.qa.complete"] = p.stepPipelineQAComplete
 	steps["pipeline.ideas.refine"] = p.stepPipelineIdeasRefine
 	steps["pipeline.presets.seed"] = p.stepPipelinePresetsSeed
+	steps["pipeline.presets.export"] = p.stepPipelinePresetsExport
+	steps["pipeline.presets.import"] = p.stepPipelinePresetsImport
+	steps["pipeline.machine.scan"] = p.stepPipelineMachineScan
 }
 
 func (p *Prototype) pipelineNotify(rs values.RunState, tone, msg string) values.RunState {

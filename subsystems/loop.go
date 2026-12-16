@@ -331,7 +331,12 @@ func (p *Prototype) AsyncLoadEnabled() bool {
 // StartupRoute returns the route of the page the app opens on, named by
 // startup.page as a page id ("panes") or id:kind ("index:task").
 func (p *Prototype) StartupRoute() values.Route {
-	view, kind, _ := strings.Cut(p.settings.String("startup.page", "panes"), ":")
+	return p.RouteForSpec(p.settings.String("startup.page", "panes"))
+}
+
+// RouteForSpec returns the route a page id ("panes") or id:kind ("index:task") names.
+func (p *Prototype) RouteForSpec(spec string) values.Route {
+	view, kind, _ := strings.Cut(strings.TrimSpace(spec), ":")
 	route, _ := p.config.DefaultPageRoute(routeFor(view, kind)(), p.settings)
 	return route
 }
