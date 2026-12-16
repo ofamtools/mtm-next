@@ -10,15 +10,66 @@ import (
 	ochazukeui "ofam.dev/ochazuke/ui"
 )
 
+const paramOutlineGutters = "_outlineGutters"
+
+type preparedOutlineGutters struct {
+	cells map[values.Ref][]ochazukeui.GutterCell
+	err   error
+}
+
+type outlineGutterKey struct {
+	focus  values.Ref
+	refs   []values.Ref
+	config string
+}
+
 func hasOutlineGutters(in values.ViewInput) bool {
 	return in.Params["rowGutters"] != nil && values.Args(in.Params).Bool("rowGuttersEnabled", true)
+}
+
+func prepareOutlineGutters(in values.ViewInput, _ *values.Region, prep *viewPreparation) {
+	if prep == nil || !hasOutlineGutters(in) || in.Nav == nil || in.Nav.GroupField() != "" {
+		return
+	}
+	outline, ok := in.Nav.Outline()
+	if !ok {
+		return
+	}
+	set := in.Nav.VisibleItems()
+	if in.Input != nil {
+		if preview, _, ok := in.Nav.OutlineInputPreview(*in.Input); ok {
+			outline, set = preview, preview.Visible()
+		}
+	}
+	records := set.Items()
+	encoded, err := json.Marshal(in.Params["rowGutters"])
+	if err != nil {
+		return
+	}
+	refs := make([]values.Ref, len(records))
+	for i, rec := range records {
+		refs[i] = rec.Ref()
+	}
+	key := outlineGutterKey{focus: outline.FocusRef(), refs: refs, config: string(encoded)}
+	in.Params[paramOutlineGutters] = prepareValue(prep, in, paramOutlineGutters, outline.FocusRef(), key, func() preparedOutlineGutters {
+		cells, err := projectOutlineGuttersEncoded(outline, records, encoded)
+		return preparedOutlineGutters{cells: cells, err: err}
+	})
 }
 
 func (r *ViewRegistry) buildOutlineTree(in values.ViewInput, outline values.Outline, set values.RecordSet, selected int) (ochazukeui.ViewNode, error) {
 	records := set.Items()
 	tree := outlineProjection{outline: outline, records: records, input: in, views: r}
 	if hasOutlineGutters(in) {
-		gutters, err := projectOutlineGutters(outline, records, in.Params["rowGutters"])
+		var (
+			gutters map[values.Ref][]ochazukeui.GutterCell
+			err     error
+		)
+		if prepared, ok := in.Params[paramOutlineGutters].(preparedOutlineGutters); ok {
+			gutters, err = prepared.cells, prepared.err
+		} else {
+			gutters, err = projectOutlineGutters(outline, records, in.Params["rowGutters"])
+		}
 		if err != nil {
 			return ochazukeui.ViewNode{}, err
 		}
@@ -41,6 +92,10 @@ func projectOutlineGutters(outline values.Outline, rows []values.Record, config 
 	if err != nil {
 		return nil, fmt.Errorf("outline row gutters: %w", err)
 	}
+	return projectOutlineGuttersEncoded(outline, rows, encoded)
+}
+
+func projectOutlineGuttersEncoded(outline values.Outline, rows []values.Record, encoded []byte) (map[values.Ref][]ochazukeui.GutterCell, error) {
 	var columns []values.OutlineGutterColumn
 	if err := json.Unmarshal(encoded, &columns); err != nil {
 		return nil, fmt.Errorf("outline row gutters: %w", err)

@@ -287,7 +287,10 @@ type presentationReader struct {
 	cfg  *Config
 }
 
-var _ values.GraphReader = (*presentationReader)(nil)
+var (
+	_ values.GraphReader      = (*presentationReader)(nil)
+	_ values.BatchGraphReader = (*presentationReader)(nil)
+)
 
 func newPresentationReader(base values.GraphReader, cfg *Config) *presentationReader {
 	return &presentationReader{base: base, cfg: cfg}
@@ -322,14 +325,42 @@ func (r *presentationReader) Related(from values.Ref, hop string) ([]values.Reco
 	if err != nil {
 		return nil, err
 	}
+	return r.wrapRelated(items), nil
+}
+
+func (r *presentationReader) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	batch, err := values.ReadRelatedBatch(r.base, from, hops)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[values.Ref]map[string][]values.Record, len(batch))
+	for ref, byHop := range batch {
+		wrappedHops := make(map[string][]values.Record, len(byHop))
+		for hop, items := range byHop {
+			wrappedHops[hop] = r.wrapRelated(items)
+		}
+		out[ref] = wrappedHops
+	}
+	return out, nil
+}
+
+func (r *presentationReader) wrapRelated(items []values.Record) []values.Record {
+	if len(items) == 0 {
+		return items
+	}
+	wrapped := make([]values.Record, len(items))
 	for i, rec := range items {
 		rec = rec.WithReader(r)
-		items[i] = rec
 		if rec.Schema().Presentation == nil {
-			items[i] = rec.WithPresentation(r.cfg.presentations.shared(rec.Kind()))
+			rec = rec.WithPresentation(r.cfg.presentations.shared(rec.Kind()))
 		}
+		wrapped[i] = rec
 	}
-	return items, nil
+	return wrapped
+}
+
+func (r *presentationReader) QueryListingFields(kind string) []string {
+	return values.QueryListingFields(r.base, kind)
 }
 
 func (r *presentationReader) Schema(kind string) (values.Schema, bool) {

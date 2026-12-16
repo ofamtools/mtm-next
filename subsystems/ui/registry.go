@@ -105,7 +105,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	r.registerTableViews()
 	r.Register(AdapterFunc{Name: "swatch-grid", Fn: buildSwatchGrid, Traits: values.DefaultViewTraits("swatch-grid")})
 	register("collection-count", buildCollectionCount)
-	register("tree", r.buildTree)
+	r.Register(AdapterFunc{Name: "tree", Fn: r.buildTree, prepare: prepareOutlineGutters})
 	register("rich", r.buildRich)
 	register("grouped", r.buildGrouped)
 	register("tabs", buildTabs)

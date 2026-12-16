@@ -119,6 +119,11 @@ func (s *engine) put(t *KindTable, oldID string, next values.Map, changed []stri
 		if ref, ok := next[field.Name].(values.Ref); ok && field.Kind == values.FieldRef {
 			next[field.Name] = field.RefText(ref)
 		}
+		if text, ok := next[field.Name].(string); ok && (field.Kind == values.FieldList || field.Kind == values.FieldMulti) {
+			if parsed, err := field.ParseText(text); err == nil {
+				next[field.Name] = parsed
+			}
+		}
 	}
 	next, err := normalize(next)
 	if err != nil {

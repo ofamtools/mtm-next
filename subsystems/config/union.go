@@ -15,7 +15,10 @@ type union struct {
 	configs *engine
 }
 
-var _ values.GraphReader = (*union)(nil)
+var (
+	_ values.GraphReader      = (*union)(nil)
+	_ values.BatchGraphReader = (*union)(nil)
+)
 
 // newUnion returns the reader over primary and configs.
 func newUnion(primary values.GraphReader, configs *engine) *union {
@@ -65,6 +68,52 @@ func (u *union) Related(from values.Ref, targetKind string) ([]values.Record, er
 		}
 	}
 	return rows, nil
+}
+
+// RelatedBatch preserves batching for primary records while keeping config
+// record merges identical to Related.
+func (u *union) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
+	if len(from) == 0 || len(hops) == 0 {
+		return map[values.Ref]map[string][]values.Record{}, nil
+	}
+	out := make(map[values.Ref]map[string][]values.Record, len(from))
+	var primaryRefs, configRefs []values.Ref
+	seen := make(map[values.Ref]bool, len(from))
+	for _, ref := range from {
+		if seen[ref] {
+			continue
+		}
+		seen[ref] = true
+		if u.primary != nil && !u.configs.Owns(ref.Kind) {
+			primaryRefs = append(primaryRefs, ref)
+		} else {
+			configRefs = append(configRefs, ref)
+		}
+	}
+	if len(primaryRefs) > 0 {
+		batch, err := values.ReadRelatedBatch(u.primary, primaryRefs, hops)
+		if err != nil {
+			return nil, err
+		}
+		for ref, byHop := range batch {
+			out[ref] = byHop
+		}
+	}
+	for _, ref := range configRefs {
+		byHop := make(map[string][]values.Record, len(hops))
+		for _, hop := range hops {
+			if _, exists := byHop[hop]; exists {
+				continue
+			}
+			rows, err := u.Related(ref, hop)
+			if err != nil {
+				return nil, err
+			}
+			byHop[hop] = rows
+		}
+		out[ref] = byHop
+	}
+	return out, nil
 }
 
 // Schema returns kind's schema from the reader owning it.

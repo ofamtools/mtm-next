@@ -194,9 +194,62 @@ func (e *engine) relatedEach(from []values.Ref, hops []string) (map[values.Ref]m
 // RelatedBatch walks the same ordered edges as Related, indexing incoming
 // reference fields once per distinct hop rather than once per source record.
 func (e *engine) RelatedBatch(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
-	if slices.ContainsFunc(hops, e.store.ServesKind) || slices.ContainsFunc(from, func(ref values.Ref) bool { return e.store.ServesKind(ref.Kind) }) {
-		return e.relatedEach(from, hops)
+	if len(from) == 0 || len(hops) == 0 {
+		return map[values.Ref]map[string][]values.Record{}, nil
 	}
+	var storedFrom, servedFrom []values.Ref
+	for _, ref := range from {
+		if e.store.ServesKind(ref.Kind) {
+			servedFrom = append(servedFrom, ref)
+		} else {
+			storedFrom = append(storedFrom, ref)
+		}
+	}
+	var storedHops, servedHops []string
+	for _, hop := range hops {
+		if e.store.ServesKind(hop) {
+			servedHops = append(servedHops, hop)
+		} else {
+			storedHops = append(storedHops, hop)
+		}
+	}
+	out := make(map[values.Ref]map[string][]values.Record, len(from))
+	if len(storedFrom) > 0 && len(storedHops) > 0 {
+		batch, err := e.relatedBatchStored(storedFrom, storedHops)
+		if err != nil {
+			return nil, err
+		}
+		for ref, byHop := range batch {
+			out[ref] = byHop
+		}
+	}
+	if len(storedFrom) > 0 && len(servedHops) > 0 {
+		each, err := e.relatedEach(storedFrom, servedHops)
+		if err != nil {
+			return nil, err
+		}
+		for ref, byHop := range each {
+			if out[ref] == nil {
+				out[ref] = map[string][]values.Record{}
+			}
+			for hop, rows := range byHop {
+				out[ref][hop] = rows
+			}
+		}
+	}
+	if len(servedFrom) > 0 {
+		each, err := e.relatedEach(servedFrom, hops)
+		if err != nil {
+			return nil, err
+		}
+		for ref, byHop := range each {
+			out[ref] = byHop
+		}
+	}
+	return out, nil
+}
+
+func (e *engine) relatedBatchStored(from []values.Ref, hops []string) (map[values.Ref]map[string][]values.Record, error) {
 	revBefore := e.Rev()
 	refs := make([]core.Ref, len(from))
 	for i, ref := range from {
