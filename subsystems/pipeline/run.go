@@ -39,7 +39,7 @@ func (r Run) Ref() values.Ref { return r.record.Ref() }
 // Title returns the run title.
 func (r Run) Title() string { return r.record.Title() }
 
-// Status returns the current runStatus (running, awaiting_qa, done, failed, paused).
+// Status returns the current runStatus (running, awaiting_qa, done, failed, paused, cancelled).
 func (r Run) Status() string { return stringField(r.record, "runStatus") }
 
 // IsRunning reports whether the run is actively executing stages.
@@ -53,6 +53,29 @@ func (r Run) IsDone() bool { return r.Status() == RunStatusDone }
 
 // IsFailed reports whether the run terminated in a failed state.
 func (r Run) IsFailed() bool { return r.Status() == RunStatusFailed }
+
+// IsPaused reports whether the run was paused and waits for Resume.
+func (r Run) IsPaused() bool { return r.Status() == RunStatusPaused }
+
+// IsCancelled reports whether the run was cancelled.
+func (r Run) IsCancelled() bool { return r.Status() == RunStatusCancelled }
+
+// IsFinished reports whether the run reached a terminal status (done, failed, or cancelled).
+func (r Run) IsFinished() bool { return r.IsDone() || r.IsFailed() || r.IsCancelled() }
+
+// IsLive reports whether the run is non-archived and not finished.
+func (r Run) IsLive() bool {
+	return stringField(r.record, "archiveStatus") != "archived" && !r.IsFinished()
+}
+
+// ActiveStatus returns the status the run holds while its current stage executes:
+// awaiting_qa on a required QA stage, otherwise running.
+func (r Run) ActiveStatus() string {
+	if stage, ok := r.CurrentStage(); ok && stage.IsQA() && r.RequireQA() {
+		return RunStatusAwaitingQA
+	}
+	return RunStatusRunning
+}
 
 // RequireQA reports whether human QA gates are enforced for this run.
 func (r Run) RequireQA() bool {
@@ -233,9 +256,7 @@ func resolveRunInputs(reader values.GraphReader, spec RunSpec) ([]ResolvedStage,
 			ContextPresets: stringListField(cfgRec, "defaultContexts"),
 		}
 		cfgOverrides = stageOverridesFromValue(cfgRec.Field("stageOverrides").Value)
-		if b, ok := boolField(cfgRec, "requireQA"); ok {
-			cfgRequireQA = Bool(b)
-		}
+		cfgRequireQA = configRequireQA(cfgRec)
 	}
 
 	var baseStages []StageSpec
@@ -273,6 +294,16 @@ func resolveRunInputs(reader values.GraphReader, spec RunSpec) ([]ResolvedStage,
 		requireQA = *spec.RequireQA
 	}
 	return ResolvePlan(baseStages, pipelineOverrides, cfgDefaults, cfgOverrides, spec.Overrides), pipelineRef, requireQA, nil
+}
+
+// configRequireQA reads the config QA default: defaultRequireQA first, then requireQA.
+func configRequireQA(cfgRec values.Record) *bool {
+	for _, name := range []string{"defaultRequireQA", "requireQA"} {
+		if b, ok := boolField(cfgRec, name); ok {
+			return Bool(b)
+		}
+	}
+	return nil
 }
 
 func loadStageEntry(reader values.GraphReader, entry string) (StageSpec, bool, error) {

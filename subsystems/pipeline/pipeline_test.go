@@ -273,6 +273,9 @@ func TestStartRunAndFullAdvanceWithQAAndLoopBack(t *testing.T) {
 	if run.CurrentStageIndex() != 1 || !run.IsRunning() {
 		t.Fatalf("expected stage 1 running, got idx=%d status=%s", run.CurrentStageIndex(), run.Status())
 	}
+	if gateStep, _ := run.CurrentStep(); gateStep.AgentProfile() != "" || gateStep.Model() != "" {
+		t.Fatalf("config agent defaults must not reach non-agent stage, got agent=%q model=%q", gateStep.AgentProfile(), gateStep.Model())
+	}
 	if !strings.Contains(run.Steps()[0].NewWorkJSON(), "Follow-up docs") {
 		t.Fatalf("expected newWorkJSON persisted on step 0, got %q", run.Steps()[0].NewWorkJSON())
 	}
@@ -588,6 +591,7 @@ func TestSealedTypesHaveZeroExportedFields(t *testing.T) {
 		engine{},
 		HookRegistry{},
 		ActionCatalog{},
+		StepDispatchPlan{},
 	}
 	for _, sample := range sealed {
 		rt := reflect.TypeOf(sample)

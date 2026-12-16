@@ -52,7 +52,24 @@ func (p *Pipeline) SyncTouchedFiles(ref values.Ref, files []string) (Run, error)
 // ActiveRuns returns all non-archived pipeline.run aggregates.
 func (p *Pipeline) ActiveRuns() ([]Run, error) { return p.engine.activeRuns() }
 
-// RegisterHook installs a lifecycle callback for event (before_run, after_step, on_fail, before_qa, before_merge, after_run, or "*").
+// LiveRuns returns non-archived runs that are not done, failed, or cancelled.
+func (p *Pipeline) LiveRuns() ([]Run, error) { return p.engine.liveRuns() }
+
+// Pause stops a live run from advancing until Resume.
+func (p *Pipeline) Pause(ref values.Ref) (Run, error) { return p.engine.pause(ref) }
+
+// Resume returns a paused run to running (or awaiting_qa on a required QA stage).
+func (p *Pipeline) Resume(ref values.Ref) (Run, error) { return p.engine.resume(ref) }
+
+// Cancel ends a live run as cancelled and closes its running steps.
+func (p *Pipeline) Cancel(ref values.Ref) (Run, error) { return p.engine.cancel(ref) }
+
+// AttachStep writes fields (such as pane and lane refs) onto a step and relates each ref value.
+func (p *Pipeline) AttachStep(stepRef values.Ref, fields values.Map) (Step, error) {
+	return p.engine.attachStep(stepRef, fields)
+}
+
+// RegisterHook installs a lifecycle callback for event (before_run, step_started, after_step, on_fail, before_qa, before_merge, after_run, or "*").
 func (p *Pipeline) RegisterHook(event string, fn HookFunc) { p.engine.registerHook(event, fn) }
 
 // RegisterAction installs a named deterministic or integration action handler.

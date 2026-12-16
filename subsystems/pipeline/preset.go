@@ -157,16 +157,24 @@ func ResolvePlan(
 		if len(cfgBase.ContextPresets) > 0 {
 			cfgBase.ContextPresets = mergeUniqueStrings(cfgBase.ContextPresets, base.DefaultContexts)
 		}
-		resolved := ResolveStage(
-			base,
-			pipelineOverrides["*"],
-			pipelineOverrides[slug],
-			cfgBase,
-			configOverrides["*"],
-			configOverrides[slug],
-			runOverrides["*"],
-			runOverrides[slug],
-		)
+		layers := func(cfg StageOverride) ResolvedStage {
+			return ResolveStage(
+				base,
+				pipelineOverrides["*"],
+				pipelineOverrides[slug],
+				cfg,
+				configOverrides["*"],
+				configOverrides[slug],
+				runOverrides["*"],
+				runOverrides[slug],
+			)
+		}
+		resolved := layers(cfgBase)
+		// Config-wide agent and model defaults belong to agent stages only.
+		if resolved.Executor() != ExecutorAgent && (cfgBase.AgentProfile != "" || cfgBase.Model != "") {
+			cfgBase.AgentProfile, cfgBase.Model = "", ""
+			resolved = layers(cfgBase)
+		}
 		out = append(out, resolved)
 	}
 	return out

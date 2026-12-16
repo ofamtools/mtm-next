@@ -99,7 +99,8 @@ func TestResolvePlanWildcardAndAdditiveConfigContexts(t *testing.T) {
 	if !slices.Equal(plan[0].ContextPresets(), []string{"repo-conventions", "tdd-contract"}) {
 		t.Fatalf("expected additive config + stage contexts, got %v", plan[0].ContextPresets())
 	}
-	if !plan[1].IsQA() || plan[1].Model() != "sonnet" || plan[1].TimeoutSec() != 450 {
+	// Config agent/model defaults apply to agent stages only (K7).
+	if !plan[1].IsQA() || plan[1].Model() != "" || plan[1].AgentProfile() != "" || plan[1].TimeoutSec() != 450 {
 		t.Fatalf("unexpected stage 1: isQA=%v model=%s timeout=%d", plan[1].IsQA(), plan[1].Model(), plan[1].TimeoutSec())
 	}
 }
