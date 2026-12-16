@@ -1,6 +1,7 @@
 package subsystems
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -158,7 +159,7 @@ func (p *Prototype) stepShellOpen(rs values.RunState, args values.Args) values.R
 		return rs.Fail(err)
 	}
 	run := values.Args{"prefix": prefix}
-	for _, name := range []string{"stdin", "capture", "yank", "writeBack"} {
+	for _, name := range []string{"stdin", "capture", "yank", "writeBack", "interactive"} {
 		if v, ok := mode[name]; ok {
 			run[name] = v
 		}
@@ -186,9 +187,44 @@ func (p *Prototype) stepShellRun(rs values.RunState, args values.Args) values.Ru
 	prefix := args.String("prefix", "!")
 	subject, found := p.shellSubject(rs, args)
 	vars, dir := shellContext(subject, found)
+	expanded := shellio.Expand(raw, vars)
+	workDir := cmp.Or(args.String("dir", ""), dir)
+	p.shell.Remember(prefix, raw, p.settings.Int("shell.historyLimit", 200))
+	if err := p.setRegister(registerCommand, clipboard.NewValue(clipboard.ValueSpec{Text: prefix + raw})); err != nil {
+		return rs.Fail(err)
+	}
+	if args.Bool("interactive", false) && p.settings.Bool("shell.interactiveTerminal", true) &&
+		args.String("stdin", "none") != "record" && args.String("writeBack", "") == "" {
+		spawnArgs := values.Args{
+			"title":   prefix + " " + raw,
+			"command": interactiveShellCommand(expanded),
+		}
+		if workDir != "" {
+			spawnArgs["cwd"] = workDir
+		}
+		if found {
+			switch subject.Kind() {
+			case "task":
+				spawnArgs["task"] = subject.Ref()
+				if proj := terminalScopeRef(subject, "project"); !proj.IsZero() {
+					spawnArgs["project"] = proj
+				}
+			case "project":
+				spawnArgs["project"] = subject.Ref()
+			default:
+				if task := terminalScopeRef(subject, "task"); !task.IsZero() {
+					spawnArgs["task"] = task
+				}
+				if proj := terminalScopeRef(subject, "project"); !proj.IsZero() {
+					spawnArgs["project"] = proj
+				}
+			}
+		}
+		return rs.Invoke(values.Command{Verb: "terminal.spawn", Args: spawnArgs})
+	}
 	payload := values.Map{
-		"prefix": prefix, "raw": raw, "command": shellio.Expand(raw, vars),
-		"dir": args.String("dir", dir), "stdin": args.String("input", ""),
+		"prefix": prefix, "raw": raw, "command": expanded,
+		"dir": workDir, "stdin": args.String("input", ""),
 		"capture": args.String("capture", "run"), "yank": args.Bool("yank", false),
 		"writeBack": args.String("writeBack", ""),
 	}
@@ -198,15 +234,21 @@ func (p *Prototype) stepShellRun(rs values.RunState, args values.Args) values.Ru
 			payload["stdin"] = shellStdin(subject)
 		}
 	}
-	p.shell.Remember(prefix, raw, p.settings.Int("shell.historyLimit", 200))
-	if err := p.setRegister(registerCommand, clipboard.NewValue(clipboard.ValueSpec{Text: prefix + raw})); err != nil {
-		return rs.Fail(err)
-	}
 	fx := values.Effect{Kind: EffectShellRun, Payload: payload}
 	if !p.asyncHost {
 		return rs.Invoke(p.RunShell(context.Background(), fx).Command)
 	}
 	return rs.WithScreen(rs.Screen().Notify(values.Toast{Message: "Running " + prefix + " " + raw, Tone: "info"})).WithEffect(fx)
+}
+
+func interactiveShellCommand(command string) []string {
+	shell := cmp.Or(strings.TrimSpace(os.Getenv("SHELL")), "/bin/sh")
+	switch filepath.Base(shell) {
+	case "zsh", "bash":
+		return []string{shell, "-lic", command + "\nexec " + shell}
+	default:
+		return []string{shell, "-c", command + "; exec " + shell}
+	}
 }
 
 // RunShell executes a shell.run effect off the UI thread and returns the

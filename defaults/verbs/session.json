@@ -83,10 +83,11 @@
           "modes": {
             "!": {
               "title": "Shell (!)",
-              "hint": "Run a shell command in the focused record's directory. Saved as a run.",
+              "hint": "Run a shell command in a new interactive terminal tab (or background run when shell.interactiveTerminal is off).",
               "stdin": "none",
               "capture": "run",
-              "yank": false
+              "yank": false,
+              "interactive": true
             },
             "|": {
               "title": "Pipe focused record (|)",
@@ -119,7 +120,8 @@
       {"name": "input", "type": "string", "description": "literal text for stdin when stdin is none"},
       {"name": "capture", "type": "string", "default": "run", "enum": ["run", "note", "none"], "description": "the record that keeps the output"},
       {"name": "yank", "type": "bool", "default": false, "description": "yank stdout into the unnamed register"},
-      {"name": "writeBack", "type": "string", "description": "a field of the subject that stdout replaces when the command exits 0"}
+      {"name": "writeBack", "type": "string", "description": "a field of the subject that stdout replaces when the command exits 0"},
+      {"name": "interactive", "type": "bool", "default": false, "description": "open the command in a new interactive terminal tab when shell.interactiveTerminal is enabled"}
     ]
   },
   {

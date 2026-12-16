@@ -257,6 +257,7 @@
   {"key": "screen.width", "value": 120, "description": "Screen width before the terminal reports its size."},
   {"key": "screen.height", "value": 40, "description": "Screen height before the terminal reports its size."},
   {"key": "shell.commandLine", "value": true, "description": "Bind !, | and g ! to the shell I/O command line. Turn off to leave those keys unbound; shell.open stays in the palette."},
+  {"key": "shell.interactiveTerminal", "value": true, "description": "Open ! shell commands in a new interactive terminal tab instead of running them in the background as a captured run. Turn off to capture output into a run record."},
   {"key": "shell.yankOutput", "value": true, "description": "Yank a piped or read shell command's stdout into the unnamed register."},
   {"key": "shell.historyLimit", "value": 200, "description": "Command lines the shell I/O bar remembers per prefix."},
   {"key": "shell.outputLimit", "value": 1048576, "description": "Bytes of stdout and of stderr kept from one shell command."},

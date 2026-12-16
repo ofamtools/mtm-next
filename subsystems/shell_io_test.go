@@ -80,9 +80,56 @@ func registerText(t *testing.T, proto *subsystems.Prototype, id string) string {
 	return rec.Field("value").DisplayText()
 }
 
+func TestShellBangOpensInteractiveTerminalTab(t *testing.T) {
+	t.Parallel()
+	proto, stub := shellPrototype(t)
+	dir := t.TempDir()
+	start, task := shellOnTask(t, proto, values.Map{"title": "it's a task", "cwd": dir})
+
+	bar := listKeys(t, proto, start, "!")
+	shellInput(t, bar)
+	bar = prototypeKey(t, proto, bar, "paste", "echo $TITLE")
+	done, effects := collectionEvent(t, proto, bar, values.KeyEvent{Key: "enter"})
+
+	assertViewLayer(t, done, start.ActiveRoute().View, 0)
+	if len(stub.calls) != 0 {
+		t.Fatalf("interactive ! ran background shell runner: %+v", stub.calls)
+	}
+	var spawn *values.Effect
+	for i := range effects {
+		if effects[i].Kind == "pty.spawn" {
+			spawn = &effects[i]
+		}
+	}
+	if spawn == nil {
+		t.Fatalf("expected pty.spawn effect, got %+v", effects)
+	}
+	args := values.Args(spawn.Payload)
+	if got := args.String("title", ""); got != "! echo $TITLE" {
+		t.Errorf("spawn title = %q, want %q", got, "! echo $TITLE")
+	}
+	if got := args.String("cwd", ""); got != dir {
+		t.Errorf("spawn cwd = %q, want %q", got, dir)
+	}
+	if got := args.String("task", ""); got != task.Ref().String() {
+		t.Errorf("spawn task = %q, want %q", got, task.Ref().String())
+	}
+	if got := args.String("tabTarget", ""); got != "" {
+		t.Errorf("spawn tabTarget = %q, want empty for new top-level terminal tab", got)
+	}
+	cmd := args.Strings("command")
+	if len(cmd) < 3 || !strings.Contains(cmd[2], `echo 'it'\''s a task'`) {
+		t.Errorf("spawn command = %#v, want expanded shell command", cmd)
+	}
+	if got := registerText(t, proto, "command"); got != "!echo $TITLE" {
+		t.Errorf(`": = %q`, got)
+	}
+}
+
 func TestShellBangRunsInRecordDirAndSavesRun(t *testing.T) {
 	t.Parallel()
 	proto, stub := shellPrototype(t)
+	mustSet(t, mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "shell.interactiveTerminal"}), "value", false)
 	stub.reply = func(shellio.Request) shellio.Result {
 		return shellio.Result{Stdout: "hello\n", Stderr: "warn\n", ExitCode: 2}
 	}
