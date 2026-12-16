@@ -2,7 +2,7 @@
   {
     "name": "default",
     "description": "The preset's own palette: every tone names a role of ochazuke's token set.",
-    "toneFallbacks": {"swatch.tile": ["surface.elevated", "muted"]},
+    "toneFallbacks": {"swatch.tile": ["surface.elevated", "muted"], "outline.depth.1": ["heading.1", "accent"], "outline.depth.2": ["heading.2", "info"], "outline.depth.3": ["heading.3", "success"], "outline.depth.4": ["heading.4", "magenta"], "outline.depth.5": ["heading.5", "warning"]},
     "tones": {
       "keyboard.normal": {"fg": "text"},
       "keyboard.dimmed": {"fg": "muted", "dim": true},
@@ -13,6 +13,12 @@
       "switch.on": {"fg": "success", "bold": true},
       "switch.off": {"fg": "muted"},
       "md.strike": {"strikethrough": true},
+      "md.done": {"dim": true, "strikethrough": true},
+      "outline.depth.1": {"fg": "accent", "bold": true},
+      "outline.depth.2": {"fg": "info", "bold": true},
+      "outline.depth.3": {"fg": "success"},
+      "outline.depth.4": {"fg": "magenta"},
+      "outline.depth.5": {"fg": "warning"},
       "swatch.glyph": {"fg": "surface", "bold": true},
       "status.flag.pinned": {"fg": "accent", "bold": true},
       "status.flag.marked": {"fg": "info", "bold": true},

@@ -205,7 +205,7 @@
   {"key": "pages.presentationMode", "value": true, "description": "Enable multi-page / presentation navigation and named sub-page links on user-created pages."},
   {"key": "outline.richHeader", "value": true, "description": "Show the configured outline root summary, related records and visible actions."},
   {"key": "outline.renderMarkdown", "value": true, "description": "Render inline Markdown in outline labels and text displays."},
-  {"key": "outline.view", "value": "tree", "description": "Template for the Outline region."},
+  {"key": "outline.view", "value": "tree", "options": ["tree", "rich"], "description": "Default view of the task Outline region: tree, or rich (H1 roots, a card per second level, depth colors)."},
   {"key": "outline.inlineEdit", "value": true, "description": "Enable inline outline editing shortcuts."},
   {"key": "outline.enterContinues", "value": true, "description": "Pressing Enter while editing an outline row commits it and opens a new sibling below."},
   {"key": "outline.inlineEditPosition", "value": "in-place", "options": ["in-place", "modal", "top"], "description": "Open the outline title editor in the edited row, in a modal, or above the collection."},

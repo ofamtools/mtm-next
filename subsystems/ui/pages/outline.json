@@ -18,10 +18,27 @@
       "baseMode": "browse",
       "viewKey": "tree",
       "viewKeySetting": "outline.view",
+      "viewKeys": [
+        "tree",
+        "rich"
+      ],
       "viewParamSettings": {
         "rowGuttersEnabled": "work.outlineAgentStatus"
       },
       "viewParams": {
+        "rich": {
+          "indent": 2,
+          "depthTones": ["outline.depth.1", "outline.depth.2", "outline.depth.3", "outline.depth.4", "outline.depth.5"],
+          "statusField": "workStatus",
+          "foldedGlyph": "▸",
+          "levels": [
+            {"when": "row.depth == 1", "tone": "heading.1", "spaceBefore": 1, "spaceAfter": 1, "block": {"kind": "card", "props": {"cardBorder": "minimal"}}},
+            {"when": "row.depth == 2", "spaceBefore": 1, "spaceAfter": 1, "block": {"kind": "card", "nest": true}}
+          ],
+          "modifiers": [
+            {"when": "workStatus == \"done\"", "tone": "md.done"}
+          ]
+        },
         "rowGuttersEnabled": true,
         "dependencyKinds": ["task", "pane", "note", "question", "agent.profile", "harness"],
         "rowGutters": [
