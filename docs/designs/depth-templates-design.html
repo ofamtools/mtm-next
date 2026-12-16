@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rich outline view: looks by depth</title>
+<style>
+body{font:16px/1.55 system-ui;max-width:66rem;margin:2rem auto;padding:0 1rem;background:#101725;color:#e9eff9}
+a{color:#89c8ff}code,summary{color:#a6ebb7}details,article{padding:.55rem .9rem;margin:.45rem 0;border:1px solid #405776;border-radius:.4rem}
+label,button{margin-inline-end:.7em}mark{background:#e7c95f;color:#182032}th,td{text-align:left;padding:.25rem .7rem}small{color:#f5ca93}
+pre{background:#0b111c;padding:.6rem;border-radius:.4rem;overflow:auto}
+</style>
+<h1>Rich outline view: looks by depth</h1>
+<p>A new view key, <code>rich</code>, for the task Outline region, next to <code>tree</code> in the view switcher and <code>view.cycle</code>. The tree view is unchanged. Level 1 is a Markdown H1 between two rules, level 2 is a card, and level 3 and deeper rows sit inside their level-2 card, one indent step per level, each level in its own palette color.</p>
+<h2>Symbol index</h2>
+<label>Filter <input id="filter" type="search"></label>
+<label>Highlight <input id="highlight" type="search"></label>
+<label><input id="cross" type="checkbox"> Cross-subsystem</label>
+<button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+<details open><summary>values/outline_row_context.go</summary>
+  <details><summary>Outline</summary><p><a href="#row">RowContext · GuardEnv</a></p></details>
+</details>
+<details open><summary>ui/rich_outline.go</summary>
+  <details><summary>richLook · richLevel · richBlock · richModifier · richSection</summary>
+    <p><a href="#look">decodeRichLook · level · modifierTone · depthTone</a></p>
+  </details>
+  <details><summary>ViewRegistry</summary><p><a href="#build">buildRich · richRow · richSpaced</a></p></details>
+</details>
+<details open><summary>Data</summary>
+  <p><a href="#data">ui/pages/outline.json · config/defaults/settings.json · config/defaults/themes.json</a></p>
+</details>
+<article id="row">
+<h2>Row position facts <small>PURE</small></h2>
+<p><code>Outline.RowContext(rec)</code> returns the <code>row</code> object: <code>depth</code> (1 for a root or the zoomed row; the 0-based outline depth is not exposed), <code>leaf</code>, <code>folded</code> and <code>parentKind</code>. It calls <code>Depth</code>, <code>Parent</code>, <code>HasChildren</code> and <code>Folded</code> (INTERNAL). <code>GuardEnv(rec, row)</code> returns the record's properties plus <code>row</code>, so a guard reads <code>row.depth == 1</code> next to <code>workStatus == "done"</code>.</p>
+</article>
+<article id="look">
+<h2>The look is data <small>PURE</small></h2>
+<p><code>decodeRichLook</code> reads the region's <code>rich</code> view param. Level rules and modifiers are <code>when</code> guards evaluated with <code>ochazuke/expr</code> (CROSS-SUBSYSTEM). The first match wins, in declared order. A guard that does not parse never matches.</p>
+<ul>
+<li><code>levels[]</code>: <code>{when, tone, spaceBefore, spaceAfter, block}</code>. <code>block</code> is any ViewNode <code>kind</code> with <code>props</code>; <code>nest: true</code> keeps it open for the deeper rows that follow.</li>
+<li><code>modifiers[]</code>: <code>{when, tone}</code>, the state layer merged over the title.</li>
+<li><code>depthTones[]</code>: the palette, cycled by depth when a level has no <code>tone</code>.</li>
+<li><code>indent</code>, <code>statusField</code>, <code>foldedGlyph</code>.</li>
+</ul>
+</article>
+<article id="build" data-cross>
+<h2>Projection <small>CROSS-SUBSYSTEM</small></h2>
+<p><code>buildRich</code> → <code>Nav.VisibleItems</code>, <code>Nav.Outline</code> (CROSS-SUBSYSTEM), <code>Outline.RowContext</code>, <code>GuardEnv</code> (CROSS-SUBSYSTEM), <code>richRow</code>, <code>richSpaced</code> (INTERNAL). It composes the existing primitives the sections and cards views use: a <code>scroll</code> with a <code>focusTarget</code>, <code>card</code> blocks, and one focusable <code>text</code> row per record. The cursor, motions, folds, status keys and Enter are the region's and unchanged; only the drawing differs.</p>
+<p><code>richSpaced</code> puts <code>max(previous.spaceAfter, next.spaceBefore)</code> blank lines between two sections, so spacing never doubles, and none at the edges.</p>
+<h3>Style layers, in order</h3>
+<ol>
+<li><b>Depth</b>: the row node's <code>tone</code> (the level's tone, else the depth palette), plus layout: block, rules, spacing, indent.</li>
+<li><b>State</b>: the first matching modifier is the title run's tone. The renderer merges a run over the row tone, so <code>md.done</code> (dim, strikethrough, no color) keeps the level color. The status label keeps its own <code>status.*</code> tone and glyph.</li>
+<li><b>Selection</b>: the focused row's highlight, drawn last by ochazuke's text renderer.</li>
+</ol>
+</article>
+<article id="data">
+<h2>Data <small>CONFIG</small></h2>
+<pre>"rich": {
+  "indent": 2,
+  "depthTones": ["outline.depth.1", "outline.depth.2", "outline.depth.3", "outline.depth.4", "outline.depth.5"],
+  "statusField": "workStatus",
+  "foldedGlyph": "▸",
+  "levels": [
+    {"when": "row.depth == 1", "tone": "heading.1", "spaceBefore": 1, "spaceAfter": 1,
+     "block": {"kind": "card", "props": {"cardBorder": "minimal"}}},
+    {"when": "row.depth == 2", "spaceBefore": 1, "spaceAfter": 1,
+     "block": {"kind": "card", "nest": true}}
+  ],
+  "modifiers": [{"when": "workStatus == \"done\"", "tone": "md.done"}]
+}</pre>
+<p>A <code>minimal</code> card draws the hairline above and below the H1. <code>outline.view</code> (default <code>tree</code>, options <code>tree</code> and <code>rich</code>) is the region's default view. Theme tokens <code>outline.depth.1</code> to <code>.5</code> and <code>md.done</code> are in the default theme; other themes fall back to <code>heading.N</code>.</p>
+</article>
+<h2>Boundary crossings</h2>
+<table><tr><th>From</th><th>To</th><th>Contract</th></tr>
+<tr><td>UI</td><td>Values</td><td>Nav, Outline, RowContext, GuardEnv</td></tr>
+<tr><td>UI</td><td>Ochazuke</td><td>scroll, card and text nodes; expr guards</td></tr>
+<tr><td>Rendering</td><td>Theme data</td><td>Depth palette and modifier tokens</td></tr></table>
+<script>
+const articles = [...document.querySelectorAll('article')];
+function update() {
+  const term = document.querySelector('#filter').value.toLowerCase();
+  const highlight = document.querySelector('#highlight').value.toLowerCase();
+  const cross = document.querySelector('#cross').checked;
+  for (const article of articles) {
+    const text = article.textContent.toLowerCase();
+    article.hidden = !text.includes(term) || (cross && !article.hasAttribute('data-cross'));
+    article.style.outline = highlight && text.includes(highlight) ? '2px solid #e7c95f' : '';
+  }
+}
+for (const id of ['filter', 'highlight', 'cross']) document.querySelector('#'+id).oninput = update;
+for (const id of ['expand', 'collapse']) document.querySelector('#'+id).onclick = () => {
+  for (const section of document.querySelectorAll('details')) section.open = id === 'expand';
+};
+</script>
+</html>

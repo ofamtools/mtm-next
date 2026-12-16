@@ -174,6 +174,7 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"primitive.check": ochazukeui.KindText, "primitive.button": ochazukeui.KindText, "primitive.link": ochazukeui.KindText,
 		"mockup_neon_a": ochazukeui.KindScroll, "mockup_neon_b": ochazukeui.KindScroll,
 		"mockup_opus": ochazukeui.KindScroll, "mockup_fable": ochazukeui.KindScroll,
+		"rich":       ochazukeui.KindScroll,
 		"dir.list":   ochazukeui.KindTable,
 		"md.heading": ochazukeui.KindMarkdown, "md.bullet": ochazukeui.KindMarkdown, "md.numbered": ochazukeui.KindMarkdown,
 		"md.paragraph": ochazukeui.KindMarkdown, "md.checklistItem": ochazukeui.KindMarkdown, "md.link": ochazukeui.KindMarkdown,

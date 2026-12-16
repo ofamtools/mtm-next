@@ -7,7 +7,7 @@ import (
 
 func TestRetiredViewFallbackUsesAvailableContent(t *testing.T) {
 	graph, views, _, _ := setup(t)
-	if _, ok := views.Lookup("rich"); ok {
+	if _, ok := views.Lookup("removed-custom-view"); ok {
 		t.Fatal("retired view remains registered")
 	}
 	set, err := graph.Query(values.QuerySpec{Kind: "task"})
@@ -16,7 +16,8 @@ func TestRetiredViewFallbackUsesAvailableContent(t *testing.T) {
 	}
 	nav := values.NewNav("Tasks", set)
 	rec := load(t, graph, "task", "t1")
-	for _, key := range []string{"rich", "removed-custom-view"} {
+	// "rich" was retired in #104 and is now the outline's rich view.
+	for _, key := range []string{"removed-custom-view"} {
 		for _, tc := range []struct {
 			name, want string
 			input      values.ViewInput
