@@ -151,3 +151,19 @@ func TestRichOutlineSettingDefaultKeepsTree(t *testing.T) {
 		t.Fatalf("default outline view is not the tree:\n%s", text)
 	}
 }
+
+func TestRichOutlineInlineDraft(t *testing.T) {
+	_, proto := openPrototypeStore(t)
+	mustCreate(t, proto.Records(), "task", values.Map{"title": "Original"})
+	setOutlineEditPosition(t, proto, "in-place")
+	screen, _ := openOutlineView(t, proto, "rich")
+	screen = listKeys(t, proto, screen, "o")
+	screen = prototypeKey(t, proto, screen, "paste", "Visible draft")
+	frame, err := proto.Rendering().Paint(proto.UI().Project(screen), values.RenderTarget{Surface: values.SurfaceTerminal, Size: values.Size{Width: 80, Height: 30}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(rendering.StripEscapes(frame.String()), "Visible draft") {
+		t.Fatalf("missing rich draft: %s", frame.String())
+	}
+}

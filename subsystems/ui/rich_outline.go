@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/expr"
@@ -24,6 +25,7 @@ import (
 //
 // Adjacent blank lines collapse to the larger of the two neighbours' counts.
 type richLook struct {
+	Columns     []richColumn   `json:"columns"`
 	Indent      int            `json:"indent"`
 	DepthTones  []string       `json:"depthTones"`
 	StatusField string         `json:"statusField"`
@@ -33,6 +35,7 @@ type richLook struct {
 }
 
 type richLevel struct {
+	TemplateRef string     `json:"templateRef"`
 	When        string     `json:"when"`
 	Tone        string     `json:"tone"`
 	SpaceBefore int        `json:"spaceBefore"`
@@ -121,6 +124,9 @@ func (l richLook) depthTone(depth int) string {
 }
 
 func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	if prepared, ok := in.Params[preparedRichKey].(preparedRichRows); ok && prepared.err != nil {
+		return ochazukeui.ViewNode{}, prepared.err
+	}
 	id := nodeID(in, "rich")
 	look := decodeRichLook(in.Params)
 	set := inputSet(in)
@@ -131,9 +137,23 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 		outline, hasOutline = in.Nav.Outline()
 	}
 	selected := cursor(in)
+	if in.Nav != nil && in.Input != nil {
+		if preview, anchor, ok := in.Nav.OutlineInputPreview(*in.Input); ok {
+			outline, hasOutline, set = preview, true, preview.Visible()
+			for j := 0; j < set.Len(); j++ {
+				rec, _ := set.At(j)
+				if rec.Ref() == anchor {
+					selected = j
+					break
+				}
+			}
+		}
+	}
 	var sections []richSection
 	var focus string
-	for i, rec := range set.Items() {
+	start, end := richWindow(in, set.Len(), selected)
+	for i := start; i < end; i++ {
+		rec, _ := set.At(i)
 		row := map[string]any{"depth": 1, "leaf": true, "folded": false, "parentKind": ""}
 		if hasOutline {
 			row = outline.RowContext(rec)
@@ -153,7 +173,25 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 			anchor = sections[len(sections)-1].nestDepth
 		}
 		node := r.richRow(in, look, rec, env, fmt.Sprintf("%s/row/%d", id, i), i, depth, level, row)
-		node.Padding[3] = max(0, depth-anchor) * max(0, look.Indent)
+		if i == selected && in.Input != nil {
+			draft := outlineDraft(*in.Input, false)
+			dn := textNode(node.ID+"/draft", draft.Label, "")
+			dn.Ref = node.Ref
+			dn.Focusable = true
+			switch in.Input.InlinePlacement() {
+			case "replace":
+				node = dn
+			case "above":
+				node = ochazukeui.ViewNode{ID: node.ID, Kind: ochazukeui.KindVStack, Children: []ochazukeui.ViewNode{dn, node}}
+			case "below", "child":
+				node = ochazukeui.ViewNode{ID: node.ID, Kind: ochazukeui.KindVStack, Children: []ochazukeui.ViewNode{node, dn}}
+			}
+		}
+		if len(look.Columns) > 0 && level.TemplateRef != "" && len(node.Children) > 0 {
+			node.Children[0].Padding[3] = max(0, depth-anchor) * max(0, look.Indent)
+		} else {
+			node.Padding[3] = max(0, depth-anchor) * max(0, look.Indent)
+		}
 		if i == selected {
 			focus = node.ID
 			node.Facts = map[string]any{"selected": true}
@@ -173,6 +211,12 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 			sections = append(sections, richSection{node: node, before: level.SpaceBefore, after: level.SpaceAfter})
 		}
 	}
+	if set.Len() == 0 && in.Input != nil && in.Input.InlinePlacement() != "" {
+		draft := outlineDraft(*in.Input, false)
+		node := textNode(id+"/draft", draft.Label, "")
+		sections = append(sections, richSection{node: node})
+		focus = node.ID
+	}
 	return ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll", "nav"},
 		Props:    map[string]any{"focusTarget": focus},
@@ -185,6 +229,17 @@ func (r *ViewRegistry) buildRich(in values.ViewInput) (ochazukeui.ViewNode, erro
 // state tone merged over the layer 1 row tone) and the status label in its
 // own status tone.
 func (r *ViewRegistry) richRow(in values.ViewInput, look richLook, rec values.Record, env map[string]any, id string, index, depth int, level richLevel, row map[string]any) ochazukeui.ViewNode {
+	if level.TemplateRef != "" {
+		if rows, ok := in.Params[preparedRichKey].(preparedRichRows); ok {
+			if node, ok := rows.rows[rec.Ref()]; ok {
+				node.Children = slices.Clone(node.Children)
+				node.ID = id
+				node.Focusable = true
+				node.Ref = coreRef(rec.Ref())
+				return node
+			}
+		}
+	}
 	var runs []ochazukeui.InlineRun
 	if folded, _ := row["folded"].(bool); folded && look.FoldedGlyph != "" {
 		runs = append(runs, ochazukeui.InlineRun{Text: look.FoldedGlyph + " "})
