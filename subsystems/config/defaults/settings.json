@@ -1,4 +1,5 @@
 [
+  {"key":"ui.regionInputPopup","value":true,"description":"Show region text inputs in a centered labeled popup; disable for labeled inline inputs."},
   {"key": "explorer.googleStyleEntrance", "value": true, "description": "Use the clean search page as the default DB Explorer entrance."},
   {"key": "input.explicitActivation", "value": true, "description": "Require Enter or Space on search/filter input controls before entering insert typing mode; focusing alone never changes mode."},
   {"key": "ui.configureHereOverlay", "value": true, "description": "Open noun schema configuration over the current page."},

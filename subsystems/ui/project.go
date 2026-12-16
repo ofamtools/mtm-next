@@ -74,7 +74,11 @@ func (p *Projector) Project(screen values.Screen) viewtree.ViewTree {
 	// Each layer resets the focus, so the highest Z ends up owning it.
 	for _, layer := range screen.Layers() {
 		acc.focus("")
-		kids = append(kids, p.layerNode(screen, layer, &acc))
+		node := p.layerNode(screen, layer, &acc)
+		var popups []ochazukeui.ViewNode
+		node = liftRegionInputPopups(node, &popups)
+		kids = append(kids, node)
+		kids = append(kids, popups...)
 	}
 	if !screen.Chord().Idle() {
 		kids = append(kids, chordBar(screen.Chord()))
@@ -614,7 +618,10 @@ func (p RegionProjector) AttachInput(r values.Region, id string, content ochazuk
 		prefix = append(prefix, inputActionNodes(id+"/query-actions", ti.ActionHint(), width)...)
 		return append(prefix, content), input.ID
 	}
-	return append(prefix, input, content), input.ID
+	if p.projector.activeSettings(p.output).regionInputPopup {
+		return append(prefix, content, regionInputPopup(id, ti, input, p.screen.Size().Height)), input.ID
+	}
+	return append(prefix, labeledRegionInput(id, ti, input), content), input.ID
 }
 
 func (p RegionProjector) tableQueryHeader(r values.Region, view string) string {

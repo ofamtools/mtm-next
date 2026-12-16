@@ -15,6 +15,7 @@ type settingsSnapshot struct {
 	source                   values.SettingsReader
 	rev                      int64
 	cacheable                bool
+	regionInputPopup         bool
 	modalFixedSize           bool
 	modalWidthPct            int
 	modalHeightPct           int
@@ -81,6 +82,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 		source:                   s,
 		rev:                      rev,
 		cacheable:                cacheable,
+		regionInputPopup:         s.Bool("ui.regionInputPopup", true),
 		modalFixedSize:           s.Bool("modal.fixedSize", true),
 		modalWidthPct:            s.Int("modal.widthPct", 70),
 		modalHeightPct:           s.Int("modal.heightPct", 70),
