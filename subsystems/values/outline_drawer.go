@@ -207,7 +207,7 @@ func (o Outline) setDrawer(ref Ref, open bool) Outline {
 		o.drawers.toggled = map[Ref]bool{}
 	}
 	o.drawers.toggled[ref] = open
-	return o.readDrawers()
+	return o.readDrawers(false)
 }
 
 // ToggleDrawer opens or closes ref's drawer. On a row inside a drawer with
@@ -235,11 +235,13 @@ func (o Outline) openBranches() Outline {
 		return o
 	}
 	o.drawers.toggled, o.drawers.openAll = nil, true
-	return o.readDrawers()
+	return o.readDrawers(false)
 }
 
 // readDrawers reads the open drawers again, outermost first, and places them.
-func (o Outline) readDrawers() Outline {
+// recount refreshes branch counts across all base items; interactive toggles
+// reuse existing counts when present.
+func (o Outline) readDrawers(recount bool) Outline {
 	if len(o.config.Drawers) == 0 {
 		return o.keepFocus()
 	}
@@ -249,7 +251,9 @@ func (o Outline) readDrawers() Outline {
 			base = append(base, ref)
 		}
 	}
-	o = o.countDrawers(base)
+	if recount || o.drawers.counts == nil {
+		o = o.countDrawers(base)
+	}
 	o.drawers.rows, o.drawers.initial = map[Ref][]drawerRow{}, map[Ref]bool{}
 	seen := map[Ref]bool{}
 	var read func(owner Record)
