@@ -119,7 +119,16 @@ func (p *Prototype) stepQueryParameter(rs values.RunState, args values.Args) val
 	if route.Params == nil {
 		route.Params = values.Map{}
 	}
-	route.Params[parameter] = args["value"]
+	value, focus := args["value"], args.String("focus", "")
+	// toggle sets the value back to off (empty by default) when the
+	// parameter already holds it, and focuses nothing while turning it off.
+	if args.Bool("toggle", false) && fmt.Sprint(route.Params[parameter]) == fmt.Sprint(value) {
+		value, focus = args["off"], ""
+		if value == nil {
+			value = ""
+		}
+	}
+	route.Params[parameter] = value
 	if activity := values.Args(route.Params).String("activityParameter", ""); activity != "" {
 		active := false
 		for _, field := range values.Args(route.Params).Strings("activityFields") {
@@ -136,7 +145,7 @@ func (p *Prototype) stepQueryParameter(rs values.RunState, args values.Args) val
 	if args.Bool("finish", false) {
 		screen = screen.UpdateFocusedText(values.TextInput.EnterNormal)
 	}
-	if focus := args.String("focus", ""); focus != "" {
+	if focus != "" {
 		screen = screen.FocusRegion(route.Key() + "/" + focus)
 	}
 	return rs.WithScreen(screen)

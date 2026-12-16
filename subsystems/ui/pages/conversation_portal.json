@@ -159,72 +159,6 @@
         ],
         "drawers": [
           {
-            "kind": "task",
-            "sortBy": [
-              "startedAt",
-              "createdAt"
-            ],
-            "empty": "No notes, lanes, questions or turns yet",
-            "sources": [
-              {
-                "badge": "[NOTE]",
-                "tone": "accent",
-                "fields": [
-                  "body",
-                  "title"
-                ],
-                "source": {
-                  "from": "related",
-                  "kind": "note"
-                }
-              },
-              {
-                "badge": "[LANE]",
-                "tone": "info",
-                "source": {
-                  "from": "related",
-                  "kind": "lane"
-                }
-              },
-              {
-                "badge": "[ASK]",
-                "tone": "state.needs-input",
-                "fields": [
-                  "prompt",
-                  "title"
-                ],
-                "source": {
-                  "from": "related",
-                  "kind": "question",
-                  "via": [
-                    "pane"
-                  ],
-                  "viaWhere": {
-                    "task": ""
-                  }
-                }
-              },
-              {
-                "badge": "[PROMPT]",
-                "tone": "accent",
-                "fields": [
-                  "prompt",
-                  "title"
-                ],
-                "source": {
-                  "from": "related",
-                  "kind": "turn",
-                  "via": [
-                    "pane"
-                  ],
-                  "viaWhere": {
-                    "task": ""
-                  }
-                }
-              }
-            ]
-          },
-          {
             "kind": "topic",
             "branch": true,
             "count": "turn",
@@ -250,7 +184,10 @@
             ]
           }
         ],
-        "drawersFrom": "activity_ledger/ledger"
+        "drawersFrom": [
+          "outline/tasks",
+          "activity_ledger/ledger"
+        ]
       }
     },
     {

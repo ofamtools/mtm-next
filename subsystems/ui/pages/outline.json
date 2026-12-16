@@ -195,7 +195,14 @@
                     "task": ""
                   }
                 }
-              }
+              },
+              {"badge": "[DOC]", "tone": "info", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "document", "via": ["lane"]}},
+              {"badge": "[PAGE]", "tone": "info", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "ui.page", "via": ["lane"]}},
+              {"badge": "[LINK]", "tone": "accent", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "link"}},
+              {"badge": "[FILE]", "tone": "muted", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "attachment"}},
+              {"badge": "[FILE]", "tone": "muted", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "file.ref"}},
+              {"badge": "[CTX]", "tone": "accent", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "context"}},
+              {"badge": "[PR]", "tone": "state.working", "setting": "tasks.drawer.artifacts", "source": {"from": "related", "kind": "pr", "via": ["lane"]}}
             ]
           }
         ],
@@ -285,7 +292,8 @@
               "label": "Pipelines",
               "command": "route.open",
               "args": {
-                "view": "pipelines"
+                "view": "pipelines",
+                "task": "$ref"
               }
             },
             {

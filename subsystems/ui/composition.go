@@ -912,7 +912,7 @@ func interpolate(text string, rec values.Record) string {
 		case "ref":
 			return rec.Ref().String()
 		}
-		return rec.Field(key).DisplayText()
+		return interpolatePath(rec, key)
 	})
 }
 

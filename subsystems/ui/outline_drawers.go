@@ -7,15 +7,15 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-// shareDrawers completes a region's outline: the rows and drawers of the
-// region its drawersFrom names, under its own, without those a setting turns
+// shareDrawers completes a region's outline: the rows and drawers of each
+// region its drawersFrom names, in order, under its own, without those a setting turns
 // off.
 func (a *PageAssembler) shareDrawers(rc *values.RegionConfig) error {
 	if rc.Outline == nil {
 		return nil
 	}
 	outline := *rc.Outline
-	if ref := outline.DrawersFrom; ref != "" {
+	for _, ref := range outline.DrawersFrom {
 		page, id, _ := strings.Cut(ref, "/")
 		cfg, found, err := a.loader.pages.PageConfig(page)
 		if err != nil {
