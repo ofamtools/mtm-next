@@ -214,29 +214,7 @@
           "related": [
             {
               "kind": "lane",
-              "status": "laneStatus",
-              "glyphs": {
-                "running": "●",
-                "active": "●",
-                "blocked": "▲",
-                "planned": "○",
-                "review": "◉",
-                "merged": "✓",
-                "done": "✓",
-                "parked": "○",
-                "cancelled": "✕"
-              },
-              "tones": {
-                "running": "success",
-                "active": "success",
-                "blocked": "warning",
-                "planned": "muted",
-                "review": "accent",
-                "merged": "success",
-                "done": "muted",
-                "parked": "muted",
-                "cancelled": "muted"
-              }
+              "status": "laneStatus"
             }
           ],
           "actions": [

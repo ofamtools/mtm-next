@@ -31,6 +31,17 @@ func (f Field) IsChoice() bool { return f.Kind == FieldChoice || len(f.Choices) 
 // PossibleValues returns all declared choices for this field.
 func (f Field) PossibleValues() []ChoiceOption { return slices.Clone(f.Choices) }
 
+// Choice returns the declared choice matching the field's current value.
+func (f Field) Choice() (ChoiceOption, bool) {
+	text := f.DisplayText()
+	for _, opt := range f.Choices {
+		if text != "" && opt.Value == text {
+			return opt, true
+		}
+	}
+	return ChoiceOption{}, false
+}
+
 // AsBool extracts a boolean value when present.
 func (f Field) AsBool() (bool, bool) {
 	b, ok := f.Value.(bool)
