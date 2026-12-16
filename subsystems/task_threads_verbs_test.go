@@ -769,8 +769,10 @@ func TestTaskOutlineSpawnUsesDefaultHarnessAndTypedPrompt(t *testing.T) {
 		t.Fatalf("spawned prompt omitted task.note reply instructions:\n%s", launch.Prompt)
 	}
 	notes, err := store.TaskNotes(task.Ref().ID)
-	if err != nil || len(notes) != 1 || notes[0].Text("body") != "fix the bug" {
-		t.Fatalf("owner note = %+v, err = %v", notes, err)
+	if err != nil || len(notes) != 2 ||
+		notes[0].Text("authorKind") != "owner" || notes[0].Text("body") != "fix the bug" ||
+		notes[1].Text("authorKind") != "agent" || notes[1].Text("body") != "Dispatched to Outline bug" || notes[1].Text("readAt") != "" {
+		t.Fatalf("thread notes = %+v, err = %v", notes, err)
 	}
 	cmd, _, delivered, err := daemon.ResolveHarnessLaunchWithModel(store, cfgDir, launch.Harness, launch.Model, "", launch.PaneID, "", launch.Prompt)
 	if err != nil {
@@ -778,5 +780,16 @@ func TestTaskOutlineSpawnUsesDefaultHarnessAndTypedPrompt(t *testing.T) {
 	}
 	if !delivered || !strings.HasPrefix(cmd, "claude --model fable") || !strings.Contains(cmd, "fix the bug") {
 		t.Fatalf("resolved launch cmd = %q (delivered=%v), want claude --model fable with prompt", cmd, delivered)
+	}
+
+	// Opt-out: disabling tasks.autoAgentNotes suppresses the automatic [agent] pickup note while keeping the owner note.
+	uxGateSetSetting(t, proto, taskAutoAgentNotesSetting, false)
+	quiet := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Manual thread"})
+	mustCallTaskMCP(t, proto, serving.CallContext{}, "task.sendToAgent", values.Map{
+		"task": quiet.Ref().String(), "newPane": true, "prompt": "manual only",
+	})
+	quietNotes, err := store.TaskNotes(quiet.Ref().ID)
+	if err != nil || len(quietNotes) != 1 || quietNotes[0].Text("authorKind") != "owner" || quietNotes[0].Text("body") != "manual only" {
+		t.Fatalf("opt-out thread notes = %+v, err = %v", quietNotes, err)
 	}
 }

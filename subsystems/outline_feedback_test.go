@@ -38,7 +38,7 @@ func TestOutlineFeedbackPipelineLifecycle(t *testing.T) {
 	run, err := p.pipeline.StartRun(pipeline.RunSpec{
 		Title: "Feature pipeline", TaskRefs: tasks, RequireQA: &requireQA,
 		Stages: []pipeline.StageSpec{
-			pipeline.StageSpec{Slug: "impl", Title: "Implement", Executor: pipeline.ExecutorAgent},
+			{Slug: "impl", Title: "Implement", Executor: pipeline.ExecutorAgent},
 			{Slug: "qa", Title: "Human QA", Executor: pipeline.ExecutorHumanQA},
 		},
 	})
@@ -77,16 +77,18 @@ func TestOutlineFeedbackPipelineLifecycle(t *testing.T) {
 }
 
 func TestOutlineFeedbackPipelineInterrupted(t *testing.T) {
-	for _, outcome := range []string{"failed", "paused", "notes disabled"} {
+	for _, outcome := range []string{"failed", "paused", "resumed", "cancelled", "reconciled", "notes disabled"} {
 		t.Run(outcome, func(t *testing.T) {
 			p, steps := newDispatchTestPrototype(t, &dispatchFakePanes{})
+			setting, err := p.Config().Load(values.Ref{Kind: "setting", ID: taskAutoAgentNotesSetting})
+			if err != nil {
+				t.Fatalf("default setting %s missing from settings.json: %v", taskAutoAgentNotesSetting, err)
+			}
+			if on, ok := setting.Field("value").AsBool(); !ok || !on {
+				t.Fatalf("default %s = (%v, %v), want (true, true)", taskAutoAgentNotesSetting, on, ok)
+			}
 			if outcome == "notes disabled" {
-				const key = "tasks.autoAgentNotes"
-				if _, err := p.Config().Load(values.Ref{Kind: "setting", ID: key}); err == nil {
-					uxGateSetSetting(t, p, key, false)
-				} else if _, err := p.Config().Create("setting", values.Map{"key": key, "value": false}); err != nil {
-					t.Fatal(err)
-				}
+				uxGateSetSetting(t, p, taskAutoAgentNotesSetting, false)
 			}
 
 			task := dispatchCreate(t, p, data.KindTask, values.Map{"title": "Feature"})
@@ -96,11 +98,11 @@ func TestOutlineFeedbackPipelineInterrupted(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			pane := currentDispatchStep(t, openDispatchRun(t, p, run.Ref())).PaneRef()
+			step := currentDispatchStep(t, openDispatchRun(t, p, run.Ref()))
+			pane := step.PaneRef()
 			assertOutlineAgentState(t, p, task, data.AgentStatusWorking, pane)
 			bodies := map[string]values.Ref{
 				fmt.Sprintf("Started stage Implement (pane %.6s)", pane.ID): pane,
-				"Pipeline finished: Feature pipeline (1 steps)":             {},
 			}
 			status := data.AgentStatusNeedsYou
 			switch outcome {
@@ -109,8 +111,23 @@ func TestOutlineFeedbackPipelineInterrupted(t *testing.T) {
 					t.Fatal(err)
 				}
 				bodies["Stage Implement failed"] = values.Ref{}
+				bodies["Pipeline failed: Feature pipeline (1 steps)"] = values.Ref{}
 			case "paused":
 				runPipelineStep(t, steps, "pipeline.run.pause", values.Args{"run": run.Ref()})
+				bodies["Pipeline paused: Feature pipeline (1 steps)"] = values.Ref{}
+			case "resumed":
+				runPipelineStep(t, steps, "pipeline.run.pause", values.Args{"run": run.Ref()})
+				runPipelineStep(t, steps, "pipeline.run.resume", values.Args{"run": run.Ref()})
+				bodies["Pipeline paused: Feature pipeline (1 steps)"] = values.Ref{}
+				bodies["Pipeline resumed: Feature pipeline"] = values.Ref{}
+				status = data.AgentStatusWorking
+			case "cancelled":
+				runPipelineStep(t, steps, "pipeline.run.cancel", values.Args{"run": run.Ref()})
+				bodies["Pipeline cancelled: Feature pipeline (1 steps)"] = values.Ref{}
+				status = data.AgentStatusNone
+			case "reconciled":
+				runPipelineStep(t, steps, pipelineReconcileVerb, values.Args{"step": step.Ref().String()})
+				bodies["Stage Implement needs check"] = values.Ref{}
 			case "notes disabled":
 				if _, err := p.pipeline.Advance(run.Ref(), pipeline.StepCheck{OverallStatus: "pass"}); err != nil {
 					t.Fatal(err)
@@ -144,6 +161,17 @@ func TestOutlineFeedbackDispatchAndOpenThread(t *testing.T) {
 	stamp := notes[0].Text("readAt")
 	if _, err := time.Parse(time.RFC3339, stamp); err != nil || !strings.HasSuffix(stamp, "Z") {
 		t.Fatalf("readAt = %q, want RFC3339 UTC", stamp)
+	}
+
+	// Opt-out: turning off tasks.autoAgentNotes keeps owner prompt notes while suppressing automatic agent pickup notes.
+	uxGateSetSetting(t, p, taskAutoAgentNotesSetting, false)
+	quiet := dispatchCreate(t, p, data.KindTask, values.Map{"title": "Quiet feature"})
+	out = runPipelineStep(t, steps, "task.sendToAgent", values.Args{"task": quiet, "newPane": true, "prompt": "check logs"})
+	quietPane, _ := out["pane"].(values.Ref)
+	assertOutlineAgentState(t, p, quiet, data.AgentStatusWorking, quietPane)
+	quietNotes, err := p.store.TaskNotes(quiet.ID)
+	if err != nil || len(quietNotes) != 1 || quietNotes[0].Text("authorKind") != "owner" || quietNotes[0].Text("body") != "check logs" {
+		t.Fatalf("opt-out dispatch notes = %+v, err = %v", quietNotes, err)
 	}
 }
 

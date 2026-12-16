@@ -72,6 +72,7 @@ func (d *pipelineDispatcher) recordTaskFeedback(run pipeline.Run, agentStatus st
 	}
 	if !paneRef.IsZero() {
 		fields["agentDispatchedPane"] = paneRef
+		fields["agentDispatchedAt"] = time.Now().UTC().Format(data.TimeFormat)
 	}
 	for _, task := range run.TaskRefs() {
 		if len(fields) > 0 {
@@ -134,11 +135,21 @@ func (d *pipelineDispatcher) onAfterStep(ev pipeline.LifecycleEvent) error {
 
 func (d *pipelineDispatcher) recordRunFeedback(run pipeline.Run) {
 	status := data.AgentStatusNeedsYou
-	if run.IsDone() {
+	label := run.Status()
+	switch {
+	case run.IsDone():
 		status = data.AgentStatusDone
+		label = "finished"
+	case run.IsFailed():
+		label = "failed"
+	case run.IsPaused():
+		label = "paused"
+	case run.IsCancelled():
+		status = data.AgentStatusNone
+		label = "cancelled"
 	}
 	d.recordTaskFeedback(run, status, values.Ref{},
-		fmt.Sprintf("Pipeline finished: %s (%d steps)", run.Title(), len(run.Steps())))
+		fmt.Sprintf("Pipeline %s: %s (%d steps)", label, run.Title(), len(run.Steps())))
 }
 
 // onAfterRun moves the run's lanes on and reports to the kickoff pane.
@@ -259,7 +270,7 @@ func (d *pipelineDispatcher) dispatchAgent(run pipeline.Run, step pipeline.Step,
 	pane := spawnedPaneRef(spawned)
 	if !pane.IsZero() {
 		d.recordTaskFeedback(run, data.AgentStatusWorking, pane,
-			fmt.Sprintf("Started stage %s (pane %.6s)", step.Title(), pane.ID))
+			fmt.Sprintf("Started stage %s (pane %.6s)", cmp.Or(step.Title(), step.StageSlug()), pane.ID))
 	}
 	if _, err := d.p.pipeline.AttachStep(step.Ref(), values.Map{"pane": pane, "lane": lane}); err != nil {
 		return nil, err
@@ -496,6 +507,10 @@ func (p *Prototype) stepPipelineStepReconcile(rs values.RunState, args values.Ar
 	if lane := step.LaneRef(); !lane.IsZero() {
 		p.dispatcher.setLaneStatus(lane, "review", summary)
 	}
+	if p.dispatcher != nil {
+		p.dispatcher.recordTaskFeedback(run, data.AgentStatusNeedsYou, values.Ref{},
+			fmt.Sprintf("Stage %s needs check", cmp.Or(step.Title(), step.StageSlug())))
+	}
 	mailed := p.dispatcher.mailKickoff(run, "blocked", "Pipeline step needs a check: "+run.Title(),
 		fmt.Sprintf("The agent on step `%s` (run `%s`) finished without submitting a StepCheck. Review its pane and call `%s`.",
 			stepRef, runRef, pipeline.SubmitCheckVerb))
@@ -514,11 +529,21 @@ func (p *Prototype) stepPipelineRunResume(rs values.RunState, args values.Args) 
 	if next.Err() != nil || p.dispatcher == nil {
 		return next
 	}
-	// A step left awaiting dispatch (no pane yet) is dispatched on resume.
+	// A step left awaiting dispatch (no pane yet) is dispatched on resume;
+	// an already-dispatched step restores its working/QA feedback on tasks.
 	if runRef, ok := p.resolvePipelineRunRef(rs, args); ok {
 		if run, err := p.pipeline.OpenRun(runRef); err == nil {
-			if step, ok := run.CurrentStep(); ok && step.IsRunning() && step.PaneRef().IsZero() {
-				_, _ = p.dispatcher.dispatch(runRef, step.Ref())
+			if step, ok := run.CurrentStep(); ok && step.IsRunning() {
+				if step.PaneRef().IsZero() {
+					_, _ = p.dispatcher.dispatch(runRef, step.Ref())
+				} else {
+					status := data.AgentStatusWorking
+					if run.IsAwaitingQA() {
+						status = data.AgentStatusNeedsYou
+					}
+					p.dispatcher.recordTaskFeedback(run, status, values.Ref{},
+						fmt.Sprintf("Pipeline resumed: %s", run.Title()))
+				}
 			}
 		}
 	}
@@ -548,7 +573,7 @@ func (p *Prototype) pipelineRunControl(rs values.RunState, args values.Args, ver
 	if err != nil {
 		return rs.Fail(err)
 	}
-	if run.IsPaused() && p.dispatcher != nil {
+	if (run.IsPaused() || run.IsCancelled()) && p.dispatcher != nil {
 		p.dispatcher.recordRunFeedback(run)
 	}
 	return p.pipelineNotify(rs.WithValue(args.String("as", ""), runSummaryMap(run)), "info",

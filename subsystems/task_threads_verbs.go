@@ -268,9 +268,11 @@ func shortThreadSummary(summary string) string {
 	return summary
 }
 
+const taskAutoAgentNotesSetting = "tasks.autoAgentNotes"
+
 // appendAutoAgentNote uses the same storage and about link as task.note.
 func (p *Prototype) appendAutoAgentNote(task, pane values.Ref, body, actorID string) {
-	if body == "" || !p.settings.Bool("tasks.autoAgentNotes", true) {
+	if task.IsZero() || strings.TrimSpace(body) == "" || (p.settings != nil && !p.settings.Bool(taskAutoAgentNotesSetting, true)) {
 		return
 	}
 	_, _, err := p.records.AppendTaskNote(data.AppendTaskNoteInput{
