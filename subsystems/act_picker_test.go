@@ -550,7 +550,7 @@ func TestActPickerPrefixGroupsAndSpecificityOrdering(t *testing.T) {
 
 	// 1. The record's actions include the focused chain's Motions group.
 	taskActions := actPickerRegion(t, screen, "actions")
-	wantTaskGroups := []string{"task", "Motions", "attachment", "conversation", "graph", "paste", "tag", "yank", "record", "route", "ui"}
+	wantTaskGroups := []string{"task", "Motions", "attachment", "conversation", "graph", "paste", "pipeline", "tag", "yank", "record", "route", "ui"}
 	if got := actPickerGroupLabels(taskActions); !slices.Equal(got, wantTaskGroups) {
 		t.Fatalf("Task prefix groups = %v, want %v", got, wantTaskGroups)
 	}
