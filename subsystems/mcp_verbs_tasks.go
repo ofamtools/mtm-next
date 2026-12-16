@@ -426,6 +426,12 @@ func triageResultMap(res records.TriageResult) values.Map {
 	if len(res.Problems) > 0 {
 		out["problems"] = res.Problems
 	}
+	if res.Duplicate {
+		out["duplicate"] = true
+	}
+	if res.Outcome != nil {
+		out["outcome"] = *res.Outcome
+	}
 	return out
 }
 

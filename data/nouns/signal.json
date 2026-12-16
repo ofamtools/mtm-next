@@ -71,6 +71,82 @@
         "task"
       ],
       "description": "task the signal belongs to"
+    },
+    {
+      "name": "repo",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "repository the event is about: owner/name"
+    },
+    {
+      "name": "channel",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "channel the event happened in"
+    },
+    {
+      "name": "status",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "current status of the subject: open, merged, approved, failing"
+    },
+    {
+      "name": "previousStatus",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "status before this event, for status changes"
+    },
+    {
+      "name": "changeSummary",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "exactly what changed: review approved -> changes requested"
+    },
+    {
+      "name": "directReviewRequested",
+      "type": "bool",
+      "description": "a review was requested from you directly, not only from your team"
+    },
+    {
+      "name": "unaddressed",
+      "type": "bool",
+      "description": "no one has answered or acted on it yet"
+    },
+    {
+      "name": "tags",
+      "shareableAsContext": true,
+      "type": "list",
+      "description": "labels the source gave the event"
+    },
+    {
+      "name": "externalId",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "the source's own ID for the event; a signal with a stored source and externalId is not ingested twice"
+    },
+    {
+      "name": "threadKey",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "conversation or thread the event belongs to"
+    },
+    {
+      "name": "taskType",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "action item category set by a categorize or create_task rule"
+    },
+    {
+      "name": "watchStatus",
+      "type": "string",
+      "default": "unwatched",
+      "enum": [
+        "unwatched",
+        "watching",
+        "dismissed"
+      ],
+      "description": "whether a watch rule is following it"
     }
   ],
   "statusColumns": [

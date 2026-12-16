@@ -110,7 +110,7 @@ func (s *Store) IngestSlackMessage(in SlackMessageInput, actor core.Actor) (Slac
 			message: message, thread: thread, source: in.source(),
 			channelName: in.ChannelName, tags: SplitTagNames(in.Tags),
 		}
-		plan, err := s.planTriageRules(t.tx, TriageOnDetect, context)
+		plan, err := s.planSlackTriage(t.tx, TriageOnDetect, context)
 		if err != nil {
 			return err
 		}
