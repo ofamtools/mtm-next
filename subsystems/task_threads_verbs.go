@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -267,6 +268,20 @@ func shortThreadSummary(summary string) string {
 	return summary
 }
 
+// appendAutoAgentNote uses the same storage and about link as task.note.
+func (p *Prototype) appendAutoAgentNote(task, pane values.Ref, body, actorID string) {
+	if body == "" || !p.settings.Bool("tasks.autoAgentNotes", true) {
+		return
+	}
+	_, _, err := p.records.AppendTaskNote(data.AppendTaskNoteInput{
+		TaskID: task.ID, Title: shortThreadSummary(body), Body: body,
+		AuthorKind: "agent", PaneID: pane.ID,
+	}, actorID)
+	if err != nil {
+		log.Printf("automatic agent note for %s: %v", task, err)
+	}
+}
+
 func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task, pane values.Ref, defaults data.TaskDefaults, message string, followUp bool) values.RunState {
 	if p.paneCtrl == nil {
 		return rs.Fail(errors.New("live daemon runtime not available"))
@@ -339,6 +354,9 @@ func (p *Prototype) deliverTaskThread(rs values.RunState, args values.Args, task
 	}
 	if err := p.appendOwnerThreadMessage(rs, args, task.ID, pane.ID, message); err != nil {
 		return rs.Fail(err)
+	}
+	if !followUp && !delivery.queued() {
+		p.appendAutoAgentNote(task, pane, "Dispatched to "+p.threadPaneTitle(pane), callActorID(rs, args))
 	}
 	out := values.Map{"task": task, "pane": pane, "spawned": spawned, "queued": delivery.queued(), "mode": delivery.mode}
 	if delivery.busyReason != "" {

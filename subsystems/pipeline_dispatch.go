@@ -65,6 +65,24 @@ func (p *Prototype) registerPipelineDispatchSteps(steps map[string]func(values.R
 
 // --- hooks -------------------------------------------------------------------
 
+func (d *pipelineDispatcher) recordTaskFeedback(run pipeline.Run, agentStatus string, paneRef values.Ref, noteBody string) {
+	fields := values.Map{}
+	if agentStatus != "" {
+		fields["agentStatus"] = agentStatus
+	}
+	if !paneRef.IsZero() {
+		fields["agentDispatchedPane"] = paneRef
+	}
+	for _, task := range run.TaskRefs() {
+		if len(fields) > 0 {
+			if _, err := d.p.records.Writer().Patch(task, fields); err != nil {
+				log.Printf("pipeline %s task feedback for %s: %v", run.Ref(), task, err)
+			}
+		}
+		d.p.appendAutoAgentNote(task, paneRef, noteBody, "")
+	}
+}
+
 // onStepStarted dispatches the newly started step. Dispatch problems are recorded on the
 // step summary, never returned: a run must always start and advance.
 func (d *pipelineDispatcher) onStepStarted(ev pipeline.LifecycleEvent) error {
@@ -91,17 +109,36 @@ func (d *pipelineDispatcher) onBeforeQA(ev pipeline.LifecycleEvent) error {
 	return nil
 }
 
-// onAfterStep closes the stage lane of a passed step.
+// onAfterStep records the stage outcome and closes the lane of a passed step.
 func (d *pipelineDispatcher) onAfterStep(ev pipeline.LifecycleEvent) error {
-	if ev.Status != pipeline.StepStatusPassed {
+	if ev.Status != pipeline.StepStatusPassed && ev.Status != pipeline.StepStatusFailed {
 		return nil
 	}
-	if rec, err := d.p.reader.Load(ev.StepRef); err == nil {
-		if lane, ok := rec.Field("lane").AsRef(); ok && !lane.IsZero() {
+	run, err := d.p.pipeline.OpenRun(ev.RunRef)
+	if err != nil {
+		return nil
+	}
+	step, _, _ := runStepStage(run, ev.StepRef)
+	d.recordTaskFeedback(run, "", values.Ref{},
+		fmt.Sprintf("Stage %s %s", cmp.Or(step.Title(), ev.StageSlug), ev.Status))
+	if ev.Status == pipeline.StepStatusPassed {
+		if lane := step.LaneRef(); !lane.IsZero() {
 			d.setLaneStatus(lane, "done", "stage passed")
 		}
+	} else if run.IsFailed() {
+		// The pipeline emits after_run only on success.
+		d.recordRunFeedback(run)
 	}
 	return nil
+}
+
+func (d *pipelineDispatcher) recordRunFeedback(run pipeline.Run) {
+	status := data.AgentStatusNeedsYou
+	if run.IsDone() {
+		status = data.AgentStatusDone
+	}
+	d.recordTaskFeedback(run, status, values.Ref{},
+		fmt.Sprintf("Pipeline finished: %s (%d steps)", run.Title(), len(run.Steps())))
 }
 
 // onAfterRun moves the run's lanes on and reports to the kickoff pane.
@@ -110,6 +147,7 @@ func (d *pipelineDispatcher) onAfterRun(ev pipeline.LifecycleEvent) error {
 	if err != nil {
 		return nil
 	}
+	d.recordRunFeedback(run)
 	for _, step := range run.Steps() {
 		if lane := step.LaneRef(); !lane.IsZero() {
 			d.setLaneStatus(lane, "done", "")
@@ -219,6 +257,10 @@ func (d *pipelineDispatcher) dispatchAgent(run pipeline.Run, step pipeline.Step,
 		return nil, err
 	}
 	pane := spawnedPaneRef(spawned)
+	if !pane.IsZero() {
+		d.recordTaskFeedback(run, data.AgentStatusWorking, pane,
+			fmt.Sprintf("Started stage %s (pane %.6s)", step.Title(), pane.ID))
+	}
 	if _, err := d.p.pipeline.AttachStep(step.Ref(), values.Map{"pane": pane, "lane": lane}); err != nil {
 		return nil, err
 	}
@@ -287,6 +329,9 @@ func (d *pipelineDispatcher) dispatchQA(run pipeline.Run, stepRef values.Ref) er
 	d.qaOpened[stepRef] = true
 	d.mu.Unlock()
 
+	step, _, _ := runStepStage(run, stepRef)
+	d.recordTaskFeedback(run, data.AgentStatusNeedsYou, values.Ref{},
+		fmt.Sprintf("Stage %s awaiting QA review", cmp.Or(step.Title(), step.StageSlug())))
 	rs := d.p.stepPipelineQAOpen(values.RunState{}, values.Args{"run": run.Ref(), "noNavigate": true})
 	if rs.Err() != nil {
 		return rs.Err()
@@ -502,6 +547,9 @@ func (p *Prototype) pipelineRunControl(rs values.RunState, args values.Args, ver
 	run, err := apply(runRef)
 	if err != nil {
 		return rs.Fail(err)
+	}
+	if run.IsPaused() && p.dispatcher != nil {
+		p.dispatcher.recordRunFeedback(run)
 	}
 	return p.pipelineNotify(rs.WithValue(args.String("as", ""), runSummaryMap(run)), "info",
 		fmt.Sprintf("Pipeline run %s: %s", run.Title(), run.Status()))
