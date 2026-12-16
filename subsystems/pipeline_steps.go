@@ -13,6 +13,7 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/pipeline"
+	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/shellio"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -49,13 +50,11 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 	if err != nil {
 		return rs.Fail(err)
 	}
-	hasExplicitStages := len(stringListArg(args, "stages")) > 0 || len(refList(args["stages"])) > 0
-	if !hasExplicitStages {
-		if specs, ok := args["stages"].([]pipeline.StageSpec); ok && len(specs) > 0 {
-			hasExplicitStages = true
-		}
+	stages, err := p.decodeStagesArg(args["stages"])
+	if err != nil {
+		return rs.Fail(fmt.Errorf("pipeline.start: %w", err))
 	}
-	if pipeRef.IsZero() && cfgRef.IsZero() && !hasExplicitStages {
+	if pipeRef.IsZero() && cfgRef.IsZero() && len(stages) == 0 {
 		configs, qerr := p.reader.Query(values.QuerySpec{Kind: pipeline.KindConfig, SortBy: "title"})
 		if qerr != nil {
 			return rs.Fail(qerr)
@@ -69,14 +68,11 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 				"items": configs,
 			}
 			return p.openRecordPicker(rs, "modal.picker", params, func(state values.RunState, picked values.Record) values.RunState {
-				nextArgs := make(values.Args, len(args)+2)
+				nextArgs := make(values.Args, len(args)+1)
 				for k, v := range args {
 					nextArgs[k] = v
 				}
 				nextArgs["config"] = picked.Ref()
-				if _, hasQA := nextArgs["requireQA"]; !hasQA {
-					nextArgs["requireQA"] = p.settings.Bool("pipeline.qa.defaultRequired", true)
-				}
 				return state.WithScreen(state.Screen().Pop()).Invoke(values.Command{
 					Verb: "pipeline.start",
 					Args: nextArgs,
@@ -99,7 +95,15 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 			}
 		}
 	}
-	laneRef, _ := args.Ref("lane")
+	if args.Bool("includeSubtasks", p.settings.Bool("pipeline.start.includeSubtasks", true)) {
+		if tasks, err = p.withOpenSubtasks(tasks); err != nil {
+			return rs.Fail(fmt.Errorf("pipeline.start: gather subtasks: %w", err))
+		}
+	}
+	laneRef, err := p.resolvePipelineRef(args, "lane", data.KindLane)
+	if err != nil {
+		return rs.Fail(err)
+	}
 	projRef, _ := args.Ref("project")
 	repoPath := strings.TrimSpace(args.String("repoPath", ""))
 	if len(tasks) > 0 && p.reader != nil {
@@ -138,6 +142,10 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		}
 	}
 
+	if requireQA == nil && !cfgRef.IsZero() {
+		requireQA = pipeline.Bool(p.settings.Bool("pipeline.qa.defaultRequired", true))
+	}
+
 	overrides, overridesRaw, err := decodeStageOverridesArg(args["overrides"])
 	if err != nil {
 		return rs.Fail(fmt.Errorf("pipeline.start: %w", err))
@@ -165,22 +173,144 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		OwnedGlobs:   stringListArg(args, "ownedGlobs"),
 		TouchedFiles: stringListArg(args, "touchedFiles"),
 		TrialBin:     strings.TrimSpace(args.String("trialBin", "")),
+		Stages:       stages,
 		Overrides:    overrides,
+	}
+
+	actor := callActorID(rs, args)
+	kickoffPane := p.kickoffPaneRef(rs, args)
+	autoLane := laneRef.IsZero() && p.settings.Bool("pipeline.lane.autoCreate", true)
+	if autoLane {
+		if spec.LaneRef, err = p.createRunLane(spec, kickoffPane, actor); err != nil {
+			return rs.Fail(fmt.Errorf("pipeline.start: create lane: %w", err))
+		}
 	}
 
 	run, err := p.pipeline.StartRun(spec)
 	if err != nil {
+		if autoLane {
+			_, archiveErr := p.records.Writer().Archive(spec.LaneRef)
+			err = errors.Join(err, archiveErr)
+		}
 		return rs.Fail(err)
 	}
-	if overridesRaw != "" {
-		if _, perr := p.records.Writer().Patch(run.Ref(), values.Map{"overrides": overridesRaw}); perr == nil {
-			if reloaded, oerr := p.pipeline.OpenRun(run.Ref()); oerr == nil {
-				run = reloaded
-			}
-		}
+	if run, err = p.linkStartedRun(run, kickoffPane, overridesRaw, actor); err != nil {
+		return rs.Fail(fmt.Errorf("pipeline.start: link %q: %w", run.Title(), err))
 	}
 	out := rs.WithValue(args.String("as", ""), runSummaryMap(run))
 	return p.pipelineNotify(out, "success", fmt.Sprintf("Started pipeline run: %s", run.Title()))
+}
+
+// withOpenSubtasks follows each task with its open descendants in outline order.
+func (p *Prototype) withOpenSubtasks(tasks []values.Ref) ([]values.Ref, error) {
+	if len(tasks) == 0 || p.store == nil {
+		return tasks, nil
+	}
+	tree, err := p.store.TaskTree(false)
+	if err != nil {
+		return nil, err
+	}
+	schema, _ := p.store.Registry().Get(data.KindTask)
+	children := data.TreeChildrenByID(tree)
+	seen := map[values.Ref]bool{}
+	var out []values.Ref
+	add := func(ref values.Ref) {
+		if !seen[ref] {
+			seen[ref] = true
+			out = append(out, ref)
+		}
+	}
+	var walk func([]data.TreeNode)
+	walk = func(nodes []data.TreeNode) {
+		for _, node := range nodes {
+			if !data.IsFinalRecord(schema, node.Record) {
+				add(values.Ref{Kind: data.KindTask, ID: node.Record.ID})
+			}
+			walk(node.Children)
+		}
+	}
+	for _, task := range tasks {
+		add(task)
+		if task.Kind == data.KindTask {
+			walk(children[task.ID])
+		}
+	}
+	return out, nil
+}
+
+// kickoffPaneRef names the calling pane when it has a stored record.
+func (p *Prototype) kickoffPaneRef(rs values.RunState, args values.Args) values.Ref {
+	ref := values.Ref{Kind: data.KindPane, ID: callPaneID(rs, args)}
+	if ref.ID == "" {
+		return values.Ref{}
+	}
+	if _, err := p.reader.Load(ref); err != nil {
+		return values.Ref{}
+	}
+	return ref
+}
+
+// createRunLane creates the root lane a run reports on, linked to the run's
+// tasks and project and claimed by the kickoff pane.
+func (p *Prototype) createRunLane(spec pipeline.RunSpec, kickoffPane values.Ref, actor string) (values.Ref, error) {
+	fields := values.Map{"title": spec.Title, "laneStatus": "running"}
+	if len(spec.TaskRefs) > 0 {
+		fields["task"] = spec.TaskRefs[0]
+	}
+	if !spec.ProjectRef.IsZero() {
+		fields["project"] = spec.ProjectRef
+	}
+	for name, value := range map[string]string{
+		"repo": spec.RepoPath, "branch": spec.Branch, "worktree": spec.WorktreePath,
+	} {
+		if value != "" {
+			fields[name] = value
+		}
+	}
+	lane, err := p.records.CreateWithOptions(records.CreateSpec{Kind: data.KindLane, Fields: fields, ActorID: actor})
+	if err != nil {
+		return values.Ref{}, err
+	}
+	relate := func(kind string, to values.Ref) {
+		if err == nil && !to.IsZero() {
+			_, err = p.records.RelateEdge(lane.Ref(), kind, to, actor)
+		}
+	}
+	for _, task := range spec.TaskRefs {
+		relate(data.RelTrack, task)
+	}
+	relate("project", spec.ProjectRef)
+	relate(data.RelClaim, kickoffPane)
+	if err != nil {
+		_, archiveErr := p.records.Writer().Archive(lane.Ref())
+		return values.Ref{}, errors.Join(err, archiveErr)
+	}
+	return lane.Ref(), nil
+}
+
+// linkStartedRun stores the kickoff pane and raw overrides on the run.
+func (p *Prototype) linkStartedRun(run pipeline.Run, kickoffPane values.Ref, overridesRaw, actor string) (pipeline.Run, error) {
+	patch := values.Map{}
+	if overridesRaw != "" {
+		patch["overrides"] = overridesRaw
+	}
+	if !kickoffPane.IsZero() {
+		patch["kickoffPane"] = kickoffPane
+		if _, err := p.records.RelateEdge(run.Ref(), "kickoffPane", kickoffPane, actor); err != nil {
+			return run, err
+		}
+	}
+	if len(patch) == 0 {
+		return run, nil
+	}
+	if _, err := p.records.Writer().Patch(run.Ref(), patch); err != nil {
+		return run, err
+	}
+	reloaded, err := p.pipeline.OpenRun(run.Ref())
+	if err != nil {
+		return run, err
+	}
+	return reloaded, nil
 }
 
 func (p *Prototype) resolvePipelineRunRef(rs values.RunState, args values.Args) (values.Ref, bool) {
@@ -524,6 +654,93 @@ func decodeStageOverridesArg(raw any) (map[string]pipeline.StageOverride, string
 		return nil, "", fmt.Errorf("invalid overrides JSON: %w", err)
 	}
 	return overrides, string(bytes), nil
+}
+
+// decodeStagesArg resolves explicit stages given as specs, phase refs, phase
+// slugs, or a JSON list mixing them.
+func (p *Prototype) decodeStagesArg(raw any) ([]pipeline.StageSpec, error) {
+	var entries []any
+	switch v := raw.(type) {
+	case nil:
+		return nil, nil
+	case []pipeline.StageSpec:
+		return v, nil
+	case []any:
+		entries = v
+	case string:
+		trimmed := strings.TrimSpace(v)
+		if strings.HasPrefix(trimmed, "[") {
+			if err := json.Unmarshal([]byte(trimmed), &entries); err != nil {
+				return nil, fmt.Errorf("invalid stages JSON: %w", err)
+			}
+		} else {
+			entries = []any{trimmed}
+		}
+	default:
+		for _, ref := range refList(raw) {
+			entries = append(entries, ref)
+		}
+		for _, slug := range stringListArg(values.Args{"stages": raw}, "stages") {
+			entries = append(entries, slug)
+		}
+		if len(entries) == 0 {
+			encoded, err := json.Marshal(raw)
+			if err != nil {
+				return nil, fmt.Errorf("encode stages: %w", err)
+			}
+			if err := json.Unmarshal(encoded, &entries); err != nil {
+				return nil, fmt.Errorf("invalid stages: %w", err)
+			}
+		}
+	}
+	specs := make([]pipeline.StageSpec, 0, len(entries))
+	for _, entry := range entries {
+		if slug, ok := entry.(string); ok && strings.TrimSpace(slug) == "" {
+			continue
+		}
+		spec, err := p.decodeStageEntry(entry)
+		if err != nil {
+			return nil, err
+		}
+		specs = append(specs, spec)
+	}
+	return specs, nil
+}
+
+func (p *Prototype) decodeStageEntry(entry any) (pipeline.StageSpec, error) {
+	ref, err := p.resolvePipelineRef(values.Args{"stage": entry}, "stage", pipeline.KindStage)
+	if err != nil {
+		return pipeline.StageSpec{}, err
+	}
+	if !ref.IsZero() {
+		rec, err := p.reader.Load(ref)
+		if err != nil {
+			return pipeline.StageSpec{}, err
+		}
+		return stageSpecFromPhase(rec), nil
+	}
+	encoded, err := json.Marshal(entry)
+	if err != nil {
+		return pipeline.StageSpec{}, fmt.Errorf("encode stage: %w", err)
+	}
+	var spec pipeline.StageSpec
+	if err := json.Unmarshal(encoded, &spec); err != nil {
+		return pipeline.StageSpec{}, fmt.Errorf("invalid stage: %w", err)
+	}
+	if strings.TrimSpace(spec.Slug) == "" {
+		return pipeline.StageSpec{}, errors.New("invalid stage: slug is required")
+	}
+	return spec, nil
+}
+
+func stageSpecFromPhase(rec values.Record) pipeline.StageSpec {
+	spec := stageSpecFromPhaseRecord(rec)
+	spec.Slug = cmp.Or(spec.Slug, rec.Ref().ID)
+	spec.TimeoutSec = values.Args(rec.Raw()).Int("timeoutSec", 0)
+	if enabled, ok := rec.Field("enabled").AsBool(); ok {
+		spec.Enabled = pipeline.Bool(enabled)
+	}
+	return spec
 }
 
 func decodeStepCheckArg(raw any) (pipeline.StepCheck, error) {
