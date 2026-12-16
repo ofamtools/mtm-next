@@ -528,7 +528,7 @@ func (p *Prototype) buildPlaygroundScreen() pwBuilder {
 	var cfgRec, pipeRec values.Record
 	if len(configs) > 0 {
 		cfgRec = configs[0]
-		if ref, ok := cfgRec.Field("pipeline").AsRef(); ok && !ref.IsZero() && p.reader != nil {
+		if ref, err := p.resolvePipelineRef(values.Args{"pipeline": cfgRec.Field("pipeline").Value}, "pipeline", pipeline.KindPipeline); err == nil && !ref.IsZero() && p.reader != nil {
 			if loaded, err := p.reader.Load(ref); err == nil {
 				pipeRec = loaded
 			}
