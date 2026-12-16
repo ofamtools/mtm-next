@@ -110,7 +110,7 @@ func (p *Prototype) projectPipelineScreen(route values.Route, _ values.Record) (
 	case "settings":
 		b = p.buildSettingsScreen()
 	default:
-		b = p.buildRunsScreen()
+		b = p.buildRunsScreen(route)
 	}
 	return values.NewRecordSet(b.rows, p.reader), nil
 }
@@ -396,7 +396,7 @@ func formatRunStepper(run pipeline.Run) string {
 		return ""
 	}
 	cur := run.CurrentStageIndex()
-	done := run.IsDone() || run.Status() == "merged"
+	done := run.IsDone()
 	parts := make([]string, 0, n)
 	for i := 0; i < n; i++ {
 		label := ""
@@ -411,7 +411,7 @@ func formatRunStepper(run pipeline.Run) string {
 			glyph = "✓"
 		case i == cur:
 			glyph = "●"
-			if run.IsFailed() || run.Status() == "qa_failed" {
+			if run.IsFailed() {
 				glyph = "✕"
 			}
 		}
@@ -493,14 +493,14 @@ func runStatusDisplay(status string) (string, string) {
 		return "Running", "accent"
 	case pipeline.RunStatusAwaitingQA:
 		return "Awaiting QA", "warning"
-	case pipeline.RunStatusDone, "merged", "ready_to_merge":
+	case pipeline.RunStatusDone:
 		return humanizeSlug(status), "success"
-	case pipeline.RunStatusFailed, "qa_failed":
+	case pipeline.RunStatusFailed:
 		return humanizeSlug(status), "error"
 	case pipeline.RunStatusPaused:
 		return "Paused", "warning"
 	default:
-		return cmp.Or(humanizeSlug(status), "Planned"), "muted"
+		return cmp.Or(humanizeSlug(status), "Unknown"), "muted"
 	}
 }
 
@@ -595,4 +595,103 @@ func toneIfPos(n int, tone string) string {
 		return tone
 	}
 	return "muted"
+}
+
+func (p *Prototype) workspaceRuns(routes ...values.Route) []pipeline.Run {
+	runs := p.loadPipelineRuns()
+	if len(routes) == 0 {
+		return runs
+	}
+	args := values.Args(routes[0].Params)
+	return slices.DeleteFunc(runs, func(run pipeline.Run) bool {
+		for _, key := range []string{"task", "project"} {
+			ref, ok := args.Ref(key)
+			if !ok {
+				raw := strings.TrimSpace(args.String(key, ""))
+				if raw == "" {
+					continue
+				}
+				ref = values.Ref{Kind: key, ID: raw}
+			}
+			if key == "task" && !slices.Contains(run.TaskRefs(), ref) {
+				return true
+			}
+			if key == "project" && run.ProjectRef() != ref {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+func (p *Prototype) workspaceActorLabels(run pipeline.Run) []string {
+	labels := []string{}
+	lane := run.LaneRef()
+	if step, ok := run.CurrentStep(); ok {
+		if agent := step.AgentProfile(); agent != "" {
+			ref, ok := values.ParseRef(agent)
+			if !ok {
+				ref = values.Ref{Kind: "agent.profile", ID: agent}
+			}
+			labels = append(labels, "Agent: "+p.refTitle(ref))
+		}
+		if !step.LaneRef().IsZero() {
+			lane = step.LaneRef()
+		}
+		status := "Not attached"
+		if ref := step.PaneRef(); !ref.IsZero() {
+			status = "Unknown"
+			if rec, err := p.reader.Load(ref); err == nil {
+				status = cmp.Or(humanizeSlug(rec.Field("runStatus").DisplayText()), status)
+			}
+		}
+		labels = append(labels, "Pane: "+status)
+	}
+	if !lane.IsZero() {
+		labels = append(labels, "Lane: "+p.refTitle(lane))
+	}
+	docs, _ := p.reader.Related(run.Ref(), "document")
+	labels = append(labels, fmt.Sprintf("%d documents", len(docs)))
+	return labels
+}
+
+func (p *Prototype) workspaceQuestions(runs []pipeline.Run) []values.Record {
+	scope := map[values.Ref]bool{}
+	for _, run := range runs {
+		if run.IsDone() || run.IsFailed() || run.Status() == pipeline.RunStatusCancelled {
+			continue
+		}
+		scope[run.Ref()] = true
+		if !run.LaneRef().IsZero() {
+			scope[run.LaneRef()] = true
+		}
+		for _, step := range run.Steps() {
+			if !step.LaneRef().IsZero() {
+				scope[step.LaneRef()] = true
+			}
+			if !step.PaneRef().IsZero() {
+				scope[step.PaneRef()] = true
+			}
+		}
+		for _, kind := range []string{"lane", "pane"} {
+			related, _ := p.reader.Related(run.Ref(), kind)
+			for _, rec := range related {
+				scope[rec.Ref()] = true
+			}
+		}
+	}
+	linked := map[values.Ref]bool{}
+	for ref := range scope {
+		questions, _ := p.reader.Related(ref, "question")
+		for _, q := range questions {
+			linked[q.Ref()] = true
+		}
+	}
+	out := []values.Record{}
+	for _, q := range p.openQuestions() {
+		if linked[q.Ref()] {
+			out = append(out, q)
+		}
+	}
+	return out
 }
