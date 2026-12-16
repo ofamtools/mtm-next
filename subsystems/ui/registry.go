@@ -94,6 +94,7 @@ func (r *ViewRegistry) registerBuiltins() {
 	register := func(key string, build func(values.ViewInput) (ochazukeui.ViewNode, error)) {
 		r.Register(AdapterFunc{Name: key, Fn: build})
 	}
+	register("spotlight-composer", buildSpotlightComposer)
 	// Composition presents its authored nodes and delegates adapter leaves to the registry.
 	composed := AdapterFunc{Name: "composition", Fn: r.buildComposition, prepare: r.prepareComposition, projectionState: r.compositionProjectionState}
 	r.register(composed, composed.Build)

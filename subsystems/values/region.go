@@ -106,6 +106,7 @@ type Region struct {
 	onSelect       func(RunState, Record) RunState
 	nested         *nestedPicker
 	onCommit       func(RunState, []Record, string) RunState
+	composer       *SpotlightComposer
 	input          *TextInput // non-nil when inline filter/text input is focused inside this Region
 	markdownWindow Window
 	markdown       string // static or loaded markdown content
@@ -260,6 +261,16 @@ func (r Region) trailValue(field string) string {
 	}
 	return r.nav.Items().Meta(field)
 }
+
+func (r Region) Composer() *SpotlightComposer {
+	if r.composer == nil {
+		return nil
+	}
+	composer := *r.composer
+	return &composer
+}
+
+func (r Region) WithComposer(composer SpotlightComposer) Region { r.composer = &composer; return r }
 
 // WithInput gives this region the usual inline editor.
 func (r Region) WithInput(input TextInput) Region { r.input = &input; return r }

@@ -48,6 +48,8 @@ type PageSpec struct {
 	Layout            string
 	SplitRatioSetting string
 	SplitRatioMax     int
+	OverlayWidthPct   int
+	OverlayHeightPct  int
 	Live              bool
 	InPlaceParams     []string
 	Domain            string
@@ -70,6 +72,8 @@ type Page struct {
 	layout            string
 	splitRatioSetting string
 	splitRatioMax     int
+	overlayWidthPct   int
+	overlayHeightPct  int
 	inPlaceParams     []string
 	tabViews          map[string]Page
 	tabSubject        Ref
@@ -109,6 +113,8 @@ func NewPage(spec PageSpec) Page {
 		layout:            spec.Layout,
 		splitRatioSetting: spec.SplitRatioSetting,
 		splitRatioMax:     spec.SplitRatioMax,
+		overlayWidthPct:   spec.OverlayWidthPct,
+		overlayHeightPct:  spec.OverlayHeightPct,
 		inPlaceParams:     spec.InPlaceParams,
 		live:              spec.Live,
 		domain:            spec.Domain,
@@ -129,6 +135,9 @@ func NewPage(spec PageSpec) Page {
 	}
 	return p.snapshotPresenceSettings()
 }
+
+func (p Page) OverlayWidthPct() int  { return p.overlayWidthPct }
+func (p Page) OverlayHeightPct() int { return p.overlayHeightPct }
 
 func (p Page) Layout() string            { return p.layout }
 func (p Page) SplitRatioMax() int        { return p.splitRatioMax }
