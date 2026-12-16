@@ -393,6 +393,123 @@
     }
   },
   {
+    "id": "pipeline.presets.export",
+    "description": "Export models, agent profiles, context presets, phases, pipelines, and configs as one JSON bundle pipeline.presets.import reads",
+    "params": [
+      {
+        "name": "path",
+        "type": "path",
+        "description": "file to write the bundle to; parent directories are created, an existing file is replaced"
+      },
+      {
+        "name": "kinds",
+        "type": "list",
+        "description": "kinds to export: model, agent.profile, context.preset, pipeline.phase, pipeline, pipeline.config; all when empty"
+      }
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline",
+        "pipeline.phase",
+        "pipeline.config",
+        "context.preset",
+        "model",
+        "agent.profile"
+      ]
+    }
+  },
+  {
+    "id": "pipeline.presets.import",
+    "description": "Import a JSON preset bundle from a file or inline text; existing presets are kept unless force is set",
+    "params": [
+      {
+        "name": "path",
+        "type": "path",
+        "description": "bundle file to read"
+      },
+      {
+        "name": "bundle",
+        "type": "string",
+        "description": "inline JSON bundle; used instead of path"
+      },
+      {
+        "name": "project",
+        "type": "ref",
+        "refKinds": [
+          "project",
+          "task"
+        ],
+        "description": "optional project to associate imported pipeline configs with"
+      },
+      {
+        "name": "force",
+        "type": "bool",
+        "default": false,
+        "description": "overwrite existing records with the same slug or id"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline",
+        "pipeline.phase",
+        "pipeline.config",
+        "context.preset",
+        "model",
+        "agent.profile"
+      ]
+    }
+  },
+  {
+    "id": "pipeline.machine.scan",
+    "description": "Find the models this machine's harnesses can run and the repository's guides, docs, and skills, and save them as model and context preset records",
+    "params": [
+      {
+        "name": "dir",
+        "type": "path",
+        "description": "repository or directory to scan for context; defaults to the calling pane's directory, then the workspace root"
+      },
+      {
+        "name": "dryRun",
+        "type": "bool",
+        "default": false,
+        "description": "report what would change without saving anything"
+      },
+      {
+        "name": "includeContext",
+        "type": "bool",
+        "default": true,
+        "description": "save a context preset for the repository"
+      },
+      {
+        "name": "includeLiveProbes",
+        "type": "bool",
+        "default": true,
+        "description": "also ask opencode and o-ai for their model lists, up to 3 seconds each"
+      },
+      {
+        "name": "includeUnavailable",
+        "type": "bool",
+        "default": false,
+        "description": "also save models a harness lists but reports no credentials for"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "model",
+        "agent.profile",
+        "harness",
+        "context.preset",
+        "pipeline.config"
+      ]
+    }
+  },
+  {
     "id": "pipeline.step.dispatch",
     "description": "Dispatch (or redispatch) a pipeline step: spawn its agent pane and stage lane, run its action, or open its QA checklist",
     "params": [

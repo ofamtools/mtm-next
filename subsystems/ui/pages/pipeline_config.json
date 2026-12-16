@@ -20,13 +20,13 @@
       "source": {
         "from": "nouns",
         "kinds": [
-          "pipeline.config",
-          "pipeline",
-          "pipeline.phase",
-          "agent.profile",
-          "harness",
           "model",
-          "context.preset"
+          "harness",
+          "agent.profile",
+          "context.preset",
+          "pipeline.phase",
+          "pipeline",
+          "pipeline.config"
         ]
       }
     },
@@ -45,19 +45,23 @@
         "richHeader": {
           "actions": [
             {
+              "label": "Scan Machine",
+              "command": "pipeline.machine.scan"
+            },
+            {
               "label": "Seed Defaults",
               "command": "pipeline.presets.seed"
             },
             {
-              "label": "Start Pipeline",
-              "command": "pipeline.start"
+              "label": "Export Bundle",
+              "command": "pipeline.presets.export",
+              "args": {
+                "path": "~/.config/matomeru/pipeline_presets.json"
+              }
             },
             {
-              "label": "Context Presets",
-              "command": "route.open",
-              "args": {
-                "view": "context_presets"
-              }
+              "label": "Start Pipeline",
+              "command": "pipeline.start"
             },
             {
               "label": "Playground",

@@ -44,12 +44,17 @@ type model struct {
 }
 
 func newModel(proto *subsystems.Prototype, theme, dbMode string, overlay ...func(values.Screen) (values.Screen, error)) (model, error) {
+	return newModelAt(proto, proto.StartupRoute(), theme, dbMode, overlay...)
+}
+
+// newModelAt opens the app on route.
+func newModelAt(proto *subsystems.Prototype, route values.Route, theme, dbMode string, overlay ...func(values.Screen) (values.Screen, error)) (model, error) {
 	var page values.Page
 	var err error
 	if proto.AsyncLoadEnabled() {
-		page, err = proto.UI().OpenShell(proto.StartupRoute())
+		page, err = proto.UI().OpenShell(route)
 	} else {
-		page, err = proto.UI().Open(proto.StartupRoute())
+		page, err = proto.UI().Open(route)
 	}
 	if err != nil {
 		return model{}, err
@@ -407,6 +412,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	serveMCP := flags.String("serve-mcp", "", "optional HTTP listen address for MCP and Review Decks")
 	serveOnly := flags.Bool("serve-only", false, "serve HTTP without starting the terminal UI")
 	baseURL := flags.String("base-url", "", "public base URL for Review Deck links (defaults to the listening URL)")
+	view := flags.String("view", "", "initial page route to open (e.g. pipeline_config, pipelines, index:model)")
 	smoke := flags.Bool("smoke", false, "cycle all 9 pages, command palette, and help non-interactively and exit")
 	flags.Usage = func() {
 		fmt.Fprintln(stdout, "Usage of mtm-next")
@@ -539,7 +545,11 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 			return proto.OpenDatabaseStartupPrompt(screen, resolution.LegacyPath, resolution.CanonicalPath, resolution.State == records.BothOutOfSync)
 		})
 	}
-	m, err := newModel(proto, *theme, mode, overlays...)
+	route := proto.StartupRoute()
+	if *view != "" {
+		route = proto.RouteForSpec(*view)
+	}
+	m, err := newModelAt(proto, route, *theme, mode, overlays...)
 	if err != nil {
 		return err
 	}

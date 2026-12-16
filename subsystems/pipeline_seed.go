@@ -12,19 +12,52 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
+// starterPresetsCatalog is a preset bundle: the embedded starter suite and
+// every file pipeline.presets.export writes.
 type starterPresetsCatalog struct {
-	AgentPresets   []values.Map `json:"agentPresets"`
-	ModelPresets   []values.Map `json:"modelPresets"`
-	ContextPresets []values.Map `json:"contextPresets"`
-	Stages         []values.Map `json:"stages"`
-	Pipelines      []values.Map `json:"pipelines"`
-	Configs        []values.Map `json:"configs"`
+	SchemaVersion  int          `json:"schemaVersion"`
+	ModelPresets   []values.Map `json:"modelPresets,omitempty"`
+	AgentPresets   []values.Map `json:"agentPresets,omitempty"`
+	ContextPresets []values.Map `json:"contextPresets,omitempty"`
+	Stages         []values.Map `json:"stages,omitempty"`
+	Pipelines      []values.Map `json:"pipelines,omitempty"`
+	Configs        []values.Map `json:"configs,omitempty"`
 }
 
 type seedSectionCounts struct {
 	Created int `json:"created"`
 	Skipped int `json:"skipped"`
 	Updated int `json:"updated"`
+}
+
+// presetImportCounts is what importing a bundle did, in total and by section.
+type presetImportCounts struct {
+	total    seedSectionCounts
+	sections values.Map
+}
+
+func (c *presetImportCounts) add(section string, n seedSectionCounts) {
+	c.total.Created += n.Created
+	c.total.Skipped += n.Skipped
+	c.total.Updated += n.Updated
+	c.sections[section] = values.Map{"created": n.Created, "skipped": n.Skipped, "updated": n.Updated}
+}
+
+func (c presetImportCounts) result() values.Map {
+	return values.Map{
+		"created": c.total.Created, "skipped": c.total.Skipped, "updated": c.total.Updated, "counts": c.sections,
+	}
+}
+
+// message reports the counts after verb ("Seeded", "Imported").
+func (c presetImportCounts) message(verb string) string {
+	switch {
+	case c.total.Updated > 0:
+		return fmt.Sprintf("%s %d presets (%d updated, %d skipped)", verb, c.total.Created, c.total.Updated, c.total.Skipped)
+	case c.total.Created == 0:
+		return fmt.Sprintf("All %d presets already %s", c.total.Skipped, strings.ToLower(verb))
+	}
+	return fmt.Sprintf("%s %d presets (%d skipped)", verb, c.total.Created, c.total.Skipped)
 }
 
 func (p *Prototype) stepPipelinePresetsSeed(rs values.RunState, args values.Args) values.RunState {
@@ -36,80 +69,50 @@ func (p *Prototype) stepPipelinePresetsSeed(rs values.RunState, args values.Args
 	if err := json.Unmarshal(raw, &cat); err != nil {
 		return rs.Fail(fmt.Errorf("pipeline.presets.seed: decode starter presets: %w", err))
 	}
+	return p.importPresetsStep(rs, args, cat, "pipeline.presets.seed", "Seeded")
+}
 
-	force := args.Bool("force", false)
-	actor := callActorID(rs, args)
+// importPresetsStep writes cat and reports it: the shared end of
+// pipeline.presets.seed and pipeline.presets.import.
+func (p *Prototype) importPresetsStep(rs values.RunState, args values.Args, cat starterPresetsCatalog, step, verb string) values.RunState {
 	projectRef, _ := args.Ref("project")
+	counts, err := p.importStarterPresetsCatalog(cat, args.Bool("force", false), callActorID(rs, args), projectRef)
+	if err != nil {
+		return rs.Fail(fmt.Errorf("%s: %w", step, err))
+	}
+	return p.pipelineNotify(rs.WithValue(args.String("as", ""), counts.result()), "success", counts.message(verb))
+}
 
+// importStarterPresetsCatalog creates cat's presets, agents and models before
+// the configs that point at them. An existing preset is kept unless force is set.
+func (p *Prototype) importStarterPresetsCatalog(cat starterPresetsCatalog, force bool, actor string, projectRef values.Ref) (presetImportCounts, error) {
 	agentRefs := map[string]values.Ref{}
 	modelRefs := map[string]values.Ref{}
 	pipelineRefs := map[string]values.Ref{}
-
-	counts := values.Map{}
-	var totalCreated, totalSkipped, totalUpdated int
-	recordSection := func(name string, c seedSectionCounts) {
-		totalCreated += c.Created
-		totalSkipped += c.Skipped
-		totalUpdated += c.Updated
-		counts[name] = values.Map{
-			"created": c.Created,
-			"skipped": c.Skipped,
-			"updated": c.Updated,
-		}
-	}
-
-	c, err := p.seedPresetSection("agent.profile", cat.AgentPresets, force, actor, agentRefs, buildAgentPresetFields)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	recordSection("agentPresets", c)
-
-	c, err = p.seedPresetSection("model", cat.ModelPresets, force, actor, modelRefs, buildModelPresetFields)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	recordSection("modelPresets", c)
-
-	c, err = p.seedPresetSection(pipeline.KindContextPreset, cat.ContextPresets, force, actor, nil, buildContextPresetFields)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	recordSection("contextPresets", c)
-
-	c, err = p.seedPresetSection(pipeline.KindStage, cat.Stages, force, actor, nil, buildStagePresetFields)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	recordSection("stages", c)
-
-	c, err = p.seedPresetSection(pipeline.KindPipeline, cat.Pipelines, force, actor, pipelineRefs, buildPipelinePresetFields)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	recordSection("pipelines", c)
-
-	c, err = p.seedPresetSection(pipeline.KindConfig, cat.Configs, force, actor, nil, func(entry values.Map) (string, values.Map) {
+	buildConfig := func(entry values.Map) (string, values.Map) {
 		return buildConfigPresetFields(entry, pipelineRefs, agentRefs, modelRefs, projectRef)
-	})
-	if err != nil {
-		return rs.Fail(err)
 	}
-	recordSection("configs", c)
-
-	toastMsg := fmt.Sprintf("Seeded %d presets (%d skipped)", totalCreated, totalSkipped)
-	if totalCreated == 0 && totalUpdated == 0 {
-		toastMsg = fmt.Sprintf("All %d presets already seeded", totalSkipped)
-	} else if totalUpdated > 0 {
-		toastMsg = fmt.Sprintf("Seeded %d presets (%d updated, %d skipped)", totalCreated, totalUpdated, totalSkipped)
+	counts := presetImportCounts{sections: values.Map{}}
+	for _, section := range []struct {
+		name, kind string
+		entries    []values.Map
+		refs       map[string]values.Ref
+		build      func(values.Map) (string, values.Map)
+	}{
+		{"agentPresets", "agent.profile", cat.AgentPresets, agentRefs, buildAgentPresetFields},
+		{"modelPresets", "model", cat.ModelPresets, modelRefs, buildModelPresetFields},
+		{"contextPresets", pipeline.KindContextPreset, cat.ContextPresets, nil, buildContextPresetFields},
+		{"stages", pipeline.KindStage, cat.Stages, nil, buildStagePresetFields},
+		{"pipelines", pipeline.KindPipeline, cat.Pipelines, pipelineRefs, buildPipelinePresetFields},
+		{"configs", pipeline.KindConfig, cat.Configs, nil, buildConfig},
+	} {
+		n, err := p.seedPresetSection(section.kind, section.entries, force, actor, section.refs, section.build)
+		if err != nil {
+			return counts, err
+		}
+		counts.add(section.name, n)
 	}
-
-	out := rs.WithValue(args.String("as", ""), values.Map{
-		"created": totalCreated,
-		"skipped": totalSkipped,
-		"updated": totalUpdated,
-		"counts":  counts,
-	})
-	return p.pipelineNotify(out, "success", toastMsg)
+	return counts, nil
 }
 
 func (p *Prototype) seedPresetSection(
@@ -122,7 +125,7 @@ func (p *Prototype) seedPresetSection(
 ) (seedSectionCounts, error) {
 	existing, err := p.indexExistingPresets(kind)
 	if err != nil {
-		return seedSectionCounts{}, fmt.Errorf("pipeline.presets.seed: query %s: %w", kind, err)
+		return seedSectionCounts{}, fmt.Errorf("query %s: %w", kind, err)
 	}
 	for k, ref := range existing {
 		if outRefs != nil {
@@ -137,16 +140,22 @@ func (p *Prototype) seedPresetSection(
 		if normKey == "" {
 			continue
 		}
-		if ref, exists := existing[normKey]; exists {
+		id := presetRecordID(entry, key)
+		idKey := strings.ToLower(id)
+		ref, exists := existing[normKey]
+		if !exists {
+			ref, exists = existing[idKey]
+		}
+		if exists {
 			if outRefs != nil {
-				outRefs[normKey] = ref
+				outRefs[normKey], outRefs[idKey] = ref, ref
 			}
 			if !force {
 				counts.Skipped++
 				continue
 			}
 			if _, err := p.records.Writer().Patch(ref, fields); err != nil {
-				return counts, fmt.Errorf("pipeline.presets.seed: update %s %q: %w", kind, key, err)
+				return counts, fmt.Errorf("update %s %q: %w", kind, key, err)
 			}
 			counts.Updated++
 			continue
@@ -154,16 +163,16 @@ func (p *Prototype) seedPresetSection(
 
 		created, err := p.records.CreateWithOptions(records.CreateSpec{
 			Kind:    kind,
-			ID:      presetRecordID(entry, key),
+			ID:      id,
 			Fields:  fields,
 			ActorID: actor,
 		})
 		if err != nil {
-			return counts, fmt.Errorf("pipeline.presets.seed: create %s %q: %w", kind, key, err)
+			return counts, fmt.Errorf("create %s %q: %w", kind, key, err)
 		}
 		existing[normKey] = created.Ref()
 		if outRefs != nil {
-			outRefs[normKey] = created.Ref()
+			outRefs[normKey], outRefs[idKey] = created.Ref(), created.Ref()
 		}
 		counts.Created++
 	}
@@ -224,7 +233,7 @@ func buildModelPresetFields(entry values.Map) (string, values.Map) {
 	name := cmp.Or(strings.TrimSpace(a.String("name", "")), strings.TrimSpace(a.String("title", "")), strings.TrimSpace(a.String("slug", "")))
 	key := cmp.Or(strings.TrimSpace(a.String("id", "")), strings.TrimSpace(a.String("slug", "")), name)
 	fields := values.Map{"name": name}
-	copyStringKeys(fields, entry, "provider", "family", "notes")
+	copyStringKeys(fields, entry, "cliModel", "provider", "family", "notes")
 	if _, hasNotes := fields["notes"]; !hasNotes {
 		if desc := strings.TrimSpace(a.String("description", "")); desc != "" {
 			fields["notes"] = desc
@@ -261,12 +270,12 @@ func buildContextPresetFields(entry values.Map) (string, values.Map) {
 	}
 	copyStringKeys(fields, entry, "description", "autoTag", "notes")
 	copyListKeys(fields, entry, "directories", "subscribeTags", "items", "contexts", "paths")
-	if _, hasDirs := fields["directories"]; !hasDirs {
+	if _, hasDirs := entry["directories"]; !hasDirs {
 		if paths := stringListArg(a, "paths"); len(paths) > 0 {
 			fields["directories"] = paths
 		}
 	}
-	if _, hasItems := fields["items"]; !hasItems {
+	if _, hasItems := entry["items"]; !hasItems {
 		if contexts := stringListArg(a, "contexts"); len(contexts) > 0 {
 			fields["items"] = contexts
 		}
