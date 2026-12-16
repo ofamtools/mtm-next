@@ -141,6 +141,8 @@ type ChoiceOption struct {
 	Value string `json:"value"`
 	Label string `json:"label"`
 	Tone  string `json:"tone,omitempty"`
+	// Icon is the glyph the noun schema's status column gives this value.
+	Icon  string `json:"icon,omitempty"`
 	Count int    `json:"count,omitempty"`
 }
 

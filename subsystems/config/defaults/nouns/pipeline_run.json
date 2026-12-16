@@ -37,6 +37,7 @@
       "enum": [
         "planned",
         "running",
+        "paused",
         "awaiting_qa",
         "qa_failed",
         "ready_to_merge",
@@ -228,13 +229,23 @@
           "open": true
         },
         {
+          "name": "paused",
+          "label": "Paused",
+          "tone": "muted",
+          "rowTone": "row.muted",
+          "icon": "⏸",
+          "iconTone": "muted",
+          "position": 2,
+          "open": true
+        },
+        {
           "name": "awaiting_qa",
           "label": "Awaiting QA",
           "tone": "state.needs-input",
           "rowTone": "row.active",
           "icon": "◆",
           "iconTone": "state.needs-input",
-          "position": 2,
+          "position": 3,
           "open": true
         },
         {
@@ -244,7 +255,7 @@
           "rowTone": "row.error",
           "icon": "▲",
           "iconTone": "state.errored",
-          "position": 3,
+          "position": 4,
           "open": true
         },
         {
@@ -254,7 +265,7 @@
           "rowTone": "row.active",
           "icon": "◉",
           "iconTone": "success",
-          "position": 4,
+          "position": 5,
           "open": true
         },
         {
@@ -264,7 +275,7 @@
           "rowTone": "row.dim",
           "icon": "✓",
           "iconTone": "state.done.dim",
-          "position": 5,
+          "position": 6,
           "ends": true
         },
         {
@@ -274,7 +285,7 @@
           "rowTone": "row.dim",
           "icon": "✓",
           "iconTone": "state.done.dim",
-          "position": 6,
+          "position": 7,
           "ends": true
         },
         {
@@ -284,7 +295,7 @@
           "rowTone": "row.error",
           "icon": "✕",
           "iconTone": "state.errored",
-          "position": 7,
+          "position": 8,
           "ends": true
         },
         {
@@ -294,7 +305,7 @@
           "rowTone": "row.cancelled",
           "icon": "✕",
           "iconTone": "state.cancelled",
-          "position": 8,
+          "position": 9,
           "ends": true
         }
       ]

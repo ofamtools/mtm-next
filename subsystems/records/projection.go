@@ -246,7 +246,7 @@ func choices(schema data.Schema, spec data.FieldSpec) []values.ChoiceOption {
 	for i, name := range spec.Enum {
 		out[i] = values.ChoiceOption{Value: name, Label: name}
 		if sv, ok := col.Value(name); ok {
-			out[i].Tone = sv.Tone
+			out[i].Tone, out[i].Icon = sv.Tone, sv.Icon
 			if sv.Label != "" {
 				out[i].Label = sv.Label
 			}

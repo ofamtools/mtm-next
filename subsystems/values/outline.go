@@ -44,12 +44,26 @@ type OutlineHeaderConfig struct {
 	Actions []OutlineHeaderAction  `json:"actions,omitempty"`
 }
 
-// OutlineHeaderRelated describes a linked-record strip using schema status metadata.
+// OutlineHeaderRelated describes a linked-record strip using schema status
+// metadata. Glyphs and Tones override the icon and tone the noun schema's
+// status column declares for a value; without them the schema's apply.
 type OutlineHeaderRelated struct {
 	Kind   string            `json:"kind"`
 	Status string            `json:"status,omitempty"`
 	Glyphs map[string]string `json:"glyphs,omitempty"`
 	Tones  map[string]string `json:"tones,omitempty"`
+}
+
+// StatusMark is the glyph and tone for rec's status: the configured map
+// entry first, then the schema status column's icon and tone.
+func (r OutlineHeaderRelated) StatusMark(rec Record) (glyph, tone string) {
+	field := rec.Field(r.Status)
+	status := field.DisplayText()
+	glyph, tone = r.Glyphs[status], r.Tones[status]
+	if choice, ok := field.Choice(); ok {
+		glyph, tone = cmp.Or(glyph, choice.Icon), cmp.Or(tone, choice.Tone)
+	}
+	return glyph, tone
 }
 
 // OutlineHeaderAction is a visible command with optional inherited value or count.

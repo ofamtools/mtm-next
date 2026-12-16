@@ -87,12 +87,15 @@ func projectOutlineHeader(id string, outline values.Outline, subject values.Reco
 	for i, related := range config.Related {
 		var runs []ochazukeui.InlineRun
 		for _, rec := range outlineRelated(subject, related.Kind) {
-			status := rec.Field(related.Status).DisplayText()
-			label := related.Glyphs[status] + " " + rec.Title()
+			glyph, tone := related.StatusMark(rec)
+			label := rec.Title()
+			if glyph != "" {
+				label = glyph + " " + label
+			}
 			if len(runs) > 0 {
 				runs = append(runs, ochazukeui.InlineRun{Text: "  "})
 			}
-			runs = append(runs, ochazukeui.InlineRun{Kind: "link", Label: label, Tone: related.Tones[status], Ref: coreRef(rec.Ref())})
+			runs = append(runs, ochazukeui.InlineRun{Kind: "link", Label: label, Tone: tone, Ref: coreRef(rec.Ref())})
 		}
 		if len(runs) > 0 {
 			kids = append(kids, outlineHeaderRow(fmt.Sprintf("%s/related/%d", id, i), runs, nil))

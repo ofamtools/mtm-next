@@ -181,3 +181,32 @@ func TestOutlineRichHeaderUnreadWhereMatchesReadAtAndAuthorKind(t *testing.T) {
 		t.Fatalf("header text = %q, want 'Thread (3) · 1 unread'", text.String())
 	}
 }
+
+func TestOutlineRichHeaderRelatedDefaultsToSchemaStatusIcons(t *testing.T) {
+	g := newFakeGraph()
+	g.schemas["lane"] = values.Schema{Kind: "lane", Fields: []values.Field{{Name: "laneStatus", Kind: values.FieldChoice,
+		Choices: []values.ChoiceOption{{Value: "running", Icon: "▶", Tone: "state.working"}}}}}
+	g.schemas["pipeline.run"] = values.Schema{Kind: "pipeline.run", Fields: []values.Field{{Name: "runStatus", Kind: values.FieldChoice,
+		Choices: []values.ChoiceOption{{Value: "paused", Icon: "⏸", Tone: "muted"}}}}}
+	task := values.Ref{Kind: "example", ID: "task"}
+	g.add("example", "task", values.Map{"title": "Task"})
+	g.add("pipeline.run", "r1", values.Map{"title": "run one", "runStatus": "paused"})
+	g.edges[task] = []values.Ref{{Kind: "lane", ID: "l1"}, {Kind: "pipeline.run", ID: "r1"}}
+	set, _ := g.Query(values.QuerySpec{Kind: "example"})
+	cfg := values.OutlineConfig{Parent: "parent", RichHeader: &values.OutlineHeaderConfig{Related: []values.OutlineHeaderRelated{
+		{Kind: "lane", Status: "laneStatus"}, {Kind: "pipeline.run", Status: "runStatus"},
+	}}}
+	outline, _ := values.NewNav("Examples", set).WithOutline(cfg).Outline()
+	subject, _ := outline.HeaderSubject(task)
+	got := map[string]string{}
+	for _, row := range projectOutlineHeader("header", outline, subject).Children {
+		for _, run := range row.Props["runs"].([]ochazukeui.InlineRun) {
+			if run.Kind == "link" {
+				got[run.Label] = run.Tone
+			}
+		}
+	}
+	if got["▶ sub-ui lane"] != "state.working" || got["⏸ run one"] != "muted" {
+		t.Fatalf("related runs = %v, want schema icons and tones", got)
+	}
+}
