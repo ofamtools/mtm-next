@@ -71,7 +71,6 @@ type Region struct {
 	gridColumn     int
 	gridLastRef    Ref
 	properties     Map
-	typeBuffer     []KeyEvent
 	id             string
 	title          string
 	kind           RegionKind
@@ -329,7 +328,6 @@ func (r Region) refresh(fresh Region) Region {
 		fresh.nav = r.nav
 	}
 	fresh.properties = CopyJSONMap(r.properties)
-	fresh.typeBuffer = slices.Clone(r.typeBuffer)
 	if fresh.ViewKey() == r.ViewKey() && len(r.viewUpdates) > 0 {
 		fresh = fresh.WithViewParams(r.viewUpdates)
 	}
@@ -610,12 +608,7 @@ func (r Region) filterCollection(args Args, keepGroups bool) Region {
 	if !args.Bool("unified", false) {
 		return r.OpenFilter()
 	}
-	buffer := r.TypeBuffer()
-	r = r.ClearTypeBuffer().openQueryInput(false, true)
-	if buffer != "" {
-		r = r.UpdateInput(func(input TextInput) TextInput { return input.Clear().Insert(buffer) })
-	}
-	return r
+	return r.openQueryInput(false, true)
 }
 
 func (r Region) filterCapability() Capability {
@@ -837,7 +830,6 @@ func (r Region) interactionCapabilities() []Capability {
 	}
 	caps = append(caps, r.gridCapabilities()...)
 	caps = append(caps, r.selectionCapabilities()...)
-	caps = append(caps, r.bufferCapabilities()...)
 	caps = append(caps, r.nestedCapabilities()...)
 	caps = append(caps, r.activityCapabilities()...)
 	caps = append(caps, r.panesCapabilities()...)

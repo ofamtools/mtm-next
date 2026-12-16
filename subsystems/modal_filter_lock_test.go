@@ -279,7 +279,6 @@ func TestModalFilterLockModalPicker(t *testing.T) {
 func TestModalFilterLockMultiPicker(t *testing.T) {
 	t.Parallel()
 	proto, _, _, _ := modalLockTasksFixture(t)
-	setSetting(t, proto, "list.typeBuffer.mode", "instant-filter")
 	bindingSet, err := proto.Config().Query(values.QuerySpec{Kind: "binding"})
 	if err != nil || bindingSet.Empty() {
 		t.Fatalf("query bindings: %v (len=%d)", err, bindingSet.Len())

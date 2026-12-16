@@ -14,7 +14,7 @@ func (r Region) selectionCapabilities() []Capability {
 			r.collectionCapability("list.setSelection", "select options", Region.setSelection),
 		}
 		if Args(r.viewParams).Bool("autoFilter", false) {
-			caps = append(caps, r.searchCapability(Region.searchOptions))
+			caps = append(caps, r.collectionCapability("picker.search", "filter options", Region.searchOptions))
 			if r.input != nil && r.input.inheritKeyMode {
 				caps = append(caps, r.input.scopedEditingCapabilities(r.Ref())...)
 			}
@@ -22,7 +22,7 @@ func (r Region) selectionCapabilities() []Capability {
 		return caps
 	}
 	if rec, ok := r.Selected(); ok && r.onSelect != nil {
-		return []Capability{r.searchCapability(Region.searchPicker), {
+		return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker), {
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState {
 				if IsCollapsedGroupRow(rec) {
@@ -35,7 +35,7 @@ func (r Region) selectionCapabilities() []Capability {
 			},
 		}}
 	}
-	return []Capability{r.searchCapability(Region.searchPicker)}
+	return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker)}
 }
 
 func (r Region) searchPicker(args Args) Region {

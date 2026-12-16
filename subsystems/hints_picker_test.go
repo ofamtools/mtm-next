@@ -184,8 +184,8 @@ func TestHintsPickerDocument(t *testing.T) {
 	modal = listKeys(t, p, modal, "j", "j", "j", "j", "j", "j", "j")
 	assertHintPreview(t, p, modal, source, 26, 21, 28)
 
-	// Buffered printable input becomes a filter explicitly; modified actions retain it.
-	modal = listKeys(t, p, modal, "t", "a", "s", "k", "/")
+	// Printable input narrows results; the modified actions leave it available.
+	modal = listKeys(t, p, modal, "t", "a", "s", "k")
 	modal = listKeys(t, p, modal, "enter")
 	assertHints(t, modal, "task:abc")
 	assertHintPreview(t, p, modal, source, 25, 20, 28)

@@ -29,7 +29,7 @@
     <li><a href="#projection">ui/text_primitives.go</a>
       <ul><li><a href="#projection">newPrimitiveEditor · newSelectorEditor · composeTextPrimitive · textInputNode</a></li></ul>
     </li>
-    <li><a href="#filters">values/filter_input.go · type_buffer.go · selection.go</a>
+    <li><a href="#filters">values/filter_input.go · selection.go</a>
       <ul><li><a href="#filters">Screen.editText · Region.searchCapability · Region.searchOptions</a></li></ul>
     </li>
     <li><a href="#query">values/query.go · query_actions.go · ui/query.go</a>
@@ -75,10 +75,10 @@
 </article>
 <article id="filters">
   <h2>Filter and picker input <small>CROSS-TYPE</small></h2>
-  <p>Keep collection filters on the current editor and deferred filter settlement path. Keep the type buffer's original key events for shortcut replay. An active multi-select filter needs persistent cursor and kill state alongside the existing option filtering and checked-row behavior.</p>
+  <p>Keep collection filters on the current editor and deferred filter settlement path. An active multi-select filter needs persistent cursor and kill state alongside the existing option filtering and checked-row behavior.</p>
   <details open><summary>Outgoing calls and ownership</summary><ul>
     <li><code>Screen.editText</code> calls <code>Region.UpdateInput</code> and the filter gate · CROSS-TYPE.</li>
-    <li><code>Region.searchCapability</code> delegates instant filter to the supplied search function and otherwise dispatches original events to the replay buffer · INTERNAL.</li>
+    <li><code>picker.search</code> delegates typed text to the region's filter (<code>searchPicker</code> or <code>searchOptions</code>) · INTERNAL.</li>
     <li><code>Region.searchOptions</code> mounts a <code>TextInput</code> with the existing option filtering callback · CROSS-TYPE. <code>Screen.editText</code> invokes this callback when the value changes. The editor inherits the picker key mode so navigation and commit stay available. Ctrl+A moves to the beginning of the active filter. Alt+A toggles all visible choices. Ctrl+A also toggles when the filter is inactive.</li>
   </ul></details>
 </article>

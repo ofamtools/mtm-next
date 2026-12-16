@@ -194,7 +194,7 @@ func TestAttachmentListActsOnItsRecord(t *testing.T) {
 
 	picker := vimStep(t, p, list, "t")
 	picker = prototypeKey(t, p, picker, "paste", "Design Docs")
-	list = vimStep(t, p, picker, "/", "enter", "enter")
+	list = vimStep(t, p, picker, "enter")
 	if got := found(t, p, "attachment", "#design-docs"); len(got) != 1 {
 		t.Fatalf("the typed tag finds %v: %v", got, list.Notifications())
 	}

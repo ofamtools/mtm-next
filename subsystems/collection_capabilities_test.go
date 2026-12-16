@@ -91,8 +91,8 @@ func TestPageKeysSwitchTabsAndQuitRequiresSelection(t *testing.T) {
 			t.Fatalf("%v did not switch to the next page", keys[mid:])
 		}
 	}
-	if cmd, _ := proto.Actions().Evaluate(values.KeyEvent{Key: "q", Text: "q"}, screen).Command(); cmd.Verb != "picker.search" {
-		t.Fatalf("bare q should collect text, not quit: %+v", cmd)
+	if ev := proto.Actions().Evaluate(values.KeyEvent{Key: "q", Text: "q"}, screen); ev.Ready() {
+		t.Fatal("bare q is bound")
 	}
 
 	confirm, effects := collectionEvent(t, proto, screen, values.KeyEvent{Key: "ctrl+q"})

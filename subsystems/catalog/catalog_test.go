@@ -258,7 +258,6 @@ func TestDefaultBindings(t *testing.T) {
 	)
 	wantBound(t, e.ForNoun("list").Bindings("browse"),
 		"alt+d->record.compareVariants", "alt+i->record.inspectVariant",
-		"class:graphic->picker.search",
 		"j->list.down",
 		"down->list.down",
 		"k->list.up",
@@ -435,8 +434,6 @@ func TestCaptureBindings(t *testing.T) {
 		"l->list.down", "right->list.down", "h->list.up", "left->list.up", "tab->list.down", "shift+tab->list.up", "enter->ui.openDetails",
 		"g ^->noun.configureHere", "g ^->noun.configureHere", "g ^->noun.configureHere",
 		"g g->grid.top", "G->grid.bottom", "h->grid.left", "left->grid.left", "l->grid.right", "right->grid.right", "j->grid.down", "down->grid.down", "k->grid.up", "up->grid.up", "space->ui.openDetails", "enter->ui.openDetails",
-		"/->list.bufferToFilter", "enter->list.bufferReplay", "esc->list.bufferReplay", "ctrl+[->list.bufferReplay",
-		"backspace->list.bufferBackspace", "ctrl+u->list.bufferClear", "class:graphic->picker.search",
 		"ctrl+s->quickAdd.submit", "esc->ui.run",
 		"/->list.filter", "y->yank.copy", "enter->route.open",
 		"enter->library.man.select", "/->library.man.promptSearch", "R->library.man.refresh",

@@ -153,8 +153,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 			count++
 		}
 	}
-	legacyAutocomplete := param(in, "typeBufferMode", "buffer") == "instant-filter"
-	filtering := legacyAutocomplete && param(in, "mode", "") == "multi-select"
+	filtering := param(in, "mode", "") == "multi-select"
 	search := in.Nav.Filter().Query
 	summaryText := fmt.Sprintf("%d selected · / filter · Space/Tab toggle · Enter apply", count)
 	if filtering {
@@ -163,7 +162,7 @@ func buildPicker(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	subtitle := textNode(id+"/summary", summaryText, "muted")
 	subtitle.Box.FixedH = 1
 	children := []ochazukeui.ViewNode{subtitle}
-	if legacyAutocomplete && (filtering || search != "") {
+	if filtering || search != "" {
 		modeBadge, barTone, cursor := " BROWSE ", "muted", ""
 		if filtering {
 			modeBadge, barTone, cursor = " FILTER ", "focus", "▏"

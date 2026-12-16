@@ -103,8 +103,8 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 		})
 	}
 
-	// Multi-select starts in list key buffer mode. Switches can take the
-	// complete chord, and other printable keys stay with that picker.
+	// Multi-select filters as the user types. Switches can take the complete
+	// chord, and other printable keys stay with that picker.
 	t.Run("typing/multi_picker/multi-select", func(t *testing.T) {
 		multi := openEditField(t, proto, bindingRec, "exceptModes")
 		for _, key := range []string{"e", "i", "j", "k", "p", "a", "s", "q", ":", ";", "?"} {
@@ -127,13 +127,13 @@ func TestNoKeyLeakOnGInAnyModalOrTextInput(t *testing.T) {
 
 		timedOut, _ := collectionEvent(t, proto, pending, values.TimeoutEvent{Token: pending.Chord().Token()})
 		assertViewLayer(t, timedOut, "multi_picker", 1)
-		if got := collectionRegion(t, timedOut).TypeBuffer(); got != "g" || !timedOut.Chord().Idle() {
-			t.Fatalf("timeout retained buffer %q and chord %v, want literal g and no chord", got, timedOut.Chord().Keys())
+		if got := collectionRegion(t, timedOut).Nav().Filter().Query; got != "g" || !timedOut.Chord().Idle() {
+			t.Fatalf("timeout left filter %q and chord %v, want literal g and no chord", got, timedOut.Chord().Keys())
 		}
 		unmatched := listKeys(t, proto, pending, "p")
 		assertViewLayer(t, unmatched, "multi_picker", 1)
-		if got := collectionRegion(t, unmatched).TypeBuffer(); got != "gp" || !unmatched.Chord().Idle() {
-			t.Fatalf("unmatched g p left buffer %q and chord %v, want literal gp and no chord", got, unmatched.Chord().Keys())
+		if got := collectionRegion(t, unmatched).Nav().Filter().Query; got != "gp" || !unmatched.Chord().Idle() {
+			t.Fatalf("unmatched g p left filter %q and chord %v, want literal gp and no chord", got, unmatched.Chord().Keys())
 		}
 	})
 

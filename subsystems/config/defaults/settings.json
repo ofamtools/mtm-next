@@ -69,8 +69,6 @@
   {"key":"status.colors.enabled","value":true,"description":"Use globally configured status colors; disable for ordinary text color."},
   {"key":"status.colors","value":{"installed":"success","available":"info"},"description":"Global status color overrides: status name to theme role, named color, hex or ANSI index."},
   {"key":"theme.recordOverrides","value":true,"description":"Apply the ordinary theme property of each record; disable to use the global theme everywhere."},
-  {"key": "list.typeBuffer.mode", "value": "buffer", "options": ["buffer", "instant-filter", "off"], "description": "How unmatched printable keys behave in lists and pickers: buffer (collect keys in a visible buffer; / filters, Enter/Esc replays as bindings), instant-filter (legacy immediate filter), or off.", "switchLabel": "Type Buffer Mode","switchGroup": "View","switchContexts": ["noun:list"]},
-  {"key": "list.typeBuffer.autoReplayBindings", "value": false, "description": "When list.typeBuffer.mode is buffer, automatically replay buffered keys as bindings if they match repeated keys or valid binding sequences."},
   {"key": "list.filterSegmentedKeepSections", "value": true, "description": "When filtering segmented collections, show matches in every section with its heading."},
   {"key": "actPicker.enabled", "value": true, "description": "Enable the semicolon shortcut for the Act Picker."},
   {"key": "modal.universalIntrospection", "value": true, "description": "Allow universal ?, ; (Act), g i (Inspect), and Vim list motions inside modals (including Help) outside text-input modes."},
