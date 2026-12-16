@@ -1,6 +1,8 @@
 package pipeline
 
 import (
+	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -82,6 +84,7 @@ func (e *engine) handleFailedStep(
 		Subject: ref,
 		Payload: values.Map{"step": seeded.Ref(), "stage": targetStage.Slug(), "attempt": seeded.Attempt()},
 	})
+	hook(stepStartedEvent(ref, targetStage, seeded))
 	return targetIdx, nextStatus, []Step{seeded}, nil
 }
 
@@ -130,6 +133,7 @@ func (e *engine) enterFromIndex(
 			Subject: runRef,
 			Payload: values.Map{"step": seeded.Ref(), "stage": stage.Slug(), "attempt": seeded.Attempt()},
 		})
+		hook(stepStartedEvent(runRef, stage, seeded))
 
 		nextStatus := RunStatusRunning
 		if stage.IsQA() {
@@ -162,4 +166,112 @@ func (e *engine) createStep(runRef values.Ref, stage ResolvedStage, attempt, seq
 		return Step{}, err
 	}
 	return newStep(rec), nil
+}
+
+func stepStartedEvent(runRef values.Ref, stage ResolvedStage, step Step) LifecycleEvent {
+	return LifecycleEvent{
+		Name:      HookStepStarted,
+		RunRef:    runRef,
+		StepRef:   step.Ref(),
+		StageSlug: stage.Slug(),
+		Status:    step.Status(),
+		Payload:   values.Map{"executor": stage.Executor(), "attempt": step.Attempt()},
+	}
+}
+
+func (e *engine) pause(ref values.Ref) (Run, error) {
+	return e.setRunStatus(ref, TopicRunPaused, func(run Run) (string, error) {
+		if run.IsFinished() {
+			return "", fmt.Errorf("pipeline: run %s is already %s", ref, run.Status())
+		}
+		return RunStatusPaused, nil
+	})
+}
+
+func (e *engine) resume(ref values.Ref) (Run, error) {
+	return e.setRunStatus(ref, TopicRunResumed, func(run Run) (string, error) {
+		if !run.IsPaused() {
+			return "", fmt.Errorf("pipeline: run %s is %s, not %s", ref, run.Status(), RunStatusPaused)
+		}
+		return run.ActiveStatus(), nil
+	})
+}
+
+func (e *engine) cancel(ref values.Ref) (Run, error) {
+	return e.setRunStatus(ref, TopicRunCancelled, func(run Run) (string, error) {
+		if run.IsFinished() {
+			return "", fmt.Errorf("pipeline: run %s is already %s", ref, run.Status())
+		}
+		return RunStatusCancelled, nil
+	})
+}
+
+// setRunStatus moves a run to the status chosen by next, closing running steps on cancel.
+func (e *engine) setRunStatus(ref values.Ref, topic string, next func(Run) (string, error)) (result Run, retErr error) {
+	emit, _, finish := e.beginMutation()
+	defer func() {
+		if hookErr := finish(); hookErr != nil && retErr == nil {
+			retErr = hookErr
+		}
+	}()
+
+	run, err := e.loadRunLocked(ref)
+	if err != nil {
+		return Run{}, err
+	}
+	status, err := next(run)
+	if err != nil {
+		return Run{}, err
+	}
+	steps := run.Steps()
+	if status == RunStatusCancelled {
+		for i, step := range steps {
+			if !step.IsRunning() {
+				continue
+			}
+			saved, err := e.writer.Patch(step.Ref(), values.Map{
+				"stepStatus": StepStatusCancelled,
+				"finishedAt": time.Now().UTC().Format(time.RFC3339),
+			})
+			if err != nil {
+				return Run{}, err
+			}
+			steps[i] = newStep(saved.Record())
+		}
+	}
+	saved, err := e.writer.Patch(ref, values.Map{"runStatus": status})
+	if err != nil {
+		return Run{}, err
+	}
+	emit(events.Event{Topic: topic, Subject: ref, Payload: values.Map{"from": run.Status(), "to": status}})
+	return newRun(saved.Record(), run.Stages(), steps), nil
+}
+
+// attachStep patches fields (such as pane and lane) onto a step and relates every ref value as an edge.
+func (e *engine) attachStep(stepRef values.Ref, fields values.Map) (result Step, retErr error) {
+	if stepRef.Kind != KindStep || stepRef.ID == "" {
+		return Step{}, fmt.Errorf("pipeline: expected %s reference, got %q", KindStep, stepRef)
+	}
+	emit, _, finish := e.beginMutation()
+	defer func() {
+		if hookErr := finish(); hookErr != nil && retErr == nil {
+			retErr = hookErr
+		}
+	}()
+
+	saved, err := e.writer.Patch(stepRef, fields)
+	if err != nil {
+		return Step{}, err
+	}
+	keys := slices.Sorted(maps.Keys(fields))
+	for _, name := range keys {
+		if to, ok := fields[name].(values.Ref); ok && !to.IsZero() {
+			if _, err := e.writer.Relate(name, stepRef, to); err != nil {
+				return Step{}, err
+			}
+		}
+	}
+	step := newStep(saved.Record())
+	emit(events.Event{Topic: TopicStepAttached, Subject: step.RunRef(), Payload: values.Map{"step": stepRef, "fields": keys}})
+	return step, nil
 }

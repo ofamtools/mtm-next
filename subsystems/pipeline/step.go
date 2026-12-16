@@ -75,6 +75,9 @@ func (s Step) Model() string { return stringField(s.record, "model") }
 // PaneRef returns the linked terminal pane reference, if any.
 func (s Step) PaneRef() values.Ref { return refField(s.record, "pane") }
 
+// LaneRef returns the lane executing this step attempt, if attached.
+func (s Step) LaneRef() values.Ref { return refField(s.record, "lane") }
+
 // CheckOverall returns the recorded StepCheck overall_status.
 func (s Step) CheckOverall() string { return stringField(s.record, "checkOverall") }
 

@@ -194,8 +194,8 @@ func (e *engine) advance(ref values.Ref, check StepCheck) (result Run, retErr er
 	if err != nil {
 		return Run{}, err
 	}
-	if run.IsDone() || run.IsFailed() {
-		return Run{}, fmt.Errorf("pipeline: run %s is already %s", ref, run.Status())
+	if run.IsFinished() || run.IsPaused() {
+		return Run{}, fmt.Errorf("pipeline: run %s is %s", ref, run.Status())
 	}
 	stage, ok := run.CurrentStage()
 	if !ok {
@@ -262,7 +262,7 @@ func (e *engine) syncTouchedFiles(ref values.Ref, files []string) (Run, error) {
 	if _, err := e.writer.Patch(ref, values.Map{"touchedFiles": norm}); err != nil {
 		return Run{}, err
 	}
-	runs, err := e.activeRunsLocked()
+	runs, err := e.liveRunsLocked()
 	if err != nil {
 		return Run{}, err
 	}
@@ -309,6 +309,26 @@ func (e *engine) activeRuns() ([]Run, error) {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.activeRunsLocked()
+}
+
+func (e *engine) liveRuns() ([]Run, error) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.liveRunsLocked()
+}
+
+func (e *engine) liveRunsLocked() ([]Run, error) {
+	runs, err := e.activeRunsLocked()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Run, 0, len(runs))
+	for _, run := range runs {
+		if run.IsLive() {
+			out = append(out, run)
+		}
+	}
+	return out, nil
 }
 
 func (e *engine) activeRunsLocked() ([]Run, error) {
