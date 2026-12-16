@@ -139,6 +139,7 @@
   {"key": "portal.showDeadPanes", "value": false, "description": "Include dead/stopped panes in Portal Target Panes."},
   {"key": "panes.showDefunct", "value": false, "description": "Include exited, dead, done and archived panes on the Live Panes page."},
   {"key": "panes.spawnInheritsParent", "value": true, "description": "Automatically link pane.spawn children to the caller's $MTM_PANE_ID as subagent subpanes unless topLevel is set."},
+  {"key": "agents.promptSubtasks", "value": true, "description": "Append the named task's subtask tree (part of the request) to a pane.spawn prompt. Thread and queue handoffs always carry it."},
   {"key": "panes.deadGraceSeconds", "value": 0, "description": "Seconds an exited pane stays in Live Panes before removal. Zero removes it immediately."},
   {"key": "panes.paneGlyphs", "value": true, "description": "Show a unique glyph per live pane and group unread items by pane glyph in Live Panes Focus Mode."},
   {"key": "panes.tasksScopeToFocus", "value": false, "description": "Narrow the Live Panes Tasks outline to the focused project or pane. Off shows the full task outline wherever the nav cursor or focus is."},

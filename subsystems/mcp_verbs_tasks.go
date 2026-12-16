@@ -16,6 +16,7 @@ import (
 const (
 	promptContextSettingKey    = "agents.promptContext"
 	autoInjectPromptContextKey = "context.autoInjectProjectContext"
+	promptSubtasksSettingKey   = "agents.promptSubtasks"
 	lineagePlaceAtSourceKey    = "lineage.placeAtSource"
 	lineageJoinPlacementKey    = "lineage.joinPlacement"
 	lineageRelateAuthorPaneKey = "lineage.relateAuthorPane"

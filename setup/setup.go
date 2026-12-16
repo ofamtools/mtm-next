@@ -17,7 +17,7 @@ const (
 	DefaultMCPURL, DefaultMCPCmd                                                         = "http://127.0.0.1:4388/mcp", "mtm-next"
 	StatusCreated, StatusUpdated, StatusUnchanged, StatusSkipped, StatusMissing          = "created", "updated", "unchanged", "skipped", "missing"
 	StatusOutdated, StatusWouldCreate, StatusWouldUpdate, StatusPurged, StatusWouldPurge = "outdated", "would_create", "would_update", "purged", "would_purge"
-	primePointerBody                                                                     = "## Matomeru Live Guidance\nWhen `MTM_PANE_ID` is set, run `mtm-next prime` at session start for live MCP tools, CLI commands, and active pane/task context.\nRead topic playbooks on demand with `mtm-next skill <topic>` (or `mtm-next --skill <topic>`); list topics with `mtm-next skill --list`.\nCheck your agent mailbox via MCP (`agent.inbox`) and link lanes, docs, pages, and context to the active task."
+	primePointerBody                                                                     = "## Matomeru Live Guidance\nWhen `MTM_PANE_ID` is set, run `mtm-next prime` at session start for live MCP tools, CLI commands, and active pane/task context.\nRead topic playbooks on demand with `mtm-next skill <topic>` (or `mtm-next --skill <topic>`); list topics with `mtm-next skill --list`.\nCheck your agent mailbox via MCP (`agent.inbox`) and link lanes, docs, pages, and context to the active task.\nA task's subtasks are part of its request; read `data.task_tree` before starting."
 )
 
 //go:embed targets.json assets/ofam-rules.md assets/skills assets/extensions/mtm-omp-agent-state.ts

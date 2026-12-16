@@ -358,6 +358,13 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	if p.paneCtrl == nil {
 		return rs.Fail(errors.New("live daemon runtime not available"))
 	}
+	if taskID != "" && p.store != nil && p.settings.Bool(promptSubtasksSettingKey, true) {
+		withSubtasks, err := p.store.WithSubtasks(prompt, taskID)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		prompt = withSubtasks
+	}
 	req := PaneSpawnRequest{
 		PaneID:        rec.Ref().ID,
 		Harness:       harnessID,
