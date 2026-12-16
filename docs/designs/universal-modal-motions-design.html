@@ -112,7 +112,7 @@ pre{overflow:auto;padding:.8rem;background:#f3f6fc;border-radius:.25rem}
 
 <article id="motions" data-boundary>
 <h2><code>BindingTable.objectBindings</code> and motion capabilities <b class="cross">CROSS-SUBSYSTEM</b></h2>
-<p>The existing <code>trait.overlay</code> responder supplies one set of bindings for <kbd>j</kbd>, <kbd>k</kbd>, <kbd>g g</kbd>, <kbd>G</kbd>, <kbd>Ctrl+D</kbd>, <kbd>Ctrl+U</kbd>, arrows, and page keys. When the setting is enabled, each binding invokes the focused region’s existing list or scroll capability. Local exact mappings and active type-buffer capture keep their precedence.</p>
+<p>The existing <code>trait.overlay</code> responder supplies one set of bindings for <kbd>j</kbd>, <kbd>k</kbd>, <kbd>g g</kbd>, <kbd>G</kbd>, <kbd>Ctrl+D</kbd>, <kbd>Ctrl+U</kbd>, arrows, and page keys. When the setting is enabled, each binding invokes the focused region’s existing list or scroll capability. Local exact mappings and active picker typing keep their precedence.</p>
 <ul>
 <li><b class="internal">INTERNAL</b> Resolve the overlay trait’s rules with <code>modeBindings</code> and find their verbs on the focused path with <code>staticCapability</code>.</li>
 <li><b class="cross">CROSS-SUBSYSTEM</b> Invoke the focused region’s existing <code>list.*</code> capability.</li>
@@ -165,7 +165,7 @@ pre{overflow:auto;padding:.8rem;background:#f3f6fc;border-radius:.25rem}
 <ul>
 <li>Navigate picker, open-page, theme picker, Help, Act actions, command chooser, and cross-reference rows.</li>
 <li>Exercise all three introspection bindings inside overlays. Confirm Help toggles at its own stack level and Show opens transient rows.</li>
-<li>Check literal input in insert, query input, query pattern, and active picker typing. An idle picker’s uncompleted <kbd>g</kbd> still reaches its type buffer.</li>
+<li>Check literal input in insert, query input, query pattern, and active picker typing. An idle picker’s uncompleted <kbd>g</kbd> still reaches its filter.</li>
 <li>Keep isolation coverage for <kbd>g p</kbd>, <kbd>g G</kbd>, <kbd>g f</kbd>, <kbd>g B</kbd>, <kbd>Tab</kbd>, and <kbd>Ctrl+Q</kbd>. Verify legacy blocking with the setting disabled.</li>
 </ul>
 </article>

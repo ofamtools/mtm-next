@@ -117,7 +117,6 @@ func TestPickerHintSelectionAndFiltering(t *testing.T) {
 					t.Fatal("disabled hint remains")
 				}
 			}
-			setSetting(t, p, "list.typeBuffer.mode", "instant-filter")
 			disabled := vimStep(t, p, origin, "a")
 			r, _ = disabled.Top().Page().FocusedRegion()
 			input, ok = r.Input()
@@ -178,7 +177,6 @@ func TestPickerHintPrefixFreeAndCustomRegion(t *testing.T) {
 		t.Fatalf("picked %v want %v", picked, long.Ref())
 	}
 	pickerHintsSetting(t, p, false)
-	setSetting(t, p, "list.typeBuffer.mode", "instant-filter")
 	disabled := vimStep(t, p, screen, "a")
 	disabledRegion, _ := disabled.Top().Page().FocusedRegion()
 	input, ok := disabledRegion.Input()
@@ -304,7 +302,6 @@ func (s pickerHintOverride) Bool(key string, fallback bool) bool {
 
 func TestPickerHintDirectModesAndPageSettings(t *testing.T) {
 	_, p := openPrototypeStore(t)
-	setSetting(t, p, "list.typeBuffer.mode", "instant-filter")
 	pickerHintsSetting(t, p, true)
 	for _, mode := range []string{"picker", "open-page", "theme-picker"} {
 		t.Run(mode, func(t *testing.T) {

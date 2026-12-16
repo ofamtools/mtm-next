@@ -47,7 +47,7 @@ func (e *engine) Evaluate(ev values.InputEvent, screen values.Screen) values.Eva
 	}
 	table := newBindingTable(e.open(), e.globals)
 	if key, ok := ev.(values.KeyEvent); ok {
-		table.event = values.Map{"key": key.Key, "text": key.Text, "bindingReplay": key.BindingReplay}
+		table.event = values.Map{"key": key.Key, "text": key.Text}
 	}
 	chain, order := table.build(screen.ResponderPath(e.appRoot), candidate)
 	switch in := ev.(type) {
@@ -869,7 +869,6 @@ func commandFor(lb values.LiveBinding, ev values.KeyEvent, byClass bool) values.
 	maps.Copy(args, lb.Rule.Args)
 	if byClass {
 		text := keyText(ev)
-		args["event"] = ev
 		args["key"] = values.LiteralText(ev.Key)
 		args["text"] = text
 		if isReference(text) {

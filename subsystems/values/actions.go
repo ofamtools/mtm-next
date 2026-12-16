@@ -12,9 +12,8 @@ type InputEvent interface{ isInputEvent() }
 
 // KeyEvent represents one keyboard event.
 type KeyEvent struct {
-	Key           string
-	Text          string
-	BindingReplay bool // replay normal bindings without collecting picker search text
+	Key  string
+	Text string
 }
 
 // PasteEvent is a paste delivered by the host, before it reaches a widget.

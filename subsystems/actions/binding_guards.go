@@ -37,7 +37,7 @@ func bindingAvailability(path []values.Capable, candidate func(values.BindingRul
 }
 
 func bindingAvailabilityWith(path []values.Capable, settings values.SettingsReader, mode string, candidate func(values.BindingRule) bool, events ...values.Map) func(values.BindingRule) bool {
-	event := values.Map{"bindingReplay": false, "key": "", "text": ""}
+	event := values.Map{"key": "", "text": ""}
 	for _, fields := range events {
 		maps.Copy(event, fields)
 	}

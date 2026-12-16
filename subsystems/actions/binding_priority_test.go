@@ -10,7 +10,7 @@ func TestBindingPriority(t *testing.T) {
 	for _, priority := range []int{0, 10} {
 		exact := bind("list", "", "list.down", "j")
 		exact.Capture = true
-		capture := values.BindingRule{NounKind: "list", Class: "graphic", Verb: "picker.search", Capture: true, Priority: priority, When: "!event.bindingReplay"}
+		capture := values.BindingRule{NounKind: "list", Class: "graphic", Verb: "picker.search", Capture: true, Priority: priority}
 		engine := actions.New(catalogOf(nil, exact, capture), nil, nil)
 		screen := screenOf(listPage("priority", 3))
 		want := "list.down"
@@ -18,7 +18,6 @@ func TestBindingPriority(t *testing.T) {
 			want = "picker.search"
 		}
 		mustCommand(t, engine.Evaluate(key("j"), screen), want)
-		mustCommand(t, engine.Evaluate(values.KeyEvent{Key: "j", BindingReplay: true}, screen), "list.down")
 	}
 }
 

@@ -100,11 +100,11 @@ func (s countedFactSubject) BindingFacts() values.Map           { *s.reads++; re
 func TestBindingGuardsReadOnlyRequestedProviders(t *testing.T) {
 	reads := 0
 	subject := countedFactSubject{factSubject: factSubject{facts: values.Map{"expensive": true}}, reads: &reads}
-	available := bindingAvailabilityWith([]values.Capable{subject, factSubject{facts: values.Map{"hasTypeBuffer": false}}}, nil, "", nil, values.Map{"bindingReplay": false})
-	if !available(values.BindingRule{When: "!event.bindingReplay"}) || reads != 0 {
+	available := bindingAvailabilityWith([]values.Capable{subject, factSubject{facts: values.Map{"cheap": false}}}, nil, "", nil, values.Map{"key": "j"})
+	if !available(values.BindingRule{When: `event.key == "j"`}) || reads != 0 {
 		t.Fatal("event guard read responder facts")
 	}
-	if available(values.BindingRule{When: "facts.hasTypeBuffer"}) || reads != 0 {
+	if available(values.BindingRule{When: "facts.cheap"}) || reads != 0 {
 		t.Fatal("unrelated fact queried expensive provider")
 	}
 	for range 2 {
@@ -123,7 +123,7 @@ func TestBindingGuardFactDemandIsConservative(t *testing.T) {
 		names  []string
 		all    bool
 	}{
-		{source: "!event.bindingReplay"},
+		{source: `event.key == "j"`},
 		{source: "facts.first && facts.second && facts.first", names: []string{"first", "second"}},
 		{source: "facts.outer.inner", names: []string{"outer"}},
 		{source: "facts . first", all: true},

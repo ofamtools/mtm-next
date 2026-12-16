@@ -53,7 +53,7 @@ func TestSwitchesApplySchemaFilterAndPreserveQuery(t *testing.T) {
 	initial := collectionRegion(t, screen).Nav()
 	screen = listKeys(t, proto, screen, "g", "e")
 	wantPicker(t, screen, "modal.picker", "Switches")
-	findViewSwitch(t, screen, "setting:list.typeBuffer.mode")
+	findViewSwitch(t, screen, "setting:filter.unifiedMode")
 	findViewSwitch(t, screen, "preset:starred-only")
 	const id = "filter:starStatus=starred"
 	if got := findViewSwitch(t, screen, id).Field("state").DisplayText(); got != "[OFF]" {
@@ -104,7 +104,7 @@ func TestSwitchesOnShowAndNestedPicker(t *testing.T) {
 	}
 	screen = listKeys(t, proto, screen, "g", "e")
 	assertViewLayer(t, screen, "modal.picker", 2)
-	findViewSwitch(t, screen, "setting:list.typeBuffer.mode")
+	findViewSwitch(t, screen, "setting:filter.unifiedMode")
 	screen = listKeys(t, proto, screen, "esc", "esc")
 	assertViewLayer(t, screen, "show", 0)
 }

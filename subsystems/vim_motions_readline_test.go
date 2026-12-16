@@ -404,10 +404,9 @@ func TestPrototypePagePickerTrapsOuterKeys(t *testing.T) {
 		picker = vimStep(t, p, picker, keys...)
 		assertRouteLayer(t, picker, "page_picker", 1)
 	}
-	if got := collectionRegion(t, picker).TypeBuffer(); !strings.Contains(got, ":") {
-		t.Fatalf("the colon should stay in the page picker's key buffer: %q", got)
+	if input, ok := collectionRegion(t, picker).Input(); !ok || !strings.Contains(input.Value(), ":") {
+		t.Fatalf("the colon should stay in the page picker's filter: %q", input.Value())
 	}
-	picker = vimStep(t, p, picker, "/")
 	picker = vimStep(t, p, picker, "esc")
 	assertRouteLayer(t, picker, "page_picker", 1)
 	picker = commandCollection(t, p, picker, "app.openPagePicker", nil)
@@ -520,10 +519,9 @@ func TestTextInputReadlineLineBreakBindings(t *testing.T) {
 	}
 }
 
-func TestReadlineMultiSelectInstantFilter(t *testing.T) {
+func TestReadlineMultiSelectFilter(t *testing.T) {
 	t.Parallel()
 	h := newConfigEditorHarness(t)
-	setSetting(t, h.proto, "list.typeBuffer.mode", "instant-filter")
 	ref := values.Ref{Kind: "binding", ID: "readline-multi"}
 	if _, err := h.proto.Config().Create(ref.Kind, values.Map{
 		"id": ref.ID, "nounKind": "app", "keys": []string{"f23"}, "verb": "app.help",
