@@ -208,6 +208,9 @@ func (d *pipelineDispatcher) dispatchAgent(run pipeline.Run, step pipeline.Step,
 			args["harness"] = profile
 		}
 	}
+	if harness := plan.Harness(); harness != "" {
+		args["harness"] = harness
+	}
 	spawned, err := d.p.spawnPane(values.RunState{}, args)
 	if err != nil {
 		if pane := spawnedPaneRef(spawned); !pane.IsZero() {

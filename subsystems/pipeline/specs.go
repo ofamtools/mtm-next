@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"strings"
 	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -80,6 +81,30 @@ type RunSpec struct {
 	TrialBin     string                   `json:"trialBin,omitempty"`
 	Stages       []StageSpec              `json:"stages,omitempty"`
 	Overrides    map[string]StageOverride `json:"overrides,omitempty"`
+
+	// Run-level launch defaults. They layer over pipeline and config defaults, and
+	// per-stage run Overrides still win over them.
+	DefaultHarness      string     `json:"defaultHarness,omitempty"`
+	DefaultModel        string     `json:"defaultModel,omitempty"`
+	DefaultAgentProfile values.Ref `json:"defaultAgentProfile,omitempty"`
+	AppendPrompt        string     `json:"appendPrompt,omitempty"`
+	ContextPresetRef    values.Ref `json:"contextPresetRef,omitempty"`
+	// KickoffPane is stored on the run record at creation, so stage 1 sees it.
+	KickoffPane values.Ref `json:"kickoffPane,omitempty"`
+}
+
+// runDefaults projects the run-level launch defaults into one override layer.
+// A harness fills the agent slot when no agent profile is named.
+func (s RunSpec) runDefaults() StageOverride {
+	agent := strings.TrimSpace(s.DefaultHarness)
+	if !s.DefaultAgentProfile.IsZero() {
+		agent = s.DefaultAgentProfile.String()
+	}
+	ov := StageOverride{AgentProfile: agent, Model: strings.TrimSpace(s.DefaultModel)}
+	if !s.ContextPresetRef.IsZero() {
+		ov.ContextPresets = []string{s.ContextPresetRef.String()}
+	}
+	return ov
 }
 
 // StageSpec describes one reusable pipeline stage definition (level 1 of the preset cascade).

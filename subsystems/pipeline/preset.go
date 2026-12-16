@@ -149,33 +149,42 @@ func ResolvePlan(
 	configOverrides map[string]StageOverride,
 	runOverrides map[string]StageOverride,
 ) []ResolvedStage {
+	return resolvePlanLayers(stages, pipelineOverrides, configDefaults, configOverrides, StageOverride{}, runOverrides)
+}
+
+// resolvePlanLayers is ResolvePlan with a run-level defaults layer between the config
+// layers and the per-stage run overrides. Agent and model defaults (config and run) apply
+// to agent stages only; default contexts are additive.
+func resolvePlanLayers(
+	stages []StageSpec,
+	pipelineOverrides map[string]StageOverride,
+	configDefaults StageOverride,
+	configOverrides map[string]StageOverride,
+	runDefaults StageOverride,
+	runOverrides map[string]StageOverride,
+) []ResolvedStage {
 	out := make([]ResolvedStage, 0, len(stages))
 	for _, base := range stages {
 		slug := strings.TrimSpace(base.Slug)
-		// Config-wide default contexts are additive with stage defaults unless a later override replaces them.
-		cfgBase := configDefaults
+		cfgBase, runBase := configDefaults, runDefaults
 		if len(cfgBase.ContextPresets) > 0 {
 			cfgBase.ContextPresets = mergeUniqueStrings(cfgBase.ContextPresets, base.DefaultContexts)
 		}
-		layers := func(cfg StageOverride) ResolvedStage {
-			return ResolveStage(
-				base,
-				pipelineOverrides["*"],
-				pipelineOverrides[slug],
-				cfg,
-				configOverrides["*"],
-				configOverrides[slug],
-				runOverrides["*"],
-				runOverrides[slug],
-			)
+		layered := func(cfg, run StageOverride, withRun bool) ResolvedStage {
+			layers := []StageOverride{pipelineOverrides["*"], pipelineOverrides[slug], cfg, configOverrides["*"], configOverrides[slug]}
+			if withRun {
+				layers = append(layers, run, runOverrides["*"], runOverrides[slug])
+			}
+			return ResolveStage(base, layers...)
 		}
-		resolved := layers(cfgBase)
-		// Config-wide agent and model defaults belong to agent stages only.
-		if resolved.Executor() != ExecutorAgent && (cfgBase.AgentProfile != "" || cfgBase.Model != "") {
+		if layered(StageOverride{}, StageOverride{}, true).Executor() != ExecutorAgent {
 			cfgBase.AgentProfile, cfgBase.Model = "", ""
-			resolved = layers(cfgBase)
+			runBase.AgentProfile, runBase.Model = "", ""
 		}
-		out = append(out, resolved)
+		if len(runBase.ContextPresets) > 0 {
+			runBase.ContextPresets = mergeUniqueStrings(layered(cfgBase, runBase, false).ContextPresets(), runBase.ContextPresets)
+		}
+		out = append(out, layered(cfgBase, runBase, true))
 	}
 	return out
 }

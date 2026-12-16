@@ -21,6 +21,7 @@ type StepDispatchPlan struct {
 	prompt       string
 	cwd          string
 	agentProfile string
+	harness      string
 	model        string
 	laneTitle    string
 	submitCall   string
@@ -37,6 +38,7 @@ func BuildStepDispatchPlan(run Run, stage ResolvedStage, step Step) StepDispatch
 		prompt:       dispatchPrompt(run, stage, step, agentProfile),
 		cwd:          firstNonEmpty(run.WorktreePath(), run.RepoPath()),
 		agentProfile: agentProfile,
+		harness:      dispatchHarness(run, agentProfile),
 		model:        firstNonEmpty(step.Model(), stage.Model()),
 		laneTitle:    dispatchLaneTitle(run, stage, step),
 		submitCall:   submitCheckCall(run.Ref(), step.Ref(), stage.CheckSchema()),
@@ -64,6 +66,10 @@ func (p StepDispatchPlan) Cwd() string { return p.cwd }
 // AgentProfile returns the agent profile to launch.
 func (p StepDispatchPlan) AgentProfile() string { return p.agentProfile }
 
+// Harness returns the run-level harness to launch with when the run's own agent
+// default reached this stage (a per-stage override replaces it); empty otherwise.
+func (p StepDispatchPlan) Harness() string { return p.harness }
+
 // Model returns the model to launch with.
 func (p StepDispatchPlan) Model() string { return p.model }
 
@@ -88,6 +94,15 @@ func dispatchPrompt(run Run, stage ResolvedStage, step Step, agentProfile string
 	}
 	if cwd := firstNonEmpty(run.WorktreePath(), run.RepoPath()); cwd != "" {
 		fmt.Fprintf(&body, "- **Working directory:** `%s`\n", cwd)
+	}
+
+	if contexts := stage.ContextPresets(); len(contexts) > 0 {
+		fmt.Fprintf(&body, "- **Context presets:** %s\n", strings.Join(contexts, ", "))
+	}
+	if extra := strings.TrimSpace(run.AppendPrompt()); extra != "" {
+		body.WriteString("\n## Run Instructions\n")
+		body.WriteString(extra)
+		body.WriteString("\n")
 	}
 
 	schema := stage.CheckSchema()
@@ -149,6 +164,19 @@ func dispatchLaneTitle(run Run, stage ResolvedStage, step Step) string {
 		title = fmt.Sprintf("%s (attempt %d)", title, step.Attempt())
 	}
 	return title
+}
+
+// dispatchHarness returns the run's harness when the stage still uses the run-level agent
+// default: the harness itself, or the run's agent profile when both were given.
+func dispatchHarness(run Run, agentProfile string) string {
+	harness := run.Harness()
+	if harness == "" {
+		return ""
+	}
+	if agentProfile == harness || (!run.AgentProfile().IsZero() && agentProfile == run.AgentProfile().String()) {
+		return harness
+	}
+	return ""
 }
 
 func firstNonEmpty(vals ...string) string {

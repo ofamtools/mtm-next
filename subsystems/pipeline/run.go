@@ -192,6 +192,24 @@ func (r Run) CurrentStep() (Step, bool) {
 	return r.steps[len(r.steps)-1], true
 }
 
+// Harness returns the run-level harness override, if any.
+func (r Run) Harness() string { return stringField(r.record, "harness") }
+
+// Model returns the run-level model override, if any.
+func (r Run) Model() string { return stringField(r.record, "model") }
+
+// AgentProfile returns the run-level agent profile override, if any.
+func (r Run) AgentProfile() values.Ref { return refField(r.record, "agentProfile") }
+
+// AppendPrompt returns the run-level instructions appended to every agent stage prompt.
+func (r Run) AppendPrompt() string { return stringField(r.record, "appendPrompt") }
+
+// ContextPresetRef returns the run-level context preset, if any.
+func (r Run) ContextPresetRef() values.Ref { return refField(r.record, "contextPreset") }
+
+// KickoffPane returns the pane that started the run, if any.
+func (r Run) KickoffPane() values.Ref { return refField(r.record, "kickoffPane") }
+
 // CanMerge reports whether this run has completed all stages (including QA if required)
 // and has zero active branch file collisions.
 func (r Run) CanMerge() bool { return r.IsDone() && r.ConflictCount() == 0 }
@@ -232,6 +250,24 @@ func buildRunFields(spec RunSpec, pipelineRef values.Ref, requireQA bool, stages
 		"trialBin":           strings.TrimSpace(spec.TrialBin),
 		"stageSlugs":         slugs,
 		"resolvedStagesJSON": stagesJSON,
+	}
+	for name, value := range map[string]string{
+		"harness":      strings.TrimSpace(spec.DefaultHarness),
+		"model":        strings.TrimSpace(spec.DefaultModel),
+		"appendPrompt": strings.TrimSpace(spec.AppendPrompt),
+	} {
+		if value != "" {
+			fields[name] = value
+		}
+	}
+	for name, ref := range map[string]values.Ref{
+		"agentProfile":  spec.DefaultAgentProfile,
+		"contextPreset": spec.ContextPresetRef,
+		"kickoffPane":   spec.KickoffPane,
+	} {
+		if !ref.IsZero() {
+			fields[name] = ref
+		}
 	}
 	return fields, title, nil
 }
@@ -293,7 +329,7 @@ func resolveRunInputs(reader values.GraphReader, spec RunSpec) ([]ResolvedStage,
 	if spec.RequireQA != nil {
 		requireQA = *spec.RequireQA
 	}
-	return ResolvePlan(baseStages, pipelineOverrides, cfgDefaults, cfgOverrides, spec.Overrides), pipelineRef, requireQA, nil
+	return resolvePlanLayers(baseStages, pipelineOverrides, cfgDefaults, cfgOverrides, spec.runDefaults(), spec.Overrides), pipelineRef, requireQA, nil
 }
 
 // configRequireQA reads the config QA default: defaultRequireQA first, then requireQA.
