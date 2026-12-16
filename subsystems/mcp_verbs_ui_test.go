@@ -340,12 +340,12 @@ func TestUIMCPPhase2AskSingleAndBatch(t *testing.T) {
 		},
 	})
 	pageID, _ := asked["id"].(string)
-	if asked["slug"] != "questions" || asked["cardId"] != "q-wal" {
+	if asked["slug"] != "decisions" || asked["cardId"] != "q-wal" {
 		t.Fatalf("single ui.ask = %+v", asked)
 	}
 	page, root := decodeStoredPageRoot(t, store, pageID)
-	if page.Text("pageKind") != "questions" || !page.Bool("pinned") || page.Text("title") != "Questions" || !page.IsUnread() {
-		t.Fatalf("questions page = %+v", page.Fields)
+	if page.Text("pageKind") != "decisions" || !page.Bool("pinned") || page.Text("title") != "Decisions" || !page.IsUnread() {
+		t.Fatalf("decisions page = %+v", page.Fields)
 	}
 	card := root.Find("q-wal")
 	if card == nil || !card.Unread || card.Scope != "question" || !card.Focusable || card.Facts["answered"] != false {
@@ -382,7 +382,7 @@ func TestUIMCPPhase2AskSingleAndBatch(t *testing.T) {
 		t.Fatalf("duplicate card ID err = %q", errMsg)
 	}
 
-	// 3. Batch ui.ask creates batch metadata and one KindQuestion per card.
+	// 3. Batch ui.ask creates batch metadata and one decision per card.
 	batch := callUIMCP(t, proto, meta, "ui.ask", values.Map{
 		"id":    "b1",
 		"title": "Architecture choices",
@@ -402,17 +402,20 @@ func TestUIMCPPhase2AskSingleAndBatch(t *testing.T) {
 		t.Fatalf("batch card props = %+v", qdb)
 	}
 
-	// Verify all 4 synchronized KindQuestion records.
-	qRes, err := store.Query(data.Query{Kind: data.KindQuestion})
+	// Verify all 4 synchronized decision records; ui.ask never makes a question.
+	qRes, err := store.Query(data.Query{Kind: data.KindDecision})
 	if err != nil || len(qRes.Items) != 4 {
-		t.Fatalf("KindQuestion count = %d, err = %v", len(qRes.Items), err)
+		t.Fatalf("decision count = %d, err = %v", len(qRes.Items), err)
+	}
+	if owned, _ := store.Query(data.Query{Kind: data.KindQuestion}); len(owned.Items) != 0 {
+		t.Fatalf("ui.ask created questions: %+v", owned.Items)
 	}
 	byCard := map[string]data.Record{}
 	for _, q := range qRes.Items {
 		byCard[q.Text("cardId")] = q
 	}
 	qWal := byCard["q-wal"]
-	if qWal.Text("prompt") != "Use WAL mode?" || qWal.Text("questionKind") != "decision" || qWal.Text("status") != "open" {
+	if qWal.Kind != data.KindDecision || qWal.Text("prompt") != "Use WAL mode?" || qWal.Text("status") != "open" {
 		t.Fatalf("q-wal record = %+v", qWal.Fields)
 	}
 	if tr, _ := qWal.RefField("task"); tr.ID != task.Ref().ID {
@@ -444,7 +447,7 @@ func TestUIMCPPhase2ListPagesAndLogQA(t *testing.T) {
 	meta1 := serving.CallContext{PaneID: pane1.Ref().ID, AgentID: "claude"}
 	meta2 := serving.CallContext{PaneID: pane2.Ref().ID, TaskID: task2.Ref().ID, AgentID: "codex"}
 
-	// 1. data.log_qa with page="qa" creates answered KindQuestion + read Q&A card with zero unread nagging.
+	// 1. data.log_qa with page="qa" creates an answered question + read Q&A card with zero unread nagging.
 	qa1 := callUIMCP(t, proto, meta1, "data.log_qa", values.Map{
 		"prompt":  "Why WAL mode?",
 		"answer":  "## WAL\n\n- Concurrent readers alongside one writer",
@@ -454,7 +457,7 @@ func TestUIMCPPhase2ListPagesAndLogQA(t *testing.T) {
 	})
 	q1Map := qa1["question"].(values.Map)
 	q1Fields := q1Map["fields"].(values.Map)
-	if q1Fields["questionKind"] != "qa" || q1Fields["status"] != "answered" || qa1["cardId"] == "" {
+	if q1Map["kind"] != data.KindQuestion || q1Fields["status"] != "answered" || qa1["cardId"] == "" {
 		t.Fatalf("data.log_qa question = %+v", qa1)
 	}
 	qaPageMap := qa1["page"].(values.Map)
@@ -464,7 +467,7 @@ func TestUIMCPPhase2ListPagesAndLogQA(t *testing.T) {
 		t.Fatalf("qa page should be read and unpinned: unread=%v fields=%+v", qaPageRec.IsUnread(), qaPageRec.Fields)
 	}
 	qaCard := qaRoot.Find(qa1["cardId"].(string))
-	if qaCard == nil || qaCard.Unread || qaCard.Facts["answered"] != true || qaCard.Facts["questionKind"] != "qa" {
+	if qaCard == nil || qaCard.Unread || qaCard.Facts["answered"] != true || qaCard.Facts["qa"] != true {
 		t.Fatalf("qa card = %+v", qaCard)
 	}
 	// Task inherited from pane1 when CallContext.TaskID is empty.
@@ -518,7 +521,7 @@ func TestUIMCPPhase2ListPagesAndLogQA(t *testing.T) {
 	if len(pages) != 3 {
 		t.Fatalf("global ui.list_pages count = %d, want 3: %+v", len(pages), pages)
 	}
-	// First two are unread (questions + pane2 plan), last is read Q&A page.
+	// First two are unread (decisions + pane2 plan), last is read Q&A page.
 	if pages[0].(values.Map)["unread"] != true || pages[1].(values.Map)["unread"] != true || pages[2].(values.Map)["unread"] != false {
 		t.Fatalf("global unread-first ordering broken: %+v", pages)
 	}
@@ -531,7 +534,7 @@ func TestUIMCPPhase2ListPagesAndLogQA(t *testing.T) {
 	// Scoped to pane1 + unreadOnly filter.
 	unreadPane1 := callUIMCP(t, proto, meta2, "ui.list_pages", values.Map{"pane": pane1.Ref().ID, "unreadOnly": true})
 	uPages := unreadPane1["pages"].([]any)
-	if len(uPages) != 1 || uPages[0].(values.Map)["slug"] != "questions" {
+	if len(uPages) != 1 || uPages[0].(values.Map)["slug"] != "decisions" {
 		t.Fatalf("pane1 unreadOnly = %+v", uPages)
 	}
 	askQuestions := uPages[0].(values.Map)["questions"].([]any)

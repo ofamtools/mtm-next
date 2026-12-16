@@ -56,8 +56,14 @@
           },
           {
             "kind": "turn",
+            "related": "decision",
+            "label": "Decisions",
+            "tone": "warning"
+          },
+          {
+            "kind": "turn",
             "related": "question",
-            "label": "Questions",
+            "label": "Q&A",
             "tone": "warning"
           },
           {

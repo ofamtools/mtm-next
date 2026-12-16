@@ -155,7 +155,8 @@
           "extras": [
             {"id": "subpanes", "label": "Subpanes", "children": true, "glyph": "▸", "tone": "accent"},
             {"id": "pages", "label": "Pages", "kind": "ui.page", "glyph": "¶", "tone": "success"},
-            {"id": "questions", "label": "Questions", "kind": "question", "glyph": "?", "tone": "warning"},
+            {"id": "decisions", "label": "Decisions", "kind": "decision", "glyph": "?", "tone": "warning"},
+            {"id": "questions", "label": "Q&A", "kind": "question", "glyph": "Q", "tone": "info"},
             {"id": "commands", "label": "Commands", "kind": "command", "glyph": "$", "tone": "info"},
             {"id": "lanes", "label": "Lanes", "kind": "lane", "glyph": "≡", "tone": "accent", "liveTree": {"enabledSetting": "panes.liveLanesOnly", "parentFields": ["parentLane", "parent"], "statusField": "laneStatus", "activeStatuses": ["running", "review", "blocked", "parked", "active", "in_progress", "needs_you"], "recentStatuses": ["done", "merged"], "recentWindow": "30m", "recentWindowSetting": "panes.liveLaneRecentWindow"}},
             {"id": "tasks", "label": "Tasks", "kind": "task", "fields": ["task"], "glyph": "☐", "tone": "info"},
@@ -186,6 +187,13 @@
                     }
                   ],
                   "actions": [
+                    {
+                      "label": "Ask Q&A",
+                      "command": "question.ask",
+                      "args": {
+                        "task": "$ref"
+                      }
+                    },
                     {
                       "label": "+ Context",
                       "command": "record.pickRelate",
@@ -295,7 +303,8 @@
               {"id": "pages", "kind": "route", "title": "Pages", "route": {"view": "panes_collection", "params": {"kind": "ui.page", "title": "Pages"}}},
               {"id": "documents", "kind": "route", "title": "Documents", "route": {"view": "panes_collection", "params": {"kind": "document", "title": "Documents"}}},
               {"id": "context", "kind": "route", "title": "Context", "route": {"view": "panes_collection", "params": {"kind": "context", "title": "Context"}}},
-              {"id": "questions", "kind": "route", "title": "Questions", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Questions"}}},
+              {"id": "decisions", "kind": "route", "title": "Decisions", "route": {"view": "panes_collection", "params": {"kind": "decision", "title": "Decisions"}}},
+              {"id": "questions", "kind": "route", "title": "Q&A", "route": {"view": "panes_collection", "params": {"kind": "question", "title": "Q&A"}}},
               {"id": "commands", "kind": "route", "title": "Commands", "route": {"view": "panes_collection", "params": {"kind": "command", "title": "Commands"}}},
               {"id": "panes", "kind": "route", "title": "Panes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Panes", "presetDefaults": {"hide-defunct-panes": false}}}},
               {"id": "subpanes", "kind": "route", "title": "Subpanes", "route": {"view": "panes_collection", "params": {"kind": "pane", "title": "Subpanes", "children": true}}}
@@ -324,7 +333,8 @@
               {"kind": "artifact", "glyph": "◇", "tone": "accent", "viewOwner": true},
               {"kind": "document", "glyph": "▤", "tone": "info", "view": "document"},
               {"kind": "ui.page", "glyph": "¶", "tone": "success", "view": "ui_page"},
-              {"kind": "question", "glyph": "?", "tone": "warning", "view": "question"},
+              {"kind": "decision", "glyph": "?", "tone": "warning", "view": "decision"},
+              {"kind": "question", "glyph": "Q", "tone": "info", "view": "question"},
               {"kind": "lane", "glyph": "≡", "tone": "accent", "view": "lane"},
               {"kind": "task", "glyph": "☐", "tone": "info", "view": "project-live"},
               {"kind": "command", "glyph": "$", "tone": "info", "viewOwner": true},
@@ -335,7 +345,7 @@
             "unread": [
               {"field": "unread", "op": "eq", "value": "true"},
               {"field": "readStatus", "op": "eq", "value": "unread"},
-              {"kinds": ["question"], "field": "status", "op": "eq", "value": "open", "all": [{"field": "readAt", "op": "empty"}]},
+              {"kinds": ["decision", "question"], "field": "status", "op": "eq", "value": "open", "all": [{"field": "readAt", "op": "empty"}]},
               {"kinds": ["ui.page"], "field": "viewedAt", "op": "empty"},
               {"kinds": ["ui.page"], "field": "viewedAt", "op": "before", "value": "updatedAt"},
               {"kinds": ["task", "lane", "command", "document"], "field": "readAt", "op": "empty"},

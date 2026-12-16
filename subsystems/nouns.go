@@ -7,7 +7,7 @@ import (
 
 // fallbackRecordKinds are the stored nouns registered when the embedded
 // schemas cannot be read.
-var fallbackRecordKinds = []string{"task", "lane", "pane", "note", "question"}
+var fallbackRecordKinds = []string{"task", "lane", "pane", "note", "decision", "question"}
 
 // registerNouns fills the registry: a builder for each live UI noun, and a
 // builder plus a lazy Records.Query source for each stored noun.

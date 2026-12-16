@@ -16,7 +16,7 @@ func TestNeedsMe(t *testing.T) {
 	}
 	task := rec(KindTask, "task", map[string]any{"title": "Task", "agentStatus": AgentStatusNeedsYou, "agentDispatchedPane": core.Ref{Kind: KindPane, ID: "pane"}})
 	lane := rec(KindLane, "lane", map[string]any{"title": "Lane", "task": task.Ref(), "laneStatus": "review"})
-	question := rec(KindQuestion, "question", map[string]any{"prompt": "Choose API", "status": "open", "task": task.Ref()})
+	decision := rec(KindDecision, "decision", map[string]any{"prompt": "Choose API", "status": "open", "task": task.Ref()})
 	pane := rec(KindPane, "pane", map[string]any{"title": "Agent", "runStatus": "needs_input"})
 	for _, tc := range []struct {
 		name             string
@@ -24,7 +24,7 @@ func TestNeedsMe(t *testing.T) {
 		reason, kind, id string
 	}{
 		{"agent", NeedsMeInput{Tasks: []Record{task}}, "agent needs you", KindPane, "pane"},
-		{"question", NeedsMeInput{Questions: []Record{question}}, "open question", KindQuestion, "question"},
+		{"decision", NeedsMeInput{Decisions: []Record{decision}}, "open decision", KindDecision, "decision"},
 		{"review", NeedsMeInput{Lanes: []Record{lane}}, "review ready", KindLane, "lane"},
 		{"input", NeedsMeInput{Panes: []Record{pane}}, "waiting for input", KindPane, "pane"},
 	} {
@@ -56,32 +56,38 @@ func TestNeedsMe(t *testing.T) {
 		t.Fatalf("reviewed task still needs review: %+v", got)
 	}
 
-	unlinked := question
-	unlinked.Fields = map[string]any{"prompt": "Question", "status": "open"}
+	unlinked := decision
+	unlinked.Fields = map[string]any{"prompt": "Decision", "status": "open"}
 	for _, rel := range []Relation{{From: unlinked.Ref(), Kind: RelAbout, To: task.Ref()}, {From: task.Ref(), Kind: RelAbout, To: unlinked.Ref()}} {
-		if got := NeedsMe(NeedsMeInput{Questions: []Record{unlinked}, Relations: []Relation{rel, rel}}); len(got) != 1 {
+		if got := NeedsMe(NeedsMeInput{Decisions: []Record{unlinked}, Relations: []Relation{rel, rel}}); len(got) != 1 {
 			t.Fatalf("about linkage = %+v", got)
 		}
 	}
-	if got := NeedsMe(NeedsMeInput{Questions: []Record{unlinked}}); len(got) != 0 {
-		t.Fatalf("unlinked question included: %+v", got)
+	if got := NeedsMe(NeedsMeInput{Decisions: []Record{unlinked}}); len(got) != 0 {
+		t.Fatalf("unlinked decision included: %+v", got)
 	}
 	archived := pane
 	archived.ArchiveStatus = "archived"
-	answered := question
+	answered := decision
 	answered.Fields = map[string]any{"status": "answered", "task": task.Ref()}
 	inactive := lane
 	inactive.Fields = map[string]any{"laneStatus": "running"}
-	if got := NeedsMe(NeedsMeInput{Panes: []Record{archived}, Questions: []Record{answered}, Lanes: []Record{inactive}}); len(got) != 0 {
+	if got := NeedsMe(NeedsMeInput{Panes: []Record{archived}, Decisions: []Record{answered}, Lanes: []Record{inactive}}); len(got) != 0 {
 		t.Fatalf("inactive entries: %+v", got)
 	}
-	old := question
+	old := decision
 	old.UpdatedAt = now.Add(-time.Hour)
-	ordered := NeedsMe(NeedsMeInput{Tasks: []Record{task}, Questions: []Record{old}, Lanes: []Record{lane}, Panes: []Record{pane}})
-	if ordered[0].Ref != question.Ref() {
+	ordered := NeedsMe(NeedsMeInput{Tasks: []Record{task}, Decisions: []Record{old}, Lanes: []Record{lane}, Panes: []Record{pane}})
+	if ordered[0].Ref != decision.Ref() {
 		t.Fatalf("oldest not first: %+v", ordered)
 	}
-	if again := NeedsMe(NeedsMeInput{Tasks: []Record{task}, Questions: []Record{old}, Lanes: []Record{lane}, Panes: []Record{pane}}); !reflect.DeepEqual(ordered, again) {
+	if again := NeedsMe(NeedsMeInput{Tasks: []Record{task}, Decisions: []Record{old}, Lanes: []Record{lane}, Panes: []Record{pane}}); !reflect.DeepEqual(ordered, again) {
 		t.Fatal("unstable ordering")
+	}
+	// A question is the owner's own Q&A journal entry: open or not, linked to
+	// a task or not, it never asks anything of the owner.
+	ownerQuestion := rec(KindQuestion, "q", map[string]any{"prompt": "Why?", "status": "open", "task": task.Ref()})
+	if got := NeedsMe(NeedsMeInput{Decisions: []Record{ownerQuestion}}); len(got) != 0 {
+		t.Fatalf("open question entered needs-me: %+v", got)
 	}
 }

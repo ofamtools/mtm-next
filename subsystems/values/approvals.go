@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// ApprovalChoice is one selectable option on a ui.ask / decision question.
+// ApprovalChoice is one selectable option on a ui.ask decision.
 type ApprovalChoice struct {
 	ID          string `json:"id"`
 	Label       string `json:"label"`
@@ -65,7 +65,7 @@ func PresentApprovalItem(rec Record) ApprovalItem {
 	if rec.Kind() == "signal" {
 		populateSignalApproval(rec, &item)
 	} else {
-		populateQuestionApproval(rec, &item)
+		populateDecisionApproval(rec, &item)
 	}
 	return item
 }
@@ -126,10 +126,11 @@ func formatApprovalContext(rec Record, item ApprovalItem) string {
 	return strings.Join(parts, " · ")
 }
 
-func populateQuestionApproval(rec Record, item *ApprovalItem) {
-	qKind := strings.ToLower(strings.TrimSpace(rec.Field("questionKind").DisplayText()))
+// populateDecisionApproval presents a decision: a permission request when it
+// names the tool or rule it asks about, else a plain ui.ask decision.
+func populateDecisionApproval(rec Record, item *ApprovalItem) {
 	item.Choices = ParseApprovalChoices(rec.Field("choices").Value)
-	if qKind == "approval" || qKind == "permission" || item.Tool != "" || item.AlwaysRule != "" {
+	if item.Tool != "" || item.AlwaysRule != "" {
 		item.Kind = "permission"
 	} else {
 		item.Kind = "decision"

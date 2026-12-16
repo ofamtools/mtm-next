@@ -239,17 +239,17 @@ func TestTaskThreadConversationFromWorkOutline(t *testing.T) {
 	mustCallTaskMCP(t, proto, meta, "ui.ask", values.Map{
 		"title": "Which plan?", "choices": []values.Map{{"id": "first", "label": "First option"}, {"id": "second", "label": "Second option"}},
 	})
-	paneQuestion := makeThreadRecord(t, proto, data.KindQuestion, values.Map{
+	paneQuestion := makeThreadRecord(t, proto, data.KindDecision, values.Map{
 		"prompt": "Pane-only question", "pane": pane.Ref(), "status": "answered",
 	})
 	if _, err := paneQuestion.Relate("about", task.Ref()); err != nil {
 		t.Fatal(err)
 	}
-	makeThreadRecord(t, proto, data.KindQuestion, values.Map{
+	makeThreadRecord(t, proto, data.KindDecision, values.Map{
 		"prompt": "Pane-only pending question", "pane": pane.Ref(),
 	})
 	other := makeThreadRecord(t, proto, data.KindTask, values.Map{"title": "Other task", "parent": task.Ref()})
-	makeThreadRecord(t, proto, data.KindQuestion, values.Map{
+	makeThreadRecord(t, proto, data.KindDecision, values.Map{
 		"prompt": "Question for a different task", "pane": pane.Ref(), "task": other.Ref(),
 	})
 
@@ -279,7 +279,7 @@ func TestTaskThreadConversationFromWorkOutline(t *testing.T) {
 	if region := ui.region(t, "threads.transcript"); region.Nav().Items().Len() != 2 {
 		t.Fatalf("thread omitted agent or owner note: %v", region.Nav().Items().Items())
 	}
-	questions := ui.region(t, "threads.questions").Nav().Items()
+	questions := ui.region(t, "threads.decisions").Nav().Items()
 	var labels []string
 	for _, question := range questions.Items() {
 		labels = append(labels, question.Field("prompt").DisplayText())
@@ -298,8 +298,8 @@ func TestTaskThreadConversationFromWorkOutline(t *testing.T) {
 		t.Fatalf("pending questions in answer picker = %q", got)
 	}
 	ui.pick(t, "Which plan?")
-	if ui.screen.ActiveRoute().View != "question" {
-		t.Fatalf("a did not open the standard question page: %+v", ui.screen.ActiveRoute())
+	if ui.screen.ActiveRoute().View != "decision" {
+		t.Fatalf("a did not open the standard decision page: %+v", ui.screen.ActiveRoute())
 	}
 	question := *ui.screen.ActiveRoute().Ref
 	ui.keys(t, "enter")

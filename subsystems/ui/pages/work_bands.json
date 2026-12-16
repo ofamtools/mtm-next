@@ -174,6 +174,7 @@
           "task",
           "pane",
           "note",
+          "decision",
           "question",
           "agent.profile",
           "harness"
@@ -269,7 +270,7 @@
             "sources": [
               {
                 "path": [
-                  "question"
+                  "decision"
                 ],
                 "where": [
                   {
@@ -287,7 +288,7 @@
               {
                 "path": [
                   "pane",
-                  "question"
+                  "decision"
                 ],
                 "where": [
                   {
@@ -462,6 +463,13 @@
           ],
           "actions": [
             {
+              "label": "Ask Q&A",
+              "command": "question.ask",
+              "args": {
+                "task": "$ref"
+              }
+            },
+            {
               "label": "+ Context",
               "command": "record.pickRelate",
               "args": {
@@ -622,6 +630,7 @@
           "pane",
           "topic",
           "note",
+          "decision",
           "question",
           "lane",
           "document",

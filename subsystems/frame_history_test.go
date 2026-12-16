@@ -455,7 +455,7 @@ func TestActiveProjectLabelAndPageQueryKindsUseEntityCache(t *testing.T) {
 		{"show", task.Route("show"), []string{"task"}},
 		{"work", values.Route{View: "work"}, []string{"lane", "task"}},
 		{"explorer", values.Route{View: "explorer", Params: values.Map{"kinds": []string{"task", "lane"}}}, []string{"task", "lane"}},
-		{"approvals", values.Route{View: "approvals"}, []string{"question", "signal"}},
+		{"approvals", values.Route{View: "approvals"}, []string{"decision", "signal"}},
 	} {
 		page, err := p.UI().Open(tc.route)
 		if err != nil {

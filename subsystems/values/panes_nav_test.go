@@ -534,7 +534,7 @@ func seedExtras(reader *panesTestReader) {
 		reader.add("lane", "a-lane", Map{"readAt": read}),
 		reader.add("command", "a-cmd", Map{"readAt": read}),
 		reader.add("question", "a-q-read", Map{"readAt": read, "updatedAt": "2026-12-08T00:00:00Z"}),
-		reader.add("question", "a-qa-unread", Map{"questionKind": "qa", "updatedAt": "2026-12-01T00:00:00Z"}),
+		reader.add("question", "a-qa-unread", Map{"updatedAt": "2026-12-01T00:00:00Z"}),
 		reader.add("question", "a-q-pinned", Map{"readAt": read, "pinStatus": "pinned", "updatedAt": "2026-12-02T00:00:00Z"}),
 		reader.add("ui.page", "a-page", Map{"viewedAt": read, "updatedAt": read}),
 	)

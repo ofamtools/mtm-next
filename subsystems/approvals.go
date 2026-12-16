@@ -5,20 +5,28 @@ import (
 	"strings"
 	"time"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
+// isApprovalKind reports whether records of kind wait on the owner in the
+// Approvals & Decisions queue: decisions and signals. A question is the
+// owner's own Q&A and never one of them.
+func isApprovalKind(kind string) bool {
+	return kind == data.KindDecision || kind == data.KindSignal
+}
+
 func (p *Prototype) resolveApprovalTarget(rs values.RunState, args values.Args) (values.Record, error) {
-	for _, key := range []string{"record", "question"} {
-		if ref, ok := args.Ref(key); ok && !ref.IsZero() && (ref.Kind == "question" || ref.Kind == "signal") {
+	for _, key := range []string{"record", "decision"} {
+		if ref, ok := args.Ref(key); ok && !ref.IsZero() && isApprovalKind(ref.Kind) {
 			return p.reader.Load(ref)
 		}
 	}
 	if subject, ok := rs.Value("$subject"); ok {
-		if rec, isRec := subject.(values.Record); isRec && (rec.Kind() == "question" || rec.Kind() == "signal") {
+		if rec, isRec := subject.(values.Record); isRec && isApprovalKind(rec.Kind()) {
 			return p.reader.Load(rec.Ref())
 		}
-		if ref, ok := (values.Args{"record": subject}).Ref("record"); ok && (ref.Kind == "question" || ref.Kind == "signal") {
+		if ref, ok := (values.Args{"record": subject}).Ref("record"); ok && isApprovalKind(ref.Kind) {
 			return p.reader.Load(ref)
 		}
 	}

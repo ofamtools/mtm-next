@@ -96,7 +96,7 @@ type (
 		UnreadOnly, IncludeArchived bool
 	}
 	LogQASpec struct {
-		ID, Prompt, Answer, Details, Page, Pane, Task, Lane, ActorID string
+		ID, Prompt, Answer, Details, Page, Pane, Task, Lane, Turn, ActorID string
 	}
 	PageResult struct {
 		ID        string     `json:"id"`
@@ -228,7 +228,7 @@ func (e *engine) UpdatePage(spec UpdatePageSpec) (PageResult, error) {
 
 func (e *engine) Ask(spec AskSpec) (PageResult, error) {
 	if len(spec.Items) == 0 {
-		return PageResult{}, errors.New("at least one question is required")
+		return PageResult{}, errors.New("at least one decision is required")
 	}
 	actor := actorOf(spec.ActorID, e.actor)
 	paneID, taskID, laneID, _ := e.resolvePageScope(spec.Pane, spec.Task, spec.Lane)
@@ -236,17 +236,17 @@ func (e *engine) Ask(spec AskSpec) (PageResult, error) {
 	for i, it := range spec.Items {
 		cards[i], cardIDs[i] = it.Card, it.Card.ID
 	}
-	saved, err := e.mutatePageCards(actor, paneID, taskID, laneID, cmp.Or(spec.Page, "questions"), "", true, "prepend", cards, nil)
+	saved, err := e.mutatePageCards(actor, paneID, taskID, laneID, cmp.Or(spec.Page, "decisions"), "", true, "prepend", cards, nil)
 	if err != nil {
 		return PageResult{}, err
 	}
 	rPane, rTask, _, _ := e.resolvePageScope(cmp.Or(paneID, recordRefID(saved, "pane")), cmp.Or(taskID, recordRefID(saved, "task")), "")
 	for _, it := range spec.Items {
-		qf := map[string]any{"prompt": it.Prompt, "questionKind": "decision", "status": PageBadgeOpen, "cardId": it.Card.ID, "page": saved.Ref()}
+		df := map[string]any{"prompt": it.Prompt, "status": PageBadgeOpen, "cardId": it.Card.ID, "page": saved.Ref()}
 		if it.Choices != nil {
-			qf["choices"] = it.Choices
+			df["choices"] = it.Choices
 		}
-		if _, err := e.createScopedQuestion("", qf, it.Details, rPane, rTask, laneID, spec.ActorID, actor); err != nil {
+		if _, err := e.createScopedRecord(data.KindDecision, "", df, it.Details, rPane, rTask, laneID, spec.ActorID, actor); err != nil {
 			return PageResult{}, err
 		}
 	}
@@ -290,7 +290,10 @@ func (e *engine) LogQA(spec LogQASpec) (LogQAResult, error) {
 	actor := actorOf(spec.ActorID, e.actor)
 	paneID, taskID, laneID, _ := e.resolvePageScope(spec.Pane, spec.Task, spec.Lane)
 	now := time.Now().UTC().Format(data.TimeFormat)
-	qf := map[string]any{"prompt": prompt, "questionKind": "qa", "answer": answer, "status": PageBadgeAnswered, "answeredAt": now}
+	qf := map[string]any{"prompt": prompt, "answer": answer, "status": PageBadgeAnswered, "answeredAt": now}
+	if turnID := trimKind(spec.Turn, data.KindTurn); turnID != "" {
+		qf["turn"] = core.Ref{Kind: data.KindTurn, ID: turnID}
+	}
 	var out LogQAResult
 	if slug := strings.TrimSpace(spec.Page); slug != "" {
 		fallback, cardID, body := slug, NextPageNodeID("qa"), answer
@@ -303,7 +306,7 @@ func (e *engine) LogQA(spec LogQASpec) (LogQAResult, error) {
 		card := PageNode{
 			ID: cardID, Kind: "card", Title: prompt, Scope: PageScopeQuestion, Focusable: true, Border: true, Tone: "success",
 			Badges:   []PageBadge{{Text: "qa", Tone: "muted"}},
-			Facts:    map[string]any{"answered": true, "questionKind": "qa"},
+			Facts:    map[string]any{"answered": true, "qa": true},
 			Props:    map[string]any{"answer": map[string]any{"answer": answer}, "answeredAt": now, "answeredBy": actor},
 			Children: []PageNode{{ID: cardID + ".body", Kind: "markdown", Props: map[string]any{"markdown": body}}},
 		}
@@ -314,14 +317,16 @@ func (e *engine) LogQA(spec LogQASpec) (LogQAResult, error) {
 		projectedPage := e.projector().record(*savedPage)
 		out.Page, out.CardID, qf["page"], qf["cardId"] = &projectedPage, cardID, savedPage.Ref(), cardID
 	}
-	qRec, err := e.createScopedQuestion(spec.ID, qf, spec.Details, paneID, taskID, laneID, spec.ActorID, actor)
+	qRec, err := e.createScopedRecord(data.KindQuestion, spec.ID, qf, spec.Details, paneID, taskID, laneID, spec.ActorID, actor)
 	out.Question = qRec
 	return out, err
 }
 
-func (e *engine) createScopedQuestion(id string, fields map[string]any, details, paneID, taskID, laneID, actorID string, actor core.Actor) (values.Record, error) {
+// createScopedRecord creates a decision or question linked to its pane, task
+// and lane the way every page-asked record is.
+func (e *engine) createScopedRecord(kind, id string, fields map[string]any, details, paneID, taskID, laneID, actorID string, actor core.Actor) (values.Record, error) {
 	applyPageFields(fields, paneID, taskID, "details", details)
-	qRec, projected, err := e.createAndCache(data.KindQuestion, id, fields, actor)
+	qRec, projected, err := e.createAndCache(kind, id, fields, actor)
 	if err != nil {
 		return values.Record{}, err
 	}

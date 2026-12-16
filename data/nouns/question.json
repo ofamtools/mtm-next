@@ -3,45 +3,31 @@
   "title": "Question",
   "plural": "Questions",
   "fields": [
-    {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
+    {
+      "name": "readAt",
+      "type": "string",
+      "description": "When this item was marked read (RFC 3339)"
+    },
     {
       "name": "prompt",
       "shareableAsContext": true,
       "type": "string",
       "required": true,
-      "description": "the question",
+      "description": "the owner's question",
       "showFormat": "markdown"
-    },
-    {
-      "name": "questionKind",
-      "shareableAsContext": true,
-      "type": "string",
-      "default": "qa",
-      "enum": [
-        "qa",
-        "decision"
-      ],
-      "description": "qa (owner asked agent, answered) or decision (agent asked owner to decide)"
     },
     {
       "name": "details",
       "shareableAsContext": true,
       "type": "string",
-      "description": "context shown under the question",
+      "description": "extra context or references",
       "showFormat": "markdown"
-    },
-    {
-      "name": "choices",
-      "shareableAsContext": true,
-      "type": "list",
-      "description": "pick-one options (list or JSON)",
-      "showFormat": "list"
     },
     {
       "name": "answer",
       "shareableAsContext": true,
       "type": "string",
-      "description": "recorded answer",
+      "description": "the agent's recorded answer",
       "showFormat": "markdown"
     },
     {
@@ -54,18 +40,27 @@
         "answered",
         "dismissed"
       ],
-      "description": "whether the question is open, answered or dismissed"
+      "description": "whether the question is open (asked, not yet answered), answered or dismissed"
     },
     {
       "name": "answeredAt",
       "type": "string",
-      "description": "when the question was answered (RFC 3339)"
+      "description": "when the answer was recorded (RFC 3339)"
+    },
+    {
+      "name": "turn",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "turn"
+      ],
+      "description": "turn that asked and answered this question"
     },
     {
       "name": "cardId",
       "shareableAsContext": true,
       "type": "string",
-      "description": "ID of the linked ui.page question card"
+      "description": "ID of the linked ui.page Q&A card"
     },
     {
       "name": "pane",
@@ -74,7 +69,7 @@
       "refKinds": [
         "pane"
       ],
-      "description": "pane that asked the question"
+      "description": "pane the question was asked in"
     },
     {
       "name": "task",
@@ -92,7 +87,7 @@
       "refKinds": [
         "ui.page"
       ],
-      "description": "ui.page holding the question card"
+      "description": "optional ui.page holding a Q&A card"
     }
   ],
   "statusColumns": [
@@ -103,10 +98,9 @@
         {
           "name": "open",
           "label": "Open",
-          "tone": "state.needs-input",
-          "rowTone": "row.attention",
-          "icon": "?",
-          "iconTone": "state.needs-input",
+          "tone": "state.working",
+          "icon": "…",
+          "iconTone": "state.working",
           "position": 0,
           "starts": true,
           "open": true
@@ -138,9 +132,9 @@
   ],
   "defaultColumns": [
     "prompt",
-    "questionKind",
     "status",
     "answer",
+    "turn",
     "pane",
     "task"
   ],

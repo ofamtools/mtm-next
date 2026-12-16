@@ -139,14 +139,13 @@ func seedRichPipelineWorkspace(t *testing.T, p *Prototype) {
 	}); err != nil {
 		t.Fatalf("create schedule: %v", err)
 	}
-	if question, err := p.Records().Create("question", values.Map{
-		"prompt":       "Should QA block merge on doc-only branches?",
-		"details":      "Two runs touched only markdown files",
-		"questionKind": "decision",
-		"status":       "open",
+	if decision, err := p.Records().Create("decision", values.Map{
+		"prompt":  "Should QA block merge on doc-only branches?",
+		"details": "Two runs touched only markdown files",
+		"status":  "open",
 	}); err != nil {
-		t.Fatalf("create question: %v", err)
-	} else if _, err := p.Records().RelateEdge(question.Ref(), "pipeline.run", p.loadPipelineRuns()[0].Ref(), ""); err != nil {
+		t.Fatalf("create decision: %v", err)
+	} else if _, err := p.Records().RelateEdge(decision.Ref(), "pipeline.run", p.loadPipelineRuns()[0].Ref(), ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := p.Records().Create("harness", values.Map{
@@ -280,7 +279,7 @@ func TestPipelineScreenProjectionsAll12Screens(t *testing.T) {
 
 			switch screen {
 			case "runs":
-				for _, wantKind := range []string{"kpi", "run", "conflict", "question", "link"} {
+				for _, wantKind := range []string{"kpi", "run", "conflict", "decision", "link"} {
 					if kinds[wantKind] == 0 {
 						t.Errorf("runs screen missing itemKind=%q (got %v)", wantKind, kinds)
 					}
@@ -616,13 +615,18 @@ func TestPipelineWorkspaceScopedRunsAndActors(t *testing.T) {
 		}
 	}
 	for _, target := range []values.Ref{run.Ref(), lane.Ref(), pane.Ref()} {
-		q := create("question", values.Map{"prompt": "Related question", "status": "open"})
+		q := create("decision", values.Map{"prompt": "Related decision", "status": "open"})
 		if _, err := p.Records().RelateEdge(q.Ref(), target.Kind, target, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	create("question", values.Map{"prompt": "Unrelated question", "status": "open"})
-	if got := p.workspaceQuestions(p.loadPipelineRuns()); len(got) != 3 {
-		t.Fatalf("got %d scoped questions, want 3", len(got))
+	create("decision", values.Map{"prompt": "Unrelated decision", "status": "open"})
+	// The owner's own questions never wait on the owner.
+	owned := create("question", values.Map{"prompt": "Owner question", "status": "open"})
+	if _, err := p.Records().RelateEdge(owned.Ref(), run.Ref().Kind, run.Ref(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.workspaceDecisions(p.loadPipelineRuns()); len(got) != 3 {
+		t.Fatalf("got %d scoped decisions, want 3", len(got))
 	}
 }

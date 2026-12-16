@@ -46,7 +46,7 @@ func seed(t *testing.T, e *engine) graph {
 	g.pane = create(t, e, "pane", values.Map{"title": "worker pane", "task": g.task.Ref(), "runStatus": "running"})
 	g.lane = create(t, e, "lane", values.Map{"title": "records lane", "task": g.task.Ref().String(), "laneStatus": "running"})
 	g.note = create(t, e, "note", values.Map{"title": "a jot", "body": "remember the firewall", "task": g.task.Ref()})
-	g.question = create(t, e, "question", values.Map{"prompt": "Which default?", "questionKind": "decision", "pane": g.pane.Ref()})
+	g.question = create(t, e, "question", values.Map{"prompt": "Which default?", "pane": g.pane.Ref()})
 	if _, err := g.lane.Relate("claim", g.pane.Ref()); err != nil {
 		t.Fatalf("relate claim: %v", err)
 	}

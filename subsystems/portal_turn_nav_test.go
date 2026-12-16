@@ -30,7 +30,7 @@ func seedTurnNav(t *testing.T) turnNavFixture {
 		kind   string
 		fields values.Map
 	}{
-		{"question", values.Map{"title": "Why?", "questionKind": "qa", "prompt": "Why this design?", "answer": "## Reason\n\n- One system"}},
+		{"question", values.Map{"title": "Why?", "prompt": "Why this design?", "answer": "## Reason\n\n- One system"}},
 		{"document", values.Map{"title": "Design doc", "body": "Document body", "readAt": "2026-12-07T10:00:00Z"}},
 		{"ui.page", values.Map{"title": "Result page", "body": "Page body"}},
 		{"lane", values.Map{"title": "Implemented lane", "laneStatus": "done", "readAt": "2026-12-07T10:00:00Z"}},

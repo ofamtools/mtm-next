@@ -147,3 +147,60 @@ func TestActiveTurnSurvivesUpgradeHandoff(t *testing.T) {
 		t.Fatalf("restored active turn = %q %q", id, prompt)
 	}
 }
+
+// An open question the owner pushed to a pane is claimed by the turn whose
+// prompt carries it and answered with that turn's final response; a question
+// asked elsewhere or already answered is left alone.
+func TestHookTurnAnswersPushedQuestion(t *testing.T) {
+	t.Setenv(EnvDisableTitleSummarizer, "1")
+	store, err := data.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	owner := core.Actor{Kind: "user", ID: "owner"}
+	mk := func(kind string, fields map[string]any) *data.Record {
+		rec, _, err := store.Create(data.CreateInput{Kind: kind, Fields: fields}, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	pane := mk(data.KindPane, map[string]any{"title": "worker", "harness": "claude"})
+	other := mk(data.KindPane, map[string]any{"title": "other", "harness": "claude"})
+	asked := mk(data.KindQuestion, map[string]any{"prompt": "Why is the cache cold?", "status": "open", "pane": pane.Ref()})
+	elsewhere := mk(data.KindQuestion, map[string]any{"prompt": "Why is the cache cold?", "status": "open", "pane": other.Ref()})
+	srv, err := New(Config{Store: store, DisableMCP: true, SchedulerInterval: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook := func(req Request) {
+		t.Helper()
+		req.Op, req.PaneID, req.Harness, req.Kind = OpHookEvent, pane.ID, "claude", HookKindState
+		if resp, _ := srv.handleRequest(req); !resp.OK {
+			t.Fatalf("hook_event: %+v", resp)
+		}
+	}
+	hook(Request{State: StateRunning, Prompt: "Task context…\n\nWhy is the cache cold?"})
+	turnRef := core.Ref{Kind: data.KindTurn, ID: srv.ActiveTurn(pane.ID)}
+	q, _ := store.Get(asked.Ref())
+	if got, _ := q.RefField("turn"); got != turnRef || q.Text("status") != "open" {
+		t.Fatalf("question after begin = %+v", q.Fields)
+	}
+	if rels, _ := store.Related(asked.Ref(), data.RelSpawnedBy, data.Outgoing); len(rels) != 1 || rels[0].To != turnRef {
+		t.Fatalf("spawnedBy = %+v", rels)
+	}
+	hook(Request{State: StateDone, FinalResponse: "The TTL expired."})
+	q, _ = store.Get(asked.Ref())
+	if q.Text("status") != "answered" || q.Text("answer") != "The TTL expired." || q.Text("answeredAt") == "" {
+		t.Fatalf("question after end = %+v", q.Fields)
+	}
+	if o, _ := store.Get(elsewhere.Ref()); o.Text("status") != "open" {
+		t.Fatalf("question on another pane changed: %+v", o.Fields)
+	}
+	hook(Request{State: StateRunning, Prompt: "Why is the cache cold?"})
+	hook(Request{State: StateDone, FinalResponse: "Second answer"})
+	if q, _ = store.Get(asked.Ref()); q.Text("answer") != "The TTL expired." {
+		t.Fatalf("answered question rewritten: %+v", q.Fields)
+	}
+}

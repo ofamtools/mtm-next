@@ -154,7 +154,9 @@ func Open(dsn string) (*Store, error) {
 		}
 	}
 	s := &Store{db: db, reg: DefaultSchemas(), dsn: dsn, memory: memory}
-	if !s.tryFastOpen() {
+	// A store a build before the decision noun wrote to holds legacy
+	// decision questions: it takes the full open, which migrates them.
+	if !s.tryFastOpen() || s.hasLegacyDecisionRecords() {
 		if err := s.migrateOnOpen(dsn); err != nil {
 			db.Close()
 			return nil, err

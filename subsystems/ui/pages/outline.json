@@ -40,7 +40,7 @@
           ]
         },
         "rowGuttersEnabled": true,
-        "dependencyKinds": ["task", "pane", "note", "question", "agent.profile", "harness"],
+        "dependencyKinds": ["task", "pane", "note", "decision", "question", "agent.profile", "harness"],
         "rowGutters": [
           {
             "width": 1,
@@ -87,14 +87,14 @@
             "countPrefix": "?",
             "sources": [
               {
-                "path": ["question"],
+                "path": ["decision"],
                 "where": [
                   {"field": "archiveStatus", "op": "eq", "value": "active"},
                   {"field": "status", "op": "eq", "value": "open"}
                 ]
               },
               {
-                "path": ["pane", "question"],
+                "path": ["pane", "decision"],
                 "where": [
                   {"field": "archiveStatus", "op": "eq", "value": "active"},
                   {"field": "status", "op": "eq", "value": "open"},
@@ -137,7 +137,7 @@
               "startedAt",
               "createdAt"
             ],
-            "empty": "No notes, lanes, questions or turns yet",
+            "empty": "No notes, lanes, decisions, questions or turns yet",
             "setting": "tasks.inlineNoteThreads",
             "sources": [
               {
@@ -161,11 +161,29 @@
                 }
               },
               {
-                "badge": "[ASK]",
+                "badge": "[DECISION]",
                 "tone": "state.needs-input",
                 "fields": [
                   "prompt",
                   "title"
+                ],
+                "source": {
+                  "from": "related",
+                  "kind": "decision",
+                  "via": [
+                    "pane"
+                  ],
+                  "viaWhere": {
+                    "task": ""
+                  }
+                }
+              },
+              {
+                "badge": "[Q&A]",
+                "tone": "info",
+                "fields": [
+                  "prompt",
+                  "answer"
                 ],
                 "source": {
                   "from": "related",
@@ -225,6 +243,13 @@
             }
           ],
           "actions": [
+            {
+              "label": "Ask Q&A",
+              "command": "question.ask",
+              "args": {
+                "task": "$ref"
+              }
+            },
             {
               "label": "+ Context",
               "command": "record.pickRelate",

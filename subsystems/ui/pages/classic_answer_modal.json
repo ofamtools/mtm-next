@@ -1,7 +1,7 @@
 {
   "id": "classic_answer_modal",
   "title": "Classic · Answer",
-  "description": "Classic answer modal: the question with its details above the answer choices.",
+  "description": "Classic answer modal: the decision with its details above the answer choices.",
   "origin": "classic",
   "legacyKind": "modal",
   "defaultContainer": "overlay",
@@ -13,7 +13,7 @@
     {
       "id": "primary",
       "region": "answer.question",
-      "label": "Question",
+      "label": "Decision",
       "accepts": [
         "record",
         "related"
@@ -57,7 +57,7 @@
           "prompt",
           "details",
           "status",
-          "questionKind",
+          "verdict",
           "answer"
         ]
       },
@@ -70,9 +70,9 @@
       "title": "Answer",
       "kind": "list",
       "viewKey": "table",
-      "mode": "question-choices",
+      "mode": "decision-choices",
       "baseMode": "browse",
-      "itemMode": "question-choices",
+      "itemMode": "decision-choices",
       "columns": [
         "title",
         "description"

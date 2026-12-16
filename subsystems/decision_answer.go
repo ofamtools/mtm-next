@@ -4,20 +4,23 @@ import (
 	"fmt"
 	"time"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-func (p *Prototype) stepQuestionSubmit(rs values.RunState, args values.Args) values.RunState {
-	ref, ok := args.Ref("question")
-	if !ok && args["question"] == nil && rs.Screen().ActiveRoute().Ref != nil {
+// stepDecisionSubmit records the owner's answer to a decision an agent asked
+// for and mails the pane that asked.
+func (p *Prototype) stepDecisionSubmit(rs values.RunState, args values.Args) values.RunState {
+	ref, ok := args.Ref("decision")
+	if !ok && args["decision"] == nil && rs.Screen().ActiveRoute().Ref != nil {
 		ref, ok = *rs.Screen().ActiveRoute().Ref, true
 	}
-	if !ok || ref.Kind != "question" {
-		return rs.Fail(fmt.Errorf("question.submit requires a question reference"))
+	if !ok || ref.Kind != data.KindDecision {
+		return rs.Fail(fmt.Errorf("decision.submit requires a decision reference"))
 	}
 	answer, ok := args["answer"].(string)
 	if !ok {
-		return rs.Fail(fmt.Errorf("question.submit requires an answer"))
+		return rs.Fail(fmt.Errorf("decision.submit requires an answer"))
 	}
 	rec, err := p.reader.Load(ref)
 	if err != nil {

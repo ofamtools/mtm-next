@@ -115,7 +115,7 @@ func TestConfiguredRecordEnterRouteAndAction(t *testing.T) {
 	}
 	assertTitles(t, collectionRegion(t, picker).Nav(),
 		"Open", "Yank value", "Yank property…",
-		"Send to agent", "Reply to agent", "Agent conversation", "Peek at live pane", "Choose agent profile",
+		"Send to agent", "Reply to agent", "Agent conversation", "Peek at live pane", "Choose agent profile", "Ask Q&A",
 		"Mark read", "Relate…", "Inspect properties (Show)",
 	)
 	edit = listKeys(t, p, picker, "enter")

@@ -69,7 +69,7 @@ Good:
 > - **Where:** `daemon/upgrade.go:41`
 > - **Caveat:** A mid-write pane may repaint once.
 
-Also log Q&As with `data.log_qa`.
+Log the Q&A with `data.log_qa` only when the owner asks you to record it.
 
 ## 3. Decision / trade-offs
 

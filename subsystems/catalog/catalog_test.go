@@ -480,7 +480,7 @@ func TestCaptureBindings(t *testing.T) {
 		"q->ui.run", "ctrl+w->ui.run",
 		"t->outline.toggleDrawer", "enter->route.open", "enter->route.open", "enter->lane.openClaimedPane", "enter->lane.openClaimedPane",
 		"t->outline.toggleDrawer", "r->region.focusDown", "i->region.focusDown", "ctrl+k->region.focusUp",
-		"r->task.replyFollowUp", "a->task.answerThreadQuestion",
+		"r->task.replyFollowUp", "a->task.answerThreadDecision",
 		"alt+a->attachment.fromClipboard", "g @->attachment.fromFile", "o->attachment.open", "y->yank.primary", "t->tag.pick", "x->attachment.remove", "X->attachment.remove",
 		"ctrl+s->yank.share", "alt+y->ui.run",
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",

@@ -21,13 +21,13 @@
       "columns": ["prompt", "title", "status", "triageState"],
       "source": {
         "from": "query",
-        "kind": "question",
+        "kind": "decision",
         "queryFilter": true,
         "groups": [
           {
             "label": "Pending Decisions & Approvals",
             "tone": "warning",
-            "query": {"kind": "question"},
+            "query": {"kind": "decision"},
             "where": {"status": "open"}
           },
           {
@@ -45,13 +45,13 @@
           {
             "label": "History · Answered",
             "tone": "muted",
-            "query": {"kind": "question"},
+            "query": {"kind": "decision"},
             "where": {"status": "answered"}
           },
           {
             "label": "History · Dismissed",
             "tone": "muted",
-            "query": {"kind": "question"},
+            "query": {"kind": "decision"},
             "where": {"status": "dismissed"}
           },
           {
@@ -70,13 +70,13 @@
             "title": "Approvals · Pending",
             "source": {
               "from": "query",
-              "kind": "question",
+              "kind": "decision",
               "queryFilter": true,
               "groups": [
                 {
                   "label": "Pending Decisions & Approvals",
                   "tone": "warning",
-                  "query": {"kind": "question"},
+                  "query": {"kind": "decision"},
                   "where": {"status": "open"}
                 },
                 {
@@ -102,19 +102,19 @@
             "title": "Approvals · History",
             "source": {
               "from": "query",
-              "kind": "question",
+              "kind": "decision",
               "queryFilter": true,
               "groups": [
                 {
                   "label": "History · Answered",
                   "tone": "muted",
-                  "query": {"kind": "question"},
+                  "query": {"kind": "decision"},
                   "where": {"status": "answered"}
                 },
                 {
                   "label": "History · Dismissed",
                   "tone": "muted",
-                  "query": {"kind": "question"},
+                  "query": {"kind": "decision"},
                   "where": {"status": "dismissed"}
                 },
                 {

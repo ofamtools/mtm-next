@@ -1,0 +1,170 @@
+{
+  "kind": "decision",
+  "title": "Decision",
+  "plural": "Decisions",
+  "fields": [
+    {
+      "name": "readAt",
+      "type": "string",
+      "description": "When this item was marked read (RFC 3339)"
+    },
+    {
+      "name": "prompt",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "description": "the decision requested from the owner",
+      "showFormat": "markdown"
+    },
+    {
+      "name": "details",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "context shown under the decision",
+      "showFormat": "markdown"
+    },
+    {
+      "name": "choices",
+      "shareableAsContext": true,
+      "type": "list",
+      "description": "pick-one options (list or JSON)",
+      "showFormat": "list"
+    },
+    {
+      "name": "answer",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "the owner's recorded decision",
+      "showFormat": "markdown"
+    },
+    {
+      "name": "verdict",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "approval verdict (allowed, allowed_always, denied, custom)"
+    },
+    {
+      "name": "status",
+      "shareableAsContext": true,
+      "type": "string",
+      "default": "open",
+      "enum": [
+        "open",
+        "answered",
+        "dismissed"
+      ],
+      "description": "whether the decision is open, answered or dismissed"
+    },
+    {
+      "name": "answeredAt",
+      "type": "string",
+      "description": "when the decision was answered (RFC 3339)"
+    },
+    {
+      "name": "cardId",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "ID of the linked ui.page decision card"
+    },
+    {
+      "name": "pane",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "pane that asked for the decision"
+    },
+    {
+      "name": "task",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "task"
+      ],
+      "description": "task the decision belongs to"
+    },
+    {
+      "name": "page",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "ui.page"
+      ],
+      "description": "ui.page holding the decision card"
+    }
+  ],
+  "statusColumns": [
+    {
+      "name": "status",
+      "title": "Status",
+      "values": [
+        {
+          "name": "open",
+          "label": "Open",
+          "tone": "state.needs-input",
+          "rowTone": "row.attention",
+          "icon": "?",
+          "iconTone": "state.needs-input",
+          "position": 0,
+          "starts": true,
+          "open": true
+        },
+        {
+          "name": "answered",
+          "label": "Answered",
+          "tone": "state.done.dim",
+          "rowTone": "row.dim",
+          "icon": "✓",
+          "iconTone": "state.done.dim",
+          "position": 1,
+          "ends": true
+        },
+        {
+          "name": "dismissed",
+          "label": "Dismissed",
+          "tone": "muted",
+          "rowTone": "row.muted",
+          "icon": "✕",
+          "iconTone": "muted",
+          "position": 2,
+          "ends": true
+        }
+      ],
+      "default": "open",
+      "primaryRowStyle": true
+    }
+  ],
+  "defaultColumns": [
+    "prompt",
+    "status",
+    "answer",
+    "pane",
+    "task"
+  ],
+  "relations": [
+    {
+      "kind": "about",
+      "title": "Notes",
+      "targetKinds": [
+        "note"
+      ],
+      "direction": "incoming"
+    },
+    {
+      "kind": "context",
+      "title": "Context",
+      "direction": "outgoing"
+    },
+    {
+      "kind": "tag",
+      "title": "Tags",
+      "targetKinds": [
+        "tag"
+      ],
+      "direction": "outgoing"
+    }
+  ],
+  "summaryField": "prompt",
+  "position": 125
+}

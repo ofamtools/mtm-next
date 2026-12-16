@@ -124,6 +124,7 @@ func (s *Server) beginTurn(ev HookEvent) {
 		return
 	}
 	s.telemetry.setActiveTurn(paneID, rec.ID, prompt)
+	s.linkPendingQuestionToTurn(paneRef, rec.Ref(), fields["task"], prompt, actor)
 }
 
 // endTurn closes or pauses the pane's active turn on a top-level done or
@@ -146,15 +147,18 @@ func (s *Server) endTurn(ev HookEvent) {
 			"turnStatus": "done",
 			"endedAt":    s.clock().UTC().Format(time.RFC3339),
 		}
-		if resp := sanitizeTurnText(cmp.Or(ev.FinalResponse, ev.Response)); resp != "" {
+		resp := sanitizeTurnText(cmp.Or(ev.FinalResponse, ev.Response))
+		if resp != "" {
 			fields["response"] = resp
 		}
 		if sum := sanitizeTurnText(ev.Summary); sum != "" {
 			fields["summary"] = sum
 		}
-		_, _, err := s.cfg.Store.Patch(data.PatchInput{Ref: core.Ref{Kind: data.KindTurn, ID: turnID}, Fields: fields, Summary: "finish turn"}, actor)
+		turnRef := core.Ref{Kind: data.KindTurn, ID: turnID}
+		_, _, err := s.cfg.Store.Patch(data.PatchInput{Ref: turnRef, Fields: fields, Summary: "finish turn"}, actor)
 		s.telemetry.setActiveTurn(paneID, "", "")
 		if err == nil {
+			s.answerLinkedTurnQuestions(core.Ref{Kind: data.KindPane, ID: paneID}, turnRef, resp, actor)
 			s.turnSummarizer.NoteTurnDone(turnID)
 		}
 	}

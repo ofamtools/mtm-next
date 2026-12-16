@@ -76,7 +76,16 @@
             "limitSetting": "panes.projectSectionLimit"
           },
           {
-            "label": "Questions",
+            "label": "Decisions",
+            "related": [
+              "decision"
+            ],
+            "recent": "createdAt",
+            "limit": 5,
+            "limitSetting": "panes.projectSectionLimit"
+          },
+          {
+            "label": "Q&A",
             "related": [
               "question"
             ],

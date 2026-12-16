@@ -58,9 +58,16 @@
               "tone": "info"
             },
             {
+              "id": "decision",
+              "kind": "decision",
+              "label": "Decisions",
+              "glyph": "·",
+              "tone": "info"
+            },
+            {
               "id": "question",
               "kind": "question",
-              "label": "Questions",
+              "label": "Q&A",
               "glyph": "·",
               "tone": "info"
             },

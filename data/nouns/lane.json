@@ -305,6 +305,7 @@
       "targetKinds": [
         "document",
         "ui.page",
+        "decision",
         "question",
         "command",
         "context"

@@ -49,6 +49,11 @@ func (s *Store) migrateOnOpen(dsn string) error {
 			return fmt.Errorf("data: add snoozed_until to %s: %w", dsn, err)
 		}
 	}
+	// Legacy decision rows move to their own kind before the indexes and
+	// tallies are rebuilt, so both see every record under its current kind.
+	if err := s.migrateDecisionRecords(); err != nil {
+		return err
+	}
 	if err := s.ensureUniqueIndexes(); err != nil {
 		return err
 	}

@@ -40,7 +40,7 @@ func (p *Prototype) projectPipelineNav(_ values.Route, _ values.Record) (values.
 	contexts := p.safeCount(pipeline.KindContextPreset)
 	providers := p.safeCount("harness") + p.safeCount("model")
 	_ = p.safeCount("setting")
-	_ = p.safeCount("question")
+	_ = p.safeCount("decision")
 
 	specs := []pipelineNavSpec{
 		{"runs", "Operations", "Runs", "Live runs, stage progress, QA gates & conflicts", runs, true},
@@ -251,9 +251,10 @@ func (p *Prototype) loadPipelineRuns() []pipeline.Run {
 	return out
 }
 
-func (p *Prototype) openQuestions() []values.Record {
+// openDecisions lists the decisions still waiting on the owner, newest first.
+func (p *Prototype) openDecisions() []values.Record {
 	var out []values.Record
-	for _, rec := range p.safeQuery(values.QuerySpec{Kind: "question", SortBy: "updatedAt", Desc: true}).Items() {
+	for _, rec := range p.safeQuery(values.QuerySpec{Kind: "decision", SortBy: "updatedAt", Desc: true}).Items() {
 		if st := strings.ToLower(strings.TrimSpace(rec.Field("status").DisplayText())); st == "" || st == "open" {
 			out = append(out, rec)
 		}
@@ -382,7 +383,7 @@ func (p *Prototype) parseKnownRef(tok string) (values.Ref, bool) {
 	switch ref.Kind {
 	case pipeline.KindRun, pipeline.KindStep, pipeline.KindStage, pipeline.KindPipeline,
 		pipeline.KindConfig, pipeline.KindContextPreset, "agent.profile", "checklist",
-		"checklist_item", "task", "project", "lane", "pane", "concept", "question",
+		"checklist_item", "task", "project", "lane", "pane", "concept", "decision", "question",
 		"queue", "schedule", "harness", "model", "setting", "document", "note", "tag":
 		return ref, true
 	}
@@ -655,7 +656,7 @@ func (p *Prototype) workspaceActorLabels(run pipeline.Run) []string {
 	return labels
 }
 
-func (p *Prototype) workspaceQuestions(runs []pipeline.Run) []values.Record {
+func (p *Prototype) workspaceDecisions(runs []pipeline.Run) []values.Record {
 	scope := map[values.Ref]bool{}
 	for _, run := range runs {
 		if run.IsDone() || run.IsFailed() || run.Status() == pipeline.RunStatusCancelled {
@@ -682,13 +683,13 @@ func (p *Prototype) workspaceQuestions(runs []pipeline.Run) []values.Record {
 	}
 	linked := map[values.Ref]bool{}
 	for ref := range scope {
-		questions, _ := p.reader.Related(ref, "question")
-		for _, q := range questions {
+		decisions, _ := p.reader.Related(ref, "decision")
+		for _, q := range decisions {
 			linked[q.Ref()] = true
 		}
 	}
 	out := []values.Record{}
-	for _, q := range p.openQuestions() {
+	for _, q := range p.openDecisions() {
 		if linked[q.Ref()] {
 			out = append(out, q)
 		}

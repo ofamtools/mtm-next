@@ -172,8 +172,16 @@
             "recent": "createdAt"
           },
           {
-            "label": "Questions",
+            "label": "Decisions",
             "tone": "warning",
+            "related": [
+              "decision"
+            ],
+            "recent": "createdAt"
+          },
+          {
+            "label": "Q&A",
+            "tone": "info",
             "related": [
               "question"
             ],
@@ -213,11 +221,15 @@
               "id": "qa",
               "kind": "question",
               "label": "Q&A",
+              "glyph": "Q",
+              "tone": "info"
+            },
+            {
+              "id": "decisions",
+              "kind": "decision",
+              "label": "Decisions",
               "glyph": "?",
-              "tone": "warning",
-              "where": {
-                "questionKind": "qa"
-              }
+              "tone": "warning"
             },
             {
               "id": "docs",
@@ -243,6 +255,7 @@
                 "document",
                 "ui.page",
                 "question",
+                "decision",
                 "context"
               ]
             },

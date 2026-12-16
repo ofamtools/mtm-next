@@ -107,12 +107,12 @@ func uiMCPPhase2VerbSpecs() []values.VerbSpec {
 			ID:          "ui.ask",
 			NounKind:    "ui",
 			Method:      "ask",
-			Description: "Ask the owner one question or a batch of questions on the pinned Questions page and create KindQuestion records",
+			Description: "Ask the owner for one decision or a batch of decisions on the pinned Decisions page and create decision records (needs me)",
 			Params: []values.ParamSpec{
 				{Name: "pane", Type: "string", Description: "pane ID whose site holds the page; defaults to CallContext"},
 				{Name: "task", Type: "string", Description: "task ID; defaults to CallContext or the pane's task"},
 				{Name: "lane", Type: "string", Description: "optional lane ID linked via created relation"},
-				{Name: "page", Type: "string", Description: "page ID or slug to ask on; default questions"},
+				{Name: "page", Type: "string", Description: "page ID or slug to ask on; default decisions"},
 				{Name: "id", Type: "string", Description: "card ID (or batch ID when questions is set)"},
 				{Name: "title", Type: "string", Description: "the question (or batch title when questions is set)"},
 				{Name: "details", Type: "string", Description: "concise context shown under the question"},
@@ -140,7 +140,7 @@ func uiMCPPhase2VerbSpecs() []values.VerbSpec {
 			ID:          "data.log_qa",
 			NounKind:    "data",
 			Method:      "log_qa",
-			Description: "Log an answered Q&A pair (questionKind qa, status answered) and optionally append a read Q&A card without unread nagging",
+			Description: "Log an answered owner question (status answered) when the owner explicitly asks for it, optionally linked to the turn that answered it, and optionally append a read Q&A card without unread nagging",
 			Params: []values.ParamSpec{
 				{Name: "prompt", Type: "string", Required: true, Description: "the question the owner asked"},
 				{Name: "answer", Type: "string", Required: true, Description: "the agent's structured Markdown answer"},
@@ -149,6 +149,7 @@ func uiMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "pane", Type: "string", Description: "pane ID; defaults to CallContext"},
 				{Name: "task", Type: "string", Description: "task ID; defaults to CallContext or the pane's task"},
 				{Name: "lane", Type: "string", Description: "optional lane ID linked via created relation"},
+				{Name: "turn", Type: "string", Description: "optional turn ID that asked and answered the question"},
 				{Name: "id", Type: "string", Description: "question ID; generated when omitted"},
 				{Name: "by", Type: "string", Description: "actor ID recorded on the change set"},
 			},
@@ -278,7 +279,8 @@ func (p *Prototype) stepDataLogQA(rs values.RunState, args values.Args) values.R
 		ID: args.String("id", ""), Prompt: args.String("prompt", ""), Answer: args.String("answer", ""),
 		Details: args.String("details", ""), Page: args.String("page", ""),
 		Pane: callPaneID(rs, args, "pane"), Task: callTaskID(rs, args, "task"),
-		Lane: trimArgKind(args.String("lane", ""), data.KindLane), ActorID: callActorID(rs, args),
+		Lane: trimArgKind(args.String("lane", ""), data.KindLane), Turn: trimArgKind(args.String("turn", ""), data.KindTurn),
+		ActorID: callActorID(rs, args),
 	})
 	if err != nil {
 		return rs.Fail(err)

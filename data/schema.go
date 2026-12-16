@@ -72,8 +72,11 @@ const (
 	// result) waiting to be triaged; KindTriageRule is a rule that triages them.
 	KindSignal     = "signal"
 	KindTriageRule = "triage.rule"
-	// First-class daily workflow nouns: questions asked by agents, suggested
-	// commands to run, and harvested/explicit context items (URLs, PRs, files).
+	// First-class daily workflow nouns: decisions agents ask the owner to make
+	// ("needs me"), questions the owner asked an agent ("made by me"),
+	// suggested commands to run, and harvested/explicit context items (URLs,
+	// PRs, files).
+	KindDecision = "decision"
 	KindQuestion = "question"
 	KindCommand  = "command"
 	KindContext  = "context"
