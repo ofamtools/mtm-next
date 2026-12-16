@@ -23,6 +23,8 @@ type PageConfig struct {
 	DefaultContainer  string           `json:"defaultContainer,omitempty"`
 	Slots             []PageSlotConfig `json:"slots,omitempty"`
 	Presentation      string           `json:"presentation,omitempty"` // "overlay" for pages entered with overlay context
+	OverlayWidthPct   int              `json:"overlayWidthPct,omitempty"`
+	OverlayHeightPct  int              `json:"overlayHeightPct,omitempty"`
 	RouteDefaults     Map              `json:"routeDefaults,omitempty"`
 	EntrySetting      string           `json:"entrySetting,omitempty"`  // boolean setting for page picker discovery
 	OpenWith          string           `json:"openWith,omitempty"`      // verb that prepares and opens a standalone route

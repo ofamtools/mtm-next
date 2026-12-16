@@ -127,10 +127,26 @@ func (p *Projector) layerNode(screen values.Screen, layer values.Layer, acc *pro
 	}
 	return ochazukeui.ViewNode{
 		ID: fmt.Sprintf("z%d", z), Kind: ochazukeui.KindOverlay, Title: lp.Title(), Border: true,
-		Props:    snap.overlayProps(),
+		Props:    pageOverlayProps(lp, snap),
 		Facts:    map[string]any{"isolate": true, "z": z},
 		Children: []ochazukeui.ViewNode{page}, Badges: page.Badges,
 	}
+}
+
+func pageOverlayProps(page values.Page, snap *settingsSnapshot) values.Map {
+	props := snap.overlayProps()
+	if width, height := page.OverlayWidthPct(), page.OverlayHeightPct(); width > 0 || height > 0 {
+		if props == nil {
+			props = make(values.Map, 2)
+		}
+		if width > 0 {
+			props["widthPct"] = width
+		}
+		if height > 0 {
+			props["heightPct"] = height
+		}
+	}
+	return props
 }
 
 func tabStrip(tabs values.TabBar, id string, inner, badges bool, params values.Map) ochazukeui.ViewNode {
@@ -452,6 +468,15 @@ func (p RegionProjector) regionParams(r values.Region, contentID, routeKey strin
 	params["markdownScrolled"] = r.MarkdownScrolled()
 	if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok {
 		params["width"] = rect.W
+	}
+	if composer := r.Composer(); composer != nil {
+		params["composer"] = composer
+		params["composerTitle"] = p.page.Title()
+		width, height := spotlightViewport(p.screen.Size(), p.z > 0, pageOverlayProps(p.page, snap))
+		if rect, ok := p.screen.Layout().InnerRectOf(contentID); ok && rect.W > 0 && rect.H > 0 {
+			width, height = rect.W, rect.H
+		}
+		params["composerWidth"], params["composerHeight"] = width, height
 	}
 	params["focused"] = focused.ID() == r.ID() && p.z == p.screen.Top().Z() && !hasInput
 	return params

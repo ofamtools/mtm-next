@@ -207,6 +207,7 @@ func (a *PageAssembler) AssembleRegions() ([]values.Region, error) {
 func (a *PageAssembler) pageSpec(regions []values.Region) values.PageSpec {
 	spec := values.PageSpec{
 		Layout: a.resolveLayout(), SplitRatioSetting: a.config.SplitRatioSetting, SplitRatioMax: a.config.SplitRatioMax, Live: a.config.Live, InPlaceParams: a.config.InPlaceParams, Domain: a.config.Domain,
+		OverlayWidthPct: a.config.OverlayWidthPct, OverlayHeightPct: a.config.OverlayHeightPct,
 		ID: a.route.Key(), Title: a.ResolveTitle(regions), Route: a.route,
 		Regions: regions, Warnings: a.warnings, FocusID: a.ResolveFocus(regions),
 		Reader: a.reader, Settings: a.settings, Loader: a.loader,
