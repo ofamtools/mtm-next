@@ -112,7 +112,18 @@ type RegionTabConfig struct {
 }
 
 // RegionConfig is one region of a PageConfig.
+type RegionFit struct {
+	RowsPerItem        int    `json:"rowsPerItem,omitempty"`
+	Chrome             int    `json:"chrome,omitempty"`
+	Max                int    `json:"max,omitempty"`
+	CompactBelow       int    `json:"compactBelow,omitempty"`
+	CompactRows        int    `json:"compactRows,omitempty"`
+	CompactTemplateRef string `json:"compactTemplateRef,omitempty"`
+}
+
 type RegionConfig struct {
+	Fit               *RegionFit        `json:"fit,omitempty"`
+	CollapseWhen      string            `json:"collapseWhen,omitempty"`
 	ViewRef           string            `json:"viewRef,omitempty"`
 	TemplateRef       string            `json:"templateRef,omitempty"`
 	ScopeRef          string            `json:"scopeRef,omitempty"`

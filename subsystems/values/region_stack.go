@@ -20,3 +20,6 @@ func (r Region) BaseModes() []string {
 // HeightPct is the region's declared share of a stacked column, or 0 when
 // it shares whatever its siblings leave.
 func (r Region) HeightPct() int { return r.heightPct }
+
+// HasFit reports whether this region sizes itself independently of stack shares.
+func (r Region) HasFit() bool { return r.presence.hasFit }

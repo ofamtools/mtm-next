@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/ochazuke/expr"
 )
 
 // pageFiles holds the built-in pages, one JSON file each. They are the base
@@ -122,6 +123,10 @@ func (l *Loader) buildWithMode(cfg values.PageConfig, route values.Route, shell,
 		}
 		if rc.Kind == values.RegionDetail && rc.Follows != "" && followMode == "" && rc.Source.From == values.SourceNone {
 			rc.Source.From = values.SourceRecord
+		}
+		if shell && rc.TemplateRef == "" && rc.Fit != nil {
+			// Include compact-only definitions in the shell's deferred template loading.
+			rc.TemplateRef = rc.Fit.CompactTemplateRef
 		}
 		if !shell {
 			if err := a.composeRegion(&rc); err != nil {
@@ -312,6 +317,14 @@ func (a *PageAssembler) populateRegionForLoad(rc values.RegionConfig, spec value
 	spec.Nav = nav
 	if !shell {
 		a.mountTextEditor(rc, &spec)
+		if rc.Fit != nil && rc.Fit.CompactTemplateRef != "" {
+			compact := values.RegionConfig{TemplateRef: rc.Fit.CompactTemplateRef, Source: rc.Source}
+			assembly := PageAssembler{loader: a.loader, reader: a.reader, settings: a.settings}
+			if err := assembly.composeRegion(&compact); err != nil {
+				return values.Region{}, fmt.Errorf("region %q compactTemplateRef: %w", rc.ID, err)
+			}
+			spec.CompactParams = compact.ViewParams
+		}
 	}
 	a.recordContent(rc, &spec)
 	if spec.Kind == values.RegionMarkdown {
@@ -412,6 +425,7 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 	scopeViews := applyViewSettings(rc.ScopeViews, rc.ScopeViewSettings, a.settings)
 	spec := values.RegionSpec{
 		ID: regionID(a.route, id), Title: a.regionTitle(rc), Kind: rc.Kind,
+		Fit:          rc.Fit,
 		NonFocusable: rc.Focusable != nil && !*rc.Focusable,
 		ViewKey:      a.viewKey(rc), ViewParams: a.viewParams(rc), FollowMode: rc.FollowMode, Decorators: rc.Decorators, Columns: rc.Columns,
 		Mode: rc.Mode, BaseMode: rc.BaseMode, BaseModes: rc.BaseModes, HeightPct: a.heightPct(rc), ViewKeys: rc.ViewKeys, Source: rc.Source,
@@ -420,6 +434,14 @@ func (a *PageAssembler) resolveRegionSpec(rc values.RegionConfig) (values.Region
 		Scopes:                 rc.Scopes,
 		DisableUniversalViews:  !a.settings.Bool("region.universalViews", true),
 		DisableUniversalScopes: !a.settings.Bool("region.universalScopes", true),
+	}
+	if source := strings.TrimSpace(rc.CollapseWhen); source != "" {
+		guard, err := expr.Parse(source)
+		if err != nil {
+			spec.CollapseWarning = fmt.Sprintf("region %q collapseWhen: %v", spec.ID, err)
+		} else {
+			spec.CollapseGuard = guard
+		}
 	}
 	if rc.Source.Projection != "" {
 		spec.Projection = a.loader.collections[rc.Source.Projection]

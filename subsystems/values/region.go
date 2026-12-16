@@ -56,6 +56,11 @@ type RegionSpec struct {
 	Loading      bool
 	LoadingLabel string
 
+	Fit             *RegionFit
+	CollapseGuard   RegionGuard
+	CollapseWarning string
+	CompactParams   Map
+
 	Scopes                 []ScopeConfig
 	TemplateViewKeys       []string
 	TemplateScopes         []ScopeConfig
@@ -158,6 +163,7 @@ type Region struct {
 
 	markdownGeometry *ScrollGeometry
 	paint            *PaintState
+	presence         regionPresence
 }
 
 // NewRegion constructs a Region from spec.
@@ -172,6 +178,7 @@ func NewRegion(spec RegionSpec) Region {
 		traits = ViewTraitsFromMap(spec.ViewParams["viewTraits"])
 	}
 	return Region{
+		presence:       newRegionPresence(spec),
 		id:             spec.ID,
 		contextScopes:  spec.ContextScopes,
 		title:          spec.Title,
@@ -223,7 +230,7 @@ func (r Region) Title() string {
 	return r.title
 }
 func (r Region) Kind() RegionKind     { return r.kind }
-func (r Region) Focusable() bool      { return !r.nonFocusable }
+func (r Region) Focusable() bool      { return !r.nonFocusable && !r.Collapsed() }
 func (r Region) ViewParams() Map      { return maps.Clone(r.viewParams) }
 func (r Region) ViewKey() string      { return r.viewKey }
 func (r Region) Follows() string      { return r.follows }

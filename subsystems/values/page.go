@@ -91,6 +91,10 @@ type Page struct {
 	reader            GraphReader
 	settings          SettingsReader
 	loader            PageLoader
+
+	defaultFocusID        string
+	presenceSettings      Map
+	presenceSettingsError string
 }
 
 // NewPage constructs a Page from spec.
@@ -113,6 +117,7 @@ func NewPage(spec PageSpec) Page {
 		record:            spec.Record,
 		route:             spec.Route,
 		focusID:           spec.FocusID,
+		defaultFocusID:    spec.FocusID,
 		regions:           slices.Clone(spec.Regions),
 		warnings:          slices.Clone(spec.Warnings),
 		reader:            spec.Reader,
@@ -122,7 +127,7 @@ func NewPage(spec PageSpec) Page {
 	if p.live && !p.loading && p.reader != nil && p.queryKinds() != nil {
 		p = p.atQueryLoadRevision()
 	}
-	return p
+	return p.snapshotPresenceSettings()
 }
 
 func (p Page) Layout() string            { return p.layout }
@@ -143,13 +148,28 @@ func (p Page) Title() string {
 	}
 	return p.title
 }
-func (p Page) Record() Record    { return p.record }
-func (p Page) Route() Route      { return p.route }
-func (p Page) FocusID() string   { return p.focusID }
-func (p Page) Regions() []Region { return slices.Clone(p.regions) }
+func (p Page) Record() Record { return p.record }
+func (p Page) Route() Route   { return p.route }
+func (p Page) FocusID() string {
+	if r, ok := p.RegionByID(p.focusID); ok && r.Collapsed() {
+		fallback, _ := p.presenceFocus()
+		return fallback.ID()
+	}
+	return p.focusID
+}
+func (p Page) Regions() []Region {
+	regions := slices.Clone(p.regions)
+	for i, r := range regions {
+		regions[i] = p.resolvePresence(r)
+	}
+	return regions
+}
 func (p Page) Warnings() []string {
 	warnings := slices.Clone(p.warnings)
 	for _, region := range p.regions {
+		if warning := p.presenceWarning(region); warning != "" {
+			warnings = append(warnings, warning)
+		}
 		warnings = append(warnings, region.nav.warnings...)
 		warnings = append(warnings, region.nav.presetWarnings...)
 	}
@@ -189,7 +209,10 @@ func (p Page) Reader() GraphReader      { return p.reader }
 func (p Page) Settings() SettingsReader { return p.settings }
 
 // WithSettings supplies the settings dependency used by projection and bindings.
-func (p Page) WithSettings(settings SettingsReader) Page { p.settings = settings; return p }
+func (p Page) WithSettings(settings SettingsReader) Page {
+	p.settings = settings
+	return p.snapshotPresenceSettings()
+}
 
 func (p Page) Loader() PageLoader { return p.loader }
 
@@ -200,23 +223,32 @@ func (p Page) Ref() Ref          { return runtimeRef(p.properties, "ui.page", p.
 // firstFocusableRegion returns the first focusable region, falling back to
 // the first region when none are marked focusable.
 func (p Page) firstFocusableRegion() (Region, bool) {
+	var fallback Region
+	var found bool
 	for _, r := range p.regions {
+		r = p.resolvePresence(r)
 		if r.Focusable() {
 			return r, true
 		}
+		if !r.Collapsed() && !found {
+			fallback, found = r, true
+		}
 	}
-	if len(p.regions) > 0 {
-		return p.regions[0], true
-	}
-	return Region{}, false
+	return fallback, found
 }
 
 // withDefaultFocus focuses the first focusable Region when nothing is focused
 // yet or when the current focus targets a non-focusable Region.
 func (p Page) withDefaultFocus() Page {
 	if p.focusID != "" {
-		if r, ok := p.RegionByID(p.focusID); ok && r.Focusable() {
-			return p
+		if r, ok := p.RegionByID(p.focusID); ok {
+			if r.Focusable() {
+				return p
+			}
+			if r.Collapsed() {
+				p.focusID = p.FocusID()
+				return p
+			}
 		}
 	}
 	if r, ok := p.firstFocusableRegion(); ok {
@@ -229,7 +261,7 @@ func (p Page) withDefaultFocus() Page {
 func (p Page) RegionByID(id string) (Region, bool) {
 	for _, r := range p.regions {
 		if r.ID() == id {
-			return r, true
+			return p.resolvePresence(r), true
 		}
 	}
 	return Region{}, false
@@ -240,6 +272,9 @@ func (p Page) FocusedRegion() (Region, bool) {
 	if r, ok := p.RegionByID(p.focusID); ok {
 		if r.Focusable() {
 			return r, true
+		}
+		if r.Collapsed() {
+			return p.presenceFocus()
 		}
 		if fallback, ok := p.firstFocusableRegion(); ok {
 			return fallback, true
@@ -367,7 +402,11 @@ func (p Page) DataSets() map[string]RecordSet {
 }
 
 // Focus returns a copy of Page with FocusID updated.
-func (p Page) Focus(nodeID string) Page { p.focusID = nodeID; return p }
+func (p Page) Focus(nodeID string) Page {
+	p.focusID = nodeID
+	p.focusID = p.FocusID()
+	return p
+}
 
 // FocusNextRegion cycles focus to the next Region on this Page.
 func (p Page) FocusNextRegion() Page { return p.stepRegion(1) }
@@ -393,7 +432,7 @@ func (p Page) advanceRegion(delta int) (Page, bool) {
 		return p, false
 	}
 	for index := p.focusedIndex() + delta; index >= 0 && index < len(p.regions); index += delta {
-		if !p.regions[index].Focusable() {
+		if !p.resolvePresence(p.regions[index]).Focusable() {
 			continue
 		}
 		return p.focusRegionEdge(p.regions[index], delta), true
@@ -407,18 +446,28 @@ func (p Page) focusEdge(delta int) Page {
 	}
 	if delta < 0 {
 		for i := len(p.regions) - 1; i >= 0; i-- {
-			if p.regions[i].Focusable() {
+			if p.resolvePresence(p.regions[i]).Focusable() {
 				return p.focusRegionEdge(p.regions[i], delta)
 			}
 		}
-		return p.focusRegionEdge(p.regions[len(p.regions)-1], delta)
+		for i := len(p.regions) - 1; i >= 0; i-- {
+			if !p.resolvePresence(p.regions[i]).Collapsed() {
+				return p.focusRegionEdge(p.regions[i], delta)
+			}
+		}
+		return p
 	}
 	for i := 0; i < len(p.regions); i++ {
-		if p.regions[i].Focusable() {
+		if p.resolvePresence(p.regions[i]).Focusable() {
 			return p.focusRegionEdge(p.regions[i], delta)
 		}
 	}
-	return p.focusRegionEdge(p.regions[0], delta)
+	for _, r := range p.regions {
+		if !p.resolvePresence(r).Collapsed() {
+			return p.focusRegionEdge(r, delta)
+		}
+	}
+	return p
 }
 
 func (p Page) focusRegionEdge(region Region, delta int) Page {
@@ -456,7 +505,7 @@ func (p Page) focusNeighbor(l Layout, dir Dir, prefix string) (Page, bool) {
 	}
 	ids := make([]string, 0, len(p.regions))
 	for _, r := range p.regions {
-		if r.Focusable() {
+		if p.resolvePresence(r).Focusable() {
 			ids = append(ids, prefix+r.ID())
 		}
 	}
@@ -466,14 +515,14 @@ func (p Page) focusNeighbor(l Layout, dir Dir, prefix string) (Page, bool) {
 	idx := p.focusedIndex()
 	if dir == DirRight {
 		for i := idx + 1; i < len(p.regions); i++ {
-			if p.regions[i].Focusable() {
+			if p.resolvePresence(p.regions[i]).Focusable() {
 				return p.Focus(p.regions[i].ID()), true
 			}
 		}
 	}
 	if dir == DirLeft {
 		for i := idx - 1; i >= 0; i-- {
-			if p.regions[i].Focusable() {
+			if p.resolvePresence(p.regions[i]).Focusable() {
 				return p.Focus(p.regions[i].ID()), true
 			}
 		}
@@ -491,6 +540,7 @@ func (p Page) UpdateRegion(id string, fn func(Region) Region) Page {
 		}
 	}
 	p.regions = next
+	p.focusID = p.FocusID()
 	return p
 }
 
