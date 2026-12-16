@@ -200,6 +200,22 @@ func trailNode(screen values.Screen, layer values.Layer) ochazukeui.ViewNode {
 
 func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix string, z int, bare, active bool, acc *projection) ochazukeui.ViewNode {
 	regions := page.Regions()
+	navCollapsed := len(regions) > 0 && regions[0].Collapsed()
+	facts := values.Map{"route": page.Route().Key()}
+	presence := make(values.Map)
+	visible := regions[:0]
+	for _, r := range regions {
+		if regionFacts := r.PresenceFacts(); regionFacts != nil {
+			presence[r.ID()] = regionFacts
+		}
+		if !r.Collapsed() {
+			visible = append(visible, r)
+		}
+	}
+	if len(presence) > 0 {
+		facts["regions"] = presence
+	}
+	regions = visible
 	projected := make([]ochazukeui.ViewNode, 0, len(regions))
 	rp := RegionProjector{projector: p, page: page, screen: screen, prefix: prefix, z: z, bare: bare, active: active, output: acc}
 	for _, r := range regions {
@@ -217,13 +233,13 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 				projected[i].Box.Flex = 100 - ratio
 			}
 		}
+	case page.Layout() == "nav-stack" && navCollapsed:
+		applyStackWeights(regions, projected)
 	case page.Layout() == "nav-stack" && len(projected) >= 2:
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 		body.Children = p.navStack(page, regions, projected, prefix, acc)
 	case page.Layout() == "rows" && slices.ContainsFunc(regions, func(r values.Region) bool { return r.HeightPct() > 0 }):
-		for i, weight := range stackWeights(regions) {
-			projected[i].Box.Flex = weight
-		}
+		applyStackWeights(regions, projected)
 	case page.Layout() == "columns":
 		body.Kind, body.Gap = ochazukeui.KindHStack, 1
 	case page.Layout() == "" && len(regions) == 2:
@@ -239,7 +255,7 @@ func (p *Projector) pageNode(screen values.Screen, page values.Page, prefix stri
 		ID: prefix + "page", Kind: ochazukeui.KindVStack, Scope: "page", Title: page.Title(),
 		Box:      layout.Constraints{Flex: 1},
 		Ref:      &core.Ref{Kind: "ui.page", ID: page.ID()},
-		Facts:    map[string]any{"route": page.Route().Key()},
+		Facts:    facts,
 		Children: []ochazukeui.ViewNode{body}, Badges: badges,
 	}
 }
@@ -257,11 +273,20 @@ type RegionProjector struct {
 }
 
 // Project draws a region's content and places the focus for its input.
-func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
+func (p RegionProjector) Project(r values.Region) (node ochazukeui.ViewNode) {
+	height, compact, fitted := r.FitGeometry(p.pageHeight())
+	if facts := r.PresenceFacts(); facts != nil {
+		defer func() {
+			maps.Copy(node.Facts, facts)
+			if fitted {
+				node.Box.FixedH = height
+			}
+		}()
+	}
 	id := p.prefix + r.ID()
 	region, _ := p.page.FocusedRegion()
 	focused := p.active && region.ID() == r.ID()
-	if r.HasInnerTabs() {
+	if r.HasInnerTabs() && compact == nil {
 		return p.projectInnerTabs(r, id, focused)
 	}
 	content := withRegionSubject(p.BuildContent(r, id+"/view"), r)
@@ -273,6 +298,16 @@ func (p RegionProjector) Project(r values.Region) ochazukeui.ViewNode {
 		p.output.focus(focusID)
 	}
 	return p.WrapContainer(r, id, content, kids, focused)
+}
+
+func (p RegionProjector) pageHeight() int {
+	height := p.screen.Size().Height
+	if p.prefix != values.LayerNodePrefix(0) {
+		if rect, ok := p.screen.Layout().RectOf(p.prefix + "page"); ok && rect.H > 0 {
+			height = min(height, rect.H)
+		}
+	}
+	return height
 }
 
 func (p RegionProjector) projectInnerTabs(r values.Region, id string, focused bool) ochazukeui.ViewNode {
@@ -427,6 +462,14 @@ func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazuk
 	if r.IsLoading() {
 		return loadingRegion(contentID, r)
 	}
+	if _, compact, _ := r.FitGeometry(p.pageHeight()); compact != nil {
+		in, _, route, ok := p.resolveInput(r)
+		if !ok {
+			route = p.page.Route()
+			in = values.ViewInput{Route: &route}
+		}
+		return p.buildView(r, contentID, in, "composition", route.Key(), compact)
+	}
 	if sample, ok := r.ViewParams()["samplePage"].(values.Page); ok && sample.ID() != "" {
 		// Samples share page projection without joining the host focus chain.
 		p.output.warnings = append(p.output.warnings, sample.Warnings()...)
@@ -443,7 +486,7 @@ func (p RegionProjector) BuildContent(r values.Region, contentID string) ochazuk
 	if !ok {
 		return textNode(contentID, "Nothing is selected.", "muted")
 	}
-	return p.buildView(r, contentID, in, view, route.Key())
+	return p.buildView(r, contentID, in, view, route.Key(), nil)
 }
 
 func (p RegionProjector) terminalInput(r values.Region, in values.ViewInput) values.ViewInput {
@@ -485,9 +528,10 @@ func loadingRegion(contentID string, r values.Region) ochazukeui.ViewNode {
 	return n
 }
 
-func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string) ochazukeui.ViewNode {
+func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string, viewParams values.Map) ochazukeui.ViewNode {
 	in.Decorators = r.Decorators()
 	in.Params = p.regionParams(r, contentID, routeKey)
+	maps.Copy(in.Params, viewParams)
 	in.Params["trail"] = r.DetailTrail()
 	target, scopeIndex, scopeTotal := r.ScopeSelection()
 	if scopeIndex > 0 {

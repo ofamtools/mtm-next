@@ -320,6 +320,8 @@
           {"name": "decorators", "label": "Decorators", "kind": "list", "itemKind": "text"},
           {"name": "columns", "label": "Columns", "kind": "list", "itemKind": "text"},
           {"name": "innerTabs", "label": "Inner tabs", "kind": "bool"},
+          {"name": "fit", "label": "Fit content", "kind": "object", "itemSchemaRef": "page.regionFit"},
+          {"name": "collapseWhen", "label": "Collapse when", "kind": "text"},
           {"name": "heightPct", "label": "Height percent", "kind": "number"},
           {"name": "heightPctSetting", "label": "Height percent setting", "kind": "text"},
           {"name": "tabTarget", "label": "Tab target", "kind": "text"},
@@ -329,6 +331,14 @@
           {"name": "viewParamSettings", "label": "View param settings", "kind": "object"},
           {"name": "viewParamsFrom", "label": "View params from route", "kind": "object"},
           {"name": "variants", "label": "Variants", "kind": "list", "itemKind": "object", "itemSchemaRef": "page.regionVariant"}
+        ],
+        "page.regionFit": [
+          {"name": "rowsPerItem", "label": "Rows per item", "kind": "number"},
+          {"name": "chrome", "label": "Chrome rows", "kind": "number"},
+          {"name": "max", "label": "Maximum rows", "kind": "number"},
+          {"name": "compactBelow", "label": "Compact below page height", "kind": "number"},
+          {"name": "compactRows", "label": "Compact rows", "kind": "number"},
+          {"name": "compactTemplateRef", "label": "Compact template", "kind": "ref", "refKind": "template"}
         ],
         "page.slot": [
           {"name": "id", "label": "ID", "kind": "text"},

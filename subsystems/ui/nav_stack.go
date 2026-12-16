@@ -15,10 +15,7 @@ func (p *Projector) navStack(page values.Page, regions []values.Region, projecte
 	nav := projected[0]
 	nav.Box.Flex = ratio
 	stacked := projected[1:]
-	weights := stackWeights(regions[1:])
-	for i := range stacked {
-		stacked[i].Box.Flex = weights[i]
-	}
+	applyStackWeights(regions[1:], stacked)
 	column := ochazukeui.ViewNode{
 		ID: prefix + "stack", Kind: ochazukeui.KindVStack,
 		Box:      layout.Constraints{Flex: 100 - ratio},
@@ -28,12 +25,21 @@ func (p *Projector) navStack(page values.Page, regions []values.Region, projecte
 	return []ochazukeui.ViewNode{nav, column}
 }
 
+func applyStackWeights(regions []values.Region, projected []ochazukeui.ViewNode) {
+	for i, weight := range stackWeights(regions) {
+		projected[i].Box.Flex = weight
+	}
+}
+
 // stackWeights turns declared height shares into flex weights; regions with
 // no share split the remainder of 100 evenly (at least 1 each).
 func stackWeights(regions []values.Region) []int {
 	weights := make([]int, len(regions))
 	declared, open := 0, 0
 	for i, r := range regions {
+		if r.HasFit() {
+			continue
+		}
 		weights[i] = r.HeightPct()
 		if weights[i] > 0 {
 			declared += weights[i]
@@ -44,7 +50,7 @@ func stackWeights(regions []values.Region) []int {
 	if open > 0 {
 		share := max(1, (100-declared)/open)
 		for i := range weights {
-			if weights[i] == 0 {
+			if weights[i] == 0 && !regions[i].HasFit() {
 				weights[i] = share
 			}
 		}
