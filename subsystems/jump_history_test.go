@@ -50,7 +50,9 @@ func TestJumpPanesWorkspaceTabs(t *testing.T) {
 func TestJumpPanesRailAndTerminalLeader(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	f := seedPanes(t, proto)
+	// Adjacent pane rows: no project or group heading rows between them.
 	setSetting(t, proto, "panes.selectableProjects", false)
+	setSetting(t, proto, "panes.focusableGroupHeaders", false)
 	h := mountPanes(t, proto)
 	h.selectRow("Build")
 	h.key("l")

@@ -75,6 +75,7 @@ type Nav struct {
 	sectionPages   map[string]int
 	leading        RecordSet
 	sections       bool
+	headingRows    bool
 	relationCounts map[Ref][]ChoiceOption
 	checked        map[Ref]bool
 	cardPages      map[Ref]int
@@ -185,21 +186,21 @@ func (n Nav) CollapseGroup() Nav {
 func (n Nav) ExpandGroups() Nav {
 	selected, _ := n.Selected()
 	target := selected.Ref()
-	if label, ok := CollapsedGroupLabel(selected); ok {
-		if group, found := n.GroupForLabel(label); found {
-			if first, hasFirst := group.Items.First(); hasFirst {
-				target = first.Ref()
-			}
-		}
-	}
+	label, onCollapsed := CollapsedGroupLabel(selected)
 	n.groupCollapsed = false
 	n.collapsed = n.expandAllCollapsedMap()
-	return n.rebuild().restoreSelection(target)
+	n = n.rebuild()
+	if onCollapsed {
+		if ref, ok := n.groupRowTarget(label); ok {
+			target = ref
+		}
+	}
+	return n.restoreSelection(target)
 }
 
 func (n Nav) selectedGroup() (string, bool) {
 	if rec, ok := n.Selected(); ok {
-		if label, isGroup := CollapsedGroupLabel(rec); isGroup {
+		if label, isGroup := GroupRowLabel(rec); isGroup {
 			return label, true
 		}
 	}
@@ -220,6 +221,12 @@ func (n Nav) selectedGroup() (string, bool) {
 				continue
 			}
 			expanded = true
+			if n.HasGroupHeadingRow(group) {
+				if cursor == 0 {
+					return group.Label, true
+				}
+				cursor--
+			}
 			if cursor < group.Items.Len() {
 				return group.Label, true
 			}
@@ -593,9 +600,12 @@ func (n Nav) openGroupItems() RecordSet {
 		for _, group := range sec.groups {
 			if n.GroupExpanded(group.Label) {
 				expanded = true
+				if n.HasGroupHeadingRow(group) {
+					groups = append(groups, NewGroup("", NewRecordSet([]Record{n.groupRowRecord(group, false)}, nil)))
+				}
 				groups = append(groups, group)
 			} else if !group.Items.Empty() {
-				groups = append(groups, NewGroup("", NewRecordSet([]Record{n.collapsedGroupRecord(group)}, nil)))
+				groups = append(groups, NewGroup("", NewRecordSet([]Record{n.groupRowRecord(group, true)}, nil)))
 			}
 		}
 		if expanded {

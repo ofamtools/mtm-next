@@ -110,7 +110,8 @@ func TestPanesFocusProjectAndPane(t *testing.T) {
 	}
 	h.selectRow(artifact.Title())
 	h.key("enter")
-	if route := h.focusPage().Route(); route.Ref == nil || *route.Ref != artifact.Ref() {
+	// An unread artifact opens the workspace of the pane it is unread for.
+	if route := h.focusPage().Route(); route.Ref == nil || *route.Ref != f.build.Ref() || route.View == "show" {
 		t.Fatalf("unread item opened %s", route.Key())
 	}
 	h.key("h")

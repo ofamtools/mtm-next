@@ -162,6 +162,7 @@
   {"nounKind": "list", "mode": "panes-nav", "keys": ["l"], "verb": "list.toggleGroup", "when": "facts.onCollapsedGroup", "hint": "expand group"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["l"], "verb": "page.focusRight", "when": "!facts.onCollapsedGroup", "hint": "focus the selection"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["z", "c"], "verb": "list.collapseGroup", "when": "facts.canCollapseGroup", "hint": "collapse group"},
+  {"nounKind": "list", "mode": "panes-nav", "keys": ["z", "a"], "verb": "list.toggleGroup", "when": "facts.canToggleGroup", "hint": "toggle group"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["z", "o"], "verb": "list.expandGroups", "when": "facts.hasCollapsedGroups", "hint": "expand groups"},
   {"nounKind": "list", "mode": "panes-nav", "keys": ["alt+t"], "verb": "pane.openSideTerm", "when": "facts.recordTabHostKind == \"pane\"", "hint": "open side terminal"},
   {"nounKind": "list", "mode": "portal-turn-nav", "keys": ["N"], "verb": "portal.navSettings", "hint": "navigation settings"},

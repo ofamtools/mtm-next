@@ -229,6 +229,8 @@ func (r Region) BindingFacts() Map {
 	out["atTop"], out["atBottom"] = window.AtTop(), window.AtBottom()
 	out["onCollapsedGroup"] = r.nav.OnCollapsedGroup()
 	out["canCollapseGroup"] = r.nav.CanCollapseGroup()
+	out["canToggleGroup"] = r.nav.CanToggleGroup()
+	out["onGroupRow"] = r.nav.OnGroupRow()
 	out["hasCollapsedGroups"] = r.nav.HasCollapsedGroups()
 	if r.onSelect != nil || r.onCommit != nil {
 		out["acceptsSelection"] = true

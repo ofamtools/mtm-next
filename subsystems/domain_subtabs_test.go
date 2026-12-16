@@ -195,6 +195,9 @@ func TestLivePanesPreviewKeepsOpenedSubTabs(t *testing.T) {
 	_, proto := openPrototypeStore(t)
 	f := seedPanes(t, proto)
 	setSetting(t, proto, "panes.paneView", "terminal")
+	// The cursor walks straight between pane rows, never resting on a
+	// routeless group heading that would clear the preview slot.
+	setSetting(t, proto, "panes.focusableGroupHeaders", false)
 	h := mountPanes(t, proto)
 	focusKeys := func() []string { return innerRouteKeys(h.region("focus")) }
 	command := func(verb string, args values.Args) {

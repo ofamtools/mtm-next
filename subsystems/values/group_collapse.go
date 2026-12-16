@@ -171,16 +171,17 @@ func (n Nav) ToggleGroup(label string) Nav {
 	n.collapsed[label] = wasExpanded
 	n = n.rebuild()
 	if !wasExpanded {
-		if group, found := n.GroupForLabel(label); found {
-			if first, ok := group.Items.First(); ok {
-				return n.restoreSelection(first.Ref())
-			}
+		if ref, ok := n.groupRowTarget(label); ok {
+			return n.restoreSelection(ref)
 		}
 	}
 	return n.restoreSelection(collapsedGroupRef(label))
 }
 
-func (n Nav) collapsedGroupRecord(group Group) Record {
+// groupRowRecord is the selectable row of a group: its one-line summary when
+// collapsed, or its heading when open. Both share one ref, so the cursor
+// stays put when the row folds either way.
+func (n Nav) groupRowRecord(group Group, collapsed bool) Record {
 	title := CollapsedGroupTitle(group)
 	count := group.Items.Len()
 	if first, ok := group.Items.First(); ok && n.IsProjectHeader(first) {
@@ -194,7 +195,7 @@ func (n Nav) collapsedGroupRecord(group Group) Record {
 		"groupLabel":     group.Label,
 		"groupTitle":     title,
 		"groupCount":     count,
-		"groupCollapsed": true,
+		"groupCollapsed": collapsed,
 		"groupUnread":    group.unread,
 		"action":         Command{Verb: "list.toggleGroup", Args: Args{"label": group.Label}},
 	}

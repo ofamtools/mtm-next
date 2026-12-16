@@ -19,21 +19,23 @@ const (
 
 // PaneFocusConfig describes the scoped sections and the link rows above them.
 type PaneFocusConfig struct {
-	ShowUnreadSetting      string            `json:"showUnreadSetting,omitempty"`
-	CollapseUnreadSetting  string            `json:"collapseUnreadSetting,omitempty"`
-	UnfocusedUnreadLabel   string            `json:"unfocusedUnreadLabel,omitempty"`
-	PaneGlyphsSetting      string            `json:"paneGlyphsSetting,omitempty"`
-	ShowOtherUnreadSetting string            `json:"showOtherUnreadSetting,omitempty"`
-	Palette                []string          `json:"palette,omitempty"`
-	UnreadTypes            []PaneExtraConfig `json:"unreadTypes,omitempty"`
-	TurnKind               string            `json:"turnKind,omitempty"`
-	BackAll                GroupItemConfig   `json:"backAll,omitzero"`
-	BackProject            GroupItemConfig   `json:"backProject,omitzero"`
-	OtherProjects          string            `json:"otherProjects,omitempty"`
-	OtherPanes             string            `json:"otherPanes,omitempty"`
-	UnreadLabel            string            `json:"unreadLabel,omitempty"`
-	CollectionView         string            `json:"collectionView,omitempty"`
-	EverywhereLabel        string            `json:"everywhereLabel,omitempty"`
+	ShowUnreadSetting       string            `json:"showUnreadSetting,omitempty"`
+	CollapseUnreadSetting   string            `json:"collapseUnreadSetting,omitempty"`
+	UnreadViewSetting       string            `json:"unreadViewSetting,omitempty"`
+	KeepUnreadListedSetting string            `json:"keepUnreadListedSetting,omitempty"`
+	UnfocusedUnreadLabel    string            `json:"unfocusedUnreadLabel,omitempty"`
+	PaneGlyphsSetting       string            `json:"paneGlyphsSetting,omitempty"`
+	ShowOtherUnreadSetting  string            `json:"showOtherUnreadSetting,omitempty"`
+	Palette                 []string          `json:"palette,omitempty"`
+	UnreadTypes             []PaneExtraConfig `json:"unreadTypes,omitempty"`
+	TurnKind                string            `json:"turnKind,omitempty"`
+	BackAll                 GroupItemConfig   `json:"backAll,omitzero"`
+	BackProject             GroupItemConfig   `json:"backProject,omitzero"`
+	OtherProjects           string            `json:"otherProjects,omitempty"`
+	OtherPanes              string            `json:"otherPanes,omitempty"`
+	UnreadLabel             string            `json:"unreadLabel,omitempty"`
+	CollectionView          string            `json:"collectionView,omitempty"`
+	EverywhereLabel         string            `json:"everywhereLabel,omitempty"`
 }
 
 type panesFocus struct {
@@ -46,6 +48,8 @@ type panesFocus struct {
 	showOtherUnread    bool
 	showUnread         bool
 	collapseUnread     bool
+	unreadOwnView      bool
+	keepUnreadListed   bool
 	showSwitches       bool
 	scopeExpandedLabel string
 }
@@ -55,10 +59,12 @@ func (c PaneFocusConfig) state(settings SettingsReader) panesFocus {
 		return key != "" && (settings == nil || settings.Bool(key, true))
 	}
 	return panesFocus{
-		showPaneGlyphs:  enabled(c.PaneGlyphsSetting),
-		showUnread:      enabled(c.ShowUnreadSetting),
-		collapseUnread:  enabled(c.CollapseUnreadSetting),
-		showOtherUnread: enabled(c.ShowOtherUnreadSetting),
+		showPaneGlyphs:   enabled(c.PaneGlyphsSetting),
+		showUnread:       enabled(c.ShowUnreadSetting),
+		collapseUnread:   enabled(c.CollapseUnreadSetting),
+		unreadOwnView:    enabled(c.UnreadViewSetting),
+		keepUnreadListed: enabled(c.KeepUnreadListedSetting),
+		showOtherUnread:  enabled(c.ShowOtherUnreadSetting),
 	}
 }
 
@@ -482,13 +488,11 @@ func (s *panesNavState) paneGroups() []Group {
 	return groups
 }
 
-func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other func(Record) bool) ([]Group, error) {
-	var panes []Record
-	for _, pane := range s.livePanes() {
-		if inside(pane) || (s.showOtherUnread && other(pane)) {
-			panes = append(panes, pane)
-		}
-	}
+// unreadByPane reads the unread records of every live pane and of its turns,
+// filed under the pane and ranked. It is read once per projection so the
+// Unread section and the panes list agree on the panes it holds.
+func (s *panesNavState) unreadByPane() (map[Ref][]Record, error) {
+	panes := s.livePanes()
 	cfg := s.config.Focus
 	kinds := make([]string, 0, len(cfg.UnreadTypes))
 	for _, entry := range cfg.UnreadTypes {
@@ -507,12 +511,8 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 	if err != nil {
 		return nil, err
 	}
-	type paneUnreadBucket struct {
-		pane Record
-		rows []Record
-	}
-	var relatedBuckets, otherBuckets []paneUnreadBucket
-	for _, pane := range s.config.Rank.Rank(panes) {
+	out := map[Ref][]Record{}
+	for _, pane := range panes {
 		ref := pane.Ref()
 		byRef := map[Ref]Record{}
 		sources := append([]Ref{ref}, activityRefs(turns[ref][cfg.TurnKind])...)
@@ -520,7 +520,7 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 			for _, kind := range kinds {
 				for _, rec := range items[source][kind] {
 					if rec.Kind() == kind && kind != s.config.paneKind() && s.config.Rank.IsUnread(rec) && s.presetMatches(rec) {
-						byRef[rec.Ref()] = rec.WithAncestry(paneUnreadOwner, ref)
+						byRef[rec.Ref()] = s.unreadRow(rec, ref)
 					}
 				}
 			}
@@ -530,10 +530,47 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 		}
 		rows := slices.Collect(maps.Values(byRef))
 		slices.SortFunc(rows, func(a, b Record) int { return strings.Compare(a.Ref().String(), b.Ref().String()) })
-		rows = s.config.Rank.Rank(rows)
-		if inside(pane) {
+		out[ref] = s.config.Rank.Rank(rows)
+	}
+	return out, nil
+}
+
+// readUnread fills the unread rows of the projection when an Unread section shows.
+func (s *panesNavState) readUnread() {
+	s.unreadRows, s.unreadErr = nil, nil
+	if s.showUnread || !s.focusRef.IsZero() {
+		s.unreadRows, s.unreadErr = s.unreadByPane()
+	}
+}
+
+// heldPanes are the top-level panes the Unread section shows, which the panes
+// list keeps even when its own filter would drop them.
+func (s *panesNavState) heldPanes() map[Ref]bool {
+	if !s.keepUnreadListed {
+		return nil
+	}
+	held := map[Ref]bool{}
+	for _, pane := range s.livePanes() {
+		if _, child := s.config.ParentPane(pane); !child && len(s.unreadRows[pane.Ref()]) > 0 {
+			held[pane.Ref()] = true
+		}
+	}
+	return held
+}
+
+func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other func(Record) bool) ([]Group, error) {
+	type paneUnreadBucket struct {
+		pane Record
+		rows []Record
+	}
+	var relatedBuckets, otherBuckets []paneUnreadBucket
+	for _, pane := range s.config.Rank.Rank(s.livePanes()) {
+		rows := s.unreadRows[pane.Ref()]
+		switch {
+		case len(rows) == 0:
+		case inside(pane):
 			relatedBuckets = append(relatedBuckets, paneUnreadBucket{pane: pane, rows: rows})
-		} else {
+		case s.showOtherUnread && other(pane):
 			otherBuckets = append(otherBuckets, paneUnreadBucket{pane: pane, rows: rows})
 		}
 	}
@@ -575,7 +612,35 @@ func (s *panesNavState) unreadGroups(title, otherTitle string, inside, other fun
 	}
 	appendUnread(otherTitle, otherBuckets)
 	appendUnread(title, relatedBuckets)
-	return groups, nil
+	return groups, s.unreadErr
+}
+
+// unreadRow files rec under the pane it is unread for and, when the unread
+// type declares one, routes it to its own page instead of Show.
+func (s *panesNavState) unreadRow(rec Record, owner Ref) Record {
+	rec = rec.WithAncestry(paneUnreadOwner, owner)
+	if !s.unreadOwnView {
+		return rec
+	}
+	for _, entry := range s.config.Focus.UnreadTypes {
+		if entry.Kind != rec.Kind() {
+			continue
+		}
+		switch view := entry.View; {
+		case entry.ViewOwner:
+			if view == "" {
+				view = s.paneView
+			}
+			if view != "" {
+				target := owner
+				return rec.WithDefaultRoute(Route{View: view, Ref: &target})
+			}
+		case view != "":
+			return rec.WithDefaultRoute(rec.Route(view))
+		}
+		return rec
+	}
+	return rec
 }
 
 // IsProjectHeader identifies a selectable project heading in its own group.

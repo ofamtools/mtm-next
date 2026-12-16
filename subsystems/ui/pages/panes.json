@@ -54,6 +54,21 @@
                 "group": "UI Elements"
               },
               {
+                "key": "panes.focusableGroupHeaders",
+                "label": "Selectable group headings",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.keepUnreadPanesListed",
+                "label": "Keep unread panes in the panes list",
+                "group": "UI Elements"
+              },
+              {
+                "key": "panes.unreadOpensOwnView",
+                "label": "Unread rows open their own page",
+                "group": "UI Elements"
+              },
+              {
                 "key": "panes.focusShowOtherUnread",
                 "label": "Other unread (when focused)",
                 "group": "UI Elements"
@@ -133,6 +148,7 @@
           "projectView": "project-live",
           "projectViewSetting": "panes.projectView",
           "selectableProjectsSetting": "panes.selectableProjects",
+          "headingRowsSetting": "panes.focusableGroupHeaders",
           "paneView": "pane-workspace",
           "paneViewSetting": "panes.paneView",
           "showExtrasSetting": "panes.showExtrasByDefault",
@@ -296,6 +312,8 @@
             "paneGlyphsSetting": "panes.paneGlyphs",
             "showUnreadSetting": "panes.showUnreadSection",
             "collapseUnreadSetting": "panes.collapseUnreadGroups",
+            "unreadViewSetting": "panes.unreadOpensOwnView",
+            "keepUnreadListedSetting": "panes.keepUnreadPanesListed",
             "unfocusedUnreadLabel": "Unread",
             "showOtherUnreadSetting": "panes.focusShowOtherUnread",
             "palette": ["◈", "◆", "▲", "●", "■", "✦", "❖", "◉", "★", "✚", "♦", "✧", "◐", "◑", "◒", "◓", "✪", "✺", "❂", "✹", "✵", "⬟", "⬢", "⬣"],
@@ -308,14 +326,14 @@
             "collectionView": "panes_collection",
             "everywhereLabel": "Everywhere ({title})",
             "unreadTypes": [
-              {"kind": "artifact", "glyph": "◇", "tone": "accent"},
-              {"kind": "document", "glyph": "▤", "tone": "info"},
-              {"kind": "ui.page", "glyph": "¶", "tone": "success"},
-              {"kind": "question", "glyph": "?", "tone": "warning"},
-              {"kind": "lane", "glyph": "≡", "tone": "accent"},
-              {"kind": "task", "glyph": "☐", "tone": "info"},
-              {"kind": "command", "glyph": "$", "tone": "info"},
-              {"kind": "context", "glyph": "↗", "tone": "info"}
+              {"kind": "artifact", "glyph": "◇", "tone": "accent", "viewOwner": true},
+              {"kind": "document", "glyph": "▤", "tone": "info", "view": "document"},
+              {"kind": "ui.page", "glyph": "¶", "tone": "success", "view": "ui_page"},
+              {"kind": "question", "glyph": "?", "tone": "warning", "view": "question"},
+              {"kind": "lane", "glyph": "≡", "tone": "accent", "view": "lane"},
+              {"kind": "task", "glyph": "☐", "tone": "info", "view": "project-live"},
+              {"kind": "command", "glyph": "$", "tone": "info", "viewOwner": true},
+              {"kind": "context", "glyph": "↗", "tone": "info", "view": "context_item"}
             ]
           },
           "rank": {

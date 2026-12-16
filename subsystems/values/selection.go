@@ -25,7 +25,7 @@ func (r Region) selectionCapabilities() []Capability {
 		return []Capability{r.collectionCapability("picker.search", "filter options", Region.searchPicker), {
 			Name: "list.accept", Hint: "select", Owner: r.Ref(),
 			Apply: func(rs RunState, _ Args) RunState {
-				if IsCollapsedGroupRow(rec) {
+				if _, groupRow := GroupRowLabel(rec); groupRow {
 					if action, hasAction := rec.RouteAction(); hasAction {
 						action.Owner = r.Ref()
 						return rs.Invoke(action)
