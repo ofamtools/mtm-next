@@ -105,7 +105,11 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		return rs.Fail(err)
 	}
 	projRef, _ := args.Ref("project")
-	repoPath := strings.TrimSpace(args.String("repoPath", ""))
+	repoPath := cmp.Or(strings.TrimSpace(args.String("repoPath", "")), strings.TrimSpace(args.String("cwd", "")))
+	launch, err := p.pipelineLaunchArgs(args)
+	if err != nil {
+		return rs.Fail(err)
+	}
 	if len(tasks) > 0 && p.reader != nil {
 		if taskRec, lerr := p.reader.Load(tasks[0]); lerr == nil {
 			if projRef.IsZero() {
@@ -131,20 +135,7 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		}
 	}
 
-	var requireQA *bool
-	if _, hasExplicit := args["requireQA"]; hasExplicit {
-		requireQA = pipeline.Bool(args.Bool("requireQA", true))
-	} else if !cfgRef.IsZero() {
-		if cfgRec, lerr := p.reader.Load(cfgRef); lerr == nil {
-			if b, ok := cfgRec.Field("defaultRequireQA").AsBool(); ok {
-				requireQA = pipeline.Bool(b)
-			}
-		}
-	}
-
-	if requireQA == nil && !cfgRef.IsZero() {
-		requireQA = pipeline.Bool(p.settings.Bool("pipeline.qa.defaultRequired", true))
-	}
+	requireQA := p.pipelineStartRequireQA(args, cfgRef, pipeRef)
 
 	overrides, overridesRaw, err := decodeStageOverridesArg(args["overrides"])
 	if err != nil {
@@ -175,10 +166,12 @@ func (p *Prototype) stepPipelineStart(rs values.RunState, args values.Args) valu
 		TrialBin:     strings.TrimSpace(args.String("trialBin", "")),
 		Stages:       stages,
 		Overrides:    overrides,
+		KickoffPane:  p.kickoffPaneRef(rs, args),
 	}
+	launch.apply(&spec)
 
 	actor := callActorID(rs, args)
-	kickoffPane := p.kickoffPaneRef(rs, args)
+	kickoffPane := spec.KickoffPane
 	autoLane := laneRef.IsZero() && p.settings.Bool("pipeline.lane.autoCreate", true)
 	if autoLane {
 		if spec.LaneRef, err = p.createRunLane(spec, kickoffPane, actor); err != nil {
@@ -288,14 +281,14 @@ func (p *Prototype) createRunLane(spec pipeline.RunSpec, kickoffPane values.Ref,
 	return lane.Ref(), nil
 }
 
-// linkStartedRun stores the kickoff pane and raw overrides on the run.
+// linkStartedRun relates the kickoff pane (already stored on the run at creation, so
+// stage 1 sees it) and stores the raw overrides on the run.
 func (p *Prototype) linkStartedRun(run pipeline.Run, kickoffPane values.Ref, overridesRaw, actor string) (pipeline.Run, error) {
 	patch := values.Map{}
 	if overridesRaw != "" {
 		patch["overrides"] = overridesRaw
 	}
 	if !kickoffPane.IsZero() {
-		patch["kickoffPane"] = kickoffPane
 		if _, err := p.records.RelateEdge(run.Ref(), "kickoffPane", kickoffPane, actor); err != nil {
 			return run, err
 		}

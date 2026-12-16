@@ -25,6 +25,42 @@
         "description": "pipeline config preset supplying pipeline, agent, model, contexts, and stage overrides"
       },
       {
+        "name": "harness",
+        "type": "string",
+        "description": "harness slug or harness ref for agent stages; beats config and stage defaults, loses to per-stage overrides"
+      },
+      {
+        "name": "model",
+        "type": "string",
+        "description": "model slug or model ref for agent stages; beats config and stage defaults, loses to per-stage overrides"
+      },
+      {
+        "name": "agentProfile",
+        "type": "ref",
+        "refKinds": [
+          "agent.profile"
+        ],
+        "description": "agent profile (ref or slug) for agent stages; beats config and stage defaults, loses to per-stage overrides"
+      },
+      {
+        "name": "prompt",
+        "type": "string",
+        "description": "extra instructions appended to every agent stage prompt"
+      },
+      {
+        "name": "contextPreset",
+        "type": "ref",
+        "refKinds": [
+          "context.preset"
+        ],
+        "description": "context preset (ref or slug) added to every agent stage's contexts"
+      },
+      {
+        "name": "cwd",
+        "type": "string",
+        "description": "working directory for the run; used when repoPath is empty"
+      },
+      {
         "name": "tasks",
         "type": "list",
         "description": "list of task refs this run executes"

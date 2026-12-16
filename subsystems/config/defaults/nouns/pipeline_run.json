@@ -207,6 +207,43 @@
       "description": "Per-run JSON stage override map layered over config and phase defaults"
     },
     {
+      "name": "harness",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Run-level harness for agent stages; per-stage overrides still win"
+    },
+    {
+      "name": "model",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Run-level model for agent stages; per-stage overrides still win"
+    },
+    {
+      "name": "agentProfile",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "agent.profile"
+      ],
+      "description": "Run-level agent profile for agent stages; per-stage overrides still win"
+    },
+    {
+      "name": "appendPrompt",
+      "shareableAsContext": true,
+      "type": "string",
+      "showFormat": "markdown",
+      "description": "Run-level instructions appended to every agent stage prompt"
+    },
+    {
+      "name": "contextPreset",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "context.preset"
+      ],
+      "description": "Run-level context preset added to every agent stage"
+    },
+    {
       "name": "summary",
       "shareableAsContext": true,
       "type": "string",
