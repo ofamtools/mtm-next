@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -84,5 +86,56 @@ func TestPurgeSchedulerUsesSettingsAndThrottle(t *testing.T) {
 	srv.pollArchivedPurge(context.Background(), now.Add(2*archivePurgeInterval))
 	if _, err := store.Get(starred); !errors.Is(err, data.ErrNotFound) {
 		t.Fatalf("explicitly included starred record was retained: %v", err)
+	}
+}
+
+func TestWALCheckpointTruncatesAndRespectsSetting(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "wal-test.db")
+	store, err := data.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+
+	actor := core.Actor{Kind: "user", ID: "owner"}
+	for i := 0; i < 10; i++ {
+		if _, _, err := store.Create(data.CreateInput{
+			Kind:   "note",
+			Fields: map[string]any{"title": "wal test", "body": string(make([]byte, 4096))},
+		}, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	walPath := dbPath + "-wal"
+	before, err := os.Stat(walPath)
+	if err != nil || before.Size() == 0 {
+		t.Fatalf("expected nonempty WAL file before checkpoint, err=%v stat=%v", err, before)
+	}
+
+	settings := purgeSettings{"records.autoCheckpointWAL": false}
+	var reads int
+	srv := &Server{cfg: Config{Store: store, Settings: func() (SettingsReader, error) {
+		reads++
+		return settings, nil
+	}}}
+	now := time.Now().UTC()
+
+	// Disabled setting skips truncation.
+	srv.pollWALCheckpoint(context.Background(), now)
+	if after, err := os.Stat(walPath); err != nil || after.Size() == 0 {
+		t.Fatalf("disabled checkpoint truncated WAL unexpectedly: err=%v stat=%v", err, after)
+	}
+
+	// Throttled within one interval.
+	settings["records.autoCheckpointWAL"] = true
+	srv.pollWALCheckpoint(context.Background(), now.Add(walCheckpointInterval-time.Nanosecond))
+	if reads != 1 {
+		t.Fatalf("settings read %d times inside one interval, want 1", reads)
+	}
+
+	// Enabled after interval truncates the WAL to zero bytes.
+	srv.pollWALCheckpoint(context.Background(), now.Add(walCheckpointInterval))
+	if after, err := os.Stat(walPath); err == nil && after.Size() != 0 {
+		t.Fatalf("WAL size after checkpoint = %d, want 0", after.Size())
 	}
 }

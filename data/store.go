@@ -148,7 +148,7 @@ func Open(dsn string) (*Store, error) {
 		db.SetMaxOpenConns(4)
 		db.SetMaxIdleConns(2)
 		db.SetConnMaxIdleTime(2 * time.Minute)
-		if _, err := db.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-8000;"); err != nil {
+		if _, err := db.Exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-8000; PRAGMA journal_size_limit=67108864;"); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("data: enable WAL on %s: %w", dsn, err)
 		}

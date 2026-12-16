@@ -1,7 +1,9 @@
 package data
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"ofam.dev/ochazuke/core"
@@ -76,6 +78,21 @@ func (s *Store) PurgeArchivedPurgeable(olderThan time.Duration, now time.Time, o
 		return PurgeResult{ByKind: map[string]int{}}, err
 	}
 	return result, nil
+}
+
+// CheckpointWAL runs PRAGMA wal_checkpoint(TRUNCATE) on file-backed stores so
+// long-lived daemons do not let the SQLite WAL file grow unboundedly on disk.
+func (s *Store) CheckpointWAL(ctx context.Context) (busy, logFrames, checkpointed int, err error) {
+	if s == nil || s.memory || s.db == nil {
+		return 0, 0, 0, nil
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := s.db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logFrames, &checkpointed); err != nil {
+		return 0, 0, 0, fmt.Errorf("data: wal checkpoint: %w", err)
+	}
+	return busy, logFrames, checkpointed, nil
 }
 
 func (r *PurgeResult) add(kind string, count int) {

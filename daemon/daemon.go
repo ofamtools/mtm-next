@@ -139,14 +139,15 @@ type Server struct {
 	startedAt  time.Time
 	generation int // exec generation: 1 fresh, handoff+1 after an upgrade
 
-	mu               sync.Mutex
-	lastArchivePurge time.Time // protected by mu
-	panes            map[string]*paneMeta
-	unixLn           net.Listener
-	httpLn           net.Listener
-	httpSrv          *http.Server
-	mdWeb            *mdweb.Handler
-	mcpURL           string
+	mu                sync.Mutex
+	lastArchivePurge  time.Time // protected by mu
+	lastWALCheckpoint time.Time // protected by mu
+	panes             map[string]*paneMeta
+	unixLn            net.Listener
+	httpLn            net.Listener
+	httpSrv           *http.Server
+	mdWeb             *mdweb.Handler
+	mcpURL            string
 	// tsSrv serves the web routes on the Tailscale address; nil when off.
 	tsSrv        *http.Server
 	tailscaleURL string

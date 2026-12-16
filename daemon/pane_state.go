@@ -310,4 +310,5 @@ func (s *Server) afterSchedulerTick(ctx context.Context, now time.Time) {
 	s.reconcileUnheldPanes(staleUnheldPaneGrace, "pane process no longer running")
 	s.queueWatch.pollScheduled(ctx, now)
 	s.pollArchivedPurge(ctx, now)
+	s.pollWALCheckpoint(ctx, now)
 }
