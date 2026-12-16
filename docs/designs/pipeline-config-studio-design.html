@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipeline Config Studio, Machine Scan &amp; Portable Preset Bundles — Design</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root { --bg:#12171e; --surface:#1a212b; --surface-2:#222c38; --border:#2f3d4d; --text:#e8edf2; --muted:#98a6b5;
+          --accent:#7cc4fa; --green:#7ee787; --amber:#f2cc60; --rose:#ff7b72; --purple:#d2a8ff; }
+  * { box-sizing: border-box; }
+  body { max-width: 74rem; margin: 2rem auto 4rem; padding: 0 1.25rem; background: var(--bg); color: var(--text);
+         font: 15px/1.6 system-ui, -apple-system, sans-serif; }
+  h1,h2,h3 { line-height:1.25; margin:1.5rem 0 .6rem; }
+  h2 { font-size:1.3rem; border-bottom:1px solid var(--border); padding-bottom:.35rem; }
+  code { background:var(--surface-2); color:#a8e4bb; padding:.1rem .35rem; border-radius:4px; font:13px/1.4 ui-monospace,Menlo,monospace; }
+  pre { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.9rem 1rem; overflow-x:auto;
+        font:12.5px/1.45 ui-monospace,Menlo,monospace; color:#d6e2ef; }
+  .subtitle { color:var(--muted); margin-top:-.25rem; }
+  .controls { display:flex; flex-wrap:wrap; gap:.65rem; align-items:center; padding:.75rem 1rem; background:var(--surface);
+              border:1px solid var(--border); border-radius:8px; margin:1rem 0 1.25rem; position:sticky; top:.5rem; z-index:10; }
+  input[type=search] { background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:.35rem .65rem; min-width:15rem; font:inherit; }
+  label.toggle { display:inline-flex; gap:.35rem; color:var(--muted); cursor:pointer; align-items:center; }
+  .pill { display:inline-block; font-size:11px; font-weight:600; letter-spacing:.04em; padding:.1rem .45rem; border-radius:999px; margin-left:.35rem; vertical-align:middle; }
+  .INTERNAL { background:#1f3a2a; color:var(--green); }
+  .CROSS-TYPE { background:#3a321a; color:var(--amber); }
+  .CROSS-SUBSYSTEM { background:#3a1f24; color:var(--rose); }
+  .NEW { background:#2a2440; color:var(--purple); }
+  .EXISTS { background:#1d2f40; color:var(--accent); }
+  .CONFIG { background:#283039; color:var(--muted); }
+  .kw-file { color:var(--accent); font-weight:600; }
+  .kw-type { color:var(--purple); font-weight:600; }
+  .kw-func { color:var(--green); font-weight:600; }
+  .kw-field { color:var(--amber); }
+  .index ul { list-style:none; padding-left:1.1rem; margin:.15rem 0; }
+  .index > ul { padding-left:0; }
+  .index a { color:var(--text); text-decoration:none; }
+  .index a:hover { color:var(--accent); }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:.8rem 1rem; margin:.7rem 0; }
+  .card h3 { margin:.1rem 0 .4rem; font-size:1.02rem; }
+  .card .path { color:var(--muted); font-size:12.5px; }
+  .calls li { margin:.1rem 0; }
+  table { border-collapse:collapse; width:100%; margin:.5rem 0 1rem; font-size:13.5px; }
+  th,td { border:1px solid var(--border); padding:.35rem .55rem; text-align:left; vertical-align:top; }
+  th { background:var(--surface-2); }
+  mark { background:#5a4a12; color:inherit; }
+  .hidden { display:none; }
+  .dots { font:14px ui-monospace,Menlo,monospace; }
+  .g{color:var(--green)} .a{color:var(--accent)} .m{color:var(--muted)} .r{color:var(--rose)} .y{color:var(--amber)} .p{color:var(--purple)}
+</style>
+</head>
+<body>
+<h1>Pipeline Config Studio, Machine Scan &amp; Portable Preset Bundles</h1>
+<p class="subtitle">mtm-next · 2026-12-16 · Lane A <code>feat/pipeline-config-studio</code> (code) · Lane B <code>lane:272cc12774e1</code> <code>feat/pipeline-setup-skill-docs</code> (skill, README, this doc)</p>
+
+<div class="controls">
+  <input type="search" id="filter" placeholder="Filter cards…">
+  <input type="search" id="hl" placeholder="Highlight (no filter)…">
+  <label class="toggle"><input type="checkbox" id="xonly"> Cross-boundary only</label>
+</div>
+
+<h2>Goal</h2>
+<p>A person or agent on a brand-new machine goes from <code>git clone</code> to a running pipeline without guessing:
+install, find the machine's real model slugs, open one studio to edit every preset, and carry the whole setup to the next machine as one JSON file.</p>
+<table>
+<tr><th>Step</th><th>Command</th><th>Studio button</th></tr>
+<tr><td>Install</td><td><code>go build -o ~/bin/mtm-next ./cmd/mtm-next</code></td><td>—</td></tr>
+<tr><td>Wire</td><td><code>mtm-next setup sync</code></td><td>—</td></tr>
+<tr><td>Scan</td><td><code>pipeline.machine.scan</code></td><td>Scan Machine</td></tr>
+<tr><td>Seed</td><td><code>pipeline.presets.seed</code></td><td>Seed Defaults</td></tr>
+<tr><td>Edit</td><td><code>mtm-next --live --view pipeline_config</code></td><td>—</td></tr>
+<tr><td>Carry</td><td><code>pipeline.presets.export</code> / <code>.import</code></td><td>Export Bundle</td></tr>
+<tr><td>Run</td><td><code>pipeline.start</code></td><td>Start Pipeline</td></tr>
+</table>
+
+<h2>Flow</h2>
+<pre class="mermaid">
+flowchart LR
+  CLI["mtm-next --live --view X"] --> RO["route.open {view:X}"]
+  RO --> PC["pipeline_config page (JSON)"]
+  PC -- Scan Machine --> SCAN["pipeline.machine.scan"]
+  PC -- Seed Defaults --> SEED["pipeline.presets.seed"]
+  PC -- Export Bundle --> EXP["pipeline.presets.export"]
+  PC -- Start Pipeline --> START["pipeline.start"]
+  SCAN --> PROBE["ext: CLI configs + live probes"]
+  SCAN --> REPO["ext: repo docs + skills"]
+  PROBE --> STORE[("data store: model, context.preset")]
+  REPO --> STORE
+  SEED --> STORE
+  EXP --> FILE["bundle.json (schemaVersion 1)"]
+  FILE --> IMP["pipeline.presets.import (other machine)"]
+  IMP --> STORE
+  STORE --> RESOLVE["pipeline.ResolvePlan"]
+  START --> RESOLVE
+</pre>
+
+<h2>Symbol Index</h2>
+<div class="index">
+<ul>
+ <li><span class="kw-file">cmd/mtm-next/main.go</span> <span class="pill NEW">NEW</span>
+  <ul><li>flag <span class="kw-field">--view</span> → <a href="#c-view">start-up route</a></li></ul></li>
+ <li><span class="kw-file">subsystems/ui/pages/pipeline_config.json</span> <span class="pill CONFIG">CONFIG</span>
+  <ul><li><span class="kw-field">regions.types.source.kinds</span>, <span class="kw-field">richHeader.actions</span> → <a href="#c-page">studio page</a></li></ul></li>
+ <li><span class="kw-file">defaults/verbs/pipelines.json</span> <span class="pill CONFIG">CONFIG</span>
+  <ul><li><span class="kw-func">pipeline.machine.scan</span>, <span class="kw-func">pipeline.presets.export</span>, <span class="kw-func">pipeline.presets.import</span> → <a href="#c-verbs">verb rows</a></li></ul></li>
+ <li><span class="kw-file">subsystems/pipeline_steps.go</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-func">stepPipelineMachineScan</span>, <span class="kw-func">stepPipelinePresetsExport</span>, <span class="kw-func">stepPipelinePresetsImport</span> <span class="pill NEW">NEW</span> → <a href="#c-steps">step handlers</a></li></ul></li>
+ <li><span class="kw-file">subsystems/pipeline</span> (scan / bundle files named by Lane A) <span class="pill NEW">NEW</span>
+  <ul><li><span class="kw-type">MachineScan</span> → <a href="#c-scan">scan</a></li>
+      <li><span class="kw-type">PresetBundle</span> + <span class="kw-func">Export</span>, <span class="kw-func">Import</span> → <a href="#c-bundle">bundle</a></li></ul></li>
+ <li><span class="kw-file">ext/</span> adapters <span class="pill NEW">NEW</span>
+  <ul><li>CLI config readers, <span class="kw-func">opencode models</span>, <span class="kw-func">o-ai</span> probes, repo file reader → <a href="#c-ext">I/O</a></li></ul></li>
+ <li><span class="kw-file">data/nouns/*.json</span> + <span class="kw-file">subsystems/config/defaults/nouns/*.json</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-type">model</span>, <span class="kw-type">harness</span>, <span class="kw-type">agent.profile</span>, <span class="kw-type">context.preset</span>, <span class="kw-type">pipeline.phase</span>, <span class="kw-type">pipeline</span>, <span class="kw-type">pipeline.config</span> → <a href="#c-nouns">records</a></li></ul></li>
+ <li><span class="kw-file">subsystems/pipeline/preset.go</span> <span class="pill EXISTS">EXISTS</span>
+  <ul><li><span class="kw-func">ResolvePlan</span> → <a href="#c-resolve">cascade</a></li></ul></li>
+ <li><span class="kw-file">setup/assets/skills/mtm-pipeline/SKILL.md</span> + <span class="kw-file">README.md</span> <span class="pill NEW">DOCS</span>
+  <ul><li>Step 1 → 2 → 3 recipes → <a href="#c-docs">docs</a></li></ul></li>
+</ul>
+</div>
+
+<h2>Detail cards</h2>
+
+<div class="card" id="c-view" data-x="1"><h3><span class="kw-field">--view</span> start-up flag<span class="pill NEW">NEW</span></h3>
+<div class="path">cmd/mtm-next/main.go</div>
+<p>Opens any page or index at start-up by sending the same <code>route.open {"view": X}</code> a key binding sends. No per-page code: <code>pipeline_config</code>, <code>pipelines</code>, <code>index:model</code> all go through one route.</p>
+<ul class="calls"><li><code>route.open</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> (entrypoint → ui)</li></ul></div>
+
+<div class="card" id="c-page" data-x="0"><h3><span class="kw-type">pipeline_config</span> page<span class="pill CONFIG">CONFIG</span><span class="pill EXISTS">EXISTS</span></h3>
+<div class="path">subsystems/ui/pages/pipeline_config.json</div>
+<p>Three panes: <b>types</b> (nav over noun kinds) · <b>catalog</b> (records of the focused kind, table or cards) · <b>detail</b> (every property editable). Header actions are data rows: <code>Scan Machine</code>, <code>Seed Defaults</code>, <code>Export Bundle</code>, <code>Start Pipeline</code>, <code>Playground</code>. Kinds: <code>model</code>, <code>harness</code>, <code>agent.profile</code>, <code>context.preset</code>, <code>pipeline.phase</code>, <code>pipeline</code>, <code>pipeline.config</code>.</p>
+<p>Opt-out: <code>pipeline_config.layout</code> setting.</p>
+<ul class="calls"><li>action → <code>pipeline.machine.scan</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li>
+<li>action → <code>pipeline.presets.seed</code>, <code>.export</code>, <code>pipeline.start</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li>
+<li>action → <code>route.open {view: pipeline_playground}</code> <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-verbs" data-x="0"><h3>Verb rows<span class="pill CONFIG">CONFIG</span></h3>
+<div class="path">defaults/verbs/pipelines.json</div>
+<table>
+<tr><th>Verb</th><th>Param</th><th>Type</th><th>Default</th></tr>
+<tr><td rowspan="4"><code>pipeline.machine.scan</code></td><td><code>dir</code></td><td>path</td><td>cwd</td></tr>
+<tr><td><code>dryRun</code></td><td>bool</td><td>false</td></tr>
+<tr><td><code>includeContext</code></td><td>bool</td><td>true</td></tr>
+<tr><td><code>includeLiveProbes</code></td><td>bool</td><td>true</td></tr>
+<tr><td rowspan="2"><code>pipeline.presets.export</code></td><td><code>path</code></td><td>path</td><td>—</td></tr>
+<tr><td><code>kinds</code></td><td>list</td><td>all six</td></tr>
+<tr><td rowspan="4"><code>pipeline.presets.import</code></td><td><code>path</code></td><td>path</td><td>—</td></tr>
+<tr><td><code>bundle</code></td><td>string</td><td>—</td></tr>
+<tr><td><code>project</code></td><td>ref</td><td>—</td></tr>
+<tr><td><code>force</code></td><td>bool</td><td>false</td></tr>
+</table></div>
+
+<div class="card" id="c-steps" data-x="1"><h3><span class="kw-func">stepPipelineMachineScan / PresetsExport / PresetsImport</span><span class="pill NEW">NEW</span></h3>
+<div class="path">subsystems/pipeline_steps.go (registered beside <code>pipeline.presets.seed</code>)</div>
+<p>Thin step handlers: read args, call the pipeline package, write records through the one data pipeline (<code>data.create</code>/<code>data.update</code> semantics), return a summary map.</p>
+<ul class="calls"><li><code>pipeline.MachineScan</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li>
+<li><code>pipeline.PresetBundle.Export / Import</code> <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li>
+<li>store upsert <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li></ul></div>
+
+<div class="card" id="c-scan" data-x="1"><h3><span class="kw-type">MachineScan</span><span class="pill NEW">NEW</span></h3>
+<p>Collects <code>(provider, model slug)</code> pairs from local CLI configs (Codex, Claude, Gemini, OMP, OpenCode, <code>harnesses.json</code>) and, when <code>includeLiveProbes</code>, from <code>opencode models</code> and <code>o-ai</code>. When <code>includeContext</code>, collects <code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>README.md</code>, <code>docs/</code> and skills under <code>dir</code>. Upserts <code>model</code> and <code>context.preset</code> records; <code>dryRun</code> returns the plan only.</p>
+<ul class="calls"><li>CLI config readers <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> (ext)</li>
+<li>live probes <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> (ext)</li>
+<li>dedupe by model slug / preset slug <span class="pill INTERNAL">INTERNAL</span></li></ul></div>
+
+<div class="card" id="c-bundle" data-x="0"><h3><span class="kw-type">PresetBundle</span> · <span class="kw-func">Export</span> · <span class="kw-func">Import</span><span class="pill NEW">NEW</span></h3>
+<p>One JSON document, <code>schemaVersion: 1</code>, holding <code>model</code>, <code>agent.profile</code>, <code>context.preset</code>, <code>pipeline.phase</code>, <code>pipeline</code>, <code>pipeline.config</code> records with every property. Import is idempotent: an existing record is kept unless <code>force</code>; <code>project</code> binds imported configs.</p>
+<pre>{
+  "schemaVersion": 1,
+  "records": {
+    "model": [ { "id": "claude-sonnet", "fields": { … } } ],
+    "agent.profile": [ … ],
+    "context.preset": [ … ],
+    "pipeline.phase": [ … ],
+    "pipeline": [ … ],
+    "pipeline.config": [ … ]
+  }
+}</pre>
+<p class="path">Shape illustrative; Lane A's bundle type is the source of truth.</p>
+<ul class="calls"><li>store query / upsert <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span></li>
+<li>file read / write <span class="pill CROSS-SUBSYSTEM">CROSS-SUBSYSTEM</span> (ext)</li></ul></div>
+
+<div class="card" id="c-ext" data-x="1"><h3>I/O adapters<span class="pill NEW">NEW</span></h3>
+<div class="path">ext/</div>
+<p>Every file read, process spawn and probe lives behind an <code>ext/</code> adapter so <code>MachineScan</code> stays testable with fakes.</p></div>
+
+<div class="card" id="c-nouns" data-x="0"><h3>Preset records<span class="pill EXISTS">EXISTS</span></h3>
+<table>
+<tr><th>Kind</th><th>Key fields</th></tr>
+<tr><td><code>model</code></td><td>name, cliModel, provider, family, contextLimit, aliases, harnesses</td></tr>
+<tr><td><code>harness</code></td><td>label, command, modelFlag, defaultModel, promptMode</td></tr>
+<tr><td><code>agent.profile</code></td><td>name, role, harness, model, reasoningLevel, systemPrompt</td></tr>
+<tr><td><code>context.preset</code></td><td>slug, paths, directories, subscribeTags, officialOnly, items</td></tr>
+<tr><td><code>pipeline.phase</code></td><td>slug, executor, basePrompt, command, defaultAgent, recommendedModel, checkSchema, loopBackTo</td></tr>
+<tr><td><code>pipeline</code></td><td>slug, stages, defaultRequireQA, repoKind</td></tr>
+<tr><td><code>pipeline.config</code></td><td>slug, pipeline, defaultAgent, defaultModel, defaultContexts, stageOverrides</td></tr>
+</table>
+<p>No new fields; every property stays editable in Show, Edit and Index.</p></div>
+
+<div class="card" id="c-resolve" data-x="0"><h3><span class="kw-func">ResolvePlan</span><span class="pill EXISTS">EXISTS</span><span class="pill INTERNAL">PURE</span></h3>
+<div class="path">subsystems/pipeline/preset.go</div>
+<p>Unchanged. Lowest to highest: building blocks (model, harness.defaultModel, agent.profile, context.preset) → phase → pipeline → config + stageOverrides → run-level <code>pipeline.start</code> args → per-stage run overrides.</p></div>
+
+<div class="card" id="c-docs" data-x="0"><h3>Skill &amp; README<span class="pill NEW">DOCS</span></h3>
+<div class="path">setup/assets/skills/mtm-pipeline/SKILL.md · README.md</div>
+<p>Install → scan → studio as numbered steps; recipes for every kind with verified field names; all 16 <code>pipeline.*</code> verbs with params; export/import; troubleshooting. Shipped to every harness by <code>mtm-next setup sync</code>.</p></div>
+
+<h2>Boundary Crossings Matrix</h2>
+<table>
+<tr><th>From \ To</th><th>ui</th><th>pipeline</th><th>data</th><th>ext</th></tr>
+<tr><td>cmd (entrypoint)</td><td>route.open</td><td></td><td></td><td></td></tr>
+<tr><td>ui (page actions)</td><td>—</td><td>scan, seed, export, start</td><td></td><td></td></tr>
+<tr><td>subsystems (steps)</td><td></td><td>MachineScan, PresetBundle</td><td>upsert</td><td></td></tr>
+<tr><td>pipeline</td><td></td><td>—</td><td>query, upsert</td><td>CLI configs, probes, files</td></tr>
+</table>
+
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  const cards = [...document.querySelectorAll('.card')];
+  const f = document.getElementById('filter'), h = document.getElementById('hl'), x = document.getElementById('xonly');
+  function apply() {
+    const q = f.value.toLowerCase();
+    cards.forEach(c => {
+      const hit = !q || c.textContent.toLowerCase().includes(q);
+      const cross = c.dataset.x === '1';
+      c.classList.toggle('hidden', !hit || (x.checked && !cross));
+    });
+  }
+  function highlight() {
+    cards.forEach(c => c.querySelectorAll('mark').forEach(m => m.replaceWith(m.textContent)));
+    const q = h.value.trim(); if (!q) return;
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    cards.forEach(c => c.querySelectorAll('p, li, td').forEach(el => {
+      if (el.children.length === 0) el.innerHTML = el.textContent.replace(re, m => '<mark>' + m + '</mark>');
+    }));
+  }
+  f.addEventListener('input', apply); x.addEventListener('change', apply); h.addEventListener('input', highlight);
+</script>
+</body>
+</html>
