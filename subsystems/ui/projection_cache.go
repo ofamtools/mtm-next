@@ -301,7 +301,11 @@ func (p RegionProjector) projectView(r values.Region, id string, in values.ViewI
 		in.Params["now"] = p.output.now
 		in.Params[timestampExpiryParam] = &result.expires
 	}
-	prep := viewPreparation{view: view, id: id, region: r}
+	prepSettings := p.page.Settings()
+	if prepSettings == nil {
+		prepSettings = p.projector.settings
+	}
+	prep := viewPreparation{view: view, id: id, region: r, reader: p.page.Reader(), settings: prepSettings}
 	if found && sameReader && deps.view == previous.deps.view && deps.registry == previous.deps.registry &&
 		deps.readerRev == previous.deps.readerRev && deps.depVersion == previous.deps.depVersion &&
 		deps.runtimeRev == previous.deps.runtimeRev && (!graphDependent || depIndex == nil || previous.subscribed) {
@@ -558,6 +562,10 @@ func collectBuiltDeps(base []values.DepKey, prepared map[preparationKey]prepared
 		case map[values.Ref]values.ApprovalItem:
 			for _, item := range v {
 				addApproval(item)
+			}
+		case preparedOutlineStatusBadges:
+			for _, kind := range v.relatedKinds {
+				add(values.KindDep(kind))
 			}
 		}
 	}

@@ -85,7 +85,7 @@ func (r *ViewRegistry) dependsOnGraph(key string, in values.ViewInput) bool {
 		return true
 	}
 	if key == "tree" {
-		if hasOutlineGutters(in) {
+		if hasOutlineGutters(in) || hasOutlineRelatedStatusBadges(in) {
 			return true
 		}
 	} else if key != "composition" && r.adapterDependsOnGraph(key) {

@@ -49,6 +49,22 @@
     "show": {"hero": {"titleField": "title"}}
   },
   "task": {
+    "statusBadges": [
+      {
+        "field": "agentStatus",
+        "prefix": "agent:",
+        "skipValues": ["", "none"],
+        "toneMap": {
+          "queued": "badge.info",
+          "working": "state.working",
+          "needs_you": "state.needs-input",
+          "done": "state.done.dim"
+        }
+      },
+      {"field": "agentDispatchedPane", "whenPresent": "sent", "tone": "muted"},
+      {"relatedKind": "lane", "relatedWhere": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "countPrefix": "⤹", "tone": "info"},
+      {"relatedKind": "task", "relatedRelation": "derived_from", "countPrefix": "↵", "tone": "muted"}
+    ],
     "statusField": "workStatus",
     "statusTonePrefix": "task.",
     "statusGlyphs": {"todo":"○","doing":"▶"},
@@ -120,6 +136,20 @@
     }
   },
   "lane": {
+    "statusBadges": [
+      {
+        "field": "laneStatus",
+        "tone": "muted",
+        "toneMap": {
+          "planned": "state.planned",
+          "running": "state.working",
+          "review": "state.needs-input",
+          "merged": "state.done.dim",
+          "done": "state.done.dim",
+          "cancelled": "state.cancelled"
+        }
+      }
+    ],
     "statusField": "laneStatus",
     "statusTonePrefix": "lane.",
     "card": {
@@ -1290,6 +1320,23 @@
     }
   },
   "pipeline.run": {
+    "statusBadges": [
+      {
+        "field": "runStatus",
+        "tone": "muted",
+        "toneMap": {
+          "planned": "state.planned",
+          "running": "state.working",
+          "awaiting_qa": "state.needs-input",
+          "qa_failed": "state.errored",
+          "ready_to_merge": "success",
+          "merged": "state.done.dim",
+          "done": "state.done.dim",
+          "failed": "state.errored",
+          "cancelled": "state.cancelled"
+        }
+      }
+    ],
     "card": {
       "icon": "▶",
       "color": "noun.pipeline.run",

@@ -111,8 +111,8 @@ func (h *modalHarness) listRect() values.Rect {
 var sgrRun = regexp.MustCompile("\x1b\\[([0-9;]*)m")
 
 // cursorRow finds the highlighted row drawn inside rect: its screen line and
-// text. Exactly one screen row has a background; differently styled cells
-// within that row may produce several ANSI runs.
+// text. Exactly one screen row carries the cursor highlight at its leading cell
+// (rect.X); inline badge pills on unfocused rows only paint backgrounds mid-row.
 func (h *modalHarness) cursorRow(rect values.Rect) (int, string) {
 	h.t.Helper()
 	line, text, found := -1, "", 0
@@ -120,14 +120,18 @@ func (h *modalHarness) cursorRow(rect values.Rect) (int, string) {
 		if y < rect.Y || y >= rect.Y+rect.H {
 			continue
 		}
-		col, lit := 0, false
+		col, lit, rowLit := 0, false, false
 		var highlighted []string
 		last := 0
 		emit := func(chunk string) {
+			n := len([]rune(chunk))
+			if lit && col <= rect.X && rect.X < col+n {
+				rowLit = true
+			}
 			if lit && col >= rect.X && col < rect.X+rect.W && strings.TrimSpace(chunk) != "" {
 				highlighted = append(highlighted, strings.TrimSpace(chunk))
 			}
-			col += len([]rune(chunk))
+			col += n
 		}
 		for _, m := range sgrRun.FindAllStringSubmatchIndex(raw, -1) {
 			emit(raw[last:m[0]])
@@ -135,7 +139,7 @@ func (h *modalHarness) cursorRow(rect values.Rect) (int, string) {
 			last = m[1]
 		}
 		emit(raw[last:])
-		if len(highlighted) > 0 {
+		if rowLit && len(highlighted) > 0 {
 			line, text = y, strings.Join(highlighted, " ")
 			found++
 		}

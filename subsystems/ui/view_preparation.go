@@ -16,6 +16,8 @@ import (
 type viewPreparation struct {
 	view, id          string
 	region            values.Region
+	reader            values.GraphReader
+	settings          values.SettingsReader
 	previous, current map[preparationKey]preparedValue
 }
 

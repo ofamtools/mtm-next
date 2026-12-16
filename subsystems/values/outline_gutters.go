@@ -1,6 +1,7 @@
 package values
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -22,20 +23,26 @@ type OutlineGutterColumn struct {
 	// CollapseEmpty drops the column when it is empty on every row, so a
 	// tree without matches does not reserve its width.
 	CollapseEmpty bool `json:"collapseEmpty,omitempty"`
+	// Side places the column in the left gutter ("" or "left") or right-aligned
+	// row metadata ("right").
+	Side string `json:"side,omitempty"`
 	WorkDots
 }
 
 // OutlineGutterSource selects properties from the row, its outline ancestors,
 // or a graph path. Maps give known property values their glyph and theme tone.
 type OutlineGutterSource struct {
-	Path      []string                `json:"path,omitempty"`
-	Where     []PropertyPredicate     `json:"where,omitempty"`
-	Fact      string                  `json:"fact,omitempty"`
-	Field     string                  `json:"field,omitempty"`
-	Ancestors bool                    `json:"ancestors,omitempty"`
-	PreferRef string                  `json:"preferRef,omitempty"`
-	RefTitle  bool                    `json:"refTitle,omitempty"`
-	Map       map[string]ChoiceOption `json:"map,omitempty"`
+	Path        []string                `json:"path,omitempty"`
+	Where       []PropertyPredicate     `json:"where,omitempty"`
+	Fact        string                  `json:"fact,omitempty"`
+	Field       string                  `json:"field,omitempty"`
+	Ancestors   bool                    `json:"ancestors,omitempty"`
+	PreferRef   string                  `json:"preferRef,omitempty"`
+	RefTitle    bool                    `json:"refTitle,omitempty"`
+	Map         map[string]ChoiceOption `json:"map,omitempty"`
+	Tone        string                  `json:"tone,omitempty"`
+	CountPrefix string                  `json:"countPrefix,omitempty"`
+	WhenAny     *ChoiceOption           `json:"whenAny,omitempty"`
 }
 
 // ProjectGutters projects value cells without coupling the graph to a widget.
@@ -131,6 +138,9 @@ func (g gutterGraph) load(path []string) error {
 
 func (g gutterGraph) cell(row Record, column OutlineGutterColumn) []ChoiceOption {
 	present := column.presentation()
+	if present == GutterPresentComposite {
+		return g.composite(row, column)
+	}
 	matches := g.matched(row, column, present != GutterPresentFirst)
 	switch present {
 	case GutterPresentCount:
@@ -151,6 +161,54 @@ func (g gutterGraph) cell(row Record, column OutlineGutterColumn) []ChoiceOption
 	return nil
 }
 
+// composite evaluates each source independently and concatenates their non-empty
+// toned runs in declaration order (e.g. an unread dot + symbol + active count).
+func (g gutterGraph) composite(row Record, column OutlineGutterColumn) []ChoiceOption {
+	separator := ""
+	if column.Separator != nil {
+		separator = *column.Separator
+	}
+	var out []ChoiceOption
+	for _, source := range column.Sources {
+		matches := g.matchedSource(row, source, true, nil)
+		if len(matches) == 0 {
+			continue
+		}
+		run := source.compositeRun(matches, column.Tone)
+		if run.Label == "" {
+			continue
+		}
+		if len(out) > 0 && separator != "" {
+			out = append(out, ChoiceOption{Label: separator, Tone: column.Tone})
+		}
+		out = append(out, run)
+	}
+	return out
+}
+
+func (source OutlineGutterSource) compositeRun(matches []Record, fallbackTone string) ChoiceOption {
+	tone := cmp.Or(source.Tone, fallbackTone)
+	if source.WhenAny != nil {
+		return ChoiceOption{Label: source.WhenAny.Label, Tone: cmp.Or(source.WhenAny.Tone, tone)}
+	}
+	if source.CountPrefix != "" {
+		return ChoiceOption{Label: source.CountPrefix + strconv.Itoa(len(matches)), Tone: tone}
+	}
+	if source.Field == "" && source.Map != nil {
+		if mark, ok := source.Map["*"]; ok {
+			return ChoiceOption{Label: mark.Label, Tone: cmp.Or(mark.Tone, tone)}
+		}
+	}
+	if source.Field != "" {
+		for _, rec := range matches {
+			if value := source.value(rec, tone); value.Label != "" {
+				return value
+			}
+		}
+	}
+	return ChoiceOption{}
+}
+
 // gutterMatch is one record a column source matched, with that source.
 type gutterMatch struct {
 	record Record
@@ -164,24 +222,35 @@ func (g gutterGraph) matched(row Record, column OutlineGutterColumn, distinct bo
 	seen := map[Ref]bool{}
 	var out []gutterMatch
 	for _, source := range column.Sources {
-		path := g.paths[strings.Join(source.Path, "\x00")]
-		candidates := path[row.Ref()]
-		if source.Ancestors {
-			candidates = slices.Clone(candidates)
-			for _, ancestor := range g.ancestors[row.Ref()] {
-				candidates = append(candidates, path[ancestor.Ref()]...)
-			}
-		}
-		if prefer, ok := row.Field(source.PreferRef).AsRef(); ok {
-			candidates = preferGutterRecord(candidates, prefer)
-		}
-		for _, candidate := range candidates {
-			if (distinct && seen[candidate.Ref()]) || !g.matches(source, candidate) {
-				continue
-			}
-			seen[candidate.Ref()] = true
+		for _, candidate := range g.matchedSource(row, source, distinct, seen) {
 			out = append(out, gutterMatch{record: candidate, source: source})
 		}
+	}
+	return out
+}
+
+func (g gutterGraph) matchedSource(row Record, source OutlineGutterSource, distinct bool, seen map[Ref]bool) []Record {
+	if seen == nil {
+		seen = map[Ref]bool{}
+	}
+	path := g.paths[strings.Join(source.Path, "\x00")]
+	candidates := path[row.Ref()]
+	if source.Ancestors {
+		candidates = slices.Clone(candidates)
+		for _, ancestor := range g.ancestors[row.Ref()] {
+			candidates = append(candidates, path[ancestor.Ref()]...)
+		}
+	}
+	if prefer, ok := row.Field(source.PreferRef).AsRef(); ok {
+		candidates = preferGutterRecord(candidates, prefer)
+	}
+	var out []Record
+	for _, candidate := range candidates {
+		if (distinct && seen[candidate.Ref()]) || !g.matches(source, candidate) {
+			continue
+		}
+		seen[candidate.Ref()] = true
+		out = append(out, candidate)
 	}
 	return out
 }

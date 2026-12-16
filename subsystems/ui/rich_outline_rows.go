@@ -165,10 +165,17 @@ func richColumns(in values.ViewInput, look richLook, rec values.Record, body och
 			if p, ok := in.Params[paramOutlineGutters].(preparedOutlineGutters); ok {
 				var runs []ochazukeui.InlineRun
 				var cols []values.OutlineGutterColumn
-				encoded, _ := json.Marshal(in.Params["rowGutters"])
+				encoded, _ := outlineGutterConfig(in)
 				_ = json.Unmarshal(encoded, &cols)
 				start, end := 0, 0
 				for j, c := range cols {
+					if !c.On() || c.Side == "right" {
+						if j == *col.Gutter {
+							end = start
+							break
+						}
+						continue
+					}
 					if j == *col.Gutter {
 						end = start + c.Width
 						break
