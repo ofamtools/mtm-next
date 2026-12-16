@@ -84,10 +84,11 @@ func (r *ViewRegistry) dependsOnGraph(key string, in values.ViewInput) bool {
 	if values.Args(in.Params).String("diagnostic", "") != "" {
 		return true
 	}
-	if key == "tree" && hasOutlineGutters(in) {
-		return true
-	}
-	if key != "composition" && r.adapterDependsOnGraph(key) {
+	if key == "tree" {
+		if hasOutlineGutters(in) {
+			return true
+		}
+	} else if key != "composition" && r.adapterDependsOnGraph(key) {
 		return true
 	}
 	for _, key := range in.Decorators {

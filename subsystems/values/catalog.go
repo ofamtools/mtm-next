@@ -1,6 +1,7 @@
 package values
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -169,6 +170,40 @@ type BindingRule struct {
 // IsEnabled reports whether this rule participates in binding resolution.
 // Existing rules without an enabled value retain their enabled default.
 func (b BindingRule) IsEnabled() bool { return b.Enabled == nil || *b.Enabled }
+
+// UnmarshalJSON accepts either a JSON array or a scalar string for keys so
+// hand-edited or legacy overrides (e.g. "keys": "d") never break binding loads.
+func (b *BindingRule) UnmarshalJSON(data []byte) error {
+	type ruleAlias BindingRule
+	var raw struct {
+		ruleAlias
+		Keys json.RawMessage `json:"keys,omitempty"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	*b = BindingRule(raw.ruleAlias)
+	if len(raw.Keys) == 0 || string(raw.Keys) == "null" {
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(raw.Keys, &list); err == nil {
+		b.Keys = list
+		return nil
+	}
+	var text string
+	if err := json.Unmarshal(raw.Keys, &text); err != nil {
+		return err
+	}
+	parsed, err := (Field{Kind: FieldList}).ParseText(text)
+	if err != nil {
+		return err
+	}
+	if keys, ok := parsed.([]string); ok {
+		b.Keys = keys
+	}
+	return nil
+}
 
 // RouteSpec defines one route for a noun kind (matching defaults/routes/*.json).
 type RouteSpec struct {

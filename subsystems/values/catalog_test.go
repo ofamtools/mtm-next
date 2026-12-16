@@ -64,3 +64,28 @@ func TestVerbSpecExpandNestedCallArguments(t *testing.T) {
 		t.Errorf("catalog step was modified: name = %v", name)
 	}
 }
+
+func TestBindingRuleUnmarshalStringKeys(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want []string
+	}{
+		{"single string", `{"nounKind":"terminal","mode":"terminal-leader","keys":"d","verb":"terminal.exitInput"}`, []string{"d"}},
+		{"comma string", `{"nounKind":"list","mode":"browse","keys":"g, f","verb":"query.filter"}`, []string{"g", "f"}},
+		{"array", `{"nounKind":"list","mode":"browse","keys":["g","f"],"verb":"query.filter"}`, []string{"g", "f"}},
+		{"null", `{"nounKind":"list","mode":"browse","keys":null,"verb":"query.filter"}`, nil},
+		{"omitted", `{"nounKind":"list","mode":"browse","class":"digit","verb":"list.count"}`, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var rule BindingRule
+			if err := json.Unmarshal([]byte(tc.raw), &rule); err != nil {
+				t.Fatalf("unmarshal %s: %v", tc.raw, err)
+			}
+			if !reflect.DeepEqual(rule.Keys, tc.want) {
+				t.Fatalf("Keys = %#v, want %#v", rule.Keys, tc.want)
+			}
+		})
+	}
+}
