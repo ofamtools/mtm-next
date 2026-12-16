@@ -10,6 +10,7 @@
   {"key": "records.autoPurgeArchived", "value": true, "description": "Automatically purge old archived records."},
   {"key": "records.purgeArchivedAfter", "value": "48h", "description": "Minimum archived age before automatic purge."},
   {"key": "records.purgeSkipStarred", "value": true, "description": "Preserve starred records during automatic purge."},
+  {"key": "records.autoCheckpointWAL", "value": true, "description": "Periodically truncate the SQLite WAL file from the daemon to keep disk usage bounded."},
   {"key": "quickAdd.defaultKind", "value": "note", "description": "Default noun kind for Quick Add."},
   {"key": "quickAdd.autoDetectPaste", "value": true, "description": "Infer the noun kind from pasted URLs, paths and fenced code."},
 

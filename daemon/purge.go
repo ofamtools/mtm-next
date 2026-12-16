@@ -11,7 +11,10 @@ import (
 	"ofam.dev/ochazuke/core"
 )
 
-const archivePurgeInterval = time.Hour
+const (
+	archivePurgeInterval  = time.Hour
+	walCheckpointInterval = 10 * time.Minute
+)
 
 // SettingsReader reads the configuration values consumed by daemon work.
 type SettingsReader interface {
@@ -36,6 +39,40 @@ func (s *Server) pollArchivedPurge(ctx context.Context, now time.Time) {
 	if err := s.purgeArchived(now); err != nil {
 		log.Printf("daemon: automatic archive purge: %v", err)
 	}
+}
+
+// pollWALCheckpoint truncates the SQLite WAL at most once per interval so a
+// long-lived daemon does not accumulate multi-gigabyte WAL files on disk.
+func (s *Server) pollWALCheckpoint(ctx context.Context, now time.Time) {
+	if s.cfg.Store == nil || ctx.Err() != nil {
+		return
+	}
+
+	s.mu.Lock()
+	if !s.lastWALCheckpoint.IsZero() && now.Sub(s.lastWALCheckpoint) < walCheckpointInterval {
+		s.mu.Unlock()
+		return
+	}
+	s.lastWALCheckpoint = now
+	s.mu.Unlock()
+
+	if err := s.checkpointWAL(ctx); err != nil {
+		log.Printf("daemon: automatic WAL checkpoint: %v", err)
+	}
+}
+
+func (s *Server) checkpointWAL(ctx context.Context) error {
+	if s.cfg.Settings != nil {
+		settings, err := s.cfg.Settings()
+		if err != nil {
+			return err
+		}
+		if settings != nil && !settings.Bool("records.autoCheckpointWAL", true) {
+			return nil
+		}
+	}
+	_, _, _, err := s.cfg.Store.CheckpointWAL(ctx)
+	return err
 }
 
 func (s *Server) purgeArchived(now time.Time) error {
