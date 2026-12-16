@@ -76,6 +76,12 @@
         "name": "overrides",
         "type": "string",
         "description": "optional JSON stage override map applied for this run"
+      },
+      {
+        "name": "includeSubtasks",
+        "type": "bool",
+        "default": true,
+        "description": "gather the open descendant tasks of each given task into the run"
       }
     ],
     "tags": [
@@ -348,6 +354,144 @@
         "pipeline.config",
         "context.preset"
       ]
+    }
+  },
+  {
+    "id": "pipeline.step.dispatch",
+    "description": "Dispatch (or redispatch) a pipeline step: spawn its agent pane and stage lane, run its action, or open its QA checklist",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "default": "$subject",
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run whose current step is dispatched (defaults to focused run)"
+      },
+      {
+        "name": "step",
+        "type": "ref",
+        "refKinds": [
+          "pipeline.step"
+        ],
+        "description": "pipeline step; defaults to the run's current step"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run",
+        "pipeline.step"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.step.reconcile",
+    "description": "Reconcile a step after its agent pane finishes: no-op when a check was submitted, otherwise mark it needs_check and mail the kickoff pane",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "default": "$subject",
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run whose current step is reconciled (defaults to focused run)"
+      },
+      {
+        "name": "step",
+        "type": "ref",
+        "refKinds": [
+          "pipeline.step"
+        ],
+        "description": "pipeline step; defaults to the run's current step"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run",
+        "pipeline.step"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.run.pause",
+    "description": "Pause a live pipeline run so it does not advance until resumed",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "default": "$subject",
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run (defaults to focused run)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.run.resume",
+    "description": "Resume a paused pipeline run and dispatch its current step if it is still awaiting dispatch",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "default": "$subject",
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run (defaults to focused run)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run"
+      ],
+      "record": true
+    }
+  },
+  {
+    "id": "pipeline.run.cancel",
+    "description": "Cancel a live pipeline run, closing its running steps and their stage lanes",
+    "params": [
+      {
+        "name": "run",
+        "type": "ref",
+        "default": "$subject",
+        "refKinds": [
+          "pipeline.run"
+        ],
+        "description": "pipeline run (defaults to focused run)"
+      }
+    ],
+    "tags": [
+      "editing"
+    ],
+    "meta": {
+      "kinds": [
+        "pipeline.run"
+      ],
+      "record": true
     }
   }
 ]

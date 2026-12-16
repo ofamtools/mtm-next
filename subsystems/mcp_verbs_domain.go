@@ -52,6 +52,9 @@ func (p *Prototype) registerMCPDomainVerbs(steps map[string]func(values.RunState
 
 	// Queue (1).
 	steps["task.queue"] = p.stepTaskQueue
+
+	// Pipeline dispatch and run controls (5).
+	p.registerPipelineDispatchSteps(steps)
 }
 
 // --- Messaging (4) -----------------------------------------------------------
@@ -220,9 +223,20 @@ func (p *Prototype) stepAgentAck(rs values.RunState, args values.Args) values.Ru
 // --- Terminal / Panes (4) ----------------------------------------------------
 
 func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.RunState {
+	out, err := p.spawnPane(rs, args)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", out)
+}
+
+// spawnPane is the one shared pane spawn core: it records the pane, relates its directory and lane
+// claim, and launches it through paneCtrl unless noLaunch is set. pane.spawn and the pipeline
+// dispatcher both call it. The returned map always holds the pane record under "pane".
+func (p *Prototype) spawnPane(rs values.RunState, args values.Args) (values.Map, error) {
 	profile, hasProfile := args.Ref("agentProfile")
 	if args["agentProfile"] != nil && (!hasProfile || profile.Kind != data.KindAgentProfile) {
-		return rs.Fail(fmt.Errorf("pane.spawn: invalid agent profile reference"))
+		return nil, fmt.Errorf("pane.spawn: invalid agent profile reference")
 	}
 	actor := callActorID(rs, args)
 	harnessID := strings.TrimSpace(args.String("harness", ""))
@@ -266,7 +280,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	if laneID != "" {
 		rec, err := p.records.Load(values.Ref{Kind: data.KindLane, ID: laneID})
 		if err != nil {
-			return rs.Fail(fmt.Errorf("lane %q: %w", laneID, err))
+			return nil, fmt.Errorf("lane %q: %w", laneID, err)
 		}
 		laneRec, hasLane = rec, true
 		cwd = cmp.Or(cwd, strings.TrimSpace(rec.Field("worktree").DisplayText()))
@@ -325,7 +339,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 		ActorID: actor,
 	})
 	if err != nil {
-		return rs.Fail(err)
+		return nil, err
 	}
 	out := values.Map{"pane": mcpRecord(rec), "cwd": cwd, "spawned": false}
 	if prompt != "" {
@@ -334,14 +348,14 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	if dirPath != "" {
 		relRes, err := p.records.RelateEdge(rec.Ref(), data.RelDirectory, values.Ref{Kind: "directory", ID: dirPath}, actor)
 		if err != nil {
-			return rs.Fail(err)
+			return out, err
 		}
 		out["directoryRelation"] = relRes["relation"]
 	}
 	if hasLane {
 		relRes, err := p.records.RelateEdge(laneRec.Ref(), data.RelClaim, rec.Ref(), actor)
 		if err != nil {
-			return rs.Fail(err)
+			return out, err
 		}
 		out["laneClaim"] = relRes["relation"]
 		if _, hasTask := laneRec.Field("task").AsRef(); effectiveTaskID != "" && !hasTask {
@@ -353,15 +367,15 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 		}
 	}
 	if noLaunch {
-		return rs.WithValue("", out)
+		return out, nil
 	}
 	if p.paneCtrl == nil {
-		return rs.Fail(errors.New("live daemon runtime not available"))
+		return out, errors.New("live daemon runtime not available")
 	}
 	if taskID != "" && p.store != nil && p.settings.Bool(promptSubtasksSettingKey, true) {
 		withSubtasks, err := p.store.WithSubtasks(prompt, taskID)
 		if err != nil {
-			return rs.Fail(err)
+			return out, err
 		}
 		prompt = withSubtasks
 	}
@@ -382,7 +396,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	}
 	outcome, err := p.paneCtrl.SpawnPane(context.Background(), req)
 	if err != nil {
-		return rs.Fail(err)
+		return out, err
 	}
 	out["spawned"] = true
 	if outcome.Command != "" {
@@ -401,7 +415,7 @@ func (p *Prototype) stepPaneSpawn(rs values.RunState, args values.Args) values.R
 	if outcome.OnDoneRegistered {
 		out["onDoneRegistered"] = true
 	}
-	return rs.WithValue("", out)
+	return out, nil
 }
 
 func (p *Prototype) stepPaneSnapshot(rs values.RunState, args values.Args) values.RunState {

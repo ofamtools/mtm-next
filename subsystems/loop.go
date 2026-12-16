@@ -52,6 +52,7 @@ type Prototype struct {
 	decks      *decks.Decks
 	queue      *queue.Queue
 	pipeline   *pipeline.Pipeline
+	dispatcher *pipelineDispatcher
 	refiner    *refiner.Refiner
 	messaging  *messaging.Messaging
 	filesystem *filesystem.Filesystem
@@ -235,6 +236,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.checklists = checklists.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.queue = queue.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
 	p.pipeline = pipeline.New(rec.Reader(), rec.Writer(), rec.Creator(), events.New())
+	p.registerPipelineDispatch()
 	p.refiner = p.newRefiner(rec)
 	p.registerNouns()
 	if store != nil {
