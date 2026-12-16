@@ -106,6 +106,7 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 		first, _ := group.Items.First()
 		project := nav.IsProjectHeader(first)
 		expanded := nav.GroupExpanded(group.Label)
+		heading := expanded && nav.HasGroupHeadingRow(group)
 		section := group.Section()
 		if section == "" && !nav.HasSections() {
 			section = group.Label
@@ -146,13 +147,17 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 				} else {
 					count = fmt.Sprintf("(showing %d of %d)", shown, sectionTotal)
 				}
+				ownHeading := heading && group.Label == activeSection
 				if project {
 					// Selectable project header renders as the first row when expanded.
 				} else if width > 0 && len(title)+1+len(count) > width {
-					rows.add(title, group.Tone(), false)
+					rows.add(title, group.Tone(), ownHeading)
 					rows.add(count, group.Tone(), false)
 				} else {
-					rows.add(title+" "+count, group.Tone(), false)
+					rows.add(title+" "+count, group.Tone(), ownHeading)
+				}
+				if ownHeading {
+					markGroupRow(&rows, group, false)
 				}
 			}
 		}
@@ -163,7 +168,15 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 			continue
 		}
 		if group.Label != activeSection {
-			rows.add(strings.TrimPrefix(group.Label, activeSection+" / "), group.Tone(), false)
+			label := strings.TrimPrefix(group.Label, activeSection+" / ")
+			if gutter := nav.CollapsedGroupGutter(group); heading && len(gutter) > 0 {
+				rows.addGutterTone(label, group.Tone(), gutter)
+			} else {
+				rows.add(label, group.Tone(), heading)
+			}
+			if heading {
+				markGroupRow(&rows, group, false)
+			}
 		}
 		sectionExpanded = true
 		for _, record := range group.Items.Items() {
@@ -294,11 +307,16 @@ func addCollapsedGroupRow(rows *sectionRows, nav values.Nav, group values.Group,
 	} else {
 		rows.add(label, tone, true)
 	}
+	markGroupRow(rows, group, true)
+}
+
+// markGroupRow tags the last row as the selectable row of group.
+func markGroupRow(rows *sectionRows, group values.Group, collapsed bool) {
 	n := &rows.nodes[len(rows.nodes)-1]
 	if n.Facts == nil {
 		n.Facts = map[string]any{}
 	}
-	n.Facts["groupCollapsed"] = true
+	n.Facts["groupCollapsed"] = collapsed
 	n.Facts["groupLabel"] = group.Label
 	n.Facts["groupCount"] = group.Items.Len()
 }

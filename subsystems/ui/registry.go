@@ -198,6 +198,11 @@ func collectionHeadings(in values.ViewInput, offset, count int) map[int]string {
 			}
 			continue
 		}
+		if in.Nav.HasGroupHeadingRow(group) {
+			// The group's own heading row stands in for a drawn heading.
+			start += 1 + group.Items.Len()
+			continue
+		}
 		end := start + group.Items.Len()
 		if end > max(start, offset) && start < offset+count {
 			if headings == nil {
@@ -542,7 +547,7 @@ func (r *ViewRegistry) buildTable(in values.ViewInput) (ochazukeui.ViewNode, err
 			}
 		}
 		var row ochazukeui.TableRowSpec
-		if label, isCollapsed := values.CollapsedGroupLabel(rec); isCollapsed && in.Nav != nil {
+		if label, isGroupRow := values.GroupRowLabel(rec); isGroupRow && in.Nav != nil {
 			if group, found := in.Nav.GroupForLabel(label); found {
 				row = collapsedTableRow(*in.Nav, group, cols, in.Params, hasDecorators)
 			} else {
@@ -742,6 +747,12 @@ func (r *ViewRegistry) groupNodes(in values.ViewInput, groups []values.Group) ([
 		if open {
 			if first, ok := g.Items.First(); ok {
 				head.LabelSpans = sectionHighlight(in.ScopeTarget, first.Ref(), g.Label)
+			}
+			if in.Nav != nil && in.Nav.HasGroupHeadingRow(g) {
+				if total == active {
+					selected = visualRow
+				}
+				total++
 			}
 			visualRow++
 			for _, rec := range g.Items.Items() {

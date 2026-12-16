@@ -131,16 +131,20 @@ func recordTime(rec Record, field string) (time.Time, bool) {
 
 // PaneExtraConfig names one kind of record a pane row can show beneath it.
 // Children lists the panes whose parent is the pane; Fields adds the records
-// the pane's own reference properties name.
+// the pane's own reference properties name. View names the page a row of
+// this kind opens; ViewOwner opens that page (the pane view when View is
+// empty) for the pane the row belongs to instead of the row's own record.
 type PaneExtraConfig struct {
-	ID       string            `json:"id"`
-	Label    string            `json:"label"`
-	Kind     string            `json:"kind,omitempty"`
-	Fields   []string          `json:"fields,omitempty"`
-	Children bool              `json:"children,omitempty"`
-	Glyph    string            `json:"glyph,omitempty"`
-	Tone     string            `json:"tone,omitempty"`
-	LiveTree *TreeLivenessSpec `json:"liveTree,omitempty"`
+	ID        string            `json:"id"`
+	Label     string            `json:"label"`
+	Kind      string            `json:"kind,omitempty"`
+	Fields    []string          `json:"fields,omitempty"`
+	Children  bool              `json:"children,omitempty"`
+	Glyph     string            `json:"glyph,omitempty"`
+	Tone      string            `json:"tone,omitempty"`
+	View      string            `json:"view,omitempty"`
+	ViewOwner bool              `json:"viewOwner,omitempty"`
+	LiveTree  *TreeLivenessSpec `json:"liveTree,omitempty"`
 }
 
 // PaneGutterConfig draws one rank signal ("unread" or "pinned") beside a row.
@@ -181,6 +185,7 @@ type PanesNavConfig struct {
 	ProjectView               string              `json:"projectView,omitempty"`
 	ProjectViewSetting        string              `json:"projectViewSetting,omitempty"`
 	SelectableProjectsSetting string              `json:"selectableProjectsSetting,omitempty"`
+	HeadingRowsSetting        string              `json:"headingRowsSetting,omitempty"`
 	PaneView                  string              `json:"paneView,omitempty"`
 	PaneViewSetting           string              `json:"paneViewSetting,omitempty"`
 	ShowExtrasSetting         string              `json:"showExtrasSetting,omitempty"`
@@ -443,6 +448,8 @@ type panesNavState struct {
 	paneView        string
 	projectView     string
 	exits           PaneExitSnapshot
+	unreadRows      map[Ref][]Record
+	unreadErr       error
 }
 
 // PanesNav builds the Live Panes rail and keeps the full pane collection
@@ -479,7 +486,8 @@ func (c PanesNavConfig) PanesNav(title string, route Route, reader GraphReader, 
 		rules = append(rules, EqualRule("archiveStatus", "active"), EqualRule("live", "true"))
 	}
 	rules = append(rules, EqualRule("subpane", "false"))
-	nav := Nav{title: title, panes: state, sections: true, window: Window{Height: 20}}
+	headings := c.HeadingRowsSetting != "" && (settings == nil || settings.Bool(c.HeadingRowsSetting, true))
+	nav := Nav{title: title, panes: state, sections: true, headingRows: headings, window: Window{Height: 20}}
 	return nav.WithQueryDefaults(rules, []SortRule{{Field: "updatedAt", Desc: true}}, []string{"project"}), nil
 }
 
@@ -746,11 +754,13 @@ func (n Nav) projectPanes() Nav {
 	filter := n.effectiveFilter(n.filter)
 	state.presetMatches = n.presetFilter().matcher(state.source.AllFields()...)
 	state.updateChildren(filter)
+	state.readUnread()
+	held := state.heldPanes()
 	rows := state.source.OrderBy(n.sortRules)
 	var panes []Record
 	matches := filter.matcher(state.source.AllFields()...)
 	for _, pane := range rows.items {
-		if state.paneMatches(pane, matches) {
+		if state.paneMatches(pane, matches) || held[pane.Ref()] {
 			if state.paneView != "" {
 				pane = pane.WithDefaultRoute(pane.Route(state.paneView))
 			}
