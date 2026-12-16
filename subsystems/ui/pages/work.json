@@ -130,12 +130,18 @@
         "cards"
       ],
       "viewParamSettings": {
-        "rowGuttersEnabled": "work.outlineAgentStatus"
+        "rowGuttersEnabled": "work.outlineAgentStatus",
+        "commentBubbleEnabled": "outline.commentBubble",
+        "commentBubbleSide": "outline.commentBubbleSide",
+        "artifactDotsEnabled": "work.outlineArtifactDots"
       },
       "viewParams": {
         "multiSelect": true,
         "rowGuttersEnabled": true,
-        "dependencyKinds": ["task", "pane", "note", "decision", "question", "agent.profile", "harness"],
+        "commentBubbleEnabled": true,
+        "commentBubbleSide": "left",
+        "artifactDotsEnabled": true,
+        "dependencyKinds": ["task", "pane", "note", "decision", "question", "agent.profile", "harness", "lane", "document", "ui.page", "link", "context", "pr"],
         "rowGutters": [
           {
             "width": 1,
@@ -162,9 +168,12 @@
             ]
           },
           {
-            "width": 3,
-            "tone": "accent",
-            "countPrefix": "↩",
+            "width": 4,
+            "present": "composite",
+            "fromParams": {
+              "enabled": "commentBubbleEnabled",
+              "side": "commentBubbleSide"
+            },
             "sources": [
               {
                 "path": ["note"],
@@ -172,7 +181,16 @@
                   {"field": "archiveStatus", "op": "eq", "value": "active"},
                   {"field": "authorKind", "op": "eq", "value": "agent"},
                   {"field": "readAt", "op": "empty"}
-                ]
+                ],
+                "whenAny": {"label": "●", "tone": "warning"}
+              },
+              {
+                "path": ["note"],
+                "where": [
+                  {"field": "archiveStatus", "op": "eq", "value": "active"}
+                ],
+                "countPrefix": "↩",
+                "tone": "accent"
               }
             ]
           },
@@ -219,6 +237,27 @@
               },
               {"field": "defaultAgentProfile", "ancestors": true, "refTitle": true},
               {"field": "defaultHarness", "ancestors": true}
+            ]
+          },
+          {
+            "width": 6,
+            "present": "dots",
+            "max": 6,
+            "order": "progress",
+            "collapseEmpty": true,
+            "fromParams": {
+              "enabled": "artifactDotsEnabled"
+            },
+            "sources": [
+              {"path": ["lane"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "field": "laneStatus"},
+              {"path": ["document"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◆", "tone": "info"}}},
+              {"path": ["lane", "document"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◆", "tone": "info"}}},
+              {"path": ["ui.page"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◆", "tone": "info"}}},
+              {"path": ["lane", "ui.page"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◆", "tone": "info"}}},
+              {"path": ["link"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "•", "tone": "accent"}}},
+              {"path": ["context"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "•", "tone": "muted"}}},
+              {"path": ["pr"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◈", "tone": "state.working"}}},
+              {"path": ["lane", "pr"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◈", "tone": "state.working"}}}
             ]
           }
         ]

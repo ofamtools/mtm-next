@@ -50,10 +50,10 @@ func TestWorkOutlineAgentGutters(t *testing.T) {
 		if !found {
 			t.Fatalf("outline row %q missing from %v", record.Title(), rows)
 		}
-		if len(gutters) != 20 {
-			t.Fatalf("%s has %d gutter cells, want 20", record.Title(), len(gutters))
+		if len(gutters) != 21 {
+			t.Fatalf("%s has %d gutter cells, want 21", record.Title(), len(gutters))
 		}
-		for i, col := range [][2]int{{0, 1}, {2, 5}, {6, 9}, {10, 20}} {
+		for i, col := range [][2]int{{0, 1}, {2, 6}, {7, 10}, {11, 21}} {
 			var label strings.Builder
 			for _, cell := range gutters[col[0]:col[1]] {
 				label.WriteString(cell.Glyph)
@@ -64,10 +64,17 @@ func TestWorkOutlineAgentGutters(t *testing.T) {
 		}
 	}
 	check(root, "", "", "", "Inherited…")
-	check(child, "▶", "↩2", "?2", "Sol")
+	check(child, "▶", "●↩4", "?2", "Sol")
 	check(other, "", "", "?1", "")
-	if got := workOutlineGutters(t, proto, screen)[child.Title()][0].Tone; got != "state.working" {
+	childGutters := workOutlineGutters(t, proto, screen)[child.Title()]
+	if got := childGutters[0].Tone; got != "state.working" {
 		t.Errorf("live tone = %q, want state.working", got)
+	}
+	if got := childGutters[2].Tone; got != "warning" {
+		t.Errorf("unread dot tone = %q, want warning", got)
+	}
+	if got := childGutters[3].Tone; got != "accent" {
+		t.Errorf("comment symbol tone = %q, want accent", got)
 	}
 
 	mustSet(t, reply, "readAt", "2026-12-14T07:00:00Z")
@@ -79,7 +86,19 @@ func TestWorkOutlineAgentGutters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	check(child, "", "↩1", "?1", "Inherited…")
+	check(child, "", "●↩4", "?1", "Inherited…")
+
+	// Marking the remaining unread agent note read clears the ● dot while keeping total active count.
+	mustSet(t, linkedReply, "readAt", "2026-12-14T07:05:00Z")
+	check(child, "", "↩4", "?1", "Inherited…")
+
+	// Opting out of the comment bubble alone drops column 1 while keeping other gutters.
+	setWorkSetting(t, proto, "outline.commentBubble", false)
+	screen = openWork(t, proto, nil)
+	if got := len(workOutlineGutters(t, proto, screen)[child.Title()]); got != 16 {
+		t.Fatalf("commentBubble=false gutter len = %d, want 16", got)
+	}
+	setWorkSetting(t, proto, "outline.commentBubble", true)
 
 	setWorkSetting(t, proto, "work.outlineAgentStatus", false)
 	screen = openWork(t, proto, nil)
@@ -121,10 +140,10 @@ func TestOutlineAndModalOutlineRowGuttersParity(t *testing.T) {
 	assertCols := func(view string, screen values.Screen, title string, expected ...string) {
 		t.Helper()
 		gutters := workOutlineGutters(t, proto, screen)[title]
-		if len(gutters) != 20 {
-			t.Fatalf("%s %q has %d gutter cells, want 20", view, title, len(gutters))
+		if len(gutters) != 21 {
+			t.Fatalf("%s %q has %d gutter cells, want 21", view, title, len(gutters))
 		}
-		for i, col := range [][2]int{{0, 1}, {2, 5}, {6, 9}, {10, 20}} {
+		for i, col := range [][2]int{{0, 1}, {2, 6}, {7, 10}, {11, 21}} {
 			var label strings.Builder
 			for _, cell := range gutters[col[0]:col[1]] {
 				label.WriteString(cell.Glyph)
@@ -138,7 +157,7 @@ func TestOutlineAndModalOutlineRowGuttersParity(t *testing.T) {
 	for _, view := range []string{"outline", "modal_outline"} {
 		screen := openView(view)
 		assertCols(view, screen, "Root", "", "", "", "Inherited")
-		assertCols(view, screen, "Child", "▶", "↩1", "?1", "Sol")
+		assertCols(view, screen, "Child", "▶", "●↩1", "?1", "Sol")
 	}
 
 	setWorkSetting(t, proto, "work.outlineAgentStatus", false)
@@ -149,6 +168,42 @@ func TestOutlineAndModalOutlineRowGuttersParity(t *testing.T) {
 				t.Errorf("%s opt-out row %q still has cells %v", view, title, cells)
 			}
 		}
+	}
+}
+
+func TestWorkOutlineArtifactDotsAndOptOut(t *testing.T) {
+	proto := subsystems.NewPrototype(openTestStore(t, "mtm.db"), nil)
+	records := proto.Records()
+	task := mustCreate(t, records, "task", values.Map{"title": "Build explorer"})
+	mustCreate(t, records, "lane", values.Map{"title": "Done lane", "task": task.Ref(), "laneStatus": "done"})
+	doc := mustCreate(t, records, "document", values.Map{"title": "Design spec"})
+	if _, err := doc.Relate("context", task.Ref()); err != nil {
+		t.Fatal(err)
+	}
+	link := mustCreate(t, records, "link", values.Map{"title": "Reference", "url": "https://example.com"})
+	if _, err := link.Relate("context", task.Ref()); err != nil {
+		t.Fatal(err)
+	}
+
+	screen := openWork(t, proto, nil)
+	gutters := workOutlineGutters(t, proto, screen)[task.Title()]
+	// 21 base cells + 1 spacer + 6 compact dots cells = 28 cells.
+	if len(gutters) != 28 {
+		t.Fatalf("gutter len with artifacts = %d, want 28", len(gutters))
+	}
+	var dots strings.Builder
+	for _, cell := range gutters[22:28] {
+		dots.WriteString(cell.Glyph)
+	}
+	if got := dots.String(); got != "✓◆•" {
+		t.Fatalf("artifact dots = %q, want %q", got, "✓◆•")
+	}
+
+	// Opt-out work.outlineArtifactDots=false drops the compact dots column.
+	setWorkSetting(t, proto, "work.outlineArtifactDots", false)
+	screen = openWork(t, proto, nil)
+	if got := len(workOutlineGutters(t, proto, screen)[task.Title()]); got != 0 {
+		t.Fatalf("work.outlineArtifactDots=false with no other matches gutter len = %d, want 0", got)
 	}
 }
 

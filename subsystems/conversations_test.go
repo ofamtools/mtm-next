@@ -191,7 +191,7 @@ func TestTaskDrawer(t *testing.T) {
 	if _, _, err := w.proto.records.AppendTaskNote(data.AppendTaskNoteInput{TaskID: w.task.Ref().ID, Body: "Check the jitter", AuthorKind: "owner"}, "test"); err != nil {
 		t.Fatal(err)
 	}
-	rows := []string{"[NOTE]", "Check the jitter", "[LANE]", "Retry lane", "[PROMPT]", "Find the retry bug"}
+	rows := []string{"Lanes", "[LANE]", "Retry lane", "Notes", "[NOTE]", "Check the jitter", "Activity", "[PROMPT]", "Find the retry bug"}
 	for _, view := range []string{"outline", "work"} {
 		t.Run(view, func(t *testing.T) {
 			ui := w.open(t, values.Route{View: view, Params: values.Map{"kind": "task"}})
@@ -208,10 +208,17 @@ func TestTaskDrawer(t *testing.T) {
 		})
 	}
 	guarded := w.open(t, values.Route{View: "outline", Params: values.Map{"kind": "task"}})
-	guarded.keys(t, "t", "j", "j", "j")
-	row, _ := guarded.region(t, "tasks").Selected()
+	guarded.keys(t, "t")
+	var row values.Record
+	for range 6 {
+		guarded.keys(t, "j")
+		row, _ = guarded.region(t, "tasks").Selected()
+		if row.Kind() != data.KindTask && row.Kind() != "group" {
+			break
+		}
+	}
 	before, err := w.proto.reader.Load(row.Ref())
-	if err != nil || row.Kind() == data.KindTask {
+	if err != nil || row.Kind() == data.KindTask || row.Kind() == "group" {
 		t.Fatalf("selected %v, want a drawer row: %v", row.Ref(), err)
 	}
 	guarded.keys(t, "x", "K", "J", ">", "<", "D")
@@ -219,6 +226,12 @@ func TestTaskDrawer(t *testing.T) {
 	if err != nil || fmt.Sprint(after.Field("updatedAt").Value) != fmt.Sprint(before.Field("updatedAt").Value) {
 		t.Fatalf("outline keys changed the linked %s: %v", row.Kind(), err)
 	}
+
+	// Opt-out tasks.drawer.grouped=false removes section headers while keeping drawer records.
+	w.turnOff(t, "tasks.drawer.grouped")
+	flatUI := w.open(t, values.Route{View: "outline", Params: values.Map{"kind": "task"}})
+	flatUI.keys(t, "t")
+	requireFrame(t, flatUI.frame(t), []string{"[LANE]", "Retry lane", "[NOTE]", "Check the jitter"}, []string{"Lanes", "Activity"})
 
 	w.turnOff(t, "tasks.inlineNoteThreads")
 	ui := w.open(t, values.Route{View: "outline", Params: values.Map{"kind": "task"}})

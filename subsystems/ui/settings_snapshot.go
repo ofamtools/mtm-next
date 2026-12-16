@@ -45,6 +45,7 @@ func buildSettingsSnapshot(s values.SettingsReader, rev int64, cacheable bool) *
 	base := values.Map{
 		"inPlaceCursor":            s.Bool("input.inPlaceCursor", true),
 		"renderMarkdown":           s.Bool("outline.renderMarkdown", true),
+		"outlineStatusBadges":      s.Bool("outline.statusBadges", true),
 		"layout":                   s.String("show.layout", "dossier"),
 		"showHideEmpty":            s.Bool("show.hideEmpty", false),
 		"showAlignColumns":         s.Bool("show.alignColumns", true),

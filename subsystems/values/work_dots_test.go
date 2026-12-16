@@ -213,3 +213,77 @@ func TestWorkDotsUniverseStrip(t *testing.T) {
 		t.Fatalf("default cell %q, want %q", got, want)
 	}
 }
+
+func TestWorkDotsCompositeAndWildcardArtifacts(t *testing.T) {
+	g := newTestRelationGraphReader()
+	g.schemas["note"] = Schema{Kind: "note", Title: "Note", Fields: []Field{
+		{Name: "archiveStatus", Kind: FieldText},
+		{Name: "authorKind", Kind: FieldText},
+		{Name: "readAt", Kind: FieldText},
+	}}
+	g.schemas["document"] = Schema{Kind: "document", Title: "Document", Fields: []Field{
+		{Name: "archiveStatus", Kind: FieldText},
+	}}
+	g.schemas["link"] = Schema{Kind: "link", Title: "Link", Fields: []Field{
+		{Name: "archiveStatus", Kind: FieldText},
+	}}
+	unreadTask := g.add("task", "t-unread", Map{"title": "Has unread"})
+	readTask := g.add("task", "t-read", Map{"title": "All read"})
+	emptyTask := g.add("task", "t-empty", Map{"title": "No notes"})
+
+	g.link(unreadTask.Ref(), "note", g.add("note", "n1", Map{"archiveStatus": "active", "authorKind": "agent", "readAt": ""}).Ref())
+	g.link(unreadTask.Ref(), "note", g.add("note", "n2", Map{"archiveStatus": "active", "authorKind": "owner", "readAt": ""}).Ref())
+	g.link(readTask.Ref(), "note", g.add("note", "n3", Map{"archiveStatus": "active", "authorKind": "agent", "readAt": "2026-12-16T00:00:00Z"}).Ref())
+	g.link(unreadTask.Ref(), "document", g.add("document", "d1", Map{"archiveStatus": "active"}).Ref())
+	g.link(unreadTask.Ref(), "link", g.add("link", "l1", Map{"archiveStatus": "active"}).Ref())
+
+	compositeCol := OutlineGutterColumn{
+		Width:    4,
+		WorkDots: WorkDots{Present: GutterPresentComposite},
+		Sources: []OutlineGutterSource{
+			{
+				Path: []string{"note"},
+				Where: []PropertyPredicate{
+					{Field: "archiveStatus", Op: "eq", Value: "active"},
+					{Field: "authorKind", Op: "eq", Value: "agent"},
+					{Field: "readAt", Op: "empty"},
+				},
+				WhenAny: &ChoiceOption{Label: "●", Tone: "warning"},
+			},
+			{
+				Path:        []string{"note"},
+				Where:       []PropertyPredicate{{Field: "archiveStatus", Op: "eq", Value: "active"}},
+				CountPrefix: "↩",
+				Tone:        "accent",
+			},
+		},
+	}
+	dotsCol := OutlineGutterColumn{
+		Width:    6,
+		WorkDots: WorkDots{Present: GutterPresentDots, Max: 6, Order: WorkDotsOrderProgress},
+		Sources: []OutlineGutterSource{
+			{Path: []string{"document"}, Where: []PropertyPredicate{{Field: "archiveStatus", Op: "eq", Value: "active"}}, Map: map[string]ChoiceOption{"*": {Label: "◆", Tone: "info"}}},
+			{Path: []string{"link"}, Where: []PropertyPredicate{{Field: "archiveStatus", Op: "eq", Value: "active"}}, Map: map[string]ChoiceOption{"*": {Label: "•", Tone: "accent"}}},
+		},
+	}
+
+	projected, err := Outline{}.ProjectGutters([]Record{unreadTask, readTask, emptyTask}, []OutlineGutterColumn{compositeCol, dotsCol})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unreadRuns := projected[unreadTask.Ref()][0]
+	if len(unreadRuns) != 2 || unreadRuns[0] != (ChoiceOption{Label: "●", Tone: "warning"}) || unreadRuns[1] != (ChoiceOption{Label: "↩2", Tone: "accent"}) {
+		t.Fatalf("unread composite runs = %+v", unreadRuns)
+	}
+	readRuns := projected[readTask.Ref()][0]
+	if len(readRuns) != 1 || readRuns[0] != (ChoiceOption{Label: "↩1", Tone: "accent"}) {
+		t.Fatalf("read composite runs = %+v", readRuns)
+	}
+	if emptyRuns := projected[emptyTask.Ref()][0]; len(emptyRuns) != 0 {
+		t.Fatalf("empty composite runs = %+v, want empty", emptyRuns)
+	}
+	artifactRuns := projected[unreadTask.Ref()][1]
+	if len(artifactRuns) != 2 || artifactRuns[0].Label != "◆" || artifactRuns[0].Tone != "info" || artifactRuns[1].Label != "•" || artifactRuns[1].Tone != "accent" {
+		t.Fatalf("wildcard artifact dots = %+v", artifactRuns)
+	}
+}

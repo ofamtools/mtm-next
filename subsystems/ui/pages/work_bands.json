@@ -165,11 +165,15 @@
       ],
       "viewParamSettings": {
         "rowGuttersEnabled": "work.outlineAgentStatus",
+        "commentBubbleEnabled": "outline.commentBubble",
+        "commentBubbleSide": "outline.commentBubbleSide",
         "bodyLines": "work.bands.bodyLines"
       },
       "viewParams": {
         "multiSelect": true,
         "rowGuttersEnabled": true,
+        "commentBubbleEnabled": true,
+        "commentBubbleSide": "left",
         "dependencyKinds": [
           "task",
           "pane",
@@ -236,9 +240,12 @@
             ]
           },
           {
-            "width": 3,
-            "tone": "accent",
-            "countPrefix": "↩",
+            "width": 4,
+            "present": "composite",
+            "fromParams": {
+              "enabled": "commentBubbleEnabled",
+              "side": "commentBubbleSide"
+            },
             "sources": [
               {
                 "path": [
@@ -259,7 +266,25 @@
                     "field": "readAt",
                     "op": "empty"
                   }
-                ]
+                ],
+                "whenAny": {
+                  "label": "●",
+                  "tone": "warning"
+                }
+              },
+              {
+                "path": [
+                  "note"
+                ],
+                "where": [
+                  {
+                    "field": "archiveStatus",
+                    "op": "eq",
+                    "value": "active"
+                  }
+                ],
+                "countPrefix": "↩",
+                "tone": "accent"
               }
             ]
           },

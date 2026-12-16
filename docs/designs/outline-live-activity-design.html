@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Outline Live Activity, N-Status Badges &amp; Centralized Feedback Loop — Design</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #171a24;
+    --surface-2: #1f2433;
+    --border: #2b3247;
+    --text: #e6ebf5;
+    --muted: #93a0b8;
+    --accent: #7aa2f7;
+    --green: #73daca;
+    --amber: #e0af68;
+    --purple: #bb9af7;
+    --red: #f7768e;
+    --cyan: #7dcfff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, #161a26, #0f1117);
+  }
+  header h1 { margin: 0 0 6px; font-size: 22px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; max-width: 900px; }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    padding: 12px 32px;
+    background: rgba(15, 17, 23, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+  }
+  .toolbar input[type="search"] {
+    flex: 1;
+    min-width: 240px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .toolbar button {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .toolbar button:hover { border-color: var(--accent); }
+  .toolbar button.active { background: #263352; border-color: var(--accent); color: #fff; }
+  main { padding: 24px 32px 64px; max-width: 1240px; margin: 0 auto; }
+  h2 { font-size: 17px; margin: 28px 0 12px; color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card h3 { margin: 0 0 6px; font-size: 14px; color: var(--text); }
+  .card p, .card li { margin: 4px 0; font-size: 13px; color: var(--muted); }
+  .preview {
+    font-family: "JetBrains Mono", "SF Mono", Menlo, monospace;
+    font-size: 12px;
+    background: #0b0d13;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    overflow-x: auto;
+    line-height: 1.65;
+  }
+  .pill {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: "SF Mono", Menlo, monospace;
+    margin-right: 4px;
+  }
+  .p-internal { background: #1e2a38; color: var(--cyan); }
+  .p-cross-type { background: #2d2542; color: var(--purple); }
+  .p-cross-sub { background: #3b232a; color: var(--red); }
+  .p-working { background: #1e3554; color: var(--accent); }
+  .p-queued { background: #24385c; color: #9eceff; }
+  .p-done { background: #17332c; color: var(--green); }
+  .p-warn { background: #3b2f1a; color: var(--amber); }
+  .p-muted { background: #252938; color: var(--muted); }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+  details details {
+    background: var(--surface-2);
+    margin: 8px 0;
+    border-radius: 8px;
+  }
+  summary {
+    padding: 10px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "▸"; color: var(--muted); display: inline-block; width: 12px; }
+  details[open] > summary::before { content: "▾"; color: var(--accent); }
+  .body { padding: 0 14px 12px 14px; }
+  .meta-row { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  ul.calls { list-style: none; padding-left: 12px; margin: 6px 0; }
+  ul.calls li { font-size: 12.5px; margin: 4px 0; font-family: "SF Mono", Menlo, monospace; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { background: var(--surface-2); color: var(--accent); font-weight: 600; }
+  pre {
+    background: #0b0d13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 12px;
+    overflow-x: auto;
+    color: #c8d3f5;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Outline Live Activity, N-Status Badges &amp; Centralized Feedback Loop</h1>
+  <p>Single-system design for multi-status badges on any noun, left-gutter unread comment bubbles, compact lane-style artifact/context dots, grouped collapsible task drawers (Lanes / Notes / Sources / Pinned &amp; Recent Artifacts), and a 100% automatic lifecycle feedback loop.</p>
+</header>
+
+<div class="toolbar">
+  <input id="search" type="search" placeholder="Search files, structs, methods, badges, settings..." />
+  <button id="expandAll">Expand All</button>
+  <button id="collapseAll">Collapse All</button>
+  <button id="crossOnly">Cross-Boundary Only</button>
+</div>
+
+<main>
+  <h2>1. Target Visual Model (Outline Row &amp; Expanded Task)</h2>
+  <div class="preview">
+<span style="color:#e0af68">●</span><span style="color:#7aa2f7">💬2</span> <span style="color:#73daca">✓●</span> <span style="color:#7dcfff">◆•</span>  ▾ ○ Build DB explorer page  <span class="pill p-working">agent:working</span><span class="pill p-muted">sent</span><span class="pill p-muted">⤹2</span><span class="pill p-muted">⤹2</span>          todo
+               ├ <span style="color:#93a0b8">Lanes</span>
+               │  ├ <span style="color:#73daca">✓</span> P1 design: DB explorer, global search...                 <span style="color:#73daca">done</span>     <span class="pill p-muted">■ 6ad175</span>
+               │  └ <span style="color:#7aa2f7">●</span> explorer-nouns-page: g n opens noun index                <span style="color:#7aa2f7">running</span>  <span class="pill p-muted">■ 6ad175</span>
+               ├ <span style="color:#93a0b8">Notes</span>
+               │  ├ <span style="color:#7aa2f7">◆</span> [agent] Picked up in queue batch 2026-12-16, group P1    <span style="color:#93a0b8">26m ago</span>
+               │  └ <span style="color:#e0af68">◆</span> [agent] Design done. Plan: docs/designs/explorer.html    <span style="color:#e0af68">8m ago</span>
+               ├ <span style="color:#93a0b8">Sources</span>
+               │  └ ↵ DB explorer  <span class="pill p-muted">join</span><span class="pill p-muted">archived</span>
+               └ <span style="color:#93a0b8">Pinned &amp; Recent</span>  <span style="color:#93a0b8">(pinned, starred, or latest 3; full set shown as left dots)</span>
+                  └ <span style="color:#e0af68">★</span> [DOC] Explorer Design Spec                               <span style="color:#93a0b8">8m ago</span>
+  </div>
+
+  <h2>2. Architectural Decisions &amp; Constitutional Compliance</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>N-Status Badges on Any Noun</h3>
+      <p>Extends <code>NounPresentation</code> with <code>statusBadges: []StatusBadgeSpec</code> instead of hardcoding task-only badges. Any noun (<code>task</code>, <code>lane</code>, <code>pipeline.run</code>, <code>pr</code>, user/extension nouns) can declare 0..N simultaneous status badges in <code>noun_presentations.json</code>.</p>
+    </div>
+    <div class="card">
+      <h3>Left Comment Bubble + Artifact Dots</h3>
+      <p>Left gutter carries unread dot + comment count (<code>●💬2</code> / <code>💬2</code>) and reuses existing <code>WorkDots</code> (<code>present: "dots"</code>) for compact lane-style dots across attached lanes, docs, pages, links, PRs, and context.</p>
+    </div>
+    <div class="card">
+      <h3>Grouped Drawer + Pinned/Recent Filter</h3>
+      <p>Extends <code>OutlineDrawerSource</code> with <code>section</code>, <code>recentLimit</code>, and <code>alwaysWhere</code> (pinned/starred) so <code>Lanes</code>, <code>Notes</code>, <code>Sources</code>, and <code>Pinned &amp; Recent</code> expand cleanly while keeping all items inspectable on Show / Workspace Collection (Law #1).</p>
+    </div>
+    <div class="card">
+      <h3>100% Automatic Lifecycle Feedback</h3>
+      <p><code>queue.enqueue</code>, <code>task.sendToAgent</code>, and <code>pipelineDispatcher</code> automatically update <code>agentStatus</code>, record <code>agentDispatchedPane</code>, and post concise <code>[agent]</code> notes — opt-out via <code>tasks.autoAgentNotes</code>. Opening a note sets <code>readAt</code> to clear the unread dot.</p>
+    </div>
+  </div>
+
+  <h2>3. File → Struct → Method → Outgoing Call Graph</h2>
+
+  <!-- Lane A -->
+  <details class="file-node" open>
+    <summary>Lane A · subsystems/values/noun_presentation.go <span class="pill p-internal">values</span></summary>
+    <div class="body">
+      <div class="meta-row">Declarative N-status badge schema and pure value projector shared by every noun and surface.</div>
+      <details open>
+        <summary>struct StatusBadgeSpec · NounPresentation</summary>
+        <div class="body">
+          <div class="meta-row"><strong>Fields:</strong> <code>Field</code>, <code>Prefix</code>, <code>Label</code>, <code>WhenEmpty</code>, <code>SkipValues</code>, <code>Tone</code>, <code>ToneMap</code>, <code>RelatedKind</code>, <code>RelatedRelation</code>, <code>RelatedWhere</code>, <code>CountPrefix</code>, <code>Setting</code></div>
+          <ul class="calls">
+            <li data-tag="internal"><span class="pill p-internal">INTERNAL</span> <code>NounPresentation.ProjectStatusBadges(rec Record, reader GraphReader, settings SettingsReader) []StatusBadge</code> → evaluates each declared <code>StatusBadgeSpec</code> in order without per-noun branching.</li>
+            <li data-tag="internal"><span class="pill p-internal">INTERNAL</span> <code>StatusBadgeSpec.Clone()</code> → deep-copies <code>SkipValues</code>, <code>ToneMap</code>, <code>RelatedWhere</code>.</li>
+            <li data-tag="cross-type"><span class="pill p-cross-type">CROSS-TYPE</span> <code>rec.Field(spec.Field)</code>, <code>reader.Related(rec.Ref(), spec.RelatedRelation)</code> → reads record fields and optional related-count badges via <code>GraphReader</code>.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="file-node" open>
+    <summary>Lane A · subsystems/ui/outline.go <span class="pill p-cross-sub">ui</span></summary>
+    <div class="body">
+      <div class="meta-row">Projects declarative noun <code>statusBadges</code> onto <code>ochazukeui.TreeNode.Badges</code> inside the one shared outline renderer.</div>
+      <details open>
+        <summary>struct outlineProjection</summary>
+        <div class="body">
+          <div class="meta-row"><strong>Methods:</strong> <code>nodes(depth int)</code>, <code>styleRow(node, rec)</code>, <code>applyStatusBadges(node, rec)</code></div>
+          <ul class="calls">
+            <li data-tag="internal"><span class="pill p-internal">INTERNAL</span> <code>applyStatusBadges(node, rec)</code> → checks opt-out setting <code>outline.statusBadges</code> (default <code>true</code>), appends projected badges to <code>node.Badges</code>.</li>
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>rec.Schema().Presentation.ProjectStatusBadges(...)</code> → crosses from <code>subsystems/ui</code> to <code>subsystems/values</code>.</li>
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>ochazukeui.Badge{Label, Tone}</code> → pure value object rendered by <code>ochazuke</code> tree renderer.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- Lane B -->
+  <details class="file-node" open>
+    <summary>Lane B · subsystems/values/outline_drawer.go <span class="pill p-internal">values</span></summary>
+    <div class="body">
+      <div class="meta-row">Extends declarative drawer sources with collapsible section headers, pinned/starred/recent surfacing, and declarative row metadata.</div>
+      <details open>
+        <summary>struct OutlineDrawerSource · OutlineDrawer</summary>
+        <div class="body">
+          <div class="meta-row"><strong>New Fields on OutlineDrawerSource:</strong> <code>Section string</code>, <code>RecentLimit int</code>, <code>AlwaysWhere []PropertyPredicate</code>, <code>IconField string</code>, <code>IconMap map[string]ChoiceOption</code>, <code>MetaFields []string</code>, <code>AgeField string</code>, <code>AuthorPrefixField string</code></div>
+          <ul class="calls">
+            <li data-tag="internal"><span class="pill p-internal">INTERNAL</span> <code>filterSurfacedRows(rows []Record, src OutlineDrawerSource) []Record</code> → keeps all rows matching <code>AlwaysWhere</code> (e.g. <code>pinStatus == "pinned"</code> or <code>starStatus == "starred"</code>) plus the newest <code>RecentLimit</code> rows when set.</li>
+            <li data-tag="internal"><span class="pill p-internal">INTERNAL</span> <code>groupDrawerBySection(rows []drawerRow) []drawerRow</code> → inserts virtual section header rows (<code>Lanes</code>, <code>Notes</code>, <code>Sources</code>, <code>Pinned &amp; Recent</code>) when <code>tasks.drawer.grouped</code> is enabled.</li>
+            <li data-tag="cross-type"><span class="pill p-cross-type">CROSS-TYPE</span> <code>PropertyPredicate.Matches(rec)</code> → reuses existing predicate evaluator.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="file-node" open>
+    <summary>Lane B · subsystems/ui/outline_drawers.go &amp; subsystems/ui/outline_drawer_sections.go <span class="pill p-cross-sub">ui</span></summary>
+    <div class="body">
+      <div class="meta-row">Projects grouped drawer section rows, lane status icons + short pane IDs (<code>■ 6ad175</code>), note <code>[agent]</code> prefix + relative age (<code>8m ago</code>), and source lineage badges (<code>↵ ... join archived</code>).</div>
+      <details open>
+        <summary>Stateless Facade · formatDrawerTreeNode</summary>
+        <div class="body">
+          <ul class="calls">
+            <li data-tag="internal"><span class="pill p-internal">INTERNAL</span> <code>formatRelativeAge(ts string, now time.Time) string</code> → renders <code>26m ago</code>, <code>2h ago</code>, <code>3d ago</code>.</li>
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>ochazukeui.TreeNode.Meta</code> / <code>Badges</code> / <code>Icon</code> → renders section headers and rich metadata without custom widgets.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- Lane C -->
+  <details class="file-node" open>
+    <summary>Lane C · subsystems/queue_steps.go · pipeline_dispatch.go · task_threads_verbs.go <span class="pill p-cross-sub">subsystems</span></summary>
+    <div class="body">
+      <div class="meta-row">100% automatic lifecycle feedback loop updating <code>agentStatus</code>, posting concise <code>[agent]</code> notes onto tasks, and marking notes read on open.</div>
+      <details open>
+        <summary>Prototype · stepQueueEnqueue · pipelineDispatcher · stepTaskSendToAgent</summary>
+        <div class="body">
+          <ul class="calls">
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>stepQueueEnqueue</code> → patches enqueued tasks with <code>forAgent: true</code>, <code>agentStatus: "queued"</code> via <code>p.records.Writer().Patch</code>.</li>
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>pipelineDispatcher.recordTaskNote(run, text)</code> → checks <code>tasks.autoAgentNotes</code> (default <code>true</code>), writes concise <code>note</code> (<code>authorKind: "agent"</code>, linked <code>about</code> each task) on dispatch, stage pass, QA/block, and run completion, and updates <code>agentStatus</code> (<code>working</code> / <code>needs_you</code> / <code>done</code>).</li>
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>stepTaskSendToAgent</code> → sets <code>agentStatus: "working"</code>, <code>agentDispatchedPane</code>, and posts pickup <code>[agent]</code> note when <code>tasks.autoAgentNotes</code> is enabled.</li>
+            <li data-tag="cross-subsystem"><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span> <code>markTaskNotesRead</code> → stamps <code>readAt</code> when opening an unread agent note so the left <code>●</code> clears immediately.</li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <h2>4. Boundary Crossings Matrix</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>From</th>
+        <th>To</th>
+        <th>Boundary</th>
+        <th>Contract / Reason</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>subsystems/ui</code></td>
+        <td><code>subsystems/values</code></td>
+        <td><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span></td>
+        <td>Calls <code>NounPresentation.ProjectStatusBadges</code> and reads grouped <code>OutlineDrawer</code> rows.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/ui</code></td>
+        <td><code>ofam.dev/ochazuke/ui</code></td>
+        <td><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span></td>
+        <td>Emits pure <code>TreeNode{Gutters, Icon, Badges, Meta, Unread, Children}</code> value objects only.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems</code> (queue/pipeline/task)</td>
+        <td><code>subsystems/records</code></td>
+        <td><span class="pill p-cross-sub">CROSS-SUBSYSTEM</span></td>
+        <td>Updates task <code>agentStatus</code>, creates linked <code>[agent]</code> notes, and stamps <code>readAt</code> via atomic writer APIs.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/config/defaults</code></td>
+        <td><code>subsystems/values</code></td>
+        <td><span class="pill p-cross-type">CROSS-TYPE</span></td>
+        <td>Pure JSON configuration (<code>noun_presentations.json</code>, <code>outline.json</code>, <code>modal_outline.json</code>, <code>settings.json</code>).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>5. Declarative JSON Schemas (Data, Zero Special Cases)</h2>
+  <pre>{
+  "noun_presentations.json (task excerpt)": {
+    "statusBadges": [
+      {
+        "field": "agentStatus",
+        "prefix": "agent:",
+        "skipValues": ["", "none"],
+        "toneMap": {
+          "queued": "badge.info",
+          "working": "state.working",
+          "needs_you": "state.needs-input",
+          "done": "state.done.dim"
+        }
+      },
+      {
+        "field": "agentDispatchedPane",
+        "whenPresent": "sent",
+        "tone": "muted"
+      },
+      {
+        "relatedKind": "lane",
+        "relatedWhere": [{"field": "archiveStatus", "op": "eq", "value": "active"}],
+        "countPrefix": "⤹",
+        "tone": "info"
+      },
+      {
+        "relatedKind": "task",
+        "relatedRelation": "derivedFrom",
+        "countPrefix": "↵",
+        "tone": "muted"
+      }
+    ]
+  },
+  "outline.json left gutters (comment bubble LEFT + lane-style artifact dots)": [
+    {
+      "width": 5,
+      "present": "parts",
+      "sources": [
+        {"path": ["note"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}, {"field": "authorKind", "op": "eq", "value": "agent"}, {"field": "readAt", "op": "empty"}], "map": {"*": {"label": "●", "tone": "warning"}}},
+        {"path": ["note"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "countPrefix": "💬", "tone": "accent"}
+      ]
+    },
+    {
+      "width": 8,
+      "present": "dots",
+      "max": 6,
+      "order": "progress",
+      "sources": [
+        {"path": ["lane"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "field": "laneStatus"},
+        {"path": ["document"], "via": ["lane"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "◆", "tone": "info"}}},
+        {"path": ["link"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "•", "tone": "accent"}}},
+        {"path": ["context"], "where": [{"field": "archiveStatus", "op": "eq", "value": "active"}], "map": {"*": {"label": "•", "tone": "muted"}}}
+      ]
+    }
+  ],
+  "opt-out settings (settings.json)": {
+    "outline.statusBadges": true,
+    "outline.commentBubbleSide": "left",
+    "tasks.drawer.grouped": true,
+    "tasks.drawer.artifactRecentLimit": 3,
+    "tasks.autoAgentNotes": true
+  }
+}</pre>
+</main>
+
+<script>
+  const allDetails = () => Array.from(document.querySelectorAll('details'));
+  document.getElementById('expandAll').onclick = () => allDetails().forEach(d => d.open = true);
+  document.getElementById('collapseAll').onclick = () => allDetails().forEach(d => d.open = false);
+
+  const crossBtn = document.getElementById('crossOnly');
+  let crossOnly = false;
+  crossBtn.onclick = () => {
+    crossOnly = !crossOnly;
+    crossBtn.classList.toggle('active', crossOnly);
+    document.querySelectorAll('ul.calls li').forEach(li => {
+      li.classList.toggle('hidden', crossOnly && li.dataset.tag === 'internal');
+    });
+  };
+
+  document.getElementById('search').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('.file-node').forEach(node => {
+      const hit = !q || node.textContent.toLowerCase().includes(q);
+      node.classList.toggle('hidden', !hit);
+      if (q && hit) {
+        node.open = true;
+        node.querySelectorAll('details').forEach(d => d.open = true);
+      }
+    });
+  });
+</script>
+</body>
+</html>

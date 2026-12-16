@@ -1,8 +1,10 @@
 package values
 
 import (
+	"cmp"
 	"maps"
 	"slices"
+	"strconv"
 )
 
 // CardFaceSpec declaratively configures one named face/page of a multi-page
@@ -116,13 +118,35 @@ func (s ShowSpec) Clone() ShowSpec {
 	return s
 }
 
-// NounPresentation holds declarative Card and Show presentation specs for one noun kind.
+// StatusBadgeSpec projects a field value or a related-record count onto a badge.
+type StatusBadgeSpec struct {
+	Field           string              `json:"field,omitempty"`
+	Prefix          string              `json:"prefix,omitempty"`
+	WhenPresent     string              `json:"whenPresent,omitempty"`
+	SkipValues      []string            `json:"skipValues,omitempty"`
+	Tone            string              `json:"tone,omitempty"`
+	ToneMap         map[string]string   `json:"toneMap,omitempty"`
+	RelatedKind     string              `json:"relatedKind,omitempty"`
+	RelatedRelation string              `json:"relatedRelation,omitempty"`
+	RelatedWhere    []PropertyPredicate `json:"relatedWhere,omitempty"`
+	CountPrefix     string              `json:"countPrefix,omitempty"`
+	Setting         string              `json:"setting,omitempty"`
+}
+
+// StatusBadge is the label and theme tone of a projected badge.
+type StatusBadge struct {
+	Label string
+	Tone  string
+}
+
+// NounPresentation holds declarative presentation specs for one noun kind.
 type NounPresentation struct {
 	Card             CardSpec          `json:"card,omitempty"`
 	Show             ShowSpec          `json:"show,omitempty"`
 	StatusField      string            `json:"statusField,omitempty"`
 	StatusGlyphs     map[string]string `json:"statusGlyphs,omitempty"`
 	StatusTonePrefix string            `json:"statusTonePrefix,omitempty"`
+	StatusBadges     []StatusBadgeSpec `json:"statusBadges,omitempty"`
 }
 
 // Clone returns a deep copy of NounPresentation (nil when p is nil).
@@ -134,7 +158,192 @@ func (p *NounPresentation) Clone() *NounPresentation {
 	cp.Card = p.Card.Clone()
 	cp.Show = p.Show.Clone()
 	cp.StatusGlyphs = maps.Clone(p.StatusGlyphs)
+	cp.StatusBadges = slices.Clone(p.StatusBadges)
+	for i := range cp.StatusBadges {
+		spec := &cp.StatusBadges[i]
+		spec.SkipValues = slices.Clone(spec.SkipValues)
+		spec.ToneMap = maps.Clone(spec.ToneMap)
+		spec.RelatedWhere = slices.Clone(spec.RelatedWhere)
+	}
 	return &cp
+}
+
+// HasRelatedStatusBadges reports whether any declared badge reads related records.
+func (p *NounPresentation) HasRelatedStatusBadges() bool {
+	if p == nil {
+		return false
+	}
+	for _, spec := range p.StatusBadges {
+		if spec.Field == "" && (spec.RelatedRelation != "" || spec.RelatedKind != "") {
+			return true
+		}
+	}
+	return false
+}
+
+// StatusBadgeSettings returns the distinct per-badge setting keys declared on p.
+func (p *NounPresentation) StatusBadgeSettings() []string {
+	if p == nil {
+		return nil
+	}
+	var keys []string
+	for _, spec := range p.StatusBadges {
+		if spec.Setting != "" && !slices.Contains(keys, spec.Setting) {
+			keys = append(keys, spec.Setting)
+		}
+	}
+	return keys
+}
+
+// StatusBadgeRelatedKinds returns the distinct noun kinds consulted by related
+// status badges on p (used to subscribe projection caches to graph changes).
+func (p *NounPresentation) StatusBadgeRelatedKinds() []string {
+	if p == nil {
+		return nil
+	}
+	var kinds []string
+	for _, spec := range p.StatusBadges {
+		if spec.Field != "" {
+			continue
+		}
+		if spec.RelatedKind != "" && !slices.Contains(kinds, spec.RelatedKind) {
+			kinds = append(kinds, spec.RelatedKind)
+		}
+	}
+	return kinds
+}
+
+// ProjectStatusBadges evaluates the configured badges in declaration order.
+func (p *NounPresentation) ProjectStatusBadges(rec Record, reader GraphReader, settings SettingsReader) []StatusBadge {
+	if p == nil {
+		return nil
+	}
+	if reader == nil {
+		reader = rec.Reader()
+	}
+	return p.projectStatusBadges(rec, settings, func(hop string) []Record {
+		if reader == nil || hop == "" {
+			return nil
+		}
+		related, err := reader.Related(rec.Ref(), hop)
+		if err != nil {
+			return nil
+		}
+		return related
+	})
+}
+
+// ProjectStatusBadgesBatch evaluates StatusBadges across every record in rows,
+// reading any related hops in a single batched pass per distinct reader.
+func ProjectStatusBadgesBatch(rows []Record, reader GraphReader, settings SettingsReader) map[Ref][]StatusBadge {
+	if len(rows) == 0 {
+		return nil
+	}
+	var refs []Ref
+	var hops []string
+	seenRef := map[Ref]bool{}
+	activeReader := reader
+	for _, rec := range rows {
+		p := rec.Schema().Presentation
+		if p == nil || len(p.StatusBadges) == 0 {
+			continue
+		}
+		if activeReader == nil {
+			activeReader = rec.Reader()
+		}
+		for _, spec := range p.StatusBadges {
+			if spec.Setting != "" && settings != nil && !settings.Bool(spec.Setting, true) {
+				continue
+			}
+			if spec.Field != "" {
+				continue
+			}
+			hop := cmp.Or(spec.RelatedRelation, spec.RelatedKind)
+			if hop == "" {
+				continue
+			}
+			if !seenRef[rec.Ref()] {
+				seenRef[rec.Ref()] = true
+				refs = append(refs, rec.Ref())
+			}
+			if !slices.Contains(hops, hop) {
+				hops = append(hops, hop)
+			}
+		}
+	}
+	var batch map[Ref]map[string][]Record
+	if activeReader != nil && len(refs) > 0 && len(hops) > 0 {
+		batch, _ = ReadRelatedBatch(activeReader, refs, hops)
+	}
+	out := make(map[Ref][]StatusBadge, len(rows))
+	for _, rec := range rows {
+		p := rec.Schema().Presentation
+		if p == nil || len(p.StatusBadges) == 0 {
+			continue
+		}
+		ref := rec.Ref()
+		badges := p.projectStatusBadges(rec, settings, func(hop string) []Record {
+			if batch != nil {
+				return batch[ref][hop]
+			}
+			r := activeReader
+			if r == nil {
+				r = rec.Reader()
+			}
+			if r == nil || hop == "" {
+				return nil
+			}
+			related, err := r.Related(ref, hop)
+			if err != nil {
+				return nil
+			}
+			return related
+		})
+		if len(badges) > 0 {
+			out[ref] = badges
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (p *NounPresentation) projectStatusBadges(rec Record, settings SettingsReader, related func(hop string) []Record) []StatusBadge {
+	var badges []StatusBadge
+	for _, spec := range p.StatusBadges {
+		if spec.Setting != "" && settings != nil && !settings.Bool(spec.Setting, true) {
+			continue
+		}
+		if spec.Field != "" {
+			val := rec.Field(spec.Field).DisplayText()
+			if val == "" {
+				continue
+			}
+			if spec.WhenPresent != "" {
+				badges = append(badges, StatusBadge{Label: spec.WhenPresent, Tone: spec.Tone})
+			} else if !slices.Contains(spec.SkipValues, val) {
+				badges = append(badges, StatusBadge{Label: spec.Prefix + val, Tone: cmp.Or(spec.ToneMap[val], spec.Tone)})
+			}
+		} else if count := spec.countRelatedFrom(related(cmp.Or(spec.RelatedRelation, spec.RelatedKind))); count > 0 {
+			badges = append(badges, StatusBadge{Label: spec.CountPrefix + strconv.Itoa(count), Tone: spec.Tone})
+		}
+	}
+	return badges
+}
+
+func (spec StatusBadgeSpec) countRelatedFrom(related []Record) int {
+	if len(related) == 0 {
+		return 0
+	}
+	matches := FilterSpec{predicates: spec.RelatedWhere}.matcher()
+	count := 0
+	for _, candidate := range related {
+		if (spec.RelatedKind == "" || candidate.Ref().Kind == spec.RelatedKind) && matches(candidate) {
+			count++
+		}
+	}
+	return count
 }
 
 // Clone returns a deep copy of Schema, including its NounPresentation.

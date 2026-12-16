@@ -586,9 +586,9 @@ func TestTaskThreadOpenAndReplyMarkNotesReadAcrossHeaderAndGutter(t *testing.T) 
 			}
 			if rows, ok := n.Props["nodes"]; ok {
 				for _, r := range decodeTaskThreadProjection[[]row](t, rows) {
-					if r.Label == "Read state task" && len(r.Gutters) >= 5 {
+					if r.Label == "Read state task" && len(r.Gutters) >= 6 {
 						var b strings.Builder
-						for _, c := range r.Gutters[2:5] {
+						for _, c := range r.Gutters[2:6] {
 							b.WriteString(c.Glyph)
 						}
 						return b.String()
@@ -603,8 +603,8 @@ func TestTaskThreadOpenAndReplyMarkNotesReadAcrossHeaderAndGutter(t *testing.T) 
 	if got := headerText(ui); !strings.Contains(got, "Thread (3) · 2 unread") {
 		t.Fatalf("header before open = %q, want 'Thread (3) · 2 unread'", got)
 	}
-	if got := unreadGutter(ui); got != "↩2" {
-		t.Fatalf("gutter before open = %q, want ↩2", got)
+	if got := unreadGutter(ui); got != "●↩3" {
+		t.Fatalf("gutter before open = %q, want ●↩3", got)
 	}
 
 	// Opening the thread via z t marks unread agent notes read and refreshes the live outline on Esc.
@@ -623,8 +623,8 @@ func TestTaskThreadOpenAndReplyMarkNotesReadAcrossHeaderAndGutter(t *testing.T) 
 	if got := headerText(ui); !strings.Contains(got, "Thread (3)") || strings.Contains(got, "unread") {
 		t.Fatalf("header after open = %q, want 'Thread (3)' with no unread", got)
 	}
-	if got := unreadGutter(ui); got != "" {
-		t.Fatalf("gutter after open = %q, want empty", got)
+	if got := unreadGutter(ui); got != "↩3" {
+		t.Fatalf("gutter after open = %q, want ↩3", got)
 	}
 
 	// New unread agent note appears in both header and gutter, then clears on task.replyFollowUp (z r).
@@ -633,15 +633,15 @@ func TestTaskThreadOpenAndReplyMarkNotesReadAcrossHeaderAndGutter(t *testing.T) 
 	if got := headerText(ui); !strings.Contains(got, "Thread (4) · 1 unread") {
 		t.Fatalf("header before reply = %q, want 'Thread (4) · 1 unread'", got)
 	}
-	if got := unreadGutter(ui); got != "↩1" {
-		t.Fatalf("gutter before reply = %q, want ↩1", got)
+	if got := unreadGutter(ui); got != "●↩4" {
+		t.Fatalf("gutter before reply = %q, want ●↩4", got)
 	}
 	ui.keys(t, "z", "r", "o", "k", "enter")
 	if got := headerText(ui); !strings.Contains(got, "Thread (5)") || strings.Contains(got, "unread") {
 		t.Fatalf("header after reply = %q, want 'Thread (5)' with no unread", got)
 	}
-	if got := unreadGutter(ui); got != "" {
-		t.Fatalf("gutter after reply = %q, want empty", got)
+	if got := unreadGutter(ui); got != "↩5" {
+		t.Fatalf("gutter after reply = %q, want ↩5", got)
 	}
 }
 

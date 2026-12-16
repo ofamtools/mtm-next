@@ -15,6 +15,7 @@ const paramOutlineGutters = "_outlineGutters"
 
 type preparedOutlineGutters struct {
 	cells map[values.Ref][]ochazukeui.GutterCell
+	right map[values.Ref][]ochazukeui.TreeMeta
 	err   error
 }
 
@@ -29,20 +30,13 @@ func hasOutlineGutters(in values.ViewInput) bool {
 }
 
 func prepareOutlineGutters(in values.ViewInput, _ *values.Region, prep *viewPreparation) {
-	if prep == nil || !hasOutlineGutters(in) || in.Nav == nil || in.Nav.GroupField() != "" {
+	if prep == nil || !hasOutlineGutters(in) {
 		return
 	}
-	outline, ok := in.Nav.Outline()
+	outline, records, ok := outlineVisibleRecords(in)
 	if !ok {
 		return
 	}
-	set := in.Nav.VisibleItems()
-	if in.Input != nil {
-		if preview, _, ok := in.Nav.OutlineInputPreview(*in.Input); ok {
-			outline, set = preview, preview.Visible()
-		}
-	}
-	records := set.Items()
 	encoded, err := outlineGutterConfig(in)
 	if err != nil {
 		return
@@ -53,28 +47,41 @@ func prepareOutlineGutters(in values.ViewInput, _ *values.Region, prep *viewPrep
 	}
 	key := outlineGutterKey{focus: outline.FocusRef(), refs: refs, config: string(encoded)}
 	in.Params[paramOutlineGutters] = prepareValue(prep, in, paramOutlineGutters, outline.FocusRef(), key, func() preparedOutlineGutters {
-		cells, err := projectOutlineGuttersEncoded(outline, records, encoded)
-		return preparedOutlineGutters{cells: cells, err: err}
+		cells, right, err := projectOutlineGuttersEncoded(outline, records, encoded)
+		return preparedOutlineGutters{cells: cells, right: right, err: err}
 	})
 }
 
 func (r *ViewRegistry) buildOutlineTree(in values.ViewInput, outline values.Outline, set values.RecordSet, selected int) (ochazukeui.ViewNode, error) {
 	records := set.Items()
-	tree := outlineProjection{outline: outline, records: records, input: in, views: r}
+	tree := outlineProjection{
+		outline:     outline,
+		records:     records,
+		input:       in,
+		views:       r,
+		timeDisplay: timestampDisplayFromParams(in.Params),
+	}
+	if prepared, ok := in.Params[paramOutlineStatusBadges].(preparedOutlineStatusBadges); ok {
+		tree.statusBadges = prepared.badges
+	} else if values.Args(in.Params).Bool("outlineStatusBadges", true) {
+		tree.statusBadges = projectOutlineStatusBadges(records, nil, nil).badges
+	}
 	if hasOutlineGutters(in) {
 		var (
 			gutters map[values.Ref][]ochazukeui.GutterCell
+			right   map[values.Ref][]ochazukeui.TreeMeta
 			err     error
 		)
 		if prepared, ok := in.Params[paramOutlineGutters].(preparedOutlineGutters); ok {
-			gutters, err = prepared.cells, prepared.err
+			gutters, right, err = prepared.cells, prepared.right, prepared.err
 		} else {
-			gutters, err = projectOutlineGutters(outline, records, in)
+			gutters, right, err = projectOutlineGutters(outline, records, in)
 		}
 		if err != nil {
 			return ochazukeui.ViewNode{}, err
 		}
 		tree.gutters = gutters
+		tree.rightGutters = right
 	}
 	nodes := tree.nodes(0)
 	if empty := values.Args(in.Params).String("emptyText", ""); len(nodes) == 0 && empty != "" {
@@ -88,10 +95,10 @@ func (r *ViewRegistry) buildOutlineTree(in values.ViewInput, outline values.Outl
 	return node, nil
 }
 
-func projectOutlineGutters(outline values.Outline, rows []values.Record, in values.ViewInput) (map[values.Ref][]ochazukeui.GutterCell, error) {
+func projectOutlineGutters(outline values.Outline, rows []values.Record, in values.ViewInput) (map[values.Ref][]ochazukeui.GutterCell, map[values.Ref][]ochazukeui.TreeMeta, error) {
 	encoded, err := outlineGutterConfig(in)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	return projectOutlineGuttersEncoded(outline, rows, encoded)
 }
@@ -135,16 +142,17 @@ func outlineGutterConfig(in values.ViewInput) ([]byte, error) {
 }
 
 // projectOutlineGuttersEncoded drops columns whose enabled option is false,
-// and a collapseEmpty column that is empty on every row.
-func projectOutlineGuttersEncoded(outline values.Outline, rows []values.Record, encoded []byte) (map[values.Ref][]ochazukeui.GutterCell, error) {
+// and a collapseEmpty column that is empty on every row. Columns with
+// side=="right" emit right-aligned TreeMeta runs instead of left GutterCells.
+func projectOutlineGuttersEncoded(outline values.Outline, rows []values.Record, encoded []byte) (map[values.Ref][]ochazukeui.GutterCell, map[values.Ref][]ochazukeui.TreeMeta, error) {
 	var columns []values.OutlineGutterColumn
 	if err := json.Unmarshal(encoded, &columns); err != nil {
-		return nil, fmt.Errorf("outline row gutters: %w", err)
+		return nil, nil, fmt.Errorf("outline row gutters: %w", err)
 	}
 	columns = slices.DeleteFunc(columns, func(column values.OutlineGutterColumn) bool { return !column.On() })
 	projected, err := outline.ProjectGutters(rows, columns)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	shown := make([]bool, len(columns))
 	for _, runsByColumn := range projected {
@@ -153,14 +161,34 @@ func projectOutlineGuttersEncoded(outline values.Outline, rows []values.Record, 
 		}
 	}
 	if !slices.Contains(shown, true) {
-		return nil, nil
+		return nil, nil, nil
 	}
-	gutters := make(map[values.Ref][]ochazukeui.GutterCell, len(projected))
+	hasLeft := false
+	for i, col := range columns {
+		if col.Side != "right" && (!col.CollapseEmpty || shown[i]) {
+			hasLeft = true
+			break
+		}
+	}
+	var gutters map[values.Ref][]ochazukeui.GutterCell
+	if hasLeft {
+		gutters = make(map[values.Ref][]ochazukeui.GutterCell, len(projected))
+	}
+	var right map[values.Ref][]ochazukeui.TreeMeta
 	for ref, runsByColumn := range projected {
 		var cells []ochazukeui.GutterCell
+		var meta []ochazukeui.TreeMeta
 		placed := false
 		for i, runs := range runsByColumn {
 			if columns[i].CollapseEmpty && !shown[i] {
+				continue
+			}
+			if columns[i].Side == "right" {
+				for _, run := range runs {
+					if run.Label != "" {
+						meta = append(meta, ochazukeui.TreeMeta{Text: run.Label, Tone: run.Tone})
+					}
+				}
 				continue
 			}
 			if placed {
@@ -169,9 +197,17 @@ func projectOutlineGuttersEncoded(outline values.Outline, rows []values.Record, 
 			placed = true
 			cells = append(cells, outlineGutterCells(runs, columns[i].Width)...)
 		}
-		gutters[ref] = cells
+		if hasLeft {
+			gutters[ref] = cells
+		}
+		if len(meta) > 0 {
+			if right == nil {
+				right = make(map[values.Ref][]ochazukeui.TreeMeta, len(projected))
+			}
+			right[ref] = meta
+		}
 	}
-	return gutters, nil
+	return gutters, right, nil
 }
 
 // The tree reserves one display cell per glyph. Pad every configured column

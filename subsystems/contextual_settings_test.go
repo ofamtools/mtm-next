@@ -32,7 +32,7 @@ func TestContextualSettingsFromPages(t *testing.T) {
 		},
 		{
 			view: "work", title: "Work",
-			explicit:       []string{"work.lanesHeightPct", "work.rootLanesOnly", "work.lanesScope", "work.layout", "work.navWidth", "work.outlineAgentStatus", "work.view"},
+			explicit:       []string{"outline.commentBubble", "outline.commentBubbleSide", "work.lanesHeightPct", "work.rootLanesOnly", "work.lanesScope", "work.layout", "work.navWidth", "work.outlineAgentStatus", "work.outlineArtifactDots", "work.view"},
 			prefixExamples: []string{"outline.inlineEdit", "work.dispatchIncludeChildren", "focus.color"},
 		},
 	} {

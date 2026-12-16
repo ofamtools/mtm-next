@@ -12,10 +12,11 @@ import (
 // Gutter column presentations: how a column shows the records its sources
 // match.
 const (
-	GutterPresentFirst = "first"
-	GutterPresentCount = "count"
-	GutterPresentDots  = "dots"
-	GutterPresentParts = "parts"
+	GutterPresentFirst     = "first"
+	GutterPresentCount     = "count"
+	GutterPresentDots      = "dots"
+	GutterPresentParts     = "parts"
+	GutterPresentComposite = "composite"
 )
 
 // Dot orders and glyph sources a dots column understands. Any other order
@@ -204,6 +205,10 @@ func (column OutlineGutterColumn) workDot(match gutterMatch) workDot {
 		d.ends = field.Choices[d.choice].Ends
 	}
 	if mark, ok := match.source.Map[text]; ok {
+		d.mark = mark
+		return d
+	}
+	if mark, ok := match.source.Map["*"]; ok {
 		d.mark = mark
 		return d
 	}
