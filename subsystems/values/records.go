@@ -144,6 +144,9 @@ type ChoiceOption struct {
 	// Icon is the glyph the noun schema's status column gives this value.
 	Icon  string `json:"icon,omitempty"`
 	Count int    `json:"count,omitempty"`
+	// Ends is true when the schema's status column marks the value as one
+	// that finishes the work (done, merged, cancelled).
+	Ends bool `json:"ends,omitempty"`
 }
 
 // Field unifies schema metadata and record value (no Prop vs PropValue split).
