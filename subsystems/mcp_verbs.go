@@ -132,7 +132,20 @@ func (p *Prototype) newRefiner(rec *records.Records) *refiner.Refiner {
 	return refiner.New(rec.Reader(), atomicWriter, rec.Creator(), p.messaging, events.New(), prototypeRefinerSpawner{proto: p})
 }
 
-type prototypeRefinerSpawner struct{ proto *Prototype }
+// prototypeRefinerSpawner opens a refiner pane linked to the task, project,
+// and parent pane the refinement came from.
+type prototypeRefinerSpawner struct {
+	proto      *Prototype
+	task       values.Ref
+	project    values.Ref
+	parentPane values.Ref
+}
+
+// dispatch creates a refinement request whose new pane carries the source links.
+func (s prototypeRefinerSpawner) dispatch(spec refiner.RefineSpec) (refiner.Proposal, error) {
+	rec := s.proto.records
+	return refiner.New(rec.Reader(), rec.Writer(), rec.Creator(), s.proto.messaging, events.New(), s).Dispatch(spec)
+}
 
 func (p *Prototype) resolveAgentHarness(agent string) (harness string, profileRef values.Ref, profileTitle string) {
 	trimmed := strings.TrimSpace(agent)
@@ -190,14 +203,26 @@ func (s prototypeRefinerSpawner) Spawn(agent, prompt string) error {
 	if !profileRef.IsZero() {
 		fields["agentProfile"] = profileRef
 	}
+	if !s.task.IsZero() {
+		fields["task"] = s.task
+	}
+	if !s.project.IsZero() {
+		fields["project"] = s.project
+	}
+	if !s.parentPane.IsZero() && s.proto.settings.Bool("panes.spawnInheritsParent", true) {
+		fields["parentPane"] = s.parentPane
+		fields["paneKind"] = "subagent"
+	}
 	rec, err := s.proto.records.Create("pane", fields)
 	if err != nil {
 		return err
 	}
 	_, err = s.proto.paneCtrl.SpawnPane(context.Background(), PaneSpawnRequest{
-		PaneID:  rec.Ref().ID,
-		Harness: harness,
-		Prompt:  prompt,
+		PaneID:    rec.Ref().ID,
+		Harness:   harness,
+		Prompt:    prompt,
+		ProjectID: s.project.ID,
+		TaskID:    s.task.ID,
 	})
 	return err
 }

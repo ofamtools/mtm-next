@@ -207,9 +207,12 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 	if err != nil {
 		return rs.Fail(err)
 	}
+	pipelineConfig := cfgRef
 	if cfgRef.IsZero() {
 		cfgRef = p.findDefaultRefinerConfig()
 	}
+	parentPane := p.kickoffPaneRef(rs, args)
+	taskRef, projRef := p.refineSource(rs, args, ideas, parentPane)
 
 	agent := ""
 	if !cfgRef.IsZero() {
@@ -239,14 +242,25 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 			FromPane:   callPaneID(rs, args),
 			TargetPane: targetPane,
 		}
+		dispatch := p.refiner.Dispatch
 		if targetPane == "" {
 			spec.Agent = cmp.Or(agent, "claude-opus")
+			spawner := prototypeRefinerSpawner{proto: p, task: taskRef, project: projRef, parentPane: parentPane}
+			dispatch = spawner.dispatch
 		}
-		proposal, err := p.refiner.Dispatch(spec)
+		proposal, err := dispatch(spec)
 		if err != nil {
 			return rs.Fail(err)
 		}
 		out := proposalMap(proposal)
+		if !pipelineConfig.IsZero() {
+			updated, err := p.records.Writer().Patch(proposal.Ref(), values.Map{"pipelineConfig": pipelineConfig})
+			if err != nil {
+				return rs.Fail(err)
+			}
+			out["record"] = mcpRecord(updated.Record())
+			out["pipelineConfig"] = pipelineConfig
+		}
 		out["dispatched"] = true
 		out["config"] = cfgRef
 		out["ideaCount"] = len(ideas)
@@ -260,7 +274,7 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 	var body strings.Builder
 	body.WriteString("# Idea Refinement Staging\n")
 	for _, node := range selection.Nodes() {
-		fmt.Fprintf(&body, "- `%s`: %s\n", node.Record().Ref(), node.Record().Title())
+		fmt.Fprintf(&body, "- %s\n", node.Record().HumanTitle())
 	}
 	if combinedPrompt != "" {
 		fmt.Fprintf(&body, "\n## Refiner Instructions\n%s\n", combinedPrompt)
@@ -269,8 +283,11 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 		"title":   fmt.Sprintf("Refine %d idea(s)", len(ideas)),
 		"summary": body.String(),
 	}
-	if projRef, ok := args.Ref("project"); ok && !projRef.IsZero() {
-		docFields["task"] = projRef
+	if !projRef.IsZero() {
+		docFields["project"] = projRef
+	}
+	if !pipelineConfig.IsZero() {
+		docFields["pipelineConfig"] = pipelineConfig
 	}
 	stagedDoc, err := p.records.Create("document", docFields)
 	if err != nil {
@@ -290,6 +307,46 @@ func (p *Prototype) stepPipelineIdeasRefine(rs values.RunState, args values.Args
 		"prompt":     combinedPrompt,
 	})
 	return p.pipelineNotify(out, "success", fmt.Sprintf("Refining %d idea(s)...", len(ideas)))
+}
+
+// refineSource finds the task and project a refinement belongs to: the ideas
+// name them first, then the calling pane supplies the task.
+func (p *Prototype) refineSource(rs values.RunState, args values.Args, ideas []values.Ref, parentPane values.Ref) (task, project values.Ref) {
+	project, _ = args.Ref("project")
+	for _, idea := range ideas {
+		rec, err := p.reader.Load(idea)
+		if err != nil {
+			continue
+		}
+		if task.IsZero() {
+			if idea.Kind == data.KindTask {
+				task = idea
+			} else {
+				task, _ = rec.Field("task").AsRef()
+			}
+		}
+		if project.IsZero() {
+			project, _ = rec.Field("project").AsRef()
+		}
+	}
+	if task.IsZero() {
+		if id := p.inheritPaneTask(callPaneID(rs, args), callTaskID(rs, args)); id != "" {
+			task = values.Ref{Kind: data.KindTask, ID: id}
+		}
+	}
+	if project.IsZero() {
+		for _, source := range []values.Ref{task, parentPane} {
+			if source.IsZero() {
+				continue
+			}
+			if rec, err := p.reader.Load(source); err == nil {
+				if project, _ = rec.Field("project").AsRef(); !project.IsZero() {
+					break
+				}
+			}
+		}
+	}
+	return task, project
 }
 
 func (p *Prototype) defaultQAItemsForRun(run pipeline.Run) []pipeline.QAItemSpec {

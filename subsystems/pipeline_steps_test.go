@@ -569,3 +569,189 @@ func TestPipelineStartArglessAndToasts(t *testing.T) {
 	passRS, _ := runPipelineStepWithState(t, steps, values.RunState{}, "pipeline.qa.complete", values.Args{"run": passRunRef})
 	assertToast(t, passRS, "success", "QA passed — run ready to merge")
 }
+
+func TestStartPickerKeepsKitQA(t *testing.T) {
+	t.Parallel()
+	proto, steps := newPipelineTestPrototype(t)
+	runPipelineStep(t, steps, "pipeline.presets.seed", values.Args{})
+	page, err := proto.UI().Open(values.Route{View: "pipelines"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := values.NewScreen(page, "default", values.Size{Width: 120, Height: 40})
+	kit := mustLoadPipelineRecord(t, proto, values.Ref{Kind: pipeline.KindConfig, ID: "quick-qa-low-reasoning"})
+	if qa, ok := kit.Field("defaultRequireQA").AsBool(); !ok || qa {
+		t.Fatalf("quick-qa-low-reasoning defaultRequireQA = (%v, %v), want (false, true)", qa, ok)
+	}
+
+	picker := steps["pipeline.start"](values.RunState{}.WithScreen(screen), values.Args{})
+	if picker.Err() != nil {
+		t.Fatal(picker.Err())
+	}
+	apply := func(state values.RunState, capabilities []values.Capability, name string, args values.Args) values.RunState {
+		t.Helper()
+		for _, cap := range capabilities {
+			if cap.Name == name {
+				next := cap.Apply(state, args)
+				if next.Err() != nil {
+					t.Fatal(next.Err())
+				}
+				return next
+			}
+		}
+		t.Fatalf("missing capability %s", name)
+		return state
+	}
+	picker = apply(picker, picker.Screen().Top().Page().Capabilities(), "page.selectRecord", values.Args{"ref": kit.Ref()})
+	_, region := picker.Screen().Top().Page().FocusedLeaf()
+	_, cmd, ok := apply(picker, region.Capabilities(), "list.accept", nil).TakeInvocation()
+	if !ok || cmd.Verb != "pipeline.start" {
+		t.Fatalf("picker invocation = (%v, %+v), want pipeline.start", ok, cmd)
+	}
+	started := runPipelineStep(t, steps, cmd.Verb, cmd.Args)
+	if started["requireQA"] != false {
+		t.Fatalf("requireQA = %v, want the kit's false", started["requireQA"])
+	}
+}
+
+func TestStartExplicitStages(t *testing.T) {
+	t.Parallel()
+	_, steps := newPipelineTestPrototype(t)
+	runPipelineStep(t, steps, "pipeline.presets.seed", values.Args{})
+
+	started := runPipelineStep(t, steps, "pipeline.start", values.Args{
+		"title": "Explicit stages",
+		"stages": []any{
+			"spec-design",
+			values.Map{"slug": "custom-review", "title": "Custom review", "executor": "agent"},
+		},
+	})
+	if slugs, _ := started["stageSlugs"].([]string); !slices.Equal(slugs, []string{"spec-design", "custom-review"}) {
+		t.Fatalf("stageSlugs = %v, want [spec-design custom-review]", started["stageSlugs"])
+	}
+}
+
+// TestStartIncludesSubtasks starts on a parent task from a pane and checks
+// the subtree plus every link the kickoff writes.
+func TestStartIncludesSubtasks(t *testing.T) {
+	t.Parallel()
+	proto, steps := newPipelineTestPrototype(t)
+	runPipelineStep(t, steps, "pipeline.presets.seed", values.Args{})
+	create := func(kind string, fields values.Map) values.Ref {
+		t.Helper()
+		rec, err := proto.Records().Create(kind, fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.Ref()
+	}
+	project := create(data.KindTask, values.Map{"title": "Project"})
+	parent := create(data.KindTask, values.Map{"title": "Parent", "project": project})
+	child := create(data.KindTask, values.Map{"title": "Open child", "parent": parent})
+	done := create(data.KindTask, values.Map{"title": "Done child", "parent": parent, "workStatus": "done"})
+	grandchild := create(data.KindTask, values.Map{"title": "Open grandchild", "parent": done})
+	pane := create(data.KindPane, values.Map{"title": "Kickoff"})
+
+	rs := values.NewRunState(values.Screen{}, values.Map{values.CallContextKey: values.CallContext{PaneID: pane.ID}})
+	_, started := runPipelineStepWithState(t, steps, rs, "pipeline.start", values.Args{
+		"config": "generic-repo", "tasks": []values.Ref{parent},
+	})
+	run, err := proto.Pipeline().OpenRun(started["run"].(values.Ref))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []values.Ref{parent, child, grandchild}; !slices.Equal(run.TaskRefs(), want) {
+		t.Fatalf("tasks = %v, want %v", run.TaskRefs(), want)
+	}
+	if got, _ := run.Record().Field("kickoffPane").AsRef(); got != pane {
+		t.Errorf("kickoffPane = %v, want %v", got, pane)
+	}
+	lane := mustLoadPipelineRecord(t, proto, run.LaneRef())
+	task, _ := lane.Field("task").AsRef()
+	laneProject, _ := lane.Field("project").AsRef()
+	if lane.Title() != run.Title() || task != parent || laneProject != project {
+		t.Errorf("lane = %q task %v project %v, want %q %v %v", lane.Title(), task, laneProject, run.Title(), parent, project)
+	}
+	assertEdge := func(from values.Ref, relation string, to values.Ref) {
+		t.Helper()
+		related, err := proto.Records().Reader().Related(from, relation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(related, func(rec values.Record) bool { return rec.Ref() == to }) {
+			t.Errorf("%s has no %q edge to %s", from, relation, to)
+		}
+	}
+	assertEdge(lane.Ref(), data.RelClaim, pane)
+	assertEdge(run.Ref(), "task", child)
+
+	for key, value := range map[string]bool{"pipeline.lane.autoCreate": false, "pipeline.start.includeSubtasks": false} {
+		if _, err := proto.Config().Create("setting", values.Map{"id": key, "key": key, "value": value}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plain := runPipelineStep(t, steps, "pipeline.start", values.Args{"config": "generic-repo", "tasks": []values.Ref{parent}})
+	run, err = proto.Pipeline().OpenRun(plain["run"].(values.Ref))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !run.LaneRef().IsZero() || !slices.Equal(run.TaskRefs(), []values.Ref{parent}) {
+		t.Errorf("opted-out run has lane %v tasks %v, want none and only the parent", run.LaneRef(), run.TaskRefs())
+	}
+}
+
+// TestRefineDocProjectField checks the staged document and, with a live
+// daemon, the proposal and pane the same refinement produces.
+func TestRefineDocProjectField(t *testing.T) {
+	t.Parallel()
+	proto, steps := newPipelineTestPrototype(t)
+	runPipelineStep(t, steps, "pipeline.presets.seed", values.Args{})
+	create := func(kind string, fields values.Map) values.Ref {
+		t.Helper()
+		rec, err := proto.Records().Create(kind, fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec.Ref()
+	}
+	project := create(data.KindTask, values.Map{"title": "Project"})
+	idea := create(data.KindTask, values.Map{"title": "Rough idea"})
+	pane := create(data.KindPane, values.Map{"title": "Caller"})
+	args := values.Args{"ideas": []values.Ref{idea}, "project": project, "config": "generic-repo"}
+	rs := values.NewRunState(values.Screen{}, values.Map{values.CallContextKey: values.CallContext{PaneID: pane.ID}})
+
+	_, staged := runPipelineStepWithState(t, steps, rs, "pipeline.ideas.refine", args)
+	doc := mustLoadPipelineRecord(t, proto, staged["document"].(values.Ref))
+	if got, _ := doc.Field("project").AsRef(); got != project || !doc.Field("task").IsZero() {
+		t.Errorf("document project = %v task = %v, want %v and unset", got, doc.Field("task").DisplayText(), project)
+	}
+	if body := doc.Field("summary").DisplayText(); !strings.Contains(body, "- Rough idea\n") || strings.Contains(body, idea.String()) {
+		t.Errorf("staging summary should list titles without refs:\n%s", body)
+	}
+
+	ctrl := &stubPhase2PaneCtrl{}
+	proto.paneCtrl = ctrl
+	_, sent := runPipelineStepWithState(t, steps, rs, "pipeline.ideas.refine", args)
+	proposal := mustLoadPipelineRecord(t, proto, sent["ref"].(values.Ref))
+	if got, _ := proposal.Field("pipelineConfig").AsRef(); got.ID != "generic-repo" {
+		t.Errorf("pipelineConfig = %v, want generic-repo", got)
+	}
+	if len(ctrl.spawned) != 1 {
+		t.Fatalf("spawned %d panes, want 1", len(ctrl.spawned))
+	}
+	refiner := mustLoadPipelineRecord(t, proto, values.Ref{Kind: data.KindPane, ID: ctrl.spawned[0].PaneID})
+	for field, want := range map[string]values.Ref{"task": idea, "project": project, "parentPane": pane} {
+		if got, _ := refiner.Field(field).AsRef(); got != want {
+			t.Errorf("refiner pane %s = %v, want %v", field, got, want)
+		}
+	}
+}
+
+func mustLoadPipelineRecord(t *testing.T, proto *Prototype, ref values.Ref) values.Record {
+	t.Helper()
+	rec, err := proto.Records().Load(ref)
+	if err != nil {
+		t.Fatalf("load %s: %v", ref, err)
+	}
+	return rec
+}
