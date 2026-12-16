@@ -35,12 +35,19 @@
       "card":   {"titleFields": ["title", "body"], "subtitleFields": ["body"], "metaFields": ["authorKind"]},
       "detail": {"titleFields": ["title", "body"], "metaFields": ["authorKind"]}
     }},
-    {"kind": "question", "forms": {
+    {"kind": "decision", "forms": {
       "chip":   {"icon": "?", "titleFields": ["prompt"], "toneField": "status", "maxLen": 36},
       "inline": {"icon": "?", "titleFields": ["prompt"], "maxLen": 56},
-      "row":    {"titleFields": ["prompt"], "metaFields": ["questionKind"], "badgeFields": ["status"]},
-      "card":   {"titleFields": ["prompt"], "subtitleFields": ["answer"], "metaFields": ["questionKind"], "badgeFields": ["status"]},
-      "detail": {"titleFields": ["prompt"], "subtitleFields": ["answer"], "metaFields": ["questionKind"], "badgeFields": ["status"]}
+      "row":    {"titleFields": ["prompt"], "metaFields": ["verdict"], "badgeFields": ["status"]},
+      "card":   {"titleFields": ["prompt"], "subtitleFields": ["answer"], "metaFields": ["verdict"], "badgeFields": ["status"]},
+      "detail": {"titleFields": ["prompt"], "subtitleFields": ["answer"], "metaFields": ["verdict"], "badgeFields": ["status"]}
+    }},
+    {"kind": "question", "forms": {
+      "chip":   {"icon": "Q", "titleFields": ["prompt"], "toneField": "status", "maxLen": 36},
+      "inline": {"icon": "Q", "titleFields": ["prompt"], "maxLen": 56},
+      "row":    {"titleFields": ["prompt"], "metaFields": ["turn"], "badgeFields": ["status"]},
+      "card":   {"titleFields": ["prompt"], "subtitleFields": ["answer"], "metaFields": ["turn"], "badgeFields": ["status"]},
+      "detail": {"titleFields": ["prompt"], "subtitleFields": ["answer"], "metaFields": ["turn"], "badgeFields": ["status"]}
     }},
     {"kind": "command", "forms": {
       "chip":   {"icon": "$", "titleFields": ["title", "command"], "toneField": "status", "maxLen": 32},

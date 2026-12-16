@@ -1,6 +1,6 @@
 ---
 name: mtm-ui
-description: Publishes agent output to the owner through Matomeru with verified MCP payloads for `ui.create_page`, `ui.update_page`, `ui.list_pages`, `ui.ask`, `data.log_qa`, `data.add_context`, `data.suggest_command` and `clipboard.*`, plus `mtm web open`. Use when an answer or report is longer than ten lines, when the owner asks an informational question, when a decision is needed from the owner, when recording a URL, PR, file or snippet as context, when giving the owner a command to run, or when sharing something through the clipboard or browser.
+description: Publishes agent output to the owner through Matomeru with verified MCP payloads for `ui.create_page`, `ui.update_page`, `ui.list_pages`, `ui.ask`, `data.log_qa`, `data.add_context`, `data.suggest_command` and `clipboard.*`, plus `mtm web open`. Use when an answer or report is longer than ten lines, when the owner explicitly asks to record a Q&A, when a decision is needed from the owner, when recording a URL, PR, file or snippet as context, when giving the owner a command to run, or when sharing something through the clipboard or browser.
 ---
 
 # mtm-ui
@@ -20,23 +20,28 @@ mtm mcp call ui.create_page '{"pane":"'"$MTM_PANE_ID"'","title":"Review report",
 - `ui.update_page`: `page` (ID, or slug with `pane`), `mode` (`prepend`, `append`, `replace`, `patch`) (both required); `node` (aliases `card`, `root`), `targetId`, `title`, `baseDir`. The page becomes unread.
 - `ui.list_pages`: `pane` (omit for every pane, unread first), `includeArchived`. Lists unread state and each question's answer.
 
-## Owner Q&A
+## Owner Q&A (questions: made by the owner)
 
-When the owner asks to know something (not to have work done), log the pair:
+A `question` is the owner's own Q&A journal entry. Never guess that the owner asked an informational question and never log one on your own: the owner pushes questions explicitly.
+
+- `question.ask` (TUI, outline `Ask Q&A`, CLI or MCP): records an open question linked to its task, pane and lane and sends it to the pane. The daemon links it to the turn that carries the prompt and records that turn's final response as the answer. Params: `prompt`, `details`, `pane`, `task`, `lane`, `newPane`, `agentProfile`, `harness`, `model`, `cwd`, `dispatch` (default true when a pane, task or new pane is given), `mode`, `by`.
+- `turn.saveAsQuestion` (`Q` on a turn): saves a finished turn's prompt and response as an answered question; saving the same turn again returns the same question. Params: `turn` (default the subject), `prompt`, `answer`, `task`, `by`.
+- `data.log_qa`: only when the owner explicitly asks you to record a Q&A pair.
 
 ```sh
 mtm mcp call data.log_qa '{"prompt":"<owner words, verbatim>","answer":"<structured Markdown>","pane":"'"$MTM_PANE_ID"'","page":"qa"}'
 ```
 
-`data.log_qa`: `prompt`, `answer` (required); `page` (page ID or slug such as `qa` or `questions`), `details`, `pane`, `task`, `id`, `by`. Format `answer` with headings, bullets, bold labels and fenced code. Over 10 lines: publish the write-up with `ui.create_page` and keep the answer short.
+`data.log_qa`: `prompt`, `answer` (required); `page` (page ID or slug such as `qa`), `details`, `pane`, `task`, `lane`, `turn`, `id`, `by`. Format `answer` with headings, bullets, bold labels and fenced code. Over 10 lines: publish the write-up with `ui.create_page` and keep the answer short. Questions never enter Needs Me or Approvals.
 
-## Decisions
+## Decisions (decisions: need the owner)
 
 ```sh
 mtm mcp call ui.ask '{"pane":"'"$MTM_PANE_ID"'","title":"Which renderer?","details":"<= 10 lines of context","choices":[{"id":"shared","label":"One shared renderer","description":"what picking it does"},{"id":"split","label":"Keep both"}]}'
 ```
 
-- `ui.ask`: `title`, `details`, `choices` (each `id`, `label`, `description`), `form` (`fields`, `submitLabel`), `card`, `questions` (a batch; each item `title`, `details`, `choices`, `form`, `card`, `id`), `page` (default `questions`), `pane`, `task`, `id`. Returns `{id, ref, slug, updatedAt, cardId, cardIds?, batchId?}`.
+- `ui.ask`: `title`, `details`, `choices` (each `id`, `label`, `description`), `form` (`fields`, `submitLabel`), `card`, `questions` (a batch; each item `title`, `details`, `choices`, `form`, `card`, `id`), `page` (default `decisions`), `pane`, `task`, `id`. Creates one `decision` record per card. Returns `{id, ref, slug, updatedAt, cardId, cardIds?, batchId?}`.
+- Decisions show in Needs Me, Approvals (`g A`) and the outline's `?` gutter; `decision.submit` records the answer and mails your pane.
 - Give 2 to 4 choices that name what each does; not bare yes/no unless the question is literally yes/no.
 - Read the answer with `ui.list_pages`.
 

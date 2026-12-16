@@ -100,7 +100,7 @@ Run this before ending a turn or handing off.
 - [ ] **Lane:** has a task (`track`), a project, a claimed pane, a true `laneStatus` and a summary.
 - [ ] **Pane:** every pane you spawned is related to its task and lane.
 - [ ] **Documents and pages:** each is linked to its lane or task, and to its turn where one exists.
-- [ ] **Decisions and Q&A:** each decision you needed was posed with `ui.ask`; each informational question was logged with `data.log_qa`.
+- [ ] **Decisions and Q&A:** each decision you needed was posed with `ui.ask` (a `decision` record); a Q&A was logged with `data.log_qa` only when the owner asked for it.
 - [ ] **Code:** the branch and worktree are on the lane; the PR, once open, is a `pr` record or a `context` item.
 - [ ] **Services:** each process you started and left running has a `service` record with `url`, `port` and `pid`; each one you stopped is marked stopped.
 - [ ] **Context:** each URL, path or reference the next reader needs is a `context` item, not only in scrollback.

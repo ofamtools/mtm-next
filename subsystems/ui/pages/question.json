@@ -1,13 +1,58 @@
 {
   "id": "question",
   "titleFrom": "record",
-  "description": "Read questions and recorded answers, and submit choices or custom text.",
+  "description": "Read a question you asked an agent and the answer it gave, ask another, or edit it.",
   "layout": "rows",
   "live": true,
-  "focus": "choices",
+  "focus": "answer",
   "regions": [
     {
-      "id": "prompt",
+      "id": "question",
+      "kind": "list",
+      "baseMode": "browse",
+      "viewKey": "table",
+      "heightPct": 20,
+      "columns": [
+        "prompt",
+        "status",
+        "turn",
+        "pane",
+        "task"
+      ],
+      "source": {
+        "from": "record"
+      },
+      "outline": {
+        "richHeader": {
+          "badges": [
+            "status"
+          ],
+          "actions": [
+            {
+              "label": "Ask / Send to Agent",
+              "command": "question.ask"
+            },
+            {
+              "label": "Edit",
+              "command": "route.open",
+              "args": {
+                "ref": "$ref",
+                "view": "edit"
+              }
+            },
+            {
+              "label": "All Properties",
+              "command": "record.inspect",
+              "args": {
+                "ref": "$ref"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "answer",
       "titleFrom": "record",
       "kind": "markdown",
       "viewKey": "record-markdown",
@@ -16,37 +61,14 @@
           "prompt",
           "details",
           "status",
-          "questionKind",
-          "answer"
+          "answer",
+          "turn",
+          "pane",
+          "task"
         ]
       },
       "source": {
         "from": "record"
-      }
-    },
-    {
-      "id": "choices",
-      "title": "Answer",
-      "kind": "list",
-      "mode": "question-choices",
-      "baseMode": "browse",
-      "itemMode": "question-choices",
-      "viewKey": "table",
-      "columns": [
-        "title",
-        "description"
-      ],
-      "source": {
-        "from": "property",
-        "kind": "action",
-        "property": "choices",
-        "items": [
-          {
-            "id": "custom-answer",
-            "title": "Custom answer…",
-            "customAnswer": true
-          }
-        ]
       }
     }
   ]

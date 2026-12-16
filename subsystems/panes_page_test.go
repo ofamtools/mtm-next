@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -154,14 +155,14 @@ func seedPanes(t *testing.T, proto *subsystems.Prototype) panesFixture {
 	f.loose = createPortalRecord(t, proto, "pane", values.Map{"title": "Scratch", "runStatus": "waiting"})
 	f.side = createPortalRecord(t, proto, "pane", values.Map{"title": "Build helper", "parentPane": f.build.Ref(), "runStatus": "running"})
 	createPortalRecord(t, proto, "pane", values.Map{"title": "Ended helper", "parentPane": f.build.Ref(), "runStatus": "exited"})
-	f.question = createPortalRecord(t, proto, "question", values.Map{"title": "Which branch?", "prompt": "Which branch?", "pane": f.build.Ref()})
+	f.question = createPortalRecord(t, proto, "decision", values.Map{"title": "Which branch?", "prompt": "Which branch?", "pane": f.build.Ref()})
 	f.page = createPortalRecord(t, proto, "ui.page", values.Map{"title": "Build report", "pane": f.build.Ref()})
 	createPortalRecord(t, proto, "document", values.Map{"title": "Build notes", "pane": f.build.Ref(), "body": "notes"})
 	lane := createPortalRecord(t, proto, "lane", values.Map{"title": "Build lane", "laneStatus": "running"})
 	if _, err := lane.Relate("claim", f.build.Ref()); err != nil {
 		t.Fatal(err)
 	}
-	createPortalRecord(t, proto, "question", values.Map{"title": "Review ok?", "prompt": "Review ok?", "pane": f.review.Ref()})
+	createPortalRecord(t, proto, "decision", values.Map{"title": "Review ok?", "prompt": "Review ok?", "pane": f.review.Ref()})
 	return f
 }
 
@@ -197,7 +198,7 @@ func TestPanesPageShowsOnlyLivePanesGroupedByProject(t *testing.T) {
 }
 
 func everywhereTitles() []string {
-	return []string{"Tasks", "Lanes", "Pages", "Documents", "Context", "Questions", "Commands", "Panes", "Subpanes"}
+	return []string{"Tasks", "Lanes", "Pages", "Documents", "Context", "Decisions", "Q&A", "Commands", "Panes", "Subpanes"}
 }
 
 func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
@@ -212,7 +213,7 @@ func TestPanesPageWithNoLivePaneListsNoPane(t *testing.T) {
 	if labels := h.groupLabels(); !slices.Equal(labels, []string{"Everywhere"}) {
 		t.Fatalf("groups with no live pane = %v, want only Everywhere", labels)
 	}
-	appWide := append([]string{"⚙ Switches", "Everywhere (9)"}, everywhereTitles()...)
+	appWide := append([]string{"⚙ Switches", fmt.Sprintf("Everywhere (%d)", len(everywhereTitles()))}, everywhereTitles()...)
 	if got := h.railTitles(); !slices.Equal(got, appWide) {
 		t.Fatalf("rail with no live pane = %v, want only the app-wide entries", got)
 	}
@@ -375,7 +376,8 @@ func TestPanesPageGlobalEntriesInExactOrderBelowPanes(t *testing.T) {
 		"Pages":     {"ui.page", []string{"Build report"}},
 		"Documents": {"document", []string{"Build notes"}},
 		"Context":   {"context", []string{"Build log"}},
-		"Questions": {"question", []string{"Review ok?", "Which branch?"}},
+		"Decisions": {"decision", []string{"Review ok?", "Which branch?"}},
+		"Q&A":       {"question", nil},
 		"Commands":  {"command", nil},
 		"Subpanes":  {"pane", []string{"Build helper"}},
 	} {
@@ -500,7 +502,7 @@ func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 	mustSet(t, pinned, "pinStatus", "pinned")
 
 	question := func(title string) values.Record {
-		return createPortalRecord(t, proto, "question", values.Map{"title": title, "prompt": title, "pane": oldest.Ref()})
+		return createPortalRecord(t, proto, "decision", values.Map{"title": title, "prompt": title, "pane": oldest.Ref()})
 	}
 	read := "2026-12-01T00:00:00Z"
 	qOld := question("Q read old")
@@ -522,8 +524,8 @@ func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 	h.wantGroup("Ranked", "Ranked", "Newest", "Asking new", "Middle", "Asking old", "Pinned", "Oldest",
 		"Q unread new", "Q unread old", "Q pinned", "Q read new", "Q read old")
 
-	// App-wide Questions also sorts by updatedAt.
-	h.selectRow("Questions")
+	// App-wide Decisions also sorts by updatedAt.
+	h.selectRow("Decisions")
 	page := h.focusPage()
 	list, _ := page.RegionByID(page.Route().Key() + "/list")
 	var got []string
@@ -532,7 +534,7 @@ func TestPanesPageSortsPanesAndRanksExtras(t *testing.T) {
 	}
 	want := []string{"Q unread new", "Q read new", "Q unread old", "Q pinned", "Q read old"}
 	if !slices.Equal(got, want) {
-		t.Fatalf("app-wide Questions = %v, want %v", got, want)
+		t.Fatalf("app-wide Decisions = %v, want %v", got, want)
 	}
 
 	// Unread and pinned marks are drawn in the rail gutter.
@@ -579,7 +581,7 @@ func TestPanesPageFocusRegionReusesExistingPages(t *testing.T) {
 		ref  values.Ref
 	}{
 		"Build helper":  {"pane-workspace", f.side.Ref()},
-		"Which branch?": {"question", f.question.Ref()},
+		"Which branch?": {"decision", f.question.Ref()},
 		"Build report":  {"ui_page", f.page.Ref()},
 	} {
 		h.selectRow(title)
@@ -606,8 +608,8 @@ func TestPanesPageFocusRegionReusesExistingPages(t *testing.T) {
 	}
 	topTabs := h.screen.Tabs().Len()
 	h.key("enter")
-	if route := h.focusPage().Route(); h.screen.Tabs().Len() != topTabs || route.View != "question" || route.Ref == nil || *route.Ref != f.question.Ref() {
-		t.Fatalf("enter opened %s %v in %d top tabs, want the question as an inner tab", route.View, route.Ref, h.screen.Tabs().Len())
+	if route := h.focusPage().Route(); h.screen.Tabs().Len() != topTabs || route.View != "decision" || route.Ref == nil || *route.Ref != f.question.Ref() {
+		t.Fatalf("enter opened %s %v in %d top tabs, want the decision as an inner tab", route.View, route.Ref, h.screen.Tabs().Len())
 	}
 	h.key("tab")
 	h.selectRow("Build report")
@@ -728,7 +730,7 @@ func TestPanesBindingsCollideWithNothing(t *testing.T) {
 		switch noun {
 		case "list":
 			return mode == "panes-nav" || mode == "browse" || mode == ""
-		case "pane", "*", "screen", "app", "route", "task", "project", "lane", "question", "ui.page", "document", "command", "artifact", "context":
+		case "pane", "*", "screen", "app", "route", "task", "project", "lane", "decision", "question", "ui.page", "document", "command", "artifact", "context":
 			return mode == ""
 		case "page":
 			return mode == "normal" || mode == ""
@@ -904,7 +906,7 @@ func TestPanesPageEverywhereTasksAndLanesDrawParentChildTrees(t *testing.T) {
 
 	rootLane := createPortalRecord(t, proto, "lane", values.Map{"title": "Root lane", "laneStatus": "running"})
 	createPortalRecord(t, proto, "lane", values.Map{"title": "Child lane", "parentLane": rootLane.Ref(), "laneStatus": "planned"})
-	createPortalRecord(t, proto, "question", values.Map{"title": "Which way?", "prompt": "Which way?"})
+	createPortalRecord(t, proto, "decision", values.Map{"title": "Which way?", "prompt": "Which way?"})
 
 	h := mountPanes(t, proto)
 
@@ -950,9 +952,9 @@ func TestPanesPageEverywhereTasksAndLanesDrawParentChildTrees(t *testing.T) {
 	}
 
 	// The other collections stay flat tables.
-	questions := h.collectionList("Questions")
+	questions := h.collectionList("Decisions")
 	if _, nested := questions.Nav().Outline(); questions.ViewKey() != "table" || nested {
-		t.Fatalf("Questions view = %q (outline %v), want a flat table", questions.ViewKey(), nested)
+		t.Fatalf("Decisions view = %q (outline %v), want a flat table", questions.ViewKey(), nested)
 	}
 }
 

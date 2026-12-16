@@ -135,7 +135,7 @@
       "viewParams": {
         "multiSelect": true,
         "rowGuttersEnabled": true,
-        "dependencyKinds": ["task", "pane", "note", "question", "agent.profile", "harness"],
+        "dependencyKinds": ["task", "pane", "note", "decision", "question", "agent.profile", "harness"],
         "rowGutters": [
           {
             "width": 1,
@@ -182,14 +182,14 @@
             "countPrefix": "?",
             "sources": [
               {
-                "path": ["question"],
+                "path": ["decision"],
                 "where": [
                   {"field": "archiveStatus", "op": "eq", "value": "active"},
                   {"field": "status", "op": "eq", "value": "open"}
                 ]
               },
               {
-                "path": ["pane", "question"],
+                "path": ["pane", "decision"],
                 "where": [
                   {"field": "archiveStatus", "op": "eq", "value": "active"},
                   {"field": "status", "op": "eq", "value": "open"},
@@ -245,6 +245,13 @@
             }
           ],
           "actions": [
+            {
+              "label": "Ask Q&A",
+              "command": "question.ask",
+              "args": {
+                "task": "$ref"
+              }
+            },
             {
               "label": "+ Context",
               "command": "record.pickRelate",

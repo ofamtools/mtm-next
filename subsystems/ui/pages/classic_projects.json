@@ -46,7 +46,7 @@
             "label": "Unanswered Decisions",
             "tone": "warning",
             "related": [
-              "question"
+              "decision"
             ]
           },
           {
@@ -120,7 +120,7 @@
             "label": "Unanswered Decisions",
             "tone": "warning",
             "related": [
-              "question"
+              "decision"
             ]
           },
           {

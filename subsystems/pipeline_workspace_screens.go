@@ -19,7 +19,7 @@ func (p *Prototype) buildRunsScreen(routes ...values.Route) pwBuilder {
 
 	runs := p.workspaceRuns(routes...)
 	report := pipeline.CheckConflicts(runs)
-	questions := p.workspaceQuestions(runs)
+	decisions := p.workspaceDecisions(runs)
 
 	liveCount, awaitingQA := 0, 0
 	runTitles := make(map[values.Ref]string, len(runs))
@@ -37,7 +37,7 @@ func (p *Prototype) buildRunsScreen(routes ...values.Route) pwBuilder {
 	b.addKPI("kpi-live", "Live Runs", liveCount, toneIfPos(liveCount, "accent"), "In-flight pipeline runs")
 	b.addKPI("kpi-qa", "Awaiting QA", awaitingQA, toneIfPos(awaitingQA, "warning"), "Paused for 1-by-1 verification")
 	b.addKPI("kpi-safe", "Safe to Merge", len(report.SafeToMerge()), toneIfPos(len(report.SafeToMerge()), "success"), "Zero file-touch collisions")
-	b.addKPI("kpi-questions", "Open Questions", len(questions), toneIfPos(len(questions), "warning"), "Waiting on owner input")
+	b.addKPI("kpi-decisions", "Open Decisions", len(decisions), toneIfPos(len(decisions), "warning"), "Waiting on owner input")
 
 	if len(runs) == 0 {
 		b.add(pwItem{id: "runs-empty", itemKind: "record", section: "Pipeline Runs", title: "No pipeline runs yet", subtitle: "Launch a run or seed starter launch kits first", badge: "Ready", verb: "pipeline.start"})
@@ -123,10 +123,10 @@ func (p *Prototype) buildRunsScreen(routes ...values.Route) pwBuilder {
 		})
 	}
 
-	for i, q := range questions {
+	for i, q := range decisions {
 		prompt := cmp.Or(strings.TrimSpace(q.Field("prompt").DisplayText()), p.recordTitle(q))
 		b.add(pwItem{
-			id: fmt.Sprintf("question-%d", i+1), itemKind: "question", section: "Open Agent Questions",
+			id: fmt.Sprintf("decision-%d", i+1), itemKind: "decision", section: "Open Agent Decisions",
 			title: truncateLine(prompt, 96), subtitle: truncateLine(q.Field("details").DisplayText(), 120),
 			badge: "Needs Input", badgeTone: "warning", verb: "route.open", verbArgs: values.Args{"ref": q.Ref()},
 		})

@@ -27,7 +27,8 @@ func (p *Prototype) registerTaskThreadSteps(steps map[string]func(values.RunStat
 	steps["task.setAgentProfile"] = p.stepTaskSetAgentProfile
 	steps["task.pickAgentProfile"] = p.stepTaskPickAgentProfile
 	steps["task.peekPane"] = p.stepTaskPeekPane
-	steps["task.answerThreadQuestion"] = p.stepTaskAnswerThreadQuestion
+	steps["task.answerThreadDecision"] = p.stepTaskAnswerThreadDecision
+	p.registerQuestionSteps(steps)
 }
 
 func (p *Prototype) stepTaskMarkNotesRead(rs values.RunState, args values.Args) values.RunState {
@@ -66,7 +67,7 @@ func (p *Prototype) stepTaskSendToAgent(rs values.RunState, args values.Args) va
 			return rs.Fail(err)
 		}
 		if pane.IsZero() && taskThreadInteractive(rs) {
-			return p.pickThreadDispatchPane(rs, args, task, defaults)
+			return p.pickThreadDispatchPane(rs, args, task, defaults, "task.sendToAgent", "Send task to agent")
 		}
 		if !pane.IsZero() && !p.threadPaneLive(pane.ID) {
 			return rs.Fail(fmt.Errorf("pane %s is no longer live", pane))
@@ -78,10 +79,16 @@ func (p *Prototype) stepTaskSendToAgent(rs values.RunState, args values.Args) va
 	return p.deliverTaskThread(rs, args, task, pane, defaults, args.String("prompt", ""), false)
 }
 
-func (p *Prototype) pickThreadDispatchPane(rs values.RunState, args values.Args, task values.Ref, defaults data.TaskDefaults) values.RunState {
-	active, err := p.taskLivePanes(task)
-	if err != nil {
-		return rs.Fail(err)
+// pickThreadDispatchPane lets the owner choose where verb sends its prompt:
+// a live pane of the task, a new agent pane, or any other live pane. The
+// choice re-invokes verb with the args and the picked pane.
+func (p *Prototype) pickThreadDispatchPane(rs values.RunState, args values.Args, task values.Ref, defaults data.TaskDefaults, verb, title string) values.RunState {
+	var active []values.Record
+	if !task.IsZero() {
+		var err error
+		if active, err = p.taskLivePanes(task); err != nil {
+			return rs.Fail(err)
+		}
 	}
 	panes, err := p.reader.Query(values.QuerySpec{Kind: data.KindPane})
 	if err != nil {
@@ -109,20 +116,22 @@ func (p *Prototype) pickThreadDispatchPane(rs values.RunState, args values.Args,
 			rows = append(rows, values.Map{"title": pane.HumanTitle(), "pane": ref})
 		}
 	}
-	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": "Send task to agent", "items": rows},
+	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": title, "items": rows},
 		func(state values.RunState, row values.Record) values.RunState {
 			picked := cloneTaskThreadArgs(args)
-			picked["task"] = task
+			if !task.IsZero() {
+				picked["task"] = task
+			}
 			picked["newPane"], _ = row.Field("newPane").AsBool()
 			picked["pane"], _ = row.Field("pane").AsRef()
 			state = state.WithScreen(state.Screen().Pop())
 			if choose, _ := row.Field("chooseProfile").AsBool(); choose {
 				return p.pickTaskThreadProfile(state, false, func(state values.RunState, ref values.Ref) values.RunState {
 					picked["agentProfile"] = ref
-					return state.Invoke(values.Command{Verb: "task.sendToAgent", Args: picked})
+					return state.Invoke(values.Command{Verb: verb, Args: picked})
 				})
 			}
-			return state.Invoke(values.Command{Verb: "task.sendToAgent", Args: picked})
+			return state.Invoke(values.Command{Verb: verb, Args: picked})
 		})
 }
 

@@ -593,6 +593,7 @@ var (
 	attachRelations = map[string]string{
 		data.KindDocument: data.RelCreated,
 		data.KindPage:     data.RelCreated,
+		data.KindDecision: data.RelCreated,
 		data.KindQuestion: data.RelCreated,
 		data.KindCommand:  data.RelCreated,
 		data.KindContext:  data.RelContext,

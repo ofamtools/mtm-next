@@ -486,15 +486,15 @@
       ]
     }
   },
-  "question": {
+  "decision": {
     "statusField": "status",
-    "statusTonePrefix": "question.",
+    "statusTonePrefix": "decision.",
     "statusGlyphs": {"open":"○","resolved":"✓","dismissed":"–"},
     "card": {
       "icon": "?",
-      "color": "noun.question",
-      "bgColor": "noun.question.bg",
-      "eyebrowFields": ["status", "questionKind"],
+      "color": "noun.decision",
+      "bgColor": "noun.decision.bg",
+      "eyebrowFields": ["status", "verdict"],
       "subtitleField": "pane",
       "previewField": "details",
       "metaFields": ["answer", "task", "answeredAt"],
@@ -505,7 +505,7 @@
           "id": "back",
           "label": "Back",
           "kind": "details",
-          "fields": ["prompt", "answer", "answeredAt", "page", "cardId", "task", "pane"]
+          "fields": ["prompt", "choices", "answer", "verdict", "answeredAt", "page", "cardId", "task", "pane"]
         }
       ]
     },
@@ -513,12 +513,48 @@
       "hero": {
         "titleField": "prompt",
         "subtitleFields": ["pane", "task"],
-        "badgeFields": ["status", "questionKind"],
+        "badgeFields": ["status", "verdict"],
+        "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
+      },
+      "sections": [
+        {"id": "details", "title": "Decision", "kind": "prose", "fields": ["details", "choices", "answer"]},
+        {"id": "context", "title": "Origin", "kind": "card-grid", "fields": ["pane", "task", "page", "answeredAt", "cardId"]}
+      ]
+    }
+  },
+  "question": {
+    "statusField": "status",
+    "statusTonePrefix": "question.",
+    "statusGlyphs": {"open":"○","resolved":"✓","dismissed":"–"},
+    "card": {
+      "icon": "Q",
+      "color": "noun.question",
+      "bgColor": "noun.question.bg",
+      "eyebrowFields": ["status", "turn"],
+      "subtitleField": "pane",
+      "previewField": "details",
+      "metaFields": ["answer", "task", "answeredAt"],
+      "toggleFields": ["starStatus", "pinStatus"],
+      "relationBadges": ["turn", "pane", "task"],
+      "faces": [
+        {
+          "id": "back",
+          "label": "Back",
+          "kind": "details",
+          "fields": ["prompt", "answer", "answeredAt", "turn", "task", "pane", "page", "cardId"]
+        }
+      ]
+    },
+    "show": {
+      "hero": {
+        "titleField": "prompt",
+        "subtitleFields": ["pane", "task"],
+        "badgeFields": ["status"],
         "toggleFields": ["starStatus", "pinStatus", "archiveStatus"]
       },
       "sections": [
         {"id": "details", "title": "Question & Answer", "kind": "prose", "fields": ["details", "answer"]},
-        {"id": "context", "title": "Origin", "kind": "card-grid", "fields": ["pane", "task", "page", "answeredAt", "cardId"]}
+        {"id": "context", "title": "Origin", "kind": "card-grid", "fields": ["turn", "pane", "task", "page", "answeredAt", "cardId"]}
       ]
     }
   },

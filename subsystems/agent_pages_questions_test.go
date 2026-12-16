@@ -128,14 +128,18 @@ func TestAgentStoredPages(t *testing.T) {
 }
 
 func TestAgentContentViewOptOuts(t *testing.T) {
-	for _, kind := range []string{"ui.page", "question", "document"} {
+	for _, kind := range []string{"ui.page", "decision", "question", "document"} {
 		t.Run(kind, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
 			setting := "uiPage.view"
 			fields := values.Map{"title": "Rendered title", "markdown": "Rendered Markdown", "extra": "All properties"}
+			if kind == "decision" {
+				setting = "decision.view"
+				fields = values.Map{"prompt": "Readable decision", "choices": []string{"First"}, "extra": "All properties"}
+			}
 			if kind == "question" {
 				setting = "question.view"
-				fields = values.Map{"prompt": "Readable question", "choices": []string{"First"}, "extra": "All properties"}
+				fields = values.Map{"prompt": "Readable question", "answer": "An answer", "extra": "All properties"}
 			}
 			if kind == "document" {
 				setting = "document.view"
@@ -159,17 +163,17 @@ func TestAgentContentViewOptOuts(t *testing.T) {
 	}
 }
 
-func TestAgentQuestionAnswerChoices(t *testing.T) {
+func TestAgentDecisionAnswerChoices(t *testing.T) {
 	for index, choices := range []any{[]string{"first", "second"}, []values.Map{{"id": "first", "label": "First choice", "description": "Fast option"}, {"id": "second", "label": "Second choice", "description": "Careful option"}}, `[{"id":"first","label":"First choice","description":"Fast option"}]`, `["first","second"]`} {
 		t.Run("choices", func(t *testing.T) {
 			store, p := openPrototypeStore(t)
 			pane := mustCreate(t, p.Records(), "pane", values.Map{"title": "Asking agent"})
-			rec := mustCreate(t, p.Records(), "question", values.Map{"prompt": "Choose a plan", "details": "**Decision context**", "questionKind": "decision", "choices": choices, "pane": pane.Ref()})
+			rec := mustCreate(t, p.Records(), "decision", values.Map{"prompt": "Choose a plan", "details": "**Decision context**", "choices": choices, "pane": pane.Ref()})
 			screen := openAgentRecord(t, p, rec)
-			if screen.ActiveRoute().View != "question" {
-				t.Fatalf("question route: %+v", screen.ActiveRoute())
+			if screen.ActiveRoute().View != "decision" {
+				t.Fatalf("decision route: %+v", screen.ActiveRoute())
 			}
-			assertAgentMarkdown(t, p, screen, "Choose a plan", "**Decision context**", "decision", "open")
+			assertAgentMarkdown(t, p, screen, "Choose a plan", "**Decision context**", "open")
 			rows := collectionRegion(t, screen).Nav().Items()
 			first, _ := rows.First()
 			if first.Title() == "" || !strings.Contains(agentPageText(t, p, screen), "Custom answer") {
@@ -178,7 +182,7 @@ func TestAgentQuestionAnswerChoices(t *testing.T) {
 			for _, key := range []string{"e", "S"} {
 				inspected := listKeys(t, p, screen, key)
 				if inspected.ActiveRoute().Ref == nil || *inspected.ActiveRoute().Ref != rec.Ref() {
-					t.Fatalf("%s did not inspect parent question: %+v", key, inspected.ActiveRoute())
+					t.Fatalf("%s did not inspect parent decision: %+v", key, inspected.ActiveRoute())
 				}
 			}
 			painted := agentPageText(t, p, screen)
@@ -195,7 +199,7 @@ func TestAgentQuestionAnswerChoices(t *testing.T) {
 				answer = "second"
 			}
 			screen = listKeys(t, p, screen, "enter")
-			assertQuestionSaved(t, p, rec.Ref(), answer)
+			assertAnswerSaved(t, p, rec.Ref(), answer)
 			assertAgentMarkdown(t, p, screen, answer, "answered")
 			inbox, err := p.Messaging().Inbox(pane.Ref().ID, true)
 			if err != nil || inbox.Len() != 1 {
@@ -210,12 +214,12 @@ func TestAgentQuestionAnswerChoices(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer reopened.Close()
-			assertQuestionSaved(t, subsystems.NewPrototype(reopened, nil), rec.Ref(), answer)
+			assertAnswerSaved(t, subsystems.NewPrototype(reopened, nil), rec.Ref(), answer)
 		})
 	}
 }
 
-func assertQuestionSaved(t *testing.T, p *subsystems.Prototype, ref values.Ref, answer string) {
+func assertAnswerSaved(t *testing.T, p *subsystems.Prototype, ref values.Ref, answer string) {
 	t.Helper()
 	rec, err := p.Records().Load(ref)
 	if err != nil {
@@ -229,25 +233,25 @@ func assertQuestionSaved(t *testing.T, p *subsystems.Prototype, ref values.Ref, 
 	}
 }
 
-func TestAgentQuestionCustomAndQA(t *testing.T) {
+func TestAgentDecisionCustomAndQA(t *testing.T) {
 	for _, key := range []string{"enter", "a", "i"} {
 		t.Run(key, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
-			rec := mustCreate(t, p.Records(), "question", values.Map{"prompt": "What next?", "questionKind": "decision", "choices": []string{"Proceed"}})
+			rec := mustCreate(t, p.Records(), "decision", values.Map{"prompt": "What next?", "choices": []string{"Proceed"}})
 			screen := openAgentRecord(t, p, rec)
 			if key == "enter" {
 				screen = listKeys(t, p, screen, "G")
 			}
 			screen = fillCanvasInput(t, p, screen, key, "Use a custom plan")
-			assertQuestionSaved(t, p, rec.Ref(), "Use a custom plan")
+			assertAnswerSaved(t, p, rec.Ref(), "Use a custom plan")
 			assertAgentMarkdown(t, p, screen, "Use a custom plan")
 		})
 	}
 	t.Run("qa", func(t *testing.T) {
 		_, p := openPrototypeStore(t)
-		rec := mustCreate(t, p.Records(), "question", values.Map{"prompt": "What changed?", "questionKind": "qa", "status": "answered", "answer": "## Changes\n\n- **Rich pages**\n- Interactive answers"})
+		rec := mustCreate(t, p.Records(), "question", values.Map{"prompt": "What changed?", "status": "answered", "answer": "## Changes\n\n- **Rich pages**\n- Interactive answers"})
 		screen := openAgentRecord(t, p, rec)
-		assertAgentMarkdown(t, p, screen, "What changed?", "## Changes", "**Rich pages**", "Interactive answers", "qa", "answered")
+		assertAgentMarkdown(t, p, screen, "What changed?", "## Changes", "**Rich pages**", "Interactive answers", "answered")
 		if text := agentPageText(t, p, screen); !strings.Contains(text, "Rich pages") {
 			t.Fatalf("QA not rendered: %s", text)
 		}
@@ -255,7 +259,7 @@ func TestAgentQuestionCustomAndQA(t *testing.T) {
 	t.Run("pane relation", func(t *testing.T) {
 		_, p := openPrototypeStore(t)
 		pane := mustCreate(t, p.Records(), "pane", values.Map{"title": "Linked agent"})
-		rec := mustCreate(t, p.Records(), "question", values.Map{"prompt": "Linked question?", "choices": []string{"Proceed"}})
+		rec := mustCreate(t, p.Records(), "decision", values.Map{"prompt": "Linked decision?", "choices": []string{"Proceed"}})
 		if _, err := rec.Relate("asked-by", pane.Ref()); err != nil {
 			t.Fatal(err)
 		}
@@ -304,7 +308,7 @@ func TestAgentConfiguredDefaultRoute(t *testing.T) {
 }
 
 func TestAgentPagePreviewsAndInnerTabs(t *testing.T) {
-	for _, kind := range []string{"ui.page", "question", "document"} {
+	for _, kind := range []string{"ui.page", "decision", "document"} {
 		t.Run(kind, func(t *testing.T) {
 			_, p := openPrototypeStore(t)
 			fields := values.Map{"title": "Preview content", "body": "**Readable body**"}
@@ -313,9 +317,9 @@ func TestAgentPagePreviewsAndInnerTabs(t *testing.T) {
 				want = "ui_page"
 				fields["root"] = values.Map{"kind": "markdown", "props": values.Map{"markdown": "**Readable body**"}}
 			}
-			if kind == "question" {
-				want = "question"
-				fields = values.Map{"prompt": "Preview decision", "details": "**Readable body**", "choices": []string{"Proceed"}, "questionKind": "decision"}
+			if kind == "decision" {
+				want = "decision"
+				fields = values.Map{"prompt": "Preview decision", "details": "**Readable body**", "choices": []string{"Proceed"}}
 			}
 			rec := mustCreate(t, p.Records(), kind, fields)
 			page, err := p.UI().Open(values.Route{View: "index", SetSpec: &values.QuerySpec{Kind: kind}})
@@ -330,10 +334,10 @@ func TestAgentPagePreviewsAndInnerTabs(t *testing.T) {
 			screen := p.UI().Mount(page)
 			assertAgentMarkdown(t, p, screen, "**Readable body**")
 			agentPageText(t, p, screen)
-			if kind == "question" {
+			if kind == "decision" {
 				screen = p.UI().Mount(page.Focus(host.ID()))
 				screen = listKeys(t, p, screen, "enter")
-				assertQuestionSaved(t, p, rec.Ref(), "Proceed")
+				assertAnswerSaved(t, p, rec.Ref(), "Proceed")
 				assertAgentMarkdown(t, p, screen, "answered", "Proceed")
 			}
 			_, err = p.Config().Create("page", values.Map{"id": "agent-host", "regions": []values.Map{

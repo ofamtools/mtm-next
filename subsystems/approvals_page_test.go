@@ -46,23 +46,21 @@ func seedApprovalsFixture(t *testing.T) (*subsystems.Prototype, values.Record, v
 	pane := mustCreate(t, p.Records(), "pane", values.Map{"title": "Codex Worker Pane"})
 	task := mustCreate(t, p.Records(), "task", values.Map{"title": "Release Cutover Task"})
 
-	perm := mustCreate(t, p.Records(), "question", values.Map{
-		"prompt":       "rm -rf .worktrees/old-branch",
-		"questionKind": "approval",
-		"status":       "open",
-		"tool":         "Bash",
-		"risk":         "HIGH",
-		"alwaysRule":   "Bash(rm -rf .worktrees/*)",
-		"details":      "$ rm -rf .worktrees/old-branch\n# Cleans merged worktree",
-		"pane":         pane.Ref(),
-		"task":         task.Ref(),
+	perm := mustCreate(t, p.Records(), "decision", values.Map{
+		"prompt":     "rm -rf .worktrees/old-branch",
+		"status":     "open",
+		"tool":       "Bash",
+		"risk":       "HIGH",
+		"alwaysRule": "Bash(rm -rf .worktrees/*)",
+		"details":    "$ rm -rf .worktrees/old-branch\n# Cleans merged worktree",
+		"pane":       pane.Ref(),
+		"task":       task.Ref(),
 	})
 
-	ask := mustCreate(t, p.Records(), "question", values.Map{
-		"prompt":       "Default DB cutover strategy",
-		"questionKind": "decision",
-		"status":       "open",
-		"details":      "Choose how first-boot cutover behaves before running migrations.",
+	ask := mustCreate(t, p.Records(), "decision", values.Map{
+		"prompt":  "Default DB cutover strategy",
+		"status":  "open",
+		"details": "Choose how first-boot cutover behaves before running migrations.",
 		"choices": []values.Map{
 			{"id": "copy", "label": "Copy to matomeru.db", "description": "Keeps legacy DB untouched"},
 			{"id": "direct", "label": "Read mtm.db directly", "description": "Zero copy overhead"},
@@ -82,13 +80,12 @@ func seedApprovalsFixture(t *testing.T) (*subsystems.Prototype, values.Record, v
 		"task":        task.Ref(),
 	})
 
-	history := mustCreate(t, p.Records(), "question", values.Map{
-		"prompt":       "Prior approved migration",
-		"questionKind": "decision",
-		"status":       "answered",
-		"answer":       "allow_once",
-		"verdict":      "allowed",
-		"pane":         pane.Ref(),
+	history := mustCreate(t, p.Records(), "decision", values.Map{
+		"prompt":  "Prior approved migration",
+		"status":  "answered",
+		"answer":  "allow_once",
+		"verdict": "allowed",
+		"pane":    pane.Ref(),
 	})
 
 	return p, pane, task, perm, ask, sig, history
@@ -203,12 +200,12 @@ func TestApprovalsSplitQueuePreviewZeroRawIDsAndActions(t *testing.T) {
 	}
 
 	// 5. Allow Always (a) and Deny (d) on fresh pending items.
-	qAlways := mustCreate(t, p.Records(), "question", values.Map{
-		"prompt": "Edit data/store.go", "questionKind": "approval", "status": "open",
+	qAlways := mustCreate(t, p.Records(), "decision", values.Map{
+		"prompt": "Edit data/store.go", "status": "open",
 		"tool": "Edit", "alwaysRule": "Edit(data/*.go)", "pane": pane.Ref(),
 	})
-	qDeny := mustCreate(t, p.Records(), "question", values.Map{
-		"prompt": "Force push main", "questionKind": "approval", "status": "open",
+	qDeny := mustCreate(t, p.Records(), "decision", values.Map{
+		"prompt": "Force push main", "status": "open",
 		"tool": "Bash", "risk": "HIGH", "pane": pane.Ref(),
 	})
 	screen = selectApprovalRecord(t, p, screen, qAlways.Ref())
@@ -236,11 +233,16 @@ func TestApprovalsSplitQueuePreviewZeroRawIDsAndActions(t *testing.T) {
 	}
 
 	// 7. Cycle scope (H) between all -> pending -> history -> all.
-	qOpen := mustCreate(t, p.Records(), "question", values.Map{"prompt": "Still waiting decision", "questionKind": "decision", "status": "open"})
+	qOpen := mustCreate(t, p.Records(), "decision", values.Map{"prompt": "Still waiting decision", "status": "open"})
+	ownQuestion := mustCreate(t, p.Records(), "question", values.Map{"prompt": "Why is it slow?", "status": "open", "pane": pane.Ref()})
 	screen = listKeys(t, p, screen, "H") // all -> pending
 	pendingRows := collectionRegion(t, screen).Nav().VisibleItems().Items()
+	// The owner's own open question never waits in Approvals.
+	if slices.ContainsFunc(pendingRows, func(r values.Record) bool { return r.Ref() == ownQuestion.Ref() }) {
+		t.Fatalf("pending scope included the owner's question")
+	}
 	if !slices.ContainsFunc(pendingRows, func(r values.Record) bool { return r.Ref() == qOpen.Ref() }) {
-		t.Fatalf("pending scope missing open question")
+		t.Fatalf("pending scope missing open decision")
 	}
 	if slices.ContainsFunc(pendingRows, func(r values.Record) bool { return r.Ref() == history.Ref() }) {
 		t.Fatalf("pending scope included answered history record")
@@ -249,7 +251,7 @@ func TestApprovalsSplitQueuePreviewZeroRawIDsAndActions(t *testing.T) {
 	screen = listKeys(t, p, screen, "H") // pending -> history
 	historyRows := collectionRegion(t, screen).Nav().VisibleItems().Items()
 	if slices.ContainsFunc(historyRows, func(r values.Record) bool { return r.Ref() == qOpen.Ref() }) {
-		t.Fatalf("history scope included open question")
+		t.Fatalf("history scope included open decision")
 	}
 	if !slices.ContainsFunc(historyRows, func(r values.Record) bool { return r.Ref() == history.Ref() }) {
 		t.Fatalf("history scope missing answered history record")

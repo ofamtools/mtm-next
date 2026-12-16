@@ -55,7 +55,7 @@ func TestDefaultSchemas(t *testing.T) {
 	}
 	if want := []string{"checklist", "checklist_item",
 		"nounExplorer.behavior", "nounExplorer.capability", "nounExplorer.connection", "nounExplorer.insight", "nounExplorer.path", "nounExplorer.subject",
-		"page.usage", "paint", "preset", "task", "lane", "pane", "ui.page", "document", "note", "schedule", "schedule.occurrence", "run", "extension", "signal", "slack.channel", "slack.user", "slack.thread", "slack.message", "triage.rule", "question", "command", "context", "context.occurrence", "link", "snippet", "file.ref", "image", "commit", "error", "reference", "concept", "queue", "repo", "worktree", "branch", "pr", "remote", "service", "capture", "prompt", "delivery", "message", "clip", "attachment", "tag", "list", "noun", "verb", "binding", "trait", "component", "harness", "action", "agent.profile", "prompt.segment", "agent.role", "model", "setting", "mode", "register", "scope", "node", "route", "field", "change", "theme",
+		"page.usage", "paint", "preset", "task", "lane", "pane", "ui.page", "document", "note", "schedule", "schedule.occurrence", "run", "extension", "signal", "slack.channel", "slack.user", "slack.thread", "slack.message", "triage.rule", "decision", "question", "command", "context", "context.occurrence", "link", "snippet", "file.ref", "image", "commit", "error", "reference", "concept", "queue", "repo", "worktree", "branch", "pr", "remote", "service", "capture", "prompt", "delivery", "message", "clip", "attachment", "tag", "list", "noun", "verb", "binding", "trait", "component", "harness", "action", "agent.profile", "prompt.segment", "agent.role", "model", "setting", "mode", "register", "scope", "node", "route", "field", "change", "theme",
 		"database", "db.table", "db.column", "db.row", "db.query", "search.query", "ui.tweak", "turn", "topic", "activity.event", "app", "screen", "region", "form", "terminal", "text", "trait.overlay"}; !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("kinds = %v, want %v (there is no project noun)", kinds, want)
 	}
@@ -750,8 +750,8 @@ func TestDailySchemasAndBackfillPaneTask(t *testing.T) {
 
 	// Defaults apply to the three new nouns.
 	q := create(t, s, KindQuestion, map[string]any{"prompt": "Ship it?", "cardId": "q-1", "pane": pane.Ref()})
-	if q.Text("status") != "open" || q.Text("questionKind") != "qa" {
-		t.Fatalf("question defaults = status %q, questionKind %q; want open, qa", q.Text("status"), q.Text("questionKind"))
+	if q.Text("status") != "open" {
+		t.Fatalf("question default status = %q, want open", q.Text("status"))
 	}
 	cmd := create(t, s, KindCommand, map[string]any{"title": "Run tests", "command": "go test ./...", "pane": pane.Ref()})
 	if cmd.Text("status") != "pending" {
@@ -771,6 +771,7 @@ func TestDailySchemasAndBackfillPaneTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := create(t, s, KindPage, map[string]any{"title": "Questions", "slug": "questions", "pane": pane.Ref()})
+	decision := create(t, s, KindDecision, map[string]any{"prompt": "Merge?", "pane": pane.Ref()})
 
 	// Already-linked question and archived command must stay untouched.
 	alreadyLinked := create(t, s, KindQuestion, map[string]any{"prompt": "Pinned?", "pane": pane.Ref(), "task": otherTask.Ref()})
@@ -783,12 +784,12 @@ func TestDailySchemasAndBackfillPaneTask(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BackfillPaneTask: %v", err)
 	}
-	if n != 5 {
-		t.Fatalf("BackfillPaneTask updated %d records, want 5", n)
+	if n != 6 {
+		t.Fatalf("BackfillPaneTask updated %d records, want 6", n)
 	}
 
-	// All 5 unlinked records now point to task.
-	for _, ref := range []core.Ref{q.Ref(), cmd.Ref(), ctxRec.Ref(), doc.Ref(), page.Ref()} {
+	// All 6 unlinked records now point to task.
+	for _, ref := range []core.Ref{decision.Ref(), q.Ref(), cmd.Ref(), ctxRec.Ref(), doc.Ref(), page.Ref()} {
 		got, err := s.Get(ref)
 		if err != nil {
 			t.Fatalf("Get %v: %v", ref, err)

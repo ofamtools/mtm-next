@@ -241,15 +241,15 @@ type QueueEntry struct {
 	AgentState          string `json:"agentState,omitempty"`
 	Dispatched          bool   `json:"dispatched,omitempty"`
 	NeedsAttention      bool   `json:"needsAttention,omitempty"`
-	AttentionReason     string `json:"attentionReason,omitempty"` // "question", "needs_you", "status"
+	AttentionReason     string `json:"attentionReason,omitempty"` // "decision", "needs_you", "status"
 	AttentionPaneID     string `json:"attentionPaneId,omitempty"`
 	AttentionPageID     string `json:"attentionPageId,omitempty"`
-	AttentionQuestionID string `json:"attentionQuestionId,omitempty"`
+	AttentionDecisionID string `json:"attentionDecisionId,omitempty"`
 	// Extra is how many tasks go with this item's lead (the "+N").
 	Extra int `json:"extra,omitempty"`
 }
 
-// QueueAttentionTarget identifies the exact pane, question page, or record
+// QueueAttentionTarget identifies the exact pane, decision page, or record
 // requiring owner attention for a queued item.
 type QueueAttentionTarget struct {
 	TaskID     string `json:"taskId"`
@@ -258,15 +258,15 @@ type QueueAttentionTarget struct {
 	ProjectID  string `json:"projectId,omitempty"`
 	PaneID     string `json:"paneId,omitempty"`
 	PageID     string `json:"pageId,omitempty"`
-	QuestionID string `json:"questionId,omitempty"`
-	Reason     string `json:"reason"` // "question", "needs_you", "status"
+	DecisionID string `json:"decisionId,omitempty"`
+	Reason     string `json:"reason"` // "decision", "needs_you", "status"
 }
 
 // Ref is the one record the target asks the owner to look at: its open
-// question, else the page holding a question for its pane, else its pane,
+// decision, else the page holding a decision for its pane, else its pane,
 // else its task.
 func (t QueueAttentionTarget) Ref() core.Ref {
-	for _, ref := range []core.Ref{{Kind: KindQuestion, ID: t.QuestionID}, {Kind: KindPage, ID: t.PageID}, {Kind: KindPane, ID: t.PaneID}} {
+	for _, ref := range []core.Ref{{Kind: KindDecision, ID: t.DecisionID}, {Kind: KindPage, ID: t.PageID}, {Kind: KindPane, ID: t.PaneID}} {
 		if ref.ID != "" {
 			return ref
 		}
@@ -295,8 +295,8 @@ type QueueBoardInput struct {
 	Items             []AgentQueueItem
 	Lanes             []Record
 	Panes             []QueuePane
-	Questions         []Record
-	OpenQuestionPages map[string]string // paneID -> pageID for open interactive questions
+	Decisions         []Record
+	OpenDecisionPages map[string]string // paneID -> pageID for open interactive decisions
 }
 
 // QueueBoard is the complete pure projection of every named queue in a scope.
@@ -332,7 +332,7 @@ func BuildQueueBoard(in QueueBoardInput) QueueBoard {
 	}
 	titles := QueueTitlesByID(in.Queues)
 	panesByID, paneByTask := indexQueuePanes(in.Panes)
-	qByTask, qByPane := indexOpenQuestions(in.Questions)
+	dByTask, dByPane := indexOpenDecisions(in.Decisions)
 
 	for _, name := range QueueNames(in.Queues, in.Items) {
 		items := FilterQueueItems(in.Items, name, titles)
@@ -358,9 +358,9 @@ func BuildQueueBoard(in QueueBoardInput) QueueBoard {
 			handoffs:          handoffs,
 			panesByID:         panesByID,
 			paneByTask:        paneByTask,
-			questionsByTask:   qByTask,
-			questionsByPane:   qByPane,
-			openQuestionPages: in.OpenQuestionPages,
+			decisionsByTask:   dByTask,
+			decisionsByPane:   dByPane,
+			openDecisionPages: in.OpenDecisionPages,
 		})
 	}
 	return board
@@ -374,9 +374,9 @@ type queueEntriesInput struct {
 	handoffs          []QueueLaneHandoff
 	panesByID         map[string]QueuePane
 	paneByTask        map[string]QueuePane
-	questionsByTask   map[string]Record
-	questionsByPane   map[string]Record
-	openQuestionPages map[string]string
+	decisionsByTask   map[string]Record
+	decisionsByPane   map[string]Record
+	openDecisionPages map[string]string
 }
 
 func collectQueueTaskIDs(items []AgentQueueItem, projects map[string]string) map[string]bool {
@@ -427,11 +427,11 @@ func indexQueuePanes(panes []QueuePane) (byID map[string]QueuePane, byTask map[s
 	return byID, byTask
 }
 
-func indexOpenQuestions(questions []Record) (byTask map[string]Record, byPane map[string]Record) {
+func indexOpenDecisions(decisions []Record) (byTask map[string]Record, byPane map[string]Record) {
 	byTask = map[string]Record{}
 	byPane = map[string]Record{}
-	for _, q := range questions {
-		if !isOpenQuestionRecord(q) {
+	for _, q := range decisions {
+		if !isOpenDecisionRecord(q) {
 			continue
 		}
 		if ref, ok := q.RefField("task"); ok && ref.ID != "" {
@@ -448,8 +448,8 @@ func indexOpenQuestions(questions []Record) (byTask map[string]Record, byPane ma
 	return byTask, byPane
 }
 
-func isOpenQuestionRecord(q Record) bool {
-	if q.IsArchived() {
+func isOpenDecisionRecord(q Record) bool {
+	if q.Kind != KindDecision || q.IsArchived() {
 		return false
 	}
 	st := strings.ToLower(strings.TrimSpace(q.Text("status")))
@@ -533,10 +533,10 @@ func attachQueueEntryPane(entry *QueueEntry, task Record, panesByID, paneByTask 
 }
 
 func attachQueueEntryAttention(entry *QueueEntry, in queueEntriesInput) {
-	if q, ok := matchEntryOpenQuestion(entry, in.questionsByTask, in.questionsByPane); ok {
+	if q, ok := matchEntryOpenDecision(entry, in.decisionsByTask, in.decisionsByPane); ok {
 		entry.NeedsAttention = true
-		entry.AttentionReason = "question"
-		entry.AttentionQuestionID = q.ID
+		entry.AttentionReason = "decision"
+		entry.AttentionDecisionID = q.ID
 		if ref, hasPage := q.RefField("page"); hasPage {
 			entry.AttentionPageID = ref.ID
 		}
@@ -547,11 +547,11 @@ func attachQueueEntryAttention(entry *QueueEntry, in queueEntriesInput) {
 		}
 		return
 	}
-	if entry.AgentPaneID != "" && in.openQuestionPages[entry.AgentPaneID] != "" {
+	if entry.AgentPaneID != "" && in.openDecisionPages[entry.AgentPaneID] != "" {
 		entry.NeedsAttention = true
-		entry.AttentionReason = "question"
+		entry.AttentionReason = "decision"
 		entry.AttentionPaneID = entry.AgentPaneID
-		entry.AttentionPageID = in.openQuestionPages[entry.AgentPaneID]
+		entry.AttentionPageID = in.openDecisionPages[entry.AgentPaneID]
 		return
 	}
 	if isNeedsAttentionState(entry.AgentState) {
@@ -567,7 +567,7 @@ func attachQueueEntryAttention(entry *QueueEntry, in queueEntriesInput) {
 	}
 }
 
-func matchEntryOpenQuestion(entry *QueueEntry, byTask, byPane map[string]Record) (Record, bool) {
+func matchEntryOpenDecision(entry *QueueEntry, byTask, byPane map[string]Record) (Record, bool) {
 	if q, ok := byTask[entry.TaskID]; ok {
 		return q, true
 	}
@@ -633,7 +633,7 @@ func attentionTargetFromEntry(e QueueEntry) QueueAttentionTarget {
 		ProjectID:  e.ProjectID,
 		PaneID:     paneID,
 		PageID:     e.AttentionPageID,
-		QuestionID: e.AttentionQuestionID,
+		DecisionID: e.AttentionDecisionID,
 		Reason:     e.AttentionReason,
 	}
 }

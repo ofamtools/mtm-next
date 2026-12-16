@@ -68,7 +68,7 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	h.wantDepth(3)
 	h.wantGroup("Turns", turns[4].Ref(), turns[3].Ref(), turns[2].Ref())
 	h.wantGroup("Docs", first.document.Ref())
-	h.wantGroup("Questions", first.question.Ref())
+	h.wantGroup("Decisions", first.question.Ref())
 	h.wantGroup("Lanes", first.lane.Ref())
 	h.wantSectionSpacing()
 	if !strings.Contains(h.frame.String(), "TURNS (1–3 of 5 · p1/2)") {
@@ -84,8 +84,8 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	h.selectNavTitle("[ Filter ]")
 	h.key("enter")
 	draft := queryDraftAt(t, h.screen)
-	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 8 || !draft.Selected("Docs") {
-		t.Fatalf("Filter did not open with eight visible sections: %+v", draft)
+	if draft.Mode() != values.QueryShow || draft.VisibleCount() != 9 || !draft.Selected("Docs") {
+		t.Fatalf("Filter did not open with nine visible sections: %+v", draft)
 	}
 	h.keys("l", "l", "l", "space", "enter")
 	if slices.ContainsFunc(h.region("nav").Nav().Groups(), func(group values.Group) bool { return group.Label == "Docs" }) {
@@ -93,7 +93,7 @@ func TestPortalPaneNavDepthQueryAndInnerTabs(t *testing.T) {
 	}
 	h.selectNavTitle("[ Filter ]")
 	h.key("enter")
-	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 7 || draft.Selected("Docs") {
+	if draft := queryDraftAt(t, h.screen); draft.VisibleCount() != 8 || draft.Selected("Docs") {
 		t.Fatal("reopening the query did not preserve a hidden section")
 	}
 	h.key("esc")
@@ -363,7 +363,7 @@ func seedPortalPane(t *testing.T, proto *subsystems.Prototype, label string) por
 	if _, err := lane.Relate("claim", pane.Ref()); err != nil {
 		t.Fatal(err)
 	}
-	question := createPortalRecord(t, proto, "question", values.Map{
+	question := createPortalRecord(t, proto, "decision", values.Map{
 		"title": label + " question", "prompt": label + " question", "task": task.Ref(), "pane": pane.Ref(),
 	})
 	document := createPortalRecord(t, proto, "document", values.Map{

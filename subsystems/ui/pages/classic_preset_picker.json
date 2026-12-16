@@ -24,6 +24,7 @@
           "pane",
           "note",
           "document",
+          "decision",
           "question",
           "queue"
         ]
@@ -62,6 +63,7 @@
           "pane",
           "note",
           "document",
+          "decision",
           "question",
           "queue"
         ]

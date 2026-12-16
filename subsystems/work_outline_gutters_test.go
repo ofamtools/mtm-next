@@ -32,13 +32,15 @@ func TestWorkOutlineAgentGutters(t *testing.T) {
 	}
 	mustCreate(t, records, "note", values.Map{"title": "Owner reply", "task": child.Ref(), "authorKind": "owner"})
 	mustCreate(t, records, "note", values.Map{"title": "Read agent reply", "task": child.Ref(), "authorKind": "agent", "readAt": "2026-12-14T07:00:00Z"})
-	direct := mustCreate(t, records, "question", values.Map{"prompt": "Direct question", "task": child.Ref(), "pane": pane.Ref(), "status": "open"})
-	linkedQuestion := mustCreate(t, records, "question", values.Map{"prompt": "Pane question", "pane": pane.Ref(), "status": "open"})
+	direct := mustCreate(t, records, "decision", values.Map{"prompt": "Direct question", "task": child.Ref(), "pane": pane.Ref(), "status": "open"})
+	linkedQuestion := mustCreate(t, records, "decision", values.Map{"prompt": "Pane question", "pane": pane.Ref(), "status": "open"})
 	if _, err := linkedQuestion.Relate("about", child.Ref()); err != nil {
 		t.Fatal(err)
 	}
-	mustCreate(t, records, "question", values.Map{"prompt": "Other task's question", "task": other.Ref(), "pane": pane.Ref(), "status": "open"})
-	mustCreate(t, records, "question", values.Map{"prompt": "Answered question", "task": child.Ref(), "status": "answered"})
+	mustCreate(t, records, "decision", values.Map{"prompt": "Other task's question", "task": other.Ref(), "pane": pane.Ref(), "status": "open"})
+	mustCreate(t, records, "decision", values.Map{"prompt": "Answered question", "task": child.Ref(), "status": "answered"})
+	// The owner's own open question never adds to the needs-me gutter.
+	mustCreate(t, records, "question", values.Map{"prompt": "Owner question", "task": child.Ref(), "pane": pane.Ref(), "status": "open"})
 
 	screen := openWork(t, proto, nil)
 	check := func(record values.Record, expected ...string) {
@@ -101,7 +103,7 @@ func TestOutlineAndModalOutlineRowGuttersParity(t *testing.T) {
 	})
 	host.panes[pane.Ref().ID] = true
 	mustCreate(t, records, "note", values.Map{"title": "Agent reply", "task": child.Ref(), "authorKind": "agent"})
-	mustCreate(t, records, "question", values.Map{"prompt": "Open question", "task": child.Ref(), "status": "open"})
+	mustCreate(t, records, "decision", values.Map{"prompt": "Open question", "task": child.Ref(), "status": "open"})
 
 	openView := func(view string) values.Screen {
 		t.Helper()

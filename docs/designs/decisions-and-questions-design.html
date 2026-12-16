@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Decisions &amp; Questions — Interactive Architecture Design</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #171a23;
+    --surface-2: #1e2330;
+    --border: #2c3347;
+    --text: #e6ebf5;
+    --muted: #9aa5be;
+    --accent: #7aa2f7;
+    --warn: #e0af68;
+    --ok: #9ece6a;
+    --danger: #f7768e;
+    --purple: #bb9af7;
+    --cyan: #7dcfff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    padding: 28px 32px 64px;
+    max-width: 1220px;
+    margin-inline: auto;
+  }
+  header {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+  }
+  h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+  .subtitle { color: var(--muted); margin: 0 0 14px; font-size: 14px; }
+  .verdict {
+    background: linear-gradient(135deg, rgba(122,162,247,0.12), rgba(187,154,247,0.08));
+    border: 1px solid rgba(122,162,247,0.35);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 14px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    margin: 20px 0 28px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .pill-decision { background: rgba(224,175,104,0.18); color: var(--warn); border: 1px solid rgba(224,175,104,0.4); }
+  .pill-question { background: rgba(125,207,255,0.16); color: var(--cyan); border: 1px solid rgba(125,207,255,0.4); }
+  .pill-internal { background: rgba(154,165,190,0.14); color: var(--muted); border: 1px solid rgba(154,165,190,0.3); }
+  .pill-crosstype { background: rgba(122,162,247,0.18); color: var(--accent); border: 1px solid rgba(122,162,247,0.4); }
+  .pill-crosssub { background: rgba(247,118,142,0.18); color: var(--danger); border: 1px solid rgba(247,118,142,0.45); }
+  .pill-ok { background: rgba(158,206,106,0.16); color: var(--ok); border: 1px solid rgba(158,206,106,0.4); }
+  ul.clean { margin: 8px 0 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; }
+  ul.clean li strong { color: var(--text); }
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(15,17,23,0.94);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .toolbar input[type="search"] {
+    flex: 1 1 260px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 7px 11px;
+    font-size: 13px;
+    font-family: var(--mono);
+  }
+  .toolbar button, .toolbar label.toggle {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .toolbar button:hover, .toolbar label.toggle:hover { border-color: var(--accent); }
+  .toolbar label.toggle.active { border-color: var(--danger); background: rgba(247,118,142,0.14); color: var(--danger); }
+  .stats { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-left: auto; }
+  section { margin-bottom: 30px; }
+  h2 {
+    font-size: 18px;
+    margin: 0 0 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.01em;
+  }
+  details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  details > summary {
+    padding: 10px 14px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 13.5px;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    user-select: none;
+  }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before {
+    content: "▸";
+    color: var(--muted);
+    font-size: 11px;
+    transition: transform 0.15s ease;
+  }
+  details[open] > summary::before { transform: rotate(90deg); color: var(--accent); }
+  .acc-body { padding: 8px 14px 14px 22px; border-top: 1px solid rgba(44,51,71,0.6); }
+  details.nested { background: var(--surface-2); margin-top: 8px; }
+  details.method { background: #141822; margin-top: 6px; }
+  .sig { font-family: var(--mono); font-size: 12.5px; color: var(--cyan); }
+  .file-path { font-family: var(--mono); font-size: 13px; color: var(--accent); }
+  .meta { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: auto; }
+  .fields-list, .call-list {
+    margin: 6px 0 0;
+    padding-left: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .call-list li { margin: 5px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; }
+  .call-list { padding-left: 0; }
+  .call-note { color: var(--muted); font-family: var(--sans); font-size: 12px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { background: var(--surface-2); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  code { font-family: var(--mono); font-size: 12px; color: var(--cyan); }
+  pre {
+    background: #0b0d13;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+    color: #d5def2;
+    margin: 8px 0 0;
+  }
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 12px;
+    margin: 10px 0;
+  }
+  .step {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 7px 11px;
+    border-radius: 7px;
+  }
+  .arrow { color: var(--accent); font-weight: 700; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Decisions &amp; Questions — Separate Nouns + Deterministic Q&amp;A Push</h1>
+  <p class="subtitle">Task <code>task:e7a924e4c6e6</code> · Lane <code>lane:d3a1755091a4</code> · Branch <code>feat/decisions-and-questions</code> · PR vs PR Review Mental Model</p>
+  <div class="verdict">
+    <strong>Core Principle:</strong> Like <strong>PR</strong> (made by me) vs <strong>PR Review</strong> (needs me), split <code>decision</code> and <code>question</code> into two first-class nouns. Stop relying on agents/bots to guess when the owner asked a question: the owner explicitly pushes/creates <code>question</code> records via <code>question.ask</code> (with deterministic daemon capture on turn <code>Stop</code>) or one-click <code>turn.saveAsQuestion</code>.
+  </div>
+</header>
+
+<div class="grid-2">
+  <div class="card">
+    <h3><span class="pill pill-decision">decision</span> Agent → Owner ("Needs Me")</h3>
+    <ul class="clean">
+      <li><strong>Owner relationship:</strong> Blocks or requests a decision/choice from the owner.</li>
+      <li><strong>Created by:</strong> Agents via <code>ui.ask</code> (or manual <code>/decision</code>).</li>
+      <li><strong>Surfaces:</strong> <code>needs_me</code>, Approvals (<code>g A</code>), Task Outline <code>?</code> gutter &amp; <code>[DECISION]</code> drawer, Decision page (<code>decision.json</code>).</li>
+      <li><strong>Resolution:</strong> <code>decision.submit</code> / <code>decision.answer</code> / <code>approval.*</code> patches <code>answer</code> + <code>verdict</code> + <code>status: answered</code> and mails the linked pane.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3><span class="pill pill-question">question</span> Owner → Agent ("Made By Me")</h3>
+    <ul class="clean">
+      <li><strong>Owner relationship:</strong> Owner's own Q&amp;A journal of questions asked and agent answers.</li>
+      <li><strong>Created explicitly (zero bot guessing):</strong>
+        1) <code>question.ask</code> (create open Q&amp;A + dispatch to pane → auto-answered on <code>Stop</code>),
+        2) <code>turn.saveAsQuestion</code> (promote any completed turn),
+        3) Quick Add <code>/question</code> or explicit <code>data.log_qa</code>.</li>
+      <li><strong>Surfaces:</strong> Portal <code>Q&amp;A</code> tab, Task Outline <code>[Q&amp;A]</code> drawer, Question page (<code>question.json</code>), Turns Feed / Pane Turns <code>Save as Q&amp;A</code> action.</li>
+      <li><strong>Never nags:</strong> Never enters <code>needs_me</code> or Approvals queue.</li>
+    </ul>
+  </div>
+</div>
+
+<section>
+  <h2>Deterministic Lifecycle (Zero Bot Detection)</h2>
+  <div class="card">
+    <strong>Path 1 — Push &amp; Auto-Capture (<code>question.ask</code>):</strong>
+    <div class="flow">
+      <span class="step">Owner runs <code>question.ask</code> (TUI / Outline / CLI / MCP)</span>
+      <span class="arrow">→</span>
+      <span class="step">Creates <code>question</code> (<code>status: open</code>, <code>pane</code>, <code>task</code>)</span>
+      <span class="arrow">→</span>
+      <span class="step">Dispatches prompt to pane</span>
+      <span class="arrow">→</span>
+      <span class="step"><code>beginTurn</code> links open <code>question.turn = turn:T</code></span>
+      <span class="arrow">→</span>
+      <span class="step"><code>endTurn</code> (<code>Stop</code>) writes <code>answer = FinalResponse</code>, <code>status: answered</code></span>
+    </div>
+    <strong>Path 2 — Promote Existing Turn (<code>turn.saveAsQuestion</code>):</strong>
+    <div class="flow">
+      <span class="step">Owner hits <code>Save as Q&amp;A</code> (<code>Q</code>) on any Turn</span>
+      <span class="arrow">→</span>
+      <span class="step">Idempotent lookup by <code>question.turn == turn:T</code></span>
+      <span class="arrow">→</span>
+      <span class="step">Creates <code>question</code> (<code>prompt</code>, <code>answer</code>, <code>turn</code>, <code>pane</code>, <code>task</code>, <code>status: answered</code>)</span>
+    </div>
+    <strong>Path 3 — One-Time Idempotent SQLite Migration (<code>migrateDecisionRecords</code>):</strong>
+    <div class="flow">
+      <span class="step"><code>records</code> where <code>kind='question'</code> &amp; <code>questionKind='decision'</code></span>
+      <span class="arrow">→</span>
+      <span class="step">Moves to <code>kind='decision'</code> across <code>records</code>, <code>relations</code>, <code>local_overrides</code>, <code>change_targets</code></span>
+      <span class="arrow">→</span>
+      <span class="step">Strips obsolete <code>$.questionKind</code> from <code>fields</code></span>
+    </div>
+  </div>
+</section>
+
+<div class="toolbar">
+  <input id="search" type="search" placeholder="Filter files, types, methods, calls, tags..." />
+  <button id="expandAll" type="button">Expand All</button>
+  <button id="collapseAll" type="button">Collapse All</button>
+  <label id="crossToggle" class="toggle">
+    <input id="crossOnly" type="checkbox" style="display:none" />
+    Cross-Boundary Only
+  </label>
+  <span id="stats" class="stats"></span>
+</div>
+
+<section id="architecture">
+  <h2>Code &amp; Call Graph (File → Type/Facade → Members → Outgoing Calls)</h2>
+
+  <!-- FILE 1: data/schema.go & data/migrate_decisions.go -->
+  <details class="file-node" open>
+    <summary><span class="file-path">data/schema.go</span> &amp; <span class="file-path">data/migrate_decisions.go</span> <span class="meta">Core noun constant + SQLite migration</span></summary>
+    <div class="acc-body">
+      <details class="nested" open>
+        <summary><code>Store</code> (struct · <code>data</code>)</summary>
+        <div class="acc-body">
+          <div class="sig">Constants: <code>KindDecision = "decision"</code>, <code>KindQuestion = "question"</code></div>
+          <details class="method" open>
+            <summary><span class="sig">func (s *Store) migrateDecisionRecords() error</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>s.db.Begin()</code> <span class="call-note">Atomic SQLite transaction for kind move + relation rewrite</span></li>
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>tx.Query("SELECT id FROM records WHERE kind = 'question' AND json_extract(fields, '$.questionKind') = 'decision'")</code> <span class="call-note">Idempotent discovery of legacy decision rows</span></li>
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>tx.Exec("UPDATE records / relations / local_overrides / change_targets ...")</code> <span class="call-note">Rewrites kind to <code>decision</code> and removes obsolete <code>$.questionKind</code></span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="method">
+            <summary><span class="sig">func (s *Store) migrateOnOpen(dsn string) error</span> <span class="meta">data/template.go</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>s.migrateDecisionRecords()</code> <span class="call-note">Runs before <code>ensureIndexesAndTallies()</code> so ref indexes &amp; schema version stay consistent</span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 2: data/needs_me.go & data/queue_model.go & data/backfill.go -->
+  <details class="file-node" open>
+    <summary><span class="file-path">data/needs_me.go</span> · <span class="file-path">data/queue_model.go</span> · <span class="file-path">data/backfill.go</span> <span class="meta">Needs-me &amp; backfill isolation</span></summary>
+    <div class="acc-body">
+      <details class="nested" open>
+        <summary><code>NeedsMeInput</code> / <code>needsMeIndex</code> (struct · <code>data</code>)</summary>
+        <div class="acc-body">
+          <div class="sig">Fields: <code>Tasks []Record</code>, <code>Decisions []Record</code>, <code>Lanes []Record</code>, <code>Panes []Record</code>, <code>Relations []Relation</code></div>
+          <details class="method" open>
+            <summary><span class="sig">func (x *needsMeIndex) collectDecisions()</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>x.decisionLinked(d)</code> <span class="call-note">Checks task ref or <code>about</code> relation</span></li>
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>x.add(d, "open decision", KindDecision, d.ID)</code> <span class="call-note">Only open <code>decision</code> rows enter Needs-Me; <code>question</code> rows never nag</span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+      <details class="nested">
+        <summary><code>QueueEntry</code> / <code>BackfillPaneTask</code> (stateless facade · <code>data</code>)</summary>
+        <div class="acc-body">
+          <div class="sig"><code>backfillKinds = []string{KindDecision, KindQuestion, KindCommand, KindContext, KindDocument, KindPage}</code></div>
+          <details class="method">
+            <summary><span class="sig">func attachQueueEntryAttention(entry *QueueEntry, in queueEntriesInput)</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>matchEntryOpenDecision(entry, in.decisionsByTask, in.decisionsByPane)</code> <span class="call-note">Task queue attention badge triggered only by open <code>decision</code> records</span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 3: daemon/turn_provenance.go -->
+  <details class="file-node" open>
+    <summary><span class="file-path">daemon/turn_provenance.go</span> <span class="meta">Deterministic Q&amp;A turn linking &amp; Stop auto-capture</span></summary>
+    <div class="acc-body">
+      <details class="nested" open>
+        <summary><code>Server</code> (struct · <code>daemon</code>)</summary>
+        <div class="acc-body">
+          <details class="method" open>
+            <summary><span class="sig">func (s *Server) beginTurn(ev HookEvent)</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>s.cfg.Store.Create(KindTurn, ...)</code> <span class="call-note">Creates active <code>turn</code> record</span></li>
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>s.linkPendingQuestionToTurn(paneRef, rec.Ref(), prompt, actor)</code> <span class="call-note">Finds newest open <code>question</code> on <code>paneRef</code> with empty <code>turn</code> whose prompt matches (or is contained in) <code>ev.Prompt</code>, patches <code>question.turn = turnRef</code> + relates <code>spawned_by</code></span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="method" open>
+            <summary><span class="sig">func (s *Server) endTurn(ev HookEvent)</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>s.cfg.Store.Patch(KindTurn, ...)</code> <span class="call-note">Persists <code>turnStatus: done</code> + verified <code>response</code></span></li>
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>s.answerLinkedTurnQuestions(core.Ref{Kind: KindTurn, ID: turnID}, finalResp, actor)</code> <span class="call-note">Deterministically fills <code>answer = finalResp</code>, <code>status = "answered"</code>, <code>answeredAt = now</code> on every open <code>question</code> linked to this <code>turn</code></span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 4: subsystems/records/page_ops.go -->
+  <details class="file-node" open>
+    <summary><span class="file-path">subsystems/records/page_ops.go</span> <span class="meta">ui.ask → KindDecision; data.log_qa / question.ask → KindQuestion</span></summary>
+    <div class="acc-body">
+      <details class="nested" open>
+        <summary><code>engine</code> (struct · <code>subsystems/records</code>)</summary>
+        <div class="acc-body">
+          <details class="method" open>
+            <summary><span class="sig">func (e *engine) Ask(spec AskSpec) (PageResult, error)</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>e.mutatePageCards(..., "decisions", ...)</code> <span class="call-note">Prepends decision card onto pinned page</span></li>
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>e.createScopedRecord(data.KindDecision, "", df, it.Details, rPane, rTask, laneID, spec.ActorID, actor)</code> <span class="call-note">Creates <code>KindDecision</code> (no <code>questionKind</code> field)</span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="method" open>
+            <summary><span class="sig">func (e *engine) LogQA(spec LogQASpec) (LogQAResult, error)</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="INTERNAL"><span class="pill pill-internal">INTERNAL</span> <code>e.createScopedRecord(data.KindQuestion, spec.ID, qf, spec.Details, paneID, taskID, laneID, spec.ActorID, actor)</code> <span class="call-note">Creates answered <code>KindQuestion</code> with optional <code>turn</code> ref and no <code>questionKind</code> field</span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 5: subsystems/question_answer.go → decision_answer.go & question_verbs.go -->
+  <details class="file-node" open>
+    <summary><span class="file-path">subsystems/decision_answer.go</span> &amp; <span class="file-path">subsystems/question_verbs.go</span> <span class="meta">Decision resolution + Owner Q&amp;A push verbs</span></summary>
+    <div class="acc-body">
+      <details class="nested" open>
+        <summary><code>Prototype</code> (struct · <code>subsystems</code>)</summary>
+        <div class="acc-body">
+          <details class="method" open>
+            <summary><span class="sig">func (p *Prototype) stepDecisionSubmit(rs values.RunState, args values.Args) values.RunState</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.reader.Load(ref)</code> / <code>rec.Patch(...)</code> <span class="call-note">Patches <code>decision</code> with <code>answer</code>, <code>status: answered</code>, <code>answeredAt</code></span></li>
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.messaging.Send("", pane.ID, "report", ...)</code> <span class="call-note">Mails the agent pane that requested the decision</span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="method" open>
+            <summary><span class="sig">func (p *Prototype) stepQuestionAsk(rs values.RunState, args values.Args) values.RunState</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-TYPE"><span class="pill pill-crosstype">CROSS-TYPE</span> <code>p.openRecordPicker(...)</code> / <code>input.open</code> <span class="call-note">When interactive and prompt/pane missing, prompts for question text &amp; target pane</span></li>
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.store.Create(KindQuestion, {prompt, details, status: "open", pane, task})</code> <span class="call-note">Explicitly creates owner's open Q&amp;A record</span></li>
+                <li data-boundary="CROSS-TYPE"><span class="pill pill-crosstype">CROSS-TYPE</span> <code>p.paneCtrl.SendPane(pane.ID, prompt, true)</code> / <code>p.paneCtrl.SpawnPane(...)</code> <span class="call-note">Dispatches question prompt when <code>dispatch != false</code>; daemon <code>beginTurn</code>/<code>endTurn</code> auto-fills answer on Stop</span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="method" open>
+            <summary><span class="sig">func (p *Prototype) stepTurnSaveAsQuestion(rs values.RunState, args values.Args) values.RunState</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.reader.Load(turnRef)</code> <span class="call-note">Reads <code>prompt</code>/<code>title</code>, <code>response</code>/<code>summary</code>, <code>pane</code>, <code>task</code>, <code>lane</code></span></li>
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.reader.Query(KindQuestion, where: {turn: turnRef})</code> <span class="call-note">Idempotent guard: reuses existing Q&amp;A for the turn instead of duplicating</span></li>
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.store.Create(KindQuestion, ...)</code> <span class="call-note">Creates answered <code>question</code> linked to <code>turn</code>, <code>pane</code>, <code>task</code>, and notifies via toast</span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- FILE 6: subsystems/approvals.go & subsystems/values/approvals.go & task_thread_navigation.go -->
+  <details class="file-node">
+    <summary><span class="file-path">subsystems/approvals.go</span> · <span class="file-path">subsystems/values/approvals.go</span> · <span class="file-path">subsystems/task_thread_navigation.go</span> <span class="meta">Approvals &amp; task decision navigation</span></summary>
+    <div class="acc-body">
+      <details class="nested">
+        <summary><code>Prototype</code> / <code>ApprovalItem</code> (<code>subsystems</code> &amp; <code>subsystems/values</code>)</summary>
+        <div class="acc-body">
+          <details class="method">
+            <summary><span class="sig">func (p *Prototype) resolveApprovalTarget(rs values.RunState, args values.Args) (values.Record, error)</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>p.reader.Load(ref)</code> <span class="call-note">Accepts <code>decision</code> or <code>signal</code> refs ONLY (never owner <code>question</code>)</span></li>
+              </ul>
+            </div>
+          </details>
+          <details class="method">
+            <summary><span class="sig">func (p *Prototype) stepTaskAnswerThreadDecision(rs values.RunState, args values.Args) values.RunState</span></summary>
+            <div class="acc-body">
+              <ul class="call-list">
+                <li data-boundary="CROSS-SUBSYSTEM"><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span> <code>source.RelatedNav("Decisions", record, ..., p.reader)</code> <span class="call-note">Queries open related <code>decision</code> records and opens <code>decision</code> view</span></li>
+              </ul>
+            </div>
+          </details>
+        </div>
+      </details>
+    </div>
+  </details>
+</section>
+
+<section>
+  <h2>Boundary Crossings Matrix</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Caller Package</th>
+        <th>Callee Package / Boundary</th>
+        <th>Tag</th>
+        <th>Contract / Invariant</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>daemon/turn_provenance.go</code></td>
+        <td><code>data.Store</code> (<code>KindQuestion</code>, <code>KindTurn</code>)</td>
+        <td><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span></td>
+        <td>Links open <code>question</code> on <code>beginTurn</code>; deterministically fills <code>answer</code> + <code>status="answered"</code> on <code>endTurn(StateDone)</code>.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/records/page_ops.go</code></td>
+        <td><code>data.Store</code> (<code>KindDecision</code>, <code>KindQuestion</code>)</td>
+        <td><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span></td>
+        <td><code>Ask()</code> writes <code>KindDecision</code>; <code>LogQA()</code> writes <code>KindQuestion</code>. Neither writes obsolete <code>questionKind</code>.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/question_verbs.go</code></td>
+        <td><code>subsystems/records</code> + <code>paneCtrl</code></td>
+        <td><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span></td>
+        <td><code>question.ask</code> creates open <code>KindQuestion</code> and dispatches prompt via <code>paneCtrl</code>; <code>turn.saveAsQuestion</code> promotes any <code>KindTurn</code> idempotently.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/decision_answer.go</code></td>
+        <td><code>p.reader</code> + <code>p.messaging</code></td>
+        <td><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span></td>
+        <td><code>decision.submit</code> patches <code>KindDecision</code> and mails linked pane; rejects non-<code>decision</code> refs.</td>
+      </tr>
+      <tr>
+        <td><code>subsystems/approvals.go</code></td>
+        <td><code>subsystems/values</code> + <code>p.reader</code></td>
+        <td><span class="pill pill-crosssub">CROSS-SUBSYSTEM</span></td>
+        <td>Approvals &amp; Decisions surface accepts <code>decision</code> and <code>signal</code> only — zero leakage of owner <code>question</code> records.</td>
+      </tr>
+      <tr>
+        <td><code>data/migrate_decisions.go</code></td>
+        <td>SQLite tables (<code>records</code>, <code>relations</code>, <code>local_overrides</code>, <code>change_targets</code>)</td>
+        <td><span class="pill pill-internal">INTERNAL</span></td>
+        <td>Idempotent single-transaction migration on store open before index/tally rebuild.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>JSON Noun Bundles, Pages &amp; Catalog Config</h2>
+
+  <details open>
+    <summary><span class="file-path">data/nouns/decision.json</span> <span class="meta">New first-class noun (Agent → Owner · "Needs Me")</span></summary>
+    <div class="acc-body">
+      <pre>{
+  "kind": "decision",
+  "title": "Decision",
+  "plural": "Decisions",
+  "fields": [
+    {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
+    {"name": "prompt", "shareableAsContext": true, "type": "string", "required": true, "description": "the decision requested from the owner", "showFormat": "markdown"},
+    {"name": "details", "shareableAsContext": true, "type": "string", "description": "context shown under the decision", "showFormat": "markdown"},
+    {"name": "choices", "shareableAsContext": true, "type": "list", "description": "pick-one options (list or JSON)", "showFormat": "list"},
+    {"name": "answer", "shareableAsContext": true, "type": "string", "description": "recorded decision answer", "showFormat": "markdown"},
+    {"name": "verdict", "shareableAsContext": true, "type": "string", "description": "approval verdict (allowed, allowed_always, denied, custom)"},
+    {"name": "status", "shareableAsContext": true, "type": "string", "default": "open", "enum": ["open", "answered", "dismissed"]},
+    {"name": "answeredAt", "type": "string", "description": "when the decision was answered (RFC 3339)"},
+    {"name": "cardId", "shareableAsContext": true, "type": "string", "description": "ID of the linked ui.page decision card"},
+    {"name": "pane", "shareableAsContext": true, "type": "ref", "refKinds": ["pane"], "description": "pane that asked for the decision"},
+    {"name": "task", "shareableAsContext": true, "type": "ref", "refKinds": ["task"], "description": "task the decision belongs to"},
+    {"name": "page", "shareableAsContext": true, "type": "ref", "refKinds": ["ui.page"], "description": "ui.page holding the decision card"}
+  ],
+  "defaultColumns": ["prompt", "status", "answer", "pane", "task"],
+  "summaryField": "prompt"
+}</pre>
+    </div>
+  </details>
+
+  <details>
+    <summary><span class="file-path">data/nouns/question.json</span> <span class="meta">Updated owner Q&amp;A noun (Owner → Agent · "Made By Me")</span></summary>
+    <div class="acc-body">
+      <pre>{
+  "kind": "question",
+  "title": "Question",
+  "plural": "Questions",
+  "fields": [
+    {"name": "readAt", "type": "string", "description": "When this item was marked read (RFC 3339)"},
+    {"name": "prompt", "shareableAsContext": true, "type": "string", "required": true, "description": "the owner's question", "showFormat": "markdown"},
+    {"name": "details", "shareableAsContext": true, "type": "string", "description": "extra context or references", "showFormat": "markdown"},
+    {"name": "answer", "shareableAsContext": true, "type": "string", "description": "agent's recorded answer", "showFormat": "markdown"},
+    {"name": "status", "shareableAsContext": true, "type": "string", "default": "open", "enum": ["open", "answered", "dismissed"]},
+    {"name": "answeredAt", "type": "string", "description": "when the answer was recorded (RFC 3339)"},
+    {"name": "turn", "shareableAsContext": true, "type": "ref", "refKinds": ["turn"], "description": "turn that answered this question"},
+    {"name": "pane", "shareableAsContext": true, "type": "ref", "refKinds": ["pane"], "description": "pane asked or answering the question"},
+    {"name": "task", "shareableAsContext": true, "type": "ref", "refKinds": ["task"], "description": "task the question belongs to"},
+    {"name": "page", "shareableAsContext": true, "type": "ref", "refKinds": ["ui.page"], "description": "optional ui.page holding a Q&amp;A card"},
+    {"name": "cardId", "shareableAsContext": true, "type": "string", "description": "ID of the linked ui.page Q&amp;A card"}
+  ],
+  "defaultColumns": ["prompt", "status", "answer", "turn", "pane", "task"],
+  "summaryField": "prompt"
+}</pre>
+    </div>
+  </details>
+
+  <details>
+    <summary><span class="file-path">subsystems/ui/pages/*.json</span> &amp; <span class="file-path">subsystems/catalog/verbs.json</span> <span class="meta">Pages, drawers, verbs &amp; rules updates</span></summary>
+    <div class="acc-body">
+      <pre>• subsystems/ui/pages/decision.json      — Choice picker + custom answer (mode: decision-choices, verbs: decision.answer / decision.customAnswer / decision.submit)
+• subsystems/ui/pages/question.json      — Clean owner Q&amp;A reader (prompt, details, status, answer, turn, pane, task) + discoverable Ask / Edit actions
+• subsystems/ui/pages/approvals.json     — Queries kind: "decision" (+ "signal"), never "question"
+• subsystems/ui/pages/outline.json       — ? gutter counts open "decision"; drawers show both [DECISION] (decision) and [Q&amp;A] (question)
+• subsystems/ui/pages/portal.json        — Q&amp;A tab queries kind: "question" (no questionKind filter); Decisions tab queries kind: "decision"
+• subsystems/ui/pages/pane-turns.json &amp; turns-feed.json — Action/binding Q → turn.saveAsQuestion
+• subsystems/catalog/verbs.json          — Add question.ask, turn.saveAsQuestion, decision.submit/answer/customAnswer/inspectChoice, task.answerThreadDecision
+• setup/assets/ofam-rules.md &amp; mtm-ui/SKILL.md — Remove bot-guessing auto-log_qa rule; document explicit owner Q&amp;As vs ui.ask decisions</pre>
+    </div>
+  </details>
+</section>
+
+<script>
+  const searchEl = document.getElementById('search');
+  const crossOnlyEl = document.getElementById('crossOnly');
+  const crossToggleEl = document.getElementById('crossToggle');
+  const statsEl = document.getElementById('stats');
+  const allDetails = () => Array.from(document.querySelectorAll('#architecture details'));
+
+  function applyFilters() {
+    const q = searchEl.value.trim().toLowerCase();
+    const crossOnly = crossOnlyEl.checked;
+    crossToggleEl.classList.toggle('active', crossOnly);
+    let shownCalls = 0, totalCalls = 0;
+
+    document.querySelectorAll('#architecture .call-list li').forEach(li => {
+      totalCalls++;
+      const boundary = li.dataset.boundary || '';
+      const isCross = boundary === 'CROSS-TYPE' || boundary === 'CROSS-SUBSYSTEM';
+      const matchesCross = !crossOnly || isCross;
+      const matchesSearch = !q || li.textContent.toLowerCase().includes(q) ||
+        li.closest('details.file-node').querySelector('summary').textContent.toLowerCase().includes(q) ||
+        li.closest('details.method').querySelector('summary').textContent.toLowerCase().includes(q);
+      const show = matchesCross && matchesSearch;
+      li.classList.toggle('hidden', !show);
+      if (show) shownCalls++;
+    });
+
+    document.querySelectorAll('#architecture details.method').forEach(m => {
+      const anyVisible = m.querySelectorAll('.call-list li:not(.hidden)').length > 0;
+      const selfMatch = q && m.querySelector('summary').textContent.toLowerCase().includes(q) && !crossOnly;
+      m.classList.toggle('hidden', !(anyVisible || selfMatch));
+    });
+
+    document.querySelectorAll('#architecture details.file-node').forEach(f => {
+      const anyVisible = f.querySelectorAll('details.method:not(.hidden)').length > 0;
+      f.classList.toggle('hidden', !anyVisible);
+    });
+
+    statsEl.textContent = `${shownCalls}/${totalCalls} calls shown`;
+  }
+
+  searchEl.addEventListener('input', applyFilters);
+  crossOnlyEl.addEventListener('change', applyFilters);
+  document.getElementById('expandAll').addEventListener('click', () => {
+    document.querySelectorAll('details').forEach(d => d.open = true);
+  });
+  document.getElementById('collapseAll').addEventListener('click', () => {
+    document.querySelectorAll('details').forEach(d => d.open = false);
+  });
+  applyFilters();
+</script>
+</body>
+</html>

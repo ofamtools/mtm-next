@@ -63,7 +63,14 @@
             "subjectOnly": true
           },
           {
-            "label": "Questions",
+            "label": "Decisions",
+            "related": [
+              "decision"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Q&A",
             "related": [
               "question"
             ],
@@ -141,7 +148,14 @@
             "subjectOnly": true
           },
           {
-            "label": "Questions",
+            "label": "Decisions",
+            "related": [
+              "decision"
+            ],
+            "subjectOnly": true
+          },
+          {
+            "label": "Q&A",
             "related": [
               "question"
             ],

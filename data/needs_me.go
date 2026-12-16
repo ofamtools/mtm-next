@@ -13,7 +13,7 @@ import (
 // the caller. The builder does no I/O and never changes these inputs.
 type NeedsMeInput struct {
 	Tasks     []Record
-	Questions []Record
+	Decisions []Record
 	Lanes     []Record
 	Panes     []Record
 	Relations []Relation
@@ -50,7 +50,7 @@ type needsMeIndex struct {
 // first source to add a record wins, and the final sort fixes the order.
 var needsMeSources = []func(*needsMeIndex){
 	(*needsMeIndex).collectTasks,
-	(*needsMeIndex).collectQuestions,
+	(*needsMeIndex).collectDecisions,
 	(*needsMeIndex).collectLanes,
 	(*needsMeIndex).collectPanes,
 }
@@ -80,7 +80,7 @@ func orderedByRef(records []Record) []Record {
 }
 
 func newNeedsMeIndex(in NeedsMeInput) *needsMeIndex {
-	in.Tasks, in.Lanes, in.Panes, in.Questions = orderedByRef(in.Tasks), orderedByRef(in.Lanes), orderedByRef(in.Panes), orderedByRef(in.Questions)
+	in.Tasks, in.Lanes, in.Panes, in.Decisions = orderedByRef(in.Tasks), orderedByRef(in.Lanes), orderedByRef(in.Panes), orderedByRef(in.Decisions)
 	idx := &needsMeIndex{in: in, lanes: map[string][]Record{}, claims: map[string]string{}, reviewed: map[string]bool{}, seen: map[core.Ref]bool{}}
 	tracked := idx.indexRelations()
 	ownerReviewed := map[string]bool{}
@@ -191,19 +191,22 @@ func (x *needsMeIndex) collectDoneUnreviewed(task Record) {
 	}
 }
 
-func (x *needsMeIndex) questionLinked(q Record) bool {
-	task, _ := q.RefField("task")
+func (x *needsMeIndex) decisionLinked(d Record) bool {
+	task, _ := d.RefField("task")
 	linked := IsTaskRef(task)
 	for _, rel := range x.in.Relations {
-		linked = linked || (rel.Kind == RelAbout && ((rel.From == q.Ref() && IsTaskRef(rel.To)) || (rel.To == q.Ref() && IsTaskRef(rel.From))))
+		linked = linked || (rel.Kind == RelAbout && ((rel.From == d.Ref() && IsTaskRef(rel.To)) || (rel.To == d.Ref() && IsTaskRef(rel.From))))
 	}
 	return linked
 }
 
-func (x *needsMeIndex) collectQuestions() {
-	for _, q := range x.in.Questions {
-		if q.Text("status") == "open" && x.questionLinked(q) {
-			x.add(q, "open question", KindQuestion, q.ID)
+// collectDecisions adds the open decisions an agent asked the owner to make.
+// Only decision records need the owner: a question is the owner's own
+// journal entry and never enters needs-me.
+func (x *needsMeIndex) collectDecisions() {
+	for _, d := range x.in.Decisions {
+		if d.Kind == KindDecision && d.Text("status") == "open" && x.decisionLinked(d) {
+			x.add(d, "open decision", KindDecision, d.ID)
 		}
 	}
 }

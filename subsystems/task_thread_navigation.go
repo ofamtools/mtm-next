@@ -69,7 +69,9 @@ func (p *Prototype) stepTaskPeekPane(rs values.RunState, args values.Args) value
 	}})
 }
 
-func (p *Prototype) stepTaskAnswerThreadQuestion(rs values.RunState, args values.Args) values.RunState {
+// stepTaskAnswerThreadDecision opens a decision the task's agents are waiting
+// on, picking one when several are open.
+func (p *Prototype) stepTaskAnswerThreadDecision(rs values.RunState, args values.Args) values.RunState {
 	task, err := taskActionRef(rs, args, "task", data.KindTask)
 	if err != nil {
 		return rs.Fail(err)
@@ -82,32 +84,32 @@ func (p *Prototype) stepTaskAnswerThreadQuestion(rs values.RunState, args values
 	if raw, ok := args["viaWhere"].(map[string]any); ok {
 		viaWhere = values.Map(raw)
 	}
-	source := values.SourceConfig{From: values.SourceRelated, Kind: data.KindQuestion, Via: args.Strings("via"), ViaWhere: viaWhere}
-	nav, err := source.RelatedNav("Questions", record, record.Route(""), p.reader)
+	source := values.SourceConfig{From: values.SourceRelated, Kind: data.KindDecision, Via: args.Strings("via"), ViaWhere: viaWhere}
+	nav, err := source.RelatedNav("Decisions", record, record.Route(""), p.reader)
 	if err != nil {
 		return rs.Fail(err)
 	}
 	rows := nav.Items().Where("status", records.PageBadgeOpen).Where("archiveStatus", "active").Items()
 	if len(rows) == 0 {
-		return rs.WithScreen(rs.Screen().Notify(values.Toast{Message: "No pending questions for this task", Tone: "info"}))
+		return rs.WithScreen(rs.Screen().Notify(values.Toast{Message: "No pending decisions for this task", Tone: "info"}))
 	}
-	open := func(state values.RunState, question values.Record) values.RunState {
+	open := func(state values.RunState, decision values.Record) values.RunState {
 		return state.Invoke(values.Command{Verb: "route.push", Args: values.Args{
-			"view": args.String("view", "question"), "ref": question.Ref(),
+			"view": args.String("view", "decision"), "ref": decision.Ref(),
 		}})
 	}
 	if selected, ok := values.Args(rs.Values()).Ref("$subject"); ok {
-		for _, question := range rows {
-			if question.Ref() == selected {
-				return open(rs, question)
+		for _, decision := range rows {
+			if decision.Ref() == selected {
+				return open(rs, decision)
 			}
 		}
 	}
 	if len(rows) == 1 {
 		return open(rs, rows[0])
 	}
-	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": fmt.Sprintf("Answer a question (%d)", len(rows)), "items": values.NewRecordSet(rows, p.reader)},
-		func(state values.RunState, question values.Record) values.RunState {
-			return open(state.WithScreen(state.Screen().Pop()), question)
+	return p.openRecordPicker(rs, "modal.picker", values.Map{"title": fmt.Sprintf("Answer a decision (%d)", len(rows)), "items": values.NewRecordSet(rows, p.reader)},
+		func(state values.RunState, decision values.Record) values.RunState {
+			return open(state.WithScreen(state.Screen().Pop()), decision)
 		})
 }

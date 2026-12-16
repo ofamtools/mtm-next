@@ -1,0 +1,53 @@
+{
+  "id": "decision",
+  "titleFrom": "record",
+  "description": "Read a decision an agent asked the owner to make, and answer it with a choice or custom text.",
+  "layout": "rows",
+  "live": true,
+  "focus": "choices",
+  "regions": [
+    {
+      "id": "prompt",
+      "titleFrom": "record",
+      "kind": "markdown",
+      "viewKey": "record-markdown",
+      "viewParams": {
+        "fields": [
+          "prompt",
+          "details",
+          "status",
+          "verdict",
+          "answer"
+        ]
+      },
+      "source": {
+        "from": "record"
+      }
+    },
+    {
+      "id": "choices",
+      "title": "Answer",
+      "kind": "list",
+      "mode": "decision-choices",
+      "baseMode": "browse",
+      "itemMode": "decision-choices",
+      "viewKey": "table",
+      "columns": [
+        "title",
+        "description"
+      ],
+      "source": {
+        "from": "property",
+        "kind": "action",
+        "property": "choices",
+        "items": [
+          {
+            "id": "custom-answer",
+            "title": "Custom answer…",
+            "customAnswer": true
+          }
+        ]
+      }
+    }
+  ]
+}

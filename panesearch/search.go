@@ -253,6 +253,7 @@ func BuildDocuments(store *data.Store, opts BuildOptions) ([]Document, error) {
 			}
 		}
 	}
+	collectByPane(data.KindDecision, paneQuestions)
 	collectByPane(data.KindQuestion, paneQuestions)
 	collectByPane(data.KindPage, panePages)
 	collectByPane(data.KindContext, paneContext)

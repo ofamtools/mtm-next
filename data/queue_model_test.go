@@ -319,11 +319,11 @@ func TestQueuePureFilterGroupAndAttentionResolution(t *testing.T) {
 	tDone := Record{Kind: KindTask, ID: "t-done", Fields: map[string]any{"title": "Already shipped", "forAgent": true, "agentStatus": AgentStatusDone, FieldQueue: qRec.Ref()}}
 	tArchived := Record{Kind: KindTask, ID: "t-arch", ArchiveStatus: ArchiveArchived, Fields: map[string]any{"title": "Archived task", "forAgent": true, "agentStatus": AgentStatusQueued, FieldQueue: qRec.Ref()}}
 
-	openQ := Record{Kind: KindQuestion, ID: "q-open", Fields: map[string]any{
+	openQ := Record{Kind: KindDecision, ID: "q-open", Fields: map[string]any{
 		"prompt": "REST or gRPC?", "status": "open", "task": tQuestion.Ref(),
 		"pane": core.Ref{Kind: KindPane, ID: "p-ask"}, "page": core.Ref{Kind: KindPage, ID: "pg-ask"},
 	}}
-	answeredQ := Record{Kind: KindQuestion, ID: "q-done", Fields: map[string]any{
+	answeredQ := Record{Kind: KindDecision, ID: "q-done", Fields: map[string]any{
 		"prompt": "Old question", "status": "answered", "answer": "yes", "task": tNormal.Ref(),
 	}}
 
@@ -341,7 +341,7 @@ func TestQueuePureFilterGroupAndAttentionResolution(t *testing.T) {
 			{PaneID: "p-need", Title: "claude: approval", Harness: "claude", State: "needs_you", WatchMode: WatchModeOnDone, WatchQueues: "review"},
 			{PaneID: "p-ask", Title: "codex: api", Harness: "codex", State: "running", TaskID: tQuestion.ID},
 		},
-		Questions: []Record{openQ, answeredQ},
+		Decisions: []Record{openQ, answeredQ},
 	})
 
 	// Done and archived items must be excluded from open entries.
@@ -361,7 +361,7 @@ func TestQueuePureFilterGroupAndAttentionResolution(t *testing.T) {
 
 	// Open question on default queue resolves exact page and pane.
 	defEntries := board.Entries[DefaultQueueName]
-	if len(defEntries) != 1 || !defEntries[0].NeedsAttention || defEntries[0].AttentionPageID != "pg-ask" || defEntries[0].AttentionQuestionID != "q-open" {
+	if len(defEntries) != 1 || !defEntries[0].NeedsAttention || defEntries[0].AttentionPageID != "pg-ask" || defEntries[0].AttentionDecisionID != "q-open" {
 		t.Fatalf("question entry = %+v", defEntries)
 	}
 

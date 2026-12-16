@@ -669,7 +669,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 		"bindingMatrix.enter":     p.stepBindingMatrixEnter,
 		"bindingMatrix.context":   p.stepBindingMatrixContext,
 		"bindingMatrix.create":    p.stepBindingMatrixCreate,
-		"question.submit":         p.stepQuestionSubmit,
+		"decision.submit":         p.stepDecisionSubmit,
 		"approval.allowOnce":      p.stepApprovalAllowOnce,
 		"approval.allowAlways":    p.stepApprovalAllowAlways,
 		"approval.deny":           p.stepApprovalDeny,

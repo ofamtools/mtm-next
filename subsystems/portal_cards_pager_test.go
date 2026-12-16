@@ -65,7 +65,7 @@ func TestTurnCardsZeroBadgeOptOutSetting(t *testing.T) {
 	if !strings.Contains(out, "Docs 1") {
 		t.Fatalf("expected non-zero Docs 1 badge on Turn card:\n%s", out)
 	}
-	for _, hidden := range []string{"Pages 0", "Questions 0", "Lanes 0"} {
+	for _, hidden := range []string{"Pages 0", "Decisions 0", "Q&A 0", "Lanes 0"} {
 		if strings.Contains(out, hidden) {
 			t.Fatalf("expected zero badge %q to be hidden by default:\n%s", hidden, out)
 		}
@@ -75,7 +75,7 @@ func TestTurnCardsZeroBadgeOptOutSetting(t *testing.T) {
 	mustSet(t, setting, "value", true)
 	h.step(values.LayoutEvent{})
 	out = h.frame.String()
-	for _, shown := range []string{"Docs 1", "Subpanes 1", "Pages 0", "Questions 0", "Lanes 0"} {
+	for _, shown := range []string{"Docs 1", "Subpanes 1", "Pages 0", "Decisions 0", "Q&A 0", "Lanes 0"} {
 		if !strings.Contains(out, shown) {
 			t.Fatalf("expected %q when cards.showZeroBadges=true:\n%s", shown, out)
 		}

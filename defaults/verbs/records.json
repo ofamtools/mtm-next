@@ -692,14 +692,14 @@
     }
   },
   {
-    "id": "question.answer",
-    "description": "Answer the focused question",
+    "id": "decision.answer",
+    "description": "Answer the focused decision",
     "tags": [
       "editing"
     ],
     "meta": {
       "kinds": [
-        "question"
+        "decision"
       ],
       "record": true
     }
@@ -1074,23 +1074,23 @@
     "description": "Jump focus to the previous Show page region"
   },
   {
-    "id": "question.next",
-    "description": "Move to the next question on the Questions page"
+    "id": "decision.next",
+    "description": "Move to the next decision on the Decisions page"
   },
   {
-    "id": "question.prev",
-    "description": "Move to the previous question on the Questions page"
+    "id": "decision.prev",
+    "description": "Move to the previous decision on the Decisions page"
   },
   {
-    "id": "question.submit_all",
-    "description": "Submit all staged answers for the active question batch",
+    "id": "decision.submit_all",
+    "description": "Submit all staged answers for the active decision batch",
     "tags": [
       "editing"
     ]
   },
   {
-    "id": "question.batch.next",
-    "description": "Stage current answer and move to the next question in the batch",
+    "id": "decision.batch.next",
+    "description": "Stage current answer and move to the next decision in the batch",
     "tags": [
       "editing"
     ],
@@ -1099,8 +1099,8 @@
     }
   },
   {
-    "id": "question.batch.prev",
-    "description": "Stage current answer and move to the previous question in the batch",
+    "id": "decision.batch.prev",
+    "description": "Stage current answer and move to the previous decision in the batch",
     "tags": [
       "editing"
     ],

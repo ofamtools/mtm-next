@@ -8,6 +8,7 @@ import (
 )
 
 var backfillKinds = []string{
+	KindDecision,
 	KindQuestion,
 	KindCommand,
 	KindContext,
@@ -15,7 +16,7 @@ var backfillKinds = []string{
 	KindPage,
 }
 
-// BackfillPaneTask finds unlinked question, command, context, document, and
+// BackfillPaneTask finds unlinked decision, question, command, context, document, and
 // ui.page records referencing paneID (via a "pane" field or a relation with the
 // pane) whose "task" ref is empty, and patches their "task" ref to taskID.
 // For ui.page and context records it also ensures the corresponding task

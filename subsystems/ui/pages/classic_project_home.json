@@ -47,7 +47,7 @@
             "label": "Unanswered Decisions",
             "tone": "warning",
             "related": [
-              "question"
+              "decision"
             ],
             "subjectOnly": true
           },
@@ -154,7 +154,7 @@
             "label": "Unanswered Decisions",
             "tone": "warning",
             "related": [
-              "question"
+              "decision"
             ],
             "subjectOnly": true
           },
