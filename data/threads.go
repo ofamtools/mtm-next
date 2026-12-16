@@ -34,22 +34,25 @@ type ThreadMessage struct {
 // its notes, with the pane the conversation is bound to. It is aggregated
 // from the task, note and pane records; nothing of it is stored twice.
 type AgentThread struct {
-	TaskID             string          `json:"taskId"`
-	TaskRef            core.Ref        `json:"taskRef"`
-	Title              string          `json:"title"`
-	Description        string          `json:"description,omitempty"`
-	AncestorPath       []string        `json:"ancestorPath,omitempty"`
-	ProjectID          string          `json:"projectId,omitempty"`
-	ProjectTitle       string          `json:"projectTitle,omitempty"`
-	PaneID             string          `json:"paneId,omitempty"`
-	PaneTitle          string          `json:"paneTitle,omitempty"`
-	Harness            string          `json:"harness,omitempty"`
-	UnreadCount        int             `json:"unreadCount"`
-	LastAt             time.Time       `json:"lastAt"`
-	Messages           []ThreadMessage `json:"messages"`
-	Context            []Record        `json:"context,omitempty"`
-	Attachments        []Attachment    `json:"attachments,omitempty"`
-	Flags              RowFlags        `json:"flags"` // the thread task's flags, drawn in the left flag gutter
+	TaskID       string          `json:"taskId"`
+	TaskRef      core.Ref        `json:"taskRef"`
+	Title        string          `json:"title"`
+	Description  string          `json:"description,omitempty"`
+	AncestorPath []string        `json:"ancestorPath,omitempty"`
+	ProjectID    string          `json:"projectId,omitempty"`
+	ProjectTitle string          `json:"projectTitle,omitempty"`
+	PaneID       string          `json:"paneId,omitempty"`
+	PaneTitle    string          `json:"paneTitle,omitempty"`
+	Harness      string          `json:"harness,omitempty"`
+	UnreadCount  int             `json:"unreadCount"`
+	LastAt       time.Time       `json:"lastAt"`
+	Messages     []ThreadMessage `json:"messages"`
+	Context      []Record        `json:"context,omitempty"`
+	Attachments  []Attachment    `json:"attachments,omitempty"`
+	Flags        RowFlags        `json:"flags"` // the thread task's flags, drawn in the left flag gutter
+	// Subtasks is the task's active descendant tree: part of the request a
+	// dispatch prompt hands over.
+	Subtasks           []TreeNode `json:"subtasks,omitempty"`
 	promptValues       map[string]any
 	promptProjectTitle string
 	promptAncestorPath []string
@@ -337,6 +340,10 @@ func buildThreadDispatchPrompt(thread AgentThread, reply string, includeProjectC
 	if desc := strings.TrimSpace(desc); desc != "" {
 		fmt.Fprintf(&b, "\n## Task Description\n%s\n", desc)
 	}
+	if block := FormatSubtasksSection("##", thread.Subtasks); block != "" {
+		b.WriteString("\n")
+		b.WriteString(block)
+	}
 
 	if thread.TaskID != "" {
 		b.WriteString("\n## Reply In This Thread\n")
@@ -559,6 +566,9 @@ func (s *Store) ThreadForDispatch(taskID string) (AgentThread, error) {
 		}
 	}
 	thread.Attachments = mergeTaskAttachments(task, notes)
+	if thread.Subtasks, err = s.TaskSubtasks(task.ID); err != nil {
+		return AgentThread{}, err
+	}
 	return thread, nil
 }
 

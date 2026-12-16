@@ -32,6 +32,7 @@ This repository holds personal navigation links, selected machine settings, and 
 ### 1. Session-Start Matomeru Checklist & Task-Anchored Tracking
 - **Inspect environment first:** Check `$MTM_PANE_ID`, `$MTM_TASK_ID`, `$MTM_SOCKET`, and `$MTM_MCP_URL` at session start.
 - **Tasks are the anchor:** Tasks lead lanes, panes, context, docs, notes, and decisions — everything must be connected to the right task. Never leave orphan panes, lanes, docs, or context disconnected during task-driven work.
+- **Subtasks are part of the request:** A task's subtasks are part of its request — as important as the root task, often more. Read `data.task_tree` (or the handoff's "Subtasks (part of this request)" section) before starting, work each subtask, and report on each one.
 - **Track agent work in `o-lane`:** Manage all agent work through Matomeru (`mtm lane ...` or the `mtm` MCP gateway), never by creating or editing owner `mtm` tasks unless explicitly asked.
 - **Wire every link up front:**
   - Connect every lane to its owner task (`mtm lane relate <LANE_ID> track task:<TASK_ID>` or MCP `data.relate`) and project (`--project <PROJ_ID>` or `mtm lane set <LANE_ID> project <PROJ_ID>`).

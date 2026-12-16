@@ -597,13 +597,19 @@ func (s *Store) RecordTree(kind string, includeArchived bool) ([]TreeNode, error
 	if err != nil {
 		return nil, err
 	}
-	parentField, orderField := "", ""
+	parentField, orderField := s.hierarchyFields(kind)
+	return BuildTree(res.Items, parentField, orderField, includeArchived), nil
+}
+
+// hierarchyFields names kind's parent and order fields from its schema's
+// EffectiveHierarchy; both are "" for a flat kind.
+func (s *Store) hierarchyFields(kind string) (parentField, orderField string) {
 	if schema, ok := s.reg.Get(kind); ok {
 		if h := schema.EffectiveHierarchy(); h != nil {
-			parentField, orderField = h.ParentField, h.OrderField
+			return h.ParentField, h.OrderField
 		}
 	}
-	return BuildTree(res.Items, parentField, orderField, includeArchived), nil
+	return "", ""
 }
 
 // TaskTree returns the recursive task tree for the outline: root tasks

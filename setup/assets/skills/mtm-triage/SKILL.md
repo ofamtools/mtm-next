@@ -49,6 +49,7 @@ mtm mcp call refiner.propose '{"sources":["<RAW_ID>"],"items":[{"title":"...","d
 
 - An attachment has `path`, `kind`, `label`, `mime`, `ref` (such as `context:<id>`), `source`.
 - `promptContext` is a set of marks joined with `+` (`official`, `pinned`, `starred`) or `none`.
+- A task's subtasks are part of its request; read `data.task_tree` before starting and report on each subtask. Thread and queue handoffs carry them under "Subtasks (part of this request)".
 - Picking up a task: `task.flag_agent` with `status: "working"`, report progress with `task.note`, finish with `status: "done"` or `needs_you`.
 
 CLI: `mtm task queue [--project ID] [--status S] [--no-project-context] [--context ID,...] [--prompt-context SET] [--json]`, `mtm task flag <id> [--off] [--status S] [--assignee NAME]`, `mtm task note <id> [--title T] [--body TEXT|-] [--attach PATH]... [--author-kind K] [--author-label L]`, `mtm task thread <id>`, `mtm task dispatch [--project ID] [--pane ID] [--prompt EXTRA] [--dry-run]`.

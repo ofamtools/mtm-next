@@ -47,6 +47,9 @@ type AgentQueueItem struct {
 	// Outline is every task the item carries, the lead first, when tasks go
 	// with the lead (see queue_item.go); empty for a task alone.
 	Outline []QueueOutlineRow `json:"outline,omitempty"`
+	// Subtasks is the lead's active descendant tree, rendered as part of the
+	// request in every queue prompt.
+	Subtasks []TreeNode `json:"subtasks,omitempty"`
 }
 
 // AppendTaskNoteInput describes an append-only note added to a task's thread.
@@ -161,6 +164,8 @@ func (s *Store) QueryAgentQueue(filter AgentQueueFilter) ([]AgentQueueItem, erro
 	includeSubtree := filter.IncludeSubtree || projectID != ""
 
 	members := queueItemMembersByLead(allRes.Items, byID)
+	parentField, orderField := s.hierarchyFields(KindTask)
+	subtasks := TreeChildrenByID(BuildTree(allRes.Items, parentField, orderField, false))
 
 	var matched []Record
 	for _, rec := range allRes.Items {
@@ -196,6 +201,10 @@ func (s *Store) QueryAgentQueue(filter AgentQueueFilter) ([]AgentQueueItem, erro
 			Attachments:  mergeTaskAttachments(rec, notes),
 			Outline:      queueItemOutline(rec, members[rec.ID]),
 		}
+		// A subtask that is a queue item of its own (or goes with another
+		// item) is that item's request, not this one's.
+		leadOnly := map[string]bool{rec.ID: true}
+		item.Subtasks = PruneTreeNodes(subtasks[rec.ID], func(sub Record) bool { return inOtherQueueItem(sub, leadOnly) })
 		if filter.IncludeNotes && len(notes) > 0 {
 			item.Notes = slices.Clone(notes)
 		}
@@ -732,6 +741,10 @@ func FormatAgentQueuePrompt(items []AgentQueueItem, extraPrompt string) string {
 			b.WriteString("\n### Description\n")
 			b.WriteString(desc)
 			b.WriteString("\n")
+		}
+		if block := FormatSubtasksSection("###", item.Subtasks); block != "" {
+			b.WriteString("\n")
+			b.WriteString(block)
 		}
 
 		if len(item.Notes) > 0 {

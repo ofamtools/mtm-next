@@ -233,3 +233,79 @@ func TestThreadFollowUpTargetPrecedenceAndDetails(t *testing.T) {
 		t.Fatalf("full prompt omitted detailed answer: %s", full)
 	}
 }
+
+func TestThreadDispatchPromptCarriesSubtasksAsPartOfRequest(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	actor := core.Actor{Kind: "user", ID: "owner"}
+	makeTask := func(fields map[string]any) Record {
+		t.Helper()
+		rec, _, err := s.Create(CreateInput{Kind: KindTask, Fields: fields}, actor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return *rec
+	}
+	root := makeTask(map[string]any{"title": "unread", "forAgent": true})
+	lone := makeTask(map[string]any{"title": "lone"})
+	second := makeTask(map[string]any{"title": "second ask", "parent": root.Ref(), "order": 2, "workStatus": "done"})
+	first := makeTask(map[string]any{"title": "collapsing only does panes", "parent": root.Ref(), "order": 1,
+		"description": "Line one.\nLine two."})
+	nested := makeTask(map[string]any{"title": "nested ask", "parent": first.Ref(), "workStatus": "active"})
+	archived := makeTask(map[string]any{"title": "archived ask", "parent": root.Ref(), "order": 3})
+	if _, _, err := s.Archive(archived.Ref(), actor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AppendTaskNote(AppendTaskNoteInput{TaskID: root.ID, Body: "hi"}, actor); err != nil {
+		t.Fatal(err)
+	}
+
+	thread, err := s.ThreadForDispatch(root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompt := BuildThreadDispatchPrompt(thread, "", false, nil)
+	want := "## Subtasks (part of this request)\n" + SubtasksImportance + "\n" +
+		"- [todo] collapsing only does panes (`task:" + first.ID + "`)\n" +
+		"  Line one.\n  Line two.\n" +
+		"  - [active] nested ask (`task:" + nested.ID + "`)\n" +
+		"- [done] second ask (`task:" + second.ID + "`)\n"
+	if !strings.Contains(prompt, want) {
+		t.Fatalf("prompt lacks subtasks section:\nwant:\n%s\ngot:\n%s", want, prompt)
+	}
+	if strings.Contains(prompt, "archived ask") {
+		t.Fatalf("prompt carries an archived subtask:\n%s", prompt)
+	}
+	if strings.Index(prompt, SubtasksHeading) > strings.Index(prompt, "## Reply In This Thread") {
+		t.Fatalf("subtasks section must come before the reply instructions:\n%s", prompt)
+	}
+
+	loneThread, err := s.ThreadForDispatch(lone.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := BuildThreadDispatchPrompt(loneThread, "go", false, nil); strings.Contains(got, SubtasksHeading) {
+		t.Fatalf("a task without subtasks rendered the section:\n%s", got)
+	}
+
+	items, err := s.QueryAgentQueue(AgentQueueFilter{Status: "all"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rootItem []AgentQueueItem
+	for _, it := range items {
+		if it.Task.ID == root.ID {
+			rootItem = append(rootItem, it)
+		}
+	}
+	if len(rootItem) != 1 {
+		t.Fatalf("queue items = %+v", items)
+	}
+	queuePrompt := FormatAgentQueuePrompt(rootItem, "")
+	if !strings.Contains(queuePrompt, "### "+SubtasksHeading+"\n"+SubtasksImportance+"\n- [todo] collapsing only does panes") {
+		t.Fatalf("queue prompt lacks the shared subtasks section:\n%s", queuePrompt)
+	}
+}
