@@ -211,13 +211,13 @@ func (o Outline) subtree(root Ref) RecordSet {
 func (o Outline) WithRecords(set RecordSet) Outline {
 	root, rooted := (Args{"root": o.config.RootRef}).Ref("root")
 	if rooted && o.config.ScopeField != "" {
-		return o.project(set.Where(o.config.ScopeField, root)).readDrawers()
+		return o.project(set.Where(o.config.ScopeField, root)).readDrawers(true)
 	}
 	o = o.project(set)
 	if rooted && len(o.siblings[root]) < len(o.items) {
 		o = o.project(o.subtree(root))
 	}
-	return o.readDrawers()
+	return o.readDrawers(true)
 }
 
 func (o Outline) project(set RecordSet) Outline {

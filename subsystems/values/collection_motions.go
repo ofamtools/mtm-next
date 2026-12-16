@@ -197,6 +197,31 @@ func (n Nav) blockIndices() []int {
 	return indices
 }
 
+// CanHorizontal reports whether Horizontal(right) would move or toggle a fold,
+// without speculatively folding or reading lazy drawers.
+func (n Nav) CanHorizontal(right bool) bool {
+	outline, ok := n.Outline()
+	selected, selectedOK := n.Selected()
+	if !ok || !selectedOK {
+		return false
+	}
+	ref := selected.Ref()
+	if right {
+		if !outline.HasChildren(ref) {
+			return false
+		}
+		if outline.Folded(ref) {
+			return true
+		}
+		return slices.ContainsFunc(n.visible.Items(), func(rec Record) bool { return outline.Parent(rec.Ref()) == ref })
+	}
+	if outline.HasChildren(ref) && !outline.Folded(ref) {
+		return true
+	}
+	parent := outline.Parent(ref)
+	return !parent.IsZero() && slices.ContainsFunc(n.visible.Items(), func(rec Record) bool { return rec.Ref() == parent })
+}
+
 // Horizontal moves within an outline, reporting false at its spatial boundary.
 // A collection without an outline leaves horizontal focus movement to its page.
 func (n Nav) Horizontal(right bool) (Nav, bool) {
@@ -290,10 +315,10 @@ func (r Region) findCapabilities() []Capability {
 
 func (r Region) horizontalCapabilities() []Capability {
 	var caps []Capability
-	if _, ok := r.nav.Horizontal(false); ok {
+	if r.nav.CanHorizontal(false) {
 		caps = append(caps, r.navCapability("list.left", "close fold or parent", func(n Nav) Nav { n, _ = n.Horizontal(false); return n }))
 	}
-	if _, ok := r.nav.Horizontal(true); ok {
+	if r.nav.CanHorizontal(true) {
 		caps = append(caps, r.navCapability("list.right", "open fold or child", func(n Nav) Nav { n, _ = n.Horizontal(true); return n }))
 	}
 	return caps

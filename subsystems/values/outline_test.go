@@ -196,3 +196,90 @@ func TestOutlineFocusUpRetainsPreviousScopeSelection(t *testing.T) {
 		}
 	}
 }
+
+type drawerCountingReader struct {
+	records           map[Ref]Record
+	edges             map[Ref]map[string][]Record
+	relatedCalls      int
+	relatedBatchCalls int
+}
+
+func (g *drawerCountingReader) Load(ref Ref) (Record, error) { return g.records[ref], nil }
+func (g *drawerCountingReader) Query(QuerySpec) (RecordSet, error) {
+	return NewRecordSet(nil, g), nil
+}
+func (g *drawerCountingReader) Related(from Ref, hop string) ([]Record, error) {
+	g.relatedCalls++
+	return g.edges[from][hop], nil
+}
+func (g *drawerCountingReader) RelatedBatch(from []Ref, hops []string) (map[Ref]map[string][]Record, error) {
+	g.relatedBatchCalls++
+	out := make(map[Ref]map[string][]Record, len(from))
+	for _, ref := range from {
+		byHop := make(map[string][]Record, len(hops))
+		for _, hop := range hops {
+			byHop[hop] = g.edges[ref][hop]
+		}
+		out[ref] = byHop
+	}
+	return out, nil
+}
+func (g *drawerCountingReader) Schema(kind string) (Schema, bool) {
+	return Schema{Kind: kind, SummaryField: "title"}, true
+}
+func (g *drawerCountingReader) Rev() int64 { return 1 }
+
+func TestRegionCapabilitiesDoesNotSpeculativelyReadLazyDrawers(t *testing.T) {
+	reader := &drawerCountingReader{records: map[Ref]Record{}, edges: map[Ref]map[string][]Record{}}
+	topicRef := Ref{Kind: "topic", ID: "t1"}
+	turnRef := Ref{Kind: "turn", ID: "u1"}
+	topicRec := NewRecord(topicRef, Schema{Kind: "topic", SummaryField: "title"}, Map{"title": "Perf"}, reader, nil)
+	turnRec := NewRecord(turnRef, Schema{Kind: "turn", SummaryField: "title"}, Map{"title": "Why lag?"}, reader, nil)
+	reader.records[topicRef] = topicRec
+	reader.records[turnRef] = turnRec
+	reader.edges[topicRef] = map[string][]Record{"turn": {turnRec}}
+
+	cfg := OutlineConfig{
+		Drawers: []OutlineDrawer{{
+			Kind:   "topic",
+			Branch: true,
+			Count:  "turn",
+			Sources: []OutlineDrawerSource{{
+				Source: SourceConfig{From: SourceRelated, Kind: "turn"},
+			}},
+		}},
+	}
+	nav := NewNav("Topics", NewRecordSet([]Record{topicRec}, reader)).WithOutline(cfg)
+	r := NewRegion(RegionSpec{ID: "topics", Kind: RegionList, Nav: nav})
+
+	batchAfterOpen := reader.relatedBatchCalls
+	relatedAfterOpen := reader.relatedCalls
+	if batchAfterOpen != 1 {
+		t.Fatalf("initial open expected 1 RelatedBatch count pass, got %d", batchAfterOpen)
+	}
+
+	// Querying Capabilities (called on every keypress during binding evaluation)
+	// must never speculatively open lazy drawers or recount branches.
+	_ = r.Capabilities()
+	if reader.relatedBatchCalls != batchAfterOpen || reader.relatedCalls != relatedAfterOpen {
+		t.Fatalf("Capabilities triggered graph I/O: batch %d->%d related %d->%d",
+			batchAfterOpen, reader.relatedBatchCalls, relatedAfterOpen, reader.relatedCalls)
+	}
+
+	// CanHorizontal must agree with Horizontal on both directions.
+	for _, right := range []bool{false, true} {
+		want := r.Nav().CanHorizontal(right)
+		_, got := r.Nav().Horizontal(right)
+		if want != got {
+			t.Fatalf("CanHorizontal(%v) = %v, Horizontal(%v) = %v", right, want, right, got)
+		}
+	}
+
+	// Toggling one drawer must reuse existing branch counts rather than re-running countDrawers.
+	batchBeforeToggle := reader.relatedBatchCalls
+	outline, _ := r.Nav().Outline()
+	_ = outline.ToggleDrawer(topicRef)
+	if reader.relatedBatchCalls != batchBeforeToggle {
+		t.Fatalf("ToggleDrawer recounted all branches: RelatedBatch %d -> %d", batchBeforeToggle, reader.relatedBatchCalls)
+	}
+}
