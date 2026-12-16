@@ -3,6 +3,7 @@ package subsystems
 import (
 	"fmt"
 
+	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/queue"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -35,11 +36,24 @@ func (p *Prototype) stepQueueEnqueue(rs values.RunState, a values.Args) values.R
 	base := len(target.Items())
 	for i, rec := range records {
 		spec := queue.ItemSpec{Title: rec.Title(), Order: base + i + 1}
-		if rec.Kind() == "task" {
+		if rec.Kind() == data.KindTask {
 			spec.TaskRef = rec.Ref()
 		}
 		if _, err := p.queue.Enqueue(target.Ref(), spec); err != nil {
 			return rs.Fail(err)
+		}
+		if !spec.TaskRef.IsZero() {
+			task, err := p.reader.Load(spec.TaskRef)
+			if err != nil {
+				return rs.Fail(err)
+			}
+			fields := values.Map{"forAgent": true}
+			if task.Field("agentStatus").DisplayText() != data.AgentStatusWorking {
+				fields["agentStatus"] = data.AgentStatusQueued
+			}
+			if _, err := p.records.Writer().Patch(spec.TaskRef, fields); err != nil {
+				return rs.Fail(err)
+			}
 		}
 	}
 	return rs.WithValue(a.String("as", ""), values.Map{"queue": target.Ref(), "count": len(records)})
