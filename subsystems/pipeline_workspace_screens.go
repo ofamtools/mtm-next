@@ -10,23 +10,23 @@ import (
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-func (p *Prototype) buildRunsScreen() pwBuilder {
+func (p *Prototype) buildRunsScreen(routes ...values.Route) pwBuilder {
 	b := p.newPWBuilder("runs", "Live & Completed Runs", "Active pipeline runs, stage steppers, QA gates, and branch file-touch conflicts")
 	b.addAction("act-launch", "+ Launch New Run", "accent", "pipeline.start", nil)
 	b.addAction("act-conflicts", "Check Conflicts", "info", "pipeline.conflicts", nil)
 	b.addAction("act-seed", "Seed Defaults", "muted", "pipeline.presets.seed", nil)
 	b.addAction("act-view", "Switch Mockup View (g V)", "accent", "view.pick", nil)
 
-	runs := p.loadPipelineRuns()
+	runs := p.workspaceRuns(routes...)
 	report := pipeline.CheckConflicts(runs)
-	questions := p.openQuestions()
+	questions := p.workspaceQuestions(runs)
 
 	liveCount, awaitingQA := 0, 0
 	runTitles := make(map[values.Ref]string, len(runs))
 	for _, r := range runs {
 		runTitles[r.Ref()] = p.recordTitle(r.Record())
 		switch r.Status() {
-		case pipeline.RunStatusRunning, "planned", "qa_failed", "ready_to_merge":
+		case pipeline.RunStatusRunning, pipeline.RunStatusPaused:
 			liveCount++
 		case pipeline.RunStatusAwaitingQA:
 			liveCount++
@@ -53,7 +53,7 @@ func (p *Prototype) buildRunsScreen() pwBuilder {
 		if br, base := strings.TrimSpace(run.Branch()), strings.TrimSpace(run.BaseBranch()); br != "" && base != "" {
 			branchInfo = br + " → " + base
 		}
-		var meta []string
+		meta := p.workspaceActorLabels(run)
 		if !run.ConfigRef().IsZero() {
 			meta = append(meta, "Kit: "+p.refTitle(run.ConfigRef()))
 		} else if !run.PipelineRef().IsZero() {
@@ -76,7 +76,7 @@ func (p *Prototype) buildRunsScreen() pwBuilder {
 			title: title, subtitle: branchInfo, badge: statusLabel, badgeTone: statusTone,
 			secondaryBadge: qaLabel, stepper: formatRunStepper(run),
 			meta: strings.Join(meta, " · "), detail: truncateLine(detail, 140),
-			verb: "route.open", verbArgs: values.Args{"ref": run.Ref()},
+			verb: "route.open", verbArgs: values.Args{"view": "pipeline_run", "ref": run.Ref()},
 		})
 		if i < 3 {
 			for _, q := range []pwItem{

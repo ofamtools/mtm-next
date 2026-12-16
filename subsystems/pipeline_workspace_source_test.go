@@ -139,13 +139,15 @@ func seedRichPipelineWorkspace(t *testing.T, p *Prototype) {
 	}); err != nil {
 		t.Fatalf("create schedule: %v", err)
 	}
-	if _, err := p.Records().Create("question", values.Map{
+	if question, err := p.Records().Create("question", values.Map{
 		"prompt":       "Should QA block merge on doc-only branches?",
 		"details":      "Two runs touched only markdown files",
 		"questionKind": "decision",
 		"status":       "open",
 	}); err != nil {
 		t.Fatalf("create question: %v", err)
+	} else if _, err := p.Records().RelateEdge(question.Ref(), "pipeline.run", p.loadPipelineRuns()[0].Ref(), ""); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := p.Records().Create("harness", values.Map{
 		"label":      "Claude Code",
@@ -550,5 +552,77 @@ func TestRefinerResolvesAgentProfileRefToHarness(t *testing.T) {
 	}
 	if h, _, _ := p.resolveAgentHarness("claude-opus"); h != "claude-opus" {
 		t.Fatalf("resolveAgentHarness(claude-opus) = %q, want claude-opus", h)
+	}
+}
+
+func TestPipelineWorkspaceScopedRunsAndActors(t *testing.T) {
+	p := newPipelineWorkspaceTestProto(t)
+	create := func(kind string, fields values.Map) values.Record {
+		t.Helper()
+		rec, err := p.Records().Create(kind, fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rec
+	}
+	task := create("task", values.Map{"title": "Target task"})
+	project := create("project", values.Map{"title": "Target project"})
+	agent := create("agent.profile", values.Map{"name": "Workspace Engineer"})
+	lane := create("lane", values.Map{"title": "Implementation lane"})
+	pane := create("pane", values.Map{"title": "Worker", "runStatus": "running"})
+	run, err := p.pipeline.StartRun(pipeline.RunSpec{Title: "Scoped run", TaskRefs: []values.Ref{task.Ref()}, ProjectRef: project.Ref(), Stages: []pipeline.StageSpec{{Slug: "build", Title: "Build", Executor: pipeline.ExecutorAgent, DefaultAgent: agent.Ref().String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	step, _ := run.CurrentStep()
+	if _, err := p.pipeline.AttachStep(step.Ref(), values.Map{"pane": pane.Ref(), "lane": lane.Ref()}); err != nil {
+		t.Fatal(err)
+	}
+	doc := create("document", values.Map{"title": "Run design"})
+	if _, err := p.Records().RelateEdge(run.Ref(), "document", doc.Ref(), ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, params := range []values.Map{{"task": task.Ref()}, {"project": project.Ref()}, {"task": task.Ref(), "project": project.Ref()}, {"task": task.Ref().String()}, {"project": project.Ref().String()}, {"task": task.Ref().ID}, {"project": project.Ref().ID}} {
+		rows, err := p.projectPipelineScreen(values.Route{Params: params}, values.Record{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, row := range rows.Items() {
+			if row.Field("itemKind").DisplayText() != "run" {
+				continue
+			}
+			found = true
+			for _, want := range []string{"Workspace Engineer", "Pane: Running", "Implementation lane", "1 documents"} {
+				if !strings.Contains(row.Field("meta").DisplayText(), want) {
+					t.Errorf("meta %q missing %q", row.Field("meta").DisplayText(), want)
+				}
+			}
+			command, ok := row.Raw()["action"].(values.Command)
+			if !ok || command.Args.String("view", "") != "pipeline_run" {
+				t.Errorf("wrong detail action: %#v", row.Raw()["action"])
+			}
+			assertNoRawRefLeaks(t, "run actors", row)
+		}
+		if !found {
+			t.Fatal("missing scoped run")
+		}
+	}
+	for _, key := range []string{"task", "project"} {
+		for _, value := range []any{values.Ref{Kind: key, ID: "unrelated"}, key + ":unrelated", "unrelated"} {
+			if got := p.workspaceRuns(values.Route{Params: values.Map{key: value}}); len(got) != 0 {
+				t.Errorf("%s filter %v included unrelated run", key, value)
+			}
+		}
+	}
+	for _, target := range []values.Ref{run.Ref(), lane.Ref(), pane.Ref()} {
+		q := create("question", values.Map{"prompt": "Related question", "status": "open"})
+		if _, err := p.Records().RelateEdge(q.Ref(), target.Kind, target, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create("question", values.Map{"prompt": "Unrelated question", "status": "open"})
+	if got := p.workspaceQuestions(p.loadPipelineRuns()); len(got) != 3 {
+		t.Fatalf("got %d scoped questions, want 3", len(got))
 	}
 }
