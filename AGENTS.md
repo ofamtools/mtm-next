@@ -44,6 +44,13 @@ For every new concept, noun, subsystem, or feature set, drop an interactive HTML
 
 Expose relevant actions on pages and regions as clickable or activatable buttons, links, and badges, following Live Panes’ ← Back link and the reusable View-Switcher Dropdown pill. Include actions such as add/manage context, edit base directory or default agent profile, step out of scoped outlines, and send to agent so capabilities are discoverable without memorizing keybindings.
 
+## Layered composable actions on every noun & page
+
+Every noun and page MUST provide actions at all three tiers, and **every action at every tier must itself be composable**:
+
+- **Atomic actions:** low-level composable actions that can be combined to do anything and everything a user or agent will need to do.
+- **Mid-level and high-level actions:** actions that compose the atomic (and mid-level) actions into single, simple, triggerable actions that accomplish high-level user goals — while remaining composable into higher-level workflows.
+
 ## Context-shareable field metadata (`shareableAsContext`)
 
 Every noun field schema supports `shareableAsContext: bool` (and any record supports per-value overrides via `shareableFields: map[string]bool`) to declare which properties belong in compact AI prompts, shared context bundles (`data.share_context`), and exports: include ONLY properties holding unique record content or lookup/reference keys needed to find the record later, and NEVER bookkeeping, timestamp, or UI noise.
