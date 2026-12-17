@@ -486,7 +486,7 @@ func TestCaptureBindings(t *testing.T) {
 		"esc->ui.commands.dismiss", "esc->ui.commands.dismiss",
 		"enter->ui.commands.focusNext", "enter->ui.commands.choose", "from:badgeKeys->ui.commands.choose",
 		"ctrl+n->list.down", "ctrl+p->list.up", "down->list.down", "up->list.up",
-		"ctrl+c->app.cancel", "/->list.filter", "class:graphic->picker.search", "class:paste->picker.search",
+		"ctrl+c->app.cancel", "ctrl+c->page.close", "/->list.filter", "class:graphic->picker.search", "class:paste->picker.search",
 		"ctrl+n->list.down", "ctrl+p->list.up", "ctrl+s->text.submitAccept", "ctrl+enter->text.submitAccept",
 		"ctrl+a->terminal.leader", "f->theme.cycleFocus",
 		"l->graph.moveRight", "right->graph.moveRight", "h->graph.moveLeft", "left->graph.moveLeft",

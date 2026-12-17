@@ -471,7 +471,7 @@ func (t *TurnCoordinator) Replay(ev values.InputEvent, target values.RenderTarge
 
 // Run evaluates, advances previews, and renders one turn.
 func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) (values.Screen, values.Frame, []values.Effect, error) {
-	var spawnInput values.Ref
+	spawnInput, overlaid := values.Ref{}, values.Screen{}
 	switch input := ev.(type) {
 	case values.PasteEvent:
 		ev = t.preparePaste(input)
@@ -520,6 +520,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 			return t.Render(target)
 		}
 		args := values.Args{"ref": input.Ref()}
+		overlaid = t.screen
 		if host := input.TabTarget(); host != "" {
 			args["tabTarget"] = host
 			if origin := input.OriginFocus(); origin != "" {
@@ -543,9 +544,7 @@ func (t *TurnCoordinator) Run(ev values.InputEvent, target values.RenderTarget) 
 	} else if replay {
 		return t.Replay(ev, target)
 	}
-	if !spawnInput.IsZero() {
-		t.screen = t.screen.EnterFocusedTerminal(spawnInput.ID)
-	}
+	t.screen = t.screen.KeepOverlays(overlaid).EnterFocusedTerminal(spawnInput.ID)
 	t.AdvancePreviews(ev)
 	if err := t.syncCollections(); err != nil {
 		return t.result(values.Frame{}, err)
@@ -641,6 +640,7 @@ func (t *TurnCoordinator) settleExitedTerminals() error {
 
 func (t *TurnCoordinator) result(frame values.Frame, err error) (values.Screen, values.Frame, []values.Effect, error) {
 	t.proto.ui.Runtime().Sync(t.screen)
+	t.effects = t.screen.AdmitTerminalSends(t.effects)
 	return t.screen, frame, t.effects, err
 }
 

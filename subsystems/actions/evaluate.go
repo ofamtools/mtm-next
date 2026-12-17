@@ -167,6 +167,10 @@ func (s keyScope) admits(binding values.LiveBinding) bool {
 	if s.overlay && binding.Rule.OverlayIfSetting != "" {
 		return s.overlaySettings[binding.Rule.OverlayIfSetting]
 	}
+	if s.overlay && binding.Depth > s.maxDepth {
+		// An overlay fences captures too: nothing below it may claim a key.
+		return false
+	}
 	return binding.Depth <= s.maxDepth || binding.Capture
 }
 

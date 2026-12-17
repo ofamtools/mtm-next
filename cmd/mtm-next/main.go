@@ -232,6 +232,9 @@ func (m *model) applyEvent(ev values.InputEvent, label string, cmds []tea.Cmd) (
 			m.lastEvt = statusHelp(m.proto, m.dbMode, e.Kind, m.screen, nil)
 			return cmds, false
 		case "pty.attach", "pty.detach", "pty.resize", "pty.send", "pty.spawn":
+			if e.Kind == "pty.send" && !m.screen.AllowsTerminalSend(e.PaneID) {
+				continue
+			}
 			m.terminal.enqueue(e)
 			fxNotes = append(fxNotes, e.Kind)
 		case "timeout":
