@@ -669,6 +669,7 @@
   {"nounKind": "app", "keys": ["?"], "verb": "app.help", "hint": "help", "exceptModes": ["insert", "terminal", "terminal-leader", "query-input", "query-pattern", "multi-select", "paint-text"], "overlayIfSetting": "modal.universalIntrospection"},
   {"nounKind": "app", "keys": ["ctrl+q"], "verb": "app.confirmQuit", "hint": "confirm quit"},
   {"nounKind": "app", "keys": ["ctrl+c"], "verb": "app.cancel", "capture": true, "exceptModes": ["terminal", "terminal-leader"], "hint": "cancel"},
+  {"nounKind": "trait.overlay", "keys": ["ctrl+c"], "verb": "page.close", "capture": true, "hint": "close"},
   {"nounKind": "ai_tool", "keys": ["r"], "verb": "ai_tool.openRunner", "hint": "configure run"},
   {"nounKind": "ai_run", "keys": ["i"], "verb": "aitools.invoke", "args": {"run": "$subject"}, "hint": "start run"},
   {"nounKind": "ai_run", "keys": ["A"], "verb": "aitools.record_artifact", "args": {"run": "$subject"}, "hint": "record artifact"},

@@ -516,7 +516,7 @@ func (e Evaluation) PassThroughEffect(ev InputEvent) (Effect, bool) {
 	if !ok || !e.PassThrough() {
 		return Effect{}, false
 	}
-	if paneID := e.Screen().TerminalInputPane(); paneID != "" {
+	if paneID := e.Screen().TerminalInputPane(); paneID != "" && e.Screen().AllowsTerminalSend(paneID) {
 		return Effect{Kind: "pty.send", PaneID: paneID, Key: key}, true
 	}
 	return Effect{Kind: "passToWidget", NodeID: e.Screen().Top().Page().FocusID(), Key: key}, true

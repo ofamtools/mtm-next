@@ -223,6 +223,25 @@ func (s Screen) setTerminalBuffer(buffer TerminalBuffer) Screen {
 	return s
 }
 
+// AllowsTerminalSend is the single gate for PTY input: only the live terminal
+// focused on the top layer may receive keys. A pane behind an overlay never does.
+func (s Screen) AllowsTerminalSend(paneID string) bool {
+	if paneID == "" || s.layers.Depth() == 0 {
+		return false
+	}
+	page, focus := s.Top().Page().FocusedLeaf()
+	r, ok := page.TerminalRegion(focus)
+	return ok && r.PaneID() == paneID
+}
+
+// AdmitTerminalSends drops every pty.send that AllowsTerminalSend refuses: a
+// turn's postcondition that no key reaches a pane behind an overlay.
+func (s Screen) AdmitTerminalSends(effects []Effect) []Effect {
+	return slices.DeleteFunc(effects, func(fx Effect) bool {
+		return fx.Kind == "pty.send" && !s.AllowsTerminalSend(fx.PaneID)
+	})
+}
+
 // TerminalInputPane identifies the focused pane in typing or leader mode.
 func (s Screen) TerminalInputPane() string {
 	page, focus := s.Top().Page().FocusedLeaf()
@@ -230,10 +249,48 @@ func (s Screen) TerminalInputPane() string {
 		return ""
 	}
 	r, ok := page.TerminalRegion(focus)
-	if !ok || !r.terminalInputActive() {
+	if !ok || !r.terminalInputActive() || !s.AllowsTerminalSend(r.PaneID()) {
 		return ""
 	}
 	return r.PaneID()
+}
+
+// disarmTerminals returns every terminal on every layer to browse mode.
+func (s Screen) disarmTerminals() Screen {
+	layers := s.Layers()
+	for i, layer := range layers {
+		next, changed := layer.Page().disarmTerminals()
+		if !changed {
+			continue
+		}
+		layers[i] = layer.withPage(next)
+		if i == 0 {
+			s.tabs = s.tabs.withActivePage(next)
+		}
+	}
+	s.layers.layers = layers
+	return s
+}
+
+func (p Page) disarmTerminals() (Page, bool) {
+	changed := false
+	for _, region := range p.Regions() {
+		if term, ok := p.terminalRegion(region); ok && term.terminalInputActive() {
+			p = p.UpdateRegion(region.ID(), func(r Region) Region {
+				r.terminalPane, r.terminalMode = term.PaneID(), TerminalBrowseMode
+				return r
+			})
+			changed = true
+		}
+		if child, ok := region.InnerTabs().ActivePage(); ok {
+			if next, updated := child.disarmTerminals(); updated {
+				host, _ := p.RegionByID(region.ID())
+				p = p.withChildPage(host, next)
+				changed = true
+			}
+		}
+	}
+	return p, changed
 }
 
 func (r Region) toggleLiveTab(rs RunState, _ Args) RunState {
@@ -298,6 +355,9 @@ func (s Screen) withTerminalActivation(before Screen) Screen {
 
 // EnterFocusedTerminal enters live input only when the named pane owns focus.
 func (s Screen) EnterFocusedTerminal(paneID string) Screen {
+	if !s.AllowsTerminalSend(paneID) {
+		return s
+	}
 	page, focus := s.Top().Page().FocusedLeaf()
 	if terminal, ok := page.TerminalRegion(focus); ok && terminal.PaneID() == paneID {
 		return s.withFocusedTerminalMode(paneID, TerminalInputMode)
@@ -494,6 +554,9 @@ func (r Region) terminalScroll(rs RunState, args Args) RunState {
 }
 
 func (r Region) terminalSend(rs RunState, args Args) RunState {
+	if !rs.Screen().AllowsTerminalSend(r.PaneID()) {
+		return rs
+	}
 	key := KeyEvent{Key: args.String("key", ""), Text: args.String("text", "")}
 	return rs.WithEffect(Effect{Kind: "pty.send", PaneID: r.PaneID(), Key: key})
 }

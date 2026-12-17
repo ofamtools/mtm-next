@@ -50,7 +50,16 @@ func (s Screen) OpenTargetTab(target string, child Page) Screen {
 	}
 	layers := s.Layers()
 	for i := len(layers) - 1; i >= 0; i-- {
-		if next, found := layers[i].Page().updateContainingPage(target, open); found {
+		update := open
+		if s.layers.HasOverlay() && i < len(layers)-1 {
+			// A host behind an overlay gains the tab without taking focus.
+			update = func(page Page) Page {
+				return page.UpdateRegion(target, func(host Region) Region {
+					return host.keepTab(child.Route().Key()).activateInnerTab(host.InnerTabs().open(child.withDefaultFocus()))
+				})
+			}
+		}
+		if next, found := layers[i].Page().updateContainingPage(target, update); found {
 			layers[i] = NewLayer(layers[i].Z(), next)
 			s.layers.layers = layers
 			if i == 0 {

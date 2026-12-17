@@ -20,9 +20,13 @@ func NewLayer(z int, page Page) Layer { return Layer{z: z, page: page} }
 func (l Layer) Z() int     { return l.z }
 func (l Layer) Page() Page { return l.page }
 
-func (l Layer) NounKind() string           { return "trait.overlay" }
-func (l Layer) LocalMode() string          { return "" }
-func (l Layer) ExclusiveKeys() bool        { return l.z > 0 }
+func (l Layer) NounKind() string    { return "trait.overlay" }
+func (l Layer) LocalMode() string   { return "" }
+func (l Layer) ExclusiveKeys() bool { return l.z > 0 }
+
+// ExclusiveCaptureKeys fences capture bindings of lower responders (screen,
+// app) out of an overlay: only the overlay's own path may claim keys.
+func (l Layer) ExclusiveCaptureKeys() bool { return l.z > 0 }
 func (l Layer) Ref() Ref                   { return runtimeRef(l.properties, l.NounKind(), l.page.ID()) }
 func (l Layer) Capabilities() []Capability { return nil }
 
@@ -328,8 +332,15 @@ func (p Page) collectLivePaneIDs(ids map[string]bool) {
 	}
 }
 
+// HasOverlay reports whether a modal layer sits above the base tab.
+func (s Screen) HasOverlay() bool { return s.layers.HasOverlay() }
+
 // FocusTabHost activates the enclosing base tab of an explicit launch target.
+// An open overlay keeps focus: a background launch never replaces it.
 func (s Screen) FocusTabHost(target string) Screen {
+	if s.layers.HasOverlay() {
+		return s
+	}
 	if _, found := s.Top().Page().updateContainingPage(target, func(page Page) Page { return page }); found {
 		return s
 	}
@@ -439,10 +450,25 @@ func (a appScope) Title() string              { return a.title }
 func (a appScope) Capabilities() []Capability { return slices.Clone(a.capabilities) }
 
 // Push opens a modal/overlay page at Z = Top().Z + 1.
+// Lower-layer terminals drop out of typing and leader mode and pending chords
+// clear, so no keystroke can reach a pane behind the overlay.
 func (s Screen) Push(page Page) Screen {
 	before := s
+	s = s.disarmTerminals().WithChord(s.Chord().Clear())
 	s.layers = s.layers.Push(page)
 	return s.withTerminalActivation(before)
+}
+
+// KeepOverlays re-mounts prior's overlays over a base that a background change
+// (a terminal launch completing) replaced, so the user's modal stays on top
+// and every lower terminal stays disarmed.
+func (s Screen) KeepOverlays(prior Screen) Screen {
+	if !prior.layers.HasOverlay() || s.layers.HasOverlay() || s.layers.Depth() == 0 {
+		return s
+	}
+	s = s.disarmTerminals().WithChord(s.Chord().Clear())
+	s.layers.layers = append(s.Layers(), prior.layers.layers[1:]...)
+	return s
 }
 
 // Pop closes the top Z layer (no-op when at Z=0).
