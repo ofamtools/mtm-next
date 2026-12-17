@@ -188,16 +188,16 @@ func TestMarkAllReadInPaneRecent(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339Nano, read); err != nil {
 		t.Fatalf("recent document readAt = %q: %v", read, err)
 	}
-	// With panes.recentHideRead enabled by default, read items disappear from Recent.
-	assertCollectionHas(t, done, document.Ref(), false)
+	// Read items stay in Recent by default.
+	assertCollectionHas(t, done, document.Ref(), true)
 
-	// Opting out of panes.recentHideRead shows read items in Recent again.
-	setSetting(t, p, "panes.recentHideRead", false)
+	// Opting in to panes.recentHideRead hides them.
+	setSetting(t, p, "panes.recentHideRead", true)
 	reloaded, err := p.UI().Open(pane.Route("pane-recent"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertCollectionHas(t, p.UI().Mount(reloaded), document.Ref(), true)
+	assertCollectionHas(t, p.UI().Mount(reloaded), document.Ref(), false)
 }
 
 func TestUniversalMarkReadInPaneRecentAndRecordPicker(t *testing.T) {
@@ -206,6 +206,7 @@ func TestUniversalMarkReadInPaneRecentAndRecordPicker(t *testing.T) {
 	doc := mustCreate(t, p.Records(), "document", values.Map{"title": "Design note", "pane": pane.Ref()})
 	svc := mustCreate(t, p.Records(), "service", values.Map{"title": "Dev server", "url": "http://127.0.0.1:8080", "pane": pane.Ref()})
 
+	setSetting(t, p, "panes.recentHideRead", true)
 	page, err := p.UI().Open(pane.Route("pane-recent"))
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +215,7 @@ func TestUniversalMarkReadInPaneRecentAndRecordPicker(t *testing.T) {
 	assertCollectionHas(t, recent, doc.Ref(), true)
 	assertCollectionHas(t, recent, svc.Ref(), true)
 
-	// Pressing m marks the focused item read and removes it from Recent (even on
+	// With hide-read on, pressing m marks the focused item read and removes it from Recent (even on
 	// nouns like service that do not declare a schema readAt field).
 	firstRef, ok := collectionRegion(t, recent).Nav().Selected()
 	if !ok {

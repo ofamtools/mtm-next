@@ -183,7 +183,7 @@ func (n Nav) ToggleGroup(label string) Nav {
 // stays put when the row folds either way.
 func (n Nav) groupRowRecord(group Group, collapsed bool) Record {
 	title := CollapsedGroupTitle(group)
-	count := group.Items.Len()
+	count := group.ChildCount()
 	if first, ok := group.Items.First(); ok && n.IsProjectHeader(first) {
 		title = strings.ToUpper(group.Label)
 		count = n.ProjectPaneCount(first.Ref())

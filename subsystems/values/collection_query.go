@@ -174,6 +174,7 @@ func (n Nav) sectionGroups(group Group) []Group {
 		groups[i].collapsed = group.collapsed
 		groups[i].unread = group.unread
 		groups[i].section = group.Label
+		groups[i] = groups[i].leadWithHeader()
 	}
 	return groups
 }

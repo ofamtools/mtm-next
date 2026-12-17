@@ -9,6 +9,7 @@
       "kind": "list",
       "mode": "browse",
       "viewKey": "sections",
+      "viewParams": {"headerSummaryField": "summary"},
       "decorators": [
         "flag_gutter"
       ],
@@ -130,6 +131,9 @@
           ],
           "sortBy": "createdAt",
           "showTurnHeaders": true,
+          "focusableTurnHeaders": true,
+          "maxGroups": 10,
+          "maxGroupsSetting": "panes.recentLimit",
           "includeUngrouped": true,
           "ungroupedLabel": "Other pane items",
           "hideReadSetting": "panes.recentHideRead"
