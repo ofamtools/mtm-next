@@ -59,7 +59,7 @@ func TestPanesChromeSideTerminal(t *testing.T) {
 				return values.NewTerminalSpawnEvent(ref, detail).WithTabTarget(host.ID()).WithOriginFocus(origin)
 			}
 			h.step(outcome(values.Ref{}, "shell could not start"))
-			if got := workspaceRegion(t, h.focusPage(), "workspace").InnerTabs().Len(); got != 6 {
+			if got := workspaceRegion(t, h.focusPage(), "workspace").InnerTabs().Len(); got != 7 {
 				t.Fatalf("failed launch changed the tab bar to %d tabs", got)
 			}
 			shell := createPortalRecord(t, proto, "pane", values.Map{
@@ -69,7 +69,7 @@ func TestPanesChromeSideTerminal(t *testing.T) {
 			h.step(outcome(shell.Ref(), ""))
 			tabs := func() values.TabBar { return workspaceRegion(t, h.focusPage(), "workspace").InnerTabs() }
 			active, _ := tabs().ActivePage()
-			if h.screen.Tabs().Len() != 1 || h.region("focus").InnerTabs().Len() != 1 || tabs().Len() != 7 ||
+			if h.screen.Tabs().Len() != 1 || h.region("focus").InnerTabs().Len() != 1 || tabs().Len() != 8 ||
 				active.Route().Ref == nil || *active.Route().Ref != shell.Ref() || h.screen.TerminalInputPane() != shell.Ref().ID {
 				t.Fatalf("shell did not open as the active workspace tab: %s, mode pane %q", active.Route().Key(), h.screen.TerminalInputPane())
 			}
@@ -88,8 +88,8 @@ func TestPanesChromeSideTerminal(t *testing.T) {
 			// A graph refresh retains runtime tabs alongside configured tabs.
 			mustSet(t, fixture.build, "title", "Build updated")
 			h.step(values.LayoutEvent{})
-			if got := tabs().Len(); got != 7 {
-				t.Fatalf("workspace refresh retained %d tabs, want 7", got)
+			if got := tabs().Len(); got != 8 {
+				t.Fatalf("workspace refresh retained %d tabs, want 8", got)
 			}
 		})
 	}
@@ -165,7 +165,7 @@ func TestPanesChromeSideTerminalKeepsOriginWhileAnotherWorkspaceIsFocused(t *tes
 		if ref := page.Route().Ref; ref != nil && *ref == fixture.build.Ref() {
 			tabs := workspaceRegion(t, page, "workspace").InnerTabs()
 			child := tabs.Pages()[tabs.Len()-1]
-			if tabs.Len() != 7 || tabs.Active() != 1 || child.Route().Ref == nil || *child.Route().Ref != shell.Ref() {
+			if tabs.Len() != 8 || tabs.Active() != 1 || child.Route().Ref == nil || *child.Route().Ref != shell.Ref() {
 				t.Fatalf("origin workspace did not retain Recent beside the new shell: active %d tabs %d last %s", tabs.Active(), tabs.Len(), child.Route().Key())
 			}
 			return

@@ -153,6 +153,7 @@
   {"nounKind": "region", "mode": "pane-workspace", "keys": ["4"], "verb": "region.selectInnerTab", "args": {"index": 3}, "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "Subagents & Jobs"},
   {"nounKind": "region", "mode": "pane-workspace", "keys": ["5"], "verb": "region.selectInnerTab", "args": {"index": 4}, "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "Artifacts"},
   {"nounKind": "region", "mode": "pane-workspace", "keys": ["6"], "verb": "region.selectInnerTab", "args": {"index": 5}, "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "Context"},
+  {"nounKind": "region", "mode": "pane-workspace", "keys": ["7"], "verb": "region.selectInnerTab", "args": {"index": 6}, "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "Home"},
   {"nounKind": "region", "mode": "pane-workspace", "keys": ["alt+t"], "verb": "pane.openSideTerm", "exceptModes": ["insert", "normal", "terminal", "terminal-leader"], "hint": "open side terminal"},
   {"nounKind": "list", "mode": "pane-turns", "keys": ["T"], "verb": "panes.toggleTurnsGroupBy", "exceptModes": ["insert", "normal"], "hint": "group turn summaries"},
   {"nounKind": "turn", "mode": "pane-turns", "keys": ["Q"], "verb": "turn.saveAsQuestion", "args": {"turn": "$subject"}, "exceptModes": ["insert", "normal"], "hint": "save as Q&A"},

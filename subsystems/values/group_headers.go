@@ -49,3 +49,42 @@ func (n Nav) groupRowTarget(label string) (Ref, bool) {
 	first, ok := group.Items.First()
 	return first.Ref(), ok
 }
+
+// HeaderRow returns the group's own record when it is one of the group's rows.
+func (g Group) HeaderRow() (Record, bool) {
+	if g.header.Ref().IsZero() {
+		return Record{}, false
+	}
+	for _, rec := range g.Items.Items() {
+		if rec.Ref() == g.header.Ref() {
+			return rec, true
+		}
+	}
+	return Record{}, false
+}
+
+// leadWithHeader keeps a header row first when a sort moved it among its children.
+func (g Group) leadWithHeader() Group {
+	header, ok := g.HeaderRow()
+	if !ok {
+		return g
+	}
+	if first, _ := g.Items.First(); first.Ref() == header.Ref() {
+		return g
+	}
+	rows := []Record{header}
+	for _, rec := range g.Items.Items() {
+		if rec.Ref() != header.Ref() {
+			rows = append(rows, rec)
+		}
+	}
+	return g.withItems(NewRecordSet(rows, g.Items.reader).WithFields(g.Items.AllFields()))
+}
+
+// ChildCount is the number of rows beneath the group's heading.
+func (g Group) ChildCount() int {
+	if _, ok := g.HeaderRow(); ok {
+		return g.Items.Len() - 1
+	}
+	return g.Items.Len()
+}

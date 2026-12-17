@@ -104,6 +104,31 @@
             },
             "itemMode": "portal-activity-item"
           }
+        },
+        {
+          "param": "layout",
+          "value": "turn-cards",
+          "config": {
+            "mode": "browse",
+            "baseMode": "",
+            "queryScope": "pane",
+            "columns": ["prompt", "summary", "turnStatus"],
+            "viewParams": {"cardGap": 1, "columnFront": true},
+            "itemMode": "",
+            "source": {
+              "from": "related",
+              "groupsFrom": "pane-home/overview",
+              "sections": {},
+              "relationCounts": [
+                {"kind": "turn", "related": "document", "label": "Docs", "tone": "info"},
+                {"kind": "turn", "related": "ui.page", "label": "Pages", "tone": "success"},
+                {"kind": "turn", "related": "decision", "label": "Decisions", "tone": "warning"},
+                {"kind": "turn", "related": "question", "label": "Q&A", "tone": "warning"},
+                {"kind": "turn", "related": "pane", "label": "Subpanes", "tone": "accent"},
+                {"kind": "turn", "related": "lane", "label": "Lanes", "tone": "info"}
+              ]
+            }
+          }
         }
       ]
     }

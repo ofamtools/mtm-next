@@ -112,6 +112,16 @@
           "route": {
             "view": "pane-context"
           }
+        },
+        {
+          "id": "home",
+          "title": "Home",
+          "route": {
+            "view": "pane-home",
+            "params": {
+              "layout": "turn-cards"
+            }
+          }
         }
       ]
     }

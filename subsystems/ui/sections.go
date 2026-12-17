@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
 	ui "ofam.dev/ochazuke/ui"
@@ -80,25 +81,40 @@ func buildSections(in values.ViewInput) (ui.ViewNode, error) {
 				rows.add("", "", false)
 			}
 			if nav.ActivityTurnHeaders() {
+				turn, selectable := group.HeaderRow()
+				if !selectable {
+					turn = group.Header()
+				}
 				title := group.Label
-				if turn := group.Header(); !turn.Ref().IsZero() {
+				if !turn.Ref().IsZero() {
 					title = turn.Title()
 					if stamp := turn.Field("createdAt"); stamp.DisplayText() != "" {
 						title += " · " + rows.time.header(stamp.DisplayText())
 					}
 				}
 				if !nav.GroupExpanded(group.Label) {
-					if !group.Items.Empty() {
-						rows.add(fmt.Sprintf("%s (%d)", title, group.Items.Len()), "accent", true)
-					} else {
-						rows.add(title, "accent", false)
+					if count := group.ChildCount(); count > 0 {
+						title = fmt.Sprintf("%s (%d)", title, count)
 					}
+					rows.add(title, "accent", !group.Items.Empty())
 					continue
 				}
-				rows.add(title, "accent", false)
+				rows.add(title, "accent", selectable)
+				if selectable {
+					rows.record(turn, nil)
+					rows.preview(turn.Field(values.Args(in.Params).String("headerSummaryField", "")).DisplayText(), width)
+				}
 			}
+			nested := nav.ActivityFocusableHeaders() && !group.Header().Ref().IsZero()
 			for _, record := range group.Items.Items() {
-				rows.addGutter(record.Title(), nav.ActivityGutter(record))
+				if nested && record.Ref() == group.Header().Ref() {
+					continue
+				}
+				gutter := nav.ActivityGutter(record)
+				if nested {
+					gutter = append([]values.ChoiceOption{{}}, gutter...)
+				}
+				rows.addGutter(record.Title(), gutter)
 				rows.record(record, summaryFields)
 			}
 			continue
@@ -232,6 +248,23 @@ func (r *sectionRows) add(label, tone string, selectable bool) {
 		n.Facts = map[string]any{"selected": true}
 	}
 	r.nodes = append(r.nodes, n)
+}
+
+// preview appends a muted one-line snippet to the last row, cut to the width left.
+func (r *sectionRows) preview(text string, width int) {
+	text = singleLineText(text)
+	if text == "" || len(r.nodes) == 0 {
+		return
+	}
+	n := &r.nodes[len(r.nodes)-1]
+	text = "  " + text
+	if width > 0 {
+		label, _ := n.Props["text"].(string)
+		// Leave one cell for a scroll bar.
+		text = ansi.Truncate(text, max(0, width-1-ansi.StringWidth(label)), "…")
+	}
+	runs, _ := n.Props["runs"].([]ui.InlineRun)
+	n.Props["runs"] = append(runs, ui.InlineRun{Label: text, Tone: "muted"})
 }
 
 func (r *sectionRows) addGutter(label string, gutter []values.ChoiceOption) {

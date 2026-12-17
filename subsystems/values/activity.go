@@ -8,25 +8,32 @@ import (
 // ActivityConfig describes a chronological parent/artifact collection. All
 // noun names, classifications, status properties and routes are supplied by data.
 type ActivityConfig struct {
-	ShowTurnHeaders  bool                `json:"showTurnHeaders,omitempty"`
-	IncludeUngrouped bool                `json:"includeUngrouped,omitempty"`
-	UngroupedLabel   string              `json:"ungroupedLabel,omitempty"`
-	HideReadSetting  string              `json:"hideReadSetting,omitempty"`
-	Setting          string              `json:"setting"`
-	Value            string              `json:"value"`
-	Parent           ActivityType        `json:"parent"`
-	Types            []ActivityType      `json:"types"`
-	SortBy           string              `json:"sortBy"`
-	Leading          []GroupItemConfig   `json:"leading"`
-	LinksSetting     string              `json:"linksSetting"`
-	TypesSetting     string              `json:"typesSetting"`
-	DefaultLinks     []string            `json:"defaultLinks"`
-	DefaultTypes     []string            `json:"defaultTypes"`
-	Unread           PropertyPredicate   `json:"unread"`
-	Retain           []PropertyPredicate `json:"retain"`
-	Gutter           []ActivityStatus    `json:"gutter"`
-	ReadField        string              `json:"readField"`
-	Summary          string              `json:"summary"`
+	ShowTurnHeaders  bool   `json:"showTurnHeaders,omitempty"`
+	IncludeUngrouped bool   `json:"includeUngrouped,omitempty"`
+	UngroupedLabel   string `json:"ungroupedLabel,omitempty"`
+	HideReadSetting  string `json:"hideReadSetting,omitempty"`
+	// MaxGroups caps the newest high-level items (parents and ungrouped records)
+	// of a recent feed. MaxGroupsSetting names a setting that overrides it. Zero
+	// shows them all.
+	MaxGroups        int    `json:"maxGroups,omitempty"`
+	MaxGroupsSetting string `json:"maxGroupsSetting,omitempty"`
+	// FocusableTurnHeaders makes each parent the first selectable row of its group.
+	FocusableTurnHeaders bool                `json:"focusableTurnHeaders,omitempty"`
+	Setting              string              `json:"setting"`
+	Value                string              `json:"value"`
+	Parent               ActivityType        `json:"parent"`
+	Types                []ActivityType      `json:"types"`
+	SortBy               string              `json:"sortBy"`
+	Leading              []GroupItemConfig   `json:"leading"`
+	LinksSetting         string              `json:"linksSetting"`
+	TypesSetting         string              `json:"typesSetting"`
+	DefaultLinks         []string            `json:"defaultLinks"`
+	DefaultTypes         []string            `json:"defaultTypes"`
+	Unread               PropertyPredicate   `json:"unread"`
+	Retain               []PropertyPredicate `json:"retain"`
+	Gutter               []ActivityStatus    `json:"gutter"`
+	ReadField            string              `json:"readField"`
+	Summary              string              `json:"summary"`
 }
 
 // ActivityType is a declarative classification, also used for count badges.
@@ -93,6 +100,37 @@ func activityHideRead(reader GraphReader, key string) bool {
 		return b
 	}
 	return rec.Field("value").DisplayText() == "true"
+}
+
+// highLevelLimit is the live cap on a recent feed's high-level items, 0 for none.
+func (c ActivityConfig) highLevelLimit(reader GraphReader) int {
+	limit := c.MaxGroups
+	if reader != nil && c.MaxGroupsSetting != "" {
+		if rec, err := reader.Load(Ref{Kind: "setting", ID: c.MaxGroupsSetting}); err == nil {
+			limit = Args{"value": rec.Field("value").Value}.Int("value", limit)
+		}
+	}
+	return max(0, limit)
+}
+
+// newestHighLevel keeps the newest limit records across parents and loose
+// records together. parents and groups are parallel.
+func (c ActivityConfig) newestHighLevel(parents []Record, groups []Group, loose []Record, limit int) ([]Group, []Record) {
+	if limit == 0 || len(parents)+len(loose) <= limit {
+		return groups, loose
+	}
+	ranked := NewRecordSet(slices.Concat(parents, loose), nil).SortBy(c.SortBy, true).Items()
+	keep := make(map[Ref]bool, limit)
+	for _, rec := range ranked[:limit] {
+		keep[rec.Ref()] = true
+	}
+	var keptGroups []Group
+	for i, parent := range parents {
+		if keep[parent.Ref()] {
+			keptGroups = append(keptGroups, groups[i])
+		}
+	}
+	return keptGroups, slices.DeleteFunc(loose, func(rec Record) bool { return !keep[rec.Ref()] })
 }
 
 func activitySelection(reader GraphReader, key string, scope Ref, fallback []string) []string {
@@ -215,14 +253,22 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 			}
 		}
 		children = NewRecordSet(children, reader).SortBy(cfg.SortBy, recent).Items()
-		if len(children) == 0 && !(recent && cfg.ShowTurnHeaders && !hideRead) {
-			continue
+		if len(children) == 0 {
+			// A focusable parent is an item itself, so it stays while unread.
+			shown := !hideRead || cfg.FocusableTurnHeaders && RecordIsUnread(parent)
+			if !recent || !cfg.ShowTurnHeaders || !shown {
+				continue
+			}
 		}
 		counts[cfg.Parent.ID]++
 		parentRows = append(parentRows, parent)
 		projection.types[parent.Ref()] = cfg.Parent
 		all = append(all, children...)
-		group := NewGroup(parent.Ref().String(), NewRecordSet(children, reader))
+		rows := children
+		if recent && cfg.ShowTurnHeaders && cfg.FocusableTurnHeaders {
+			rows = append([]Record{parent}, children...)
+		}
+		group := NewGroup(parent.Ref().String(), NewRecordSet(rows, reader))
 		if recent && cfg.ShowTurnHeaders {
 			group.header = parent
 		}
@@ -239,8 +285,8 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 	var nav Nav
 	switch s.ActivityView {
 	case "recent":
+		var loose []Record
 		if cfg.IncludeUngrouped {
-			var loose []Record
 			for _, typ := range cfg.Types {
 				for _, rec := range activityRelated(records, typ.Kind, artifacts, reader).Items() {
 					if rec.Ref() == scope || seen[rec.Ref()] || !typ.matches(rec, required) {
@@ -254,9 +300,10 @@ func (s SourceConfig) activityNav(title string, subject Record, route Route, rea
 					loose = append(loose, rec)
 				}
 			}
-			if len(loose) > 0 {
-				groups = append(groups, NewGroup(cfg.UngroupedLabel, NewRecordSet(loose, reader).SortBy(cfg.SortBy, true)))
-			}
+		}
+		groups, loose = cfg.newestHighLevel(parentRows, groups, loose, cfg.highLevelLimit(reader))
+		if len(loose) > 0 {
+			groups = append(groups, NewGroup(cfg.UngroupedLabel, NewRecordSet(loose, reader).SortBy(cfg.SortBy, true)))
 		}
 		nav = NewGroupedNav(title, groups...)
 	case "nav":
@@ -350,6 +397,11 @@ func (n Nav) ActivitySummary() (string, bool) {
 // ActivityTurnHeaders reports whether the grouped feed displays its turn headings.
 func (n Nav) ActivityTurnHeaders() bool {
 	return n.activity != nil && n.activity.view == "recent" && n.activity.config.ShowTurnHeaders
+}
+
+// ActivityFocusableHeaders reports whether those headings are selectable rows.
+func (n Nav) ActivityFocusableHeaders() bool {
+	return n.ActivityTurnHeaders() && n.activity.config.FocusableTurnHeaders
 }
 
 func (n Nav) ActivityBadges() []ActivityBadge {
