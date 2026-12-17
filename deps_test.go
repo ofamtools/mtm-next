@@ -227,6 +227,7 @@ var policies = map[string]policy{
 	mod + "/subsystems/search":        horizontalPeerPolicy,
 	mod + "/subsystems/steps":         horizontalPeerPolicy,
 	mod + "/subsystems/todo":          horizontalPeerPolicy,
+	mod + "/subsystems/webproto":      horizontalPeerPolicy,
 	mod + "/subsystems/checklists": {
 		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/search", mod + "/subsystems/events"},
 		allowTests: []string{mod + "/data", mod + "/subsystems", mod + "/subsystems/config"},
