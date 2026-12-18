@@ -141,7 +141,11 @@ func buildPromptCardDetail(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	props := map[string]any{
 		"focusTarget": focusTarget,
 	}
-	if offset := args.Int("scroll", 0); offset > 0 {
+	if rawOffset, ok := in.Params["scrollOffset"]; ok && rawOffset != nil {
+		if offset := args.Int("scrollOffset", -1); offset >= 0 {
+			props["offset"] = offset
+		}
+	} else if offset := args.Int("scroll", 0); offset > 0 {
 		props["offset"] = offset
 	}
 	facts := map[string]any{

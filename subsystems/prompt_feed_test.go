@@ -477,14 +477,32 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 		t.Fatalf("Esc from terminal_overlay = layer %d view %q, want layer 0 prompt_feed", returned.Top().Z(), returned.ActiveRoute().View)
 	}
 
-	// Find link dot, test O (openBrowser) and y (copyTarget).
+	// Smooth webpage scrolling: j/k/ctrl+d/G/gg update scrollOffset on content.
+	scrolled := listKeys(t, p, s, "j", "j")
+	if off := values.Args(promptFeedRegion(t, scrolled, "content").ViewParams()).Int("scrollOffset", 0); off != 4 {
+		t.Fatalf("after j,j scrollOffset = %d, want 4", off)
+	}
+	scrolled = listKeys(t, p, scrolled, "k")
+	if off := values.Args(promptFeedRegion(t, scrolled, "content").ViewParams()).Int("scrollOffset", 0); off != 2 {
+		t.Fatalf("after k scrollOffset = %d, want 2", off)
+	}
+	scrolled = listKeys(t, p, scrolled, "G")
+	if off := values.Args(promptFeedRegion(t, scrolled, "content").ViewParams()).Int("scrollOffset", 0); off < 1000 {
+		t.Fatalf("after G scrollOffset = %d, want bottom clamp", off)
+	}
+	scrolled = listKeys(t, p, scrolled, "g", "g")
+	if off := values.Args(promptFeedRegion(t, scrolled, "content").ViewParams()).Int("scrollOffset", -1); off != 0 {
+		t.Fatalf("after gg scrollOffset = %d, want 0", off)
+	}
+
+	// Find link dot via tab, test O (openBrowser) and y (copyTarget).
 	linkIdx := slices.IndexFunc(dots, func(r values.Record) bool { return r.Field("dotKind").DisplayText() == values.DotKindLink })
 	if linkIdx < 0 {
 		t.Fatalf("link dot missing from %d dots", len(dots))
 	}
 	cur := s
 	for range linkIdx {
-		cur = listKeys(t, p, cur, "j")
+		cur = listKeys(t, p, cur, "tab")
 	}
 	cur = listKeys(t, p, cur, "O")
 	if !slices.Contains(*shellCalls, "open https://example.com/pr/145") {
@@ -495,14 +513,14 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 		t.Fatalf("y copied %q, want link URL", clip.text)
 	}
 
-	// Find file dot, test R (reveal) and y (copyTarget absolute path).
+	// Find file dot via tab, test R (reveal) and y (copyTarget absolute path).
 	fileIdx := slices.IndexFunc(dots, func(r values.Record) bool { return r.Field("dotKind").DisplayText() == values.DotKindFile })
 	if fileIdx < 0 {
 		t.Fatalf("file dot missing from %d dots", len(dots))
 	}
 	curFile := s
 	for range fileIdx {
-		curFile = listKeys(t, p, curFile, "j")
+		curFile = listKeys(t, p, curFile, "tab")
 	}
 	curFile = listKeys(t, p, curFile, "R")
 	if !slices.Contains(*shellCalls, "open -R "+htmlPath) {
@@ -637,10 +655,17 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 		t.Fatalf("j from prompt-composer focused %q, want controls", s.Top().Page().FocusID())
 	}
 
-	// No active filters -> j from controls skips activeFilters straight to feed card 0.
+	// Controls has 2 row groups (cli row 0, filter row 1): first j moves visually from cli row -> filter row, second j spills to feed card 0!
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("j from controls row 1 should move visually to controls row 2, got %q", s.Top().Page().FocusID())
+	}
+	if sel, _ := promptFeedRegion(t, s, "controls").Selected(); sel.Field("rowGroup").DisplayText() != "filter" {
+		t.Fatalf("after j in controls, selected rowGroup = %q, want filter", sel.Field("rowGroup").DisplayText())
+	}
 	s = listKeys(t, p, s, "j")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
-		t.Fatalf("j from controls (no filters) focused %q, want feed", s.Top().Page().FocusID())
+		t.Fatalf("j from bottom row of controls (no filters) focused %q, want feed", s.Top().Page().FocusID())
 	}
 	firstCard, _ := promptFeedRegion(t, s, "feed").Selected()
 	if firstCard.Ref() != turns[len(turns)-1].Ref() {
@@ -648,7 +673,7 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 	}
 
 	// G from controls on multi-page feed jumps to pagination; gg from pagination jumps to composer.
-	s = listKeys(t, p, s, "k") // back to controls
+	s = listKeys(t, p, s, "k") // back to controls (bottom row)
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
 		t.Fatalf("k from card 0 focused %q, want controls", s.Top().Page().FocusID())
 	}
@@ -665,16 +690,20 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 		t.Fatalf("gg from pagination focused %q, want composer", s.Top().Page().FocusID())
 	}
 
-	// With active tag filter (3 turns = single page): full chain composer -> controls -> activeFilters -> feed -> pagination and back!
+	// With active tag filter (3 turns = single page): full chain composer -> controls (row 1 -> row 2) -> activeFilters -> feed -> pagination and back!
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tags", "value": []string{tag.Ref().ID}})
 	s = listKeys(t, p, s, "g", "g") // ensure on composer
 	s = listKeys(t, p, s, "j")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
 		t.Fatalf("spill to controls failed: %q", s.Top().Page().FocusID())
 	}
-	s = listKeys(t, p, s, "j")
+	s = listKeys(t, p, s, "j") // cli row -> filter row
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("expected controls row 2, got %q", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "j") // bottom row of controls -> activeFilters
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/activeFilters") {
-		t.Fatalf("j from controls with active filter focused %q, want activeFilters", s.Top().Page().FocusID())
+		t.Fatalf("j from bottom row of controls with active filter focused %q, want activeFilters", s.Top().Page().FocusID())
 	}
 	s = listKeys(t, p, s, "j")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
@@ -706,14 +735,38 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
 		t.Fatalf("k from activeFilters focused %q, want controls", s.Top().Page().FocusID())
 	}
+	// Controls bottom row -> top row -> composer.
+	s = listKeys(t, p, s, "k")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("k from controls bottom row should step visually to top row, got %q", s.Top().Page().FocusID())
+	}
 	s = listKeys(t, p, s, "k")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
-		t.Fatalf("k from controls focused %q, want composer", s.Top().Page().FocusID())
+		t.Fatalf("k from controls top row focused %q, want composer", s.Top().Page().FocusID())
 	}
 	// G from composer jumps straight to pagination.
 	s = listKeys(t, p, s, "G")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
 		t.Fatalf("G from composer focused %q, want pagination", s.Top().Page().FocusID())
+	}
+
+	// Verify 2D spatial layout-based X-axis matching across painted controls rows.
+	s = listKeys(t, p, s, "g", "g")
+	s, _, _, err := p.Step(s, values.KeyEvent{Key: "j"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	if err != nil {
+		t.Fatalf("paint + step to controls: %v", err)
+	}
+	// Move to rightmost CLI badge (agentProfile) on row 1, then press j -> lands on closest X-axis chip on row 2 (not index 0 of row 2!).
+	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	row1Sel, _ := promptFeedRegion(t, s, "controls").Selected()
+	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "j"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	row2Sel, _ := promptFeedRegion(t, s, "controls").Selected()
+	if row2Sel.Field("rowGroup").DisplayText() != "filter" || row2Sel.Ref().ID == "search" {
+		t.Fatalf("2D spatial j from right-side CLI badge %q landed on %q (group=%q), expected a right-side filter badge (not leftmost 'search')",
+			row1Sel.Ref().ID, row2Sel.Ref().ID, row2Sel.Field("rowGroup").DisplayText())
 	}
 }
 
@@ -974,14 +1027,19 @@ func TestPromptFeedAsyncLoadMountsComposerAndAllowsTyping(t *testing.T) {
 		t.Fatalf("OpenShell prompt_feed: %v", err)
 	}
 	s := p.UI().Mount(shell)
-	// Complete async page load just like cmd/mtm-next does on startup/navigation.
+	// Composer must ALREADY be mounted on the async shell before cards finish loading!
+	if in, ok := promptFeedRegion(t, s, "composer").Input(); !ok || in.Mode() != "prompt-composer" {
+		t.Fatalf("composer not mounted on OpenShell: ok=%v mode=%q", ok, in.Mode())
+	}
+	// Complete async page load with a real token just like cmd/mtm-next.
+	s = p.UI().Mount(shell.StartLoad(42))
 	loaded, err := p.LoadPage(context.Background(), shell.Route(), false)
 	if err != nil {
 		t.Fatalf("LoadPage prompt_feed: %v", err)
 	}
 	s, _, _, err = p.Step(s, values.PageLoadedEvent{
 		RouteKey: shell.Route().Key(),
-		Token:    shell.LoadToken(),
+		Token:    42,
 		Page:     loaded,
 	}, values.RenderTarget{Surface: "terminal", Size: values.Size{Width: 120, Height: 48}})
 	if err != nil {

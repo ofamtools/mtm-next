@@ -48,6 +48,9 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["dot.reveal"] = p.stepDotReveal
 	steps["dot.copyTarget"] = p.stepDotCopyTarget
 	steps["dot.pickAction"] = p.stepDotPickAction
+	steps["promptCard.scroll"] = p.stepPromptCardScroll
+	steps["promptCard.nextDot"] = p.stepPromptCardNextDot
+	steps["promptCard.prevDot"] = p.stepPromptCardPrevDot
 }
 
 func (p *Prototype) promptFeedViewportHeight(args values.Args) int {
@@ -328,6 +331,14 @@ func (p *Prototype) stepPromptFeedStepDown(rs values.RunState, _ values.Args) va
 	if page.Route().View != "prompt_feed" {
 		return rs
 	}
+	if isPromptFeedPillRegion(region.ID()) {
+		if nextIdx, ok := nextVisualChipIndex(rs.Screen(), region, +1); ok {
+			screen := rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region {
+				return moveRegionCursorToIndex(r, nextIdx)
+			})
+			return rs.WithScreen(screen)
+		}
+	}
 	order := promptFeedVerticalOrder(page)
 	idx := slices.Index(order, region.ID())
 	if idx < 0 || idx >= len(order)-1 {
@@ -339,6 +350,13 @@ func (p *Prototype) stepPromptFeedStepDown(rs values.RunState, _ values.Args) va
 		screen = screen.UpdateRegion(target, func(r values.Region) values.Region {
 			return r.Move(values.Motion{Direction: values.DirTop, Unit: values.UnitEdge})
 		})
+	} else if isPromptFeedPillRegion(target) {
+		if targetReg, ok := screen.Top().Page().RegionByID(target); ok {
+			edgeIdx := edgeVisualChipIndex(screen, targetReg, true)
+			screen = screen.UpdateRegion(target, func(r values.Region) values.Region {
+				return moveRegionCursorToIndex(r, edgeIdx)
+			})
+		}
 	}
 	return rs.WithScreen(screen)
 }
@@ -347,6 +365,14 @@ func (p *Prototype) stepPromptFeedStepUp(rs values.RunState, _ values.Args) valu
 	page, region := rs.Screen().Top().Page().FocusedLeaf()
 	if page.Route().View != "prompt_feed" {
 		return rs
+	}
+	if isPromptFeedPillRegion(region.ID()) {
+		if prevIdx, ok := nextVisualChipIndex(rs.Screen(), region, -1); ok {
+			screen := rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region {
+				return moveRegionCursorToIndex(r, prevIdx)
+			})
+			return rs.WithScreen(screen)
+		}
 	}
 	order := promptFeedVerticalOrder(page)
 	idx := slices.Index(order, region.ID())
@@ -359,6 +385,13 @@ func (p *Prototype) stepPromptFeedStepUp(rs values.RunState, _ values.Args) valu
 		screen = screen.UpdateRegion(target, func(r values.Region) values.Region {
 			return r.Move(values.Motion{Direction: values.DirBottom, Unit: values.UnitEdge})
 		})
+	} else if isPromptFeedPillRegion(target) {
+		if targetReg, ok := screen.Top().Page().RegionByID(target); ok {
+			edgeIdx := edgeVisualChipIndex(screen, targetReg, false)
+			screen = screen.UpdateRegion(target, func(r values.Region) values.Region {
+				return moveRegionCursorToIndex(r, edgeIdx)
+			})
+		}
 	}
 	return rs.WithScreen(screen)
 }

@@ -452,3 +452,47 @@ func isURLTarget(s string) bool {
 	lower := strings.ToLower(strings.TrimSpace(s))
 	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "file://")
 }
+
+func (p *Prototype) stepPromptCardScroll(rs values.RunState, args values.Args) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_card_overlay" {
+		return rs
+	}
+	cur := values.Args(region.ViewParams()).Int("scrollOffset", 0)
+	if cur < 0 {
+		cur = 0
+	}
+	next := cur
+	switch args.String("to", "") {
+	case "top":
+		next = 0
+	case "bottom":
+		next = 99999
+	default:
+		next = max(0, cur+args.Int("delta", 2))
+	}
+	updated := rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region {
+		return r.WithViewParams(values.Map{"scrollOffset": next})
+	})
+	return rs.WithScreen(updated)
+}
+
+func (p *Prototype) stepPromptCardDotStep(rs values.RunState, dir values.Dir) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_card_overlay" {
+		return rs
+	}
+	updated := rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region {
+		r = r.Move(values.Motion{Direction: dir, Unit: values.UnitItem})
+		return r.WithViewParams(values.Map{"scrollOffset": -1})
+	})
+	return rs.WithScreen(updated)
+}
+
+func (p *Prototype) stepPromptCardNextDot(rs values.RunState, _ values.Args) values.RunState {
+	return p.stepPromptCardDotStep(rs, values.DirDown)
+}
+
+func (p *Prototype) stepPromptCardPrevDot(rs values.RunState, _ values.Args) values.RunState {
+	return p.stepPromptCardDotStep(rs, values.DirUp)
+}
