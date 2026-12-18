@@ -1087,9 +1087,10 @@ func TestHTTPWorkspaceEndToEnd(t *testing.T) {
 				"layer":      "L4",
 				"kind":       "control",
 				"label":      "Zen Mode",
-				"properties": map[string]any{"visible": true},
+				"properties": map[string]any{"visible": true, "mode": "focus"},
+				"propTypes":  map[string]string{"visible": "bool", "mode": "enum"},
 				"behaviors": []map[string]any{
-					{"trigger": "click", "controlFlow": []string{`showToast("Zen mode toggled")`}},
+					{"id": "today.zenToggle", "label": "Toggle Zen Mode", "trigger": "click", "controlFlow": []string{`showToast("Zen mode toggled")`}},
 				},
 			},
 		}, &added)
@@ -1097,13 +1098,19 @@ func TestHTTPWorkspaceEndToEnd(t *testing.T) {
 			t.Fatalf("expected added element, got %d count=%d", resp.StatusCode, len(added.Elements))
 		}
 
-		// Verify persistence survives service restart.
+		// Verify persistence survives service restart, including propTypes and action labels.
 		reloaded := webproto.New(webproto.Ports{}, webproto.WithSpecPath(specFile))
 		reloadedSpec := reloaded.Spec()
 		foundCustom := false
 		for _, el := range reloadedSpec.Elements {
 			if el.ID == "ctrl.today.zenMode" {
 				foundCustom = true
+				if el.PropTypes["mode"] != "enum" {
+					t.Fatalf("expected persisted propTypes[mode]=enum, got %+v", el.PropTypes)
+				}
+				if len(el.Behaviors) != 1 || el.Behaviors[0].Label != "Toggle Zen Mode" {
+					t.Fatalf("expected persisted behavior label, got %+v", el.Behaviors)
+				}
 			}
 		}
 		if !foundCustom {
@@ -1119,6 +1126,15 @@ func TestHTTPWorkspaceEndToEnd(t *testing.T) {
 		md := string(mdBytes)
 		if mdResp.StatusCode != http.StatusOK || !strings.Contains(md, "L0 — Shell") || !strings.Contains(md, "ctrl.today.zenMode") {
 			t.Fatalf("unexpected map.md export (%d): %s", mdResp.StatusCode, md)
+		}
+		if !strings.Contains(md, "| Property | Type |") || !strings.Contains(md, "| `mode` | `enum` |") {
+			t.Fatalf("expected clean Property | Type table in map.md, got:\n%s", md)
+		}
+		if !strings.Contains(md, "**Toggle Zen Mode** (`click`)") {
+			t.Fatalf("expected clean Actions entry in map.md, got:\n%s", md)
+		}
+		if strings.Contains(md, "/prototype/api/") || strings.Contains(md, "callApi(") {
+			t.Fatalf("map.md must not leak raw HTTP API paths or callApi steps:\n%s", md)
 		}
 
 		var removed webproto.SpecSnapshot
@@ -1266,6 +1282,7 @@ func TestStrictEncapsulationBoundaries(t *testing.T) {
 			"PipelineSurface",
 			"LayeredMapSurface",
 			"InspectorDrawer",
+			"SpecInspectorPanel",
 		}
 		foundClasses := map[string]bool{}
 

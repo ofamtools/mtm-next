@@ -21,6 +21,7 @@ type elementNode struct {
 	label       string
 	description string
 	properties  map[string]any
+	propTypes   map[string]string
 	behaviors   []BehaviorSpec
 }
 
@@ -33,6 +34,7 @@ func newElementNode(spec ElementSpec) *elementNode {
 		label:       strings.TrimSpace(spec.Label),
 		description: strings.TrimSpace(spec.Description),
 		properties:  cloneAnyMap(spec.Properties),
+		propTypes:   cloneStringMap(spec.PropTypes),
 		behaviors:   cloneBehaviors(spec.Behaviors),
 	}
 }
@@ -52,6 +54,7 @@ func (n *elementNode) snapshot() ElementSpec {
 		Label:       n.label,
 		Description: n.description,
 		Properties:  cloneAnyMap(n.properties),
+		PropTypes:   cloneStringMap(n.propTypes),
 		Behaviors:   cloneBehaviors(n.behaviors),
 	}
 }
@@ -86,6 +89,9 @@ func (n *elementNode) applyPatch(patch ElementPatch) error {
 	}
 	if patch.Properties != nil {
 		n.properties = cloneAnyMap(patch.Properties)
+	}
+	if patch.PropTypes != nil {
+		n.propTypes = cloneStringMap(patch.PropTypes)
 	}
 	if patch.Behaviors != nil {
 		n.behaviors = cloneBehaviors(*patch.Behaviors)
@@ -375,6 +381,24 @@ func cloneAnyValue(v any) any {
 	}
 }
 
+func cloneStringMap(src map[string]string) map[string]string {
+	if len(src) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(src))
+	for k, v := range src {
+		trimmedKey := strings.TrimSpace(k)
+		trimmedVal := strings.TrimSpace(v)
+		if trimmedKey != "" && trimmedVal != "" {
+			out[trimmedKey] = trimmedVal
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func cloneBehaviors(src []BehaviorSpec) []BehaviorSpec {
 	if len(src) == 0 {
 		return []BehaviorSpec{}
@@ -383,6 +407,7 @@ func cloneBehaviors(src []BehaviorSpec) []BehaviorSpec {
 	for i, b := range src {
 		copied := BehaviorSpec{
 			ID:          b.ID,
+			Label:       strings.TrimSpace(b.Label),
 			Trigger:     b.Trigger,
 			ControlFlow: slices.Clone(b.ControlFlow),
 		}

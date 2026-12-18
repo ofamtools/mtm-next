@@ -25,9 +25,14 @@
           "callApi(\"GET\", \"/prototype/api/spec\")",
           "hydrateSpecRegistry()",
           "activateSurface(\"surface.today\")"
-        ]
+        ],
+        "label": "Initialize Workspace"
       }
-    ]
+    ],
+    "propTypes": {
+      "defaultSurface": "ref",
+      "theme": "enum"
+    }
   },
   {
     "id": "surface.today",
@@ -55,9 +60,14 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/today\")",
           "renderOutline(\"today\")"
-        ]
+        ],
+        "label": "Load Today List"
       }
-    ]
+    ],
+    "propTypes": {
+      "route": "string",
+      "eodHour": "int"
+    }
   },
   {
     "id": "surface.lists",
@@ -90,16 +100,21 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/lists\")",
           "renderListsHub()"
-        ]
+        ],
+        "label": "Load Lists Hub"
       }
-    ]
+    ],
+    "propTypes": {
+      "defaultView": "enum",
+      "defaultStates": "string[]"
+    }
   },
   {
     "id": "surface.search",
     "parentId": "shell.workspace",
     "layer": "L1",
     "kind": "surface",
-    "label": "Search \u0026 Facets",
+    "label": "Search & Facets",
     "description": "Cross-record live search with clickable facet pills, grouping, and 1-click Save as Smart List.",
     "properties": {
       "facetFields": [
@@ -127,9 +142,14 @@
           "callApi(\"GET\", \"/prototype/api/search\")",
           "renderFacetPills()",
           "renderSearchGroups()"
-        ]
+        ],
+        "label": "Run Faceted Search"
       }
-    ]
+    ],
+    "propTypes": {
+      "groupBy": "enum",
+      "facetFields": "string[]"
+    }
   },
   {
     "id": "surface.pipelines",
@@ -158,17 +178,22 @@
           "callApi(\"GET\", \"/prototype/api/pipelines\")",
           "callApi(\"GET\", \"/prototype/api/pipelines/runs\")",
           "renderPipelineStudio()"
-        ]
+        ],
+        "label": "Load Pipelines"
       }
-    ]
+    ],
+    "propTypes": {
+      "defaultMode": "enum",
+      "pollMs": "int"
+    }
   },
   {
     "id": "surface.map",
     "parentId": "shell.workspace",
     "layer": "L1",
     "kind": "surface",
-    "label": "Layered Map",
-    "description": "Interactive 5-layer UI element map showing properties, API calls, and control flows with live editing and Markdown export.",
+    "label": "Screen Map",
+    "description": "Visual interactive screen blueprints with clickable components, properties, and actions.",
     "properties": {
       "icon": "map",
       "layers": [
@@ -181,7 +206,8 @@
       "order": 5,
       "route": "map",
       "showControls": true,
-      "visible": true
+      "visible": true,
+      "showLayerOutlines": true
     },
     "behaviors": [
       {
@@ -194,7 +220,8 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/spec\")",
           "renderLayeredMap()"
-        ]
+        ],
+        "label": "Load Screen Map"
       }
     ]
   },
@@ -219,9 +246,15 @@
         "controlFlow": [
           "toggleInspectorMode()",
           "highlightInspectableNodes()"
-        ]
+        ],
+        "label": "Toggle Inspector"
       }
-    ]
+    ],
+    "propTypes": {
+      "dock": "enum",
+      "highlightMode": "enum",
+      "widthPx": "int"
+    }
   },
   {
     "id": "region.topbar",
@@ -244,7 +277,7 @@
     "layer": "L2",
     "kind": "header",
     "label": "Today Header Bar",
-    "description": "Displays active date, EOD cutoff badge, Past Lists \u0026 Rollover trigger, and Retire Today button.",
+    "description": "Displays active date, EOD cutoff badge, Past Lists & Rollover trigger, and Retire Today button.",
     "properties": {
       "eodHour": 0,
       "order": 1,
@@ -274,7 +307,7 @@
     "parentId": "surface.today",
     "layer": "L2",
     "kind": "drawer",
-    "label": "Past Lists \u0026 Rollover Drawer",
+    "label": "Past Lists & Rollover Drawer",
     "description": "Slide-over list of retired day buckets with open/done counts and 1-click single or bulk rollover.",
     "properties": {
       "includeOpenSubtasksDefault": true,
@@ -292,7 +325,8 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/today/past\")",
           "openDrawer(\"pastLists\")"
-        ]
+        ],
+        "label": "Open Past Lists"
       }
     ]
   },
@@ -315,7 +349,7 @@
     "parentId": "surface.lists",
     "layer": "L2",
     "kind": "region",
-    "label": "Checklist \u0026 Smart List Detail",
+    "label": "Checklist & Smart List Detail",
     "description": "Active checklist or smart list workspace with custom state editor, grouped/kanban toggle, and blank spacer lines.",
     "properties": {
       "allowBlankRows": true,
@@ -338,16 +372,20 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/lists/{id}\")",
           "renderListDetail()"
-        ]
+        ],
+        "label": "Select List"
       }
-    ]
+    ],
+    "propTypes": {
+      "viewModes": "string[]"
+    }
   },
   {
     "id": "region.search.queryBar",
     "parentId": "surface.search",
     "layer": "L2",
     "kind": "bar",
-    "label": "Search Query \u0026 Group Bar",
+    "label": "Search Query & Group Bar",
     "description": "Full-text query input, group-by selector, active filter chips, and Save as Smart List action.",
     "properties": {
       "debounceMs": 150,
@@ -361,7 +399,11 @@
       "order": 1,
       "visible": true
     },
-    "behaviors": []
+    "behaviors": [],
+    "propTypes": {
+      "groupModes": "string[]",
+      "debounceMs": "int"
+    }
   },
   {
     "id": "region.search.facets",
@@ -409,7 +451,10 @@
       "orientation": "horizontal",
       "visible": true
     },
-    "behaviors": []
+    "behaviors": [],
+    "propTypes": {
+      "orientation": "enum"
+    }
   },
   {
     "id": "region.pipelines.liveRuns",
@@ -434,7 +479,8 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/pipelines/runs\")",
           "renderRunStepper()"
-        ]
+        ],
+        "label": "Refresh Live Runs"
       }
     ]
   },
@@ -470,7 +516,7 @@
     "layer": "L2",
     "kind": "region",
     "label": "Element Spec Editor",
-    "description": "Displays layer breadcrumb, editable Properties key-values, and editable Behaviors (API calls \u0026 control flow).",
+    "description": "Displays layer breadcrumb, editable Properties key-values, and editable Behaviors (API calls & control flow).",
     "properties": {
       "order": 1,
       "visible": true
@@ -520,7 +566,8 @@
         "controlFlow": [
           "callApi(\"PATCH\", \"/prototype/api/tasks/{id}\")",
           "refreshSurface(\"today\")"
-        ]
+        ],
+        "label": "Update Task"
       }
     ]
   },
@@ -552,7 +599,8 @@
         "controlFlow": [
           "callApi(\"PATCH\", \"/prototype/api/steps/{id}\")",
           "refreshSurface(\"today\")"
-        ]
+        ],
+        "label": "Update Step"
       }
     ]
   },
@@ -574,7 +622,8 @@
         "trigger": "click",
         "controlFlow": [
           "openProvenancePeek()"
-        ]
+        ],
+        "label": "Peek Rollover Origin"
       }
     ]
   },
@@ -606,7 +655,8 @@
         "controlFlow": [
           "callApi(\"PATCH\", \"/prototype/api/lists/{id}/items/{itemId}\")",
           "refreshSurface(\"lists\")"
-        ]
+        ],
+        "label": "Update Checklist Item"
       }
     ]
   },
@@ -637,7 +687,8 @@
           "callApi(\"PATCH\", \"/prototype/api/lists/{id}/states\")",
           "refreshSurface(\"lists\")",
           "showToast(\"States updated\")"
-        ]
+        ],
+        "label": "Update Custom States"
       }
     ]
   },
@@ -668,7 +719,8 @@
           "callApi(\"PATCH\", \"/prototype/api/pipelines/{id}\")",
           "refreshSurface(\"pipelines\")",
           "showToast(\"Pipeline updated\")"
-        ]
+        ],
+        "label": "Save Pipeline Stages"
       }
     ]
   },
@@ -695,7 +747,8 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/pipelines/runs/{id}\")",
           "expandRunLogs()"
-        ]
+        ],
+        "label": "Inspect Live Run"
       }
     ]
   },
@@ -717,7 +770,8 @@
         "trigger": "click",
         "controlFlow": [
           "toggleInspectorMode()"
-        ]
+        ],
+        "label": "Toggle Inspect Mode"
       }
     ]
   },
@@ -749,7 +803,8 @@
           "callApi(\"POST\", \"/prototype/api/today/tasks\")",
           "refreshSurface(\"today\")",
           "showToast(\"Task added\")"
-        ]
+        ],
+        "label": "Add Task"
       }
     ]
   },
@@ -779,7 +834,8 @@
         "controlFlow": [
           "callApi(\"POST\", \"/prototype/api/today/tasks\", {\"title\":\"\"})",
           "refreshSurface(\"today\")"
-        ]
+        ],
+        "label": "Add Blank Spacer Line"
       }
     ]
   },
@@ -807,7 +863,8 @@
           "callApi(\"POST\", \"/prototype/api/today/retire\")",
           "refreshSurface(\"today\")",
           "showToast(\"Today retired; fresh list started\")"
-        ]
+        ],
+        "label": "Retire Today"
       }
     ]
   },
@@ -816,7 +873,7 @@
     "parentId": "region.today.header",
     "layer": "L4",
     "kind": "control",
-    "label": "Past Lists \u0026 Rollover",
+    "label": "Past Lists & Rollover",
     "description": "Opens the Past Lists drawer to inspect retired days and roll open tasks into Today.",
     "properties": {
       "order": 2,
@@ -833,7 +890,8 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/today/past\")",
           "openDrawer(\"pastLists\")"
-        ]
+        ],
+        "label": "Open Past Lists"
       }
     ]
   },
@@ -865,7 +923,8 @@
           "callApi(\"POST\", \"/prototype/api/today/rollover\")",
           "refreshSurface(\"today\")",
           "showToast(\"Rolled over to Today\")"
-        ]
+        ],
+        "label": "Roll Over to Today"
       }
     ]
   },
@@ -896,7 +955,8 @@
         "controlFlow": [
           "callApi(\"POST\", \"/prototype/api/tasks/{id}/steps\")",
           "refreshSurface(\"today\")"
-        ]
+        ],
+        "label": "Add Step"
       }
     ]
   },
@@ -922,7 +982,8 @@
         "controlFlow": [
           "callApi(\"POST\", \"/prototype/api/steps/{id}/toggle-ai\")",
           "refreshSurface(\"today\")"
-        ]
+        ],
+        "label": "Toggle AI Capability"
       }
     ]
   },
@@ -954,7 +1015,8 @@
           "callApi(\"POST\", \"/prototype/api/lists\")",
           "refreshSurface(\"lists\")",
           "showToast(\"List created\")"
-        ]
+        ],
+        "label": "Create List"
       }
     ]
   },
@@ -986,7 +1048,8 @@
         "controlFlow": [
           "callApi(\"POST\", \"/prototype/api/lists\")",
           "showToast(\"Saved as Smart List\")"
-        ]
+        ],
+        "label": "Save as Smart List"
       }
     ]
   },
@@ -1018,7 +1081,8 @@
           "callApi(\"POST\", \"/prototype/api/pipelines/{id}/stages\")",
           "refreshSurface(\"pipelines\")",
           "showToast(\"Stage added\")"
-        ]
+        ],
+        "label": "Add Stage"
       }
     ]
   },
@@ -1045,7 +1109,8 @@
           "callApi(\"POST\", \"/prototype/api/pipelines/{id}/run\")",
           "refreshSurface(\"pipelines\")",
           "showToast(\"Pipeline run started\")"
-        ]
+        ],
+        "label": "Run Pipeline"
       }
     ]
   },
@@ -1076,7 +1141,8 @@
           "callApi(\"PUT\", \"/prototype/api/spec/elements/{id}\")",
           "hydrateSpecRegistry()",
           "showToast(\"Spec updated\")"
-        ]
+        ],
+        "label": "Save Component Spec"
       }
     ]
   },
@@ -1102,6 +1168,125 @@
         "controlFlow": [
           "callApi(\"GET\", \"/prototype/api/spec/map.md\")",
           "openMarkdownExportModal()"
+        ],
+        "label": "Export Markdown Map"
+      }
+    ]
+  },
+  {
+    "id": "comp.search.resultRow",
+    "parentId": "region.search.results",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Search Result Row",
+    "description": "Displays a matching task, step, or checklist item with status, assignee, and AI capability pills.",
+    "properties": {
+      "order": 1,
+      "showKindBadge": true,
+      "showStatusPill": true,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "search.result.open",
+        "label": "Open Record",
+        "trigger": "click",
+        "controlFlow": [
+          "openRecord()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.today.archiveTask",
+    "parentId": "comp.today.taskRow",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Archive Task",
+    "description": "Archives a task from the Today outline without deleting history.",
+    "properties": {
+      "confirm": false,
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.archiveTask",
+        "label": "Archive Task",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/tasks/{id}/archive"
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/tasks/{id}/archive\")",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.steps.assign",
+    "parentId": "comp.today.stepRow",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Assignee Pill",
+    "description": "Assigns a step to a person or agent handle inline.",
+    "properties": {
+      "assignee": "me",
+      "order": 2,
+      "visible": true
+    },
+    "propTypes": {
+      "assignee": "ref"
+    },
+    "behaviors": [
+      {
+        "id": "steps.assign",
+        "label": "Assign Step",
+        "trigger": "change",
+        "apiCall": {
+          "method": "PATCH",
+          "path": "/prototype/api/steps/{id}",
+          "payloadTemplate": {
+            "assignee": "{{assignee}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PATCH\", \"/prototype/api/steps/{id}\")",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.lists.addItem",
+    "parentId": "region.lists.detail",
+    "layer": "L4",
+    "kind": "control",
+    "label": "+ Add Item",
+    "description": "Adds a new checklist item or blank visual spacer line to the active list.",
+    "properties": {
+      "allowBlankRow": true,
+      "order": 3,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "lists.addItem",
+        "label": "Add Checklist Item",
+        "trigger": "submit",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/lists/{id}/items",
+          "payloadTemplate": {
+            "title": "{{title}}",
+            "itemStatus": "{{itemStatus}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/lists/{id}/items\")",
+          "refreshSurface(\"lists\")"
         ]
       }
     ]
