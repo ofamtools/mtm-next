@@ -93,30 +93,43 @@ func (p *Prototype) promptFeedPageSize(args values.Args, screenH int) int {
 	return maxSize
 }
 
+func (p *Prototype) promptFeedService() *promptfeed.Service {
+	if p.promptFeed == nil {
+		p.promptFeed = promptfeed.New(p.reader)
+	}
+	return p.promptFeed
+}
+
 func (p *Prototype) promptFeedQuerySpec(route values.Route) promptfeed.QueryFilterSpec {
 	args := values.Args(route.Params)
+	dedupe := true
+	if p.settings != nil {
+		dedupe = p.settings.Bool("promptFeed.dedupeTurns", true)
+	}
 	return promptfeed.QueryFilterSpec{
-		Search:    strings.TrimSpace(args.String("search", "")),
-		Panes:     args.Strings("panes"),
-		Tasks:     args.Strings("tasks"),
-		Tags:      args.Strings("tags"),
-		Harnesses: args.Strings("harnesses"),
-		Statuses:  args.Strings("statuses"),
-		FromDate:  strings.TrimSpace(args.String("fromDate", "")),
-		ToDate:    strings.TrimSpace(args.String("toDate", "")),
-		Sort:      strings.TrimSpace(args.String("sort", "createdAt desc")),
-		Page:      max(1, args.Int("page", 1)),
-		PageSize:  p.promptFeedPageSize(args, p.promptFeedViewportHeight(args)),
+		Search:      strings.TrimSpace(args.String("search", "")),
+		Panes:       args.Strings("panes"),
+		Tasks:       args.Strings("tasks"),
+		Tags:        args.Strings("tags"),
+		Harnesses:   args.Strings("harnesses"),
+		Statuses:    args.Strings("statuses"),
+		FromDate:    strings.TrimSpace(args.String("fromDate", "")),
+		ToDate:      strings.TrimSpace(args.String("toDate", "")),
+		Sort:        strings.TrimSpace(args.String("sort", "createdAt desc")),
+		Page:        max(1, args.Int("page", 1)),
+		PageSize:    p.promptFeedPageSize(args, p.promptFeedViewportHeight(args)),
+		DedupeTurns: dedupe,
 	}
 }
 
 func (p *Prototype) projectPromptFeedTurns(route values.Route, _ values.Record) (values.RecordSet, error) {
 	spec := p.promptFeedQuerySpec(route)
-	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
+	svc := p.promptFeedService()
+	set, err := svc.QueryTurns(spec)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
-	return set.WithReader(promptFeedPager{inner: p.reader, spec: spec}), nil
+	return set.WithReader(promptFeedPager{inner: p.reader, svc: svc, spec: spec}), nil
 }
 
 func (p *Prototype) projectPromptFeedActiveFilters(route values.Route, _ values.Record) (values.RecordSet, error) {
@@ -194,13 +207,12 @@ func promptFeedSortLabel(sortVal string) string {
 
 func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Record) (values.RecordSet, error) {
 	spec := p.promptFeedQuerySpec(route)
-	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
+	totalItems, totalPages, page, err := p.promptFeedService().CountTurns(spec)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
-	totalItems := set.TotalItems()
-	totalPages := max(1, set.TotalPages())
-	page := min(max(1, set.PageNumber()), totalPages)
+	totalPages = max(1, totalPages)
+	page = min(max(1, page), totalPages)
 	hasPrev, hasNext := page > 1, page < totalPages
 
 	prevTone, nextTone, statusTone := "dim", "dim", "muted"
@@ -246,12 +258,21 @@ func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Rec
 // hydration are preserved on every page.
 type promptFeedPager struct {
 	inner values.GraphReader
+	svc   *promptfeed.Service
 	spec  promptfeed.QueryFilterSpec
 }
 
 func (r promptFeedPager) Load(ref values.Ref) (values.Record, error) { return r.inner.Load(ref) }
 func (r promptFeedPager) Related(from values.Ref, targetKind string) ([]values.Record, error) {
 	return r.inner.Related(from, targetKind)
+}
+func (r promptFeedPager) Relations(ref values.Ref) ([]values.RelativeRelation, error) {
+	if edges, ok := r.inner.(interface {
+		Relations(values.Ref) ([]values.RelativeRelation, error)
+	}); ok {
+		return edges.Relations(ref)
+	}
+	return nil, nil
 }
 func (r promptFeedPager) Schema(kind string) (values.Schema, bool) { return r.inner.Schema(kind) }
 func (r promptFeedPager) Rev() int64                               { return r.inner.Rev() }
@@ -263,11 +284,15 @@ func (r promptFeedPager) Query(qs values.QuerySpec) (values.RecordSet, error) {
 		if sz := qs.Page.MaxSize(); sz > 0 {
 			next.PageSize = min(sz, 10)
 		}
-		set, err := promptfeed.NewService(r.inner).QueryTurns(next)
+		svc := r.svc
+		if svc == nil {
+			svc = promptfeed.NewService(r.inner)
+		}
+		set, err := svc.QueryTurns(next)
 		if err != nil {
 			return values.RecordSet{}, err
 		}
-		return set.WithReader(promptFeedPager{inner: r.inner, spec: next}), nil
+		return set.WithReader(promptFeedPager{inner: r.inner, svc: svc, spec: next}), nil
 	}
 	return r.inner.Query(qs)
 }
@@ -606,7 +631,7 @@ func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	hydrated := promptfeed.NewService(p.reader).HydrateTurn(turn)
+	hydrated := p.promptFeedService().HydrateTurn(turn)
 	ref := hydrated.Ref()
 	route := values.Route{View: "prompt_card_overlay", Ref: &ref, Params: values.Map{"turnRecord": hydrated}}
 	page, err := p.openPageForScreen(route)
@@ -658,11 +683,11 @@ func (p *Prototype) stepPromptFeedPageDelta(rs values.RunState, delta int) value
 		}
 	}
 	spec := p.promptFeedQuerySpec(route)
-	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
+	_, totalPages, _, err := p.promptFeedService().CountTurns(spec)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	totalPages := max(1, set.TotalPages())
+	totalPages = max(1, totalPages)
 	targetPage := max(1, min(curPage+delta, totalPages))
 	if targetPage == curPage && values.Args(route.Params).Int("page", 1) == targetPage {
 		return rs
@@ -800,7 +825,7 @@ func (p *Prototype) stepTurnStar(rs values.RunState, args values.Args) values.Ru
 	top := rs.Screen().Top().Page()
 	if top.Route().View == "prompt_card_overlay" && p.reader != nil {
 		if updated, lerr := p.reader.Load(turn.Ref()); lerr == nil {
-			hydrated := promptfeed.NewService(p.reader).HydrateTurn(updated)
+			hydrated := p.promptFeedService().HydrateTurn(updated)
 			contentID := top.Route().Key() + "/content"
 			rs = rs.WithScreen(rs.Screen().UpdateRegion(contentID, func(r values.Region) values.Region {
 				return r.WithViewParams(values.Map{"turnRecord": hydrated})

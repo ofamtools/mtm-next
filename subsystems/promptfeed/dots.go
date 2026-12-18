@@ -28,6 +28,16 @@ const (
 	dotPreviewMaxRunes  = 140
 )
 
+var (
+	temporalDotKinds      = []string{runKind, documentKind, pageKind, contextKind, decisionKind, questionKind}
+	temporalDotKindClause = "kind:" + strings.Join(temporalDotKinds, ",")
+	fallbackDotHops       = []string{relSpawnedBy, runKind, paneKind, turnKind, documentKind, pageKind, contextKind, decisionKind, questionKind}
+)
+
+type relationEdgeReader interface {
+	Relations(values.Ref) ([]values.RelativeRelation, error)
+}
+
 type timedCandidate struct {
 	rec       values.Record
 	createdAt time.Time
@@ -44,18 +54,55 @@ func (c timedCandidate) inWindow(start, end time.Time) bool {
 }
 
 type dotIndex struct {
-	reader values.GraphReader
-	loaded bool
-	byTurn map[string][]values.Record
-	byPane map[string][]timedCandidate
+	reader      values.GraphReader
+	windowQuery string
+	hasWindow   bool
+	pagePanes   map[string]bool
+	pageTurns   map[string]bool
+	loaded      bool
+	byTurn      map[string][]values.Record
+	byPane      map[string][]timedCandidate
 }
 
-func newDotIndex(reader values.GraphReader) *dotIndex {
-	return &dotIndex{
-		reader: reader,
-		byTurn: map[string][]values.Record{},
-		byPane: map[string][]timedCandidate{},
+func newWindowedDotIndex(reader values.GraphReader, pageGroups []turnGroup, now time.Time) *dotIndex {
+	idx := &dotIndex{
+		reader:    reader,
+		pagePanes: map[string]bool{},
+		pageTurns: map[string]bool{},
+		byTurn:    map[string][]values.Record{},
+		byPane:    map[string][]timedCandidate{},
 	}
+	var minStart, maxEnd time.Time
+	hasWindow := false
+	for _, group := range pageGroups {
+		for _, rec := range group.memberRecords() {
+			if ref := rec.Ref(); !ref.IsZero() {
+				idx.pageTurns[ref.ID] = true
+			}
+			if pRef := turnPaneRef(rec); !pRef.IsZero() {
+				idx.pagePanes[pRef.ID] = true
+			}
+		}
+		start, end, ok := group.timeWindow(now)
+		if !ok {
+			continue
+		}
+		if !hasWindow {
+			minStart, maxEnd, hasWindow = start, end, true
+			continue
+		}
+		if start.Before(minStart) {
+			minStart = start
+		}
+		if end.After(maxEnd) {
+			maxEnd = end
+		}
+	}
+	if hasWindow {
+		idx.hasWindow = true
+		idx.windowQuery = buildDateRangeQuery(minStart, true, maxEnd, true)
+	}
+	return idx
 }
 
 func (idx *dotIndex) ensureLoaded() {
@@ -63,38 +110,72 @@ func (idx *dotIndex) ensureLoaded() {
 		return
 	}
 	idx.loaded = true
-	for _, kind := range []string{runKind, documentKind, pageKind, contextKind, decisionKind, questionKind} {
-		set, err := idx.reader.Query(values.QuerySpec{Kind: kind})
+	// Skip temporal-window scans completely when no page turn has a timestamp window.
+	if !idx.hasWindow {
+		return
+	}
+	ingest := func(rec values.Record) {
+		if rec.Ref().IsZero() || strings.EqualFold(fieldText(rec, "archiveStatus"), "archived") {
+			return
+		}
+		if rec.Kind() == runKind && !strings.EqualFold(fieldText(rec, "runKind"), "subagent") {
+			return
+		}
+		if tRef := recordTurnRef(rec); !tRef.IsZero() {
+			if len(idx.pageTurns) == 0 || idx.pageTurns[tRef.ID] {
+				idx.byTurn[tRef.ID] = append(idx.byTurn[tRef.ID], rec)
+			}
+			return
+		}
+		if pRef := turnPaneRef(rec); !pRef.IsZero() {
+			if len(idx.pagePanes) > 0 && !idx.pagePanes[pRef.ID] {
+				return
+			}
+			if ts, ok := candidateTimestamp(rec); ok {
+				idx.byPane[pRef.ID] = append(idx.byPane[pRef.ID], newTimedCandidate(rec, ts))
+			}
+		}
+	}
+	// On real SQLite readers (which implement Relations), issue ONE combined SQL-pushed
+	// query across all 6 deliverable kinds instead of 6 separate SearchText roundtrips.
+	if _, ok := idx.reader.(relationEdgeReader); ok {
+		q := temporalDotKindClause + " " + idx.windowQuery
+		if set, err := idx.reader.Query(values.QuerySpec{Kind: "", Query: q}); err == nil {
+			for _, rec := range set.Items() {
+				ingest(rec)
+			}
+			return
+		}
+	}
+	for _, kind := range temporalDotKinds {
+		set, err := idx.reader.Query(values.QuerySpec{Kind: kind, Query: idx.windowQuery})
 		if err != nil {
 			continue
 		}
 		for _, rec := range set.Items() {
-			if rec.Ref().IsZero() || strings.EqualFold(fieldText(rec, "archiveStatus"), "archived") {
-				continue
-			}
-			if tRef := recordTurnRef(rec); !tRef.IsZero() {
-				idx.byTurn[tRef.ID] = append(idx.byTurn[tRef.ID], rec)
-				continue
-			}
-			if pRef := turnPaneRef(rec); !pRef.IsZero() {
-				if ts, ok := candidateTimestamp(rec); ok {
-					idx.byPane[pRef.ID] = append(idx.byPane[pRef.ID], newTimedCandidate(rec, ts))
-				}
-			}
+			ingest(rec)
 		}
 	}
 }
 
-func (idx *dotIndex) candidatesForTurn(turnRef values.Ref, turnRec values.Record, now time.Time) []values.Record {
-	if idx == nil || turnRef.IsZero() {
+func (idx *dotIndex) candidatesForGroup(group turnGroup, now time.Time) []values.Record {
+	if idx == nil {
+		return nil
+	}
+	members := group.memberRecords()
+	if len(members) == 0 {
 		return nil
 	}
 	idx.ensureLoaded()
 	var out []values.Record
-	if linked := idx.byTurn[turnRef.ID]; len(linked) > 0 {
-		out = append(out, linked...)
+	for _, rec := range members {
+		if ref := rec.Ref(); !ref.IsZero() {
+			if linked := idx.byTurn[ref.ID]; len(linked) > 0 {
+				out = append(out, linked...)
+			}
+		}
 	}
-	ownPane := turnPaneRef(turnRec)
+	ownPane := turnPaneRef(group.winnerRecord())
 	if ownPane.IsZero() {
 		return out
 	}
@@ -102,7 +183,7 @@ func (idx *dotIndex) candidatesForTurn(turnRef values.Ref, turnRec values.Record
 	if len(paneCandidates) == 0 {
 		return out
 	}
-	windowStart, windowEnd, ok := turnTemporalWindow(turnRec, now)
+	windowStart, windowEnd, ok := group.timeWindow(now)
 	if !ok {
 		return out
 	}
@@ -153,9 +234,9 @@ func (s *Service) withClock(fn func() time.Time) *Service {
 	if s == nil {
 		return nil
 	}
-	next := &Service{reader: s.reader, now: fn}
-	if next.now == nil {
-		next.now = time.Now
+	next := New(s.reader)
+	if fn != nil {
+		next.now = fn
 	}
 	return next
 }
@@ -172,58 +253,162 @@ func (s *Service) DotsForTurn(turnRef values.Ref) ([]values.TurnDot, error) {
 	if s == nil || s.reader == nil || turnRef.IsZero() {
 		return nil, nil
 	}
-	return s.dotsForTurnWithIndex(turnRef, values.Record{}, newDotIndex(s.reader))
+	var turnRec values.Record
+	if loaded, err := s.reader.Load(turnRef); err == nil {
+		turnRec = loaded
+	}
+	group := newSingleTurnGroup(turnRec)
+	if turnRec.Ref().IsZero() {
+		group = newSingleTurnGroup(values.NewRecord(turnRef, values.Schema{Kind: turnKind}, nil, nil, nil))
+	}
+	idx := newWindowedDotIndex(s.reader, []turnGroup{group}, s.currentTime())
+	dots, _, err := s.dotsAndTagsForGroup(group, idx, false)
+	return dots, err
 }
 
-func (s *Service) dotsForTurnWithIndex(turnRef values.Ref, turnRec values.Record, idx *dotIndex) ([]values.TurnDot, error) {
-	if s == nil || s.reader == nil || turnRef.IsZero() {
-		return nil, nil
+func (s *Service) dotsAndTagsForGroup(group turnGroup, idx *dotIndex, wantTags bool) ([]values.TurnDot, []string, error) {
+	if s == nil || s.reader == nil {
+		return nil, nil, nil
 	}
-	if turnRec.Ref().IsZero() {
-		if loaded, err := s.reader.Load(turnRef); err == nil {
-			turnRec = loaded
+	members := group.memberRecords()
+	if len(members) == 0 {
+		return nil, nil, nil
+	}
+	winner := group.winnerRecord()
+	winnerRef := winner.Ref()
+	if winnerRef.IsZero() {
+		return nil, nil, nil
+	}
+	ownPane := turnPaneRef(winner)
+
+	memberRefs := make(map[values.Ref]bool, len(members))
+	seen := make(map[values.Ref]bool, len(members)+4)
+	for _, m := range members {
+		if ref := m.Ref(); !ref.IsZero() {
+			memberRefs[ref] = true
+			seen[ref] = true
 		}
 	}
-	ownPane := turnPaneRef(turnRec)
 
-	seen := map[values.Ref]bool{turnRef: true}
 	var candidates []values.Record
-	add := func(recs []values.Record) {
+	var tagRecs []values.Record
+	addRecs := func(recs []values.Record) {
 		for _, rec := range recs {
 			ref := rec.Ref()
 			if ref.IsZero() || seen[ref] {
 				continue
 			}
 			seen[ref] = true
+			if rec.Kind() == tagKind {
+				tagRecs = append(tagRecs, rec)
+				continue
+			}
 			candidates = append(candidates, rec)
 		}
 	}
 
 	var firstErr error
 	var anyOK bool
-	for _, hop := range []string{"", relSpawnedBy, runKind, paneKind, turnKind, documentKind, pageKind, contextKind, decisionKind, questionKind} {
-		linked, err := s.reader.Related(turnRef, hop)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
+
+	if relReader, ok := s.reader.(relationEdgeReader); ok {
+		for _, m := range members {
+			mRef := m.Ref()
+			if mRef.IsZero() {
+				continue
 			}
-			continue
+			edges, err := relReader.Relations(mRef)
+			if err != nil {
+				if firstErr == nil {
+					firstErr = err
+				}
+				continue
+			}
+			anyOK = true
+			for _, edge := range edges {
+				target := edge.Target
+				if target.IsZero() || seen[target] {
+					continue
+				}
+				if target.Kind == paneKind && !ownPane.IsZero() && target.ID == ownPane.ID {
+					seen[target] = true
+					continue
+				}
+				if target.Kind == tagKind {
+					if !wantTags {
+						continue
+					}
+					seen[target] = true
+					if loaded, lerr := s.reader.Load(target); lerr == nil && !loaded.Ref().IsZero() {
+						tagRecs = append(tagRecs, loaded)
+					}
+					continue
+				}
+				if !isDotCandidateKind(target.Kind) {
+					continue
+				}
+				seen[target] = true
+				if loaded, lerr := s.reader.Load(target); lerr == nil && !loaded.Ref().IsZero() {
+					candidates = append(candidates, loaded)
+				}
+			}
 		}
-		anyOK = true
-		add(linked)
-	}
-	if !anyOK && firstErr != nil {
-		return nil, firstErr
+	} else {
+		for _, m := range members {
+			mRef := m.Ref()
+			if mRef.IsZero() {
+				continue
+			}
+			sawTagFromEmpty := false
+			linkedEmpty, emptyErr := s.reader.Related(mRef, "")
+			if emptyErr == nil {
+				anyOK = true
+				for _, rec := range linkedEmpty {
+					if rec.Kind() == tagKind {
+						sawTagFromEmpty = true
+					}
+				}
+				addRecs(linkedEmpty)
+				if spawned, serr := s.reader.Related(mRef, relSpawnedBy); serr == nil {
+					addRecs(spawned)
+				}
+			} else {
+				if firstErr == nil {
+					firstErr = emptyErr
+				}
+				for _, hop := range fallbackDotHops {
+					linked, err := s.reader.Related(mRef, hop)
+					if err != nil {
+						if firstErr == nil {
+							firstErr = err
+						}
+						continue
+					}
+					anyOK = true
+					addRecs(linked)
+				}
+			}
+			if wantTags && !sawTagFromEmpty {
+				if tags, terr := s.reader.Related(mRef, tagKind); terr == nil {
+					addRecs(tags)
+				}
+			}
+		}
 	}
 
-	if idx == nil {
-		idx = newDotIndex(s.reader)
+	if !anyOK && firstErr != nil {
+		return nil, nil, firstErr
 	}
-	add(idx.candidatesForTurn(turnRef, turnRec, s.currentTime()))
+
+	if idx != nil {
+		addRecs(idx.candidatesForGroup(group, s.currentTime()))
+	}
 
 	dots := make([]values.TurnDot, 0, len(candidates))
 	for _, rec := range candidates {
-		if dot, ok := classifyTurnDot(rec, turnRef, ownPane); ok {
+		if memberRefs[rec.Ref()] {
+			continue
+		}
+		if dot, ok := classifyTurnDot(rec, winnerRef, ownPane); ok {
 			dots = append(dots, dot)
 		}
 	}
@@ -237,15 +422,24 @@ func (s *Service) dotsForTurnWithIndex(turnRef values.Ref, turnRec values.Record
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return dots, nil
+
+	if !wantTags {
+		return dots, nil, nil
+	}
+	return dots, extractSortedTagLabels(tagRecs), nil
 }
 
-func (s *Service) tagsForTurn(turnRef values.Ref) []string {
-	if s == nil || s.reader == nil || turnRef.IsZero() {
-		return nil
+func isDotCandidateKind(kind string) bool {
+	switch kind {
+	case runKind, paneKind, turnKind, documentKind, pageKind, contextKind, decisionKind, questionKind:
+		return true
+	default:
+		return false
 	}
-	tags, err := s.reader.Related(turnRef, tagKind)
-	if err != nil || len(tags) == 0 {
+}
+
+func extractSortedTagLabels(tags []values.Record) []string {
+	if len(tags) == 0 {
 		return nil
 	}
 	seen := map[string]bool{}
@@ -270,10 +464,13 @@ func (s *Service) tagsForTurn(turnRef values.Ref) []string {
 
 // HydrateTurn attaches resolved paneTitle, turnTags, and turnDots snapshots onto a projected turn record.
 func (s *Service) HydrateTurn(rec values.Record) values.Record {
-	return s.hydrateTurnWithCaches(rec, newPaneTitleCache(), newDotIndex(s.reader))
+	_, _, paneTitles := s.cacheState()
+	group := newSingleTurnGroup(rec)
+	return s.hydrateGroupWithCaches(group, paneTitles, newWindowedDotIndex(s.reader, []turnGroup{group}, s.currentTime()))
 }
 
-func (s *Service) hydrateTurnWithCaches(rec values.Record, paneTitles *paneTitleCache, dotsIdx *dotIndex) values.Record {
+func (s *Service) hydrateGroupWithCaches(group turnGroup, paneTitles *paneTitleCache, dotsIdx *dotIndex) values.Record {
+	rec := group.winnerRecord()
 	if s == nil || s.reader == nil || rec.Ref().IsZero() {
 		return rec
 	}
@@ -284,12 +481,11 @@ func (s *Service) hydrateTurnWithCaches(rec values.Record, paneTitles *paneTitle
 	if rawSummary := fieldText(rec, "summary"); rawSummary != "" && sanitizeTurnSummary(rawSummary) == "" {
 		raw["summary"] = ""
 	}
-	dots, err := s.dotsForTurnWithIndex(rec.Ref(), rec, dotsIdx)
+	dots, tags, err := s.dotsAndTagsForGroup(group, dotsIdx, true)
 	if err != nil || dots == nil {
 		dots = []values.TurnDot{}
 	}
 	raw[values.TurnDotsField] = dots
-	tags := s.tagsForTurn(rec.Ref())
 	if tags == nil {
 		tags = []string{}
 	}

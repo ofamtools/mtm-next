@@ -404,14 +404,25 @@ func TestQueryTurnsArchivedPaneTitleFallbackAndNoiseSummary(t *testing.T) {
 		t.Fatalf("NO_TOOL_CALL search matched %d turns, want 0", noiseRes.Len())
 	}
 
-	// Reset archived query counter and run a full QueryTurns pass.
+	// Reset archived query counter at the same rev: rev-keyed paneCache must serve from cache (0 queries).
 	reader.archivedQueries = 0
 	got, err := svc.QueryTurns(QueryFilterSpec{})
 	if err != nil {
 		t.Fatalf("QueryTurns: %v", err)
 	}
+	if reader.archivedQueries != 0 {
+		t.Fatalf("expected archived pane Query to be cached across same-rev calls, got %d", reader.archivedQueries)
+	}
+
+	// Bumping rev invalidates the cache and triggers exactly one batched archived pane query.
+	base.rev++
+	reader.archivedQueries = 0
+	got, err = svc.QueryTurns(QueryFilterSpec{})
+	if err != nil {
+		t.Fatalf("QueryTurns after rev bump: %v", err)
+	}
 	if reader.archivedQueries != 1 {
-		t.Fatalf("expected archived pane Query to be cached once per QueryTurns, got %d", reader.archivedQueries)
+		t.Fatalf("expected archived pane Query to run once after rev invalidation, got %d", reader.archivedQueries)
 	}
 
 	byID := map[string]values.Record{}
@@ -453,5 +464,165 @@ func assertTurnIDs(t *testing.T, set values.RecordSet, want ...string) {
 		if items[i].Ref().ID != w {
 			t.Fatalf("turn[%d] = %s, want %s", i, items[i].Ref().ID, w)
 		}
+	}
+}
+
+func TestQueryTurnsConsecutiveDeduplication(t *testing.T) {
+	t.Parallel()
+
+	reader := newStubReader()
+	paneA := makeRecord("pane", "pA", values.Map{"title": "Alpha"})
+	paneB := makeRecord("pane", "pB", values.Map{"title": "Beta"})
+	reader.add(paneA)
+	reader.add(paneB)
+
+	// Burst of 3 consecutive wakeups on paneA with same prompt within 2 minutes:
+	// - t3 (newest): interrupted, empty response, has doc3
+	// - t2 (middle): done, non-empty response (MUST win!), has doc2
+	// - t1 (oldest): done, empty response, has doc1 + temporal QA at t1+20s
+	t1 := makeRecord("turn", "t1", values.Map{
+		"prompt":     "cards should have diff themes",
+		"response":   "",
+		"pane":       paneA.Ref(),
+		"turnStatus": "done",
+		"startedAt":  "2026-12-18T10:00:00Z",
+		"endedAt":    "2026-12-18T10:00:30Z",
+		"createdAt":  "2026-12-18T10:00:00Z",
+	})
+	t2 := makeRecord("turn", "t2", values.Map{
+		"prompt":     "  cards should have diff themes  ",
+		"response":   "Applied per-pane themes.",
+		"pane":       paneA.Ref(),
+		"turnStatus": "done",
+		"startedAt":  "2026-12-18T10:01:00Z",
+		"endedAt":    "2026-12-18T10:01:30Z",
+		"createdAt":  "2026-12-18T10:01:00Z",
+	})
+	t3 := makeRecord("turn", "t3", values.Map{
+		"prompt":     "cards should have diff themes",
+		"response":   "",
+		"pane":       paneA.Ref(),
+		"turnStatus": "interrupted",
+		"startedAt":  "2026-12-18T10:02:00Z",
+		"endedAt":    "2026-12-18T10:02:10Z",
+		"createdAt":  "2026-12-18T10:02:00Z",
+	})
+	// Distinct turn 2 hours earlier with the SAME prompt must NOT collapse (>30m gap).
+	tOldSame := makeRecord("turn", "t-old", values.Map{
+		"prompt":     "cards should have diff themes",
+		"response":   "Earlier run",
+		"pane":       paneA.Ref(),
+		"turnStatus": "done",
+		"startedAt":  "2026-12-18T08:00:00Z",
+		"endedAt":    "2026-12-18T08:01:00Z",
+		"createdAt":  "2026-12-18T08:00:00Z",
+	})
+	// Different pane with same prompt must NOT collapse.
+	tOtherPane := makeRecord("turn", "t-other-pane", values.Map{
+		"prompt":     "cards should have diff themes",
+		"response":   "Other pane response",
+		"pane":       paneB.Ref(),
+		"turnStatus": "done",
+		"startedAt":  "2026-12-18T10:03:00Z",
+		"endedAt":    "2026-12-18T10:03:10Z",
+		"createdAt":  "2026-12-18T10:03:00Z",
+	})
+	for _, rec := range []values.Record{t1, t2, t3, tOldSame, tOtherPane} {
+		reader.add(rec)
+	}
+
+	doc1 := makeRecord("document", "d1", values.Map{"title": "Doc 1", "filePath": "/tmp/d1.md"})
+	doc2 := makeRecord("document", "d2", values.Map{"title": "Doc 2", "filePath": "/tmp/d2.md"})
+	doc3 := makeRecord("document", "d3", values.Map{"title": "Doc 3", "filePath": "/tmp/d3.md"})
+	qaEarly := makeRecord("question", "q-early", values.Map{
+		"prompt":    "Early Q&A",
+		"answer":    "From t1 window",
+		"pane":      paneA.Ref(),
+		"createdAt": "2026-12-18T10:00:20Z",
+	})
+	for _, rec := range []values.Record{doc1, doc2, doc3, qaEarly} {
+		reader.add(rec)
+	}
+	reader.link(t1.Ref(), "spawnedBy", doc1)
+	reader.link(t2.Ref(), "spawnedBy", doc2)
+	reader.link(t3.Ref(), "spawnedBy", doc3)
+
+	svc := NewService(reader)
+
+	// DedupeTurns=true: t3, t2, t1 collapse into t2 (non-empty response) with ALL 4 dots combined!
+	deduped, err := svc.QueryTurns(QueryFilterSpec{DedupeTurns: true})
+	if err != nil {
+		t.Fatalf("QueryTurns deduped: %v", err)
+	}
+	assertTurnIDs(t, deduped, "t-other-pane", "t2", "t-old")
+	dots := values.RecordTurnDots(deduped.Items()[1])
+	var dotIDs []string
+	for _, d := range dots {
+		dotIDs = append(dotIDs, d.Ref.ID)
+	}
+	if !slices.Equal(dotIDs, []string{"d1", "d2", "d3", "q-early"}) {
+		t.Fatalf("collapsed turn dots = %v, want [d1 d2 d3 q-early]", dotIDs)
+	}
+
+	// DedupeTurns=false (opt-out): all 5 turns returned individually.
+	raw, err := svc.QueryTurns(QueryFilterSpec{DedupeTurns: false})
+	if err != nil {
+		t.Fatalf("QueryTurns raw: %v", err)
+	}
+	assertTurnIDs(t, raw, "t-other-pane", "t3", "t2", "t1", "t-old")
+}
+
+func TestCountTurnsCachingAndZeroRevBypass(t *testing.T) {
+	t.Parallel()
+
+	reader := newStubReader()
+	pane := makeRecord("pane", "p1", values.Map{"title": "Main"})
+	reader.add(pane)
+	base := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	for i := 1; i <= 15; i++ {
+		reader.add(makeRecord("turn", fmt.Sprintf("t%02d", i), values.Map{
+			"prompt":     fmt.Sprintf("Prompt %02d", i),
+			"pane":       pane.Ref(),
+			"turnStatus": "done",
+			"createdAt":  base.Add(time.Duration(i) * time.Minute).Format(time.RFC3339),
+		}))
+	}
+
+	svc := NewService(reader)
+	spec := QueryFilterSpec{Statuses: []string{"done"}, Page: 1, PageSize: 6}
+
+	// QueryTurns populates both filteredCache and countCache.
+	if _, err := svc.QueryTurns(spec); err != nil {
+		t.Fatalf("QueryTurns: %v", err)
+	}
+	hitsBefore := reader.queryHits[turnKind]
+	total, pages, page, err := svc.CountTurns(spec)
+	if err != nil {
+		t.Fatalf("CountTurns: %v", err)
+	}
+	if total != 15 || pages != 3 || page != 1 {
+		t.Fatalf("CountTurns = (%d, %d, %d), want (15, 3, 1)", total, pages, page)
+	}
+	if reader.queryHits[turnKind] != hitsBefore {
+		t.Fatalf("CountTurns re-queried store on warm cache: before=%d after=%d", hitsBefore, reader.queryHits[turnKind])
+	}
+
+	// Page 2 flip must also hit filteredCache with 0 turn queries!
+	spec.Page = 2
+	if _, err := svc.QueryTurns(spec); err != nil {
+		t.Fatalf("QueryTurns page 2: %v", err)
+	}
+	if reader.queryHits[turnKind] != hitsBefore {
+		t.Fatalf("Page 2 re-queried store on warm cache: before=%d after=%d", hitsBefore, reader.queryHits[turnKind])
+	}
+
+	// Rev == 0 (unversioned mock reader) skips cross-call caching for deterministic tests.
+	reader.rev = 0
+	hitsZero := reader.queryHits[turnKind]
+	if _, _, _, err := svc.CountTurns(spec); err != nil {
+		t.Fatalf("CountTurns rev=0: %v", err)
+	}
+	if reader.queryHits[turnKind] != hitsZero+1 {
+		t.Fatalf("expected rev=0 to bypass cross-call cache: before=%d after=%d", hitsZero, reader.queryHits[turnKind])
 	}
 }

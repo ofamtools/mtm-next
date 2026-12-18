@@ -24,6 +24,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/filesystem"
 	"ofam.dev/mtm-next/subsystems/messaging"
 	"ofam.dev/mtm-next/subsystems/pipeline"
+	"ofam.dev/mtm-next/subsystems/promptfeed"
 	"ofam.dev/mtm-next/subsystems/queue"
 	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/refiner"
@@ -53,6 +54,7 @@ type Prototype struct {
 	steps      *steps.Service
 	todo       *todo.Service
 	webproto   *webproto.Service
+	promptFeed *promptfeed.Service
 	activity   *activity.Activity
 	decks      *decks.Decks
 	queue      *queue.Queue
@@ -216,6 +218,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 		config:        cfg,
 		settings:      live,
 		reader:        reader,
+		promptFeed:    promptfeed.New(reader),
 		asyncHost:     opts.asyncHost,
 		pagePreparers: make(map[string]pagePreparer),
 		terminal:      closer,

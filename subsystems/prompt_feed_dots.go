@@ -11,7 +11,6 @@ import (
 
 	"ofam.dev/mtm-next/data"
 	"ofam.dev/mtm-next/subsystems/clipboard"
-	"ofam.dev/mtm-next/subsystems/promptfeed"
 	"ofam.dev/mtm-next/subsystems/shellio"
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -31,7 +30,7 @@ func (p *Prototype) projectPromptFeedTurnDots(route values.Route, subject values
 	if turnRef.IsZero() {
 		return values.NewRecordSet(nil, p.reader), nil
 	}
-	svc := promptfeed.NewService(p.reader)
+	svc := p.promptFeedService()
 	dots, err := svc.DotsForTurn(turnRef)
 	if err != nil {
 		return values.RecordSet{}, err
@@ -111,7 +110,7 @@ func (p *Prototype) dotsForTurnRecord(turn values.Record) []values.TurnDot {
 	if p.reader == nil || turn.Ref().IsZero() {
 		return nil
 	}
-	dots, _ := promptfeed.NewService(p.reader).DotsForTurn(turn.Ref())
+	dots, _ := p.promptFeedService().DotsForTurn(turn.Ref())
 	return dots
 }
 

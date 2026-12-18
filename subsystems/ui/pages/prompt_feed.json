@@ -252,9 +252,11 @@
         "parameter": "harnesses",
         "multiple": true,
         "query": {
-          "kind": "turn"
+          "kind": "harness",
+          "sortBy": "title"
         },
-        "distinctField": "harness",
+        "valueField": "id",
+        "labelField": "title",
         "picker": "multi_picker",
         "pickerMode": "multi-select-browse",
         "suffix": " ▾"

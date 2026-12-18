@@ -17,6 +17,8 @@ type stubReader struct {
 	relatedHits map[values.Ref]int
 	loadHits    map[values.Ref]int
 	queryHits   map[string]int
+	lastQueries map[string]values.QuerySpec
+	rev         int64
 }
 
 func newStubReader() *stubReader {
@@ -27,6 +29,8 @@ func newStubReader() *stubReader {
 		relatedHits: map[values.Ref]int{},
 		loadHits:    map[values.Ref]int{},
 		queryHits:   map[string]int{},
+		lastQueries: map[string]values.QuerySpec{},
+		rev:         1,
 	}
 }
 
@@ -52,6 +56,7 @@ func (r *stubReader) Load(ref values.Ref) (values.Record, error) {
 
 func (r *stubReader) Query(spec values.QuerySpec) (values.RecordSet, error) {
 	r.queryHits[spec.Kind]++
+	r.lastQueries[spec.Kind] = spec
 	return values.NewRecordSet(r.byKind[spec.Kind], r), nil
 }
 
@@ -64,7 +69,7 @@ func (r *stubReader) Schema(kind string) (values.Schema, bool) {
 	return values.Schema{Kind: kind}, true
 }
 
-func (r *stubReader) Rev() int64 { return 1 }
+func (r *stubReader) Rev() int64 { return r.rev }
 
 func makeRecord(kind, id string, fields values.Map) values.Record {
 	return values.NewRecord(values.Ref{Kind: kind, ID: id}, values.Schema{Kind: kind}, fields, nil, nil)
