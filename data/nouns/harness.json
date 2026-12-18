@@ -49,6 +49,11 @@
       "description": "Default model used when this harness runs without an explicit model override"
     },
     {
+      "name": "configurableSettings",
+      "type": "list",
+      "description": "model settings configurable when launching this harness (key, label, options)"
+    },
+    {
       "name": "mcpFlag",
       "type": "list",
       "description": "argv added with the MCP URL ({{mcp_url}}, {{pane_id}})"

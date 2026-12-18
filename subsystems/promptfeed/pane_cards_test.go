@@ -223,3 +223,80 @@ func TestGroupByPaneSortingModes(t *testing.T) {
 	}
 	assertTurnIDs(t, got, "t-alpha", "t-bravo", "t-charlie")
 }
+
+func TestActivePanesOnlyReturnsNonEmptyPanesSortedAndCached(t *testing.T) {
+	t.Parallel()
+
+	reader := newStubReader()
+	// Give Beta a lexicographically smaller ID than Alpha to verify alphabetical title sorting.
+	paneBeta := makeRecord("pane", "p-a-beta", values.Map{"title": "Beta"})
+	paneEmpty := makeRecord("pane", "p-empty", values.Map{"title": "Empty"})
+	paneAlpha := makeRecord("pane", "p-z-alpha", values.Map{"title": "Alpha"})
+	paneArchived := makeRecord("pane", "p-arch", values.Map{"title": "ArchivedOnly"})
+	reader.add(paneBeta)
+	reader.add(paneEmpty)
+	reader.add(paneAlpha)
+	reader.add(paneArchived)
+
+	reader.add(makeRecord("turn", "ta1", values.Map{"prompt": "A1", "pane": paneAlpha.Ref(), "turnStatus": "done"}))
+	reader.add(makeRecord("turn", "ta2", values.Map{"prompt": "A2", "pane": paneAlpha.Ref(), "turnStatus": "done"}))
+	reader.add(makeRecord("turn", "tb1", values.Map{"prompt": "B1", "pane": paneBeta.Ref(), "turnStatus": "running"}))
+	reader.add(makeRecord("turn", "tarch", values.Map{"prompt": "Old", "pane": paneArchived.Ref(), "archiveStatus": "archived"}))
+	reader.add(makeRecord("turn", "tnopane", values.Map{"prompt": "Orphan"}))
+
+	svc := NewService(reader)
+
+	got, err := svc.ActivePanes()
+	if err != nil {
+		t.Fatalf("ActivePanes: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("ActivePanes len = %d, want 2: %+v", len(got), got)
+	}
+	if got[0].Ref().ID != "p-z-alpha" || got[0].Field("title").DisplayText() != "Alpha" || values.Args(got[0].Raw()).Int("turnCount", 0) != 2 {
+		t.Errorf("got[0] = (id=%s, title=%q, turnCount=%d), want (p-z-alpha, Alpha, 2)",
+			got[0].Ref().ID, got[0].Field("title").DisplayText(), values.Args(got[0].Raw()).Int("turnCount", 0))
+	}
+	if got[1].Ref().ID != "p-a-beta" || got[1].Field("title").DisplayText() != "Beta" || values.Args(got[1].Raw()).Int("turnCount", 0) != 1 {
+		t.Errorf("got[1] = (id=%s, title=%q, turnCount=%d), want (p-a-beta, Beta, 1)",
+			got[1].Ref().ID, got[1].Field("title").DisplayText(), values.Args(got[1].Raw()).Int("turnCount", 0))
+	}
+
+	// Second call at same rev must hit cache with zero additional turn queries.
+	hitsBefore := reader.queryHits[turnKind]
+	got[0] = values.Record{} // mutate returned slice to verify clone protection
+	cached, err := svc.ActivePanes()
+	if err != nil {
+		t.Fatalf("ActivePanes cached: %v", err)
+	}
+	if reader.queryHits[turnKind] != hitsBefore {
+		t.Fatalf("ActivePanes re-queried store on warm cache: before=%d after=%d", hitsBefore, reader.queryHits[turnKind])
+	}
+	if len(cached) != 2 || cached[0].Ref().ID != "p-z-alpha" || cached[1].Ref().ID != "p-a-beta" {
+		t.Fatalf("cached ActivePanes corrupted or mismatched: %+v", cached)
+	}
+
+	// Bumping rev invalidates cache and picks up newly active Empty pane.
+	reader.add(makeRecord("turn", "te1", values.Map{"prompt": "E1", "pane": paneEmpty.Ref(), "turnStatus": "done"}))
+	reader.rev++
+	refreshed, err := svc.ActivePanes()
+	if err != nil {
+		t.Fatalf("ActivePanes after rev bump: %v", err)
+	}
+	if reader.queryHits[turnKind] != hitsBefore+1 {
+		t.Fatalf("ActivePanes did not re-query after rev bump: before=%d after=%d", hitsBefore, reader.queryHits[turnKind])
+	}
+	if len(refreshed) != 3 {
+		t.Fatalf("refreshed ActivePanes len = %d, want 3", len(refreshed))
+	}
+	wantTitles := []string{"Alpha", "Beta", "Empty"}
+	wantCounts := []int{2, 1, 1}
+	for i := range wantTitles {
+		if title := refreshed[i].Field("title").DisplayText(); title != wantTitles[i] {
+			t.Errorf("refreshed[%d].title = %q, want %q", i, title, wantTitles[i])
+		}
+		if cnt := values.Args(refreshed[i].Raw()).Int("turnCount", 0); cnt != wantCounts[i] {
+			t.Errorf("refreshed[%d].turnCount = %d, want %d", i, cnt, wantCounts[i])
+		}
+	}
+}

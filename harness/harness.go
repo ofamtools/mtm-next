@@ -37,19 +37,28 @@ const (
 	maxArgvPromptBytes = 64 * 1024
 )
 
+// ConfigurableSetting describes one model setting a harness accepts at launch
+// (for example reasoning/effort level).
+type ConfigurableSetting struct {
+	Key     string   `json:"key"`
+	Label   string   `json:"label,omitempty"`
+	Options []string `json:"options,omitempty"`
+}
+
 // HarnessConfig is a data-driven harness entry stored in harnesses.json.
 type HarnessConfig struct {
-	Name         string            `json:"name"`
-	Label        string            `json:"label,omitempty"`
-	Command      []string          `json:"command,omitempty"`
-	Env          map[string]string `json:"env,omitempty"`
-	HookConfig   map[string]any    `json:"hookConfig,omitempty"`
-	HookArgs     []string          `json:"hookArgs,omitempty"`
-	MCPFlag      []string          `json:"mcpFlag,omitempty"`
-	PromptMode   string            `json:"promptMode,omitempty"`
-	PromptFlag   string            `json:"promptFlag,omitempty"`
-	ModelFlag    string            `json:"modelFlag,omitempty"`
-	DefaultModel string            `json:"defaultModel,omitempty"`
+	Name                 string                `json:"name"`
+	Label                string                `json:"label,omitempty"`
+	Command              []string              `json:"command,omitempty"`
+	Env                  map[string]string     `json:"env,omitempty"`
+	HookConfig           map[string]any        `json:"hookConfig,omitempty"`
+	HookArgs             []string              `json:"hookArgs,omitempty"`
+	MCPFlag              []string              `json:"mcpFlag,omitempty"`
+	PromptMode           string                `json:"promptMode,omitempty"`
+	PromptFlag           string                `json:"promptFlag,omitempty"`
+	ModelFlag            string                `json:"modelFlag,omitempty"`
+	DefaultModel         string                `json:"defaultModel,omitempty"`
+	ConfigurableSettings []ConfigurableSetting `json:"configurableSettings,omitempty"`
 	// SubmitDelayMs is the pause between pasting a prompt into the running
 	// harness and sending Enter (default 150): TUIs that read the Enter as
 	// part of the paste need a longer one.
@@ -86,18 +95,19 @@ type InstalledHarness struct {
 
 // Entry is one resolved picker item produced by MergeInstalled.
 type Entry struct {
-	ID           string            `json:"id"`
-	Name         string            `json:"name"`
-	Label        string            `json:"label,omitempty"`
-	Command      []string          `json:"command"`
-	Env          map[string]string `json:"env,omitempty"`
-	HookConfig   map[string]any    `json:"hookConfig,omitempty"`
-	HookArgs     []string          `json:"hookArgs,omitempty"`
-	MCPFlag      []string          `json:"mcpFlag,omitempty"`
-	PromptMode   string            `json:"promptMode,omitempty"`
-	PromptFlag   string            `json:"promptFlag,omitempty"`
-	ModelFlag    string            `json:"modelFlag,omitempty"`
-	DefaultModel string            `json:"defaultModel,omitempty"`
+	ID                   string                `json:"id"`
+	Name                 string                `json:"name"`
+	Label                string                `json:"label,omitempty"`
+	Command              []string              `json:"command"`
+	Env                  map[string]string     `json:"env,omitempty"`
+	HookConfig           map[string]any        `json:"hookConfig,omitempty"`
+	HookArgs             []string              `json:"hookArgs,omitempty"`
+	MCPFlag              []string              `json:"mcpFlag,omitempty"`
+	PromptMode           string                `json:"promptMode,omitempty"`
+	PromptFlag           string                `json:"promptFlag,omitempty"`
+	ModelFlag            string                `json:"modelFlag,omitempty"`
+	DefaultModel         string                `json:"defaultModel,omitempty"`
+	ConfigurableSettings []ConfigurableSetting `json:"configurableSettings,omitempty"`
 	// SubmitDelayMs: see HarnessConfig.
 	SubmitDelayMs int      `json:"submitDelayMs,omitempty"`
 	Headless      []string `json:"headless,omitempty"`
@@ -677,22 +687,23 @@ func ShellJoin(argv []string) string {
 
 func overlayConfig(base, override HarnessConfig, id string) HarnessConfig {
 	out := HarnessConfig{
-		Name:          id,
-		Label:         base.Label,
-		Command:       slices.Clone(base.Command),
-		HookArgs:      slices.Clone(base.HookArgs),
-		MCPFlag:       slices.Clone(base.MCPFlag),
-		PromptMode:    base.PromptMode,
-		PromptFlag:    base.PromptFlag,
-		ModelFlag:     cmp.Or(override.ModelFlag, base.ModelFlag),
-		DefaultModel:  cmp.Or(override.DefaultModel, base.DefaultModel),
-		SubmitDelayMs: cmp.Or(override.SubmitDelayMs, base.SubmitDelayMs),
-		Headless:      slices.Clone(base.Headless),
-		Shell:         base.Shell,
-		HeadlessStrip: slices.Clone(base.HeadlessStrip),
-		Disabled:      base.Disabled,
-		HookConfig:    cloneMap(base.HookConfig),
-		AliasOf:       cmp.Or(override.AliasOf, base.AliasOf),
+		Name:                 id,
+		Label:                base.Label,
+		Command:              slices.Clone(base.Command),
+		HookArgs:             slices.Clone(base.HookArgs),
+		MCPFlag:              slices.Clone(base.MCPFlag),
+		PromptMode:           base.PromptMode,
+		PromptFlag:           base.PromptFlag,
+		ModelFlag:            cmp.Or(override.ModelFlag, base.ModelFlag),
+		DefaultModel:         cmp.Or(override.DefaultModel, base.DefaultModel),
+		ConfigurableSettings: cloneConfigurableSettings(base.ConfigurableSettings),
+		SubmitDelayMs:        cmp.Or(override.SubmitDelayMs, base.SubmitDelayMs),
+		Headless:             slices.Clone(base.Headless),
+		Shell:                base.Shell,
+		HeadlessStrip:        slices.Clone(base.HeadlessStrip),
+		Disabled:             base.Disabled,
+		HookConfig:           cloneMap(base.HookConfig),
+		AliasOf:              cmp.Or(override.AliasOf, base.AliasOf),
 	}
 	if len(base.Env) > 0 {
 		out.Env = make(map[string]string, len(base.Env))
@@ -726,6 +737,9 @@ func overlayConfig(base, override HarnessConfig, id string) HarnessConfig {
 	if override.PromptFlag != "" {
 		out.PromptFlag = override.PromptFlag
 	}
+	if override.ConfigurableSettings != nil {
+		out.ConfigurableSettings = cloneConfigurableSettings(override.ConfigurableSettings)
+	}
 	if len(override.Headless) > 0 {
 		out.Headless = slices.Clone(override.Headless)
 	}
@@ -746,27 +760,28 @@ func overlayConfig(base, override HarnessConfig, id string) HarnessConfig {
 
 func entryFromConfig(c HarnessConfig, inv InstalledHarness, custom bool, source string) Entry {
 	return Entry{
-		ID:            c.Name,
-		Name:          c.Name,
-		Label:         c.Label,
-		Command:       slices.Clone(c.Command),
-		Env:           maps.Clone(c.Env),
-		HookConfig:    cloneMap(c.HookConfig),
-		HookArgs:      slices.Clone(c.HookArgs),
-		MCPFlag:       slices.Clone(c.MCPFlag),
-		PromptMode:    c.PromptMode,
-		PromptFlag:    c.PromptFlag,
-		ModelFlag:     c.ModelFlag,
-		DefaultModel:  c.DefaultModel,
-		SubmitDelayMs: c.SubmitDelayMs,
-		Headless:      slices.Clone(c.Headless),
-		HeadlessStrip: slices.Clone(c.HeadlessStrip),
-		Executable:    inv.Executable,
-		Installed:     inv.Installed,
-		Configured:    inv.Configured,
-		Custom:        custom,
-		Shell:         c.Shell,
-		Source:        source,
+		ID:                   c.Name,
+		Name:                 c.Name,
+		Label:                c.Label,
+		Command:              slices.Clone(c.Command),
+		Env:                  maps.Clone(c.Env),
+		HookConfig:           cloneMap(c.HookConfig),
+		HookArgs:             slices.Clone(c.HookArgs),
+		MCPFlag:              slices.Clone(c.MCPFlag),
+		PromptMode:           c.PromptMode,
+		PromptFlag:           c.PromptFlag,
+		ModelFlag:            c.ModelFlag,
+		DefaultModel:         c.DefaultModel,
+		ConfigurableSettings: cloneConfigurableSettings(c.ConfigurableSettings),
+		SubmitDelayMs:        c.SubmitDelayMs,
+		Headless:             slices.Clone(c.Headless),
+		HeadlessStrip:        slices.Clone(c.HeadlessStrip),
+		Executable:           inv.Executable,
+		Installed:            inv.Installed,
+		Configured:           inv.Configured,
+		Custom:               custom,
+		Shell:                c.Shell,
+		Source:               source,
 	}
 }
 
@@ -821,9 +836,25 @@ func cloneConfig(h HarnessConfig) HarnessConfig {
 	h.HookConfig = cloneMap(h.HookConfig)
 	h.HookArgs = slices.Clone(h.HookArgs)
 	h.MCPFlag = slices.Clone(h.MCPFlag)
+	h.ConfigurableSettings = cloneConfigurableSettings(h.ConfigurableSettings)
 	h.Headless = slices.Clone(h.Headless)
 	h.HeadlessStrip = slices.Clone(h.HeadlessStrip)
 	return h
+}
+
+func cloneConfigurableSettings(in []ConfigurableSetting) []ConfigurableSetting {
+	if in == nil {
+		return nil
+	}
+	out := make([]ConfigurableSetting, len(in))
+	for i, s := range in {
+		out[i] = ConfigurableSetting{
+			Key:     s.Key,
+			Label:   s.Label,
+			Options: slices.Clone(s.Options),
+		}
+	}
+	return out
 }
 
 func cloneMap(m map[string]any) map[string]any {

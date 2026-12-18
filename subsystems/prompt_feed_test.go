@@ -837,8 +837,6 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 	// Move to rightmost CLI badge (agentProfile) on row 1, then press j -> lands on closest X-axis chip on row 2 (not index 0 of row 2!).
 	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
 	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
-	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
-	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "l"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
 	row1Sel, _ := promptFeedRegion(t, s, "controls").Selected()
 	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "j"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
 	row2Sel, _ := promptFeedRegion(t, s, "controls").Selected()
@@ -990,7 +988,7 @@ func TestPromptFeedCLISettingsGroupingTaskFilterAndNoClip(t *testing.T) {
 			filterIDs = append(filterIDs, rec.Ref().ID)
 		}
 	}
-	wantCLI := []string{"targetPane", "harness", "model", "reasoningLevel", "agentProfile"}
+	wantCLI := []string{"targetPane", "model", "agentProfile"}
 	if !slices.Equal(cliIDs, wantCLI) {
 		t.Fatalf("cli rowGroup = %v, want %v", cliIDs, wantCLI)
 	}
@@ -1009,7 +1007,7 @@ func TestPromptFeedCLISettingsGroupingTaskFilterAndNoClip(t *testing.T) {
 			t.Fatalf("paint width %d: %v", width, err)
 		}
 		rendered := frame.String()
-		for _, want := range []string{"Target:", "Harness:", "Model:", "Reasoning:", "Profile:", "View", "Search", "Pane", "Task", "Tag", "Status", "From", "To", "Newest"} {
+		for _, want := range []string{"Target:", "Model:", "Profile:", "View", "Search", "Pane", "Task", "Tag", "Status", "From", "To", "Newest"} {
 			if !strings.Contains(rendered, want) {
 				t.Errorf("width=%d rendered controls missing %q (clipped!)\n%s", width, want, rendered)
 				break
@@ -1517,5 +1515,214 @@ func TestPromptFeedPanesModePerCardTurnPaging(t *testing.T) {
 	turnRec, _ = contentReg.ViewParams()["turnRecord"].(values.Record)
 	if turnRec.Field("prompt").DisplayText() != "Alpha newest prompt" {
 		t.Fatalf("after L in flipped overlay: prompt=%q, want 'Alpha newest prompt'", turnRec.Field("prompt").DisplayText())
+	}
+}
+
+func selectModalPickerItemByID(t *testing.T, p *subsystems.Prototype, s values.Screen, id string) values.Screen {
+	t.Helper()
+	items := s.Top().Page().Regions()[0].Nav().Items().Items()
+	idx := slices.IndexFunc(items, func(r values.Record) bool {
+		return r.Ref().ID == id
+	})
+	if idx < 0 {
+		ids := make([]string, 0, len(items))
+		for _, r := range items {
+			ids = append(ids, r.Ref().ID)
+		}
+		t.Fatalf("picker missing item %q; available = %v", id, ids)
+	}
+	for range idx {
+		s = listKeys(t, p, s, "j")
+	}
+	return listKeys(t, p, s, "enter")
+}
+
+func TestPromptFeedPaneFilterOnlyNonEmptyAndAutoAddOnSubmit(t *testing.T) {
+	p, ctrl, _, _ := promptFeedPrototype(t)
+	paneAlpha := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Alpha", "harness": "claude"})
+	paneBeta := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Beta", "harness": "codex"})
+	paneEmpty := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Empty Pane", "harness": "claude"})
+
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Alpha turn", "prompt": "Alpha prompt", "response": "Alpha response",
+		"pane": paneAlpha.Ref(), "harness": "claude", "turnStatus": "done",
+		"createdAt": "2026-12-17T10:00:00Z",
+	})
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Beta turn", "prompt": "Beta prompt", "response": "Beta response",
+		"pane": paneBeta.Ref(), "harness": "codex", "turnStatus": "done",
+		"createdAt": "2026-12-17T11:00:00Z",
+	})
+
+	s := openPromptFeed(t, p)
+
+	// 1. Open Pane filter picker -> Alpha and Beta appear; Empty Pane (0 turns) is excluded.
+	controls := promptFeedRegion(t, s, "controls")
+	paneCtrlIdx := slices.IndexFunc(controls.Nav().Items().Items(), func(r values.Record) bool {
+		return r.Ref().ID == "panes"
+	})
+	if paneCtrlIdx < 0 {
+		t.Fatal("panes control not found")
+	}
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/controls")
+	for range paneCtrlIdx {
+		s = listKeys(t, p, s, "l")
+	}
+	pickerScreen := listKeys(t, p, s, "enter")
+	assertViewLayer(t, pickerScreen, "multi_picker", 1)
+	pickerItems := pickerScreen.Top().Page().Regions()[0].Nav().Items().Items()
+	var pickerIDs []string
+	for _, rec := range pickerItems {
+		val := strings.TrimSpace(rec.Field("value").DisplayText())
+		if val == "" {
+			val = rec.Ref().ID
+		}
+		pickerIDs = append(pickerIDs, val)
+	}
+	if !slices.Contains(pickerIDs, paneAlpha.Ref().ID) || !slices.Contains(pickerIDs, paneBeta.Ref().ID) {
+		t.Fatalf("pane filter picker missing Alpha/Beta: %v", pickerIDs)
+	}
+	if slices.Contains(pickerIDs, paneEmpty.Ref().ID) {
+		t.Fatalf("pane filter picker included empty pane %s: %v", paneEmpty.Ref().ID, pickerIDs)
+	}
+	s = listKeys(t, p, pickerScreen, "esc")
+
+	// 2. Filter panes to [Alpha] -> 1 card visible.
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "panes", "value": []string{paneAlpha.Ref().ID}})
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().Len(); got != 1 {
+		t.Fatalf("filtered feed len = %d, want 1", got)
+	}
+
+	// 3. Target Beta in composer and submit -> Beta is auto-added to route.Params["panes"]!
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "targetPane", "value": paneBeta.Ref().ID})
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/composer")
+	s = listKeys(t, p, s, "i")
+	s = searchType(t, p, s, "ping beta")
+	s = listKeys(t, p, s, "esc", "enter")
+	gotPanes := values.Args(s.ActiveRoute().Params).Strings("panes")
+	if !slices.Equal(gotPanes, []string{paneAlpha.Ref().ID, paneBeta.Ref().ID}) {
+		t.Fatalf("after submitting to Beta, panes = %v, want [%s %s]", gotPanes, paneAlpha.Ref().ID, paneBeta.Ref().ID)
+	}
+
+	// 4. Submit to New Pane while panes filter is active -> newly spawned pane ID is auto-added!
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "targetPane", "value": ""})
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/composer")
+	s = listKeys(t, p, s, "i")
+	s = searchType(t, p, s, "spawn fresh worker")
+	s = listKeys(t, p, s, "esc", "enter")
+	if len(ctrl.spawned) != 1 || ctrl.spawned[0].PaneID == "" {
+		t.Fatalf("expected 1 spawned pane with ID, got %+v", ctrl.spawned)
+	}
+	spawnedID := ctrl.spawned[0].PaneID
+	gotPanes = values.Args(s.ActiveRoute().Params).Strings("panes")
+	if !slices.Equal(gotPanes, []string{paneAlpha.Ref().ID, paneBeta.Ref().ID, spawnedID}) {
+		t.Fatalf("after spawning new pane, panes = %v, want [%s %s %s]", gotPanes, paneAlpha.Ref().ID, paneBeta.Ref().ID, spawnedID)
+	}
+}
+
+func TestPromptFeedNestedModelPickerHarnessModelSettings(t *testing.T) {
+	p, _, _, _ := promptFeedPrototype(t)
+	s := openPromptFeed(t, p)
+
+	openModelPicker := func(sc values.Screen) values.Screen {
+		t.Helper()
+		return runPromptFeedCmd(t, p, sc, "promptFeed.pickModel", nil)
+	}
+	modelControlPill := func(sc values.Screen) values.Record {
+		t.Helper()
+		for _, rec := range promptFeedRegion(t, sc, "controls").Nav().Items().Items() {
+			if rec.Ref().ID == "model" {
+				return rec
+			}
+		}
+		t.Fatal("model control pill not found")
+		return values.Record{}
+	}
+
+	// 1. Activate model control -> opens Level 1 nested picker ("Model · Choose Harness").
+	picker := openModelPicker(s)
+	assertViewLayer(t, picker, "modal.picker", 1)
+	if title := values.Args(picker.Top().Page().Route().Params).String("title", ""); title != "Model · Choose Harness" {
+		t.Fatalf("Level 1 title = %q, want 'Model · Choose Harness'", title)
+	}
+
+	// 2. Drill into Claude Code -> Level 2 shows Claude models and excludes GPT-6.2 Sol.
+	picker = selectModalPickerItemByID(t, p, picker, "claude")
+	assertViewLayer(t, picker, "modal.picker", 1)
+	l2Items := picker.Top().Page().Regions()[0].Nav().Items().Items()
+	var l2IDs []string
+	for _, r := range l2Items {
+		l2IDs = append(l2IDs, r.Ref().ID)
+	}
+	for _, want := range []string{"claude-opus-5-5", "claude-fable-5-2", "claude-haiku-5-5", "claude-sonnet"} {
+		if !slices.Contains(l2IDs, want) {
+			t.Fatalf("Claude Level 2 models = %v, missing %q", l2IDs, want)
+		}
+	}
+	if slices.Contains(l2IDs, "gpt-6.2-sol") {
+		t.Fatalf("Claude Level 2 models unexpectedly included Codex model gpt-6.2-sol: %v", l2IDs)
+	}
+
+	// 3. Drill into Claude Opus 5.5 -> Level 3 shows Claude Effort options (low/medium/high/max) without xhigh.
+	picker = selectModalPickerItemByID(t, p, picker, "claude-opus-5-5")
+	assertViewLayer(t, picker, "modal.picker", 1)
+	l3Items := picker.Top().Page().Regions()[0].Nav().Items().Items()
+	var l3IDs []string
+	for _, r := range l3Items {
+		l3IDs = append(l3IDs, r.Ref().ID)
+	}
+	for _, want := range []string{"low", "medium", "high", "max"} {
+		if !slices.Contains(l3IDs, want) {
+			t.Fatalf("Claude Opus Level 3 options = %v, missing %q", l3IDs, want)
+		}
+	}
+	if slices.Contains(l3IDs, "xhigh") {
+		t.Fatalf("Claude Opus Level 3 unexpectedly included Codex-only xhigh: %v", l3IDs)
+	}
+	s = selectModalPickerItemByID(t, p, picker, "high")
+	assertViewLayer(t, s, "prompt_feed", 0)
+	params := values.Args(s.ActiveRoute().Params)
+	if params.String("harness", "") != "claude" || params.String("model", "") != "claude-opus-5-5" || params.String("reasoningLevel", "") != "high" {
+		t.Fatalf("after selecting Claude Opus high: params = %+v", s.ActiveRoute().Params)
+	}
+	pill := modelControlPill(s)
+	if active, _ := pill.Field("active").AsBool(); !active {
+		t.Fatalf("model pill active = false, want true (title=%q)", pill.Title())
+	}
+	for _, want := range []string{"Claude Code", "Claude Opus 5.5", "high"} {
+		if !strings.Contains(pill.Title(), want) {
+			t.Fatalf("model pill title = %q, missing %q", pill.Title(), want)
+		}
+	}
+
+	// 4. Open again -> Claude Code -> Claude Haiku 5.5 -> finishes IMMEDIATELY at Level 2 (no Level 3!).
+	picker = openModelPicker(s)
+	picker = selectModalPickerItemByID(t, p, picker, "claude")
+	s = selectModalPickerItemByID(t, p, picker, "claude-haiku-5-5")
+	assertViewLayer(t, s, "prompt_feed", 0)
+	params = values.Args(s.ActiveRoute().Params)
+	if params.String("harness", "") != "claude" || params.String("model", "") != "claude-haiku-5-5" || params.String("reasoningLevel", "") != "" {
+		t.Fatalf("after selecting Haiku: params = %+v", s.ActiveRoute().Params)
+	}
+
+	// 5. Open again -> Codex -> GPT-6.2 Sol -> Level 3 shows xhigh -> select xhigh!
+	picker = openModelPicker(s)
+	picker = selectModalPickerItemByID(t, p, picker, "codex")
+	picker = selectModalPickerItemByID(t, p, picker, "gpt-6.2-sol")
+	assertViewLayer(t, picker, "modal.picker", 1)
+	s = selectModalPickerItemByID(t, p, picker, "xhigh")
+	assertViewLayer(t, s, "prompt_feed", 0)
+	params = values.Args(s.ActiveRoute().Params)
+	if params.String("harness", "") != "codex" || params.String("model", "") != "gpt-6.2-sol" || params.String("reasoningLevel", "") != "xhigh" {
+		t.Fatalf("after selecting Codex GPT-6.2 Sol xhigh: params = %+v", s.ActiveRoute().Params)
+	}
+
+	// 6. Open again -> select Default (auto) -> clears harness, model, reasoningLevel!
+	picker = openModelPicker(s)
+	s = selectModalPickerItemByID(t, p, picker, "__default__")
+	assertViewLayer(t, s, "prompt_feed", 0)
+	params = values.Args(s.ActiveRoute().Params)
+	if params.String("harness", "") != "" || params.String("model", "") != "" || params.String("reasoningLevel", "") != "" {
+		t.Fatalf("after Default (auto): params = %+v, want all empty", s.ActiveRoute().Params)
 	}
 }

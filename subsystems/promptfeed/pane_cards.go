@@ -128,6 +128,95 @@ func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (v
 	return rec, raw.Int("paneTurnIndex", 0), raw.Int("paneTurnCount", 0), true
 }
 
+// ActivePanes returns only panes that have at least one non-archived turn, sorted
+// alphabetically by resolved title (tie-breaking by pane ID) and cached per store rev.
+func (s *Service) ActivePanes() ([]values.Record, error) {
+	if s == nil || s.reader == nil {
+		return nil, nil
+	}
+	rev, cacheable, paneTitles := s.cacheState()
+	if cacheable {
+		if cached, hit := s.cachedActivePanes(rev); hit {
+			return cached, nil
+		}
+	}
+
+	all, err := s.reader.Query(values.QuerySpec{Kind: turnKind})
+	if err != nil {
+		return nil, err
+	}
+
+	counts := make(map[string]int)
+	origIDs := make(map[string]string)
+	sampleTurns := make(map[string]values.Record)
+	for _, rec := range all.Items() {
+		if strings.EqualFold(fieldText(rec, "archiveStatus"), "archived") {
+			continue
+		}
+		paneRef := turnPaneRef(rec)
+		if paneRef.IsZero() {
+			continue
+		}
+		origID := strings.TrimSpace(paneRef.ID)
+		if origID == "" {
+			continue
+		}
+		lowerID := strings.ToLower(origID)
+		counts[lowerID]++
+		if _, exists := origIDs[lowerID]; !exists {
+			origIDs[lowerID] = origID
+			sampleTurns[lowerID] = rec
+		}
+	}
+
+	if len(counts) > 10 {
+		paneTitles.ensureAllLoaded(s.reader)
+	} else {
+		for _, origID := range origIDs {
+			paneTitles.ensureLoaded(s.reader, values.Ref{Kind: paneKind, ID: origID})
+		}
+	}
+
+	out := make([]values.Record, 0, len(counts))
+	for lowerID, count := range counts {
+		origID := origIDs[lowerID]
+		resolvedTitle := paneTitles.titleOf(origID)
+		if resolvedTitle == "" {
+			sample := sampleTurns[lowerID]
+			if existing := fieldText(sample, values.TurnPaneTitleField); existing != "" && existing != origID {
+				resolvedTitle = existing
+			} else {
+				resolvedTitle = fallbackPaneTitle(sample, origID)
+			}
+		}
+		out = append(out, values.NewRecord(
+			values.Ref{Kind: paneKind, ID: origID},
+			values.Schema{Kind: paneKind},
+			values.Map{
+				"id":        origID,
+				"title":     resolvedTitle,
+				"turnCount": count,
+			},
+			nil,
+			nil,
+		))
+	}
+
+	slices.SortFunc(out, func(a, b values.Record) int {
+		ta := strings.ToLower(fieldText(a, "title"))
+		tb := strings.ToLower(fieldText(b, "title"))
+		if c := strings.Compare(ta, tb); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Ref().ID, b.Ref().ID)
+	})
+
+	if cacheable {
+		s.putActivePanes(rev, out)
+	}
+	return out, nil
+}
+
 func lookupPaneTurnIndex(indices map[string]int, key string) int {
 	if len(indices) == 0 || key == "" {
 		return 0

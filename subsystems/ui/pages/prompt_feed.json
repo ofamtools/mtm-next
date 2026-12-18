@@ -12,6 +12,7 @@
     "harness",
     "model",
     "reasoningLevel",
+    "modelSettings",
     "agentProfile",
     "viewMode",
     "search",
@@ -35,6 +36,7 @@
     "harness": "",
     "model": "",
     "reasoningLevel": "",
+    "modelSettings": {},
     "agentProfile": "",
     "viewMode": "",
     "search": "",
@@ -78,86 +80,18 @@
         "suffix": " ▾"
       },
       {
-        "id": "harness",
-        "rowGroup": "cli",
-        "icon": "⚙",
-        "title": "Harness: default",
-        "selectedTitle": "Harness",
-        "parameter": "harness",
-        "choices": [
-          {
-            "id": "",
-            "title": "Harness: default",
-            "value": ""
-          }
-        ],
-        "query": {
-          "kind": "harness",
-          "sortBy": "title"
-        },
-        "valueField": "id",
-        "labelField": "title",
-        "picker": "modal.picker",
-        "suffix": " ▾"
-      },
-      {
         "id": "model",
         "rowGroup": "cli",
         "icon": "✦",
         "title": "Model: default",
         "selectedTitle": "Model",
-        "parameter": "model",
-        "choices": [
-          {
-            "id": "",
-            "title": "Model: default",
-            "value": ""
-          }
+        "verb": "promptFeed.pickModel",
+        "displayParams": [
+          "harness",
+          "model",
+          "reasoningLevel"
         ],
-        "query": {
-          "kind": "model",
-          "sortBy": "title"
-        },
-        "valueField": "id",
-        "labelField": "title",
-        "picker": "modal.picker",
-        "suffix": " ▾"
-      },
-      {
-        "id": "reasoningLevel",
-        "rowGroup": "cli",
-        "icon": "◈",
-        "title": "Reasoning: default",
-        "selectedTitle": "Reasoning",
-        "parameter": "reasoningLevel",
-        "choices": [
-          {
-            "id": "",
-            "title": "Reasoning: default",
-            "value": ""
-          },
-          {
-            "id": "low",
-            "title": "Low",
-            "value": "low"
-          },
-          {
-            "id": "medium",
-            "title": "Medium",
-            "value": "medium"
-          },
-          {
-            "id": "high",
-            "title": "High",
-            "value": "high"
-          },
-          {
-            "id": "xhigh",
-            "title": "XHigh",
-            "value": "xhigh"
-          }
-        ],
-        "picker": "modal.picker",
+        "activeTone": "info",
         "suffix": " ▾"
       },
       {
@@ -227,10 +161,7 @@
         "selectedTitle": "Pane",
         "parameter": "panes",
         "multiple": true,
-        "query": {
-          "kind": "pane",
-          "sortBy": "title"
-        },
+        "projection": "promptFeed.activePanes",
         "valueField": "id",
         "labelField": "title",
         "picker": "multi_picker",

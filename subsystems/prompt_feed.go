@@ -19,11 +19,13 @@ func (p *Prototype) registerPromptFeedProjections() {
 	p.ui.RegisterCollectionProjection("promptFeed.turnDots", p.projectPromptFeedTurnDots)
 	p.ui.RegisterCollectionProjection("promptFeed.pagination", p.projectPromptFeedPagination)
 	p.ui.RegisterCollectionProjection("promptFeed.activeFilters", p.projectPromptFeedActiveFilters)
+	p.ui.RegisterCollectionProjection("promptFeed.activePanes", p.projectPromptFeedActivePanes)
 }
 
 // registerPromptFeedSteps registers all Prompt Feed, Turn, and Artifact Dot verbs.
 func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	steps["promptFeed.submit"] = p.stepPromptFeedSubmit
+	steps["promptFeed.pickModel"] = p.stepPromptFeedPickModel
 	steps["promptFeed.clearFilters"] = p.stepPromptFeedClearFilters
 	steps["promptFeed.removeActiveFilter"] = p.stepPromptFeedRemoveActiveFilter
 	steps["promptFeed.stepDown"] = p.stepPromptFeedStepDown
@@ -493,11 +495,13 @@ func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) v
 	agentProfile := strings.TrimSpace(cmp.Or(args.String("agentProfile", ""), routeParams.String("agentProfile", "")))
 
 	var message string
+	var submittedPaneID string
 	if targetPane != "" {
 		rs = p.stepPaneSend(rs, values.Args{"pane": targetPane, "text": text, "enter": true})
 		if rs.Err() != nil {
 			return rs
 		}
+		submittedPaneID = strings.TrimPrefix(targetPane, data.KindPane+":")
 		message = "Sent prompt to " + p.promptFeedPaneLabel(targetPane)
 	} else {
 		spawnArgs := values.Args{"prompt": text}
@@ -531,9 +535,13 @@ func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) v
 		if out, ok := rs.Value("$prev"); ok {
 			if m, ok := out.(values.Map); ok {
 				if paneMap, ok := m["pane"].(values.Map); ok {
+					submittedPaneID = strings.TrimPrefix(strings.TrimSpace(values.Args(paneMap).String("id", "")), data.KindPane+":")
 					if paneTitle := values.Args(paneMap).String("title", ""); paneTitle != "" {
 						message = "Spawned " + paneTitle
 					}
+				}
+				if submittedPaneID == "" {
+					submittedPaneID = strings.TrimPrefix(strings.TrimSpace(values.Args(m).String("id", "")), data.KindPane+":")
 				}
 			}
 		}
@@ -542,7 +550,14 @@ func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) v
 	screen := rs.Screen().UpdateFocusedText(func(t values.TextInput) values.TextInput {
 		return t.Clear().EnterNormal()
 	})
-	if refreshed, err := screen.RefreshTop(); err == nil {
+	if updatedRoute, changed := autoIncludeSubmittedPane(page.Route(), submittedPaneID); changed {
+		_, focusedRegion := screen.Top().Page().FocusedLeaf()
+		if adopted, err := p.adoptPromptFeedRoute(rs.WithScreen(screen), focusedRegion.ID(), updatedRoute, "composer"); err == nil {
+			screen = adopted.UpdateFocusedText(func(t values.TextInput) values.TextInput {
+				return t.Clear().EnterNormal()
+			})
+		}
+	} else if refreshed, err := screen.RefreshTop(); err == nil {
 		screen = refreshed
 	}
 	return notify(rs.WithScreen(screen), message, "success")

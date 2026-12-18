@@ -131,7 +131,15 @@ func (p *Prototype) stepPromptReplySubmit(rs values.RunState, args values.Args) 
 	if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_reply_overlay" {
 		screen = screen.Pop()
 	}
-	if refreshed, err := screen.RefreshTop(); err == nil {
+	if topPage, topRegion := screen.Top().Page().FocusedLeaf(); topPage.Route().View == "prompt_feed" {
+		if updatedRoute, changed := autoIncludeSubmittedPane(topPage.Route(), paneID); changed {
+			if adopted, err := p.adoptPromptFeedRoute(rs.WithScreen(screen), topRegion.ID(), updatedRoute, ""); err == nil {
+				screen = adopted
+			}
+		} else if refreshed, err := screen.RefreshTop(); err == nil {
+			screen = refreshed
+		}
+	} else if refreshed, err := screen.RefreshTop(); err == nil {
 		screen = refreshed
 	}
 	msg := "Sent reply to " + label

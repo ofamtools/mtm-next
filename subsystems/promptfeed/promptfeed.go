@@ -2,6 +2,7 @@
 package promptfeed
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,13 +30,15 @@ func (e filteredCacheEntry) allFields() []values.Field { return e.fields }
 
 // Service queries turns for the Prompt Feed and lazily hydrates pane titles and deliverable dots.
 type Service struct {
-	reader        values.GraphReader
-	now           func() time.Time
-	mu            sync.Mutex
-	cacheRev      int64
-	paneCache     *paneTitleCache
-	filteredCache map[string]filteredCacheEntry
-	countCache    map[string]int
+	reader            values.GraphReader
+	now               func() time.Time
+	mu                sync.Mutex
+	cacheRev          int64
+	paneCache         *paneTitleCache
+	filteredCache     map[string]filteredCacheEntry
+	countCache        map[string]int
+	activePanes       []values.Record
+	activePanesLoaded bool
 }
 
 // New constructs a Prompt Feed Service over a GraphReader.
@@ -63,6 +66,8 @@ func (s *Service) cacheState() (int64, bool, *paneTitleCache) {
 		s.paneCache = newPaneTitleCache()
 		s.filteredCache = map[string]filteredCacheEntry{}
 		s.countCache = map[string]int{}
+		s.activePanes = nil
+		s.activePanesLoaded = false
 	}
 	return rev, true, s.paneCache
 }
@@ -125,6 +130,31 @@ func (s *Service) putCount(rev int64, key string, total int) {
 		s.countCache = map[string]int{}
 	}
 	s.countCache[key] = total
+}
+
+func (s *Service) cachedActivePanes(rev int64) ([]values.Record, bool) {
+	if s == nil || rev == 0 {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cacheRev != rev || !s.activePanesLoaded {
+		return nil, false
+	}
+	return slices.Clone(s.activePanes), true
+}
+
+func (s *Service) putActivePanes(rev int64, panes []values.Record) {
+	if s == nil || rev == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cacheRev != rev {
+		return
+	}
+	s.activePanes = slices.Clone(panes)
+	s.activePanesLoaded = true
 }
 
 type turnGroup struct {
