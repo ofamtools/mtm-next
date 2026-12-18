@@ -128,8 +128,9 @@ func (s *Service) putCount(rev int64, key string, total int) {
 }
 
 type turnGroup struct {
-	winner  values.Record
-	members []values.Record
+	winner        values.Record
+	members       []values.Record
+	paneTurnCount int
 }
 
 func newSingleTurnGroup(rec values.Record) turnGroup {
@@ -142,6 +143,12 @@ func newTurnGroup(winner values.Record, members []values.Record) turnGroup {
 
 func (g turnGroup) winnerRecord() values.Record    { return g.winner }
 func (g turnGroup) memberRecords() []values.Record { return g.members }
+func (g turnGroup) paneCount() int                 { return g.paneTurnCount }
+
+func (g turnGroup) withPaneCount(n int) turnGroup {
+	g.paneTurnCount = n
+	return g
+}
 
 func (g turnGroup) timeWindow(now time.Time) (time.Time, time.Time, bool) {
 	var minStart, maxEnd time.Time

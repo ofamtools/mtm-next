@@ -38,6 +38,8 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["promptFeed.prevPage"] = p.stepPromptFeedPrevPage
 	steps["promptFeed.nextPage"] = p.stepPromptFeedNextPage
 	steps["promptFeed.activatePagination"] = p.stepPromptFeedActivatePagination
+	steps["promptFeed.toggleViewMode"] = p.stepPromptFeedToggleViewMode
+	steps["promptReply.submit"] = p.stepPromptReplySubmit
 	steps["turn.continue"] = p.stepTurnContinue
 	steps["turn.reply"] = p.stepTurnContinue
 	steps["turn.steer"] = p.stepTurnSteer
@@ -119,6 +121,7 @@ func (p *Prototype) promptFeedQuerySpec(route values.Route) promptfeed.QueryFilt
 		Page:        max(1, args.Int("page", 1)),
 		PageSize:    p.promptFeedPageSize(args, p.promptFeedViewportHeight(args)),
 		DedupeTurns: dedupe,
+		GroupByPane: p.promptFeedViewMode(route) == "panes",
 	}
 }
 
@@ -222,7 +225,16 @@ func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Rec
 	if hasNext {
 		nextTone = "accent"
 	}
-	statusTitle := fmt.Sprintf("Page %d / %d · %d turns", page, totalPages, totalItems)
+	unit := "turns"
+	if spec.GroupByPane {
+		unit = "panes"
+		if totalItems == 1 {
+			unit = "pane"
+		}
+	} else if totalItems == 1 {
+		unit = "turn"
+	}
+	statusTitle := fmt.Sprintf("Page %d / %d · %d %s", page, totalPages, totalItems, unit)
 	if totalPages > 1 {
 		statusTone = "info"
 		switch {
@@ -708,89 +720,11 @@ func (p *Prototype) stepPromptFeedPageDelta(rs values.RunState, delta int) value
 }
 
 func (p *Prototype) stepTurnContinue(rs values.RunState, args values.Args) values.RunState {
-	turn, err := p.resolvePromptFeedTurn(rs, args)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	paneRef, err := resolveTurnPaneRef(turn)
-	if err != nil {
-		return rs.Fail(err)
-	}
-
-	screen := rs.Screen()
-	if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_card_overlay" {
-		screen = screen.Pop()
-	}
-	page, region := screen.Top().Page().FocusedLeaf()
-	if page.Route().View == "prompt_feed" {
-		route := clonePromptFeedRoute(page)
-		route.Params["targetPane"] = paneRef.ID
-		route.Params["dotFocusTurn"] = ""
-		route.Params["dotFocusIdx"] = -1
-		route.Params["feedMode"] = "prompt-feed-cards"
-		screen, err = p.adoptPromptFeedRoute(rs.WithScreen(screen), region.ID(), route, "composer")
-		if err != nil {
-			return rs.Fail(err)
-		}
-		screen = screen.UpdateFocusedText(values.TextInput.EnterInsert)
-		return notify(rs.WithScreen(screen), "Replying to "+p.promptFeedPaneLabel(paneRef.ID), "info")
-	}
-
-	text := strings.TrimSpace(cmp.Or(args.String("text", ""), args.String("message", "")))
-	if text == "" {
-		if v, ok := rs.Value("input"); ok {
-			text = strings.TrimSpace(fmt.Sprint(v))
-		}
-	}
-	if text == "" {
-		return rs.WithScreen(screen).Invoke(values.Command{
-			Verb: "input.open",
-			Args: values.Args{
-				"label":       "Reply to " + p.promptFeedPaneLabel(paneRef.ID),
-				"submitVerb":  "turn.continue",
-				"submitField": "text",
-				"ref":         turn.Ref(),
-			},
-		})
-	}
-	rs = p.stepPaneSend(rs.WithScreen(screen), values.Args{"pane": paneRef.ID, "text": text, "enter": true})
-	if rs.Err() != nil {
-		return rs
-	}
-	return notify(rs, "Sent reply to "+p.promptFeedPaneLabel(paneRef.ID), "success")
+	return p.stepTurnPromptAction(rs, args, "reply")
 }
 
 func (p *Prototype) stepTurnSteer(rs values.RunState, args values.Args) values.RunState {
-	turn, err := p.resolvePromptFeedTurn(rs, args)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	paneRef, err := resolveTurnPaneRef(turn)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	text := strings.TrimSpace(cmp.Or(args.String("text", ""), args.String("message", "")))
-	if text == "" {
-		if v, ok := rs.Value("input"); ok {
-			text = strings.TrimSpace(fmt.Sprint(v))
-		}
-	}
-	if text == "" {
-		return rs.Invoke(values.Command{
-			Verb: "input.open",
-			Args: values.Args{
-				"label":       "Steer " + p.promptFeedPaneLabel(paneRef.ID),
-				"submitVerb":  "turn.steer",
-				"submitField": "text",
-				"ref":         turn.Ref(),
-			},
-		})
-	}
-	rs = p.stepPaneSend(rs, values.Args{"pane": paneRef.ID, "text": text, "enter": true})
-	if rs.Err() != nil {
-		return rs
-	}
-	return notify(rs, "Steered "+p.promptFeedPaneLabel(paneRef.ID), "success")
+	return p.stepTurnPromptAction(rs, args, "steer")
 }
 
 func (p *Prototype) stepTurnViewTerminal(rs values.RunState, args values.Args) values.RunState {

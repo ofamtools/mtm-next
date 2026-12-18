@@ -232,6 +232,16 @@ func isRecordPinned(rec values.Record) bool {
 	return strings.EqualFold(strings.TrimSpace(rec.Field("pinStatus").DisplayText()), "pinned")
 }
 
+func paneTurnCountOf(rec values.Record) int {
+	if n := values.Args(rec.Raw()).Int("paneTurnCount", 0); n > 0 {
+		return n
+	}
+	if n, ok := rec.Field("paneTurnCount").Value.(int64); ok && n > 0 {
+		return int(n)
+	}
+	return 0
+}
+
 func turnReasoningLevel(rec values.Record) string {
 	for _, field := range []string{"reasoningLevel", "reasoning", "reasoningEffort"} {
 		if val := singleLineText(rec.Field(field).DisplayText()); val != "" {
@@ -297,22 +307,29 @@ func buildStructuredCardTitleRuns(
 		)
 	}
 
-	icon, _, iconTone := turnStatusBadge(rec)
-	if icon == "" {
-		icon, iconTone = recordStatusIcon(rec)
-	}
-	if icon == "" {
-		icon = spec.Icon
-		iconTone = accent
-	}
-	if iconTone == "" {
-		iconTone = "accent"
-	}
-	if icon != "" {
+	if isTurnWorking(rec) {
 		runs = append(runs,
-			ochazukeui.InlineRun{Kind: "badge", Label: " " + icon + " ", Tone: iconTone},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ▶ Working… ", Tone: "success"},
 			ochazukeui.InlineRun{Text: " "},
 		)
+	} else {
+		icon, _, iconTone := turnStatusBadge(rec)
+		if icon == "" {
+			icon, iconTone = recordStatusIcon(rec)
+		}
+		if icon == "" {
+			icon = spec.Icon
+			iconTone = accent
+		}
+		if iconTone == "" {
+			iconTone = "accent"
+		}
+		if icon != "" {
+			runs = append(runs,
+				ochazukeui.InlineRun{Kind: "badge", Label: " " + icon + " ", Tone: iconTone},
+				ochazukeui.InlineRun{Text: " "},
+			)
+		}
 	}
 
 	headTitle := resolveTurnPaneTitle(rec, fallbackTitle)
@@ -370,6 +387,12 @@ func buildStructuredCardTitleRuns(
 			runs = append(runs, ochazukeui.InlineRun{Text: " · " + ts, Tone: "muted"})
 			break
 		}
+	}
+	if cnt := paneTurnCountOf(rec); cnt > 1 {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: fmt.Sprintf(" %d turns ", cnt), Tone: "muted"},
+		)
 	}
 
 	for _, b := range extraBadges {

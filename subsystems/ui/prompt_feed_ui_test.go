@@ -1057,3 +1057,84 @@ func TestComposerLinePositionFacts(t *testing.T) {
 	check("multiline-middle", "line1\nline2\nline3", 8, false, false)
 	check("multiline-last", "line1\nline2\nline3", 14, false, true)
 }
+
+func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
+	views := NewViewRegistry(nil)
+	schema := turnSchemaForTest()
+	now := time.Date(2026, 12, 18, 1, 13, 46, 0, time.UTC)
+
+	workingTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-work"}, schema, values.Map{
+		"prompt":                  "Run live pane feed verification",
+		"response":                "",
+		"turnStatus":              "running",
+		"pane":                    values.Ref{Kind: "pane", ID: "p-work"},
+		values.TurnPaneTitleField: "Active Worker",
+		"harness":                 "claude-fable",
+		"startedAt":               "2026-12-18T01:12:46Z",
+		"paneTurnCount":           4,
+	}, nil, nil)
+
+	doneSingleTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-done"}, schema, values.Map{
+		"prompt":                  "Completed single turn",
+		"response":                "Finished cleanly.",
+		"turnStatus":              "done",
+		"pane":                    values.Ref{Kind: "pane", ID: "p-done"},
+		values.TurnPaneTitleField: "Idle Worker",
+		"paneTurnCount":           1,
+	}, nil, nil)
+
+	set := values.NewRecordSet([]values.Record{workingTurn, doneSingleTurn}, nil)
+	node, err := views.Build("cards", values.ViewInput{
+		Set: &set,
+		Params: values.Map{
+			"id":            "pf",
+			"now":           now,
+			"cardColorBy":   "pane",
+			"promptLines":   2,
+			"responseLines": 5,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build cards: %v", err)
+	}
+	if len(node.Children) != 2 {
+		t.Fatalf("cards count = %d, want 2", len(node.Children))
+	}
+
+	workCard := node.Children[0]
+	if got := workCard.Props["cardAccent"]; got != "success" {
+		t.Errorf("working cardAccent = %v, want success", got)
+	}
+	if got := workCard.Props["cardBorder"]; got != "double" {
+		t.Errorf("working cardBorder = %v, want double", got)
+	}
+	workRuns, _ := workCard.Props["titleRuns"].([]ochazukeui.InlineRun)
+	foundWorkingBadge := false
+	foundTurnCountBadge := false
+	for _, r := range workRuns {
+		if r.Kind == "badge" && r.Label == " ▶ Working… " && r.Tone == "success" {
+			foundWorkingBadge = true
+		}
+		if r.Kind == "badge" && r.Label == " 4 turns " && r.Tone == "muted" {
+			foundTurnCountBadge = true
+		}
+	}
+	if !foundWorkingBadge {
+		t.Errorf("working card missing ' ▶ Working… ' success badge, runs=%+v", workRuns)
+	}
+	if !foundTurnCountBadge {
+		t.Errorf("working card missing ' 4 turns ' muted badge, runs=%+v", workRuns)
+	}
+
+	doneCard := node.Children[1]
+	if got, exists := doneCard.Props["cardBorder"]; exists {
+		t.Errorf("non-working card should not set cardBorder override, got %v", got)
+	}
+	doneHead, _, _ := ochazukeui.CompileInlineRuns(doneCard.Props["titleRuns"].([]ochazukeui.InlineRun), -1)
+	if strings.Contains(doneHead, "Working…") {
+		t.Errorf("done card should not show Working… badge: %q", doneHead)
+	}
+	if strings.Contains(doneHead, "1 turns") {
+		t.Errorf("single-turn pane should omit turns pill: %q", doneHead)
+	}
+}

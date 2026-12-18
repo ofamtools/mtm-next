@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -238,6 +239,7 @@ func TestPromptFeedFiltersSortingClearAndPagination(t *testing.T) {
 	}
 
 	// Pagination: max 10 items on page 1, 3 items on page 2.
+	setSetting(t, p, "promptFeed.viewMode", "turns")
 	setSetting(t, p, "promptFeed.fitViewport", false)
 	s := openPromptFeed(t, p)
 
@@ -531,20 +533,53 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 		t.Fatalf("y copied %q, want %q", clip.text, htmlPath)
 	}
 
-	// turn.continue (c) inside overlay pops overlay, targets turn's pane, focuses composer in insert mode.
-	continued := listKeys(t, p, s, "c")
-	assertViewLayer(t, continued, "prompt_feed", 0)
-	if got := values.Args(continued.ActiveRoute().Params).String("targetPane", ""); got != pane.Ref().ID {
-		t.Fatalf("turn.continue targetPane = %q, want %q", got, pane.Ref().ID)
+	// turn.continue (c) inside flipped overlay opens prompt_reply_overlay at Z=2 in insert mode titled "✦ Reply to Builder Pane".
+	replyFromOverlay := listKeys(t, p, s, "c")
+	assertViewLayer(t, replyFromOverlay, "prompt_reply_overlay", 2)
+	replyComposer := promptFeedRegion(t, replyFromOverlay, "composer")
+	if got := values.Args(replyComposer.ViewParams()).String("title", ""); got != "✦ Reply to Builder Pane" {
+		t.Fatalf("reply overlay title = %q, want %q", got, "✦ Reply to Builder Pane")
 	}
-	if !strings.HasSuffix(continued.Top().Page().FocusID(), "/composer") {
-		t.Fatalf("turn.continue focus = %q, want composer", continued.Top().Page().FocusID())
+	if in, ok := replyComposer.Input(); !ok || in.Mode() != "insert" {
+		t.Fatalf("reply overlay did not start in insert mode: ok=%v mode=%q", ok, in.Mode())
 	}
-	if in, ok := promptFeedRegion(t, continued, "composer").Input(); !ok || in.Mode() != "insert" {
-		t.Fatalf("turn.continue did not enter insert mode on composer: ok=%v mode=%q", ok, in.Mode())
+	// Esc -> prompt-reply-composer normal keeping text; Esc again -> closes cleanly back to prompt_card_overlay.
+	replyDraft := searchType(t, p, replyFromOverlay, "draft line")
+	replyNormal := listKeys(t, p, replyDraft, "esc")
+	assertViewLayer(t, replyNormal, "prompt_reply_overlay", 2)
+	if in, _ := promptFeedRegion(t, replyNormal, "composer").Input(); in.Mode() != "prompt-reply-composer" || in.Value() != "draft line" {
+		t.Fatalf("Esc in insert mode: mode=%q value=%q, want prompt-reply-composer / 'draft line'", in.Mode(), in.Value())
+	}
+	closedReply := listKeys(t, p, replyNormal, "esc")
+	assertViewLayer(t, closedReply, "prompt_card_overlay", 1)
+	if len(ctrl.sent) != 0 {
+		t.Fatalf("Esc close unexpectedly sent: %+v", ctrl.sent)
 	}
 
-	// turn.steer sends steer instruction directly to the turn's pane.
+	// Typing + Enter inside prompt_reply_overlay (via r) sends to pane and pops back to prompt_card_overlay.
+	replySent := listKeys(t, p, s, "r")
+	assertViewLayer(t, replySent, "prompt_reply_overlay", 2)
+	replySent = searchType(t, p, replySent, "follow up from card")
+	replySent = listKeys(t, p, replySent, "enter")
+	assertViewLayer(t, replySent, "prompt_card_overlay", 1)
+	if len(ctrl.sent) != 1 || ctrl.sent[0].paneID != pane.Ref().ID || ctrl.sent[0].text != "follow up from card" || !ctrl.sent[0].enter {
+		t.Fatalf("reply overlay enter sent = %+v, want 'follow up from card' to %s", ctrl.sent, pane.Ref().ID)
+	}
+
+	// s inside flipped overlay opens prompt_reply_overlay titled "✦ Steer Builder Pane", typing + Enter sends steer instruction.
+	steerFromOverlay := listKeys(t, p, s, "s")
+	assertViewLayer(t, steerFromOverlay, "prompt_reply_overlay", 2)
+	if got := values.Args(promptFeedRegion(t, steerFromOverlay, "composer").ViewParams()).String("title", ""); got != "✦ Steer Builder Pane" {
+		t.Fatalf("steer overlay title = %q, want %q", got, "✦ Steer Builder Pane")
+	}
+	steerFromOverlay = searchType(t, p, steerFromOverlay, "steer from card")
+	steerFromOverlay = listKeys(t, p, steerFromOverlay, "enter")
+	assertViewLayer(t, steerFromOverlay, "prompt_card_overlay", 1)
+	if len(ctrl.sent) != 2 || ctrl.sent[1].paneID != pane.Ref().ID || ctrl.sent[1].text != "steer from card" {
+		t.Fatalf("steer overlay enter sent = %+v, want 'steer from card' to %s", ctrl.sent, pane.Ref().ID)
+	}
+
+	// Programmatic turn.steer with explicit text sends directly to the turn's pane without opening overlay.
 	_ = runPromptFeedCmd(t, p, s, "turn.steer", values.Args{"ref": turn.Ref(), "text": "focus on tests"})
 	if len(ctrl.sent) == 0 || ctrl.sent[len(ctrl.sent)-1].paneID != pane.Ref().ID || ctrl.sent[len(ctrl.sent)-1].text != "focus on tests" {
 		t.Fatalf("turn.steer sent = %+v, want 'focus on tests' to %s", ctrl.sent, pane.Ref().ID)
@@ -589,6 +624,9 @@ func TestPromptFeedSettingsAndStickyFooterOptOut(t *testing.T) {
 	if got := settings.String("promptFeed.cardColorBy", ""); got != "pane" {
 		t.Errorf("promptFeed.cardColorBy = %q, want pane", got)
 	}
+	if got := settings.String("promptFeed.viewMode", ""); got != "panes" {
+		t.Errorf("promptFeed.viewMode = %q, want panes", got)
+	}
 
 	for _, enabled := range []bool{true, false} {
 		setSetting(t, p, "promptFeed.showFooter", enabled)
@@ -632,6 +670,7 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 		turns = append(turns, rec)
 	}
 
+	setSetting(t, p, "promptFeed.viewMode", "turns")
 	setSetting(t, p, "promptFeed.fitViewport", false)
 	s := openPromptFeed(t, p)
 
@@ -773,8 +812,8 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 	row1Sel, _ := promptFeedRegion(t, s, "controls").Selected()
 	s, _, _, _ = p.Step(s, values.KeyEvent{Key: "j"}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
 	row2Sel, _ := promptFeedRegion(t, s, "controls").Selected()
-	if row2Sel.Field("rowGroup").DisplayText() != "filter" || row2Sel.Ref().ID == "search" {
-		t.Fatalf("2D spatial j from right-side CLI badge %q landed on %q (group=%q), expected a right-side filter badge (not leftmost 'search')",
+	if row2Sel.Field("rowGroup").DisplayText() != "filter" || row2Sel.Ref().ID == "viewMode" || row2Sel.Ref().ID == "search" {
+		t.Fatalf("2D spatial j from right-side CLI badge %q landed on %q (group=%q), expected a right-side filter badge (not leftmost 'viewMode'/'search')",
 			row1Sel.Ref().ID, row2Sel.Ref().ID, row2Sel.Field("rowGroup").DisplayText())
 	}
 }
@@ -885,12 +924,12 @@ func TestPromptFeedCLISettingsGroupingTaskFilterAndNoClip(t *testing.T) {
 	if !slices.Equal(cliIDs, wantCLI) {
 		t.Fatalf("cli rowGroup = %v, want %v", cliIDs, wantCLI)
 	}
-	wantFilter := []string{"search", "panes", "tasks", "tags", "harnesses", "statuses", "fromDate", "toDate", "sort"}
+	wantFilter := []string{"viewMode", "search", "panes", "tasks", "tags", "harnesses", "statuses", "fromDate", "toDate", "sort"}
 	if !slices.Equal(filterIDs, wantFilter) {
 		t.Fatalf("filter rowGroup = %v, want %v", filterIDs, wantFilter)
 	}
 
-	// Render at 120x48 and 90x48: verify ALL badges (including Task, From, To, Newest) are visible with zero clipping!
+	// Render at 120x48 and 90x48: verify ALL badges (including View, Task, From, To, Newest) are visible with zero clipping!
 	for _, width := range []int{120, 90} {
 		frame, err := p.Rendering().Paint(p.UI().Project(s), values.RenderTarget{
 			Surface: values.SurfaceText,
@@ -900,7 +939,7 @@ func TestPromptFeedCLISettingsGroupingTaskFilterAndNoClip(t *testing.T) {
 			t.Fatalf("paint width %d: %v", width, err)
 		}
 		rendered := frame.String()
-		for _, want := range []string{"Target:", "Harness:", "Model:", "Reasoning:", "Profile:", "Search", "Pane", "Task", "Tag", "Status", "From", "To", "Newest"} {
+		for _, want := range []string{"Target:", "Harness:", "Model:", "Reasoning:", "Profile:", "View", "Search", "Pane", "Task", "Tag", "Status", "From", "To", "Newest"} {
 			if !strings.Contains(rendered, want) {
 				t.Errorf("width=%d rendered controls missing %q (clipped!)\n%s", width, want, rendered)
 				break
@@ -951,6 +990,7 @@ func TestPromptFeedStarCardAndFrontCardDotModeAndActionPicker(t *testing.T) {
 	_, _ = doc.Relate(data.RelSpawnedBy, turnWithDots.Ref())
 	_, _ = link.Relate(data.RelSpawnedBy, turnWithDots.Ref())
 
+	setSetting(t, p, "promptFeed.viewMode", "turns")
 	s := openPromptFeed(t, p)
 	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
 
@@ -1072,5 +1112,253 @@ func TestPromptFeedAsyncLoadMountsComposerAndAllowsTyping(t *testing.T) {
 	in, _ = promptFeedRegion(t, s, "composer").Input()
 	if in.Mode() != "prompt-composer" || in.Value() != "hello async prompt" {
 		t.Fatalf("after typing + ctrl+[: mode=%q value=%q", in.Mode(), in.Value())
+	}
+}
+
+func TestPromptFeedPanesModeMultiSelectAndMultilineReplyOverlay(t *testing.T) {
+	p, ctrl, _, _ := promptFeedPrototype(t)
+	paneAlpha := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Alpha Pane", "harness": "claude-fable"})
+	paneBeta := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Beta Pane", "harness": "codex-sol"})
+	paneGamma := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Gamma Pane", "harness": "claude-opus"})
+
+	baseTime := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	seedTurn := func(pane values.Record, harness, title string, offsetHours int) values.Record {
+		ts := baseTime.Add(time.Duration(offsetHours) * time.Hour).Format(time.RFC3339)
+		return mustCreate(t, p.Records(), data.KindTurn, values.Map{
+			"title":      title,
+			"prompt":     title,
+			"response":   "Response for " + title,
+			"pane":       pane.Ref(),
+			"harness":    harness,
+			"turnStatus": "done",
+			"createdAt":  ts,
+		})
+	}
+
+	_ = seedTurn(paneAlpha, "claude-fable", "Alpha old", 1)
+	alphaNewest := seedTurn(paneAlpha, "claude-fable", "Alpha newest", 4)
+	_ = seedTurn(paneBeta, "codex-sol", "Beta old", 2)
+	betaNewest := seedTurn(paneBeta, "codex-sol", "Beta newest", 5)
+	_ = seedTurn(paneGamma, "claude-opus", "Gamma old", 3)
+	gammaNewest := seedTurn(paneGamma, "claude-opus", "Gamma newest", 6)
+
+	setSetting(t, p, "promptFeed.fitViewport", false)
+	s := openPromptFeed(t, p)
+
+	// 1. Default promptFeed.viewMode is "panes" -> 3 panes with 2 turns each render as exactly 3 cards (newest per pane) and "3 panes" pagination.
+	feedItems := promptFeedRegion(t, s, "feed").Nav().Items().Items()
+	if len(feedItems) != 3 {
+		t.Fatalf("default panes mode len = %d, want 3 (1 card per pane)", len(feedItems))
+	}
+	wantRefs := []values.Ref{gammaNewest.Ref(), betaNewest.Ref(), alphaNewest.Ref()}
+	gotRefs := []values.Ref{feedItems[0].Ref(), feedItems[1].Ref(), feedItems[2].Ref()}
+	if !slices.Equal(gotRefs, wantRefs) {
+		t.Fatalf("panes mode cards = %v, want newest per pane %v", gotRefs, wantRefs)
+	}
+	if status := promptFeedRegion(t, s, "pagination").Nav().Items().Items()[1].Title(); !strings.Contains(status, "3 panes") {
+		t.Fatalf("panes mode pagination status = %q, want '3 panes'", status)
+	}
+
+	// 2. Selecting 2 panes in panes multi-select filter shows BOTH selected panes simultaneously (2 cards, 2 removable active filter badges) and hides the 3rd.
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "panes", "value": []string{paneAlpha.Ref().ID, paneBeta.Ref().ID}})
+	filtered := promptFeedRegion(t, s, "feed").Nav().Items().Items()
+	if len(filtered) != 2 {
+		t.Fatalf("multi-pane filter len = %d, want 2", len(filtered))
+	}
+	filteredRefs := []values.Ref{filtered[0].Ref(), filtered[1].Ref()}
+	if !slices.Contains(filteredRefs, alphaNewest.Ref()) || !slices.Contains(filteredRefs, betaNewest.Ref()) || slices.Contains(filteredRefs, gammaNewest.Ref()) {
+		t.Fatalf("multi-pane filter cards = %v, want Alpha+Beta without Gamma", filteredRefs)
+	}
+	af := promptFeedRegion(t, s, "activeFilters")
+	if af.Collapsed() || af.Nav().Items().Len() != 2 {
+		t.Fatalf("multi-pane activeFilters collapsed=%v len=%d, want false/2", af.Collapsed(), af.Nav().Items().Len())
+	}
+	var afTitles []string
+	for _, rec := range af.Nav().Items().Items() {
+		afTitles = append(afTitles, rec.Title())
+	}
+	for _, want := range []string{"✕ ◫ Alpha Pane", "✕ ◫ Beta Pane"} {
+		if !slices.Contains(afTitles, want) {
+			t.Fatalf("multi-pane activeFilters titles = %v, missing %q", afTitles, want)
+		}
+	}
+	// Clear filters restores all 3 panes (and preserves viewMode).
+	s = runPromptFeedCmd(t, p, s, "promptFeed.clearFilters", nil)
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().Len(); got != 3 {
+		t.Fatalf("after clearFilters len = %d, want 3 panes", got)
+	}
+
+	// 3. Pressing M toggles to "turns" mode showing all 6 turns, and M again toggles back to "panes".
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+	s = listKeys(t, p, s, "M")
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().TotalItems(); got != 6 {
+		t.Fatalf("after M (turns mode) total = %d, want 6", got)
+	}
+	if status := promptFeedRegion(t, s, "pagination").Nav().Items().Items()[1].Title(); !strings.Contains(status, "6 turns") {
+		t.Fatalf("turns mode pagination status = %q, want '6 turns'", status)
+	}
+	s = listKeys(t, p, s, "M")
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().TotalItems(); got != 3 {
+		t.Fatalf("after second M (panes mode) total = %d, want 3", got)
+	}
+	if status := promptFeedRegion(t, s, "pagination").Nav().Items().Items()[1].Title(); !strings.Contains(status, "3 panes") {
+		t.Fatalf("toggled back panes pagination status = %q, want '3 panes'", status)
+	}
+
+	// 4. Pressing r and s on a card opens prompt_reply_overlay (5-line primitive.input, titled "✦ Reply to ..." / "✦ Steer ...", starts in insert mode),
+	//    typing multiline text + pressing Enter sends to the pane via stepPaneSend and pops the overlay.
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+	replyScreen := listKeys(t, p, s, "r")
+	assertViewLayer(t, replyScreen, "prompt_reply_overlay", 1)
+	composer := promptFeedRegion(t, replyScreen, "composer")
+	vp := values.Args(composer.ViewParams())
+	if got := vp.String("title", ""); got != "✦ Reply to Gamma Pane" {
+		t.Fatalf("reply overlay title = %q, want %q", got, "✦ Reply to Gamma Pane")
+	}
+	if vp.Int("minHeight", 0) != 5 || vp.Int("maxHeight", 0) != 5 || !vp.Bool("allowMultiline", false) {
+		t.Fatalf("reply overlay input height/multiline params = %+v", vp)
+	}
+	if in, ok := composer.Input(); !ok || in.Mode() != "insert" {
+		t.Fatalf("reply overlay input mode = ok:%v %q, want insert", ok, in.Mode())
+	}
+	replyScreen = searchType(t, p, replyScreen, "line one")
+	replyScreen = listKeys(t, p, replyScreen, "shift+enter")
+	replyScreen = searchType(t, p, replyScreen, "line two")
+	replyScreen = listKeys(t, p, replyScreen, "enter")
+	assertViewLayer(t, replyScreen, "prompt_feed", 0)
+	if len(ctrl.sent) != 1 || ctrl.sent[0].paneID != paneGamma.Ref().ID || ctrl.sent[0].text != "line one\nline two" || !ctrl.sent[0].enter {
+		t.Fatalf("reply enter sent = %+v, want multiline reply to %s", ctrl.sent, paneGamma.Ref().ID)
+	}
+
+	steerScreen := listKeys(t, p, replyScreen, "s")
+	assertViewLayer(t, steerScreen, "prompt_reply_overlay", 1)
+	if got := values.Args(promptFeedRegion(t, steerScreen, "composer").ViewParams()).String("title", ""); got != "✦ Steer Gamma Pane" {
+		t.Fatalf("steer overlay title = %q, want %q", got, "✦ Steer Gamma Pane")
+	}
+	steerScreen = searchType(t, p, steerScreen, "pivot now")
+	steerScreen = listKeys(t, p, steerScreen, "ctrl+s")
+	assertViewLayer(t, steerScreen, "prompt_feed", 0)
+	if len(ctrl.sent) != 2 || ctrl.sent[1].paneID != paneGamma.Ref().ID || ctrl.sent[1].text != "pivot now" || !ctrl.sent[1].enter {
+		t.Fatalf("steer ctrl+s sent = %+v, want 'pivot now' to %s", ctrl.sent, paneGamma.Ref().ID)
+	}
+
+	// 5. Pressing Esc in insert mode switches to prompt-reply-composer normal mode keeping text,
+	//    i re-enters insert, and Esc in normal mode closes the overlay without sending.
+	draft := listKeys(t, p, steerScreen, "r")
+	assertViewLayer(t, draft, "prompt_reply_overlay", 1)
+	draft = searchType(t, p, draft, "keep me")
+	draft = listKeys(t, p, draft, "esc")
+	assertViewLayer(t, draft, "prompt_reply_overlay", 1)
+	if in, _ := promptFeedRegion(t, draft, "composer").Input(); in.Mode() != "prompt-reply-composer" || in.Value() != "keep me" {
+		t.Fatalf("after Esc in insert: mode=%q value=%q, want prompt-reply-composer / 'keep me'", in.Mode(), in.Value())
+	}
+	draft = listKeys(t, p, draft, "i")
+	if in, _ := promptFeedRegion(t, draft, "composer").Input(); in.Mode() != "insert" {
+		t.Fatalf("after i in prompt-reply-composer: mode=%q, want insert", in.Mode())
+	}
+	draft = listKeys(t, p, draft, "esc", "esc")
+	assertViewLayer(t, draft, "prompt_feed", 0)
+	if len(ctrl.sent) != 2 {
+		t.Fatalf("Esc close sent unexpected message: %+v", ctrl.sent)
+	}
+}
+
+func TestPromptFeedComposerAttachmentsSlashSkillsAndAtPaths(t *testing.T) {
+	workDir := t.TempDir()
+	sampleFile := filepath.Join(workDir, "alpha_notes.md")
+	if err := os.WriteFile(sampleFile, []byte("# notes\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	skillDir := filepath.Join(workDir, ".codex", "skills", "grill-me")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: grill-me\ndescription: Stress test a plan\n---\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", workDir)
+
+	p, held := attachmentPrototype(t)
+
+	pane := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Composer Target"})
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title":      "Seed turn",
+		"prompt":     "Seed prompt",
+		"response":   "Seed response",
+		"pane":       pane.Ref(),
+		"turnStatus": "done",
+	})
+
+	s := openPromptFeed(t, p)
+
+	// 1. Slash skill lookup in main composer (insert mode) + FitGeometry growth + Tab accept.
+	s = listKeys(t, p, s, "i")
+	s = searchType(t, p, s, "/grill")
+	compReg := promptFeedRegion(t, s, "composer")
+	in, ok := compReg.Input()
+	if !ok {
+		t.Fatal("composer missing input")
+	}
+	choices, _ := in.Completions()
+	if len(choices) == 0 || choices[0].Label != "grill-me" {
+		t.Fatalf("/grill completions = %+v, want grill-me", choices)
+	}
+	if h, _, fitted := compReg.FitGeometry(40); !fitted || h <= 8 {
+		t.Fatalf("composer FitGeometry with completions = %d (fitted=%v), want > 8 so dropdown is visible", h, fitted)
+	}
+	s = listKeys(t, p, s, "tab")
+	if in, _ := promptFeedRegion(t, s, "composer").Input(); in.Value() != "/grill-me" {
+		t.Fatalf("after Tab on /grill: value = %q, want /grill-me", in.Value())
+	}
+
+	// 2. @ path/file lookup in main composer.
+	atPrefix := " @" + workDir + "/alpha"
+	wantPath := workDir + "/alpha_notes.md"
+	s = searchType(t, p, s, atPrefix)
+	if in, _ := promptFeedRegion(t, s, "composer").Input(); func() bool {
+		c, _ := in.Completions()
+		return len(c) == 0 || c[0].Label != wantPath
+	}() {
+		c, _ := in.Completions()
+		t.Fatalf("@alpha completions = %+v, want %s", c, wantPath)
+	}
+	s = listKeys(t, p, s, "tab")
+	if in, _ := promptFeedRegion(t, s, "composer").Input(); in.Value() != "/grill-me @"+wantPath {
+		t.Fatalf("after Tab on @alpha: value = %q, want '/grill-me @%s'", in.Value(), wantPath)
+	}
+
+	// 3. Clipboard attachment (alt+a) in main composer inserts @<absPath> and stores attachment record.
+	held.image = []byte("\x89PNG\r\n\x1a\nprompt-feed-img")
+	s = listKeys(t, p, s, "alt+a")
+	if in, _ := promptFeedRegion(t, s, "composer").Input(); !strings.Contains(in.Value(), "@") || !strings.Contains(in.Value(), ".png") {
+		t.Fatalf("after alt+a in main composer: value = %q, want @<absPath>.png (notes=%v)", in.Value(), s.Notifications())
+	}
+
+	// 4. File attachment (attachment.fromFile) in main composer inserts @<absPath>.
+	s = runPromptFeedCmd(t, p, s, "attachment.fromFile", values.Args{"path": sampleFile})
+	if in, _ := promptFeedRegion(t, s, "composer").Input(); !strings.Contains(in.Value(), "@"+sampleFile) {
+		t.Fatalf("after attachment.fromFile in main composer: value = %q, want @%s", in.Value(), sampleFile)
+	}
+
+	// 5. Same /, @, and attachment support inside multiline prompt_reply_overlay!
+	s = listKeys(t, p, s, "esc")
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+	reply := listKeys(t, p, s, "r")
+	assertViewLayer(t, reply, "prompt_reply_overlay", 1)
+
+	reply = searchType(t, p, reply, "/grill")
+	if in, _ := promptFeedRegion(t, reply, "composer").Input(); func() bool {
+		c, _ := in.Completions()
+		return len(c) == 0 || c[0].Label != "grill-me"
+	}() {
+		c, _ := in.Completions()
+		t.Fatalf("reply overlay /grill completions = %+v, want grill-me", c)
+	}
+	reply = listKeys(t, p, reply, "tab")
+	reply = searchType(t, p, reply, atPrefix)
+	reply = listKeys(t, p, reply, "tab")
+	reply = listKeys(t, p, reply, "alt+a")
+	if in, _ := promptFeedRegion(t, reply, "composer").Input(); !strings.Contains(in.Value(), "/grill-me @"+wantPath) || !strings.Contains(in.Value(), ".png") {
+		t.Fatalf("reply overlay value = %q, want /grill-me, @%s, and pasted .png attachment", in.Value(), wantPath)
 	}
 }

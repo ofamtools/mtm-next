@@ -33,6 +33,7 @@ type QueryFilterSpec struct {
 	Page        int
 	PageSize    int
 	DedupeTurns bool
+	GroupByPane bool
 }
 
 // CountTurns returns the total matching turn count, total pages, and clamped page
@@ -327,21 +328,29 @@ func (s *Service) computeFilteredGroups(
 				}
 			}
 		}
-		switch {
-		case len(queryClauses) > 0:
-			candidateQuery.Query = strings.Join(queryClauses, " ")
-		case len(paneSet) == 1:
-			for paneID := range paneSet {
-				candidateQuery.Where = values.Map{"pane": values.Ref{Kind: paneKind, ID: paneID}}
-				candidateQuery.Limit = panePushdownLimit
+		if len(queryClauses) == 0 && len(paneSet) > 1 && len(paneSet) <= maxMultiPanePushdown {
+			var err error
+			items, allFields, err = s.queryTurnsByPanes(paneSet)
+			if err != nil {
+				return nil, nil, err
 			}
+		} else {
+			switch {
+			case len(queryClauses) > 0:
+				candidateQuery.Query = strings.Join(queryClauses, " ")
+			case len(paneSet) == 1:
+				for paneID := range paneSet {
+					candidateQuery.Where = values.Map{"pane": values.Ref{Kind: paneKind, ID: paneID}}
+					candidateQuery.Limit = panePushdownLimit
+				}
+			}
+			all, err := s.reader.Query(candidateQuery)
+			if err != nil {
+				return nil, nil, err
+			}
+			items = all.Items()
+			allFields = all.AllFields()
 		}
-		all, err := s.reader.Query(candidateQuery)
-		if err != nil {
-			return nil, nil, err
-		}
-		items = all.Items()
-		allFields = all.AllFields()
 	}
 
 	matched := make([]values.Record, 0, len(items))
@@ -388,13 +397,16 @@ func (s *Service) computeFilteredGroups(
 		matched = append(matched, rec)
 	}
 
-	sortTurns(s.reader, paneTitles, matched, spec.Sort)
-
 	var groups []turnGroup
-	if spec.DedupeTurns {
-		groups = collapseConsecutiveTurns(matched)
+	if spec.GroupByPane {
+		groups = collapseByPane(s.reader, paneTitles, matched, spec.Sort, spec.DedupeTurns)
 	} else {
-		groups = singleTurnGroups(matched)
+		sortTurns(s.reader, paneTitles, matched, spec.Sort)
+		if spec.DedupeTurns {
+			groups = collapseConsecutiveTurns(matched)
+		} else {
+			groups = singleTurnGroups(matched)
+		}
 	}
 	return groups, allFields, nil
 }
@@ -479,7 +491,8 @@ func tagMatchesWanted(tag values.Record, wanted map[string]bool) bool {
 }
 
 func isFastPathUnfiltered(spec QueryFilterSpec) (desc bool, ok bool) {
-	if strings.TrimSpace(spec.Search) != "" ||
+	if spec.GroupByPane ||
+		strings.TrimSpace(spec.Search) != "" ||
 		hasNonEmpty(spec.Panes) ||
 		hasNonEmpty(spec.Tasks) ||
 		hasNonEmpty(spec.Tags) ||
@@ -568,6 +581,9 @@ func filterCacheKey(spec QueryFilterSpec, now time.Time) string {
 	writePart("sort", strings.ToLower(strings.TrimSpace(spec.Sort)))
 	if spec.DedupeTurns {
 		writePart("dedupe", "1")
+	}
+	if spec.GroupByPane {
+		writePart("groupByPane", "1")
 	}
 	return b.String()
 }

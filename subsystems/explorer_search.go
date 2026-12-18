@@ -112,22 +112,34 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 			}
 		} else {
 			current := route.Params[field]
+			settingDefault := ""
+			if settingKey := strings.TrimSpace(args.String("defaultSetting", "")); settingKey != "" && p.settings != nil {
+				settingDefault = strings.TrimSpace(p.settings.String(settingKey, ""))
+			}
 			if selected := values.Args(route.Params).Strings(field); len(selected) > 0 {
 				isActive = true
 				labels := p.resolveControlLabels(args, selected)
 				title = fmt.Sprintf("%s (%d) · %s", args.String("selectedTitle", title), len(selected), strings.Join(labels, ", "))
-			} else if text, ok := scalarRouteParam(current); ok {
-				trimmed := strings.TrimSpace(text)
-				if defaultVal, hasDefault := controlDefaultValue(args); hasDefault {
-					isActive = trimmed != "" && !strings.EqualFold(trimmed, strings.TrimSpace(defaultVal))
-				} else {
-					isActive = trimmed != ""
+			} else {
+				text, ok := scalarRouteParam(current)
+				if (!ok || strings.TrimSpace(text) == "") && settingDefault != "" {
+					text, ok = settingDefault, true
 				}
-				display := p.resolveControlScalarLabel(args, text)
-				if selectedTitle := args.String("selectedTitle", ""); selectedTitle != "" && text != "" {
-					title = fmt.Sprintf("%s · %s", selectedTitle, display)
-				} else if display != "" {
-					title = display
+				if ok {
+					trimmed := strings.TrimSpace(text)
+					if settingDefault != "" {
+						isActive = trimmed != "" && !strings.EqualFold(trimmed, settingDefault)
+					} else if defaultVal, hasDefault := controlDefaultValue(args); hasDefault {
+						isActive = trimmed != "" && !strings.EqualFold(trimmed, strings.TrimSpace(defaultVal))
+					} else {
+						isActive = trimmed != ""
+					}
+					display := p.resolveControlScalarLabel(args, text)
+					if selectedTitle := args.String("selectedTitle", ""); selectedTitle != "" && text != "" {
+						title = fmt.Sprintf("%s · %s", selectedTitle, display)
+					} else if display != "" {
+						title = display
+					}
 				}
 			}
 			fields["active"] = isActive

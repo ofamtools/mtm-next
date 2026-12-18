@@ -61,9 +61,16 @@ func (r Region) FitGeometry(pageHeight int) (height int, compactParams Map, fitt
 	rows := r.nav.VisibleItems().Len()
 	perItem := max(0, fit.RowsPerItem)
 	if perItem > 0 && rows > (cap-chrome)/perItem {
-		return cap, nil, true
+		height = cap
+	} else {
+		height = chrome + rows*perItem
 	}
-	return chrome + rows*perItem, nil, true
+	if r.input != nil {
+		if choices, _ := r.input.Completions(); len(choices) > 0 {
+			height += min(len(choices), 6)
+		}
+	}
+	return height, nil, true
 }
 
 func (p Page) presenceFocus() (Region, bool) {

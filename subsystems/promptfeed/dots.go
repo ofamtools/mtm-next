@@ -490,6 +490,9 @@ func (s *Service) hydrateGroupWithCaches(group turnGroup, paneTitles *paneTitleC
 		tags = []string{}
 	}
 	raw[values.TurnTagsField] = tags
+	if n := group.paneCount(); n > 0 {
+		raw["paneTurnCount"] = n
+	}
 	return rec.WithProperties(raw)
 }
 

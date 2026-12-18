@@ -262,3 +262,97 @@ func TestSkeletonCardsRenderWithRoundedBordersAndCentering(t *testing.T) {
 		t.Errorf("skeleton cards missing placeholder bars or muted dots:\n%s", plain)
 	}
 }
+
+func TestCardPerCardDoubleBorderOverrideForWorkingTurns(t *testing.T) {
+	r := engineWithNounPalette(t)
+
+	workingCard := ui.ViewNode{
+		ID:        "cards/0",
+		Kind:      ui.KindCard,
+		CacheKey:  701,
+		Title:     "Active Worker",
+		Focusable: true,
+		Props: map[string]any{
+			"cardAccent": "success",
+			"cardBorder": "double",
+			"cardIndex":  0,
+			"titleRuns": []ui.InlineRun{
+				{Kind: "badge", Label: " ▶ Working… ", Tone: "success"},
+				{Text: " "},
+				{Text: "Active Worker", Tone: "title"},
+				{Text: " "},
+				{Kind: "badge", Label: " 4 turns ", Tone: "muted"},
+			},
+		},
+		Children: []ui.ViewNode{
+			{
+				ID:    "cards/0/prompt/0",
+				Kind:  ui.KindText,
+				Tone:  "heading.1",
+				Box:   layout.Constraints{FixedH: 1},
+				Props: map[string]any{"text": "❯ Running tests"},
+			},
+		},
+	}
+	idleCard := ui.ViewNode{
+		ID:        "cards/1",
+		Kind:      ui.KindCard,
+		CacheKey:  702,
+		Title:     "Idle Worker",
+		Focusable: true,
+		Props: map[string]any{
+			"cardAccent": "accent",
+			"cardIndex":  1,
+			"titleRuns": []ui.InlineRun{
+				{Kind: "badge", Label: " ✓ ", Tone: "success"},
+				{Text: " "},
+				{Text: "Idle Worker", Tone: "title"},
+			},
+		},
+		Children: []ui.ViewNode{
+			{
+				ID:    "cards/1/prompt/0",
+				Kind:  ui.KindText,
+				Tone:  "heading.1",
+				Box:   layout.Constraints{FixedH: 1},
+				Props: map[string]any{"text": "❯ Done task"},
+			},
+		},
+	}
+
+	scroll := ui.ViewNode{
+		ID:       "cards",
+		Kind:     ui.KindScroll,
+		Traits:   []string{"scroll"},
+		Gap:      1,
+		Props:    map[string]any{"cardStyle": "bordered", "cardBorder": "rounded", "cardMaxWidth": 88, "cardAlign": "center"},
+		Children: []ui.ViewNode{workingCard, idleCard},
+	}
+	size := values.Size{Width: 100, Height: 20}
+	screen := values.NewScreen(values.NewPage(values.PageSpec{ID: "working-border"}), "", size)
+	frame, err := r.Paint(viewtree.New(scroll, "", nil, nil, screen), values.RenderTarget{Surface: values.SurfaceText, Size: size})
+	if err != nil {
+		t.Fatalf("Paint working border: %v", err)
+	}
+	plain := frame.String()
+	for _, want := range []string{"╔", "╚", "║", "▶ Working…", "4 turns"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("working card missing %q:\n%s", want, plain)
+		}
+	}
+	if !strings.Contains(plain, "╭") || !strings.Contains(plain, "╰") {
+		t.Errorf("idle sibling card should keep rounded borders:\n%s", plain)
+	}
+
+	// Clearing cardBorder override (updated card state) reverts cleanly to the scroll's rounded border.
+	delete(workingCard.Props, "cardBorder")
+	workingCard.CacheKey = 703
+	scroll.Children[0] = workingCard
+	frameAfter, err := r.Paint(viewtree.New(scroll, "", nil, nil, screen), values.RenderTarget{Surface: values.SurfaceText, Size: size})
+	if err != nil {
+		t.Fatalf("Paint after clearing cardBorder: %v", err)
+	}
+	if strings.Contains(frameAfter.String(), "╔") || strings.Count(frameAfter.String(), "╭") != 2 {
+		t.Errorf("cleared cardBorder should revert to rounded border on both cards:\n%s", frameAfter.String())
+	}
+}

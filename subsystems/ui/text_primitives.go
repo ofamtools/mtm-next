@@ -450,13 +450,26 @@ func textInputNode(id string, input values.TextInput, placeholder string, height
 }
 
 func completionList(id string, choices []values.CompletionChoice, active int, params values.Args) ochazukeui.ViewNode {
-	rows := make([]ochazukeui.ViewNode, 0, len(choices))
-	for i, c := range choices {
+	const maxVisible = 6
+	start := 0
+	end := len(choices)
+	if end > maxVisible {
+		start = max(0, active-maxVisible/2)
+		if start+maxVisible > end {
+			start = end - maxVisible
+		}
+		end = start + maxVisible
+	}
+	rows := make([]ochazukeui.ViewNode, 0, end-start)
+	for i := start; i < end; i++ {
+		c := choices[i]
 		tone := params.String("optionTone", "text")
+		prefix := "  "
 		if i == active {
 			tone = params.String("selectedTone", "accent")
+			prefix = "▸ "
 		}
-		label := c.Label
+		label := prefix + c.Label
 		if c.Detail != "" {
 			label += " · " + c.Detail
 		}
