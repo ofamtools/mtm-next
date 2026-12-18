@@ -350,7 +350,10 @@ func (r Region) refresh(fresh Region) Region {
 		fresh = fresh.WithViewParams(r.viewUpdates)
 	}
 	fresh.gridWidth, fresh.gridColumn, fresh.gridLastRef = r.gridWidth, r.gridColumn, r.gridLastRef
-	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
+	if r.input != nil {
+		fresh.input = r.input
+	}
+	fresh.formField, fresh.onSelect = r.formField, r.onSelect
 	fresh.onCommit = r.onCommit
 	if fresh.mode == r.mode {
 		fresh.modeOverride = r.modeOverride

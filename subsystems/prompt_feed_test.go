@@ -965,3 +965,45 @@ func TestPromptFeedStarCardAndFrontCardDotModeAndActionPicker(t *testing.T) {
 		t.Fatalf("i on dotless turn changed mode to %q", got)
 	}
 }
+
+func TestPromptFeedAsyncLoadMountsComposerAndAllowsTyping(t *testing.T) {
+	store := openTestStore(t, "prompt-feed-async")
+	p := subsystems.NewPrototype(store, nil, subsystems.WithAsyncHost())
+	shell, err := p.UI().OpenShell(values.Route{View: "prompt_feed"})
+	if err != nil {
+		t.Fatalf("OpenShell prompt_feed: %v", err)
+	}
+	s := p.UI().Mount(shell)
+	// Complete async page load just like cmd/mtm-next does on startup/navigation.
+	loaded, err := p.LoadPage(context.Background(), shell.Route(), false)
+	if err != nil {
+		t.Fatalf("LoadPage prompt_feed: %v", err)
+	}
+	s, _, _, err = p.Step(s, values.PageLoadedEvent{
+		RouteKey: shell.Route().Key(),
+		Token:    shell.LoadToken(),
+		Page:     loaded,
+	}, values.RenderTarget{Surface: "terminal", Size: values.Size{Width: 120, Height: 48}})
+	if err != nil {
+		t.Fatalf("Step PageLoadedEvent: %v", err)
+	}
+	in, ok := promptFeedRegion(t, s, "composer").Input()
+	if !ok {
+		t.Fatalf("composer TextInput was not preserved after async PageLoadedEvent (nil input bug)")
+	}
+	if in.Mode() != "prompt-composer" {
+		t.Fatalf("composer mode after async load = %q, want prompt-composer", in.Mode())
+	}
+	// Press i, type text, press ctrl+[ -> stays in prompt-composer keeping text.
+	s = listKeys(t, p, s, "i")
+	in, _ = promptFeedRegion(t, s, "composer").Input()
+	if in.Mode() != "insert" {
+		t.Fatalf("pressing i after async load did not enter insert mode: %q", in.Mode())
+	}
+	s = searchType(t, p, s, "hello async prompt")
+	s = listKeys(t, p, s, "ctrl+[")
+	in, _ = promptFeedRegion(t, s, "composer").Input()
+	if in.Mode() != "prompt-composer" || in.Value() != "hello async prompt" {
+		t.Fatalf("after typing + ctrl+[: mode=%q value=%q", in.Mode(), in.Value())
+	}
+}
