@@ -39,7 +39,7 @@ type QueryFilterSpec struct {
 
 // CountTurns returns the total matching turn count, total pages, and clamped page
 // number for spec without hydrating dots or pane titles.
-func (s *Service) CountTurns(spec QueryFilterSpec) (totalItems, totalPages, page int, err error) {
+func (s *engine) countTurns(spec QueryFilterSpec) (totalItems, totalPages, page int, err error) {
 	reqPage := max(spec.Page, 1)
 	pageSize := spec.PageSize
 	if pageSize <= 0 {
@@ -133,7 +133,7 @@ func (s *Service) CountTurns(spec QueryFilterSpec) (totalItems, totalPages, page
 }
 
 // QueryTurns filters, sorts, paginates, and lazily hydrates turn records for the current page.
-func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
+func (s *engine) queryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
 	page := max(spec.Page, 1)
 	pageSize := spec.PageSize
 	if pageSize <= 0 {
@@ -249,7 +249,7 @@ func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
 	return s.sliceAndHydrateGroups(groups, allFields, paneTitles, querySpec, pg, page, pageSize, now), nil
 }
 
-func (s *Service) sliceAndHydrateGroups(
+func (s *engine) sliceAndHydrateGroups(
 	groups []turnGroup,
 	allFields []values.Field,
 	paneTitles *paneTitleCache,
@@ -265,7 +265,7 @@ func (s *Service) sliceAndHydrateGroups(
 	return values.NewPagedRecordSet(hydrated, s.reader, querySpec, *pg, total).WithFields(allFields)
 }
 
-func (s *Service) hydratePageGroups(pageGroups []turnGroup, paneTitles *paneTitleCache, now time.Time) []values.Record {
+func (s *engine) hydratePageGroups(pageGroups []turnGroup, paneTitles *paneTitleCache, now time.Time) []values.Record {
 	if len(pageGroups) == 0 {
 		return nil
 	}
@@ -277,7 +277,7 @@ func (s *Service) hydratePageGroups(pageGroups []turnGroup, paneTitles *paneTitl
 	return hydrated
 }
 
-func (s *Service) computeFilteredGroups(
+func (s *engine) computeFilteredGroups(
 	spec QueryFilterSpec,
 	paneTitles *paneTitleCache,
 	now time.Time,
@@ -446,7 +446,7 @@ func isSafePushdownWord(w string) bool {
 	return hasLetter
 }
 
-func (s *Service) resolveTaggedTurnIDs(wanted map[string]bool) (map[string]bool, bool) {
+func (s *engine) resolveTaggedTurnIDs(wanted map[string]bool) (map[string]bool, bool) {
 	relReader, ok := s.reader.(relationEdgeReader)
 	if !ok {
 		return nil, false
@@ -653,7 +653,7 @@ func matchesTaskFilter(reader values.GraphReader, paneTitles *paneTitleCache, re
 	return false
 }
 
-func (s *Service) matchesTags(rec values.Record, wanted map[string]bool) bool {
+func (s *engine) matchesTags(rec values.Record, wanted map[string]bool) bool {
 	if s.matchesTagsRef(rec.Ref(), wanted) {
 		return true
 	}
@@ -663,7 +663,7 @@ func (s *Service) matchesTags(rec values.Record, wanted map[string]bool) bool {
 	return false
 }
 
-func (s *Service) matchesTagsRef(ref values.Ref, wanted map[string]bool) bool {
+func (s *engine) matchesTagsRef(ref values.Ref, wanted map[string]bool) bool {
 	tags, err := s.reader.Related(ref, tagKind)
 	if err != nil {
 		return false

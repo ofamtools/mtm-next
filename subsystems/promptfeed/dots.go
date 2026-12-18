@@ -231,25 +231,28 @@ func candidateTimestamp(rec values.Record) (time.Time, bool) {
 }
 
 func (s *Service) withClock(fn func() time.Time) *Service {
-	if s == nil {
+	if s == nil || s.engine == nil {
 		return nil
 	}
-	next := New(s.reader)
+	return &Service{engine: s.engine.withClock(fn)}
+}
+
+func (s *engine) withClock(fn func() time.Time) *engine {
+	next := &engine{reader: s.reader, now: time.Now}
 	if fn != nil {
 		next.now = fn
 	}
 	return next
 }
 
-func (s *Service) currentTime() time.Time {
+func (s *engine) currentTime() time.Time {
 	if s != nil && s.now != nil {
 		return s.now()
 	}
 	return time.Now()
 }
 
-// DotsForTurn classifies linked subagents and user-facing deliverables attached to turnRef.
-func (s *Service) DotsForTurn(turnRef values.Ref) ([]values.TurnDot, error) {
+func (s *engine) dotsForTurn(turnRef values.Ref) ([]values.TurnDot, error) {
 	if s == nil || s.reader == nil || turnRef.IsZero() {
 		return nil, nil
 	}
@@ -266,7 +269,7 @@ func (s *Service) DotsForTurn(turnRef values.Ref) ([]values.TurnDot, error) {
 	return dots, err
 }
 
-func (s *Service) dotsAndTagsForGroup(group turnGroup, idx *dotIndex, wantTags bool) ([]values.TurnDot, []string, error) {
+func (s *engine) dotsAndTagsForGroup(group turnGroup, idx *dotIndex, wantTags bool) ([]values.TurnDot, []string, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil, nil
 	}
@@ -473,13 +476,13 @@ func extractSortedTagLabels(tags []values.Record) []string {
 }
 
 // HydrateTurn attaches resolved paneTitle, turnTags, and turnDots snapshots onto a projected turn record.
-func (s *Service) HydrateTurn(rec values.Record) values.Record {
+func (s *engine) hydrateTurn(rec values.Record) values.Record {
 	_, _, paneTitles := s.cacheState()
 	group := newSingleTurnGroup(rec)
 	return s.hydrateGroupWithCaches(group, paneTitles, newWindowedDotIndex(s.reader, []turnGroup{group}, s.currentTime()))
 }
 
-func (s *Service) hydrateGroupWithCaches(group turnGroup, paneTitles *paneTitleCache, dotsIdx *dotIndex) values.Record {
+func (s *engine) hydrateGroupWithCaches(group turnGroup, paneTitles *paneTitleCache, dotsIdx *dotIndex) values.Record {
 	rec := group.winnerRecord()
 	if s == nil || s.reader == nil || rec.Ref().IsZero() {
 		return rec

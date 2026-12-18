@@ -14,7 +14,7 @@ const maxMultiPanePushdown = 12
 
 // queryTurnsByPanes fetches turns for a bounded set of panes using per-pane SQL pushdown
 // and merges the deduplicated results.
-func (s *Service) queryTurnsByPanes(paneSet map[string]bool) ([]values.Record, []values.Field, error) {
+func (s *engine) queryTurnsByPanes(paneSet map[string]bool) ([]values.Record, []values.Field, error) {
 	var items []values.Record
 	var allFields []values.Field
 	seen := make(map[string]bool)
@@ -108,7 +108,7 @@ func collapseByPane(
 }
 
 // PaneTurnAt hydrates the turn at offset (0 = newest) for paneID using spec's active filters.
-func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (values.Record, int, int, bool) {
+func (s *engine) paneTurnAt(spec QueryFilterSpec, paneID string, offset int) (values.Record, int, int, bool) {
 	paneID = strings.TrimPrefix(strings.TrimSpace(paneID), paneKind+":")
 	if s == nil || s.reader == nil || paneID == "" {
 		return values.Record{}, 0, 0, false
@@ -120,7 +120,7 @@ func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (v
 	q.Page = 1
 	q.PageSize = 1
 	q.PaneTurnIndices = map[string]int{key: max(0, offset)}
-	set, err := s.QueryTurns(q)
+	set, err := s.queryTurns(q)
 	if err != nil || set.Len() == 0 {
 		return values.Record{}, 0, 0, false
 	}
@@ -131,7 +131,7 @@ func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (v
 
 // ActivePanes returns only panes that have at least one non-archived turn, sorted
 // by most recent prompt first (tie-breaking by title then pane ID) and cached per store rev.
-func (s *Service) ActivePanes() ([]values.Record, error) {
+func (s *engine) activePanes() ([]values.Record, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil
 	}

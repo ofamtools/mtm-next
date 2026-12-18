@@ -16,7 +16,7 @@ const (
 // ActiveRootTasks returns distinct non-archived root tasks that have at least one
 // non-archived turn (directly or via their pane, or via any descendant subtask),
 // sorted alphabetically by title and cached per store rev.
-func (s *Service) ActiveRootTasks() ([]values.Record, error) {
+func (s *engine) activeRootTasks() ([]values.Record, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil
 	}
@@ -96,7 +96,7 @@ func (s *Service) ActiveRootTasks() ([]values.Record, error) {
 
 // ActiveTags returns non-archived tags that are related to at least one turn or pane,
 // sorted alphabetically by title and cached per store rev.
-func (s *Service) ActiveTags() ([]values.Record, error) {
+func (s *engine) activeTags() ([]values.Record, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil
 	}
@@ -139,7 +139,7 @@ func (s *Service) ActiveTags() ([]values.Record, error) {
 	return out, nil
 }
 
-func (s *Service) tagHasTurnOrPane(relReader relationEdgeReader, hasEdges bool, tagRef values.Ref) bool {
+func (s *engine) tagHasTurnOrPane(relReader relationEdgeReader, hasEdges bool, tagRef values.Ref) bool {
 	if hasEdges {
 		edges, err := relReader.Relations(tagRef)
 		if err == nil {
@@ -162,7 +162,7 @@ func (s *Service) tagHasTurnOrPane(relReader relationEdgeReader, hasEdges bool, 
 
 // ActiveHarnesses returns distinct harnesses present on non-archived turns, resolved
 // to their display titles and sorted alphabetically, cached per store rev.
-func (s *Service) ActiveHarnesses() ([]values.Record, error) {
+func (s *engine) activeHarnesses() ([]values.Record, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil
 	}
@@ -215,7 +215,7 @@ func (s *Service) ActiveHarnesses() ([]values.Record, error) {
 
 // ActiveStatuses returns distinct turn statuses present on non-archived turns,
 // labeled and ordered canonically, cached per store rev.
-func (s *Service) ActiveStatuses() ([]values.Record, error) {
+func (s *engine) activeStatuses() ([]values.Record, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil
 	}

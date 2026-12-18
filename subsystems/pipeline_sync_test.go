@@ -73,7 +73,11 @@ func TestMachineScanUpsertsModelsAndContext(t *testing.T) {
 	writeFixture(t, filepath.Join(repo, ".git/HEAD"), "")
 	writeFixture(t, filepath.Join(repo, "AGENTS.md"), "")
 	writeFixture(t, filepath.Join(repo, "go.mod"), "")
-	if _, err := loadModel(t, proto, "claude-opus-5-5").Set("notes", "mine"); err != nil {
+	opusSeed := loadModel(t, proto, "claude-opus-5-5")
+	if _, err := opusSeed.Set("notes", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadModel(t, proto, "claude-opus-5-5").Set("harnesses", []string{"harness:claude-opus"}); err != nil {
 		t.Fatal(err)
 	}
 

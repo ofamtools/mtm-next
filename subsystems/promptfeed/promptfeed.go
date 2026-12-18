@@ -30,6 +30,10 @@ func (e filteredCacheEntry) allFields() []values.Field { return e.fields }
 
 // Service queries turns for the Prompt Feed and lazily hydrates pane titles and deliverable dots.
 type Service struct {
+	engine *engine
+}
+
+type engine struct {
 	reader            values.GraphReader
 	now               func() time.Time
 	mu                sync.Mutex
@@ -38,13 +42,13 @@ type Service struct {
 	filteredCache     map[string]filteredCacheEntry
 	countCache        map[string]int
 	filterCache       map[string][]values.Record
-	activePanes       []values.Record
+	activePanesCache  []values.Record
 	activePanesLoaded bool
 }
 
 // New constructs a Prompt Feed Service over a GraphReader.
 func New(reader values.GraphReader) *Service {
-	return &Service{reader: reader, now: time.Now}
+	return &Service{engine: &engine{reader: reader, now: time.Now}}
 }
 
 // NewService constructs a Prompt Feed Service over a GraphReader.
@@ -52,7 +56,87 @@ func NewService(reader values.GraphReader) *Service {
 	return New(reader)
 }
 
-func (s *Service) cacheState() (int64, bool, *paneTitleCache) {
+// CountTurns returns total matching turns/cards, total pages, and clamped page number.
+func (s *Service) CountTurns(spec QueryFilterSpec) (int, int, int, error) {
+	if s == nil || s.engine == nil {
+		return 0, 1, 1, nil
+	}
+	return s.engine.countTurns(spec)
+}
+
+// QueryTurns queries, filters, groups, paginates, and hydrates turns for the Prompt Feed.
+func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
+	if s == nil || s.engine == nil {
+		return values.RecordSet{}, nil
+	}
+	return s.engine.queryTurns(spec)
+}
+
+// DotsForTurn classifies linked subagents and user-facing deliverables attached to turnRef.
+func (s *Service) DotsForTurn(turnRef values.Ref) ([]values.TurnDot, error) {
+	if s == nil || s.engine == nil {
+		return nil, nil
+	}
+	return s.engine.dotsForTurn(turnRef)
+}
+
+// HydrateTurn attaches resolved pane title, tags, and classified deliverable dots to rec.
+func (s *Service) HydrateTurn(rec values.Record) values.Record {
+	if s == nil || s.engine == nil {
+		return rec
+	}
+	return s.engine.hydrateTurn(rec)
+}
+
+// PaneTurnAt hydrates the turn at offset (0 = newest) for paneID using spec's active filters.
+func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (values.Record, int, int, bool) {
+	if s == nil || s.engine == nil {
+		return values.Record{}, 0, 0, false
+	}
+	return s.engine.paneTurnAt(spec, paneID, offset)
+}
+
+// ActivePanes returns only panes with at least one non-archived turn, sorted most recent first.
+func (s *Service) ActivePanes() ([]values.Record, error) {
+	if s == nil || s.engine == nil {
+		return nil, nil
+	}
+	return s.engine.activePanes()
+}
+
+// ActiveRootTasks returns distinct non-archived root tasks referenced by active turns.
+func (s *Service) ActiveRootTasks() ([]values.Record, error) {
+	if s == nil || s.engine == nil {
+		return nil, nil
+	}
+	return s.engine.activeRootTasks()
+}
+
+// ActiveTags returns non-archived tags related to at least one turn or pane.
+func (s *Service) ActiveTags() ([]values.Record, error) {
+	if s == nil || s.engine == nil {
+		return nil, nil
+	}
+	return s.engine.activeTags()
+}
+
+// ActiveHarnesses returns distinct harnesses present on non-archived turns.
+func (s *Service) ActiveHarnesses() ([]values.Record, error) {
+	if s == nil || s.engine == nil {
+		return nil, nil
+	}
+	return s.engine.activeHarnesses()
+}
+
+// ActiveStatuses returns distinct turn statuses present on non-archived turns.
+func (s *Service) ActiveStatuses() ([]values.Record, error) {
+	if s == nil || s.engine == nil {
+		return nil, nil
+	}
+	return s.engine.activeStatuses()
+}
+
+func (s *engine) cacheState() (int64, bool, *paneTitleCache) {
 	if s == nil || s.reader == nil {
 		return 0, false, newPaneTitleCache()
 	}
@@ -68,13 +152,13 @@ func (s *Service) cacheState() (int64, bool, *paneTitleCache) {
 		s.filteredCache = map[string]filteredCacheEntry{}
 		s.countCache = map[string]int{}
 		s.filterCache = map[string][]values.Record{}
-		s.activePanes = nil
+		s.activePanesCache = nil
 		s.activePanesLoaded = false
 	}
 	return rev, true, s.paneCache
 }
 
-func (s *Service) cachedFiltered(rev int64, key string) (filteredCacheEntry, bool) {
+func (s *engine) cachedFiltered(rev int64, key string) (filteredCacheEntry, bool) {
 	if s == nil || rev == 0 {
 		return filteredCacheEntry{}, false
 	}
@@ -87,7 +171,7 @@ func (s *Service) cachedFiltered(rev int64, key string) (filteredCacheEntry, boo
 	return entry, ok
 }
 
-func (s *Service) putFiltered(rev int64, key string, entry filteredCacheEntry) {
+func (s *engine) putFiltered(rev int64, key string, entry filteredCacheEntry) {
 	if s == nil || rev == 0 {
 		return
 	}
@@ -106,7 +190,7 @@ func (s *Service) putFiltered(rev int64, key string, entry filteredCacheEntry) {
 	s.countCache[key] = len(entry.turnGroups())
 }
 
-func (s *Service) cachedCount(rev int64, key string) (int, bool) {
+func (s *engine) cachedCount(rev int64, key string) (int, bool) {
 	if s == nil || rev == 0 {
 		return 0, false
 	}
@@ -119,7 +203,7 @@ func (s *Service) cachedCount(rev int64, key string) (int, bool) {
 	return n, ok
 }
 
-func (s *Service) putCount(rev int64, key string, total int) {
+func (s *engine) putCount(rev int64, key string, total int) {
 	if s == nil || rev == 0 {
 		return
 	}
@@ -134,7 +218,7 @@ func (s *Service) putCount(rev int64, key string, total int) {
 	s.countCache[key] = total
 }
 
-func (s *Service) cachedActivePanes(rev int64) ([]values.Record, bool) {
+func (s *engine) cachedActivePanes(rev int64) ([]values.Record, bool) {
 	if s == nil || rev == 0 {
 		return nil, false
 	}
@@ -143,10 +227,10 @@ func (s *Service) cachedActivePanes(rev int64) ([]values.Record, bool) {
 	if s.cacheRev != rev || !s.activePanesLoaded {
 		return nil, false
 	}
-	return slices.Clone(s.activePanes), true
+	return slices.Clone(s.activePanesCache), true
 }
 
-func (s *Service) putActivePanes(rev int64, panes []values.Record) {
+func (s *engine) putActivePanes(rev int64, panes []values.Record) {
 	if s == nil || rev == 0 {
 		return
 	}
@@ -155,11 +239,11 @@ func (s *Service) putActivePanes(rev int64, panes []values.Record) {
 	if s.cacheRev != rev {
 		return
 	}
-	s.activePanes = slices.Clone(panes)
+	s.activePanesCache = slices.Clone(panes)
 	s.activePanesLoaded = true
 }
 
-func (s *Service) cachedFilterList(rev int64, key string) ([]values.Record, bool) {
+func (s *engine) cachedFilterList(rev int64, key string) ([]values.Record, bool) {
 	if s == nil || rev == 0 {
 		return nil, false
 	}
@@ -175,7 +259,7 @@ func (s *Service) cachedFilterList(rev int64, key string) ([]values.Record, bool
 	return slices.Clone(rows), true
 }
 
-func (s *Service) putFilterList(rev int64, key string, rows []values.Record) {
+func (s *engine) putFilterList(rev int64, key string, rows []values.Record) {
 	if s == nil || rev == 0 {
 		return
 	}
