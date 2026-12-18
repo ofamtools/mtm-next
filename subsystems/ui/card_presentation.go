@@ -130,6 +130,10 @@ func cardAccentAndBg(rec values.Record, spec values.CardSpec, colorBy string) (a
 	if isTurnWorking(rec) {
 		return "success", spec.BgColor
 	}
+	if rec.Kind() == "turn" && !isTurnUnread(rec) {
+		// Read turns visually recede behind unread and working cards.
+		return "border", spec.BgColor
+	}
 	switch colorBy {
 	case "theme":
 		return "", ""
@@ -282,6 +286,7 @@ func buildPresentationCard(
 		props["cardBorder"] = "double"
 	case isTurnUnread(rec):
 		props["cardBorder"] = "thick"
+		props["cardFillBg"] = "card.bg.alt"
 	}
 	return ochazukeui.ViewNode{
 		ID:        cid,

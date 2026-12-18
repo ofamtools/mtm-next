@@ -131,7 +131,7 @@ func buildInlineDotDetails(cid string, dot values.TurnDot, innerW int) []ochazuk
 	} else {
 		headRuns = append(headRuns,
 			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: " ● unread ", Tone: "info"},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ● unread ", Tone: "warning"},
 		)
 	}
 	headPlain, _, _ := ochazukeui.CompileInlineRuns(headRuns, -1)

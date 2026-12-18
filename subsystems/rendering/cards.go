@@ -168,6 +168,9 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 			if cardMaxWidth > 0 || cardAlign != "" {
 				cacheStyle = fmt.Sprintf("%s|max=%d|align=%s", style, cardMaxWidth, cardAlign)
 			}
+			if fillBg, _ := child.Props["cardFillBg"].(string); fillBg != "" {
+				cacheStyle += "|fill=" + fillBg
+			}
 
 			var ansi string
 			var height int
@@ -328,6 +331,8 @@ func renderSingleStyledCard(
 	default:
 		if isFocused && focusBgEnabled {
 			bgTone = "focus.bg"
+		} else if fillBg, _ := card.Props["cardFillBg"].(string); fillBg != "" {
+			bgTone = fillBg
 		}
 	}
 

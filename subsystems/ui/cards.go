@@ -364,7 +364,7 @@ func buildStructuredCardTitleRuns(
 		}
 		if isTurnUnread(rec) {
 			runs = append(runs,
-				ochazukeui.InlineRun{Kind: "badge", Label: " ● Unread ", Tone: "info"},
+				ochazukeui.InlineRun{Kind: "badge", Label: " ● Unread ", Tone: "warning"},
 				ochazukeui.InlineRun{Text: " "},
 			)
 		}
@@ -481,6 +481,16 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 	textW := max(8, innerW-2)
 	var body []ochazukeui.ViewNode
 
+	isReadTurn := rec.Kind() == "turn" && !isTurnWorking(rec) && !isTurnUnread(rec)
+	promptTone := opts.promptTone
+	chevronTone := "accent"
+	responseTone := opts.responseTone
+	if isReadTurn {
+		promptTone = "muted"
+		chevronTone = "muted"
+		responseTone = "dim"
+	}
+
 	if opts.promptLines > 0 {
 		promptText := strings.TrimSpace(rec.Field("prompt").DisplayText())
 		if promptText == "" {
@@ -492,19 +502,19 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 				prefix := "  "
 				runs := []ochazukeui.InlineRun{
 					{Text: prefix},
-					{Text: line, Tone: opts.promptTone},
+					{Text: line, Tone: promptTone},
 				}
 				if i == 0 {
 					prefix = "❯ "
 					runs = []ochazukeui.InlineRun{
-						{Text: prefix, Tone: "accent"},
-						{Text: line, Tone: opts.promptTone},
+						{Text: prefix, Tone: chevronTone},
+						{Text: line, Tone: promptTone},
 					}
 				}
 				body = append(body, ochazukeui.ViewNode{
 					ID:    fmt.Sprintf("%s/prompt/%d", cid, i),
 					Kind:  ochazukeui.KindText,
-					Tone:  opts.promptTone,
+					Tone:  promptTone,
 					Box:   layout.Constraints{FixedH: 1},
 					Props: map[string]any{"text": prefix + line, "runs": runs},
 					Facts: map[string]any{"cardPart": "prompt"},
@@ -520,12 +530,12 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 			for i, line := range lines {
 				runs := []ochazukeui.InlineRun{
 					{Text: "  "},
-					{Text: line, Tone: opts.responseTone},
+					{Text: line, Tone: responseTone},
 				}
 				body = append(body, ochazukeui.ViewNode{
 					ID:    fmt.Sprintf("%s/response/%d", cid, i),
 					Kind:  ochazukeui.KindText,
-					Tone:  opts.responseTone,
+					Tone:  responseTone,
 					Box:   layout.Constraints{FixedH: 1},
 					Props: map[string]any{"text": "  " + line, "runs": runs},
 					Facts: map[string]any{"cardPart": "response"},

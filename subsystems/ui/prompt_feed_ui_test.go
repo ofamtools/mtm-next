@@ -1149,13 +1149,22 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 	if got := unreadCard.Props["cardBorder"]; got != "thick" {
 		t.Errorf("unread done cardBorder = %v, want thick", got)
 	}
+	if got := unreadCard.Props["cardFillBg"]; got != "card.bg.alt" {
+		t.Errorf("unread done cardFillBg = %v, want card.bg.alt", got)
+	}
 	unreadRuns := unreadCard.Props["titleRuns"].([]ochazukeui.InlineRun)
 	unreadHead, _, _ := ochazukeui.CompileInlineRuns(unreadRuns, -1)
 	if strings.Contains(unreadHead, "Working…") {
 		t.Errorf("done card should not show Working… badge: %q", unreadHead)
 	}
-	if !strings.Contains(unreadHead, "● Unread") {
-		t.Errorf("unread done card missing ● Unread badge: %q", unreadHead)
+	foundUnreadWarningBadge := false
+	for _, r := range unreadRuns {
+		if r.Kind == "badge" && r.Label == " ● Unread " && r.Tone == "warning" {
+			foundUnreadWarningBadge = true
+		}
+	}
+	if !foundUnreadWarningBadge {
+		t.Errorf("unread done card missing high-contrast ● Unread warning badge, runs=%+v", unreadRuns)
 	}
 	if strings.Contains(unreadHead, "1 turns") {
 		t.Errorf("single-turn pane should omit turns pill: %q", unreadHead)
@@ -1164,6 +1173,12 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 	readCard := node.Children[2]
 	if got, exists := readCard.Props["cardBorder"]; exists {
 		t.Errorf("read done card should not set cardBorder override, got %v", got)
+	}
+	if got, exists := readCard.Props["cardFillBg"]; exists && got != "" {
+		t.Errorf("read done card should not set cardFillBg, got %v", got)
+	}
+	if got := readCard.Props["cardAccent"]; got != "border" {
+		t.Errorf("read done cardAccent = %v, want subdued border", got)
 	}
 	readRuns := readCard.Props["titleRuns"].([]ochazukeui.InlineRun)
 	readHead, _, _ := ochazukeui.CompileInlineRuns(readRuns, -1)
@@ -1178,6 +1193,18 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 	}
 	if !foundMutedTitle {
 		t.Errorf("read done card title should render in muted tone, runs=%+v", readRuns)
+	}
+	for _, child := range readCard.Children {
+		switch child.Facts["cardPart"] {
+		case "prompt":
+			if child.Tone != "muted" {
+				t.Errorf("read card prompt tone = %q, want muted", child.Tone)
+			}
+		case "response":
+			if child.Tone != "dim" {
+				t.Errorf("read card response tone = %q, want dim", child.Tone)
+			}
+		}
 	}
 }
 

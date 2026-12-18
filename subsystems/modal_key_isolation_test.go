@@ -226,6 +226,48 @@ func TestModalKeyIsolation(t *testing.T) {
 	}
 }
 
+func TestTwoPanePickerModalLAndRightFocusFollower(t *testing.T) {
+	t.Parallel()
+	proto, origin, _, _ := modalLockTasksFixture(t)
+	// Disable picker hint keys so graphic keys like "l" would trigger picker.search
+	// if list.focusFollower didn't capture them on mode "picker".
+	setSetting(t, proto, "picker.hintKeys", false)
+	setSetting(t, proto, "explorer.crossref.pickerLayout", "split")
+
+	cases := []struct {
+		name     string
+		openKeys []string
+		wantView string
+		leftID   string
+		follower string
+	}{
+		{"details_modal", []string{"g", "i"}, "details_modal", "context", "details"},
+		{"crossref_picker", []string{"C"}, "crossref_picker", "nouns", "records"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			modal := listKeys(t, proto, origin, tc.openKeys...)
+			assertViewLayer(t, modal, tc.wantView, 1)
+			for _, moveKey := range []string{"l", "right"} {
+				moved := listKeys(t, proto, modal, moveKey)
+				focused, ok := moved.Top().Page().FocusedRegion()
+				if !ok {
+					t.Fatalf("%s (%s): no focused region", tc.name, moveKey)
+				}
+				if !strings.HasSuffix(focused.ID(), "/"+tc.follower) {
+					t.Fatalf("%s (%s): focus = %q, want follower %q (must not type into left filter)", tc.name, moveKey, focused.ID(), tc.follower)
+				}
+				if left, ok := moved.Top().Page().RegionByID(moved.Top().Page().Route().Key() + "/" + tc.leftID); ok {
+					if _, hasInput := left.Input(); hasInput {
+						t.Fatalf("%s (%s): left region unexpectedly opened filter input", tc.name, moveKey)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestBindingReloadAndAppUpgradeActions(t *testing.T) {
 	t.Parallel()
 	_, proto := openPrototypeStore(t)
