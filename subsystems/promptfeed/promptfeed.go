@@ -131,6 +131,8 @@ type turnGroup struct {
 	winner        values.Record
 	members       []values.Record
 	paneTurnCount int
+	paneTurnIndex int
+	sortAnchor    values.Record
 }
 
 func newSingleTurnGroup(rec values.Record) turnGroup {
@@ -144,9 +146,24 @@ func newTurnGroup(winner values.Record, members []values.Record) turnGroup {
 func (g turnGroup) winnerRecord() values.Record    { return g.winner }
 func (g turnGroup) memberRecords() []values.Record { return g.members }
 func (g turnGroup) paneCount() int                 { return g.paneTurnCount }
+func (g turnGroup) paneIndex() int                 { return g.paneTurnIndex }
+
+func (g turnGroup) sortRecord() values.Record {
+	if !g.sortAnchor.Ref().IsZero() {
+		return g.sortAnchor
+	}
+	return g.winner
+}
 
 func (g turnGroup) withPaneCount(n int) turnGroup {
 	g.paneTurnCount = n
+	return g
+}
+
+func (g turnGroup) withPanePaging(index, count int, anchor values.Record) turnGroup {
+	g.paneTurnIndex = index
+	g.paneTurnCount = count
+	g.sortAnchor = anchor
 	return g
 }
 

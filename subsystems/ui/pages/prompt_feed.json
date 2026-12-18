@@ -24,6 +24,7 @@
     "toDate",
     "sort",
     "page",
+    "paneTurnIndex",
     "feedMode",
     "dotFocusTurn",
     "dotFocusIdx"
@@ -45,6 +46,7 @@
     "toDate": "",
     "sort": "createdAt desc",
     "page": 1,
+    "paneTurnIndex": {},
     "feedMode": "prompt-feed-cards",
     "dotFocusTurn": "",
     "dotFocusIdx": -1,

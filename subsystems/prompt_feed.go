@@ -39,6 +39,7 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["promptFeed.nextPage"] = p.stepPromptFeedNextPage
 	steps["promptFeed.activatePagination"] = p.stepPromptFeedActivatePagination
 	steps["promptFeed.toggleViewMode"] = p.stepPromptFeedToggleViewMode
+	steps["promptFeed.paneTurnStep"] = p.stepPromptFeedPaneTurnStep
 	steps["promptReply.submit"] = p.stepPromptReplySubmit
 	steps["turn.continue"] = p.stepTurnContinue
 	steps["turn.reply"] = p.stepTurnContinue
@@ -109,19 +110,20 @@ func (p *Prototype) promptFeedQuerySpec(route values.Route) promptfeed.QueryFilt
 		dedupe = p.settings.Bool("promptFeed.dedupeTurns", true)
 	}
 	return promptfeed.QueryFilterSpec{
-		Search:      strings.TrimSpace(args.String("search", "")),
-		Panes:       args.Strings("panes"),
-		Tasks:       args.Strings("tasks"),
-		Tags:        args.Strings("tags"),
-		Harnesses:   args.Strings("harnesses"),
-		Statuses:    args.Strings("statuses"),
-		FromDate:    strings.TrimSpace(args.String("fromDate", "")),
-		ToDate:      strings.TrimSpace(args.String("toDate", "")),
-		Sort:        strings.TrimSpace(args.String("sort", "createdAt desc")),
-		Page:        max(1, args.Int("page", 1)),
-		PageSize:    p.promptFeedPageSize(args, p.promptFeedViewportHeight(args)),
-		DedupeTurns: dedupe,
-		GroupByPane: p.promptFeedViewMode(route) == "panes",
+		Search:          strings.TrimSpace(args.String("search", "")),
+		Panes:           args.Strings("panes"),
+		Tasks:           args.Strings("tasks"),
+		Tags:            args.Strings("tags"),
+		Harnesses:       args.Strings("harnesses"),
+		Statuses:        args.Strings("statuses"),
+		FromDate:        strings.TrimSpace(args.String("fromDate", "")),
+		ToDate:          strings.TrimSpace(args.String("toDate", "")),
+		Sort:            strings.TrimSpace(args.String("sort", "createdAt desc")),
+		Page:            max(1, args.Int("page", 1)),
+		PageSize:        p.promptFeedPageSize(args, p.promptFeedViewportHeight(args)),
+		DedupeTurns:     dedupe,
+		GroupByPane:     p.promptFeedViewMode(route) == "panes",
+		PaneTurnIndices: promptFeedPaneTurnIndices(route),
 	}
 }
 
@@ -644,6 +646,12 @@ func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args)
 		return rs.Fail(err)
 	}
 	hydrated := p.promptFeedService().HydrateTurn(turn)
+	if cnt := values.Args(turn.Raw()).Int("paneTurnCount", 0); cnt > 0 {
+		raw := hydrated.Raw()
+		raw["paneTurnCount"] = cnt
+		raw["paneTurnIndex"] = values.Args(turn.Raw()).Int("paneTurnIndex", 0)
+		hydrated = hydrated.WithProperties(raw)
+	}
 	ref := hydrated.Ref()
 	route := values.Route{View: "prompt_card_overlay", Ref: &ref, Params: values.Map{"turnRecord": hydrated}}
 	page, err := p.openPageForScreen(route)

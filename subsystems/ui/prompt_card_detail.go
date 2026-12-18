@@ -293,6 +293,12 @@ func buildPromptDetailHero(id string, rec values.Record, display timestampDispla
 			ochazukeui.InlineRun{Kind: "badge", Label: " #" + seq + " ", Tone: "muted"},
 		)
 	}
+	if label, tone, ok := paneTurnPagingBadge(rec); ok {
+		titleRuns = append(titleRuns,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: label, Tone: tone},
+		)
+	}
 	plainTitle, _, _ := ochazukeui.CompileInlineRuns(titleRuns, -1)
 	nodes = append(nodes, ochazukeui.ViewNode{
 		ID:        id + "/title",

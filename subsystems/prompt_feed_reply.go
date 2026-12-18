@@ -3,9 +3,11 @@ package subsystems
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"strings"
 
 	"ofam.dev/mtm-next/data"
+	"ofam.dev/mtm-next/subsystems/promptfeed"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -175,4 +177,152 @@ func (p *Prototype) stepPromptFeedToggleViewMode(rs values.RunState, args values
 		msg = "Prompt Feed: All Turns view"
 	}
 	return notify(rs.WithScreen(screen), msg, "info")
+}
+
+func promptFeedPaneTurnIndices(route values.Route) map[string]int {
+	raw, ok := route.Params["paneTurnIndex"]
+	if !ok || raw == nil {
+		return nil
+	}
+	out := map[string]int{}
+	switch typed := raw.(type) {
+	case map[string]int:
+		for k, v := range typed {
+			if norm := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(k), data.KindPane+":")); norm != "" && v > 0 {
+				out[norm] = v
+			}
+		}
+	case values.Map:
+		for k, v := range typed {
+			if n := values.Args(values.Map{"v": v}).Int("v", 0); n > 0 {
+				if norm := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(k), data.KindPane+":")); norm != "" {
+					out[norm] = n
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func (p *Prototype) stepPromptFeedPaneTurnStep(rs values.RunState, args values.Args) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	delta := args.Int("delta", 0)
+	to := strings.ToLower(strings.TrimSpace(args.String("to", "")))
+	if delta == 0 && to != "latest" {
+		return rs
+	}
+
+	if page.Route().View == "prompt_card_overlay" {
+		return p.stepFlippedOverlayPaneTurn(rs, page, delta, to)
+	}
+	if page.Route().View != "prompt_feed" || p.promptFeedViewMode(page.Route()) != "panes" {
+		return rs
+	}
+	rec, ok := region.Selected()
+	if !ok || rec.Kind() != data.KindTurn {
+		return rs
+	}
+	total := values.Args(rec.Raw()).Int("paneTurnCount", 0)
+	if total <= 1 {
+		return rs
+	}
+	paneRef, err := resolveTurnPaneRef(rec)
+	if err != nil {
+		return rs
+	}
+	paneKey := strings.ToLower(strings.TrimSpace(paneRef.ID))
+	curIdx := values.Args(rec.Raw()).Int("paneTurnIndex", 0)
+	nextIdx := 0
+	if to != "latest" {
+		nextIdx = max(0, min(curIdx+delta, total-1))
+	}
+	if nextIdx == curIdx {
+		return rs
+	}
+
+	savedCursor := region.Nav().Window().Cursor
+	route := clonePromptFeedRoute(page)
+	indices := promptFeedPaneTurnIndices(route)
+	if indices == nil {
+		indices = map[string]int{}
+	} else {
+		indices = maps.Clone(indices)
+	}
+	if nextIdx == 0 {
+		delete(indices, paneKey)
+	} else {
+		indices[paneKey] = nextIdx
+	}
+	route.Params["paneTurnIndex"] = indices
+	route.Params["dotFocusTurn"] = ""
+	route.Params["dotFocusIdx"] = -1
+	route.Params["feedMode"] = "prompt-feed-cards"
+
+	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "feed")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	feedID := screen.Top().Page().Route().Key() + "/feed"
+	screen = screen.UpdateRegion(feedID, func(r values.Region) values.Region {
+		return moveRegionCursorToIndex(r, savedCursor)
+	})
+	return rs.WithScreen(screen)
+}
+
+func (p *Prototype) stepFlippedOverlayPaneTurn(rs values.RunState, overlayPage values.Page, delta int, to string) values.RunState {
+	var curTurn values.Record
+	if content, ok := overlayPage.RegionByID(overlayPage.Route().Key() + "/content"); ok {
+		if rec, ok := content.ViewParams()["turnRecord"].(values.Record); ok && !rec.Ref().IsZero() {
+			curTurn = rec
+		}
+	}
+	if curTurn.Ref().IsZero() {
+		loaded, err := p.resolvePromptFeedTurn(rs, nil)
+		if err != nil {
+			return rs
+		}
+		curTurn = loaded
+	}
+	paneRef, err := resolveTurnPaneRef(curTurn)
+	if err != nil {
+		return rs
+	}
+	curIdx := values.Args(curTurn.Raw()).Int("paneTurnIndex", 0)
+	total := values.Args(curTurn.Raw()).Int("paneTurnCount", 0)
+	nextIdx := 0
+	if to != "latest" {
+		if total > 0 {
+			nextIdx = max(0, min(curIdx+delta, total-1))
+		} else {
+			nextIdx = max(0, curIdx+delta)
+		}
+	}
+	baseSpec := promptfeed.QueryFilterSpec{DedupeTurns: true, GroupByPane: true}
+	for _, layer := range rs.Screen().Layers() {
+		if layer.Page().Route().View == "prompt_feed" {
+			baseSpec = p.promptFeedQuerySpec(layer.Page().Route())
+			break
+		}
+	}
+	nextRec, resolvedIdx, resolvedTotal, ok := p.promptFeedService().PaneTurnAt(baseSpec, paneRef.ID, nextIdx)
+	if !ok || (resolvedTotal <= 1 && nextRec.Ref() == curTurn.Ref()) || (resolvedIdx == curIdx && nextRec.Ref() == curTurn.Ref()) {
+		return rs
+	}
+	ref := nextRec.Ref()
+	route := values.Route{View: "prompt_card_overlay", Ref: &ref, Params: values.Map{"turnRecord": nextRec}}
+	nextPage, err := p.openPageForScreen(route)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	nextPage = nextPage.WithRegions(func(r values.Region) values.Region {
+		if r.ViewKey() == "prompt.card.detail" {
+			return r.WithViewParams(values.Map{"turnRecord": nextRec, "scrollOffset": 0})
+		}
+		return r
+	})
+	screen := rs.Screen().Pop().Push(nextPage)
+	return rs.WithScreen(screen)
 }

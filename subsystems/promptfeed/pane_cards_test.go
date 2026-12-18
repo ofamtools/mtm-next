@@ -145,8 +145,9 @@ func TestGroupByPaneWorkingTurnPriorityAndCompletionTransition(t *testing.T) {
 	if status := got.Items()[0].Field("turnStatus").DisplayText(); status != "running" {
 		t.Fatalf("winner turnStatus = %q, want running", status)
 	}
-	if cnt := values.Args(got.Items()[0].Raw()).Int("paneTurnCount", 0); cnt != 2 {
-		t.Fatalf("paneTurnCount = %d, want 2", cnt)
+	// With DedupeTurns=true, duplicate consecutive prompts collapse into 1 logical pageable turn.
+	if cnt := values.Args(got.Items()[0].Raw()).Int("paneTurnCount", 0); cnt != 1 {
+		t.Fatalf("paneTurnCount = %d, want 1 (collapsed duplicate burst)", cnt)
 	}
 
 	// Once the turn finishes with a deliverable dot and rev increments, the card updates to done + dot.

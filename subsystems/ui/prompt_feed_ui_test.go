@@ -1115,7 +1115,7 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 		if r.Kind == "badge" && r.Label == " ▶ Working… " && r.Tone == "success" {
 			foundWorkingBadge = true
 		}
-		if r.Kind == "badge" && r.Label == " 4 turns " && r.Tone == "muted" {
+		if r.Kind == "badge" && r.Label == " ◀ 1/4 " && r.Tone == "muted" {
 			foundTurnCountBadge = true
 		}
 	}
@@ -1123,7 +1123,13 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 		t.Errorf("working card missing ' ▶ Working… ' success badge, runs=%+v", workRuns)
 	}
 	if !foundTurnCountBadge {
-		t.Errorf("working card missing ' 4 turns ' muted badge, runs=%+v", workRuns)
+		t.Errorf("working card missing ' ◀ 1/4 ' muted paging badge, runs=%+v", workRuns)
+	}
+	if lbl, tone, ok := paneTurnPagingBadge(values.NewRecord(values.Ref{Kind: "turn", ID: "t-mid"}, schema, values.Map{"paneTurnCount": 4, "paneTurnIndex": 1}, nil, nil)); !ok || lbl != " ◀ 2/4 ▶ " || tone != "info" {
+		t.Errorf("mid-history paging badge = (%q, %q, %v), want (' ◀ 2/4 ▶ ', 'info', true)", lbl, tone, ok)
+	}
+	if lbl, tone, ok := paneTurnPagingBadge(values.NewRecord(values.Ref{Kind: "turn", ID: "t-old"}, schema, values.Map{"paneTurnCount": 4, "paneTurnIndex": 3}, nil, nil)); !ok || lbl != " 4/4 ▶ " || tone != "info" {
+		t.Errorf("oldest-history paging badge = (%q, %q, %v), want (' 4/4 ▶ ', 'info', true)", lbl, tone, ok)
 	}
 
 	doneCard := node.Children[1]

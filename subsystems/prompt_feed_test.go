@@ -1362,3 +1362,87 @@ func TestPromptFeedComposerAttachmentsSlashSkillsAndAtPaths(t *testing.T) {
 		t.Fatalf("reply overlay value = %q, want /grill-me, @%s, and pasted .png attachment", in.Value(), wantPath)
 	}
 }
+
+func TestPromptFeedPanesModePerCardTurnPaging(t *testing.T) {
+	t.Parallel()
+	p, _, _, _ := promptFeedPrototype(t)
+	setSetting(t, p, "promptFeed.fitViewport", false)
+
+	paneA := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Alpha Pane"})
+	paneB := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Beta Pane"})
+
+	// Alpha has 3 turns (t1 oldest -> t3 newest); Beta has 1 turn at t=11:00 (between Alpha t1 and t3).
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Alpha Oldest", "prompt": "Alpha oldest prompt", "response": "Alpha oldest response",
+		"pane": paneA.Ref(), "turnStatus": "done", "createdAt": "2026-12-17T10:00:00Z",
+	})
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Beta Mid", "prompt": "Beta prompt", "response": "Beta response",
+		"pane": paneB.Ref(), "turnStatus": "done", "createdAt": "2026-12-17T11:00:00Z",
+	})
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Alpha Middle", "prompt": "Alpha middle prompt", "response": "Alpha middle response",
+		"pane": paneA.Ref(), "turnStatus": "done", "createdAt": "2026-12-17T12:00:00Z",
+	})
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Alpha Newest", "prompt": "Alpha newest prompt", "response": "Alpha newest response",
+		"pane": paneA.Ref(), "turnStatus": "done", "createdAt": "2026-12-17T13:00:00Z",
+	})
+
+	s := openPromptFeed(t, p)
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+
+	// Starts on Alpha Pane at index 0 (1/3 = newest).
+	sel, ok := promptFeedRegion(t, s, "feed").Selected()
+	if !ok || sel.Field("prompt").DisplayText() != "Alpha newest prompt" {
+		t.Fatalf("initial selected prompt = %q, want 'Alpha newest prompt'", sel.Field("prompt").DisplayText())
+	}
+	if idx, cnt := values.Args(sel.Raw()).Int("paneTurnIndex", -1), values.Args(sel.Raw()).Int("paneTurnCount", 0); idx != 0 || cnt != 3 {
+		t.Fatalf("initial paging = (%d, %d), want (0, 3)", idx, cnt)
+	}
+
+	// h steps to older turn (2/3) while keeping Alpha at card slot 0 (does not jump below Beta!).
+	s = listKeys(t, p, s, "h")
+	sel, _ = promptFeedRegion(t, s, "feed").Selected()
+	if sel.Field("prompt").DisplayText() != "Alpha middle prompt" || values.Args(sel.Raw()).Int("paneTurnIndex", -1) != 1 {
+		t.Fatalf("after h: prompt=%q idx=%d, want 'Alpha middle prompt' idx=1", sel.Field("prompt").DisplayText(), values.Args(sel.Raw()).Int("paneTurnIndex", -1))
+	}
+
+	// h again steps to oldest turn (3/3), still at slot 0 above Beta (11:00)!
+	s = listKeys(t, p, s, "h")
+	sel, _ = promptFeedRegion(t, s, "feed").Selected()
+	if sel.Field("prompt").DisplayText() != "Alpha oldest prompt" || values.Args(sel.Raw()).Int("paneTurnIndex", -1) != 2 {
+		t.Fatalf("after second h: prompt=%q idx=%d, want 'Alpha oldest prompt' idx=2", sel.Field("prompt").DisplayText(), values.Args(sel.Raw()).Int("paneTurnIndex", -1))
+	}
+	if cursor := promptFeedRegion(t, s, "feed").Nav().Window().Cursor; cursor != 0 {
+		t.Fatalf("card jumped out from under cursor: cursor=%d, want 0", cursor)
+	}
+
+	// l steps newer back to middle (2/3); 0 snaps straight back to newest (1/3).
+	s = listKeys(t, p, s, "l")
+	sel, _ = promptFeedRegion(t, s, "feed").Selected()
+	if sel.Field("prompt").DisplayText() != "Alpha middle prompt" {
+		t.Fatalf("after l: prompt=%q, want 'Alpha middle prompt'", sel.Field("prompt").DisplayText())
+	}
+	s = listKeys(t, p, s, "0")
+	sel, _ = promptFeedRegion(t, s, "feed").Selected()
+	if sel.Field("prompt").DisplayText() != "Alpha newest prompt" || values.Args(sel.Raw()).Int("paneTurnIndex", -1) != 0 {
+		t.Fatalf("after 0: prompt=%q idx=%d, want 'Alpha newest prompt' idx=0", sel.Field("prompt").DisplayText(), values.Args(sel.Raw()).Int("paneTurnIndex", -1))
+	}
+
+	// Flipping the card (space) allows H (older), L (newer), and 0 (latest) directly inside prompt_card_overlay!
+	flipped := listKeys(t, p, s, "space")
+	assertViewLayer(t, flipped, "prompt_card_overlay", 1)
+	flipped = listKeys(t, p, flipped, "H")
+	contentReg, _ := flipped.Top().Page().RegionByID(flipped.Top().Page().Route().Key() + "/content")
+	turnRec, _ := contentReg.ViewParams()["turnRecord"].(values.Record)
+	if turnRec.Field("prompt").DisplayText() != "Alpha middle prompt" {
+		t.Fatalf("after H in flipped overlay: prompt=%q, want 'Alpha middle prompt'", turnRec.Field("prompt").DisplayText())
+	}
+	flipped = listKeys(t, p, flipped, "L")
+	contentReg, _ = flipped.Top().Page().RegionByID(flipped.Top().Page().Route().Key() + "/content")
+	turnRec, _ = contentReg.ViewParams()["turnRecord"].(values.Record)
+	if turnRec.Field("prompt").DisplayText() != "Alpha newest prompt" {
+		t.Fatalf("after L in flipped overlay: prompt=%q, want 'Alpha newest prompt'", turnRec.Field("prompt").DisplayText())
+	}
+}

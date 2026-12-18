@@ -3,6 +3,7 @@ package promptfeed
 import (
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
@@ -42,15 +43,17 @@ func (s *Service) queryTurnsByPanes(paneSet map[string]bool) ([]values.Record, [
 	return items, allFields, nil
 }
 
-// collapseByPane partitions turns by pane, selects each pane's latest burst as one live card,
-// prioritizes an actively running newest turn as the winner, attaches the pane's total turn count,
-// and sorts the resulting per-pane groups according to sortExpr.
+// collapseByPane partitions turns by pane, selects each pane's requested turn burst
+// (defaulting to latest = index 0), prioritizes an actively running newest turn when at
+// index 0, anchors card ordering to each pane's latest turn so cards never jump while
+// paging, and attaches paneTurnIndex + paneTurnCount.
 func collapseByPane(
 	reader values.GraphReader,
 	paneTitles *paneTitleCache,
 	rows []values.Record,
 	sortExpr string,
 	dedupe bool,
+	paneTurnIndices map[string]int,
 ) []turnGroup {
 	if len(rows) == 0 {
 		return nil
@@ -71,22 +74,78 @@ func collapseByPane(
 		slices.SortStableFunc(paneTurns, func(a, b values.Record) int {
 			return compareTurnTime(a, b, true)
 		})
-		var group turnGroup
+		var bursts []turnGroup
 		if dedupe {
-			bursts := collapseConsecutiveTurns(paneTurns)
-			group = bursts[0]
+			bursts = collapseConsecutiveTurns(paneTurns)
 		} else {
-			group = newSingleTurnGroup(paneTurns[0])
+			bursts = singleTurnGroups(paneTurns)
 		}
-		// An actively working newest turn always wins so the pane card reflects live running state.
+		if len(bursts) == 0 {
+			continue
+		}
+		anchor := bursts[0].winnerRecord()
 		if strings.EqualFold(fieldText(paneTurns[0], "turnStatus"), "running") {
+			anchor = paneTurns[0]
+		}
+		offset := lookupPaneTurnIndex(paneTurnIndices, key)
+		if offset < 0 {
+			offset = 0
+		}
+		if offset >= len(bursts) {
+			offset = len(bursts) - 1
+		}
+		group := bursts[offset]
+		// An actively working newest turn always wins when viewing latest (index 0).
+		if offset == 0 && strings.EqualFold(fieldText(paneTurns[0], "turnStatus"), "running") {
 			group = newTurnGroup(paneTurns[0], group.memberRecords())
 		}
-		groups = append(groups, group.withPaneCount(len(paneTurns)))
+		groups = append(groups, group.withPanePaging(offset, len(bursts), anchor))
 	}
 
 	sortTurnGroups(reader, paneTitles, groups, sortExpr)
 	return groups
+}
+
+// PaneTurnAt hydrates the turn at offset (0 = newest) for paneID using spec's active filters.
+func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (values.Record, int, int, bool) {
+	paneID = strings.TrimPrefix(strings.TrimSpace(paneID), paneKind+":")
+	if s == nil || s.reader == nil || paneID == "" {
+		return values.Record{}, 0, 0, false
+	}
+	key := strings.ToLower(paneID)
+	q := spec
+	q.GroupByPane = true
+	q.Panes = []string{paneID}
+	q.Page = 1
+	q.PageSize = 1
+	q.PaneTurnIndices = map[string]int{key: max(0, offset)}
+	set, err := s.QueryTurns(q)
+	if err != nil || set.Len() == 0 {
+		return values.Record{}, 0, 0, false
+	}
+	rec := set.Items()[0]
+	raw := values.Args(rec.Raw())
+	return rec, raw.Int("paneTurnIndex", 0), raw.Int("paneTurnCount", 0), true
+}
+
+func lookupPaneTurnIndex(indices map[string]int, key string) int {
+	if len(indices) == 0 || key == "" {
+		return 0
+	}
+	if v, ok := indices[key]; ok {
+		return v
+	}
+	for k, v := range indices {
+		norm := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(k), paneKind+":"))
+		if norm == key {
+			return v
+		}
+	}
+	return 0
+}
+
+func itoaSimple(n int) string {
+	return strconv.Itoa(n)
 }
 
 func paneGroupKey(rec values.Record) string {
@@ -99,7 +158,7 @@ func paneGroupKey(rec values.Record) string {
 func sortTurnGroups(reader values.GraphReader, paneTitles *paneTitleCache, groups []turnGroup, sortExpr string) {
 	mode := strings.ToLower(strings.TrimSpace(sortExpr))
 	slices.SortStableFunc(groups, func(ga, gb turnGroup) int {
-		a, b := ga.winnerRecord(), gb.winnerRecord()
+		a, b := ga.sortRecord(), gb.sortRecord()
 		switch mode {
 		case "createdat asc", "oldest":
 			return compareTurnTime(a, b, false)

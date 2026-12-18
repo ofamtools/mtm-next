@@ -21,19 +21,20 @@ const (
 
 // QueryFilterSpec specifies filter, sort, and pagination parameters for Prompt Feed turns.
 type QueryFilterSpec struct {
-	Search      string
-	Panes       []string
-	Tasks       []string
-	Tags        []string
-	Harnesses   []string
-	Statuses    []string
-	FromDate    string
-	ToDate      string
-	Sort        string
-	Page        int
-	PageSize    int
-	DedupeTurns bool
-	GroupByPane bool
+	Search          string
+	Panes           []string
+	Tasks           []string
+	Tags            []string
+	Harnesses       []string
+	Statuses        []string
+	FromDate        string
+	ToDate          string
+	Sort            string
+	Page            int
+	PageSize        int
+	DedupeTurns     bool
+	GroupByPane     bool
+	PaneTurnIndices map[string]int
 }
 
 // CountTurns returns the total matching turn count, total pages, and clamped page
@@ -399,7 +400,7 @@ func (s *Service) computeFilteredGroups(
 
 	var groups []turnGroup
 	if spec.GroupByPane {
-		groups = collapseByPane(s.reader, paneTitles, matched, spec.Sort, spec.DedupeTurns)
+		groups = collapseByPane(s.reader, paneTitles, matched, spec.Sort, spec.DedupeTurns, spec.PaneTurnIndices)
 	} else {
 		sortTurns(s.reader, paneTitles, matched, spec.Sort)
 		if spec.DedupeTurns {
@@ -584,6 +585,17 @@ func filterCacheKey(spec QueryFilterSpec, now time.Time) string {
 	}
 	if spec.GroupByPane {
 		writePart("groupByPane", "1")
+		if len(spec.PaneTurnIndices) > 0 {
+			var parts []string
+			for _, k := range slices.Sorted(maps.Keys(spec.PaneTurnIndices)) {
+				if idx := spec.PaneTurnIndices[k]; idx > 0 {
+					parts = append(parts, strings.ToLower(strings.TrimSpace(k))+":"+itoaSimple(idx))
+				}
+			}
+			if len(parts) > 0 {
+				writePart("paneIdx", strings.Join(parts, ","))
+			}
+		}
 	}
 	return b.String()
 }

@@ -242,6 +242,38 @@ func paneTurnCountOf(rec values.Record) int {
 	return 0
 }
 
+func paneTurnIndexOf(rec values.Record) int {
+	if n := values.Args(rec.Raw()).Int("paneTurnIndex", 0); n > 0 {
+		return n
+	}
+	if n, ok := rec.Field("paneTurnIndex").Value.(int64); ok && n > 0 {
+		return int(n)
+	}
+	return 0
+}
+
+func paneTurnPagingBadge(rec values.Record) (label, tone string, ok bool) {
+	cnt := paneTurnCountOf(rec)
+	if cnt <= 1 {
+		return "", "", false
+	}
+	idx := min(max(0, paneTurnIndexOf(rec)), cnt-1)
+	hasOlder := idx < cnt-1
+	hasNewer := idx > 0
+	tone = "muted"
+	if hasNewer {
+		tone = "info"
+	}
+	switch {
+	case hasOlder && hasNewer:
+		return fmt.Sprintf(" ◀ %d/%d ▶ ", idx+1, cnt), tone, true
+	case hasOlder:
+		return fmt.Sprintf(" ◀ %d/%d ", idx+1, cnt), tone, true
+	default:
+		return fmt.Sprintf(" %d/%d ▶ ", idx+1, cnt), tone, true
+	}
+}
+
 func turnReasoningLevel(rec values.Record) string {
 	for _, field := range []string{"reasoningLevel", "reasoning", "reasoningEffort"} {
 		if val := singleLineText(rec.Field(field).DisplayText()); val != "" {
@@ -388,10 +420,10 @@ func buildStructuredCardTitleRuns(
 			break
 		}
 	}
-	if cnt := paneTurnCountOf(rec); cnt > 1 {
+	if label, tone, ok := paneTurnPagingBadge(rec); ok {
 		runs = append(runs,
 			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: fmt.Sprintf(" %d turns ", cnt), Tone: "muted"},
+			ochazukeui.InlineRun{Kind: "badge", Label: label, Tone: tone},
 		)
 	}
 
