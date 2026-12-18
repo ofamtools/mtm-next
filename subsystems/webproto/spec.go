@@ -95,6 +95,7 @@ func (n *elementNode) applyPatch(patch ElementPatch) error {
 
 type specStore struct {
 	mu        sync.RWMutex
+	loaded    bool
 	version   int
 	updatedAt string
 	specPath  string
@@ -103,28 +104,35 @@ type specStore struct {
 }
 
 func newSpecStore(specPath string) *specStore {
-	store := &specStore{
+	return &specStore{
 		version:   1,
 		updatedAt: nowUTC(),
 		specPath:  strings.TrimSpace(specPath),
-		nodes:     make(map[string]*elementNode),
 	}
-	if store.loadPersisted() {
-		return store
+}
+
+func (s *specStore) ensureLoadedLocked() {
+	if s.loaded {
+		return
 	}
-	store.seedDefaultsLocked()
-	return store
+	s.loaded = true
+	if s.loadPersisted() {
+		return
+	}
+	s.seedDefaultsLocked()
 }
 
 func (s *specStore) snapshot() SpecSnapshot {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ensureLoadedLocked()
 	return s.snapshotLocked()
 }
 
 func (s *specStore) updateElement(id string, patch ElementPatch) (SpecSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.ensureLoadedLocked()
 
 	node, ok := s.nodes[strings.TrimSpace(id)]
 	if !ok {
@@ -156,6 +164,7 @@ func (s *specStore) updateElement(id string, patch ElementPatch) (SpecSnapshot, 
 func (s *specStore) addElement(parentID string, spec ElementSpec) (SpecSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.ensureLoadedLocked()
 
 	if strings.TrimSpace(parentID) != "" {
 		spec.ParentID = strings.TrimSpace(parentID)
@@ -200,6 +209,7 @@ func (s *specStore) addElement(parentID string, spec ElementSpec) (SpecSnapshot,
 func (s *specStore) removeElement(id string) (SpecSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.ensureLoadedLocked()
 
 	target := strings.TrimSpace(id)
 	if _, ok := s.nodes[target]; !ok {
@@ -238,6 +248,7 @@ func (s *specStore) removeElement(id string) (SpecSnapshot, error) {
 func (s *specStore) reset() (SpecSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.loaded = true
 
 	s.seedDefaultsLocked()
 	s.version++
@@ -339,22 +350,29 @@ func nowUTC() string {
 }
 
 func cloneAnyMap(src map[string]any) map[string]any {
-	if src == nil {
+	if len(src) == 0 {
 		return map[string]any{}
 	}
-	raw, err := json.Marshal(src)
-	if err != nil {
-		out := make(map[string]any, len(src))
-		for k, v := range src {
-			out[k] = v
-		}
-		return out
-	}
-	var out map[string]any
-	if err := json.Unmarshal(raw, &out); err != nil || out == nil {
-		return map[string]any{}
+	out := make(map[string]any, len(src))
+	for k, v := range src {
+		out[k] = cloneAnyValue(v)
 	}
 	return out
+}
+
+func cloneAnyValue(v any) any {
+	switch typed := v.(type) {
+	case map[string]any:
+		return cloneAnyMap(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = cloneAnyValue(item)
+		}
+		return out
+	default:
+		return v
+	}
 }
 
 func cloneBehaviors(src []BehaviorSpec) []BehaviorSpec {

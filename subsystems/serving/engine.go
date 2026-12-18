@@ -8,6 +8,7 @@ import (
 	httpdriver "ofam.dev/mtm-next/ext/http"
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/mtm-next/subsystems/webproto"
 )
 
 // engine handles JSON-RPC over an existing catalog and action stack.
@@ -18,6 +19,7 @@ type engine struct {
 	registry   Registry
 	decks      *decks.Decks
 	checklists *checklistHTTP
+	webproto   *webproto.Service
 }
 
 func newEngine(catalog values.CatalogReader, actions Actions, records Records, registry Registry) *engine {
@@ -33,6 +35,12 @@ func (e *engine) withDecks(service *decks.Decks) *engine {
 func (e *engine) withChecklists(routes checklistHTTP) *engine {
 	next := *e
 	next.checklists = &routes
+	return &next
+}
+
+func (e *engine) withWebPrototype(service *webproto.Service) *engine {
+	next := *e
+	next.webproto = service
 	return &next
 }
 
@@ -53,6 +61,9 @@ func (e *engine) handler() http.Handler {
 	}
 	if e.checklists != nil {
 		handler = e.checklists.handler(handler)
+	}
+	if e.webproto != nil {
+		handler = e.webproto.Handler(handler)
 	}
 	return handler
 }

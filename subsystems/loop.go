@@ -35,6 +35,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/todo"
 	"ofam.dev/mtm-next/subsystems/ui"
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/mtm-next/subsystems/webproto"
 )
 
 // Prototype bundles the subsystem entry points over a real data.Store.
@@ -51,6 +52,7 @@ type Prototype struct {
 	checklists *checklists.Checklists
 	steps      *steps.Service
 	todo       *todo.Service
+	webproto   *webproto.Service
 	activity   *activity.Activity
 	decks      *decks.Decks
 	queue      *queue.Queue
@@ -263,8 +265,10 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	maps.Copy(steps, serving.DeckSteps(p.Decks()))
 	maps.Copy(steps, serving.ChecklistSteps(p.Checklists()))
 	p.actions = actions.New(cat.Reader(), prototypeAppRoot{proto: p}, steps)
+	p.initWebPrototype()
 	p.serving = serving.New(cat.Reader(), p.actions, rec, p.registry).
-		WithDecks(p.Decks()).WithChecklists(p.Checklists(), data.ErrNotFound)
+		WithDecks(p.Decks()).WithChecklists(p.Checklists(), data.ErrNotFound).
+		WithWebPrototype(p.WebPrototype())
 	return p
 }
 
@@ -323,6 +327,9 @@ func (p *Prototype) Filesystem() *filesystem.Filesystem { return p.filesystem }
 // Serving returns the JSON-RPC transport over this prototype's own catalog,
 // actions, records and registry.
 func (p *Prototype) Serving() *serving.Serving { return p.serving }
+
+// WebPrototype returns the encapsulated web workspace prototype and 5-layer spec inspector.
+func (p *Prototype) WebPrototype() *webproto.Service { return p.webproto }
 
 // AITools returns the AI tools discovery, Skill Runner, and artifact file handler subsystem.
 func (p *Prototype) AITools() *aitools.AITools { return p.aiTools }

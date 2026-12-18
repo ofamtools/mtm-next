@@ -13,6 +13,7 @@ import (
 	"ofam.dev/mtm-next/subsystems/checklists"
 	"ofam.dev/mtm-next/subsystems/decks"
 	"ofam.dev/mtm-next/subsystems/values"
+	"ofam.dev/mtm-next/subsystems/webproto"
 )
 
 // CallContext carries per-request caller provenance (pane, task, agent).
@@ -55,6 +56,11 @@ func (s *Serving) WithDecks(service *decks.Decks) *Serving {
 // identified by the store's not-found error.
 func (s *Serving) WithChecklists(service *checklists.Checklists, notFound error) *Serving {
 	return &Serving{engine: s.engine.withChecklists(checklistHTTP{service: service, notFound: notFound})}
+}
+
+// WithWebPrototype hosts the live web workspace prototype and 5-layer spec inspector.
+func (s *Serving) WithWebPrototype(service *webproto.Service) *Serving {
+	return &Serving{engine: s.engine.withWebPrototype(service)}
 }
 
 // Handler returns the configured HTTP routes, including the JSON-RPC transport.

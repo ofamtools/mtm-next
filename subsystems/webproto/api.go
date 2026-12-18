@@ -42,6 +42,14 @@ func newHTTPAPI(eng *engine, webFS fs.FS) *httpAPI {
 	return &httpAPI{engine: eng, webFS: webFS}
 }
 
+func (e *engine) httpHandler(assets fs.FS, fallback http.Handler) http.Handler {
+	sub, err := fs.Sub(assets, "web")
+	if err != nil {
+		panic(err)
+	}
+	return newHTTPAPI(e, sub).handler(fallback)
+}
+
 func (a *httpAPI) handler(fallback http.Handler) http.Handler {
 	if fallback == nil {
 		fallback = http.NotFoundHandler()

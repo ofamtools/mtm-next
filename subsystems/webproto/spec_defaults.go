@@ -3,15 +3,22 @@ package webproto
 import (
 	_ "embed"
 	"encoding/json"
+	"sync"
 )
 
 //go:embed spec_defaults.json
 var defaultElementSpecsJSON []byte
 
+var (
+	defaultSpecsOnce sync.Once
+	defaultSpecsData []ElementSpec
+)
+
 func defaultElementSpecs() []ElementSpec {
-	var specs []ElementSpec
-	if err := json.Unmarshal(defaultElementSpecsJSON, &specs); err != nil {
-		panic("webproto: invalid embedded spec_defaults.json: " + err.Error())
-	}
-	return specs
+	defaultSpecsOnce.Do(func() {
+		if err := json.Unmarshal(defaultElementSpecsJSON, &defaultSpecsData); err != nil {
+			panic("webproto: invalid embedded spec_defaults.json: " + err.Error())
+		}
+	})
+	return defaultSpecsData
 }

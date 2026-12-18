@@ -2,7 +2,6 @@ package webproto
 
 import (
 	"embed"
-	"io/fs"
 	"net/http"
 )
 
@@ -45,12 +44,7 @@ func New(ports Ports, opts ...Option) *Service {
 
 // Handler mounts /prototype/ and /prototype/api/... while forwarding all other paths to fallback.
 func (s *Service) Handler(fallback http.Handler) http.Handler {
-	sub, err := fs.Sub(embeddedWebAssets, "web")
-	if err != nil {
-		panic(err)
-	}
-	api := newHTTPAPI(s.engine, sub)
-	return api.handler(fallback)
+	return s.engine.httpHandler(embeddedWebAssets, fallback)
 }
 
 // Spec returns an immutable snapshot of the current 5-layer UI element spec tree.
