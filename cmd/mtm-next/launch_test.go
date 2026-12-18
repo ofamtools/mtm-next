@@ -18,9 +18,10 @@ import (
 
 // launchLog records what a launch did, in order.
 type launchLog struct {
-	steps  []string
-	daemon terminal.TrialDaemonConfig
-	trial  trialProcess
+	steps    []string
+	snapshot string
+	daemon   terminal.TrialDaemonConfig
+	trial    trialProcess
 }
 
 func (l *launchLog) String() string { return strings.Join(l.steps, " ") }
@@ -54,6 +55,10 @@ func launchFixture(t *testing.T) (launchHooks, *launchLog) {
 		pick: func(context.Context, []launchTarget, bool) (launchTarget, bool, error) {
 			t.Error("the picker opened")
 			return launchTarget{}, false, nil
+		},
+		snapshotDB: func(dstPath string) error {
+			log.steps, log.snapshot = append(log.steps, "snapshot"), dstPath
+			return os.WriteFile(dstPath, []byte("snapshot"), 0o600)
 		},
 		startDaemon: func(_ context.Context, cfg terminal.TrialDaemonConfig) (func(context.Context) error, error) {
 			log.steps, log.daemon = append(log.steps, "daemon"), cfg
@@ -114,6 +119,62 @@ func TestLaunchKeepsANamedSandbox(t *testing.T) {
 	}
 	if log.daemon.DBPath != filepath.Join(dir, "mtm.db") || leftovers(t, h) != 1 {
 		t.Errorf("database = %s, %d folders", log.daemon.DBPath, leftovers(t, h))
+	}
+}
+
+func TestLaunchSnapshotSeedsTheSandboxBeforeItsDaemon(t *testing.T) {
+	h, log := launchFixture(t)
+	var errs bytes.Buffer
+	if err := launchWithHooks(context.Background(), launchOptions{target: "fresh", snapshot: true}, &bytes.Buffer{}, &errs, h); err != nil {
+		t.Fatal(err)
+	}
+	if log.String() != "snapshot daemon run stop" || log.snapshot != log.daemon.DBPath || log.snapshot == "" ||
+		!strings.Contains(errs.String(), "creating database snapshot...") || leftovers(t, h) != 0 {
+		t.Errorf("steps = %s, snapshot %q, daemon database %q, stderr %q, %d folders left",
+			log, log.snapshot, log.daemon.DBPath, &errs, leftovers(t, h))
+	}
+
+	h, log = launchFixture(t)
+	h.interactive = func() bool { return true }
+	h.pick = func(_ context.Context, targets []launchTarget, _ bool) (launchTarget, bool, error) {
+		log.steps = append(log.steps, "pick")
+		return targets[0], true, nil
+	}
+	if err := launchWithHooks(context.Background(), launchOptions{snapshot: true}, &bytes.Buffer{}, &bytes.Buffer{}, h); err != nil {
+		t.Fatal(err)
+	}
+	if log.String() != "pick snapshot daemon run stop" || log.snapshot != log.daemon.DBPath || leftovers(t, h) != 0 {
+		t.Errorf("picked: steps = %s, snapshot %q, daemon database %q", log, log.snapshot, log.daemon.DBPath)
+	}
+}
+
+func TestLaunchSnapshotKeepsAnExistingDatabase(t *testing.T) {
+	h, log := launchFixture(t)
+	dir := filepath.Join(h.tempRoot, "kept")
+	opts := launchOptions{target: "fresh", sandboxDir: dir, snapshot: true}
+	if err := launchWithHooks(context.Background(), opts, &bytes.Buffer{}, &bytes.Buffer{}, h); err != nil {
+		t.Fatal(err)
+	}
+	if log.String() != "snapshot daemon run stop" || log.snapshot != filepath.Join(dir, "mtm.db") {
+		t.Fatalf("first launch: steps = %s, snapshot %q", log, log.snapshot)
+	}
+	if err := os.WriteFile(log.snapshot, []byte("the trial's own rows"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	log.steps = nil
+	err := launchWithHooks(context.Background(), opts, &bytes.Buffer{}, &bytes.Buffer{}, h)
+	content, _ := os.ReadFile(log.snapshot)
+	if err == nil || !strings.Contains(err.Error(), "--snapshot cannot overwrite an existing database") ||
+		log.String() != "" || string(content) != "the trial's own rows" || leftovers(t, h) != 1 {
+		t.Errorf("second launch: error %v, steps %q, database %q, %d folders", err, log, content, leftovers(t, h))
+	}
+
+	broken := errors.New("broken")
+	h, log = launchFixture(t)
+	h.snapshotDB = func(string) error { return broken }
+	err = launchWithHooks(context.Background(), launchOptions{target: "fresh", snapshot: true}, &bytes.Buffer{}, &bytes.Buffer{}, h)
+	if !errors.Is(err, broken) || log.String() != "" || leftovers(t, h) != 0 {
+		t.Errorf("failed snapshot: error %v, steps %q, %d folders left", err, log, leftovers(t, h))
 	}
 }
 
@@ -251,7 +312,7 @@ func TestLaunchCommandLine(t *testing.T) {
 	if err := run(context.Background(), []string{"launch", "--help"}, &help); err != nil {
 		t.Fatal(err)
 	}
-	for _, flag := range []string{"-list", "-json", "-target", "-build-only", "-sandbox-dir", "-no-color"} {
+	for _, flag := range []string{"-list", "-json", "-target", "-build-only", "-sandbox-dir", "-snapshot", "-no-color"} {
 		if !strings.Contains(help.String(), flag) {
 			t.Errorf("help lacks %s:\n%s", flag, &help)
 		}
@@ -259,6 +320,8 @@ func TestLaunchCommandLine(t *testing.T) {
 	for _, args := range [][]string{
 		{"launch", "stray"}, {"launch", "--list", "--build-only"}, {"launch", "--list", "--sandbox-dir", "x"},
 		{"launch", "--json", "--build-only"}, {"launch", "--unknown"},
+		{"launch", "--snapshot", "--list"}, {"launch", "--snapshot", "--json"},
+		{"launch", "--snapshot", "--build-only", "--target", "fresh"},
 	} {
 		if err := run(context.Background(), args, &bytes.Buffer{}); err == nil {
 			t.Errorf("%v was accepted", args)

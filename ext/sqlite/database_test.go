@@ -103,6 +103,58 @@ func TestResolveDatabase(t *testing.T) {
 	check(DatabaseOptions{}, canonical, "matomeru", DefaultDatabase)
 }
 
+func TestSnapshotDatabase(t *testing.T) {
+	home := t.TempDir()
+	canonical, _ := databasePaths(home)
+	configured := filepath.Join(home, "custom", "configured.db")
+	for path, id := range map[string]string{canonical: "default-row", configured: "configured-row"} {
+		execDatabase(t, testDatabase(t, path), // left open: the row may still be in the WAL
+			`INSERT INTO records (kind,id,fields,created_at,updated_at) VALUES ('task','`+id+`','{}',1,1)`)
+	}
+	sources := map[string]map[string]string{}
+	for _, path := range []string{canonical, configured} {
+		sources[path] = databaseDirectoryBytes(t, filepath.Dir(path))
+	}
+	out := t.TempDir()
+	for name, tc := range map[string]struct {
+		options DatabaseOptions
+		want    string
+	}{
+		"configured":         {DatabaseOptions{ConfiguredPath: "~/custom/configured.db"}, "configured-row"},
+		"default":            {DatabaseOptions{}, "default-row"},
+		"missing configured": {DatabaseOptions{ConfiguredPath: "~/absent.db"}, "default-row"},
+		"explicit":           {DatabaseOptions{Path: configured, ConfiguredPath: "~/absent.db"}, "configured-row"},
+	} {
+		dst := filepath.Join(out, name+".db")
+		tc.options.Home = home
+		if err := SnapshotDatabase(tc.options, dst); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := databaseScalar(t, dst, `SELECT group_concat(id) FROM records WHERE kind = 'task'`); got != tc.want {
+			t.Errorf("%s: snapshot holds %q, want %q", name, got, tc.want)
+		}
+		if err := VerifyDatabase(dst); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err := SnapshotDatabase(tc.options, dst); err == nil {
+			t.Errorf("%s: a second snapshot replaced the first", name)
+		}
+	}
+	for path, before := range sources {
+		// A reader of a live WAL marks its place in the -shm index, which
+		// holds locks and no rows.
+		after := databaseDirectoryBytes(t, filepath.Dir(path))
+		delete(after, filepath.Base(path)+"-shm")
+		delete(before, filepath.Base(path)+"-shm")
+		if !reflect.DeepEqual(after, before) {
+			t.Errorf("the snapshot changed the files beside %s", path)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, "absent.db")); !os.IsNotExist(err) {
+		t.Errorf("the snapshot created its missing source: %v", err)
+	}
+}
+
 func TestDiscoverDatabases(t *testing.T) {
 	home := t.TempDir()
 	canonical, legacy := databasePaths(home)

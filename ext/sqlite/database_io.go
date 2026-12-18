@@ -347,27 +347,33 @@ func copyDatabaseFile(src, dst string) error {
 }
 
 func snapshotDatabase(path string) (string, func(), error) {
-	uri, close, err := readDatabaseURI(path)
-	if err != nil {
-		return "", nil, fmt.Errorf("snapshot source %s: %w", path, err)
-	}
-	defer close()
-	conn, err := sql.Open("sqlite", uri)
-	if err != nil {
-		return "", nil, err
-	}
-	defer conn.Close()
 	dir, err := os.MkdirTemp("", "mtm-next-snapshot-*")
 	if err != nil {
 		return "", nil, err
 	}
 	stop := func() { _ = os.RemoveAll(dir) }
 	dst := filepath.Join(dir, "mtm.db")
-	if err := vacuumDatabase(conn, "main", dst); err != nil {
+	if err := snapshotDatabaseTo(path, dst); err != nil {
 		stop()
 		return "", nil, err
 	}
 	return dst, stop, nil
+}
+
+// snapshotDatabaseTo writes one consistent copy of srcPath to dstPath, which
+// must not exist. It reads a live WAL and writes nothing beside the source.
+func snapshotDatabaseTo(srcPath, dstPath string) error {
+	uri, close, err := readDatabaseURI(srcPath)
+	if err != nil {
+		return fmt.Errorf("snapshot source %s: %w", srcPath, err)
+	}
+	defer close()
+	conn, err := sql.Open("sqlite", uri)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	return vacuumDatabase(conn, "main", dstPath)
 }
 
 // VerifyDatabase checks integrity and recognizes the Matomeru record layout.
