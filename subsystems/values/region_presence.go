@@ -44,6 +44,14 @@ func (r Region) PresenceFacts() Map {
 	return Map{"collapsed": r.Collapsed(), "rows": r.nav.VisibleItems().Len()}
 }
 
+// FitMax returns the configured maximum height cap for a fitted region (0 when uncapped).
+func (r Region) FitMax() int {
+	if !r.presence.hasFit {
+		return 0
+	}
+	return max(0, r.presence.fit.Max)
+}
+
 // FitGeometry returns the fixed height and prepared compact view parameters.
 func (r Region) FitGeometry(pageHeight int) (height int, compactParams Map, fitted bool) {
 	fit := r.presence.fit

@@ -928,7 +928,20 @@ func (r *ViewRegistry) buildChips(in values.ViewInput) (ochazukeui.ViewNode, err
 		if w := args.Int("width", 0); w > 0 && (maxW <= 0 || w < maxW) {
 			maxW = w
 		}
-		return pillChipRows(id, kids, perRow, args.String("contentAlign", ""), maxW), nil
+		node := pillChipRows(id, kids, perRow, args.String("contentAlign", ""), maxW)
+		if gap := max(0, args.Int("bottomGap", 0)); gap > 0 && len(node.Children) > 0 {
+			for i := range gap {
+				node.Children = append(node.Children, ochazukeui.ViewNode{
+					ID:    fmt.Sprintf("%s/gap-%d", id, i),
+					Kind:  ochazukeui.KindText,
+					Box:   layout.Constraints{FixedH: 1},
+					Props: map[string]any{"text": ""},
+					Facts: map[string]any{"spacer": true},
+				})
+			}
+			node.Box.FixedH += gap
+		}
+		return node, nil
 	}
 	if perRow > 0 {
 		return chipRows(id, kids, perRow), nil

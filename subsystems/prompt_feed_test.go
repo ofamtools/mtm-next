@@ -908,6 +908,28 @@ func TestPromptFeedActiveFilterBadgesAndRemoval(t *testing.T) {
 		}
 	}
 
+	// Verify controls height dynamically accommodates wrapped filter rows + 1 blank line before activeFilters + 1 blank line before feed.
+	s, _, _, err := p.Step(s, values.LayoutEvent{}, values.RenderTarget{Surface: values.SurfaceText, Size: values.Size{Width: 100, Height: 48}})
+	if err != nil {
+		t.Fatalf("layout with activeFilters: %v", err)
+	}
+	prefix := values.LayerNodePrefix(0) + s.Top().Page().Route().Key() + "/"
+	ctrlRect, okC := s.Layout().RectOf(prefix + "controls")
+	afRect, okA := s.Layout().RectOf(prefix + "activeFilters")
+	feedRect, okF := s.Layout().RectOf(prefix + "feed")
+	if !okC || !okA || !okF {
+		t.Fatalf("missing layout rects: controls=%v activeFilters=%v feed=%v", okC, okA, okF)
+	}
+	if afRect.Y < ctrlRect.Y+ctrlRect.H {
+		t.Fatalf("activeFilters (Y=%d) overlaps controls (Y=%d H=%d)", afRect.Y, ctrlRect.Y, ctrlRect.H)
+	}
+	if feedRect.Y < afRect.Y+afRect.H {
+		t.Fatalf("feed (Y=%d) overlaps activeFilters (Y=%d H=%d)", feedRect.Y, afRect.Y, afRect.H)
+	}
+	if ctrlRect.H < 4 || afRect.H < 2 {
+		t.Fatalf("expected controls H>=4 (wrapped rows + 1 blank line) and activeFilters H>=2 (rows + 1 blank line), got ctrl=%+v af=%+v", ctrlRect, afRect)
+	}
+
 	// Focus activeFilters, navigate to tagA (index 2), press Space -> removes ONLY tagA!
 	s = s.FocusRegion(s.Top().Page().Route().Key() + "/activeFilters")
 	s = listKeys(t, p, s, "l", "l", "space")

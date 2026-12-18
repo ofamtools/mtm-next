@@ -491,8 +491,8 @@
       "viewKey": "chips",
       "fit": {
         "rowsPerItem": 0,
-        "chrome": 4,
-        "max": 5
+        "chrome": 2,
+        "max": 10
       },
       "source": {
         "from": "items",
@@ -504,6 +504,7 @@
         "contentWidth": 88,
         "contentAlign": "center",
         "chipsPerRow": 0,
+        "bottomGap": 1,
         "queryHeader": "none"
       }
     },
@@ -517,7 +518,7 @@
       "fit": {
         "rowsPerItem": 0,
         "chrome": 1,
-        "max": 2
+        "max": 6
       },
       "collapseWhen": "settings.promptFeed.showActiveFilterStrip != true || rows == 0",
       "source": {
@@ -530,6 +531,7 @@
         "contentWidth": 88,
         "contentAlign": "center",
         "chipsPerRow": 0,
+        "bottomGap": 1,
         "regionBorder": false,
         "queryHeader": "none"
       }

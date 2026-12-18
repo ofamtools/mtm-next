@@ -321,6 +321,12 @@ func (p RegionProjector) Project(r values.Region) (node ochazukeui.ViewNode) {
 		return p.projectInnerTabs(r, id, focused)
 	}
 	content := withRegionSubject(p.BuildContent(r, id+"/view"), r)
+	if fitted && content.Box.FixedH > height {
+		height = content.Box.FixedH
+		if maxH := r.FitMax(); maxH > 0 && height > maxH {
+			height = maxH
+		}
+	}
 	if terminal, ok := p.page.TerminalRegion(r); ok {
 		r = terminal
 	}
