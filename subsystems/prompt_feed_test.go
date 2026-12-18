@@ -339,6 +339,20 @@ func TestPromptFeedFiltersSortingClearAndPagination(t *testing.T) {
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") || feed.Nav().Window().Cursor != 9 {
 		t.Fatalf("activatePagination ◀ Prev landing: focus=%q cursor=%d, want feed / 9", s.Top().Page().FocusID(), feed.Nav().Window().Cursor)
 	}
+	// Selecting the middle Page X / Y pill opens input pre-filled with current page ("1") and jumps on submit.
+	s = listKeys(t, p, s, "tab", "l", "enter")
+	_, inputReg := s.Top().Page().FocusedLeaf()
+	if in, ok := inputReg.Input(); !ok || in.Value() != "1" {
+		t.Fatalf("middle page pill input = ok:%v value:%q, want true/'1'", ok, in.Value())
+	}
+	s = listKeys(t, p, s, "backspace")
+	s = searchType(t, p, s, "2")
+	s = listKeys(t, p, s, "enter")
+	feed = promptFeedRegion(t, s, "feed")
+	if feed.Nav().Items().Len() != 3 || !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") || feed.Nav().Window().Cursor != 0 {
+		t.Fatalf("goToPage 2: len=%d focus=%q cursor=%d, want 3 / feed / 0", feed.Nav().Items().Len(), s.Top().Page().FocusID(), feed.Nav().Window().Cursor)
+	}
+	s = listKeys(t, p, s, "<")
 
 	// Filter by search.
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "search", "value": "zebra"})
@@ -767,7 +781,8 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 		t.Fatalf("gg from pagination focused %q, want composer", s.Top().Page().FocusID())
 	}
 
-	// With active tag filter (3 turns = single page): full chain composer -> controls (visual rows) -> activeFilters -> feed -> pagination and back!
+	// With active tag filter + showActiveFilterStrip enabled: full chain composer -> controls (visual rows) -> activeFilters -> feed -> pagination and back!
+	setSetting(t, p, "promptFeed.showActiveFilterStrip", true)
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tags", "value": []string{tag.Ref().ID}})
 	s = listKeys(t, p, s, "g", "g") // ensure on composer
 	s = listKeys(t, p, s, "j")
@@ -857,8 +872,26 @@ func TestPromptFeedActiveFilterBadgesAndRemoval(t *testing.T) {
 		t.Fatalf("defaults/CLI settings emitted activeFilters len=%d collapsed=%v, want 0/true", af.Nav().Items().Len(), af.Collapsed())
 	}
 
-	// Apply 1 pane + 1 task + 2 tags -> 4 separate removable badges.
+	// By default (promptFeed.showActiveFilterStrip == false), the separate strip stays hidden
+	// and active filter selector pills themselves highlight with active=true and tone="accent".
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "panes", "value": []string{pane.Ref().ID}})
+	if afDefault := promptFeedRegion(t, s, "activeFilters"); !afDefault.Collapsed() {
+		t.Fatalf("activeFilters should stay collapsed by default when showActiveFilterStrip is false")
+	}
+	var paneCtrl values.Record
+	for _, rec := range promptFeedRegion(t, s, "controls").Nav().Items().Items() {
+		if rec.Ref().ID == "panes" {
+			paneCtrl = rec
+			break
+		}
+	}
+	if active, _ := paneCtrl.Field("active").AsBool(); !active || paneCtrl.Field("tone").DisplayText() != "accent" {
+		t.Fatalf("active pane selector pill = active:%v tone:%q, want true/'accent'", active, paneCtrl.Field("tone").DisplayText())
+	}
+
+	// Enabling promptFeed.showActiveFilterStrip shows the optional removable strip below controls.
+	setSetting(t, p, "promptFeed.showActiveFilterStrip", true)
+	// Apply 1 pane + 1 task + 2 tags -> 4 separate removable badges.
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tasks", "value": []string{task.Ref().ID}})
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tags", "value": []string{tagA.Ref().ID, tagB.Ref().ID}})
 	af = promptFeedRegion(t, s, "activeFilters")
@@ -1184,18 +1217,21 @@ func TestPromptFeedPanesModeMultiSelectAndMultilineReplyOverlay(t *testing.T) {
 	if !slices.Contains(filteredRefs, alphaNewest.Ref()) || !slices.Contains(filteredRefs, betaNewest.Ref()) || slices.Contains(filteredRefs, gammaNewest.Ref()) {
 		t.Fatalf("multi-pane filter cards = %v, want Alpha+Beta without Gamma", filteredRefs)
 	}
-	af := promptFeedRegion(t, s, "activeFilters")
-	if af.Collapsed() || af.Nav().Items().Len() != 2 {
-		t.Fatalf("multi-pane activeFilters collapsed=%v len=%d, want false/2", af.Collapsed(), af.Nav().Items().Len())
+	// By default, activeFilters strip stays hidden and the Pane selector pill highlights in accent tone with both pane names.
+	if af := promptFeedRegion(t, s, "activeFilters"); !af.Collapsed() {
+		t.Fatalf("activeFilters should stay collapsed by default")
 	}
-	var afTitles []string
-	for _, rec := range af.Nav().Items().Items() {
-		afTitles = append(afTitles, rec.Title())
-	}
-	for _, want := range []string{"✕ ◫ Alpha Pane", "✕ ◫ Beta Pane"} {
-		if !slices.Contains(afTitles, want) {
-			t.Fatalf("multi-pane activeFilters titles = %v, missing %q", afTitles, want)
+	var panePill values.Record
+	for _, rec := range promptFeedRegion(t, s, "controls").Nav().Items().Items() {
+		if rec.Ref().ID == "panes" {
+			panePill = rec
+			break
 		}
+	}
+	if active, _ := panePill.Field("active").AsBool(); !active || panePill.Field("tone").DisplayText() != "accent" ||
+		!strings.Contains(panePill.Title(), "Alpha Pane") || !strings.Contains(panePill.Title(), "Beta Pane") {
+		t.Fatalf("multi-pane selector pill = active:%v tone:%q title:%q, want active accent with Alpha Pane & Beta Pane",
+			active, panePill.Field("tone").DisplayText(), panePill.Title())
 	}
 	// Clear filters restores all 3 panes (and preserves viewMode).
 	s = runPromptFeedCmd(t, p, s, "promptFeed.clearFilters", nil)

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 
 	"ofam.dev/mtm-next/data"
@@ -326,5 +327,70 @@ func (p *Prototype) stepFlippedOverlayPaneTurn(rs values.RunState, overlayPage v
 		return r
 	})
 	screen := rs.Screen().Pop().Push(nextPage)
+	return rs.WithScreen(screen)
+}
+
+func (p *Prototype) stepPromptFeedGoToPage(rs values.RunState, args values.Args) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_feed" {
+		return rs
+	}
+	route := clonePromptFeedRoute(page)
+	curPage := max(1, values.Args(route.Params).Int("page", 1))
+	if feedReg, ok := page.RegionByID(route.Key() + "/feed"); ok && feedReg.Nav().Items().IsPaged() {
+		if pno := feedReg.Nav().Items().PageNumber(); pno > 0 {
+			curPage = pno
+		}
+	}
+	spec := p.promptFeedQuerySpec(route)
+	_, totalPages, _, err := p.promptFeedService().CountTurns(spec)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	totalPages = max(1, totalPages)
+
+	rawPage := strings.TrimSpace(cmp.Or(args.String("page", ""), args.String("text", "")))
+	if rawPage == "" {
+		if v, ok := args["page"]; ok && v != nil {
+			rawPage = strings.TrimSpace(fmt.Sprint(v))
+		}
+	}
+	if rawPage == "" {
+		if v, ok := rs.Value("input"); ok && v != nil {
+			rawPage = strings.TrimSpace(fmt.Sprint(v))
+		}
+	}
+	if rawPage == "" {
+		return rs.Invoke(values.Command{
+			Verb: "input.open",
+			Args: values.Args{
+				"label":       fmt.Sprintf("Go to page (1-%d)", totalPages),
+				"initial":     strconv.Itoa(curPage),
+				"submitVerb":  "promptFeed.goToPage",
+				"submitField": "page",
+			},
+		})
+	}
+	parsed, perr := strconv.Atoi(rawPage)
+	if perr != nil || parsed < 1 {
+		return rs.Fail(fmt.Errorf("enter a valid page number (1-%d)", totalPages))
+	}
+	targetPage := max(1, min(parsed, totalPages))
+	route.Params["page"] = targetPage
+	route.Params["pageLanding"] = "first"
+	route.Params["dotFocusTurn"] = ""
+	route.Params["dotFocusIdx"] = -1
+	route.Params["feedMode"] = "prompt-feed-cards"
+	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "feed")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	feedID := screen.Top().Page().Route().Key() + "/feed"
+	screen = screen.UpdateRegion(feedID, func(cur values.Region) values.Region {
+		if turned, gerr := cur.GoToPage(targetPage, spec.PageSize); gerr == nil {
+			cur = turned
+		}
+		return applyLandingMotion(cur, "first")
+	})
 	return rs.WithScreen(screen)
 }

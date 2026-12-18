@@ -38,6 +38,7 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["promptFeed.prevPage"] = p.stepPromptFeedPrevPage
 	steps["promptFeed.nextPage"] = p.stepPromptFeedNextPage
 	steps["promptFeed.activatePagination"] = p.stepPromptFeedActivatePagination
+	steps["promptFeed.goToPage"] = p.stepPromptFeedGoToPage
 	steps["promptFeed.toggleViewMode"] = p.stepPromptFeedToggleViewMode
 	steps["promptFeed.paneTurnStep"] = p.stepPromptFeedPaneTurnStep
 	steps["promptReply.submit"] = p.stepPromptReplySubmit
@@ -261,7 +262,7 @@ func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Rec
 	}
 	rows := []values.Record{
 		pill("prev", "◀ Prev", prevTone, "prev", !hasPrev, hasPrev),
-		pill("status", statusTitle, statusTone, "status", true, false),
+		pill("status", statusTitle, statusTone, "goto", false, false),
 		pill("next", "Next ▶", nextTone, "next", !hasNext, hasNext),
 	}
 	return values.NewRecordSet(rows, nil), nil
@@ -690,6 +691,8 @@ func (p *Prototype) stepPromptFeedActivatePagination(rs values.RunState, args va
 		return p.stepPromptFeedPrevPage(rs, args)
 	case "next":
 		return p.stepPromptFeedNextPage(rs, args)
+	case "goto", "status":
+		return p.stepPromptFeedGoToPage(rs, args)
 	default:
 		return rs
 	}

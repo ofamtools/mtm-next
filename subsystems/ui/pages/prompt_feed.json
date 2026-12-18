@@ -209,6 +209,7 @@
       {
         "id": "search",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "⌕",
         "title": "Search",
         "selectedTitle": "Search",
@@ -220,6 +221,7 @@
       {
         "id": "panes",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "◫",
         "title": "Pane",
         "selectedTitle": "Pane",
@@ -238,6 +240,7 @@
       {
         "id": "tasks",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "☑",
         "title": "Task",
         "selectedTitle": "Task",
@@ -257,6 +260,7 @@
       {
         "id": "tags",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "#",
         "title": "Tag",
         "selectedTitle": "Tag",
@@ -275,6 +279,7 @@
       {
         "id": "harnesses",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "⚡",
         "title": "Harness",
         "selectedTitle": "Harness",
@@ -293,6 +298,7 @@
       {
         "id": "statuses",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "◉",
         "title": "Status",
         "selectedTitle": "Status",
@@ -327,6 +333,7 @@
       {
         "id": "fromDate",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "◷",
         "title": "From",
         "selectedTitle": "From",
@@ -338,6 +345,7 @@
       {
         "id": "toDate",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "◷",
         "title": "To",
         "selectedTitle": "To",
@@ -349,6 +357,7 @@
       {
         "id": "sort",
         "rowGroup": "filter",
+        "activeTone": "accent",
         "icon": "↕",
         "title": "Sort",
         "parameter": "sort",
@@ -510,7 +519,7 @@
         "chrome": 1,
         "max": 2
       },
-      "collapseWhen": "rows == 0",
+      "collapseWhen": "settings.promptFeed.showActiveFilterStrip != true || rows == 0",
       "source": {
         "from": "items",
         "projection": "promptFeed.activeFilters"

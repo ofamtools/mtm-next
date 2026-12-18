@@ -101,6 +101,11 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 			isActive = activeCount > 0
 			fields["active"] = isActive
 			if isActive {
+				if activeTone := strings.TrimSpace(args.String("activeTone", "")); activeTone != "" {
+					fields["tone"] = activeTone
+				}
+			}
+			if isActive {
 				if label := args.String("selectedTitle", title); label != "" {
 					title = fmt.Sprintf("%s (%d)", label, activeCount)
 				}
@@ -143,6 +148,11 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 				}
 			}
 			fields["active"] = isActive
+			if isActive {
+				if activeTone := strings.TrimSpace(args.String("activeTone", "")); activeTone != "" {
+					fields["tone"] = activeTone
+				}
+			}
 		}
 		if icon := strings.TrimSpace(args.String("icon", "")); icon != "" && !strings.HasPrefix(title, icon) {
 			title = icon + " " + title

@@ -66,6 +66,9 @@ func (r Region) FitGeometry(pageHeight int) (height int, compactParams Map, fitt
 		height = chrome + rows*perItem
 	}
 	if r.input != nil {
+		if r.kind != RegionDetail {
+			height = max(height, 2)
+		}
 		if choices, _ := r.input.Completions(); len(choices) > 0 {
 			height += min(len(choices), 6)
 		}

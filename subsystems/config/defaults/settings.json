@@ -354,5 +354,6 @@
   {"key": "promptFeed.fitViewport", "value": true, "description": "Fit Prompt Feed regions cleanly to the terminal viewport height."},
   {"key": "promptFeed.cardColorBy", "value": "pane", "options": ["pane", "noun", "status", "theme"], "description": "Card border and accent coloring source on Prompt Feed: pane (distinct color per pane), noun, status, or theme."},
   {"key": "promptFeed.dedupeTurns", "value": true, "description": "Collapse consecutive duplicate-prompt turns on the same pane into a single card with combined deliverable dots."},
-  {"key": "promptFeed.viewMode", "value": "panes", "options": ["panes", "turns"], "description": "Default Prompt Feed card mode: panes (one fixed live card per pane) or turns (all chronological turns)."}
+  {"key": "promptFeed.viewMode", "value": "panes", "options": ["panes", "turns"], "description": "Default Prompt Feed card mode: panes (one fixed live card per pane) or turns (all chronological turns)."},
+  {"key": "promptFeed.showActiveFilterStrip", "value": false, "description": "Show a separate removable active-filter badge strip below controls (off by default; active filter selector pills highlight directly instead)."}
 ]
