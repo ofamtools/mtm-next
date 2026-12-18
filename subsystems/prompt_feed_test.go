@@ -299,11 +299,14 @@ func TestPromptFeedFiltersSortingClearAndPagination(t *testing.T) {
 	}
 	s = listKeys(t, p, s, "k")
 
-	// Press > (promptFeed.nextPage) for page 2, < (promptFeed.prevPage) back to page 1.
+	// Press > (promptFeed.nextPage) for page 2 (lands on FIRST card), < (promptFeed.prevPage) back to page 1 (lands on LAST card).
 	s = listKeys(t, p, s, ">")
 	feed = promptFeedRegion(t, s, "feed")
 	if feed.Nav().Items().Len() != 3 || !feed.Nav().HasPrevPage() {
 		t.Fatalf("page 2 = len %d hasPrev %v, want 3/true", feed.Nav().Items().Len(), feed.Nav().HasPrevPage())
+	}
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") || feed.Nav().Window().Cursor != 0 {
+		t.Fatalf("next page landing: focus=%q cursor=%d, want feed / 0", s.Top().Page().FocusID(), feed.Nav().Window().Cursor)
 	}
 	if status := promptFeedRegion(t, s, "pagination").Nav().Items().Items()[1].Title(); !strings.Contains(status, "Page 2 / 2") {
 		t.Fatalf("page 2 pagination status = %q, want Page 2 / 2", status)
@@ -313,17 +316,29 @@ func TestPromptFeedFiltersSortingClearAndPagination(t *testing.T) {
 	if feed.Nav().Items().Len() != 10 {
 		t.Fatalf("back to page 1 len = %d, want 10", feed.Nav().Items().Len())
 	}
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") || feed.Nav().Window().Cursor != 9 {
+		t.Fatalf("prev page landing: focus=%q cursor=%d, want feed / 9 (last card)", s.Top().Page().FocusID(), feed.Nav().Window().Cursor)
+	}
 
-	// Tab to pagination bar, select Next ▶, press Enter (promptFeed.activatePagination) -> page 2.
+	// Tab to pagination bar, select Next ▶, press Enter -> focus moves to first card of page 2.
 	s = listKeys(t, p, s, "tab")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
 		t.Fatalf("tab from feed focused %q, want pagination", s.Top().Page().FocusID())
 	}
 	s = listKeys(t, p, s, "l", "l", "enter")
-	if got := promptFeedRegion(t, s, "feed").Nav().Items().Len(); got != 3 {
-		t.Fatalf("activatePagination Next ▶ len = %d, want 3 (page 2)", got)
+	feed = promptFeedRegion(t, s, "feed")
+	if feed.Nav().Items().Len() != 3 {
+		t.Fatalf("activatePagination Next ▶ len = %d, want 3 (page 2)", feed.Nav().Items().Len())
 	}
-	s = listKeys(t, p, s, "<")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") || feed.Nav().Window().Cursor != 0 {
+		t.Fatalf("activatePagination Next ▶ landing: focus=%q cursor=%d, want feed / 0", s.Top().Page().FocusID(), feed.Nav().Window().Cursor)
+	}
+	// Tab to pagination bar, select ◀ Prev, press Enter -> focus moves to last card of page 1.
+	s = listKeys(t, p, s, "tab", "h", "h", "enter")
+	feed = promptFeedRegion(t, s, "feed")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") || feed.Nav().Window().Cursor != 9 {
+		t.Fatalf("activatePagination ◀ Prev landing: focus=%q cursor=%d, want feed / 9", s.Top().Page().FocusID(), feed.Nav().Window().Cursor)
+	}
 
 	// Filter by search.
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "search", "value": "zebra"})

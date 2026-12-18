@@ -157,6 +157,7 @@ func (p *Prototype) stepPromptFeedToggleViewMode(rs values.RunState, args values
 	route := clonePromptFeedRoute(page)
 	route.Params["viewMode"] = nextMode
 	route.Params["page"] = 1
+	route.Params["pageLanding"] = ""
 	route.Params["dotFocusTurn"] = ""
 	route.Params["dotFocusIdx"] = -1
 	route.Params["feedMode"] = "prompt-feed-cards"
@@ -257,6 +258,7 @@ func (p *Prototype) stepPromptFeedPaneTurnStep(rs values.RunState, args values.A
 		indices[paneKey] = nextIdx
 	}
 	route.Params["paneTurnIndex"] = indices
+	route.Params["pageLanding"] = ""
 	route.Params["dotFocusTurn"] = ""
 	route.Params["dotFocusIdx"] = -1
 	route.Params["feedMode"] = "prompt-feed-cards"

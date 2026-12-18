@@ -564,6 +564,7 @@ func (p *Prototype) stepPromptFeedClearFilters(rs values.RunState, args values.A
 			route.Params[key] = ""
 		}
 	}
+	route.Params["pageLanding"] = ""
 	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "")
 	if err != nil {
 		return rs.Fail(err)
@@ -621,6 +622,7 @@ func (p *Prototype) stepPromptFeedRemoveActiveFilter(rs values.RunState, args va
 		route.Params[param] = resetTo
 	}
 	route.Params["page"] = 1
+	route.Params["pageLanding"] = ""
 	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "")
 	if err != nil {
 		return rs.Fail(err)
@@ -713,18 +715,55 @@ func (p *Prototype) stepPromptFeedPageDelta(rs values.RunState, delta int) value
 		return rs
 	}
 	route.Params["page"] = targetPage
-	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "")
+	route.Params["dotFocusTurn"] = ""
+	route.Params["dotFocusIdx"] = -1
+	route.Params["feedMode"] = "prompt-feed-cards"
+	landing := "first"
+	if delta < 0 {
+		landing = "last"
+	}
+	route.Params["pageLanding"] = landing
+	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "feed")
 	if err != nil {
 		return rs.Fail(err)
 	}
 	feedID := screen.Top().Page().Route().Key() + "/feed"
 	screen = screen.UpdateRegion(feedID, func(cur values.Region) values.Region {
 		if turned, perr := cur.GoToPage(targetPage, spec.PageSize); perr == nil {
-			return turned
+			cur = turned
 		}
-		return cur
+		return applyLandingMotion(cur, landing)
 	})
 	return rs.WithScreen(screen)
+}
+
+func applyLandingMotion(r values.Region, landing string) values.Region {
+	switch landing {
+	case "first":
+		return r.Move(values.Motion{Direction: values.DirTop, Unit: values.UnitEdge})
+	case "last":
+		return r.Move(values.Motion{Direction: values.DirBottom, Unit: values.UnitEdge})
+	default:
+		return r
+	}
+}
+
+func applyScreenPageLanding(screen values.Screen) values.Screen {
+	page, region := screen.Top().Page().FocusedLeaf()
+	landing := strings.TrimSpace(values.Args(page.Route().Params).String("pageLanding", ""))
+	if landing == "" {
+		return screen
+	}
+	targetID := region.ID()
+	if feedID := page.Route().Key() + "/feed"; targetID != feedID {
+		if feedReg, ok := page.RegionByID(feedID); ok && feedReg.Focusable() {
+			targetID = feedID
+			screen = screen.FocusRegion(feedID)
+		}
+	}
+	return screen.UpdateRegion(targetID, func(r values.Region) values.Region {
+		return applyLandingMotion(r, landing)
+	})
 }
 
 func (p *Prototype) stepTurnContinue(rs values.RunState, args values.Args) values.RunState {
