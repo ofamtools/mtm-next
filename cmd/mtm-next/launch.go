@@ -13,7 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"ofam.dev/mtm-next/subsystems/config"
 	"ofam.dev/mtm-next/subsystems/filesystem"
+	"ofam.dev/mtm-next/subsystems/records"
 	"ofam.dev/mtm-next/subsystems/terminal"
 	"ofam.dev/ochazuke/ui"
 )
@@ -30,8 +32,8 @@ type trialExit int
 func (e trialExit) Error() string { return fmt.Sprintf("the trial exited with code %d", int(e)) }
 
 type launchOptions struct {
-	list, json, buildOnly, noColor bool
-	target, sandboxDir             string
+	list, json, buildOnly, noColor, snapshot bool
+	target, sandboxDir                       string
 }
 
 // listing reports whether the command only prints targets.
@@ -43,6 +45,8 @@ func (o launchOptions) validate() error {
 		return errors.New("--list and --build-only cannot be combined")
 	case o.sandboxDir != "" && (o.listing() || o.buildOnly):
 		return errors.New("--sandbox-dir needs a launch; it cannot be combined with --list, --json or --build-only")
+	case o.snapshot && (o.listing() || o.buildOnly):
+		return errors.New("--snapshot needs a launch; it cannot be combined with --list, --json or --build-only")
 	case o.json && o.buildOnly && o.target == "":
 		return errors.New("--json --build-only needs --target")
 	}
@@ -66,6 +70,7 @@ type launchHooks struct {
 	interactive      func() bool
 	color            func() bool
 	pick             func(context.Context, []launchTarget, bool) (launchTarget, bool, error)
+	snapshotDB       func(dstPath string) error
 	startDaemon      func(context.Context, terminal.TrialDaemonConfig) (func(context.Context) error, error)
 	runTrial         func(context.Context, trialProcess, <-chan os.Signal) error
 	environ          func() []string
@@ -83,10 +88,22 @@ func defaultLaunchHooks() launchHooks {
 			return isTerminal(os.Stdout) && os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 		},
 		pick:        pickTarget,
+		snapshotDB:  snapshotActiveDatabase,
 		startDaemon: terminal.StartTrialDaemon,
 		runTrial:    runTrialProcess,
 		environ:     os.Environ,
 	}
+}
+
+// snapshotActiveDatabase copies the database this user's Matomeru opens to
+// dstPath. It reads the user's own home and config, never the sandbox's.
+func snapshotActiveDatabase(dstPath string) error {
+	home, _ := os.UserHomeDir()
+	configured := ""
+	if cfg, err := config.New(defaultNextConfigDir()); err == nil {
+		configured = cfg.Settings().String("db.path", "")
+	}
+	return records.SnapshotDatabase(records.DatabaseOptions{Home: home, ConfiguredPath: configured}, dstPath)
 }
 
 // isTerminal reports whether file is a character device other than /dev/null.
@@ -108,12 +125,14 @@ func runLaunch(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	flags.StringVar(&opts.target, "target", "", "worktree or trial `name`, branch, path or unique prefix")
 	flags.BoolVar(&opts.buildOnly, "build-only", false, "build the target if needed, print the binary's path and exit")
 	flags.StringVar(&opts.sandboxDir, "sandbox-dir", "", "keep the trial's data in this `folder` (defaults to a temporary one, removed afterwards)")
+	flags.BoolVar(&opts.snapshot, "snapshot", false, "seed the sandbox database with a snapshot of your active database")
 	flags.BoolVar(&opts.noColor, "no-color", false, "draw without color, as NO_COLOR does")
 	flags.Usage = func() {
 		fmt.Fprint(stdout, "Usage: mtm-next launch [flags]\n\n"+
 			"Pick a git worktree or a "+filesystem.TrialPrefix+"* binary and run it in a sandbox.\n"+
 			"A missing or stale build is built first. The trial gets its own database,\n"+
-			"config, home folder and daemon; yours are not touched.\n\nFlags:\n")
+			"config, home folder and daemon; yours are not touched. --snapshot starts\n"+
+			"the trial on a copy of your database.\n\nFlags:\n")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
@@ -184,7 +203,7 @@ func launchWithHooks(parent context.Context, opts launchOptions, stdout, stderr 
 		_, err := fmt.Fprintln(stdout, target.binaryPath)
 		return err
 	}
-	return runSandboxed(parent, ctx, stop, target.binaryPath, opts.sandboxDir, stderr, h)
+	return runSandboxed(parent, ctx, stop, target.binaryPath, opts.sandboxDir, opts.snapshot, stderr, h)
 }
 
 // readTargets discovers everything that can be launched from here. Outside a
@@ -242,8 +261,9 @@ func writeTargets(w io.Writer, targets []launchTarget, asJSON, color bool) error
 
 // runSandboxed runs binary with its own daemon, then stops the daemon and
 // removes a temporary sandbox. ctx covers the start only: once the trial owns
-// the terminal, signals are passed on to it, so cleanup always runs.
-func runSandboxed(parent, ctx context.Context, stopStart context.CancelFunc, binary, dir string, stderr io.Writer, h launchHooks) (err error) {
+// the terminal, signals are passed on to it, so cleanup always runs. With
+// snapshot the daemon and the trial open a copy of the user's database.
+func runSandboxed(parent, ctx context.Context, stopStart context.CancelFunc, binary, dir string, snapshot bool, stderr io.Writer, h launchHooks) (err error) {
 	signals := make(chan os.Signal, 8)
 	signal.Notify(signals, os.Interrupt, syscall.SIGQUIT, syscall.SIGTERM, syscall.SIGHUP)
 	defer signal.Stop(signals)
@@ -263,6 +283,17 @@ func runSandboxed(parent, ctx context.Context, stopStart context.CancelFunc, bin
 		}
 	}()
 
+	if snapshot {
+		if _, statErr := os.Lstat(sandbox.database()); statErr == nil {
+			return errors.New("--snapshot cannot overwrite an existing database in --sandbox-dir; remove it or use a new folder")
+		} else if !errors.Is(statErr, os.ErrNotExist) {
+			return statErr
+		}
+		fmt.Fprint(stderr, "creating database snapshot...\n")
+		if err := h.snapshotDB(sandbox.database()); err != nil {
+			return fmt.Errorf("--snapshot: %w", err)
+		}
+	}
 	env := sandbox.environ(h.environ())
 	readyCtx, cancel := context.WithTimeout(ctx, trialReadyTimeout)
 	defer cancel()

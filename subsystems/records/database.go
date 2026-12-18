@@ -20,6 +20,10 @@ func ResolveDatabase(options DatabaseOptions) (DatabaseResolution, error) {
 	return sqlite.ResolveDatabase(options)
 }
 
+func SnapshotDatabase(options DatabaseOptions, dstPath string) error {
+	return sqlite.SnapshotDatabase(options, dstPath)
+}
+
 func VerifyDatabase(path string) error { return sqlite.VerifyDatabase(path) }
 
 func InspectDatabase(path string) (Database, error) { return sqlite.InspectDatabase(path) }

@@ -101,6 +101,22 @@ func ResolveDatabase(opts DatabaseOptions) (DatabaseResolution, error) {
 	return r, err
 }
 
+// SnapshotDatabase writes a snapshot of the database ResolveDatabase selects
+// for opts to dstPath, which must not exist. A configured path with no file
+// behind it gives way to the default database.
+func SnapshotDatabase(opts DatabaseOptions, dstPath string) error {
+	opts.Demo, opts.Snapshot = false, false
+	source, err := ResolveDatabase(opts)
+	if err == nil && source.Mode == "configured" && !fileExists(source.Path) {
+		opts.ConfiguredPath = ""
+		source, err = ResolveDatabase(opts)
+	}
+	if err != nil {
+		return err
+	}
+	return snapshotDatabaseTo(source.Path, dstPath)
+}
+
 func resolveDefaultDatabase(r DatabaseResolution) (DatabaseResolution, error) {
 	r.State, r.Path, r.Mode = DefaultDatabase, r.CanonicalPath, "matomeru"
 	var err error
