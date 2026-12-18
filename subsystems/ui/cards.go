@@ -253,6 +253,10 @@ func paneTurnIndexOf(rec values.Record) int {
 }
 
 func paneTurnPagingBadge(rec values.Record) (label, tone string, ok bool) {
+	return paneTurnPagingBadgeWithDirection(rec, false)
+}
+
+func paneTurnPagingBadgeWithDirection(rec values.Record, reversed bool) (label, tone string, ok bool) {
 	cnt := paneTurnCountOf(rec)
 	if cnt <= 1 {
 		return "", "", false
@@ -264,10 +268,14 @@ func paneTurnPagingBadge(rec values.Record) (label, tone string, ok bool) {
 	if hasNewer {
 		tone = "info"
 	}
+	hasLeft, hasRight := hasOlder, hasNewer
+	if reversed {
+		hasLeft, hasRight = hasNewer, hasOlder
+	}
 	switch {
-	case hasOlder && hasNewer:
+	case hasLeft && hasRight:
 		return fmt.Sprintf(" ◀ %d/%d ▶ ", idx+1, cnt), tone, true
-	case hasOlder:
+	case hasLeft:
 		return fmt.Sprintf(" ◀ %d/%d ", idx+1, cnt), tone, true
 	default:
 		return fmt.Sprintf(" %d/%d ▶ ", idx+1, cnt), tone, true
@@ -321,6 +329,7 @@ func buildStructuredCardTitleRuns(
 	faceIdx, totalFaces int,
 	expanded, isFocused bool,
 	display timestampDisplay,
+	reverseTurnPaging bool,
 	extraBadges []ochazukeui.Badge,
 ) []ochazukeui.InlineRun {
 	runs := make([]ochazukeui.InlineRun, 0, 18)
@@ -428,7 +437,7 @@ func buildStructuredCardTitleRuns(
 			break
 		}
 	}
-	if label, tone, ok := paneTurnPagingBadge(rec); ok {
+	if label, tone, ok := paneTurnPagingBadgeWithDirection(rec, reverseTurnPaging); ok {
 		runs = append(runs,
 			ochazukeui.InlineRun{Text: " "},
 			ochazukeui.InlineRun{Kind: "badge", Label: label, Tone: tone},

@@ -472,7 +472,8 @@
         "cardGap": "promptFeed.cardGap",
         "cardMaxWidth": "promptFeed.cardMaxWidth",
         "cardColorBy": "promptFeed.cardColorBy",
-        "skeletonCards": "promptFeed.skeletonCards"
+        "skeletonCards": "promptFeed.skeletonCards",
+        "reverseTurnPaging": "promptFeed.reverseTurnPaging"
       }
     },
     {

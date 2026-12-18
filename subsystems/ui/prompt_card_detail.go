@@ -43,8 +43,9 @@ func buildPromptCardDetail(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	heroFocusID := id + "/hero/title"
 
 	// 1. Hero Banner
+	reverseTurnPaging := args.Bool("reverseTurnPaging", false)
 	if hasTurn {
-		children = append(children, buildPromptDetailHero(id+"/hero", turnRec, display)...)
+		children = append(children, buildPromptDetailHero(id+"/hero", turnRec, display, reverseTurnPaging)...)
 	} else {
 		children = append(children, ochazukeui.ViewNode{
 			ID:        heroFocusID,
@@ -259,7 +260,7 @@ func resolvePromptDetailDots(in values.ViewInput, turnRec values.Record, hasTurn
 	return dots, selected
 }
 
-func buildPromptDetailHero(id string, rec values.Record, display timestampDisplay) []ochazukeui.ViewNode {
+func buildPromptDetailHero(id string, rec values.Record, display timestampDisplay, reverseTurnPaging bool) []ochazukeui.ViewNode {
 	var nodes []ochazukeui.ViewNode
 
 	// Row 1: Starred / Pinned + Status badge + bold Pane Title + #sequence badge
@@ -305,7 +306,7 @@ func buildPromptDetailHero(id string, rec values.Record, display timestampDispla
 			ochazukeui.InlineRun{Kind: "badge", Label: " #" + seq + " ", Tone: "muted"},
 		)
 	}
-	if label, tone, ok := paneTurnPagingBadge(rec); ok {
+	if label, tone, ok := paneTurnPagingBadgeWithDirection(rec, reverseTurnPaging); ok {
 		titleRuns = append(titleRuns,
 			ochazukeui.InlineRun{Text: " "},
 			ochazukeui.InlineRun{Kind: "badge", Label: label, Tone: tone},

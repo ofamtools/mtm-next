@@ -12,26 +12,27 @@ import (
 )
 
 type cardRenderOptions struct {
-	time           timestampDisplay
-	style          string
-	border         string
-	lines          int
-	gap            int
-	colorBy        string
-	paged          bool
-	showZeroBadges bool
-	hideBackEmpty  bool
-	width          int
-	focused        bool
-	promptLines    int
-	responseLines  int
-	promptTone     string
-	responseTone   string
-	dotsRow        bool
-	cardMaxWidth   int
-	cardAlign      string
-	dotFocusTurn   string
-	dotFocusIdx    int
+	time              timestampDisplay
+	style             string
+	border            string
+	lines             int
+	gap               int
+	colorBy           string
+	paged             bool
+	showZeroBadges    bool
+	hideBackEmpty     bool
+	width             int
+	focused           bool
+	promptLines       int
+	responseLines     int
+	promptTone        string
+	responseTone      string
+	dotsRow           bool
+	cardMaxWidth      int
+	cardAlign         string
+	dotFocusTurn      string
+	dotFocusIdx       int
+	reverseTurnPaging bool
 }
 
 func (o cardRenderOptions) effectiveBodyWidth() int {
@@ -79,26 +80,27 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 		responseTone = "text"
 	}
 	return cardRenderOptions{
-		time:           timestampDisplayFromParams(params),
-		style:          style,
-		border:         border,
-		lines:          lines,
-		gap:            gap,
-		colorBy:        colorBy,
-		paged:          args.Bool("cardPaged", true) && args.Bool("cardFlipEnabled", true),
-		showZeroBadges: args.Bool("showZeroBadges", false),
-		hideBackEmpty:  args.Bool("cardBackHideEmpty", true),
-		width:          args.Int("width", 80),
-		focused:        args.Bool("focused", false),
-		promptLines:    max(0, args.Int("promptLines", 0)),
-		responseLines:  max(0, args.Int("responseLines", 0)),
-		promptTone:     promptTone,
-		responseTone:   responseTone,
-		dotsRow:        args.Bool("dotsRow", false),
-		cardMaxWidth:   max(0, args.Int("cardMaxWidth", 0)),
-		cardAlign:      args.String("cardAlign", ""),
-		dotFocusTurn:   args.String("dotFocusTurn", ""),
-		dotFocusIdx:    args.Int("dotFocusIdx", -1),
+		time:              timestampDisplayFromParams(params),
+		style:             style,
+		border:            border,
+		lines:             lines,
+		gap:               gap,
+		colorBy:           colorBy,
+		paged:             args.Bool("cardPaged", true) && args.Bool("cardFlipEnabled", true),
+		showZeroBadges:    args.Bool("showZeroBadges", false),
+		hideBackEmpty:     args.Bool("cardBackHideEmpty", true),
+		width:             args.Int("width", 80),
+		focused:           args.Bool("focused", false),
+		promptLines:       max(0, args.Int("promptLines", 0)),
+		responseLines:     max(0, args.Int("responseLines", 0)),
+		promptTone:        promptTone,
+		responseTone:      responseTone,
+		dotsRow:           args.Bool("dotsRow", false),
+		cardMaxWidth:      max(0, args.Int("cardMaxWidth", 0)),
+		cardAlign:         args.String("cardAlign", ""),
+		dotFocusTurn:      args.String("dotFocusTurn", ""),
+		dotFocusIdx:       args.Int("dotFocusIdx", -1),
+		reverseTurnPaging: args.Bool("reverseTurnPaging", false),
 	}
 }
 
@@ -220,7 +222,7 @@ func buildPresentationCard(
 	faceLabel := cardFaceLabel(spec, faceIdx)
 	var titleRuns []ochazukeui.InlineRun
 	if opts.promptLines > 0 || opts.responseLines > 0 {
-		titleRuns = buildStructuredCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.time, extraBadges)
+		titleRuns = buildStructuredCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.time, opts.reverseTurnPaging, extraBadges)
 	} else {
 		titleRuns = buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
 	}

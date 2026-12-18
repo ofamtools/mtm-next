@@ -1529,6 +1529,30 @@ func TestPromptFeedPanesModePerCardTurnPaging(t *testing.T) {
 	if turnRec.Field("prompt").DisplayText() != "Alpha newest prompt" {
 		t.Fatalf("after L in flipped overlay: prompt=%q, want 'Alpha newest prompt'", turnRec.Field("prompt").DisplayText())
 	}
+
+	// Turning on promptFeed.reverseTurnPaging flips h/l on front cards and H/L in flipped overlay.
+	setSetting(t, p, "promptFeed.reverseTurnPaging", true)
+	flipped = listKeys(t, p, flipped, "L")
+	contentReg, _ = flipped.Top().Page().RegionByID(flipped.Top().Page().Route().Key() + "/content")
+	turnRec, _ = contentReg.ViewParams()["turnRecord"].(values.Record)
+	if turnRec.Field("prompt").DisplayText() != "Alpha middle prompt" {
+		t.Fatalf("reversed L in flipped overlay: prompt=%q, want 'Alpha middle prompt'", turnRec.Field("prompt").DisplayText())
+	}
+	flipped = listKeys(t, p, flipped, "H")
+	contentReg, _ = flipped.Top().Page().RegionByID(flipped.Top().Page().Route().Key() + "/content")
+	turnRec, _ = contentReg.ViewParams()["turnRecord"].(values.Record)
+	if turnRec.Field("prompt").DisplayText() != "Alpha newest prompt" {
+		t.Fatalf("reversed H in flipped overlay: prompt=%q, want 'Alpha newest prompt'", turnRec.Field("prompt").DisplayText())
+	}
+	s = listKeys(t, p, flipped, "esc")
+	s = listKeys(t, p, s, "l")
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().Items()[0].Field("prompt").DisplayText(); got != "Alpha middle prompt" {
+		t.Fatalf("reversed l on front card: prompt=%q, want 'Alpha middle prompt'", got)
+	}
+	s = listKeys(t, p, s, "h")
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().Items()[0].Field("prompt").DisplayText(); got != "Alpha newest prompt" {
+		t.Fatalf("reversed h on front card: prompt=%q, want 'Alpha newest prompt'", got)
+	}
 }
 
 func selectModalPickerItemByID(t *testing.T, p *subsystems.Prototype, s values.Screen, id string) values.Screen {

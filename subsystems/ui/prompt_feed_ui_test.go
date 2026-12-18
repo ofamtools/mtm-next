@@ -1144,6 +1144,12 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 	if lbl, tone, ok := paneTurnPagingBadge(values.NewRecord(values.Ref{Kind: "turn", ID: "t-old"}, schema, values.Map{"paneTurnCount": 4, "paneTurnIndex": 3}, nil, nil)); !ok || lbl != " 4/4 ▶ " || tone != "info" {
 		t.Errorf("oldest-history paging badge = (%q, %q, %v), want (' 4/4 ▶ ', 'info', true)", lbl, tone, ok)
 	}
+	if lbl, tone, ok := paneTurnPagingBadgeWithDirection(values.NewRecord(values.Ref{Kind: "turn", ID: "t-new"}, schema, values.Map{"paneTurnCount": 4, "paneTurnIndex": 0}, nil, nil), true); !ok || lbl != " 1/4 ▶ " || tone != "muted" {
+		t.Errorf("reversed newest paging badge = (%q, %q, %v), want (' 1/4 ▶ ', 'muted', true)", lbl, tone, ok)
+	}
+	if lbl, tone, ok := paneTurnPagingBadgeWithDirection(values.NewRecord(values.Ref{Kind: "turn", ID: "t-old"}, schema, values.Map{"paneTurnCount": 4, "paneTurnIndex": 3}, nil, nil), true); !ok || lbl != " ◀ 4/4 " || tone != "info" {
+		t.Errorf("reversed oldest paging badge = (%q, %q, %v), want (' ◀ 4/4 ', 'info', true)", lbl, tone, ok)
+	}
 
 	unreadCard := node.Children[1]
 	if got := unreadCard.Props["cardBorder"]; got != "thick" {

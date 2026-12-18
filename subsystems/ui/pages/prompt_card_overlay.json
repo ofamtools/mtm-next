@@ -27,6 +27,9 @@
         "scrollOffset": 0,
         "regionBorder": false,
         "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "reverseTurnPaging": "promptFeed.reverseTurnPaging"
       }
     },
     {
