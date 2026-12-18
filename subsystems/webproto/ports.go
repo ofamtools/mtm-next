@@ -396,9 +396,10 @@ type APICallSpec struct {
 	PayloadTemplate map[string]any `json:"payloadTemplate,omitempty"`
 }
 
-// BehaviorSpec declares a UI element's trigger, API call, and sequential control flow.
+// BehaviorSpec declares a UI element's action label, trigger, API call, and sequential control flow.
 type BehaviorSpec struct {
 	ID          string       `json:"id,omitempty"`
+	Label       string       `json:"label,omitempty"`
 	Trigger     string       `json:"trigger"`
 	APICall     *APICallSpec `json:"apiCall,omitempty"`
 	ControlFlow []FlowStep   `json:"controlFlow"`
@@ -406,25 +407,27 @@ type BehaviorSpec struct {
 
 // ElementSpec is the JSON boundary specification of one node in the 5-layer UI spec tree.
 type ElementSpec struct {
-	ID          string         `json:"id"`
-	ParentID    string         `json:"parentId"`
-	Layer       string         `json:"layer"`
-	Kind        string         `json:"kind"`
-	Label       string         `json:"label"`
-	Description string         `json:"description,omitempty"`
-	Properties  map[string]any `json:"properties"`
-	Behaviors   []BehaviorSpec `json:"behaviors"`
+	ID          string            `json:"id"`
+	ParentID    string            `json:"parentId"`
+	Layer       string            `json:"layer"`
+	Kind        string            `json:"kind"`
+	Label       string            `json:"label"`
+	Description string            `json:"description,omitempty"`
+	Properties  map[string]any    `json:"properties"`
+	PropTypes   map[string]string `json:"propTypes,omitempty"`
+	Behaviors   []BehaviorSpec    `json:"behaviors"`
 }
 
 // ElementPatch updates selected fields on an existing UI element spec.
 type ElementPatch struct {
-	ParentID    *string         `json:"parentId,omitempty"`
-	Layer       *string         `json:"layer,omitempty"`
-	Kind        *string         `json:"kind,omitempty"`
-	Label       *string         `json:"label,omitempty"`
-	Description *string         `json:"description,omitempty"`
-	Properties  map[string]any  `json:"properties,omitempty"`
-	Behaviors   *[]BehaviorSpec `json:"behaviors,omitempty"`
+	ParentID    *string           `json:"parentId,omitempty"`
+	Layer       *string           `json:"layer,omitempty"`
+	Kind        *string           `json:"kind,omitempty"`
+	Label       *string           `json:"label,omitempty"`
+	Description *string           `json:"description,omitempty"`
+	Properties  map[string]any    `json:"properties,omitempty"`
+	PropTypes   map[string]string `json:"propTypes,omitempty"`
+	Behaviors   *[]BehaviorSpec   `json:"behaviors,omitempty"`
 }
 
 // SpecSnapshot is the complete serialized 5-layer UI element tree.

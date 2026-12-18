@@ -332,15 +332,16 @@ func (a *httpAPI) handleUpdateElement(w http.ResponseWriter, r *http.Request) {
 }
 
 type addElementPayload struct {
-	ParentID    string         `json:"parentId"`
-	Element     *ElementSpec   `json:"element,omitempty"`
-	ID          string         `json:"id,omitempty"`
-	Layer       string         `json:"layer,omitempty"`
-	Kind        string         `json:"kind,omitempty"`
-	Label       string         `json:"label,omitempty"`
-	Description string         `json:"description,omitempty"`
-	Properties  map[string]any `json:"properties,omitempty"`
-	Behaviors   []BehaviorSpec `json:"behaviors,omitempty"`
+	ParentID    string            `json:"parentId"`
+	Element     *ElementSpec      `json:"element,omitempty"`
+	ID          string            `json:"id,omitempty"`
+	Layer       string            `json:"layer,omitempty"`
+	Kind        string            `json:"kind,omitempty"`
+	Label       string            `json:"label,omitempty"`
+	Description string            `json:"description,omitempty"`
+	Properties  map[string]any    `json:"properties,omitempty"`
+	PropTypes   map[string]string `json:"propTypes,omitempty"`
+	Behaviors   []BehaviorSpec    `json:"behaviors,omitempty"`
 }
 
 func (a *httpAPI) handleAddElement(w http.ResponseWriter, r *http.Request) {
@@ -364,6 +365,7 @@ func (a *httpAPI) handleAddElement(w http.ResponseWriter, r *http.Request) {
 			Label:       payload.Label,
 			Description: payload.Description,
 			Properties:  payload.Properties,
+			PropTypes:   payload.PropTypes,
 			Behaviors:   payload.Behaviors,
 		}
 	}
