@@ -99,7 +99,7 @@ func (e *engine) CreateWithOptions(spec CreateSpec) (values.Record, error) {
 	if ok {
 		fields = coerceSchemaFields(schema, spec.Fields, false)
 		for _, f := range schema.Fields {
-			if f.Required && f.Default == nil && strings.TrimSpace(data.Text(fields[f.Name])) == "" {
+			if f.Required && !f.AllowBlank && f.Default == nil && strings.TrimSpace(data.Text(fields[f.Name])) == "" {
 				return values.Record{}, fmt.Errorf("field %q is required for %s", f.Name, kind)
 			}
 		}

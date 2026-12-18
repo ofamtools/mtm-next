@@ -5,13 +5,15 @@ type ChecklistSpec struct {
 	Title       string     `json:"title"`
 	Description string     `json:"description,omitempty"`
 	OwnerKind   string     `json:"ownerKind,omitempty"`
+	States      []string   `json:"states,omitempty"`
 	Items       []ItemSpec `json:"items,omitempty"`
 }
 
 // ItemSpec is the data used to add a checklist item.
 type ItemSpec struct {
-	Title    string `json:"title"`
-	Notes    string `json:"notes,omitempty"`
-	Assignee string `json:"assignee,omitempty"`
-	Checked  bool   `json:"checked,omitempty"`
+	Title      string `json:"title"`
+	Notes      string `json:"notes,omitempty"`
+	Assignee   string `json:"assignee,omitempty"`
+	Checked    bool   `json:"checked,omitempty"`
+	ItemStatus string `json:"itemStatus,omitempty"`
 }

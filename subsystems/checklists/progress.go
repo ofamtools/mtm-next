@@ -12,7 +12,7 @@ type ProgressView struct {
 }
 
 // NewProgress returns the counts for this snapshot.
-func NewProgress(c Checklist) ProgressView { return c.progress }
+func NewProgress(c Checklist) ProgressView { return c.Progress() }
 
 func countProgress(items ChecklistItems) ProgressView {
 	p := ProgressView{total: len(items)}

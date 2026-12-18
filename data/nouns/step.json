@@ -1,0 +1,159 @@
+{
+  "kind": "step",
+  "title": "Step",
+  "plural": "Steps",
+  "icon": "▸",
+  "summaryField": "title",
+  "defaultColumns": [
+    "title",
+    "stepStatus",
+    "assignee",
+    "aiCapable",
+    "task",
+    "order"
+  ],
+  "fields": [
+    {
+      "name": "title",
+      "shareableAsContext": true,
+      "type": "string",
+      "required": true,
+      "allowBlank": true,
+      "description": "What this step accomplishes"
+    },
+    {
+      "name": "task",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "task"
+      ],
+      "description": "Task this step belongs to"
+    },
+    {
+      "name": "stepStatus",
+      "shareableAsContext": true,
+      "type": "enum",
+      "enum": [
+        "pending",
+        "in_progress",
+        "done",
+        "blocked",
+        "skipped"
+      ],
+      "default": "pending",
+      "description": "Execution status of this step"
+    },
+    {
+      "name": "assignee",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Who should perform this step (can vary per task/step)"
+    },
+    {
+      "name": "aiCapable",
+      "shareableAsContext": true,
+      "type": "bool",
+      "default": false,
+      "description": "Toggle for whether AI can perform this step"
+    },
+    {
+      "name": "createdBy",
+      "shareableAsContext": true,
+      "type": "string",
+      "default": "owner",
+      "description": "Who created this step"
+    },
+    {
+      "name": "pane",
+      "type": "ref",
+      "refKinds": [
+        "pane"
+      ],
+      "description": "Pane executing or linked to this step"
+    },
+    {
+      "name": "lane",
+      "type": "ref",
+      "refKinds": [
+        "lane"
+      ],
+      "description": "Lane tracking this step"
+    },
+    {
+      "name": "order",
+      "type": "int",
+      "default": 0,
+      "description": "Order of this step within its task"
+    },
+    {
+      "name": "notes",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Additional instructions or notes for this step"
+    }
+  ],
+  "statusColumns": [
+    {
+      "name": "stepStatus",
+      "title": "Status",
+      "default": "pending",
+      "primaryRowStyle": true,
+      "values": [
+        {
+          "name": "pending",
+          "label": "Pending",
+          "tone": "state.planned",
+          "icon": "○",
+          "position": 0,
+          "open": true
+        },
+        {
+          "name": "in_progress",
+          "label": "In Progress",
+          "tone": "state.working",
+          "icon": "▶",
+          "position": 1,
+          "starts": true,
+          "open": true
+        },
+        {
+          "name": "done",
+          "label": "Done",
+          "tone": "state.done.dim",
+          "rowTone": "row.dim",
+          "icon": "✓",
+          "position": 2,
+          "ends": true
+        },
+        {
+          "name": "blocked",
+          "label": "Blocked",
+          "tone": "state.blocked",
+          "icon": "!",
+          "position": 3,
+          "open": true
+        },
+        {
+          "name": "skipped",
+          "label": "Skipped",
+          "tone": "muted",
+          "rowTone": "row.dim",
+          "icon": "–",
+          "position": 4,
+          "ends": true
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "kind": "step_of",
+      "title": "Task",
+      "targetKinds": [
+        "task"
+      ],
+      "direction": "outgoing"
+    }
+  ]
+}

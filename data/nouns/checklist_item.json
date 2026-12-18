@@ -8,8 +8,9 @@
   "fields": [
     {"name": "parent", "shareableAsContext": true, "type": "ref", "refKinds": ["checklist"]},
     {"name": "parentItem", "shareableAsContext": true, "type": "ref", "refKinds": ["checklist_item"]},
-    {"name": "title", "shareableAsContext": true, "type": "string", "required": true},
+    {"name": "title", "shareableAsContext": true, "type": "string", "required": true, "allowBlank": true},
     {"name": "checked", "shareableAsContext": true, "type": "bool", "default": false},
+    {"name": "itemStatus", "shareableAsContext": true, "type": "string", "description": "Arbitrary state for this checklist item (e.g. not_started, started, completed, blocked)"},
     {"name": "assignee", "shareableAsContext": true, "type": "string"},
     {"name": "notes", "shareableAsContext": true, "type": "string"},
     {"name": "target", "shareableAsContext": true, "type": "ref", "refKinds": ["checklist", "task", "document", "ui.page", "lane", "pane", "note", "context"]},

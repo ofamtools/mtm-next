@@ -541,7 +541,7 @@
       "record": "$subject.ref", "anchor": "$subject.ref", "label": "Title", "initial": "$step.title",
       "inline": "replace", "placement": "replace", "submitVerb": "outline.saveTitle", "submitField": "title",
       "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "positionDefault": "in-place", "overlayValue": "modal", "topValue": "top",
-      "saveOnEscape": true, "skipBlank": true, "lineBreaks": true, "continueSetting": "outline.enterContinues",
+      "saveOnEscape": true, "skipBlank": false, "skipBlankSetting": "outline.skipBlankRows", "lineBreaks": true, "continueSetting": "outline.enterContinues",
       "heading": "Rename outline item", "parentLabel": "Parent:", "rootLabel": "Root"
     }}
   ]},
@@ -549,7 +549,7 @@
     {"verb": "collection.openHierarchyInput", "args": {
       "anchor": "$subject.ref", "label": "Title", "inline": ".placement", "submitVerb": "outline.insert", "submitField": "title",
       "overlay": "outline_edit_modal", "positionSetting": "outline.inlineEditPosition", "positionDefault": "in-place", "overlayValue": "modal", "topValue": "top",
-      "saveOnEscape": true, "skipBlank": true, "lineBreaks": true, "continueSetting": "outline.enterContinues",
+      "saveOnEscape": true, "skipBlank": false, "skipBlankSetting": "outline.skipBlankRows", "lineBreaks": true, "continueSetting": "outline.enterContinues",
       "heading": "Create outline item", "parentLabel": "Parent:", "rootLabel": "Root"
     }}
   ]},
@@ -559,7 +559,7 @@
     {"verb": "page.selectRecord", "when": "$step.move.moved", "args": {"ref": ".record"}},
     {"verb": "collection.keepViewport", "when": "$step.move.moved", "args": {"offset": "$step.move.offset"}},
     {"verb": "collection.openHierarchyInput", "when": "$step.inputContinues", "args": {
-      "record": null, "anchor": ".record", "inline": "below", "submitVerb": "outline.insert", "submitField": "title", "label": "Title", "heading": "Create outline item"
+      "record": null, "anchor": ".record", "inline": "below", "submitVerb": "outline.insert", "submitField": "title", "label": "Title", "heading": "Create outline item", "skipBlank": true, "skipBlankSetting": ""
     }}
   ]},
   {"id": "outline.insert", "description": "Create an outline row at the planned position and select it", "params": [{"name": "placement", "type": "string", "enum": ["below", "above", "child"], "required": true}, {"name": "anchor", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "kind", "type": "string"}], "composedOf": [
@@ -568,7 +568,7 @@
     {"verb": "page.selectRecord", "args": {"ref": "$step.created"}},
     {"verb": "collection.keepViewport", "args": {"offset": "$step.insert.offset"}},
     {"verb": "collection.openHierarchyInput", "when": "$step.inputContinues", "args": {
-      "anchor": "$step.created", "inline": "below", "submitVerb": "outline.insert", "submitField": "title", "label": "Title", "heading": "Create outline item"
+      "anchor": "$step.created", "inline": "below", "submitVerb": "outline.insert", "submitField": "title", "label": "Title", "heading": "Create outline item", "skipBlank": true, "skipBlankSetting": ""
     }}
   ]},
   {"id": "outline.cycleStatus", "description": "Cycle the selected row's configured status", "composedOf": [
@@ -592,10 +592,12 @@
     {"verb": "context.ref", "args": {"kinds": ["task", "project"], "via": ["task", "project"]}, "as": "scope"},
     {"verb": "route.push", "args": {"view": "modal_outline", "ref": "$step.scope"}}
   ]},
-  {"id": "checklist.create", "description": "Create a living checklist", "params": [{"name": "title", "type": "string", "required": true}, {"name": "description", "type": "string"}, {"name": "ownerKind", "type": "enum", "enum": ["shared", "human", "agent"]}, {"name": "items", "type": "list"}]},
-  {"id": "checklist.addItem", "description": "Append an item to a living checklist", "params": [{"name": "checklist", "type": "ref"}, {"name": "title", "type": "string", "required": true}, {"name": "assignee", "type": "string"}, {"name": "notes", "type": "string"}, {"name": "checked", "type": "bool"}]},
+  {"id": "checklist.create", "description": "Create a living checklist", "params": [{"name": "title", "type": "string", "required": true}, {"name": "description", "type": "string"}, {"name": "ownerKind", "type": "enum", "enum": ["shared", "human", "agent"]}, {"name": "states", "type": "list"}, {"name": "items", "type": "list"}]},
+  {"id": "checklist.addItem", "description": "Append an item to a living checklist", "params": [{"name": "checklist", "type": "ref"}, {"name": "title", "type": "string"}, {"name": "assignee", "type": "string"}, {"name": "notes", "type": "string"}, {"name": "checked", "type": "bool"}, {"name": "itemStatus", "type": "string"}]},
   {"id": "checklist.toggleItem", "description": "Toggle a checklist item", "params": [{"name": "checklist", "type": "ref"}, {"name": "item", "type": "ref", "required": true}]},
   {"id": "checklist.removeItem", "description": "Archive a checklist item", "params": [{"name": "checklist", "type": "ref"}, {"name": "item", "type": "ref", "required": true}]},
+  {"id": "checklist.setItemStatus", "description": "Set an arbitrary state on a checklist item", "params": [{"name": "checklist", "type": "ref"}, {"name": "item", "type": "ref", "required": true}, {"name": "status", "type": "string", "required": true}]},
+  {"id": "checklist.setStates", "description": "Set custom state columns/labels for a checklist", "params": [{"name": "checklist", "type": "ref"}, {"name": "states", "type": "list", "required": true}]},
   {"id": "checklist.promptCreate", "description": "Enter a title for a new checklist", "composedOf": [{"verb": "input.open", "args": {"label": "New checklist", "submitVerb": "checklist.create", "submitField": "title"}}]},
   {"id": "checklist.promptAddItem", "description": "Enter a title for a new checklist item", "composedOf": [{"verb": "input.open", "args": {"label": "New item", "submitVerb": "checklist.addItem", "submitField": "title"}}]},
   {"id": "canvas.choose", "description": "Choose a review card action", "params": [{"name": "entry", "type": "ref", "required": true}, {"name": "choice", "type": "int"}, {"name": "decision", "type": "string"}], "composedOf": [{"verb": "decks.decide"}]},
@@ -1019,5 +1021,19 @@
   {"id": "bindingMatrix.enter", "description": "Drill into a prefix or create a binding for the selected key", "params": [{"name": "key", "type": "string"}, {"name": "page", "type": "string"}]},
   {"id": "bindingMatrix.create", "description": "Open a prefilled binding draft in the universal editor", "params": [{"name": "key", "type": "string"}, {"name": "page", "type": "string"}]},
   {"id": "bindingMatrix.pickStroke", "description": "Select any key or modified stroke, including a free chord prefix", "composedOf": [{"verb": "input.open", "args": {"label": "Stroke (for example ctrl+a or P)", "submitVerb": "bindingMatrix.change", "submitField": "key", "skipBlank": true}}]},
-  {"id": "bindingMatrix.context", "description": "Choose the workbench noun and mode using the universal argument form", "params": [{"name": "verb", "type": "string", "default": "bindingMatrix.open"}]}
+  {"id": "bindingMatrix.context", "description": "Choose the workbench noun and mode using the universal argument form", "params": [{"name": "verb", "type": "string", "default": "bindingMatrix.open"}]},
+  {"id": "todo.today", "description": "Return today's active daily Todo bucket with recursive subtasks and attached steps", "params": []},
+  {"id": "todo.past", "description": "Return past daily Todo buckets grouped newest first", "params": []},
+  {"id": "todo.add", "description": "Add a task to today's active daily Todo list (blank titles allowed)", "params": [{"name": "title", "type": "string"}, {"name": "parent", "type": "ref", "refKind": "task"}]},
+  {"id": "todo.retire", "description": "Retire today's active daily Todo list and start a fresh blank list", "params": []},
+  {"id": "todo.rollover", "description": "Roll over a task from a past daily Todo bucket into today's active bucket", "params": [{"name": "source", "type": "ref", "refKind": "task", "required": true}, {"name": "includeOpenSubtasks", "type": "bool", "default": true}]},
+  {"id": "todo.tagTask", "description": "Tag an existing task into today's active daily Todo bucket", "params": [{"name": "task", "type": "ref", "refKind": "task", "required": true}]},
+  {"id": "step.create", "description": "Create an execution step attached to a task", "params": [{"name": "task", "type": "ref", "refKind": "task", "required": true}, {"name": "title", "type": "string"}, {"name": "assignee", "type": "string"}, {"name": "aiCapable", "type": "bool"}, {"name": "createdBy", "type": "string"}, {"name": "stepStatus", "type": "string", "enum": ["pending", "in_progress", "done", "blocked", "skipped"]}, {"name": "pane", "type": "ref", "refKind": "pane"}, {"name": "lane", "type": "ref", "refKind": "lane"}, {"name": "order", "type": "int"}, {"name": "notes", "type": "string"}]},
+  {"id": "step.list", "description": "List execution steps for a task", "params": [{"name": "task", "type": "ref", "refKind": "task", "required": true}]},
+  {"id": "step.toggleAI", "description": "Toggle whether AI can perform a step", "params": [{"name": "step", "type": "ref", "refKind": "step", "required": true}]},
+  {"id": "step.assign", "description": "Assign a step to a person or agent", "params": [{"name": "step", "type": "ref", "refKind": "step", "required": true}, {"name": "assignee", "type": "string", "required": true}]},
+  {"id": "step.setStatus", "description": "Set the execution status of a step", "params": [{"name": "step", "type": "ref", "refKind": "step", "required": true}, {"name": "status", "type": "string", "enum": ["pending", "in_progress", "done", "blocked", "skipped"], "required": true}]},
+  {"id": "step.rename", "description": "Rename a step", "params": [{"name": "step", "type": "ref", "refKind": "step", "required": true}, {"name": "title", "type": "string"}]},
+  {"id": "step.archive", "description": "Archive a step", "params": [{"name": "step", "type": "ref", "refKind": "step", "required": true}]},
+  {"id": "task.addStep", "description": "Add an execution step to a task", "params": [{"name": "task", "type": "ref", "refKind": "task"}, {"name": "title", "type": "string"}, {"name": "assignee", "type": "string"}, {"name": "aiCapable", "type": "bool"}, {"name": "createdBy", "type": "string"}, {"name": "stepStatus", "type": "string", "enum": ["pending", "in_progress", "done", "blocked", "skipped"]}, {"name": "pane", "type": "ref", "refKind": "pane"}, {"name": "lane", "type": "ref", "refKind": "lane"}, {"name": "order", "type": "int"}, {"name": "notes", "type": "string"}]}
 ]

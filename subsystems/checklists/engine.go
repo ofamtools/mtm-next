@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"ofam.dev/mtm-next/subsystems/events"
@@ -49,9 +50,13 @@ func (e *engine) create(spec ChecklistSpec) (Checklist, error) {
 	if owner == "" {
 		owner = "shared"
 	}
-	rec, err := e.creator.Create(Kind, values.Map{
+	fields := values.Map{
 		"title": spec.Title, "description": spec.Description, "ownerKind": owner,
-	})
+	}
+	if len(spec.States) > 0 {
+		fields["states"] = slices.Clone(spec.States)
+	}
+	rec, err := e.creator.Create(Kind, fields)
 	if err != nil {
 		return Checklist{}, err
 	}
@@ -142,10 +147,18 @@ func (e *engine) beginMutation() (func(events.Event), func()) {
 }
 
 func (e *engine) createItem(ref values.Ref, spec ItemSpec, order int) (ChecklistItem, error) {
-	rec, err := e.creator.Create(ItemKind, values.Map{
+	checked := spec.Checked
+	fields := values.Map{
 		"parent": ref, "title": spec.Title, "notes": spec.Notes,
-		"assignee": spec.Assignee, "checked": spec.Checked, "order": order,
-	})
+		"assignee": spec.Assignee, "checked": checked, "order": order,
+	}
+	if spec.ItemStatus != "" {
+		fields["itemStatus"] = spec.ItemStatus
+		if !checked && isCompletedItemStatus(spec.ItemStatus) {
+			fields["checked"] = true
+		}
+	}
+	rec, err := e.creator.Create(ItemKind, fields)
 	if err != nil {
 		return ChecklistItem{}, err
 	}
@@ -193,6 +206,11 @@ func (e *engine) editItem(ref values.Ref, itemID string, title *string, change f
 	if change != nil {
 		if checked := change(prior.IsChecked()); checked != prior.IsChecked() {
 			patch["checked"] = checked
+			if checked {
+				patch["itemStatus"] = "completed"
+			} else {
+				patch["itemStatus"] = "not_started"
+			}
 		}
 	}
 	if len(patch) == 0 {
@@ -203,17 +221,64 @@ func (e *engine) editItem(ref values.Ref, itemID string, title *string, change f
 		return Checklist{}, ChecklistItem{}, err
 	}
 	items[index] = item
-	if item.IsChecked() == prior.IsChecked() {
-		current.items = items
-		return current, item, nil
-	}
 	next := current.withItems(items)
+	if item.IsChecked() == prior.IsChecked() {
+		return next, item, nil
+	}
 	emit(events.Event{
 		Topic: topicToggled, Subject: ref,
 		Payload: values.Map{"item": item.Ref(), "checked": item.IsChecked()},
 	})
 	emitCompletion(current, next, emit)
 	return next, item, nil
+}
+
+func (e *engine) setItemStatus(ref values.Ref, itemID, status string) (Checklist, ChecklistItem, error) {
+	emit, finish := e.beginMutation()
+	defer finish()
+	current, index, err := e.loadItem(ref, itemID)
+	if err != nil {
+		return Checklist{}, ChecklistItem{}, err
+	}
+	items := current.Items()
+	prior := items[index]
+	checked := isCompletedItemStatus(status)
+	item, err := e.patchItem(ref, prior, values.Map{
+		"itemStatus": status,
+		"checked":    checked,
+	})
+	if err != nil {
+		return Checklist{}, ChecklistItem{}, err
+	}
+	items[index] = item
+	next := current.withItems(items)
+	if item.IsChecked() != prior.IsChecked() {
+		emit(events.Event{
+			Topic: topicToggled, Subject: ref,
+			Payload: values.Map{"item": item.Ref(), "checked": item.IsChecked()},
+		})
+		emitCompletion(current, next, emit)
+	}
+	return next, item, nil
+}
+
+func (e *engine) setStates(ref values.Ref, states []string) (Checklist, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	current, err := e.load(ref)
+	if err != nil {
+		return Checklist{}, err
+	}
+	saved, err := e.writer.Patch(ref, values.Map{"states": slices.Clone(states)})
+	if err != nil {
+		return Checklist{}, err
+	}
+	return current.withRecord(saved.Record()), nil
+}
+
+func isCompletedItemStatus(status string) bool {
+	lower := strings.ToLower(strings.TrimSpace(status))
+	return lower == "done" || lower == "completed"
 }
 
 func (e *engine) setItem(ref values.Ref, itemID, field string, value any) (Checklist, ChecklistItem, error) {
@@ -229,8 +294,7 @@ func (e *engine) setItem(ref values.Ref, itemID, field string, value any) (Check
 		return Checklist{}, ChecklistItem{}, err
 	}
 	items[index] = item
-	current.items = items
-	return current, item, nil
+	return current.withItems(items), item, nil
 }
 
 func (e *engine) writeItem(ref values.Ref, item ChecklistItem, field string, value any) (ChecklistItem, error) {
@@ -250,7 +314,7 @@ func (e *engine) loadItem(ref values.Ref, itemID string) (Checklist, int, error)
 	if err != nil {
 		return Checklist{}, 0, err
 	}
-	index := slices.IndexFunc(current.items, func(item ChecklistItem) bool { return item.ID() == itemID })
+	index := slices.IndexFunc(current.Items(), func(item ChecklistItem) bool { return item.ID() == itemID })
 	if index < 0 {
 		return Checklist{}, 0, fmt.Errorf("%w: %q in %s", ErrItemNotFound, itemID, ref)
 	}
@@ -276,8 +340,7 @@ func (e *engine) reorderItem(ref values.Ref, itemID string, toIndex int) (Checkl
 	if err := e.writeOrder(ref, items); err != nil {
 		return Checklist{}, err
 	}
-	current.items = items
-	return current, nil
+	return current.withItems(items), nil
 }
 
 func (e *engine) writeOrder(ref values.Ref, items ChecklistItems) error {

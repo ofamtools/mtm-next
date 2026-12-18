@@ -1,0 +1,5 @@
+{
+  "kind": "step",
+  "parent": "task",
+  "refs": ["pane", "lane"]
+}

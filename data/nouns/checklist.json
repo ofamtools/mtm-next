@@ -20,6 +20,7 @@
     {"name": "status", "shareableAsContext": true,
       "showFormat": "status", "type": "enum", "enum": ["active", "done", "archived"], "default": "active"},
     {"name": "doneCount", "type": "int", "default": 0},
-    {"name": "totalCount", "type": "int", "default": 0}
+    {"name": "totalCount", "type": "int", "default": 0},
+    {"name": "states", "shareableAsContext": true, "type": "list", "description": "Custom state columns/labels for this checklist"}
   ]
 }

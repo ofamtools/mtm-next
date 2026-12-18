@@ -599,3 +599,42 @@ func TestOutlineEmptyBackspaceEditsPreviousVisibleRow(t *testing.T) {
 		t.Fatalf("previous row saved as %q", got)
 	}
 }
+
+func TestOutlineBlankRowsAndSkipBlankOptOut(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	setOutlineEditPosition(t, proto, "in-place")
+	seed := mustCreate(t, proto.Records(), "task", values.Map{"title": "Seed", "order": 1})
+	screen := openInlineOutline(t, proto, proto.TasksRoute())
+
+	// Default (outline.skipBlankRows = false): blank row saved on Escape and not deleted.
+	screen = listKeys(t, proto, screen, "o", "esc")
+	assertOutlineBrowse(t, screen)
+	rows, err := proto.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil || rows.Len() != 2 {
+		t.Fatalf("blank insert on Escape left %d tasks (want 2): %v", rows.Len(), err)
+	}
+	blank, _ := collectionRegion(t, screen).Selected()
+	if got := loadPrototypeRecord(t, proto, blank.Ref()).Field("title").DisplayText(); got != "" {
+		t.Fatalf("saved blank row title = %q, want empty", got)
+	}
+
+	// Renaming an existing row to whitespace preserves it on Escape.
+	screen = listKeys(t, proto, screen, "g", "g", "r", "ctrl+u")
+	screen = prototypeKey(t, proto, screen, "paste", "   ")
+	screen = listKeys(t, proto, screen, "esc")
+	assertOutlineBrowse(t, screen)
+	if got := loadPrototypeRecord(t, proto, seed.Ref()).Field("title").DisplayText(); got != "   " {
+		t.Fatalf("renamed blank row title = %q, want spaces", got)
+	}
+
+	// Opt-out setting outline.skipBlankRows = true restores skipping blank rows.
+	setting := mustLoad(t, proto.Config(), values.Ref{Kind: "setting", ID: "outline.skipBlankRows"})
+	mustSet(t, setting, "value", true)
+	screen = listKeys(t, proto, screen, "o", "esc")
+	assertOutlineBrowse(t, screen)
+	rows, err = proto.Records().Query(values.QuerySpec{Kind: "task"})
+	if err != nil || rows.Len() != 2 {
+		t.Fatalf("with outline.skipBlankRows=true, blank Escape created a row (%d tasks): %v", rows.Len(), err)
+	}
+}

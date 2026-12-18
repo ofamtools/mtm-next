@@ -73,6 +73,7 @@ func newCommandTextInput(id string, args Args, close func(RunState) RunState) Te
 func (t TextInput) withCommand(args Args) TextInput {
 	command, field := args.String("submitVerb", ""), args.String("submitField", "")
 	skipBlank := args.Bool("skipBlank", false)
+	skipBlankSetting := args.String("skipBlankSetting", "")
 	continueSetting := args.String("continueSetting", "")
 	submitArgs := maps.Clone(args)
 	for _, option := range []string{"submitVerb", "submitField", "label", "labelArgs", "initial", "inline"} {
@@ -86,7 +87,11 @@ func (t TextInput) withCommand(args Args) TextInput {
 		nonempty := strings.TrimSpace(text) != ""
 		settings := rs.Screen().Top().Page().Settings()
 		rs = close(rs)
-		if skipBlank && !nonempty {
+		shouldSkipBlank := skipBlank
+		if skipBlankSetting != "" && settings != nil {
+			shouldSkipBlank = settings.Bool(skipBlankSetting, skipBlank)
+		}
+		if shouldSkipBlank && !nonempty {
 			return rs
 		}
 		continues := nonempty && continueSetting != "" && options.Bool("continue", false) &&

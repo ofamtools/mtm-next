@@ -8,6 +8,7 @@
       "shareableAsContext": true,
       "type": "string",
       "required": true,
+      "allowBlank": true,
       "description": "what to do"
     },
     {
@@ -218,6 +219,21 @@
       "name": "ownerReviewedAt",
       "type": "string",
       "description": "when the owner reviewed the finished work (RFC 3339); empty means not reviewed"
+    },
+    {
+      "name": "todoDate",
+      "shareableAsContext": true,
+      "type": "string",
+      "description": "Active daily Todo bucket key (YYYY-MM-DD or YYYY-MM-DD#N)"
+    },
+    {
+      "name": "rolledFrom",
+      "shareableAsContext": true,
+      "type": "ref",
+      "refKinds": [
+        "task"
+      ],
+      "description": "Original task this daily Todo task was rolled over from"
     }
   ],
   "statusColumns": [
@@ -407,6 +423,22 @@
         "task"
       ],
       "direction": "both"
+    },
+    {
+      "kind": "rolled_from",
+      "title": "Rolled from",
+      "targetKinds": [
+        "task"
+      ],
+      "direction": "both"
+    },
+    {
+      "kind": "step_of",
+      "title": "Steps",
+      "targetKinds": [
+        "step"
+      ],
+      "direction": "incoming"
     },
     {
       "kind": "feature",

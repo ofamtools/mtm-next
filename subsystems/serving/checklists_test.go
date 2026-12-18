@@ -90,4 +90,25 @@ func TestChecklistHTTPRoundTrip(t *testing.T) {
 	if !ok || len(items) != 2 || items[0].(map[string]any)["title"] != "Verify logs" || items[1].(map[string]any)["title"] != "Publish" {
 		t.Fatalf("persisted items = %v", snapshot["items"])
 	}
+
+	// Blank spacer rows and arbitrary item states work over both HTTP and verbs.
+	blank := deckObject(t, request(http.MethodPost, page+"/items", jsonType, jsonType,
+		`{"title":"   "}`, http.StatusCreated).Body.Bytes())
+	blankID, _ := blank["id"].(string)
+	if blankID == "" || blank["title"] != "   " || blank["itemStatus"] != "not_started" {
+		t.Fatalf("blank HTTP item = %v", blank)
+	}
+	blankVerb := invoke(t, server, "checklist.addItem", values.Map{"checklist": ref, "title": "", "itemStatus": "waiting"})["result"].(values.Map)
+	blankVerbRef, ok := values.Args(blankVerb).Ref("ref")
+	if !ok || blankVerb["title"] != "" || blankVerb["itemStatus"] != "waiting" || blankVerb["checked"] != false {
+		t.Fatalf("blank verb item = %v", blankVerb)
+	}
+	updated := invoke(t, server, "checklist.setItemStatus", values.Map{"checklist": ref, "item": blankVerbRef, "status": "completed"})["result"].(values.Map)
+	if updated["itemStatus"] != "completed" || updated["checked"] != true {
+		t.Fatalf("setItemStatus = %v", updated)
+	}
+	statesUpdated := invoke(t, server, "checklist.setStates", values.Map{"checklist": ref, "states": []string{"not_started", "waiting", "completed"}})["result"].(values.Map)
+	if states, ok := statesUpdated["states"].([]any); !ok || len(states) != 3 {
+		t.Fatalf("setStates = %v", statesUpdated)
+	}
 }

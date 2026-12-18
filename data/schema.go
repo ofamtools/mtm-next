@@ -144,12 +144,13 @@ const (
 // ShowIncludeArchived, ShowFormat, Role, and ContentFile so views never branch
 // on noun kinds or hardcoded field names.
 type FieldSpec struct {
-	Name     string         `json:"name"`
-	Type     core.ParamType `json:"type"`
-	Role     string         `json:"role,omitempty"`
-	Required bool           `json:"required,omitempty"`
-	Default  any            `json:"default,omitempty"`
-	Enum     []string       `json:"enum,omitempty"`
+	Name       string         `json:"name"`
+	Type       core.ParamType `json:"type"`
+	Role       string         `json:"role,omitempty"`
+	Required   bool           `json:"required,omitempty"`
+	AllowBlank bool           `json:"allowBlank,omitempty"`
+	Default    any            `json:"default,omitempty"`
+	Enum       []string       `json:"enum,omitempty"`
 	// EnumFrom names a source whose values join Enum (Registry.SetEnumSource;
 	// "nouns" on a universal field is every registered kind).
 	EnumFrom            string   `json:"enumFrom,omitempty"`
