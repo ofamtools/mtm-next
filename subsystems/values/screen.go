@@ -827,6 +827,7 @@ type ViewInput struct {
 	Nav              *Nav
 	Route            *Route
 	Hints            *HintManager
+	FooterHints      []Hint
 	Decorators       []string
 	Params           Map
 	Terminal         *TerminalBuffer

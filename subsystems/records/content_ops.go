@@ -37,6 +37,7 @@ type CreateDocumentSpec struct {
 	Body     string
 	Pane     string
 	Task     string
+	Turn     string
 	ActorID  string
 }
 
@@ -52,6 +53,7 @@ type AddContextSpec struct {
 	Col         int
 	Pane        string
 	Task        string
+	Turn        string
 	ActorID     string
 }
 
@@ -186,6 +188,24 @@ func relateFromScope(e *engine, paneID, taskID, relKind string, to core.Ref, act
 	return first, nil
 }
 
+func (e *engine) linkToTurn(target core.Ref, turn string, actor core.Actor) error {
+	turnID := trimKindPrefix(turn, data.KindTurn)
+	if turnID == "" || target.Kind == "" || target.ID == "" || target.Kind == data.KindTurn {
+		return nil
+	}
+	if err := data.LinkToTurn(e.store, target, turnID, actor); err != nil {
+		return err
+	}
+	from := valueRef(target)
+	to := values.Ref{Kind: data.KindTurn, ID: turnID}
+	e.entities.Delete(from)
+	e.entities.Delete(to)
+	e.invalidateWithDerived([]values.Ref{from, to}, []string{from.Kind, to.Kind}, []values.DepKey{
+		values.RelationDep(from, data.RelSpawnedBy), values.RelationDep(to, data.RelSpawnedBy),
+	})
+	return nil
+}
+
 func (e *engine) createNote(spec CreateNoteSpec) (values.Map, error) {
 	actor := actorOf(spec.ActorID, e.actor)
 	fields := map[string]any{}
@@ -260,6 +280,9 @@ func (e *engine) createDocument(spec CreateDocumentSpec) (values.Map, error) {
 
 	rel, err := relateFromScope(e, paneID, "", data.RelCreated, doc.Ref(), actor)
 	if err != nil {
+		return nil, err
+	}
+	if err := e.linkToTurn(doc.Ref(), spec.Turn, actor); err != nil {
 		return nil, err
 	}
 	out := values.Map{"document": doc}
@@ -346,6 +369,9 @@ func (e *engine) addContext(spec AddContextSpec) (values.Map, error) {
 
 	rel, err := relateFromScope(e, paneID, taskID, data.RelContext, rec.Ref(), actor)
 	if err != nil {
+		return nil, err
+	}
+	if err := e.linkToTurn(rec.Ref(), spec.Turn, actor); err != nil {
 		return nil, err
 	}
 	out := values.Map{"context": rec}

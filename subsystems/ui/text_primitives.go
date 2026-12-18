@@ -151,7 +151,22 @@ func newPrimitiveEditor(in values.ViewInput, ctx textEditorContext) values.TextI
 	if in.Record != nil {
 		editor = editor.AddressedTo(*in.Record, ctx.reader)
 	}
-	return configureInputActivation(editor, args, ctx.settings)
+	return applyInputActivation(editor, args, ctx.settings)
+}
+
+func applyInputActivation(input values.TextInput, args values.Args, settings values.SettingsReader) values.TextInput {
+	input = configureInputActivation(input, args, settings)
+	if _, override := args["activationExplicit"]; override {
+		mode := args.String("inactiveMode", "")
+		if args.Bool("activationExplicit", false) {
+			if mode == "" {
+				mode = "normal"
+			}
+			return input.WithActivation(mode, true)
+		}
+		return input.EnterInsert().WithActivation(mode, false)
+	}
+	return input
 }
 
 // editorSubmit runs the configured verb with $step.input, the text, and
@@ -196,7 +211,7 @@ func newSelectorEditor(in values.ViewInput, ctx textEditorContext) values.TextIn
 	if command := textSubmitCommand(args); command.Verb != "" {
 		editor = editor.WithSelectionAction(command)
 	}
-	return configureInputActivation(editor, args, ctx.settings)
+	return applyInputActivation(editor, args, ctx.settings)
 }
 
 func selectorItems(in values.ViewInput, source completionRows) []values.CompletionChoice {
@@ -319,9 +334,20 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 		editor, choices = preview.editor, preview.choices
 	} else {
 		editor = editor.WithCursor(args.Int("cursor", editor.Cursor()))
+		if args.Bool("activationExplicit", false) {
+			mode := args.String("inactiveMode", "")
+			if mode == "" {
+				mode = "normal"
+			}
+			editor = editor.WithActivation(mode, true)
+		}
 	}
 	editor = editor.WithMultiline(args.Bool("allowMultiline", editor.AllowsMultiline()))
-	minHeight := max(1, args.Int("minHeight", defaultHeight))
+	defaultMin := defaultHeight
+	if initial := args.Int("initialHeight", 0); initial > 0 {
+		defaultMin = min(defaultMin, initial)
+	}
+	minHeight := max(1, args.Int("minHeight", defaultMin))
 	height := max(minHeight, args.Int("initialHeight", minHeight))
 	input := textInputNode(id+"/input", editor, args.String("placeholder", ""), height, minHeight)
 	input.Border = args.Bool("border", false)

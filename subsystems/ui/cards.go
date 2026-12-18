@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/charmbracelet/x/ansi"
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
 	ochazukeui "ofam.dev/ochazuke/ui"
@@ -64,9 +65,10 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 			}
 		}
 		var front func() []ochazukeui.ViewNode
+		hasStructuredFront := opts.promptLines > 0 || opts.responseLines > 0 || opts.dotsRow
 		// Collections can supply front content explicitly, such as an activity
 		// feed's Markdown body and its nested children.
-		if !args.Bool("usePresentation", false) && (expandAll || columnFront || (rec.Schema().Presentation == nil && len(fields) > 0)) {
+		if !hasStructuredFront && !args.Bool("usePresentation", false) && (expandAll || columnFront || (rec.Schema().Presentation == nil && len(fields) > 0)) {
 			front = func() []ochazukeui.ViewNode {
 				if !active && !expandAll {
 					return nil
@@ -196,4 +198,279 @@ func cardContents(id string, record values.Record, fields []string, params value
 		}
 	}
 	return body
+}
+
+func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRenderOptions) []ochazukeui.ViewNode {
+	innerW := opts.effectiveBodyWidth()
+	var body []ochazukeui.ViewNode
+
+	if opts.promptLines > 0 {
+		promptText := strings.TrimSpace(rec.Field("prompt").DisplayText())
+		if promptText == "" {
+			promptText = strings.TrimSpace(rec.Field("title").DisplayText())
+		}
+		if promptText != "" {
+			lines := wrapClampLines(promptText, innerW, opts.promptLines)
+			for i, line := range lines {
+				runs := []ochazukeui.InlineRun{
+					{Text: "  "},
+					{Text: line, Tone: opts.promptTone},
+				}
+				body = append(body, ochazukeui.ViewNode{
+					ID:    fmt.Sprintf("%s/prompt/%d", cid, i),
+					Kind:  ochazukeui.KindText,
+					Tone:  opts.promptTone,
+					Box:   layout.Constraints{FixedH: 1},
+					Props: map[string]any{"text": "  " + line, "runs": runs},
+					Facts: map[string]any{"cardPart": "prompt"},
+				})
+			}
+		}
+	}
+
+	if opts.responseLines > 0 {
+		responseText := strings.TrimSpace(rec.Field("response").DisplayText())
+		if responseText == "" {
+			responseText = strings.TrimSpace(rec.Field("summary").DisplayText())
+		}
+		if responseText != "" {
+			lines := wrapClampLines(responseText, innerW, opts.responseLines)
+			for i, line := range lines {
+				runs := []ochazukeui.InlineRun{
+					{Text: "  "},
+					{Text: line, Tone: opts.responseTone},
+				}
+				body = append(body, ochazukeui.ViewNode{
+					ID:    fmt.Sprintf("%s/response/%d", cid, i),
+					Kind:  ochazukeui.KindText,
+					Tone:  opts.responseTone,
+					Box:   layout.Constraints{FixedH: 1},
+					Props: map[string]any{"text": "  " + line, "runs": runs},
+					Facts: map[string]any{"cardPart": "response"},
+				})
+			}
+		}
+	}
+
+	if opts.dotsRow {
+		if dots := values.RecordTurnDots(rec); len(dots) > 0 {
+			body = append(body, buildCardDotsRows(cid, dots, innerW)...)
+		}
+	}
+
+	if len(body) == 0 {
+		body = append(body, cardMutedLineNode(cid+"/ref", rec.Ref().String()))
+	}
+	return body
+}
+
+func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazukeui.ViewNode {
+	if len(dots) == 0 {
+		return nil
+	}
+	maxChipW := max(10, innerW)
+	maxLabelW := max(8, min(28, maxChipW-3))
+
+	type rowAccum struct {
+		runs  []ochazukeui.InlineRun
+		width int
+		count int
+	}
+	var rows []rowAccum
+	cur := rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}}
+
+	for _, dot := range dots {
+		icon := strings.TrimSpace(dot.Icon)
+		if icon == "" {
+			icon = "●"
+		}
+		label := singleLineText(dot.Label)
+		if label == "" {
+			label = singleLineText(dot.Title)
+		}
+		if label == "" {
+			label = strings.TrimSpace(dot.DotKind)
+		}
+		if ansi.StringWidth(label) > maxLabelW {
+			label = truncateWithEllipsis(label, maxLabelW)
+		}
+		chip := icon
+		if label != "" {
+			chip = icon + " " + label
+		}
+		if ansi.StringWidth(chip) > maxChipW {
+			chip = truncateWithEllipsis(chip, maxChipW)
+		}
+		chipW := ansi.StringWidth(chip)
+		tone := strings.TrimSpace(dot.Tone)
+		if tone == "" {
+			tone = "accent"
+		}
+		if cur.count > 0 && cur.width+2+chipW > innerW {
+			rows = append(rows, cur)
+			cur = rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}}
+		}
+		if cur.count > 0 {
+			cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: "  "})
+			cur.width += 2
+		}
+		cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: chip, Tone: tone})
+		cur.width += chipW
+		cur.count++
+	}
+	if cur.count > 0 {
+		rows = append(rows, cur)
+	}
+
+	nodes := make([]ochazukeui.ViewNode, 0, len(rows))
+	for i, row := range rows {
+		plain, _, _ := ochazukeui.CompileInlineRuns(row.runs, -1)
+		nodes = append(nodes, ochazukeui.ViewNode{
+			ID:    fmt.Sprintf("%s/dots/%d", cid, i),
+			Kind:  ochazukeui.KindText,
+			Box:   layout.Constraints{FixedH: 1},
+			Props: map[string]any{"text": plain, "runs": row.runs},
+			Facts: map[string]any{"cardPart": "dots", "dotCount": row.count},
+		})
+	}
+	return nodes
+}
+
+func wrapClampLines(text string, width, maxLines int) []string {
+	if maxLines <= 0 {
+		return nil
+	}
+	if width < 4 {
+		width = 4
+	}
+	normalized := strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n")
+	rawLines := strings.Split(normalized, "\n")
+
+	var wrapped []string
+	overflowed := false
+	for _, raw := range rawLines {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		paraLines := wrapParagraph(trimmed, width)
+		for _, ln := range paraLines {
+			if len(wrapped) >= maxLines {
+				overflowed = true
+				break
+			}
+			wrapped = append(wrapped, ln)
+		}
+		if overflowed {
+			break
+		}
+	}
+	if len(wrapped) == 0 {
+		return nil
+	}
+	if overflowed {
+		last := len(wrapped) - 1
+		wrapped[last] = truncateWithEllipsis(wrapped[last], width)
+	}
+	return wrapped
+}
+
+func wrapParagraph(text string, width int) []string {
+	words := strings.Fields(text)
+	if len(words) == 0 {
+		return nil
+	}
+	var lines []string
+	var cur strings.Builder
+	curW := 0
+
+	flush := func() {
+		if cur.Len() > 0 {
+			lines = append(lines, cur.String())
+			cur.Reset()
+			curW = 0
+		}
+	}
+
+	for _, word := range words {
+		wordW := ansi.StringWidth(word)
+		if curW == 0 {
+			if wordW <= width {
+				cur.WriteString(word)
+				curW = wordW
+			} else {
+				chunks := splitLongToken(word, width)
+				for i := 0; i < len(chunks)-1; i++ {
+					lines = append(lines, chunks[i])
+				}
+				last := chunks[len(chunks)-1]
+				cur.WriteString(last)
+				curW = ansi.StringWidth(last)
+			}
+			continue
+		}
+		if curW+1+wordW <= width {
+			cur.WriteByte(' ')
+			cur.WriteString(word)
+			curW += 1 + wordW
+			continue
+		}
+		flush()
+		if wordW <= width {
+			cur.WriteString(word)
+			curW = wordW
+		} else {
+			chunks := splitLongToken(word, width)
+			for i := 0; i < len(chunks)-1; i++ {
+				lines = append(lines, chunks[i])
+			}
+			last := chunks[len(chunks)-1]
+			cur.WriteString(last)
+			curW = ansi.StringWidth(last)
+		}
+	}
+	flush()
+	return lines
+}
+
+func splitLongToken(word string, width int) []string {
+	if width <= 0 {
+		return []string{word}
+	}
+	var out []string
+	var cur strings.Builder
+	curW := 0
+	for _, r := range word {
+		rw := ansi.StringWidth(string(r))
+		if rw <= 0 {
+			rw = 1
+		}
+		if curW > 0 && curW+rw > width {
+			out = append(out, cur.String())
+			cur.Reset()
+			curW = 0
+		}
+		cur.WriteRune(r)
+		curW += rw
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+func truncateWithEllipsis(line string, width int) string {
+	const ellipsis = "…"
+	if width <= 1 {
+		return ellipsis
+	}
+	line = strings.TrimRight(line, " \t")
+	if strings.HasSuffix(line, ellipsis) && ansi.StringWidth(line) <= width {
+		return line
+	}
+	if ansi.StringWidth(line)+1 <= width {
+		return line + ellipsis
+	}
+	cut := strings.TrimRight(ansi.Truncate(line, width-1, ""), " \t")
+	return cut + ellipsis
 }

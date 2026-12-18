@@ -294,6 +294,7 @@ func newDaemonMCPHandler(deps panehost.MCPHostDeps) http.Handler {
 		subsystems.WithAgentCatalogBridge(newHostAgentCatalogBridge(deps.ConfigDir)),
 		subsystems.WithContextBridge(newHostContextBridge(deps.Store, deps.ConfigDir, ctrl)),
 	)
+	proto.SetActiveTurn(deps.ActiveTurn)
 	return proto.Serving().Handler()
 }
 

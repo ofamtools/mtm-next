@@ -344,5 +344,11 @@
   {"key": "context_presets.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Context Presets page region layout: default workspace geometry, three-pane, columns, or rows."},
   {"key": "pipeline_playground.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Playground page region layout: default workspace geometry, three-pane, columns, or rows."},
   {"key": "todo.eodHour", "value": 0, "description": "Hour of day (0-23, local time) when the daily Todo list retires and a blank list begins"},
-  {"key": "todo.retireCursor", "value": "", "description": "Active manual retirement cursor for today (e.g. YYYY-MM-DD#2); resets automatically next day"}
+  {"key": "todo.retireCursor", "value": "", "description": "Active manual retirement cursor for today (e.g. YYYY-MM-DD#2); resets automatically next day"},
+  {"key": "promptFeed.pageSize", "value": 10, "description": "Maximum number of turn cards shown per page on the Prompt Feed (capped at 10)."},
+  {"key": "promptFeed.cardMaxWidth", "value": 88, "description": "Maximum width in terminal columns of each centered turn card on the Prompt Feed."},
+  {"key": "promptFeed.cardGap", "value": 2, "description": "Blank lines separating turn cards on the Prompt Feed."},
+  {"key": "promptFeed.composerHeight", "value": 5, "description": "Text area height in lines for the Prompt Feed multiline composer."},
+  {"key": "promptFeed.showFooter", "value": true, "description": "Show the sticky contextual key-binding footer on Prompt Feed and its flipped turn overlay."},
+  {"key": "promptFeed.skeletonCards", "value": 3, "description": "Number of bordered skeleton placeholder cards shown while Prompt Feed turns load asynchronously."}
 ]

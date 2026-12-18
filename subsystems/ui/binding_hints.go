@@ -186,3 +186,86 @@ func hintFromMap(m map[string]any) (values.Hint, bool) {
 	ref, _ := args.Ref("target")
 	return values.Hint{Key: key, Label: label, Target: ref}, true
 }
+
+// buildBindingFooter renders a sticky, non-focusable, non-scrollable footer bar
+// showing contextual key bindings for the currently focused item/region.
+func buildBindingFooter(in values.ViewInput) (ochazukeui.ViewNode, error) {
+	id := nodeID(in, "binding-footer")
+	args := values.Args(in.Params)
+	if !args.Bool("enabled", true) {
+		return ochazukeui.ViewNode{
+			ID:        id,
+			Kind:      ochazukeui.KindVStack,
+			Focusable: false,
+			Box:       layout.Constraints{FixedH: 0},
+			Facts:     map[string]any{"enabled": false, "hints": 0, "stickyFooter": true},
+		}, nil
+	}
+
+	hints := slices.Clone(in.FooterHints)
+	if extra := decodeBindingHints(in.Params["extraHints"]); len(extra) > 0 {
+		hints = append(hints, extra...)
+	}
+	if len(hints) == 0 {
+		if fallback := decodeBindingHints(in.Params["fallbackHints"]); len(fallback) > 0 {
+			hints = fallback
+		} else if static := decodeBindingHints(in.Params["hints"]); len(static) > 0 {
+			hints = static
+		}
+	}
+
+	maxRows := args.Int("maxRows", 2)
+	if maxRows < 1 {
+		maxRows = 2
+	}
+	width := args.Int("width", 0)
+	grid := bindingHintGridForWidth(id+"/grid", hints, width, maxRows)
+	grid.Focusable = false
+
+	showDivider := args.Bool("showDivider", true)
+	children := make([]ochazukeui.ViewNode, 0, 2)
+	if showDivider {
+		dividerW := width
+		if dividerW <= 0 {
+			dividerW = 80
+		}
+		children = append(children, ochazukeui.ViewNode{
+			ID:        id + "/divider",
+			Kind:      ochazukeui.KindText,
+			Tone:      "border",
+			Focusable: false,
+			Box:       layout.Constraints{FixedH: 1},
+			Props:     map[string]any{"text": strings.Repeat("─", dividerW)},
+		})
+	}
+	children = append(children, grid)
+
+	gridRows := grid.Box.FixedH
+	if gridRows <= 0 {
+		if len(grid.Children) > 0 {
+			gridRows = min(maxRows, max(1, (len(grid.Children)+defaultHintGridCols-1)/defaultHintGridCols))
+		} else {
+			gridRows = 1
+		}
+	}
+	totalH := gridRows
+	if showDivider {
+		totalH++
+	}
+
+	return ochazukeui.ViewNode{
+		ID:        id,
+		Kind:      ochazukeui.KindVStack,
+		Focusable: false,
+		Box:       layout.Constraints{FixedH: totalH},
+		Facts: map[string]any{
+			"enabled":      true,
+			"stickyFooter": true,
+			"hints":        grid.Facts["hints"],
+			"shown":        grid.Facts["shown"],
+			"overflow":     grid.Facts["overflow"],
+			"maxRows":      maxRows,
+		},
+		Children: children,
+	}, nil
+}

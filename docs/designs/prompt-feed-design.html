@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prompt Feed &amp; Turn Artifact Dots — Architecture Design</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #171a23; --surface2: #1f2430; --border: #2c3344;
+    --text: #e6edf3; --muted: #8b949e; --accent: #7aa2f7; --green: #9ece6a;
+    --yellow: #e0af68; --red: #f7768e; --purple: #bb9af7; --cyan: #7dcfff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header { padding: 20px 28px; border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10; }
+  h1 { margin: 0 0 6px; font-size: 20px; color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .toolbar input { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; min-width: 260px; font-family: inherit; }
+  .toolbar button { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 6px; cursor: pointer; font-family: inherit; font-size: 12px; }
+  .toolbar button.active { border-color: var(--accent); color: var(--accent); }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 28px 60px; }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+  .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .stat .v { font-size: 18px; font-weight: 700; margin-top: 4px; color: var(--text); }
+  section { margin-bottom: 28px; }
+  h2 { font-size: 16px; color: var(--cyan); border-bottom: 1px solid var(--border); padding-bottom: 6px; margin: 0 0 12px; }
+  details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; overflow: hidden; }
+  details details { background: var(--surface2); margin: 8px 12px; }
+  details details details { background: var(--bg); margin: 6px 10px; }
+  summary { padding: 10px 14px; cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; user-select: none; }
+  summary:hover { background: rgba(122, 162, 247, 0.08); }
+  .body { padding: 4px 14px 12px; font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; font-weight: 600; }
+  .tag.internal { background: rgba(158, 206, 106, 0.15); color: var(--green); border: 1px solid rgba(158, 206, 106, 0.4); }
+  .tag.cross-type { background: rgba(224, 175, 104, 0.15); color: var(--yellow); border: 1px solid rgba(224, 175, 104, 0.4); }
+  .tag.cross-subsystem { background: rgba(187, 154, 247, 0.15); color: var(--purple); border: 1px solid rgba(187, 154, 247, 0.4); }
+  .tag.law { background: rgba(125, 207, 255, 0.15); color: var(--cyan); border: 1px solid rgba(125, 207, 255, 0.4); }
+  ul.calls { list-style: none; padding: 0; margin: 6px 0 0; }
+  ul.calls li { padding: 4px 8px; margin: 3px 0; border-left: 2px solid var(--border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  th { background: var(--surface2); color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; overflow-x: auto; font-size: 12px; color: var(--text); }
+  .wireframe { background: #0a0c10; border: 1px solid var(--border); border-radius: 8px; padding: 14px; font-family: monospace; white-space: pre; overflow-x: auto; font-size: 12px; color: #c0caf5; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prompt Feed Page, Turn Artifact Dots &amp; Flipped Card Overlay</h1>
+  <p class="subtitle">Repo: <code>ofam.dev/mtm-next</code> (branch <code>feat/prompt-feed</code>) · Zero <code>ochazuke</code> changes · Strict Encapsulation (Constitutional Law 6)</p>
+  <div class="toolbar">
+    <input id="search" type="text" placeholder="Search files, structs, methods, calls, verbs...">
+    <button id="expandAll">Expand All</button>
+    <button id="collapseAll">Collapse All</button>
+    <button id="crossOnly">Cross-Boundary Calls Only</button>
+  </div>
+</header>
+<main>
+  <div class="summary-grid">
+    <div class="stat"><div class="k">New Subsystem</div><div class="v">subsystems/promptfeed</div></div>
+    <div class="stat"><div class="k">Pages (Data-Driven)</div><div class="v">prompt_feed + prompt_card_overlay</div></div>
+    <div class="stat"><div class="k">Pagination &amp; Lazy Load</div><div class="v">10 turns/page + Skeletons</div></div>
+    <div class="stat"><div class="k">Encapsulation Gate</div><div class="v">0 Exported State Fields</div></div>
+  </div>
+
+  <section>
+    <h2>Layout Wireframe (Main Page &amp; 70%×70% Flipped Overlay)</h2>
+    <div class="wireframe">┌─────────────────────────────────────────────────────────────────────────────────────────────────┐
+│                             ╭────────────────────────────────────────────────────────────────╮  │
+│                             │ Prompt Composer (5 lines, min 60 cols, explicit insert: i/a)   │  │
+│                             │ [Esc -> Normal, keeps text · gg/G motions · Enter sends]       │  │
+│                             ╰────────────────────────────────────────────────────────────────╯  │
+│               [Target: New Pane ▾] [Harness: claude-fable ▾] [Model: default ▾]                 │
+│     [Search ▾] [Pane: Title ▾] [Tag ▾] [Harness ▾] [Status ▾] [From Date ▾] [To Date ▾] [Sort ▾]│
+│                                                                                                 │
+│           ╭──────────────────────────────────────────────────────────────────────────╮          │
+│           │ ▶ Panes / Architect · claude-fable · 2m ago                              │          │
+│           │ Prompt line 1 in distinct bold/accent style...                           │          │
+│           │ Prompt line 2 truncated with ellipses…                                   │          │
+│           │ Response line 1 in body style                                            │          │
+│           │ Response line 2 ... (up to 5 lines, truncated with …)                    │          │
+│           │ ◆ Subagent  ▤ Report.md  ◫ Audit Page  ↗ PR #145  ◉ diagram.html         │          │
+│           ╰──────────────────────────────────────────────────────────────────────────╯          │
+│                                     (2 lines between cards)                                     │
+│           ╭──────────────────────────────────────────────────────────────────────────╮          │
+│           │ ✓ Next turn card (max 88 cols, 10 turns/page, skeletons while loading)   │          │
+│           ╰──────────────────────────────────────────────────────────────────────────╯          │
+├─────────────────────────────────────────────────────────────────────────────────────────────────┤
+│ Sticky Footer (non-scrollable): [space/f] Flip  [r] Reply  [s] Steer  [v] Live Term  [>/<] Page │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘</div>
+  </section>
+
+  <section>
+    <h2>Module Architecture &amp; Call Graph Accordions</h2>
+
+    <details open data-node="file">
+      <summary><span>subsystems/values/prompt_feed_types.go</span><span class="tag law">Pure Value Seam</span></summary>
+      <div class="body">
+        <details open data-node="type">
+          <summary><span>TurnDot (Immutable Value Spec)</span></summary>
+          <div class="body">
+            <p><strong>Fields (immutable JSON/snapshot seam):</strong> <code>ID</code>, <code>DotKind</code>, <code>Icon</code>, <code>Tone</code>, <code>Label</code>, <code>Title</code>, <code>Target</code>, <code>Path</code>, <code>URL</code>, <code>Ref</code>, <code>Actions</code></p>
+            <details data-node="method">
+              <summary><span>RecordTurnDots(rec Record) []TurnDot · DotToRecord(dot TurnDot) Record</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> <code>rec.Raw()[TurnDotsField]</code> decodes attached turn dot snapshots for card projection.</li>
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> <code>NewRecord</code> wraps a <code>TurnDot</code> as a first-class focusable record for the flipped overlay list.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details open data-node="file">
+      <summary><span>subsystems/promptfeed/dots.go &amp; subsystems/promptfeed/query.go</span><span class="tag law">Strictly Encapsulated (Law 6)</span></summary>
+      <div class="body">
+        <details open data-node="type">
+          <summary><span>FeedService (0 exported fields)</span></summary>
+          <div class="body">
+            <p><strong>Private Fields:</strong> <code>reader values.GraphReader</code></p>
+            <p><strong>Constructor:</strong> <code>NewFeedService(reader values.GraphReader) *FeedService</code></p>
+            <details data-node="method">
+              <summary><span>QueryTurns(spec QueryFilterSpec) (values.RecordSet, error)</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>s.reader.Query(values.QuerySpec{Kind: "turn"})</code> fetches turns and applies search, pane, tag, harness, status, and date-range filters.</li>
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> <code>s.matchesDates / s.matchesPanes / s.matchesTags</code> evaluates filters with <code>values.ParseFilterTime</code>.</li>
+                  <li data-boundary="cross-type"><span class="tag cross-type">CROSS-TYPE</span> <code>s.dotCollector().HydratePage(pageRecords)</code> lazily hydrates dots ONLY for the 10 turns on the current page.</li>
+                </ul>
+              </div>
+            </details>
+            <details data-node="method">
+              <summary><span>DotsForTurn(turnRef values.Ref) ([]values.TurnDot, error)</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>s.reader.Related(turnRef, "spawnedBy")</code> collects subagents (<code>run</code>/child <code>pane</code>/child <code>turn</code>), <code>document</code>, <code>ui.page</code>, <code>context</code> (links &amp; user-facing files/HTML), <code>decision</code>, and <code>question</code>.</li>
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> <code>classifyDot(rec)</code> assigns distinct icon, theme tone, target URI/path, and allowed dot actions by type.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details open data-node="file">
+      <summary><span>subsystems/values/textinput_motion.go &amp; textinput_controls.go</span></summary>
+      <div class="body">
+        <details open data-node="type">
+          <summary><span>TextInput (Multiline Vim Motions &amp; Explicit Insert)</span></summary>
+          <div class="body">
+            <details data-node="method">
+              <summary><span>LineUp() · LineDown() · DocTop() · DocBottom()</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> Computes rune line start/column and moves cursor across lines cleanly for <code>j</code>/<code>k</code>/<code>gg</code>/<code>G</code> without leaving normal mode.</li>
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> <code>WithActivation(mode, true)</code> keeps composer in normal mode on focus/tab; only <code>i</code>/<code>a</code>/<code>I</code>/<code>A</code> enters insert; <code>Esc</code> returns to normal keeping text.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details open data-node="file">
+      <summary><span>subsystems/explorer_search.go</span></summary>
+      <div class="body">
+        <details open data-node="type">
+          <summary><span>Prototype (Reusable Data-Driven Filter &amp; Config Controls)</span></summary>
+          <div class="body">
+            <details data-node="method">
+              <summary><span>queryControls · stepQueryControl · stepQueryPicker</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> Supports <code>labelField</code> (resolves pane titles instead of IDs in picker &amp; badges), <code>inputType: "text"|"date"</code> (opens inline/modal prompt), <code>distinctField</code>, and <code>clearParameters</code>.</li>
+                  <li data-boundary="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>values.OpenMultiPicker</code> / <code>p.openRecordPicker</code> / <code>p.openTextPrompt</code> reuse the single modal container.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details open data-node="file">
+      <summary><span>subsystems/ui/cards.go · card_presentation.go · binding_hints.go · project.go</span></summary>
+      <div class="body">
+        <details open data-node="type">
+          <summary><span>ViewRegistry &amp; Projector</span></summary>
+          <div class="body">
+            <details data-node="method">
+              <summary><span>buildCards · buildPromptFeedCardBody · buildBindingFooter · loadingRegion</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> Renders 2-line styled prompt + 5-line styled response with ellipses truncation + wrapped colored icon dot row(s) when configured via <code>viewParams</code>.</li>
+                  <li data-boundary="internal"><span class="tag internal">INTERNAL</span> <code>loadingRegion</code> renders bordered skeleton cards when <code>skeletonCards &gt; 0</code> during async lazy loading.</li>
+                  <li data-boundary="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> <code>Projector.SetStatusHints</code> feeds live contextual bindings into <code>viewKey: "binding.footer"</code> via <code>bindingHintGridForWidth</code>.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+    </details>
+
+    <details open data-node="file">
+      <summary><span>subsystems/prompt_feed.go &amp; subsystems/mcp_verbs_*.go &amp; setup/assets/skills/</span></summary>
+      <div class="body">
+        <details open data-node="type">
+          <summary><span>Prompt Feed Actions, Dot Verbs &amp; MCP Active-Turn Provenance</span></summary>
+          <div class="body">
+            <details data-node="method">
+              <summary><span>stepPromptFeedSubmit · stepPromptFeedFlip · stepDotOpen · stepDotReveal · stepDotCopyTarget · stepTurnContinue · stepTurnSteer · stepTurnViewTerminal</span></summary>
+              <div class="body">
+                <ul class="calls">
+                  <li data-boundary="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Composes existing <code>pane.send</code>, <code>pane.spawn</code>, <code>route.open</code> (70%×70% overlay), <code>terminal.open</code>, <code>clipboard.copy</code>, and OS open/reveal adapters.</li>
+                  <li data-boundary="cross-subsystem"><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span> Wires <code>ActiveTurn</code> resolver into <code>data.create_document</code>, <code>data.add_context</code>, <code>ui.create_page</code>, <code>ui.ask</code>, and <code>data.log_qa</code> to auto-create <code>RelSpawnedBy</code> links to the active turn.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <h2>Boundary Crossings Matrix</h2>
+    <table>
+      <thead><tr><th>Caller</th><th>Callee</th><th>Boundary Type</th><th>Contract / Mechanism</th></tr></thead>
+      <tbody>
+        <tr><td><code>subsystems/prompt_feed.go</code></td><td><code>subsystems/promptfeed.FeedService</code></td><td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span></td><td>Method calls only (<code>QueryTurns</code>, <code>DotsForTurn</code>)</td></tr>
+        <tr><td><code>subsystems/promptfeed</code></td><td><code>subsystems/values.GraphReader</code></td><td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span></td><td>Interface methods (<code>Query</code>, <code>Load</code>, <code>Related</code>)</td></tr>
+        <tr><td><code>subsystems/ui.Projector</code></td><td><code>subsystems/actions</code> (via callback)</td><td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span></td><td><code>SetStatusHints(func(values.Screen) []values.Hint)</code></td></tr>
+        <tr><td><code>subsystems/mcp_verbs_*.go</code></td><td><code>daemon/panehost.ActiveTurn</code></td><td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span></td><td><code>SetActiveTurn(func(paneID string) string)</code> -> <code>data.LinkToTurn</code></td></tr>
+        <tr><td><code>subsystems/ui/cards.go</code></td><td><code>subsystems/rendering/cards.go</code></td><td><span class="tag cross-subsystem">CROSS-SUBSYSTEM</span></td><td>Pure <code>ochazuke/ui.ViewNode</code> props (<code>cardMaxWidth</code>, <code>cardGap</code>, <code>dotsRow</code>)</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Page Config &amp; Settings Schema</h2>
+    <pre>{
+  "pages": ["subsystems/ui/pages/prompt_feed.json", "subsystems/ui/pages/prompt_card_overlay.json"],
+  "settings": {
+    "promptFeed.pageSize": 10,
+    "promptFeed.cardMaxWidth": 88,
+    "promptFeed.cardGap": 2,
+    "promptFeed.composerHeight": 5,
+    "promptFeed.showFooter": true,
+    "promptFeed.skeletonCards": 3
+  },
+  "dotTaxonomy": {
+    "subagent": {"icon": "◆", "tone": "accent",  "actions": ["dot.open", "dot.copyTarget"]},
+    "document": {"icon": "▤", "tone": "success", "actions": ["dot.open", "dot.reveal", "dot.copyTarget"]},
+    "page":     {"icon": "◫", "tone": "primary", "actions": ["dot.open", "dot.copyTarget"]},
+    "link":     {"icon": "↗", "tone": "info",    "actions": ["dot.openBrowser", "dot.copyTarget"]},
+    "file":     {"icon": "◉", "tone": "warning", "actions": ["dot.open", "dot.reveal", "dot.copyTarget"]},
+    "decision": {"icon": "◇", "tone": "warning", "actions": ["dot.open", "dot.copyTarget"]},
+    "qa":       {"icon": "?", "tone": "info",    "actions": ["dot.open", "dot.copyTarget"]}
+  }
+}</pre>
+  </section>
+</main>
+<script>
+  const search = document.getElementById('search');
+  const crossBtn = document.getElementById('crossOnly');
+  let crossOnly = false;
+  function applyFilters() {
+    const q = search.value.trim().toLowerCase();
+    document.querySelectorAll('ul.calls li').forEach(li => {
+      const isCross = li.dataset.boundary !== 'internal';
+      const matchText = !q || li.textContent.toLowerCase().includes(q);
+      li.classList.toggle('hidden', (crossOnly && !isCross) || !matchText);
+    });
+    document.querySelectorAll('details').forEach(d => {
+      if (!q) { d.classList.remove('hidden'); return; }
+      const match = d.textContent.toLowerCase().includes(q);
+      d.classList.toggle('hidden', !match);
+      if (match) d.open = true;
+    });
+  }
+  search.addEventListener('input', applyFilters);
+  document.getElementById('expandAll').addEventListener('click', () => document.querySelectorAll('details').forEach(d => d.open = true));
+  document.getElementById('collapseAll').addEventListener('click', () => document.querySelectorAll('details').forEach(d => d.open = false));
+  crossBtn.addEventListener('click', () => { crossOnly = !crossOnly; crossBtn.classList.toggle('active', crossOnly); applyFilters(); });
+</script>
+</body>
+</html>

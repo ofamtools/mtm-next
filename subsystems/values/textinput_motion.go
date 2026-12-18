@@ -39,6 +39,65 @@ func (t TextInput) lineEndIndex() int {
 	return cursor
 }
 
+// LineUp moves the cursor up one line while preserving rune column, clamping to
+// the target line length. No-op on the first line.
+func (t TextInput) LineUp() TextInput {
+	runes := []rune(t.value)
+	curStart := t.lineStartIndex()
+	if curStart == 0 {
+		return t
+	}
+	col := t.cursor - curStart
+	prevEnd := curStart - 1
+	prevStart := prevEnd
+	for prevStart > 0 && runes[prevStart-1] != '\n' {
+		prevStart--
+	}
+	maxIdx := prevEnd
+	if t.mode == "normal" && prevEnd > prevStart {
+		maxIdx = prevEnd - 1
+	}
+	return t.move(min(prevStart+col, maxIdx))
+}
+
+// LineDown moves the cursor down one line while preserving rune column, clamping
+// to the target line length. No-op on the last line.
+func (t TextInput) LineDown() TextInput {
+	runes := []rune(t.value)
+	curEnd := t.lineEndIndex()
+	if curEnd >= len(runes) {
+		return t
+	}
+	col := t.cursor - t.lineStartIndex()
+	nextStart := curEnd + 1
+	nextEnd := nextStart
+	for nextEnd < len(runes) && runes[nextEnd] != '\n' {
+		nextEnd++
+	}
+	maxIdx := nextEnd
+	if t.mode == "normal" && nextEnd > nextStart {
+		maxIdx = nextEnd - 1
+	}
+	return t.move(min(nextStart+col, maxIdx))
+}
+
+// DocTop moves the cursor to the start of the first line (rune index 0).
+func (t TextInput) DocTop() TextInput { return t.move(0) }
+
+// DocBottom moves the cursor to the first non-blank rune of the last line.
+func (t TextInput) DocBottom() TextInput {
+	runes := []rune(t.value)
+	start := len(runes)
+	for start > 0 && runes[start-1] != '\n' {
+		start--
+	}
+	cursor := start
+	for cursor < len(runes) && runes[cursor] != '\n' && unicode.IsSpace(runes[cursor]) {
+		cursor++
+	}
+	return t.move(cursor)
+}
+
 func readlineWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 
 func (t TextInput) wordBackIndex() int {

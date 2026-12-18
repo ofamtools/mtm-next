@@ -23,6 +23,24 @@ type cardRenderOptions struct {
 	hideBackEmpty  bool
 	width          int
 	focused        bool
+	promptLines    int
+	responseLines  int
+	promptTone     string
+	responseTone   string
+	dotsRow        bool
+	cardMaxWidth   int
+	cardAlign      string
+}
+
+func (o cardRenderOptions) effectiveBodyWidth() int {
+	cardW := o.width
+	if o.cardMaxWidth > 0 && (cardW <= 0 || cardW > o.cardMaxWidth) {
+		cardW = o.cardMaxWidth
+	}
+	if cardW <= 0 {
+		cardW = 80
+	}
+	return max(12, cardW-4)
 }
 
 func cardOptionsFromParams(params values.Map) cardRenderOptions {
@@ -50,6 +68,14 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 	if colorBy == "" {
 		colorBy = "noun"
 	}
+	promptTone := args.String("promptTone", "heading.1")
+	if promptTone == "" {
+		promptTone = "heading.1"
+	}
+	responseTone := args.String("responseTone", "text")
+	if responseTone == "" {
+		responseTone = "text"
+	}
 	return cardRenderOptions{
 		time:           timestampDisplayFromParams(params),
 		style:          style,
@@ -62,6 +88,13 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 		hideBackEmpty:  args.Bool("cardBackHideEmpty", true),
 		width:          args.Int("width", 80),
 		focused:        args.Bool("focused", false),
+		promptLines:    max(0, args.Int("promptLines", 0)),
+		responseLines:  max(0, args.Int("responseLines", 0)),
+		promptTone:     promptTone,
+		responseTone:   responseTone,
+		dotsRow:        args.Bool("dotsRow", false),
+		cardMaxWidth:   max(0, args.Int("cardMaxWidth", 0)),
+		cardAlign:      args.String("cardAlign", ""),
 	}
 }
 
@@ -159,7 +192,12 @@ func buildPresentationCard(
 		badgeRow, extraBadges = extraBadges, nil
 	}
 	faceLabel := cardFaceLabel(spec, faceIdx)
-	titleRuns := buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
+	var titleRuns []ochazukeui.InlineRun
+	if opts.promptLines > 0 || opts.responseLines > 0 {
+		titleRuns = buildStructuredCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.time, extraBadges)
+	} else {
+		titleRuns = buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
+	}
 	if faceIdx == 0 && front != nil {
 		// Column-front cards carry their badges on a separate row. Keep
 		// their title cues as text so the title follows the card's background.
@@ -180,8 +218,15 @@ func buildPresentationCard(
 		body = buildExpandedCardBody(cid, rec, opts)
 	case front != nil:
 		body = front()
+	case opts.promptLines > 0 || opts.responseLines > 0:
+		body = buildStructuredFrontCardBody(cid, rec, opts)
 	default:
 		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges, opts.time)
+		if opts.dotsRow {
+			if dots := values.RecordTurnDots(rec); len(dots) > 0 {
+				body = append(body, buildCardDotsRows(cid, dots, opts.effectiveBodyWidth())...)
+			}
+		}
 	}
 
 	facts := map[string]any{
@@ -314,6 +359,116 @@ func buildCardTitleRuns(
 		)
 	}
 	return runs
+}
+
+func buildStructuredCardTitleRuns(
+	rec values.Record,
+	spec values.CardSpec,
+	accent, fallbackTitle, faceLabel string,
+	faceIdx, totalFaces int,
+	expanded, isFocused bool,
+	display timestampDisplay,
+	extraBadges []ochazukeui.Badge,
+) []ochazukeui.InlineRun {
+	runs := make([]ochazukeui.InlineRun, 0, 10)
+	icon, iconTone := recordStatusIcon(rec)
+	if icon == "" {
+		icon = spec.Icon
+		iconTone = accent
+	}
+	if iconTone == "" {
+		iconTone = "accent"
+	}
+	if icon != "" {
+		runs = append(runs, ochazukeui.InlineRun{Text: icon + " ", Tone: iconTone})
+	}
+
+	headTitle := singleLineText(rec.Field(values.TurnPaneTitleField).DisplayText())
+	if headTitle == "" {
+		if paneField := rec.Field("pane"); paneField.Name != "" {
+			if ref, ok := paneField.AsRef(); ok {
+				if target, err := rec.Resolve(ref); err == nil {
+					headTitle = singleLineText(target.HumanTitle())
+				}
+			}
+		}
+	}
+	if headTitle == "" {
+		headTitle = fallbackTitle
+	}
+	runs = append(runs, ochazukeui.InlineRun{Text: headTitle, Tone: "title"})
+
+	var meta []string
+	if harness := singleLineText(rec.Field("harness").DisplayText()); harness != "" {
+		meta = append(meta, harness)
+	}
+	for _, tsField := range []string{"startedAt", "createdAt", "updatedAt"} {
+		if ts := singleLineText(display.field(rec.Field(tsField))); ts != "" {
+			meta = append(meta, ts)
+			break
+		}
+	}
+	if len(meta) > 0 {
+		runs = append(runs, ochazukeui.InlineRun{Text: " · " + strings.Join(meta, " · "), Tone: "muted"})
+	}
+
+	for _, b := range extraBadges {
+		if (b.Text == "" && b.Tone == "") || b.Text == "▸" {
+			continue
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + b.Text + " ", Tone: b.Tone},
+		)
+	}
+	if expanded && faceIdx == 0 {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ▾ All ", Tone: "info"},
+		)
+	} else if totalFaces > 1 {
+		indicator := fmt.Sprintf(" %s %d/%d", faceLabel, faceIdx+1, totalFaces)
+		if dots := pageDots(faceIdx, totalFaces); dots != "" {
+			indicator += " " + dots
+		}
+		indicator += " "
+		indTone := "muted"
+		if faceIdx > 0 {
+			indTone = "info"
+		}
+		if isFocused {
+			indTone = "focus"
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: indicator, Tone: indTone},
+		)
+	}
+	return runs
+}
+
+func recordStatusIcon(rec values.Record) (string, string) {
+	for _, f := range rec.Fields() {
+		if !f.IsStatus() && len(f.Choices) == 0 {
+			continue
+		}
+		val := strings.TrimSpace(f.DisplayText())
+		if val == "" {
+			continue
+		}
+		for _, opt := range f.Choices {
+			if strings.EqualFold(opt.Value, val) || strings.EqualFold(opt.Label, val) {
+				if opt.Icon != "" {
+					tone := opt.Tone
+					if tone == "" {
+						tone = f.Tone
+					}
+					return opt.Icon, tone
+				}
+			}
+		}
+	}
+	return "", ""
 }
 
 func buildFrontFaceCardBody(
@@ -735,6 +890,11 @@ func resolveFieldDisplay(rec values.Record, f values.Field, display timestampDis
 	if f.Kind == values.FieldTime {
 		return display.field(f)
 	}
+	if f.Name == "pane" {
+		if paneTitle := singleLineText(rec.Field(values.TurnPaneTitleField).DisplayText()); paneTitle != "" {
+			return paneTitle
+		}
+	}
 	if ref, ok := f.AsRef(); ok {
 		if target, err := rec.Resolve(ref); err == nil {
 			if title := strings.TrimSpace(target.HumanTitle()); title != "" {
@@ -763,6 +923,12 @@ func cardStyleScrollProps(scroll ochazukeui.ViewNode, opts cardRenderOptions) oc
 	scroll.Props["cardLines"] = opts.lines
 	scroll.Props["cardColorBy"] = opts.colorBy
 	scroll.Props["cardPaged"] = opts.paged
+	if opts.cardMaxWidth > 0 {
+		scroll.Props["cardMaxWidth"] = opts.cardMaxWidth
+	}
+	if opts.cardAlign != "" {
+		scroll.Props["cardAlign"] = opts.cardAlign
+	}
 	switch opts.style {
 	case "joined", "stacked-bg", "divider":
 		scroll.Gap = 0

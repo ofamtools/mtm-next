@@ -85,6 +85,7 @@ type Prototype struct {
 	stopConfig         func()
 	paneCtrl           PaneControl
 	mailNotifier       MailNotifier
+	activeTurn         func(string) string
 	paneLife           *values.PaneLifecycle
 	activeProjectCache activeProjectLabelCache
 	nounGraphCache     nounGraphCache
@@ -234,6 +235,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	p.ui.RegisterCollectionProjection("nounGraph.subjects", p.nounExplorerSubjects)
 	p.ui.RegisterCollectionProjection("nounGraph.connections", p.nounExplorerConnections)
 	p.registerPipelineWorkspaceProjections()
+	p.registerPromptFeedProjections()
 	p.registerTextCompletionSources()
 	p.serveActivity(reader.peerReader)
 	reader.addSubjects(p.ui.Runtime())
@@ -266,6 +268,7 @@ func newConfiguredPrototype(store *data.Store, settings values.SettingsReader, c
 	maps.Copy(steps, serving.ChecklistSteps(p.Checklists()))
 	p.actions = actions.New(cat.Reader(), prototypeAppRoot{proto: p}, steps)
 	p.initWebPrototype()
+	p.ui.SetStatusHints(p.actions.StatusHints)
 	p.serving = serving.New(cat.Reader(), p.actions, rec, p.registry).
 		WithDecks(p.Decks()).WithChecklists(p.Checklists(), data.ErrNotFound).
 		WithWebPrototype(p.WebPrototype())
@@ -748,6 +751,7 @@ func (p *Prototype) baseSteps() map[string]func(values.RunState, values.Args) va
 	p.registerPipelineSteps(steps)
 	p.registerTodoSteps(steps)
 	p.registerStepVerbs(steps)
+	p.registerPromptFeedSteps(steps)
 	return steps
 }
 

@@ -75,11 +75,11 @@ type (
 		Choices         any
 	}
 	CreatePageSpec struct {
-		Pane, Task, Lane, ID, Title, Slug, PageKind, BaseDir, Cwd, TabSetting, Markdown, ActorID string
-		Pinned                                                                                   bool
-		Routes                                                                                   any
-		Root                                                                                     *PageNode
-		Cards                                                                                    []PageNode
+		Pane, Task, Lane, Turn, ID, Title, Slug, PageKind, BaseDir, Cwd, TabSetting, Markdown, ActorID string
+		Pinned                                                                                         bool
+		Routes                                                                                         any
+		Root                                                                                           *PageNode
+		Cards                                                                                          []PageNode
 	}
 	UpdatePageSpec struct {
 		Pane, Page, Mode, Markdown, TargetID, Title, ActorID string
@@ -88,8 +88,8 @@ type (
 		BaseDir, Cwd                                         *string
 	}
 	AskSpec struct {
-		Pane, Task, Lane, Page, BatchID, ActorID string
-		Items                                    []AskCard
+		Pane, Task, Lane, Turn, Page, BatchID, ActorID string
+		Items                                          []AskCard
 	}
 	ListPagesSpec struct {
 		Pane, Task, PageKind        string
@@ -191,11 +191,18 @@ func (e *engine) CreatePage(spec CreatePageSpec) (PageResult, error) {
 	if routesVal != nil {
 		fields["routes"] = routesVal
 	}
-	page, _, err := e.createAndCache(data.KindPage, spec.ID, fields, actorOf(spec.ActorID, e.actor))
+	actor := actorOf(spec.ActorID, e.actor)
+	page, _, err := e.createAndCache(data.KindPage, spec.ID, fields, actor)
 	if err != nil {
 		return PageResult{}, err
 	}
-	return pageResultOf(page, root), e.relatePageEdges(page.Ref(), spec.ActorID, paneID, taskID, laneID)
+	if err := e.relatePageEdges(page.Ref(), spec.ActorID, paneID, taskID, laneID); err != nil {
+		return PageResult{}, err
+	}
+	if err := e.linkToTurn(page.Ref(), spec.Turn, actor); err != nil {
+		return PageResult{}, err
+	}
+	return pageResultOf(page, root), nil
 }
 
 func (e *engine) UpdatePage(spec UpdatePageSpec) (PageResult, error) {
@@ -246,7 +253,11 @@ func (e *engine) Ask(spec AskSpec) (PageResult, error) {
 		if it.Choices != nil {
 			df["choices"] = it.Choices
 		}
-		if _, err := e.createScopedRecord(data.KindDecision, "", df, it.Details, rPane, rTask, laneID, spec.ActorID, actor); err != nil {
+		decRec, err := e.createScopedRecord(data.KindDecision, "", df, it.Details, rPane, rTask, laneID, spec.ActorID, actor)
+		if err != nil {
+			return PageResult{}, err
+		}
+		if err := e.linkToTurn(coreRef(decRec.Ref()), spec.Turn, actor); err != nil {
 			return PageResult{}, err
 		}
 	}
@@ -318,8 +329,14 @@ func (e *engine) LogQA(spec LogQASpec) (LogQAResult, error) {
 		out.Page, out.CardID, qf["page"], qf["cardId"] = &projectedPage, cardID, savedPage.Ref(), cardID
 	}
 	qRec, err := e.createScopedRecord(data.KindQuestion, spec.ID, qf, spec.Details, paneID, taskID, laneID, spec.ActorID, actor)
+	if err != nil {
+		return out, err
+	}
+	if err := e.linkToTurn(coreRef(qRec.Ref()), spec.Turn, actor); err != nil {
+		return out, err
+	}
 	out.Question = qRec
-	return out, err
+	return out, nil
 }
 
 // createScopedRecord creates a decision or question linked to its pane, task

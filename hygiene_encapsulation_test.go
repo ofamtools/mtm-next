@@ -15,6 +15,7 @@ func TestStrictEncapsulationBoundaries(t *testing.T) {
 	t.Parallel()
 	dirs := []string{
 		"subsystems/todo",
+		"subsystems/promptfeed",
 		"subsystems/steps",
 		"subsystems/checklists",
 	}

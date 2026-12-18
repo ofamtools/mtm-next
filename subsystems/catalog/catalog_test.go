@@ -340,7 +340,7 @@ func TestDefaultBindings(t *testing.T) {
 		"g ' a->reflist.add", "g ' r->reflist.remove", "g ' c->reflist.clear", "g ' s->reflist.use", "g ' p->reflist.pick",
 		"g p->app.openPagePicker", "g ,->app.openContextualSettings", "ctrl+p->app.openPagePicker", "g O->app.openClassicPages", "g N->checklist.openModal", "T->outline.openModal", "g l->app.openPanes",
 		"c->app.clearToasts", "?->app.help", "ctrl+q->app.confirmQuit", "g n->terminal.spawn", "g m->app.pinProject", "g M->app.unpinProject",
-		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g i->ui.openDetails", "g A->route.open", "g W->app.openWork", "g D->app.openStudio")
+		"g C->app.openThemePicker", "g U->app.upgrade", "g B->binding.reload", "g i->ui.openDetails", "g A->route.open", "g W->app.openWork", "g D->app.openStudio", "z Q->app.openPromptFeed")
 	wantBound(t, e.ForNoun("trait.overlay").Bindings(""),
 		"j->list.down", "k->list.up", "down->list.down", "up->list.up", "g g->list.top", "G->list.bottom",
 		"ctrl+d->list.halfDown", "ctrl+u->list.halfUp", "pgup->list.pageUp", "pgdn->list.pageDown", "pgdown->list.pageDown")
@@ -508,6 +508,24 @@ func TestCaptureBindings(t *testing.T) {
 		"ctrl+s->text.submit", "esc->text.cancel", "class:any->text.captureKey",
 		"class:any->bindingMatrix.change", "esc->bindingMatrix.change",
 		"class:any->bindingMatrix.change", "esc->bindingMatrix.change",
+		"i->text.enterInsert", "a->text.append", "I->text.insertStart", "A->text.appendEnd",
+		"j->text.lineDown", "down->text.lineDown", "k->text.lineUp", "up->text.lineUp",
+		"h->text.charBack", "left->text.charBack", "l->text.charForward", "right->text.charForward",
+		"w->text.wordForward", "b->text.wordBack", "0->text.lineStart", "$->text.lineEnd",
+		"g g->text.docTop", "G->text.docBottom", "x->text.deleteForward", "u->text.undo",
+		"enter->text.submit", "tab->page.focusNext", "shift+tab->page.focusPrev", "ctrl+s->promptFeed.submit",
+		"enter->query.activateControl", "space->query.activateControl",
+		"l->list.down", "right->list.down", "h->list.up", "left->list.up",
+		"j->page.focusNext", "down->page.focusNext", "k->page.focusPrev", "up->page.focusPrev",
+		"tab->list.down", "shift+tab->list.up", "X->promptFeed.clearFilters",
+		"space->promptFeed.flipCard", "f->promptFeed.flipCard", "enter->promptFeed.flipCard",
+		"r->turn.continue", "c->turn.continue", "s->turn.steer", "v->turn.viewTerminal",
+		">->list.nextPage", "<->list.prevPage",
+		"esc->page.close", "tab->page.focusNext", "shift+tab->page.focusPrev",
+		"c->turn.continue", "r->turn.continue", "s->turn.steer", "v->turn.viewTerminal",
+		"esc->page.close", "tab->page.focusNext", "shift+tab->page.focusPrev",
+		"enter->dot.open", "o->dot.open", "O->dot.openBrowser", "R->dot.reveal", "y->dot.copyTarget",
+		"c->turn.continue", "r->turn.continue", "s->turn.steer", "v->turn.viewTerminal",
 	}
 	wantBound(t, captures, slices.Concat(before,
 		readline, lineBreaks, // Query terms.

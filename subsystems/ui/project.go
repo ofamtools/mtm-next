@@ -21,11 +21,26 @@ type Projector struct {
 	views        *ViewRegistry
 	runtime      *Runtime
 	settings     values.SettingsReader
+	statusHints  func(values.Screen) []values.Hint
 	mu           sync.Mutex
 	cache        *projectionCache
 	settingsSnap *settingsSnapshot
 	ephemeral    bool
 	homeDir      string
+}
+
+// SetStatusHints wires a callback that supplies live contextual key hints for
+// binding.footer regions on the active screen.
+func (p *Projector) SetStatusHints(fn func(values.Screen) []values.Hint) {
+	p.mu.Lock()
+	p.statusHints = fn
+	p.mu.Unlock()
+}
+
+// SetStatusHints wires a callback that supplies live contextual key hints for
+// binding.footer regions on the active screen.
+func (u *UI) SetStatusHints(fn func(values.Screen) []values.Hint) {
+	u.projector.SetStatusHints(fn)
 }
 
 // NewProjector returns a Projector drawing with views and settings.
@@ -294,7 +309,7 @@ func (p RegionProjector) Project(r values.Region) (node ochazukeui.ViewNode) {
 	if facts := r.PresenceFacts(); facts != nil {
 		defer func() {
 			maps.Copy(node.Facts, facts)
-			if fitted {
+			if fitted && !(node.Facts["disabled"] == true && node.Box.FixedH == 0) {
 				node.Box.FixedH = height
 			}
 		}()
@@ -540,6 +555,62 @@ func loadingPreview(contentID, label, kind string, count int) ochazukeui.ViewNod
 }
 
 func loadingRegion(contentID string, r values.Region) ochazukeui.ViewNode {
+	params := values.Args(r.ViewParams())
+	if count := params.Int("skeletonCards", 0); count > 0 {
+		cardGap := max(1, params.Int("cardGap", 1))
+		cardMaxWidth := max(0, params.Int("cardMaxWidth", 0))
+		cardAlign := params.String("cardAlign", "center")
+		if cardAlign == "" {
+			cardAlign = "center"
+		}
+		cardBorder := params.String("cardBorder", "rounded")
+		if cardBorder == "" {
+			cardBorder = "rounded"
+		}
+		scrollProps := map[string]any{
+			"cardStyle":  "bordered",
+			"cardBorder": cardBorder,
+			"cardAlign":  cardAlign,
+		}
+		if cardMaxWidth > 0 {
+			scrollProps["cardMaxWidth"] = cardMaxWidth
+		}
+		cards := make([]ochazukeui.ViewNode, 0, count)
+		for i := range count {
+			cid := fmt.Sprintf("%s/skeleton/%d", contentID, i)
+			cards = append(cards, ochazukeui.ViewNode{
+				ID:        cid,
+				Kind:      ochazukeui.KindCard,
+				Focusable: false,
+				Tone:      "muted",
+				Facts:     map[string]any{"loading": true, "skeleton": true, "skeletonIndex": i},
+				Props: map[string]any{
+					"cardAccent": "muted",
+					"cardIndex":  i,
+					"titleRuns": []ochazukeui.InlineRun{
+						{Text: "◌ ", Tone: "muted"},
+						{Text: "▓▓▓▓▓▓▓▓▓▓▓▓", Tone: "muted"},
+					},
+				},
+				Children: []ochazukeui.ViewNode{
+					skeletonBarLine(cid+"/prompt", "▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓", "muted"),
+					skeletonBarLine(cid+"/response/0", "░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░", "dim"),
+					skeletonBarLine(cid+"/response/1", "░░░░░░░░░░░░░░░░░░░░░░░░", "dim"),
+					skeletonBarLine(cid+"/dots", "○  ○  ○", "muted"),
+				},
+			})
+		}
+		return ochazukeui.ViewNode{
+			ID:       contentID,
+			Kind:     ochazukeui.KindScroll,
+			Traits:   []string{"scroll"},
+			Gap:      cardGap,
+			Box:      layout.Constraints{Flex: 1},
+			Facts:    map[string]any{"loading": true, "skeleton": true, "skeletonCards": count, "regionID": r.ID()},
+			Props:    scrollProps,
+			Children: cards,
+		}
+	}
 	label := r.LoadingLabel()
 	if label == "" {
 		title := r.Title()
@@ -551,6 +622,20 @@ func loadingRegion(contentID string, r values.Region) ochazukeui.ViewNode {
 	n := textNode(contentID, label, "muted")
 	n.Facts = map[string]any{"loading": true, "regionID": r.ID()}
 	return n
+}
+
+func skeletonBarLine(id, bar, tone string) ochazukeui.ViewNode {
+	return ochazukeui.ViewNode{
+		ID:        id,
+		Kind:      ochazukeui.KindText,
+		Tone:      tone,
+		Focusable: false,
+		Box:       layout.Constraints{FixedH: 1},
+		Props: map[string]any{
+			"text": "  " + bar,
+			"runs": []ochazukeui.InlineRun{{Text: "  "}, {Text: bar, Tone: tone}},
+		},
+	}
 }
 
 func (p RegionProjector) buildView(r values.Region, contentID string, in values.ViewInput, view, routeKey string, viewParams values.Map) ochazukeui.ViewNode {
@@ -568,6 +653,14 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	if view == "paint" {
 		paintState := r.PaintState()
 		in.Paint = &paintState
+	}
+	if view == "binding.footer" {
+		if p.projector.statusHints != nil {
+			in.FooterHints = p.projector.statusHints(p.screen)
+		}
+		if _, hasW := in.Params["width"]; !hasW && p.screen.Size().Width > 0 {
+			in.Params["width"] = p.screen.Size().Width
+		}
 	}
 	in = p.terminalInput(r, in)
 	return withScopeProps(p.projectView(r, contentID, in, view, routeKey), r, in.ScopeTarget, scopeIndex, scopeTotal)
@@ -659,7 +752,15 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 		}
 	}
 	node = p.viewSwitcherDropdown(node, r)
+	if content.Facts["enabled"] == false && content.Box.FixedH == 0 {
+		node.Box = layout.Constraints{FixedH: 0}
+		node.Facts["disabled"] = true
+		return node
+	}
 	if !values.Args(r.ViewParams()).Bool("regionBorder", !p.bare) {
+		if content.Facts["stickyFooter"] == true && content.Box.FixedH > 0 && node.Box.FixedH == 0 {
+			node.Box.FixedH = content.Box.FixedH
+		}
 		return node
 	}
 	node.Kind, node.Title, node.Border = ochazukeui.KindPanel, r.Title(), true

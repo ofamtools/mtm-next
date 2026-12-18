@@ -436,6 +436,7 @@ func (p *Prototype) stepDataCreateDocument(rs values.RunState, args values.Args)
 		Body:     args.String("body", ""),
 		Pane:     pane,
 		Task:     task,
+		Turn:     p.resolveTurnArg(args, pane),
 		ActorID:  callActorID(rs, args),
 	})
 	if err != nil {
@@ -458,6 +459,7 @@ func (p *Prototype) stepDataAddContext(rs values.RunState, args values.Args) val
 		Col:         args.Int("col", 0),
 		Pane:        pane,
 		Task:        task,
+		Turn:        p.resolveTurnArg(args, pane),
 		ActorID:     callActorID(rs, args),
 	})
 	if err != nil {
@@ -722,6 +724,7 @@ func recordMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "body", Type: "string", Description: "inline Markdown body"},
 				{Name: "pane", Type: "string", Description: "pane ID that created the document; linked via created relation"},
 				{Name: "task", Type: "string", Description: "task ID; inherits the pane's task when omitted"},
+				{Name: "turn", Type: "string", Description: "optional turn ID linked via spawnedBy; defaults to the pane's active turn"},
 				{Name: "by", Type: "string", Description: "who is writing: an agent ID recorded on the change set; default mcp"},
 			},
 		},
@@ -741,6 +744,7 @@ func recordMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "col", Type: "int", Description: "optional 1-based column number"},
 				{Name: "pane", Type: "string", Description: "pane ID; auto-bound when omitted"},
 				{Name: "task", Type: "string", Description: "task ID; inherits the pane's task when omitted"},
+				{Name: "turn", Type: "string", Description: "optional turn ID linked via spawnedBy; defaults to the pane's active turn"},
 				{Name: "by", Type: "string", Description: "who is writing: an agent ID recorded on the change set; default mcp"},
 			},
 		},
