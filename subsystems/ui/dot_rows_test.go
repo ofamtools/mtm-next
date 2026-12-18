@@ -59,3 +59,36 @@ func TestDotRowsPaintFromPreparedRowsOnly(t *testing.T) {
 		t.Fatalf("focused dot run %+v, want the accented lane dot at index 3", last)
 	}
 }
+
+func TestDotRowsKeepTheStripInsideTheRowForLongTitlesAndMeta(t *testing.T) {
+	long := strings.Repeat("prompt title ", 10)[:120]
+	rec := values.NewRecord(values.Ref{Kind: "turn", ID: "a"}, values.Schema{}, values.Map{"title": long}, nil, nil)
+	nav := values.NewNav("turns", values.NewRecordSet([]values.Record{rec}, nil))
+	dots := []values.Dot{{Glyph: "▶"}, {Glyph: "◆"}, {Glyph: "✎"}}
+	for _, tc := range []struct{ title, meta string }{{long, long}, {"Short", long}, {long, ""}, {long, "2m"}} {
+		for _, width := range []int{20, 40, 80, 120} {
+			row := dotRowPaint{ref: rec.Ref(), title: tc.title, width: width, selected: true,
+				view: dotRowView{dots: values.DotRow{Related: dots}, meta: tc.meta}}
+			plain := row.mainLine("row").Props["text"].(string)
+			if displayWidth(plain) != width || !strings.HasSuffix(plain, "  ▶◆✎") {
+				t.Fatalf("width %d, title %d cells, meta %d cells: line is %d cells %q, want the three dots at the right edge",
+					width, len(tc.title), len(tc.meta), displayWidth(plain), plain)
+			}
+			if tc.title == "Short" && !strings.Contains(plain, "Short  pro") {
+				t.Fatalf("width %d: a short title lost its place or its meta: %q", width, plain)
+			}
+		}
+	}
+	// The built view obeys the same budget from its width param.
+	prepared := preparedDotRows{rows: map[values.Ref]dotRowView{rec.Ref(): {dots: values.DotRow{Related: dots}, meta: long}}}
+	for _, width := range []int{40, 80} {
+		node, err := buildDotRows(values.ViewInput{Nav: &nav, Params: values.Map{"width": width, paramDotRows: prepared}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain := node.Children[0].Props["text"].(string)
+		if displayWidth(plain) > width || !strings.HasSuffix(plain, "  ▶◆✎") || !strings.Contains(plain, "  prompt") {
+			t.Fatalf("width %d: built row %q (%d cells) clips its dots or drops its meta", width, plain, displayWidth(plain))
+		}
+	}
+}

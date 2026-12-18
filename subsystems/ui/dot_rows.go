@@ -165,8 +165,18 @@ func (p dotRowPaint) phaseLine(id string) ochazukeui.ViewNode {
 	return dotRowLine(id, p.ref, runs)
 }
 
+// Metadata budget of a main line: its share of the room beside the glyph
+// strip, its cap, and the narrowest "  meta" worth drawing.
+const (
+	dotRowMetaShare = 3
+	dotRowMetaCap   = 32
+	dotRowMetaMin   = 4
+)
+
 // mainLine is the title and metadata, padded so the glyph strip ends at the
-// right edge of the row.
+// right edge of the row. The marker and the strip are reserved first; the
+// title and the metadata share what is left, so the line never runs past the
+// row's width and the strip never leaves it.
 func (p dotRowPaint) mainLine(id string) ochazukeui.ViewNode {
 	marker, titleTone := "  ", "text"
 	if p.selected {
@@ -180,13 +190,12 @@ func (p dotRowPaint) mainLine(id string) ochazukeui.ViewNode {
 	if strip > 0 {
 		strip += 2
 	}
-	meta := p.view.meta
+	avail := max(1, p.width-2-strip)
+	title, meta := p.budget(avail)
 	metaWidth := displayWidth(meta)
 	if metaWidth > 0 {
 		metaWidth += 2
 	}
-	titleRoom := max(4, p.width-2-strip-metaWidth)
-	title := truncDisplay(p.title, titleRoom)
 	runs := []ochazukeui.InlineRun{
 		{Text: marker, Tone: "accent"},
 		{Kind: "link", Label: title, Tone: titleTone, Command: dotRowsCommand, Args: map[string]any{"row": p.ref.String(), "index": 0}},
@@ -194,7 +203,7 @@ func (p dotRowPaint) mainLine(id string) ochazukeui.ViewNode {
 	if meta != "" {
 		runs = append(runs, ochazukeui.InlineRun{Text: "  " + meta, Tone: "muted"})
 	}
-	if pad := p.width - 2 - displayWidth(title) - metaWidth - strip; pad > 0 && strip > 0 {
+	if pad := avail - displayWidth(title) - metaWidth; pad > 0 && strip > 0 {
 		runs = append(runs, ochazukeui.InlineRun{Text: strings.Repeat(" ", pad)})
 	}
 	if strip > 0 {
@@ -205,6 +214,25 @@ func (p dotRowPaint) mainLine(id string) ochazukeui.ViewNode {
 		runs = append(runs, p.dotRun(dot, offset+i+1))
 	}
 	return dotRowLine(id, p.ref, runs)
+}
+
+// budget fits the title and the metadata into avail cells. The title comes
+// first: the metadata takes a third of the room (at most 32 cells), or what
+// a short title leaves, never pushes the title under half the room, and is
+// dropped when too little is left to read it.
+func (p dotRowPaint) budget(avail int) (title, meta string) {
+	titleWidth := min(displayWidth(p.title), avail)
+	if p.view.meta != "" {
+		floor := min(titleWidth, max(4, avail/2))
+		room := max(min(avail/dotRowMetaShare, dotRowMetaCap), avail-titleWidth-2)
+		if room = min(room, avail-floor-2); room >= dotRowMetaMin {
+			meta = truncDisplay(p.view.meta, room)
+		}
+	}
+	if meta != "" {
+		avail -= displayWidth(meta) + 2
+	}
+	return truncDisplay(p.title, avail), meta
 }
 
 // dotRun is one clickable glyph; the focused one takes the accent background.

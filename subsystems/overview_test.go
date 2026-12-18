@@ -2,6 +2,7 @@ package subsystems
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -271,5 +272,45 @@ func TestOverviewOpensFromGOAndTheViewFlag(t *testing.T) {
 	}
 	if route := w.proto.RouteForSpec("overview:task"); route.View != "overview" || route.Params["kind"] != "task" {
 		t.Fatalf("--view overview:task resolved %+v", route)
+	}
+}
+
+func TestOverviewKeepsLaneDotsVisibleBesideLongTitlesOnTurnsTasksAndPanes(t *testing.T) {
+	w := newOverviewWorld(t)
+	long := strings.Repeat("a long pane prompt title ", 5)[:120]
+	lane := makeThreadRecord(t, w.proto, data.KindLane, values.Map{"title": "Retry lane", "laneStatus": "running", "task": w.task.Ref()})
+	pane := makeThreadRecord(t, w.proto, data.KindPane, values.Map{"title": "Pane " + long, "task": w.task.Ref()})
+	relate(t, lane, "claim", pane.Ref())
+	turn := makeThreadRecord(t, w.proto, data.KindTurn, values.Map{"title": "Turn " + long, "pane": pane.Ref(), "lane": lane.Ref()})
+	ui := w.openOverview(t)
+
+	for _, segment := range []struct {
+		key, title string
+		row        values.Ref
+	}{{"1", "Turn a long", turn.Ref()}, {"2", "Retry task", w.task.Ref()}, {"5", "Pane a long", pane.Ref()}} {
+		ui.keys(t, segment.key)
+		ui.frame(t)
+		for range ui.region(t, "main").Nav().VisibleItems().Len() {
+			if selected, _ := ui.region(t, "main").Selected(); selected.Ref() == segment.row {
+				break
+			}
+			ui.keys(t, "j")
+		}
+		if selected, _ := ui.region(t, "main").Selected(); selected.Ref() != segment.row {
+			t.Fatalf("segment %s: selected %s, want %s", segment.key, selected.Ref(), segment.row)
+		}
+		dots, _ := ui.region(t, "main").RowDots()
+		index := slices.IndexFunc(dots.Related, func(d values.Dot) bool { return d.Ref == lane.Ref() })
+		if index < 0 {
+			t.Fatalf("segment %s: row %s draws %+v, want its lane", segment.key, segment.row, dots.Related)
+		}
+		line, _ := rowLine(t, ui.frame(t), segment.title)
+		var glyphs string
+		for _, dot := range dots.Related {
+			glyphs += dot.Glyph
+		}
+		if !strings.HasSuffix(strip(line), "  "+glyphs) {
+			t.Fatalf("segment %s: the row does not end in its dots %q:\n%s", segment.key, glyphs, line)
+		}
 	}
 }

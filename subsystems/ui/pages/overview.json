@@ -72,7 +72,7 @@
             {"value": "pane", "label": "Panes", "key": "5"},
             {"value": "pipeline.run", "label": "Runs", "key": "6"}
           ],
-          "more": {"label": "More ▾", "key": "m", "command": "overview.pickKind"}
+          "more": {"label": "More ▾", "key": "7", "command": "overview.pickKind"}
         },
         "dotRows": {
           "kinds": ["lane", "decision", "question", "document", "ui.page", "checklist", "review_deck", "command", "context", "attachment", "note"],
