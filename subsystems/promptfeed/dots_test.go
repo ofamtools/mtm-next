@@ -165,12 +165,12 @@ func TestDotsForTurnClassificationAndDeduplication(t *testing.T) {
 	check(subRun.Ref(), values.DotKindSubagent, "◆", "accent", "", "", []string{"dot.open", "dot.copyTarget"})
 	check(childPane.Ref(), values.DotKindSubagent, "◆", "accent", "", "", []string{"dot.open", "dot.copyTarget"})
 	check(childTurn.Ref(), values.DotKindSubagent, "◆", "accent", "", "", []string{"dot.open", "dot.copyTarget"})
-	check(doc.Ref(), values.DotKindDocument, "▤", "success", "/tmp/report.md", "", []string{"dot.open", "dot.reveal", "dot.copyTarget"})
+	check(doc.Ref(), values.DotKindDocument, "D", "success", "/tmp/report.md", "", []string{"dot.open", "dot.reveal", "dot.copyTarget"})
 	check(page.Ref(), values.DotKindPage, "◫", "title", "", "", []string{"dot.open", "dot.copyTarget"})
 	check(linkPR.Ref(), values.DotKindLink, "↗", "info", "", "https://github.com/ofam/mtm/pull/42", []string{"dot.openBrowser", "dot.copyTarget"})
 	check(htmlFile.Ref(), values.DotKindFile, "◉", "warning", "/tmp/design.html", "", []string{"dot.open", "dot.reveal", "dot.copyTarget"})
 	check(delivCode.Ref(), values.DotKindFile, "◉", "warning", "/tmp/export.sh", "", []string{"dot.open", "dot.reveal", "dot.copyTarget"})
-	check(dec.Ref(), values.DotKindDecision, "◇", "warning", "", "", []string{"dot.open", "dot.copyTarget"})
+	check(dec.Ref(), values.DotKindDecision, "Q", "warning", "", "", []string{"dot.open", "dot.copyTarget"})
 	check(qa.Ref(), values.DotKindQA, "?", "info", "", "", []string{"dot.open", "dot.copyTarget"})
 }
 

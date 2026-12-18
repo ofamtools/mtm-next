@@ -189,9 +189,9 @@ func TestPromptFeedCardTruncatedPromptResponseAndDotsRow(t *testing.T) {
 		}
 	}
 
-	// Dots must be the last row(s) of card body, wrapped cleanly to multiple rows, each with its own tone.
-	if len(dotNodes) < 2 {
-		t.Fatalf("expected 7 dots to wrap into >=2 rows at 88 cols, got %d", len(dotNodes))
+	// Compact colored dots must be the last row(s) of card body, icon-only without verbose text labels.
+	if len(dotNodes) < 1 {
+		t.Fatalf("expected >=1 compact dot rows, got %d", len(dotNodes))
 	}
 	firstDotIdx := len(card.Children) - len(dotNodes)
 	for i := firstDotIdx; i < len(card.Children); i++ {
@@ -200,27 +200,30 @@ func TestPromptFeedCardTruncatedPromptResponseAndDotsRow(t *testing.T) {
 		}
 	}
 	seenTones := map[string]bool{}
-	seenLabels := map[string]bool{}
+	dotRunCount := 0
 	for rIdx, dn := range dotNodes {
 		txt, _ := dn.Props["text"].(string)
 		if w := ansi.StringWidth(txt); w > 86 {
 			t.Errorf("dots row %d width = %d exceeds 86: %q", rIdx, w, txt)
 		}
+		if strings.Contains(txt, "Architecture Report") {
+			t.Errorf("compact front dot row should show icons only, not verbose label: %q", txt)
+		}
 		runs, _ := dn.Props["runs"].([]ochazukeui.InlineRun)
 		for _, run := range runs {
-			if run.Kind == "badge" {
+			if run.Tone != "" && strings.TrimSpace(run.Text+run.Label) != "" {
 				seenTones[run.Tone] = true
-				seenLabels[run.Label] = true
+				dotRunCount++
 			}
 		}
 	}
 	for _, wantTone := range []string{"info", "success", "accent", "warning", "error", "muted"} {
 		if !seenTones[wantTone] {
-			t.Errorf("missing dot tone %q in rendered badge runs (seen: %v)", wantTone, seenTones)
+			t.Errorf("missing dot tone %q in rendered compact dot runs (seen: %v)", wantTone, seenTones)
 		}
 	}
-	if len(seenLabels) != len(dots) {
-		t.Errorf("rendered dot badge pills = %d, want %d (%v)", len(seenLabels), len(dots), seenLabels)
+	if dotRunCount != len(dots) {
+		t.Errorf("rendered compact dot runs = %d, want %d", dotRunCount, len(dots))
 	}
 
 	// Card 2: verify prompt falls back to title, response falls back to summary.
@@ -906,7 +909,7 @@ func TestPromptFeedFrontCardStarredPinnedBadgesAndDotFocus(t *testing.T) {
 	dotRuns, _ := dotRow.Props["runs"].([]ochazukeui.InlineRun)
 	foundFocusedDot := false
 	for _, r := range dotRuns {
-		if r.Kind == "badge" && r.Tone == "focus" && strings.Contains(r.Label, "▸ ") && strings.Contains(r.Label, "File") {
+		if r.Kind == "badge" && r.Tone == "focus" && strings.Contains(r.Label, "▸◉") {
 			foundFocusedDot = true
 		}
 	}

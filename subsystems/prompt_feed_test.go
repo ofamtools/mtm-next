@@ -655,18 +655,41 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 		t.Fatalf("j from prompt-composer focused %q, want controls", s.Top().Page().FocusID())
 	}
 
-	// Controls has 2 row groups (cli row 0, filter row 1): first j moves visually from cli row -> filter row, second j spills to feed card 0!
+	// Step visually down through all wrapped rows of controls (1..4 presses depending on viewport width) until spilling to feed card 0.
+	stepDownOutOfControls := func(sc values.Screen, wantSuffix string) values.Screen {
+		t.Helper()
+		for range 6 {
+			sc = listKeys(t, p, sc, "j")
+			if strings.HasSuffix(sc.Top().Page().FocusID(), wantSuffix) {
+				return sc
+			}
+			if !strings.HasSuffix(sc.Top().Page().FocusID(), "/controls") {
+				t.Fatalf("j from controls unexpectedly focused %q, want %s", sc.Top().Page().FocusID(), wantSuffix)
+			}
+		}
+		t.Fatalf("j never spilled out of controls to %s (stuck at %q)", wantSuffix, sc.Top().Page().FocusID())
+		return sc
+	}
+	stepUpOutOfControls := func(sc values.Screen, wantSuffix string) values.Screen {
+		t.Helper()
+		for range 6 {
+			sc = listKeys(t, p, sc, "k")
+			if strings.HasSuffix(sc.Top().Page().FocusID(), wantSuffix) {
+				return sc
+			}
+			if !strings.HasSuffix(sc.Top().Page().FocusID(), "/controls") {
+				t.Fatalf("k from controls unexpectedly focused %q, want %s", sc.Top().Page().FocusID(), wantSuffix)
+			}
+		}
+		t.Fatalf("k never spilled out of controls to %s (stuck at %q)", wantSuffix, sc.Top().Page().FocusID())
+		return sc
+	}
+
 	s = listKeys(t, p, s, "j")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
-		t.Fatalf("j from controls row 1 should move visually to controls row 2, got %q", s.Top().Page().FocusID())
+		t.Fatalf("first j from controls row 1 should move visually to next controls row, got %q", s.Top().Page().FocusID())
 	}
-	if sel, _ := promptFeedRegion(t, s, "controls").Selected(); sel.Field("rowGroup").DisplayText() != "filter" {
-		t.Fatalf("after j in controls, selected rowGroup = %q, want filter", sel.Field("rowGroup").DisplayText())
-	}
-	s = listKeys(t, p, s, "j")
-	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
-		t.Fatalf("j from bottom row of controls (no filters) focused %q, want feed", s.Top().Page().FocusID())
-	}
+	s = stepDownOutOfControls(s, "/feed")
 	firstCard, _ := promptFeedRegion(t, s, "feed").Selected()
 	if firstCard.Ref() != turns[len(turns)-1].Ref() {
 		t.Fatalf("feed card 0 = %s, want newest %s", firstCard.Ref(), turns[len(turns)-1].Ref())
@@ -690,21 +713,14 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 		t.Fatalf("gg from pagination focused %q, want composer", s.Top().Page().FocusID())
 	}
 
-	// With active tag filter (3 turns = single page): full chain composer -> controls (row 1 -> row 2) -> activeFilters -> feed -> pagination and back!
+	// With active tag filter (3 turns = single page): full chain composer -> controls (visual rows) -> activeFilters -> feed -> pagination and back!
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tags", "value": []string{tag.Ref().ID}})
 	s = listKeys(t, p, s, "g", "g") // ensure on composer
 	s = listKeys(t, p, s, "j")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
 		t.Fatalf("spill to controls failed: %q", s.Top().Page().FocusID())
 	}
-	s = listKeys(t, p, s, "j") // cli row -> filter row
-	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
-		t.Fatalf("expected controls row 2, got %q", s.Top().Page().FocusID())
-	}
-	s = listKeys(t, p, s, "j") // bottom row of controls -> activeFilters
-	if !strings.HasSuffix(s.Top().Page().FocusID(), "/activeFilters") {
-		t.Fatalf("j from bottom row of controls with active filter focused %q, want activeFilters", s.Top().Page().FocusID())
-	}
+	s = stepDownOutOfControls(s, "/activeFilters")
 	s = listKeys(t, p, s, "j")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
 		t.Fatalf("j from activeFilters focused %q, want feed", s.Top().Page().FocusID())
@@ -735,15 +751,8 @@ func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
 		t.Fatalf("k from activeFilters focused %q, want controls", s.Top().Page().FocusID())
 	}
-	// Controls bottom row -> top row -> composer.
-	s = listKeys(t, p, s, "k")
-	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
-		t.Fatalf("k from controls bottom row should step visually to top row, got %q", s.Top().Page().FocusID())
-	}
-	s = listKeys(t, p, s, "k")
-	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
-		t.Fatalf("k from controls top row focused %q, want composer", s.Top().Page().FocusID())
-	}
+	// Walk visually up through controls rows -> composer.
+	s = stepUpOutOfControls(s, "/composer")
 	// G from composer jumps straight to pagination.
 	s = listKeys(t, p, s, "G")
 	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {

@@ -511,8 +511,6 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW, focusedIdx int
 		return nil
 	}
 	maxRowW := max(12, innerW)
-	maxChipW := max(8, maxRowW-4)
-	maxLabelW := max(6, min(26, maxChipW-3))
 
 	type rowAccum struct {
 		runs        []ochazukeui.InlineRun
@@ -528,46 +526,33 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW, focusedIdx int
 		if icon == "" {
 			icon = "●"
 		}
-		label := singleLineText(dot.Label)
-		if label == "" {
-			label = singleLineText(dot.Title)
-		}
-		if label == "" {
-			label = strings.TrimSpace(dot.DotKind)
-		}
-		if ansi.StringWidth(label) > maxLabelW {
-			label = truncateWithEllipsis(label, maxLabelW)
-		}
-		chip := icon
-		if label != "" {
-			chip = icon + " " + label
-		}
-		isFocused := i == focusedIdx
-		if isFocused {
-			chip = "▸ " + chip
-		}
-		if ansi.StringWidth(chip) > maxChipW {
-			chip = truncateWithEllipsis(chip, maxChipW)
-		}
-		pill := " " + chip + " "
-		pillW := ansi.StringWidth(pill)
 		tone := strings.TrimSpace(dot.Tone)
 		if tone == "" {
 			tone = "accent"
 		}
+		isFocused := i == focusedIdx
+		var run ochazukeui.InlineRun
+		var itemW int
 		if isFocused {
-			tone = "focus"
+			label := "▸" + icon + " "
+			run = ochazukeui.InlineRun{Kind: "badge", Label: label, Tone: "focus"}
+			itemW = ansi.StringWidth(label)
+		} else {
+			run = ochazukeui.InlineRun{Text: icon, Tone: tone}
+			itemW = max(1, ansi.StringWidth(icon))
 		}
-		if cur.count > 0 && cur.width+1+pillW > maxRowW {
+		sep := "  "
+		sepW := 2
+		if cur.count > 0 && cur.width+sepW+itemW > maxRowW {
 			rows = append(rows, cur)
 			cur = rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}, width: 2}
 		}
 		if cur.count > 0 {
-			cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: " "})
-			cur.width++
+			cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: sep})
+			cur.width += sepW
 		}
-		cur.runs = append(cur.runs, ochazukeui.InlineRun{Kind: "badge", Label: pill, Tone: tone})
-		cur.width += pillW
+		cur.runs = append(cur.runs, run)
+		cur.width += itemW
 		cur.count++
 		if isFocused {
 			cur.hasFocusDot = true
