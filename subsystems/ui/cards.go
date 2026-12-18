@@ -26,6 +26,13 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 	args := values.Args(in.Params)
 	fields := args.Strings("columns")
 	opts := cardOptionsFromParams(in.Params)
+	if opts.dotFocusTurn == "" && in.Route != nil && in.Route.Params != nil {
+		rargs := values.Args(in.Route.Params)
+		if turn := rargs.String("dotFocusTurn", ""); turn != "" {
+			opts.dotFocusTurn = turn
+			opts.dotFocusIdx = rargs.Int("dotFocusIdx", -1)
+		}
+	}
 	decorators := in.Decorators
 	if !slices.Contains(decorators, "flag_gutter") {
 		decorators = append(slices.Clone(decorators), "flag_gutter")
@@ -217,6 +224,195 @@ func cardContents(id string, record values.Record, fields []string, params value
 	return body
 }
 
+func isRecordStarred(rec values.Record) bool {
+	return strings.EqualFold(strings.TrimSpace(rec.Field("starStatus").DisplayText()), "starred")
+}
+
+func isRecordPinned(rec values.Record) bool {
+	return strings.EqualFold(strings.TrimSpace(rec.Field("pinStatus").DisplayText()), "pinned")
+}
+
+func turnReasoningLevel(rec values.Record) string {
+	for _, field := range []string{"reasoningLevel", "reasoning", "reasoningEffort"} {
+		if val := singleLineText(rec.Field(field).DisplayText()); val != "" {
+			return val
+		}
+	}
+	return ""
+}
+
+func collectTurnTags(rec values.Record) []string {
+	raw, ok := rec.Raw()[values.TurnTagsField]
+	if !ok || raw == nil {
+		return nil
+	}
+	var out []string
+	add := func(s string) {
+		s = strings.TrimLeft(singleLineText(s), "#")
+		if s != "" && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	switch list := raw.(type) {
+	case []string:
+		for _, item := range list {
+			add(item)
+		}
+	case []any:
+		for _, item := range list {
+			if s, ok := item.(string); ok {
+				add(s)
+			}
+		}
+	case string:
+		for _, part := range strings.Split(list, ",") {
+			add(part)
+		}
+	}
+	return out
+}
+
+func buildStructuredCardTitleRuns(
+	rec values.Record,
+	spec values.CardSpec,
+	accent, fallbackTitle, faceLabel string,
+	faceIdx, totalFaces int,
+	expanded, isFocused bool,
+	display timestampDisplay,
+	extraBadges []ochazukeui.Badge,
+) []ochazukeui.InlineRun {
+	runs := make([]ochazukeui.InlineRun, 0, 18)
+	starred := isRecordStarred(rec)
+	pinned := isRecordPinned(rec)
+	if starred {
+		runs = append(runs,
+			ochazukeui.InlineRun{Kind: "badge", Label: " ★ ", Tone: "warning"},
+			ochazukeui.InlineRun{Text: " "},
+		)
+	}
+	if pinned {
+		runs = append(runs,
+			ochazukeui.InlineRun{Kind: "badge", Label: " ◈ pin ", Tone: "accent"},
+			ochazukeui.InlineRun{Text: " "},
+		)
+	}
+
+	icon, _, iconTone := turnStatusBadge(rec)
+	if icon == "" {
+		icon, iconTone = recordStatusIcon(rec)
+	}
+	if icon == "" {
+		icon = spec.Icon
+		iconTone = accent
+	}
+	if iconTone == "" {
+		iconTone = "accent"
+	}
+	if icon != "" {
+		runs = append(runs,
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + icon + " ", Tone: iconTone},
+			ochazukeui.InlineRun{Text: " "},
+		)
+	}
+
+	headTitle := resolveTurnPaneTitle(rec, fallbackTitle)
+	titleTone := "title"
+	if starred {
+		titleTone = "warning"
+	}
+	runs = append(runs, ochazukeui.InlineRun{Text: headTitle, Tone: titleTone})
+
+	harness := singleLineText(rec.Field("harness").DisplayText())
+	model := singleLineText(rec.Field("agentModel").DisplayText())
+	reasoning := turnReasoningLevel(rec)
+	if harness != "" {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + harness + " ", Tone: "info"},
+		)
+	}
+	if model != "" && !strings.EqualFold(model, harness) {
+		modelTone := "muted"
+		if harness == "" {
+			modelTone = "info"
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + model + " ", Tone: modelTone},
+		)
+	}
+	if reasoning != "" {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + reasoning + " ", Tone: "accent"},
+		)
+	}
+	if topic := singleLineText(rec.Field("topic").DisplayText()); topic != "" {
+		if ansi.StringWidth(topic) > 22 {
+			topic = truncateWithEllipsis(topic, 22)
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + topic + " ", Tone: "accent"},
+		)
+	}
+	for i, tag := range collectTurnTags(rec) {
+		if i >= 3 {
+			break
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " #" + tag + " ", Tone: "info"},
+		)
+	}
+	for _, tsField := range []string{"startedAt", "createdAt", "updatedAt"} {
+		if ts := formatTurnTimestamp(rec.Field(tsField).DisplayText(), display); ts != "" {
+			runs = append(runs, ochazukeui.InlineRun{Text: " · " + ts, Tone: "muted"})
+			break
+		}
+	}
+
+	for _, b := range extraBadges {
+		if (b.Text == "" && b.Tone == "") || b.Text == "▸" {
+			continue
+		}
+		if starred && b.Text == "★" {
+			continue
+		}
+		if pinned && b.Text == "▲" {
+			continue
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + b.Text + " ", Tone: b.Tone},
+		)
+	}
+	if expanded && faceIdx == 0 {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ▾ All ", Tone: "info"},
+		)
+	} else if totalFaces > 1 {
+		indicator := fmt.Sprintf(" %s %d/%d", faceLabel, faceIdx+1, totalFaces)
+		if dots := pageDots(faceIdx, totalFaces); dots != "" {
+			indicator += " " + dots
+		}
+		indicator += " "
+		indTone := "muted"
+		if faceIdx > 0 {
+			indTone = "info"
+		}
+		if isFocused {
+			indTone = "focus"
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: indicator, Tone: indTone},
+		)
+	}
+	return runs
+}
+
 func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRenderOptions) []ochazukeui.ViewNode {
 	innerW := opts.effectiveBodyWidth()
 	textW := max(8, innerW-2)
@@ -286,7 +482,11 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 
 	if opts.dotsRow {
 		if dots := values.RecordTurnDots(rec); len(dots) > 0 {
-			body = append(body, buildCardDotsRows(cid, dots, innerW)...)
+			focusedDot := focusedDotIndex(rec, dots, opts)
+			body = append(body, buildCardDotsRows(cid, dots, innerW, focusedDot)...)
+			if focusedDot >= 0 {
+				body = append(body, buildInlineDotDetails(cid, dots[focusedDot], innerW)...)
+			}
 		}
 	}
 
@@ -296,7 +496,17 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 	return body
 }
 
-func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazukeui.ViewNode {
+func focusedDotIndex(rec values.Record, dots []values.TurnDot, opts cardRenderOptions) int {
+	if opts.dotFocusTurn == "" || opts.dotFocusIdx < 0 || opts.dotFocusIdx >= len(dots) {
+		return -1
+	}
+	if opts.dotFocusTurn == rec.Ref().ID || opts.dotFocusTurn == rec.Ref().String() {
+		return opts.dotFocusIdx
+	}
+	return -1
+}
+
+func buildCardDotsRows(cid string, dots []values.TurnDot, innerW, focusedIdx int) []ochazukeui.ViewNode {
 	if len(dots) == 0 {
 		return nil
 	}
@@ -305,14 +515,15 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 	maxLabelW := max(6, min(26, maxChipW-3))
 
 	type rowAccum struct {
-		runs  []ochazukeui.InlineRun
-		width int
-		count int
+		runs        []ochazukeui.InlineRun
+		width       int
+		count       int
+		hasFocusDot bool
 	}
 	var rows []rowAccum
 	cur := rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}, width: 2}
 
-	for _, dot := range dots {
+	for i, dot := range dots {
 		icon := strings.TrimSpace(dot.Icon)
 		if icon == "" {
 			icon = "●"
@@ -331,6 +542,10 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 		if label != "" {
 			chip = icon + " " + label
 		}
+		isFocused := i == focusedIdx
+		if isFocused {
+			chip = "▸ " + chip
+		}
 		if ansi.StringWidth(chip) > maxChipW {
 			chip = truncateWithEllipsis(chip, maxChipW)
 		}
@@ -339,6 +554,9 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 		tone := strings.TrimSpace(dot.Tone)
 		if tone == "" {
 			tone = "accent"
+		}
+		if isFocused {
+			tone = "focus"
 		}
 		if cur.count > 0 && cur.width+1+pillW > maxRowW {
 			rows = append(rows, cur)
@@ -351,6 +569,9 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 		cur.runs = append(cur.runs, ochazukeui.InlineRun{Kind: "badge", Label: pill, Tone: tone})
 		cur.width += pillW
 		cur.count++
+		if isFocused {
+			cur.hasFocusDot = true
+		}
 	}
 	if cur.count > 0 {
 		rows = append(rows, cur)
@@ -359,14 +580,113 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 	nodes := make([]ochazukeui.ViewNode, 0, len(rows))
 	for i, row := range rows {
 		plain, _, _ := ochazukeui.CompileInlineRuns(row.runs, -1)
+		facts := map[string]any{"cardPart": "dots", "dotCount": row.count}
+		if row.hasFocusDot {
+			facts["focusedDot"] = focusedIdx
+		}
 		nodes = append(nodes, ochazukeui.ViewNode{
 			ID:    fmt.Sprintf("%s/dots/%d", cid, i),
 			Kind:  ochazukeui.KindText,
 			Box:   layout.Constraints{FixedH: 1},
 			Props: map[string]any{"text": plain, "runs": row.runs},
-			Facts: map[string]any{"cardPart": "dots", "dotCount": row.count},
+			Facts: facts,
 		})
 	}
+	return nodes
+}
+
+func buildInlineDotDetails(cid string, dot values.TurnDot, innerW int) []ochazukeui.ViewNode {
+	rail := ochazukeui.InlineRun{Text: "  │ ", Tone: "focus"}
+	bodyW := max(10, innerW-4)
+
+	icon := strings.TrimSpace(dot.Icon)
+	if icon == "" {
+		icon = "●"
+	}
+	label := singleLineText(dot.Label)
+	if label == "" {
+		label = formatDotKindLabel(dot.DotKind)
+	}
+	tone := strings.TrimSpace(dot.Tone)
+	if tone == "" {
+		tone = "accent"
+	}
+	title := singleLineText(dot.Title)
+
+	// Line 1: colored Type pill + bold dot.Title
+	headRuns := []ochazukeui.InlineRun{
+		rail,
+		{Kind: "badge", Label: " " + icon + " " + label + " ", Tone: tone},
+	}
+	if title != "" {
+		headRuns = append(headRuns, ochazukeui.InlineRun{Text: " " + title, Tone: "title"})
+	}
+	headPlain, _, _ := ochazukeui.CompileInlineRuns(headRuns, -1)
+	nodes := []ochazukeui.ViewNode{
+		{
+			ID:    cid + "/dot-detail/header",
+			Kind:  ochazukeui.KindText,
+			Box:   layout.Constraints{FixedH: 1},
+			Props: map[string]any{"text": headPlain, "runs": headRuns},
+			Facts: map[string]any{"cardPart": "dotDetail", "dotDetailPart": "header", "dotKind": dot.DotKind},
+		},
+	}
+
+	// Line 2: main content / target (Preview if non-empty, else URL / Path / Target), max 2 wrapped lines
+	contentTone := "text"
+	content := strings.TrimSpace(dot.Preview)
+	if content == "" {
+		contentTone = "muted"
+		content = firstNonEmptySingleLine(dot.URL, dot.Path, dot.Target, dot.Ref.String())
+	}
+	if content != "" {
+		for i, ln := range wrapClampLines(content, bodyW, 2) {
+			runs := []ochazukeui.InlineRun{rail, {Text: ln, Tone: contentTone}}
+			plain, _, _ := ochazukeui.CompileInlineRuns(runs, -1)
+			nodes = append(nodes, ochazukeui.ViewNode{
+				ID:    fmt.Sprintf("%s/dot-detail/body/%d", cid, i),
+				Kind:  ochazukeui.KindText,
+				Tone:  contentTone,
+				Box:   layout.Constraints{FixedH: 1},
+				Props: map[string]any{"text": plain, "runs": runs},
+				Facts: map[string]any{"cardPart": "dotDetail", "dotDetailPart": "body"},
+			})
+		}
+	}
+
+	// Line 3: compact action hints
+	type hintPair struct{ key, desc string }
+	hints := []hintPair{{key: "enter/o", desc: "open"}}
+	if dot.URL != "" || dot.Path != "" || dot.DotKind == values.DotKindFile || dot.DotKind == values.DotKindLink {
+		hints = append(hints, hintPair{key: "O", desc: "browser"})
+	}
+	if dot.Path != "" {
+		hints = append(hints, hintPair{key: "R", desc: "reveal"})
+	}
+	hints = append(hints,
+		hintPair{key: "y", desc: "copy"},
+		hintPair{key: ".", desc: "actions"},
+		hintPair{key: "esc", desc: "exit"},
+	)
+	hintRuns := []ochazukeui.InlineRun{rail}
+	for i, h := range hints {
+		if i > 0 {
+			hintRuns = append(hintRuns, ochazukeui.InlineRun{Text: "  ", Tone: "muted"})
+		}
+		hintRuns = append(hintRuns,
+			ochazukeui.InlineRun{Text: "[" + h.key + "]", Tone: "accent"},
+			ochazukeui.InlineRun{Text: " " + h.desc, Tone: "muted"},
+		)
+	}
+	hintPlain, _, _ := ochazukeui.CompileInlineRuns(hintRuns, -1)
+	nodes = append(nodes, ochazukeui.ViewNode{
+		ID:    cid + "/dot-detail/hints",
+		Kind:  ochazukeui.KindText,
+		Tone:  "muted",
+		Box:   layout.Constraints{FixedH: 1},
+		Props: map[string]any{"text": hintPlain, "runs": hintRuns},
+		Facts: map[string]any{"cardPart": "dotDetail", "dotDetailPart": "hints"},
+	})
 	return nodes
 }
 

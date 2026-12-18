@@ -138,6 +138,8 @@ func (t TextInput) BindingFacts() Map {
 		"filterQueryControls": t.queryControls,
 		"hasCompletions":      len(t.choices) > 0,
 		"inheritsKeyMode":     t.inheritKeyMode,
+		"atFirstLine":         t.AtFirstLine(),
+		"atLastLine":          t.AtLastLine(),
 	}
 }
 

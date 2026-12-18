@@ -2,6 +2,7 @@ package promptfeed
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -147,6 +148,123 @@ func TestQueryTurnsFilteringAndSorting(t *testing.T) {
 		t.Fatalf("QueryTurns today: %v", err)
 	}
 	assertTurnIDs(t, got, "t3")
+
+	// Hydrated turnTags on returned turns.
+	if tags := values.RecordTurnTags(got.Items()[0]); !slices.Equal(tags, []string{"Docs"}) {
+		t.Fatalf("t3 hydrated turnTags = %v, want [Docs]", tags)
+	}
+}
+
+func TestQueryTurnsFilterByTaskDirectAndPaneInherited(t *testing.T) {
+	t.Parallel()
+
+	reader := newStubReader()
+	taskA := values.Ref{Kind: "task", ID: "task-alpha"}
+	taskB := values.Ref{Kind: "task", ID: "task-beta"}
+	paneWithTask := makeRecord("pane", "p-task", values.Map{"title": "Alpha Pane", "task": taskA})
+	panePlain := makeRecord("pane", "p-plain", values.Map{"title": "Plain Pane"})
+	reader.add(paneWithTask)
+	reader.add(panePlain)
+
+	tInherited := makeRecord("turn", "t-inh", values.Map{
+		"title":     "Inherited from pane",
+		"pane":      paneWithTask.Ref(),
+		"createdAt": "2026-12-18T12:00:00Z",
+	})
+	tDirect := makeRecord("turn", "t-dir", values.Map{
+		"title":     "Direct task on turn",
+		"pane":      panePlain.Ref(),
+		"task":      taskB,
+		"createdAt": "2026-12-18T11:00:00Z",
+	})
+	tUnrelated := makeRecord("turn", "t-other", values.Map{
+		"title":     "No task",
+		"pane":      panePlain.Ref(),
+		"createdAt": "2026-12-18T10:00:00Z",
+	})
+	for _, rec := range []values.Record{tInherited, tDirect, tUnrelated} {
+		reader.add(rec)
+	}
+
+	svc := NewService(reader)
+
+	// Match inherited pane.task via prefixed task ref.
+	got, err := svc.QueryTurns(QueryFilterSpec{Tasks: []string{"task:task-alpha"}})
+	if err != nil {
+		t.Fatalf("QueryTurns task-alpha: %v", err)
+	}
+	assertTurnIDs(t, got, "t-inh")
+
+	// Match direct turn.task via bare ID.
+	got, err = svc.QueryTurns(QueryFilterSpec{Tasks: []string{"task-beta"}})
+	if err != nil {
+		t.Fatalf("QueryTurns task-beta: %v", err)
+	}
+	assertTurnIDs(t, got, "t-dir")
+
+	// Match either task in slice.
+	got, err = svc.QueryTurns(QueryFilterSpec{Tasks: []string{"task-alpha", "task:task-beta"}})
+	if err != nil {
+		t.Fatalf("QueryTurns both tasks: %v", err)
+	}
+	assertTurnIDs(t, got, "t-inh", "t-dir")
+}
+
+func TestQueryTurnsCachesDotIndexAcrossPage(t *testing.T) {
+	t.Parallel()
+
+	reader := newStubReader()
+	pane := makeRecord("pane", "p-hist", values.Map{"title": "History Pane"})
+	reader.add(pane)
+
+	base := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	for i := 1; i <= 10; i++ {
+		id := fmt.Sprintf("t%02d", i)
+		start := base.Add(time.Duration(i) * 10 * time.Minute)
+		end := start.Add(1 * time.Minute)
+		turn := makeRecord("turn", id, values.Map{
+			"title":      "Turn " + id,
+			"pane":       pane.Ref(),
+			"turnStatus": "done",
+			"startedAt":  start.Format(time.RFC3339),
+			"endedAt":    end.Format(time.RFC3339),
+			"createdAt":  start.Format(time.RFC3339),
+		})
+		reader.add(turn)
+		// Historical question created inside this turn's window with no spawnedBy link.
+		qa := makeRecord("question", "q-"+id, values.Map{
+			"prompt":    "Question " + id,
+			"answer":    "Answer " + id,
+			"pane":      pane.Ref(),
+			"createdAt": start.Add(30 * time.Second).Format(time.RFC3339),
+		})
+		reader.add(qa)
+	}
+
+	svc := NewService(reader)
+	page1, err := svc.QueryTurns(QueryFilterSpec{Page: 1, PageSize: 10})
+	if err != nil {
+		t.Fatalf("QueryTurns: %v", err)
+	}
+	if page1.Len() != 10 {
+		t.Fatalf("page1 len = %d, want 10", page1.Len())
+	}
+
+	// Candidate deliverable kinds must be queried AT MOST ONCE across the entire 10-turn page.
+	for _, kind := range []string{runKind, documentKind, pageKind, contextKind, decisionKind, questionKind} {
+		if hits := reader.queryHits[kind]; hits != 1 {
+			t.Errorf("Query(%q) called %d times for 10-turn page, want 1", kind, hits)
+		}
+	}
+
+	// Each turn must receive only its own temporal-window Q&A dot.
+	for _, rec := range page1.Items() {
+		dots := values.RecordTurnDots(rec)
+		wantID := "q-" + rec.Ref().ID
+		if len(dots) != 1 || dots[0].Ref.ID != wantID {
+			t.Errorf("turn %s dots = %+v, want single dot %s", rec.Ref().ID, dots, wantID)
+		}
+	}
 }
 
 func TestQueryTurnsLazyPerPageHydration(t *testing.T) {

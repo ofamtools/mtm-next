@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
 	"ofam.dev/mtm-next/subsystems/values"
 	"ofam.dev/ochazuke/layout"
 	ochazukeui "ofam.dev/ochazuke/ui"
@@ -453,11 +454,24 @@ func buildCompactHintBar(id string, hints []values.Hint, width, maxRows int, pag
 }
 
 func pillChipNode(cid string, rec values.Record, cursorSelected bool) ochazukeui.ViewNode {
+	return pillChipNodeWithOptions(cid, rec, cursorSelected, false)
+}
+
+func pillChipNodeWithOptions(cid string, rec values.Record, cursorSelected, removableOverride bool) ochazukeui.ViewNode {
 	selected, _ := rec.Field("selected").AsBool()
 	active, _ := rec.Field("active").AsBool()
 	disabled, _ := rec.Field("disabled").AsBool()
+	recRemovable, _ := rec.Field("removable").AsBool()
+	removable := removableOverride || recRemovable
 	recTone := strings.TrimSpace(rec.Field("tone").DisplayText())
+	rowGroup := strings.TrimSpace(rec.Field("rowGroup").DisplayText())
+	if rowGroup == "" {
+		rowGroup = strings.TrimSpace(rec.Field("group").DisplayText())
+	}
 	label := rec.Title()
+	if removable && !strings.HasPrefix(label, "✕") {
+		label = "✕ " + label
+	}
 	if selected {
 		label = "✓ " + label
 	}
@@ -473,6 +487,11 @@ func pillChipNode(cid string, rec values.Record, cursorSelected bool) ochazukeui
 		if recTone == "info" || recTone == "muted" || recTone == "dim" {
 			tone = recTone
 		}
+	case removable:
+		tone = "info"
+		if recTone != "" && recTone != "muted" {
+			tone = recTone
+		}
 	case active || selected:
 		tone = "info"
 		if recTone != "" && recTone != "muted" {
@@ -480,46 +499,116 @@ func pillChipNode(cid string, rec values.Record, cursorSelected bool) ochazukeui
 		}
 	}
 	pill := " " + label + " "
+	pillW := max(displayWidth(pill), ansi.StringWidth(pill))
+	facts := map[string]any{
+		"pill":      true,
+		"selected":  cursorSelected || selected,
+		"active":    active || selected || removable,
+		"disabled":  disabled,
+		"removable": removable,
+	}
+	if rowGroup != "" {
+		facts["rowGroup"] = rowGroup
+	}
 	return ochazukeui.ViewNode{
 		ID: cid, Kind: ochazukeui.KindText, Ref: coreRef(rec.Ref()), Tone: tone,
-		Box:   layout.Constraints{FixedH: 1, FixedW: displayWidth(pill)},
+		Box:   layout.Constraints{FixedH: 1, FixedW: pillW},
 		Props: map[string]any{"text": pill, "runs": []ochazukeui.InlineRun{{Kind: "badge", Label: pill, Tone: tone}}},
-		Facts: map[string]any{"pill": true, "selected": cursorSelected || selected, "active": active || selected, "disabled": disabled},
+		Facts: facts,
 	}
 }
 
+func chipRowGroup(chip ochazukeui.ViewNode) string {
+	if chip.Facts == nil {
+		return ""
+	}
+	if g, ok := chip.Facts["rowGroup"].(string); ok {
+		if trimmed := strings.TrimSpace(g); trimmed != "" {
+			return trimmed
+		}
+	}
+	if g, ok := chip.Facts["group"].(string); ok {
+		if trimmed := strings.TrimSpace(g); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
 func pillChipRows(id string, chips []ochazukeui.ViewNode, perRow int, align string, maxW int) ochazukeui.ViewNode {
-	var groups [][]ochazukeui.ViewNode
-	var cur []ochazukeui.ViewNode
-	curW := 0
+	type chipSection struct {
+		group string
+		chips []ochazukeui.ViewNode
+	}
+	var sections []chipSection
+	sectionIndex := make(map[string]int)
 	for _, chip := range chips {
-		w := max(1, chip.Box.FixedW)
-		if len(cur) > 0 && ((perRow > 0 && len(cur) >= perRow) || (maxW > 0 && curW+1+w > maxW)) {
-			groups = append(groups, cur)
-			cur, curW = nil, 0
+		g := chipRowGroup(chip)
+		idx, ok := sectionIndex[g]
+		if !ok {
+			idx = len(sections)
+			sectionIndex[g] = idx
+			sections = append(sections, chipSection{group: g})
+		}
+		sections[idx].chips = append(sections[idx].chips, chip)
+	}
+
+	type packedRow struct {
+		group string
+		chips []ochazukeui.ViewNode
+	}
+	var groups []packedRow
+	for _, sec := range sections {
+		var cur []ochazukeui.ViewNode
+		curW := 0
+		for _, chip := range sec.chips {
+			w := max(1, chip.Box.FixedW)
+			if len(cur) > 0 && ((perRow > 0 && len(cur) >= perRow) || (maxW > 0 && curW+1+w > maxW)) {
+				groups = append(groups, packedRow{group: sec.group, chips: cur})
+				cur, curW = nil, 0
+			}
+			if len(cur) > 0 {
+				curW++
+			}
+			cur, curW = append(cur, chip), curW+w
 		}
 		if len(cur) > 0 {
-			curW++
+			groups = append(groups, packedRow{group: sec.group, chips: cur})
 		}
-		cur, curW = append(cur, chip), curW+w
 	}
-	if len(cur) > 0 {
-		groups = append(groups, cur)
-	}
+
 	rows := ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Box: layout.Constraints{FixedH: len(groups)}}
-	for rIdx, line := range groups {
+	for rIdx, packed := range groups {
+		line := packed.chips
 		rowID := fmt.Sprintf("%s/row-%d", id, rIdx)
 		rowW := max(0, len(line)-1)
 		for _, c := range line {
 			rowW += max(1, c.Box.FixedW)
 		}
-		inner := ochazukeui.ViewNode{ID: rowID + "/pills", Kind: ochazukeui.KindHStack, Gap: 1, Box: layout.Constraints{FixedH: 1, FixedW: rowW}, Children: line}
+		var rowFacts map[string]any
+		if packed.group != "" {
+			rowFacts = map[string]any{"rowGroup": packed.group}
+		}
+		inner := ochazukeui.ViewNode{
+			ID:       rowID + "/pills",
+			Kind:     ochazukeui.KindHStack,
+			Gap:      1,
+			Box:      layout.Constraints{FixedH: 1, FixedW: rowW},
+			Facts:    rowFacts,
+			Children: line,
+		}
 		if align == "center" || align == "right" {
 			outerKids := []ochazukeui.ViewNode{{ID: rowID + "/lead", Kind: ochazukeui.KindVStack, Box: layout.Constraints{Flex: 1}}, inner}
 			if align == "center" {
 				outerKids = append(outerKids, ochazukeui.ViewNode{ID: rowID + "/trail", Kind: ochazukeui.KindVStack, Box: layout.Constraints{Flex: 1}})
 			}
-			rows.Children = append(rows.Children, ochazukeui.ViewNode{ID: rowID, Kind: ochazukeui.KindHStack, Box: layout.Constraints{FixedH: 1}, Children: outerKids})
+			rows.Children = append(rows.Children, ochazukeui.ViewNode{
+				ID:       rowID,
+				Kind:     ochazukeui.KindHStack,
+				Box:      layout.Constraints{FixedH: 1},
+				Facts:    rowFacts,
+				Children: outerKids,
+			})
 			continue
 		}
 		inner.ID = rowID

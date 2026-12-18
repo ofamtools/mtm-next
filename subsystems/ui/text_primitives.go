@@ -379,7 +379,8 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 			headerTitle = "✦ Prompt"
 		}
 		regionFocused := args.Bool("regionFocused", false) || args.Bool("focused", false) || inInsert
-		kids = append([]ochazukeui.ViewNode{composerModeHeader(id+"/header", headerTitle, inInsert, regionFocused)}, kids...)
+		pageLoading := args.Bool("pageLoading", false)
+		kids = append([]ochazukeui.ViewNode{composerModeHeader(id+"/header", headerTitle, inInsert, regionFocused, pageLoading)}, kids...)
 	}
 	if len(choices) > 0 {
 		kids = append(kids, completionList(id, choices, active, args))
@@ -391,19 +392,27 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 		Props: values.Map{"focusTarget": input.ID}}
 }
 
-func composerModeHeader(id, title string, inInsert, focused bool) ochazukeui.ViewNode {
+func composerModeHeader(id, title string, inInsert, focused, pageLoading bool) ochazukeui.ViewNode {
 	badge := ochazukeui.InlineRun{Kind: "badge", Label: " NORMAL · i/a to type ", Tone: "accent"}
 	mode := "normal"
 	if inInsert {
 		badge = ochazukeui.InlineRun{Kind: "badge", Label: " INSERT · Esc/Ctrl+[ ", Tone: "success"}
 		mode = "insert"
 	}
+	leftRuns := []ochazukeui.InlineRun{{Text: title, Tone: "title"}}
+	leftText := title
+	if pageLoading {
+		loadingPill := " ◌ Filtering… "
+		leftRuns = append(leftRuns, ochazukeui.InlineRun{Text: "  "}, ochazukeui.InlineRun{Kind: "badge", Label: loadingPill, Tone: "info"})
+		leftText += "  " + loadingPill
+	}
 	left := ochazukeui.ViewNode{
 		ID:    id + "/title",
 		Kind:  ochazukeui.KindText,
 		Tone:  "title",
 		Box:   layout.Constraints{Flex: 1, FixedH: 1},
-		Props: map[string]any{"text": title, "runs": []ochazukeui.InlineRun{{Text: title, Tone: "title"}}},
+		Props: map[string]any{"text": leftText, "runs": leftRuns},
+		Facts: map[string]any{"loading": pageLoading},
 	}
 	right := ochazukeui.ViewNode{
 		ID:    id + "/mode",
@@ -431,7 +440,12 @@ func textInputNode(id string, input values.TextInput, placeholder string, height
 		ID: id, Kind: ochazukeui.KindInput, Focusable: true, Scope: input.NounKind(), Ref: coreRef(input.Ref()),
 		Box:   layout.Constraints{FixedH: height, MinH: minHeight},
 		Props: values.Map{"value": input.Value(), "prefix": input.Label(), "placeholder": placeholder, "cursor": input.Cursor(), "multiline": input.AllowsMultiline()},
-		Facts: values.Map{"mode": input.Mode(), "empty": input.Value() == ""},
+		Facts: values.Map{
+			"mode":        input.Mode(),
+			"empty":       input.Value() == "",
+			"atFirstLine": input.AtFirstLine(),
+			"atLastLine":  input.AtLastLine(),
+		},
 	}
 }
 

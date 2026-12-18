@@ -899,7 +899,11 @@ func (r *ViewRegistry) buildChips(in values.ViewInput) (ochazukeui.ViewNode, err
 				continue
 			}
 			if pillStyle {
-				kids = append(kids, pillChipNode(cid, rec, cursorSelected))
+				chip := pillChipNodeWithOptions(cid, rec, cursorSelected, args.Bool("removablePills", false))
+				if rg := strings.TrimSpace(rec.Field("rowGroup").DisplayText()); rg != "" {
+					chip.Facts["rowGroup"] = rg
+				}
+				kids = append(kids, chip)
 				continue
 			}
 			tone := rec.Field("tone").DisplayText()

@@ -673,13 +673,17 @@ func TestPromptCardDetailSingleScrollWebpage(t *testing.T) {
 		"response":                fullResponse,
 		"summary":                 "Built the single-scroll webpage detail view.",
 		"turnStatus":              "done",
+		"starStatus":              "starred",
+		"pinStatus":               "pinned",
 		"sequence":                4,
 		"pane":                    values.Ref{Kind: "pane", ID: "p1"},
 		values.TurnPaneTitleField: "Architect Pane",
 		"harness":                 "claude-fable",
 		"agentModel":              "opus-4",
+		"reasoningLevel":          "high",
 		"topic":                   "prompt-feed",
-		"topics":                  []string{"prompt-feed", "ui-polish"},
+		"topics":                  []string{"prompt-feed"},
+		values.TurnTagsField:      []string{"urgent", "ui-polish"},
 		"sessionId":               "sess-xyz",
 		"startedAt":               "2026-12-18T01:11:46Z",
 	}, nil, nil)
@@ -712,15 +716,20 @@ func TestPromptCardDetailSingleScrollWebpage(t *testing.T) {
 
 	serialized := jsonOf(t, node)
 	for _, want := range []string{
-		"✓ Done", "Architect Pane", "#4", "claude-fable", "opus-4", "2m ago", "#prompt-feed", "#ui-polish",
+		"★ Starred", "◈ Pinned", "✓ Done", "Architect Pane", "#4",
+		"claude-fable", "opus-4", "high", "2m ago", "prompt-feed", "#urgent", "#ui-polish",
 		"PROMPT", strings.TrimSpace(fullPrompt),
 		"RESPONSE", "## Architecture",
 		"SUMMARY", "Built the single-scroll webpage detail view.",
-		"Design.md", "PR #99", "https://example.com/pr/99",
-		"PROPERTIES", "sess-xyz", "t-detail-1",
+		"Design.md", "PR #99", "— https://example.com/pr/99",
 	} {
 		if !strings.Contains(serialized, want) {
 			t.Errorf("prompt.card.detail missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"PROPERTIES", "sess-xyz", "detail/properties"} {
+		if strings.Contains(serialized, unwanted) {
+			t.Errorf("prompt.card.detail should not dump raw properties (%q found)", unwanted)
 		}
 	}
 	dotsHeading, ok := findNode(node, "detail/dots/heading")
@@ -732,8 +741,11 @@ func TestPromptCardDetailSingleScrollWebpage(t *testing.T) {
 	if !ok || !dot1.Focusable || dot1.Facts["selected"] != true {
 		t.Fatalf("selected dot row = %+v (found=%v)", dot1, ok)
 	}
-	if txt, _ := dot1.Props["text"].(string); !strings.Contains(txt, "▸ ") {
-		t.Errorf("selected dot row missing ▸ focus indicator: %q", txt)
+	if dot1.Tone != "selected" {
+		t.Errorf("selected dot row tone = %q, want selected", dot1.Tone)
+	}
+	if txt, _ := dot1.Props["text"].(string); !strings.Contains(txt, "▸ ") || !strings.Contains(txt, "Link") || !strings.Contains(txt, "— https://example.com/pr/99") {
+		t.Errorf("selected dot row missing focus indicator, kind label, or target separator: %q", txt)
 	}
 	respBody, ok := findNode(node, "detail/response/body")
 	if !ok || respBody.Kind != ochazukeui.KindMarkdown {
@@ -757,4 +769,288 @@ func TestPromptCardDetailSingleScrollWebpage(t *testing.T) {
 	if !strings.Contains(jsonOf(t, noDots), "Architect Pane") {
 		t.Errorf("route.Params[turnRecord] was not resolved into hero banner")
 	}
+	if !strings.Contains(jsonOf(t, noDots), "No artifacts or subagents recorded on this turn.") {
+		t.Errorf("zero-dot detail missing muted empty note")
+	}
+}
+
+func TestPromptFeedFrontCardStarredPinnedBadgesAndDotFocus(t *testing.T) {
+	views := NewViewRegistry(nil)
+	schema := turnSchemaForTest()
+	now := time.Date(2026, 12, 18, 1, 13, 46, 0, time.UTC)
+
+	dots := []values.TurnDot{
+		{
+			ID:      "d-sub",
+			DotKind: values.DotKindSubagent,
+			Icon:    "◆",
+			Tone:    "info",
+			Label:   "Subagent",
+			Title:   "Worker A",
+			Preview: "Implemented multiline cursor facts and tag hydration cleanly.",
+			Ref:     values.Ref{Kind: "pane", ID: "p-sub-1"},
+		},
+		{
+			ID:      "d-file",
+			DotKind: values.DotKindFile,
+			Icon:    "◉",
+			Tone:    "success",
+			Label:   "File",
+			Title:   "cards.go",
+			Path:    "/Users/dev/subsystems/ui/cards.go",
+			URL:     "file:///Users/dev/subsystems/ui/cards.go",
+		},
+	}
+
+	starredTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-star"}, schema, values.Map{
+		"prompt":                  "Review starred visual pop and dot focus panel",
+		"response":                "Starred cards pop in gold with rich badges.",
+		"turnStatus":              "done",
+		"starStatus":              "starred",
+		"pinStatus":               "pinned",
+		"pane":                    values.Ref{Kind: "pane", ID: "p-1"},
+		values.TurnPaneTitleField: "Architect",
+		"harness":                 "claude-fable",
+		"agentModel":              "opus",
+		"reasoningLevel":          "high",
+		"topic":                   "Very Long Architecture Topic Name That Truncates",
+		values.TurnTagsField:      []string{"urgent", "ui", "v2", "overflow-fourth-tag"},
+		"startedAt":               "2026-12-18T01:11:46Z",
+		values.TurnDotsField:      dots,
+	}, nil, nil)
+
+	plainTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-plain"}, schema, values.Map{
+		"prompt":                  "Plain turn without dot focus",
+		"response":                "Normal card response.",
+		"turnStatus":              "done",
+		"pane":                    values.Ref{Kind: "pane", ID: "p-2"},
+		values.TurnPaneTitleField: "Worker",
+		values.TurnDotsField:      dots,
+	}, nil, nil)
+
+	nav := values.NewNav("Feed", values.NewRecordSet([]values.Record{starredTurn, plainTurn}, nil))
+	node, err := views.Build("cards", values.ViewInput{
+		Nav: &nav,
+		Params: values.Map{
+			"id":            "pf",
+			"now":           now,
+			"width":         100,
+			"cardMaxWidth":  88,
+			"cardPaged":     false,
+			"cardColorBy":   "pane",
+			"promptLines":   2,
+			"responseLines": 5,
+			"dotsRow":       true,
+			"dotFocusTurn":  "t-star",
+			"dotFocusIdx":   1,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build cards: %v", err)
+	}
+	starCard, plainCard := node.Children[0], node.Children[1]
+
+	// Starred card pops with gold warning accent.
+	if got := starCard.Props["cardAccent"]; got != "warning" {
+		t.Fatalf("starred cardAccent = %v, want warning", got)
+	}
+	titleRuns, _ := starCard.Props["titleRuns"].([]ochazukeui.InlineRun)
+	if len(titleRuns) == 0 || titleRuns[0].Kind != "badge" || titleRuns[0].Label != " ★ " || titleRuns[0].Tone != "warning" {
+		t.Fatalf("first title run on starred card = %+v, want gold ★ badge", titleRuns)
+	}
+	headPlain, _, _ := ochazukeui.CompileInlineRuns(titleRuns, -1)
+	for _, want := range []string{"★", "◈ pin", "✓", "Architect", "claude-fable", "opus", "high", "#urgent", "#ui", "#v2", "2m ago"} {
+		if !strings.Contains(headPlain, want) {
+			t.Errorf("starred card header missing %q: %q", want, headPlain)
+		}
+	}
+	if strings.Contains(headPlain, "overflow-fourth-tag") {
+		t.Errorf("header should cap tags at 3 pills: %q", headPlain)
+	}
+	if strings.Count(headPlain, "★") != 1 {
+		t.Errorf("duplicate ★ badge in header: %q", headPlain)
+	}
+	if strings.Contains(headPlain, "▲") {
+		t.Errorf("redundant flag_gutter ▲ badge should not duplicate ◈ pin: %q", headPlain)
+	}
+	foundWarningTitle := false
+	for _, run := range titleRuns {
+		if run.Text == "Architect" && run.Tone == "warning" {
+			foundWarningTitle = true
+		}
+	}
+	if !foundWarningTitle {
+		t.Errorf("starred pane title should render in warning tone, runs=%+v", titleRuns)
+	}
+	// Topic pill should be truncated to <= 22 display cols.
+	for _, run := range titleRuns {
+		if run.Kind == "badge" && strings.Contains(run.Label, "Very Long") {
+			trimmed := strings.TrimSpace(run.Label)
+			if ansi.StringWidth(trimmed) > 22 || !strings.HasSuffix(trimmed, "…") {
+				t.Errorf("topic badge = %q (width=%d), want <= 22 cols with ellipsis", trimmed, ansi.StringWidth(trimmed))
+			}
+		}
+	}
+
+	// Dot focus highlights dot index 1 with focus tone + ▸ prefix and appends inline dot details.
+	var dotRow ochazukeui.ViewNode
+	var detailNodes []ochazukeui.ViewNode
+	for _, ch := range starCard.Children {
+		if ch.Facts["cardPart"] == "dots" {
+			dotRow = ch
+		}
+		if ch.Facts["cardPart"] == "dotDetail" {
+			detailNodes = append(detailNodes, ch)
+		}
+	}
+	dotRuns, _ := dotRow.Props["runs"].([]ochazukeui.InlineRun)
+	foundFocusedDot := false
+	for _, r := range dotRuns {
+		if r.Kind == "badge" && r.Tone == "focus" && strings.Contains(r.Label, "▸ ") && strings.Contains(r.Label, "File") {
+			foundFocusedDot = true
+		}
+	}
+	if !foundFocusedDot {
+		t.Errorf("focused dot index 1 missing focus tone + ▸ prefix, runs=%+v", dotRuns)
+	}
+	if len(detailNodes) < 3 {
+		t.Fatalf("expected inline dot detail header + body + hints (>=3 nodes), got %d", len(detailNodes))
+	}
+	detailJSON := jsonOf(t, ochazukeui.ViewNode{Children: detailNodes})
+	for _, want := range []string{"◉ File", "cards.go", "/Users/dev/subsystems/ui/cards.go", "[enter/o]", "open", "[O]", "browser", "[R]", "reveal", "[y]", "copy", "[.]", "actions", "[esc]", "exit"} {
+		if !strings.Contains(detailJSON, want) {
+			t.Errorf("inline dot detail missing %q: %s", want, detailJSON)
+		}
+	}
+
+	// Unfocused card must NOT render inline dot details.
+	for _, ch := range plainCard.Children {
+		if ch.Facts["cardPart"] == "dotDetail" {
+			t.Errorf("unfocused card should not render inline dot details: %+v", ch)
+		}
+	}
+}
+
+func TestPillChipGroupedRowsAndRemovableFilterBadges(t *testing.T) {
+	views := NewViewRegistry(nil)
+
+	// Semantic rowGroup keeps CLI settings and Filter badges on separate centered rows,
+	// and wraps cleanly within contentWidth so no badge (like ◷ To ▾ or ☑ Task ▾) clips.
+	rows := []values.Record{
+		values.NewRecord(values.Ref{Kind: "control", ID: "target"}, values.Schema{}, values.Map{"title": "◎ Target: New Pane ▾", "rowGroup": "cli"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "harness"}, values.Schema{}, values.Map{"title": "⚙ Harness: default ▾", "rowGroup": "cli"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "model"}, values.Schema{}, values.Map{"title": "✦ Model: opus ▾", "active": true, "rowGroup": "cli"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "search"}, values.Schema{}, values.Map{"title": "⌕ Search ▾", "rowGroup": "filter"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "pane"}, values.Schema{}, values.Map{"title": "◫ Pane ▾", "rowGroup": "filter"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "tag"}, values.Schema{}, values.Map{"title": "# Tag ▾", "rowGroup": "filter"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "harnesses"}, values.Schema{}, values.Map{"title": "⚡ Harness ▾", "rowGroup": "filter"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "task"}, values.Schema{}, values.Map{"title": "☑ Task ▾", "rowGroup": "filter"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "from"}, values.Schema{}, values.Map{"title": "◷ From ▾", "rowGroup": "filter"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "to"}, values.Schema{}, values.Map{"title": "◷ To ▾", "rowGroup": "filter"}, nil, nil),
+	}
+	nav := values.NewNav("Controls", values.NewRecordSet(rows, nil))
+
+	node, err := views.Build("chips", values.ViewInput{
+		Nav: &nav,
+		Params: values.Map{
+			"id":           "controls",
+			"pillStyle":    true,
+			"chipsPerRow":  8,
+			"contentWidth": 72,
+			"contentAlign": "center",
+			"focused":      false,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build grouped pill chips: %v", err)
+	}
+	if len(node.Children) < 3 {
+		t.Fatalf("expected >=3 rows (1 cli + >=2 wrapped filter rows at width 72), got %d", len(node.Children))
+	}
+	for rIdx, outer := range node.Children {
+		group, _ := outer.Facts["rowGroup"].(string)
+		if group == "" {
+			t.Errorf("row %d missing rowGroup fact", rIdx)
+		}
+		if len(outer.Children) != 3 {
+			t.Fatalf("row %d expected 3 centered children, got %d", rIdx, len(outer.Children))
+		}
+		inner := outer.Children[1]
+		if inner.Box.FixedW > 72 {
+			t.Errorf("row %d width = %d exceeds contentWidth 72 (would clip badges!)", rIdx, inner.Box.FixedW)
+		}
+		for _, pill := range inner.Children {
+			if pill.Facts["rowGroup"] != group {
+				t.Errorf("row %d mixed rowGroup %v inside %q row", rIdx, pill.Facts["rowGroup"], group)
+			}
+		}
+	}
+	if node.Children[0].Facts["rowGroup"] != "cli" {
+		t.Errorf("first row should be cli group, got %v", node.Children[0].Facts["rowGroup"])
+	}
+	for _, r := range node.Children[1:] {
+		if r.Facts["rowGroup"] != "filter" {
+			t.Errorf("subsequent rows should be filter group, got %v", r.Facts["rowGroup"])
+		}
+	}
+
+	// Removable active filter badges render with ✕ prefix, vivid info tone, and focus when cursor-selected.
+	activeFilters := []values.Record{
+		values.NewRecord(values.Ref{Kind: "filter.badge", ID: "f1"}, values.Schema{}, values.Map{"title": "◫ Architect", "removable": true}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "filter.badge", ID: "f2"}, values.Schema{}, values.Map{"title": "# urgent", "removable": true}, nil, nil),
+	}
+	fNav := values.NewNav("Active Filters", values.NewRecordSet(activeFilters, nil))
+	fNode, err := views.Build("chips", values.ViewInput{
+		Nav: &fNav,
+		Params: values.Map{
+			"id":           "active-filters",
+			"pillStyle":    true,
+			"contentWidth": 88,
+			"contentAlign": "center",
+			"focused":      true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build removable pills: %v", err)
+	}
+	pills := fNode.Children[0].Children[1].Children
+	if len(pills) != 2 {
+		t.Fatalf("removable pills count = %d, want 2", len(pills))
+	}
+	if pills[0].Tone != "focus" || !strings.Contains(fmt.Sprint(pills[0].Props["text"]), "▸ ✕ ◫ Architect") {
+		t.Errorf("cursor-selected removable pill = tone:%q text:%v", pills[0].Tone, pills[0].Props["text"])
+	}
+	if pills[1].Tone != "info" || !strings.Contains(fmt.Sprint(pills[1].Props["text"]), "✕ # urgent") {
+		t.Errorf("unfocused removable pill = tone:%q text:%v", pills[1].Tone, pills[1].Props["text"])
+	}
+}
+
+func TestComposerLinePositionFacts(t *testing.T) {
+	views := NewViewRegistry(nil)
+
+	check := func(name, value string, cursor int, wantFirst, wantLast bool) {
+		t.Helper()
+		live := values.NewTextInput("composer/view/input", "Prompt", value, "insert", nil, nil).
+			WithPlacement("/view").WithMultiline(true).WithCursor(cursor)
+		node, err := views.Build("primitive.input", values.ViewInput{
+			Input:  &live,
+			Params: values.Map{"id": "composer/view", "allowMultiline": true},
+		})
+		if err != nil {
+			t.Fatalf("%s: build input: %v", name, err)
+		}
+		inNode := node.Children[0]
+		if got := inNode.Facts["atFirstLine"]; got != wantFirst {
+			t.Errorf("%s: Facts[atFirstLine] = %v, want %v", name, got, wantFirst)
+		}
+		if got := inNode.Facts["atLastLine"]; got != wantLast {
+			t.Errorf("%s: Facts[atLastLine] = %v, want %v", name, got, wantLast)
+		}
+	}
+
+	check("empty", "", 0, true, true)
+	check("single-line", "hello world", 5, true, true)
+	check("multiline-first", "line1\nline2\nline3", 2, true, false)
+	check("multiline-middle", "line1\nline2\nline3", 8, false, false)
+	check("multiline-last", "line1\nline2\nline3", 14, false, true)
 }

@@ -30,6 +30,8 @@ type cardRenderOptions struct {
 	dotsRow        bool
 	cardMaxWidth   int
 	cardAlign      string
+	dotFocusTurn   string
+	dotFocusIdx    int
 }
 
 func (o cardRenderOptions) effectiveBodyWidth() int {
@@ -95,6 +97,8 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 		dotsRow:        args.Bool("dotsRow", false),
 		cardMaxWidth:   max(0, args.Int("cardMaxWidth", 0)),
 		cardAlign:      args.String("cardAlign", ""),
+		dotFocusTurn:   args.String("dotFocusTurn", ""),
+		dotFocusIdx:    args.Int("dotFocusIdx", -1),
 	}
 }
 
@@ -110,6 +114,9 @@ func cardSpecFor(rec values.Record) values.CardSpec {
 }
 
 func cardAccentAndBg(rec values.Record, spec values.CardSpec, colorBy string) (accent, bg string) {
+	if isRecordStarred(rec) {
+		return "warning", spec.BgColor
+	}
 	switch colorBy {
 	case "theme":
 		return "", ""
@@ -226,7 +233,11 @@ func buildPresentationCard(
 		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges, opts.time)
 		if opts.dotsRow {
 			if dots := values.RecordTurnDots(rec); len(dots) > 0 {
-				body = append(body, buildCardDotsRows(cid, dots, opts.effectiveBodyWidth())...)
+				focusedDot := focusedDotIndex(rec, dots, opts)
+				body = append(body, buildCardDotsRows(cid, dots, opts.effectiveBodyWidth(), focusedDot)...)
+				if focusedDot >= 0 {
+					body = append(body, buildInlineDotDetails(cid, dots[focusedDot], opts.effectiveBodyWidth())...)
+				}
 			}
 		}
 	}
@@ -327,97 +338,6 @@ func buildCardTitleRuns(
 		)
 	}
 	runs = append(runs, ochazukeui.InlineRun{Text: title, Tone: "title"})
-
-	for _, b := range extraBadges {
-		if (b.Text == "" && b.Tone == "") || b.Text == "▸" {
-			continue
-		}
-		runs = append(runs,
-			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: " " + b.Text + " ", Tone: b.Tone},
-		)
-	}
-	if expanded && faceIdx == 0 {
-		runs = append(runs,
-			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: " ▾ All ", Tone: "info"},
-		)
-	} else if totalFaces > 1 {
-		indicator := fmt.Sprintf(" %s %d/%d", faceLabel, faceIdx+1, totalFaces)
-		if dots := pageDots(faceIdx, totalFaces); dots != "" {
-			indicator += " " + dots
-		}
-		indicator += " "
-		indTone := "muted"
-		if faceIdx > 0 {
-			indTone = "info"
-		}
-		if isFocused {
-			indTone = "focus"
-		}
-		runs = append(runs,
-			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: indicator, Tone: indTone},
-		)
-	}
-	return runs
-}
-
-func buildStructuredCardTitleRuns(
-	rec values.Record,
-	spec values.CardSpec,
-	accent, fallbackTitle, faceLabel string,
-	faceIdx, totalFaces int,
-	expanded, isFocused bool,
-	display timestampDisplay,
-	extraBadges []ochazukeui.Badge,
-) []ochazukeui.InlineRun {
-	runs := make([]ochazukeui.InlineRun, 0, 12)
-	icon, _, iconTone := turnStatusBadge(rec)
-	if icon == "" {
-		icon, iconTone = recordStatusIcon(rec)
-	}
-	if icon == "" {
-		icon = spec.Icon
-		iconTone = accent
-	}
-	if iconTone == "" {
-		iconTone = "accent"
-	}
-	if icon != "" {
-		runs = append(runs,
-			ochazukeui.InlineRun{Kind: "badge", Label: " " + icon + " ", Tone: iconTone},
-			ochazukeui.InlineRun{Text: " "},
-		)
-	}
-
-	headTitle := resolveTurnPaneTitle(rec, fallbackTitle)
-	runs = append(runs, ochazukeui.InlineRun{Text: headTitle, Tone: "title"})
-
-	harness := singleLineText(rec.Field("harness").DisplayText())
-	model := singleLineText(rec.Field("agentModel").DisplayText())
-	if harness != "" {
-		runs = append(runs,
-			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: " " + harness + " ", Tone: "info"},
-		)
-	}
-	if model != "" && !strings.EqualFold(model, harness) {
-		modelTone := "muted"
-		if harness == "" {
-			modelTone = "info"
-		}
-		runs = append(runs,
-			ochazukeui.InlineRun{Text: " "},
-			ochazukeui.InlineRun{Kind: "badge", Label: " " + model + " ", Tone: modelTone},
-		)
-	}
-	for _, tsField := range []string{"startedAt", "createdAt", "updatedAt"} {
-		if ts := formatTurnTimestamp(rec.Field(tsField).DisplayText(), display); ts != "" {
-			runs = append(runs, ochazukeui.InlineRun{Text: " · " + ts, Tone: "muted"})
-			break
-		}
-	}
 
 	for _, b := range extraBadges {
 		if (b.Text == "" && b.Tone == "") || b.Text == "▸" {

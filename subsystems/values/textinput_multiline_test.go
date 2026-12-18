@@ -127,3 +127,65 @@ func TestTextInputEnterNormalNeverClearsAndExplicitActivation(t *testing.T) {
 		}
 	}
 }
+
+func TestTextInputAtFirstAndLastLineFacts(t *testing.T) {
+	check := func(name string, in TextInput, wantFirst, wantLast bool) {
+		t.Helper()
+		if got := in.AtFirstLine(); got != wantFirst {
+			t.Errorf("%s: AtFirstLine() = %v, want %v (value=%q cursor=%d)", name, got, wantFirst, in.Value(), in.Cursor())
+		}
+		if got := in.AtLastLine(); got != wantLast {
+			t.Errorf("%s: AtLastLine() = %v, want %v (value=%q cursor=%d)", name, got, wantLast, in.Value(), in.Cursor())
+		}
+		facts := in.BindingFacts()
+		if got, ok := facts["atFirstLine"].(bool); !ok || got != wantFirst {
+			t.Errorf("%s: BindingFacts()[atFirstLine] = %v (%T), want %v", name, facts["atFirstLine"], facts["atFirstLine"], wantFirst)
+		}
+		if got, ok := facts["atLastLine"].(bool); !ok || got != wantLast {
+			t.Errorf("%s: BindingFacts()[atLastLine] = %v (%T), want %v", name, facts["atLastLine"], facts["atLastLine"], wantLast)
+		}
+	}
+
+	// Empty buffer: on both first and last line.
+	empty := NewTextInput("empty", "", "", "insert", nil, nil).WithMultiline(true)
+	check("empty/insert", empty, true, true)
+	check("empty/normal", empty.EnterNormal(), true, true)
+
+	// Single-line buffer: always on both first and last line.
+	single := NewTextInput("single", "", "hello", "insert", nil, nil).WithMultiline(true)
+	check("single/start", single.WithCursor(0), true, true)
+	check("single/mid", single.WithCursor(2), true, true)
+	check("single/end", single.WithCursor(5), true, true)
+	check("single/normal", single.EnterNormal().WithCursor(4), true, true)
+
+	// Multiline UTF-8 buffer:
+	// 0: "αβ"    (0..1, '\n' at 2)
+	// 1: "界🙂xy" (3..6, '\n' at 7)
+	// 2: ""      (8..8, '\n' at 8)
+	// 3: "z"     (9..9)
+	const multi = "αβ\n界🙂xy\n\nz"
+	ins := NewTextInput("multi", "", multi, "insert", nil, nil).WithMultiline(true)
+	check("multi/line0-start", ins.WithCursor(0), true, false)
+	check("multi/line0-mid", ins.WithCursor(1), true, false)
+	check("multi/line0-before-nl", ins.WithCursor(2), true, false)
+	check("multi/line1-start", ins.WithCursor(3), false, false)
+	check("multi/line1-end", ins.WithCursor(7), false, false)
+	check("multi/line2-empty", ins.WithCursor(8), false, false)
+	check("multi/line3-char", ins.WithCursor(9), false, true)
+	check("multi/line3-end", ins.WithCursor(10), false, true)
+
+	// Normal mode on multiline buffer.
+	norm := ins.EnterNormal()
+	check("multi-norm/line0", norm.WithCursor(1), true, false)
+	check("multi-norm/line1", norm.WithCursor(4), false, false)
+	check("multi-norm/line3", norm.WithCursor(9), false, true)
+
+	// Leading and trailing newline edge cases.
+	leading := NewTextInput("lead", "", "\nab", "insert", nil, nil).WithMultiline(true)
+	check("leading/line0-empty", leading.WithCursor(0), true, false)
+	check("leading/line1", leading.WithCursor(1), false, true)
+
+	trailing := NewTextInput("trail", "", "ab\n", "insert", nil, nil).WithMultiline(true)
+	check("trailing/line0-end", trailing.WithCursor(2), true, false)
+	check("trailing/line1-empty", trailing.WithCursor(3), false, true)
+}

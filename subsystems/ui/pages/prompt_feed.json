@@ -11,22 +11,31 @@
     "targetPane",
     "harness",
     "model",
+    "reasoningLevel",
+    "agentProfile",
     "search",
     "panes",
+    "tasks",
     "tags",
     "harnesses",
     "statuses",
     "fromDate",
     "toDate",
     "sort",
-    "page"
+    "page",
+    "feedMode",
+    "dotFocusTurn",
+    "dotFocusIdx"
   ],
   "routeDefaults": {
     "targetPane": "",
     "harness": "",
     "model": "",
+    "reasoningLevel": "",
+    "agentProfile": "",
     "search": "",
     "panes": [],
+    "tasks": [],
     "tags": [],
     "harnesses": [],
     "statuses": [],
@@ -34,9 +43,13 @@
     "toDate": "",
     "sort": "createdAt desc",
     "page": 1,
+    "feedMode": "prompt-feed-cards",
+    "dotFocusTurn": "",
+    "dotFocusIdx": -1,
     "controls": [
       {
         "id": "targetPane",
+        "rowGroup": "cli",
         "icon": "◎",
         "title": "Target: New Pane",
         "selectedTitle": "Target",
@@ -44,7 +57,7 @@
         "choices": [
           {
             "id": "",
-            "title": "New Pane",
+            "title": "Target: New Pane",
             "value": ""
           }
         ],
@@ -60,6 +73,7 @@
       },
       {
         "id": "harness",
+        "rowGroup": "cli",
         "icon": "⚙",
         "title": "Harness: default",
         "selectedTitle": "Harness",
@@ -67,7 +81,7 @@
         "choices": [
           {
             "id": "",
-            "title": "Default Harness",
+            "title": "Harness: default",
             "value": ""
           }
         ],
@@ -82,6 +96,7 @@
       },
       {
         "id": "model",
+        "rowGroup": "cli",
         "icon": "✦",
         "title": "Model: default",
         "selectedTitle": "Model",
@@ -89,7 +104,7 @@
         "choices": [
           {
             "id": "",
-            "title": "Default Model",
+            "title": "Model: default",
             "value": ""
           }
         ],
@@ -103,7 +118,68 @@
         "suffix": " ▾"
       },
       {
+        "id": "reasoningLevel",
+        "rowGroup": "cli",
+        "icon": "◈",
+        "title": "Reasoning: default",
+        "selectedTitle": "Reasoning",
+        "parameter": "reasoningLevel",
+        "choices": [
+          {
+            "id": "",
+            "title": "Reasoning: default",
+            "value": ""
+          },
+          {
+            "id": "low",
+            "title": "Low",
+            "value": "low"
+          },
+          {
+            "id": "medium",
+            "title": "Medium",
+            "value": "medium"
+          },
+          {
+            "id": "high",
+            "title": "High",
+            "value": "high"
+          },
+          {
+            "id": "xhigh",
+            "title": "XHigh",
+            "value": "xhigh"
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "agentProfile",
+        "rowGroup": "cli",
+        "icon": "◆",
+        "title": "Profile: default",
+        "selectedTitle": "Profile",
+        "parameter": "agentProfile",
+        "choices": [
+          {
+            "id": "",
+            "title": "Profile: default",
+            "value": ""
+          }
+        ],
+        "query": {
+          "kind": "agent.profile",
+          "sortBy": "name"
+        },
+        "valueField": "id",
+        "labelField": "name",
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
         "id": "search",
+        "rowGroup": "filter",
         "icon": "⌕",
         "title": "Search",
         "selectedTitle": "Search",
@@ -113,37 +189,8 @@
         "suffix": " ▾"
       },
       {
-        "id": "sort",
-        "icon": "↕",
-        "title": "Sort",
-        "parameter": "sort",
-        "choices": [
-          {
-            "id": "createdAt desc",
-            "title": "Newest",
-            "value": "createdAt desc"
-          },
-          {
-            "id": "createdAt asc",
-            "title": "Oldest",
-            "value": "createdAt asc"
-          },
-          {
-            "id": "turnStatus asc",
-            "title": "Status",
-            "value": "turnStatus asc"
-          },
-          {
-            "id": "paneTitle asc",
-            "title": "Pane",
-            "value": "paneTitle asc"
-          }
-        ],
-        "picker": "modal.picker",
-        "suffix": " ▾"
-      },
-      {
         "id": "panes",
+        "rowGroup": "filter",
         "icon": "◫",
         "title": "Pane",
         "selectedTitle": "Pane",
@@ -160,7 +207,27 @@
         "suffix": " ▾"
       },
       {
+        "id": "tasks",
+        "rowGroup": "filter",
+        "icon": "☑",
+        "title": "Task",
+        "selectedTitle": "Task",
+        "parameter": "tasks",
+        "multiple": true,
+        "query": {
+          "kind": "task",
+          "sortBy": "updatedAt",
+          "desc": true
+        },
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾"
+      },
+      {
         "id": "tags",
+        "rowGroup": "filter",
         "icon": "#",
         "title": "Tag",
         "selectedTitle": "Tag",
@@ -178,6 +245,7 @@
       },
       {
         "id": "harnesses",
+        "rowGroup": "filter",
         "icon": "⚡",
         "title": "Harness",
         "selectedTitle": "Harness",
@@ -193,6 +261,7 @@
       },
       {
         "id": "statuses",
+        "rowGroup": "filter",
         "icon": "◉",
         "title": "Status",
         "selectedTitle": "Status",
@@ -226,6 +295,7 @@
       },
       {
         "id": "fromDate",
+        "rowGroup": "filter",
         "icon": "◷",
         "title": "From",
         "selectedTitle": "From",
@@ -236,6 +306,7 @@
       },
       {
         "id": "toDate",
+        "rowGroup": "filter",
         "icon": "◷",
         "title": "To",
         "selectedTitle": "To",
@@ -245,13 +316,46 @@
         "suffix": " ▾"
       },
       {
+        "id": "sort",
+        "rowGroup": "filter",
+        "icon": "↕",
+        "title": "Sort",
+        "parameter": "sort",
+        "choices": [
+          {
+            "id": "createdAt desc",
+            "title": "Newest",
+            "value": "createdAt desc"
+          },
+          {
+            "id": "createdAt asc",
+            "title": "Oldest",
+            "value": "createdAt asc"
+          },
+          {
+            "id": "turnStatus asc",
+            "title": "Status",
+            "value": "turnStatus asc"
+          },
+          {
+            "id": "paneTitle asc",
+            "title": "Pane",
+            "value": "paneTitle asc"
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
         "id": "clear",
+        "rowGroup": "filter",
         "title": "✕ Clear",
         "onlyWhenActive": true,
         "verb": "promptFeed.clearFilters",
         "clearParameters": [
           "search",
           "panes",
+          "tasks",
           "tags",
           "harnesses",
           "statuses",
@@ -310,8 +414,8 @@
       "viewKey": "chips",
       "fit": {
         "rowsPerItem": 0,
-        "chrome": 2,
-        "max": 3
+        "chrome": 4,
+        "max": 5
       },
       "source": {
         "from": "items",
@@ -322,7 +426,34 @@
         "regionBorder": false,
         "contentWidth": 88,
         "contentAlign": "center",
-        "chipsPerRow": 6,
+        "chipsPerRow": 0,
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "activeFilters",
+      "title": "Active Filters",
+      "kind": "list",
+      "mode": "prompt-feed-active-filters",
+      "baseMode": "browse",
+      "viewKey": "chips",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 1,
+        "max": 2
+      },
+      "collapseWhen": "rows == 0",
+      "source": {
+        "from": "items",
+        "projection": "promptFeed.activeFilters"
+      },
+      "viewParams": {
+        "pillStyle": true,
+        "removablePills": true,
+        "contentWidth": 88,
+        "contentAlign": "center",
+        "chipsPerRow": 0,
+        "regionBorder": false,
         "queryHeader": "none"
       }
     },
@@ -331,12 +462,18 @@
       "title": "Prompt Feed",
       "kind": "list",
       "mode": "prompt-feed-cards",
+      "itemMode": "prompt-feed-cards",
+      "modeFrom": "param.feedMode",
       "baseMode": "browse",
       "viewKey": "cards",
       "source": {
         "from": "items",
         "projection": "promptFeed.turns",
         "pageSize": 10
+      },
+      "viewParamsFrom": {
+        "dotFocusTurn": "param.dotFocusTurn",
+        "dotFocusIdx": "param.dotFocusIdx"
       },
       "viewParams": {
         "cardStyle": "bordered",

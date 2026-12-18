@@ -11,6 +11,9 @@ const TurnDotsField = "turnDots"
 // TurnPaneTitleField holds the resolved human title of a turn's pane on projected turn records.
 const TurnPaneTitleField = "paneTitle"
 
+// TurnTagsField holds the resolved human tag titles ([]string) attached to a projected turn record.
+const TurnTagsField = "turnTags"
+
 // TurnDot kind constants classify user-facing artifacts and subagent work per turn.
 const (
 	DotKindSubagent = "subagent"
@@ -31,6 +34,7 @@ type TurnDot struct {
 	Tone    string   `json:"tone"`
 	Label   string   `json:"label"`
 	Title   string   `json:"title"`
+	Preview string   `json:"preview,omitempty"`
 	Target  string   `json:"target,omitempty"`
 	Path    string   `json:"path,omitempty"`
 	URL     string   `json:"url,omitempty"`
@@ -58,6 +62,27 @@ func RecordTurnDots(rec Record) []TurnDot {
 	return out
 }
 
+// RecordTurnTags decodes the resolved tag titles attached to a projected turn record.
+func RecordTurnTags(rec Record) []string {
+	raw, ok := rec.Raw()[TurnTagsField]
+	if !ok || raw == nil {
+		return nil
+	}
+	switch v := raw.(type) {
+	case []string:
+		return v
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
 // DotToRecord projects a TurnDot as a first-class inspectable Record for list regions.
 func DotToRecord(dot TurnDot) Record {
 	title := strings.TrimSpace(dot.Title)
@@ -76,6 +101,7 @@ func DotToRecord(dot TurnDot) Record {
 		"icon":      dot.Icon,
 		"tone":      dot.Tone,
 		"label":     dot.Label,
+		"preview":   dot.Preview,
 		"target":    dot.Target,
 		"path":      dot.Path,
 		"url":       dot.URL,

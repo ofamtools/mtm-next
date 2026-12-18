@@ -2,17 +2,13 @@ package subsystems
 
 import (
 	"cmp"
-	"context"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
+	"slices"
 	"strings"
 
 	"ofam.dev/mtm-next/data"
-	"ofam.dev/mtm-next/subsystems/clipboard"
 	"ofam.dev/mtm-next/subsystems/promptfeed"
-	"ofam.dev/mtm-next/subsystems/shellio"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -22,12 +18,22 @@ func (p *Prototype) registerPromptFeedProjections() {
 	p.ui.RegisterCollectionProjection("promptFeed.turns", p.projectPromptFeedTurns)
 	p.ui.RegisterCollectionProjection("promptFeed.turnDots", p.projectPromptFeedTurnDots)
 	p.ui.RegisterCollectionProjection("promptFeed.pagination", p.projectPromptFeedPagination)
+	p.ui.RegisterCollectionProjection("promptFeed.activeFilters", p.projectPromptFeedActiveFilters)
 }
 
 // registerPromptFeedSteps registers all Prompt Feed, Turn, and Artifact Dot verbs.
 func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunState, values.Args) values.RunState) {
 	steps["promptFeed.submit"] = p.stepPromptFeedSubmit
 	steps["promptFeed.clearFilters"] = p.stepPromptFeedClearFilters
+	steps["promptFeed.removeActiveFilter"] = p.stepPromptFeedRemoveActiveFilter
+	steps["promptFeed.stepDown"] = p.stepPromptFeedStepDown
+	steps["promptFeed.stepUp"] = p.stepPromptFeedStepUp
+	steps["promptFeed.top"] = p.stepPromptFeedTop
+	steps["promptFeed.bottom"] = p.stepPromptFeedBottom
+	steps["promptFeed.enterDotMode"] = p.stepPromptFeedEnterDotMode
+	steps["promptFeed.exitDotMode"] = p.stepPromptFeedExitDotMode
+	steps["promptFeed.nextDot"] = p.stepPromptFeedNextDot
+	steps["promptFeed.prevDot"] = p.stepPromptFeedPrevDot
 	steps["promptFeed.flipCard"] = p.stepPromptFeedFlipCard
 	steps["promptFeed.prevPage"] = p.stepPromptFeedPrevPage
 	steps["promptFeed.nextPage"] = p.stepPromptFeedNextPage
@@ -36,10 +42,12 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["turn.reply"] = p.stepTurnContinue
 	steps["turn.steer"] = p.stepTurnSteer
 	steps["turn.viewTerminal"] = p.stepTurnViewTerminal
+	steps["turn.star"] = p.stepTurnStar
 	steps["dot.open"] = p.stepDotOpen
 	steps["dot.openBrowser"] = p.stepDotOpenBrowser
 	steps["dot.reveal"] = p.stepDotReveal
 	steps["dot.copyTarget"] = p.stepDotCopyTarget
+	steps["dot.pickAction"] = p.stepDotPickAction
 }
 
 func (p *Prototype) promptFeedViewportHeight(args values.Args) int {
@@ -87,6 +95,7 @@ func (p *Prototype) promptFeedQuerySpec(route values.Route) promptfeed.QueryFilt
 	return promptfeed.QueryFilterSpec{
 		Search:    strings.TrimSpace(args.String("search", "")),
 		Panes:     args.Strings("panes"),
+		Tasks:     args.Strings("tasks"),
 		Tags:      args.Strings("tags"),
 		Harnesses: args.Strings("harnesses"),
 		Statuses:  args.Strings("statuses"),
@@ -107,6 +116,79 @@ func (p *Prototype) projectPromptFeedTurns(route values.Route, _ values.Record) 
 	return set.WithReader(promptFeedPager{inner: p.reader, spec: spec}), nil
 }
 
+func (p *Prototype) projectPromptFeedActiveFilters(route values.Route, _ values.Record) (values.RecordSet, error) {
+	args := values.Args(route.Params)
+	var rows []values.Record
+	addBadge := func(id, title, parameter, value, resetTo string, multiple bool) {
+		fields := values.Map{
+			"title":     title,
+			"parameter": parameter,
+			"value":     value,
+			"multiple":  multiple,
+			"active":    true,
+			"removable": true,
+			"tone":      "info",
+		}
+		if resetTo != "" {
+			fields["resetTo"] = resetTo
+		}
+		rows = append(rows, values.NewRecord(values.Ref{Kind: "prompt.active_filter", ID: id}, values.Schema{}, fields, nil, nil))
+	}
+	if search := strings.TrimSpace(args.String("search", "")); search != "" {
+		addBadge("search", "✕ ⌕ "+search, "search", search, "", false)
+	}
+	for _, paneID := range args.Strings("panes") {
+		if trimmed := strings.TrimSpace(paneID); trimmed != "" {
+			addBadge("pane:"+trimmed, "✕ ◫ "+p.promptFeedPaneLabel(trimmed), "panes", trimmed, "", true)
+		}
+	}
+	for _, taskID := range args.Strings("tasks") {
+		if trimmed := strings.TrimSpace(taskID); trimmed != "" {
+			addBadge("task:"+trimmed, "✕ ☑ "+p.promptFeedEntityLabel(data.KindTask, trimmed, "Task"), "tasks", trimmed, "", true)
+		}
+	}
+	for _, tagID := range args.Strings("tags") {
+		if trimmed := strings.TrimSpace(tagID); trimmed != "" {
+			addBadge("tag:"+trimmed, "✕ # "+p.promptFeedEntityLabel("tag", trimmed, ""), "tags", trimmed, "", true)
+		}
+	}
+	for _, h := range args.Strings("harnesses") {
+		if trimmed := strings.TrimSpace(h); trimmed != "" {
+			addBadge("harness:"+trimmed, "✕ ⚡ "+trimmed, "harnesses", trimmed, "", true)
+		}
+	}
+	for _, st := range args.Strings("statuses") {
+		if trimmed := strings.TrimSpace(st); trimmed != "" {
+			addBadge("status:"+trimmed, "✕ ◉ "+trimmed, "statuses", trimmed, "", true)
+		}
+	}
+	if fromDate := strings.TrimSpace(args.String("fromDate", "")); fromDate != "" {
+		addBadge("fromDate", "✕ ◷ From: "+fromDate, "fromDate", fromDate, "", false)
+	}
+	if toDate := strings.TrimSpace(args.String("toDate", "")); toDate != "" {
+		addBadge("toDate", "✕ ◷ To: "+toDate, "toDate", toDate, "", false)
+	}
+	if sortVal := strings.TrimSpace(args.String("sort", "")); sortVal != "" && !strings.EqualFold(sortVal, "createdAt desc") {
+		addBadge("sort", "✕ ↕ "+promptFeedSortLabel(sortVal), "sort", sortVal, "createdAt desc", false)
+	}
+	return values.NewRecordSet(rows, nil), nil
+}
+
+func promptFeedSortLabel(sortVal string) string {
+	switch strings.ToLower(strings.TrimSpace(sortVal)) {
+	case "createdat asc":
+		return "Oldest"
+	case "turnstatus asc":
+		return "Status"
+	case "panetitle asc":
+		return "Pane"
+	case "createdat desc":
+		return "Newest"
+	default:
+		return sortVal
+	}
+}
+
 func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Record) (values.RecordSet, error) {
 	spec := p.promptFeedQuerySpec(route)
 	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
@@ -116,18 +198,15 @@ func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Rec
 	totalItems := set.TotalItems()
 	totalPages := max(1, set.TotalPages())
 	page := min(max(1, set.PageNumber()), totalPages)
-	hasPrev := page > 1
-	hasNext := page < totalPages
+	hasPrev, hasNext := page > 1, page < totalPages
 
-	prevTone := "dim"
+	prevTone, nextTone, statusTone := "dim", "dim", "muted"
 	if hasPrev {
 		prevTone = "accent"
 	}
-	nextTone := "dim"
 	if hasNext {
 		nextTone = "accent"
 	}
-	statusTone := "muted"
 	statusTitle := fmt.Sprintf("Page %d / %d · %d turns", page, totalPages, totalItems)
 	if totalPages > 1 {
 		statusTone = "info"
@@ -140,25 +219,15 @@ func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Rec
 			statusTitle += " · ◀ more"
 		}
 	}
-
 	pill := func(id, title, tone, action string, disabled, active bool) values.Record {
 		return values.NewRecord(
 			values.Ref{Kind: "prompt.pagination", ID: id},
 			values.Schema{},
 			values.Map{
-				"title":      title,
-				"tone":       tone,
-				"disabled":   disabled,
-				"active":     active,
-				"action":     action,
-				"page":       page,
-				"totalPages": totalPages,
-				"totalItems": totalItems,
-				"hasPrev":    hasPrev,
-				"hasNext":    hasNext,
+				"title": title, "tone": tone, "disabled": disabled, "active": active, "action": action,
+				"page": page, "totalPages": totalPages, "totalItems": totalItems, "hasPrev": hasPrev, "hasNext": hasNext,
 			},
-			nil,
-			nil,
+			nil, nil,
 		)
 	}
 	rows := []values.Record{
@@ -167,47 +236,6 @@ func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Rec
 		pill("next", "Next ▶", nextTone, "next", !hasNext, hasNext),
 	}
 	return values.NewRecordSet(rows, nil), nil
-}
-
-func (p *Prototype) projectPromptFeedTurnDots(route values.Route, subject values.Record) (values.RecordSet, error) {
-	var turnRef values.Ref
-	switch {
-	case route.Ref != nil && !route.Ref.IsZero():
-		turnRef = *route.Ref
-	default:
-		if ref, ok := values.Args(route.Params).Ref("turn"); ok && !ref.IsZero() {
-			turnRef = ref
-		} else if !subject.Ref().IsZero() {
-			turnRef = subject.Ref()
-		}
-	}
-	if turnRef.IsZero() {
-		return values.NewRecordSet(nil, p.reader), nil
-	}
-	svc := promptfeed.NewService(p.reader)
-	dots, err := svc.DotsForTurn(turnRef)
-	if err != nil {
-		return values.RecordSet{}, err
-	}
-	if route.Params != nil {
-		if _, has := route.Params["turnRecord"].(values.Record); !has {
-			var turn values.Record
-			if !subject.Ref().IsZero() && subject.Ref() == turnRef {
-				turn = subject
-			} else if loaded, lerr := p.reader.Load(turnRef); lerr == nil && !loaded.Ref().IsZero() {
-				turn = loaded
-			}
-			if !turn.Ref().IsZero() {
-				route.Params["turnRecord"] = svc.HydrateTurn(turn)
-			}
-		}
-	}
-	reader := dotFactReader{inner: p.reader}
-	rows := make([]values.Record, 0, len(dots))
-	for _, dot := range dots {
-		rows = append(rows, values.DotToRecord(dot).WithReader(reader))
-	}
-	return values.NewRecordSet(rows, reader), nil
 }
 
 // promptFeedPager routes NextPage/PrevPage on a promptFeed.turns RecordSet back
@@ -257,52 +285,113 @@ func (r promptFeedPager) RecordBindingFacts(rec values.Record) values.Map {
 	return nil
 }
 
-// dotFactReader exposes truthful per-dot binding facts on projected turn.dot
-// records so bindings and the sticky footer adapt to each dot's capabilities.
-type dotFactReader struct {
-	inner values.GraphReader
+func clonePromptFeedRoute(page values.Page) values.Route {
+	route := page.Route()
+	route.Params = maps.Clone(route.Params)
+	if route.Params == nil {
+		route.Params = values.Map{}
+	}
+	return route
 }
 
-func (r dotFactReader) Load(ref values.Ref) (values.Record, error) { return r.inner.Load(ref) }
-func (r dotFactReader) Query(spec values.QuerySpec) (values.RecordSet, error) {
-	return r.inner.Query(spec)
-}
-func (r dotFactReader) Related(from values.Ref, targetKind string) ([]values.Record, error) {
-	return r.inner.Related(from, targetKind)
-}
-func (r dotFactReader) Schema(kind string) (values.Schema, bool) { return r.inner.Schema(kind) }
-func (r dotFactReader) Rev() int64                               { return r.inner.Rev() }
-
-func (r dotFactReader) RecordBindingFactNames(rec values.Record) []string {
-	names := []string{"dotKind", "hasUrl", "hasPath", "hasRef", "canOpenBrowser", "canReveal"}
-	if src, ok := r.inner.(interface{ RecordBindingFactNames(values.Record) []string }); ok {
-		names = append(names, src.RecordBindingFactNames(rec)...)
+func (p *Prototype) adoptPromptFeedRoute(rs values.RunState, regionID string, route values.Route, focusSuffix string) (values.Screen, error) {
+	next, err := p.openPageForScreen(route)
+	if err != nil {
+		return values.Screen{}, err
 	}
-	return names
+	screen := rs.Screen().AdoptRegionPage(regionID, next)
+	if focusSuffix != "" {
+		screen = screen.FocusRegion(next.Route().Key() + "/" + focusSuffix)
+	}
+	return screen, nil
 }
 
-func (r dotFactReader) RecordBindingFacts(rec values.Record) values.Map {
-	facts := values.Map{}
-	if src, ok := r.inner.(interface {
-		RecordBindingFacts(values.Record) values.Map
-	}); ok {
-		maps.Copy(facts, src.RecordBindingFacts(rec))
+func promptFeedVerticalOrder(page values.Page) []string {
+	prefix := page.Route().Key() + "/"
+	var order []string
+	for _, suffix := range []string{"composer", "controls", "activeFilters", "feed", "pagination"} {
+		id := prefix + suffix
+		reg, ok := page.RegionByID(id)
+		if !ok || reg.Collapsed() || !reg.Focusable() {
+			continue
+		}
+		if suffix == "activeFilters" && reg.Nav().VisibleItems().Len() == 0 {
+			continue
+		}
+		order = append(order, id)
 	}
-	if rec.Kind() != "turn.dot" {
-		return facts
+	return order
+}
+
+func (p *Prototype) stepPromptFeedStepDown(rs values.RunState, _ values.Args) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_feed" {
+		return rs
 	}
-	dotKind := strings.TrimSpace(rec.Field("dotKind").DisplayText())
-	hasURL := strings.TrimSpace(rec.Field("url").DisplayText()) != ""
-	hasPath := strings.TrimSpace(rec.Field("path").DisplayText()) != ""
-	hasRef := strings.TrimSpace(rec.Field("targetRef").DisplayText()) != ""
-	canOpenBrowser := hasURL || dotKind == values.DotKindLink || (dotKind == values.DotKindFile && hasPath)
-	facts["dotKind"] = dotKind
-	facts["hasUrl"] = hasURL
-	facts["hasPath"] = hasPath
-	facts["hasRef"] = hasRef
-	facts["canOpenBrowser"] = canOpenBrowser
-	facts["canReveal"] = hasPath
-	return facts
+	order := promptFeedVerticalOrder(page)
+	idx := slices.Index(order, region.ID())
+	if idx < 0 || idx >= len(order)-1 {
+		return rs
+	}
+	target := order[idx+1]
+	screen := rs.Screen().FocusRegion(target)
+	if strings.HasSuffix(target, "/feed") {
+		screen = screen.UpdateRegion(target, func(r values.Region) values.Region {
+			return r.Move(values.Motion{Direction: values.DirTop, Unit: values.UnitEdge})
+		})
+	}
+	return rs.WithScreen(screen)
+}
+
+func (p *Prototype) stepPromptFeedStepUp(rs values.RunState, _ values.Args) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_feed" {
+		return rs
+	}
+	order := promptFeedVerticalOrder(page)
+	idx := slices.Index(order, region.ID())
+	if idx <= 0 {
+		return rs
+	}
+	target := order[idx-1]
+	screen := rs.Screen().FocusRegion(target)
+	if strings.HasSuffix(target, "/feed") {
+		screen = screen.UpdateRegion(target, func(r values.Region) values.Region {
+			return r.Move(values.Motion{Direction: values.DirBottom, Unit: values.UnitEdge})
+		})
+	}
+	return rs.WithScreen(screen)
+}
+
+func (p *Prototype) stepPromptFeedTop(rs values.RunState, _ values.Args) values.RunState {
+	page, _ := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_feed" {
+		return rs
+	}
+	target := page.Route().Key() + "/composer"
+	if reg, ok := page.RegionByID(target); ok && reg.Focusable() {
+		return rs.WithScreen(rs.Screen().FocusRegion(target))
+	}
+	return rs
+}
+
+func (p *Prototype) stepPromptFeedBottom(rs values.RunState, _ values.Args) values.RunState {
+	page, _ := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_feed" {
+		return rs
+	}
+	prefix := page.Route().Key() + "/"
+	feedID, paginationID := prefix+"feed", prefix+"pagination"
+	if pagReg, hasPag := page.RegionByID(paginationID); hasPag && pagReg.Focusable() {
+		return rs.WithScreen(rs.Screen().FocusRegion(paginationID))
+	}
+	if feedReg, hasFeed := page.RegionByID(feedID); hasFeed && feedReg.Focusable() && feedReg.Nav().VisibleItems().Len() > 0 {
+		screen := rs.Screen().FocusRegion(feedID).UpdateRegion(feedID, func(r values.Region) values.Region {
+			return r.Move(values.Motion{Direction: values.DirBottom, Unit: values.UnitEdge})
+		})
+		return rs.WithScreen(screen)
+	}
+	return rs
 }
 
 func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) values.RunState {
@@ -327,14 +416,12 @@ func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) v
 	targetPane := strings.TrimSpace(cmp.Or(args.String("targetPane", ""), args.String("pane", ""), routeParams.String("targetPane", "")))
 	harness := strings.TrimSpace(cmp.Or(args.String("harness", ""), routeParams.String("harness", "")))
 	model := strings.TrimSpace(cmp.Or(args.String("model", ""), routeParams.String("model", "")))
+	reasoningLevel := strings.TrimSpace(cmp.Or(args.String("reasoningLevel", ""), routeParams.String("reasoningLevel", "")))
+	agentProfile := strings.TrimSpace(cmp.Or(args.String("agentProfile", ""), routeParams.String("agentProfile", "")))
 
 	var message string
 	if targetPane != "" {
-		rs = p.stepPaneSend(rs, values.Args{
-			"pane":  targetPane,
-			"text":  text,
-			"enter": true,
-		})
+		rs = p.stepPaneSend(rs, values.Args{"pane": targetPane, "text": text, "enter": true})
 		if rs.Err() != nil {
 			return rs
 		}
@@ -349,6 +436,16 @@ func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) v
 		}
 		if model != "" {
 			spawnArgs["model"] = model
+		}
+		if agentProfile != "" {
+			if ref, ok := values.ParseRef(agentProfile); ok && ref.Kind == data.KindAgentProfile {
+				spawnArgs["agentProfile"] = ref
+			} else {
+				spawnArgs["agentProfile"] = values.Ref{Kind: data.KindAgentProfile, ID: strings.TrimPrefix(agentProfile, data.KindAgentProfile+":")}
+			}
+		}
+		if reasoningLevel != "" {
+			spawnArgs["env"] = map[string]any{"MTM_REASONING_LEVEL": reasoningLevel}
 		}
 		if scope := projectScopeRef(p.settings); !scope.IsZero() && scope.Kind == "project" {
 			spawnArgs["project"] = scope.ID
@@ -380,18 +477,14 @@ func (p *Prototype) stepPromptFeedSubmit(rs values.RunState, args values.Args) v
 
 func (p *Prototype) stepPromptFeedClearFilters(rs values.RunState, args values.Args) values.RunState {
 	page, region := rs.Screen().Top().Page().FocusedLeaf()
-	route := page.Route()
-	route.Params = maps.Clone(route.Params)
-	if route.Params == nil {
-		route.Params = values.Map{}
-	}
+	route := clonePromptFeedRoute(page)
 	params := args.Strings("parameters")
 	if len(params) == 0 {
-		params = []string{"search", "panes", "tags", "harnesses", "statuses", "fromDate", "toDate", "page"}
+		params = []string{"search", "panes", "tasks", "tags", "harnesses", "statuses", "fromDate", "toDate", "page"}
 	}
 	for _, key := range params {
 		switch key {
-		case "panes", "tags", "harnesses", "statuses":
+		case "panes", "tasks", "tags", "harnesses", "statuses":
 			route.Params[key] = []string{}
 		case "page":
 			route.Params[key] = 1
@@ -399,19 +492,80 @@ func (p *Prototype) stepPromptFeedClearFilters(rs values.RunState, args values.A
 			route.Params[key] = ""
 		}
 	}
-	next, err := p.openPageForScreen(route)
+	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "")
 	if err != nil {
 		return rs.Fail(err)
 	}
-	screen := rs.Screen().AdoptRegionPage(region.ID(), next)
-	feedID := next.Route().Key() + "/feed"
+	feedID := screen.Top().Page().Route().Key() + "/feed"
 	screen = screen.UpdateRegion(feedID, func(cur values.Region) values.Region {
 		if turned, perr := cur.GoToPage(1); perr == nil {
 			return turned
 		}
 		return cur
 	})
+	if strings.HasSuffix(region.ID(), "/activeFilters") {
+		screen = screen.FocusRegion(feedID)
+	}
 	return notify(rs.WithScreen(screen), "Cleared prompt feed filters", "info")
+}
+
+func (p *Prototype) stepPromptFeedRemoveActiveFilter(rs values.RunState, args values.Args) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	if page.Route().View != "prompt_feed" {
+		return rs
+	}
+	rec, ok := region.Selected()
+	if !ok || rec.Kind() != "prompt.active_filter" {
+		if af, exists := page.RegionByID(page.Route().Key() + "/activeFilters"); exists {
+			rec, ok = af.Selected()
+		}
+	}
+	param := strings.TrimSpace(args.String("parameter", ""))
+	value := strings.TrimSpace(args.String("value", ""))
+	resetTo := strings.TrimSpace(args.String("resetTo", ""))
+	multiple := args.Bool("multiple", false)
+	if ok {
+		param = cmp.Or(param, strings.TrimSpace(rec.Field("parameter").DisplayText()))
+		value = cmp.Or(value, strings.TrimSpace(rec.Field("value").DisplayText()))
+		resetTo = cmp.Or(resetTo, strings.TrimSpace(rec.Field("resetTo").DisplayText()))
+		if !multiple {
+			multiple, _ = rec.Field("multiple").AsBool()
+		}
+	}
+	if param == "" {
+		return rs
+	}
+	route := clonePromptFeedRoute(page)
+	if multiple {
+		cur := values.Args(route.Params).Strings(param)
+		filtered := make([]string, 0, len(cur))
+		for _, item := range cur {
+			if strings.TrimSpace(item) != value {
+				filtered = append(filtered, item)
+			}
+		}
+		route.Params[param] = filtered
+	} else {
+		route.Params[param] = resetTo
+	}
+	route.Params["page"] = 1
+	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "")
+	if err != nil {
+		return rs.Fail(err)
+	}
+	prefix := screen.Top().Page().Route().Key() + "/"
+	screen = screen.UpdateRegion(prefix+"feed", func(cur values.Region) values.Region {
+		if turned, perr := cur.GoToPage(1); perr == nil {
+			return turned
+		}
+		return cur
+	})
+	if afReg, exists := screen.Top().Page().RegionByID(prefix + "activeFilters"); !exists || afReg.Collapsed() || afReg.Nav().VisibleItems().Len() == 0 {
+		screen = screen.FocusRegion(prefix + "feed")
+	} else {
+		screen = screen.FocusRegion(prefix + "activeFilters")
+	}
+	return notify(rs.WithScreen(screen), "Removed filter", "info")
 }
 
 func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args) values.RunState {
@@ -421,11 +575,7 @@ func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args)
 	}
 	hydrated := promptfeed.NewService(p.reader).HydrateTurn(turn)
 	ref := hydrated.Ref()
-	route := values.Route{
-		View:   "prompt_card_overlay",
-		Ref:    &ref,
-		Params: values.Map{"turnRecord": hydrated},
-	}
+	route := values.Route{View: "prompt_card_overlay", Ref: &ref, Params: values.Map{"turnRecord": hydrated}}
 	page, err := p.openPageForScreen(route)
 	if err != nil {
 		return rs.Fail(err)
@@ -467,11 +617,7 @@ func (p *Prototype) stepPromptFeedActivatePagination(rs values.RunState, args va
 
 func (p *Prototype) stepPromptFeedPageDelta(rs values.RunState, delta int) values.RunState {
 	page, region := rs.Screen().Top().Page().FocusedLeaf()
-	route := page.Route()
-	route.Params = maps.Clone(route.Params)
-	if route.Params == nil {
-		route.Params = values.Map{}
-	}
+	route := clonePromptFeedRoute(page)
 	curPage := max(1, values.Args(route.Params).Int("page", 1))
 	if feedReg, ok := page.RegionByID(route.Key() + "/feed"); ok && feedReg.Nav().Items().IsPaged() {
 		if pno := feedReg.Nav().Items().PageNumber(); pno > 0 {
@@ -489,12 +635,11 @@ func (p *Prototype) stepPromptFeedPageDelta(rs values.RunState, delta int) value
 		return rs
 	}
 	route.Params["page"] = targetPage
-	next, err := p.openPageForScreen(route)
+	screen, err := p.adoptPromptFeedRoute(rs, region.ID(), route, "")
 	if err != nil {
 		return rs.Fail(err)
 	}
-	screen := rs.Screen().AdoptRegionPage(region.ID(), next)
-	feedID := next.Route().Key() + "/feed"
+	feedID := screen.Top().Page().Route().Key() + "/feed"
 	screen = screen.UpdateRegion(feedID, func(cur values.Region) values.Region {
 		if turned, perr := cur.GoToPage(targetPage, spec.PageSize); perr == nil {
 			return turned
@@ -520,18 +665,15 @@ func (p *Prototype) stepTurnContinue(rs values.RunState, args values.Args) value
 	}
 	page, region := screen.Top().Page().FocusedLeaf()
 	if page.Route().View == "prompt_feed" {
-		route := page.Route()
-		route.Params = maps.Clone(route.Params)
-		if route.Params == nil {
-			route.Params = values.Map{}
-		}
+		route := clonePromptFeedRoute(page)
 		route.Params["targetPane"] = paneRef.ID
-		next, err := p.openPageForScreen(route)
+		route.Params["dotFocusTurn"] = ""
+		route.Params["dotFocusIdx"] = -1
+		route.Params["feedMode"] = "prompt-feed-cards"
+		screen, err = p.adoptPromptFeedRoute(rs.WithScreen(screen), region.ID(), route, "composer")
 		if err != nil {
 			return rs.Fail(err)
 		}
-		screen = screen.AdoptRegionPage(region.ID(), next)
-		screen = screen.FocusRegion(next.Route().Key() + "/composer")
 		screen = screen.UpdateFocusedText(values.TextInput.EnterInsert)
 		return notify(rs.WithScreen(screen), "Replying to "+p.promptFeedPaneLabel(paneRef.ID), "info")
 	}
@@ -606,164 +748,33 @@ func (p *Prototype) stepTurnViewTerminal(rs values.RunState, args values.Args) v
 	if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_card_overlay" {
 		screen = screen.Pop()
 	}
-	route := values.Route{View: "terminal_overlay", Ref: &paneRef}
-	page, err := p.openPageForScreen(route)
+	page, err := p.openPageForScreen(values.Route{View: "terminal_overlay", Ref: &paneRef})
 	if err != nil {
 		return rs.Fail(err)
 	}
 	return rs.WithScreen(screen.Push(page))
 }
 
-func (p *Prototype) stepDotOpen(rs values.RunState, args values.Args) values.RunState {
-	dot, err := p.resolveDotRecord(rs, args)
+func (p *Prototype) stepTurnStar(rs values.RunState, args values.Args) values.RunState {
+	turn, err := p.resolvePromptFeedTurn(rs, args)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	dotKind := strings.TrimSpace(cmp.Or(args.String("dotKind", ""), dot.Field("dotKind").DisplayText()))
-	url := strings.TrimSpace(cmp.Or(args.String("url", ""), dot.Field("url").DisplayText()))
-	localPath := strings.TrimSpace(cmp.Or(args.String("path", ""), dot.Field("path").DisplayText()))
-	targetRefStr := strings.TrimSpace(cmp.Or(args.String("targetRef", ""), dot.Field("targetRef").DisplayText()))
-
-	if dotKind == values.DotKindLink && url != "" {
-		return p.openExternalTarget(rs, url)
+	rs = p.stepRecordCapability(rs, values.Args{"record": turn.Ref()}, "record.star")
+	if rs.Err() != nil {
+		return rs
 	}
-	if dotKind == values.DotKindFile && localPath != "" {
-		absPath, err := resolveAbsolutePath(localPath)
-		if err != nil {
-			return rs.Fail(err)
-		}
-		return p.openExternalTarget(rs, absPath)
-	}
-	if targetRefStr != "" {
-		if ref, ok := values.ParseRef(targetRefStr); ok && !ref.IsZero() {
-			screen := rs.Screen()
-			if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_card_overlay" {
-				screen = screen.Pop()
-			}
-			return rs.WithScreen(screen).Invoke(values.Command{
-				Verb: "route.open",
-				Args: values.Args{"ref": ref, "behaviorSlot": "open"},
-			})
+	top := rs.Screen().Top().Page()
+	if top.Route().View == "prompt_card_overlay" && p.reader != nil {
+		if updated, lerr := p.reader.Load(turn.Ref()); lerr == nil {
+			hydrated := promptfeed.NewService(p.reader).HydrateTurn(updated)
+			contentID := top.Route().Key() + "/content"
+			rs = rs.WithScreen(rs.Screen().UpdateRegion(contentID, func(r values.Region) values.Region {
+				return r.WithViewParams(values.Map{"turnRecord": hydrated})
+			}))
 		}
 	}
-	if url != "" {
-		return p.openExternalTarget(rs, url)
-	}
-	if localPath != "" {
-		absPath, err := resolveAbsolutePath(localPath)
-		if err != nil {
-			return rs.Fail(err)
-		}
-		return p.openExternalTarget(rs, absPath)
-	}
-	return rs.Fail(fmt.Errorf("artifact dot has no target to open"))
-}
-
-func (p *Prototype) stepDotOpenBrowser(rs values.RunState, args values.Args) values.RunState {
-	dot, err := p.resolveDotRecord(rs, args)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	target := strings.TrimSpace(cmp.Or(args.String("url", ""), dot.Field("url").DisplayText()))
-	if target == "" {
-		rawPath := strings.TrimSpace(cmp.Or(args.String("path", ""), dot.Field("path").DisplayText(), args.String("target", ""), dot.Field("target").DisplayText()))
-		if rawPath == "" {
-			return rs.Fail(fmt.Errorf("artifact dot has no URL or file path to open"))
-		}
-		if isURLTarget(rawPath) {
-			target = rawPath
-		} else {
-			absPath, err := resolveAbsolutePath(rawPath)
-			if err != nil {
-				return rs.Fail(err)
-			}
-			target = absPath
-		}
-	}
-	return p.openExternalTarget(rs, target)
-}
-
-func (p *Prototype) stepDotReveal(rs values.RunState, args values.Args) values.RunState {
-	dot, err := p.resolveDotRecord(rs, args)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	rawPath := strings.TrimSpace(cmp.Or(args.String("path", ""), dot.Field("path").DisplayText()))
-	if rawPath == "" {
-		if candidate := strings.TrimSpace(dot.Field("target").DisplayText()); candidate != "" && !isURLTarget(candidate) {
-			rawPath = candidate
-		}
-	}
-	if rawPath == "" {
-		return rs.Fail(fmt.Errorf("artifact dot has no local path to reveal"))
-	}
-	absPath, err := resolveAbsolutePath(rawPath)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	if p.shell == nil {
-		return rs.Fail(fmt.Errorf("shell runner not available"))
-	}
-	res := p.shell.Run(context.Background(), shellio.Request{Argv: []string{"open", "-R", absPath}})
-	if !res.OK() {
-		return rs.Fail(fmt.Errorf("reveal %s: %s", absPath, cmp.Or(res.Error, strings.TrimSpace(res.Stderr), fmt.Sprintf("exit %d", res.ExitCode))))
-	}
-	return notify(rs.WithValue("", absPath), "Revealed "+absPath, "success")
-}
-
-func (p *Prototype) stepDotCopyTarget(rs values.RunState, args values.Args) values.RunState {
-	dot, err := p.resolveDotRecord(rs, args)
-	if err != nil {
-		return rs.Fail(err)
-	}
-	dotKind := strings.TrimSpace(dot.Field("dotKind").DisplayText())
-	url := strings.TrimSpace(dot.Field("url").DisplayText())
-	rawPath := strings.TrimSpace(dot.Field("path").DisplayText())
-	targetRef := strings.TrimSpace(dot.Field("targetRef").DisplayText())
-	fallback := strings.TrimSpace(dot.Field("target").DisplayText())
-
-	var text, clipKind string
-	switch {
-	case dotKind == values.DotKindLink && url != "":
-		text, clipKind = url, "url"
-	case rawPath != "":
-		absPath, err := resolveAbsolutePath(rawPath)
-		if err != nil {
-			absPath = rawPath
-		}
-		text, clipKind = absPath, data.ClipKindPath
-	case url != "":
-		text, clipKind = url, "url"
-	case targetRef != "":
-		text, clipKind = targetRef, data.ClipKindRef
-	case fallback != "":
-		text, clipKind = fallback, "text"
-	default:
-		return rs.Fail(fmt.Errorf("artifact dot has nothing to copy"))
-	}
-
-	val := clipboard.NewValue(clipboard.ValueSpec{
-		Text:   text,
-		Kind:   clipKind,
-		Field:  "target",
-		Origin: rs.Screen().Top().Page().Title(),
-	})
-	if err := p.yankRegister(val); err != nil {
-		return rs.Fail(err)
-	}
-	note, tone := p.copyToSystem(val)
-	return notify(rs.WithValue("", text), "Copied "+text+note, tone)
-}
-
-func (p *Prototype) openExternalTarget(rs values.RunState, target string) values.RunState {
-	if p.shell == nil {
-		return rs.Fail(fmt.Errorf("shell runner not available"))
-	}
-	res := p.shell.Run(context.Background(), shellio.Request{Argv: []string{"open", target}})
-	if !res.OK() {
-		return rs.Fail(fmt.Errorf("open %s: %s", target, cmp.Or(res.Error, strings.TrimSpace(res.Stderr), fmt.Sprintf("exit %d", res.ExitCode))))
-	}
-	return notify(rs.WithValue("", target), "Opened "+target, "success")
+	return rs
 }
 
 func (p *Prototype) resolvePromptFeedTurn(rs values.RunState, args values.Args) (values.Record, error) {
@@ -785,6 +796,9 @@ func (p *Prototype) resolvePromptFeedTurn(rs values.RunState, args values.Args) 
 	if rec, ok := region.Selected(); ok && rec.Kind() == data.KindTurn {
 		return rec, nil
 	}
+	if turnID := strings.TrimSpace(values.Args(page.Route().Params).String("dotFocusTurn", "")); turnID != "" && p.reader != nil {
+		return p.reader.Load(values.Ref{Kind: data.KindTurn, ID: strings.TrimPrefix(turnID, data.KindTurn+":")})
+	}
 	if sub, ok := rs.Value("$subject"); ok {
 		if rec, ok := sub.(values.Record); ok && rec.Kind() == data.KindTurn {
 			return rec, nil
@@ -794,24 +808,6 @@ func (p *Prototype) resolvePromptFeedTurn(rs values.RunState, args values.Args) 
 		}
 	}
 	return values.Record{}, fmt.Errorf("select a turn first")
-}
-
-func (p *Prototype) resolveDotRecord(rs values.RunState, args values.Args) (values.Record, error) {
-	for _, key := range []string{"dot", "record"} {
-		if rec, ok := args[key].(values.Record); ok {
-			return rec, nil
-		}
-	}
-	_, region := rs.Screen().Top().Page().FocusedLeaf()
-	if rec, ok := region.Selected(); ok && rec.Kind() == "turn.dot" {
-		return rec, nil
-	}
-	if sub, ok := rs.Value("$subject"); ok {
-		if rec, ok := sub.(values.Record); ok && rec.Kind() == "turn.dot" {
-			return rec, nil
-		}
-	}
-	return values.Record{}, fmt.Errorf("select an artifact dot")
 }
 
 func resolveTurnPaneRef(turn values.Record) (values.Ref, error) {
@@ -829,17 +825,24 @@ func resolveTurnPaneRef(turn values.Record) (values.Ref, error) {
 }
 
 func (p *Prototype) promptFeedPaneLabel(paneID string) string {
-	id := strings.TrimPrefix(strings.TrimSpace(paneID), data.KindPane+":")
-	if id == "" {
+	if strings.TrimSpace(paneID) == "" {
 		return "New Pane"
 	}
+	return p.promptFeedEntityLabel(data.KindPane, paneID, "Pane")
+}
+
+func (p *Prototype) promptFeedEntityLabel(kind, rawID, fallbackPrefix string) string {
+	id := strings.TrimPrefix(strings.TrimSpace(rawID), kind+":")
+	if id == "" {
+		return fallbackPrefix
+	}
 	if p.reader != nil {
-		if rec, err := p.reader.Load(values.Ref{Kind: data.KindPane, ID: id}); err == nil && !rec.Ref().IsZero() {
+		if rec, err := p.reader.Load(values.Ref{Kind: kind, ID: id}); err == nil && !rec.Ref().IsZero() {
 			if title := strings.TrimSpace(rec.HumanTitle()); title != "" && title != id {
 				return title
 			}
 		}
-		if set, err := p.reader.Query(values.QuerySpec{Kind: data.KindPane, IncludeArchived: true}); err == nil {
+		if set, err := p.reader.Query(values.QuerySpec{Kind: kind, IncludeArchived: true}); err == nil {
 			for _, rec := range set.Items() {
 				if rec.Ref().ID == id {
 					if title := strings.TrimSpace(rec.HumanTitle()); title != "" && title != id {
@@ -850,10 +853,13 @@ func (p *Prototype) promptFeedPaneLabel(paneID string) string {
 			}
 		}
 	}
-	if runes := []rune(id); len(runes) > 6 {
-		return "Pane " + string(runes[:6])
+	if fallbackPrefix == "" {
+		return id
 	}
-	return "Pane " + id
+	if runes := []rune(id); len(runes) > 6 {
+		return fallbackPrefix + " " + string(runes[:6])
+	}
+	return fallbackPrefix + " " + id
 }
 
 func firstPromptLine(text string, maxRunes int) string {
@@ -869,26 +875,4 @@ func firstPromptLine(text string, maxRunes int) string {
 		return line
 	}
 	return ""
-}
-
-func resolveAbsolutePath(raw string) (string, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return "", fmt.Errorf("empty path")
-	}
-	if trimmed == "~" || strings.HasPrefix(trimmed, "~/") {
-		if home, err := os.UserHomeDir(); err == nil && home != "" {
-			if trimmed == "~" {
-				trimmed = home
-			} else {
-				trimmed = filepath.Join(home, trimmed[2:])
-			}
-		}
-	}
-	return filepath.Abs(trimmed)
-}
-
-func isURLTarget(s string) bool {
-	lower := strings.ToLower(strings.TrimSpace(s))
-	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "file://")
 }

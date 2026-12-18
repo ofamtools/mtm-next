@@ -154,27 +154,22 @@ func TestPromptFeedComposerExplicitInsertMotionsAndSubmit(t *testing.T) {
 	// Restore exact "line one\nline two" text via h + x before testing motions/submit.
 	s = listKeys(t, p, s, "h", "x")
 
-	// Multiline Vim motions: gg -> top, G -> bottom, k -> line up, j -> line down.
-	s = listKeys(t, p, s, "g", "g")
-	in, _ = promptFeedRegion(t, s, "composer").Input()
-	if in.Cursor() != 0 {
-		t.Fatalf("gg cursor = %d, want 0", in.Cursor())
-	}
-	s = listKeys(t, p, s, "G")
-	in, _ = promptFeedRegion(t, s, "composer").Input()
-	wantLastLine := len([]rune("line one\n"))
-	if in.Cursor() != wantLastLine {
-		t.Fatalf("G cursor = %d, want %d (start of last line)", in.Cursor(), wantLastLine)
+	// Non-insert navigation from composer: j -> controls, G -> pagination, gg -> composer.
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("j from prompt-composer focused %q, want controls", s.Top().Page().FocusID())
 	}
 	s = listKeys(t, p, s, "k")
-	in, _ = promptFeedRegion(t, s, "composer").Input()
-	if in.Cursor() > len([]rune("line one")) {
-		t.Fatalf("k did not move to line 1: cursor=%d", in.Cursor())
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
+		t.Fatalf("k from controls focused %q, want composer", s.Top().Page().FocusID())
 	}
-	s = listKeys(t, p, s, "j")
-	in, _ = promptFeedRegion(t, s, "composer").Input()
-	if in.Cursor() <= len([]rune("line one")) {
-		t.Fatalf("j did not move to line 2: cursor=%d", in.Cursor())
+	s = listKeys(t, p, s, "G")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("G from prompt-composer focused %q, want pagination", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "g", "g")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
+		t.Fatalf("gg from pagination focused %q, want composer", s.Top().Page().FocusID())
 	}
 
 	// Submit with no targetPane -> spawns a new pane and clears composer text.
@@ -267,22 +262,40 @@ func TestPromptFeedFiltersSortingClearAndPagination(t *testing.T) {
 		t.Fatalf("pagination pill[2] = %q, want Next ▶", got)
 	}
 
-	// No edge spill at top or bottom of cards list (edgeWrap: false).
+	// Seamless vertical spill without bottom-to-top wrap (edgeWrap: false).
 	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
 	firstSel, _ := promptFeedRegion(t, s, "feed").Selected()
-	s = listKeys(t, p, s, "k", "k")
-	if curSel, _ := promptFeedRegion(t, s, "feed").Selected(); curSel.Ref() != firstSel.Ref() {
-		t.Fatalf("k at top spilled to %s, want %s", curSel.Ref(), firstSel.Ref())
+	// k at top of feed spills up to controls (skipping empty activeFilters).
+	sUp := listKeys(t, p, s, "k")
+	if !strings.HasSuffix(sUp.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("k at top of feed focused %q, want controls", sUp.Top().Page().FocusID())
 	}
+	// j back down from controls lands on feed card 0.
+	s = listKeys(t, p, sUp, "j")
+	if curSel, _ := promptFeedRegion(t, s, "feed").Selected(); curSel.Ref() != firstSel.Ref() {
+		t.Fatalf("j from controls landed on %s, want %s", curSel.Ref(), firstSel.Ref())
+	}
+	// G on multi-page feed jumps to pagination; k from pagination lands on last card of page 1.
 	s = listKeys(t, p, s, "G")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("G on multi-page feed focused %q, want pagination", s.Top().Page().FocusID())
+	}
+	// j on pagination STOPS (never wraps to composer).
+	s = listKeys(t, p, s, "j", "down")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("j/down at pagination wrapped to %q, want pagination", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "k")
 	lastSel, _ := promptFeedRegion(t, s, "feed").Selected()
 	if lastSel.Ref() == firstSel.Ref() {
-		t.Fatalf("G did not move to last card on page 1")
+		t.Fatalf("k from pagination did not move to last card on page 1")
 	}
-	s = listKeys(t, p, s, "j", "j")
-	if curSel, _ := promptFeedRegion(t, s, "feed").Selected(); curSel.Ref() != lastSel.Ref() {
-		t.Fatalf("j at bottom spilled to %s, want %s", curSel.Ref(), lastSel.Ref())
+	// j on last card of feed spills cleanly to pagination.
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("j at bottom of feed focused %q, want pagination", s.Top().Page().FocusID())
 	}
+	s = listKeys(t, p, s, "k")
 
 	// Press > (promptFeed.nextPage) for page 2, < (promptFeed.prevPage) back to page 1.
 	s = listKeys(t, p, s, ">")
@@ -573,5 +586,382 @@ func TestPromptFeedSettingsAndStickyFooterOptOut(t *testing.T) {
 		if !foundFooter || footerEnabled != enabled {
 			t.Fatalf("promptFeed.showFooter=%v -> found=%v enabled=%v", enabled, foundFooter, footerEnabled)
 		}
+	}
+}
+
+func TestPromptFeedSeamlessVerticalSpillAndTopBottom(t *testing.T) {
+	p, _, _, _ := promptFeedPrototype(t)
+	pane := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Spill Pane", "harness": "claude-fable"})
+	tag := mustCreate(t, p.Records(), "tag", values.Map{"title": "backend"})
+	baseTime := time.Date(2026, 12, 15, 10, 0, 0, 0, time.UTC)
+	var turns []values.Record
+	for i := 1; i <= 12; i++ {
+		ts := baseTime.Add(time.Duration(i) * time.Hour).Format(time.RFC3339)
+		rec := mustCreate(t, p.Records(), data.KindTurn, values.Map{
+			"title":      "Turn " + string(rune('A'+i-1)),
+			"prompt":     "Prompt",
+			"response":   "Response",
+			"pane":       pane.Ref(),
+			"harness":    "claude-fable",
+			"turnStatus": "done",
+			"createdAt":  ts,
+		})
+		if i <= 3 {
+			if _, err := rec.Relate("tag", tag.Ref()); err != nil {
+				t.Fatalf("relate tag: %v", err)
+			}
+		}
+		turns = append(turns, rec)
+	}
+
+	setSetting(t, p, "promptFeed.fitViewport", false)
+	s := openPromptFeed(t, p)
+
+	// Starts on composer. k at line 0 STOPS (never wraps to pagination).
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
+		t.Fatalf("initial focus = %q, want composer", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "k", "up")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
+		t.Fatalf("k/up on empty composer wrapped to %q", s.Top().Page().FocusID())
+	}
+
+	// Multiline composer in non-insert mode: j moves straight down to controls (no trapping inside text lines).
+	s = listKeys(t, p, s, "i")
+	s = searchType(t, p, s, "first")
+	s = listKeys(t, p, s, "shift+enter")
+	s = searchType(t, p, s, "second")
+	s = listKeys(t, p, s, "esc")
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("j from prompt-composer focused %q, want controls", s.Top().Page().FocusID())
+	}
+
+	// No active filters -> j from controls skips activeFilters straight to feed card 0.
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
+		t.Fatalf("j from controls (no filters) focused %q, want feed", s.Top().Page().FocusID())
+	}
+	firstCard, _ := promptFeedRegion(t, s, "feed").Selected()
+	if firstCard.Ref() != turns[len(turns)-1].Ref() {
+		t.Fatalf("feed card 0 = %s, want newest %s", firstCard.Ref(), turns[len(turns)-1].Ref())
+	}
+
+	// G from controls on multi-page feed jumps to pagination; gg from pagination jumps to composer.
+	s = listKeys(t, p, s, "k") // back to controls
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("k from card 0 focused %q, want controls", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "G")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("G from controls focused %q, want pagination", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "j", "down")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("j on pagination wrapped to %q", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "g", "g")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
+		t.Fatalf("gg from pagination focused %q, want composer", s.Top().Page().FocusID())
+	}
+
+	// With active tag filter (3 turns = single page): full chain composer -> controls -> activeFilters -> feed -> pagination and back!
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tags", "value": []string{tag.Ref().ID}})
+	s = listKeys(t, p, s, "g", "g") // ensure on composer
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("spill to controls failed: %q", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/activeFilters") {
+		t.Fatalf("j from controls with active filter focused %q, want activeFilters", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
+		t.Fatalf("j from activeFilters focused %q, want feed", s.Top().Page().FocusID())
+	}
+	feedItems := promptFeedRegion(t, s, "feed").Nav().Items().Items()
+	if len(feedItems) != 3 {
+		t.Fatalf("filtered feed len = %d, want 3", len(feedItems))
+	}
+	// Step down through all 3 cards, then one more j spills to pagination.
+	s = listKeys(t, p, s, "j", "j", "j")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("j past last card focused %q, want pagination", s.Top().Page().FocusID())
+	}
+	// k from pagination lands on LAST card of feed.
+	s = listKeys(t, p, s, "k")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
+		t.Fatalf("k from pagination focused %q, want feed", s.Top().Page().FocusID())
+	}
+	if sel, _ := promptFeedRegion(t, s, "feed").Selected(); sel.Ref() != feedItems[2].Ref() {
+		t.Fatalf("k from pagination selected %s, want last card %s", sel.Ref(), feedItems[2].Ref())
+	}
+	// Walk back up: card 2 -> 1 -> 0 -> activeFilters -> controls -> composer -> stop.
+	s = listKeys(t, p, s, "k", "k", "k")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/activeFilters") {
+		t.Fatalf("k from card 0 with active filter focused %q, want activeFilters", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "k")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/controls") {
+		t.Fatalf("k from activeFilters focused %q, want controls", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "k")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/composer") {
+		t.Fatalf("k from controls focused %q, want composer", s.Top().Page().FocusID())
+	}
+	// G from composer jumps straight to pagination.
+	s = listKeys(t, p, s, "G")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("G from composer focused %q, want pagination", s.Top().Page().FocusID())
+	}
+}
+
+func TestPromptFeedActiveFilterBadgesAndRemoval(t *testing.T) {
+	p, _, _, _ := promptFeedPrototype(t)
+	pane := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Alpha Pane", "harness": "claude-fable"})
+	task := mustCreate(t, p.Records(), data.KindTask, values.Map{"title": "Ship Feed"})
+	tagA := mustCreate(t, p.Records(), "tag", values.Map{"title": "urgent"})
+	tagB := mustCreate(t, p.Records(), "tag", values.Map{"title": "ui"})
+	turn := mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Tagged turn", "prompt": "Work on feed", "response": "Done",
+		"pane": pane.Ref(), "harness": "claude-fable", "turnStatus": "done",
+	})
+	_, _ = turn.Relate("tag", tagA.Ref())
+	_, _ = turn.Relate("tag", tagB.Ref())
+	_, _ = turn.Relate("task", task.Ref())
+
+	s := openPromptFeed(t, p)
+
+	// Default sort ("createdAt desc"), targetPane, and CLI settings emit ZERO active filter badges.
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "harness", "value": "claude-fable"})
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "reasoningLevel", "value": "high"})
+	af := promptFeedRegion(t, s, "activeFilters")
+	if af.Nav().Items().Len() != 0 || !af.Collapsed() {
+		t.Fatalf("defaults/CLI settings emitted activeFilters len=%d collapsed=%v, want 0/true", af.Nav().Items().Len(), af.Collapsed())
+	}
+
+	// Apply 1 pane + 1 task + 2 tags -> 4 separate removable badges.
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "panes", "value": []string{pane.Ref().ID}})
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tasks", "value": []string{task.Ref().ID}})
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tags", "value": []string{tagA.Ref().ID, tagB.Ref().ID}})
+	af = promptFeedRegion(t, s, "activeFilters")
+	if af.Collapsed() || af.Nav().Items().Len() != 4 {
+		t.Fatalf("activeFilters collapsed=%v len=%d, want false/4", af.Collapsed(), af.Nav().Items().Len())
+	}
+	titles := make([]string, 0, 4)
+	for _, rec := range af.Nav().Items().Items() {
+		titles = append(titles, rec.Title())
+	}
+	for _, want := range []string{"✕ ◫ Alpha Pane", "✕ ☑ Ship Feed", "✕ # urgent", "✕ # ui"} {
+		if !slices.Contains(titles, want) {
+			t.Errorf("activeFilters titles = %v, missing %q", titles, want)
+		}
+	}
+
+	// Focus activeFilters, navigate to tagA (index 2), press Space -> removes ONLY tagA!
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/activeFilters")
+	s = listKeys(t, p, s, "l", "l", "space")
+	remainingTags := values.Args(s.ActiveRoute().Params).Strings("tags")
+	if !slices.Equal(remainingTags, []string{tagB.Ref().ID}) {
+		t.Fatalf("after Space on tagA, tags = %v, want [%s]", remainingTags, tagB.Ref().ID)
+	}
+	if len(values.Args(s.ActiveRoute().Params).Strings("panes")) != 1 || len(values.Args(s.ActiveRoute().Params).Strings("tasks")) != 1 {
+		t.Fatalf("removing tagA unexpectedly removed pane or task filter: %+v", s.ActiveRoute().Params)
+	}
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/activeFilters") {
+		t.Fatalf("focus after partial removal = %q, want activeFilters", s.Top().Page().FocusID())
+	}
+
+	// Remove remaining 3 badges -> activeFilters collapses and focus moves cleanly to feed!
+	s = listKeys(t, p, s, "space", "space", "space")
+	af = promptFeedRegion(t, s, "activeFilters")
+	if !af.Collapsed() || af.Nav().Items().Len() != 0 {
+		t.Fatalf("after removing all badges: collapsed=%v len=%d, want true/0", af.Collapsed(), af.Nav().Items().Len())
+	}
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/feed") {
+		t.Fatalf("focus after clearing last badge = %q, want feed", s.Top().Page().FocusID())
+	}
+
+	// Non-default sort emits a badge, and Space resets sort back to "createdAt desc".
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "sort", "value": "createdAt asc"})
+	af = promptFeedRegion(t, s, "activeFilters")
+	if af.Nav().Items().Len() != 1 || af.Nav().Items().Items()[0].Title() != "✕ ↕ Oldest" {
+		t.Fatalf("non-default sort badges = %v, want [✕ ↕ Oldest]", af.Nav().Items().Items())
+	}
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/activeFilters")
+	s = listKeys(t, p, s, "space")
+	if got := values.Args(s.ActiveRoute().Params).String("sort", ""); got != "createdAt desc" {
+		t.Fatalf("sort after badge removal = %q, want createdAt desc", got)
+	}
+}
+
+func TestPromptFeedCLISettingsGroupingTaskFilterAndNoClip(t *testing.T) {
+	p, ctrl, _, _ := promptFeedPrototype(t)
+	profile := mustCreate(t, p.Records(), data.KindAgentProfile, values.Map{"name": "Architect", "harness": "claude-fable", "model": "opus"})
+	taskA := mustCreate(t, p.Records(), data.KindTask, values.Map{"title": "Auth Refactor"})
+	taskB := mustCreate(t, p.Records(), data.KindTask, values.Map{"title": "CSS Polish"})
+	paneA := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Auth Worker", "harness": "claude-fable", "task": taskA.Ref()})
+	paneB := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "CSS Worker", "harness": "codex-sol", "task": taskB.Ref()})
+	turnA := mustCreate(t, p.Records(), data.KindTurn, values.Map{"title": "Refactor OAuth", "prompt": "Refactor OAuth", "response": "Done", "pane": paneA.Ref(), "harness": "claude-fable", "turnStatus": "done"})
+	_ = mustCreate(t, p.Records(), data.KindTurn, values.Map{"title": "Polish button", "prompt": "Polish button", "response": "Done", "pane": paneB.Ref(), "harness": "codex-sol", "turnStatus": "done"})
+
+	s := openPromptFeed(t, p)
+
+	// Verify CLI settings are adjacent in rowGroup "cli", and filters are in rowGroup "filter".
+	controls := promptFeedRegion(t, s, "controls").Nav().Items().Items()
+	var cliIDs, filterIDs []string
+	for _, rec := range controls {
+		switch rec.Field("rowGroup").DisplayText() {
+		case "cli":
+			cliIDs = append(cliIDs, rec.Ref().ID)
+		case "filter":
+			filterIDs = append(filterIDs, rec.Ref().ID)
+		}
+	}
+	wantCLI := []string{"targetPane", "harness", "model", "reasoningLevel", "agentProfile"}
+	if !slices.Equal(cliIDs, wantCLI) {
+		t.Fatalf("cli rowGroup = %v, want %v", cliIDs, wantCLI)
+	}
+	wantFilter := []string{"search", "panes", "tasks", "tags", "harnesses", "statuses", "fromDate", "toDate", "sort"}
+	if !slices.Equal(filterIDs, wantFilter) {
+		t.Fatalf("filter rowGroup = %v, want %v", filterIDs, wantFilter)
+	}
+
+	// Render at 120x48 and 90x48: verify ALL badges (including Task, From, To, Newest) are visible with zero clipping!
+	for _, width := range []int{120, 90} {
+		frame, err := p.Rendering().Paint(p.UI().Project(s), values.RenderTarget{
+			Surface: values.SurfaceText,
+			Size:    values.Size{Width: width, Height: 48},
+		})
+		if err != nil {
+			t.Fatalf("paint width %d: %v", width, err)
+		}
+		rendered := frame.String()
+		for _, want := range []string{"Target:", "Harness:", "Model:", "Reasoning:", "Profile:", "Search", "Pane", "Task", "Tag", "Status", "From", "To", "Newest"} {
+			if !strings.Contains(rendered, want) {
+				t.Errorf("width=%d rendered controls missing %q (clipped!)\n%s", width, want, rendered)
+				break
+			}
+		}
+	}
+
+	// Filter by taskA -> matches ONLY turnA (resolved via pane's task).
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tasks", "value": []string{taskA.Ref().ID}})
+	items := promptFeedRegion(t, s, "feed").Nav().Items().Items()
+	if len(items) != 1 || items[0].Ref() != turnA.Ref() {
+		t.Fatalf("task filter returned %d items (%v), want 1 (%s)", len(items), items, turnA.Ref())
+	}
+
+	// Submit with reasoningLevel + agentProfile -> spawns with MTM_REASONING_LEVEL and profile ref!
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "reasoningLevel", "value": "xhigh"})
+	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "agentProfile", "value": profile.Ref().ID})
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/composer")
+	s = listKeys(t, p, s, "i")
+	s = searchType(t, p, s, "design system")
+	s = listKeys(t, p, s, "esc", "enter")
+	if len(ctrl.spawned) != 1 {
+		t.Fatalf("spawned = %d, want 1", len(ctrl.spawned))
+	}
+	if ctrl.spawned[0].Env["MTM_REASONING_LEVEL"] != "xhigh" {
+		t.Fatalf("spawn env = %+v, want MTM_REASONING_LEVEL=xhigh", ctrl.spawned[0].Env)
+	}
+	if ctrl.spawned[0].Harness != "claude-fable" || ctrl.spawned[0].Model != "opus" {
+		t.Fatalf("spawn did not inherit profile harness/model: %+v", ctrl.spawned[0])
+	}
+}
+
+func TestPromptFeedStarCardAndFrontCardDotModeAndActionPicker(t *testing.T) {
+	p, _, clip, _ := promptFeedPrototype(t)
+	pane := mustCreate(t, p.Records(), data.KindPane, values.Map{"title": "Dot Worker", "harness": "claude-fable"})
+	turnNoDots := mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Plain turn", "prompt": "Plain question", "response": "Plain answer",
+		"pane": pane.Ref(), "harness": "claude-fable", "turnStatus": "done",
+		"createdAt": "2026-12-15T10:00:00Z",
+	})
+	turnWithDots := mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title": "Artifact turn", "prompt": "Build report", "response": "Created docs and PR",
+		"pane": pane.Ref(), "harness": "claude-fable", "turnStatus": "done",
+		"createdAt": "2026-12-15T12:00:00Z",
+	})
+	doc := mustCreate(t, p.Records(), data.KindDocument, values.Map{"title": "Spec Doc", "body": "# Spec", "path": filepath.Join(t.TempDir(), "spec.md")})
+	link := mustCreate(t, p.Records(), data.KindContext, values.Map{"title": "PR #200", "contextKind": "url", "value": "https://example.com/pr/200"})
+	_, _ = doc.Relate(data.RelSpawnedBy, turnWithDots.Ref())
+	_, _ = link.Relate(data.RelSpawnedBy, turnWithDots.Ref())
+
+	s := openPromptFeed(t, p)
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+
+	// * stars and unstars the focused turn card.
+	selBefore, _ := promptFeedRegion(t, s, "feed").Selected()
+	s = listKeys(t, p, s, "*")
+	saved, err := p.Records().Load(turnWithDots.Ref())
+	if err != nil || saved.Field("starStatus").DisplayText() != "starred" {
+		t.Fatalf("* did not star turn: selBefore=%s want=%s err=%v starStatus=%q notes=%+v", selBefore.Ref(), turnWithDots.Ref(), err, saved.Field("starStatus").DisplayText(), s.Notifications())
+	}
+	// Flip card and press * inside overlay to toggle back to unstarred.
+	s = listKeys(t, p, s, "space", "*")
+	saved, err = p.Records().Load(turnWithDots.Ref())
+	if err != nil || saved.Field("starStatus").DisplayText() != "unstarred" {
+		t.Fatalf("* inside flipped overlay did not toggle starStatus: err=%v starStatus=%q", err, saved.Field("starStatus").DisplayText())
+	}
+	// . inside flipped overlay opens dot action picker.
+	pickedOverlay := listKeys(t, p, s, ".")
+	if pickedOverlay.Top().Z() < 2 || pickedOverlay.Top().Page().Route().View != "modal.picker" {
+		t.Fatalf(". in overlay opened z=%d view=%q, want z>=2 modal.picker", pickedOverlay.Top().Z(), pickedOverlay.Top().Page().Route().View)
+	}
+	s = listKeys(t, p, s, "esc") // close flipped card back to prompt_feed
+
+	// Front-card dot mode: i enters prompt-feed-dots, l steps to dot 1, . opens dot action picker, Esc exits back to prompt-feed-cards.
+	s = listKeys(t, p, s, "i")
+	if got := promptFeedRegion(t, s, "feed").LocalMode(); got != "prompt-feed-dots" {
+		t.Fatalf("i mode = %q, want prompt-feed-dots", got)
+	}
+	if got := values.Args(s.ActiveRoute().Params).Int("dotFocusIdx", -1); got != 0 {
+		t.Fatalf("initial dotFocusIdx = %d, want 0", got)
+	}
+	s = listKeys(t, p, s, "l")
+	if got := values.Args(s.ActiveRoute().Params).Int("dotFocusIdx", -1); got != 1 {
+		t.Fatalf("after l dotFocusIdx = %d, want 1", got)
+	}
+	// Press . to open dot action picker, find Copy action, press Enter.
+	pickerScreen := listKeys(t, p, s, ".")
+	assertViewLayer(t, pickerScreen, "modal.picker", 1)
+	pickerItems := pickerScreen.Top().Page().Regions()[0].Nav().Items().Items()
+	copyIdx := slices.IndexFunc(pickerItems, func(r values.Record) bool {
+		return r.Field("command").DisplayText() == "dot.copyTarget"
+	})
+	if copyIdx < 0 {
+		t.Fatalf("dot action picker missing dot.copyTarget: %+v", pickerItems)
+	}
+	for range copyIdx {
+		pickerScreen = listKeys(t, p, pickerScreen, "j")
+	}
+	afterCopy := listKeys(t, p, pickerScreen, "enter")
+	assertViewLayer(t, afterCopy, "prompt_feed", 0)
+	if clip.text == "" {
+		t.Fatalf("dot action picker Copy did not copy dot target to clipboard")
+	}
+
+	// Esc exits dot mode back to prompt-feed-cards on the same card.
+	s = listKeys(t, p, afterCopy, "esc")
+	if got := promptFeedRegion(t, s, "feed").LocalMode(); got != "prompt-feed-cards" {
+		t.Fatalf("esc mode = %q, want prompt-feed-cards", got)
+	}
+	if got := values.Args(s.ActiveRoute().Params).Int("dotFocusIdx", 0); got != -1 {
+		t.Fatalf("after esc dotFocusIdx = %d, want -1", got)
+	}
+	if sel, _ := promptFeedRegion(t, s, "feed").Selected(); sel.Ref() != turnWithDots.Ref() {
+		t.Fatalf("esc changed selected card to %s, want %s", sel.Ref(), turnWithDots.Ref())
+	}
+
+	// On turn with 0 dots, i stays in prompt-feed-cards and shows toast.
+	s = listKeys(t, p, s, "j")
+	if sel, _ := promptFeedRegion(t, s, "feed").Selected(); sel.Ref() != turnNoDots.Ref() {
+		t.Fatalf("expected turnNoDots selected, got %s", sel.Ref())
+	}
+	s = listKeys(t, p, s, "i")
+	if got := promptFeedRegion(t, s, "feed").LocalMode(); got != "prompt-feed-cards" {
+		t.Fatalf("i on dotless turn changed mode to %q", got)
 	}
 }

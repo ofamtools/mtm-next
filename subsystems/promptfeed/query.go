@@ -16,6 +16,7 @@ const defaultPageSize = 10
 type QueryFilterSpec struct {
 	Search    string
 	Panes     []string
+	Tasks     []string
 	Tags      []string
 	Harnesses []string
 	Statuses  []string
@@ -46,6 +47,7 @@ func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
 
 	search := strings.ToLower(strings.TrimSpace(spec.Search))
 	paneSet := normalizedIDSet(spec.Panes, paneKind)
+	taskSet := normalizedIDSet(spec.Tasks, taskKind)
 	tagSet := normalizedLowerSet(spec.Tags)
 	harnessSet := normalizedLowerSet(spec.Harnesses)
 	statusSet := normalizedLowerSet(spec.Statuses)
@@ -62,6 +64,9 @@ func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
 			if !paneSet[strings.ToLower(paneRef.ID)] {
 				continue
 			}
+		}
+		if len(taskSet) > 0 && !matchesTaskFilter(s.reader, paneTitles, rec, taskSet) {
+			continue
 		}
 		if len(harnessSet) > 0 && !harnessSet[strings.ToLower(fieldText(rec, "harness"))] {
 			continue
@@ -95,12 +100,23 @@ func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
 	total := len(matched)
 	start := min((page-1)*pageSize, total)
 	end := min(start+pageSize, total)
+	dotsIdx := newDotIndex(s.reader)
 	hydrated := make([]values.Record, 0, end-start)
 	for _, rec := range matched[start:end] {
-		hydrated = append(hydrated, s.hydrateTurnWithCache(rec, paneTitles))
+		hydrated = append(hydrated, s.hydrateTurnWithCaches(rec, paneTitles, dotsIdx))
 	}
 
 	return values.NewPagedRecordSet(hydrated, s.reader, querySpec, *pg, total).WithFields(all.AllFields()), nil
+}
+
+func matchesTaskFilter(reader values.GraphReader, paneTitles *paneTitleCache, rec values.Record, wanted map[string]bool) bool {
+	if taskRef := recordTaskRef(rec); !taskRef.IsZero() && wanted[strings.ToLower(taskRef.ID)] {
+		return true
+	}
+	if paneTaskID := resolvePaneTaskID(reader, paneTitles, rec); paneTaskID != "" && wanted[strings.ToLower(paneTaskID)] {
+		return true
+	}
+	return false
 }
 
 func (s *Service) matchesTags(turnRef values.Ref, wanted map[string]bool) bool {
@@ -204,27 +220,105 @@ func compareTurnTime(a, b values.Record, desc bool) int {
 	return cmp.Compare(a.Ref().ID, b.Ref().ID)
 }
 
-func turnPaneRef(rec values.Record) values.Ref {
-	if ref, ok := rec.Field("pane").AsRef(); ok {
+func recordRef(rec values.Record, field, fallbackKind string) values.Ref {
+	f := rec.Field(field)
+	if ref, ok := f.AsRef(); ok {
 		return ref
 	}
-	raw := strings.TrimSpace(fieldText(rec, "pane"))
+	if m, ok := f.Value.(values.Map); ok {
+		id := strings.TrimSpace(values.Args(m).String("id", ""))
+		kind := strings.TrimSpace(values.Args(m).String("kind", fallbackKind))
+		if id != "" && kind != "" {
+			return values.Ref{Kind: kind, ID: id}
+		}
+		return values.Ref{}
+	}
+	raw, ok := f.Value.(string)
+	if !ok {
+		return values.Ref{}
+	}
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return values.Ref{}
 	}
 	if ref, ok := values.ParseRef(raw); ok {
 		return ref
 	}
-	return values.Ref{Kind: paneKind, ID: strings.TrimPrefix(raw, paneKind+":")}
+	id := strings.TrimSpace(strings.TrimPrefix(raw, fallbackKind+":"))
+	if id == "" {
+		return values.Ref{}
+	}
+	return values.Ref{Kind: fallbackKind, ID: id}
 }
+
+func turnPaneRef(rec values.Record) values.Ref   { return recordRef(rec, "pane", paneKind) }
+func recordTurnRef(rec values.Record) values.Ref { return recordRef(rec, "turn", turnKind) }
+func recordTaskRef(rec values.Record) values.Ref { return recordRef(rec, "task", taskKind) }
 
 type paneTitleCache struct {
 	titles     map[string]string
+	taskIDs    map[string]string
+	loaded     map[string]bool
 	queriedAll bool
 }
 
 func newPaneTitleCache() *paneTitleCache {
-	return &paneTitleCache{titles: map[string]string{}}
+	return &paneTitleCache{
+		titles:  map[string]string{},
+		taskIDs: map[string]string{},
+		loaded:  map[string]bool{},
+	}
+}
+
+func ensurePaneMetaLoaded(reader values.GraphReader, cache *paneTitleCache, paneRef values.Ref) {
+	if paneRef.IsZero() || cache == nil || cache.loaded[paneRef.ID] {
+		return
+	}
+	cache.loaded[paneRef.ID] = true
+	if reader == nil {
+		return
+	}
+	foundPane := false
+	if paneRec, err := reader.Load(paneRef); err == nil && !paneRec.Ref().IsZero() {
+		foundPane = true
+		title := firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name"))
+		if title != "" && title != paneRef.ID {
+			cache.titles[paneRef.ID] = title
+		}
+		if tRef := recordTaskRef(paneRec); !tRef.IsZero() {
+			cache.taskIDs[paneRef.ID] = tRef.ID
+		}
+	}
+	if (!foundPane || cache.titles[paneRef.ID] == "") && !cache.queriedAll {
+		cache.queriedAll = true
+		if set, err := reader.Query(values.QuerySpec{Kind: paneKind, IncludeArchived: true}); err == nil {
+			for _, paneRec := range set.Items() {
+				id := paneRec.Ref().ID
+				if id == "" {
+					continue
+				}
+				cache.loaded[id] = true
+				if t := firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name")); t != "" && t != id {
+					cache.titles[id] = t
+				}
+				if tRef := recordTaskRef(paneRec); !tRef.IsZero() {
+					cache.taskIDs[id] = tRef.ID
+				}
+			}
+		}
+	}
+}
+
+func resolvePaneTaskID(reader values.GraphReader, cache *paneTitleCache, rec values.Record) string {
+	paneRef := turnPaneRef(rec)
+	if paneRef.IsZero() {
+		return ""
+	}
+	if cache == nil {
+		cache = newPaneTitleCache()
+	}
+	ensurePaneMetaLoaded(reader, cache, paneRef)
+	return cache.taskIDs[paneRef.ID]
 }
 
 func resolvePaneTitle(reader values.GraphReader, cache *paneTitleCache, rec values.Record) string {
@@ -235,35 +329,8 @@ func resolvePaneTitle(reader values.GraphReader, cache *paneTitleCache, rec valu
 	if cache == nil {
 		cache = newPaneTitleCache()
 	}
-	title, found := cache.titles[paneRef.ID]
-	if !found {
-		if reader != nil {
-			if paneRec, err := reader.Load(paneRef); err == nil && !paneRec.Ref().IsZero() {
-				title = firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name"))
-				if title == paneRef.ID {
-					title = ""
-				}
-			}
-			if title == "" && !cache.queriedAll {
-				cache.queriedAll = true
-				if set, err := reader.Query(values.QuerySpec{Kind: paneKind, IncludeArchived: true}); err == nil {
-					for _, paneRec := range set.Items() {
-						id := paneRec.Ref().ID
-						if id == "" {
-							continue
-						}
-						t := firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name"))
-						if t != "" && t != id {
-							cache.titles[id] = t
-						}
-					}
-				}
-				title = cache.titles[paneRef.ID]
-			}
-		}
-		cache.titles[paneRef.ID] = title
-	}
-	if title != "" {
+	ensurePaneMetaLoaded(reader, cache, paneRef)
+	if title := cache.titles[paneRef.ID]; title != "" {
 		return title
 	}
 	if existing := fieldText(rec, values.TurnPaneTitleField); existing != "" && existing != paneRef.ID {

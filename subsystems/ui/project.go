@@ -668,11 +668,15 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 	}
 	focusedRegion, _ := p.page.FocusedRegion()
 	in.Params["regionFocused"] = focusedRegion.ID() == r.ID() && p.z == p.screen.Top().Z()
+	pageLoading := anyRegionLoading(p.page)
+	in.Params["pageLoading"] = pageLoading
+	if view == "cards" && pageLoading {
+		in.Params["loading"] = true
+	}
 	if view == "binding.footer" {
 		if p.projector.statusHints != nil {
 			in.FooterHints = p.projector.statusHints(p.screen)
 		}
-		in.Params["pageLoading"] = anyRegionLoading(p.page)
 		if _, hasW := in.Params["width"]; !hasW && p.screen.Size().Width > 0 {
 			in.Params["width"] = p.screen.Size().Width
 		}
@@ -790,6 +794,9 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 }
 
 func anyRegionLoading(page values.Page) bool {
+	if page.IsLoading() || page.LoadToken() > 0 {
+		return true
+	}
 	for _, r := range page.Regions() {
 		if r.IsLoading() {
 			return true

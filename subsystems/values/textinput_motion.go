@@ -39,6 +39,17 @@ func (t TextInput) lineEndIndex() int {
 	return cursor
 }
 
+// AtFirstLine reports whether the cursor is on line 0 (no '\n' before cursor).
+func (t TextInput) AtFirstLine() bool {
+	return t.lineStartIndex() == 0
+}
+
+// AtLastLine reports whether the cursor is on the last line (no '\n' at or after cursor).
+func (t TextInput) AtLastLine() bool {
+	runes := []rune(t.value)
+	return t.lineEndIndex() >= len(runes)
+}
+
 // LineUp moves the cursor up one line while preserving rune column, clamping to
 // the target line length. No-op on the first line.
 func (t TextInput) LineUp() TextInput {

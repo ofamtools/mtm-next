@@ -12,8 +12,7 @@ import (
 
 // buildPromptCardDetail projects a single-scrollable, webpage-style turn detail
 // view containing the hero banner, full prompt, full markdown response (and
-// optional summary), interactive focusable artifact/subagent dots, and all
-// remaining non-empty turn properties.
+// optional summary), and interactive focusable artifact/subagent dots.
 func buildPromptCardDetail(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "prompt.card.detail")
 	args := values.Args(in.Params)
@@ -139,15 +138,6 @@ func buildPromptCardDetail(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		}
 	}
 
-	// 5. PROPERTIES section (Constitutional Law 1 Complete Transparency)
-	if hasTurn {
-		if propNodes := buildPromptDetailProperties(id+"/properties", turnRec, width, display); len(propNodes) > 0 {
-			children = append(children, promptDetailSpacer(id+"/gap/properties"))
-			children = append(children, promptDetailSectionHeading(id+"/properties", "PROPERTIES", width)...)
-			children = append(children, propNodes...)
-		}
-	}
-
 	props := map[string]any{
 		"focusTarget": focusTarget,
 	}
@@ -256,8 +246,22 @@ func resolvePromptDetailDots(in values.ViewInput, turnRec values.Record, hasTurn
 func buildPromptDetailHero(id string, rec values.Record, display timestampDisplay) []ochazukeui.ViewNode {
 	var nodes []ochazukeui.ViewNode
 
-	// Row 1: Status badge + bold Pane Title + #sequence badge
+	// Row 1: Starred / Pinned + Status badge + bold Pane Title + #sequence badge
 	var titleRuns []ochazukeui.InlineRun
+	starred := isRecordStarred(rec)
+	pinned := isRecordPinned(rec)
+	if starred {
+		titleRuns = append(titleRuns,
+			ochazukeui.InlineRun{Kind: "badge", Label: " ★ Starred ", Tone: "warning"},
+			ochazukeui.InlineRun{Text: " "},
+		)
+	}
+	if pinned {
+		titleRuns = append(titleRuns,
+			ochazukeui.InlineRun{Kind: "badge", Label: " ◈ Pinned ", Tone: "accent"},
+			ochazukeui.InlineRun{Text: " "},
+		)
+	}
 	icon, label, tone := turnStatusBadge(rec)
 	if icon == "" {
 		icon, tone = recordStatusIcon(rec)
@@ -274,7 +278,11 @@ func buildPromptDetailHero(id string, rec values.Record, display timestampDispla
 		)
 	}
 	paneTitle := resolveTurnPaneTitle(rec, cardAnchorTitle(rec))
-	titleRuns = append(titleRuns, ochazukeui.InlineRun{Text: paneTitle, Tone: "title"})
+	titleTone := "title"
+	if starred {
+		titleTone = "warning"
+	}
+	titleRuns = append(titleRuns, ochazukeui.InlineRun{Text: paneTitle, Tone: titleTone})
 	if seq := singleLineText(rec.Field("sequence").DisplayText()); seq != "" && seq != "0" {
 		titleRuns = append(titleRuns,
 			ochazukeui.InlineRun{Text: " "},
@@ -288,13 +296,14 @@ func buildPromptDetailHero(id string, rec values.Record, display timestampDispla
 		Focusable: true,
 		Box:       layout.Constraints{FixedH: 1},
 		Props:     map[string]any{"text": plainTitle, "runs": titleRuns},
-		Facts:     map[string]any{"section": "hero"},
+		Facts:     map[string]any{"section": "hero", "starred": starred, "pinned": pinned},
 	})
 
-	// Row 2: Harness & Model badges + relative & exact timestamps
+	// Row 2: Harness, Model & Reasoning Level badges + relative & readable timestamps
 	var metaRuns []ochazukeui.InlineRun
 	harness := singleLineText(rec.Field("harness").DisplayText())
 	model := singleLineText(rec.Field("agentModel").DisplayText())
+	reasoning := turnReasoningLevel(rec)
 	if harness != "" {
 		metaRuns = append(metaRuns, ochazukeui.InlineRun{Kind: "badge", Label: " " + harness + " ", Tone: "info"})
 	}
@@ -302,7 +311,17 @@ func buildPromptDetailHero(id string, rec values.Record, display timestampDispla
 		if len(metaRuns) > 0 {
 			metaRuns = append(metaRuns, ochazukeui.InlineRun{Text: " "})
 		}
-		metaRuns = append(metaRuns, ochazukeui.InlineRun{Kind: "badge", Label: " " + model + " ", Tone: "muted"})
+		modelTone := "muted"
+		if harness == "" {
+			modelTone = "info"
+		}
+		metaRuns = append(metaRuns, ochazukeui.InlineRun{Kind: "badge", Label: " " + model + " ", Tone: modelTone})
+	}
+	if reasoning != "" {
+		if len(metaRuns) > 0 {
+			metaRuns = append(metaRuns, ochazukeui.InlineRun{Text: " "})
+		}
+		metaRuns = append(metaRuns, ochazukeui.InlineRun{Kind: "badge", Label: " " + reasoning + " ", Tone: "accent"})
 	}
 	for _, tsField := range []string{"startedAt", "createdAt", "updatedAt"} {
 		rawTS := strings.TrimSpace(rec.Field(tsField).DisplayText())
@@ -329,13 +348,19 @@ func buildPromptDetailHero(id string, rec values.Record, display timestampDispla
 		})
 	}
 
-	// Row 3: Topic badges + Task & Lane refs
+	// Row 3: Topic pill + #tag pills + Task & Lane refs
 	var refRuns []ochazukeui.InlineRun
 	for _, topic := range collectTurnTopics(rec) {
 		if len(refRuns) > 0 {
 			refRuns = append(refRuns, ochazukeui.InlineRun{Text: " "})
 		}
-		refRuns = append(refRuns, ochazukeui.InlineRun{Kind: "badge", Label: " #" + topic + " ", Tone: "accent"})
+		refRuns = append(refRuns, ochazukeui.InlineRun{Kind: "badge", Label: " " + topic + " ", Tone: "accent"})
+	}
+	for _, tag := range collectTurnTags(rec) {
+		if len(refRuns) > 0 {
+			refRuns = append(refRuns, ochazukeui.InlineRun{Text: " "})
+		}
+		refRuns = append(refRuns, ochazukeui.InlineRun{Kind: "badge", Label: " #" + tag + " ", Tone: "info"})
 	}
 	for _, pair := range [][2]string{{"task", "Task"}, {"lane", "Lane"}} {
 		f := rec.Field(pair[0])
@@ -450,25 +475,31 @@ func buildPromptDetailDotRow(id string, dotRec values.Record, idx int, selected 
 		dotRec.Field("targetRef").DisplayText(),
 	)
 
+	kindLabel := formatDotKindLabel(dotKind)
+	badgeLabel := " " + icon + " " + kindLabel + " "
 	marker := ochazukeui.InlineRun{Text: "  ", Tone: "muted"}
 	titleTone := "title"
+	targetTone := "muted"
+	rowTone := ""
 	if selected {
-		marker = ochazukeui.InlineRun{Text: "▸ ", Tone: "focus"}
-		titleTone = "focus"
+		rowTone = "selected"
+		marker = ochazukeui.InlineRun{Text: "▸ ", Tone: "selected"}
+		titleTone = "selected"
+		targetTone = "selected"
 	}
-	badgeLabel := " " + icon + " " + dotKind + " "
 	runs := []ochazukeui.InlineRun{
 		marker,
 		{Kind: "badge", Label: badgeLabel, Tone: tone},
 		{Text: " " + title, Tone: titleTone},
 	}
 	if target != "" && target != title {
-		runs = append(runs, ochazukeui.InlineRun{Text: "  " + target, Tone: "muted"})
+		runs = append(runs, ochazukeui.InlineRun{Text: " — " + target, Tone: targetTone})
 	}
 	plain, _, _ := ochazukeui.CompileInlineRuns(runs, -1)
 	return ochazukeui.ViewNode{
 		ID:        id,
 		Kind:      ochazukeui.KindText,
+		Tone:      rowTone,
 		Ref:       coreRef(dotRec.Ref()),
 		Scope:     dotRec.Kind(),
 		Focusable: true,
@@ -483,6 +514,30 @@ func buildPromptDetailDotRow(id string, dotRec values.Record, idx int, selected 
 	}
 }
 
+func formatDotKindLabel(dotKind string) string {
+	switch strings.ToLower(strings.TrimSpace(dotKind)) {
+	case "subagent":
+		return "Subagent"
+	case "document":
+		return "Document"
+	case "page":
+		return "Page"
+	case "link":
+		return "Link"
+	case "file":
+		return "File"
+	case "decision":
+		return "Decision"
+	case "qa":
+		return "Q&A"
+	default:
+		if dotKind == "" {
+			return "Artifact"
+		}
+		return strings.ToUpper(dotKind[:1]) + dotKind[1:]
+	}
+}
+
 func firstNonEmptySingleLine(values ...string) string {
 	for _, v := range values {
 		if s := singleLineText(v); s != "" {
@@ -490,55 +545,6 @@ func firstNonEmptySingleLine(values ...string) string {
 		}
 	}
 	return ""
-}
-
-func buildPromptDetailProperties(id string, rec values.Record, width int, display timestampDisplay) []ochazukeui.ViewNode {
-	skipBody := map[string]bool{
-		"prompt":             true,
-		"response":           true,
-		"summary":            true,
-		values.TurnDotsField: true,
-	}
-	var rows []cardDetailRow
-	seen := map[string]bool{}
-	if !rec.Ref().IsZero() {
-		rows = append(rows, cardDetailRow{id: id + "/id", label: "id", value: rec.Ref().ID, tone: "muted"})
-		seen["id"] = true
-	}
-	for _, f := range rec.Fields() {
-		if skipBody[f.Name] || seen[f.Name] || f.IsEmptyValue() {
-			continue
-		}
-		seen[f.Name] = true
-		val := ""
-		tone := f.Tone
-		rawText := strings.TrimSpace(f.DisplayText())
-		if f.Kind == values.FieldTime || strings.HasSuffix(f.Name, "At") {
-			val = formatTurnTimestampPair(rawText, display)
-		} else if ref, ok := f.AsRef(); ok {
-			resolved := singleLineText(resolveFieldDisplay(rec, f, display))
-			if resolved != "" && resolved != ref.String() {
-				val = resolved + " (" + ref.String() + ")"
-			} else {
-				val = ref.String()
-			}
-		} else {
-			val = singleLineText(cardDetailValue(f.Value))
-		}
-		if val == "" || val == "—" {
-			continue
-		}
-		rows = append(rows, cardDetailRow{
-			id:    id + "/" + f.Name,
-			label: f.Name,
-			value: val,
-			tone:  tone,
-		})
-	}
-	if len(rows) == 0 {
-		return nil
-	}
-	return cardDetailLines(rows, cardLabelWidth(rows, width), true)
 }
 
 func promptDetailSectionHeading(id, title string, width int) []ochazukeui.ViewNode {
