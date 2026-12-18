@@ -40,6 +40,73 @@ type TurnDot struct {
 	URL     string   `json:"url,omitempty"`
 	Ref     Ref      `json:"ref"`
 	Actions []string `json:"actions,omitempty"`
+	Read    bool     `json:"read,omitempty"`
+}
+
+// ToMap serializes d into a pure JSON-safe Map.
+func (d TurnDot) ToMap() Map {
+	out := Map{
+		"id":      d.ID,
+		"dotKind": d.DotKind,
+		"icon":    d.Icon,
+		"tone":    d.Tone,
+		"label":   d.Label,
+		"title":   d.Title,
+		"read":    d.Read,
+	}
+	if d.Preview != "" {
+		out["preview"] = d.Preview
+	}
+	if d.Target != "" {
+		out["target"] = d.Target
+	}
+	if d.Path != "" {
+		out["path"] = d.Path
+	}
+	if d.URL != "" {
+		out["url"] = d.URL
+	}
+	if !d.Ref.IsZero() {
+		out["ref"] = Map{"kind": d.Ref.Kind, "id": d.Ref.ID}
+	}
+	if len(d.Actions) > 0 {
+		out["actions"] = append([]string(nil), d.Actions...)
+	}
+	return out
+}
+
+// TurnDotFromMap decodes a TurnDot from a pure Map.
+func TurnDotFromMap(m Map) TurnDot {
+	args := Args(m)
+	var ref Ref
+	switch raw := m["ref"].(type) {
+	case Ref:
+		ref = raw
+	case Map:
+		rArgs := Args(raw)
+		if k, id := rArgs.String("kind", ""), rArgs.String("id", ""); k != "" && id != "" {
+			ref = Ref{Kind: k, ID: id}
+		}
+	case string:
+		if parsed, ok := ParseRef(raw); ok {
+			ref = parsed
+		}
+	}
+	return TurnDot{
+		ID:      args.String("id", ""),
+		DotKind: args.String("dotKind", ""),
+		Icon:    args.String("icon", ""),
+		Tone:    args.String("tone", ""),
+		Label:   args.String("label", ""),
+		Title:   args.String("title", ""),
+		Preview: args.String("preview", ""),
+		Target:  args.String("target", ""),
+		Path:    args.String("path", ""),
+		URL:     args.String("url", ""),
+		Ref:     ref,
+		Actions: args.Strings("actions"),
+		Read:    args.Bool("read", false),
+	}
 }
 
 // RecordTurnDots decodes the TurnDot slice attached to a projected turn record.
@@ -110,6 +177,7 @@ func DotToRecord(dot TurnDot) Record {
 		"hasUrl":    dot.URL != "",
 		"hasPath":   dot.Path != "",
 		"hasRef":    !dot.Ref.IsZero(),
+		"read":      dot.Read,
 	}
 	id := dot.ID
 	if id == "" {

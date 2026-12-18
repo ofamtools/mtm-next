@@ -403,12 +403,22 @@ func (s *Service) dotsAndTagsForGroup(group turnGroup, idx *dotIndex, wantTags b
 		addRecs(idx.candidatesForGroup(group, s.currentTime()))
 	}
 
+	readDotSet := map[string]bool{}
+	for _, m := range members {
+		for _, id := range values.Args(m.Raw()).Strings("readDots") {
+			if trimmed := strings.TrimSpace(id); trimmed != "" {
+				readDotSet[trimmed] = true
+			}
+		}
+	}
+
 	dots := make([]values.TurnDot, 0, len(candidates))
 	for _, rec := range candidates {
 		if memberRefs[rec.Ref()] {
 			continue
 		}
 		if dot, ok := classifyTurnDot(rec, winnerRef, ownPane); ok {
+			dot.Read = readDotSet[dot.ID] || strings.EqualFold(fieldText(rec, "readStatus"), "read")
 			dots = append(dots, dot)
 		}
 	}

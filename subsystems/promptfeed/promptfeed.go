@@ -37,6 +37,7 @@ type Service struct {
 	paneCache         *paneTitleCache
 	filteredCache     map[string]filteredCacheEntry
 	countCache        map[string]int
+	filterCache       map[string][]values.Record
 	activePanes       []values.Record
 	activePanesLoaded bool
 }
@@ -66,6 +67,7 @@ func (s *Service) cacheState() (int64, bool, *paneTitleCache) {
 		s.paneCache = newPaneTitleCache()
 		s.filteredCache = map[string]filteredCacheEntry{}
 		s.countCache = map[string]int{}
+		s.filterCache = map[string][]values.Record{}
 		s.activePanes = nil
 		s.activePanesLoaded = false
 	}
@@ -155,6 +157,37 @@ func (s *Service) putActivePanes(rev int64, panes []values.Record) {
 	}
 	s.activePanes = slices.Clone(panes)
 	s.activePanesLoaded = true
+}
+
+func (s *Service) cachedFilterList(rev int64, key string) ([]values.Record, bool) {
+	if s == nil || rev == 0 {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cacheRev != rev || s.filterCache == nil {
+		return nil, false
+	}
+	rows, ok := s.filterCache[key]
+	if !ok {
+		return nil, false
+	}
+	return slices.Clone(rows), true
+}
+
+func (s *Service) putFilterList(rev int64, key string, rows []values.Record) {
+	if s == nil || rev == 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cacheRev != rev {
+		return
+	}
+	if s.filterCache == nil {
+		s.filterCache = map[string][]values.Record{}
+	}
+	s.filterCache[key] = slices.Clone(rows)
 }
 
 type turnGroup struct {
@@ -334,18 +367,20 @@ func turnStatusDedupeRank(status string) int {
 }
 
 type paneTitleCache struct {
-	mu         sync.Mutex
-	titles     map[string]string
-	taskIDs    map[string]string
-	loaded     map[string]bool
-	queriedAll bool
+	mu          sync.Mutex
+	titles      map[string]string
+	taskIDs     map[string]string
+	rootTaskIDs map[string]string
+	loaded      map[string]bool
+	queriedAll  bool
 }
 
 func newPaneTitleCache() *paneTitleCache {
 	return &paneTitleCache{
-		titles:  map[string]string{},
-		taskIDs: map[string]string{},
-		loaded:  map[string]bool{},
+		titles:      map[string]string{},
+		taskIDs:     map[string]string{},
+		rootTaskIDs: map[string]string{},
+		loaded:      map[string]bool{},
 	}
 }
 
@@ -462,4 +497,65 @@ func (c *paneTitleCache) taskIDOf(paneID string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.taskIDs[paneID]
+}
+
+func (c *paneTitleCache) resolveRootTaskID(reader values.GraphReader, taskID string) string {
+	id := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(taskID), taskKind+":"))
+	if id == "" {
+		return ""
+	}
+	if c == nil {
+		c = newPaneTitleCache()
+	}
+	c.mu.Lock()
+	if root, ok := c.rootTaskIDs[id]; ok {
+		c.mu.Unlock()
+		return root
+	}
+	c.mu.Unlock()
+
+	if reader == nil {
+		return id
+	}
+
+	curID := id
+	rootID := id
+	visited := map[string]bool{}
+	var chain []string
+	for curID != "" {
+		if visited[curID] {
+			break
+		}
+		visited[curID] = true
+		chain = append(chain, curID)
+
+		c.mu.Lock()
+		cachedRoot, hit := c.rootTaskIDs[curID]
+		c.mu.Unlock()
+		if hit {
+			rootID = cachedRoot
+			break
+		}
+
+		rec, err := reader.Load(values.Ref{Kind: taskKind, ID: curID})
+		if err != nil || rec.Ref().IsZero() {
+			rootID = curID
+			break
+		}
+		parentRef := recordRef(rec, "parent", taskKind)
+		parentID := strings.TrimSpace(parentRef.ID)
+		if parentRef.IsZero() || parentID == "" || parentID == curID || visited[parentID] {
+			rootID = curID
+			break
+		}
+		curID = parentID
+		rootID = curID
+	}
+
+	c.mu.Lock()
+	for _, seenID := range chain {
+		c.rootTaskIDs[seenID] = rootID
+	}
+	c.mu.Unlock()
+	return rootID
 }

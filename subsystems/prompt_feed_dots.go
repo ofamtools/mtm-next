@@ -262,17 +262,26 @@ func (p *Prototype) stepDotOpen(rs values.RunState, args values.Args) values.Run
 	targetRefStr := strings.TrimSpace(cmp.Or(args.String("targetRef", ""), dot.Field("targetRef").DisplayText()))
 
 	if dotKind == values.DotKindLink && url != "" {
-		return p.openExternalTarget(rs, url)
+		out := p.openExternalTarget(rs, url)
+		if out.Err() == nil {
+			out = p.markDotReadBestEffort(out, args, dot)
+		}
+		return out
 	}
 	if dotKind == values.DotKindFile && localPath != "" {
 		absPath, err := resolveAbsolutePath(localPath)
 		if err != nil {
 			return rs.Fail(err)
 		}
-		return p.openExternalTarget(rs, absPath)
+		out := p.openExternalTarget(rs, absPath)
+		if out.Err() == nil {
+			out = p.markDotReadBestEffort(out, args, dot)
+		}
+		return out
 	}
 	if targetRefStr != "" {
 		if ref, ok := values.ParseRef(targetRefStr); ok && !ref.IsZero() {
+			rs = p.markDotReadBestEffort(rs, args, dot)
 			screen := rs.Screen()
 			if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_card_overlay" {
 				screen = screen.Pop()
@@ -284,14 +293,22 @@ func (p *Prototype) stepDotOpen(rs values.RunState, args values.Args) values.Run
 		}
 	}
 	if url != "" {
-		return p.openExternalTarget(rs, url)
+		out := p.openExternalTarget(rs, url)
+		if out.Err() == nil {
+			out = p.markDotReadBestEffort(out, args, dot)
+		}
+		return out
 	}
 	if localPath != "" {
 		absPath, err := resolveAbsolutePath(localPath)
 		if err != nil {
 			return rs.Fail(err)
 		}
-		return p.openExternalTarget(rs, absPath)
+		out := p.openExternalTarget(rs, absPath)
+		if out.Err() == nil {
+			out = p.markDotReadBestEffort(out, args, dot)
+		}
+		return out
 	}
 	return rs.Fail(fmt.Errorf("artifact dot has no target to open"))
 }
@@ -317,7 +334,11 @@ func (p *Prototype) stepDotOpenBrowser(rs values.RunState, args values.Args) val
 			target = absPath
 		}
 	}
-	return p.openExternalTarget(rs, target)
+	out := p.openExternalTarget(rs, target)
+	if out.Err() == nil {
+		out = p.markDotReadBestEffort(out, args, dot)
+	}
+	return out
 }
 
 func (p *Prototype) stepDotReveal(rs values.RunState, args values.Args) values.RunState {
@@ -345,6 +366,7 @@ func (p *Prototype) stepDotReveal(rs values.RunState, args values.Args) values.R
 	if !res.OK() {
 		return rs.Fail(fmt.Errorf("reveal %s: %s", absPath, cmp.Or(res.Error, strings.TrimSpace(res.Stderr), fmt.Sprintf("exit %d", res.ExitCode))))
 	}
+	rs = p.markDotReadBestEffort(rs, args, dot)
 	return notify(rs.WithValue("", absPath), "Revealed "+absPath, "success")
 }
 
@@ -386,6 +408,7 @@ func (p *Prototype) stepDotCopyTarget(rs values.RunState, args values.Args) valu
 		return rs.Fail(err)
 	}
 	note, tone := p.copyToSystem(val)
+	rs = p.markDotReadBestEffort(rs, args, dot)
 	return notify(rs.WithValue("", text), "Copied "+text+note, tone)
 }
 
@@ -476,22 +499,38 @@ func (p *Prototype) stepPromptCardScroll(rs values.RunState, args values.Args) v
 	return rs.WithScreen(updated)
 }
 
-func (p *Prototype) stepPromptCardDotStep(rs values.RunState, dir values.Dir) values.RunState {
+func (p *Prototype) stepPromptCardDotDelta(rs values.RunState, delta int) values.RunState {
 	page, region := rs.Screen().Top().Page().FocusedLeaf()
 	if page.Route().View != "prompt_card_overlay" {
 		return rs
 	}
+	count := region.Nav().VisibleItems().Len()
+	if count == 0 {
+		return rs
+	}
+	dotActive := values.Args(region.ViewParams()).Bool("dotActive", false)
+	cur := region.Nav().Window().Cursor
+	var nextIdx int
+	if !dotActive {
+		if delta >= 0 {
+			nextIdx = 0
+		} else {
+			nextIdx = count - 1
+		}
+	} else {
+		nextIdx = (cur + delta + count) % count
+	}
 	updated := rs.Screen().UpdateRegion(region.ID(), func(r values.Region) values.Region {
-		r = r.Move(values.Motion{Direction: dir, Unit: values.UnitItem})
-		return r.WithViewParams(values.Map{"scrollOffset": -1})
+		r = moveRegionCursorToIndex(r, nextIdx)
+		return r.WithViewParams(values.Map{"dotActive": true, "scrollOffset": -1})
 	})
 	return rs.WithScreen(updated)
 }
 
 func (p *Prototype) stepPromptCardNextDot(rs values.RunState, _ values.Args) values.RunState {
-	return p.stepPromptCardDotStep(rs, values.DirDown)
+	return p.stepPromptCardDotDelta(rs, 1)
 }
 
 func (p *Prototype) stepPromptCardPrevDot(rs values.RunState, _ values.Args) values.RunState {
-	return p.stepPromptCardDotStep(rs, values.DirUp)
+	return p.stepPromptCardDotDelta(rs, -1)
 }

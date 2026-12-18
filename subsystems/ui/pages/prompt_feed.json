@@ -177,11 +177,7 @@
         "selectedTitle": "Task",
         "parameter": "tasks",
         "multiple": true,
-        "query": {
-          "kind": "task",
-          "sortBy": "updatedAt",
-          "desc": true
-        },
+        "projection": "promptFeed.activeTasks",
         "valueField": "id",
         "labelField": "title",
         "picker": "multi_picker",
@@ -197,10 +193,7 @@
         "selectedTitle": "Tag",
         "parameter": "tags",
         "multiple": true,
-        "query": {
-          "kind": "tag",
-          "sortBy": "title"
-        },
+        "projection": "promptFeed.activeTags",
         "valueField": "id",
         "labelField": "title",
         "picker": "multi_picker",
@@ -216,10 +209,7 @@
         "selectedTitle": "Harness",
         "parameter": "harnesses",
         "multiple": true,
-        "query": {
-          "kind": "harness",
-          "sortBy": "title"
-        },
+        "projection": "promptFeed.activeHarnesses",
         "valueField": "id",
         "labelField": "title",
         "picker": "multi_picker",
@@ -235,28 +225,9 @@
         "selectedTitle": "Status",
         "parameter": "statuses",
         "multiple": true,
-        "choices": [
-          {
-            "id": "running",
-            "title": "Running",
-            "value": "running"
-          },
-          {
-            "id": "done",
-            "title": "Done",
-            "value": "done"
-          },
-          {
-            "id": "needs_input",
-            "title": "Needs Input",
-            "value": "needs_input"
-          },
-          {
-            "id": "interrupted",
-            "title": "Interrupted",
-            "value": "interrupted"
-          }
-        ],
+        "projection": "promptFeed.activeStatuses",
+        "valueField": "id",
+        "labelField": "title",
         "picker": "multi_picker",
         "pickerMode": "multi-select-browse",
         "suffix": " ▾"

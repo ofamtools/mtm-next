@@ -20,6 +20,10 @@ func (p *Prototype) registerPromptFeedProjections() {
 	p.ui.RegisterCollectionProjection("promptFeed.pagination", p.projectPromptFeedPagination)
 	p.ui.RegisterCollectionProjection("promptFeed.activeFilters", p.projectPromptFeedActiveFilters)
 	p.ui.RegisterCollectionProjection("promptFeed.activePanes", p.projectPromptFeedActivePanes)
+	p.ui.RegisterCollectionProjection("promptFeed.activeTasks", p.projectPromptFeedActiveTasks)
+	p.ui.RegisterCollectionProjection("promptFeed.activeTags", p.projectPromptFeedActiveTags)
+	p.ui.RegisterCollectionProjection("promptFeed.activeHarnesses", p.projectPromptFeedActiveHarnesses)
+	p.ui.RegisterCollectionProjection("promptFeed.activeStatuses", p.projectPromptFeedActiveStatuses)
 }
 
 // registerPromptFeedSteps registers all Prompt Feed, Turn, and Artifact Dot verbs.
@@ -49,11 +53,18 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["turn.steer"] = p.stepTurnSteer
 	steps["turn.viewTerminal"] = p.stepTurnViewTerminal
 	steps["turn.star"] = p.stepTurnStar
+	steps["turn.renamePane"] = p.stepTurnRenamePane
+	steps["turn.tag"] = p.stepTurnTag
+	steps["turn.assignTask"] = p.stepTurnAssignTask
+	steps["turn.archive"] = p.stepTurnArchive
+	steps["turn.mark"] = p.stepTurnMark
+	steps["turn.toggleRead"] = p.stepTurnToggleRead
 	steps["dot.open"] = p.stepDotOpen
 	steps["dot.openBrowser"] = p.stepDotOpenBrowser
 	steps["dot.reveal"] = p.stepDotReveal
 	steps["dot.copyTarget"] = p.stepDotCopyTarget
 	steps["dot.pickAction"] = p.stepDotPickAction
+	steps["dot.toggleRead"] = p.stepDotToggleRead
 	steps["promptCard.scroll"] = p.stepPromptCardScroll
 	steps["promptCard.nextDot"] = p.stepPromptCardNextDot
 	steps["promptCard.prevDot"] = p.stepPromptCardPrevDot
@@ -663,12 +674,26 @@ func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args)
 	if err != nil {
 		return rs.Fail(err)
 	}
+	paneTurnCount := values.Args(turn.Raw()).Int("paneTurnCount", 0)
+	paneTurnIndex := values.Args(turn.Raw()).Int("paneTurnIndex", 0)
+	rs = p.markTurnReadStatus(rs, turn, "read")
+	if p.reader != nil {
+		if fresh, lerr := p.reader.Load(turn.Ref()); lerr == nil && !fresh.Ref().IsZero() {
+			turn = fresh
+		}
+	}
 	hydrated := p.promptFeedService().HydrateTurn(turn)
-	if cnt := values.Args(turn.Raw()).Int("paneTurnCount", 0); cnt > 0 {
+	if paneTurnCount > 0 {
 		raw := hydrated.Raw()
-		raw["paneTurnCount"] = cnt
-		raw["paneTurnIndex"] = values.Args(turn.Raw()).Int("paneTurnIndex", 0)
+		raw["paneTurnCount"] = paneTurnCount
+		raw["paneTurnIndex"] = paneTurnIndex
 		hydrated = hydrated.WithProperties(raw)
+	}
+	screen := rs.Screen()
+	if screen.Top().Page().Route().View == "prompt_feed" {
+		if refreshed, rerr := screen.RefreshTop(); rerr == nil {
+			screen = refreshed
+		}
 	}
 	ref := hydrated.Ref()
 	route := values.Route{View: "prompt_card_overlay", Ref: &ref, Params: values.Map{"turnRecord": hydrated}}
@@ -678,11 +703,11 @@ func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args)
 	}
 	page = page.WithRegions(func(r values.Region) values.Region {
 		if r.ViewKey() == "prompt.card.detail" {
-			return r.WithViewParams(values.Map{"turnRecord": hydrated})
+			return r.WithViewParams(values.Map{"turnRecord": hydrated, "dotActive": false})
 		}
 		return r
 	})
-	return rs.WithScreen(rs.Screen().Push(page))
+	return rs.WithScreen(screen.Push(page))
 }
 
 func (p *Prototype) stepPromptFeedPrevPage(rs values.RunState, _ values.Args) values.RunState {
@@ -797,6 +822,7 @@ func (p *Prototype) stepTurnViewTerminal(rs values.RunState, args values.Args) v
 	if err != nil {
 		return rs.Fail(err)
 	}
+	rs = p.markTurnReadStatus(rs, turn, "read")
 	paneRef, err := resolveTurnPaneRef(turn)
 	if err != nil {
 		return rs.Fail(err)
@@ -804,6 +830,11 @@ func (p *Prototype) stepTurnViewTerminal(rs values.RunState, args values.Args) v
 	screen := rs.Screen()
 	if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_card_overlay" {
 		screen = screen.Pop()
+	}
+	if screen.Top().Page().Route().View == "prompt_feed" {
+		if refreshed, rerr := screen.RefreshTop(); rerr == nil {
+			screen = refreshed
+		}
 	}
 	page, err := p.openPageForScreen(values.Route{View: "terminal_overlay", Ref: &paneRef})
 	if err != nil {

@@ -27,6 +27,17 @@ func buildPromptCardDetail(in values.ViewInput) (ochazukeui.ViewNode, error) {
 
 	turnRec, hasTurn := resolvePromptDetailTurn(in)
 	dots, selectedDot := resolvePromptDetailDots(in, turnRec, hasTurn)
+	dotActive := true
+	if raw, ok := in.Params["dotActive"]; ok && raw != nil {
+		dotActive = args.Bool("dotActive", true)
+	} else if in.Route != nil && in.Route.Params != nil {
+		if raw, ok := in.Route.Params["dotActive"]; ok && raw != nil {
+			dotActive = values.Args(in.Route.Params).Bool("dotActive", true)
+		}
+	}
+	if !dotActive {
+		selectedDot = -1
+	}
 
 	var children []ochazukeui.ViewNode
 	heroFocusID := id + "/hero/title"
@@ -152,6 +163,7 @@ func buildPromptCardDetail(in values.ViewInput) (ochazukeui.ViewNode, error) {
 		"view":        "prompt.card.detail",
 		"dotCount":    len(dots),
 		"selectedDot": selectedDot,
+		"dotActive":   dotActive,
 		"hasTurn":     hasTurn,
 	}
 	scroll := ochazukeui.ViewNode{
@@ -485,12 +497,19 @@ func buildPromptDetailDotRow(id string, dotRec values.Record, idx int, selected 
 		dotRec.Field("targetRef").DisplayText(),
 	)
 
+	isRead, _ := dotRec.Field("read").AsBool()
 	kindLabel := formatDotKindLabel(dotKind)
 	badgeLabel := " " + icon + " " + kindLabel + " "
+	badgeTone := tone
 	marker := ochazukeui.InlineRun{Text: "  ", Tone: "muted"}
 	titleTone := "title"
 	targetTone := "muted"
 	rowTone := ""
+	if isRead {
+		badgeTone = "dim"
+		titleTone = "dim"
+		targetTone = "dim"
+	}
 	if selected {
 		rowTone = "selected"
 		marker = ochazukeui.InlineRun{Text: "▸ ", Tone: "selected"}
@@ -499,11 +518,22 @@ func buildPromptDetailDotRow(id string, dotRec values.Record, idx int, selected 
 	}
 	runs := []ochazukeui.InlineRun{
 		marker,
-		{Kind: "badge", Label: badgeLabel, Tone: tone},
+		{Kind: "badge", Label: badgeLabel, Tone: badgeTone},
 		{Text: " " + title, Tone: titleTone},
 	}
 	if target != "" && target != title {
 		runs = append(runs, ochazukeui.InlineRun{Text: " — " + target, Tone: targetTone})
+	}
+	if isRead {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ✓ read ", Tone: "dim"},
+		)
+	} else {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " ● unread ", Tone: "info"},
+		)
 	}
 	plain, _, _ := ochazukeui.CompileInlineRuns(runs, -1)
 	return ochazukeui.ViewNode{
@@ -520,6 +550,7 @@ func buildPromptDetailDotRow(id string, dotRec values.Record, idx int, selected 
 			"dotIndex": idx,
 			"dotKind":  dotKind,
 			"selected": selected,
+			"read":     isRead,
 		},
 	}
 }

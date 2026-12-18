@@ -493,9 +493,22 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 	s = listKeys(t, p, back, "f")
 	assertViewLayer(t, s, "prompt_card_overlay", 1)
 	dotsRegion := promptFeedRegion(t, s, "content")
+	if values.Args(dotsRegion.ViewParams()).Bool("dotActive", true) {
+		t.Fatalf("initial flip should focus hero/card first (dotActive=false), got true")
+	}
 	dots := dotsRegion.Nav().Items().Items()
 	if len(dots) < 3 {
 		t.Fatalf("expected >= 3 dots on turn, got %d", len(dots))
+	}
+	// Pressing f inside prompt_card_overlay flips back closed to prompt_feed.
+	closedByF := listKeys(t, p, s, "f")
+	assertViewLayer(t, closedByF, "prompt_feed", 0)
+	// First tab enters dot #1 (dotActive=true, cursor=0).
+	enteredDot := listKeys(t, p, s, "tab")
+	enteredContent := promptFeedRegion(t, enteredDot, "content")
+	if !values.Args(enteredContent.ViewParams()).Bool("dotActive", false) || enteredContent.Nav().Window().Cursor != 0 {
+		t.Fatalf("first tab in flipped overlay = dotActive:%v cursor:%d, want true / 0",
+			values.Args(enteredContent.ViewParams()).Bool("dotActive", false), enteredContent.Nav().Window().Cursor)
 	}
 
 	// v from inside prompt_card_overlay opens terminal_overlay at Z=1 over prompt_feed, Esc returns to prompt_feed.
@@ -526,13 +539,13 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 		t.Fatalf("after gg scrollOffset = %d, want 0", off)
 	}
 
-	// Find link dot via tab, test O (openBrowser) and y (copyTarget).
+	// Find link dot via tab (1st tab enters dot 0, then linkIdx steps reach linkIdx), test O (openBrowser) and y (copyTarget).
 	linkIdx := slices.IndexFunc(dots, func(r values.Record) bool { return r.Field("dotKind").DisplayText() == values.DotKindLink })
 	if linkIdx < 0 {
 		t.Fatalf("link dot missing from %d dots", len(dots))
 	}
 	cur := s
-	for range linkIdx {
+	for range linkIdx + 1 {
 		cur = listKeys(t, p, cur, "tab")
 	}
 	cur = listKeys(t, p, cur, "O")
@@ -550,7 +563,7 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 		t.Fatalf("file dot missing from %d dots", len(dots))
 	}
 	curFile := s
-	for range fileIdx {
+	for range fileIdx + 1 {
 		curFile = listKeys(t, p, curFile, "tab")
 	}
 	curFile = listKeys(t, p, curFile, "R")
@@ -1724,5 +1737,261 @@ func TestPromptFeedNestedModelPickerHarnessModelSettings(t *testing.T) {
 	params = values.Args(s.ActiveRoute().Params)
 	if params.String("harness", "") != "" || params.String("model", "") != "" || params.String("reasoningLevel", "") != "" {
 		t.Fatalf("after Default (auto): params = %+v, want all empty", s.ActiveRoute().Params)
+	}
+}
+
+func TestPromptFeedActiveFiltersReadUnreadAndCardActions(t *testing.T) {
+	p, _, clip, _ := promptFeedPrototype(t)
+
+	rootTask := mustCreate(t, p.Records(), data.KindTask, values.Map{"title": "Platform Root"})
+	childTask := mustCreate(t, p.Records(), data.KindTask, values.Map{"title": "Child Subtask", "parent": rootTask.Ref()})
+	emptyTask := mustCreate(t, p.Records(), data.KindTask, values.Map{"title": "Unused Empty Task"})
+
+	usedTag := mustCreate(t, p.Records(), data.KindTag, values.Map{"title": "active-tag"})
+	unusedTag := mustCreate(t, p.Records(), data.KindTag, values.Map{"title": "unused-tag"})
+	unusedHarness := mustCreate(t, p.Records(), "harness", values.Map{"title": "Unused Harness"})
+
+	paneRunning := mustCreate(t, p.Records(), data.KindPane, values.Map{
+		"title":   "Working Pane",
+		"harness": "claude-fable",
+		"task":    childTask.Ref(),
+	})
+	paneDone := mustCreate(t, p.Records(), data.KindPane, values.Map{
+		"title":   "Finished Pane",
+		"harness": "codex-sol",
+	})
+
+	runningTurn := mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title":      "Still running",
+		"prompt":     "Implement feature",
+		"response":   "Working on it...",
+		"pane":       paneRunning.Ref(),
+		"harness":    "claude-fable",
+		"turnStatus": "running",
+		"createdAt":  "2026-12-17T10:00:00Z",
+	})
+	if _, err := runningTurn.Relate(data.RelTag, usedTag.Ref()); err != nil {
+		t.Fatalf("relate usedTag: %v", err)
+	}
+
+	doneTurn := mustCreate(t, p.Records(), data.KindTurn, values.Map{
+		"title":      "Completed work",
+		"prompt":     "Audit prompt feed",
+		"response":   "Completed audit and opened PR.",
+		"pane":       paneDone.Ref(),
+		"harness":    "codex-sol",
+		"turnStatus": "done",
+		"createdAt":  "2026-12-17T12:00:00Z",
+	})
+	linkCtx := mustCreate(t, p.Records(), data.KindContext, values.Map{
+		"title":       "PR #501",
+		"contextKind": "url",
+		"value":       "https://example.com/pr/501",
+	})
+	if _, err := linkCtx.Relate(data.RelSpawnedBy, doneTurn.Ref()); err != nil {
+		t.Fatalf("relate linkCtx: %v", err)
+	}
+
+	setSetting(t, p, "promptFeed.fitViewport", false)
+	s := openPromptFeed(t, p)
+
+	openFilterValues := func(sc values.Screen, controlID string) []string {
+		t.Helper()
+		controls := promptFeedRegion(t, sc, "controls")
+		idx := slices.IndexFunc(controls.Nav().Items().Items(), func(r values.Record) bool {
+			return r.Ref().ID == controlID
+		})
+		if idx < 0 {
+			t.Fatalf("control %q not found", controlID)
+		}
+		sc = sc.FocusRegion(sc.Top().Page().Route().Key() + "/controls")
+		cur := promptFeedRegion(t, sc, "controls").Nav().Window().Cursor
+		for cur < idx {
+			sc = listKeys(t, p, sc, "l")
+			cur++
+		}
+		for cur > idx {
+			sc = listKeys(t, p, sc, "h")
+			cur--
+		}
+		picker := listKeys(t, p, sc, "enter")
+		assertViewLayer(t, picker, "multi_picker", 1)
+		var ids []string
+		for _, rec := range picker.Top().Page().Regions()[0].Nav().Items().Items() {
+			val := strings.TrimSpace(rec.Field("value").DisplayText())
+			if val == "" {
+				val = rec.Ref().ID
+			}
+			ids = append(ids, val)
+		}
+		return ids
+	}
+
+	// 1. Non-empty filters: tasks (root only; child & empty excluded; root matches child-task turn), tags, harnesses, statuses.
+	taskVals := openFilterValues(s, "tasks")
+	if !slices.Contains(taskVals, rootTask.Ref().ID) {
+		t.Fatalf("tasks filter missing root task %s: %v", rootTask.Ref().ID, taskVals)
+	}
+	if slices.Contains(taskVals, emptyTask.Ref().ID) || slices.Contains(taskVals, childTask.Ref().ID) {
+		t.Fatalf("tasks filter should exclude empty (%s) and child (%s) tasks: %v", emptyTask.Ref().ID, childTask.Ref().ID, taskVals)
+	}
+	filteredByRoot := runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "tasks", "value": []string{rootTask.Ref().ID}})
+	rootFeedItems := promptFeedRegion(t, filteredByRoot, "feed").Nav().Items().Items()
+	if len(rootFeedItems) != 1 || rootFeedItems[0].Ref() != runningTurn.Ref() {
+		t.Fatalf("selecting root task returned %v, want only child-task turn %s", rootFeedItems, runningTurn.Ref())
+	}
+
+	tagVals := openFilterValues(s, "tags")
+	if !slices.Contains(tagVals, usedTag.Ref().ID) || slices.Contains(tagVals, unusedTag.Ref().ID) {
+		t.Fatalf("tags filter = %v, want %s and exclude %s", tagVals, usedTag.Ref().ID, unusedTag.Ref().ID)
+	}
+
+	harnessVals := openFilterValues(s, "harnesses")
+	if !slices.Contains(harnessVals, "claude-fable") || !slices.Contains(harnessVals, "codex-sol") {
+		t.Fatalf("harnesses filter = %v, want claude-fable and codex-sol", harnessVals)
+	}
+	if slices.Contains(harnessVals, "gemini") || slices.Contains(harnessVals, unusedHarness.Ref().ID) {
+		t.Fatalf("harnesses filter unexpectedly included unused harness: %v", harnessVals)
+	}
+
+	statusVals := openFilterValues(s, "statuses")
+	if !slices.Contains(statusVals, "running") || !slices.Contains(statusVals, "done") {
+		t.Fatalf("statuses filter = %v, want running and done", statusVals)
+	}
+	if slices.Contains(statusVals, "interrupted") || slices.Contains(statusVals, "needs_input") {
+		t.Fatalf("statuses filter unexpectedly included unused status: %v", statusVals)
+	}
+
+	// 2. Turn read/unread lifecycle.
+	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+	// Card 0 is doneTurn (12:00), Card 1 is runningTurn (10:00).
+	sel0, _ := promptFeedRegion(t, s, "feed").Selected()
+	if sel0.Ref() != doneTurn.Ref() {
+		t.Fatalf("card 0 = %s, want doneTurn %s", sel0.Ref(), doneTurn.Ref())
+	}
+	// Running turn is NOT marked read when toggled (u).
+	onRunning := listKeys(t, p, s, "j", "u")
+	if savedRunning, err := p.Records().Load(runningTurn.Ref()); err != nil || strings.EqualFold(savedRunning.Field("readStatus").DisplayText(), "read") {
+		t.Fatalf("running turn was marked read on u: err=%v readStatus=%q", err, savedRunning.Field("readStatus").DisplayText())
+	}
+	s = listKeys(t, p, onRunning, "k") // back to doneTurn
+
+	// Finished turn starts unread.
+	if initialDone, err := p.Records().Load(doneTurn.Ref()); err != nil || strings.EqualFold(initialDone.Field("readStatus").DisplayText(), "read") {
+		t.Fatalf("doneTurn should start unread: err=%v readStatus=%q", err, initialDone.Field("readStatus").DisplayText())
+	}
+	// Flipping (f) marks turn read AND opens with dotActive=false (hero focused); f again flips back closed.
+	flipped := listKeys(t, p, s, "f")
+	assertViewLayer(t, flipped, "prompt_card_overlay", 1)
+	if values.Args(promptFeedRegion(t, flipped, "content").ViewParams()).Bool("dotActive", true) {
+		t.Fatalf("flipped overlay should open with dotActive=false (hero focused)")
+	}
+	if afterFlip, err := p.Records().Load(doneTurn.Ref()); err != nil || afterFlip.Field("readStatus").DisplayText() != "read" {
+		t.Fatalf("flip (f) did not mark doneTurn read: err=%v readStatus=%q", err, afterFlip.Field("readStatus").DisplayText())
+	}
+	s = listKeys(t, p, flipped, "f")
+	assertViewLayer(t, s, "prompt_feed", 0)
+
+	// u toggles read -> unread, and u again toggles unread -> read!
+	s = listKeys(t, p, s, "u")
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || rec.Field("readStatus").DisplayText() != "unread" {
+		t.Fatalf("first u did not mark doneTurn unread: err=%v readStatus=%q", err, rec.Field("readStatus").DisplayText())
+	}
+	s = listKeys(t, p, s, "u")
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || rec.Field("readStatus").DisplayText() != "read" {
+		t.Fatalf("second u did not mark doneTurn read: err=%v readStatus=%q", err, rec.Field("readStatus").DisplayText())
+	}
+	// Toggle back to unread, then open live terminal (v) -> marks read!
+	s = listKeys(t, p, s, "u")
+	termOverlay := listKeys(t, p, s, "v")
+	assertViewLayer(t, termOverlay, "terminal_overlay", 1)
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || rec.Field("readStatus").DisplayText() != "read" {
+		t.Fatalf("v (viewTerminal) did not mark unread turn read: err=%v readStatus=%q", err, rec.Field("readStatus").DisplayText())
+	}
+	s = listKeys(t, p, termOverlay, "esc")
+	assertViewLayer(t, s, "prompt_feed", 0)
+
+	// 3. Dot read/unread lifecycle.
+	dotOverlay := listKeys(t, p, s, "f", "tab")
+	assertViewLayer(t, dotOverlay, "prompt_card_overlay", 1)
+	content := promptFeedRegion(t, dotOverlay, "content")
+	if !values.Args(content.ViewParams()).Bool("dotActive", false) {
+		t.Fatalf("tab in flipped overlay did not activate dot focus")
+	}
+	dotRec, ok := content.Selected()
+	if !ok {
+		t.Fatalf("expected dot selected after tab")
+	}
+	if isRead, _ := dotRec.Field("read").AsBool(); isRead {
+		t.Fatalf("dot should start unread")
+	}
+	dotID := dotRec.Ref().ID
+	// y (copy) marks dot read!
+	dotOverlay = listKeys(t, p, dotOverlay, "y")
+	if clip.text != "https://example.com/pr/501" {
+		t.Fatalf("y copied %q, want PR URL", clip.text)
+	}
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || !slices.Contains(values.Args(rec.Raw()).Strings("readDots"), dotID) {
+		t.Fatalf("y did not persist dot %q in readDots: err=%v readDots=%v", dotID, err, values.Args(rec.Raw()).Strings("readDots"))
+	}
+	if selDot, _ := promptFeedRegion(t, dotOverlay, "content").Selected(); func() bool { r, _ := selDot.Field("read").AsBool(); return !r }() {
+		t.Fatalf("dot record in overlay not refreshed as read=true after y")
+	}
+	// u toggles dot read -> unread, and u again toggles unread -> read!
+	dotOverlay = listKeys(t, p, dotOverlay, "u")
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || slices.Contains(values.Args(rec.Raw()).Strings("readDots"), dotID) {
+		t.Fatalf("u did not remove dot %q from readDots: err=%v readDots=%v", dotID, err, values.Args(rec.Raw()).Strings("readDots"))
+	}
+	if selDot, _ := promptFeedRegion(t, dotOverlay, "content").Selected(); func() bool { r, _ := selDot.Field("read").AsBool(); return r }() {
+		t.Fatalf("dot record in overlay still read=true after u")
+	}
+	dotOverlay = listKeys(t, p, dotOverlay, "u")
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || !slices.Contains(values.Args(rec.Raw()).Strings("readDots"), dotID) {
+		t.Fatalf("second u did not re-add dot %q to readDots: err=%v readDots=%v", dotID, err, values.Args(rec.Raw()).Strings("readDots"))
+	}
+	s = listKeys(t, p, dotOverlay, "f")
+	assertViewLayer(t, s, "prompt_feed", 0)
+
+	// 4. Card actions: e (rename pane), A (assign root task), T (Task Outline), m (mark), a (archive).
+	renameModal := listKeys(t, p, s, "e")
+	assertViewLayer(t, renameModal, "arguments", 1)
+	renameModal = listKeys(t, p, renameModal, "ctrl+u")
+	renameModal = searchType(t, p, renameModal, "Renamed Worker")
+	s = listKeys(t, p, renameModal, "enter")
+	assertViewLayer(t, s, "prompt_feed", 0)
+	if renamedPane, err := p.Records().Load(paneDone.Ref()); err != nil || renamedPane.Field("title").DisplayText() != "Renamed Worker" {
+		t.Fatalf("e did not rename pane: err=%v title=%q", err, renamedPane.Field("title").DisplayText())
+	}
+
+	assignPicker := listKeys(t, p, s, "A")
+	assertViewLayer(t, assignPicker, "modal.picker", 1)
+	if title := values.Args(assignPicker.Top().Page().Route().Params).String("title", ""); !strings.HasPrefix(title, "Assign root task") {
+		t.Fatalf("A picker title = %q, want prefix 'Assign root task'", title)
+	}
+	s = listKeys(t, p, assignPicker, "esc")
+	assertViewLayer(t, s, "prompt_feed", 0)
+
+	outlineModal := listKeys(t, p, s, "T")
+	assertViewLayer(t, outlineModal, "modal_outline", 1)
+	s = listKeys(t, p, outlineModal, "esc")
+	assertViewLayer(t, s, "prompt_feed", 0)
+
+	s = listKeys(t, p, s, "m")
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || rec.Field("markStatus").DisplayText() != "marked" {
+		t.Fatalf("m did not mark doneTurn: err=%v markStatus=%q", err, rec.Field("markStatus").DisplayText())
+	}
+	s = listKeys(t, p, s, "m")
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || rec.Field("markStatus").DisplayText() != "unmarked" {
+		t.Fatalf("second m did not unmark doneTurn: err=%v markStatus=%q", err, rec.Field("markStatus").DisplayText())
+	}
+
+	confirm := listKeys(t, p, s, "a")
+	if confirm.Top().Z() == 1 && confirm.ActiveRoute().View == "modal.picker" {
+		s = listKeys(t, p, confirm, "j", "enter")
+	} else {
+		s = confirm
+	}
+	if rec, err := p.Records().Load(doneTurn.Ref()); err != nil || rec.Field("archiveStatus").DisplayText() != "archived" {
+		t.Fatalf("a did not archive doneTurn: err=%v archiveStatus=%q", err, rec.Field("archiveStatus").DisplayText())
 	}
 }

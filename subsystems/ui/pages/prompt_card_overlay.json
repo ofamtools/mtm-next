@@ -23,6 +23,7 @@
       },
       "viewParams": {
         "edgeWrap": false,
+        "dotActive": false,
         "scrollOffset": 0,
         "regionBorder": false,
         "queryHeader": "none"

@@ -388,7 +388,7 @@ func (s *Service) computeFilteredGroups(
 				if !allowedTaggedTurns[rec.Ref().ID] {
 					continue
 				}
-			} else if !s.matchesTags(rec.Ref(), tagSet) {
+			} else if !s.matchesTags(rec, tagSet) {
 				continue
 			}
 		}
@@ -456,6 +456,8 @@ func (s *Service) resolveTaggedTurnIDs(wanted map[string]bool) (map[string]bool,
 		return nil, false
 	}
 	allowed := map[string]bool{}
+	taggedPanes := map[string]bool{}
+	paneQuerySet := map[string]bool{}
 	for _, tag := range tagSet.Items() {
 		if !tagMatchesWanted(tag, wanted) {
 			continue
@@ -465,8 +467,39 @@ func (s *Service) resolveTaggedTurnIDs(wanted map[string]bool) (map[string]bool,
 			return nil, false
 		}
 		for _, edge := range edges {
-			if edge.Target.Kind == turnKind && edge.Target.ID != "" {
+			if edge.Target.ID == "" {
+				continue
+			}
+			switch edge.Target.Kind {
+			case turnKind:
 				allowed[edge.Target.ID] = true
+			case paneKind:
+				taggedPanes[strings.ToLower(edge.Target.ID)] = true
+				paneQuerySet[edge.Target.ID] = true
+			}
+		}
+	}
+	if len(taggedPanes) > 0 {
+		var paneTurns []values.Record
+		if len(paneQuerySet) <= maxMultiPanePushdown {
+			items, _, qerr := s.queryTurnsByPanes(paneQuerySet)
+			if qerr != nil {
+				return nil, false
+			}
+			paneTurns = items
+		} else {
+			all, qerr := s.reader.Query(values.QuerySpec{Kind: turnKind})
+			if qerr != nil {
+				return nil, false
+			}
+			paneTurns = all.Items()
+		}
+		for _, rec := range paneTurns {
+			if rec.Ref().ID == "" || strings.EqualFold(fieldText(rec, "archiveStatus"), "archived") {
+				continue
+			}
+			if pRef := turnPaneRef(rec); !pRef.IsZero() && taggedPanes[strings.ToLower(pRef.ID)] {
+				allowed[rec.Ref().ID] = true
 			}
 		}
 	}
@@ -601,17 +634,37 @@ func filterCacheKey(spec QueryFilterSpec, now time.Time) string {
 }
 
 func matchesTaskFilter(reader values.GraphReader, paneTitles *paneTitleCache, rec values.Record, wanted map[string]bool) bool {
-	if taskRef := recordTaskRef(rec); !taskRef.IsZero() && wanted[strings.ToLower(taskRef.ID)] {
+	if taskRef := recordTaskRef(rec); !taskRef.IsZero() {
+		if wanted[strings.ToLower(taskRef.ID)] {
+			return true
+		}
+		if rootID := paneTitles.resolveRootTaskID(reader, taskRef.ID); rootID != "" && wanted[strings.ToLower(rootID)] {
+			return true
+		}
+	}
+	if paneTaskID := resolvePaneTaskID(reader, paneTitles, rec); paneTaskID != "" {
+		if wanted[strings.ToLower(paneTaskID)] {
+			return true
+		}
+		if rootID := paneTitles.resolveRootTaskID(reader, paneTaskID); rootID != "" && wanted[strings.ToLower(rootID)] {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) matchesTags(rec values.Record, wanted map[string]bool) bool {
+	if s.matchesTagsRef(rec.Ref(), wanted) {
 		return true
 	}
-	if paneTaskID := resolvePaneTaskID(reader, paneTitles, rec); paneTaskID != "" && wanted[strings.ToLower(paneTaskID)] {
+	if paneRef := turnPaneRef(rec); !paneRef.IsZero() && s.matchesTagsRef(paneRef, wanted) {
 		return true
 	}
 	return false
 }
 
-func (s *Service) matchesTags(turnRef values.Ref, wanted map[string]bool) bool {
-	tags, err := s.reader.Related(turnRef, tagKind)
+func (s *Service) matchesTagsRef(ref values.Ref, wanted map[string]bool) bool {
+	tags, err := s.reader.Related(ref, tagKind)
 	if err != nil {
 		return false
 	}

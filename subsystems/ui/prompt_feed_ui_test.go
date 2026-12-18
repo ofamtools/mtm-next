@@ -1074,7 +1074,7 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 		"paneTurnCount":           4,
 	}, nil, nil)
 
-	doneSingleTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-done"}, schema, values.Map{
+	doneUnreadTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-done"}, schema, values.Map{
 		"prompt":                  "Completed single turn",
 		"response":                "Finished cleanly.",
 		"turnStatus":              "done",
@@ -1083,7 +1083,17 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 		"paneTurnCount":           1,
 	}, nil, nil)
 
-	set := values.NewRecordSet([]values.Record{workingTurn, doneSingleTurn}, nil)
+	doneReadTurn := values.NewRecord(values.Ref{Kind: "turn", ID: "t-read"}, schema, values.Map{
+		"prompt":                  "Already read turn",
+		"response":                "Read and acknowledged.",
+		"turnStatus":              "done",
+		"readStatus":              "read",
+		"pane":                    values.Ref{Kind: "pane", ID: "p-read"},
+		values.TurnPaneTitleField: "Quiet Worker",
+		"paneTurnCount":           1,
+	}, nil, nil)
+
+	set := values.NewRecordSet([]values.Record{workingTurn, doneUnreadTurn, doneReadTurn}, nil)
 	node, err := views.Build("cards", values.ViewInput{
 		Set: &set,
 		Params: values.Map{
@@ -1097,8 +1107,8 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build cards: %v", err)
 	}
-	if len(node.Children) != 2 {
-		t.Fatalf("cards count = %d, want 2", len(node.Children))
+	if len(node.Children) != 3 {
+		t.Fatalf("cards count = %d, want 3", len(node.Children))
 	}
 
 	workCard := node.Children[0]
@@ -1114,6 +1124,9 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 	for _, r := range workRuns {
 		if r.Kind == "badge" && r.Label == " ▶ Working… " && r.Tone == "success" {
 			foundWorkingBadge = true
+		}
+		if r.Kind == "badge" && r.Label == " ● Unread " {
+			t.Errorf("working card must NOT show ● Unread badge (mutually exclusive): %+v", workRuns)
 		}
 		if r.Kind == "badge" && r.Label == " ◀ 1/4 " && r.Tone == "muted" {
 			foundTurnCountBadge = true
@@ -1132,15 +1145,157 @@ func TestPromptFeedWorkingBorderBadgeAndPaneTurnCount(t *testing.T) {
 		t.Errorf("oldest-history paging badge = (%q, %q, %v), want (' 4/4 ▶ ', 'info', true)", lbl, tone, ok)
 	}
 
-	doneCard := node.Children[1]
-	if got, exists := doneCard.Props["cardBorder"]; exists {
-		t.Errorf("non-working card should not set cardBorder override, got %v", got)
+	unreadCard := node.Children[1]
+	if got := unreadCard.Props["cardBorder"]; got != "thick" {
+		t.Errorf("unread done cardBorder = %v, want thick", got)
 	}
-	doneHead, _, _ := ochazukeui.CompileInlineRuns(doneCard.Props["titleRuns"].([]ochazukeui.InlineRun), -1)
-	if strings.Contains(doneHead, "Working…") {
-		t.Errorf("done card should not show Working… badge: %q", doneHead)
+	unreadRuns := unreadCard.Props["titleRuns"].([]ochazukeui.InlineRun)
+	unreadHead, _, _ := ochazukeui.CompileInlineRuns(unreadRuns, -1)
+	if strings.Contains(unreadHead, "Working…") {
+		t.Errorf("done card should not show Working… badge: %q", unreadHead)
 	}
-	if strings.Contains(doneHead, "1 turns") {
-		t.Errorf("single-turn pane should omit turns pill: %q", doneHead)
+	if !strings.Contains(unreadHead, "● Unread") {
+		t.Errorf("unread done card missing ● Unread badge: %q", unreadHead)
+	}
+	if strings.Contains(unreadHead, "1 turns") {
+		t.Errorf("single-turn pane should omit turns pill: %q", unreadHead)
+	}
+
+	readCard := node.Children[2]
+	if got, exists := readCard.Props["cardBorder"]; exists {
+		t.Errorf("read done card should not set cardBorder override, got %v", got)
+	}
+	readRuns := readCard.Props["titleRuns"].([]ochazukeui.InlineRun)
+	readHead, _, _ := ochazukeui.CompileInlineRuns(readRuns, -1)
+	if strings.Contains(readHead, "● Unread") {
+		t.Errorf("read done card should not show ● Unread badge: %q", readHead)
+	}
+	foundMutedTitle := false
+	for _, r := range readRuns {
+		if r.Text == "Quiet Worker" && r.Tone == "muted" {
+			foundMutedTitle = true
+		}
+	}
+	if !foundMutedTitle {
+		t.Errorf("read done card title should render in muted tone, runs=%+v", readRuns)
+	}
+}
+
+func TestPromptFeedDotReadDimmingAndDetailHeroFirstFocus(t *testing.T) {
+	views := NewViewRegistry(nil)
+	schema := turnSchemaForTest()
+
+	dots := []values.TurnDot{
+		{ID: "d-unread", DotKind: values.DotKindDocument, Icon: "D", Tone: "success", Label: "Document", Title: "Fresh Spec.md", Read: false},
+		{ID: "d-read", DotKind: values.DotKindLink, Icon: "↗", Tone: "info", Label: "Link", Title: "Old PR", URL: "https://example.com/pr/1", Read: true},
+	}
+	turnRec := values.NewRecord(values.Ref{Kind: "turn", ID: "t-dots"}, schema, values.Map{
+		"prompt":                  "Review dots read/unread state",
+		"response":                "Attached two artifacts.",
+		"turnStatus":              "done",
+		"readStatus":              "read",
+		values.TurnPaneTitleField: "Worker",
+		values.TurnDotsField:      dots,
+	}, nil, nil)
+
+	set := values.NewRecordSet([]values.Record{turnRec}, nil)
+	cardsNode, err := views.Build("cards", values.ViewInput{
+		Set: &set,
+		Params: values.Map{
+			"id":            "pf",
+			"width":         100,
+			"promptLines":   2,
+			"responseLines": 3,
+			"dotsRow":       true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build cards: %v", err)
+	}
+	var dotRuns []ochazukeui.InlineRun
+	for _, ch := range cardsNode.Children[0].Children {
+		if ch.Facts["cardPart"] == "dots" {
+			dotRuns, _ = ch.Props["runs"].([]ochazukeui.InlineRun)
+		}
+	}
+	var sawUnreadVivid, sawReadDim bool
+	for _, r := range dotRuns {
+		if r.Text == "D" && r.Tone == "success" {
+			sawUnreadVivid = true
+		}
+		if r.Text == "↗" && r.Tone == "dim" {
+			sawReadDim = true
+		}
+	}
+	if !sawUnreadVivid || !sawReadDim {
+		t.Errorf("dot row tones: unreadVivid=%v readDim=%v, runs=%+v", sawUnreadVivid, sawReadDim, dotRuns)
+	}
+
+	// Focused read dot shows ✓ read badge and [u] read/unread hint in inline detail panel.
+	focusedCards, err := views.Build("cards", values.ViewInput{
+		Set: &set,
+		Params: values.Map{
+			"id":            "pf",
+			"width":         100,
+			"promptLines":   2,
+			"responseLines": 3,
+			"dotsRow":       true,
+			"dotFocusTurn":  "t-dots",
+			"dotFocusIdx":   1,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build focused cards: %v", err)
+	}
+	focusedJSON := jsonOf(t, focusedCards.Children[0])
+	if !strings.Contains(focusedJSON, "✓ read") || !strings.Contains(focusedJSON, "[u]") || !strings.Contains(focusedJSON, "read/unread") {
+		t.Errorf("inline dot detail missing read badge or [u] hint: %s", focusedJSON)
+	}
+
+	// prompt.card.detail with dotActive: false focuses hero (selectedDot == -1) instead of dot 0,
+	// and dims read dots while keeping unread dots vivid.
+	dotRecords := []values.Record{values.DotToRecord(dots[0]), values.DotToRecord(dots[1])}
+	nav := values.NewNav("Dots", values.NewRecordSet(dotRecords, nil))
+	detailNode, err := views.Build("prompt.card.detail", values.ViewInput{
+		Nav: &nav,
+		Params: values.Map{
+			"id":         "detail",
+			"width":      96,
+			"turnRecord": turnRec,
+			"dotActive":  false,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build prompt.card.detail dotActive=false: %v", err)
+	}
+	if detailNode.Props["focusTarget"] != "detail/hero/title" {
+		t.Errorf("dotActive=false focusTarget = %v, want detail/hero/title", detailNode.Props["focusTarget"])
+	}
+	if detailNode.Facts["selectedDot"] != -1 {
+		t.Errorf("dotActive=false selectedDot = %v, want -1", detailNode.Facts["selectedDot"])
+	}
+	dot0, ok0 := findNode(detailNode, "detail/dot/0")
+	dot1, ok1 := findNode(detailNode, "detail/dot/1")
+	if !ok0 || !ok1 {
+		t.Fatalf("missing detail dot rows: ok0=%v ok1=%v", ok0, ok1)
+	}
+	if dot0.Facts["selected"] != false || dot1.Facts["selected"] != false {
+		t.Errorf("no dot should be selected when dotActive=false: dot0=%v dot1=%v", dot0.Facts, dot1.Facts)
+	}
+	if txt0, _ := dot0.Props["text"].(string); !strings.Contains(txt0, "● unread") {
+		t.Errorf("unread detail dot missing ● unread badge: %q", txt0)
+	}
+	if txt1, _ := dot1.Props["text"].(string); !strings.Contains(txt1, "✓ read") {
+		t.Errorf("read detail dot missing ✓ read badge: %q", txt1)
+	}
+	runs1, _ := dot1.Props["runs"].([]ochazukeui.InlineRun)
+	foundDimBadge := false
+	for _, r := range runs1 {
+		if r.Kind == "badge" && strings.Contains(r.Label, "Link") && r.Tone == "dim" {
+			foundDimBadge = true
+		}
+	}
+	if !foundDimBadge {
+		t.Errorf("read detail dot kind badge should be dimmed to tone=dim, runs=%+v", runs1)
 	}
 }

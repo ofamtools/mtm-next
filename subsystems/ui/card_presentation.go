@@ -117,6 +117,12 @@ func isTurnWorking(rec values.Record) bool {
 	return strings.EqualFold(strings.TrimSpace(rec.Field("turnStatus").DisplayText()), "running")
 }
 
+func isTurnUnread(rec values.Record) bool {
+	return rec.Kind() == "turn" &&
+		!isTurnWorking(rec) &&
+		!strings.EqualFold(strings.TrimSpace(rec.Field("readStatus").DisplayText()), "read")
+}
+
 func cardAccentAndBg(rec values.Record, spec values.CardSpec, colorBy string) (accent, bg string) {
 	if isRecordStarred(rec) {
 		return "warning", spec.BgColor
@@ -271,8 +277,11 @@ func buildPresentationCard(
 		"cardPages":  totalFaces,
 		"expanded":   expanded,
 	}
-	if isTurnWorking(rec) {
+	switch {
+	case isTurnWorking(rec):
 		props["cardBorder"] = "double"
+	case isTurnUnread(rec):
+		props["cardBorder"] = "thick"
 	}
 	return ochazukeui.ViewNode{
 		ID:        cid,
