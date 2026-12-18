@@ -282,6 +282,17 @@ func (r Region) CloseInput() Region { r.input = nil; return r }
 // The regular filtering and selection flow applies when it finds no choice.
 func (r Region) WithFilterChoiceResolver(resolve func(string) (Record, bool)) Region {
 	r.nav.resolveFilterChoice = resolve
+	r.nav.appendFilterChoice = false
+	r.nav = r.nav.withFilter(r.nav.Filter(), true)
+	return r
+}
+
+// WithFilterAppendChoiceResolver gives an inline filter an optional choice
+// appended after matching rows (for example, creating a record from the typed
+// filter query). Regular filtering stays intact alongside the appended option.
+func (r Region) WithFilterAppendChoiceResolver(resolve func(string) (Record, bool)) Region {
+	r.nav.resolveFilterChoice = resolve
+	r.nav.appendFilterChoice = true
 	r.nav = r.nav.withFilter(r.nav.Filter(), true)
 	return r
 }

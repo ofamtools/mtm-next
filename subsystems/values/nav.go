@@ -86,6 +86,7 @@ type Nav struct {
 
 	resolveFilterChoice func(string) (Record, bool)
 	filterChoice        Record
+	appendFilterChoice  bool
 
 	visible       RecordSet
 	visibleGroups []Group
@@ -499,7 +500,7 @@ func (n Nav) projectItems(set RecordSet, filter bool) RecordSet {
 func (n Nav) rebuild() Nav {
 	n.edgeArmed = ""
 	n.visibleGroups = nil
-	if !n.filterChoice.Ref().IsZero() {
+	if !n.filterChoice.Ref().IsZero() && !n.appendFilterChoice {
 		n.visible = NewRecordSet([]Record{n.filterChoice}, nil)
 		return n.updateMatches().normalizeWindow()
 	}
@@ -512,7 +513,7 @@ func (n Nav) rebuild() Nav {
 			n.visibleGroups = n.groupItems(n.visible, "", n.groupFields)
 			n.visible = n.openGroupItems()
 		}
-		return n.updateMatches().normalizeWindow()
+		return n.appendChoiceRow().updateMatches().normalizeWindow()
 	case len(n.groups) > 0 && (n.sections || len(n.groupFields) == 0):
 		for _, group := range n.groups {
 			n.visibleGroups = append(n.visibleGroups, n.sectionGroups(group)...)
@@ -521,10 +522,19 @@ func (n Nav) rebuild() Nav {
 		n.visibleGroups = n.groupItems(n.projectItems(items, true), "", n.groupFields)
 	default:
 		n.visible = n.projectItems(items, true)
-		return n.updateMatches().normalizeWindow()
+		return n.appendChoiceRow().updateMatches().normalizeWindow()
 	}
 	n.visible = n.openGroupItems()
-	return n.updateMatches().normalizeWindow()
+	return n.appendChoiceRow().updateMatches().normalizeWindow()
+}
+
+func (n Nav) appendChoiceRow() Nav {
+	if !n.appendFilterChoice || n.filterChoice.Ref().IsZero() {
+		return n
+	}
+	rows := append(slices.Clone(n.visible.Items()), n.filterChoice)
+	n.visible = NewRecordSet(rows, nil)
+	return n
 }
 
 type visibleSection struct {
@@ -708,6 +718,7 @@ func (n Nav) refresh(fresh Nav) Nav {
 	fresh = n.adoptPanes(fresh)
 	fresh.keepFilterGroups = n.keepFilterGroups
 	fresh.resolveFilterChoice = n.resolveFilterChoice
+	fresh.appendFilterChoice = n.appendFilterChoice
 	orderChanged := !slices.Equal(n.sortRules, n.defaultSort) || !slices.Equal(n.groupFields, n.defaultGroups)
 	if !slices.Equal(n.sortRules, n.defaultSort) {
 		fresh.sortRules = n.sortRules
