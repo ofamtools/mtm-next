@@ -1,0 +1,1109 @@
+[
+  {
+    "id": "shell.workspace",
+    "parentId": "",
+    "layer": "L0",
+    "kind": "shell",
+    "label": "Workspace Shell",
+    "description": "Root application shell hosting navigation, active surface, theme toggle, and live UI inspector.",
+    "properties": {
+      "defaultSurface": "surface.today",
+      "inspectorOpen": false,
+      "order": 1,
+      "theme": "dark",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "shell.boot",
+        "trigger": "mount",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/spec"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/spec\")",
+          "hydrateSpecRegistry()",
+          "activateSurface(\"surface.today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "surface.today",
+    "parentId": "shell.workspace",
+    "layer": "L1",
+    "kind": "surface",
+    "label": "Today",
+    "description": "Daily active task outline with blank spacer lines, inline steps, AI toggles, retire, and rollover.",
+    "properties": {
+      "allowBlankRows": true,
+      "eodHour": 0,
+      "icon": "sun",
+      "order": 1,
+      "route": "today",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.load",
+        "trigger": "activate",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/today"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/today\")",
+          "renderOutline(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "surface.lists",
+    "parentId": "shell.workspace",
+    "layer": "L1",
+    "kind": "surface",
+    "label": "Lists",
+    "description": "Lists hub with pinned Today summary, arbitrary-state checklists, and saved smart lists.",
+    "properties": {
+      "defaultStates": [
+        "not_started",
+        "started",
+        "completed",
+        "blocked"
+      ],
+      "defaultView": "list",
+      "icon": "layers",
+      "order": 2,
+      "route": "lists",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "lists.load",
+        "trigger": "activate",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/lists"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/lists\")",
+          "renderListsHub()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "surface.search",
+    "parentId": "shell.workspace",
+    "layer": "L1",
+    "kind": "surface",
+    "label": "Search \u0026 Facets",
+    "description": "Cross-record live search with clickable facet pills, grouping, and 1-click Save as Smart List.",
+    "properties": {
+      "facetFields": [
+        "status",
+        "tag",
+        "assignee",
+        "aiCapable",
+        "kind"
+      ],
+      "groupBy": "status",
+      "icon": "search",
+      "order": 3,
+      "route": "search",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "search.run",
+        "trigger": "activate",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/search"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/search\")",
+          "renderFacetPills()",
+          "renderSearchGroups()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "surface.pipelines",
+    "parentId": "shell.workspace",
+    "layer": "L1",
+    "kind": "surface",
+    "label": "Pipelines",
+    "description": "Visual multi-stage pipeline builder and GitHub-Actions-style live run progress tracker.",
+    "properties": {
+      "defaultMode": "configure",
+      "icon": "workflow",
+      "order": 4,
+      "pollMs": 2500,
+      "route": "pipelines",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "pipelines.load",
+        "trigger": "activate",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/pipelines"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/pipelines\")",
+          "callApi(\"GET\", \"/prototype/api/pipelines/runs\")",
+          "renderPipelineStudio()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "surface.map",
+    "parentId": "shell.workspace",
+    "layer": "L1",
+    "kind": "surface",
+    "label": "Layered Map",
+    "description": "Interactive 5-layer UI element map showing properties, API calls, and control flows with live editing and Markdown export.",
+    "properties": {
+      "icon": "map",
+      "layers": [
+        "L0",
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ],
+      "order": 5,
+      "route": "map",
+      "showControls": true,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "map.load",
+        "trigger": "activate",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/spec"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/spec\")",
+          "renderLayeredMap()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "surface.inspector",
+    "parentId": "shell.workspace",
+    "layer": "L1",
+    "kind": "drawer",
+    "label": "Spec Inspector Drawer",
+    "description": "Right-side live inspector editing element properties, behaviors, child nodes, and live control-flow trace.",
+    "properties": {
+      "dock": "right",
+      "highlightMode": "hover-and-click",
+      "order": 6,
+      "visible": true,
+      "widthPx": 420
+    },
+    "behaviors": [
+      {
+        "id": "inspector.toggle",
+        "trigger": "click",
+        "controlFlow": [
+          "toggleInspectorMode()",
+          "highlightInspectableNodes()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.topbar",
+    "parentId": "shell.workspace",
+    "layer": "L2",
+    "kind": "bar",
+    "label": "Workspace Top Bar",
+    "description": "Global navigation tabs, quick search shortcut, theme switch, and Inspect UI toggle.",
+    "properties": {
+      "order": 1,
+      "showQuickSearch": true,
+      "sticky": true,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.today.header",
+    "parentId": "surface.today",
+    "layer": "L2",
+    "kind": "header",
+    "label": "Today Header Bar",
+    "description": "Displays active date, EOD cutoff badge, Past Lists \u0026 Rollover trigger, and Retire Today button.",
+    "properties": {
+      "eodHour": 0,
+      "order": 1,
+      "showCounter": true,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.today.outline",
+    "parentId": "surface.today",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Today Task Outline",
+    "description": "Hierarchical task list supporting quick-add, blank spacer rows, subtasks, inline steps, and archive.",
+    "properties": {
+      "allowBlankRows": true,
+      "order": 2,
+      "preserveBlankOnEsc": true,
+      "showCompletedInline": true,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.today.pastDrawer",
+    "parentId": "surface.today",
+    "layer": "L2",
+    "kind": "drawer",
+    "label": "Past Lists \u0026 Rollover Drawer",
+    "description": "Slide-over list of retired day buckets with open/done counts and 1-click single or bulk rollover.",
+    "properties": {
+      "includeOpenSubtasksDefault": true,
+      "order": 3,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.past.open",
+        "trigger": "open",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/today/past"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/today/past\")",
+          "openDrawer(\"pastLists\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.lists.hub",
+    "parentId": "surface.lists",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Lists Hub Sidebar",
+    "description": "Pinned Today card, custom arbitrary-state checklists with state pills, and saved smart lists.",
+    "properties": {
+      "order": 1,
+      "pinToday": true,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.lists.detail",
+    "parentId": "surface.lists",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Checklist \u0026 Smart List Detail",
+    "description": "Active checklist or smart list workspace with custom state editor, grouped/kanban toggle, and blank spacer lines.",
+    "properties": {
+      "allowBlankRows": true,
+      "order": 2,
+      "viewModes": [
+        "list",
+        "grouped",
+        "kanban"
+      ],
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "lists.detail.load",
+        "trigger": "select",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/lists/{id}"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/lists/{id}\")",
+          "renderListDetail()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.search.queryBar",
+    "parentId": "surface.search",
+    "layer": "L2",
+    "kind": "bar",
+    "label": "Search Query \u0026 Group Bar",
+    "description": "Full-text query input, group-by selector, active filter chips, and Save as Smart List action.",
+    "properties": {
+      "debounceMs": 150,
+      "groupModes": [
+        "none",
+        "status",
+        "kind",
+        "assignee",
+        "queueName"
+      ],
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.search.facets",
+    "parentId": "surface.search",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Facet Filter Pills",
+    "description": "Clickable facet pills with live counts across Status, Tag/Queue, Assignee, AI Capable, and Kind.",
+    "properties": {
+      "facetFields": [
+        "status",
+        "tag",
+        "assignee",
+        "aiCapable",
+        "kind"
+      ],
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.search.results",
+    "parentId": "surface.search",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Grouped Search Results",
+    "description": "Matching records grouped by active facet with direct status/assignee badges.",
+    "properties": {
+      "order": 3,
+      "showProvenance": true,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.pipelines.stageFlow",
+    "parentId": "surface.pipelines",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Pipeline Stage Flow Builder",
+    "description": "Horizontal stage flow with inline stage inspector, reorder controls, Add Stage, and Run Pipeline.",
+    "properties": {
+      "order": 1,
+      "orientation": "horizontal",
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.pipelines.liveRuns",
+    "parentId": "surface.pipelines",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Live Pipeline Runs Stepper",
+    "description": "GitHub-Actions-style run progress timeline with pulsing active stage, elapsed timer, and expandable logs.",
+    "properties": {
+      "expandActiveStage": true,
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "pipelines.runs.refresh",
+        "trigger": "refresh",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/pipelines/runs"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/pipelines/runs\")",
+          "renderRunStepper()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "region.map.toolbar",
+    "parentId": "surface.map",
+    "layer": "L2",
+    "kind": "bar",
+    "label": "Layered Map Toolbar",
+    "description": "Layer filters (L0..L4), search box, Add Element, Export Markdown, Export JSON, and Reset Spec controls.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.map.matrix",
+    "parentId": "surface.map",
+    "layer": "L2",
+    "kind": "region",
+    "label": "5-Layer Element Matrix",
+    "description": "Side-by-side breakdown of elements grouped from L0 Shell through L4 Control/Action.",
+    "properties": {
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.inspector.editor",
+    "parentId": "surface.inspector",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Element Spec Editor",
+    "description": "Displays layer breadcrumb, editable Properties key-values, and editable Behaviors (API calls \u0026 control flow).",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "region.inspector.trace",
+    "parentId": "surface.inspector",
+    "layer": "L2",
+    "kind": "region",
+    "label": "Live Control Flow Trace",
+    "description": "Real-time stream of executed API calls and control-flow steps emitted by ControlFlowEngine.",
+    "properties": {
+      "maxEntries": 40,
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": []
+  },
+  {
+    "id": "comp.today.taskRow",
+    "parentId": "region.today.outline",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Task Outline Row",
+    "description": "Renders a task or blank spacer line with status toggle, inline title edit, rolledFrom pill, subtask indent, and nested steps.",
+    "properties": {
+      "allowBlankRow": true,
+      "order": 1,
+      "showStepsInline": true,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "task.patch",
+        "trigger": "change",
+        "apiCall": {
+          "method": "PATCH",
+          "path": "/prototype/api/tasks/{id}",
+          "payloadTemplate": {
+            "assignee": "{{assignee}}",
+            "title": "{{title}}",
+            "workStatus": "{{workStatus}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PATCH\", \"/prototype/api/tasks/{id}\")",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp.today.stepRow",
+    "parentId": "comp.today.taskRow",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Inline Step Row",
+    "description": "Shows step status pill, editable assignee pill, clickable AI/Human capability toggle, and archive button.",
+    "properties": {
+      "allowPerStepAssignee": true,
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "step.patch",
+        "trigger": "change",
+        "apiCall": {
+          "method": "PATCH",
+          "path": "/prototype/api/steps/{id}",
+          "payloadTemplate": {
+            "assignee": "{{assignee}}",
+            "stepStatus": "{{stepStatus}}",
+            "title": "{{title}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PATCH\", \"/prototype/api/steps/{id}\")",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp.today.rolledPill",
+    "parentId": "comp.today.taskRow",
+    "layer": "L3",
+    "kind": "badge",
+    "label": "Rolled-From Provenance Pill",
+    "description": "Clickable provenance pill displaying the originating day and opening a quick provenance peek.",
+    "properties": {
+      "clickablePeek": true,
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "task.rolled.peek",
+        "trigger": "click",
+        "controlFlow": [
+          "openProvenancePeek()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp.lists.itemRow",
+    "parentId": "region.lists.detail",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Checklist Item Row",
+    "description": "Renders a checklist item or blank spacer row with arbitrary state dropdown, assignee, notes, and archive.",
+    "properties": {
+      "allowBlankRow": true,
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "list.item.patch",
+        "trigger": "change",
+        "apiCall": {
+          "method": "PATCH",
+          "path": "/prototype/api/lists/{id}/items/{itemId}",
+          "payloadTemplate": {
+            "assignee": "{{assignee}}",
+            "itemStatus": "{{itemStatus}}",
+            "title": "{{title}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PATCH\", \"/prototype/api/lists/{id}/items/{itemId}\")",
+          "refreshSurface(\"lists\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp.lists.stateBar",
+    "parentId": "region.lists.detail",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Arbitrary State Manager",
+    "description": "Displays custom state badges with counts and supports adding, renaming, or reordering arbitrary states.",
+    "properties": {
+      "allowCustomStates": true,
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "list.states.update",
+        "trigger": "submit",
+        "apiCall": {
+          "method": "PATCH",
+          "path": "/prototype/api/lists/{id}/states",
+          "payloadTemplate": {
+            "states": "{{states}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PATCH\", \"/prototype/api/lists/{id}/states\")",
+          "refreshSurface(\"lists\")",
+          "showToast(\"States updated\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp.pipelines.stageCard",
+    "parentId": "region.pipelines.stageFlow",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Pipeline Stage Card",
+    "description": "Interactive stage node editing harness, model, context preset, prompt, gate, and left/right order.",
+    "properties": {
+      "inlineEdit": true,
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "pipeline.patch",
+        "trigger": "save",
+        "apiCall": {
+          "method": "PATCH",
+          "path": "/prototype/api/pipelines/{id}",
+          "payloadTemplate": {
+            "stages": "{{stages}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PATCH\", \"/prototype/api/pipelines/{id}\")",
+          "refreshSurface(\"pipelines\")",
+          "showToast(\"Pipeline updated\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "comp.pipelines.runCard",
+    "parentId": "region.pipelines.liveRuns",
+    "layer": "L3",
+    "kind": "component",
+    "label": "Live Run Progress Card",
+    "description": "Displays live stage stepper, elapsed time, pass/fail badges, and expandable turn output log.",
+    "properties": {
+      "order": 1,
+      "showLogs": true,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "pipeline.run.inspect",
+        "trigger": "click",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/pipelines/runs/{id}"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/pipelines/runs/{id}\")",
+          "expandRunLogs()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.shell.inspectToggle",
+    "parentId": "region.topbar",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Inspect UI Switch",
+    "description": "Toggles hover/click UI element inspection and opens the right-side Spec Inspector drawer.",
+    "properties": {
+      "order": 1,
+      "shortcut": "I",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "ctrl.inspect.toggle",
+        "trigger": "click",
+        "controlFlow": [
+          "toggleInspectorMode()"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.today.addTask",
+    "parentId": "region.today.outline",
+    "layer": "L4",
+    "kind": "control",
+    "label": "+ Add Task",
+    "description": "Creates a new root task or subtask in the active Today bucket.",
+    "properties": {
+      "order": 1,
+      "placeholder": "Add a task to Today...",
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.addTask",
+        "trigger": "submit",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/today/tasks",
+          "payloadTemplate": {
+            "parentId": "{{parentId}}",
+            "title": "{{title}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/today/tasks\")",
+          "refreshSurface(\"today\")",
+          "showToast(\"Task added\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.today.addBlankRow",
+    "parentId": "region.today.outline",
+    "layer": "L4",
+    "kind": "control",
+    "label": "+ Blank Spacer Line",
+    "description": "Inserts a persistent blank visual spacer line (title: \"\") that is never auto-deleted on Escape.",
+    "properties": {
+      "allowBlankRows": true,
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.addBlank",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/today/tasks",
+          "payloadTemplate": {
+            "title": ""
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/today/tasks\", {\"title\":\"\"})",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.today.retire",
+    "parentId": "region.today.header",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Retire Today / Start Fresh",
+    "description": "Retires the current Today bucket into Past Lists and opens a clean fresh Today list.",
+    "properties": {
+      "confirm": false,
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.retire",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/today/retire"
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/today/retire\")",
+          "refreshSurface(\"today\")",
+          "showToast(\"Today retired; fresh list started\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.today.openPast",
+    "parentId": "region.today.header",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Past Lists \u0026 Rollover",
+    "description": "Opens the Past Lists drawer to inspect retired days and roll open tasks into Today.",
+    "properties": {
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.openPast",
+        "trigger": "click",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/today/past"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/today/past\")",
+          "openDrawer(\"pastLists\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.today.rollover",
+    "parentId": "region.today.pastDrawer",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Roll Over to Today",
+    "description": "Rolls a single past task (or all open tasks from a retired day) into Today with rolledFrom provenance.",
+    "properties": {
+      "includeOpenSubtasks": true,
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "today.rollover",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/today/rollover",
+          "payloadTemplate": {
+            "includeOpenSubtasks": true,
+            "sourceId": "{{sourceId}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/today/rollover\")",
+          "refreshSurface(\"today\")",
+          "showToast(\"Rolled over to Today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.steps.add",
+    "parentId": "comp.today.taskRow",
+    "layer": "L4",
+    "kind": "control",
+    "label": "+ Add Step",
+    "description": "Adds an inline actionable step with assignee and AI capability flag to a task.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "steps.add",
+        "trigger": "submit",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/tasks/{id}/steps",
+          "payloadTemplate": {
+            "aiCapable": "{{aiCapable}}",
+            "assignee": "{{assignee}}",
+            "title": "{{title}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/tasks/{id}/steps\")",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.steps.toggleAI",
+    "parentId": "comp.today.stepRow",
+    "layer": "L4",
+    "kind": "control",
+    "label": "AI Capability Toggle",
+    "description": "Toggles whether a step can be executed by an AI agent (AI ✓) or requires a human.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "steps.toggleAI",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/steps/{id}/toggle-ai"
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/steps/{id}/toggle-ai\")",
+          "refreshSurface(\"today\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.lists.create",
+    "parentId": "region.lists.hub",
+    "layer": "L4",
+    "kind": "control",
+    "label": "+ New Checklist / Smart List",
+    "description": "Creates an arbitrary-state checklist or a saved smart list query.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "lists.create",
+        "trigger": "submit",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/lists",
+          "payloadTemplate": {
+            "kind": "{{kind}}",
+            "states": "{{states}}",
+            "title": "{{title}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/lists\")",
+          "refreshSurface(\"lists\")",
+          "showToast(\"List created\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.search.saveSmartList",
+    "parentId": "region.search.queryBar",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Save as Smart List",
+    "description": "Persists the active query text and facet filters as a reusable Smart List in the Lists hub.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "search.saveSmartList",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/lists",
+          "payloadTemplate": {
+            "filters": "{{filters}}",
+            "kind": "smart",
+            "queryText": "{{q}}",
+            "title": "{{title}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/lists\")",
+          "showToast(\"Saved as Smart List\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.pipelines.addStage",
+    "parentId": "region.pipelines.stageFlow",
+    "layer": "L4",
+    "kind": "control",
+    "label": "+ Add Stage",
+    "description": "Appends a new configurable stage card to the selected pipeline.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "pipelines.addStage",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/pipelines/{id}/stages",
+          "payloadTemplate": {
+            "harness": "{{harness}}",
+            "model": "{{model}}",
+            "name": "{{name}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/pipelines/{id}/stages\")",
+          "refreshSurface(\"pipelines\")",
+          "showToast(\"Stage added\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.pipelines.run",
+    "parentId": "region.pipelines.stageFlow",
+    "layer": "L4",
+    "kind": "control",
+    "label": "▶ Run Pipeline",
+    "description": "Launches a live run of the active pipeline and switches to the Live Runs stepper.",
+    "properties": {
+      "order": 2,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "pipelines.run",
+        "trigger": "click",
+        "apiCall": {
+          "method": "POST",
+          "path": "/prototype/api/pipelines/{id}/run"
+        },
+        "controlFlow": [
+          "callApi(\"POST\", \"/prototype/api/pipelines/{id}/run\")",
+          "refreshSurface(\"pipelines\")",
+          "showToast(\"Pipeline run started\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.inspector.saveSpec",
+    "parentId": "region.inspector.editor",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Save Element Spec",
+    "description": "Persists edited Properties and Behaviors for the inspected element and re-renders the live UI.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "spec.update",
+        "trigger": "submit",
+        "apiCall": {
+          "method": "PUT",
+          "path": "/prototype/api/spec/elements/{id}",
+          "payloadTemplate": {
+            "behaviors": "{{behaviors}}",
+            "properties": "{{properties}}"
+          }
+        },
+        "controlFlow": [
+          "callApi(\"PUT\", \"/prototype/api/spec/elements/{id}\")",
+          "hydrateSpecRegistry()",
+          "showToast(\"Spec updated\")"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ctrl.map.exportMarkdown",
+    "parentId": "region.map.toolbar",
+    "layer": "L4",
+    "kind": "control",
+    "label": "Export Markdown Map",
+    "description": "Fetches the complete 5-layer Layered UI Map Markdown document for docs or clipboard.",
+    "properties": {
+      "order": 1,
+      "visible": true
+    },
+    "behaviors": [
+      {
+        "id": "spec.exportMarkdown",
+        "trigger": "click",
+        "apiCall": {
+          "method": "GET",
+          "path": "/prototype/api/spec/map.md"
+        },
+        "controlFlow": [
+          "callApi(\"GET\", \"/prototype/api/spec/map.md\")",
+          "openMarkdownExportModal()"
+        ]
+      }
+    ]
+  }
+]
