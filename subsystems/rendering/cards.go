@@ -1,6 +1,7 @@
 package rendering
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -134,6 +135,8 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 	}
 
 	themeFocus := theme.Color("focus")
+	scrollMaxW := cardPropInt(scroll.Props, "cardMaxWidth")
+	scrollAlign, _ := scroll.Props["cardAlign"].(string)
 	renderPass := func(cardW int) ([]ui.ViewNode, int) {
 		out := make([]ui.ViewNode, len(scroll.Children))
 		totalH := 0
@@ -149,6 +152,25 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 			nextIsCard := i+1 < len(scroll.Children) && scroll.Children[i+1].Kind == ui.KindCard
 			prevFocused := prevIsCard && scroll.Children[i-1].ID == focusID
 			isFocused := child.ID == focusID
+			cardMaxWidth := scrollMaxW
+			if m := cardPropInt(child.Props, "cardMaxWidth"); m > 0 {
+				cardMaxWidth = m
+			}
+			cardAlign := scrollAlign
+			if a, _ := child.Props["cardAlign"].(string); a != "" {
+				cardAlign = a
+			}
+			cardBorder := borderStyle
+			if override, ok := child.Props["cardBorder"].(string); ok && override != "" {
+				cardBorder = override
+			}
+			cacheStyle := style
+			if cardMaxWidth > 0 || cardAlign != "" {
+				cacheStyle = fmt.Sprintf("%s|max=%d|align=%s", style, cardMaxWidth, cardAlign)
+			}
+			if fillBg, _ := child.Props["cardFillBg"].(string); fillBg != "" {
+				cacheStyle += "|fill=" + fillBg
+			}
 
 			var ansi string
 			var height int
@@ -164,8 +186,8 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 				idx, _ := child.Props["cardIndex"].(int)
 				key := cardCacheKey{
 					cardCacheKey:         child.CacheKey,
-					style:                style,
-					borderStyle:          borderStyle,
+					style:                cacheStyle,
+					borderStyle:          cardBorder,
 					cardW:                cardW,
 					isFocused:            isFocused,
 					prevIsCard:           prevIsCard,
@@ -182,7 +204,7 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 				entry, hit := e.cardCache.get(key)
 				if !hit {
 					e.cardCache.lastMisses++
-					lines, usedBg := renderSingleStyledCard(child, style, borderStyle, cardW, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
+					lines, usedBg := renderSingleStyledCard(child, style, cardBorder, cardW, cardMaxWidth, cardAlign, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
 					entry = cardCacheEntry{
 						key:    key,
 						ansi:   strings.Join(lines, "\n"),
@@ -194,7 +216,7 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 				}
 				ansi, height, prevBg, rawKey = entry.ansi, entry.height, entry.usedBg, entry.rawKey
 			} else {
-				lines, usedBg := renderSingleStyledCard(child, style, borderStyle, cardW, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
+				lines, usedBg := renderSingleStyledCard(child, style, cardBorder, cardW, cardMaxWidth, cardAlign, isFocused, prevIsCard, nextIsCard, prevFocused, prevBg, theme, focusBgEnabled, cache)
 				ansi, height, prevBg = strings.Join(lines, "\n"), len(lines), usedBg
 			}
 
@@ -270,7 +292,8 @@ func (e *engine) styleCardScroll(scroll ui.ViewNode, style string, theme ui.Them
 func renderSingleStyledCard(
 	card ui.ViewNode,
 	style, borderStyle string,
-	cardW int,
+	cardW, cardMaxWidth int,
+	cardAlign string,
 	isFocused, prevIsCard, nextIsCard, prevFocused bool,
 	prevBg string,
 	theme ui.Theme,
@@ -284,9 +307,13 @@ func renderSingleStyledCard(
 	accentSpec, _ := card.Props["cardAccent"].(string)
 	bgSpec, _ := card.Props["cardBg"].(string)
 
-	innerW := max(1, cardW-2)
+	effectiveW := cardW
+	if cardMaxWidth > 0 && effectiveW > cardMaxWidth {
+		effectiveW = cardMaxWidth
+	}
+	innerW := max(1, effectiveW-2)
 	if style == "stacked-bg" {
-		innerW = max(1, cardW-1)
+		innerW = max(1, effectiveW-1)
 	}
 
 	// Pick interior background tone according to style & focus.
@@ -304,6 +331,8 @@ func renderSingleStyledCard(
 	default:
 		if isFocused && focusBgEnabled {
 			bgTone = "focus.bg"
+		} else if fillBg, _ := card.Props["cardFillBg"].(string); fillBg != "" {
+			bgTone = fillBg
 		}
 	}
 
@@ -320,20 +349,63 @@ func renderSingleStyledCard(
 	if isFocused {
 		borderTone = "focus.border"
 	}
-	g := cardBorderGlyphs(borderStyle, isFocused)
+	cardBorder := borderStyle
+	if override, ok := card.Props["cardBorder"].(string); ok && override != "" {
+		cardBorder = override
+	}
+	g := cardBorderGlyphs(cardBorder, isFocused)
 
+	var lines []string
 	switch style {
 	case "joined":
-		return wrapJoinedCard(innerLines, g, borderStyle, innerW, isFocused, prevIsCard, nextIsCard, prevFocused, borderTone, cache), bgTone
+		lines = wrapJoinedCard(innerLines, g, cardBorder, innerW, isFocused, prevIsCard, nextIsCard, prevFocused, borderTone, cache)
 	case "stacked-bg":
-		return wrapStackedBgCard(innerLines, isFocused, accentSpec, bgTone, theme, cache), bgTone
+		lines = wrapStackedBgCard(innerLines, isFocused, accentSpec, bgTone, theme, cache)
 	case "borderless":
-		return wrapBorderlessCard(innerLines, isFocused, accentSpec, bgTone, theme, cache), bgTone
+		lines = wrapBorderlessCard(innerLines, isFocused, accentSpec, bgTone, theme, cache)
 	case "divider":
-		return wrapDividerCard(innerLines, cardW, isFocused, prevIsCard, prevFocused, accentSpec, bgTone, theme, cache), bgTone
+		lines = wrapDividerCard(innerLines, effectiveW, isFocused, prevIsCard, prevFocused, accentSpec, bgTone, theme, cache)
 	default: // bordered
-		return wrapBorderedCard(innerLines, g, borderStyle, innerW, isFocused, borderTone, cache), bgTone
+		lines = wrapBorderedCard(innerLines, g, cardBorder, innerW, isFocused, borderTone, cache)
 	}
+	return alignCardLines(lines, cardW, effectiveW, cardAlign), bgTone
+}
+
+func cardPropInt(props map[string]any, key string) int {
+	if props == nil {
+		return 0
+	}
+	switch v := props[key].(type) {
+	case int:
+		return v
+	case int64:
+		return int(v)
+	case float64:
+		return int(v)
+	}
+	return 0
+}
+
+func alignCardLines(lines []string, availW, cardW int, align string) []string {
+	if cardW >= availW || len(lines) == 0 {
+		return lines
+	}
+	var leftPad int
+	switch align {
+	case "center":
+		leftPad = (availW - cardW) / 2
+	case "right":
+		leftPad = availW - cardW
+	}
+	if leftPad <= 0 {
+		return lines
+	}
+	pad := strings.Repeat(" ", leftPad)
+	out := make([]string, len(lines))
+	for i, ln := range lines {
+		out[i] = pad + ln
+	}
+	return out
 }
 
 func resolveStackedCardBg(theme ui.Theme, bgSpec, prevBg string, rawIndex any) string {

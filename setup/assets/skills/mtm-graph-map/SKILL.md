@@ -81,7 +81,8 @@ A relation is stored once and read from both ends (`--direction both`). "Linked 
 
 - **Up:** every record you make reaches a `task`, directly or through its lane.
 - **Down:** the task's or lane's `related` output lists the record.
-- **Sideways:** an artifact names its source. A document made in a turn links to that turn, a context item to the record it was found in, a PR to its branch and lane.
+- **Sideways:** an artifact names its source. A document, page, decision, Q&A or context item made in a turn links to that turn (`spawnedBy` — auto-linked from your pane's active turn by `data.create_document`, `ui.create_page`, `data.add_context`, `ui.ask`, and `data.log_qa`), a context item to the record it was found in, and a PR to its branch and lane.
+- **User-facing deliverables (Prompt Feed dots):** whenever you produce a user-facing deliverable (Markdown report, HTML file, interactive UI page, requested URL/link, or image/user file — NOT routine source-code edits), report it via `data.create_document`, `ui.create_page`, or `data.add_context` so it automatically attaches a colored dot to the current turn card in Prompt Feed.
 - **In the text too:** an artifact's header line carries `task:<ID>` and `lane:<ID>`, and the lane summary names its dossier, branch and SHA, so the link survives an export.
 
 ```sh
@@ -99,7 +100,8 @@ Run this before ending a turn or handing off.
 
 - [ ] **Lane:** has a task (`track`), a project, a claimed pane, a true `laneStatus` and a summary.
 - [ ] **Pane:** every pane you spawned is related to its task and lane.
-- [ ] **Documents and pages:** each is linked to its lane or task, and to its turn where one exists.
+- [ ] **Deliverables:** every user-facing deliverable (Markdown report, HTML file, UI page, requested URL/link, or image/user file — not routine source-code edits) was reported via `data.create_document`, `ui.create_page`, or `data.add_context` so it attaches a Prompt Feed dot to the current turn.
+- [ ] **Documents and pages:** each is linked to its lane or task, and to its turn (`spawnedBy`) where one exists.
 - [ ] **Decisions and Q&A:** each decision you needed was posed with `ui.ask` (a `decision` record); a Q&A was logged with `data.log_qa` only when the owner asked for it.
 - [ ] **Code:** the branch and worktree are on the lane; the PR, once open, is a `pr` record or a `context` item.
 - [ ] **Services:** each process you started and left running has a `service` record with `url`, `port` and `pid`; each one you stopped is marked stopped.

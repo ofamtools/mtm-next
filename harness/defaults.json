@@ -18,7 +18,18 @@
         ]
       },
       "promptMode": "flag",
-      "promptFlag": "-i"
+      "promptFlag": "-i",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Thinking Level",
+          "options": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
     },
     "antigravity": {
       "name": "antigravity",
@@ -164,6 +175,18 @@
       },
       "promptMode": "positional",
       "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Effort",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "max"
+          ]
+        }
+      ],
       "headless": [
         "-p",
         "--tools",
@@ -301,6 +324,18 @@
       },
       "promptMode": "positional",
       "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Effort",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "max"
+          ]
+        }
+      ],
       "headless": [
         "-p",
         "--tools",
@@ -438,6 +473,18 @@
       },
       "promptMode": "positional",
       "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Effort",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "max"
+          ]
+        }
+      ],
       "headless": [
         "-p",
         "--tools",
@@ -473,6 +520,18 @@
       },
       "promptMode": "positional",
       "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Reasoning Effort",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ]
+        }
+      ],
       "headless": [
         "exec",
         "--sandbox",
@@ -515,6 +574,18 @@
       },
       "promptMode": "positional",
       "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Reasoning Effort",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ]
+        }
+      ],
       "headless": [
         "exec",
         "--sandbox",
@@ -557,6 +628,18 @@
       },
       "promptMode": "positional",
       "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Reasoning Effort",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ]
+        }
+      ],
       "headless": [
         "exec",
         "--sandbox",
@@ -594,7 +677,18 @@
       },
       "promptMode": "flag",
       "promptFlag": "-i",
-      "modelFlag": "--model"
+      "modelFlag": "--model",
+      "configurableSettings": [
+        {
+          "key": "reasoningLevel",
+          "label": "Thinking Level",
+          "options": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
     },
     "omp": {
       "name": "omp",

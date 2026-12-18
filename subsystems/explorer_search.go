@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"ofam.dev/mtm-next/harness"
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
@@ -87,20 +88,106 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 		fields := maps.Clone(def)
 		args := values.Args(fields)
 		field := args.String("parameter", "")
-		title := args.String("title", "")
-		current := route.Params[field]
-		if selected := values.Args(route.Params).Strings(field); len(selected) > 0 {
-			title = fmt.Sprintf("%s (%d) · %s", args.String("selectedTitle", title), len(selected), strings.Join(selected, ", "))
-		} else if text, ok := current.(string); ok {
-			if text != "" {
-				title = text
+		baseTitle := args.String("title", "")
+		if _, has := fields["controlTitle"]; !has {
+			fields["controlTitle"] = baseTitle
+		}
+		title := baseTitle
+		isActive := false
+		if clearParams := args.Strings("clearParameters"); len(clearParams) > 0 {
+			activeCount := countActiveRouteParams(route.Params, clearParams)
+			if activeCount == 0 && args.Bool("onlyWhenActive", false) {
+				continue
 			}
-			choices, _ := args["choices"].([]any)
-			for _, raw := range choices {
-				if choice, ok := raw.(map[string]any); ok && values.Args(choice).String("value", "") == text {
-					title = values.Args(choice).String("title", text)
+			isActive = activeCount > 0
+			fields["active"] = isActive
+			if isActive {
+				if activeTone := strings.TrimSpace(args.String("activeTone", "")); activeTone != "" {
+					fields["tone"] = activeTone
 				}
 			}
+			if isActive {
+				if label := args.String("selectedTitle", title); label != "" {
+					title = fmt.Sprintf("%s (%d)", label, activeCount)
+				}
+				if fields["tone"] == nil {
+					fields["tone"] = "warning"
+				}
+			} else if fields["tone"] == nil {
+				fields["tone"] = "muted"
+			}
+		} else if displayParams := args.Strings("displayParams"); len(displayParams) > 0 {
+			var parts []string
+			for _, param := range displayParams {
+				rawVal := route.Params[param]
+				if text, ok := scalarRouteParam(rawVal); ok {
+					if formatted := p.formatDisplayParam(param, text); formatted != "" {
+						parts = append(parts, formatted)
+					}
+				} else if ref, ok := rawVal.(values.Ref); ok && !ref.IsZero() {
+					if formatted := p.formatDisplayParam(param, ref.ID); formatted != "" {
+						parts = append(parts, formatted)
+					}
+				} else if vals := values.Args(route.Params).Strings(param); len(vals) > 0 {
+					for _, v := range vals {
+						if formatted := p.formatDisplayParam(param, v); formatted != "" {
+							parts = append(parts, formatted)
+						}
+					}
+				}
+			}
+			if len(parts) > 0 {
+				isActive = true
+				title = fmt.Sprintf("%s · %s", args.String("selectedTitle", baseTitle), strings.Join(parts, " / "))
+				fields["active"] = true
+				if activeTone := strings.TrimSpace(args.String("activeTone", "")); activeTone != "" {
+					fields["tone"] = activeTone
+				}
+			} else {
+				isActive = false
+				fields["active"] = false
+			}
+		} else {
+			current := route.Params[field]
+			settingDefault := ""
+			if settingKey := strings.TrimSpace(args.String("defaultSetting", "")); settingKey != "" && p.settings != nil {
+				settingDefault = strings.TrimSpace(p.settings.String(settingKey, ""))
+			}
+			if selected := values.Args(route.Params).Strings(field); len(selected) > 0 {
+				isActive = true
+				labels := p.resolveControlLabels(route, args, selected)
+				title = fmt.Sprintf("%s (%d) · %s", args.String("selectedTitle", title), len(selected), strings.Join(labels, ", "))
+			} else {
+				text, ok := scalarRouteParam(current)
+				if (!ok || strings.TrimSpace(text) == "") && settingDefault != "" {
+					text, ok = settingDefault, true
+				}
+				if ok {
+					trimmed := strings.TrimSpace(text)
+					if settingDefault != "" {
+						isActive = trimmed != "" && !strings.EqualFold(trimmed, settingDefault)
+					} else if defaultVal, hasDefault := controlDefaultValue(args); hasDefault {
+						isActive = trimmed != "" && !strings.EqualFold(trimmed, strings.TrimSpace(defaultVal))
+					} else {
+						isActive = trimmed != ""
+					}
+					display := p.resolveControlScalarLabel(route, args, text)
+					if selectedTitle := args.String("selectedTitle", ""); selectedTitle != "" && text != "" {
+						title = fmt.Sprintf("%s · %s", selectedTitle, display)
+					} else if display != "" {
+						title = display
+					}
+				}
+			}
+			fields["active"] = isActive
+			if isActive {
+				if activeTone := strings.TrimSpace(args.String("activeTone", "")); activeTone != "" {
+					fields["tone"] = activeTone
+				}
+			}
+		}
+		if icon := strings.TrimSpace(args.String("icon", "")); icon != "" && !strings.HasPrefix(title, icon) {
+			title = icon + " " + title
 		}
 		fields["title"] = title + args.String("suffix", "")
 		rows = append(rows, values.NewRecord(values.Ref{Kind: values.Args(route.Params).String("controlsKind", ""), ID: args.String("id", field)}, values.Schema{}, fields, nil, nil))
@@ -108,7 +195,250 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 	return values.NewRecordSet(rows, nil), nil
 }
 
+func controlDefaultValue(args values.Args) (string, bool) {
+	for _, key := range []string{"defaultValue", "default"} {
+		if raw, ok := args[key]; ok && raw != nil {
+			if text, ok := scalarRouteParam(raw); ok {
+				return text, true
+			}
+		}
+	}
+	if args.Bool("multiple", false) {
+		return "", false
+	}
+	if rawChoices, ok := args["choices"]; ok && rawChoices != nil {
+		raw, err := json.Marshal(rawChoices)
+		if err == nil {
+			var choices []values.Map
+			if err := json.Unmarshal(raw, &choices); err == nil && len(choices) > 0 {
+				if text, ok := scalarRouteParam(choices[0]["value"]); ok && strings.TrimSpace(text) != "" {
+					return text, true
+				}
+			}
+		}
+	}
+	return "", false
+}
+
+func scalarRouteParam(raw any) (string, bool) {
+	switch v := raw.(type) {
+	case string:
+		return v, true
+	case int, int64, float64, bool:
+		return fmt.Sprint(v), true
+	default:
+		return "", false
+	}
+}
+
+func countActiveRouteParams(params values.Map, names []string) int {
+	count := 0
+	args := values.Args(params)
+	for _, name := range names {
+		if len(args.Strings(name)) > 0 {
+			count++
+			continue
+		}
+		switch v := params[name].(type) {
+		case string:
+			if strings.TrimSpace(v) != "" {
+				count++
+			}
+		case bool:
+			if v {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func (p *Prototype) formatDisplayParam(param, val string) string {
+	val = strings.TrimSpace(val)
+	if val == "" {
+		return ""
+	}
+	switch param {
+	case "harness":
+		id := strings.TrimPrefix(val, "harness:")
+		if p.reader != nil {
+			if rec, err := p.reader.Load(values.Ref{Kind: "harness", ID: id}); err == nil && !rec.Ref().IsZero() {
+				if label := strings.TrimSpace(rec.Field("label").DisplayText()); label != "" {
+					return label
+				}
+				if ht := strings.TrimSpace(rec.HumanTitle()); ht != "" {
+					return ht
+				}
+			}
+		}
+		if entry, ok := harness.ResolveEntry(id, harness.FileConfig{}); ok && strings.TrimSpace(entry.Label) != "" {
+			return strings.TrimSpace(entry.Label)
+		}
+		return val
+	case "model":
+		if p.reader != nil {
+			if rec, err := p.reader.Load(values.Ref{Kind: "model", ID: strings.TrimPrefix(val, "model:")}); err == nil && !rec.Ref().IsZero() {
+				if name := strings.TrimSpace(rec.Field("name").DisplayText()); name != "" {
+					return name
+				}
+				if ht := strings.TrimSpace(rec.HumanTitle()); ht != "" {
+					return ht
+				}
+			}
+		}
+		return val
+	default:
+		return val
+	}
+}
+
+func (p *Prototype) controlChoiceLabels(route values.Route, args values.Args) map[string]string {
+	if args["choices"] == nil && strings.TrimSpace(args.String("projection", "")) == "" && (args["query"] == nil || args.String("labelField", "") == "") {
+		return nil
+	}
+	choices, err := p.queryControlChoices(route, args)
+	if err != nil || len(choices) == 0 {
+		return nil
+	}
+	labels := make(map[string]string, len(choices))
+	for _, choice := range choices {
+		ca := values.Args(choice)
+		key, ok := scalarRouteParam(choice["value"])
+		if !ok {
+			key = ca.String("value", "")
+		}
+		if label := ca.String("title", ""); label != "" {
+			labels[key] = label
+		}
+	}
+	return labels
+}
+
+func (p *Prototype) resolveControlLabels(route values.Route, args values.Args, selected []string) []string {
+	labels := p.controlChoiceLabels(route, args)
+	if len(labels) == 0 {
+		return selected
+	}
+	out := make([]string, len(selected))
+	for i, val := range selected {
+		if label := labels[val]; label != "" {
+			out[i] = label
+		} else {
+			out[i] = val
+		}
+	}
+	return out
+}
+
+func (p *Prototype) resolveControlScalarLabel(route values.Route, args values.Args, text string) string {
+	if labels := p.controlChoiceLabels(route, args); len(labels) > 0 {
+		if label, ok := labels[text]; ok {
+			return label
+		}
+	}
+	return text
+}
+
+func (p *Prototype) queryControlChoices(route values.Route, args values.Args) ([]values.Map, error) {
+	var choices []values.Map
+	if rawChoices, ok := args["choices"]; ok && rawChoices != nil {
+		raw, err := json.Marshal(rawChoices)
+		if err == nil {
+			_ = json.Unmarshal(raw, &choices)
+		}
+	}
+	if projName := strings.TrimSpace(args.String("projection", "")); projName != "" && p.ui != nil {
+		if proj, ok := p.ui.CollectionProjection(projName); ok {
+			rows, err := proj(route, values.Record{})
+			if err != nil {
+				return nil, err
+			}
+			valueField := args.String("valueField", "id")
+			labelField := args.String("labelField", "title")
+			for _, row := range rows.Items() {
+				value := row.Field(valueField).DisplayText()
+				if value == "" && valueField == "id" {
+					value = row.Ref().ID
+				}
+				label := strings.TrimSpace(row.Field(labelField).DisplayText())
+				if label == "" {
+					label = strings.TrimSpace(row.Title())
+				}
+				if label == "" {
+					label = value
+				}
+				choices = append(choices, values.Map{"id": value, "title": label, "value": value})
+			}
+			return choices, nil
+		}
+	}
+	query, ok := args["query"]
+	if !ok || query == nil {
+		return choices, nil
+	}
+	var spec values.QuerySpec
+	raw, err := json.Marshal(query)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(raw, &spec); err != nil {
+		return nil, err
+	}
+	if p.reader == nil {
+		return choices, nil
+	}
+	rows, err := p.reader.Query(spec)
+	if err != nil {
+		return nil, err
+	}
+	if distinctField := args.String("distinctField", ""); distinctField != "" {
+		seen := make(map[string]bool, len(choices))
+		for _, choice := range choices {
+			if key, ok := scalarRouteParam(choice["value"]); ok {
+				seen[key] = true
+			}
+		}
+		var distinct []string
+		for _, row := range rows.Items() {
+			val := strings.TrimSpace(row.Field(distinctField).DisplayText())
+			if val == "" || seen[val] {
+				continue
+			}
+			seen[val] = true
+			distinct = append(distinct, val)
+		}
+		slices.Sort(distinct)
+		for _, val := range distinct {
+			choices = append(choices, values.Map{"id": val, "title": val, "value": val})
+		}
+		return choices, nil
+	}
+	valueField := args.String("valueField", "id")
+	labelField := args.String("labelField", "")
+	for _, row := range rows.Items() {
+		value := row.Field(valueField).DisplayText()
+		if value == "" && valueField == "id" {
+			value = row.Ref().ID
+		}
+		label := value
+		if labelField != "" {
+			label = strings.TrimSpace(row.Field(labelField).DisplayText())
+			if label == "" {
+				label = strings.TrimSpace(row.Title())
+			}
+			if label == "" {
+				label = value
+			}
+		}
+		choices = append(choices, values.Map{"id": value, "title": label, "value": value})
+	}
+	return choices, nil
+}
+
 func (p *Prototype) stepQueryParameter(rs values.RunState, args values.Args) values.RunState {
+	if clearParams := args.Strings("clearParameters"); len(clearParams) > 0 {
+		return p.stepQueryClearParameters(rs, args, clearParams)
+	}
 	page, region := rs.Screen().Top().Page().FocusedLeaf()
 	parameter := args.String("parameter", "")
 	if parameter == "" {
@@ -129,6 +459,40 @@ func (p *Prototype) stepQueryParameter(rs values.RunState, args values.Args) val
 		}
 	}
 	route.Params[parameter] = value
+	if parameter != "page" && args.Bool("resetPage", true) {
+		if _, hasPage := route.Params["page"]; hasPage {
+			route.Params["page"] = 1
+		}
+	}
+	return p.applyQueryRoute(rs, region, route, args, focus)
+}
+
+func (p *Prototype) stepQueryClearParameters(rs values.RunState, args values.Args, params []string) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	route := page.Route()
+	route.Params = maps.Clone(route.Params)
+	if route.Params == nil {
+		route.Params = values.Map{}
+	}
+	for _, name := range params {
+		switch route.Params[name].(type) {
+		case []string, []any:
+			route.Params[name] = []string{}
+		case bool:
+			route.Params[name] = false
+		default:
+			route.Params[name] = ""
+		}
+	}
+	if args.Bool("resetPage", true) {
+		if _, hasPage := route.Params["page"]; hasPage {
+			route.Params["page"] = 1
+		}
+	}
+	return p.applyQueryRoute(rs, region, route, args, args.String("focus", ""))
+}
+
+func (p *Prototype) applyQueryRoute(rs values.RunState, region values.Region, route values.Route, args values.Args, focus string) values.RunState {
 	if activity := values.Args(route.Params).String("activityParameter", ""); activity != "" {
 		active := false
 		for _, field := range values.Args(route.Params).Strings("activityFields") {
@@ -164,49 +528,107 @@ func (p *Prototype) stepQueryControl(rs values.RunState, _ values.Args) values.R
 		_ = json.Unmarshal(raw, &payload)
 		return rs.Invoke(values.Command{Verb: verb, Args: payload})
 	}
+	if clearParams := args.Strings("clearParameters"); len(clearParams) > 0 {
+		return p.stepQueryClearParameters(rs, args, clearParams)
+	}
+	if inputType := args.String("inputType", ""); inputType == "text" || inputType == "date" {
+		return p.stepQueryTextPrompt(rs, args, inputType)
+	}
 	return p.stepQueryPicker(rs, args)
+}
+
+func (p *Prototype) stepQueryTextPrompt(rs values.RunState, args values.Args, inputType string) values.RunState {
+	page, _ := rs.Screen().Top().Page().FocusedLeaf()
+	parameter := args.String("parameter", "")
+	if parameter == "" {
+		return rs.Fail(fmt.Errorf("query control text prompt requires parameter"))
+	}
+	current, _ := scalarRouteParam(page.Route().Params[parameter])
+	title := args.String("promptTitle", args.String("controlTitle", args.String("title", parameter)))
+	hint := args.String("hint", args.String("placeholder", ""))
+	if hint == "" && inputType == "date" {
+		hint = "YYYY-MM-DD, today, -7d"
+	}
+	return p.openTextPrompt(rs, args.String("promptView", "arguments"), title, hint, current, func(next values.RunState, text string) values.RunState {
+		paramArgs := values.Args{"parameter": parameter, "value": strings.TrimSpace(text)}
+		if reset, ok := args["resetPage"]; ok {
+			paramArgs["resetPage"] = reset
+		}
+		return p.stepQueryParameter(next, paramArgs)
+	})
+}
+
+func (p *Prototype) openTextPrompt(rs values.RunState, view, title, hint, initial string, submit func(values.RunState, string) values.RunState) values.RunState {
+	if view == "" {
+		view = "arguments"
+	}
+	var lines []string
+	if title != "" {
+		lines = append(lines, "## "+title)
+	}
+	if hint != "" {
+		lines = append(lines, "", hint)
+	}
+	lines = append(lines, "", "Press Enter to apply, or submit empty to clear.")
+	overlay, err := p.ui.Open(values.Route{View: view, Params: values.Map{
+		"title":    title,
+		"markdown": strings.Join(lines, "\n"),
+	}})
+	if err != nil {
+		return rs.Fail(err)
+	}
+	closeOverlay := func(state values.RunState) values.RunState { return state.WithScreen(state.Screen().Pop()) }
+	input := values.NewTextInput(overlay.FocusID()+"/input", title, initial, "insert",
+		func(state values.RunState, text string) values.RunState {
+			return submit(closeOverlay(state), text)
+		},
+		closeOverlay,
+	).WithMultiline(false)
+	if hint != "" {
+		input = input.WithActionHint(hint)
+	}
+	overlay = overlay.UpdateRegion(overlay.FocusID(), func(region values.Region) values.Region { return region.WithInput(input) })
+	return rs.WithScreen(rs.Screen().Push(overlay))
 }
 
 func (p *Prototype) stepQueryPicker(rs values.RunState, args values.Args) values.RunState {
 	page, _ := rs.Screen().Top().Page().FocusedLeaf()
 	parameter := args.String("parameter", "")
-	var choices []values.Map
-	raw, _ := json.Marshal(args["choices"])
-	_ = json.Unmarshal(raw, &choices)
-	if query, ok := args["query"]; ok {
-		var spec values.QuerySpec
-		raw, _ := json.Marshal(query)
-		if err := json.Unmarshal(raw, &spec); err != nil {
-			return rs.Fail(err)
-		}
-		rows, err := p.reader.Query(spec)
-		if err != nil {
-			return rs.Fail(err)
-		}
-		for _, row := range rows.Items() {
-			value := row.Field(args.String("valueField", "id")).DisplayText()
-			choices = append(choices, values.Map{"id": value, "title": value, "value": value})
-		}
+	choices, err := p.queryControlChoices(page.Route(), args)
+	if err != nil {
+		return rs.Fail(err)
 	}
+	pickerTitle := args.String("promptTitle", args.String("controlTitle", args.String("title", "")))
 	if args.Bool("multiple", false) {
 		selected := values.Args(page.Route().Params).Strings(parameter)
 		for _, choice := range choices {
 			choice["selected"] = slices.Contains(selected, values.Args(choice).String("value", ""))
 		}
-		next := values.OpenMultiPicker(rs, args.String("picker", ""), args.String("title", ""), choices, "", func(next values.RunState, picked []values.Record, _ string) values.RunState {
+		next := values.OpenMultiPicker(rs, args.String("picker", "multi_picker"), pickerTitle, choices, "", func(next values.RunState, picked []values.Record, _ string) values.RunState {
 			selected := []string{}
 			for _, row := range picked {
 				selected = append(selected, row.Field("value").DisplayText())
 			}
-			return p.stepQueryParameter(next.WithScreen(next.Screen().Pop()), values.Args{"parameter": parameter, "value": selected})
+			paramArgs := values.Args{"parameter": parameter, "value": selected}
+			if reset, ok := args["resetPage"]; ok {
+				paramArgs["resetPage"] = reset
+			}
+			return p.stepQueryParameter(next.WithScreen(next.Screen().Pop()), paramArgs)
 		})
 		if next.Err() != nil {
 			return next
 		}
-		return next.Invoke(values.Command{Verb: "list.setMode", Args: values.Args{"mode": args.String("pickerMode", "")}})
+		if mode := args.String("pickerMode", ""); mode != "" {
+			return next.Invoke(values.Command{Verb: "list.setMode", Args: values.Args{"mode": mode}})
+		}
+		return next
 	}
-	return p.openRecordPicker(rs, args.String("picker", ""), values.Map{"title": args.String("title", ""), "items": choices}, func(next values.RunState, row values.Record) values.RunState {
-		return p.stepQueryParameter(next.WithScreen(next.Screen().Pop()), values.Args{"parameter": parameter, "value": row.Field("value").Value})
+	return p.openRecordPicker(rs, args.String("picker", "modal.picker"), values.Map{"title": pickerTitle, "items": choices}, func(next values.RunState, row values.Record) values.RunState {
+		paramArgs := values.Args{"parameter": parameter, "value": row.Field("value").Value}
+		if reset, ok := args["resetPage"]; ok {
+			paramArgs["resetPage"] = reset
+		}
+		return p.stepQueryParameter(next.WithScreen(next.Screen().Pop()), paramArgs)
 	})
 }
 

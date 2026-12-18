@@ -282,6 +282,17 @@ func (r Region) CloseInput() Region { r.input = nil; return r }
 // The regular filtering and selection flow applies when it finds no choice.
 func (r Region) WithFilterChoiceResolver(resolve func(string) (Record, bool)) Region {
 	r.nav.resolveFilterChoice = resolve
+	r.nav.appendFilterChoice = false
+	r.nav = r.nav.withFilter(r.nav.Filter(), true)
+	return r
+}
+
+// WithFilterAppendChoiceResolver gives an inline filter an optional choice
+// appended after matching rows (for example, creating a record from the typed
+// filter query). Regular filtering stays intact alongside the appended option.
+func (r Region) WithFilterAppendChoiceResolver(resolve func(string) (Record, bool)) Region {
+	r.nav.resolveFilterChoice = resolve
+	r.nav.appendFilterChoice = true
 	r.nav = r.nav.withFilter(r.nav.Filter(), true)
 	return r
 }
@@ -350,7 +361,10 @@ func (r Region) refresh(fresh Region) Region {
 		fresh = fresh.WithViewParams(r.viewUpdates)
 	}
 	fresh.gridWidth, fresh.gridColumn, fresh.gridLastRef = r.gridWidth, r.gridColumn, r.gridLastRef
-	fresh.input, fresh.formField, fresh.onSelect = r.input, r.formField, r.onSelect
+	if r.input != nil {
+		fresh.input = r.input
+	}
+	fresh.formField, fresh.onSelect = r.formField, r.onSelect
 	fresh.onCommit = r.onCommit
 	if fresh.mode == r.mode {
 		fresh.modeOverride = r.modeOverride
@@ -468,6 +482,9 @@ func (r Region) Move(m Motion) Region {
 }
 
 func (r Region) move(m Motion, wrapAtEdge bool) Region {
+	if r.viewParams["edgeWrap"] == false {
+		wrapAtEdge = false
+	}
 	if scopeHandlesMotion(m) && r.HasActiveScope() {
 		if moved, ok := r.moveInScope(m); ok {
 			return moved
@@ -807,7 +824,13 @@ func (r Region) motionCapability(name, hint string, dir Dir, unit Unit) Capabili
 				settings := rs.Screen().Top().Page().Settings()
 				wrapAtEdge = settings == nil || settings.Bool("list.wrapAtEdge", true)
 			}
-			return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region { return cur.move(m, wrapAtEdge) }))
+			return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region {
+				wrap := wrapAtEdge
+				if cur.viewParams["edgeWrap"] == false {
+					wrap = false
+				}
+				return cur.move(m, wrap)
+			}))
 		},
 	}
 }

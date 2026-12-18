@@ -83,3 +83,72 @@ func TestPanePickRootTaskTarget(t *testing.T) {
 		}
 	}
 }
+
+func TestPanePickRootTaskCreateFromFilter(t *testing.T) {
+	t.Parallel()
+	_, p := openPrototypeStore(t)
+	project := mustCreate(t, p.Records(), "project", values.Map{"title": "Alpha Project"})
+	existing := mustCreate(t, p.Records(), "task", values.Map{"title": "Auth overhaul", "project": project.Ref()})
+	pane := mustCreate(t, p.Records(), "pane", values.Map{"title": "Auth pane", "project": project.Ref(), "runStatus": "running"})
+
+	h := mountPanes(t, p)
+	h.selectRow(pane.Title())
+	h.key("A")
+	wantPicker(t, h.screen, "modal.picker", "Assign root task · Auth pane")
+
+	// Empty filter: no synthetic create option.
+	if rows := collectionRegion(t, h.screen).Nav().VisibleItems().Items(); len(rows) != 1 || rows[0].Ref() != existing.Ref() {
+		t.Fatalf("initial picker rows = %v, want only %s", portalRefs(rows), existing.Ref())
+	}
+
+	// Filter matching existing task still appends "+ Create root task".
+	h.key("/")
+	for _, r := range "Auth" {
+		h.key(string(r))
+	}
+	rows := collectionRegion(t, h.screen).Nav().VisibleItems().Items()
+	if len(rows) != 2 || rows[0].Ref() != existing.Ref() || rows[1].Title() != `+ Create root task "Auth"` {
+		t.Fatalf("matching filter rows = %v (%q), want existing + create option", portalRefs(rows), rowTitles(rows))
+	}
+
+	// Continuing to a non-matching title leaves the create option selectable.
+	for _, r := range " SSO" {
+		h.key(string(r))
+	}
+	rows = collectionRegion(t, h.screen).Nav().VisibleItems().Items()
+	if len(rows) != 1 || rows[0].Title() != `+ Create root task "Auth SSO"` {
+		t.Fatalf("non-matching filter rows = %v, want only create option", rowTitles(rows))
+	}
+
+	// Commit filter and accept the create option -> creates root task and assigns pane.
+	h.key("enter")
+	h.key("enter")
+	assertViewLayer(t, h.screen, "panes", 0)
+	saved := reload(t, p, pane)
+	taskRef, ok := saved.Field("task").AsRef()
+	if !ok || taskRef.IsZero() || taskRef == existing.Ref() {
+		t.Fatalf("pane.task = %v, want newly created root task", taskRef)
+	}
+	created, err := p.Records().Load(taskRef)
+	if err != nil {
+		t.Fatalf("get created task %s: %v", taskRef, err)
+	}
+	if created.Title() != "Auth SSO" {
+		t.Fatalf("created task title = %q, want %q", created.Title(), "Auth SSO")
+	}
+	if parent, hasParent := created.Field("parent").AsRef(); hasParent && !parent.IsZero() {
+		t.Fatalf("created task parent = %s, want root task (no parent)", parent)
+	}
+	if proj, ok := created.Field("project").AsRef(); !ok || proj != project.Ref() {
+		t.Fatalf("created task project = %v, want %s", proj, project.Ref())
+	}
+	wantToast(t, h.screen, "Created root task Auth SSO and assigned Auth pane")
+}
+
+func rowTitles(rows []values.Record) []string {
+	out := make([]string, len(rows))
+	for i, r := range rows {
+		out[i] = r.Title()
+	}
+	return out
+}

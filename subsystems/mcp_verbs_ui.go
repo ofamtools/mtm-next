@@ -71,6 +71,7 @@ func uiMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "pane", Type: "string", Description: "pane ID whose site holds the page; defaults to CallContext"},
 				{Name: "task", Type: "string", Description: "task ID the page belongs to; defaults to CallContext or the pane's task"},
 				{Name: "lane", Type: "string", Description: "optional lane ID linked via created relation"},
+				{Name: "turn", Type: "string", Description: "optional turn ID linked via spawnedBy; defaults to the pane's active turn"},
 				{Name: "id", Type: "string", Description: "page ID; generated when omitted"},
 				{Name: "slug", Type: "string", Description: "stable name within the pane; derived from title when omitted"},
 				{Name: "pageKind", Type: "string", Enum: pageKinds, Description: "what the page is for; default custom"},
@@ -112,6 +113,7 @@ func uiMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "pane", Type: "string", Description: "pane ID whose site holds the page; defaults to CallContext"},
 				{Name: "task", Type: "string", Description: "task ID; defaults to CallContext or the pane's task"},
 				{Name: "lane", Type: "string", Description: "optional lane ID linked via created relation"},
+				{Name: "turn", Type: "string", Description: "optional turn ID linked via spawnedBy; defaults to the pane's active turn"},
 				{Name: "page", Type: "string", Description: "page ID or slug to ask on; default decisions"},
 				{Name: "id", Type: "string", Description: "card ID (or batch ID when questions is set)"},
 				{Name: "title", Type: "string", Description: "the question (or batch title when questions is set)"},
@@ -149,7 +151,7 @@ func uiMCPPhase2VerbSpecs() []values.VerbSpec {
 				{Name: "pane", Type: "string", Description: "pane ID; defaults to CallContext"},
 				{Name: "task", Type: "string", Description: "task ID; defaults to CallContext or the pane's task"},
 				{Name: "lane", Type: "string", Description: "optional lane ID linked via created relation"},
-				{Name: "turn", Type: "string", Description: "optional turn ID that asked and answered the question"},
+				{Name: "turn", Type: "string", Description: "optional turn ID that asked and answered the question; defaults to the pane's active turn"},
 				{Name: "id", Type: "string", Description: "question ID; generated when omitted"},
 				{Name: "by", Type: "string", Description: "actor ID recorded on the change set"},
 			},
@@ -166,9 +168,11 @@ func (p *Prototype) stepUICreatePage(rs values.RunState, args values.Args) value
 	if err != nil {
 		return rs.Fail(err)
 	}
+	pane := callPaneID(rs, args, "pane")
 	res, err := p.records.CreatePage(records.CreatePageSpec{
-		Pane: callPaneID(rs, args, "pane"), Task: callTaskID(rs, args, "task"),
-		Lane: trimArgKind(args.String("lane", ""), data.KindLane), ID: args.String("id", ""),
+		Pane: pane, Task: callTaskID(rs, args, "task"),
+		Lane: trimArgKind(args.String("lane", ""), data.KindLane), Turn: p.resolveTurnArg(args, pane),
+		ID:    args.String("id", ""),
 		Title: args.String("title", ""), Slug: args.String("slug", ""), PageKind: args.String("pageKind", ""),
 		Pinned: args.Bool("pinned", false), BaseDir: args.String("baseDir", ""), Cwd: args.String("cwd", ""),
 		TabSetting: args.String("tabSetting", ""), Routes: args["routes"], Root: root,
@@ -249,9 +253,11 @@ func (p *Prototype) stepUIAsk(rs values.RunState, args values.Args) values.RunSt
 	if err != nil {
 		return rs.Fail(err)
 	}
+	pane := callPaneID(rs, args, "pane")
 	res, err := p.records.Ask(records.AskSpec{
-		Pane: callPaneID(rs, args, "pane"), Task: callTaskID(rs, args, "task"),
-		Lane: trimArgKind(args.String("lane", ""), data.KindLane), Page: args.String("page", ""),
+		Pane: pane, Task: callTaskID(rs, args, "task"),
+		Lane: trimArgKind(args.String("lane", ""), data.KindLane), Turn: p.resolveTurnArg(args, pane),
+		Page:    args.String("page", ""),
 		BatchID: batchID, Items: items, ActorID: callActorID(rs, args),
 	})
 	if err != nil {
@@ -275,11 +281,12 @@ func (p *Prototype) stepUIListPages(rs values.RunState, args values.Args) values
 }
 
 func (p *Prototype) stepDataLogQA(rs values.RunState, args values.Args) values.RunState {
+	pane := callPaneID(rs, args, "pane")
 	res, err := p.records.LogQA(records.LogQASpec{
 		ID: args.String("id", ""), Prompt: args.String("prompt", ""), Answer: args.String("answer", ""),
 		Details: args.String("details", ""), Page: args.String("page", ""),
-		Pane: callPaneID(rs, args, "pane"), Task: callTaskID(rs, args, "task"),
-		Lane: trimArgKind(args.String("lane", ""), data.KindLane), Turn: trimArgKind(args.String("turn", ""), data.KindTurn),
+		Pane: pane, Task: callTaskID(rs, args, "task"),
+		Lane: trimArgKind(args.String("lane", ""), data.KindLane), Turn: p.resolveTurnArg(args, pane),
 		ActorID: callActorID(rs, args),
 	})
 	if err != nil {

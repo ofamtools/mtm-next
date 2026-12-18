@@ -34,12 +34,21 @@ func (p *Prototype) registerAttachmentSteps(steps map[string]func(values.RunStat
 }
 
 // attach puts each item on the targets of args and reports it.
+// When focused in a TextInput with no selected record target, it still stores
+// the attachment (linking to any route targetPane/paneID if present) and
+// inserts its @path reference into the focused input.
 func (p *Prototype) attach(rs values.RunState, args values.Args, source string, items ...data.AttachInput) values.RunState {
+	_, focusedRegion := rs.Screen().Top().Page().FocusedLeaf()
+	_, inTextInput := focusedRegion.Input()
 	targets, err := actionTargets(rs, args)
 	if err != nil {
-		return rs.Fail(err)
+		if !inTextInput {
+			return rs.Fail(err)
+		}
+		targets = pasteAttachmentTargets(rs.Screen())
 	}
 	var made []values.Ref
+	var insertTokens []string
 	for _, item := range items {
 		item.Title = args.String("title", item.Title)
 		item.Source = args.String("source", source)
@@ -49,8 +58,56 @@ func (p *Prototype) attach(rs values.RunState, args values.Args, source string, 
 			return rs.Fail(err)
 		}
 		made = append(made, rec.Ref())
+		if inTextInput && args.Bool("insertRef", true) {
+			if tok := attachmentInputToken(rec); tok != "" {
+				insertTokens = append(insertTokens, tok)
+			}
+		}
 	}
-	return p.refreshed(rs, fmt.Sprintf("Attached %s to %s", p.namesOf(made), p.namesOf(targets))).WithValue("", made)
+	if len(insertTokens) > 0 {
+		rs = rs.WithScreen(insertTokensIntoFocusedInput(rs.Screen(), insertTokens))
+	}
+	label := p.namesOf(made)
+	if len(targets) > 0 {
+		return p.refreshed(rs, fmt.Sprintf("Attached %s to %s", label, p.namesOf(targets))).WithValue("", made)
+	}
+	return p.refreshed(rs, "Attached "+label+" into prompt").WithValue("", made)
+}
+
+func attachmentInputToken(rec values.Record) string {
+	if abs := strings.TrimSpace(rec.Field("absPath").DisplayText()); abs != "" {
+		return "@" + abs
+	}
+	if path := strings.TrimSpace(rec.Field("path").DisplayText()); path != "" {
+		if data.InferClipKind(path) == data.ClipKindURL {
+			return path
+		}
+		return "@" + path
+	}
+	if !rec.Ref().IsZero() {
+		return "@" + rec.Ref().String()
+	}
+	return ""
+}
+
+func insertTokensIntoFocusedInput(screen values.Screen, tokens []string) values.Screen {
+	joined := strings.Join(tokens, " ")
+	if joined == "" {
+		return screen
+	}
+	return screen.UpdateFocusedText(func(in values.TextInput) values.TextInput {
+		val := []rune(in.Value())
+		cur := min(max(0, in.Cursor()), len(val))
+		prefix := ""
+		if cur > 0 && val[cur-1] != ' ' && val[cur-1] != '\n' && val[cur-1] != '\t' {
+			prefix = " "
+		}
+		suffix := " "
+		if cur < len(val) && (val[cur] == ' ' || val[cur] == '\n' || val[cur] == '\t') {
+			suffix = ""
+		}
+		return in.Insert(prefix + joined + suffix)
+	})
 }
 
 // stepAttachClipboard attaches what the system clipboard holds: a copied file,
@@ -161,12 +218,21 @@ func (p *Prototype) stepAttachFile(rs values.RunState, args values.Args) values.
 		}
 		return p.attach(rs, args, attachedFromPicker, item)
 	}
+	_, focusedRegion := rs.Screen().Top().Page().FocusedLeaf()
+	_, inTextInput := focusedRegion.Input()
 	targets, err := actionTargets(rs, args)
 	if err != nil {
-		return rs.Fail(err)
+		if !inTextInput {
+			return rs.Fail(err)
+		}
+		targets = pasteAttachmentTargets(rs.Screen())
+	}
+	targetLabel := "prompt"
+	if len(targets) > 0 {
+		targetLabel = p.namesOf(targets)
 	}
 	page, err := p.ui.Open(values.Route{View: attachPromptPage, Params: values.Map{
-		"markdown": "## Attach a file to " + p.namesOf(targets) + "\n\nType or paste its path. `~` is your home; a relative path starts at " + p.filesystem.CurrentDir() + ".",
+		"markdown": "## Attach a file to " + targetLabel + "\n\nType or paste its path. `~` is your home; a relative path starts at " + p.filesystem.CurrentDir() + ".",
 	}})
 	if err != nil {
 		return rs.Fail(err)
@@ -177,9 +243,13 @@ func (p *Prototype) stepAttachFile(rs values.RunState, args values.Args) values.
 			if strings.TrimSpace(text) == "" {
 				return state
 			}
-			return state.Invoke(values.Command{Verb: "attachment.fromFile", Args: values.Args{
-				"path": text, "ref": targets, "source": args.String("source", attachedFromPicker), "tags": args.Strings("tags"), "title": args.String("title", ""),
-			}})
+			invokeArgs := values.Args{
+				"path": text, "source": args.String("source", attachedFromPicker), "tags": args.Strings("tags"), "title": args.String("title", ""),
+			}
+			if len(targets) > 0 {
+				invokeArgs["ref"] = targets
+			}
+			return state.Invoke(values.Command{Verb: "attachment.fromFile", Args: invokeArgs})
 		},
 		func(state values.RunState) values.RunState { return state.WithScreen(state.Screen().Pop()) },
 	)

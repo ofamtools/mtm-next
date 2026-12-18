@@ -423,7 +423,61 @@ func isComplement(a, b string) bool {
 	if na == "" || nb == "" {
 		return false
 	}
-	return negateExpr(na) == nb || negateExpr(nb) == na
+	termsA := splitTopLevelAnd(na)
+	termsB := splitTopLevelAnd(nb)
+	for _, ta := range termsA {
+		negA := negateExpr(ta)
+		for _, tb := range termsB {
+			if negA == tb || negateExpr(tb) == ta {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func splitTopLevelAnd(expr string) []string {
+	var out []string
+	depth := 0
+	inQuote := byte(0)
+	start := 0
+	for i := 0; i < len(expr); i++ {
+		c := expr[i]
+		if inQuote != 0 {
+			if c == '\\' && i+1 < len(expr) {
+				i++
+			} else if c == inQuote {
+				inQuote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			inQuote = c
+		case '(':
+			depth++
+		case ')':
+			if depth > 0 {
+				depth--
+			}
+		case '|':
+			if depth == 0 && i+1 < len(expr) && expr[i+1] == '|' {
+				return []string{expr}
+			}
+		case '&':
+			if depth == 0 && i+1 < len(expr) && expr[i+1] == '&' {
+				if term := normalizeExpr(expr[start:i]); term != "" {
+					out = append(out, term)
+				}
+				i++
+				start = i + 1
+			}
+		}
+	}
+	if term := normalizeExpr(expr[start:]); term != "" {
+		out = append(out, term)
+	}
+	return out
 }
 
 func normalizeExpr(s string) string {

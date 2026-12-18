@@ -26,7 +26,7 @@ var entryPoints = map[string]string{
 	"refiner": "Refiner", "queue": "Queue", "reminders": "Reminders",
 	"activity": "Activity",
 	"sysstats": "Sysstats", "clipboard": "Clipboard", "pipeline": "Pipeline",
-	"steps": "Service", "todo": "Service", "webproto": "Service",
+	"steps": "Service", "todo": "Service", "webproto": "Service", "promptfeed": "Service",
 }
 
 // sharedPackages are the directories under subsystems/ that are not

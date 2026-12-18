@@ -116,8 +116,24 @@ func pasteAttachmentTargets(screen values.Screen) []values.Ref {
 				}
 			}
 		}
+		if ref, ok := routePaneAttachmentTarget(page.Route()); ok {
+			return []values.Ref{ref}
+		}
 	}
 	return nil
+}
+
+func routePaneAttachmentTarget(route values.Route) (values.Ref, bool) {
+	args := values.Args(route.Params)
+	for _, key := range []string{"paneID", "targetPane"} {
+		if raw := strings.TrimSpace(args.String(key, "")); raw != "" {
+			if ref, ok := values.ParseRef(raw); ok && !ref.IsZero() {
+				return ref, true
+			}
+			return values.Ref{Kind: data.KindPane, ID: strings.TrimPrefix(raw, data.KindPane+":")}, true
+		}
+	}
+	return values.Ref{}, false
 }
 
 func (p *Prototype) attachmentsDir() (string, error) {

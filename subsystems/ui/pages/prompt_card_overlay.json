@@ -1,0 +1,56 @@
+{
+  "id": "prompt_card_overlay",
+  "title": "Turn Details",
+  "titleFrom": "record",
+  "description": "Expanded prompt, response, and interactive artifact dots for one turn.",
+  "presentation": "overlay",
+  "overlayWidthPct": 70,
+  "overlayHeightPct": 70,
+  "layout": "rows",
+  "focus": "content",
+  "live": true,
+  "regions": [
+    {
+      "id": "content",
+      "title": "Turn Details",
+      "kind": "list",
+      "mode": "prompt-card-detail",
+      "baseMode": "browse",
+      "viewKey": "prompt.card.detail",
+      "source": {
+        "from": "items",
+        "projection": "promptFeed.turnDots"
+      },
+      "viewParams": {
+        "edgeWrap": false,
+        "dotActive": false,
+        "scrollOffset": 0,
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "reverseTurnPaging": "promptFeed.reverseTurnPaging"
+      }
+    },
+    {
+      "id": "footer",
+      "kind": "detail",
+      "focusable": false,
+      "viewKey": "binding.footer",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 2,
+        "max": 2
+      },
+      "viewParams": {
+        "enabled": true,
+        "maxRows": 2,
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "enabled": "promptFeed.showFooter"
+      }
+    }
+  ]
+}

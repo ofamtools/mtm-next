@@ -316,8 +316,10 @@ func (a *PageAssembler) populateRegionForLoad(rc values.RegionConfig, spec value
 		spec.Title = nav.Title()
 	}
 	spec.Nav = nav
-	if !shell {
+	if !shell || rc.Source.From == values.SourceNone {
 		a.mountTextEditor(rc, &spec)
+	}
+	if !shell {
 		if rc.Fit != nil && rc.Fit.CompactTemplateRef != "" {
 			compact := values.RegionConfig{TemplateRef: rc.Fit.CompactTemplateRef, Source: rc.Source}
 			assembly := PageAssembler{loader: a.loader, reader: a.reader, settings: a.settings}

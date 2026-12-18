@@ -2,11 +2,15 @@ package subsystems
 
 import (
 	"fmt"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
 
-var clearPaneTaskRef = values.Ref{Kind: "choice", ID: "__clear__"}
+var (
+	clearPaneTaskRef  = values.Ref{Kind: "choice", ID: "__clear__"}
+	createPaneTaskRef = values.Ref{Kind: "choice", ID: "__create_task__"}
+)
 
 func (p *Prototype) stepPanePickTask(rs values.RunState, args values.Args) values.RunState {
 	pane, err := p.paneTaskPickerSubject(rs, args)
@@ -24,11 +28,27 @@ func (p *Prototype) stepPanePickTask(rs values.RunState, args values.Args) value
 			"title": "Clear root task", "description": "Unassign this pane from its current root task",
 		}, nil, nil))
 	}
-	return p.openRecordPicker(rs, "modal.picker", values.Map{
+	next := p.openRecordPicker(rs, "modal.picker", values.Map{
 		"title": "Assign root task · " + pane.HumanTitle(), "items": values.NewRecordSet(rows, nil),
 	}, func(state values.RunState, picked values.Record) values.RunState {
 		return p.assignPaneRootTask(state, pane, picked)
 	})
+	if next.Err() != nil {
+		return next
+	}
+	return next.WithScreen(next.Screen().UpdateFocusedRegion(func(region values.Region) values.Region {
+		return region.WithFilterAppendChoiceResolver(func(query string) (values.Record, bool) {
+			title := strings.TrimSpace(query)
+			if title == "" {
+				return values.Record{}, false
+			}
+			return values.NewRecord(createPaneTaskRef, values.Schema{}, values.Map{
+				"title":       fmt.Sprintf("+ Create root task %q", title),
+				"description": "Create a new root task with this title and assign it to " + pane.HumanTitle(),
+				"createTitle": title,
+			}, nil, nil), true
+		})
+	}))
 }
 
 func (p *Prototype) paneTaskPickerSubject(rs values.RunState, args values.Args) (values.Record, error) {
@@ -57,7 +77,25 @@ func (p *Prototype) paneTaskPickerSubject(rs values.RunState, args values.Args) 
 func (p *Prototype) assignPaneRootTask(rs values.RunState, pane, picked values.Record) values.RunState {
 	var task any
 	message := "Cleared root task on " + pane.HumanTitle()
-	if picked.Ref() != clearPaneTaskRef {
+	switch picked.Ref() {
+	case createPaneTaskRef:
+		title := strings.TrimSpace(picked.Field("createTitle").DisplayText())
+		if title == "" {
+			return rs.Fail(fmt.Errorf("task title cannot be empty"))
+		}
+		fields := values.Map{"title": title}
+		if proj, ok := pane.Field("project").AsRef(); ok && !proj.IsZero() {
+			fields["project"] = proj
+		}
+		created, err := p.records.Create("task", fields)
+		if err != nil {
+			return rs.Fail(err)
+		}
+		task = created.Ref()
+		message = fmt.Sprintf("Created root task %s and assigned %s", created.HumanTitle(), pane.HumanTitle())
+	case clearPaneTaskRef:
+		// Leave task nil to clear.
+	default:
 		task = picked.Ref()
 		message = fmt.Sprintf("Assigned %s to root task %s", pane.HumanTitle(), picked.HumanTitle())
 	}

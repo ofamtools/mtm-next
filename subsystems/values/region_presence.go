@@ -44,6 +44,14 @@ func (r Region) PresenceFacts() Map {
 	return Map{"collapsed": r.Collapsed(), "rows": r.nav.VisibleItems().Len()}
 }
 
+// FitMax returns the configured maximum height cap for a fitted region (0 when uncapped).
+func (r Region) FitMax() int {
+	if !r.presence.hasFit {
+		return 0
+	}
+	return max(0, r.presence.fit.Max)
+}
+
 // FitGeometry returns the fixed height and prepared compact view parameters.
 func (r Region) FitGeometry(pageHeight int) (height int, compactParams Map, fitted bool) {
 	fit := r.presence.fit
@@ -61,9 +69,19 @@ func (r Region) FitGeometry(pageHeight int) (height int, compactParams Map, fitt
 	rows := r.nav.VisibleItems().Len()
 	perItem := max(0, fit.RowsPerItem)
 	if perItem > 0 && rows > (cap-chrome)/perItem {
-		return cap, nil, true
+		height = cap
+	} else {
+		height = chrome + rows*perItem
 	}
-	return chrome + rows*perItem, nil, true
+	if r.input != nil {
+		if r.kind != RegionDetail {
+			height = max(height, 2)
+		}
+		if choices, _ := r.input.Completions(); len(choices) > 0 {
+			height += min(len(choices), 6)
+		}
+	}
+	return height, nil, true
 }
 
 func (p Page) presenceFocus() (Region, bool) {

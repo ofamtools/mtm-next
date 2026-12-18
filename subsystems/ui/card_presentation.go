@@ -12,17 +12,38 @@ import (
 )
 
 type cardRenderOptions struct {
-	time           timestampDisplay
-	style          string
-	border         string
-	lines          int
-	gap            int
-	colorBy        string
-	paged          bool
-	showZeroBadges bool
-	hideBackEmpty  bool
-	width          int
-	focused        bool
+	time              timestampDisplay
+	style             string
+	border            string
+	lines             int
+	gap               int
+	colorBy           string
+	paged             bool
+	showZeroBadges    bool
+	hideBackEmpty     bool
+	width             int
+	focused           bool
+	promptLines       int
+	responseLines     int
+	promptTone        string
+	responseTone      string
+	dotsRow           bool
+	cardMaxWidth      int
+	cardAlign         string
+	dotFocusTurn      string
+	dotFocusIdx       int
+	reverseTurnPaging bool
+}
+
+func (o cardRenderOptions) effectiveBodyWidth() int {
+	cardW := o.width
+	if o.cardMaxWidth > 0 && (cardW <= 0 || cardW > o.cardMaxWidth) {
+		cardW = o.cardMaxWidth
+	}
+	if cardW <= 0 {
+		cardW = 80
+	}
+	return max(12, cardW-4)
 }
 
 func cardOptionsFromParams(params values.Map) cardRenderOptions {
@@ -50,18 +71,36 @@ func cardOptionsFromParams(params values.Map) cardRenderOptions {
 	if colorBy == "" {
 		colorBy = "noun"
 	}
+	promptTone := args.String("promptTone", "heading.1")
+	if promptTone == "" {
+		promptTone = "heading.1"
+	}
+	responseTone := args.String("responseTone", "text")
+	if responseTone == "" {
+		responseTone = "text"
+	}
 	return cardRenderOptions{
-		time:           timestampDisplayFromParams(params),
-		style:          style,
-		border:         border,
-		lines:          lines,
-		gap:            gap,
-		colorBy:        colorBy,
-		paged:          args.Bool("cardPaged", true) && args.Bool("cardFlipEnabled", true),
-		showZeroBadges: args.Bool("showZeroBadges", false),
-		hideBackEmpty:  args.Bool("cardBackHideEmpty", true),
-		width:          args.Int("width", 80),
-		focused:        args.Bool("focused", false),
+		time:              timestampDisplayFromParams(params),
+		style:             style,
+		border:            border,
+		lines:             lines,
+		gap:               gap,
+		colorBy:           colorBy,
+		paged:             args.Bool("cardPaged", true) && args.Bool("cardFlipEnabled", true),
+		showZeroBadges:    args.Bool("showZeroBadges", false),
+		hideBackEmpty:     args.Bool("cardBackHideEmpty", true),
+		width:             args.Int("width", 80),
+		focused:           args.Bool("focused", false),
+		promptLines:       max(0, args.Int("promptLines", 0)),
+		responseLines:     max(0, args.Int("responseLines", 0)),
+		promptTone:        promptTone,
+		responseTone:      responseTone,
+		dotsRow:           args.Bool("dotsRow", false),
+		cardMaxWidth:      max(0, args.Int("cardMaxWidth", 0)),
+		cardAlign:         args.String("cardAlign", ""),
+		dotFocusTurn:      args.String("dotFocusTurn", ""),
+		dotFocusIdx:       args.Int("dotFocusIdx", -1),
+		reverseTurnPaging: args.Bool("reverseTurnPaging", false),
 	}
 }
 
@@ -76,10 +115,32 @@ func cardSpecFor(rec values.Record) values.CardSpec {
 	return spec
 }
 
+func isTurnWorking(rec values.Record) bool {
+	return strings.EqualFold(strings.TrimSpace(rec.Field("turnStatus").DisplayText()), "running")
+}
+
+func isTurnUnread(rec values.Record) bool {
+	return rec.Kind() == "turn" &&
+		!isTurnWorking(rec) &&
+		!strings.EqualFold(strings.TrimSpace(rec.Field("readStatus").DisplayText()), "read")
+}
+
 func cardAccentAndBg(rec values.Record, spec values.CardSpec, colorBy string) (accent, bg string) {
+	if isRecordStarred(rec) {
+		return "warning", spec.BgColor
+	}
+	if isTurnWorking(rec) {
+		return "success", spec.BgColor
+	}
+	if rec.Kind() == "turn" && !isTurnUnread(rec) {
+		// Read turns visually recede behind unread and working cards.
+		return "border", spec.BgColor
+	}
 	switch colorBy {
 	case "theme":
 		return "", ""
+	case "pane":
+		return paneAccentToken(rec), spec.BgColor
 	case "status":
 		if tone := primaryStatusTone(rec, spec); tone != "" {
 			return tone, spec.BgColor
@@ -159,7 +220,12 @@ func buildPresentationCard(
 		badgeRow, extraBadges = extraBadges, nil
 	}
 	faceLabel := cardFaceLabel(spec, faceIdx)
-	titleRuns := buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
+	var titleRuns []ochazukeui.InlineRun
+	if opts.promptLines > 0 || opts.responseLines > 0 {
+		titleRuns = buildStructuredCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.time, opts.reverseTurnPaging, extraBadges)
+	} else {
+		titleRuns = buildCardTitleRuns(rec, spec, accent, title, faceLabel, faceIdx, totalFaces, expanded, active && opts.focused, opts.colorBy, extraBadges)
+	}
 	if faceIdx == 0 && front != nil {
 		// Column-front cards carry their badges on a separate row. Keep
 		// their title cues as text so the title follows the card's background.
@@ -180,8 +246,19 @@ func buildPresentationCard(
 		body = buildExpandedCardBody(cid, rec, opts)
 	case front != nil:
 		body = front()
+	case opts.promptLines > 0 || opts.responseLines > 0:
+		body = buildStructuredFrontCardBody(cid, rec, opts)
 	default:
 		body = buildFrontFaceCardBody(cid, rec, spec, accent, opts.lines, relCounts, opts.showZeroBadges, opts.time)
+		if opts.dotsRow {
+			if dots := values.RecordTurnDots(rec); len(dots) > 0 {
+				focusedDot := focusedDotIndex(rec, dots, opts)
+				body = append(body, buildCardDotsRows(cid, dots, opts.effectiveBodyWidth(), focusedDot)...)
+				if focusedDot >= 0 {
+					body = append(body, buildInlineDotDetails(cid, dots[focusedDot], opts.effectiveBodyWidth())...)
+				}
+			}
+		}
 	}
 
 	facts := map[string]any{
@@ -205,6 +282,13 @@ func buildPresentationCard(
 		"cardPage":   faceIdx,
 		"cardPages":  totalFaces,
 		"expanded":   expanded,
+	}
+	switch {
+	case isTurnWorking(rec):
+		props["cardBorder"] = "double"
+	case isTurnUnread(rec):
+		props["cardBorder"] = "thick"
+		props["cardFillBg"] = "card.bg.alt"
 	}
 	return ochazukeui.ViewNode{
 		ID:        cid,
@@ -314,6 +398,30 @@ func buildCardTitleRuns(
 		)
 	}
 	return runs
+}
+
+func recordStatusIcon(rec values.Record) (string, string) {
+	for _, f := range rec.Fields() {
+		if !f.IsStatus() && len(f.Choices) == 0 {
+			continue
+		}
+		val := strings.TrimSpace(f.DisplayText())
+		if val == "" {
+			continue
+		}
+		for _, opt := range f.Choices {
+			if strings.EqualFold(opt.Value, val) || strings.EqualFold(opt.Label, val) {
+				if opt.Icon != "" {
+					tone := opt.Tone
+					if tone == "" {
+						tone = f.Tone
+					}
+					return opt.Icon, tone
+				}
+			}
+		}
+	}
+	return "", ""
 }
 
 func buildFrontFaceCardBody(
@@ -735,6 +843,11 @@ func resolveFieldDisplay(rec values.Record, f values.Field, display timestampDis
 	if f.Kind == values.FieldTime {
 		return display.field(f)
 	}
+	if f.Name == "pane" {
+		if paneTitle := singleLineText(rec.Field(values.TurnPaneTitleField).DisplayText()); paneTitle != "" {
+			return paneTitle
+		}
+	}
 	if ref, ok := f.AsRef(); ok {
 		if target, err := rec.Resolve(ref); err == nil {
 			if title := strings.TrimSpace(target.HumanTitle()); title != "" {
@@ -763,6 +876,12 @@ func cardStyleScrollProps(scroll ochazukeui.ViewNode, opts cardRenderOptions) oc
 	scroll.Props["cardLines"] = opts.lines
 	scroll.Props["cardColorBy"] = opts.colorBy
 	scroll.Props["cardPaged"] = opts.paged
+	if opts.cardMaxWidth > 0 {
+		scroll.Props["cardMaxWidth"] = opts.cardMaxWidth
+	}
+	if opts.cardAlign != "" {
+		scroll.Props["cardAlign"] = opts.cardAlign
+	}
 	switch opts.style {
 	case "joined", "stacked-bg", "divider":
 		scroll.Gap = 0

@@ -51,6 +51,11 @@
       "description": "harnesses that run the model"
     },
     {
+      "name": "configurableSettings",
+      "type": "list",
+      "description": "model-specific configurable settings (empty list disables harness defaults)"
+    },
+    {
       "name": "notes",
       "shareableAsContext": true,
       "type": "string",
@@ -121,6 +126,7 @@
         "family": "glm",
         "aliases": ["glm"],
         "harnesses": ["harness:omp"],
+        "configurableSettings": [],
         "notes": "Editable OMP placeholder. Set Name to the GLM model ID used by your provider."
       }
     },
@@ -132,6 +138,7 @@
         "family": "deepseek",
         "aliases": ["deepseek"],
         "harnesses": ["harness:omp"],
+        "configurableSettings": [],
         "notes": "Editable OMP placeholder. Set Name to the DeepSeek model ID used by your provider."
       }
     },
@@ -147,7 +154,20 @@
           "opus"
         ],
         "harnesses": [
+          "harness:claude",
           "harness:claude-opus"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Effort",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "max"
+            ]
+          }
         ]
       }
     },
@@ -163,7 +183,20 @@
           "fable"
         ],
         "harnesses": [
+          "harness:claude",
           "harness:claude-fable"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Effort",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "max"
+            ]
+          }
         ]
       }
     },
@@ -177,7 +210,11 @@
         "contextLimit": 200000,
         "aliases": [
           "haiku"
-        ]
+        ],
+        "harnesses": [
+          "harness:claude"
+        ],
+        "configurableSettings": []
       }
     },
     {
@@ -190,6 +227,20 @@
         "contextLimit": 200000,
         "aliases": [
           "sonnet"
+        ],
+        "harnesses": [
+          "harness:claude"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Effort",
+            "options": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
         ]
       }
     },
@@ -201,7 +252,23 @@
         "provider": "openai",
         "family": "sol",
         "contextLimit": 400000,
-        "aliases": []
+        "aliases": [],
+        "harnesses": [
+          "harness:codex",
+          "harness:codex-sol"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Reasoning Effort",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          }
+        ]
       }
     },
     {
@@ -216,7 +283,20 @@
           "sol"
         ],
         "harnesses": [
+          "harness:codex",
           "harness:codex-sol"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Reasoning Effort",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          }
         ]
       }
     },
@@ -232,7 +312,20 @@
           "astra"
         ],
         "harnesses": [
+          "harness:codex",
           "harness:codex-astra"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Reasoning Effort",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "xhigh"
+            ]
+          }
         ]
       }
     },
@@ -248,7 +341,19 @@
           "neon"
         ],
         "harnesses": [
-          "harness:agy"
+          "harness:agy",
+          "harness:gemini"
+        ],
+        "configurableSettings": [
+          {
+            "key": "reasoningLevel",
+            "label": "Thinking Level",
+            "options": [
+              "low",
+              "medium",
+              "high"
+            ]
+          }
         ]
       }
     }

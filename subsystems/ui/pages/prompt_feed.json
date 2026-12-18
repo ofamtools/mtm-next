@@ -1,0 +1,526 @@
+{
+  "id": "prompt_feed",
+  "title": "Prompt Feed",
+  "description": "Compose prompts, filter agent turns, inspect deliverable dots, and steer live panes.",
+  "openWith": "app.openPromptFeed",
+  "defaultContainer": "tab",
+  "layout": "rows",
+  "focus": "composer",
+  "live": true,
+  "inPlaceParams": [
+    "targetPane",
+    "harness",
+    "model",
+    "reasoningLevel",
+    "modelSettings",
+    "agentProfile",
+    "viewMode",
+    "search",
+    "panes",
+    "tasks",
+    "tags",
+    "harnesses",
+    "statuses",
+    "fromDate",
+    "toDate",
+    "sort",
+    "page",
+    "pageLanding",
+    "paneTurnIndex",
+    "feedMode",
+    "dotFocusTurn",
+    "dotFocusIdx"
+  ],
+  "routeDefaults": {
+    "targetPane": "",
+    "harness": "",
+    "model": "",
+    "reasoningLevel": "",
+    "modelSettings": {},
+    "agentProfile": "",
+    "viewMode": "",
+    "search": "",
+    "panes": [],
+    "tasks": [],
+    "tags": [],
+    "harnesses": [],
+    "statuses": [],
+    "fromDate": "",
+    "toDate": "",
+    "sort": "createdAt desc",
+    "page": 1,
+    "pageLanding": "",
+    "paneTurnIndex": {},
+    "feedMode": "prompt-feed-cards",
+    "dotFocusTurn": "",
+    "dotFocusIdx": -1,
+    "controls": [
+      {
+        "id": "targetPane",
+        "rowGroup": "cli",
+        "icon": "◎",
+        "title": "Target: New Pane",
+        "selectedTitle": "Target",
+        "parameter": "targetPane",
+        "choices": [
+          {
+            "id": "",
+            "title": "Target: New Pane",
+            "value": ""
+          }
+        ],
+        "projection": "promptFeed.targetPanes",
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "model",
+        "rowGroup": "cli",
+        "icon": "✦",
+        "title": "Model: default",
+        "selectedTitle": "Model",
+        "verb": "promptFeed.pickModel",
+        "displayParams": [
+          "harness",
+          "model",
+          "reasoningLevel"
+        ],
+        "activeTone": "info",
+        "suffix": " ▾"
+      },
+      {
+        "id": "agentProfile",
+        "rowGroup": "cli",
+        "icon": "◆",
+        "title": "Profile: default",
+        "selectedTitle": "Profile",
+        "parameter": "agentProfile",
+        "choices": [
+          {
+            "id": "",
+            "title": "Profile: default",
+            "value": ""
+          }
+        ],
+        "query": {
+          "kind": "agent.profile",
+          "sortBy": "name"
+        },
+        "valueField": "id",
+        "labelField": "name",
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "viewMode",
+        "rowGroup": "filter",
+        "icon": "◫",
+        "title": "View",
+        "selectedTitle": "View",
+        "parameter": "viewMode",
+        "defaultSetting": "promptFeed.viewMode",
+        "choices": [
+          {
+            "id": "panes",
+            "title": "Panes",
+            "value": "panes"
+          },
+          {
+            "id": "turns",
+            "title": "All Turns",
+            "value": "turns"
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "search",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "⌕",
+        "title": "Search",
+        "selectedTitle": "Search",
+        "parameter": "search",
+        "inputType": "text",
+        "placeholder": "Search prompts, responses, summaries...",
+        "suffix": " ▾"
+      },
+      {
+        "id": "panes",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "◫",
+        "title": "Pane",
+        "selectedTitle": "Pane",
+        "parameter": "panes",
+        "multiple": true,
+        "projection": "promptFeed.activePanes",
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾"
+      },
+      {
+        "id": "tasks",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "☑",
+        "title": "Task",
+        "selectedTitle": "Task",
+        "parameter": "tasks",
+        "multiple": true,
+        "projection": "promptFeed.activeTasks",
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾"
+      },
+      {
+        "id": "tags",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "#",
+        "title": "Tag",
+        "selectedTitle": "Tag",
+        "parameter": "tags",
+        "multiple": true,
+        "projection": "promptFeed.activeTags",
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾"
+      },
+      {
+        "id": "harnesses",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "⚡",
+        "title": "Harness",
+        "selectedTitle": "Harness",
+        "parameter": "harnesses",
+        "multiple": true,
+        "projection": "promptFeed.activeHarnesses",
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾"
+      },
+      {
+        "id": "statuses",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "◉",
+        "title": "Status",
+        "selectedTitle": "Status",
+        "parameter": "statuses",
+        "multiple": true,
+        "projection": "promptFeed.activeStatuses",
+        "valueField": "id",
+        "labelField": "title",
+        "picker": "multi_picker",
+        "pickerMode": "multi-select-browse",
+        "suffix": " ▾"
+      },
+      {
+        "id": "fromDate",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "◷",
+        "title": "From",
+        "selectedTitle": "From",
+        "parameter": "fromDate",
+        "inputType": "date",
+        "placeholder": "YYYY-MM-DD, today, yesterday, -7d",
+        "suffix": " ▾"
+      },
+      {
+        "id": "toDate",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "◷",
+        "title": "To",
+        "selectedTitle": "To",
+        "parameter": "toDate",
+        "inputType": "date",
+        "placeholder": "YYYY-MM-DD, today",
+        "suffix": " ▾"
+      },
+      {
+        "id": "sort",
+        "rowGroup": "filter",
+        "activeTone": "accent",
+        "icon": "↕",
+        "title": "Sort",
+        "parameter": "sort",
+        "choices": [
+          {
+            "id": "createdAt desc",
+            "title": "Newest",
+            "value": "createdAt desc"
+          },
+          {
+            "id": "createdAt asc",
+            "title": "Oldest",
+            "value": "createdAt asc"
+          },
+          {
+            "id": "turnStatus asc",
+            "title": "Status",
+            "value": "turnStatus asc"
+          },
+          {
+            "id": "paneTitle asc",
+            "title": "Pane",
+            "value": "paneTitle asc"
+          }
+        ],
+        "picker": "modal.picker",
+        "suffix": " ▾"
+      },
+      {
+        "id": "clear",
+        "rowGroup": "filter",
+        "title": "✕ Clear",
+        "onlyWhenActive": true,
+        "verb": "promptFeed.clearFilters",
+        "clearParameters": [
+          "search",
+          "panes",
+          "tasks",
+          "tags",
+          "harnesses",
+          "statuses",
+          "fromDate",
+          "toDate",
+          "page"
+        ]
+      }
+    ]
+  },
+  "regions": [
+    {
+      "id": "composer",
+      "title": "Compose Prompt",
+      "kind": "detail",
+      "mode": "prompt-composer",
+      "baseMode": "browse",
+      "viewKey": "primitive.input",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 8,
+        "max": 8
+      },
+      "viewParams": {
+        "title": "✦ Prompt",
+        "showModeBadge": true,
+        "minHeight": 5,
+        "initialHeight": 5,
+        "maxHeight": 5,
+        "allowMultiline": true,
+        "border": true,
+        "contentWidth": 72,
+        "contentAlign": "center",
+        "inactiveMode": "prompt-composer",
+        "activationExplicit": true,
+        "placeholder": "Press i or a to write a prompt… (/ skills · @ files · alt+a attach · Esc -> normal)",
+        "prefixSources": {
+          "@": {
+            "source": "filesystem"
+          },
+          "/": {
+            "query": {
+              "kind": "ai_tool",
+              "where": {
+                "toolKind": "skill"
+              },
+              "sortBy": "name"
+            },
+            "display_format": "{{name}}",
+            "value": "name",
+            "detail_format": "{{description}}"
+          },
+          "$": {
+            "query": {
+              "kind": "ai_tool",
+              "where": {
+                "toolKind": "skill"
+              },
+              "sortBy": "name"
+            },
+            "display_format": "{{name}}",
+            "value": "name",
+            "detail_format": "{{description}}"
+          },
+          "#": {
+            "query": {
+              "kind": "tag",
+              "sortBy": "title"
+            },
+            "display_format": "{{title}}",
+            "value": "title"
+          }
+        },
+        "submitVerb": "promptFeed.submit",
+        "submitArgs": {
+          "text": "$step.input"
+        },
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "minHeight": "promptFeed.composerHeight",
+        "initialHeight": "promptFeed.composerHeight",
+        "maxHeight": "promptFeed.composerHeight"
+      }
+    },
+    {
+      "id": "controls",
+      "title": "Controls",
+      "kind": "list",
+      "mode": "prompt-feed-controls",
+      "baseMode": "browse",
+      "viewKey": "chips",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 2,
+        "max": 10
+      },
+      "source": {
+        "from": "items",
+        "projection": "query.controls"
+      },
+      "viewParams": {
+        "pillStyle": true,
+        "regionBorder": false,
+        "contentWidth": 88,
+        "contentAlign": "center",
+        "chipsPerRow": 0,
+        "bottomGap": 1,
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "activeFilters",
+      "title": "Active Filters",
+      "kind": "list",
+      "mode": "prompt-feed-active-filters",
+      "baseMode": "browse",
+      "viewKey": "chips",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 1,
+        "max": 6
+      },
+      "collapseWhen": "settings.promptFeed.showActiveFilterStrip != true || rows == 0",
+      "source": {
+        "from": "items",
+        "projection": "promptFeed.activeFilters"
+      },
+      "viewParams": {
+        "pillStyle": true,
+        "removablePills": true,
+        "contentWidth": 88,
+        "contentAlign": "center",
+        "chipsPerRow": 0,
+        "bottomGap": 1,
+        "regionBorder": false,
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "feed",
+      "title": "Prompt Feed",
+      "kind": "list",
+      "mode": "prompt-feed-cards",
+      "itemMode": "prompt-feed-cards",
+      "modeFrom": "param.feedMode",
+      "baseMode": "browse",
+      "viewKey": "cards",
+      "source": {
+        "from": "items",
+        "projection": "promptFeed.turns",
+        "pageSize": 10
+      },
+      "viewParamsFrom": {
+        "dotFocusTurn": "param.dotFocusTurn",
+        "dotFocusIdx": "param.dotFocusIdx"
+      },
+      "viewParams": {
+        "cardStyle": "bordered",
+        "cardBorder": "rounded",
+        "cardGap": 2,
+        "cardMaxWidth": 88,
+        "cardAlign": "center",
+        "cardPaged": false,
+        "cardColorBy": "pane",
+        "edgeWrap": false,
+        "promptLines": 2,
+        "responseLines": 5,
+        "dotsRow": true,
+        "skeletonCards": 3,
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "cardGap": "promptFeed.cardGap",
+        "cardMaxWidth": "promptFeed.cardMaxWidth",
+        "cardColorBy": "promptFeed.cardColorBy",
+        "skeletonCards": "promptFeed.skeletonCards",
+        "reverseTurnPaging": "promptFeed.reverseTurnPaging"
+      }
+    },
+    {
+      "id": "pagination",
+      "title": "Pages",
+      "kind": "list",
+      "mode": "prompt-feed-pagination",
+      "baseMode": "browse",
+      "viewKey": "chips",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 1,
+        "max": 1
+      },
+      "source": {
+        "from": "items",
+        "projection": "promptFeed.pagination"
+      },
+      "viewParams": {
+        "pillStyle": true,
+        "contentWidth": 56,
+        "contentAlign": "center",
+        "chipsPerRow": 3,
+        "edgeWrap": false,
+        "regionBorder": false,
+        "queryHeader": "none"
+      }
+    },
+    {
+      "id": "footer",
+      "kind": "detail",
+      "focusable": false,
+      "viewKey": "binding.footer",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 2,
+        "max": 2
+      },
+      "viewParams": {
+        "enabled": true,
+        "maxRows": 2,
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "enabled": "promptFeed.showFooter"
+      }
+    }
+  ]
+}

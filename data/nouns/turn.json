@@ -72,6 +72,21 @@
       "description": "where the turn stands"
     },
     {
+      "name": "readStatus",
+      "shareableAsContext": true,
+      "type": "string",
+      "enum": [
+        "unread",
+        "read"
+      ],
+      "description": "whether a finished turn has been read (unread by default once done)"
+    },
+    {
+      "name": "readDots",
+      "type": "list",
+      "description": "artifact dot IDs marked read on this turn"
+    },
+    {
       "name": "sequence",
       "type": "int",
       "description": "1-based turn number within its pane"

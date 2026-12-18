@@ -878,6 +878,10 @@ func (r *ViewRegistry) renderSurfaceChip(
 func (r *ViewRegistry) buildChips(in values.ViewInput) (ochazukeui.ViewNode, error) {
 	id := nodeID(in, "chips")
 	set := inputSet(in)
+	args := values.Args(in.Params)
+	pillStyle := args.Bool("pillStyle", false)
+	_, hasFocused := in.Params["focused"]
+	regionFocused := !hasFocused || args.Bool("focused", false)
 	var kids []ochazukeui.ViewNode
 	if field := param(in, "field", ""); field != "" {
 		for i, opt := range set.PossibleValues(field) {
@@ -889,9 +893,17 @@ func (r *ViewRegistry) buildChips(in values.ViewInput) (ochazukeui.ViewNode, err
 	} else {
 		for i, rec := range set.Items() {
 			cid := fmt.Sprintf("%s/%d", id, i)
-			cursorSelected := in.Nav != nil && in.Nav.Window().Cursor == i
+			cursorSelected := in.Nav != nil && in.Nav.Window().Cursor == i && (!pillStyle || regionFocused)
 			if custom, ok := r.renderSurfaceChip(cid, rec, cursorSelected, in); ok {
 				kids = append(kids, custom)
+				continue
+			}
+			if pillStyle {
+				chip := pillChipNodeWithOptions(cid, rec, cursorSelected, args.Bool("removablePills", false))
+				if rg := strings.TrimSpace(rec.Field("rowGroup").DisplayText()); rg != "" {
+					chip.Facts["rowGroup"] = rg
+				}
+				kids = append(kids, chip)
 				continue
 			}
 			tone := rec.Field("tone").DisplayText()
@@ -910,7 +922,28 @@ func (r *ViewRegistry) buildChips(in values.ViewInput) (ochazukeui.ViewNode, err
 			kids = append(kids, chip)
 		}
 	}
-	if perRow := values.Args(in.Params).Int("chipsPerRow", 0); perRow > 0 {
+	perRow := args.Int("chipsPerRow", 0)
+	if pillStyle {
+		maxW := args.Int("contentWidth", 0)
+		if w := args.Int("width", 0); w > 0 && (maxW <= 0 || w < maxW) {
+			maxW = w
+		}
+		node := pillChipRows(id, kids, perRow, args.String("contentAlign", ""), maxW)
+		if gap := max(0, args.Int("bottomGap", 0)); gap > 0 && len(node.Children) > 0 {
+			for i := range gap {
+				node.Children = append(node.Children, ochazukeui.ViewNode{
+					ID:    fmt.Sprintf("%s/gap-%d", id, i),
+					Kind:  ochazukeui.KindText,
+					Box:   layout.Constraints{FixedH: 1},
+					Props: map[string]any{"text": ""},
+					Facts: map[string]any{"spacer": true},
+				})
+			}
+			node.Box.FixedH += gap
+		}
+		return node, nil
+	}
+	if perRow > 0 {
 		return chipRows(id, kids, perRow), nil
 	}
 	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindHStack, Gap: 1, Children: kids}, nil

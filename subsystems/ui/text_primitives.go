@@ -151,7 +151,22 @@ func newPrimitiveEditor(in values.ViewInput, ctx textEditorContext) values.TextI
 	if in.Record != nil {
 		editor = editor.AddressedTo(*in.Record, ctx.reader)
 	}
-	return configureInputActivation(editor, args, ctx.settings)
+	return applyInputActivation(editor, args, ctx.settings)
+}
+
+func applyInputActivation(input values.TextInput, args values.Args, settings values.SettingsReader) values.TextInput {
+	input = configureInputActivation(input, args, settings)
+	if _, override := args["activationExplicit"]; override {
+		mode := args.String("inactiveMode", "")
+		if args.Bool("activationExplicit", false) {
+			if mode == "" {
+				mode = "normal"
+			}
+			return input.WithActivation(mode, true)
+		}
+		return input.EnterInsert().WithActivation(mode, false)
+	}
+	return input
 }
 
 // editorSubmit runs the configured verb with $step.input, the text, and
@@ -196,7 +211,7 @@ func newSelectorEditor(in values.ViewInput, ctx textEditorContext) values.TextIn
 	if command := textSubmitCommand(args); command.Verb != "" {
 		editor = editor.WithSelectionAction(command)
 	}
-	return configureInputActivation(editor, args, ctx.settings)
+	return applyInputActivation(editor, args, ctx.settings)
 }
 
 func selectorItems(in values.ViewInput, source completionRows) []values.CompletionChoice {
@@ -319,12 +334,28 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 		editor, choices = preview.editor, preview.choices
 	} else {
 		editor = editor.WithCursor(args.Int("cursor", editor.Cursor()))
+		if args.Bool("activationExplicit", false) {
+			mode := args.String("inactiveMode", "")
+			if mode == "" {
+				mode = "normal"
+			}
+			editor = editor.WithActivation(mode, true)
+		}
 	}
 	editor = editor.WithMultiline(args.Bool("allowMultiline", editor.AllowsMultiline()))
-	minHeight := max(1, args.Int("minHeight", defaultHeight))
+	defaultMin := defaultHeight
+	if initial := args.Int("initialHeight", 0); initial > 0 {
+		defaultMin = min(defaultMin, initial)
+	}
+	minHeight := max(1, args.Int("minHeight", defaultMin))
 	height := max(minHeight, args.Int("initialHeight", minHeight))
 	input := textInputNode(id+"/input", editor, args.String("placeholder", ""), height, minHeight)
-	input.Border = args.Bool("border", false)
+	showModeBadge := args.Bool("showModeBadge", false)
+	input.Border = args.Bool("border", showModeBadge)
+	inInsert := editor.Mode() == "insert"
+	if showModeBadge && inInsert {
+		input.Tone = "focus"
+	}
 	if limit := args.Int("maxHeight", 0); limit > 0 {
 		input.Box.MaxH = limit
 		input.Box.MinH = min(input.Box.MinH, limit)
@@ -334,9 +365,22 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 		input.Facts["inlineInput"] = true
 		input.Facts["selectedValue"] = editor.SelectedValue()
 	}
+	title := args.String("title", "")
+	if title == "" {
+		title = editor.Label()
+	}
 	kids := []ochazukeui.ViewNode{input}
 	if label := editor.RecipientLabel(); label != "" && args.Bool("showRecipient", false) {
 		kids = append([]ochazukeui.ViewNode{textNode(id+"/recipient", label, args.String("recipientTone", "muted"))}, kids...)
+	}
+	if showModeBadge {
+		headerTitle := title
+		if headerTitle == "" {
+			headerTitle = "✦ Prompt"
+		}
+		regionFocused := args.Bool("regionFocused", false) || args.Bool("focused", false) || inInsert
+		pageLoading := args.Bool("pageLoading", false)
+		kids = append([]ochazukeui.ViewNode{composerModeHeader(id+"/header", headerTitle, inInsert, regionFocused, pageLoading)}, kids...)
 	}
 	if len(choices) > 0 {
 		kids = append(kids, completionList(id, choices, active, args))
@@ -344,12 +388,48 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 	if hint != "" {
 		kids = append(kids, textNode(id+"/hint", hint, "muted"))
 	}
-	title := args.String("title", "")
-	if title == "" {
-		title = editor.Label()
-	}
 	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Title: title, Children: kids,
 		Props: values.Map{"focusTarget": input.ID}}
+}
+
+func composerModeHeader(id, title string, inInsert, focused, pageLoading bool) ochazukeui.ViewNode {
+	badge := ochazukeui.InlineRun{Kind: "badge", Label: " NORMAL · i/a to type ", Tone: "accent"}
+	mode := "normal"
+	if inInsert {
+		badge = ochazukeui.InlineRun{Kind: "badge", Label: " INSERT · Esc/Ctrl+[ ", Tone: "success"}
+		mode = "insert"
+	}
+	leftRuns := []ochazukeui.InlineRun{{Text: title, Tone: "title"}}
+	leftText := title
+	if pageLoading {
+		loadingPill := " ◌ Filtering… "
+		leftRuns = append(leftRuns, ochazukeui.InlineRun{Text: "  "}, ochazukeui.InlineRun{Kind: "badge", Label: loadingPill, Tone: "info"})
+		leftText += "  " + loadingPill
+	}
+	left := ochazukeui.ViewNode{
+		ID:    id + "/title",
+		Kind:  ochazukeui.KindText,
+		Tone:  "title",
+		Box:   layout.Constraints{Flex: 1, FixedH: 1},
+		Props: map[string]any{"text": leftText, "runs": leftRuns},
+		Facts: map[string]any{"loading": pageLoading},
+	}
+	right := ochazukeui.ViewNode{
+		ID:    id + "/mode",
+		Kind:  ochazukeui.KindText,
+		Tone:  badge.Tone,
+		Box:   layout.Constraints{FixedW: displayWidth(badge.Label), FixedH: 1},
+		Props: map[string]any{"text": badge.Label, "runs": []ochazukeui.InlineRun{badge}},
+		Facts: map[string]any{"mode": mode, "insert": inInsert, "focused": focused},
+	}
+	return ochazukeui.ViewNode{
+		ID:       id,
+		Kind:     ochazukeui.KindHStack,
+		Gap:      1,
+		Box:      layout.Constraints{FixedH: 1},
+		Facts:    map[string]any{"composerHeader": true, "mode": mode, "insert": inInsert, "focused": focused},
+		Children: []ochazukeui.ViewNode{left, right},
+	}
 }
 
 func textInputNode(id string, input values.TextInput, placeholder string, height, minHeight int) ochazukeui.ViewNode {
@@ -360,18 +440,36 @@ func textInputNode(id string, input values.TextInput, placeholder string, height
 		ID: id, Kind: ochazukeui.KindInput, Focusable: true, Scope: input.NounKind(), Ref: coreRef(input.Ref()),
 		Box:   layout.Constraints{FixedH: height, MinH: minHeight},
 		Props: values.Map{"value": input.Value(), "prefix": input.Label(), "placeholder": placeholder, "cursor": input.Cursor(), "multiline": input.AllowsMultiline()},
-		Facts: values.Map{"mode": input.Mode(), "empty": input.Value() == ""},
+		Facts: values.Map{
+			"mode":        input.Mode(),
+			"empty":       input.Value() == "",
+			"atFirstLine": input.AtFirstLine(),
+			"atLastLine":  input.AtLastLine(),
+		},
 	}
 }
 
 func completionList(id string, choices []values.CompletionChoice, active int, params values.Args) ochazukeui.ViewNode {
-	rows := make([]ochazukeui.ViewNode, 0, len(choices))
-	for i, c := range choices {
+	const maxVisible = 6
+	start := 0
+	end := len(choices)
+	if end > maxVisible {
+		start = max(0, active-maxVisible/2)
+		if start+maxVisible > end {
+			start = end - maxVisible
+		}
+		end = start + maxVisible
+	}
+	rows := make([]ochazukeui.ViewNode, 0, end-start)
+	for i := start; i < end; i++ {
+		c := choices[i]
 		tone := params.String("optionTone", "text")
+		prefix := "  "
 		if i == active {
 			tone = params.String("selectedTone", "accent")
+			prefix = "▸ "
 		}
-		label := c.Label
+		label := prefix + c.Label
 		if c.Detail != "" {
 			label += " · " + c.Detail
 		}

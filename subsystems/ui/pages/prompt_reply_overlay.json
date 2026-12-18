@@ -1,0 +1,112 @@
+{
+  "id": "prompt_reply_overlay",
+  "title": "Reply",
+  "description": "Multiline follow-up and steering composer positioned over the selected card.",
+  "presentation": "overlay",
+  "overlayWidthPct": 68,
+  "overlayHeightPct": 44,
+  "layout": "rows",
+  "focus": "composer",
+  "live": false,
+  "regions": [
+    {
+      "id": "composer",
+      "title": "Reply",
+      "kind": "detail",
+      "mode": "prompt-reply-composer",
+      "baseMode": "browse",
+      "viewKey": "primitive.input",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 8,
+        "max": 8
+      },
+      "viewParams": {
+        "title": "✦ Reply",
+        "showModeBadge": true,
+        "minHeight": 5,
+        "initialHeight": 5,
+        "maxHeight": 5,
+        "allowMultiline": true,
+        "border": true,
+        "contentWidth": 64,
+        "contentAlign": "center",
+        "inactiveMode": "prompt-reply-composer",
+        "activationExplicit": false,
+        "placeholder": "Write a follow-up prompt… (/ skills · @ files · alt+a attach · Enter send · Esc normal)",
+        "prefixSources": {
+          "@": {
+            "source": "filesystem"
+          },
+          "/": {
+            "query": {
+              "kind": "ai_tool",
+              "where": {
+                "toolKind": "skill"
+              },
+              "sortBy": "name"
+            },
+            "display_format": "{{name}}",
+            "value": "name",
+            "detail_format": "{{description}}"
+          },
+          "$": {
+            "query": {
+              "kind": "ai_tool",
+              "where": {
+                "toolKind": "skill"
+              },
+              "sortBy": "name"
+            },
+            "display_format": "{{name}}",
+            "value": "name",
+            "detail_format": "{{description}}"
+          },
+          "#": {
+            "query": {
+              "kind": "tag",
+              "sortBy": "title"
+            },
+            "display_format": "{{title}}",
+            "value": "title"
+          }
+        },
+        "submitVerb": "promptReply.submit",
+        "submitArgs": {
+          "text": "$step.input"
+        },
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamsFrom": {
+        "title": "param.composerTitle",
+        "placeholder": "param.placeholder"
+      },
+      "viewParamSettings": {
+        "minHeight": "promptFeed.composerHeight",
+        "initialHeight": "promptFeed.composerHeight",
+        "maxHeight": "promptFeed.composerHeight"
+      }
+    },
+    {
+      "id": "footer",
+      "kind": "detail",
+      "focusable": false,
+      "viewKey": "binding.footer",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 2,
+        "max": 2
+      },
+      "viewParams": {
+        "enabled": true,
+        "maxRows": 2,
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "enabled": "promptFeed.showFooter"
+      }
+    }
+  ]
+}

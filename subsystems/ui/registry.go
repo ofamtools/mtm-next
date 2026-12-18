@@ -118,6 +118,8 @@ func (r *ViewRegistry) registerBuiltins() {
 	register("screen", buildScreen)
 	register("confirm", buildConfirm)
 	register("help", buildHelp)
+	register("binding.footer", buildBindingFooter)
+	register("prompt.card.detail", buildPromptCardDetail)
 	register("inspect", buildInspect)
 	register("code", buildCode)
 	register("diff", buildDiff)

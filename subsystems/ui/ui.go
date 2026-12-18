@@ -88,5 +88,14 @@ func (u *UI) RegisterCollectionProjection(name string, project values.Collection
 	u.loader.collections[name] = project
 }
 
+// CollectionProjection returns a registered named collection projection.
+func (u *UI) CollectionProjection(name string) (values.CollectionProjection, bool) {
+	if u == nil || u.loader == nil || u.loader.collections == nil {
+		return nil, false
+	}
+	fn, ok := u.loader.collections[name]
+	return fn, ok
+}
+
 // InvalidateProjection drops derived views after a change to external content.
 func (u *UI) InvalidateProjection() { u.projector.invalidate() }

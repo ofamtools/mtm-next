@@ -106,6 +106,9 @@ func (t *TurnCoordinator) scheduleAsyncLoads() {
 
 func (t *TurnCoordinator) applyPageLoaded(ev values.PageLoadedEvent) bool {
 	next, applied := t.screen.ApplyPageLoaded(ev)
+	if applied && ev.Err == nil {
+		next = applyScreenPageLanding(next)
+	}
 	t.screen = next
 	return applied
 }
