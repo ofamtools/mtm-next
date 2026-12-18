@@ -97,16 +97,19 @@ func (s *Service) DotsForTurn(turnRef values.Ref) ([]values.TurnDot, error) {
 
 // HydrateTurn attaches resolved paneTitle and turnDots snapshots onto a projected turn record.
 func (s *Service) HydrateTurn(rec values.Record) values.Record {
-	return s.hydrateTurnWithCache(rec, map[string]string{})
+	return s.hydrateTurnWithCache(rec, newPaneTitleCache())
 }
 
-func (s *Service) hydrateTurnWithCache(rec values.Record, paneTitles map[string]string) values.Record {
+func (s *Service) hydrateTurnWithCache(rec values.Record, paneTitles *paneTitleCache) values.Record {
 	if s == nil || s.reader == nil || rec.Ref().IsZero() {
 		return rec
 	}
 	raw := rec.Raw()
-	if title := lookupPaneTitle(s.reader, paneTitles, rec); title != "" {
+	if title := resolvePaneTitle(s.reader, paneTitles, rec); title != "" {
 		raw[values.TurnPaneTitleField] = title
+	}
+	if rawSummary := fieldText(rec, "summary"); rawSummary != "" && sanitizeTurnSummary(rawSummary) == "" {
+		raw["summary"] = ""
 	}
 	dots, err := s.DotsForTurn(rec.Ref())
 	if err != nil || dots == nil {

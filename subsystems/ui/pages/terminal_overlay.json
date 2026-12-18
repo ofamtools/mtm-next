@@ -1,0 +1,46 @@
+{
+  "id": "terminal_overlay",
+  "title": "Live Terminal",
+  "titleFrom": "record",
+  "description": "Inspect and interact with a live pane terminal in an overlay without leaving the current page.",
+  "presentation": "overlay",
+  "overlayWidthPct": 84,
+  "overlayHeightPct": 84,
+  "layout": "rows",
+  "focus": "terminal",
+  "live": true,
+  "regions": [
+    {
+      "id": "terminal",
+      "titleFrom": "record",
+      "kind": "terminal",
+      "mode": "terminal-browse",
+      "modeFrom": "param.mode",
+      "viewKey": "screen",
+      "source": {
+        "from": "record",
+        "kind": "pane"
+      }
+    },
+    {
+      "id": "footer",
+      "kind": "detail",
+      "focusable": false,
+      "viewKey": "binding.footer",
+      "fit": {
+        "rowsPerItem": 0,
+        "chrome": 2,
+        "max": 2
+      },
+      "viewParams": {
+        "enabled": true,
+        "maxRows": 2,
+        "regionBorder": false,
+        "queryHeader": "none"
+      },
+      "viewParamSettings": {
+        "enabled": "promptFeed.showFooter"
+      }
+    }
+  ]
+}

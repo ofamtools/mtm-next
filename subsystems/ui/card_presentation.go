@@ -113,6 +113,8 @@ func cardAccentAndBg(rec values.Record, spec values.CardSpec, colorBy string) (a
 	switch colorBy {
 	case "theme":
 		return "", ""
+	case "pane":
+		return paneAccentToken(rec), spec.BgColor
 	case "status":
 		if tone := primaryStatusTone(rec, spec); tone != "" {
 			return tone, spec.BgColor
@@ -370,8 +372,11 @@ func buildStructuredCardTitleRuns(
 	display timestampDisplay,
 	extraBadges []ochazukeui.Badge,
 ) []ochazukeui.InlineRun {
-	runs := make([]ochazukeui.InlineRun, 0, 10)
-	icon, iconTone := recordStatusIcon(rec)
+	runs := make([]ochazukeui.InlineRun, 0, 12)
+	icon, _, iconTone := turnStatusBadge(rec)
+	if icon == "" {
+		icon, iconTone = recordStatusIcon(rec)
+	}
 	if icon == "" {
 		icon = spec.Icon
 		iconTone = accent
@@ -380,36 +385,38 @@ func buildStructuredCardTitleRuns(
 		iconTone = "accent"
 	}
 	if icon != "" {
-		runs = append(runs, ochazukeui.InlineRun{Text: icon + " ", Tone: iconTone})
+		runs = append(runs,
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + icon + " ", Tone: iconTone},
+			ochazukeui.InlineRun{Text: " "},
+		)
 	}
 
-	headTitle := singleLineText(rec.Field(values.TurnPaneTitleField).DisplayText())
-	if headTitle == "" {
-		if paneField := rec.Field("pane"); paneField.Name != "" {
-			if ref, ok := paneField.AsRef(); ok {
-				if target, err := rec.Resolve(ref); err == nil {
-					headTitle = singleLineText(target.HumanTitle())
-				}
-			}
-		}
-	}
-	if headTitle == "" {
-		headTitle = fallbackTitle
-	}
+	headTitle := resolveTurnPaneTitle(rec, fallbackTitle)
 	runs = append(runs, ochazukeui.InlineRun{Text: headTitle, Tone: "title"})
 
-	var meta []string
-	if harness := singleLineText(rec.Field("harness").DisplayText()); harness != "" {
-		meta = append(meta, harness)
+	harness := singleLineText(rec.Field("harness").DisplayText())
+	model := singleLineText(rec.Field("agentModel").DisplayText())
+	if harness != "" {
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + harness + " ", Tone: "info"},
+		)
+	}
+	if model != "" && !strings.EqualFold(model, harness) {
+		modelTone := "muted"
+		if harness == "" {
+			modelTone = "info"
+		}
+		runs = append(runs,
+			ochazukeui.InlineRun{Text: " "},
+			ochazukeui.InlineRun{Kind: "badge", Label: " " + model + " ", Tone: modelTone},
+		)
 	}
 	for _, tsField := range []string{"startedAt", "createdAt", "updatedAt"} {
-		if ts := singleLineText(display.field(rec.Field(tsField))); ts != "" {
-			meta = append(meta, ts)
+		if ts := formatTurnTimestamp(rec.Field(tsField).DisplayText(), display); ts != "" {
+			runs = append(runs, ochazukeui.InlineRun{Text: " · " + ts, Tone: "muted"})
 			break
 		}
-	}
-	if len(meta) > 0 {
-		runs = append(runs, ochazukeui.InlineRun{Text: " · " + strings.Join(meta, " · "), Tone: "muted"})
 	}
 
 	for _, b := range extraBadges {

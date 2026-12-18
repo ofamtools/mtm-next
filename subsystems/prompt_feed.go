@@ -21,6 +21,7 @@ import (
 func (p *Prototype) registerPromptFeedProjections() {
 	p.ui.RegisterCollectionProjection("promptFeed.turns", p.projectPromptFeedTurns)
 	p.ui.RegisterCollectionProjection("promptFeed.turnDots", p.projectPromptFeedTurnDots)
+	p.ui.RegisterCollectionProjection("promptFeed.pagination", p.projectPromptFeedPagination)
 }
 
 // registerPromptFeedSteps registers all Prompt Feed, Turn, and Artifact Dot verbs.
@@ -28,6 +29,9 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["promptFeed.submit"] = p.stepPromptFeedSubmit
 	steps["promptFeed.clearFilters"] = p.stepPromptFeedClearFilters
 	steps["promptFeed.flipCard"] = p.stepPromptFeedFlipCard
+	steps["promptFeed.prevPage"] = p.stepPromptFeedPrevPage
+	steps["promptFeed.nextPage"] = p.stepPromptFeedNextPage
+	steps["promptFeed.activatePagination"] = p.stepPromptFeedActivatePagination
 	steps["turn.continue"] = p.stepTurnContinue
 	steps["turn.reply"] = p.stepTurnContinue
 	steps["turn.steer"] = p.stepTurnSteer
@@ -38,23 +42,49 @@ func (p *Prototype) registerPromptFeedSteps(steps map[string]func(values.RunStat
 	steps["dot.copyTarget"] = p.stepDotCopyTarget
 }
 
-func (p *Prototype) promptFeedPageSize(args values.Args) int {
-	size := args.Int("pageSize", 0)
-	if size <= 0 && p.settings != nil {
-		size = p.settings.Int("promptFeed.pageSize", 10)
+func (p *Prototype) promptFeedViewportHeight(args values.Args) int {
+	if h := args.Int("viewportHeight", 0); h > 0 {
+		return h
 	}
-	if size <= 0 {
-		size = 10
+	if p.ui != nil && p.ui.Runtime() != nil {
+		if h := p.ui.Runtime().Screen().Size().Height; h > 0 {
+			return h
+		}
 	}
-	if size > 10 {
-		size = 10
+	if latest, ok := p.frames.LatestLive(); ok {
+		if h := latest.After().Size().Height; h > 0 {
+			return h
+		}
+		if h := latest.Target().Size.Height; h > 0 {
+			return h
+		}
 	}
-	return size
+	return 0
 }
 
-func (p *Prototype) projectPromptFeedTurns(route values.Route, _ values.Record) (values.RecordSet, error) {
+func (p *Prototype) promptFeedPageSize(args values.Args, screenH int) int {
+	if explicit := args.Int("pageSize", 0); explicit > 0 {
+		return min(explicit, 10)
+	}
+	maxSize := 10
+	if p.settings != nil {
+		maxSize = p.settings.Int("promptFeed.pageSize", 10)
+	}
+	maxSize = max(1, min(maxSize, 10))
+	fitViewport := true
+	if p.settings != nil {
+		fitViewport = p.settings.Bool("promptFeed.fitViewport", true)
+	}
+	if fitViewport && screenH > 0 {
+		fit := (screenH - 18) / 8
+		return max(min(3, maxSize), min(fit, maxSize))
+	}
+	return maxSize
+}
+
+func (p *Prototype) promptFeedQuerySpec(route values.Route) promptfeed.QueryFilterSpec {
 	args := values.Args(route.Params)
-	spec := promptfeed.QueryFilterSpec{
+	return promptfeed.QueryFilterSpec{
 		Search:    strings.TrimSpace(args.String("search", "")),
 		Panes:     args.Strings("panes"),
 		Tags:      args.Strings("tags"),
@@ -64,13 +94,79 @@ func (p *Prototype) projectPromptFeedTurns(route values.Route, _ values.Record) 
 		ToDate:    strings.TrimSpace(args.String("toDate", "")),
 		Sort:      strings.TrimSpace(args.String("sort", "createdAt desc")),
 		Page:      max(1, args.Int("page", 1)),
-		PageSize:  p.promptFeedPageSize(args),
+		PageSize:  p.promptFeedPageSize(args, p.promptFeedViewportHeight(args)),
 	}
+}
+
+func (p *Prototype) projectPromptFeedTurns(route values.Route, _ values.Record) (values.RecordSet, error) {
+	spec := p.promptFeedQuerySpec(route)
 	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
 	if err != nil {
 		return values.RecordSet{}, err
 	}
 	return set.WithReader(promptFeedPager{inner: p.reader, spec: spec}), nil
+}
+
+func (p *Prototype) projectPromptFeedPagination(route values.Route, _ values.Record) (values.RecordSet, error) {
+	spec := p.promptFeedQuerySpec(route)
+	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
+	if err != nil {
+		return values.RecordSet{}, err
+	}
+	totalItems := set.TotalItems()
+	totalPages := max(1, set.TotalPages())
+	page := min(max(1, set.PageNumber()), totalPages)
+	hasPrev := page > 1
+	hasNext := page < totalPages
+
+	prevTone := "dim"
+	if hasPrev {
+		prevTone = "accent"
+	}
+	nextTone := "dim"
+	if hasNext {
+		nextTone = "accent"
+	}
+	statusTone := "muted"
+	statusTitle := fmt.Sprintf("Page %d / %d · %d turns", page, totalPages, totalItems)
+	if totalPages > 1 {
+		statusTone = "info"
+		switch {
+		case hasPrev && hasNext:
+			statusTitle += " · ◀ more ▶"
+		case hasNext:
+			statusTitle += " · more ▶"
+		case hasPrev:
+			statusTitle += " · ◀ more"
+		}
+	}
+
+	pill := func(id, title, tone, action string, disabled, active bool) values.Record {
+		return values.NewRecord(
+			values.Ref{Kind: "prompt.pagination", ID: id},
+			values.Schema{},
+			values.Map{
+				"title":      title,
+				"tone":       tone,
+				"disabled":   disabled,
+				"active":     active,
+				"action":     action,
+				"page":       page,
+				"totalPages": totalPages,
+				"totalItems": totalItems,
+				"hasPrev":    hasPrev,
+				"hasNext":    hasNext,
+			},
+			nil,
+			nil,
+		)
+	}
+	rows := []values.Record{
+		pill("prev", "◀ Prev", prevTone, "prev", !hasPrev, hasPrev),
+		pill("status", statusTitle, statusTone, "status", true, false),
+		pill("next", "Next ▶", nextTone, "next", !hasNext, hasNext),
+	}
+	return values.NewRecordSet(rows, nil), nil
 }
 
 func (p *Prototype) projectPromptFeedTurnDots(route values.Route, subject values.Record) (values.RecordSet, error) {
@@ -88,9 +184,23 @@ func (p *Prototype) projectPromptFeedTurnDots(route values.Route, subject values
 	if turnRef.IsZero() {
 		return values.NewRecordSet(nil, p.reader), nil
 	}
-	dots, err := promptfeed.NewService(p.reader).DotsForTurn(turnRef)
+	svc := promptfeed.NewService(p.reader)
+	dots, err := svc.DotsForTurn(turnRef)
 	if err != nil {
 		return values.RecordSet{}, err
+	}
+	if route.Params != nil {
+		if _, has := route.Params["turnRecord"].(values.Record); !has {
+			var turn values.Record
+			if !subject.Ref().IsZero() && subject.Ref() == turnRef {
+				turn = subject
+			} else if loaded, lerr := p.reader.Load(turnRef); lerr == nil && !loaded.Ref().IsZero() {
+				turn = loaded
+			}
+			if !turn.Ref().IsZero() {
+				route.Params["turnRecord"] = svc.HydrateTurn(turn)
+			}
+		}
 	}
 	reader := dotFactReader{inner: p.reader}
 	rows := make([]values.Record, 0, len(dots))
@@ -294,6 +404,13 @@ func (p *Prototype) stepPromptFeedClearFilters(rs values.RunState, args values.A
 		return rs.Fail(err)
 	}
 	screen := rs.Screen().AdoptRegionPage(region.ID(), next)
+	feedID := next.Route().Key() + "/feed"
+	screen = screen.UpdateRegion(feedID, func(cur values.Region) values.Region {
+		if turned, perr := cur.GoToPage(1); perr == nil {
+			return turned
+		}
+		return cur
+	})
 	return notify(rs.WithScreen(screen), "Cleared prompt feed filters", "info")
 }
 
@@ -302,13 +419,89 @@ func (p *Prototype) stepPromptFeedFlipCard(rs values.RunState, args values.Args)
 	if err != nil {
 		return rs.Fail(err)
 	}
-	ref := turn.Ref()
-	route := values.Route{View: "prompt_card_overlay", Ref: &ref}
+	hydrated := promptfeed.NewService(p.reader).HydrateTurn(turn)
+	ref := hydrated.Ref()
+	route := values.Route{
+		View:   "prompt_card_overlay",
+		Ref:    &ref,
+		Params: values.Map{"turnRecord": hydrated},
+	}
 	page, err := p.openPageForScreen(route)
 	if err != nil {
 		return rs.Fail(err)
 	}
+	page = page.WithRegions(func(r values.Region) values.Region {
+		if r.ViewKey() == "prompt.card.detail" {
+			return r.WithViewParams(values.Map{"turnRecord": hydrated})
+		}
+		return r
+	})
 	return rs.WithScreen(rs.Screen().Push(page))
+}
+
+func (p *Prototype) stepPromptFeedPrevPage(rs values.RunState, _ values.Args) values.RunState {
+	return p.stepPromptFeedPageDelta(rs, -1)
+}
+
+func (p *Prototype) stepPromptFeedNextPage(rs values.RunState, _ values.Args) values.RunState {
+	return p.stepPromptFeedPageDelta(rs, 1)
+}
+
+func (p *Prototype) stepPromptFeedActivatePagination(rs values.RunState, args values.Args) values.RunState {
+	action := strings.TrimSpace(args.String("action", ""))
+	if action == "" {
+		_, region := rs.Screen().Top().Page().FocusedLeaf()
+		if rec, ok := region.Selected(); ok {
+			action = strings.TrimSpace(cmp.Or(rec.Field("action").DisplayText(), rec.Ref().ID))
+		}
+	}
+	switch action {
+	case "prev":
+		return p.stepPromptFeedPrevPage(rs, args)
+	case "next":
+		return p.stepPromptFeedNextPage(rs, args)
+	default:
+		return rs
+	}
+}
+
+func (p *Prototype) stepPromptFeedPageDelta(rs values.RunState, delta int) values.RunState {
+	page, region := rs.Screen().Top().Page().FocusedLeaf()
+	route := page.Route()
+	route.Params = maps.Clone(route.Params)
+	if route.Params == nil {
+		route.Params = values.Map{}
+	}
+	curPage := max(1, values.Args(route.Params).Int("page", 1))
+	if feedReg, ok := page.RegionByID(route.Key() + "/feed"); ok && feedReg.Nav().Items().IsPaged() {
+		if pno := feedReg.Nav().Items().PageNumber(); pno > 0 {
+			curPage = pno
+		}
+	}
+	spec := p.promptFeedQuerySpec(route)
+	set, err := promptfeed.NewService(p.reader).QueryTurns(spec)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	totalPages := max(1, set.TotalPages())
+	targetPage := max(1, min(curPage+delta, totalPages))
+	if targetPage == curPage && values.Args(route.Params).Int("page", 1) == targetPage {
+		return rs
+	}
+	route.Params["page"] = targetPage
+	next, err := p.openPageForScreen(route)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	screen := rs.Screen().AdoptRegionPage(region.ID(), next)
+	feedID := next.Route().Key() + "/feed"
+	screen = screen.UpdateRegion(feedID, func(cur values.Region) values.Region {
+		if turned, perr := cur.GoToPage(targetPage, spec.PageSize); perr == nil {
+			return turned
+		}
+		return cur
+	})
+	return rs.WithScreen(screen)
 }
 
 func (p *Prototype) stepTurnContinue(rs values.RunState, args values.Args) values.RunState {
@@ -413,10 +606,12 @@ func (p *Prototype) stepTurnViewTerminal(rs values.RunState, args values.Args) v
 	if screen.Top().Z() > 0 && screen.Top().Page().Route().View == "prompt_card_overlay" {
 		screen = screen.Pop()
 	}
-	return rs.WithScreen(screen).Invoke(values.Command{
-		Verb: "terminal.open",
-		Args: values.Args{"ref": paneRef},
-	})
+	route := values.Route{View: "terminal_overlay", Ref: &paneRef}
+	page, err := p.openPageForScreen(route)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithScreen(screen.Push(page))
 }
 
 func (p *Prototype) stepDotOpen(rs values.RunState, args values.Args) values.RunState {
@@ -639,13 +834,26 @@ func (p *Prototype) promptFeedPaneLabel(paneID string) string {
 		return "New Pane"
 	}
 	if p.reader != nil {
-		if rec, err := p.reader.Load(values.Ref{Kind: data.KindPane, ID: id}); err == nil {
-			if title := strings.TrimSpace(rec.HumanTitle()); title != "" {
+		if rec, err := p.reader.Load(values.Ref{Kind: data.KindPane, ID: id}); err == nil && !rec.Ref().IsZero() {
+			if title := strings.TrimSpace(rec.HumanTitle()); title != "" && title != id {
 				return title
 			}
 		}
+		if set, err := p.reader.Query(values.QuerySpec{Kind: data.KindPane, IncludeArchived: true}); err == nil {
+			for _, rec := range set.Items() {
+				if rec.Ref().ID == id {
+					if title := strings.TrimSpace(rec.HumanTitle()); title != "" && title != id {
+						return title
+					}
+					break
+				}
+			}
+		}
 	}
-	return id
+	if runes := []rune(id); len(runes) > 6 {
+		return "Pane " + string(runes[:6])
+	}
+	return "Pane " + id
 }
 
 func firstPromptLine(text string, maxRunes int) string {

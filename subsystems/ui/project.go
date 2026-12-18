@@ -575,7 +575,19 @@ func loadingRegion(contentID string, r values.Region) ochazukeui.ViewNode {
 		if cardMaxWidth > 0 {
 			scrollProps["cardMaxWidth"] = cardMaxWidth
 		}
-		cards := make([]ochazukeui.ViewNode, 0, count)
+		cards := make([]ochazukeui.ViewNode, 0, count+1)
+		cards = append(cards, ochazukeui.ViewNode{
+			ID:        contentID + "/loading-banner",
+			Kind:      ochazukeui.KindText,
+			Tone:      "info",
+			Focusable: false,
+			Box:       layout.Constraints{FixedH: 1},
+			Facts:     map[string]any{"loading": true, "loadingBanner": true},
+			Props: map[string]any{
+				"text": " ◌ Loading turns… ",
+				"runs": []ochazukeui.InlineRun{{Kind: "badge", Label: " ◌ Loading turns… ", Tone: "info"}},
+			},
+		})
 		for i := range count {
 			cid := fmt.Sprintf("%s/skeleton/%d", contentID, i)
 			cards = append(cards, ochazukeui.ViewNode{
@@ -654,10 +666,13 @@ func (p RegionProjector) buildView(r values.Region, contentID string, in values.
 		paintState := r.PaintState()
 		in.Paint = &paintState
 	}
+	focusedRegion, _ := p.page.FocusedRegion()
+	in.Params["regionFocused"] = focusedRegion.ID() == r.ID() && p.z == p.screen.Top().Z()
 	if view == "binding.footer" {
 		if p.projector.statusHints != nil {
 			in.FooterHints = p.projector.statusHints(p.screen)
 		}
+		in.Params["pageLoading"] = anyRegionLoading(p.page)
 		if _, hasW := in.Params["width"]; !hasW && p.screen.Size().Width > 0 {
 			in.Params["width"] = p.screen.Size().Width
 		}
@@ -772,6 +787,15 @@ func (p RegionProjector) WrapContainer(r values.Region, id string, content ochaz
 		node.Badges = append(slices.Clone(node.Badges), badge)
 	}
 	return node
+}
+
+func anyRegionLoading(page values.Page) bool {
+	for _, r := range page.Regions() {
+		if r.IsLoading() {
+			return true
+		}
+	}
+	return false
 }
 
 func chordBar(c values.Chord) ochazukeui.ViewNode {

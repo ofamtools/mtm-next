@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"hash/fnv"
 	"slices"
 	"strings"
 	"unicode"
@@ -78,6 +79,22 @@ func (r *ViewRegistry) buildCards(in values.ViewInput) (ochazukeui.ViewNode, err
 		}
 		card := buildPresentationCard(cid, rec, offset+i, active, in, opts, badges, relCounts, front)
 		cards = append(cards, highlightScopeCard(card, in.ScopeTarget, rec))
+	}
+	if args.Bool("loading", false) {
+		loadLabel := args.String("loadingLabel", "◌ Loading turns…")
+		banner := ochazukeui.ViewNode{
+			ID:        id + "/loading-banner",
+			Kind:      ochazukeui.KindText,
+			Tone:      "info",
+			Focusable: false,
+			Box:       layout.Constraints{FixedH: 1},
+			Props: map[string]any{
+				"text": "  " + loadLabel,
+				"runs": []ochazukeui.InlineRun{{Text: "  "}, {Kind: "badge", Label: " " + loadLabel + " ", Tone: "info"}},
+			},
+			Facts: map[string]any{"loading": true, "loadingBanner": true},
+		}
+		cards = append([]ochazukeui.ViewNode{banner}, cards...)
 	}
 	scroll := ochazukeui.ViewNode{
 		ID: id, Kind: ochazukeui.KindScroll, Traits: []string{"scroll"},
@@ -202,6 +219,7 @@ func cardContents(id string, record values.Record, fields []string, params value
 
 func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRenderOptions) []ochazukeui.ViewNode {
 	innerW := opts.effectiveBodyWidth()
+	textW := max(8, innerW-2)
 	var body []ochazukeui.ViewNode
 
 	if opts.promptLines > 0 {
@@ -210,18 +228,26 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 			promptText = strings.TrimSpace(rec.Field("title").DisplayText())
 		}
 		if promptText != "" {
-			lines := wrapClampLines(promptText, innerW, opts.promptLines)
+			lines := wrapClampLines(promptText, textW, opts.promptLines)
 			for i, line := range lines {
+				prefix := "  "
 				runs := []ochazukeui.InlineRun{
-					{Text: "  "},
+					{Text: prefix},
 					{Text: line, Tone: opts.promptTone},
+				}
+				if i == 0 {
+					prefix = "❯ "
+					runs = []ochazukeui.InlineRun{
+						{Text: prefix, Tone: "accent"},
+						{Text: line, Tone: opts.promptTone},
+					}
 				}
 				body = append(body, ochazukeui.ViewNode{
 					ID:    fmt.Sprintf("%s/prompt/%d", cid, i),
 					Kind:  ochazukeui.KindText,
 					Tone:  opts.promptTone,
 					Box:   layout.Constraints{FixedH: 1},
-					Props: map[string]any{"text": "  " + line, "runs": runs},
+					Props: map[string]any{"text": prefix + line, "runs": runs},
 					Facts: map[string]any{"cardPart": "prompt"},
 				})
 			}
@@ -229,12 +255,9 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 	}
 
 	if opts.responseLines > 0 {
-		responseText := strings.TrimSpace(rec.Field("response").DisplayText())
-		if responseText == "" {
-			responseText = strings.TrimSpace(rec.Field("summary").DisplayText())
-		}
+		responseText := cleanTurnResponseText(rec)
 		if responseText != "" {
-			lines := wrapClampLines(responseText, innerW, opts.responseLines)
+			lines := wrapClampLines(responseText, textW, opts.responseLines)
 			for i, line := range lines {
 				runs := []ochazukeui.InlineRun{
 					{Text: "  "},
@@ -249,6 +272,15 @@ func buildStructuredFrontCardBody(cid string, rec values.Record, opts cardRender
 					Facts: map[string]any{"cardPart": "response"},
 				})
 			}
+		} else {
+			body = append(body, ochazukeui.ViewNode{
+				ID:    cid + "/response/empty",
+				Kind:  ochazukeui.KindText,
+				Tone:  "dim",
+				Box:   layout.Constraints{FixedH: 1},
+				Props: map[string]any{"text": "  No response recorded yet", "runs": []ochazukeui.InlineRun{{Text: "  "}, {Text: "No response recorded yet", Tone: "dim"}}},
+				Facts: map[string]any{"cardPart": "response", "empty": true},
+			})
 		}
 	}
 
@@ -268,8 +300,9 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 	if len(dots) == 0 {
 		return nil
 	}
-	maxChipW := max(10, innerW)
-	maxLabelW := max(8, min(28, maxChipW-3))
+	maxRowW := max(12, innerW)
+	maxChipW := max(8, maxRowW-4)
+	maxLabelW := max(6, min(26, maxChipW-3))
 
 	type rowAccum struct {
 		runs  []ochazukeui.InlineRun
@@ -277,7 +310,7 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 		count int
 	}
 	var rows []rowAccum
-	cur := rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}}
+	cur := rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}, width: 2}
 
 	for _, dot := range dots {
 		icon := strings.TrimSpace(dot.Icon)
@@ -301,21 +334,22 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 		if ansi.StringWidth(chip) > maxChipW {
 			chip = truncateWithEllipsis(chip, maxChipW)
 		}
-		chipW := ansi.StringWidth(chip)
+		pill := " " + chip + " "
+		pillW := ansi.StringWidth(pill)
 		tone := strings.TrimSpace(dot.Tone)
 		if tone == "" {
 			tone = "accent"
 		}
-		if cur.count > 0 && cur.width+2+chipW > innerW {
+		if cur.count > 0 && cur.width+1+pillW > maxRowW {
 			rows = append(rows, cur)
-			cur = rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}}
+			cur = rowAccum{runs: []ochazukeui.InlineRun{{Text: "  "}}, width: 2}
 		}
 		if cur.count > 0 {
-			cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: "  "})
-			cur.width += 2
+			cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: " "})
+			cur.width++
 		}
-		cur.runs = append(cur.runs, ochazukeui.InlineRun{Text: chip, Tone: tone})
-		cur.width += chipW
+		cur.runs = append(cur.runs, ochazukeui.InlineRun{Kind: "badge", Label: pill, Tone: tone})
+		cur.width += pillW
 		cur.count++
 	}
 	if cur.count > 0 {
@@ -334,6 +368,104 @@ func buildCardDotsRows(cid string, dots []values.TurnDot, innerW int) []ochazuke
 		})
 	}
 	return nodes
+}
+
+var paneAccentPalette = []string{
+	"accent",
+	"info",
+	"success",
+	"warning",
+	"heading.1",
+	"heading.2",
+	"title",
+	"error",
+}
+
+func paneAccentToken(rec values.Record) string {
+	key := ""
+	if ref, ok := rec.Field("pane").AsRef(); ok && !ref.IsZero() {
+		key = ref.ID
+	}
+	if key == "" {
+		key = strings.TrimSpace(rec.Field("pane").DisplayText())
+	}
+	if key == "" {
+		key = strings.TrimSpace(rec.Field(values.TurnPaneTitleField).DisplayText())
+	}
+	if key == "" {
+		key = strings.TrimSpace(rec.Field("sessionId").DisplayText())
+	}
+	if key == "" {
+		key = rec.Ref().ID
+	}
+	if key == "" {
+		return paneAccentPalette[0]
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(key))
+	return paneAccentPalette[int(h.Sum32())%len(paneAccentPalette)]
+}
+
+func turnStatusBadge(rec values.Record) (icon, label, tone string) {
+	status := strings.ToLower(strings.TrimSpace(rec.Field("turnStatus").DisplayText()))
+	switch status {
+	case "done":
+		return "✓", "Done", "success"
+	case "running":
+		return "▶", "Running", "accent"
+	case "needs_input", "needs input":
+		return "?", "Needs Input", "warning"
+	case "interrupted":
+		return "✕", "Interrupted", "error"
+	}
+	return "", "", ""
+}
+
+func resolveTurnPaneTitle(rec values.Record, fallback string) string {
+	headTitle := singleLineText(rec.Field(values.TurnPaneTitleField).DisplayText())
+	if headTitle == "" {
+		if paneField := rec.Field("pane"); paneField.Name != "" {
+			if ref, ok := paneField.AsRef(); ok {
+				if target, err := rec.Resolve(ref); err == nil {
+					headTitle = singleLineText(target.HumanTitle())
+				}
+			}
+		}
+	}
+	if headTitle == "" {
+		headTitle = fallback
+	}
+	return headTitle
+}
+
+func formatTurnTimestamp(raw string, display timestampDisplay) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	at, ok := parseTimestamp(raw)
+	if !ok {
+		return singleLineText(raw)
+	}
+	if display.relative {
+		return display.format(raw)
+	}
+	return at.Format("Jan 2 3:04p")
+}
+
+func isPlaceholderTurnText(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	return trimmed == "" || strings.EqualFold(trimmed, "NO_TOOL_CALL")
+}
+
+func cleanTurnResponseText(rec values.Record) string {
+	if response := strings.TrimSpace(rec.Field("response").DisplayText()); !isPlaceholderTurnText(response) {
+		return response
+	}
+	if summary := strings.TrimSpace(rec.Field("summary").DisplayText()); !isPlaceholderTurnText(summary) {
+		return summary
+	}
+	return ""
 }
 
 func wrapClampLines(text string, width, maxLines int) []string {

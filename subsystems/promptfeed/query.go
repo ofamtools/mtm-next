@@ -53,7 +53,7 @@ func (s *Service) QueryTurns(spec QueryFilterSpec) (values.RecordSet, error) {
 	fromTime, hasFrom := parseDateBound(spec.FromDate, now, false)
 	toTime, hasTo := parseDateBound(spec.ToDate, now, true)
 
-	paneTitles := map[string]string{}
+	paneTitles := newPaneTitleCache()
 	items := all.Items()
 	matched := make([]values.Record, 0, len(items))
 	for _, rec := range items {
@@ -127,13 +127,17 @@ func (s *Service) matchesTags(turnRef values.Ref, wanted map[string]bool) bool {
 	return false
 }
 
-func matchesTurnSearch(reader values.GraphReader, paneTitles map[string]string, rec values.Record, query string) bool {
+func matchesTurnSearch(reader values.GraphReader, paneTitles *paneTitleCache, rec values.Record, query string) bool {
 	for _, name := range []string{"prompt", "response", "summary", "title", "harness"} {
-		if strings.Contains(strings.ToLower(fieldText(rec, name)), query) {
+		text := fieldText(rec, name)
+		if name == "summary" {
+			text = sanitizeTurnSummary(text)
+		}
+		if strings.Contains(strings.ToLower(text), query) {
 			return true
 		}
 	}
-	if paneTitle := lookupPaneTitle(reader, paneTitles, rec); paneTitle != "" {
+	if paneTitle := resolvePaneTitle(reader, paneTitles, rec); paneTitle != "" {
 		if strings.Contains(strings.ToLower(paneTitle), query) {
 			return true
 		}
@@ -141,7 +145,7 @@ func matchesTurnSearch(reader values.GraphReader, paneTitles map[string]string, 
 	return false
 }
 
-func sortTurns(reader values.GraphReader, paneTitles map[string]string, rows []values.Record, sortExpr string) {
+func sortTurns(reader values.GraphReader, paneTitles *paneTitleCache, rows []values.Record, sortExpr string) {
 	mode := strings.ToLower(strings.TrimSpace(sortExpr))
 	slices.SortStableFunc(rows, func(a, b values.Record) int {
 		switch mode {
@@ -158,15 +162,15 @@ func sortTurns(reader values.GraphReader, paneTitles map[string]string, rows []v
 			}
 			return compareTurnTime(a, b, true)
 		case "panetitle asc", "panetitle":
-			pa := strings.ToLower(lookupPaneTitle(reader, paneTitles, a))
-			pb := strings.ToLower(lookupPaneTitle(reader, paneTitles, b))
+			pa := strings.ToLower(resolvePaneTitle(reader, paneTitles, a))
+			pb := strings.ToLower(resolvePaneTitle(reader, paneTitles, b))
 			if c := strings.Compare(pa, pb); c != 0 {
 				return c
 			}
 			return compareTurnTime(a, b, true)
 		case "panetitle desc":
-			pa := strings.ToLower(lookupPaneTitle(reader, paneTitles, a))
-			pb := strings.ToLower(lookupPaneTitle(reader, paneTitles, b))
+			pa := strings.ToLower(resolvePaneTitle(reader, paneTitles, a))
+			pb := strings.ToLower(resolvePaneTitle(reader, paneTitles, b))
 			if c := strings.Compare(pb, pa); c != 0 {
 				return c
 			}
@@ -214,25 +218,89 @@ func turnPaneRef(rec values.Record) values.Ref {
 	return values.Ref{Kind: paneKind, ID: strings.TrimPrefix(raw, paneKind+":")}
 }
 
-func lookupPaneTitle(reader values.GraphReader, cache map[string]string, rec values.Record) string {
+type paneTitleCache struct {
+	titles     map[string]string
+	queriedAll bool
+}
+
+func newPaneTitleCache() *paneTitleCache {
+	return &paneTitleCache{titles: map[string]string{}}
+}
+
+func resolvePaneTitle(reader values.GraphReader, cache *paneTitleCache, rec values.Record) string {
 	paneRef := turnPaneRef(rec)
 	if paneRef.IsZero() {
 		return fieldText(rec, values.TurnPaneTitleField)
 	}
-	if cached, ok := cache[paneRef.ID]; ok {
-		return cached
+	if cache == nil {
+		cache = newPaneTitleCache()
 	}
-	title := fieldText(rec, values.TurnPaneTitleField)
-	if reader != nil {
-		if paneRec, err := reader.Load(paneRef); err == nil {
-			title = firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name"), paneRef.ID)
+	title, found := cache.titles[paneRef.ID]
+	if !found {
+		if reader != nil {
+			if paneRec, err := reader.Load(paneRef); err == nil && !paneRec.Ref().IsZero() {
+				title = firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name"))
+				if title == paneRef.ID {
+					title = ""
+				}
+			}
+			if title == "" && !cache.queriedAll {
+				cache.queriedAll = true
+				if set, err := reader.Query(values.QuerySpec{Kind: paneKind, IncludeArchived: true}); err == nil {
+					for _, paneRec := range set.Items() {
+						id := paneRec.Ref().ID
+						if id == "" {
+							continue
+						}
+						t := firstNonEmpty(fieldText(paneRec, "title"), fieldText(paneRec, "name"))
+						if t != "" && t != id {
+							cache.titles[id] = t
+						}
+					}
+				}
+				title = cache.titles[paneRef.ID]
+			}
 		}
+		cache.titles[paneRef.ID] = title
 	}
-	if title == "" {
-		title = paneRef.ID
+	if title != "" {
+		return title
 	}
-	cache[paneRef.ID] = title
-	return title
+	if existing := fieldText(rec, values.TurnPaneTitleField); existing != "" && existing != paneRef.ID {
+		return existing
+	}
+	return fallbackPaneTitle(rec, paneRef.ID)
+}
+
+func fallbackPaneTitle(rec values.Record, paneID string) string {
+	short := shortID(paneID, 6)
+	if harness := fieldText(rec, "harness"); harness != "" {
+		if short != "" {
+			return harness + " · " + short
+		}
+		return harness
+	}
+	if short != "" {
+		return "Pane " + short
+	}
+	return "Pane"
+}
+
+func shortID(id string, maxLen int) string {
+	id = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(id), paneKind+":"))
+	runes := []rune(id)
+	if maxLen > 0 && len(runes) > maxLen {
+		return string(runes[:maxLen])
+	}
+	return id
+}
+
+func sanitizeTurnSummary(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if strings.EqualFold(trimmed, "NO_TOOL_CALL") {
+		return ""
+	}
+	return trimmed
 }
 
 func turnTimestamp(rec values.Record) (time.Time, bool) {

@@ -136,6 +136,24 @@ func TestPromptFeedComposerExplicitInsertMotionsAndSubmit(t *testing.T) {
 		t.Fatalf("Esc did not keep multiline text: %q", in.Value())
 	}
 
+	// Ctrl+[ also exits insert mode keeping text (Vim parity).
+	s = listKeys(t, p, s, "A")
+	in, _ = promptFeedRegion(t, s, "composer").Input()
+	if in.Mode() != "insert" {
+		t.Fatalf("A did not enter insert mode: %q", in.Mode())
+	}
+	s = searchType(t, p, s, "!")
+	s = listKeys(t, p, s, "ctrl+[")
+	in, _ = promptFeedRegion(t, s, "composer").Input()
+	if in.Mode() != "prompt-composer" {
+		t.Fatalf("ctrl+[ mode = %q, want prompt-composer", in.Mode())
+	}
+	if in.Value() != "line one\nline two!" {
+		t.Fatalf("ctrl+[ did not keep text: %q", in.Value())
+	}
+	// Restore exact "line one\nline two" text via h + x before testing motions/submit.
+	s = listKeys(t, p, s, "h", "x")
+
 	// Multiline Vim motions: gg -> top, G -> bottom, k -> line up, j -> line down.
 	s = listKeys(t, p, s, "g", "g")
 	in, _ = promptFeedRegion(t, s, "composer").Input()
@@ -224,26 +242,73 @@ func TestPromptFeedFiltersSortingClearAndPagination(t *testing.T) {
 		}
 	}
 
+	// Pagination: max 10 items on page 1, 3 items on page 2.
+	setSetting(t, p, "promptFeed.fitViewport", false)
 	s := openPromptFeed(t, p)
 
-	// Pagination: max 10 items on page 1, 3 items on page 2.
 	feed := promptFeedRegion(t, s, "feed")
 	if feed.Nav().Items().Len() != 10 || feed.Nav().Items().TotalItems() != 13 || !feed.Nav().HasNextPage() {
 		t.Fatalf("page 1 = len %d total %d hasNext %v, want 10/13/true", feed.Nav().Items().Len(), feed.Nav().Items().TotalItems(), feed.Nav().HasNextPage())
 	}
 
-	// Focus feed and press > for page 2, < back to page 1.
+	// Pagination bar shows ◀ Prev / Page 1 / 2 / Next ▶ pills.
+	pagination := promptFeedRegion(t, s, "pagination")
+	pItems := pagination.Nav().Items().Items()
+	if len(pItems) != 3 {
+		t.Fatalf("pagination pills = %d, want 3 (Prev / Page / Next)", len(pItems))
+	}
+	if got := pItems[0].Title(); !strings.Contains(got, "◀ Prev") {
+		t.Fatalf("pagination pill[0] = %q, want ◀ Prev", got)
+	}
+	if got := pItems[1].Title(); !strings.Contains(got, "Page 1 / 2") {
+		t.Fatalf("pagination pill[1] = %q, want Page 1 / 2", got)
+	}
+	if got := pItems[2].Title(); !strings.Contains(got, "Next ▶") {
+		t.Fatalf("pagination pill[2] = %q, want Next ▶", got)
+	}
+
+	// No edge spill at top or bottom of cards list (edgeWrap: false).
 	s = s.FocusRegion(s.Top().Page().Route().Key() + "/feed")
+	firstSel, _ := promptFeedRegion(t, s, "feed").Selected()
+	s = listKeys(t, p, s, "k", "k")
+	if curSel, _ := promptFeedRegion(t, s, "feed").Selected(); curSel.Ref() != firstSel.Ref() {
+		t.Fatalf("k at top spilled to %s, want %s", curSel.Ref(), firstSel.Ref())
+	}
+	s = listKeys(t, p, s, "G")
+	lastSel, _ := promptFeedRegion(t, s, "feed").Selected()
+	if lastSel.Ref() == firstSel.Ref() {
+		t.Fatalf("G did not move to last card on page 1")
+	}
+	s = listKeys(t, p, s, "j", "j")
+	if curSel, _ := promptFeedRegion(t, s, "feed").Selected(); curSel.Ref() != lastSel.Ref() {
+		t.Fatalf("j at bottom spilled to %s, want %s", curSel.Ref(), lastSel.Ref())
+	}
+
+	// Press > (promptFeed.nextPage) for page 2, < (promptFeed.prevPage) back to page 1.
 	s = listKeys(t, p, s, ">")
 	feed = promptFeedRegion(t, s, "feed")
 	if feed.Nav().Items().Len() != 3 || !feed.Nav().HasPrevPage() {
 		t.Fatalf("page 2 = len %d hasPrev %v, want 3/true", feed.Nav().Items().Len(), feed.Nav().HasPrevPage())
+	}
+	if status := promptFeedRegion(t, s, "pagination").Nav().Items().Items()[1].Title(); !strings.Contains(status, "Page 2 / 2") {
+		t.Fatalf("page 2 pagination status = %q, want Page 2 / 2", status)
 	}
 	s = listKeys(t, p, s, "<")
 	feed = promptFeedRegion(t, s, "feed")
 	if feed.Nav().Items().Len() != 10 {
 		t.Fatalf("back to page 1 len = %d, want 10", feed.Nav().Items().Len())
 	}
+
+	// Tab to pagination bar, select Next ▶, press Enter (promptFeed.activatePagination) -> page 2.
+	s = listKeys(t, p, s, "tab")
+	if !strings.HasSuffix(s.Top().Page().FocusID(), "/pagination") {
+		t.Fatalf("tab from feed focused %q, want pagination", s.Top().Page().FocusID())
+	}
+	s = listKeys(t, p, s, "l", "l", "enter")
+	if got := promptFeedRegion(t, s, "feed").Nav().Items().Len(); got != 3 {
+		t.Fatalf("activatePagination Next ▶ len = %d, want 3 (page 2)", got)
+	}
+	s = listKeys(t, p, s, "<")
 
 	// Filter by search.
 	s = runPromptFeedCmd(t, p, s, "query.setParameter", values.Args{"parameter": "search", "value": "zebra"})
@@ -338,6 +403,31 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 	if s.Top().Page().OverlayWidthPct() != 70 || s.Top().Page().OverlayHeightPct() != 70 {
 		t.Fatalf("overlay size = %dx%d, want 70x70", s.Top().Page().OverlayWidthPct(), s.Top().Page().OverlayHeightPct())
 	}
+	// prompt_card_overlay has exactly 2 regions: single scrollable webpage (content) + sticky footer.
+	overlayRegions := s.Top().Page().Regions()
+	if len(overlayRegions) != 2 || !strings.HasSuffix(overlayRegions[0].ID(), "/content") || !strings.HasSuffix(overlayRegions[1].ID(), "/footer") {
+		t.Fatalf("prompt_card_overlay regions = %d (%v), want exactly [content, footer]", len(overlayRegions), overlayRegions)
+	}
+	// Rendered single scrollable webpage includes Prompt + Response + Dots + Properties.
+	overlayFrame, err := p.Rendering().Paint(p.UI().Project(s), values.RenderTarget{
+		Surface: values.SurfaceText,
+		Size:    values.Size{Width: 120, Height: 48},
+	})
+	if err != nil {
+		t.Fatalf("paint prompt_card_overlay: %v", err)
+	}
+	renderedOverlay := overlayFrame.String()
+	for _, want := range []string{
+		"Build the prompt feed page and overlay",
+		"Implemented prompt feed with artifact dots and 70x70 overlay.",
+		"Audit Report",
+		"PR #145",
+		"Builder Pane",
+	} {
+		if !strings.Contains(renderedOverlay, want) {
+			t.Errorf("prompt_card_overlay rendered view missing %q", want)
+		}
+	}
 
 	// Esc flips back cleanly to the exact card on prompt_feed.
 	back := listKeys(t, p, s, "esc")
@@ -346,13 +436,32 @@ func TestPromptFeedFlipCardOverlayDotsAndTurnActions(t *testing.T) {
 		t.Fatalf("Esc did not restore selected card %s: got %v", turn.Ref(), sel.Ref())
 	}
 
-	// Re-open with f and inspect dots.
+	// v opens terminal_overlay at Z=1 WITHOUT leaving prompt_feed, and Esc returns cleanly.
+	termFromFeed := listKeys(t, p, back, "v")
+	assertViewLayer(t, termFromFeed, "terminal_overlay", 1)
+	if got := termFromFeed.Layers()[0].Page().Route().View; got != "prompt_feed" {
+		t.Fatalf("underlying layer 0 = %q, want prompt_feed", got)
+	}
+	backFromTerm := listKeys(t, p, termFromFeed, "esc")
+	assertViewLayer(t, backFromTerm, "prompt_feed", 0)
+
+	// Re-open with f and inspect dots inside the single content region.
 	s = listKeys(t, p, back, "f")
 	assertViewLayer(t, s, "prompt_card_overlay", 1)
-	dotsRegion := promptFeedRegion(t, s, "dots")
+	dotsRegion := promptFeedRegion(t, s, "content")
 	dots := dotsRegion.Nav().Items().Items()
 	if len(dots) < 3 {
 		t.Fatalf("expected >= 3 dots on turn, got %d", len(dots))
+	}
+
+	// v from inside prompt_card_overlay opens terminal_overlay at Z=1 over prompt_feed, Esc returns to prompt_feed.
+	termFromOverlay := listKeys(t, p, s, "v")
+	assertViewLayer(t, termFromOverlay, "terminal_overlay", 1)
+	if got := termFromOverlay.Layers()[0].Page().Route().View; got != "prompt_feed" {
+		t.Fatalf("underlying layer 0 after overlay v = %q, want prompt_feed", got)
+	}
+	if returned := listKeys(t, p, termFromOverlay, "esc"); returned.Top().Z() != 0 || returned.ActiveRoute().View != "prompt_feed" {
+		t.Fatalf("Esc from terminal_overlay = layer %d view %q, want layer 0 prompt_feed", returned.Top().Z(), returned.ActiveRoute().View)
 	}
 
 	// Find link dot, test O (openBrowser) and y (copyTarget).
@@ -442,6 +551,12 @@ func TestPromptFeedSettingsAndStickyFooterOptOut(t *testing.T) {
 	}
 	if got := settings.Int("promptFeed.skeletonCards", -1); got != 3 {
 		t.Errorf("promptFeed.skeletonCards = %d, want 3", got)
+	}
+	if got := settings.Bool("promptFeed.fitViewport", false); !got {
+		t.Errorf("promptFeed.fitViewport = %v, want true", got)
+	}
+	if got := settings.String("promptFeed.cardColorBy", ""); got != "pane" {
+		t.Errorf("promptFeed.cardColorBy = %q, want pane", got)
 	}
 
 	for _, enabled := range []bool{true, false} {

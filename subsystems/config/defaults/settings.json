@@ -350,5 +350,7 @@
   {"key": "promptFeed.cardGap", "value": 2, "description": "Blank lines separating turn cards on the Prompt Feed."},
   {"key": "promptFeed.composerHeight", "value": 5, "description": "Text area height in lines for the Prompt Feed multiline composer."},
   {"key": "promptFeed.showFooter", "value": true, "description": "Show the sticky contextual key-binding footer on Prompt Feed and its flipped turn overlay."},
-  {"key": "promptFeed.skeletonCards", "value": 3, "description": "Number of bordered skeleton placeholder cards shown while Prompt Feed turns load asynchronously."}
+  {"key": "promptFeed.skeletonCards", "value": 3, "description": "Number of bordered skeleton placeholder cards shown while Prompt Feed turns load asynchronously."},
+  {"key": "promptFeed.fitViewport", "value": true, "description": "Fit Prompt Feed regions cleanly to the terminal viewport height."},
+  {"key": "promptFeed.cardColorBy", "value": "pane", "options": ["pane", "noun", "status", "theme"], "description": "Card border and accent coloring source on Prompt Feed: pane (distinct color per pane), noun, status, or theme."}
 ]

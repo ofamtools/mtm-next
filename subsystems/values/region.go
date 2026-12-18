@@ -468,6 +468,9 @@ func (r Region) Move(m Motion) Region {
 }
 
 func (r Region) move(m Motion, wrapAtEdge bool) Region {
+	if r.viewParams["edgeWrap"] == false {
+		wrapAtEdge = false
+	}
 	if scopeHandlesMotion(m) && r.HasActiveScope() {
 		if moved, ok := r.moveInScope(m); ok {
 			return moved
@@ -807,7 +810,13 @@ func (r Region) motionCapability(name, hint string, dir Dir, unit Unit) Capabili
 				settings := rs.Screen().Top().Page().Settings()
 				wrapAtEdge = settings == nil || settings.Bool("list.wrapAtEdge", true)
 			}
-			return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region { return cur.move(m, wrapAtEdge) }))
+			return rs.WithScreen(rs.Screen().UpdateRegion(id, func(cur Region) Region {
+				wrap := wrapAtEdge
+				if cur.viewParams["edgeWrap"] == false {
+					wrap = false
+				}
+				return cur.move(m, wrap)
+			}))
 		},
 	}
 }

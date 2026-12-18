@@ -180,7 +180,8 @@ func TestEveryAdapterBuildsValidNode(t *testing.T) {
 		"md.heading":         ochazukeui.KindMarkdown, "md.bullet": ochazukeui.KindMarkdown, "md.numbered": ochazukeui.KindMarkdown,
 		"md.paragraph": ochazukeui.KindMarkdown, "md.checklistItem": ochazukeui.KindMarkdown, "md.link": ochazukeui.KindMarkdown,
 		"md.code": ochazukeui.KindMarkdown, "md.quote": ochazukeui.KindMarkdown, "md.divider": ochazukeui.KindMarkdown,
-		"binding.footer": ochazukeui.KindVStack,
+		"binding.footer":     ochazukeui.KindVStack,
+		"prompt.card.detail": ochazukeui.KindScroll,
 	}
 	if got := views.Keys(); len(got) != len(wantKinds) {
 		t.Fatalf("registered adapters = %v, want %d", got, len(wantKinds))

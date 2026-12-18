@@ -350,7 +350,12 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 	minHeight := max(1, args.Int("minHeight", defaultMin))
 	height := max(minHeight, args.Int("initialHeight", minHeight))
 	input := textInputNode(id+"/input", editor, args.String("placeholder", ""), height, minHeight)
-	input.Border = args.Bool("border", false)
+	showModeBadge := args.Bool("showModeBadge", false)
+	input.Border = args.Bool("border", showModeBadge)
+	inInsert := editor.Mode() == "insert"
+	if showModeBadge && inInsert {
+		input.Tone = "focus"
+	}
 	if limit := args.Int("maxHeight", 0); limit > 0 {
 		input.Box.MaxH = limit
 		input.Box.MinH = min(input.Box.MinH, limit)
@@ -360,9 +365,21 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 		input.Facts["inlineInput"] = true
 		input.Facts["selectedValue"] = editor.SelectedValue()
 	}
+	title := args.String("title", "")
+	if title == "" {
+		title = editor.Label()
+	}
 	kids := []ochazukeui.ViewNode{input}
 	if label := editor.RecipientLabel(); label != "" && args.Bool("showRecipient", false) {
 		kids = append([]ochazukeui.ViewNode{textNode(id+"/recipient", label, args.String("recipientTone", "muted"))}, kids...)
+	}
+	if showModeBadge {
+		headerTitle := title
+		if headerTitle == "" {
+			headerTitle = "✦ Prompt"
+		}
+		regionFocused := args.Bool("regionFocused", false) || args.Bool("focused", false) || inInsert
+		kids = append([]ochazukeui.ViewNode{composerModeHeader(id+"/header", headerTitle, inInsert, regionFocused)}, kids...)
 	}
 	if len(choices) > 0 {
 		kids = append(kids, completionList(id, choices, active, args))
@@ -370,12 +387,40 @@ func composeTextPrimitive(in values.ViewInput, key, hint string, defaultHeight i
 	if hint != "" {
 		kids = append(kids, textNode(id+"/hint", hint, "muted"))
 	}
-	title := args.String("title", "")
-	if title == "" {
-		title = editor.Label()
-	}
 	return ochazukeui.ViewNode{ID: id, Kind: ochazukeui.KindVStack, Title: title, Children: kids,
 		Props: values.Map{"focusTarget": input.ID}}
+}
+
+func composerModeHeader(id, title string, inInsert, focused bool) ochazukeui.ViewNode {
+	badge := ochazukeui.InlineRun{Kind: "badge", Label: " NORMAL · i/a to type ", Tone: "accent"}
+	mode := "normal"
+	if inInsert {
+		badge = ochazukeui.InlineRun{Kind: "badge", Label: " INSERT · Esc/Ctrl+[ ", Tone: "success"}
+		mode = "insert"
+	}
+	left := ochazukeui.ViewNode{
+		ID:    id + "/title",
+		Kind:  ochazukeui.KindText,
+		Tone:  "title",
+		Box:   layout.Constraints{Flex: 1, FixedH: 1},
+		Props: map[string]any{"text": title, "runs": []ochazukeui.InlineRun{{Text: title, Tone: "title"}}},
+	}
+	right := ochazukeui.ViewNode{
+		ID:    id + "/mode",
+		Kind:  ochazukeui.KindText,
+		Tone:  badge.Tone,
+		Box:   layout.Constraints{FixedW: displayWidth(badge.Label), FixedH: 1},
+		Props: map[string]any{"text": badge.Label, "runs": []ochazukeui.InlineRun{badge}},
+		Facts: map[string]any{"mode": mode, "insert": inInsert, "focused": focused},
+	}
+	return ochazukeui.ViewNode{
+		ID:       id,
+		Kind:     ochazukeui.KindHStack,
+		Gap:      1,
+		Box:      layout.Constraints{FixedH: 1},
+		Facts:    map[string]any{"composerHeader": true, "mode": mode, "insert": inInsert, "focused": focused},
+		Children: []ochazukeui.ViewNode{left, right},
+	}
 }
 
 func textInputNode(id string, input values.TextInput, placeholder string, height, minHeight int) ochazukeui.ViewNode {

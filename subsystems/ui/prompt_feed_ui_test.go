@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 	"ofam.dev/mtm-next/subsystems/values"
@@ -207,19 +208,19 @@ func TestPromptFeedCardTruncatedPromptResponseAndDotsRow(t *testing.T) {
 		}
 		runs, _ := dn.Props["runs"].([]ochazukeui.InlineRun)
 		for _, run := range runs {
-			if run.Tone != "" {
+			if run.Kind == "badge" {
 				seenTones[run.Tone] = true
-				seenLabels[run.Text] = true
+				seenLabels[run.Label] = true
 			}
 		}
 	}
 	for _, wantTone := range []string{"info", "success", "accent", "warning", "error", "muted"} {
 		if !seenTones[wantTone] {
-			t.Errorf("missing dot tone %q in rendered runs (seen: %v)", wantTone, seenTones)
+			t.Errorf("missing dot tone %q in rendered badge runs (seen: %v)", wantTone, seenTones)
 		}
 	}
 	if len(seenLabels) != len(dots) {
-		t.Errorf("rendered dot chips = %d, want %d (%v)", len(seenLabels), len(dots), seenLabels)
+		t.Errorf("rendered dot badge pills = %d, want %d (%v)", len(seenLabels), len(dots), seenLabels)
 	}
 
 	// Card 2: verify prompt falls back to title, response falls back to summary.
@@ -283,10 +284,13 @@ func TestLoadingRegionSkeletonCardsAndFallback(t *testing.T) {
 	if node.Gap != 2 {
 		t.Fatalf("skeleton scroll gap = %d, want 2", node.Gap)
 	}
-	if len(node.Children) != 4 {
-		t.Fatalf("skeleton card count = %d, want 4", len(node.Children))
+	if len(node.Children) != 5 {
+		t.Fatalf("skeleton children count = %d, want 5 (1 loading banner + 4 cards)", len(node.Children))
 	}
-	for i, card := range node.Children {
+	if node.Children[0].Facts["loadingBanner"] != true {
+		t.Fatalf("first skeleton child should be loading banner, got facts=%+v", node.Children[0].Facts)
+	}
+	for i, card := range node.Children[1:] {
 		if card.Kind != ochazukeui.KindCard {
 			t.Errorf("skeleton child %d kind = %s, want card", i, card.Kind)
 		}
@@ -388,14 +392,17 @@ func TestBindingFooterViewAndProjectorStatusHints(t *testing.T) {
 	if footer.Children[0].Tone != "border" || !strings.Contains(fmt.Sprint(footer.Children[0].Props["text"]), "─") {
 		t.Errorf("footer divider = %+v", footer.Children[0])
 	}
-	grid := footer.Children[1]
-	if grid.Kind != ochazukeui.KindGrid {
-		t.Fatalf("footer grid kind = %s, want grid", grid.Kind)
+	bar := footer.Children[1]
+	if bar.Kind != ochazukeui.KindVStack {
+		t.Fatalf("footer bar kind = %s, want vstack", bar.Kind)
 	}
-	serialized := jsonOf(t, grid)
+	if len(bar.Children) == 0 || bar.Children[0].Kind != ochazukeui.KindText {
+		t.Fatalf("footer bar rows = %+v, want text rows", bar.Children)
+	}
+	serialized := jsonOf(t, bar)
 	for _, want := range []string{"space", "Flip", "Reply", "Steer", "Live Term", "Help"} {
 		if !strings.Contains(serialized, want) {
-			t.Errorf("footer grid missing %q: %s", want, serialized)
+			t.Errorf("footer bar missing %q: %s", want, serialized)
 		}
 	}
 
@@ -422,6 +429,24 @@ func TestBindingFooterViewAndProjectorStatusHints(t *testing.T) {
 	if overflow, _ := bounded.Facts["overflow"].(int); overflow <= 0 {
 		t.Errorf("expected overflow > 0 for 12 hints at width 60 maxRows 2, facts=%+v", bounded.Facts)
 	}
+	if !strings.Contains(jsonOf(t, bounded), "more") {
+		t.Errorf("bounded footer missing +N more overflow pill: %s", jsonOf(t, bounded))
+	}
+
+	// Loading indicator renders a vivid info pill on the right of the sticky footer.
+	loadingFooter, err := views.Build("binding.footer", values.ViewInput{
+		FooterHints: liveHints,
+		Params:      values.Map{"id": "loading", "width": 80, "pageLoading": true, "loadingLabel": "◌ Filtering…"},
+	})
+	if err != nil {
+		t.Fatalf("loading footer: %v", err)
+	}
+	if loadingFooter.Facts["loading"] != true {
+		t.Errorf("loading footer facts.loading = %v, want true", loadingFooter.Facts["loading"])
+	}
+	if !strings.Contains(jsonOf(t, loadingFooter), "◌ Filtering…") {
+		t.Errorf("loading footer missing loading pill: %s", jsonOf(t, loadingFooter))
+	}
 
 	// Opt-out setting (enabled: false) returns an empty 0-height node.
 	disabled, err := views.Build("binding.footer", values.ViewInput{
@@ -433,5 +458,303 @@ func TestBindingFooterViewAndProjectorStatusHints(t *testing.T) {
 	}
 	if disabled.Box.FixedH != 0 || len(disabled.Children) != 0 || disabled.Facts["enabled"] != false {
 		t.Fatalf("disabled footer = %+v, want empty 0-height node", disabled)
+	}
+}
+
+func TestComposerModeHeaderAndInsertFocus(t *testing.T) {
+	views := NewViewRegistry(nil)
+
+	// Normal mode: shows NORMAL pill badge and bordered focusable input without focus tone override.
+	normalNode, err := views.Build("primitive.input", values.ViewInput{
+		Params: values.Map{
+			"id":                 "composer/view",
+			"title":              "✦ Prompt",
+			"showModeBadge":      true,
+			"activationExplicit": true,
+			"inactiveMode":       "prompt-composer",
+			"border":             true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build normal composer: %v", err)
+	}
+	if len(normalNode.Children) < 2 {
+		t.Fatalf("expected header + input children, got %d", len(normalNode.Children))
+	}
+	header := normalNode.Children[0]
+	input := normalNode.Children[1]
+	if header.Kind != ochazukeui.KindHStack || header.Facts["composerHeader"] != true {
+		t.Fatalf("normal header = %+v", header)
+	}
+	if !strings.Contains(jsonOf(t, header), "NORMAL · i/a to type") || !strings.Contains(jsonOf(t, header), "✦ Prompt") {
+		t.Errorf("normal header missing title or NORMAL pill: %s", jsonOf(t, header))
+	}
+	if input.Kind != ochazukeui.KindInput || !input.Focusable || !input.Border || input.Tone == "focus" {
+		t.Errorf("normal input = %+v, want focusable bordered input without insert focus tone", input)
+	}
+
+	// Insert mode: shows green INSERT pill badge and sets input.Tone = "focus".
+	liveInput := values.NewTextInput("composer/view/input", "Prompt", "hello", "insert", nil, nil).
+		WithPlacement("/view")
+	insertNode, err := views.Build("primitive.input", values.ViewInput{
+		Input: &liveInput,
+		Params: values.Map{
+			"id":            "composer/view",
+			"title":         "✦ Prompt",
+			"showModeBadge": true,
+			"border":        true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build insert composer: %v", err)
+	}
+	insHeader := insertNode.Children[0]
+	insInput := insertNode.Children[1]
+	if !strings.Contains(jsonOf(t, insHeader), "INSERT · Esc/Ctrl+[") {
+		t.Errorf("insert header missing INSERT pill: %s", jsonOf(t, insHeader))
+	}
+	if insInput.Tone != "focus" || !insInput.Focusable || !insInput.Border {
+		t.Errorf("insert input tone=%q focusable=%v border=%v, want focus/true/true", insInput.Tone, insInput.Focusable, insInput.Border)
+	}
+}
+
+func TestPillStyleChipsStatesAndCenteredPacking(t *testing.T) {
+	views := NewViewRegistry(nil)
+	rows := []values.Record{
+		values.NewRecord(values.Ref{Kind: "control", ID: "c1"}, values.Schema{}, values.Map{"title": "Pane · Architect ▾", "active": true}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "c2"}, values.Schema{}, values.Map{"title": "Status: Active ▾", "active": true, "tone": "warning"}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "c3"}, values.Schema{}, values.Map{"title": "◀ Prev", "disabled": true}, nil, nil),
+		values.NewRecord(values.Ref{Kind: "control", ID: "c4"}, values.Schema{}, values.Map{"title": "Sort: Newest ▾"}, nil, nil),
+	}
+	nav := values.NewNav("Controls", values.NewRecordSet(rows, nil))
+
+	node, err := views.Build("chips", values.ViewInput{
+		Nav: &nav,
+		Params: values.Map{
+			"id":           "controls",
+			"pillStyle":    true,
+			"chipsPerRow":  4,
+			"contentWidth": 88,
+			"contentAlign": "center",
+			"focused":      true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build pill chips: %v", err)
+	}
+	if node.Kind != ochazukeui.KindVStack || len(node.Children) != 1 {
+		t.Fatalf("expected 1 centered row, got %+v", node)
+	}
+	outerRow := node.Children[0]
+	if len(outerRow.Children) != 3 || outerRow.Children[0].Box.Flex != 1 || outerRow.Children[2].Box.Flex != 1 {
+		t.Fatalf("expected centered flex spacers around pills row, got %+v", outerRow.Children)
+	}
+	pills := outerRow.Children[1].Children
+	if len(pills) != 4 {
+		t.Fatalf("pills count = %d, want 4", len(pills))
+	}
+	wantTones := []string{"focus", "warning", "dim", "muted"}
+	for i, want := range wantTones {
+		if pills[i].Tone != want {
+			t.Errorf("pill %d tone = %q, want %q", i, pills[i].Tone, want)
+		}
+		if pills[i].Box.FixedW <= 0 || pills[i].Box.Flex != 0 {
+			t.Errorf("pill %d box = %+v, want FixedW > 0 and Flex == 0", i, pills[i].Box)
+		}
+		runs, _ := pills[i].Props["runs"].([]ochazukeui.InlineRun)
+		if len(runs) != 1 || runs[0].Kind != "badge" {
+			t.Errorf("pill %d runs = %+v, want single badge run", i, runs)
+		}
+	}
+	if txt, _ := pills[0].Props["text"].(string); !strings.Contains(txt, "▸ ") {
+		t.Errorf("cursor pill missing ▸ marker: %q", txt)
+	}
+}
+
+func TestPromptFeedCardStylingNoToolCallRelativeTimeAndPaneColor(t *testing.T) {
+	views := NewViewRegistry(nil)
+	schema := turnSchemaForTest()
+	now := time.Date(2026, 12, 18, 1, 13, 46, 0, time.UTC)
+
+	recA1 := values.NewRecord(values.Ref{Kind: "turn", ID: "t-a1"}, schema, values.Map{
+		"prompt":                  "Check relative timestamps and NO_TOOL_CALL suppression",
+		"summary":                 "NO_TOOL_CALL",
+		"turnStatus":              "done",
+		"pane":                    values.Ref{Kind: "pane", ID: "pane-alpha"},
+		values.TurnPaneTitleField: "Alpha Worker",
+		"harness":                 "antigravity",
+		"agentModel":              "gemini-2.5",
+		"startedAt":               "2026-12-18T01:11:46Z",
+	}, nil, nil)
+	recA2 := values.NewRecord(values.Ref{Kind: "turn", ID: "t-a2"}, schema, values.Map{
+		"prompt":                  "Second turn on same pane",
+		"response":                "NO_TOOL_CALL",
+		"summary":                 "Real summary survives",
+		"turnStatus":              "needs_input",
+		"pane":                    values.Ref{Kind: "pane", ID: "pane-alpha"},
+		values.TurnPaneTitleField: "Alpha Worker",
+	}, nil, nil)
+	recB := values.NewRecord(values.Ref{Kind: "turn", ID: "t-b1"}, schema, values.Map{
+		"prompt":                  "Turn on a different pane",
+		"response":                "Completed cleanly",
+		"turnStatus":              "interrupted",
+		"pane":                    values.Ref{Kind: "pane", ID: "pane-beta"},
+		values.TurnPaneTitleField: "Beta Worker",
+	}, nil, nil)
+
+	nav := values.NewNav("Feed", values.NewRecordSet([]values.Record{recA1, recA2, recB}, nil))
+	node, err := views.Build("cards", values.ViewInput{
+		Nav: &nav,
+		Params: values.Map{
+			"id":            "pf",
+			"now":           now,
+			"cardPaged":     false,
+			"cardColorBy":   "pane",
+			"promptLines":   2,
+			"responseLines": 5,
+			"dotsRow":       true,
+			"focused":       true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build cards: %v", err)
+	}
+	cardA1, cardA2, cardB := node.Children[0], node.Children[1], node.Children[2]
+
+	// cardPaged: false must NEVER render Front 1/2 ●○ even when Nav != nil.
+	headA1 := jsonOf(t, ochazukeui.ViewNode{Props: map[string]any{"runs": cardA1.Props["titleRuns"]}})
+	if strings.Contains(headA1, "Front 1/") || strings.Contains(headA1, "●○") {
+		t.Errorf("cardPaged=false leaked page indicator: %s", headA1)
+	}
+	// Relative timestamp rendered instead of raw ISO.
+	if strings.Contains(headA1, "2026-12-18T01:11:46Z") || !strings.Contains(headA1, "2m ago") {
+		t.Errorf("expected relative timestamp 2m ago (no raw ISO), got: %s", headA1)
+	}
+	// Rich header pills: status ✓, harness antigravity, model gemini-2.5.
+	for _, want := range []string{"✓", "Alpha Worker", "antigravity", "gemini-2.5"} {
+		if !strings.Contains(headA1, want) {
+			t.Errorf("rich header missing %q: %s", want, headA1)
+		}
+	}
+
+	// Prompt line 1 starts with crisp accent ❯ prefix; NO_TOOL_CALL response replaced with dim placeholder.
+	if txt, _ := cardA1.Children[0].Props["text"].(string); !strings.HasPrefix(txt, "❯ ") {
+		t.Errorf("prompt line 0 missing ❯ prefix: %q", txt)
+	}
+	respA1 := cardA1.Children[1]
+	if txt, _ := respA1.Props["text"].(string); strings.Contains(txt, "NO_TOOL_CALL") || !strings.Contains(txt, "No response recorded yet") || respA1.Tone != "dim" {
+		t.Errorf("expected dim empty placeholder instead of NO_TOOL_CALL, got tone=%q text=%q", respA1.Tone, txt)
+	}
+
+	// Card A2 skips NO_TOOL_CALL response and uses valid summary.
+	if txt, _ := cardA2.Children[1].Props["text"].(string); !strings.Contains(txt, "Real summary survives") {
+		t.Errorf("expected fallback to valid summary when response is NO_TOOL_CALL, got %q", txt)
+	}
+
+	// cardColorBy: "pane" gives identical deterministic accent to same pane, valid theme tokens for all.
+	if cardA1.Props["cardAccent"] != cardA2.Props["cardAccent"] {
+		t.Errorf("same pane produced different cardAccent: %v vs %v", cardA1.Props["cardAccent"], cardA2.Props["cardAccent"])
+	}
+	if cardA1.Props["cardAccent"] == "" || cardB.Props["cardAccent"] == "" {
+		t.Errorf("pane cardAccent should be non-empty: a=%v b=%v", cardA1.Props["cardAccent"], cardB.Props["cardAccent"])
+	}
+}
+
+func TestPromptCardDetailSingleScrollWebpage(t *testing.T) {
+	views := NewViewRegistry(nil)
+	schema := turnSchemaForTest()
+	now := time.Date(2026, 12, 18, 1, 13, 46, 0, time.UTC)
+
+	fullPrompt := strings.Repeat("Full unwrapped prompt sentence that must never be truncated on the flipped card webpage. ", 6)
+	fullResponse := "## Architecture\n\nEverything renders in **one** single scrollable webpage.\n\n- Hero banner\n- Full prompt\n- Markdown response"
+	turnRec := values.NewRecord(values.Ref{Kind: "turn", ID: "t-detail-1"}, schema, values.Map{
+		"title":                   "Single scroll webpage",
+		"prompt":                  fullPrompt,
+		"response":                fullResponse,
+		"summary":                 "Built the single-scroll webpage detail view.",
+		"turnStatus":              "done",
+		"sequence":                4,
+		"pane":                    values.Ref{Kind: "pane", ID: "p1"},
+		values.TurnPaneTitleField: "Architect Pane",
+		"harness":                 "claude-fable",
+		"agentModel":              "opus-4",
+		"topic":                   "prompt-feed",
+		"topics":                  []string{"prompt-feed", "ui-polish"},
+		"sessionId":               "sess-xyz",
+		"startedAt":               "2026-12-18T01:11:46Z",
+	}, nil, nil)
+
+	dotRecords := []values.Record{
+		values.DotToRecord(values.TurnDot{ID: "d1", DotKind: values.DotKindDocument, Icon: "▤", Tone: "success", Label: "Design.md", Title: "Design.md", Path: "/tmp/design.md", Ref: values.Ref{Kind: "document", ID: "doc-1"}}),
+		values.DotToRecord(values.TurnDot{ID: "d2", DotKind: values.DotKindLink, Icon: "↗", Tone: "info", Label: "PR #99", Title: "PR #99", URL: "https://example.com/pr/99"}),
+	}
+	nav, _ := values.NewNav("Dots", values.NewRecordSet(dotRecords, nil)).
+		ApplyMotion(values.Motion{Direction: values.DirDown, Unit: values.UnitItem})
+
+	node, err := views.Build("prompt.card.detail", values.ViewInput{
+		Nav: &nav,
+		Params: values.Map{
+			"id":         "detail",
+			"now":        now,
+			"width":      96,
+			"turnRecord": turnRec,
+		},
+	})
+	if err != nil {
+		t.Fatalf("build prompt.card.detail: %v", err)
+	}
+	if node.Kind != ochazukeui.KindScroll || node.Box.Flex != 1 {
+		t.Fatalf("root = kind:%s flex:%d, want scroll flex:1", node.Kind, node.Box.Flex)
+	}
+	if node.Props["focusTarget"] != "detail/dot/1" {
+		t.Fatalf("focusTarget = %v, want detail/dot/1 (selected dot)", node.Props["focusTarget"])
+	}
+
+	serialized := jsonOf(t, node)
+	for _, want := range []string{
+		"✓ Done", "Architect Pane", "#4", "claude-fable", "opus-4", "2m ago", "#prompt-feed", "#ui-polish",
+		"PROMPT", strings.TrimSpace(fullPrompt),
+		"RESPONSE", "## Architecture",
+		"SUMMARY", "Built the single-scroll webpage detail view.",
+		"Design.md", "PR #99", "https://example.com/pr/99",
+		"PROPERTIES", "sess-xyz", "t-detail-1",
+	} {
+		if !strings.Contains(serialized, want) {
+			t.Errorf("prompt.card.detail missing %q", want)
+		}
+	}
+	dotsHeading, ok := findNode(node, "detail/dots/heading")
+	if !ok || dotsHeading.Props["text"] != "ARTIFACTS & SUBAGENTS (2)" {
+		t.Errorf("dots heading = %+v (found=%v), want ARTIFACTS & SUBAGENTS (2)", dotsHeading, ok)
+	}
+
+	dot1, ok := findNode(node, "detail/dot/1")
+	if !ok || !dot1.Focusable || dot1.Facts["selected"] != true {
+		t.Fatalf("selected dot row = %+v (found=%v)", dot1, ok)
+	}
+	if txt, _ := dot1.Props["text"].(string); !strings.Contains(txt, "▸ ") {
+		t.Errorf("selected dot row missing ▸ focus indicator: %q", txt)
+	}
+	respBody, ok := findNode(node, "detail/response/body")
+	if !ok || respBody.Kind != ochazukeui.KindMarkdown {
+		t.Fatalf("response body = %+v (found=%v), want KindMarkdown", respBody, ok)
+	}
+
+	// Zero dots falls back focusTarget to hero top of scroll, and route.Params["turnRecord"] resolves cleanly.
+	emptyNav := values.NewNav("Dots", values.NewRecordSet(nil, nil))
+	route := values.Route{View: "prompt_card_overlay", Params: values.Map{"turnRecord": turnRec}}
+	noDots, err := views.Build("prompt.card.detail", values.ViewInput{
+		Nav:    &emptyNav,
+		Route:  &route,
+		Params: values.Map{"id": "nodots"},
+	})
+	if err != nil {
+		t.Fatalf("build zero-dot detail: %v", err)
+	}
+	if noDots.Props["focusTarget"] != "nodots/hero/title" {
+		t.Errorf("zero-dot focusTarget = %v, want nodots/hero/title", noDots.Props["focusTarget"])
+	}
+	if !strings.Contains(jsonOf(t, noDots), "Architect Pane") {
+		t.Errorf("route.Params[turnRecord] was not resolved into hero banner")
 	}
 }

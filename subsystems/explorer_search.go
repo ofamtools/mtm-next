@@ -92,13 +92,15 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 			fields["controlTitle"] = baseTitle
 		}
 		title := baseTitle
+		isActive := false
 		if clearParams := args.Strings("clearParameters"); len(clearParams) > 0 {
 			activeCount := countActiveRouteParams(route.Params, clearParams)
 			if activeCount == 0 && args.Bool("onlyWhenActive", false) {
 				continue
 			}
-			fields["active"] = activeCount > 0
-			if activeCount > 0 {
+			isActive = activeCount > 0
+			fields["active"] = isActive
+			if isActive {
 				if label := args.String("selectedTitle", title); label != "" {
 					title = fmt.Sprintf("%s (%d)", label, activeCount)
 				}
@@ -111,9 +113,16 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 		} else {
 			current := route.Params[field]
 			if selected := values.Args(route.Params).Strings(field); len(selected) > 0 {
+				isActive = true
 				labels := p.resolveControlLabels(args, selected)
 				title = fmt.Sprintf("%s (%d) · %s", args.String("selectedTitle", title), len(selected), strings.Join(labels, ", "))
 			} else if text, ok := scalarRouteParam(current); ok {
+				trimmed := strings.TrimSpace(text)
+				if defaultVal, hasDefault := controlDefaultValue(args); hasDefault {
+					isActive = trimmed != "" && !strings.EqualFold(trimmed, strings.TrimSpace(defaultVal))
+				} else {
+					isActive = trimmed != ""
+				}
 				display := p.resolveControlScalarLabel(args, text)
 				if selectedTitle := args.String("selectedTitle", ""); selectedTitle != "" && text != "" {
 					title = fmt.Sprintf("%s · %s", selectedTitle, display)
@@ -121,11 +130,40 @@ func (p *Prototype) queryControls(route values.Route, _ values.Record) (values.R
 					title = display
 				}
 			}
+			fields["active"] = isActive
+		}
+		if icon := strings.TrimSpace(args.String("icon", "")); icon != "" && !strings.HasPrefix(title, icon) {
+			title = icon + " " + title
 		}
 		fields["title"] = title + args.String("suffix", "")
 		rows = append(rows, values.NewRecord(values.Ref{Kind: values.Args(route.Params).String("controlsKind", ""), ID: args.String("id", field)}, values.Schema{}, fields, nil, nil))
 	}
 	return values.NewRecordSet(rows, nil), nil
+}
+
+func controlDefaultValue(args values.Args) (string, bool) {
+	for _, key := range []string{"defaultValue", "default"} {
+		if raw, ok := args[key]; ok && raw != nil {
+			if text, ok := scalarRouteParam(raw); ok {
+				return text, true
+			}
+		}
+	}
+	if args.Bool("multiple", false) {
+		return "", false
+	}
+	if rawChoices, ok := args["choices"]; ok && rawChoices != nil {
+		raw, err := json.Marshal(rawChoices)
+		if err == nil {
+			var choices []values.Map
+			if err := json.Unmarshal(raw, &choices); err == nil && len(choices) > 0 {
+				if text, ok := scalarRouteParam(choices[0]["value"]); ok && strings.TrimSpace(text) != "" {
+					return text, true
+				}
+			}
+		}
+	}
+	return "", false
 }
 
 func scalarRouteParam(raw any) (string, bool) {

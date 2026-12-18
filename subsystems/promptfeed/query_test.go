@@ -203,6 +203,124 @@ func TestQueryTurnsLazyPerPageHydration(t *testing.T) {
 	}
 }
 
+type archivedPaneReader struct {
+	*stubReader
+	archived        map[values.Ref]values.Record
+	archivedQueries int
+}
+
+func (r *archivedPaneReader) Load(ref values.Ref) (values.Record, error) {
+	if _, hidden := r.archived[ref]; hidden {
+		return values.Record{}, nil
+	}
+	return r.stubReader.Load(ref)
+}
+
+func (r *archivedPaneReader) Query(spec values.QuerySpec) (values.RecordSet, error) {
+	set, err := r.stubReader.Query(spec)
+	if err != nil {
+		return set, err
+	}
+	if spec.Kind != paneKind {
+		return set, nil
+	}
+	items := set.Items()
+	if spec.IncludeArchived {
+		r.archivedQueries++
+		for _, rec := range r.archived {
+			items = append(items, rec)
+		}
+	}
+	return values.NewRecordSet(items, r), nil
+}
+
+func TestQueryTurnsArchivedPaneTitleFallbackAndNoiseSummary(t *testing.T) {
+	t.Parallel()
+
+	base := newStubReader()
+	archivedPane := makeRecord("pane", "arch12345678", values.Map{"title": "Archived Architect", "archiveStatus": "archived"})
+	reader := &archivedPaneReader{
+		stubReader: base,
+		archived:   map[values.Ref]values.Record{archivedPane.Ref(): archivedPane},
+	}
+
+	tArchived1 := makeRecord("turn", "t-arch-1", values.Map{
+		"prompt":    "Historical task 1",
+		"summary":   "NO_TOOL_CALL",
+		"pane":      archivedPane.Ref(),
+		"harness":   "claude-fable",
+		"createdAt": "2026-12-18T12:00:00Z",
+	})
+	tArchived2 := makeRecord("turn", "t-arch-2", values.Map{
+		"prompt":    "Historical task 2",
+		"summary":   "  no_tool_call  ",
+		"pane":      archivedPane.Ref(),
+		"harness":   "claude-fable",
+		"createdAt": "2026-12-18T11:00:00Z",
+	})
+	tMissingWithHarness := makeRecord("turn", "t-miss-h", values.Map{
+		"prompt":    "Snapshot turn with harness",
+		"summary":   "Real summary",
+		"pane":      values.Ref{Kind: "pane", ID: "abcdef123456"},
+		"harness":   "codex-sol",
+		"createdAt": "2026-12-18T10:00:00Z",
+	})
+	tMissingNoHarness := makeRecord("turn", "t-miss-n", values.Map{
+		"prompt":    "Snapshot turn without harness",
+		"summary":   "Another summary",
+		"pane":      values.Ref{Kind: "pane", ID: "987654fedcba"},
+		"createdAt": "2026-12-18T09:00:00Z",
+	})
+	for _, rec := range []values.Record{tArchived1, tArchived2, tMissingWithHarness, tMissingNoHarness} {
+		base.add(rec)
+	}
+
+	svc := NewService(reader)
+
+	// Searching for NO_TOOL_CALL must not match noise summaries.
+	noiseRes, err := svc.QueryTurns(QueryFilterSpec{Search: "NO_TOOL_CALL"})
+	if err != nil {
+		t.Fatalf("QueryTurns noise search: %v", err)
+	}
+	if noiseRes.Len() != 0 {
+		t.Fatalf("NO_TOOL_CALL search matched %d turns, want 0", noiseRes.Len())
+	}
+
+	// Reset archived query counter and run a full QueryTurns pass.
+	reader.archivedQueries = 0
+	got, err := svc.QueryTurns(QueryFilterSpec{})
+	if err != nil {
+		t.Fatalf("QueryTurns: %v", err)
+	}
+	if reader.archivedQueries != 1 {
+		t.Fatalf("expected archived pane Query to be cached once per QueryTurns, got %d", reader.archivedQueries)
+	}
+
+	byID := map[string]values.Record{}
+	for _, rec := range got.Items() {
+		byID[rec.Ref().ID] = rec
+	}
+
+	if title := byID["t-arch-1"].Field(values.TurnPaneTitleField).DisplayText(); title != "Archived Architect" {
+		t.Errorf("archived pane title = %q, want Archived Architect", title)
+	}
+	if summary := byID["t-arch-1"].Field("summary").DisplayText(); summary != "" {
+		t.Errorf("NO_TOOL_CALL summary was not stripped: %q", summary)
+	}
+	if summary := byID["t-arch-2"].Field("summary").DisplayText(); summary != "" {
+		t.Errorf("lowercase no_tool_call summary was not stripped: %q", summary)
+	}
+	if title := byID["t-miss-h"].Field(values.TurnPaneTitleField).DisplayText(); title != "codex-sol · abcdef" {
+		t.Errorf("missing pane with harness title = %q, want %q", title, "codex-sol · abcdef")
+	}
+	if title := byID["t-miss-n"].Field(values.TurnPaneTitleField).DisplayText(); title != "Pane 987654" {
+		t.Errorf("missing pane without harness title = %q, want %q", title, "Pane 987654")
+	}
+	if summary := byID["t-miss-h"].Field("summary").DisplayText(); summary != "Real summary" {
+		t.Errorf("real summary altered: %q", summary)
+	}
+}
+
 func assertTurnIDs(t *testing.T, set values.RecordSet, want ...string) {
 	t.Helper()
 	items := set.Items()

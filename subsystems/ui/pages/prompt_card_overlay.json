@@ -7,60 +7,23 @@
   "overlayWidthPct": 70,
   "overlayHeightPct": 70,
   "layout": "rows",
-  "focus": "dots",
+  "focus": "content",
   "live": true,
   "regions": [
     {
-      "id": "prompt",
-      "title": "Prompt",
-      "kind": "detail",
-      "mode": "prompt-card-section",
-      "baseMode": "browse",
-      "viewKey": "markdown",
-      "heightPct": 24,
-      "source": {
-        "from": "record"
-      },
-      "viewParams": {
-        "field": "prompt",
-        "queryHeader": "none"
-      }
-    },
-    {
-      "id": "response",
-      "title": "Response",
-      "kind": "detail",
-      "mode": "prompt-card-section",
-      "baseMode": "browse",
-      "viewKey": "markdown",
-      "heightPct": 40,
-      "source": {
-        "from": "record"
-      },
-      "viewParams": {
-        "field": "response",
-        "queryHeader": "none"
-      }
-    },
-    {
-      "id": "dots",
-      "title": "Artifacts & Subagents",
+      "id": "content",
+      "title": "Turn Details",
       "kind": "list",
-      "mode": "prompt-card-dots",
+      "mode": "prompt-card-detail",
       "baseMode": "browse",
-      "viewKey": "table",
-      "heightPct": 26,
-      "columns": [
-        "icon",
-        "dotKind",
-        "title",
-        "target"
-      ],
+      "viewKey": "prompt.card.detail",
       "source": {
         "from": "items",
         "projection": "promptFeed.turnDots"
       },
       "viewParams": {
+        "edgeWrap": false,
+        "regionBorder": false,
         "queryHeader": "none"
       }
     },
@@ -72,7 +35,7 @@
       "fit": {
         "rowsPerItem": 0,
         "chrome": 2,
-        "max": 3
+        "max": 2
       },
       "viewParams": {
         "enabled": true,
