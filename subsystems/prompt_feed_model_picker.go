@@ -69,6 +69,35 @@ func (p *Prototype) projectPromptFeedActivePanes(route values.Route, _ values.Re
 	return values.NewRecordSet(panes, p.reader), nil
 }
 
+func (p *Prototype) projectPromptFeedTargetPanes(_ values.Route, _ values.Record) (values.RecordSet, error) {
+	active, err := p.promptFeedService().ActivePanes()
+	if err != nil {
+		return values.RecordSet{}, err
+	}
+	out := make([]values.Record, 0, len(active))
+	seen := make(map[string]bool, len(active))
+	for _, rec := range active {
+		out = append(out, rec)
+		seen[strings.ToLower(strings.TrimPrefix(strings.TrimSpace(rec.Ref().ID), data.KindPane+":"))] = true
+	}
+	if p.reader != nil {
+		if all, qerr := p.reader.Query(values.QuerySpec{Kind: data.KindPane, SortBy: "updatedAt", Desc: true}); qerr == nil {
+			for _, rec := range all.Items() {
+				if strings.EqualFold(strings.TrimSpace(rec.Field("archiveStatus").DisplayText()), "archived") {
+					continue
+				}
+				norm := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(rec.Ref().ID), data.KindPane+":"))
+				if norm == "" || seen[norm] {
+					continue
+				}
+				seen[norm] = true
+				out = append(out, rec)
+			}
+		}
+	}
+	return values.NewRecordSet(out, p.reader), nil
+}
+
 func autoIncludeSubmittedPane(route values.Route, paneID string) (values.Route, bool) {
 	id := strings.TrimPrefix(strings.TrimSpace(paneID), data.KindPane+":")
 	if id == "" {

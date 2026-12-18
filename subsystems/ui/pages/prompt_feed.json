@@ -69,11 +69,7 @@
             "value": ""
           }
         ],
-        "query": {
-          "kind": "pane",
-          "sortBy": "updatedAt",
-          "desc": true
-        },
+        "projection": "promptFeed.targetPanes",
         "valueField": "id",
         "labelField": "title",
         "picker": "modal.picker",

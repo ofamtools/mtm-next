@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -129,7 +130,7 @@ func (s *Service) PaneTurnAt(spec QueryFilterSpec, paneID string, offset int) (v
 }
 
 // ActivePanes returns only panes that have at least one non-archived turn, sorted
-// alphabetically by resolved title (tie-breaking by pane ID) and cached per store rev.
+// by most recent prompt first (tie-breaking by title then pane ID) and cached per store rev.
 func (s *Service) ActivePanes() ([]values.Record, error) {
 	if s == nil || s.reader == nil {
 		return nil, nil
@@ -149,6 +150,8 @@ func (s *Service) ActivePanes() ([]values.Record, error) {
 	counts := make(map[string]int)
 	origIDs := make(map[string]string)
 	sampleTurns := make(map[string]values.Record)
+	latestAt := make(map[string]time.Time)
+	hasLatest := make(map[string]bool)
 	for _, rec := range all.Items() {
 		if strings.EqualFold(fieldText(rec, "archiveStatus"), "archived") {
 			continue
@@ -167,6 +170,13 @@ func (s *Service) ActivePanes() ([]values.Record, error) {
 			origIDs[lowerID] = origID
 			sampleTurns[lowerID] = rec
 		}
+		if ts, ok := turnTimestamp(rec); ok {
+			if !hasLatest[lowerID] || ts.After(latestAt[lowerID]) {
+				latestAt[lowerID] = ts
+				hasLatest[lowerID] = true
+				sampleTurns[lowerID] = rec
+			}
+		}
 	}
 
 	if len(counts) > 10 {
@@ -177,7 +187,12 @@ func (s *Service) ActivePanes() ([]values.Record, error) {
 		}
 	}
 
-	out := make([]values.Record, 0, len(counts))
+	type activePaneEntry struct {
+		record    values.Record
+		latestAt  time.Time
+		hasLatest bool
+	}
+	entries := make([]activePaneEntry, 0, len(counts))
 	for lowerID, count := range counts {
 		origID := origIDs[lowerID]
 		resolvedTitle := paneTitles.titleOf(origID)
@@ -189,27 +204,52 @@ func (s *Service) ActivePanes() ([]values.Record, error) {
 				resolvedTitle = fallbackPaneTitle(sample, origID)
 			}
 		}
-		out = append(out, values.NewRecord(
-			values.Ref{Kind: paneKind, ID: origID},
-			values.Schema{Kind: paneKind},
-			values.Map{
-				"id":        origID,
-				"title":     resolvedTitle,
-				"turnCount": count,
-			},
-			nil,
-			nil,
-		))
+		fields := values.Map{
+			"id":        origID,
+			"title":     resolvedTitle,
+			"turnCount": count,
+		}
+		if hasLatest[lowerID] {
+			fields["lastPromptAt"] = latestAt[lowerID].UTC().Format(time.RFC3339Nano)
+		}
+		entries = append(entries, activePaneEntry{
+			record: values.NewRecord(
+				values.Ref{Kind: paneKind, ID: origID},
+				values.Schema{Kind: paneKind},
+				fields,
+				nil,
+				nil,
+			),
+			latestAt:  latestAt[lowerID],
+			hasLatest: hasLatest[lowerID],
+		})
 	}
 
-	slices.SortFunc(out, func(a, b values.Record) int {
-		ta := strings.ToLower(fieldText(a, "title"))
-		tb := strings.ToLower(fieldText(b, "title"))
+	slices.SortFunc(entries, func(a, b activePaneEntry) int {
+		if a.hasLatest != b.hasLatest {
+			if a.hasLatest {
+				return -1
+			}
+			return 1
+		}
+		if a.hasLatest && !a.latestAt.Equal(b.latestAt) {
+			if a.latestAt.After(b.latestAt) {
+				return -1
+			}
+			return 1
+		}
+		ta := strings.ToLower(fieldText(a.record, "title"))
+		tb := strings.ToLower(fieldText(b.record, "title"))
 		if c := strings.Compare(ta, tb); c != 0 {
 			return c
 		}
-		return strings.Compare(a.Ref().ID, b.Ref().ID)
+		return strings.Compare(a.record.Ref().ID, b.record.Ref().ID)
 	})
+
+	out := make([]values.Record, len(entries))
+	for i, e := range entries {
+		out[i] = e.record
+	}
 
 	if cacheable {
 		s.putActivePanes(rev, out)

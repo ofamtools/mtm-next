@@ -20,6 +20,7 @@ func (p *Prototype) registerPromptFeedProjections() {
 	p.ui.RegisterCollectionProjection("promptFeed.pagination", p.projectPromptFeedPagination)
 	p.ui.RegisterCollectionProjection("promptFeed.activeFilters", p.projectPromptFeedActiveFilters)
 	p.ui.RegisterCollectionProjection("promptFeed.activePanes", p.projectPromptFeedActivePanes)
+	p.ui.RegisterCollectionProjection("promptFeed.targetPanes", p.projectPromptFeedTargetPanes)
 	p.ui.RegisterCollectionProjection("promptFeed.activeTasks", p.projectPromptFeedActiveTasks)
 	p.ui.RegisterCollectionProjection("promptFeed.activeTags", p.projectPromptFeedActiveTags)
 	p.ui.RegisterCollectionProjection("promptFeed.activeHarnesses", p.projectPromptFeedActiveHarnesses)

@@ -1592,8 +1592,8 @@ func TestPromptFeedPaneFilterOnlyNonEmptyAndAutoAddOnSubmit(t *testing.T) {
 		}
 		pickerIDs = append(pickerIDs, val)
 	}
-	if !slices.Contains(pickerIDs, paneAlpha.Ref().ID) || !slices.Contains(pickerIDs, paneBeta.Ref().ID) {
-		t.Fatalf("pane filter picker missing Alpha/Beta: %v", pickerIDs)
+	if !slices.Equal(pickerIDs, []string{paneBeta.Ref().ID, paneAlpha.Ref().ID}) {
+		t.Fatalf("pane filter picker order = %v, want [%s, %s] (most recent prompt first)", pickerIDs, paneBeta.Ref().ID, paneAlpha.Ref().ID)
 	}
 	if slices.Contains(pickerIDs, paneEmpty.Ref().ID) {
 		t.Fatalf("pane filter picker included empty pane %s: %v", paneEmpty.Ref().ID, pickerIDs)
