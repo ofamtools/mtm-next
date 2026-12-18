@@ -366,3 +366,67 @@ func TestConcurrentAddsFromOneSnapshot(t *testing.T) {
 		}
 	}
 }
+
+func TestChecklistBlankRowsAndArbitraryStates(t *testing.T) {
+	t.Parallel()
+	r := openPrototype(t).Records()
+	creator := r.Creator()
+	set := checklists.New(r.Reader(), creator.(values.RecordWriter), creator, nil)
+
+	c, err := set.Create(checklists.ChecklistSpec{
+		Title:  "Launch Prep",
+		States: []string{"not_started", "started", "blocked", "completed"},
+		Items: []checklists.ItemSpec{
+			{Title: "   ", ItemStatus: "not_started"},
+			{Title: "Draft notes", ItemStatus: "started"},
+			{Title: "Shipped", ItemStatus: "completed"},
+		},
+	})
+	checkError(t, err)
+	if !slices.Equal(c.States(), []string{"not_started", "started", "blocked", "completed"}) {
+		t.Fatalf("States = %v", c.States())
+	}
+	items := c.Items()
+	if len(items) != 3 || items[0].Title() != "   " || items[0].ItemStatus() != "not_started" || items[0].IsChecked() {
+		t.Fatalf("blank item = %+v", items[0])
+	}
+	if items[1].ItemStatus() != "started" || items[1].IsChecked() {
+		t.Fatalf("started item = %q checked=%v", items[1].ItemStatus(), items[1].IsChecked())
+	}
+	if items[2].ItemStatus() != "completed" || !items[2].IsChecked() {
+		t.Fatalf("completed item = %q checked=%v", items[2].ItemStatus(), items[2].IsChecked())
+	}
+
+	// Arbitrary custom state works and syncs checked only for done/completed.
+	blocked, err := items[1].SetStatus("waiting_on_qa")
+	checkError(t, err)
+	if blocked.ItemStatus() != "waiting_on_qa" || blocked.IsChecked() {
+		t.Fatalf("SetStatus(waiting_on_qa) = %q checked=%v", blocked.ItemStatus(), blocked.IsChecked())
+	}
+	done, err := blocked.SetStatus("Done")
+	checkError(t, err)
+	if done.ItemStatus() != "Done" || !done.IsChecked() {
+		t.Fatalf("SetStatus(Done) = %q checked=%v", done.ItemStatus(), done.IsChecked())
+	}
+
+	// Adding an empty spacer item and renaming to empty both succeed cleanly.
+	c, spacer, err := c.AddItem(checklists.ItemSpec{Title: ""})
+	checkError(t, err)
+	if spacer.Title() != "" || spacer.ItemStatus() != "not_started" {
+		t.Fatalf("spacer = %q status=%q", spacer.Title(), spacer.ItemStatus())
+	}
+	renamed, err := done.Rename("")
+	checkError(t, err)
+	if renamed.Title() != "" {
+		t.Fatalf("renamed blank title = %q", renamed.Title())
+	}
+
+	// Updating custom state columns persists cleanly.
+	c, err = c.SetStates([]string{"todo", "in_review", "done"})
+	checkError(t, err)
+	reloaded, err := set.Open(c.Ref())
+	checkError(t, err)
+	if !slices.Equal(reloaded.States(), []string{"todo", "in_review", "done"}) {
+		t.Fatalf("reloaded states = %v", reloaded.States())
+	}
+}

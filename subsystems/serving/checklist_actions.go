@@ -13,10 +13,12 @@ import (
 func ChecklistSteps(service *checklists.Checklists) map[string]func(values.RunState, values.Args) values.RunState {
 	steps := checklistSteps{service: service}
 	return map[string]func(values.RunState, values.Args) values.RunState{
-		"checklist.create":     steps.create,
-		"checklist.addItem":    steps.add,
-		"checklist.toggleItem": steps.toggle,
-		"checklist.removeItem": steps.remove,
+		"checklist.create":        steps.create,
+		"checklist.addItem":       steps.add,
+		"checklist.toggleItem":    steps.toggle,
+		"checklist.removeItem":    steps.remove,
+		"checklist.setItemStatus": steps.setItemStatus,
+		"checklist.setStates":     steps.setStates,
 	}
 }
 
@@ -49,12 +51,9 @@ func (s checklistSteps) add(rs values.RunState, args values.Args) values.RunStat
 		return rs.Fail(err)
 	}
 	title := args.String("title", "")
-	if strings.TrimSpace(title) == "" {
-		return rs.Fail(fmt.Errorf("item title is required"))
-	}
 	_, item, err := checklist.AddItem(checklists.ItemSpec{
 		Title: title, Assignee: args.String("assignee", ""), Notes: args.String("notes", ""),
-		Checked: args.Bool("checked", false),
+		Checked: args.Bool("checked", false), ItemStatus: args.String("itemStatus", ""),
 	})
 	if err != nil {
 		return rs.Fail(err)
@@ -80,6 +79,34 @@ func (s checklistSteps) remove(rs values.RunState, args values.Args) values.RunS
 		return rs.Fail(err)
 	}
 	checklist, err = checklist.RemoveItem(item.ID())
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", checklistJSON(checklist))
+}
+
+func (s checklistSteps) setItemStatus(rs values.RunState, args values.Args) values.RunState {
+	_, item, err := s.openItem(rs, args)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	status := args.String("status", "")
+	if strings.TrimSpace(status) == "" {
+		return rs.Fail(fmt.Errorf("item status is required"))
+	}
+	item, err = item.SetStatus(status)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	return rs.WithValue("", checklistItemJSON(item))
+}
+
+func (s checklistSteps) setStates(rs values.RunState, args values.Args) values.RunState {
+	checklist, err := s.open(rs, args)
+	if err != nil {
+		return rs.Fail(err)
+	}
+	checklist, err = checklist.SetStates(args.Strings("states"))
 	if err != nil {
 		return rs.Fail(err)
 	}
@@ -128,6 +155,7 @@ func checklistJSON(checklist checklists.Checklist) values.Map {
 	return values.Map{
 		"id": checklist.Ref().ID, "ref": checklist.Ref(), "title": checklist.Title(),
 		"description": checklist.Description(), "ownerKind": checklist.OwnerKind(), "status": checklist.Status(),
+		"states":    checklist.States(),
 		"doneCount": progress.DoneCount(), "totalCount": progress.TotalCount(), "items": rows,
 	}
 }
@@ -139,7 +167,7 @@ func checklistItemJSON(item checklists.ChecklistItem) values.Map {
 	}
 	return values.Map{
 		"id": item.ID(), "ref": item.Ref(), "title": item.Title(), "label": item.Title(),
-		"checked": item.IsChecked(), "status": status,
+		"checked": item.IsChecked(), "status": status, "itemStatus": item.ItemStatus(),
 		"notes": item.Notes(), "assignee": item.Assignee(), "order": item.Order(),
 	}
 }

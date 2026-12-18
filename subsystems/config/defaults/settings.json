@@ -219,6 +219,7 @@
   {"key": "outline.inlineEdit", "value": true, "description": "Enable inline outline editing shortcuts."},
   {"key": "outline.enterContinues", "value": true, "description": "Pressing Enter while editing an outline row commits it and opens a new sibling below."},
   {"key": "outline.inlineEditPosition", "value": "in-place", "options": ["in-place", "modal", "top"], "description": "Open the outline title editor in the edited row, in a modal, or above the collection."},
+  {"key": "outline.skipBlankRows", "value": false, "description": "Skip creating or saving blank outline rows when pressing Enter or Escape. Off (default) preserves blank spacer rows."},
   {"key": "work.view", "value": "tree", "description": "Initial Work template: tree, table, or cards."},
   {"key": "work.layout", "value": "nav-stack", "description": "Work region layout: nav-stack (nav left, lanes and tasks stacked right) by default; columns, or rows."},
   {"key": "work.navWidth", "value": 22, "description": "Width, in percent, of the Work page's left nav."},
@@ -341,5 +342,7 @@
   {"key": "pipelines.mockupView", "value": "mockup_neon_a", "options": ["mockup_neon_a", "mockup_neon_b", "mockup_opus", "mockup_fable"], "description": "Main content mockup view style on the Pipelines workspace (switch live with g V)."},
   {"key": "pipeline_config.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Config page region layout: default workspace geometry, three-pane, columns, or rows."},
   {"key": "context_presets.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Context Presets page region layout: default workspace geometry, three-pane, columns, or rows."},
-  {"key": "pipeline_playground.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Playground page region layout: default workspace geometry, three-pane, columns, or rows."}
+  {"key": "pipeline_playground.layout", "value": "", "options": ["", "three-pane", "columns", "rows"], "description": "Pipeline Playground page region layout: default workspace geometry, three-pane, columns, or rows."},
+  {"key": "todo.eodHour", "value": 0, "description": "Hour of day (0-23, local time) when the daily Todo list retires and a blank list begins"},
+  {"key": "todo.retireCursor", "value": "", "description": "Active manual retirement cursor for today (e.g. YYYY-MM-DD#2); resets automatically next day"}
 ]

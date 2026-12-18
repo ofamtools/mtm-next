@@ -24,9 +24,31 @@ func (c Checklist) Title() string          { return c.record.Title() }
 func (c Checklist) Description() string    { return c.record.Field("description").DisplayText() }
 func (c Checklist) OwnerKind() string      { return c.record.Field("ownerKind").DisplayText() }
 func (c Checklist) Items() ChecklistItems  { return slices.Clone(c.items) }
-func (c Checklist) Progress() ProgressView { return NewProgress(c) }
+func (c Checklist) Progress() ProgressView { return c.progress }
 func (c Checklist) IsDone() bool           { return c.Progress().IsComplete() }
 func (c Checklist) Empty() bool            { return c.Progress().IsEmpty() }
+
+// States returns the custom state columns/labels configured for this checklist.
+func (c Checklist) States() []string {
+	switch raw := c.record.Field("states").Value.(type) {
+	case []string:
+		return slices.Clone(raw)
+	case []any:
+		out := make([]string, 0, len(raw))
+		for _, v := range raw {
+			if s, ok := v.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+// SetStates replaces the custom state columns/labels on this checklist.
+func (c Checklist) SetStates(states []string) (Checklist, error) {
+	return c.engine.setStates(c.Ref(), states)
+}
 
 func (c Checklist) Status() string {
 	if c.isArchived() {

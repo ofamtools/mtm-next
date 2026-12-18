@@ -2,6 +2,7 @@ package checklists
 
 import (
 	"strconv"
+	"strings"
 
 	"ofam.dev/mtm-next/subsystems/values"
 )
@@ -23,9 +24,20 @@ func newChecklistItem(record values.Record, checklist values.Ref, e *engine) Che
 
 func (i ChecklistItem) Ref() values.Ref  { return i.record.Ref() }
 func (i ChecklistItem) ID() string       { return i.Ref().ID }
-func (i ChecklistItem) Title() string    { return i.record.Title() }
+func (i ChecklistItem) Title() string    { return i.record.Field("title").DisplayText() }
 func (i ChecklistItem) Notes() string    { return i.record.Field("notes").DisplayText() }
 func (i ChecklistItem) Assignee() string { return i.record.Field("assignee").DisplayText() }
+
+// ItemStatus returns the arbitrary state of this item, falling back to completed/not_started.
+func (i ChecklistItem) ItemStatus() string {
+	if status := strings.TrimSpace(i.record.Field("itemStatus").DisplayText()); status != "" {
+		return status
+	}
+	if i.IsChecked() {
+		return "completed"
+	}
+	return "not_started"
+}
 
 func (i ChecklistItem) Order() int {
 	order, _ := strconv.Atoi(i.record.Field("order").DisplayText())
@@ -85,6 +97,12 @@ func (i ChecklistItem) Rename(title string) (ChecklistItem, error) {
 // Assign records who owns this item.
 func (i ChecklistItem) Assign(who string) (ChecklistItem, error) {
 	return i.set("assignee", who)
+}
+
+// SetStatus sets an arbitrary item state and syncs checked for done/completed states.
+func (i ChecklistItem) SetStatus(status string) (ChecklistItem, error) {
+	_, item, err := i.engine.setItemStatus(i.checklist, i.ID(), status)
+	return item, err
 }
 
 func check(bool) bool                 { return true }

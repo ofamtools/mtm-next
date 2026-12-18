@@ -56,18 +56,22 @@ func (h checklistHTTP) add(w http.ResponseWriter, r *http.Request) {
 	if !readChecklistItem(w, r, &input.checklistItemEdit, &input) {
 		return
 	}
-	if input.Title == nil {
-		checklistHTTPError(w, r, http.StatusBadRequest, "Item title is required")
-		return
+	title := ""
+	if input.Title != nil {
+		title = *input.Title
 	}
 	checklist, err := h.open(r)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
+	itemStatus := ""
+	if input.ItemStatus != nil {
+		itemStatus = *input.ItemStatus
+	}
 	_, item, err := checklist.AddItem(checklists.ItemSpec{
-		Title: *input.Title, Assignee: input.Assignee, Notes: input.Notes,
-		Checked: input.Checked != nil && *input.Checked,
+		Title: title, Assignee: input.Assignee, Notes: input.Notes,
+		Checked: input.Checked != nil && *input.Checked, ItemStatus: itemStatus,
 	})
 	h.writeMutation(w, r, http.StatusCreated, item, err)
 }
@@ -92,7 +96,7 @@ func (h checklistHTTP) edit(w http.ResponseWriter, r *http.Request) {
 	if !readChecklistItem(w, r, &input, nil) {
 		return
 	}
-	if input.Title == nil && input.Checked == nil {
+	if input.Title == nil && input.Checked == nil && input.ItemStatus == nil {
 		checklistHTTPError(w, r, http.StatusBadRequest, "Supply a title or status")
 		return
 	}
@@ -101,7 +105,25 @@ func (h checklistHTTP) edit(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, r, err)
 		return
 	}
-	item, err := checklist.EditItem(r.PathValue("itemID"), input.Title, input.Checked)
+	var item checklists.ChecklistItem
+	if input.Title != nil || input.Checked != nil {
+		item, err = checklist.EditItem(r.PathValue("itemID"), input.Title, input.Checked)
+		if err != nil {
+			h.writeMutation(w, r, http.StatusOK, item, err)
+			return
+		}
+	}
+	if input.ItemStatus != nil {
+		if item.ID() == "" {
+			var ok bool
+			item, ok = checklist.Item(r.PathValue("itemID"))
+			if !ok {
+				h.writeError(w, r, checklists.ErrItemNotFound)
+				return
+			}
+		}
+		item, err = item.SetStatus(*input.ItemStatus)
+	}
 	h.writeMutation(w, r, http.StatusOK, item, err)
 }
 
@@ -110,10 +132,11 @@ func (h checklistHTTP) open(r *http.Request) (checklists.Checklist, error) {
 }
 
 type checklistItemEdit struct {
-	Title   *string `json:"title"`
-	Label   *string `json:"label"`
-	Checked *bool   `json:"checked"`
-	Status  *string `json:"status"`
+	Title      *string `json:"title"`
+	Label      *string `json:"label"`
+	Checked    *bool   `json:"checked"`
+	Status     *string `json:"status"`
+	ItemStatus *string `json:"itemStatus"`
 }
 
 type checklistItemAdd struct {
@@ -128,9 +151,6 @@ func (input *checklistItemEdit) normalize() error {
 			return fmt.Errorf("title and label disagree")
 		}
 		input.Title = input.Label
-	}
-	if input.Title != nil && strings.TrimSpace(*input.Title) == "" {
-		return fmt.Errorf("item title is required")
 	}
 	if input.Status != nil {
 		status := *input.Status

@@ -225,6 +225,8 @@ var policies = map[string]policy{
 	mod + "/subsystems/navigation":    horizontalPeerPolicy,
 	mod + "/subsystems/events":        horizontalPeerPolicy,
 	mod + "/subsystems/search":        horizontalPeerPolicy,
+	mod + "/subsystems/steps":         horizontalPeerPolicy,
+	mod + "/subsystems/todo":          horizontalPeerPolicy,
 	mod + "/subsystems/checklists": {
 		allow:      []string{mod + "/subsystems/values", mod + "/subsystems/search", mod + "/subsystems/events"},
 		allowTests: []string{mod + "/data", mod + "/subsystems", mod + "/subsystems/config"},
@@ -329,7 +331,7 @@ var policies = map[string]policy{
 			mod + "/subsystems/decks", mod + "/subsystems/checklists", mod + "/subsystems/events",
 			mod + "/subsystems/navigation", mod + "/subsystems/notifications", mod + "/subsystems/scheduling",
 			mod + "/subsystems/queue", mod + "/subsystems/refiner", mod + "/subsystems/shellio",
-			mod + "/subsystems/pipeline",
+			mod + "/subsystems/pipeline", mod + "/subsystems/steps", mod + "/subsystems/todo",
 			mod + "/data", mod + "/harness", // Local harness and model discovery API.
 		},
 		allowTests: []string{mod + "/daemon", mod + "/subsystems/terminal"},
