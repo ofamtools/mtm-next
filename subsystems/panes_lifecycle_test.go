@@ -2,6 +2,7 @@ package subsystems_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -231,5 +232,34 @@ func TestLivePanesExitGraceExpiresWithoutKeysOrStoreChange(t *testing.T) {
 				t.Fatalf("persisted runStatus changed to %q", got)
 			}
 		})
+	}
+}
+
+// TestLivePanesExitedUnreadPaneLeavesAtOnce exits a live pane that holds an
+// unread document with no dead grace: panes.keepUnreadPanesListed keeps live
+// panes only, so the pane leaves both Unread and the panes list immediately.
+func TestLivePanesExitedUnreadPaneLeavesAtOnce(t *testing.T) {
+	t.Parallel()
+	_, proto := openPrototypeStore(t)
+	setSetting(t, proto, "panes.deadGraceSeconds", 0)
+	setSetting(t, proto, "panes.keepUnreadPanesListed", true)
+	createPortalRecord(t, proto, "pane", values.Map{"title": "Mounted", "runStatus": "running"})
+	gone := createPortalRecord(t, proto, "pane", values.Map{"title": "Rail only", "runStatus": "idle"})
+	createPortalRecord(t, proto, "document", values.Map{"title": "Unread notes", "pane": gone.Ref(), "unread": true})
+	h := mountPanes(t, proto)
+	h.selectRow("Mounted")
+	unreadShown := func() bool {
+		return slices.ContainsFunc(h.groupLabels(), func(label string) bool { return strings.HasPrefix(label, "Unread") })
+	}
+	if !unreadShown() || !slices.Contains(h.group("No project"), gone.Title()) {
+		t.Fatalf("live pane should be in Unread and the panes list: groups %v, rail %v", h.groupLabels(), h.railTitles())
+	}
+	id := gone.Ref().ID
+	h.step(values.PaneLivenessEvent{At: time.Unix(100, 0), Running: map[string]bool{id: false}})
+	if unreadShown() || slices.Contains(h.railTitles(), gone.Title()) || !h.screen.PaneExpiry().IsZero() {
+		t.Fatalf("exited pane still shown: groups %v, rail %v, expiry %v", h.groupLabels(), h.railTitles(), h.screen.PaneExpiry())
+	}
+	if marks := h.region("nav").Nav().RowGutter(gone); slices.ContainsFunc(marks, func(mark values.ChoiceOption) bool { return mark.Label == "exited" }) {
+		t.Fatalf("exited pane left an exited gutter mark: %v", marks)
 	}
 }

@@ -343,6 +343,13 @@ func (c PanesNavConfig) paneLiveValue(pane Record, reader GraphReader) any {
 	return state == PaneHostRunning
 }
 
+// paneIsLive reads the projected process liveness of a pane. An unknown or
+// missing observation is not live.
+func paneIsLive(pane Record) bool {
+	live, ok := pane.Field("live").Value.(bool)
+	return ok && live
+}
+
 func (c PanesNavConfig) recordIsLive(pane Record) bool {
 	return slices.ContainsFunc(c.LiveWhen, func(p PropertyPredicate) bool {
 		return p.matches(pane.Field(p.Field))
@@ -969,7 +976,7 @@ func (n Nav) livePaneIDs(ids map[string]bool) {
 	for _, pane := range n.Items().items {
 		id := pane.Ref().ID
 		if _, exited := n.panes.exits.DiedAt[id]; pane.Kind() == n.panes.config.paneKind() &&
-			!exited && n.panes.config.recordIsLive(pane) {
+			!exited && paneIsLive(pane) {
 			ids[id] = true
 		}
 	}

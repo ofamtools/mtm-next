@@ -100,7 +100,7 @@ func (s *panesNavState) sourcePane(ref Ref) (Record, bool) {
 func (s *panesNavState) livePanes() []Record {
 	var panes []Record
 	for _, pane := range s.source.items {
-		if s.config.recordIsLive(pane) && pane.Field("archiveStatus").DisplayText() == "active" {
+		if paneIsLive(pane) && pane.Field("archiveStatus").DisplayText() == "active" {
 			panes = append(panes, pane)
 		}
 	}
