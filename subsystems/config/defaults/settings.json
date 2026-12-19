@@ -151,7 +151,7 @@
   {"key": "panes.showUnreadSection", "value": true, "description": "Show an Unread section in Live Panes when no project or pane is focused."},
   {"key": "panes.collapseUnreadGroups", "value": true, "description": "Group Live Panes unread items by pane and collapse each pane group to one line by default."},
   {"key": "panes.unreadOpensOwnView", "value": true, "description": "Open each Live Panes Unread row in its own page (pane workspace, reader, page, answer form, lane, task or context) as its unread type declares. Off opens records without a declared page on Show."},
-  {"key": "panes.keepUnreadPanesListed", "value": true, "description": "Keep every pane the Live Panes Unread section shows in its place in the panes list, even when its process has ended or the list filter would drop it. Off lists only panes that pass the list filter."},
+  {"key": "panes.keepUnreadPanesListed", "value": true, "description": "Keep every live pane the Live Panes Unread section shows in its place in the panes list, even when an extra list filter would drop it. Off lists only panes that pass the list filter."},
   {"key": "panes.hiddenExtras", "value": [], "description": "Extra type IDs omitted from Live Panes navigation; all types remain available in Switches."},
   {"key": "panes.showExtrasByDefault", "value": false, "description": "Show every pane's subpanes, pages, questions, commands, lanes, tasks and documents on the Live Panes page without toggling."},
   {"key": "panes.neverAutoLiveOnCycle", "value": true, "description": "Keep keyboard input in browse mode when navigation focuses a terminal."},
